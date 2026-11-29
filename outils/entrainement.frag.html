@@ -217,6 +217,11 @@ h1 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
 .plhist{display:flex;flex-wrap:wrap;gap:8px}
 .plhist div{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--surface)}
 .plhist div.ok{border:2px solid var(--ok)}
+/* Commandes Cisco par niveaux */
+.cnlv{display:flex;flex-wrap:wrap;gap:6px}
+.cnlog{font:14px/1.6 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:220px;overflow:auto;white-space:pre-wrap}
+.cnlog .ps{color:var(--muted)}
+.cnlog .bad{text-decoration:line-through;color:var(--muted)}
 /* Filtres du quiz (thèmes et niveaux), repliables */
 .qtop{align-items:flex-start}
 .filtres{flex:1 1 260px;min-width:0}
@@ -699,7 +704,8 @@ details summary{cursor:pointer;font-weight:500}
 </section>
 
 <section id="cmd" hidden>
-  <div class="chips" id="cmdMode"><button class="chip" data-v="mem">De mémoire</button><button class="chip" data-v="drill">Dérouler (niveau 0)</button></div>
+  <div class="chips" id="cmdMode"><button class="chip" data-v="mem">De mémoire</button><button class="chip" data-v="drill">Dérouler (niveau 0)</button><button class="chip" data-v="niv">Cisco : niveaux 1 à 5</button></div>
+  <div class="card cn" id="cnCard" hidden><div id="cnBody" style="display:flex;flex-direction:column;gap:12px"></div></div>
   <div class="card drill" id="drCard" hidden><div id="drBody"></div></div>
   <div id="cmdMem">
   <div class="bar">
@@ -13827,18 +13833,180 @@ function psCanon(s){
   return cmd+' '+pos.join(' ')+' '+Object.keys(named).sort().map(k=>k+'='+named[k]).join(' ');
 }
 const isPs=s=>/^[a-z]+-[a-z]+/i.test(s.trim());
+const VAL_KW=new Set(['hostname','name','password','secret','description','domain','domain-name','username','motd','pool']);
+// g0/1, gi0/1, gigabitethernet0/1 → gi0/1 ; f0/1, fa0/1, fastethernet0/1 → fa0/1 ; s0/0/0, se0/0/0, serial0/0/0 → se0/0/0
+const ifTok=t=>{const m=t.match(/^([a-z]+)(\d[\d\/.]*)$/);if(!m)return t;const p=m[1];
+  if('gigabitethernet'.startsWith(p))return 'gi'+m[2];if('fastethernet'.startsWith(p))return 'fa'+m[2];if('serial'.startsWith(p))return 'se'+m[2];return t};
 function matches(input,ans,cat){
   if((cat==='ps'||cat==='ad')&&isPs(ans))return psCanon(input)===psCanon(ans);
   if(cat==='ad')cat='cmd';
   const a=norm(input,cat),b=norm(ans,cat);if(a===b)return true;
   if(cat!=='cisco')return false;
-  const x=a.split(' '),y=b.split(' ');
-  if(x.length>y.length)return false;
-  if(x.length<y.length)return false;
-  return x.every((t,i)=>/^[a-z-]+$/.test(y[i])?y[i].startsWith(t):t===y[i]);
+  const x=a.split(' ').map(ifTok),y=b.split(' ').map(ifTok);
+  if(x.length!==y.length)return false;
+  // mots-clés abrégeables (conf t, sh run) ; les valeurs (nom, mot de passe, description…) doivent être tapées en entier
+  return x.every((t,i)=>/^[a-z-]+$/.test(y[i])&&!VAL_KW.has(y[i-1])?y[i].startsWith(t):t===y[i]);
 }
+
+/* ---------- Commandes Cisco par niveaux ----------
+   Niveaux 1 à 3 : un objectif, on tape la commande (CN1 : [niveau, objectif, réponses, explication, invite]).
+   Niveaux 4 et 5 : mises en situation qui enchaînent plusieurs commandes (CN_SC : étapes [objectif, invite, réponses, explication]).
+   Sources : fiches « configuration de base d'un switch / d'un routeur », commandes CMDS, solutions des labs Cisco.
+   « hors cours » : calculé (commande absente des commandes de cours de CMDS). */
+const CN1=[
+ [1,'Tu es en mode utilisateur. Passe en mode privilégié.',['enable'],'Le prompt passe de Router> à Router#. Première commande sur tout équipement Cisco.','Router>'],
+ [1,'Entre en mode de configuration globale.',['configure terminal'],'Abrégé « conf t ». Le prompt devient (config)#.','Router#'],
+ [1,'Donne le nom R1 au routeur.',['hostname R1'],'Le nouveau nom apparaît aussitôt dans le prompt.','Router(config)#'],
+ [1,'Entre dans la configuration de l\'interface GigabitEthernet0/1.',['interface g0/1'],'Abrégé « int g0/1 ». Le prompt devient (config-if)#.','R1(config)#'],
+ [1,'Allume l\'interface sur laquelle tu es.',['no shutdown'],'Les interfaces d\'un routeur sont éteintes par défaut. Abrégé « no shut ».','R1(config-if)#'],
+ [1,'Sors de l\'interface pour revenir au mode de configuration globale.',['exit'],'exit remonte d\'un seul niveau : (config-if) → (config).','R1(config-if)#'],
+ [1,'Reviens directement au mode privilégié, quel que soit le mode de configuration.',['end'],'end (ou Ctrl+Z) quitte toute la configuration d\'un coup.','R1(config)#'],
+ [1,'Affiche la configuration en cours (celle en RAM).',['show running-config'],'Abrégé « sh run ». À taper souvent pour vérifier ton travail.','R1#'],
+ [1,'Affiche un résumé de toutes les interfaces : adresse IP et état.',['show ip interface brief'],'Abrégé « sh ip int br ». up/up = l\'interface fonctionne ; administratively down = éteinte.','R1#'],
+ [1,'Sauvegarde la configuration pour qu\'elle survive au redémarrage.',['copy running-config startup-config','write memory','write'],'running-config (RAM) → startup-config (NVRAM). Abrégé « copy run start » ou « wr ».','R1#'],
+ [1,'Affiche la table de routage.',['show ip route'],'C = directement connecté, S = statique, R = RIP, O = OSPF.','R1#'],
+ [1,'Teste si le routeur joint l\'adresse 10.1.1.2.',['ping 10.1.1.2'],'« ! » = réponse reçue, « . » = pas de réponse.','R1#'],
+ [2,'Donne l\'adresse 192.168.1.1 /24 à l\'interface.',['ip address 192.168.1.1 255.255.255.0'],'Cisco attend le masque en décimal (255.255.255.0), pas « /24 ».','R1(config-if)#'],
+ [2,'Empêche le routeur de chercher un serveur DNS quand tu fais une faute de frappe.',['no ip domain-lookup'],'Sinon le terminal reste bloqué quelques secondes sur « Translating… ».','R1(config)#'],
+ [2,'Protège le mode privilégié par le mot de passe chiffré « class ».',['enable secret class'],'« enable secret » est haché, contrairement à « enable password ».','R1(config)#'],
+ [2,'Entre dans la configuration de la ligne console.',['line console 0'],'Abrégé « line con 0 ». Le prompt devient (config-line)#.','R1(config)#'],
+ [2,'Sur cette ligne, définis le mot de passe « cisco ».',['password cisco'],'Il ne sera demandé qu\'avec la commande login.','R1(config-line)#'],
+ [2,'Oblige la ligne à demander le mot de passe.',['login'],'Sans login, le mot de passe de la ligne n\'est jamais demandé.','R1(config-line)#'],
+ [2,'Empêche les messages du système de couper ce que tu tapes.',['logging synchronous'],'À mettre sur la ligne console et sur les lignes vty.','R1(config-line)#'],
+ [2,'Entre dans les 5 lignes d\'accès à distance d\'un routeur.',['line vty 0 4'],'Sur un switch 2960, c\'est line vty 0 15 (16 connexions).','R1(config)#'],
+ [2,'Entre dans les 16 lignes d\'accès à distance d\'un switch 2960.',['line vty 0 15'],'Sur un routeur, c\'est line vty 0 4.','S1(config)#'],
+ [2,'Chiffre tous les mots de passe affichés en clair dans la configuration.',['service password-encryption'],'Chiffre les mots de passe console et vty dans la configuration.','R1(config)#'],
+ [2,'Tu es en mode configuration : affiche le résumé des interfaces sans quitter ce mode.',['do show ip interface brief'],'« do » lance une commande du mode privilégié depuis un mode de configuration.','R1(config)#'],
+ [2,'Affiche la liste des VLAN du switch et leurs ports.',['show vlan brief'],'Abrégé « sh vlan br ».','S1#'],
+ [2,'Affiche la table d\'adresses MAC du switch.',['show mac address-table'],'Associe chaque adresse MAC apprise à un port et à un VLAN.','S1#'],
+ [3,'Entre dans l\'interface VLAN 1 du switch pour lui donner son adresse de gestion.',['interface vlan 1'],'Cette adresse sert seulement à joindre le switch (ping, telnet) et à l\'administrer.','S1(config)#'],
+ [3,'Indique au switch sa passerelle par défaut : le routeur 192.168.1.1.',['ip default-gateway 192.168.1.1'],'La passerelle d\'un switch = l\'adresse du routeur de son réseau.','S1(config)#'],
+ [3,'Sur l\'interface série côté DCE, règle l\'horloge à 128000.',['clock rate 128000'],'Seulement côté DCE. Jamais sur un switch.','R1(config-if)#'],
+ [3,'Vérifie de quel côté (DCE ou DTE) est le câble de l\'interface série S0/0/0.',['show controllers s0/0/0'],'La ligne « DCE V.35 » indique le côté qui doit donner l\'horloge.','R1#'],
+ [3,'Crée le VLAN 10.',['vlan 10'],'Le prompt devient (config-vlan)#.','S1(config)#'],
+ [3,'Nomme ce VLAN « COMPTA ».',['name COMPTA'],'Le nom aide à s\'y retrouver dans show vlan brief.','S1(config-vlan)#'],
+ [3,'Mets le port en mode accès.',['switchport mode access'],'Un port d\'accès appartient à un seul VLAN (poste, imprimante…).','S1(config-if)#'],
+ [3,'Place le port dans le VLAN 10.',['switchport access vlan 10'],'Le port doit être en mode access.','S1(config-if)#'],
+ [3,'Configure le port en trunk.',['switchport mode trunk'],'Un trunk transporte plusieurs VLAN (étiquettes 802.1Q) entre deux switchs ou vers un routeur.','S1(config-if)#'],
+ [3,'Mets le VLAN 99 comme VLAN natif de ce trunk.',['switchport trunk native vlan 99'],'Le VLAN natif circule sans étiquette ; il doit être le même des deux côtés.','S1(config-if)#'],
+ [3,'N\'autorise que les VLAN 10, 20 et 99 sur ce trunk.',['switchport trunk allowed vlan 10,20,99'],'Par défaut, un trunk laisse passer tous les VLAN.','S1(config-if)#'],
+ [3,'Crée une route statique vers 192.168.2.0/24 en passant par 10.0.0.2.',['ip route 192.168.2.0 255.255.255.0 10.0.0.2'],'Exemple de ton cours « Les routeurs ». Syntaxe : ip route <réseau> <masque> <saut suivant>.','R1(config)#'],
+ [3,'Crée une route par défaut vers 10.0.0.5.',['ip route 0.0.0.0 0.0.0.0 10.0.0.5'],'0.0.0.0/0 = « tout le reste ». Elle apparaît avec S* dans la table.','R1(config)#'],
+ [3,'Active le protocole de routage RIP.',['router rip'],'Le prompt devient (config-router)#.','R1(config)#'],
+ [3,'Passe RIP en version 2.',['version 2'],'La version 1 ne gère que les masques par classe (/8, /16, /24).','R1(config-router)#'],
+ [3,'Annonce le réseau 192.168.1.0 dans RIP.',['network 192.168.1.0'],'On déclare chaque réseau directement connecté que RIP doit annoncer.','R1(config-router)#'],
+ [3,'Relaie les requêtes DHCP de ce réseau vers le serveur 10.0.0.1.',['ip helper-address 10.0.0.1'],'Sur l\'interface côté clients : un routeur ne laisse pas passer les broadcasts DHCP sans relais.','R2(config-if)#'],
+];
+const S_ON='Router>',CN_SC=[
+ {n:4,id:'demarrage',t:'Premier démarrage : nommer et sauvegarder',ctx:'Un routeur neuf vient d\'être branché sur le câble console.',st:[
+  ['Passe en mode privilégié.','Router>',['enable'],'Router> → Router#.'],
+  ['Entre en configuration globale.','Router#',['configure terminal'],'conf t.'],
+  ['Nomme-le R1.','Router(config)#',['hostname R1'],'Le prompt change tout de suite.'],
+  ['Reviens en mode privilégié.','R1(config)#',['end'],'end ou exit depuis (config).'],
+  ['Sauvegarde la configuration.','R1#',['copy running-config startup-config','write memory','write'],'Puis Entrée à « Destination filename ».']]},
+ {n:4,id:'lan',t:'Activer l\'interface LAN',ctx:'R1 doit avoir l\'adresse 192.168.1.1 /24 sur G0/1 (fiche routeur).',st:[
+  ['Entre dans l\'interface G0/1.','R1(config)#',['interface g0/1'],'int g0/1.'],
+  ['Donne-lui 192.168.1.1 /24.','R1(config-if)#',['ip address 192.168.1.1 255.255.255.0'],'Masque en décimal.'],
+  ['Allume-la.','R1(config-if)#',['no shutdown'],'Éteinte par défaut sur un routeur.'],
+  ['Reviens en mode privilégié.','R1(config-if)#',['end'],'end quitte toute la configuration.'],
+  ['Vérifie son état.','R1#',['show ip interface brief'],'Elle doit être up/up.']]},
+ {n:4,id:'console',t:'Protéger la console',ctx:'Fiche : mot de passe console « cisco », avec demande du mot de passe.',st:[
+  ['Entre dans la ligne console.','R1(config)#',['line console 0'],'line con 0.'],
+  ['Mot de passe « cisco ».','R1(config-line)#',['password cisco'],'Pas encore demandé…'],
+  ['Fais demander le mot de passe.','R1(config-line)#',['login'],'… maintenant, il l\'est.'],
+  ['Empêche les messages de couper ta saisie.','R1(config-line)#',['logging synchronous'],'Confort de travail.'],
+  ['Sors de la ligne.','R1(config-line)#',['exit'],'Retour en (config).']]},
+ {n:4,id:'vlan10',t:'Créer un VLAN et y mettre un port',ctx:'Le poste de la Compta est branché sur Fa0/1 de S1.',st:[
+  ['Crée le VLAN 10.','S1(config)#',['vlan 10'],'Prompt (config-vlan)#.'],
+  ['Nomme-le COMPTA.','S1(config-vlan)#',['name COMPTA'],'Visible dans show vlan brief.'],
+  ['Sors du VLAN.','S1(config-vlan)#',['exit'],'Retour en (config).'],
+  ['Entre dans le port Fa0/1.','S1(config)#',['interface f0/1'],'int f0/1.'],
+  ['Mets-le en mode accès.','S1(config-if)#',['switchport mode access'],'Un seul VLAN.'],
+  ['Place-le dans le VLAN 10.','S1(config-if)#',['switchport access vlan 10'],'Le poste est maintenant dans la Compta.']]},
+ {n:4,id:'trunk',t:'Configurer un trunk',ctx:'G0/1 relie S1 à l\'autre switch. VLAN autorisés : 10, 20 et 99 (natif).',st:[
+  ['Entre dans G0/1.','S1(config)#',['interface g0/1'],'int g0/1.'],
+  ['Passe-le en trunk.','S1(config-if)#',['switchport mode trunk'],'Plusieurs VLAN étiquetés.'],
+  ['VLAN natif : 99.','S1(config-if)#',['switchport trunk native vlan 99'],'Le même des deux côtés.'],
+  ['N\'autorise que 10, 20 et 99.','S1(config-if)#',['switchport trunk allowed vlan 10,20,99'],'Sinon tous passent.']]},
+ {n:4,id:'statique',t:'Route statique (exemple de ton cours)',ctx:'R1 doit joindre 192.168.2.0/24, derrière R2 (10.0.0.2).',st:[
+  ['Ajoute la route vers 192.168.2.0/24 via 10.0.0.2.','R1(config)#',['ip route 192.168.2.0 255.255.255.0 10.0.0.2'],'Réseau, masque, saut suivant.'],
+  ['Reviens en mode privilégié.','R1(config)#',['end'],'end.'],
+  ['Vérifie la table de routage.','R1#',['show ip route'],'La route apparaît avec S.'],
+  ['Teste PC2 (192.168.2.1).','R1#',['ping 192.168.2.1'],'Pense aussi à la route de retour sur R2.']]},
+ {n:4,id:'relais',t:'Relais DHCP',ctx:'Les postes derrière G0/0 de R2 doivent obtenir une adresse du serveur 10.0.0.1.',st:[
+  ['Entre dans G0/0.','R2(config)#',['interface g0/0'],'Côté clients.'],
+  ['Relaie le DHCP vers 10.0.0.1.','R2(config-if)#',['ip helper-address 10.0.0.1'],'Le broadcast devient un envoi direct au serveur.'],
+  ['Reviens en mode privilégié.','R2(config-if)#',['end'],'end.'],
+  ['Sauvegarde.','R2#',['copy running-config startup-config','write memory','write'],'copy run start.']]},
+ {n:5,id:'fiche-switch',t:'Ta fiche switch, de A à Z',ctx:'Switch 2960 neuf. Nom S1, adresse de gestion 192.168.1.11 /24, passerelle 192.168.1.1, mots de passe class (privilégié) et cisco (console et vty).',st:[
+  ['Passe en mode privilégié.','Switch>',['enable'],''],
+  ['Entre en configuration globale.','Switch#',['configure terminal'],''],
+  ['Nomme-le S1.','Switch(config)#',['hostname S1'],''],
+  ['Désactive la recherche DNS.','S1(config)#',['no ip domain-lookup'],''],
+  ['Entre dans l\'interface VLAN 1.','S1(config)#',['interface vlan 1'],'Adresse de gestion.'],
+  ['Adresse 192.168.1.11 /24.','S1(config-if)#',['ip address 192.168.1.11 255.255.255.0'],''],
+  ['Allume-la.','S1(config-if)#',['no shutdown'],'À faire sur interface vlan 1.'],
+  ['Sors de l\'interface.','S1(config-if)#',['exit'],''],
+  ['Passerelle : 192.168.1.1.','S1(config)#',['ip default-gateway 192.168.1.1'],'L\'adresse du routeur.'],
+  ['Mot de passe privilégié chiffré : class.','S1(config)#',['enable secret class'],''],
+  ['Entre dans les 16 lignes vty.','S1(config)#',['line vty 0 15'],'0 15 sur un 2960.'],
+  ['Mot de passe cisco.','S1(config-line)#',['password cisco'],''],
+  ['Fais-le demander.','S1(config-line)#',['login'],''],
+  ['Sors de la ligne.','S1(config-line)#',['exit'],''],
+  ['Chiffre les mots de passe.','S1(config)#',['service password-encryption'],''],
+  ['Reviens en mode privilégié.','S1(config)#',['end'],''],
+  ['Sauvegarde.','S1#',['copy running-config startup-config','write memory','write'],'']]},
+ {n:5,id:'fiche-routeur',t:'Ta fiche routeur, interfaces et WAN',ctx:'R1 : G0/1 = 192.168.1.1 /24 ; S0/0/0 = 10.1.1.1 /30, côté DCE, horloge 128000.',st:[
+  ['Entre dans G0/1.','R1(config)#',['interface g0/1'],''],
+  ['Adresse 192.168.1.1 /24.','R1(config-if)#',['ip address 192.168.1.1 255.255.255.0'],''],
+  ['Allume-la.','R1(config-if)#',['no shutdown'],''],
+  ['Passe à S0/0/0.','R1(config-if)#',['interface s0/0/0'],'On peut changer d\'interface directement.'],
+  ['Adresse 10.1.1.1 /30.','R1(config-if)#',['ip address 10.1.1.1 255.255.255.252'],'/30 = 255.255.255.252.'],
+  ['Horloge 128000 (côté DCE).','R1(config-if)#',['clock rate 128000'],'Seulement côté DCE.'],
+  ['Allume-la.','R1(config-if)#',['no shutdown'],''],
+  ['Reviens en mode privilégié.','R1(config-if)#',['end'],''],
+  ['Vérifie le côté DCE.','R1#',['show controllers s0/0/0'],'« DCE V.35 ».'],
+  ['Vérifie les interfaces.','R1#',['show ip interface brief'],'']]},
+ {n:5,id:'ros',t:'Router-on-a-stick (VLAN 10 et 20)',ctx:'R1 route entre les VLAN 10 et 20 de S1 par un seul lien G0/0 en trunk.',st:[
+  ['Entre dans G0/0.','R1(config)#',['interface g0/0'],''],
+  ['Allume-la (sans adresse).','R1(config-if)#',['no shutdown'],'Les sous-interfaces portent les adresses.'],
+  ['Crée la sous-interface G0/0.10.','R1(config-if)#',['interface g0/0.10'],''],
+  ['Étiquette-la VLAN 10.','R1(config-subif)#',['encapsulation dot1q 10'],'802.1Q.'],
+  ['Passerelle du VLAN 10 : 192.168.10.254 /24.','R1(config-subif)#',['ip address 192.168.10.254 255.255.255.0'],''],
+  ['Crée la sous-interface G0/0.20.','R1(config-subif)#',['interface g0/0.20'],''],
+  ['Étiquette-la VLAN 20.','R1(config-subif)#',['encapsulation dot1q 20'],''],
+  ['Passerelle du VLAN 20 : 192.168.20.254 /24.','R1(config-subif)#',['ip address 192.168.20.254 255.255.255.0'],''],
+  ['Reviens en mode privilégié.','R1(config-subif)#',['end'],''],
+  ['Vérifie la table de routage.','R1#',['show ip route'],'Les deux réseaux sont en C.']]},
+ {n:5,id:'rip',t:'RIP version 2 sur R1',ctx:'R1 annonce 192.168.1.0 et 10.0.0.0.',st:[
+  ['Active RIP.','R1(config)#',['router rip'],''],
+  ['Version 2.','R1(config-router)#',['version 2'],''],
+  ['Annonce 192.168.1.0.','R1(config-router)#',['network 192.168.1.0'],''],
+  ['Annonce 10.0.0.0.','R1(config-router)#',['network 10.0.0.0'],''],
+  ['Empêche le résumé automatique.','R1(config-router)#',['no auto-summary'],'Sinon RIP résume par classe.'],
+  ['Reviens en mode privilégié.','R1(config-router)#',['end'],''],
+  ['Vérifie les routes apprises.','R1#',['show ip route'],'Lettre R.']]},
+ {n:5,id:'pat',t:'Sortir sur Internet avec la PAT',ctx:'G0/0 = réseau local 192.168.1.0/24, G0/1 = Internet.',st:[
+  ['Entre dans G0/0.','R1(config)#',['interface g0/0'],''],
+  ['Côté réseau local.','R1(config-if)#',['ip nat inside'],''],
+  ['Passe à G0/1.','R1(config-if)#',['interface g0/1'],''],
+  ['Côté Internet.','R1(config-if)#',['ip nat outside'],''],
+  ['Reviens en configuration globale.','R1(config-if)#',['exit'],''],
+  ['ACL 1 : les adresses à traduire (192.168.1.0/24).','R1(config)#',['access-list 1 permit 192.168.1.0 0.0.0.255'],'Masque inversé.'],
+  ['Active la PAT avec l\'adresse de G0/1.','R1(config)#',['ip nat inside source list 1 interface g0/1 overload'],'overload = PAT.'],
+  ['Reviens en mode privilégié.','R1(config)#',['end'],''],
+  ['Affiche les traductions.','R1#',['show ip nat translations'],'Inside local / Inside global.']]},
+ {n:5,id:'panne',t:'Dépannage : une interface éteinte',ctx:'PC1 ne joint plus PC2. Sur R1, tu soupçonnes G0/1.',st:[
+  ['Regarde l\'état des interfaces.','R1#',['show ip interface brief'],'G0/1 : administratively down.'],
+  ['Entre en configuration globale.','R1#',['configure terminal'],''],
+  ['Entre dans G0/1.','R1(config)#',['interface g0/1'],''],
+  ['Rallume-la.','R1(config-if)#',['no shutdown'],'La cause était un shutdown.'],
+  ['Reviens en mode privilégié.','R1(config-if)#',['end'],''],
+  ['Teste R2 (10.0.0.2).','R1#',['ping 10.0.0.2'],'Ça répond : panne corrigée.'],
+  ['Sauvegarde.','R1#',['copy running-config startup-config','write memory','write'],'']]},
+];
 /* ---------- Dérouler (niveau 0) : les commandes défilent une par une, on les recopie ---------- */
-let cmdMode=S.pref.cmdMode==='drill'?'drill':'mem', dr=null, drN=+S.pref.drN||25, drCat=S.pref.drCat||'cisco';
+let cmdMode=['drill','niv'].includes(S.pref.cmdMode)?S.pref.cmdMode:'mem', dr=null, drN=+S.pref.drN||25, drCat=S.pref.drCat||'cisco';
 const drNorm=t=>String(t).trim().replace(/\s+/g,' ').toLowerCase();
 function drStart(){const L=CMDS.filter(c=>c[0]===drCat);dr={list:L.slice(0,Math.min(drN,L.length)),i:0,err:0,t0:Date.now()};drRender()}
 function drRender(){const B=$('#drBody');
@@ -13866,7 +14034,68 @@ function drRender(){const B=$('#drBody');
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};inp.oninput=()=>inp.classList.remove('ko');
   $('#drOk').onclick=ok;$('#drSkip').onclick=()=>{dr.i++;drRender()};$('#drStop').onclick=()=>{dr=null;drRender()};
   if(matchMedia('(pointer:fine)').matches||dr.i>0)inp.focus()}
-function cmdModeApply(){$('#drCard').hidden=cmdMode!=='drill';$('#cmdMem').hidden=cmdMode==='drill';if(cmdMode==='drill')drRender()}
+
+const CN_DESC={1:'Les indispensables : changer de mode, afficher, sauvegarder.',2:'Configurer et sécuriser : adresse, mots de passe, lignes, vérifications.',3:'Switch, VLAN, trunk, routage statique, RIP, relais DHCP.',4:'Mises en situation courtes : 4 à 6 commandes à enchaîner.',5:'Mises en situation complètes : 7 à 17 commandes, comme en lab.'};
+const cnShape=a=>{const t=norm(a,'cisco').split(' ');const k=[];for(const w of t){if(!/^[a-z-]+$/.test(w))break;k.push(w)}return k.join(' ')};
+const CN_COURS=new Set(['exit','end','interface',...CMDS.filter(c=>c[0]==='cisco'&&!c[5]).flatMap(c=>c[2].map(cnShape))]);
+const cnHC=a=>!CN_COURS.has(cnShape(a));
+S.cn=S.cn||{};S.cnBest=S.cnBest||{};
+let cnLvl=+S.pref.cnLvl||1,cnCur=null,cnDone=false,cnRecent=[],cnHint=0,cnSc=null;
+const cnKey=x=>x[0]+':'+x[2][0],cnItems=l=>CN1.filter(x=>x[0]===l),cnScen=l=>CN_SC.filter(x=>x.n===l),cnOk=x=>(S.cn[cnKey(x)]||0)>=2;
+function cnProg(l){if(l<=3){const L=cnItems(l);return[L.filter(cnOk).length,L.length]}const L=cnScen(l);return[L.filter(x=>S.cnBest[x.id]===x.st.length).length,L.length]}
+function cnHead(){return `<div><span class="eyebrow">Commandes Cisco · un objectif, tu tapes la commande</span></div>
+  <div class="cnlv" id="cnLv">${[1,2,3,4,5].map(l=>{const [a,b]=cnProg(l);return `<button class="chip" data-v="${l}">Niveau ${l} · ${a}/${b}</button>`}).join('')}</div>
+  <p class="empty" style="margin:0">${CN_DESC[cnLvl]}${cnLvl<=3?' Une commande est « maîtrisée » quand tu la réussis 2 fois de suite, sans indice.':' Une situation est réussie quand toutes les commandes sont justes du premier coup.'}</p>`}
+function cnBind(){chips('cnLv',String(cnLvl),v=>{cnLvl=+v;S.pref.cnLvl=cnLvl;save();cnCur=null;cnSc=null;cnRender()})}
+function cnHintTxt(a){const w=a.split(' ');return cnHint===1?`Elle commence par « ${w[0]} » (${w.length} mot${w.length>1?'s':''}).`:`Début : « ${w.slice(0,Math.ceil(w.length/2)).join(' ')} … »`}
+function cnRender(){const B=$('#cnBody');
+  if(cnLvl<=3){
+    if(!cnCur){const L=cnItems(cnLvl);let c=L.filter(x=>!cnOk(x)&&!cnRecent.includes(cnKey(x)));const allOk=L.every(cnOk);
+      if(!c.length)c=L.filter(x=>!cnRecent.includes(cnKey(x)));if(!c.length)c=L;cnCur=allOk?pick(c):c[0];cnDone=false;cnHint=0}
+    const x=cnCur,hc=cnHC(x[2][0]),[a,b]=cnProg(cnLvl);
+    B.innerHTML=cnHead()+`<div class="bar"><span class="eyebrow">Niveau ${cnLvl} · ${a}/${b} maîtrisées${hc?' · hors cours':''}</span></div>
+     <div class="q">${esc(x[1])}</div>
+     <div class="console" id="cnCon"><span class="ps">${esc(x[4])}</span><input type="text" id="cnIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Ta commande"></div>
+     <div class="hint-box" id="cnHB" ${cnHint?'':'hidden'}>${cnHint?esc(cnHintTxt(x[2][0])):''}</div>
+     <div class="fb" id="cnFb" hidden></div>
+     <div class="actions"><button class="btn primary" id="cnOkB">Vérifier</button><button class="btn" id="cnHi">Indice</button><button class="btn" id="cnGive">Je ne sais pas</button><button class="btn next" id="cnNx" hidden>Suivante →</button></div>`;
+    cnBind();const inp=$('#cnIn');
+    const show=(ok,given)=>{if(cnDone)return;cnDone=true;const k=cnKey(x);S.cn[k]=ok&&!cnHint?(S.cn[k]||0)+1:0;tally('cmd',ok);save();
+      cnRecent.push(k);cnRecent=cnRecent.slice(-2);$('#cnCon').className='console '+(ok?'ok':'ko');const fb=$('#cnFb');fb.hidden=false;fb.className='fb '+(ok?'ok':'ko');
+      fb.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?cheer(true):given?'Réponse :':'Pas tout à fait.'}</span><div>Réponse : <code>${esc(x[2][0])}</code>${x[2].length>1?` <span class="empty">(aussi : ${x[2].slice(1).map(esc).join(', ')})</span>`:''}</div><div>${esc(x[3])}</div>${hc?'<div class="empty">Hors cours : syntaxe Cisco IOS standard, à comparer avec ton cours.</div>':''}`;
+      $('#cnNx').hidden=false;$('#cnOkB').hidden=true;$('#cnGive').hidden=true;$('#cnHi').hidden=true;$('#cnNx').focus()};
+    $('#cnOkB').onclick=()=>{const v=inp.value;if(!v.trim())return inp.focus();show(x[2].some(a=>matches(v,a,'cisco')),false)};
+    $('#cnGive').onclick=()=>show(false,true);
+    $('#cnHi').onclick=()=>{cnHint=Math.min(2,cnHint+1);const h=$('#cnHB');h.hidden=false;h.textContent=cnHintTxt(x[2][0]);inp.focus()};
+    $('#cnNx').onclick=()=>{cnCur=null;cnRender()};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cnDone?$('#cnNx').click():$('#cnOkB').click()}};
+    if(matchMedia('(pointer:fine)').matches)inp.focus();return}
+  // niveaux 4 et 5 : mises en situation
+  if(!cnSc){B.innerHTML=cnHead()+`<div class="sclist">${cnScen(cnLvl).map(x=>{const bst=S.cnBest[x.id];return `<button class="sc" data-id="${x.id}"><span class="tag">${x.st.length} commandes</span><b>${esc(x.t)}</b><small>${bst==null?'Pas encore fait':bst===x.st.length?'✓ Réussie sans faute':`Meilleur : ${bst}/${x.st.length} du premier coup`}</small></button>`}).join('')}</div>`;
+    cnBind();$$('#cnBody .sc').forEach(b=>b.onclick=()=>{const x=CN_SC.find(y=>y.id===b.dataset.id);cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()});return}
+  const Z=cnSc,x=Z.x;
+  if(Z.i>=x.st.length){const bst=S.cnBest[x.id];if(!Z.saved){Z.saved=1;S.cnBest[x.id]=Math.max(bst||0,Z.good);save()}
+    B.innerHTML=cnHead()+`<span class="eyebrow">Situation terminée</span><div class="cheer" aria-hidden="true">${Z.good===x.st.length?'🏆':Z.good>=x.st.length/2?'👍':'💪'}</div><div class="drend" style="font:700 36px/1.1 var(--f-ui)">${Z.good}/${x.st.length}</div><p style="margin:0">commandes justes du premier coup.</p>
+     <div class="cnlog">${Z.log.join('\n')}</div><div class="actions"><button class="btn primary" id="cnAgain">Recommencer</button><button class="btn" id="cnList">Autres situations</button></div>`;
+    cnBind();$('#cnAgain').onclick=()=>{cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()};$('#cnList').onclick=()=>{cnSc=null;cnRender()};return}
+  const s0=x.st[Z.i],hc=cnHC(s0[2][0]);
+  B.innerHTML=cnHead()+`<div><button class="link" id="cnList">← Toutes les situations</button></div><span class="eyebrow">${esc(x.t)} · commande ${Z.i+1}/${x.st.length}${hc?' · hors cours':''}</span>
+   <p class="empty" style="margin:0">${esc(x.ctx)}</p>${Z.log.length?`<div class="cnlog" id="cnLog">${Z.log.join('\n')}</div>`:''}
+   <div class="q">${esc(s0[0])}</div>
+   <div class="console" id="cnCon"><span class="ps">${esc(s0[1])}</span><input type="text" id="cnIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Ta commande"></div>
+   <div class="hint-box" id="cnHB" hidden></div><div class="fb" id="cnFb" hidden></div>
+   <div class="actions"><button class="btn primary" id="cnOkB">Valider</button><button class="btn" id="cnHi">Indice</button><button class="btn" id="cnGive">Je ne sais pas</button></div>`;
+  cnBind();$('#cnList').onclick=()=>{cnSc=null;cnRender()};const lg=$('#cnLog');if(lg)lg.scrollTop=lg.scrollHeight;
+  const inp=$('#cnIn'),miss=given=>{if(!Z.fail){Z.fail=true;tally('cmd',false)}const fb=$('#cnFb');fb.hidden=false;fb.className='fb ko';$('#cnCon').className='console ko';
+    fb.innerHTML=`<span class="verdict ko">${given?'Voici la commande :':'Pas tout à fait.'}</span><div><code>${esc(s0[2][0])}</code></div>${s0[3]?`<div>${esc(s0[3])}</div>`:''}<div class="empty">Recopie-la pour continuer.</div>`;inp.select()};
+  $('#cnOkB').onclick=()=>{const v=inp.value;if(!v.trim())return inp.focus();
+    if(s0[2].some(a=>matches(v,a,'cisco'))){if(!Z.fail){Z.good++;tally('cmd',true)}Z.log.push(`<span class="ps">${esc(s0[1])}</span>${Z.fail?'<span class="bad"></span>':''}${esc(v.trim())}${Z.fail?'  ✗':'  ✓'}`);Z.i++;Z.fail=false;Z.hint=0;cnRender()}
+    else miss(false)};
+  $('#cnGive').onclick=()=>miss(true);
+  $('#cnHi').onclick=()=>{Z.hint=Math.min(2,Z.hint+1);cnHint=Z.hint;const h=$('#cnHB');h.hidden=false;h.textContent=cnHintTxt(s0[2][0]);inp.focus()};
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#cnOkB').click()}};
+  if(matchMedia('(pointer:fine)').matches||Z.i>0)inp.focus()}
+function cmdModeApply(){$('#drCard').hidden=cmdMode!=='drill';$('#cnCard').hidden=cmdMode!=='niv';$('#cmdMem').hidden=cmdMode!=='mem';if(cmdMode==='drill')drRender();if(cmdMode==='niv')cnRender()}
 chips('cmdMode',cmdMode,v=>{cmdMode=S.pref.cmdMode=v;save();cmdModeApply()});
 let cmdCat=S.pref.cmdCat||'all', cmdCur=-1, cmdDone=false;
 $('#cmdCat').innerHTML=[['all','Tout'],...Object.entries(CATS).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button class="chip" data-v="${k}">${n}</button>`).join('');
