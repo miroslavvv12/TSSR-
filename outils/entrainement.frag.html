@@ -869,6 +869,11 @@ details summary{cursor:pointer;font-weight:500}
 <div class="card sync" id="syncBox" hidden>
   <h2>Transférer ma progression</h2>
   <p>Ta progression est rangée dans le navigateur de chaque appareil. Pour la passer de l'un à l'autre, sans Internet ni compte : copie ton code sur un appareil, puis colle-le sur l'autre. Le code contient tes scores, tes questions à revoir et tes labs Cisco et Linux.</p>
+  <h2 style="margin-top:14px">🛟 Mes sauvegardes</h2>
+  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours). En cas d'erreur (scores remis à zéro, mauvais import…), tu peux revenir en arrière. Pour être protégé même si l'appli est effacée, télécharge aussi une sauvegarde dans un fichier chaque semaine (l'accueil te le rappelle).</p>
+  <div id="bkList"></div>
+  <div class="actions"><button class="btn" id="bkDl">💾 Télécharger ma sauvegarde maintenant</button></div>
+  <p class="empty" id="bkMsg"></p>
   <h2 style="margin-top:14px">📱 Par QR codes (le plus simple)</h2>
   <p>Sur l'appareil qui a ta progression : <strong>« Afficher mes QR codes »</strong>. Sur l'autre : <strong>« Scanner »</strong>, et vise l'écran avec l'appareil photo. Les QR codes défilent : garde l'appareil pointé jusqu'à 100 %. Sans Internet, sans copier-coller.</p>
   <div class="actions"><button class="btn primary" id="qrShow">Afficher mes QR codes</button><button class="btn" id="qrScan">Scanner avec cet appareil</button></div>
@@ -13337,7 +13342,7 @@ async function syncDecode(t){
   let u8=b64d(m[2]);if(m[1])u8=await zip(u8,false);
   const d=JSON.parse(new TextDecoder().decode(u8));if(!d||d.v!==1)throw new Error('version');return d;
 }
-$('#syncOpen').onclick=()=>{const b=$('#syncBox');b.hidden=!b.hidden;if(!b.hidden)b.scrollIntoView({block:'nearest'})};
+$('#syncOpen').onclick=()=>{const b=$('#syncBox');b.hidden=!b.hidden;bkRender();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
 $('#syncCopy').onclick=async()=>{const c=await syncExport();let ok=false;try{await navigator.clipboard.writeText(c);ok=true}catch(e){}
   if(!ok){$('#syncIn').value=c;$('#syncIn').select()}
   $('#syncMsg').textContent=ok?`Code copié (${Math.round(c.length/1024)} Ko). Colle-le sur l'autre appareil, par exemple dans un message à toi-même ou une note.`:'Copie automatique impossible : le code est affiché ci-dessous, sélectionne-le et copie-le.'};
@@ -15317,6 +15322,47 @@ function planGo(k){const P=plan(),nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"
   const pr=P.prat;if(pr.k==='cisco'||pr.k==='linux'){nav(pr.k);const b=$(`#${pr.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${pr.id}"]`);return b&&b.click()}
   if(pr.k==='dep'){nav('dep');const i=DEP.findIndex(x=>x.id===pr.id);return depStart(i<0?0:i)}
   if(pr.k==='sr')return nav('sr');nav('cmd');const m=$('#cmdMode [data-v="mem"]');m&&m.click()}
+
+/* ---------- Sauvegardes ----------
+   1) copie automatique quotidienne dans l'appli (clé tssr-sauvegardes, 7 derniers jours, hors transfert) ;
+   2) rappel hebdomadaire sur l'accueil pour télécharger un fichier (S.bkFile = jour du dernier fichier) ;
+   3) demande au navigateur de ne pas effacer les données (navigator.storage.persist). */
+const BK_KEY='tssr-sauvegardes';
+const bkGet=()=>{try{return JSON.parse(localStorage.getItem(BK_KEY)||'[]')||[]}catch(e){return[]}};
+async function bkAuto(){const t=today();let L=bkGet();if(L[0]&&L[0].d===t)return;const c=await syncExport();
+  L.unshift({d:t,date:new Date().toISOString().slice(0,10),c});L=L.slice(0,7);
+  for(let n=L.length;n>0;n--){try{localStorage.setItem(BK_KEY,JSON.stringify(L.slice(0,n)));break}catch(e){}}}
+async function bkFile(){const c=await syncExport();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/plain'}));
+  a.download='sauvegarde-tssr-'+new Date().toISOString().slice(0,10)+'.txt';document.body.appendChild(a);a.click();a.remove();S.bkFile=today();save()}
+function bkRender(){const L=bkGet(),E=$('#bkList');if(!E)return;
+  E.innerHTML=L.length?`<ul class="hist">${L.map((b,i)=>`<li><strong>${new Date(b.d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong> <button class="link" data-bk="${i}">Restaurer</button></li>`).join('')}</ul>`:'<p class="empty">Première copie automatique : dans quelques secondes.</p>';
+  $$('#bkList [data-bk]').forEach(b=>b.onclick=async()=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirmer : remplacer ma progression actuelle';return}
+    let d;try{d=await syncDecode(L[+b.dataset.bk].c)}catch(e){$('#bkMsg').textContent='Cette sauvegarde est illisible.';return}
+    for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else localStorage.removeItem(k)}catch(e){}}location.reload()})}
+$('#bkDl').onclick=async()=>{await bkFile();$('#bkMsg').textContent='Fichier enregistré. Range-le en lieu sûr (Fichiers sur iPhone, Documents sur PC). Pour le remettre : « Choisir un fichier » puis « Importer ».'};
+document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{bkAuto().then(bkRender).catch(()=>{})},1500);
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}});
+
+/* ---------- Rappel quotidien : fichier calendrier (.ics) avec répétition et alerte ---------- */
+function icsMake(time,days){const [h,m]=time.split(':').map(Number),d=new Date();d.setHours(h||18,m||0,0,0);if(d<new Date())d.setDate(d.getDate()+1);
+  const p=n=>String(n).padStart(2,'0'),loc=x=>`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`,n=new Date();
+  const utc=`${n.getUTCFullYear()}${p(n.getUTCMonth()+1)}${p(n.getUTCDate())}T${p(n.getUTCHours())}${p(n.getUTCMinutes())}${p(n.getUTCSeconds())}Z`;
+  const url=location.protocol==='https:'?location.origin+location.pathname:'https://miroslavvv12.github.io/TSSR-/entrainement.html';
+  const fold=l=>{const o=[];let r=l;while(r.length>60){o.push(r.slice(0,60));r=r.slice(60)}o.push(r);return o.join('\r\n ')};
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TSSR//Entrainement//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:tssr-seance-'+Date.now()+'@entrainement-tssr','DTSTAMP:'+utc,'DTSTART:'+loc(d),'DURATION:PT30M',
+    'RRULE:'+(days==='sem'?'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR':'FREQ=DAILY'),'SUMMARY:📅 Séance TSSR','DESCRIPTION:Ouvre ton appli Entraînement TSSR : la séance du jour est prête. '+url,'URL:'+url,
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Séance TSSR','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n'}
+function remCard(){const t=S.pref.remT||'18:30',dd=S.pref.remD||'tous';
+  return `<div class="card"><span class="eyebrow">⏰ Rappel quotidien</span>
+   <p style="margin:0">Ajoute la séance à ton calendrier : une alerte te préviendra à l'heure choisie.</p>
+   <div class="bar" style="justify-content:flex-start"><label style="flex-direction:row;align-items:center;gap:8px;color:var(--fg)">Heure <input type="time" id="remT" value="${t}" class="sein" style="width:auto;padding:8px 10px"></label></div>
+   <div class="chips" id="remD"><button class="chip" data-v="tous">Tous les jours</button><button class="chip" data-v="sem">Du lundi au vendredi</button></div>
+   <div class="actions"><button class="btn primary" id="remGo">Ajouter à mon calendrier</button></div>
+   <p class="empty" id="remMsg" style="margin:0">L'appli crée un petit fichier calendrier (.ics) : ouvre-le et accepte l'ajout. Sur iPhone, il va dans l'app Calendrier ; sur PC, dans Outlook ou Calendrier.</p></div>`}
+function remBind(){chips('remD',S.pref.remD||'tous',v=>{S.pref.remD=v;save()});$('#remT').onchange=e=>{S.pref.remT=e.target.value;save()};
+  $('#remGo').onclick=()=>{const t=$('#remT').value||'18:30';S.pref.remT=t;save();const ics=icsMake(t,S.pref.remD||'tous');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));a.download='rappel-seance-tssr.ics';document.body.appendChild(a);a.click();a.remove();
+    $('#remMsg').textContent=`Fichier créé : séance à ${t}, ${S.pref.remD==='sem'?'du lundi au vendredi':'tous les jours'}. Ouvre-le et touche « Ajouter » (iPhone) ou « Enregistrer » (Outlook). Si rien ne se passe sur iPhone, ouvre l'appli dans Safari et recommence.`}}
 function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0),nx=L.find(x=>!x.ok);
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   const log=(S.planLog||[]).slice(0,14);
@@ -15327,6 +15373,7 @@ function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).re
     <p class="empty" style="margin:0">${n===L.length?'🎉 Séance terminée ! Reviens demain pour un nouveau thème.':`Encore environ ${min} minutes.`}</p>
     ${!P.c.qcm&&!P.c.fiche&&!P.c.ouv?'<div><button class="link" id="plOther">Changer le thème du jour</button></div>':''}</div>
    <div class="card"><span class="eyebrow">Mes dernières séances</span>${log.length?`<div class="plhist">${log.map(h=>`<div class="${h.done?'ok':''}">${h.done?'✓':'○'} ${new Date(h.d*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${esc(h.theme)}</div>`).join('')}</div><p class="empty" style="margin:0">✓ = séance terminée · ○ = commencée ou pas faite</p>`:'<p class="empty" style="margin:0">Ton historique apparaîtra ici dès demain.</p>'}</div>`;
+  $('#plBody').insertAdjacentHTML('beforeend',remCard());remBind();
   $$('#plBody [data-pg]').forEach(b=>b.onclick=()=>planGo(b.dataset.pg));
   const o=$('#plOther');if(o)o.onclick=()=>{P.theme=planTheme(P.theme);save();planRender()}}
 function qRefresh(){qFiltSum();qMode==='ouv'?oqNew():qMode==='exam'?exRender():qMode==='fiche'?fiRender():qMode==='bilan'?(bilan(),couverture()):qMode==='oral'?orRender():qMode==='cartes'?fcNew():qNew()}
@@ -15374,6 +15421,7 @@ document.addEventListener('keydown',ev=>{
 
 function homeRender(){const n=revCount(),C=[],h=new Date().getHours();
   {const P=plan(),{L,n:k}=planCheck();C.push(['plan','Séance du jour',`<p>Thème : <strong>${esc(P.theme)}</strong></p><div class="serbar"><span>${k}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*k/L.length)}%"></i></span></div><p class="empty" style="margin:0">Révisions, fiche, QCM, question ouverte et pratique : tout est préparé.</p>`,k===L.length?'Voir ma séance':k?'Continuer ma séance':'Commencer ma séance'])}
+  {const sc=S.score.quiz,used=(sc&&sc.n>=20)||(S.planLog||[]).length>=3;if(used&&(S.bkFile==null||today()-S.bkFile>=7))C.push(['bk','Sauvegarde de la semaine','<p>Mets ta progression à l\'abri dans un fichier : même si l\'appli est effacée, tu ne perds rien.</p>'+(S.bkFile!=null?`<p class="empty" style="margin:0">Dernier fichier : il y a ${today()-S.bkFile} jours.</p>`:''),'💾 Télécharger ma sauvegarde'])}
   {const d=dayN(),g=goal(),st=dstreak(),ok=d>=g;
    C.push(['goal','Objectif du jour',`<div class="big">${Math.min(d,g)}<span style="font-size:18px;font-weight:500"> / ${g}</span></div>
     <div class="serbar"><span class="track" aria-hidden="true"><i style="width:${Math.min(100,Math.round(100*d/g))}%"></i></span></div>
@@ -15393,12 +15441,13 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours();
   // 4. Progression
   const sc=S.score.quiz,seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,ex=S.exams&&S.exams[0];
   C.push(['prog','Ma progression',`<p>${seen} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${QUIZ.length}${sc&&sc.n?` · ${Math.round(100*sc.ok/sc.n)} % de bonnes réponses`:''}.</p>${ex?`<p>Dernier examen blanc : <strong>${String(ex.note).replace('.',',')}/20</strong> (${ex.d}).</p>`:'<p>Pas encore d\'examen blanc.</p>'}`,'Voir mon bilan']);
-  const HC={plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
+  const HC={bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
   $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${k==='plan'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
     if(k==='plan')return $('#sideNav button[data-tab="plan"]').click();
+    if(k==='bk'){bkFile().then(homeRender);return}
     if(k==='goal'){(rb||$('#sideNav button[data-qm="qcm"]')).click();return}
     if(k==='go')rb.click();else if(k==='rev')nav('quiz','rev');else if(k==='prog')nav('quiz','bilan');
     else{if(w&&w.p<100){qTheme=S.pref.qTheme=w.t;qNiv=S.pref.qNiv='all';chips('qTheme',qTheme,v=>{qTheme=S.pref.qTheme=v;save();qRefresh()});chips('qNiv',qNiv,v=>{qNiv=S.pref.qNiv=v;save();qRefresh()});save();if(qMode==='qcm')qRefresh()}nav('quiz','qcm')}})}
