@@ -3382,5 +3382,257 @@
    "Introuvable = not found."
   ],
   "n": 1
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Que veut dire EIGRP ?",
+  "o": [
+   "Enhanced Interior Gateway Routing Protocol : un protocole de routage dynamique créé par Cisco",
+   "Un protocole qui distribue automatiquement les adresses IP aux postes",
+   "Un protocole qui traduit les adresses privées en adresse publique",
+   "Un protocole qui relie les VLAN entre deux switchs"
+  ],
+  "e": "EIGRP permet aux routeurs voisins de s'échanger automatiquement les réseaux qu'ils connaissent ; ses routes sont notées D dans la table de routage.",
+  "x": [
+   "Distribuer les adresses IP, c'est DHCP.",
+   "Traduire les adresses privées, c'est la NAT / PAT.",
+   "Transporter les VLAN entre switchs, c'est le trunk 802.1Q."
+  ],
+  "n": 0
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Quelle est la distance administrative d'une route EIGRP interne (lettre D) ?",
+  "o": [
+   "90",
+   "110",
+   "120",
+   "1"
+  ],
+  "e": "La distance administrative est la confiance donnée à l'origine d'une route : plus elle est petite, plus la route est préférée. EIGRP interne = 90.",
+  "x": [
+   "110, c'est OSPF.",
+   "120, c'est RIP.",
+   "1, c'est une route statique."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Quelle est la distance administrative d'une route EIGRP externe (D EX ou D*EX), par exemple une route statique redistribuée ?",
+  "o": [
+   "170",
+   "90",
+   "110",
+   "20"
+  ],
+  "e": "Une route externe vient d'en dehors d'EIGRP (redistribute static, par exemple) : EIGRP lui fait moins confiance, distance 170.",
+  "x": [
+   "90, c'est une route EIGRP interne (D).",
+   "110, c'est OSPF.",
+   "20 n'est pas une valeur d'EIGRP (c'est celle de BGP externe)."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Deux routeurs EIGRP reliés directement ne deviennent pas voisins. Quelle condition est obligatoire ?",
+  "o": [
+   "Avoir le même numéro d'AS dans router eigrp",
+   "Avoir le même nom (hostname)",
+   "Avoir le même mot de passe enable secret",
+   "Avoir le même modèle de routeur"
+  ],
+  "e": "Le numéro d'AS (système autonome) doit être identique ; l'interface doit aussi être annoncée par network, non passive et allumée, sur le même sous-réseau.",
+  "x": [
+   "Le nom de l'appareil n'intervient pas dans EIGRP.",
+   "enable secret protège le mode privilégié, il ne joue aucun rôle dans le voisinage.",
+   "Des routeurs de modèles différents peuvent être voisins."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Quel masque générique (wildcard) faut-il écrire dans network pour un réseau en /30 ?",
+  "o": [
+   "0.0.0.3",
+   "255.255.255.252",
+   "0.0.0.4",
+   "0.0.0.255"
+  ],
+  "e": "/30 = 255.255.255.252 ; masque générique = 255 − chaque octet : 0.0.0.3.",
+  "x": [
+   "255.255.255.252 est le masque de sous-réseau, pas le masque générique.",
+   "4 est la taille du bloc (256 − 252), pas le masque générique (taille − 1 = 3).",
+   "0.0.0.255 correspond à un /24."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Quel masque générique correspond à un réseau en /26 ?",
+  "o": [
+   "0.0.0.63",
+   "0.0.0.64",
+   "255.255.255.192",
+   "0.0.0.31"
+  ],
+  "e": "/26 = 255.255.255.192 ; 255 − 192 = 63 → 0.0.0.63.",
+  "x": [
+   "64 est la taille du bloc ; le masque générique vaut taille − 1.",
+   "255.255.255.192 est le masque de sous-réseau.",
+   "0.0.0.31 correspond à un /27 (255.255.255.224)."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Par défaut, avec quelles valeurs EIGRP calcule-t-il sa métrique ?",
+  "o": [
+   "La bande passante la plus faible du chemin et le délai cumulé",
+   "Le nombre de routeurs traversés (sauts)",
+   "Le coût OSPF de chaque lien",
+   "La charge du processeur des routeurs"
+  ],
+  "e": "Formule par défaut : 256 × (10 000 000 / bande passante minimale en kbit/s + somme des délais en dizaines de µs).",
+  "x": [
+   "Compter les sauts, c'est RIP.",
+   "Le coût est propre à OSPF.",
+   "La charge (K2) n'est pas utilisée par défaut, et ce n'est pas celle du processeur."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Que signifie la ligne « D*EX 0.0.0.0/0 [170/…] via 10.1.1.2 » dans show ip route ?",
+  "o": [
+   "Une route par défaut apprise par EIGRP, venue de l'extérieur d'EIGRP (redistribuée)",
+   "Une route statique par défaut écrite sur ce routeur",
+   "Un réseau directement connecté",
+   "Une route par défaut apprise par OSPF"
+  ],
+  "e": "D = EIGRP, * = route par défaut (candidate), EX = externe : c'est typiquement une route statique par défaut redistribuée par un autre routeur (redistribute static).",
+  "x": [
+   "Une route statique par défaut locale s'affiche S*.",
+   "Un réseau connecté s'affiche C.",
+   "Une route par défaut OSPF s'affiche O*E2."
+  ],
+  "n": 3
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "À quoi sert la commande redistribute static dans router eigrp ?",
+  "o": [
+   "À faire annoncer par EIGRP les routes statiques du routeur, par exemple sa route par défaut",
+   "À supprimer toutes les routes statiques",
+   "À transformer les routes EIGRP en routes statiques",
+   "À désactiver EIGRP sur les interfaces statiques"
+  ],
+  "e": "Les autres routeurs reçoivent ces routes comme externes (D EX, ou D*EX pour la route par défaut), avec une distance de 170.",
+  "x": [
+   "Elle ne supprime rien : les routes statiques restent en place.",
+   "C'est l'inverse : les routes statiques deviennent annoncées par EIGRP.",
+   "Une interface n'est ni statique ni dynamique ; pour couper EIGRP sur une interface, on utilise passive-interface."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Sur un lien Ethernet, à quelle fréquence EIGRP envoie-t-il ses messages Hello, et au bout de combien de temps sans Hello le voisin est-il déclaré perdu ?",
+  "o": [
+   "Toutes les 5 secondes ; voisin perdu après 15 secondes",
+   "Toutes les 10 secondes ; perdu après 40 secondes",
+   "Toutes les 30 secondes ; perdu après 180 secondes",
+   "Toutes les 60 secondes ; perdu après 180 secondes"
+  ],
+  "e": "Sur les liens rapides, Hello = 5 s et temps de maintien (hold time) = 3 × Hello = 15 s.",
+  "x": [
+   "10 s / 40 s, ce sont les valeurs par défaut d'OSPF sur Ethernet.",
+   "30 s / 180 s, ce sont les mises à jour et le délai d'invalidation de RIP.",
+   "60 s / 180 s, ce sont les valeurs d'EIGRP sur les liens lents multipoints, pas sur Ethernet."
+  ],
+  "n": 3
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Que fait passive-interface g0/1 dans router eigrp ?",
+  "o": [
+   "EIGRP n'envoie plus de Hello sur G0/1 (pas de voisin possible), mais le réseau de G0/1 reste annoncé",
+   "Elle éteint l'interface G0/1",
+   "Elle retire le réseau de G0/1 des annonces",
+   "Elle chiffre les messages EIGRP sur G0/1"
+  ],
+  "e": "On l'utilise côté PC, où il n'y a aucun routeur voisin à trouver : moins de trafic et moins de risques. Jamais sur un lien vers un autre routeur.",
+  "x": [
+   "Éteindre une interface, c'est shutdown.",
+   "Le réseau reste annoncé ; pour le retirer, on enlève la ligne network.",
+   "EIGRP s'authentifie avec des clés (key chain), pas avec passive-interface."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Que signifie le message « %DUAL-5-NBRCHANGE: EIGRP-IPv4 10: Neighbor 10.1.1.2 (Serial0/0/0) is up: new adjacency » ?",
+  "o": [
+   "Un nouveau voisin EIGRP (10.1.1.2) a été trouvé sur Serial0/0/0, dans l'AS 10",
+   "L'interface Serial0/0/0 vient d'être allumée par no shutdown",
+   "Le routeur 10.1.1.2 vient de redémarrer",
+   "Une erreur de numéro d'AS a été détectée"
+  ],
+  "e": "DUAL est l'algorithme d'EIGRP ; NBRCHANGE signale un changement de voisin ; « is up: new adjacency » = relation de voisinage établie. « is down » signale la perte du voisin.",
+  "x": [
+   "L'allumage d'une interface donne %LINK-5-CHANGED et %LINEPROTO-5-UPDOWN.",
+   "Le message ne dit rien d'un redémarrage : il annonce une nouvelle relation de voisinage.",
+   "Avec des AS différents, aucun message n'apparaît : les routeurs ne deviennent tout simplement pas voisins."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Sur une liaison série en TP, de quel côté du câble règle-t-on clock rate ?",
+  "o": [
+   "Seulement du côté DCE (show controllers l'indique)",
+   "Seulement du côté DTE",
+   "Des deux côtés, avec la même valeur",
+   "Sur le switch qui relie les deux routeurs"
+  ],
+  "e": "Le bout DCE fournit l'horloge, le bout DTE la reçoit. Côté DTE, IOS répond « This command applies only to DCE interfaces ». Sans horloge, la ligne reste « up / down ».",
+  "x": [
+   "Le bout DTE reçoit l'horloge, il ne la donne pas.",
+   "Côté DTE, la commande est refusée.",
+   "Une liaison série relie directement deux routeurs ; il n'y a pas d'horloge sur un switch."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » et référence des commandes EIGRP (auto-summary) ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "q": "Sur un routeur Cisco récent (IOS 15), quel est le réglage par défaut du résumé automatique d'EIGRP, et pourquoi tape-t-on quand même no auto-summary en TP ?",
+  "o": [
+   "Il est désactivé par défaut depuis IOS 15.0(1)M ; on tape no auto-summary par habitude et pour les anciens IOS où il était activé",
+   "Il est activé et no auto-summary est obligatoire pour que les voisins se forment",
+   "Il n'existe pas sur EIGRP, seulement sur OSPF",
+   "no auto-summary efface toutes les routes EIGRP"
+  ],
+  "e": "Le résumé automatique regroupe les sous-réseaux par classe (10.1.1.0/30 → 10.0.0.0/8) et casse le routage quand un réseau est découpé en morceaux séparés.",
+  "x": [
+   "Le voisinage ne dépend pas du résumé automatique.",
+   "OSPF ne fait pas de résumé automatique par classe ; c'est une option de RIP et d'EIGRP.",
+   "Elle ne supprime aucune route : elle change seulement la façon de les annoncer."
+  ],
+  "n": 4
  }
 ]

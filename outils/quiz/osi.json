@@ -1,7 +1,7 @@
 [
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 12",
+  "s": "Cours Le modèle OSI, p. 12",
   "q": "En combien de couches est organisé le modèle OSI ?",
   "o": [
    "7",
@@ -19,7 +19,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 10",
+  "s": "Cours Le modèle OSI, p. 10",
   "q": "Que veut dire OSI ?",
   "o": [
    "Open Systems Interconnection",
@@ -37,7 +37,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 4",
+  "s": "Cours Le modèle OSI, p. 4",
   "q": "Qui a défini le bit comme unité élémentaire de l'information ?",
   "o": [
    "Claude Shannon",
@@ -55,7 +55,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 5",
+  "s": "Cours Le modèle OSI, p. 5",
   "q": "Dans le schéma de Shannon, quel est le rôle de l'émetteur ?",
   "o": [
    "Transformer le message en signal adapté au canal",
@@ -73,7 +73,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 7-10",
+  "s": "Cours Le modèle OSI, p. 7-10",
   "q": "Pourquoi l'ISO a-t-elle créé le modèle OSI ?",
   "o": [
    "Pour rendre compatibles des réseaux qui utilisaient chacun leurs protocoles privés",
@@ -91,7 +91,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 13",
+  "s": "Cours Le modèle OSI, p. 13",
   "q": "Quel est le rôle de la couche 1 (Physique) ?",
   "o": [
    "Transmettre les bits sur le support (cuivre, fibre, radio)",
@@ -109,7 +109,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 16",
+  "s": "Cours Le modèle OSI, p. 16",
   "q": "À quelle couche fonctionne un concentrateur (hub) ?",
   "o": [
    "Couche 1",
@@ -127,7 +127,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 15",
+  "s": "Cours Le modèle OSI, p. 15",
   "q": "Qu'est-ce que le multiplexage ?",
   "o": [
    "Faire passer plusieurs informations sur un seul support",
@@ -145,7 +145,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 17",
+  "s": "Cours Le modèle OSI, p. 17",
   "q": "Comment s'appellent les données à la couche 2 ?",
   "o": [
    "Des trames",
@@ -163,7 +163,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 18",
+  "s": "Cours Le modèle OSI, p. 18",
   "q": "En quelles sous-couches la couche 2 est-elle parfois découpée ?",
   "o": [
    "MAC (accès au support) et LLC (contrôle de la liaison)",
@@ -181,7 +181,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 20",
+  "s": "Cours Le modèle OSI, p. 20",
   "q": "Combien d'octets fait une adresse MAC ?",
   "o": [
    "6",
@@ -199,7 +199,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 20",
+  "s": "Cours Le modèle OSI, p. 20",
   "q": "Quel protocole gère l'accès au support sur un bus Ethernet partagé ?",
   "o": [
    "CSMA/CD",
@@ -217,7 +217,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 21",
+  "s": "Cours Le modèle OSI, p. 21",
   "q": "Lequel de ces protocoles est de couche 2 ?",
   "o": [
    "PPP",
@@ -235,7 +235,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 23",
+  "s": "Cours Le modèle OSI, p. 23",
   "q": "Quel équipement relie des segments et ressemble à un hub, mais est plus intelligent ?",
   "o": [
    "Le commutateur (switch)",
@@ -253,7 +253,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 24",
+  "s": "Cours Le modèle OSI, p. 24",
   "q": "À quoi sert ARP ?",
   "o": [
    "À trouver l'adresse MAC correspondant à une adresse IPv4",
@@ -271,7 +271,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 25",
+  "s": "Cours Le modèle OSI, p. 25",
   "q": "Quel est le rôle de la couche 3 (Réseau) ?",
   "o": [
    "Le routage des paquets de la source à la destination",
@@ -289,7 +289,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 26",
+  "s": "Cours Le modèle OSI, p. 26",
   "q": "Quels protocoles le cours cite-t-il à la couche 3 ?",
   "o": [
    "IP et ICMP",
@@ -307,7 +307,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 28",
+  "s": "Cours Le modèle OSI, p. 28",
   "q": "Pourquoi dit-on que la couche Transport est « de bout en bout » ?",
   "o": [
    "Elle communique directement avec la couche Transport de la machine de destination",
@@ -325,7 +325,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 29-30",
+  "s": "Cours Le modèle OSI, p. 29-30",
   "q": "Quelle est la différence entre TCP et UDP ?",
   "o": [
    "TCP est orienté connexion avec accusé de réception ; UDP est sans connexion",
@@ -343,7 +343,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 32",
+  "s": "Cours Le modèle OSI, p. 32",
   "q": "Sur combien de bits est codé un numéro de port ?",
   "o": [
    "16, soit 65 536 ports",
@@ -361,7 +361,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 32",
+  "s": "Cours Le modèle OSI, p. 32",
   "q": "Quel port utilise le DNS ?",
   "o": [
    "53",
@@ -379,7 +379,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 33",
+  "s": "Cours Le modèle OSI, p. 33",
   "q": "Quelle couche gère la synchronisation et la reprise après une coupure ?",
   "o": [
    "La couche 5 (Session)",
@@ -397,7 +397,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 34",
+  "s": "Cours Le modèle OSI, p. 34",
   "q": "Que manipule la couche 6 (Présentation) ?",
   "o": [
    "La syntaxe et la représentation des données",
@@ -415,7 +415,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 36",
+  "s": "Cours Le modèle OSI, p. 36",
   "q": "À quelle couche se trouvent HTTP, SMTP, DNS et SSH ?",
   "o": [
    "Couche 7 (Application)",
@@ -433,7 +433,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 38-39",
+  "s": "Cours Le modèle OSI, p. 38-39",
   "q": "Qu'est-ce que l'encapsulation ?",
   "o": [
    "Chaque couche ajoute ses informations autour des données de la couche du dessus",
@@ -451,7 +451,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 40",
+  "s": "Cours Le modèle OSI, p. 40",
   "q": "D'où vient le modèle TCP/IP ?",
   "o": [
    "D'ARPANET, un projet militaire américain",
@@ -469,7 +469,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 44",
+  "s": "Cours Le modèle OSI, p. 44",
   "q": "Un masque est toujours…",
   "o": [
    "Une suite de 1, puis seulement des 0",
@@ -487,7 +487,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 46",
+  "s": "Cours Le modèle OSI, p. 46",
   "q": "Qu'apporte le CIDR (1993) ?",
   "o": [
    "Abandonner les classes au profit d'un masque déclaré, noté /n",
@@ -505,7 +505,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 47",
+  "s": "Cours Le modèle OSI, p. 47",
   "q": "Quel mode de livraison disparaît en IPv6 ?",
   "o": [
    "Le broadcast",
@@ -523,7 +523,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 49",
+  "s": "Cours Le modèle OSI, p. 49",
   "q": "Combien d'adresses utilisables dans un réseau avec 5 bits d'hôte ?",
   "o": [
    "30",
@@ -541,7 +541,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 50",
+  "s": "Cours Le modèle OSI, p. 50",
   "q": "IP 188.56.58.39, masque 255.255.248.0. Quelle est l'adresse du réseau ?",
   "o": [
    "188.56.56.0",
@@ -559,7 +559,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 50",
+  "s": "Cours Le modèle OSI, p. 50",
   "q": "Même exemple (188.56.58.39/21) : combien d'adresses utilisables ?",
   "o": [
    "2046",
@@ -577,7 +577,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 51",
+  "s": "Cours Le modèle OSI, p. 51",
   "q": "Quelle commande affiche la table de routage sous Windows ?",
   "o": [
    "route print",
@@ -595,7 +595,7 @@
  },
  {
   "t": "Modèle OSI",
-  "s": "Cours Le modèle OSI (David Rodriguez), p. 29-30",
+  "s": "Cours Le modèle OSI, p. 29-30",
   "q": "Le cours dit que TCP utilise un contrôle CRC et qu'UDP ne transmet pas d'informations sur l'émetteur. Qu'en est-il ?",
   "o": [
    "TCP et UDP utilisent une somme de contrôle (checksum), le CRC est surtout en couche 2 ; l'en-tête UDP contient le port source",

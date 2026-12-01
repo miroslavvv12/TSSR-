@@ -1,7 +1,7 @@
 [
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 7",
+  "s": "Cours Prise en main Windows 11, p. 7",
   "q": "Quel rôle le cours donne-t-il à Windows ?",
   "o": [
    "Un système d'exploitation, le « chef d'orchestre » de l'ordinateur",
@@ -19,7 +19,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 11",
+  "s": "Cours Prise en main Windows 11, p. 11",
   "q": "Qu'est-ce qu'un fichier ?",
   "o": [
    "Un ensemble de données numériques réunies sous un même nom",
@@ -37,7 +37,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 11",
+  "s": "Cours Prise en main Windows 11, p. 11",
   "q": "Quelle est l'extension d'un fichier Excel ?",
   "o": [
    ".xlsx",
@@ -55,7 +55,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 13",
+  "s": "Cours Prise en main Windows 11, p. 13",
   "q": "Comment s'appelle le point d'entrée de l'arborescence des fichiers ?",
   "o": [
    "La racine",
@@ -73,7 +73,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 15",
+  "s": "Cours Prise en main Windows 11, p. 15",
   "q": "Quel raccourci verrouille le PC ?",
   "o": [
    "Touche Windows + L",
@@ -91,7 +91,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 15",
+  "s": "Cours Prise en main Windows 11, p. 15",
   "q": "Quel raccourci permet de basculer entre les applications ouvertes ?",
   "o": [
    "Alt + Tab",
@@ -109,7 +109,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 15",
+  "s": "Cours Prise en main Windows 11, p. 15",
   "q": "Quel raccourci ouvre le menu Lien rapide (clic droit sur Démarrer) ?",
   "o": [
    "Touche Windows + X",
@@ -127,7 +127,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 16",
+  "s": "Cours Prise en main Windows 11, p. 16",
   "q": "Selon le cours, de quoi dépend ce qu'un utilisateur peut faire ?",
   "o": [
    "Des droits qui lui sont attribués",
@@ -145,7 +145,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 18",
+  "s": "Cours Prise en main Windows 11, p. 18",
   "q": "Laquelle de ces bonnes pratiques n'est PAS dans le cours ?",
   "o": [
    "Désactiver les mises à jour pour gagner du temps",
@@ -163,7 +163,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 17",
+  "s": "Cours Prise en main Windows 11, p. 17",
   "q": "Comment une application utilise-t-elle le matériel ?",
   "o": [
    "Par les services du système d'exploitation",
@@ -181,7 +181,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 15",
+  "s": "Cours Prise en main Windows 11, p. 15",
   "q": "Tu veux mettre une fenêtre en plein écran au clavier. Que proposes-tu ?",
   "o": [
    "F11, ou touche Windows + flèche vers le haut",
@@ -199,7 +199,7 @@
  },
  {
   "t": "Prise en main Windows 11",
-  "s": "Cours Prise en main Windows 11 (David Rodriguez), p. 15",
+  "s": "Cours Prise en main Windows 11, p. 15",
   "q": "Un utilisateur a perdu toutes ses fenêtres en appuyant sur une combinaison et ne voit plus que le bureau. Que lui dis-tu de faire ?",
   "o": [
    "Appuyer de nouveau sur touche Windows + D, qui affiche puis masque le bureau",

@@ -828,5 +828,61 @@
     ]
    ]
   ]
+ },
+ {
+  "t": "Routage dynamique (EIGRP)",
+  "s": "Notion générale (pas dans les cours que j'ai pu lire) — vérifié : Cisco, « IP Configuration Guide – Configuring EIGRP » ; Cisco, technote 118974 « Troubleshoot EIGRP » ; Cisco Networking Academy, CCNA 3 (EIGRP)",
+  "n": 3,
+  "q": "Explique comment tu configures EIGRP sur un routeur, puis comment tu vérifies qu'il fonctionne.",
+  "r": "En configuration globale, je tape router eigrp suivi du numéro d'AS, le même sur tous les routeurs, sinon ils ne deviennent pas voisins. Pour chaque interface, je calcule l'adresse du réseau et le masque générique (255 moins chaque octet du masque, par exemple 0.0.0.3 pour un /30) et je tape network adresse masque-générique. J'ajoute no auto-summary pour garder les vrais masques, et passive-interface sur les interfaces côté PC. Pour vérifier : le message %DUAL-5-NBRCHANGE annonce chaque nouveau voisin ; show ip eigrp neighbors liste les voisins ; show ip route montre les réseaux appris avec la lettre D ; show ip protocols résume l'AS et les réseaux annoncés. Je termine par un ping de bout en bout et je sauvegarde avec copy run start.",
+  "p": [
+   [
+    "Le numéro d'AS identique sur tous les routeurs",
+    [
+     "router eigrp",
+     "numero d'as",
+     "systeme autonome",
+     "meme as"
+    ]
+   ],
+   [
+    "La commande network avec le masque générique",
+    [
+     "masque generique",
+     "wildcard",
+     "network"
+    ]
+   ],
+   [
+    "no auto-summary",
+    [
+     "auto-summary",
+     "resume automatique"
+    ]
+   ],
+   [
+    "Vérifier les voisins",
+    [
+     "show ip eigrp neighbors",
+     "voisins",
+     "nbrchange"
+    ]
+   ],
+   [
+    "Vérifier la table de routage (routes D)",
+    [
+     "show ip route",
+     "table de routage"
+    ]
+   ],
+   [
+    "Tester et sauvegarder",
+    [
+     "ping",
+     "copy run",
+     "sauvegard"
+    ]
+   ]
+  ]
  }
 ]

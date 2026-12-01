@@ -1,7 +1,7 @@
 [
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Pourquoi une adresse privée ne peut-elle pas servir à communiquer sur Internet ?",
 "o": [
 "Internet n'accepte de véhiculer que des adresses publiques",
@@ -19,7 +19,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Quel est le principal intérêt des adresses IP privées ?",
 "o": [
 "Disposer de beaucoup d'adresses pour ses réseaux privés et pallier le manque d'adresses publiques IPv4",
@@ -37,7 +37,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Où active-t-on le mécanisme de NAT ?",
 "o": [
 "Sur le routeur qui fait le lien entre le réseau privé et le réseau public",
@@ -55,7 +55,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Quel est le principe général de la NAT pour un PC qui sort sur Internet ?",
 "o": [
 "Remplacer l'adresse IP source privée du PC par l'adresse IP publique du routeur",
@@ -73,7 +73,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Que garde la box en mémoire quand elle traduit le paquet d'un PC ?",
 "o": [
 "L'association : adresse privée du PC, adresse publique du serveur, ports client-serveur",
@@ -91,7 +91,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Le serveur web répond au PC. Vers quelle adresse de destination envoie-t-il sa réponse ?",
 "o": [
 "L'adresse IP publique de la box",
@@ -109,7 +109,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Avec une seule adresse IP publique, combien de machines peuvent communiquer en même temps sur Internet ?",
 "o": [
 "Plusieurs machines d'adresses privées",
@@ -127,7 +127,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Que veut dire NAT ?",
 "o": [
 "Network Address Translation",
@@ -145,7 +145,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Quels sont les 3 types de translation cités dans le cours ?",
 "o": [
 "n privées → 1 publique, n privées → m publiques, 1 privée → 1 publique",
@@ -163,7 +163,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Dans le cours, au départ, que contient la table de translation dynamique ?",
 "o": [
 "Rien : elle est vide au départ",
@@ -181,7 +181,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Une réponse arrive depuis Internet. Que fait le routeur NAT dynamique ?",
 "o": [
 "Il cherche dans sa table la source interne correspondante et remplace la destination par cette adresse interne",
@@ -199,7 +199,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Exemple Cisco : le PC 10.1.1.1 envoie un paquet. Que fait le routeur NAT ?",
 "o": [
 "Il prend une adresse libre dans sa liste d'adresses globales (200.1.1.1), l'inscrit dans sa table et traduit la source",
@@ -217,7 +217,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Dans la table NAT Cisco, que désigne « Inside Local » ?",
 "o": [
 "L'adresse privée du poste à l'intérieur (ex. 10.1.1.1)",
@@ -235,7 +235,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Deux connexions ne diffèrent que par l'adresse interne : il y a collision. Quelles solutions donne le cours ?",
 "o": [
 "Utiliser un pool d'adresses publiques, ou changer le port source externe (PAT)",
@@ -253,7 +253,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Que veut dire PAT ?",
 "o": [
 "Port Address Translation",
@@ -271,7 +271,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Le NAT dynamique permet-il d'établir des connexions entrantes depuis Internet ?",
 "o": [
 "Non, et c'est une bonne protection par défaut",
@@ -289,7 +289,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Une personne héberge son serveur web (TCP 80) chez elle, derrière sa box. Que configure-t-elle sur la box ?",
 "o": [
 "Une redirection du port 80 vers le serveur (PAT)",
@@ -307,7 +307,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Comment le client sur Internet trouve-t-il l'adresse publique de la box qui héberge le serveur web ?",
 "o": [
 "Par la résolution DNS du nom du site",
@@ -325,7 +325,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Avec la redirection de port, quelle adresse source a la réponse du serveur web quand elle arrive chez le client ?",
 "o": [
 "L'adresse publique de la box",
@@ -343,7 +343,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Dans ce cours, la translation « DNAT » est présentée comme :",
 "o": [
 "La translation dynamique",
@@ -415,7 +415,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Selon le cours, où peut se trouver le NAT ?",
 "o": [
 "Sur le routeur, le pare-feu ou le proxy",
@@ -433,7 +433,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Quel type de translation utilise un pool de plusieurs adresses publiques pour de nombreux postes ?",
 "o": [
 "n adresses privées vers m adresses publiques",
@@ -451,7 +451,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Quel type de NAT la box d'un particulier active-t-elle par défaut ?",
 "o": [
 "La NAT dynamique",
@@ -469,7 +469,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "En plus d'économiser les adresses, qu'apporte la NAT d'après le cours ?",
 "o": [
 "Elle isole le trafic local du trafic public d'Internet",
@@ -487,7 +487,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Dans la table NAT Cisco, que désigne « Inside Global » ?",
 "o": [
 "L'adresse publique qui représente le poste sur Internet (ex. 200.1.1.1)",

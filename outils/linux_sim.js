@@ -1,7 +1,7 @@
 /* =====================================================================
    Terminal Linux simulé (bash) : système de fichiers, droits UGO, utilisateurs
    et groupes, liens physiques et symboliques, processus.
-   Notions tirées du cours « Initiation à Linux » (David Rodriguez) ; les
+   Notions tirées du cours « Initiation à Linux » ; les
    commandes elles-mêmes sont des notions générales (hors cours).
    ===================================================================== */
 const LinuxSim = (() => {

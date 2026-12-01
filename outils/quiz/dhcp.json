@@ -1,7 +1,7 @@
 [
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Que signifie DHCP ?",
 "o": [
 "Dynamic Host Configuration Protocol",
@@ -19,7 +19,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Quel est le but principal du DHCP ?",
 "o": [
 "Simplifier l'administration du réseau",
@@ -37,7 +37,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "De quoi un hôte a-t-il besoin au minimum pour communiquer sur son propre réseau ?",
 "o": [
 "Une adresse IP et un masque",
@@ -55,7 +55,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Pourquoi dit-on que les adresses distribuées par DHCP sont « dynamiques » ?",
 "o": [
 "Elles peuvent changer d'une fois à l'autre",
@@ -73,7 +73,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Le serveur DHCP donne-t-il une adresse à tous les ordinateurs qui se branchent sur le réseau ?",
 "o": [
 "Non, uniquement à ceux qui en font la demande",
@@ -91,7 +91,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Pourquoi le serveur DHCP doit-il avoir une adresse IP fixe ?",
 "o": [
 "Il reçoit toutes les requêtes DHCP et y répond : il sert de base au service",
@@ -109,7 +109,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Qu'est-ce qu'un bail DHCP ?",
 "o": [
 "Une configuration IP donnée avec une date de début et une date de fin de validité",
@@ -127,7 +127,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Quel est l'intérêt de limiter les baux dans le temps ?",
 "o": [
 "Une adresse non utilisée redevient disponible pour un autre ordinateur",
@@ -145,7 +145,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Sans configuration IP, comment un hôte peut-il contacter le serveur DHCP ?",
 "o": [
 "Il envoie un DHCPDISCOVER en broadcast, à l'adresse MAC ff:ff:ff:ff:ff:ff",
@@ -163,7 +163,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Quel message le serveur renvoie-t-il après avoir reçu un DHCPDISCOVER ?",
 "o": [
 "DHCPOFFER",
@@ -181,7 +181,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Plusieurs serveurs DHCP ont fait une offre. Laquelle le client retient-il ?",
 "o": [
 "La première qui lui parvient",
@@ -199,7 +199,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Comment le DHCPREQUEST est-il envoyé ?",
 "o": [
 "En broadcast",
@@ -217,7 +217,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Quel message valide l'attribution du bail ?",
 "o": [
 "DHCPACK",
@@ -235,7 +235,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Dans quel ordre se déroule l'échange DHCP ?",
 "o": [
 "Discover, Offer, Request, Ack",
@@ -253,7 +253,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Dans quel protocole de transport le DHCP est-il encapsulé ?",
 "o": [
 "UDP",
@@ -271,7 +271,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Sur quel port écoute le client DHCP ?",
 "o": [
 "68",
@@ -289,7 +289,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Le serveur DHCP n'est pas sur le même réseau que les clients. Pourquoi les Discover ne lui arrivent-ils pas ?",
 "o": [
 "Les routeurs ne transmettent pas les broadcasts",
@@ -307,7 +307,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Que fait un agent de relais DHCP ?",
 "o": [
 "Il transmet les Discover reçus sur le port 67 à un serveur DHCP dont on lui a donné l'adresse, puis diffuse les réponses",
@@ -325,7 +325,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Sous Windows Server, comment met-on en place le service DHCP ?",
 "o": [
 "En donnant le rôle DHCP au serveur",
@@ -343,7 +343,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Qu'est-ce qu'une étendue DHCP ?",
 "o": [
 "Une plage d'adresses IP que le serveur peut distribuer (pool d'adresses)",
@@ -361,7 +361,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Qu'est-ce qu'une réservation DHCP ?",
 "o": [
 "L'association d'une adresse MAC à une adresse IP",
@@ -379,7 +379,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Le serveur DHCP peut-il envoyer autre chose que l'adresse IP et le masque ?",
 "o": [
 "Oui, d'autres informations sur le réseau (passerelle, DNS…)",
@@ -397,7 +397,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Un ordinateur est toujours connecté quand son bail arrive à expiration. Que se passe-t-il ?",
 "o": [
 "Il reçoit un nouveau bail, de façon transparente (le renouvellement est fait avant l'expiration)",
@@ -415,7 +415,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Que contient l'offre DHCP (DHCPOFFER) ?",
 "o": [
 "L'adresse IP du serveur, l'adresse IP et le masque proposés au client",
@@ -433,7 +433,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Pourquoi l'hôte envoie-t-il son Discover en broadcast ?",
 "o": [
 "Il ne connaît pas l'adresse MAC du serveur DHCP",
@@ -451,7 +451,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "À quoi sert le DHCPREQUEST pour les autres serveurs qui ont fait une offre ?",
 "o": [
 "Il les informe que leur offre n'est pas retenue",
@@ -469,7 +469,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "De la durée du bail, quelles valeurs découlent pour le comportement du client en fin de bail ?",
 "o": [
 "T1 et T2",
@@ -487,7 +487,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Quel exemple de réseau en adressage dynamique le cours cite-t-il ?",
 "o": [
 "La box des particuliers",
@@ -505,7 +505,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Deux serveurs DHCP sur le même réseau distribuent des plages qui se chevauchent. Quel risque ?",
 "o": [
 "Ils peuvent donner la même adresse à deux postes : conflit d'adresses",
@@ -523,7 +523,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Un poste reçoit une adresse en 169.254.x.x. Que peux-tu en conclure ?",
 "o": [
 "Aucun serveur DHCP ne lui a répondu (adresse APIPA)",

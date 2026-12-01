@@ -1,7 +1,7 @@
 [
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 3",
+  "s": "Cours Hardware, p. 3",
   "q": "Que désigne le hardware ?",
   "o": [
    "Le matériel informatique : les pièces physiques d'un appareil",
@@ -19,7 +19,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 2",
+  "s": "Cours Hardware, p. 2",
   "q": "Sur quelle logique reposent toutes les opérations d'un ordinateur ?",
   "o": [
    "La logique binaire (0 et 1)",
@@ -37,7 +37,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 5",
+  "s": "Cours Hardware, p. 5",
   "q": "Quel composant joue le rôle d'« interrupteur » ouvert ou fermé (0 ou 1) ?",
   "o": [
    "Le transistor",
@@ -55,7 +55,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 6",
+  "s": "Cours Hardware, p. 6",
   "q": "Quelles sont les trois portes logiques de base ?",
   "o": [
    "OU, ET, NON",
@@ -73,7 +73,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 8",
+  "s": "Cours Hardware, p. 8",
   "q": "Selon le cours, que se passe-t-il quand un transistor est plus petit ?",
   "o": [
    "Il est plus rapide et consomme moins d'énergie",
@@ -91,7 +91,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 9",
+  "s": "Cours Hardware, p. 9",
   "q": "Que prévoit la loi de Moore, telle que présentée dans le cours ?",
   "o": [
    "Le nombre de transistors par puce double à prix constant tous les 18 mois",
@@ -109,7 +109,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 9 et 15",
+  "s": "Cours Hardware, p. 9 et 15",
   "q": "Pourquoi la miniaturisation des transistors finit-elle par buter ?",
   "o": [
    "On atteint la taille des atomes et les effets de la physique quantique",
@@ -127,7 +127,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 12",
+  "s": "Cours Hardware, p. 12",
   "q": "Qu'est-ce qu'un circuit intégré ?",
   "o": [
    "Une puce qui reproduit une ou plusieurs fonctions électroniques dans un petit volume",
@@ -145,7 +145,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 13",
+  "s": "Cours Hardware, p. 13",
   "q": "Qu'est-ce que le « die » ?",
   "o": [
    "Le circuit gravé sur la tranche de silicium, avant d'être découpé et encapsulé en puce",
@@ -163,7 +163,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 15",
+  "s": "Cours Hardware, p. 15",
   "q": "À quoi le cours compare-t-il la lithographie ?",
   "o": [
    "À la photographie, à l'échelle nanométrique",
@@ -181,7 +181,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 16",
+  "s": "Cours Hardware, p. 16",
   "q": "Quelle tendance actuelle le cours décrit-il ?",
   "o": [
    "Des accélérateurs dédiés (GPU, TPU pour l'IA…) en plus du processeur",
@@ -199,7 +199,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 17-18",
+  "s": "Cours Hardware, p. 17-18",
   "q": "Pourquoi augmente-t-on le nombre de cœurs plutôt que la fréquence ?",
   "o": [
    "La chaleur produite (effet Joule) augmente avec la fréquence et limite sa hausse",
@@ -217,7 +217,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Hardware (David Rodriguez), p. 18",
+  "s": "Cours Hardware, p. 18",
   "q": "Combien d'opérations par seconde fait un processeur à 3 GHz selon le cours ?",
   "o": [
    "3 milliards",
@@ -235,7 +235,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 2",
+  "s": "Cours Poste de travail Hardware, p. 2",
   "q": "Qu'est-ce qu'un bus informatique ?",
   "o": [
    "Un système de communication partagé entre plusieurs composants",
@@ -253,7 +253,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 3",
+  "s": "Cours Poste de travail Hardware, p. 3",
   "q": "Que permet le DMA (Direct Memory Access) ?",
   "o": [
    "D'accéder à la mémoire vive sans passer par le processeur",
@@ -271,7 +271,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 3",
+  "s": "Cours Poste de travail Hardware, p. 3",
   "q": "Quel bus relie le processeur à la mémoire vive ?",
   "o": [
    "Le bus mémoire (FSB, front-side bus)",
@@ -289,7 +289,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 4",
+  "s": "Cours Poste de travail Hardware, p. 4",
   "q": "De quoi dépend la vitesse d'un bus ?",
   "o": [
    "De sa largeur (bits transmis en même temps) et de sa fréquence",
@@ -307,7 +307,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 5",
+  "s": "Cours Poste de travail Hardware, p. 5",
   "q": "USB et SATA sont des bus…",
   "o": [
    "série",
@@ -325,7 +325,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 6",
+  "s": "Cours Poste de travail Hardware, p. 6",
   "q": "Que veut dire BIOS ?",
   "o": [
    "Basic Input Output System",
@@ -343,7 +343,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 7",
+  "s": "Cours Poste de travail Hardware, p. 7",
   "q": "Lequel de ces rôles n'est PAS celui du BIOS ?",
   "o": [
    "Gérer les comptes utilisateurs",
@@ -361,7 +361,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 8-9",
+  "s": "Cours Poste de travail Hardware, p. 8-9",
   "q": "Quel avantage de l'UEFI sur le BIOS cite le cours ?",
   "o": [
    "Il dépasse la limite des disques de 2,2 To",
@@ -379,7 +379,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 11",
+  "s": "Cours Poste de travail Hardware, p. 11",
   "q": "Qu'est-ce que le signal « Power Good » ?",
   "o": [
    "Le signal de l'alimentation qui indique que les tensions sont correctes et lance le processeur",
@@ -397,7 +397,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 12",
+  "s": "Cours Poste de travail Hardware, p. 12",
   "q": "Que veut dire POST ?",
   "o": [
    "Power On Self Test",
@@ -415,7 +415,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 13",
+  "s": "Cours Poste de travail Hardware, p. 13",
   "q": "Pendant le POST, comment le BIOS teste-t-il la RAM ?",
   "o": [
    "Il écrit dans chaque zone puis relit pour comparer",
@@ -433,7 +433,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 14",
+  "s": "Cours Poste de travail Hardware, p. 14",
   "q": "Le PC émet des bips au démarrage. Qu'en dit le cours ?",
   "o": [
    "Leur signification dépend entièrement du BIOS",
@@ -451,7 +451,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 15",
+  "s": "Cours Poste de travail Hardware, p. 15",
   "q": "Dans l'ordre, que se passe-t-il après le POST ?",
   "o": [
    "Le BIOS lance le MBR ou la GPT, qui lance le chargeur d'amorçage, qui lance le système",
@@ -469,7 +469,7 @@
  },
  {
   "t": "Hardware",
-  "s": "Cours Poste de travail Hardware (David Rodriguez), p. 16",
+  "s": "Cours Poste de travail Hardware, p. 16",
   "q": "Le cours présente NTLDR et Boot.ini comme chargeur de Windows. Qu'en est-il sur Windows 10 et 11 ?",
   "o": [
    "Ils ont été remplacés par le Boot Manager (bootmgr) et la BCD, comme le dit le cours avancé Windows",
