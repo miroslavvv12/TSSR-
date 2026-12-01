@@ -403,6 +403,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @keyframes bud-hop{0%{transform:translateY(0)}40%{transform:translateY(-6px) rotate(-4deg)}70%{transform:translateY(0) rotate(3deg)}100%{transform:none}}
 @keyframes bud-q{0%,100%{opacity:1}50%{opacity:.3}}
 @media (max-width:420px){.bud-face{width:52px;height:52px}}
+.buddy.mini{margin-top:4px}.buddy.mini .bud-face{width:48px;height:48px}.buddy.mini .bud-bubble{font-size:14px;padding:7px 10px}
+.bud-card{padding:12px 14px}.bud-card .buddy{margin-top:0}
 .ci-recap{gap:6px}.ci-recap ul{margin:0;padding-left:20px;font-size:15px;line-height:1.5}
 .rc-tab{display:flex;flex-direction:column;gap:8px}
 .rc{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;border-left:3px solid var(--fg);padding:2px 0 2px 10px;font-size:14.5px;line-height:1.45}
@@ -593,6 +595,14 @@ details summary{cursor:pointer;font-weight:500}
 
 <section id="home" hidden>
   <div class="hello2"><h2 class="hi" id="homeHi">Bonjour</h2><span class="sub">Voici ce que je te propose aujourd'hui.</span></div>
+  <div class="card bud-card"><div class="buddy" id="hoBuddy" data-mood="neutral">
+        <button class="bud-face" id="hoBudFace" aria-label="Parler à Bip, ton coach" aria-expanded="false" aria-controls="hoBudActs"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="bud-ant"><path d="M22 15 L17 5 M42 15 L47 5"/><circle cx="17" cy="5" r="3"/><circle cx="47" cy="5" r="3"/></g><rect class="bud-body" x="7" y="14" width="50" height="38" rx="11"/><g class="bud-led"><circle cx="20" cy="46" r="1.8"/><circle cx="26" cy="46" r="1.8"/><circle cx="32" cy="46" r="1.8"/></g><g class="m m-neutral"><g class="eyes"><circle cx="24" cy="29" r="3.6"/><circle cx="40" cy="29" r="3.6"/></g><path class="ln" d="M25 37 Q32 42 39 37"/></g><g class="m m-happy"><path class="ln" d="M19.5 30 Q24 24 28.5 30 M35.5 30 Q40 24 44.5 30"/><path class="fl" d="M23 36 Q32 46 41 36 Z"/></g><g class="m m-oops"><circle cx="24" cy="30" r="3"/><circle cx="40" cy="30" r="3"/><path class="ln" d="M19 25 L28 22 M45 25 L36 22 M26 40 Q32 36 38 40"/><path class="drop" d="M52 18 Q55 23 52 25 Q49 23 52 18 Z"/></g><g class="m m-think"><circle cx="27" cy="26" r="3.4"/><circle cx="43" cy="26" r="3.4"/><path class="ln" d="M27 39 L38 37"/><text x="50" y="13" class="q">?</text></g></svg></button>
+        <div class="bud-say">
+          <div class="bud-name">Bip <small>· ton coach (touche-moi)</small></div>
+          <div class="bud-bubble" id="hoCoach" role="status" aria-live="polite"></div>
+          <div class="bud-acts" id="hoBudActs" hidden><button class="chip" data-b="seance">▶️ Que faire maintenant ?</button><button class="chip" data-b="objectif">🎯 Mon objectif</button><button class="chip" data-b="astuce">✨ Une astuce de révision</button><button class="chip" data-b="qui">👋 Qui es-tu ?</button></div>
+        </div>
+      </div></div>
   <div class="hgrid" id="homeCards"></div>
   <p class="foot" id="homeTip">Toutes les rubriques sont dans le menu <b>☰</b> en haut à gauche.</p>
 </section>
@@ -661,6 +671,14 @@ details summary{cursor:pointer;font-weight:500}
     <div class="hint-box" id="qHintBox" hidden></div>
     <div class="opts" id="qOpts"></div>
     <div class="fb" id="qFb" hidden></div>
+    <div class="buddy mini" id="qBuddy" data-mood="neutral">
+        <button class="bud-face" id="qBudFace" aria-label="Parler à Bip, ton coach" aria-expanded="false" aria-controls="qBudActs"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="bud-ant"><path d="M22 15 L17 5 M42 15 L47 5"/><circle cx="17" cy="5" r="3"/><circle cx="47" cy="5" r="3"/></g><rect class="bud-body" x="7" y="14" width="50" height="38" rx="11"/><g class="bud-led"><circle cx="20" cy="46" r="1.8"/><circle cx="26" cy="46" r="1.8"/><circle cx="32" cy="46" r="1.8"/></g><g class="m m-neutral"><g class="eyes"><circle cx="24" cy="29" r="3.6"/><circle cx="40" cy="29" r="3.6"/></g><path class="ln" d="M25 37 Q32 42 39 37"/></g><g class="m m-happy"><path class="ln" d="M19.5 30 Q24 24 28.5 30 M35.5 30 Q40 24 44.5 30"/><path class="fl" d="M23 36 Q32 46 41 36 Z"/></g><g class="m m-oops"><circle cx="24" cy="30" r="3"/><circle cx="40" cy="30" r="3"/><path class="ln" d="M19 25 L28 22 M45 25 L36 22 M26 40 Q32 36 38 40"/><path class="drop" d="M52 18 Q55 23 52 25 Q49 23 52 18 Z"/></g><g class="m m-think"><circle cx="27" cy="26" r="3.4"/><circle cx="43" cy="26" r="3.4"/><path class="ln" d="M27 39 L38 37"/><text x="50" y="13" class="q">?</text></g></svg></button>
+        <div class="bud-say">
+          <div class="bud-name">Bip <small>· touche-moi</small></div>
+          <div class="bud-bubble" id="qCoach" role="status" aria-live="polite"></div>
+          <div class="bud-acts" id="qBudActs" hidden><button class="chip" data-b="indice">💡 Un indice</button><button class="chip" data-b="explique">📖 Explique-moi</button><button class="chip" data-b="ou">📍 Où j'en suis ?</button><button class="chip" data-b="astuce">✨ Une astuce</button></div>
+        </div>
+      </div>
     <div class="actions"><button class="btn" id="qHint">Indice</button><button class="btn" id="qGive">Je ne sais pas</button><button class="btn next" id="qNext">Question suivante →</button></div>
   </div>
   <div class="card" id="oqCard" hidden>
@@ -847,6 +865,14 @@ details summary{cursor:pointer;font-weight:500}
       <div>
         <pre class="term" id="lxOut" role="log" aria-live="polite"></pre>
         <div class="term-in"><span class="ps" id="lxPs"></span><input type="text" id="lxIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Commande Linux"></div>
+      </div>
+      <div class="buddy" id="lxBuddy" data-mood="neutral">
+        <button class="bud-face" id="lxBudFace" aria-label="Parler à Bip, ton coach" aria-expanded="false" aria-controls="lxBudActs"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="bud-ant"><path d="M22 15 L17 5 M42 15 L47 5"/><circle cx="17" cy="5" r="3"/><circle cx="47" cy="5" r="3"/></g><rect class="bud-body" x="7" y="14" width="50" height="38" rx="11"/><g class="bud-led"><circle cx="20" cy="46" r="1.8"/><circle cx="26" cy="46" r="1.8"/><circle cx="32" cy="46" r="1.8"/></g><g class="m m-neutral"><g class="eyes"><circle cx="24" cy="29" r="3.6"/><circle cx="40" cy="29" r="3.6"/></g><path class="ln" d="M25 37 Q32 42 39 37"/></g><g class="m m-happy"><path class="ln" d="M19.5 30 Q24 24 28.5 30 M35.5 30 Q40 24 44.5 30"/><path class="fl" d="M23 36 Q32 46 41 36 Z"/></g><g class="m m-oops"><circle cx="24" cy="30" r="3"/><circle cx="40" cy="30" r="3"/><path class="ln" d="M19 25 L28 22 M45 25 L36 22 M26 40 Q32 36 38 40"/><path class="drop" d="M52 18 Q55 23 52 25 Q49 23 52 18 Z"/></g><g class="m m-think"><circle cx="27" cy="26" r="3.4"/><circle cx="43" cy="26" r="3.4"/><path class="ln" d="M27 39 L38 37"/><text x="50" y="13" class="q">?</text></g></svg></button>
+        <div class="bud-say">
+          <div class="bud-name">Bip <small>· ton coach (touche-moi)</small></div>
+          <div class="bud-bubble" id="lxCoach" role="status" aria-live="polite"></div>
+          <div class="bud-acts" id="lxBudActs" hidden><button class="chip" data-b="bloque">🆘 Je bloque</button><button class="chip" data-b="pourquoi">🤔 Pourquoi ça coince ?</button><button class="chip" data-b="notion">📘 La notion</button><button class="chip" data-b="ou">📍 Où j'en suis ?</button><button class="chip" data-b="astuce">✨ Une astuce</button></div>
+        </div>
       </div>
       <div class="term-keys"><button class="btn" id="lxTab">Tab</button><button class="btn" id="lxHelp">help</button><button class="btn" id="lxUp">↑</button><button class="btn" id="lxCtc">Ctrl+C</button><button class="btn" id="lxClr">Effacer l'écran</button></div>
     </div>
@@ -13348,6 +13374,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+// Phrases de Bip, le coach (déclarées tôt : les QCM se préparent dès l'ouverture)
+var BIP_REV=['Un peu chaque jour vaut mieux que beaucoup une fois par semaine : 15 minutes par jour, c\'est déjà très bien.','Quand tu te trompes, lis l\'explication de chaque réponse, même des mauvaises : c\'est là qu\'on apprend le plus.','Explique une notion à voix haute, comme à l\'oral de l\'examen : si tu bloques, c\'est le point à revoir.','« À revoir » te repose les questions juste avant que tu les oublies : passe par là en premier chaque jour.','Alterne théorie et pratique : un QCM sur un thème, puis le lab qui va avec.','Avant l\'examen, fais un examen blanc chronométré : ça entraîne à gérer le temps.','Une question ratée revient quelques questions plus tard : c\'est voulu, pour qu\'elle s\'installe.','Note dans ton dossier professionnel ce que tu fais en TP : le jury attend tes vraies réalisations.'];
+var BIP_QOK=['Bien joué !','Exact !','Bravo !','C\'est ça !','Parfait !','Tu maîtrises !'];
+var BIP_QIDLE=['Lis toutes les réponses avant de choisir. Touche-moi si tu veux un indice.','Prends ton temps : élimine d\'abord les réponses qui te paraissent fausses.','Pas sûr ? Un indice ne coûte rien : la question reviendra juste demain pour confirmer.','Cherche le mot important de la question : il oriente souvent vers la bonne réponse.'];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -15037,7 +15067,7 @@ function qNew(){
   const rev=qMode==='rev', all=rev?QUIZ.filter(isDue):QUIZ.filter(x=>tOk(x)&&nivOk(x)), pool=all.length>1?all.filter(x=>x!==qLast):all;
   if(!pool.length){$('#qHint').hidden=true;$('#qHintBox').hidden=true;$('#qQ').textContent=rev?'Rien à revoir aujourd\'hui. Reviens demain, ou continue en mode QCM pour voir de nouvelles questions.':'Aucune question pour ce cours à ce niveau.';$('#qEyebrow').textContent='';$('#qCount').textContent='';$('#qGive').hidden=true;$('#qFb').hidden=true;$('#qOpts').innerHTML='';$('#qLvlB').hidden=true;return}
   qCur=(qMode==='qcm'&&serPop('qcm',k=>QUIZ.find(y=>qKey(y)===k)))||qPick(pool);S.qn++;S.qlast[qKey(qCur)]=S.qn;save();qLast=qCur;qDone=false;$('#qFb').hidden=true;$('#qGive').hidden=false;
-  qHintLvl=0;$('#qHintBox').hidden=true;$('#qHint').hidden=false;$('#qHint').textContent='Indice';
+  qHintLvl=0;$('#qHintBox').hidden=true;$('#qHint').hidden=false;$('#qHint').textContent='Indice';qBipNew();
   $('#qEyebrow').textContent=qCur.t+(isHC(qCur)?' · hors cours':'')+((S.miss[qKey(qCur)]||0)>0?' · à retravailler':'');
   $('#qQ').textContent=qCur.q;$('#qLvlB').hidden=false;$('#qLvlB').innerHTML=lvlHTML(qCur.n);
   $('#qOpts').innerHTML=shuffle(qCur.o.map((o,i)=>[o,i])).map(([o,i],k)=>`<button class="opt" data-i="${i}"><kbd class="k">${k+1}</kbd>${esc(o)}</button>`).join('');
@@ -15057,6 +15087,7 @@ function qAnswer(btn){
     b.insertAdjacentHTML('beforeend',`<span class="ox">${i===0?'Bonne réponse.':esc((qCur.x||[])[i-1]||'')}</span>`)});
   const fb=$('#qFb');fb.className='fb '+(ok?'ok':btn?'ko':'');fb.hidden=false;
   fb.innerHTML=`<span class="verdict ${ok?'ok':btn?'ko':''}">${ok?(aid?'Correct, avec indice.':cheer(true)):btn?'Raté.':'Voici la réponse.'}</span>${!ok&&btn?`<div class="empty">${cheer(false)}</div>`:''}${ok&&aid?'<div class="empty">Trouvée avec un indice : elle reviendra demain dans « À revoir aujourd\'hui » pour confirmer.</div>':''}${ok?'':`<div>Bonne réponse : <strong>${esc(qCur.o[0])}</strong></div>`}<div>${esc(qCur.e)}</div><div class="empty">Source : ${esc(qCur.s)}</div>${repBtn(qCur)}`;
+  qBipAns(ok,!!btn,aid);
 }
 $('#qNext').onclick=qNew;
 
@@ -15532,6 +15563,33 @@ document.addEventListener('keydown',ev=>{
   }
 });
 
+/* ---------- Bip, le coach : accueil et QCM (les labs Cisco et Linux ont le leur, dans cisco_sim.js et linux_sim.js) ---------- */
+function bip(pre){const r=$('#'+pre+'Buddy');return{r,acts:$('#'+pre+'BudActs'),face:$('#'+pre+'BudFace'),
+  say(t,m){$('#'+pre+'Coach').textContent=t;r.dataset.mood=m||'neutral';r.classList.remove('hop');void r.offsetWidth;r.classList.add('hop')}}}
+function bipWire(pre,fn,hello){const b=bip(pre);b.face.onclick=()=>{b.acts.hidden=!b.acts.hidden;b.face.setAttribute('aria-expanded',String(!b.acts.hidden));if(!b.acts.hidden&&hello)b.say(hello,'happy')};$$('#'+pre+'BudActs .chip').forEach(c=>c.onclick=()=>fn(c.dataset.b,b));return b}
+var qBip;
+function qBipNew(){if(!qBip)qBip=bipWire('q',qBipAct,'Oui ? Je peux te donner un indice, t\'expliquer la réponse ou te dire où tu en es.');qBip.acts.hidden=true;qBip.face.setAttribute('aria-expanded','false');qBip.say(pick(BIP_QIDLE),'neutral')}
+function qBipAns(ok,answered,aid){if(!qBip)return;const n=S.streak||0;
+  if(ok)qBip.say(aid?'Bien, avec un petit coup de pouce. Elle reviendra demain pour vérifier que c\'est acquis.':pick(BIP_QOK)+(n>=3?` 🔥 ${n} bonnes réponses de suite !`:' Lis quand même l\'explication pour bien la retenir.'),'happy');
+  else if(answered)qBip.say('Pas grave ! Lis pourquoi chaque réponse est juste ou fausse, juste au-dessus : c\'est comme ça qu\'on retient. Cette question reviendra un peu plus tard.','oops');
+  else qBip.say('Bonne idée de regarder la réponse plutôt que de deviner au hasard. Elle reviendra bientôt pour que tu la retiennes.','think')}
+function qBipAct(a,b){
+  if(a==='indice'){if(qDone){b.say('La question est corrigée : regarde l\'explication au-dessus. Pour la suivante, touche « Question suivante ».','neutral');return}qHint();b.say(qHintLvl>=2?'J\'ai écarté deux mauvaises réponses : il en reste deux, à toi de choisir !':'Voici un rappel de cours, au-dessus des réponses. Touche encore « Un indice » et j\'écarte deux mauvaises réponses.','think');return}
+  if(a==='explique'){if(!qDone){b.say('Réponds d\'abord (ou touche « Je ne sais pas ») : ensuite je t\'explique. En attendant, tu veux un indice ?','think');return}b.say(`La bonne réponse : ${qCur.o[0]}.\n${qCur.e}`,'neutral');return}
+  if(a==='ou'){const d=dayN(),g=goal(),sr=S.ser&&S.ser.qcm,k=sr&&sr.i!=null?sr.i:null;b.say(`Aujourd'hui : ${d} réponse${d>1?'s':''} sur ton objectif de ${g}${d>=g?' : objectif atteint 🎯':''}.`+(qMode==='qcm'&&$('#qSer')&&!$('#qSer').hidden?` Série en cours : ${$('#qSer').textContent.replace(/\s+/g,' ').trim()}.`:''),d>=g?'happy':'neutral');return}
+  if(a==='astuce')b.say('Astuce : '+pick(BIP_REV),'happy')}
+var hoBip;
+function hoBipRender(){if(!hoBip)hoBip=bipWire('ho',hoBipAct,'Oui ? Qu\'est-ce que je peux faire pour toi ?');hoBip.acts.hidden=true;hoBip.face.setAttribute('aria-expanded','false');
+  const d=dayN(),g=goal(),st=dstreak(),P=plan();let t,m='neutral';
+  if(d>=g){t=`🎯 Objectif du jour atteint, bravo ! Tu peux continuer pour consolider, ou te reposer : tu l'as bien mérité.`;m='happy'}
+  else if(d===0)t=`Salut ! Je suis Bip. Ta séance du jour est prête, sur le thème « ${P.theme} ». Touche-moi si tu ne sais pas par quoi commencer.`;
+  else{t=`Encore ${g-d} réponse${g-d>1?'s':''} pour ton objectif du jour. ${g-d<=5?'Tu y es presque !':'Continue comme ça !'}`;m=g-d<=5?'happy':'neutral'}
+  if(st>=2)t+=` 🔥 ${st} jours d'affilée.`;hoBip.say(t,m)}
+function hoBipAct(a,b){
+  if(a==='seance'){b.say('C\'est parti ! J\'ouvre ta séance du jour : tout est préparé, étape par étape.','happy');setTimeout(()=>$('#sideNav button[data-tab="plan"]').click(),600);return}
+  if(a==='objectif'){const d=dayN(),g=goal(),st=dstreak();b.say(`Tu as donné ${d} réponse${d>1?'s':''} aujourd'hui, ton objectif est ${g}.`+(d>=g?' Objectif atteint 🎯':` Plus que ${g-d}.`)+(st?` Série : ${st} jour${st>1?'s':''} d'affilée 🔥.`:' Atteins ton objectif pour lancer une série de jours 🔥.')+' Tout compte : QCM, questions ouvertes, commandes, exercices.',d>=g?'happy':'neutral');return}
+  if(a==='astuce'){b.say('Astuce : '+pick(BIP_REV),'happy');return}
+  if(a==='qui')b.say('Je suis Bip, un petit routeur qui t\'accompagne dans tes révisions TSSR. Je suis là sur l\'accueil, dans les QCM et dans les labs Cisco et Linux : je t\'explique tes erreurs, je te donne des indices et je t\'encourage. Touche-moi quand tu veux !','happy')}
 function homeRender(){const n=revCount(),C=[],h=new Date().getHours();
   {const P=plan(),{L,n:k}=planCheck();C.push(['plan','Séance du jour',`<p>Thème : <strong>${esc(P.theme)}</strong></p><div class="serbar"><span>${k}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*k/L.length)}%"></i></span></div><p class="empty" style="margin:0">Révisions, fiche, QCM, question ouverte et pratique : tout est préparé.</p>`,k===L.length?'Voir ma séance':k?'Continuer ma séance':'Commencer ma séance'])}
   {const sc=S.score.quiz,used=(sc&&sc.n>=20)||(S.planLog||[]).length>=3;if(used&&(S.bkFile==null||today()-S.bkFile>=7))C.push(['bk','Sauvegarde de la semaine','<p>Mets ta progression à l\'abri dans un fichier : même si l\'appli est effacée, tu ne perds rien.</p>'+(S.bkFile!=null?`<p class="empty" style="margin:0">Dernier fichier : il y a ${today()-S.bkFile} jours.</p>`:''),'💾 Télécharger ma sauvegarde'])}
@@ -15558,6 +15616,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours();
   $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${k==='plan'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
+  hoBipRender();
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
     if(k==='plan')return $('#sideNav button[data-tab="plan"]').click();
     if(k==='bk'){bkFile().then(homeRender);return}
@@ -16023,7 +16082,7 @@ function complete(st, line) {
   let pre = c[0]; for (const x of c) while (!x.startsWith(pre)) pre = pre.slice(0, -1); return before + base + pre;
 }
 function node(st, path, as = 'root') { const save = st.user, sc = st.cwd; st.user = as; const r = walk(st, path, false); st.user = save; st.cwd = sc; return r.ino != null ? st.fs[r.ino] : null; }
-return { newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP };
+return { newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP, cur: st => cur(st) };
 })();
 if (typeof module !== 'undefined') module.exports = LinuxSim;
 
@@ -16105,16 +16164,49 @@ const LABS = [
 { id: 'libre', n: 7, niv: 0, titre: 'Bac à sable', src: '',
   intro: "Aucune consigne : entraîne-toi librement. Tape help pour la liste des commandes.", setup: st => st, tasks: [] },
 ];
-return { LABS };
+
+/* ---------- Coach Linux : explique en français pourquoi une commande échoue, et comment corriger ---------- */
+const WIN = { dir: 'ls', cls: 'clear', type: 'cat', copy: 'cp', move: 'mv', del: 'rm', erase: 'rm', md: 'mkdir', rd: 'rmdir', ren: 'mv', ipconfig: 'ip a', tracert: 'traceroute', findstr: 'grep', tasklist: 'ps', taskkill: 'kill', where: 'which', net: 'id / groups' };
+function coach(st, b, raw, out) {
+  const c = raw.trim(), o = String(out || ''), w = c.split(/\s+/), c0 = (w[0] === 'sudo' ? w[1] : w[0]) || '', T = [];
+  if (!c || b.pend) { if (b.pend && /Échec de l'authentification/.test(o)) T.push("Mot de passe incorrect. Dans ce simulateur : dimitri = tssr, alice = alice. Rien ne s'affiche pendant qu'on tape un mot de passe : c'est normal sous Linux, tape-le quand même puis Entrée."); return T.join('\n\n'); }
+  const who = L.cur(st).n;
+  if (/commande introuvable/.test(o)) { const lw = c0.toLowerCase();
+    T.push(WIN[lw] ? `« ${c0} » est une commande Windows. Sous Linux, on utilise : ${WIN[lw]}.` : L.HELP[lw] && lw !== c0 ? `Linux fait la différence entre majuscules et minuscules : tape ${lw}, tout en minuscules.` : `« ${c0} » n'existe pas (faute de frappe ?). Tape help pour la liste des commandes, ou le début du nom puis Tab pour le compléter.`); }
+  if (/Aucun fichier ou dossier de ce type/.test(o)) T.push(c0 === 'mkdir' && !/-p/.test(c) ? "Le dossier parent n'existe pas encore. mkdir -p crée tout le chemin d'un coup (ex. mkdir -p ~/tssr/cours)." : `Ce chemin n'existe pas. Vérifie : où tu es (pwd), ce qu'il y a ici (ls), l'orthographe (Tab complète les noms). Un chemin absolu commence par / (depuis la racine) ; un chemin relatif part du dossier où tu es ; ~ = ton dossier personnel (/home/${who === 'root' ? 'dimitri' : who}).`);
+  if (/Permission non accordée/.test(o)) {
+    if (/^\.\//.test(c0) || /^\//.test(c0) && !/^(cat|ls)/.test(c0)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier (ou un nombre, ex. chmod 755 : 7 = rwx pour le propriétaire).");
+    else if (/^(useradd|userdel|usermod|groupadd|groupdel)$/.test(c0)) T.push(`Créer ou modifier des comptes est réservé à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
+    else T.push(`Tu es connecté en tant que ${who} (whoami) et tes droits ne suffisent pas. Regarde les droits avec ls -l : ils se lisent en 3 groupes rwx (propriétaire, groupe, autres) ; r = lire, w = écrire, x = exécuter (ou entrer dans un dossier). Si c'est ton fichier : chmod ; si c'est un fichier du système : sudo devant la commande.`); }
+  if (/n'est pas dans le fichier sudoers/.test(o)) T.push(`${who} n'a pas le droit d'utiliser sudo : seuls les membres du groupe sudo l'ont (dimitri en fait partie). Reviens en dimitri avec exit.`);
+  if (/Opération non permise/.test(o)) T.push(c0 === 'kill' ? "Ce processus appartient à un autre utilisateur (souvent root) : on ne peut arrêter que ses propres processus. ps -ef montre le propriétaire (colonne UID)." : "Cette opération est réservée à root ou au propriétaire du fichier. Essaie avec sudo devant.");
+  if (/N'est pas un dossier/.test(o)) T.push("C'est un fichier, pas un dossier : on ne peut pas y entrer avec cd. Pour lire un fichier : cat ; pour voir les dossiers : ls -l (les dossiers commencent par d).");
+  if (/: est un dossier/.test(o)) T.push(c0 === 'rm' ? "rm seul ne supprime que des fichiers. Pour un dossier et tout son contenu : rm -r dossier (attention, sans corbeille). Pour un dossier vide : rmdir." : "C'est un dossier, pas un fichier : pour voir son contenu, ls ; cat ne lit que des fichiers.");
+  if (/Le dossier n'est pas vide/.test(o)) T.push("rmdir ne supprime que les dossiers vides. Vide-le d'abord, ou supprime-le avec tout son contenu : rm -r dossier.");
+  if (/Le fichier existe/.test(o)) T.push("Ce nom est déjà pris dans ce dossier. Choisis un autre nom, ou supprime d'abord l'ancien (rm).");
+  if (/opérande (de fichier cible )?manquant|Utilisation :|usage:/.test(o)) T.push(`Il manque quelque chose après ${c0} : en général le nom du fichier, du dossier ou de l'utilisateur. Exemples : mkdir dossier ; cp source destination ; chmod 755 fichier. help rappelle à quoi sert chaque commande.`);
+  if (/mode incorrect/.test(o)) T.push("Le mode de chmod s'écrit en chiffres (3 chiffres : propriétaire, groupe, autres ; r = 4, w = 2, x = 1 ; ex. 754 = rwx r-x r--) ou en lettres (u, g, o, a + ou - r, w, x ; ex. chmod g+w fichier).");
+  if (/(utilisateur|groupe) incorrect|n'existe pas|utilisateur inexistant/.test(o)) T.push("Ce compte ou ce groupe n'existe pas : vérifie l'orthographe. La liste des utilisateurs est dans /etc/passwd, celle des groupes dans /etc/group (cat ou grep). On les crée avec sudo useradd -m nom / sudo groupadd nom.");
+  if (/existe déjà/.test(o)) T.push("Il existe déjà : pas besoin de le recréer. Passe à l'étape suivante (vérifie avec id nom ou grep nom /etc/group).");
+  if (/erreur de syntaxe près du symbole/.test(o)) T.push("Il manque quelque chose autour de > , >> ou | : après > il faut un nom de fichier (echo texte > fichier.txt), et de chaque côté de | une commande (ls | grep txt).");
+  if (/les liens physiques ne sont pas permis pour les dossiers/.test(o)) T.push("Un lien physique ne peut pas viser un dossier. Pour un dossier, fais un lien symbolique : ln -s cible nom_du_lien.");
+  if (/la cible .* n'est pas un dossier/.test(o)) T.push("Avec plusieurs fichiers à copier ou déplacer, la destination (le dernier mot) doit être un dossier existant.");
+  return [...new Set(T)].join('\n\n');
+}
+// Indices : 1) la méthode (ce que font les commandes, sans les écrire) ; 2) la solution + le rôle de chaque commande
+function cmdsIn(sol) { const out = []; for (const line of String(sol).split('\n')) { const m = /^\s*(?:\(?ou\s+)?(?:sudo\s+)?([a-z][\w-]*)/.exec(line.replace(/^.*?:\s+(?=[a-z])/, '')); if (m && L.HELP[m[1]] && !out.includes(m[1])) out.push(m[1]); } return out; }
+const rappel = t => { const C = cmdsIn(t[1]); return 'Méthode (sans la réponse) :\n' + (C.length ? C.map((c, i) => `${i + 1}) une commande qui ${L.HELP[c].replace(/\s*\(.*?\)/g, '')}`).join('\n') : 'relis la consigne : de quel fichier ou dossier parle-t-on ?') + (/sudo/.test(t[1]) ? '\nAttention : il faut les droits root (l\'administrateur).' : '') + '\nAstuce : help liste les commandes, Tab complète les noms.'; };
+const solExplain = t => t[1] + (cmdsIn(t[1]).length ? '\n\nCe que fait chaque commande :\n' + cmdsIn(t[1]).map(c => `• ${c} : ${L.HELP[c]}`).join('\n') : '') + (/sudo/.test(t[1]) ? '\n• sudo : exécute la commande en tant que root (administrateur).' : '');
+return { LABS, coach, rappel, solExplain };
 })();
-if (typeof module !== 'undefined') module.exports.LABS = LinuxLabs.LABS;
+if (typeof module !== 'undefined') { module.exports.LABS = LinuxLabs.LABS; module.exports.Labs = LinuxLabs; }
 
 /* =====================================================================
    Interface (section #linux)
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
   const root = document.getElementById('linux'); if (!root) return;
-  const S = LinuxSim, LABS = LinuxLabs.LABS;
+  const S = LinuxSim, LL = LinuxLabs, LABS = LinuxLabs.LABS;
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tssr-linux'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
@@ -16128,7 +16220,7 @@ if (typeof document !== 'undefined') (function () {
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = JSON.parse(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab); st.pend = null;
     screen = `Terminal Linux simulé (Ubuntu) : connecté en tant que dimitri sur ${'tssr-pc'}.\nTape help pour la liste des commandes. Tab complète, ↑ rappelle les commandes.\n\n`;
-    hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); check(); save();
+    hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); budReset();
   }
   function renderLabs() {
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
@@ -16171,17 +16263,49 @@ if (typeof document !== 'undefined') (function () {
   function paint() { out.textContent = screen; ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; }
   function write(s) { screen += s; const L = screen.split('\n'); if (L.length > 600) screen = L.slice(-600).join('\n'); }
   function check() {
-    if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; curTask(); return; }
+    if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; curTask(); return 0; }
     let n = 0; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     const all = n === lab.tasks.length; q('#lxProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : ''); q('#lxDone').hidden = !all; curTask();
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
+    return n;
   }
   function run(raw) {
     const secret = st.pend && st.pend.secret; write(S.prompt(st) + (secret ? '' : raw) + '\n');
+    const b = { pend: !!st.pend };
     const r = S.exec(st, raw); if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
-    hpos = st.hist.length; inp.value = ''; paint(); check(); save();
+    hpos = st.hist.length; inp.value = ''; paint(); const n0 = budN, n1 = check(); save();
+    let tip = ''; try { tip = LL.coach(st, b, raw, r.out); } catch (e) { } budAfter(raw, tip, n0, n1);
   }
+  /* ---------- Bip, le coach des labs Linux ---------- */
+  const bud = q('#lxBuddy'), bubble = q('#lxCoach'), acts = q('#lxBudActs');
+  let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
+  const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
+  const ASTUCES = ['Tab complète les noms de commandes, de fichiers et de dossiers : moins de fautes de frappe.', 'pwd dit où tu es, ls ce qu\'il y a ici : en cas de doute, commence par ces deux-là.', 'Linux fait la différence entre majuscules et minuscules : Fichier.txt et fichier.txt sont deux fichiers différents.', 'ls -l affiche les droits : d = dossier, puis rwx pour le propriétaire, le groupe et les autres.', 'Droits en chiffres : r = 4, w = 2, x = 1. On additionne : 7 = rwx, 5 = r-x, 4 = r--.', '> écrase le fichier, >> ajoute à la fin : attention à ne pas tout effacer avec >.', 'sudo devant une commande l\'exécute en root (l\'administrateur). On l\'utilise seulement quand c\'est nécessaire.', 'Les flèches ↑ et ↓ rappellent tes commandes : pratique pour corriger une faute sans tout retaper.', '~ veut dire ton dossier personnel, . le dossier où tu es, .. le dossier au-dessus.', 'Rien ne s\'affiche quand tu tapes un mot de passe : c\'est normal, tape-le puis Entrée.'];
+  function say(text, mood) { bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
+  const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
+  function budReset() { budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = true; q('#lxBudFace').setAttribute('aria-expanded', 'false');
+    say(!lab.tasks.length ? 'Salut, je suis Bip ! Ici c\'est le bac à sable : essaie ce que tu veux (help pour la liste), je t\'explique les erreurs.' : budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : 'Salut, je suis Bip ! Je regarde ce que tu tapes : si une commande échoue, je t\'explique pourquoi. Touche-moi si tu bloques.', budN ? 'happy' : 'neutral'); }
+  function budAfter(raw, tip, n0, n1) {
+    budN = n1;
+    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
+    if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (tip ? ' Ce refus était justement voulu : ' + tip : '') + (f >= 0 ? `\nTâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
+    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); return; }
+    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé 👍 Continue.', 'neutral'); }
+  }
+  function budAct(a) {
+    const f = curIdx(), T = lab.tasks;
+    if (a === 'bloque') { if (!T.length) { say('Pas de consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Toutes les tâches sont faites ! Tu peux recommencer le lab pour t\'entraîner encore.', 'happy'); return; }
+      if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
+      say(budH === 1 ? `Pas de panique ! ${LL.rappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${LL.solExplain(T[f])}`, 'think'); return; }
+    if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
+    if (a === 'notion') { say(lab.intro + (lab.src ? `\n\n(Notions de ton ${lab.src}.)` : ''), 'neutral'); return; }
+    if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#lxTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
+      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches. 🏆` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
+    if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
+  }
+  q('#lxBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#lxBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
+  qa('#lxBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
   inp.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); run(inp.value); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (!st.pend) inp.value = S.complete(st, inp.value); return; }
