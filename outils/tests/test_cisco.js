@@ -51,8 +51,8 @@ if (S.Labs) {
   expect('R2', ['ip address 10.1.1.2/30'], /notation \/30/);
   expect('R2', ['ip address 10.1.1.3 255.255.255.252'], /diffusion/);
   expect('R1', ['enable', 'conf t', 'line console 0', 'password cisco', 'exit'], /login oublié/);
-  expect('R1', ['router eigrp 10', 'network 10.1.1.0 255.255.255.252'], /masque générique d'un \/30 est 0\.0\.0\.3/);
-  expect('R3', ['enable', 'conf t', 'router eigrp 11'], /prévoit l'AS 10/);
+  expect('R1', ['router eigrp 1', 'network 10.1.1.0 255.255.255.252'], /masque générique d'un \/30 est 0\.0\.0\.3/);
+  expect('R3', ['enable', 'conf t', 'router eigrp 11'], /prévoit l'AS 1\./);
   expect('R3', ['show ip route'], /do show ip route/);
   expect('R1', ['exit', 'router eigrp 12'], /un seul numéro d'AS/);
   console.log('coach testé');
