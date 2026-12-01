@@ -2218,11 +2218,41 @@ if (typeof document !== 'undefined') (function () {
     const tasks = lab.tasks; TK = tasks;
     q('#ciTasks').innerHTML = tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○</span><span class="tx">${esc(t)}</span><button class="link hb" data-i="${i}">Indice</button><pre class="hint" hidden></pre></li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.</li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
-    renderNotion(); q('#ciCoach').hidden = true; q('#ciRecap').hidden = true;
+    renderNotion(); q('#ciRecap').hidden = true; budReset();
     q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
   }
   let TK = [];
+  /* ---------- Bip, le coach : une tête qui réagit et répond quand on la touche ---------- */
+  const bud = q('#ciBuddy'), bubble = q('#ciCoach'), acts = q('#ciBudActs');
+  let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
+  const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
+  const ASTUCES = ['Tab complète le mot que tu as commencé : « conf » + Tab → « configure ».', 'Tape ? pour voir les commandes possibles dans le mode où tu es. « show ? » liste tout ce qu\'on peut afficher.', 'En configuration, ajoute « do » devant une commande show ou ping : do show ip interface brief.', 'Lis l\'invite avant de taper : R1> utilisateur, R1# privilégié, R1(config)# configuration, R1(config-if)# interface.', 'end (ou Ctrl+Z) te ramène directement en mode privilégié, d\'où que tu sois.', 'Les flèches ↑ et ↓ rappellent tes commandes précédentes : pratique pour corriger une faute.', 'Les abréviations marchent : conf t, int g0/1, sh ip int br, copy run start.', 'Après chaque étape, vérifie : show ip interface brief, show ip route, show running-config.', 'Un ping qui échoue ? Pense à l\'aller ET au retour : chaque routeur doit connaître les deux réseaux.', 'Sur un PC, ipconfig affiche son adresse et sa passerelle ; tracert montre par où passent les paquets.'];
+  function say(text, mood) { bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
+  function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
+  function budReset() { budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
+    budN = (ST.labs[lab.id] || {}).n || 0;
+    say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Touche-moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
+  function budAfter(raw, tip, n0, n1) {
+    budN = n1;
+    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); return; }
+    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo ! Regarde le récapitulatif : ce que tu as appris et les commandes utilisées.', 'happy'); return; }
+    if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (f >= 0 ? ` Tâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
+    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est accepté 👍 Continue.', 'neutral'); }
+  }
+  function budAct(a) {
+    const f = curIdx(), T = lab.tasks;
+    if (a === 'bloque') { if (!T.length) { say('Pas de consigne ici. Commence par enable puis configure terminal, et tape ? pour voir les commandes.', 'think'); return; } if (f < 0) { say('Toutes les tâches sont faites ! Tu peux recommencer le lab pour t\'entraîner encore.', 'happy'); return; }
+      if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
+      say(budH === 1 ? `Pas de panique ! Voici la méthode, sans la réponse :\n${T[f][3] || L.autoRappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${L.solExplain(T[f])}`, 'think'); return; }
+    if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
+    if (a === 'notion') { const n = L.NOTIONS[lab.id]; say(n ? `${n.quoi}\n\nÀ quoi ça sert : ${n.sert}\n\n(Tout le détail et les mots expliqués sont dans « La notion de ce lab », en haut.)` : 'Ce lab n\'a pas de fiche notion.', 'neutral'); return; }
+    if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#ciTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
+      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches. 🏆` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
+    if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
+  }
+  q('#ciBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#ciBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
+  qa('#ciBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
   // La notion du lab (en tête) : ce que c'est, à quoi ça sert, un exemple, les mots à connaître
   function renderNotion() {
     const n = L.NOTIONS[lab.id], box = q('#ciNot'); if (!n) { box.hidden = true; return; } box.hidden = false;
@@ -2254,7 +2284,7 @@ if (typeof document !== 'undefined') (function () {
   }
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
-    if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return; }
+    if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return 0; }
     let n = 0;
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     const all = n === lab.tasks.length;
@@ -2262,6 +2292,7 @@ if (typeof document !== 'undefined') (function () {
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     q('#ciDone').hidden = !all; curTask(); if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
+    return n;
   }
   function run(raw) {
     const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret);
@@ -2275,9 +2306,8 @@ if (typeof document !== 'undefined') (function () {
     // Messages %DUAL… arrivés sur la console des autres appareils
     for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== dev) { if (!outs[x.id]) outs[x.id] = welcome(x); outs[x.id] += x.logq.join('\n') + '\n'; } x.logq = []; }
     let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { }
-    const cb = q('#ciCoach'); cb.hidden = !tip; if (tip) cb.textContent = '💡 Pourquoi ça coince, et comment corriger\n' + tip;
     inp.value = r.keep != null ? r.keep : '';
-    paint(); check(); save();
+    paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1);
   }
   function help() { const d = eff(); if (d.kind === 'pc') { run('help'); return; } const v = inp.value.replace(/\?$/, ''); write(S.prompt(N.devs[dev], N) + v + '?\n'); const r = S.exec(N, dev, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); }
   inp.addEventListener('keydown', e => {
