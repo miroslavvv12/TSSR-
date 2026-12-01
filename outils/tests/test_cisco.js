@@ -33,9 +33,10 @@ let fails = 0; const say = (...a) => { fails++; console.log('ÉCHEC', ...a); };
 function runLab(L) {
   const N = L.make(); const T = L.tasks; if (!T.length) return;
   T.forEach((t, i) => { let ok = false; try { ok = !!t[2](N); } catch (e) { } if (ok) say(L.id, 'tâche', i + 1, 'validée au départ'); });
-  const sol = L.eigrp ? T.flatMap(t => t[4]) : /defi|base/.test(L.id) && L.id !== 'base' ? fiche(L) : SOL[L.id];
+  const sol = T.every(t => t[4]) ? T.flatMap(t => t[4]) : /defi|base/.test(L.id) && L.id !== 'base' ? fiche(L) : SOL[L.id];
   if (!sol) { say(L.id, 'pas de solution de test'); return; }
-  for (const [d, cmds] of sol) for (const c of cmds) S.exec(N, d, c);
+  // Comme l'appli : toutes les tâches sont revérifiées après chaque commande (certaines retiennent un événement passé)
+  for (const [d, cmds] of sol) for (const c of cmds) { S.exec(N, d, c); T.forEach(t => { try { t[2](N); } catch (e) { } }); }
   T.forEach((t, i) => { let ok = false; try { ok = !!t[2](N); } catch (e) { } if (!ok) say(L.id, 'tâche', i + 1, 'non validée :', t[0]); });
 }
 for (const L of LABS) runLab(L);

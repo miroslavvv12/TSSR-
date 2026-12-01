@@ -1,0 +1,182 @@
+[
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 2",
+  "q": "À quoi sert un protocole de redondance au premier saut (FHRP), comme HSRP ou GLBP ?",
+  "o": [
+   "À fournir aux PC une passerelle par défaut de secours, sans rien reconfigurer sur les PC",
+   "À relier deux VLAN entre eux",
+   "À distribuer automatiquement les adresses IP aux PC",
+   "À traduire les adresses privées en adresse publique"
+  ],
+  "e": "Plusieurs routeurs partagent une adresse IP virtuelle, donnée comme passerelle aux PC : si un routeur tombe, un autre la reprend.",
+  "x": [
+   "Relier des VLAN, c'est le routage inter-VLAN (router-on-a-stick).",
+   "Distribuer les adresses, c'est DHCP.",
+   "Traduire les adresses, c'est la NAT / PAT."
+  ],
+  "n": 0
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 4",
+  "q": "Dans le TP, avant HSRP, PC-A a pour passerelle R1 (192.168.1.1). Que se passe-t-il quand on débranche le câble entre S1 et R1 ?",
+  "o": [
+   "PC-A ne joint plus Internet, même si R3 fonctionne",
+   "PC-A passe automatiquement par R3",
+   "PC-A reçoit une nouvelle passerelle par DHCP",
+   "Rien, le switch S1 fait office de passerelle"
+  ],
+  "e": "Un PC n'a qu'une passerelle par défaut : si elle n'est plus joignable, il ne sort plus de son réseau. C'est ce que HSRP corrige.",
+  "x": [
+   "PC-A ne connaît pas R3 : il n'envoie qu'à 192.168.1.1.",
+   "Les PC du TP ont une adresse fixe, sans DHCP.",
+   "Un switch de niveau 2 ne route pas les paquets vers Internet."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 5",
+  "q": "Que fait la commande standby 1 ip 192.168.1.254 sur l'interface G0/1 de R1 ?",
+  "o": [
+   "Elle crée le groupe HSRP 1 avec l'adresse IP virtuelle 192.168.1.254",
+   "Elle donne l'adresse 192.168.1.254 à l'interface G0/1 à la place de 192.168.1.1",
+   "Elle met l'interface G0/1 en veille (éteinte)",
+   "Elle crée une route par défaut vers 192.168.1.254"
+  ],
+  "e": "L'adresse virtuelle est partagée par les routeurs du groupe ; c'est elle qu'on donne comme passerelle aux PC.",
+  "x": [
+   "L'interface garde son adresse réelle 192.168.1.1 ; l'adresse virtuelle s'ajoute.",
+   "« standby » veut dire « en attente », mais la commande n'éteint rien : c'est shutdown qui éteint.",
+   "Une route par défaut se crée avec ip route 0.0.0.0 0.0.0.0."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 5",
+  "q": "Dans le TP, pourquoi R1 devient-il le routeur HSRP actif ?",
+  "o": [
+   "Parce qu'il a la priorité 150, plus haute que celle de R3 (100 par défaut)",
+   "Parce qu'il a été configuré en premier",
+   "Parce que son adresse IP est plus petite",
+   "Parce qu'il est relié au switch S1"
+  ],
+  "e": "Le routeur de plus haute priorité devient actif ; sans priorité configurée, elle vaut 100 (show standby affiche « Priority 100 (default 100) »).",
+  "x": [
+   "L'ordre de configuration ne décide pas, la priorité si.",
+   "À priorité égale, c'est la plus grande adresse IP qui gagne, pas la plus petite.",
+   "Le switch auquel il est branché ne joue aucun rôle dans l'élection."
+  ],
+  "n": 1
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 5-6",
+  "q": "À quoi sert standby 1 preempt sur R1 ?",
+  "o": [
+   "À ce que R1 reprenne la place de routeur actif quand il revient après une panne",
+   "À empêcher R3 de devenir actif",
+   "À chiffrer les messages HSRP",
+   "À accélérer les messages Hello"
+  ],
+  "e": "Sans preempt, R3 resterait actif même après le retour de R1. Avec preempt, le routeur de plus haute priorité reprend la main ; show standby brief l'indique par la lettre P.",
+  "x": [
+   "R3 devient quand même actif pendant la panne de R1 : c'est tout l'intérêt de HSRP.",
+   "preempt ne chiffre rien.",
+   "Les délais (Hello 3 s, hold 10 s) ne changent pas avec preempt."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 6",
+  "q": "Quelle est l'adresse MAC virtuelle du groupe HSRP 1 dans le TP ?",
+  "o": [
+   "0000.0c07.ac01",
+   "0007.b400.0101",
+   "FFFF.FFFF.FFFF",
+   "L'adresse MAC de l'interface G0/1 de R1"
+  ],
+  "e": "HSRP version 1 utilise 0000.0c07.acXX, où XX est le numéro de groupe en hexadécimal : groupe 1 → ac01.",
+  "x": [
+   "0007.b400.0101 est une MAC virtuelle GLBP (groupe 1, forwarder 1).",
+   "FFFF.FFFF.FFFF est l'adresse de diffusion (broadcast).",
+   "Justement non : la MAC est virtuelle, pour pouvoir passer d'un routeur à l'autre."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 6",
+  "q": "Dans la sortie de show standby du TP, que veulent dire « Hello time 3 sec, hold time 10 sec » ?",
+  "o": [
+   "Les routeurs s'envoient un message toutes les 3 s ; sans message pendant 10 s, le routeur est considéré en panne",
+   "Le routeur actif change toutes les 3 s",
+   "La passerelle est indisponible pendant 10 s chaque heure",
+   "Le PC renouvelle son adresse toutes les 10 s"
+  ],
+  "e": "C'est le délai de bascule : au bout de 10 s sans Hello de l'actif, le routeur de secours prend l'adresse virtuelle.",
+  "x": [
+   "L'actif reste actif tant qu'il fonctionne.",
+   "Aucune coupure régulière : les 10 s ne servent qu'en cas de panne.",
+   "Le renouvellement d'adresse est un mécanisme DHCP, sans rapport."
+  ],
+  "n": 3
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 7",
+  "q": "D'après le TP, quelle limite de HSRP GLBP corrige-t-il ?",
+  "o": [
+   "Avec HSRP, le routeur de secours ne fait passer aucun trafic tant que l'actif fonctionne ; GLBP partage la charge entre les routeurs",
+   "HSRP ne fonctionne pas avec EIGRP",
+   "HSRP oblige à changer la passerelle des PC à chaque panne",
+   "HSRP ne fonctionne qu'avec deux PC"
+  ],
+  "e": "« Par défaut, HSRP n'effectue pas d'équilibrage de la charge » : GLBP garde la redondance et fait travailler tous les routeurs.",
+  "x": [
+   "HSRP fonctionne avec n'importe quel protocole de routage (le TP utilise EIGRP).",
+   "Avec HSRP, les PC gardent la même passerelle virtuelle, même en panne.",
+   "Le nombre de PC n'a pas de limite."
+  ],
+  "n": 2
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 8",
+  "q": "Avec GLBP en round-robin, pourquoi l'adresse MAC de 192.168.1.254 vue par arp -a sur PC-A peut-elle changer ?",
+  "o": [
+   "Parce que l'AVG répond aux demandes ARP en donnant à tour de rôle la MAC de chaque routeur",
+   "Parce que le routeur actif change toutes les minutes",
+   "Parce que PC-A change de carte réseau",
+   "Parce que GLBP chiffre les adresses MAC"
+  ],
+  "e": "Round-robin = à tour de rôle : 0007.b400.0101 (R1) puis 0007.b400.0102 (R3)… Ainsi R1 et R3 font tous les deux passer du trafic.",
+  "x": [
+   "L'AVG reste le même tant qu'il fonctionne.",
+   "La MAC qui change est celle de la passerelle virtuelle, pas celle du PC.",
+   "GLBP ne chiffre rien."
+  ],
+  "n": 3
+ },
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 8",
+  "q": "Dans show glbp brief, que représentent les lignes Fwd 1 (0007.b400.0101) et Fwd 2 (0007.b400.0102) ?",
+  "o": [
+   "Les deux forwarders : une adresse MAC virtuelle par routeur qui fait passer le trafic",
+   "Deux groupes GLBP différents",
+   "Les adresses MAC réelles des PC",
+   "Les deux interfaces série de R2"
+  ],
+  "e": "Chaque routeur est le forwarder actif d'une MAC virtuelle. Si R1 tombe, R3 devient actif pour les deux forwarders.",
+  "x": [
+   "C'est le même groupe 1 : la colonne Grp vaut 1 pour les deux.",
+   "Les MAC des PC n'apparaissent pas dans show glbp.",
+   "Les interfaces série ne participent pas à GLBP."
+  ],
+  "n": 3
+ }
+]

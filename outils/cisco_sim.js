@@ -23,7 +23,7 @@ function parseIf(s) {
   return { base: f[0][1] + m[2], sub: m[3] != null ? +m[3] : null, type: f[0][1] };
 }
 const shortIf = n => { for (const [, l, s] of IFT) if (n.startsWith(l)) return s + n.slice(l.length); return n; };
-function blankIf(router) { return { ip: null, mask: null, shut: router, desc: '', mode: 'access', vlan: 1, native: 1, allowed: null, encap: null, voice: null, helper: null, clock: null, nonego: false, tenc: false, portfast: false, acin: null, acout: null, nat: null, cost: null, mset: false, ps: null, bpdug: false }; }
+function blankIf(router) { return { ip: null, mask: null, shut: router, desc: '', mode: 'access', vlan: 1, native: 1, allowed: null, encap: null, voice: null, helper: null, clock: null, nonego: false, tenc: false, portfast: false, acin: null, acout: null, nat: null, cost: null, mset: false, ps: null, bpdug: false, hsrp: null, glbp: null }; }
 const ifSort = (a, b) => { const k = s => s.replace(/\d+/g, d => d.padStart(4, '0')); return k(a) < k(b) ? -1 : 1; };
 
 /* ---------- Appareils ---------- */
@@ -102,12 +102,15 @@ function build(N) {
     const glob = [...d.nat.statics.map(x => x.global), ...Object.values(d.nat.pools).flatMap(p => { const r = []; for (let a = p.start; a <= p.end && r.length < 64; a++) r.push(a); return r; })];
     for (const g of glob) { const o = outs.find(x => netOf(g, x.mask) === netOf(x.ip, x.mask)); if (o && !owners.some(x => x.ip === g && x.dev === d.id)) owners.push({ dev: d.id, ifn: o.ifn, ip: g, mask: o.mask, key: o.key, virt: true }); }
   }
-  const C = { find: f, owners, N }; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
+  // HSRP / GLBP : le routeur actif répond pour l'adresse IP virtuelle (passerelle des PC)
+  const FH = fhrpAll(N, f, owners);
+  for (const g of FH) { if (!g.active || g.vip == null) continue; const o = owners.find(x => x.dev === g.active && x.ifn === g.ifnOf[g.active] && !x.virt); if (o) owners.push({ dev: o.dev, ifn: o.ifn, ip: g.vip, mask: o.mask, key: o.key, virt: true, fhrp: true }); }
+  const C = { find: f, owners, N, fhrp: FH }; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
   for (const d of Object.values(N.devs)) if (d.kind === 'router') C.rt[d.id] = rtable(C, d);
   return C;
 }
 function rtable(C, d) {
-  const R = []; const mine = C.owners.filter(o => o.dev === d.id);
+  const R = []; const mine = C.owners.filter(o => o.dev === d.id && !o.fhrp);
   for (const o of mine) { const l = plen(o.mask); R.push({ code: 'C', net: netOf(o.ip, o.mask), len: l, ifn: o.ifn }); if (l < 32) R.push({ code: 'L', net: o.ip, len: 32, ifn: o.ifn }); }
   const conn = R.filter(r => r.code === 'C');
   for (const s of d.routes) {
@@ -243,7 +246,38 @@ function natUntrans(C, d, pkt) {
   const fl = C.natFlow.slice().reverse().find(x => x.dev === d.id && x.global === pkt.dst); if (fl) return { dst: fl.local };
   return null;
 }
-function owns(C, dev, ip) { return C.owners.some(o => o.dev === dev && o.ip === ip && !o.virt); }
+function owns(C, dev, ip) { return C.owners.some(o => o.dev === dev && o.ip === ip && (!o.virt || o.fhrp)); }
+/* ---------- HSRP et GLBP (redondance de la passerelle) ----------
+   Groupe = protocole + numéro + réseau de l'interface. Élection : plus grande priorité (défaut 100), à égalité plus grande adresse IP.
+   Le routeur actif garde sa place, sauf si un routeur meilleur a « preempt ». N.fhrp garde le routeur actif et l'ordre des forwarders GLBP. */
+const hx2 = n => n.toString(16).padStart(2, '0');
+const hsrpMac = g => '0000.0c07.ac' + hx2(g & 255);
+const glbpMac = (g, k) => '0007.b400.' + hx2(g & 255) + hx2(k);
+function fhrpAll(N, f, owners) {
+  if (!N.fhrp) N.fhrp = {}; const G = {};
+  for (const d of Object.values(N.devs)) { if (d.kind !== 'router') continue;
+    for (const [n, i] of Object.entries(d.ifs)) for (const proto of ['hsrp', 'glbp']) { const cfg = i[proto]; if (!cfg || i.ip == null) continue;
+      const o = owners.find(x => x.dev === d.id && x.ifn === n && !x.virt);
+      for (const [gs, c] of Object.entries(cfg)) { const grp = +gs, key = proto + '|' + grp + '|' + netOf(i.ip, i.mask);
+        const g = G[key] = G[key] || { key, proto, grp, vip: null, mask: i.mask, members: [], ifnOf: {}, lb: 'round-robin' };
+        if (c.ip != null) g.vip = c.ip; if (c.lb) g.lb = c.lb;
+        g.members.push({ dev: d.id, ifn: n, ip: i.ip, prio: c.prio != null ? c.prio : 100, pre: !!c.pre, up: !!o, seg: o ? f(o.key) : null }); g.ifnOf[d.id] = n; } } }
+  const better = (a, b) => a.prio > b.prio || (a.prio === b.prio && a.ip > b.ip);
+  for (const g of Object.values(G)) {
+    const st = N.fhrp[g.key] = N.fhrp[g.key] || { active: null, fwd: [], rr: 0 };
+    const up = g.members.filter(m => m.up && g.vip != null); const best = up.slice().sort((a, b) => better(a, b) ? -1 : 1)[0] || null;
+    const cur = up.find(m => m.dev === st.active);
+    let act = cur && !(best && best !== cur && best.pre && better(best, cur)) ? cur : best;
+    st.active = act ? act.dev : null; g.active = st.active;
+    const sb = up.filter(m => m !== act).sort((a, b) => better(a, b) ? -1 : 1)[0]; g.standby = sb ? sb.dev : null;
+    if (g.proto === 'glbp') { for (const m of up) if (!st.fwd.includes(m.dev)) st.fwd.push(m.dev); st.fwd = st.fwd.slice(0, 4);
+      g.fwd = st.fwd.map((dev, k) => ({ n: k + 1, owner: dev, actual: up.some(m => m.dev === dev) ? dev : g.active, mac: glbpMac(g.grp, k + 1) })); }
+    g.vmac = g.proto === 'hsrp' ? hsrpMac(g.grp) : null;
+    g.state = m => !m.up || g.vip == null ? 'Init' : m.dev === g.active ? 'Active' : m.dev === g.standby ? 'Standby' : (g.proto === 'glbp' ? 'Listen' : 'Listen');
+  }
+  return Object.values(G);
+}
+const fhrpOf = (C, vip, seg) => C.fhrp.find(g => g.vip === vip && g.members.some(m => m.up && m.seg === seg));
 function hop(C, dev, dst) {
   const d = C.N.devs[dev];
   if (d.kind === 'pc') { if (d.ip == null) return null; if (netOf(dst, d.mask) === netOf(d.ip, d.mask)) return { key: dev + ':nic', target: dst, src: d.ip }; if (d.gw == null) return null; return { key: dev + ':nic', target: d.gw, src: d.ip }; }
@@ -255,7 +289,7 @@ function hop(C, dev, dst) {
   return { key: o.key, target: dst, src: o.ip, ifn: o.ifn };
 }
 function deliver(C, from, pkt) {
-  let dev = from, inIf = null, hops = 0, origin = true;
+  let dev = from, inIf = null, hops = 0, origin = true; const path = pkt.path = [];
   for (let i = 0; i < 24; i++) {
     const d = C.N.devs[dev];
     if (d.kind === 'router' && inIf) {
@@ -263,7 +297,7 @@ function deliver(C, from, pkt) {
       if (ii && ii.acin && !aclPermit(d, ii.acin, pkt)) return { ok: false, why: 'acl', dev };
       if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt); if (t) Object.assign(pkt, t); }
     }
-    if (owns(C, dev, pkt.dst)) return { ok: true, dev, pkt, hops };
+    if (owns(C, dev, pkt.dst)) return { ok: true, dev, pkt, hops, path };
     const h = hop(C, dev, pkt.dst); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
     if (pkt.src == null) pkt.src = h.src;
     if (d.kind === 'router' && !origin) {
@@ -271,7 +305,11 @@ function deliver(C, from, pkt) {
       const oi = d.ifs[h.ifn]; if (oi && oi.acout && !aclPermit(d, oi.acout, pkt)) return { ok: false, why: 'acl', dev };
     }
     const seg = C.find(h.key);
-    const nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev); if (!nx) return { ok: false, why: 'arp', dev };
+    let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev);
+    // GLBP : le PC envoie à l'adresse MAC du forwarder que la passerelle virtuelle lui a donnée (round-robin)
+    if (nx && nx.fhrp && d.kind === 'pc' && d.glbpFwd && d.glbpFwd[h.target] != null) { const g = fhrpOf(C, h.target, seg); const fw = g && g.fwd && g.fwd[d.glbpFwd[h.target] - 1]; const who = fw ? fw.actual : g && g.active; const o2 = who && C.owners.find(o => o.dev === who && !o.virt && C.find(o.key) === seg); if (o2) nx = o2; }
+    if (!nx) return { ok: false, why: 'arp', dev, path };
+    if (C.N.devs[nx.dev].kind === 'router') { const ri = C.N.devs[nx.dev].ifs[nx.ifn]; path.push(owns(C, nx.dev, pkt.dst) ? pkt.dst : ri && ri.ip != null ? ri.ip : nx.ip); }
     if (C.N.devs[nx.dev].kind === 'router' && !owns(C, nx.dev, pkt.dst)) hops++;
     dev = nx.dev; inIf = nx.ifn; origin = false;
   }
@@ -287,7 +325,7 @@ function ping(N, from, dstIp, opt = {}) {
   if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!((t.kind === 'pc' && t.web && opt.dport === 80) || (t.kind !== 'pc' && (opt.dport === 22 || opt.dport === 23)))) ok = false; }
   if (ok && a.pkt.src != null && !(a.dev === from)) { const back = deliver(C, a.dev, { src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }); ok = back.ok; }
   if (opt.record) for (const l of C.natLog) { const r = N.devs[l.dev]; if (!r.natx) r.natx = []; if (!l.stat) { r.natx.push(l); r.natx = r.natx.slice(-12); } }
-  return { ok, hops: a.hops || 0, why: a.why, at: a.dev };
+  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [] };
 }
 
 /* ---------- Analyse des commandes ---------- */
@@ -312,7 +350,7 @@ const HELP = {
   'network': 'Enable routing on an IP network', 'auto-summary': 'Enable automatic network number summarization', 'passive-interface': 'Suppress routing updates on an interface',
   'name': 'Ascii name of the VLAN', 'login': 'Enable password checking', 'logging': 'Modify message logging facilities', 'synchronous': 'Synchronized message output',
   'exec-timeout': 'Set the EXEC timeout', 'ospf': 'Open Shortest Path First (OSPF)', 'area': 'Set the OSPF area ID', 'router-id': 'router-id for this OSPF process', 'default-information': 'Control distribution of default information', 'originate': 'Distribute a default route', 'cost': 'Interface cost', 'neighbor': 'Neighbor list', 'access-list': 'Add an access list entry', 'access-lists': 'List access lists', 'access-group': 'Specify access control for packets', 'standard': 'Standard Access List', 'extended': 'Extended Access List', 'in': 'inbound packets', 'out': 'outbound packets', 'nat': 'NAT configuration commands', 'inside': 'Inside interface for address translation', 'outside': 'Outside interface for address translation', 'source': 'Source address translation', 'translations': 'Translation entries', 'pool': 'Define pool of addresses', 'permit': 'Specify packets to forward', 'deny': 'Specify packets to reject', 'remark': 'Access list entry comment', 'reference-bandwidth': 'Use reference bandwidth method to assign OSPF cost', 'dhcp': 'Configure DHCP server and relay parameters', 'excluded-address': 'Prevent DHCP from assigning certain addresses', 'default-router': 'Default routers', 'dns-server': 'DNS servers', 'domain-name': 'Define the default domain name', 'lease': 'Address lease time', 'binding': 'DHCP address bindings', 'username': 'Establish User Name Authentication', 'crypto': 'Encryption module', 'key': 'Long term key operations', 'generate': 'Generate new keys', 'rsa': 'Generate RSA keys', 'ssh': 'Configure ssh options', 'transport': 'Define transport protocols for line', 'input': 'Define which protocols to use when connecting to the terminal server', 'local': 'Local password checking', 'access-class': 'Filter connections based on an IP access list', 'port-security': 'Security related command', 'maximum': 'Max secure addresses', 'mac-address': 'Secure mac address', 'sticky': 'Configure dynamic secure addresses as sticky', 'violation': 'Security violation mode', 'mac': 'MAC configuration', 'address-table': 'MAC forwarding table', 'cdp': 'CDP information', 'neighbors': 'CDP neighbor entries', 'status': 'Show interface line status', 'priority': 'Set the bridge priority for the spanning tree', 'bpduguard': 'Don\'t accept BPDUs on this interface', 'domain': 'IP DNS Resolver', 'auto-cost': 'Calculate OSPF interface cost according to bandwidth', 'history': 'Display the session command history', 'clock rate': '', 'A.B.C.D': 'IP address', 'MASK': 'IP subnet mask', 'WORD': 'Text',
-  'eigrp': 'Enhanced Interior Gateway Routing Protocol (EIGRP)', 'redistribute': 'Redistribute information from another routing protocol', 'static': 'Static routes', 'connected': 'Connected networks', 'controllers': 'Interface controller status', 'loopback': 'Loopback interface',
+  'eigrp': 'Enhanced Interior Gateway Routing Protocol (EIGRP)', 'standby': 'HSRP interface configuration commands', 'glbp': 'Gateway Load Balancing Protocol interface commands', 'preempt': 'Overthrow lower priority designated routers', 'load-balancing': 'Load balancing method', 'round-robin': 'Load balance in a round-robin manner', 'weighted': 'Load balance in proportion to forwarder weighting', 'host-dependent': 'Load balance equally, source MAC determines forwarder choice', 'redistribute': 'Redistribute information from another routing protocol', 'static': 'Static routes', 'connected': 'Connected networks', 'controllers': 'Interface controller status', 'loopback': 'Loopback interface',
   'LINE': 'Text', 'N': 'Number', 'VLIST': 'VLAN IDs of the allowed VLANs', 'IF': 'Interface name (ex. g0/0)', 'IFR': 'Interface range (ex. f0/1-5)', 'NH': 'Forwarding router\'s address or interface',
 };
 const CMD = {}; const add = (modes, pat, fn, kind) => { for (const m of modes.split(' ')) (CMD[m] = CMD[m] || []).push({ p: pat.split(' '), fn, kind }); };
@@ -396,15 +434,22 @@ function prompt(d, N) { if (d.kind === 'pc') { if (d.pend && d.pend.prompt != nu
 function setMode(d, m) { d.mode = m; d.seen[m] = true; }
 // Exécution « de haut niveau » : en plus de la commande, détecte les voisins EIGRP qui apparaissent ou disparaissent
 // (message %DUAL-5-NBRCHANGE sur la console de chaque routeur concerné, file d.logq lue par l'interface).
+function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => d.kind === 'router' && Object.values(d.ifs).some(i => i.hsrp || i.glbp))) return out; const C = build(N);
+  for (const g of C.fhrp) for (const m of g.members) { out[[g.proto, m.dev, m.ifn, g.grp].join('|')] = g.state(m); if (g.proto === 'glbp' && m.up) for (const fw of g.fwd || []) out[['fwd', m.dev, m.ifn, g.grp, fw.n].join('|')] = fw.actual === m.dev ? 'Active' : 'Listen'; }
+  return out; }
 function execTop(N, devId, raw) {
-  let before = null; try { before = eigrpNbKeys(N); } catch (e) { }
+  let before = null, fb = {}; try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
   const r = exec(N, devId, raw);
+  try { const fa = fhKeys(N);
+    for (const k of new Set([...Object.keys(fb), ...Object.keys(fa)])) { const o = fb[k], n = fa[k] || 'Init'; if (o === n || (!o && n === 'Init')) continue; const [pr, dev, ifn, grp, fw] = k.split('|'); const d = N.devs[dev]; if (!d) continue;
+      const old = o || (n === 'Listen' ? 'Init' : 'Speak'); (d.logq = d.logq || []).push(pr === 'fwd' ? `%GLBP-6-FWDSTATECHANGE: ${ifn} Grp ${grp} Fwd ${fw} state ${old === 'Speak' ? 'Init' : old} -> ${n}` : `%${pr.toUpperCase()}-6-STATECHANGE: ${ifn} Grp ${grp} state ${old} -> ${n}`); }
+  } catch (e) { }
   if (before) { let after = []; try { after = eigrpNbKeys(N); } catch (e) { }
     const msg = (k, upx) => { const [id, as, ip, ifn] = k.split('|'); const d = N.devs[id]; (d.logq = d.logq || []).push(`%DUAL-5-NBRCHANGE: EIGRP-IPv4 ${as}: Neighbor ${ip} (${ifn}) is ${upx ? 'up: new adjacency' : 'down: ' + (upx === false ? 'interface down' : 'holding time expired')}`); };
     for (const k of after) if (!before.includes(k)) msg(k, true);
     for (const k of before) if (!after.includes(k)) { const [id, , , ifn] = k.split('|'); const d = N.devs[id]; msg(k, d && d.ifs[ifn] && d.ifs[ifn].shut ? false : null); }
-    const d = N.devs[devId]; if (d.logq && d.logq.length) { r.out = (r.out ? r.out.replace(/\n?$/, '\n') : '') + d.logq.join('\n'); d.logq = []; }
   }
+  const d = N.devs[devId]; if (d.kind !== 'pc' && d.logq && d.logq.length) { r.out = (r.out ? r.out.replace(/\n?$/, '\n') : '') + d.logq.join('\n'); d.logq = []; }
   return r;
 }
 function exec(N, devId, raw) {
@@ -462,6 +507,8 @@ const SHOWS = [
   ['show history', (N, d) => (d.hist || []).slice(-10).map(h => '  ' + h).join('\n')],
   ['show ip ospf neighbor', (N, d) => soN(N, d), 'router'],
   ['show ip eigrp neighbors', (N, d) => seN(N, d), 'router'],
+  ['show standby', (N, d) => sStandby(N, d), 'router'], ['show standby brief', (N, d) => sStandbyB(N, d), 'router'],
+  ['show glbp', (N, d) => sGlbp(N, d), 'router'], ['show glbp brief', (N, d) => sGlbpB(N, d), 'router'],
   ['show ip route eigrp', (N, d) => sir(N, d, r => r.code[0] === 'D'), 'router'],
   ['show ip route static', (N, d) => sir(N, d, r => r.code === 'S'), 'router'],
   ['show ip route connected', (N, d) => sir(N, d, r => r.code === 'C' || r.code === 'L'), 'router'],
@@ -568,6 +615,27 @@ add('ospf', 'no default-information originate', (N, d) => { d.ospf.dio = false; 
 add('ospf', 'auto-cost reference-bandwidth N', () => '% OSPF: Reference bandwidth is changed.\n        Please ensure reference bandwidth is consistent across all routers.');
 add('if subif', 'ip ospf cost N', (N, d, [c]) => { d.ifs[d.cur].cost = +c; return ''; });
 add('if subif', 'no ip ospf cost', (N, d) => { d.ifs[d.cur].cost = null; return ''; });
+/* --- HSRP et GLBP (sur l'interface côté LAN) --- */
+function fhCfg(d, proto, g, create) { const i = d.ifs[d.cur]; if (!i[proto]) { if (!create) return null; i[proto] = {}; } if (!i[proto][g]) { if (!create) return null; i[proto][g] = { ip: null, prio: null, pre: false, lb: null }; } return i[proto][g]; }
+function fhIp(d, proto, g, a) { const i = d.ifs[d.cur], v = ip2n(a); if (+g < 0 || +g > (proto === 'hsrp' ? 255 : 1023)) return '% Invalid input detected at \'^\' marker.';
+  if (i.ip == null) return `% ${proto === 'hsrp' ? 'HSRP' : 'GLBP'}: ${d.cur} : configure d'abord l'adresse IP de l'interface (ip address).`;
+  if (netOf(v, i.mask) !== netOf(i.ip, i.mask)) return proto === 'hsrp' ? `% Warning: address is not within a subnet on this interface` : `% GLBP: ${a} is not in the subnet of interface ${d.cur}`;
+  if (v === i.ip) return `% address ${a} in group ${g} is the interface address`;
+  fhCfg(d, proto, +g, true).ip = v; return ''; }
+add('if subif', 'standby N ip A.B.C.D', (N, d, [g, a]) => fhIp(d, 'hsrp', g, a), 'router');
+add('if subif', 'standby ip A.B.C.D', (N, d, [a]) => fhIp(d, 'hsrp', '0', a), 'router');
+add('if subif', 'standby N priority N', (N, d, [g, p]) => { if (+p > 255) return '% Invalid input detected at \'^\' marker.'; fhCfg(d, 'hsrp', +g, true).prio = +p; return ''; }, 'router');
+add('if subif', 'standby N preempt', (N, d, [g]) => { fhCfg(d, 'hsrp', +g, true).pre = true; return ''; }, 'router');
+add('if subif', 'no standby N preempt', (N, d, [g]) => { const c = fhCfg(d, 'hsrp', +g); if (c) c.pre = false; return ''; }, 'router');
+add('if subif', 'no standby N priority', (N, d, [g]) => { const c = fhCfg(d, 'hsrp', +g); if (c) c.prio = null; return ''; }, 'router');
+add('if subif', 'no standby N', (N, d, [g]) => { const i = d.ifs[d.cur]; if (i.hsrp) { delete i.hsrp[+g]; if (!Object.keys(i.hsrp).length) i.hsrp = null; } return ''; }, 'router');
+add('if subif', 'no standby', (N, d) => { d.ifs[d.cur].hsrp = null; return ''; }, 'router');
+add('if subif', 'glbp N ip A.B.C.D', (N, d, [g, a]) => fhIp(d, 'glbp', g, a), 'router');
+add('if subif', 'glbp N priority N', (N, d, [g, p]) => { if (+p < 1 || +p > 255) return '% Invalid input detected at \'^\' marker.'; fhCfg(d, 'glbp', +g, true).prio = +p; return ''; }, 'router');
+add('if subif', 'glbp N preempt', (N, d, [g]) => { fhCfg(d, 'glbp', +g, true).pre = true; return ''; }, 'router');
+add('if subif', 'no glbp N preempt', (N, d, [g]) => { const c = fhCfg(d, 'glbp', +g); if (c) c.pre = false; return ''; }, 'router');
+for (const lb of ['round-robin', 'weighted', 'host-dependent']) add('if subif', 'glbp N load-balancing ' + lb, (N, d, [g]) => { fhCfg(d, 'glbp', +g, true).lb = lb; return ''; }, 'router');
+add('if subif', 'no glbp N', (N, d, [g]) => { const i = d.ifs[d.cur]; if (i.glbp) { delete i.glbp[+g]; if (!Object.keys(i.glbp).length) i.glbp = null; } return ''; }, 'router');
 /* --- EIGRP --- */
 add('conf', 'router eigrp N', (N, d, [a]) => { a = +a; if (a < 1 || a > 65535) return '% Invalid input detected at \'^\' marker.'; if (d.eigrp && d.eigrp.as !== a) return `% Le simulateur ne gère qu'un seul processus EIGRP par routeur : celui de l'AS ${d.eigrp.as} existe déjà.\n  Pour changer de numéro d'AS : no router eigrp ${d.eigrp.as}, puis router eigrp ${a}.`; if (!d.eigrp) d.eigrp = { as: a, nets: [], passive: [], auto: null, redist: false, rid: null }; setMode(d, 'eigrp'); return ''; }, 'router');
 add('conf', 'no router eigrp N', (N, d, [a]) => { if (!d.eigrp || d.eigrp.as !== +a) return '% EIGRP: AS ' + a + ' is not configured'; d.eigrp = null; return ''; }, 'router');
@@ -763,6 +831,8 @@ function runCfg(N, d, startup) {
       if (i.helper != null) p(' ip helper-address ' + n2ip(i.helper));
       if (i.acin) p(' ip access-group ' + i.acin + ' in'); if (i.acout) p(' ip access-group ' + i.acout + ' out');
       if (i.nat) p(' ip nat ' + i.nat); if (i.cost) p(' ip ospf cost ' + i.cost);
+      for (const [g, c] of Object.entries(i.hsrp || {})) { if (c.ip != null) p(' standby ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' standby ' + g + ' priority ' + c.prio); if (c.pre) p(' standby ' + g + ' preempt'); }
+      for (const [g, c] of Object.entries(i.glbp || {})) { if (c.ip != null) p(' glbp ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' glbp ' + g + ' priority ' + c.prio); if (c.pre) p(' glbp ' + g + ' preempt'); if (c.lb) p(' glbp ' + g + ' load-balancing ' + c.lb); }
       if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && d.kind === 'router') p(' duplex auto\n speed auto');
       if (i.clock) p(' clock rate ' + i.clock);
     }
@@ -821,6 +891,29 @@ function soN(N, d) {
   const C = build(N); const L = ['Neighbor ID     Pri   State           Dead Time   Address         Interface'];
   for (const n of C.ospf.nb[d.id] || []) L.push(n2ip(n.rid).padEnd(16) + '1'.padEnd(6) + (n.ifn.startsWith('Serial') ? 'FULL/  -' : n.dr ? 'FULL/DR' : 'FULL/BDR').padEnd(16) + '00:00:3' + (n.rid % 9) + '    ' + n2ip(n.ip).padEnd(16) + n.ifn);
   return L.join('\n');
+}
+function myFh(N, d, proto) { const C = build(N); return C.fhrp.filter(g => g.proto === proto && g.members.some(m => m.dev === d.id)).map(g => ({ g, m: g.members.find(m => m.dev === d.id), C })); }
+const ipOf = (g, dev) => { const m = g.members.find(x => x.dev === dev); return m ? n2ip(m.ip) : 'unknown'; };
+function sStandby(N, d) {
+  return myFh(N, d, 'hsrp').map(({ g, m }) => { const st = g.state(m), sb = g.members.find(x => x.dev === g.standby);
+    return `${m.ifn} - Group ${g.grp}\n  State is ${st}\n    ${st === 'Init' ? 0 : 1 + (g.active !== d.id ? 1 : 0)} state change, last state change 00:02:11\n  Virtual IP address is ${g.vip != null ? n2ip(g.vip) : 'unknown'}\n  Active virtual MAC address is ${g.active ? g.vmac : 'unknown'}\n    Local virtual MAC address is ${g.vmac} (v1 default)\n  Hello time 3 sec, hold time 10 sec\n    Next hello sent in 0.784 secs\n  Preemption ${m.pre ? 'enabled' : 'disabled'}\n  Active router is ${g.active === d.id ? 'local' : g.active ? ipOf(g, g.active) + ', priority ' + g.members.find(x => x.dev === g.active).prio + ' (expires in 9.568 sec)' : 'unknown'}\n  Standby router is ${g.standby === d.id ? 'local' : sb ? ipOf(g, sb.dev) + ', priority ' + sb.prio + ' (expires in 9.568 sec)' : 'unknown'}\n  Priority ${m.prio} (${m.prio === 100 ? 'default 100' : 'configured ' + m.prio})\n  Group name is "hsrp-${shortIf(m.ifn)}-${g.grp}" (default)`; }).join('\n');
+}
+function sStandbyB(N, d) {
+  const L = ['                     P indicates configured to preempt.', '                     |', 'Interface   Grp  Pri P State   Active          Standby         Virtual IP'];
+  for (const { g, m } of myFh(N, d, 'hsrp')) { const st = g.state(m); L.push(shortIf(m.ifn).padEnd(12) + String(g.grp).padEnd(5) + String(m.prio).padEnd(4) + (m.pre ? 'P ' : '  ') + st.padEnd(8) + (g.active === d.id ? 'local' : g.active ? ipOf(g, g.active) : 'unknown').padEnd(16) + (g.standby === d.id ? 'local' : g.standby ? ipOf(g, g.standby) : 'unknown').padEnd(16) + (g.vip != null ? n2ip(g.vip) : 'unknown')); }
+  return L.join('\n');
+}
+function sGlbpB(N, d) {
+  const L = ['Interface   Grp  Fwd Pri State    Address         Active router   Standby router'];
+  for (const { g, m } of myFh(N, d, 'glbp')) { const st = g.state(m), who = x => x === d.id ? 'local' : x ? ipOf(g, x) : 'unknown';
+    L.push(shortIf(m.ifn).padEnd(12) + String(g.grp).padEnd(5) + '-'.padEnd(4) + String(m.prio).padEnd(4) + st.padEnd(9) + (g.vip != null ? n2ip(g.vip) : 'unknown').padEnd(16) + who(g.active).padEnd(16) + who(g.standby));
+    if (m.up) for (const fw of g.fwd || []) L.push(shortIf(m.ifn).padEnd(12) + String(g.grp).padEnd(5) + String(fw.n).padEnd(4) + '-'.padEnd(4) + (fw.actual === d.id ? 'Active' : 'Listen').padEnd(9) + fw.mac.padEnd(16) + who(fw.actual).padEnd(16) + '-'); }
+  return L.join('\n');
+}
+function sGlbp(N, d) {
+  return myFh(N, d, 'glbp').map(({ g, m }) => { const st = g.state(m), sb = g.members.find(x => x.dev === g.standby);
+    return `${m.ifn} - Group ${g.grp}\n  State is ${st}\n  Virtual IP address is ${g.vip != null ? n2ip(g.vip) : 'unknown'}\n  Hello time 3 sec, hold time 10 sec\n  Preemption ${m.pre ? 'enabled' : 'disabled'}, min delay 0 sec\n  Active is ${g.active === d.id ? 'local' : g.active ? ipOf(g, g.active) : 'unknown'}\n  Standby is ${g.standby === d.id ? 'local' : sb ? ipOf(g, sb.dev) + ', priority ' + sb.prio : 'unknown'}\n  Priority ${m.prio} (${m.prio === 100 ? 'default' : 'configured'})\n  Load balancing: ${g.lb}\n  Group members:\n${g.members.map(x => '    ' + macOf(x.dev + ':' + x.ifn) + ' (' + n2ip(x.ip) + ')' + (x.dev === d.id ? ' local' : '')).join('\n')}\n  There are ${(g.fwd || []).length} forwarders (${(g.fwd || []).filter(f => f.actual === d.id).length} active)` +
+      (m.up ? (g.fwd || []).map(fw => `\n  Forwarder ${fw.n}\n    State is ${fw.actual === d.id ? 'Active' : 'Listen'}\n    MAC address is ${fw.mac} (${fw.owner === d.id ? 'default' : 'learnt'})\n    Owner ID is ${macOf(fw.owner + ':' + g.ifnOf[fw.owner])}\n    Active is ${fw.actual === d.id ? 'local' : ipOf(g, fw.actual)}`).join('') : ''); }).join('\n');
 }
 function seN(N, d) {
   if (!d.eigrp) return '';
@@ -919,6 +1012,14 @@ function remoteLogin(N, pc, ip, proto, user) {
   if (!d.vty.login || !d.vty.pw) return { out: '\nPassword required, but none set\n\n[Connexion à l\'hôte perdue.]' };
   pc.pend = { prompt: 'Password: ', secret: true, fn: pw => pw === d.vty.pw ? open('') : { out: '% Bad passwords' } }; return { out: '\nUser Access Verification\n' };
 }
+function pcArp(N, d, dst) {
+  if (d.ip == null) return; const tgt = netOf(dst, d.mask) === netOf(d.ip, d.mask) ? dst : d.gw; if (tgt == null) return;
+  const C = build(N), seg = C.find(d.id + ':nic'); d.arp = d.arp || {}; d.glbpFwd = d.glbpFwd || {};
+  const g = fhrpOf(C, tgt, seg);
+  if (g && g.active) { if (g.proto === 'hsrp') { d.arp[n2ip(tgt)] = g.vmac; return; }
+    const st = N.fhrp[g.key], n = (g.fwd || []).length; if (!n) return; st.rr = (st.rr || 0) + 1; const k = g.lb === 'round-robin' || !g.lb ? ((st.rr - 1) % n) + 1 : 1; d.glbpFwd[n2ip(tgt)] = k; d.glbpFwd[tgt] = k; d.arp[n2ip(tgt)] = g.fwd[k - 1].mac; return; }
+  const o = C.owners.find(x => x.ip === tgt && C.find(x.key) === seg && !x.virt); if (o) d.arp[n2ip(tgt)] = o.dev && N.devs[o.dev].kind === 'pc' ? N.devs[o.dev].mac : macOf(o.dev + ':' + o.ifn);
+}
 function pcExec(N, d, raw) {
   const t = raw.trim(); const tl = t.toLowerCase();
   if (d.remote) {
@@ -936,17 +1037,30 @@ function pcExec(N, d, raw) {
   const tm = /^telnet\s+(\S+)$/.exec(tl); if (tm) return remoteLogin(N, d, tm[1], 'telnet');
   if (!t) return { out: '' };
   if (/^ipconfig(\s+\/all)?$/.test(tl)) return { out: `\nConfiguration IP de Windows\n\nCarte Ethernet Ethernet :\n\n   Adresse physique . . . . . . . . . . . : ${d.mac.replace(/\./g, '').replace(/(..)(?!$)/g, '$1-').toUpperCase()}\n   DHCP activé. . . . . . . . . . . . . . : ${d.dhcp ? 'Oui' : 'Non'}\n   Adresse IPv4. . . . . . . . . . . . . .: ${d.ip != null ? n2ip(d.ip) + (d.ip >>> 16 === 0xA9FE ? '(autoconfiguration APIPA)' : '') : '0.0.0.0'}\n   Masque de sous-réseau. . . . . . . . . : ${d.mask != null ? n2ip(d.mask) : '0.0.0.0'}\n   Passerelle par défaut. . . . . . . . . : ${d.gw != null ? n2ip(d.gw) : ''}\n   Serveur DHCP . . . . . . . . . . . . . : ${d.dhcpSrv ? d.dhcpSrv : ''}\n   Serveurs DNS. . . . . . . . . . . . . .: ${d.dns != null ? n2ip(d.dns) : ''}\n` };
-  const m = /^ping\s+(\S+)$/.exec(tl);
+  // Changer l'adresse (et la passerelle) du PC : netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>
+  const ns = /^netsh\s+interface\s+ip(?:v4)?\s+set\s+address\s+(?:name=)?"?[^"]+?"?\s+(?:source=)?static\s+(?:address=)?(\S+)\s+(?:mask=)?(\S+)(?:\s+(?:gateway=)?(\S+))?$/i.exec(t);
+  if (ns) { const a = ip2n(ns[1]), mk = ip2n(ns[2]), g = ns[3] ? ip2n(ns[3]) : null; if (a == null || mk == null || plen(mk) < 0 || (ns[3] && g == null)) return { out: 'Le paramètre est incorrect.' }; d.ip = a; d.mask = mk; d.gw = g; d.dhcp = false; d.arp = {}; d.seen['netsh'] = true; return { out: '' }; }
+  if (/^netsh\b/.test(tl)) return { out: 'Syntaxe : netsh interface ip set address "Ethernet" static <adresse IP> <masque> <passerelle>' };
+  if (/^arp\s+-d(\s+\*)?$/.test(tl)) { d.arp = {}; d.glbpFwd = {}; return { out: '' }; }
+  if (/^arp\s+-a$/.test(tl)) { const e = Object.entries(d.arp || {}); d.seen['arp -a'] = true; for (const [a, mac] of e) { d.arpLog = (d.arpLog || []).concat(a + '=' + mac).slice(-20); }
+    return { out: e.length ? `\nInterface : ${n2ip(d.ip)} --- 0xb\n  Adresse Internet      Adresse physique      Type\n` + e.map(([a, mac]) => '  ' + a.padEnd(22) + mac.replace(/\./g, '').replace(/(..)(?!$)/g, '$1-').padEnd(22) + 'dynamique').join('\n') : 'Aucune entrée ARP trouvée.' }; }
+  const tr = /^tracert\s+(\S+)$/.exec(tl);
+  if (tr) { if (ip2n(tr[1]) == null) return { out: `Impossible de résoudre le nom système cible ${tr[1]}.` }; { const t0 = ip2n(tr[1]), nh = d.ip != null && netOf(t0, d.mask) === netOf(d.ip, d.mask) ? t0 : d.gw; if (nh == null || !(d.arp || {})[n2ip(nh)]) pcArp(N, d, t0); } const r = ping(N, d.id, tr[1]); d.seen['tracert ' + tr[1]] = r.ok; if (r.ok && r.path && r.path.length) d.seen['via ' + tr[1]] = r.path[0];
+    const hopsL = (r.path || []).map(n => typeof n === 'number' ? n2ip(n) : n); if (r.ok && hopsL[hopsL.length - 1] !== tr[1]) hopsL.push(tr[1]);
+    const L = hopsL.map((a, k) => `  ${k + 1}    ${k ? '13 ms    13 ms    13 ms' : '<1 ms    <1 ms    <1 ms'}  ${a}`); if (!r.ok) L.push(`  ${hopsL.length + 1}     *        *        *     Délai d'attente de la demande dépassé.`);
+    return { out: `\nDétermination de l'itinéraire vers ${tr[1]} avec un maximum de 30 sauts.\n\n${L.join('\n')}\n\n${r.ok ? 'Itinéraire déterminé.' : '(Le simulateur s\'arrête au premier saut sans réponse.)'}` }; }
+  const m = /^ping\s+(?:-t\s+)?(\S+)(\s+-t)?$/.exec(tl), pt = /(^ping\s+-t\s)|(\s-t$)/.test(tl);
   if (m) {
     if (ip2n(m[1]) == null) return { out: `La requête Ping n'a pas pu trouver l'hôte ${m[1]}. Vérifiez le nom et essayez à nouveau.` };
-    const r = ping(N, d.id, m[1], { record: true }); d.seen['ping ' + m[1]] = r.ok;
+    pcArp(N, d, ip2n(m[1]));
+    const r = ping(N, d.id, m[1], { record: true }); d.seen['ping ' + m[1]] = r.ok; if (!r.ok) d.seen['pingKO ' + m[1]] = true; else delete d.seen['pingKO ' + m[1]]; d.seen['via ' + m[1]] = r.ok && r.path && r.path.length ? r.path[0] : null; if (d.gw != null) d.seen['ping ' + m[1] + ' gw ' + n2ip(d.gw)] = r.ok;
     const ttl = 255 - (r.hops || 0);
     const lines = r.ok ? Array(4).fill(`Réponse de ${m[1]} : octets=32 temps<1ms TTL=${ttl}`) : Array(4).fill('Délai d\'attente de la demande dépassé.');
-    return { out: `\nEnvoi d'une requête 'Ping'  ${m[1]} avec 32 octets de données :\n${lines.join('\n')}\n\nStatistiques Ping pour ${m[1]}:\n    Paquets : envoyés = 4, reçus = ${r.ok ? 4 : 0}, perdus = ${r.ok ? 0 : 4} (perte ${r.ok ? 0 : 100}%),` };
+    return { out: `\nEnvoi d'une requête 'Ping'  ${m[1]} avec 32 octets de données :\n${lines.join('\n')}\n\nStatistiques Ping pour ${m[1]}:\n    Paquets : envoyés = 4, reçus = ${r.ok ? 4 : 0}, perdus = ${r.ok ? 0 : 4} (perte ${r.ok ? 0 : 100}%),` + (pt ? `\n(ping -t : sur un vrai PC, le ping continue jusqu'à Ctrl+C. Ici, 4 envois : pour simuler une panne « pendant » le ping, coupe le lien puis relance le ping.)` : '') };
   }
   const c = /^curl\s+(?:https?:\/\/)?([0-9.]+)\/?$/.exec(tl);
   if (c) { if (ip2n(c[1]) == null) return { out: 'curl: (6) Could not resolve host: ' + c[1] }; const r = ping(N, d.id, c[1], { proto: 'tcp', dport: 80, record: true }); d.seen['curl ' + c[1]] = r.ok; return { out: r.ok ? '<html><body><h1>Serveur web TSSR</h1><p>La page s\'affiche : HTTP (TCP 80) passe.</p></body></html>' : 'curl: (28) Failed to connect to ' + c[1] + ' port 80: Timed out' }; }
-  if (tl === 'help' || tl === '?') return { out: 'Commandes disponibles sur ce PC : ipconfig, ipconfig /renew, ipconfig /release, ping <IP>, curl http://<IP>, ssh -l <utilisateur> <IP>, telnet <IP>' };
+  if (tl === 'help' || tl === '?') return { out: 'Commandes disponibles sur ce PC : ipconfig, ipconfig /renew, ipconfig /release, ping <IP> (ou ping -t <IP>), tracert <IP>, arp -a, arp -d, curl http://<IP>, ssh -l <utilisateur> <IP>, telnet <IP>, netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>' };
   return { out: `'${t.split(/\s+/)[0]}' n'est pas reconnu en tant que commande interne\nou externe, un programme exécutable ou un fichier de commandes.` };
 }
 
@@ -1381,6 +1495,20 @@ const CMD_DOC = [
   [/^crypto key generate rsa/, 'conf', 'Génère la paire de clés RSA qui chiffre les sessions SSH (1024 bits ou plus pour SSH version 2).'],
   [/^ip ssh version 2$/, 'conf', 'N\'accepte que la version 2 de SSH, plus sûre.'],
   [/^transport input /, 'line', 'Choisit les protocoles d\'accès à distance acceptés sur les lignes vty (ssh, telnet ou les deux).'],
+  [/^standby \d+ ip /, 'if', 'HSRP : crée le groupe et son adresse IP virtuelle (la passerelle à donner aux PC), sur l\'interface côté LAN.'],
+  [/^standby \d+ priority /, 'if', 'HSRP : priorité du routeur dans le groupe (100 par défaut) ; la plus haute devient active.'],
+  [/^standby \d+ preempt$/, 'if', 'HSRP : le routeur reprend la place d\'actif quand il revient, s\'il a la plus haute priorité.'],
+  [/^no standby \d+$/, 'if', 'Supprime le groupe HSRP de l\'interface.'],
+  [/^glbp \d+ ip /, 'if', 'GLBP : crée le groupe et son adresse IP virtuelle, sur l\'interface côté LAN.'],
+  [/^glbp \d+ priority /, 'if', 'GLBP : priorité du routeur ; la plus haute devient l\'AVG (celui qui répond aux demandes ARP).'],
+  [/^glbp \d+ preempt$/, 'if', 'GLBP : le routeur de plus haute priorité reprend le rôle d\'AVG quand il revient.'],
+  [/^glbp \d+ load-balancing /, 'if', 'GLBP : méthode de partage de charge ; round-robin = les MAC des routeurs sont données à tour de rôle.'],
+  [/^(do )?show standby( brief)?$/, 'priv', 'Affiche l\'état HSRP : Active / Standby, adresse virtuelle, MAC virtuelle, priorité, preempt.'],
+  [/^(do )?show glbp( brief)?$/, 'priv', 'Affiche l\'état GLBP : l\'AVG, et pour chaque forwarder sa MAC virtuelle et le routeur qui la tient.'],
+  [/^tracert /, 'pc', 'Affiche les routeurs traversés jusqu\'à la destination (le 1er = la passerelle du PC).'],
+  [/^arp -a$/, 'pc', 'Affiche la table ARP du PC : adresse IP → adresse MAC.'],
+  [/^netsh interface /, 'pc', 'Change l\'adresse IP, le masque et la passerelle de la carte réseau (commande Windows).'],
+  [/^ip default-gateway /, 'conf', 'Donne au switch l\'adresse de sa passerelle.'],
   [/^ipconfig \/renew$/, 'pc', 'Demande (ou renouvelle) une adresse IP au serveur DHCP.'],
   [/^ipconfig$/, 'pc', 'Affiche l\'adresse IP, le masque, la passerelle et le DNS du PC.'],
   [/^curl /, 'pc', 'Demande une page web (HTTP, port TCP 80) : teste un serveur web.'],
@@ -1451,6 +1579,15 @@ const DEF = {
   dhcp: ['DHCP', "Service qui donne automatiquement aux postes une adresse IP, un masque, une passerelle et un DNS. Le client crie en broadcast « y a-t-il un serveur DHCP ? » : ce broadcast ne traverse pas un routeur sans relais (ip helper-address)."],
   ssh: ['SSH / Telnet', "Deux façons d'administrer un appareil à distance. Telnet envoie tout en clair, mots de passe compris ; SSH chiffre la session, il demande des clés RSA, un nom de domaine et un compte local."],
   subif: ['Sous-interface', "Interface logique créée sur une interface physique (G0/0.10). Chacune est liée à un VLAN par encapsulation dot1q et sert de passerelle à ce VLAN."],
+  fhrp: ['FHRP (redondance au premier saut)', "Famille de protocoles qui donnent aux PC une passerelle par défaut de secours, sans rien changer sur les PC. Plusieurs routeurs partagent une adresse IP virtuelle : si l'un tombe, un autre la reprend. HSRP et GLBP en font partie."],
+  vip: ['Adresse IP virtuelle', "Adresse qui n'appartient à aucune interface physique mais au groupe de routeurs (ici 192.168.1.254). C'est elle qu'on donne comme passerelle aux PC ; le routeur actif répond pour elle, avec une adresse MAC virtuelle."],
+  hsrp: ['HSRP', "Hot Standby Router Protocol, protocole Cisco. Un routeur est actif (il fait passer le trafic de l'adresse virtuelle), un autre est en secours (standby) et prend le relais s'il n'entend plus les messages Hello de l'actif (toutes les 3 s, délai de 10 s). La MAC virtuelle est 0000.0c07.acXX, XX = numéro de groupe."],
+  prio: ['Priorité et preempt', "La priorité (0 à 255, 100 par défaut) désigne le routeur actif : la plus haute gagne, à égalité la plus grande adresse IP. Avec preempt, un routeur de plus haute priorité reprend la place d'actif quand il revient ; sans preempt, il attend."],
+  glbp: ['GLBP', "Gateway Load Balancing Protocol, protocole Cisco. Comme HSRP il fournit une passerelle virtuelle de secours, mais en plus il partage la charge : chaque routeur a sa propre MAC virtuelle (0007.b400.XXYY) et tous font passer du trafic."],
+  avg: ['AVG et AVF (GLBP)', "L'AVG (Active Virtual Gateway) est le chef du groupe GLBP : il répond aux demandes ARP des PC pour l'adresse virtuelle. Les AVF (Active Virtual Forwarders) sont les routeurs qui font passer le trafic, chacun pour une MAC virtuelle ; si l'un tombe, un autre reprend sa MAC."],
+  arp: ['ARP et table ARP', "ARP trouve l'adresse MAC (adresse de la carte réseau) qui correspond à une adresse IP du réseau local. Le PC garde les réponses quelques minutes dans sa table ARP, affichée par arp -a."],
+  rr: ['Round-robin', "« À tour de rôle » : l'AVG GLBP donne aux demandes ARP successives la MAC du 1er forwarder, puis du 2e, puis de nouveau du 1er… Les PC se répartissent ainsi entre les routeurs."],
+  tracert: ['tracert', "Commande Windows (traceroute sous Linux) qui affiche la liste des routeurs traversés jusqu'à une destination, un par ligne. Le 1er saut est la passerelle par défaut du PC."],
   portsec: ['Sécurité des ports', "Fonction du switch qui limite les adresses MAC autorisées sur un port. Si un appareil inconnu se branche, le port réagit (shutdown : il se coupe)."],
 };
 const D = (...k) => k.map(x => DEF[x]);
@@ -1484,6 +1621,8 @@ NOTIONS.eigrptp = Object.assign({}, EIGRP_N, { ex: "R2 a une loopback qui simule
 NOTIONS.eigrp4 = Object.assign({}, EIGRP_N, { ex: "Sur 4 routeurs en ligne, R1 apprend le réseau de R4 à travers R2 et R3 : la métrique additionne les délais et garde la bande passante la plus faible (la liaison série).", mots: [...EIGRP_N.mots, ...D('passive', 'loopback', 'redist')], learn: [...EIGRP_L, 'Masques /26 et /27 : masques génériques 0.0.0.63 et 0.0.0.31.', 'Redistribuer une route par défaut sur un grand réseau.'] });
 NOTIONS.eigrpdep = Object.assign({}, EIGRP_N, { quoi: "Dépanner un réseau EIGRP déjà configuré : trois erreurs empêchent des voisins de se former ou des réseaux d'être annoncés.", ex: "Un routeur dans le mauvais AS n'a aucun voisin ; une ligne network fausse laisse un réseau inconnu ; une liaison série sans horloge reste « up / down ».", mots: [...D('depannage', 'as', 'voisin', 'network', 'wild', 'dce', 'clock')], learn: ['Méthode : constater, observer (show), comparer avec le plan, corriger une chose à la fois, vérifier.', "Causes d'un voisin EIGRP absent : AS différent, network manquant ou faux, interface passive ou éteinte, pas d'horloge.", 'Outils : show ip eigrp neighbors, show ip protocols, show ip interface brief, show controllers.'] });
 NOTIONS.eialea = Object.assign({}, EIGRP_N, { quoi: "Un réseau EIGRP différent à chaque fois : nombre de routeurs, forme, câbles, plan d'adressage et numéro d'AS sont tirés au hasard.", mots: [...EIGRP_N.mots, ...D('dce', 'clock', 'loopback', 'redist', 'passive')], learn: [...EIGRP_L, 'Appliquer la méthode sur un plan d\'adressage jamais vu.'] });
+NOTIONS.hsrp = { quoi: "HSRP donne aux PC une passerelle par défaut virtuelle, partagée par deux routeurs : l'un est actif, l'autre attend en secours.", sert: "Sans lui, un PC n'a qu'une passerelle : si ce routeur ou son câble tombe, le PC perd Internet. Avec HSRP, le routeur de secours reprend l'adresse virtuelle et les PC ne voient presque rien.", ex: "R1 (priorité 150) et R3 (100) partagent 192.168.1.254. On débranche le câble de R1 : R3 devient actif et PC-A continue de pinguer Internet, sans changer sa passerelle. Source : ton TP 2.4.3.4, partie 2.", mots: D('fhrp', 'vip', 'hsrp', 'prio', 'tracert', 'arp'), learn: ['Une seule passerelle = un point de panne : vérifié avec tracert et un câble « débranché ».', 'HSRP : standby <groupe> ip, priority, preempt sur l\'interface côté LAN ; vérifier avec show standby (brief).', 'Les PC et les switchs utilisent l\'adresse virtuelle comme passerelle ; en cas de panne, le secours prend le relais tout seul.'] };
+NOTIONS.glbp = { quoi: "GLBP fait comme HSRP (passerelle virtuelle de secours) mais fait aussi travailler tous les routeurs en même temps : il partage la charge.", sert: "Avec HSRP, le routeur de secours ne fait rien tant que tout va bien. Avec GLBP, R1 et R3 font passer chacun une partie du trafic, et l'un reprend la part de l'autre en cas de panne.", ex: "PC-A pingue Internet : arp -a montre la MAC 0007.b400.0101 (R1), puis au trafic suivant 0007.b400.0102 (R3). Source : ton TP 2.4.3.4, partie 3.", mots: D('glbp', 'avg', 'rr', 'vip', 'prio', 'arp'), learn: ['GLBP : glbp <groupe> ip, priority, preempt, load-balancing round-robin.', 'show glbp brief : l\'AVG (Fwd -) et un forwarder par routeur (0007.b400.01XX).', 'Partage de charge vu sur le PC avec arp -a et tracert ; en panne, l\'autre routeur reprend les deux forwarders.'] };
 NOTIONS.eidepa = Object.assign({}, NOTIONS.eigrpdep, { quoi: "Un réseau EIGRP tiré au hasard, déjà configuré, avec 2 ou 3 pannes tirées au hasard elles aussi." });
 /* ---------- Coach : explique en français pourquoi une commande échoue, et comment corriger ---------- */
 const MODE_LIST = ['user', 'priv', 'conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'];
@@ -1499,6 +1638,7 @@ function coach(N, b, raw, out, lab) {
   if (d.kind === 'pc') {
     const pm = /^ping (\S+)$/.exec(cl);
     if (pm && /Délai d'attente/.test(o)) { const r = S.ping(N, d.id, pm[1]); T.push(r.why === 'noroute' && d.gw == null ? `${d.id} n'a pas de passerelle : il ne peut joindre que son propre réseau.` : `Le ping ne revient pas. Méthode : 1) la passerelle de ${d.id} (${d.gw != null ? S.n2ip(d.gw) : 'aucune'}) répond-elle ? (ping de la passerelle) ; 2) sur chaque routeur du chemin : show ip interface brief (interfaces up / up ?) ; 3) show ip route : la destination ${pm[1]} ET le réseau de ${d.id} (pour le retour) sont-ils connus ?` + (sp ? ' 4) show ip eigrp neighbors : tous les voisins sont-ils là ?' : '')); }
+    else if (/^Syntaxe : netsh|Le paramètre est incorrect/.test(o)) T.push('Forme attendue : netsh interface ip set address "Ethernet" static <adresse du PC> <masque> <passerelle>. Garde l\'adresse et le masque actuels du PC (ipconfig les affiche) et change seulement la passerelle.');
     else if (/n'est pas reconnu/.test(o)) T.push('Sur le PC, seules les commandes Windows marchent (ipconfig, ping, curl, telnet, ssh). Les commandes Cisco se tapent sur le routeur ou le switch : clique sur lui dans la liste des appareils.');
     return T.join('\n\n');
   }
@@ -1526,6 +1666,9 @@ function coach(N, b, raw, out, lab) {
   else if (/% Bad mask 0x/.test(o)) T.push('Ce masque n\'est pas valide : les bits à 1 doivent être tous à gauche. Valeurs possibles d\'un octet : 0, 128, 192, 224, 240, 248, 252, 254, 255 (ex. /26 = 255.255.255.192).');
   const ov = /overlaps with (\S+)/.exec(o); if (ov) T.push(`Ce réseau est déjà utilisé par ${SH(ov[1])} sur ce routeur. Deux interfaces d'un même routeur doivent être dans des réseaux différents : vérifie l'adresse et le masque dans le plan.`);
   if (/qu'un seul processus EIGRP/.test(o)) T.push(`Un routeur n'utilise qu'un seul numéro d'AS EIGRP, le même que ses voisins. Si tu t'es trompé de numéro, supprime l'ancien processus (no router eigrp ${d.eigrp ? d.eigrp.as : '…'}) puis recrée le bon, avec ses lignes network.`);
+  if (/not within a subnet on this interface|is not in the subnet of interface/.test(o)) { const i = d.ifs[b.cur]; T.push(`L'adresse virtuelle doit être dans le même réseau que l'interface${i && i.ip != null ? ` (${SH(b.cur)} = ${S.n2ip(i.ip)}/${S.plen(i.mask)}, réseau ${S.n2ip(S.netOf(i.ip, i.mask))})` : ''} : c'est la passerelle des PC de ce réseau. Choisis une adresse libre de ce réseau, la même sur tous les routeurs du groupe (dans ton TP : 192.168.1.254).`); }
+  if (/is the interface address/.test(o)) T.push('L\'adresse virtuelle doit être différente de l\'adresse réelle de l\'interface : c\'est une adresse partagée par le groupe, qui passe d\'un routeur à l\'autre.');
+  if (/configure d'abord l'adresse IP de l'interface/.test(o)) T.push('HSRP et GLBP fonctionnent sur une interface qui a déjà son adresse : tape d\'abord ip address <adresse> <masque> sur cette interface.');
   if (/Login disabled on line/.test(o)) T.push('Le mot de passe de la ligne n\'est pas encore défini : tape d\'abord password <mot de passe>, puis login. Sans mot de passe, login bloque la ligne.');
   if (/Inconsistent address and mask/.test(o)) T.push('Dans ip route, la 1re adresse doit être celle du RÉSEAU de destination (tous les bits d\'hôte à 0), par exemple 192.168.2.0 et non 192.168.2.1 pour un /24.');
   // 2. Commandes acceptées mais qui ne donneront pas le résultat attendu
@@ -1560,6 +1703,89 @@ function coach(N, b, raw, out, lab) {
   }
   return [...new Set(T)].join('\n\n');
 }
+
+/* ---------- HSRP et GLBP : parties 2 et 3 du TP 2.4.3.4 (même réseau, EIGRP déjà configuré) ---------- */
+const TPN = '209.165.200.225', VIP = '192.168.1.254', vR3 = ip('192.168.1.3');
+const stick = (N, k, f) => { N.flags = N.flags || {}; if (N.flags[k]) return true; if (f(N)) { N.flags[k] = true; return true; } return false; };
+const f05 = N => !!I(N, 'S1', 'FastEthernet0/5').shut;
+const fhAct = (N, proto) => { const g = S.build(N).fhrp.find(x => x.proto === proto); return g ? g.active : null; };
+const fh = (N, r, proto) => ((I(N, r, 'GigabitEthernet0/1')[proto] || {})[1]) || {};
+const gwOk = (N, id) => id.startsWith('PC') ? dv(N, id).gw === ip(VIP) : dv(N, id).gw === ip(VIP);
+function tpNet(gw254) { const sp = JSON.parse(JSON.stringify(EI_FIX[1])); sp.pre = true; sp.full = true; const N = eiNet(sp);
+  if (gw254) { for (const pc of ['PC-A', 'PC-C']) dv(N, pc).gw = ip(VIP); for (const w of ['S1', 'S3']) S.preset(N, w, ['conf t', 'ip default-gateway ' + VIP, 'end']); }
+  delete N.params; return N; }
+const W2 = c => ['enable', 'conf t', ...c.split(';'), 'end'];
+const tpTopo = () => eiTopo(EI_FIX[1]) + '\n   EIGRP (AS 1), la route par défaut de R2 et sa redistribution sont déjà configurés (partie 1 du TP).';
+const HSRP_T = [
+  ['Repère le chemin vers Internet : tracert 209.165.200.225 depuis PC-A, puis depuis PC-C.', `Sur PC-A : tracert ${TPN}\nSur PC-C : tracert ${TPN}\nPC-A passe par R1 (192.168.1.1), PC-C par R3 (192.168.1.3) : chacun n'a qu'une passerelle.`,
+    N => dv(N, 'PC-A').seen['tracert ' + TPN] !== undefined && dv(N, 'PC-C').seen['tracert ' + TPN] !== undefined,
+    'tracert (trace route) affiche chaque routeur traversé jusqu\'à la destination. Le 1er saut est toujours la passerelle par défaut du PC. Commande Windows, sur le PC.',
+    [['PC-A', ['tracert ' + TPN]], ['PC-C', ['tracert ' + TPN]]]],
+  ['Sans redondance : sur S1, éteins le port F0/5 (le câble vers R1 « débranché »), pingue 209.165.200.225 depuis PC-A (échec), puis rallume F0/5.', `Sur S1 :\nenable\nconf t\ninterface f0/5\nshutdown\nSur PC-A : ping ${TPN}   → Délai d'attente dépassé\nSur S1 : no shutdown   (toujours dans interface f0/5)\n\nPourquoi : PC-A envoie tout à sa passerelle 192.168.1.1 (R1). R1 n'est plus joignable, donc PC-A ne sort plus, alors que R3 est là, sur le même réseau.`,
+    N => stick(N, 'h2', n => f05(n) && !!dv(n, 'PC-A').seen['pingKO ' + TPN]) && !f05(N),
+    'Débrancher un câble se simule en éteignant le port du switch (dans le mode interface du port). Un PC n\'a qu\'une passerelle : si elle tombe, il ne sort plus du réseau.',
+    [['S1', W2('interface f0/5;shutdown')], ['PC-A', ['ping ' + TPN]], ['S1', W2('interface f0/5;no shutdown')]]],
+  ['Sur R1 (interface G0/1) : HSRP groupe 1, adresse virtuelle 192.168.1.254, priorité 150, preempt.', `interface g0/1\nstandby 1 ip ${VIP}\nstandby 1 priority 150\nstandby 1 preempt\n\n• standby 1 ip : crée le groupe HSRP 1 et son adresse IP virtuelle, la future passerelle des PC.\n• priority 150 : plus haute que la valeur par défaut (100) → R1 sera le routeur actif.\n• preempt : si R1 revient après une panne, il reprend la place de routeur actif.`,
+    N => fh(N, 'R1', 'hsrp').ip === ip(VIP) && fh(N, 'R1', 'hsrp').prio === 150 && fh(N, 'R1', 'hsrp').pre,
+    'HSRP se configure sur l\'interface côté PC (ici G0/1), avec le mot-clé standby suivi du numéro de groupe : d\'abord l\'adresse virtuelle, puis la priorité, puis la reprise (preempt).',
+    [['R1', W2(`interface g0/1;standby 1 ip ${VIP};standby 1 priority 150;standby 1 preempt`)]]],
+  ['Sur R3 (interface G0/1) : HSRP groupe 1, même adresse virtuelle 192.168.1.254 (priorité par défaut).', `interface g0/1\nstandby 1 ip ${VIP}\n\nMême numéro de groupe et même adresse virtuelle que R1 : R3 devient le routeur de secours (Standby), priorité 100.`,
+    N => fh(N, 'R3', 'hsrp').ip === ip(VIP),
+    'Les deux routeurs d\'un groupe HSRP partagent le même numéro de groupe et la même adresse virtuelle. Sans priorité configurée, c\'est 100.',
+    [['R3', W2(`interface g0/1;standby 1 ip ${VIP}`)]]],
+  ['Vérifie sur R1 et sur R3 avec show standby, puis show standby brief : R1 est Active, R3 Standby.', 'show standby\nshow standby brief   (en mode privilégié, sur R1 puis sur R3)\nÀ lire : State is Active/Standby, Virtual IP address 192.168.1.254, adresse MAC virtuelle 0000.0c07.ac01 (ac + numéro de groupe en hexadécimal), Hello 3 s, hold 10 s.',
+    N => ['R1', 'R3'].every(r => dv(N, r).seen['show standby'] || dv(N, r).seen['show standby brief']) && fhAct(N, 'hsrp') === 'R1',
+    'La commande d\'affichage de HSRP reprend le mot-clé standby, en mode privilégié. La version brief tient sur une ligne par groupe.',
+    [['R1', ['show standby', 'show standby brief']], ['R3', ['show standby', 'show standby brief']]]],
+  ['Mets l\'adresse virtuelle 192.168.1.254 comme passerelle sur PC-A, PC-C, S1 et S3.', `Sur PC-A : netsh interface ip set address "Ethernet" static 192.168.1.31 255.255.255.0 ${VIP}\nSur PC-C : netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}\nSur S1 et sur S3 : conf t puis ip default-gateway ${VIP}\n\nLes PC et les switchs ne parlent plus à R1 ou R3 directement mais à l'adresse virtuelle, tenue par le routeur actif.`,
+    N => ['PC-A', 'PC-C', 'S1', 'S3'].every(x => gwOk(N, x)),
+    'Sur un PC Windows, on change la passerelle dans les paramètres de la carte réseau (ici en ligne de commande avec netsh : même adresse, même masque, nouvelle passerelle). Sur un switch, c\'est la passerelle par défaut, en configuration globale.',
+    [['PC-A', [`netsh interface ip set address "Ethernet" static 192.168.1.31 255.255.255.0 ${VIP}`]], ['PC-C', [`netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}`]], ['S1', W2('ip default-gateway ' + VIP)], ['S3', W2('ip default-gateway ' + VIP)]]],
+  ['Depuis PC-A et PC-C, pingue 209.165.200.225 : ça passe par l\'adresse virtuelle.', `Sur PC-A : ping ${TPN}\nSur PC-C : ping ${TPN}\nPuis arp -a : l'adresse 192.168.1.254 correspond à la MAC virtuelle 00-00-0c-07-ac-01.`,
+    N => ['PC-A', 'PC-C'].every(x => dv(N, x).seen['ping ' + TPN + ' gw ' + VIP] === true),
+    'Le ping sort par la passerelle du PC, qui est maintenant l\'adresse virtuelle. arp -a montre quelle adresse MAC répond pour elle.',
+    [['PC-A', ['ping ' + TPN, 'arp -a']], ['PC-C', ['ping ' + TPN]]]],
+  ['Avec HSRP : éteins de nouveau S1 F0/5, pingue 209.165.200.225 depuis PC-A (ça marche, par R3), puis show standby brief sur R3 (Active).', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A : ping ${TPN}   → réponses\n(tracert ${TPN} montre que le 1er saut est maintenant 192.168.1.3)\nSur R3 : show standby brief   → State Active\n\nR3 n'entend plus les Hello de R1 : au bout du hold time (10 s en vrai, tout de suite ici), il devient actif et répond pour 192.168.1.254. Le PC n'a rien eu à changer.`,
+    N => stick(N, 'h8', n => f05(n) && dv(n, 'PC-A').seen['ping ' + TPN] === true && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && fhAct(n, 'hsrp') === 'R3') && !!dv(N, 'R3').seen['show standby brief'],
+    'Même panne que tout à l\'heure. Cette fois, le routeur de secours prend l\'adresse virtuelle : le PC continue d\'envoyer à la même passerelle sans rien savoir.',
+    [['S1', W2('interface f0/5;shutdown')], ['PC-A', ['ping ' + TPN, 'tracert ' + TPN]], ['R3', ['show standby brief']]]],
+  ['Rallume S1 F0/5 et vérifie sur R1 qu\'il redevient Active (grâce à preempt).', 'Sur S1 : interface f0/5 puis no shutdown\nSur R1 : show standby brief   → Active, la lettre P indique preempt.\nSans preempt, R3 resterait actif même quand R1 revient.',
+    N => !f05(N) && fhAct(N, 'hsrp') === 'R1' && !!dv(N, 'R1').seen['show standby brief'],
+    'preempt permet au routeur de plus haute priorité de reprendre sa place quand il revient. Vérifie l\'état sur R1 avec la version courte de l\'affichage HSRP.',
+    [['S1', W2('interface f0/5;no shutdown')], ['R1', ['show standby brief']]]],
+  ['Sauvegarde R1, R3, S1 et S3.', 'copy run start  (sur R1, R3, S1 et S3, en mode privilégié, puis Entrée)', N => allSaved(N, ['R1', 'R3', 'S1', 'S3']), 'La configuration en cours est perdue au redémarrage si on ne la copie pas dans la configuration de démarrage.', ['R1', 'R3', 'S1', 'S3'].map(x => [x, ['enable', 'copy running-config startup-config', '']])],
+];
+const GLBP_T = [
+  ['Sur R1 (G0/1) : GLBP groupe 1, adresse virtuelle 192.168.1.254, preempt, priorité 150, partage de charge round-robin.', `interface g0/1\nglbp 1 ip ${VIP}\nglbp 1 preempt\nglbp 1 priority 150\nglbp 1 load-balancing round-robin\n\n• glbp 1 ip : groupe GLBP 1 et son adresse virtuelle.\n• priority 150 + preempt : R1 sera l'AVG (le chef du groupe, qui répond aux demandes ARP).\n• round-robin : l'AVG donne à tour de rôle l'adresse MAC de chaque routeur → la charge est partagée.`,
+    N => { const c = fh(N, 'R1', 'glbp'); return c.ip === ip(VIP) && c.prio === 150 && c.pre && c.lb === 'round-robin'; },
+    'GLBP se configure comme HSRP, sur l\'interface côté PC, mais avec le mot-clé glbp. Il faut l\'adresse virtuelle, la reprise, la priorité et la méthode de partage de charge (à tour de rôle).',
+    [['R1', W2(`interface g0/1;glbp 1 ip ${VIP};glbp 1 preempt;glbp 1 priority 150;glbp 1 load-balancing round-robin`)]]],
+  ['Sur R3 (G0/1) : GLBP groupe 1, adresse 192.168.1.254, round-robin.', `interface g0/1\nglbp 1 ip ${VIP}\nglbp 1 load-balancing round-robin`,
+    N => fh(N, 'R3', 'glbp').ip === ip(VIP) && fh(N, 'R3', 'glbp').lb === 'round-robin',
+    'Même groupe, même adresse virtuelle, même méthode de partage que sur R1.',
+    [['R3', W2(`interface g0/1;glbp 1 ip ${VIP};glbp 1 load-balancing round-robin`)]]],
+  ['Vérifie sur R1 et R3 avec show glbp brief : R1 est l\'AVG (Active), et chaque routeur est Active pour son forwarder.', 'show glbp brief   (sur R1 puis sur R3)\nLigne « Fwd - » : l\'AVG (R1 Active, R3 Standby).\nLignes Fwd 1 et Fwd 2 : les deux adresses MAC virtuelles 0007.b400.0101 (R1) et 0007.b400.0102 (R3) ; chaque routeur est Active pour la sienne, Listen pour l\'autre.',
+    N => ['R1', 'R3'].every(r => dv(N, r).seen['show glbp brief']) && fhAct(N, 'glbp') === 'R1',
+    'Comme pour HSRP, l\'affichage reprend le mot-clé du protocole, en mode privilégié, en version courte.',
+    [['R1', ['show glbp brief']], ['R3', ['show glbp brief']]]],
+  ['Depuis PC-A : ping 209.165.200.225, puis arp -a. Note l\'adresse MAC de 192.168.1.254.', `Sur PC-A : ping ${TPN}\narp -a   → 192.168.1.254 = 00-07-b4-00-01-01 ou 00-07-b4-00-01-02`,
+    N => (dv(N, 'PC-A').arpLog || []).some(x => x.startsWith(VIP + '=0007.b400.01')),
+    'arp -a affiche la table ARP du PC : adresse IP → adresse MAC. Avec GLBP, la MAC de la passerelle virtuelle est celle d\'un des forwarders.',
+    [['PC-A', ['ping ' + TPN, 'arp -a']]]],
+  ['Génère encore du trafic (ping) puis refais arp -a : l\'adresse MAC de 192.168.1.254 a changé. tracert montre l\'autre routeur.', `ping ${TPN}\narp -a   → l'autre adresse MAC\ntracert ${TPN}   → 1er saut 192.168.1.1 ou 192.168.1.3 selon la MAC\n\nRound-robin : l'AVG répond à chaque demande ARP avec la MAC suivante. R1 et R3 font passer du trafic tous les deux, aucun ne reste inactif (avec HSRP, R3 attendait sans rien faire).`,
+    N => new Set((dv(N, 'PC-A').arpLog || []).filter(x => x.startsWith(VIP + '=')).map(x => x.split('=')[1])).size >= 2,
+    'Le simulateur considère qu\'à chaque nouveau ping le PC redemande l\'adresse MAC (sur un vrai PC, l\'entrée ARP expire au bout de quelques minutes). Compare les deux arp -a.',
+    [['PC-A', ['ping ' + TPN, 'arp -a', 'tracert ' + TPN]]]],
+  ['Panne : éteins S1 F0/5, pingue 209.165.200.225 depuis PC-A (ça passe par R3), puis show glbp brief sur R3.', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A : ping ${TPN}   → réponses (via R3)\nSur R3 : show glbp brief   → R3 devient AVG (Active) et prend aussi le forwarder 1 : les deux MAC sont Active sur R3.`,
+    N => stick(N, 'g6', n => f05(n) && dv(n, 'PC-A').seen['ping ' + TPN] === true && dv(n, 'PC-A').seen['via ' + TPN] === vR3) && !!dv(N, 'R3').seen['show glbp brief'],
+    'Quand un routeur tombe, l\'autre reprend son adresse MAC virtuelle : les PC qui l\'utilisaient continuent sans rien changer.',
+    [['S1', W2('interface f0/5;shutdown')], ['PC-A', ['ping ' + TPN]], ['R3', ['show glbp brief']]]],
+  ['Rallume S1 F0/5 et vérifie sur R1 : il redevient AVG (preempt).', 'Sur S1 : interface f0/5 puis no shutdown\nSur R1 : show glbp brief   → Active',
+    N => !f05(N) && fhAct(N, 'glbp') === 'R1' && !!dv(N, 'R1').seen['show glbp brief'], 'Même principe que pour HSRP : preempt rend la main au routeur de plus haute priorité.',
+    [['S1', W2('interface f0/5;no shutdown')], ['R1', ['show glbp brief']]]],
+  ['Sauvegarde R1 et R3.', 'copy run start  (sur R1 et R3)', N => allSaved(N, ['R1', 'R3']), 'Copie la configuration en cours dans la configuration de démarrage, sur chaque routeur.', ['R1', 'R3'].map(x => [x, ['enable', 'copy running-config startup-config', '']])],
+];
+for (const T of [HSRP_T, GLBP_T]) { const last = T[T.length - 1], ok0 = last[2], prev = T.slice(0, -1); last[2] = N => ok0(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } }); }
 
 const eiLab = (id, niv, titre, fix, dep) => ({ id, niv, titre, p: null, eigrp: true, rand: !fix, dep: !!dep || !!(fix && fix.faults),
   def() { return this.p || fix || EI_FIX[0]; },
@@ -1746,6 +1972,8 @@ eiLab('eigrp1', 3, 'EIGRP : deux routeurs voisins', EI_FIX[0]),
 Object.assign(eiLab('eigrptp', 4, 'EIGRP : ton TP 2.4.3.4, partie 1 (3 routeurs, 2 switchs, route par défaut)', EI_FIX[1]), { intro: "C'est la partie 1 (étapes 4, 7 et 8) de ton TP 2.4.3.4 « Configuration des protocoles HSRP et GLBP » : mêmes appareils, mêmes câbles, mêmes adresses, EIGRP dans l'AS 1. Les switchs S1 et S3 et les PC sont déjà prêts. Les parties 2 et 3 (HSRP et GLBP) ne sont pas dans ce simulateur." }),
 eiLab('eigrp4', 4, 'EIGRP : quatre routeurs en ligne', EI_FIX[2]),
 eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[3]),
+{ id: 'hsrp', niv: 4, titre: 'HSRP : passerelle de secours (TP 2.4.3.4, partie 2)', intro: "Partie 2 de ton TP 2.4.3.4 : PC-A utilise R1 comme passerelle, PC-C utilise R3. Si un routeur tombe, ses PC perdent Internet. HSRP donne aux PC une passerelle virtuelle, 192.168.1.254, tenue par R1 et reprise par R3 en cas de panne.", get topo() { return tpTopo(); }, devs: ['R1', 'R2', 'R3', 'S1', 'S3', 'PC-A', 'PC-C'], make: () => tpNet(false), tasks: HSRP_T },
+{ id: 'glbp', niv: 5, titre: 'GLBP : secours et partage de charge (TP 2.4.3.4, partie 3)', intro: "Partie 3 de ton TP 2.4.3.4 : avec HSRP, R3 attendait sans rien faire. GLBP fait travailler R1 et R3 en même temps : la passerelle virtuelle 192.168.1.254 a deux adresses MAC, distribuées à tour de rôle. Départ : la fin de la partie 2 (passerelles en 192.168.1.254, HSRP retiré).", get topo() { return tpTopo(); }, devs: ['R1', 'R2', 'R3', 'S1', 'S3', 'PC-A', 'PC-C'], make: () => tpNet(true), tasks: GLBP_T },
 {
  id: 'acl', n: 9, niv: 4, titre: 'Listes de contrôle d\'accès (ACL)',
  intro: "PC2 ne doit plus joindre le serveur. PC1 doit garder le ping vers le serveur, mais plus son site web. Règle d'or : ACL standard près de la destination, ACL étendue près de la source.",

@@ -1,0 +1,61 @@
+[
+ {
+  "t": "Redondance de passerelle (HSRP, GLBP)",
+  "s": "TP 2.4.3.4 Configuration des protocoles HSRP et GLBP (Cisco Networking Academy), p. 2, 5-8",
+  "n": 3,
+  "q": "Explique à quoi servent HSRP et GLBP, et la différence entre les deux.",
+  "r": "Ce sont des protocoles de redondance au premier saut (FHRP) : plusieurs routeurs partagent une adresse IP virtuelle, donnée comme passerelle par défaut aux PC. Si un routeur tombe, un autre reprend l'adresse virtuelle et les PC continuent sans rien changer. Avec HSRP, un seul routeur est actif (le plus prioritaire, avec preempt pour reprendre sa place), l'autre attend en secours : il ne fait passer aucun trafic tant que l'actif fonctionne. GLBP fait aussi la redondance, mais partage la charge : l'AVG donne à tour de rôle (round-robin) l'adresse MAC virtuelle de chaque routeur, donc tous les routeurs font passer du trafic. On vérifie avec show standby brief et show glbp brief, et sur le PC avec tracert et arp -a.",
+  "p": [
+   [
+    "Passerelle virtuelle partagée",
+    [
+     "adresse virtuelle",
+     "ip virtuelle",
+     "passerelle virtuelle"
+    ]
+   ],
+   [
+    "Reprise en cas de panne",
+    [
+     "panne",
+     "secours",
+     "reprend",
+     "bascule"
+    ]
+   ],
+   [
+    "HSRP : un actif, un en attente",
+    [
+     "actif",
+     "standby",
+     "attente"
+    ]
+   ],
+   [
+    "Priorité et preempt",
+    [
+     "priorit",
+     "preempt"
+    ]
+   ],
+   [
+    "GLBP partage la charge",
+    [
+     "partage de charge",
+     "equilibrage",
+     "round-robin",
+     "tour de role"
+    ]
+   ],
+   [
+    "Commandes de vérification",
+    [
+     "show standby",
+     "show glbp",
+     "arp -a",
+     "tracert"
+    ]
+   ]
+  ]
+ }
+]
