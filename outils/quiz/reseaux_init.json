@@ -1,7 +1,7 @@
 [
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 2",
+  "s": "Cours Initiation aux réseaux informatiques, p. 2",
   "q": "Qu'est-ce qu'un réseau selon le cours ?",
   "o": [
    "Un groupe d'entités autonomes en communication",
@@ -19,7 +19,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 3",
+  "s": "Cours Initiation aux réseaux informatiques, p. 3",
   "q": "Qu'est-ce qu'un nœud ?",
   "o": [
    "Toute entité du réseau adressable par un numéro unique",
@@ -37,7 +37,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 4",
+  "s": "Cours Initiation aux réseaux informatiques, p. 4",
   "q": "Laquelle de ces finalités des réseaux n'est PAS citée par le cours ?",
   "o": [
    "Augmenter la consommation électrique",
@@ -55,7 +55,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 6",
+  "s": "Cours Initiation aux réseaux informatiques, p. 6",
   "q": "Que veut dire LAN ?",
   "o": [
    "Local Area Network",
@@ -73,7 +73,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 7",
+  "s": "Cours Initiation aux réseaux informatiques, p. 7",
   "q": "Quelle est la portée d'un PAN ?",
   "o": [
    "Une dizaine de mètres",
@@ -91,7 +91,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 8",
+  "s": "Cours Initiation aux réseaux informatiques, p. 8",
   "q": "Sur quel périmètre s'étend un LAN selon le cours ?",
   "o": [
    "Quelques centaines de mètres",
@@ -109,7 +109,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 10",
+  "s": "Cours Initiation aux réseaux informatiques, p. 10",
   "q": "Quel est le WAN le plus connu ?",
   "o": [
    "Internet",
@@ -127,7 +127,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 9",
+  "s": "Cours Initiation aux réseaux informatiques, p. 9",
   "q": "Comment appelle-t-on aussi l'interconnexion de plusieurs LAN par des dorsales ?",
   "o": [
    "Un réseau de campus (MAN)",
@@ -145,7 +145,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 12-13",
+  "s": "Cours Initiation aux réseaux informatiques, p. 12-13",
   "q": "Le téléphone permet de parler et d'écouter en même temps. Quel mode ?",
   "o": [
    "Full-duplex",
@@ -163,7 +163,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 14",
+  "s": "Cours Initiation aux réseaux informatiques, p. 14",
   "q": "Quel risque existe en half-duplex si les deux parlent en même temps ?",
   "o": [
    "Une collision",
@@ -181,7 +181,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 15",
+  "s": "Cours Initiation aux réseaux informatiques, p. 15",
   "q": "Un capteur envoie régulièrement ses mesures sans attendre de réponse. Quel mode ?",
   "o": [
    "Simplex",
@@ -199,7 +199,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 17",
+  "s": "Cours Initiation aux réseaux informatiques, p. 17",
   "q": "Quelle différence entre le mode diffusion et le mode point à point ?",
   "o": [
    "Diffusion : un seul support partagé, tout le monde voit le message ; point à point : chaque support relie seulement deux unités",
@@ -217,7 +217,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 20",
+  "s": "Cours Initiation aux réseaux informatiques, p. 20",
   "q": "Dans une topologie en bus, que se passe-t-il si le câble principal est coupé ?",
   "o": [
    "Tout le réseau tombe",
@@ -235,7 +235,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 21-22",
+  "s": "Cours Initiation aux réseaux informatiques, p. 21-22",
   "q": "Quel est le principal inconvénient d'une topologie en étoile ?",
   "o": [
    "Si l'équipement central tombe, tout le réseau est en panne",
@@ -253,7 +253,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 18",
+  "s": "Cours Initiation aux réseaux informatiques, p. 18",
   "q": "Comment évite-t-on qu'une panne coupe un réseau en anneau ?",
   "o": [
    "Avec deux anneaux contra-rotatifs",
@@ -271,7 +271,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 23",
+  "s": "Cours Initiation aux réseaux informatiques, p. 23",
   "q": "Quel est l'avantage d'un réseau maillé ?",
   "o": [
    "Pas de point sensible : si un hôte tombe, ses voisins passent par une autre route",
@@ -289,7 +289,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 19",
+  "s": "Cours Initiation aux réseaux informatiques, p. 19",
   "q": "Quel est le point faible d'un réseau hiérarchique (en arbre) ?",
   "o": [
    "Le nœud « père » : s'il tombe, les deux moitiés ne communiquent plus",
@@ -307,7 +307,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 26",
+  "s": "Cours Initiation aux réseaux informatiques, p. 26",
   "q": "Que mesure la latence ?",
   "o": [
    "Le temps entre l'émission et la réception d'un bit",
@@ -325,7 +325,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 29",
+  "s": "Cours Initiation aux réseaux informatiques, p. 29",
   "q": "Qu'est-ce qu'une adresse IP ?",
   "o": [
    "Le numéro qui identifie une interface sur un réseau IP",
@@ -343,7 +343,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 31",
+  "s": "Cours Initiation aux réseaux informatiques, p. 31",
   "q": "Sur combien de bits est codée une adresse IPv4 ?",
   "o": [
    "32",
@@ -361,7 +361,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 33",
+  "s": "Cours Initiation aux réseaux informatiques, p. 33",
   "q": "Comment obtient-on l'adresse du réseau à partir d'une IP et de son masque ?",
   "o": [
    "On garde les bits de l'adresse là où le masque vaut 1 (ET logique)",
@@ -379,7 +379,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 34",
+  "s": "Cours Initiation aux réseaux informatiques, p. 34",
   "q": "Combien de classes d'adresses IP le cours cite-t-il ?",
   "o": [
    "5 : A, B, C, D et E",
@@ -397,7 +397,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 35",
+  "s": "Cours Initiation aux réseaux informatiques, p. 35",
   "q": "Quelle plage est privée en classe B ?",
   "o": [
    "172.16.0.0 à 172.31.255.255",
@@ -415,7 +415,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 35-36",
+  "s": "Cours Initiation aux réseaux informatiques, p. 35-36",
   "q": "L'adresse 172.40.1.1 est-elle privée ?",
   "o": [
    "Non : la plage privée de classe B s'arrête à 172.31.255.255",
@@ -433,7 +433,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 37",
+  "s": "Cours Initiation aux réseaux informatiques, p. 37",
   "q": "À quoi sert le réseau 127.0.0.0 ?",
   "o": [
    "Aux tests de boucle locale (127.0.0.1 = localhost)",
@@ -451,7 +451,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 38",
+  "s": "Cours Initiation aux réseaux informatiques, p. 38",
   "q": "Qu'est-ce qu'une passerelle (gateway) ?",
   "o": [
    "Un dispositif qui relie deux réseaux de types différents, par exemple le LAN et Internet",
@@ -469,7 +469,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 30",
+  "s": "Cours Initiation aux réseaux informatiques, p. 30",
   "q": "Le cours dit que l'ICANN « remplace l'IANA, Internet Assigned Numbers Agency ». Qu'en est-il ?",
   "o": [
    "IANA veut dire Internet Assigned Numbers Authority ; elle fonctionne au sein de l'ICANN, et les adresses sont distribuées par les registres régionaux comme le RIPE NCC",
@@ -487,7 +487,7 @@
  },
  {
   "t": "Initiation aux réseaux",
-  "s": "Cours Initiation aux réseaux informatiques (David Rodriguez), p. 22",
+  "s": "Cours Initiation aux réseaux informatiques, p. 22",
   "q": "Le cours cite « utilisation de multiples routeurs ou switchs » comme inconvénient de l'étoile. Quel autre inconvénient cite-t-il ?",
   "o": [
    "Elle coûte plus cher qu'un bus (équipement central et un câble par nœud)",

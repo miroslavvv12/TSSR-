@@ -1,7 +1,7 @@
 [
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Qu'est-ce qu'un VLAN ?",
 "o": [
 "Un réseau local qui regroupe des machines de façon logique et non physique",
@@ -19,7 +19,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "De quelles limites de l'architecture physique les VLAN permettent-ils de s'affranchir ?",
 "o": [
 "Les contraintes de localisation et d'adressage",
@@ -37,7 +37,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quels sont les trois avantages des VLAN cités par le cours ?",
 "o": [
 "Souplesse, sécurité, réduction de la diffusion",
@@ -55,7 +55,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Comment s'appelle un VLAN défini selon le port du switch où l'appareil est branché ?",
 "o": [
 "VLAN de niveau 1 (VLAN par port)",
@@ -73,7 +73,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Comment s'appelle un VLAN défini selon l'adresse MAC des stations ?",
 "o": [
 "VLAN de niveau 2 (VLAN MAC)",
@@ -91,7 +91,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quel est le problème du VLAN par port quand on remplace un appareil par un autre sur le même port ?",
 "o": [
 "Le nouvel appareil hérite automatiquement du VLAN de l'ancien",
@@ -109,7 +109,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quels sont les deux types de VLAN de niveau 3 ?",
 "o": [
 "Le VLAN par sous-réseau et le VLAN par protocole",
@@ -127,7 +127,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Inconvénient du VLAN par sous-réseau (niveau 3) ?",
 "o": [
 "Une légère baisse de performances, car les paquets doivent être analysés plus finement",
@@ -145,7 +145,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quelle norme IEEE le cours met-il en avant pour l'étiquetage des VLAN ?",
 "o": [
 "802.1Q",
@@ -163,7 +163,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "À quel moment l'étiquette VLAN est-elle ajoutée à la trame ?",
 "o": [
 "Quand la trame entre dans un port de switch appartenant à un VLAN",
@@ -181,7 +181,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quelle différence entre un port d'accès et un port de liaison (trunk) ?",
 "o": [
 "Le trunk ne retire pas l'étiquette VLAN quand il envoie la trame",
@@ -199,7 +199,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quelle est la taille du tag 802.1Q ajouté à la trame Ethernet ?",
 "o": [
 "4 octets",
@@ -217,7 +217,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Où se place l'étiquette 802.1Q dans la trame ?",
 "o": [
 "Insérée dans la trame, après les adresses MAC",
@@ -235,7 +235,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Sur combien de bits est codé l'identifiant de VLAN dans le tag 802.1Q ?",
 "o": [
 "12 bits",
@@ -253,7 +253,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Un téléphone IP est branché au switch et le PC est branché derrière le téléphone. Comment configure-t-on le port ?",
 "o": [
 "En mode access, avec en plus un VLAN voix (voice vlan)",
@@ -271,7 +271,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Qu'est-ce que le VLAN de management ?",
 "o": [
 "Un VLAN qui porte l'adresse IP d'administration et de supervision du switch",
@@ -289,7 +289,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "D'après le cours, qu'est-ce que le VLAN natif ?",
 "o": [
 "Le VLAN par défaut du switch (en général le VLAN 1), qui n'est pas étiqueté même sur un trunk",
@@ -307,7 +307,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quelle est la plage des VLAN « normal-range » ?",
 "o": [
 "1 à 1005",
@@ -325,7 +325,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quelle est la plage des VLAN « extended » ?",
 "o": [
 "1006 à 4094",
@@ -343,7 +343,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Lequel de ces VLAN existe par défaut et ne peut pas être supprimé ?",
 "o": [
 "VLAN 1",
@@ -361,7 +361,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Dans quel fichier un switch Cisco stocke-t-il la configuration des VLAN ?",
 "o": [
 "vlan.dat, en mémoire flash",
@@ -379,7 +379,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Combien de VLAN au maximum supportent les switchs Catalyst 2950 et 2960 ?",
 "o": [
 "255",
@@ -397,7 +397,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Comment un port peut-il être associé dynamiquement à un VLAN ?",
 "o": [
 "Grâce à l'adresse MAC connue d'un serveur VMPS",
@@ -415,7 +415,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quel protocole Cisco évite de configurer les VLAN sur chaque switch séparément ?",
 "o": [
 "VTP (VLAN Trunk Protocol)",
@@ -433,7 +433,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Laquelle de ces affirmations sur VTP est vraie ?",
 "o": [
 "C'est un protocole propriétaire Cisco de niveau 2, échangé uniquement par les ports trunk",
@@ -451,7 +451,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Dans quel mode VTP peut-on créer, supprimer et modifier des VLAN et les propager à tous les switchs ?",
 "o": [
 "Server",
@@ -469,7 +469,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Que ne peut PAS faire un switch en mode VTP client ?",
 "o": [
 "Créer, supprimer ou modifier des VLAN",
@@ -487,7 +487,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quel mode VTP permet de modifier les VLAN localement sans les propager ?",
 "o": [
 "Transparent",
@@ -505,7 +505,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Que se passe-t-il à chaque création ou modification de VLAN quand VTP est en place ?",
 "o": [
 "Le numéro de révision VTP augmente",
@@ -523,7 +523,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Combien de domaines VTP un switch peut-il rejoindre ?",
 "o": [
 "Un seul",
@@ -541,7 +541,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Que préconise le cours pour l'adressage avec les VLAN ?",
 "o": [
 "Un sous-réseau par VLAN, des IP continues et éviter les masques variables",
@@ -559,7 +559,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Dans une configuration type, comment sont configurés les ports ?",
 "o": [
 "Liaison entre switchs en trunk, les autres ports en access",
@@ -649,7 +649,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Quand l'étiquette VLAN est-elle retirée de la trame ?",
 "o": [
 "Quand la trame sort par le port d'accès de destination",
@@ -667,7 +667,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "À quoi sert un port trunk, en plus des liaisons entre switchs ?",
 "o": [
 "À relier un équipement ou serveur dont l'interface appartient à plusieurs VLAN",
@@ -685,7 +685,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Le VLAN par protocole est-il pratique sur un réseau presque entièrement en IP ?",
 "o": [
 "Non, il n'est pas très pratique sur un réseau à prédominance IP",
@@ -703,7 +703,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Jusqu'à la version 2, sur quels VLAN VTP fonctionne-t-il ?",
 "o": [
 "Les VLAN 1 à 1005",
@@ -721,7 +721,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Que fait un switch VTP transparent des messages VTP qu'il reçoit ?",
 "o": [
 "Il ne les traite pas mais les transmet à ses voisins",
@@ -739,7 +739,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Que se passe-t-il quand on ajoute beaucoup de VLAN sur un switch ?",
 "o": [
 "Ses performances baissent",

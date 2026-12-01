@@ -1,7 +1,7 @@
 [
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "D'après le cours, qu'est-ce qu'un routeur ?",
 "o": [
 "Un ordinateur spécialisé dans l'envoi de paquets à travers le réseau",
@@ -19,7 +19,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Combien de connexions un routeur a-t-il au minimum ?",
 "o": [
 "Deux",
@@ -37,7 +37,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quel équipement est le seul capable de transférer les paquets d'un réseau à un autre ?",
 "o": [
 "Le routeur",
@@ -55,7 +55,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Sur quoi le routeur se base-t-il pour transférer un paquet ?",
 "o": [
 "L'adresse IP de destination, comparée à sa table de routage",
@@ -73,7 +73,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Que fait un routeur des domaines de broadcast ?",
 "o": [
 "Il les limite : chaque interface est un domaine de broadcast séparé",
@@ -91,7 +91,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Grâce à quoi les routeurs s'échangent-ils les réseaux qu'ils connaissent ?",
 "o": [
 "Les protocoles de routage",
@@ -109,7 +109,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quelle est la première étape du démarrage d'un routeur ?",
 "o": [
 "Le POST (test automatique de mise sous tension)",
@@ -127,7 +127,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Que vérifie le POST ?",
 "o": [
 "Le fonctionnement de base du processeur, de la mémoire et des ports d'interface",
@@ -145,7 +145,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Qu'est-ce que le bootstrap ?",
 "o": [
 "Un jeu d'instructions simple en ROM qui teste le matériel et lance l'IOS",
@@ -163,7 +163,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quelle est la dernière étape du démarrage d'un routeur ?",
 "o": [
 "Le chargement de la startup-config",
@@ -181,7 +181,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Dans quelle mémoire est stocké l'IOS ?",
 "o": [
 "La mémoire flash",
@@ -199,7 +199,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Où se trouve la startup-config ?",
 "o": [
 "En NVRAM",
@@ -217,7 +217,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Que contient la RAM d'un routeur ?",
 "o": [
 "La running-config et la table de routage",
@@ -235,7 +235,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quel câble utilise-t-on pour se connecter au port console d'un routeur ?",
 "o": [
 "Un câble à paire inversée avec un adaptateur RJ45 / DB9",
@@ -253,7 +253,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Sur le schéma du cours, de quel type sont les interfaces WAN ?",
 "o": [
 "Série (serial)",
@@ -271,7 +271,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quelles sont les deux façons de configurer le routage ?",
 "o": [
 "Statique ou dynamique",
@@ -289,7 +289,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Qui renseigne les routes statiques ?",
 "o": [
 "L'administrateur, à la main",
@@ -307,7 +307,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Exemple du cours : PC1 (192.168.1.0/24) derrière R1 veut joindre PC2 (192.168.2.0/24) derrière R2. Combien de routes statiques faut-il ajouter ?",
 "o": [
 "2 : une sur R1 vers 192.168.2.0, une sur R2 vers 192.168.1.0 pour le retour",
@@ -325,7 +325,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Pourquoi R1 connaît-il déjà 192.168.1.0/24 sans route statique ?",
 "o": [
 "Ce réseau est directement connecté à une de ses interfaces",
@@ -343,7 +343,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Pour quels réseaux le routage statique est-il adapté ?",
 "o": [
 "Les petits réseaux et les réseaux d'extrémité",
@@ -361,7 +361,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Que fait le routage dynamique quand un lien entre routeurs est coupé ?",
 "o": [
 "Il modifie automatiquement les tables de routage",
@@ -379,7 +379,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Que veut dire RIP ?",
 "o": [
 "Routing Information Protocol",
@@ -397,7 +397,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quelle différence entre RIP version 1 et version 2 ?",
 "o": [
 "La v1 ne gère que les classes (classful), la v2 gère le CIDR (classless)",
@@ -415,7 +415,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Quelles commandes activent RIP version 2 ?",
 "o": [
 "conf t, puis router rip, puis version 2",

@@ -1,7 +1,7 @@
 [
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 2",
+  "s": "Cours Initiation à Linux, p. 2",
   "q": "Quel est le plus important des programmes d'un ordinateur selon le cours ?",
   "o": [
    "Le système d'exploitation",
@@ -19,7 +19,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 3-4",
+  "s": "Cours Initiation à Linux, p. 3-4",
   "q": "Où et quand le projet UNIX est-il né ?",
   "o": [
    "En 1969, aux laboratoires Bell (Ken Thompson et Dennis Ritchie)",
@@ -37,7 +37,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 4",
+  "s": "Cours Initiation à Linux, p. 4",
   "q": "Quel principe a guidé la création d'UNIX ?",
   "o": [
    "Chaque tâche est prise en charge par un seul programme qui fait une seule chose, mais bien",
@@ -55,7 +55,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 6",
+  "s": "Cours Initiation à Linux, p. 6",
   "q": "Que permet une licence BSD ?",
   "o": [
    "Consulter, modifier et redistribuer le code sous la licence de son choix, en citant l'auteur",
@@ -73,7 +73,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 6 et 8",
+  "s": "Cours Initiation à Linux, p. 6 et 8",
   "q": "Qu'est-ce qu'une licence « copyleft » comme la GPL ?",
   "o": [
    "Une licence libre qui oblige à redistribuer une version modifiée sous la même licence",
@@ -91,7 +91,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 8",
+  "s": "Cours Initiation à Linux, p. 8",
   "q": "Que veut dire « libre » pour un logiciel ?",
   "o": [
    "Pouvoir l'exécuter, le copier, le distribuer, l'étudier, le modifier et l'améliorer",
@@ -109,7 +109,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 8",
+  "s": "Cours Initiation à Linux, p. 8",
   "q": "Qui a lancé le projet GNU ?",
   "o": [
    "Richard Stallman",
@@ -127,7 +127,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 10",
+  "s": "Cours Initiation à Linux, p. 10",
   "q": "Qui a créé le noyau Linux, et quand l'a-t-il annoncé ?",
   "o": [
    "Linus Torvalds, le 25 août 1991",
@@ -145,7 +145,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 11",
+  "s": "Cours Initiation à Linux, p. 11",
   "q": "De quoi est composé GNU/Linux ?",
   "o": [
    "Du noyau Linux et des applications GNU",
@@ -163,7 +163,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 12",
+  "s": "Cours Initiation à Linux, p. 12",
   "q": "Quel principe résume la façon dont Linux voit les ressources ?",
   "o": [
    "Tout est fichier",
@@ -181,7 +181,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 14",
+  "s": "Cours Initiation à Linux, p. 14",
   "q": "Qu'est-ce qu'une distribution Linux ?",
   "o": [
    "Un ensemble cohérent : système de base, outils d'administration, logiciels et installateur",
@@ -199,7 +199,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 16",
+  "s": "Cours Initiation à Linux, p. 16",
   "q": "Quelles sont les couches de l'architecture GNU/Linux, du haut vers le bas ?",
   "o": [
    "Programmes utilisateur, shell, bibliothèque système (GLIBC), noyau Linux",
@@ -217,7 +217,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 18",
+  "s": "Cours Initiation à Linux, p. 18",
   "q": "Que contient /home ?",
   "o": [
    "Les répertoires personnels des utilisateurs",
@@ -235,7 +235,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 18",
+  "s": "Cours Initiation à Linux, p. 18",
   "q": "Dans quel dossier se trouve la configuration du système ?",
   "o": [
    "/etc",
@@ -253,7 +253,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 18",
+  "s": "Cours Initiation à Linux, p. 18",
   "q": "Où sont montés les médias amovibles (clé USB, CD) ?",
   "o": [
    "/media",
@@ -271,7 +271,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 20",
+  "s": "Cours Initiation à Linux, p. 20",
   "q": "Quelle est la différence entre un lien physique et un lien symbolique ?",
   "o": [
    "Le lien physique est un nom qui référence un inode ; le symbolique référence un chemin",
@@ -289,7 +289,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 21",
+  "s": "Cours Initiation à Linux, p. 21",
   "q": "Quelle différence entre un tube (pipe) et une socket ?",
   "o": [
    "La socket fonctionne à travers le réseau et peut être bidirectionnelle",
@@ -307,7 +307,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 22",
+  "s": "Cours Initiation à Linux, p. 22",
   "q": "Quel UID a le super-utilisateur root ?",
   "o": [
    "0",
@@ -325,7 +325,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 23",
+  "s": "Cours Initiation à Linux, p. 23",
   "q": "Quel fichier peut contenir les mots de passe, à la place de /etc/passwd ?",
   "o": [
    "/etc/shadow",
@@ -343,7 +343,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 24",
+  "s": "Cours Initiation à Linux, p. 24",
   "q": "À qui s'appliquent les trois groupes de droits d'un fichier (UGO) ?",
   "o": [
    "Au propriétaire, au groupe du propriétaire, aux autres",
@@ -361,7 +361,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 24-25",
+  "s": "Cours Initiation à Linux, p. 24-25",
   "q": "Que vaut en octal le triplet de droits 101 ?",
   "o": [
    "5 (lecture et exécution)",
@@ -379,7 +379,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 25",
+  "s": "Cours Initiation à Linux, p. 25",
   "q": "Le propriétaire a 111, le groupe 100, les autres 101. Quel est le droit en octal ?",
   "o": [
    "745",
@@ -397,7 +397,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 26",
+  "s": "Cours Initiation à Linux, p. 26",
   "q": "Quel est le processus numéro 1 ?",
   "o": [
    "init",
@@ -415,7 +415,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 26",
+  "s": "Cours Initiation à Linux, p. 26",
   "q": "Qu'est-ce qu'un processus zombie ?",
   "o": [
    "Un processus qui ne fait plus rien mais n'a pas été correctement terminé",
@@ -433,7 +433,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 27",
+  "s": "Cours Initiation à Linux, p. 27",
   "q": "Qu'est-ce qu'un daemon sous Linux ?",
   "o": [
    "Un programme qui tourne en arrière-plan, sans contrôle direct de l'utilisateur",
@@ -451,7 +451,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 28",
+  "s": "Cours Initiation à Linux, p. 28",
   "q": "Sur Red Hat, que signifie le niveau d'exécution 1 ?",
   "o": [
    "Le mode mono-utilisateur, pour l'administration",
@@ -469,7 +469,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 30",
+  "s": "Cours Initiation à Linux, p. 30",
   "q": "Sur quelle distribution Ubuntu est-elle basée ?",
   "o": [
    "Debian",
@@ -487,7 +487,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 31",
+  "s": "Cours Initiation à Linux, p. 31",
   "q": "Quel est l'inconvénient de la grande stabilité de Debian selon le cours ?",
   "o": [
    "Environ deux ans entre deux versions",
@@ -505,7 +505,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 33",
+  "s": "Cours Initiation à Linux, p. 33",
   "q": "Quel est le modèle économique de Red Hat ?",
   "o": [
    "La souscription : le client paie le support technique",
@@ -523,7 +523,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 34",
+  "s": "Cours Initiation à Linux, p. 34",
   "q": "Pourquoi CentOS pouvait-il légalement copier Red Hat Enterprise Linux ?",
   "o": [
    "Les sources de Red Hat sont sous licence libre ; CentOS les a recompilées en retirant les logos",
@@ -541,7 +541,7 @@
  },
  {
   "t": "Linux",
-  "s": "Cours Initiation à Linux (David Rodriguez), p. 7",
+  "s": "Cours Initiation à Linux, p. 7",
   "q": "Le cours dit que les Linux sont plus adaptés aux particuliers qu'aux entreprises. Qu'en penser ?",
   "o": [
    "Le cours nuance lui-même : Debian ou Red Hat atteignent une stabilité digne des UNIX ; en pratique, Linux est très utilisé sur les serveurs d'entreprise",

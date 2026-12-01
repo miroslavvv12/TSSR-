@@ -1,7 +1,7 @@
 [
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "À quoi sert le DNS (Domain Name System) ?",
 "o": [
 "Traduire un nom de domaine en adresse IP",
@@ -19,7 +19,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Comment le cours décrit-il le système DNS ?",
 "o": [
 "Hiérarchique et distribué",
@@ -37,7 +37,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Comment représente-t-on la racine du DNS ?",
 "o": [
 "Par un point « . »",
@@ -55,7 +55,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Qu'est-ce qu'un TLD ?",
 "o": [
 "Un domaine de premier niveau, juste sous la racine (.fr, .de, .co.uk…)",
@@ -73,7 +73,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Qu'est-ce qu'une délégation DNS ?",
 "o": [
 "L'indication que les informations d'un sous-domaine sont sur un autre serveur",
@@ -91,7 +91,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Qu'est-ce qu'une zone DNS ?",
 "o": [
 "Un ensemble de domaines et sous-domaines non délégués, configurés sur un serveur donné",
@@ -109,7 +109,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Dans quel sens parcourt-on un nom de domaine pour le résoudre ?",
 "o": [
 "De droite à gauche, depuis la racine",
@@ -127,7 +127,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Combien y a-t-il d'identités de serveurs racine du DNS ?",
 "o": [
 "13, nommées par les lettres A à M",
@@ -145,7 +145,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Que se passerait-il si plus aucun serveur racine ne répondait ?",
 "o": [
 "Les noms deviendraient peu à peu inaccessibles, au fur et à mesure que les caches expirent",
@@ -163,7 +163,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "À qui un ordinateur s'adresse-t-il pour résoudre un nom ?",
 "o": [
 "À un serveur DNS récursif",
@@ -181,7 +181,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Citez un exemple de serveur DNS récursif ouvert donné par le cours.",
 "o": [
 "Google Public DNS (ou OpenDNS)",
@@ -199,7 +199,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Un serveur récursif cherche l'IP de afpa.fr. Qui interroge-t-il en premier ?",
 "o": [
 "Les serveurs racine, pour savoir qui gère la zone fr",
@@ -217,7 +217,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Pourquoi les serveurs DNS récursifs gardent-ils les réponses en cache ?",
 "o": [
 "Pour ne pas refaire toute la résolution aux requêtes suivantes",
@@ -235,7 +235,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Combien de serveurs DNS utilise généralement un nom de domaine ?",
 "o": [
 "Au moins deux : un primaire et un secondaire",
@@ -253,7 +253,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Que veut dire « faire autorité » pour un domaine ?",
 "o": [
 "La réponse vient du serveur primaire ou secondaire du domaine, sans passer par un autre serveur ou un cache",
@@ -271,7 +271,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "nslookup affiche « Réponse ne faisant pas autorité » (non-authoritative answer). Pourquoi ?",
 "o": [
 "La réponse vient d'un serveur récursif, peut-être depuis son cache",
@@ -289,7 +289,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "À quoi sert la résolution inverse ?",
 "o": [
 "Trouver le nom de domaine associé à une adresse IP",
@@ -307,7 +307,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Quel enregistrement associe une adresse IP à un nom d'hôte (résolution inverse) ?",
 "o": [
 "PTR",
@@ -325,7 +325,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Qu'est-ce qu'un FQDN ?",
 "o": [
 "Un nom de domaine écrit en entier, jusqu'au TLD, terminé par un point (ex. afpa.fr.)",
@@ -343,7 +343,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Quel enregistrement relie un nom d'hôte à une adresse IPv4 ?",
 "o": [
 "A",
@@ -361,7 +361,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Quel enregistrement relie un nom d'hôte à une adresse IPv6 ?",
 "o": [
 "AAAA",
@@ -379,7 +379,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Quel enregistrement fait d'un nom un alias d'un autre nom ?",
 "o": [
 "CNAME",
@@ -397,7 +397,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Quel enregistrement indique les serveurs de messagerie d'un domaine ?",
 "o": [
 "MX",
@@ -415,7 +415,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Que fixe le TTL d'un enregistrement DNS ?",
 "o": [
 "Combien de temps il peut rester dans un serveur cache",
@@ -433,7 +433,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Le cache DNS d'un navigateur web respecte-t-il toujours le TTL ?",
 "o": [
 "Non, il peut garder une réponse jusqu'à 30 minutes quel que soit le TTL",
@@ -451,7 +451,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Un sous-domaine délégué peut-il lui-même déléguer des sous-domaines ?",
 "o": [
 "Oui, vers d'autres serveurs",
@@ -469,7 +469,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Combien d'organisations contrôlent les serveurs racine du DNS ?",
 "o": [
 "12 (dont 9 américaines, 2 européennes, 1 japonaise)",
@@ -487,7 +487,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Comment un poste obtient-il souvent l'adresse de son serveur DNS récursif ?",
 "o": [
 "Par le DHCP (ou saisie à la main)",
@@ -505,7 +505,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Pendant une résolution, un serveur interrogé ne répond pas. Que fait le serveur récursif ?",
 "o": [
 "Il consulte un autre serveur de la liste",
@@ -523,7 +523,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Une adresse IP peut-elle avoir plusieurs noms en résolution inverse ?",
 "o": [
 "Oui, avec plusieurs enregistrements PTR",
@@ -541,7 +541,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Que veut dire un TTL de 0 sur un enregistrement ?",
 "o": [
 "Il ne doit pas être mis en cache",
@@ -559,7 +559,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Quel est un exemple de TLD donné par le cours ?",
 "o": [
 ".co.uk",

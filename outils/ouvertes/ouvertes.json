@@ -705,7 +705,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Explique le fonctionnement de l'échange DHCP (DORA) entre un client et un serveur.",
 "r": "Le client n'a pas d'adresse : il envoie un DHCP Discover en broadcast (MAC ff:ff:ff:ff:ff:ff), vers le port 67. Les serveurs répondent par un DHCP Offer (adresse IP et masque proposés) vers le port 68 du client. Le client garde la première offre et envoie un DHCP Request, lui aussi en broadcast, pour annoncer son choix et prévenir les autres serveurs. Le serveur choisi confirme par un DHCP Ack, avec la durée du bail (d'où T1 et T2). Le tout passe en UDP.",
 "p": [
@@ -746,7 +746,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Qu'est-ce qu'un bail DHCP et pourquoi est-il limité dans le temps ?",
 "r": "Le bail est une configuration IP donnée à un client avec une date de début et une date de fin de validité. Il est limité pour optimiser les adresses : quand un ordinateur quitte le réseau, son adresse redevient disponible pour un autre. Si l'ordinateur est toujours connecté, il renouvelle son bail avant l'expiration, de façon transparente (T1 à 50 %, T2 à 87,5 %).",
 "p": [
@@ -784,7 +784,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Le serveur DHCP est sur un autre réseau que les clients. Explique le problème et la solution.",
 "r": "Le Discover du client est un broadcast, et les routeurs ne transmettent pas les broadcasts : la demande n'arrive jamais au serveur, et le client prend une adresse APIPA (169.254.x.x). La solution est un agent de relais DHCP sur le routeur : on lui donne l'adresse du serveur, il lui transmet les demandes reçues sur le port 67 et renvoie les réponses. Sur Cisco : ip helper-address sur l'interface côté clients. Il faut aussi une étendue pour ce réseau sur le serveur.",
 "p": [
@@ -820,7 +820,7 @@
 },
 {
 "t": "DHCP",
-"s": "Cours DHCP (David Rodriguez)",
+"s": "Cours DHCP",
 "q": "Sous Windows Server, explique ce que sont le rôle DHCP, l'étendue et la réservation.",
 "r": "Le service DHCP s'installe comme un rôle sur le serveur, qui doit avoir une adresse IP fixe. On crée ensuite une ou plusieurs étendues : une étendue est une plage d'adresses distribuables (un pool), avec ses options (passerelle, DNS) et sa durée de bail. Une réservation associe une adresse MAC à une adresse IP : le poste qui présente cette MAC reçoit toujours la même IP, et cette IP ne peut être donnée qu'à lui (imprimantes, serveurs).",
 "p": [
@@ -857,7 +857,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Explique comment se déroule la résolution du nom afpa.fr par un serveur DNS récursif.",
 "r": "Le poste demande à son serveur DNS récursif (adresse donnée par le DHCP). Si la réponse n'est pas dans son cache, le récursif interroge un serveur racine (« . »), qui lui indique les serveurs de la zone fr. Il interroge l'un d'eux, qui lui indique les serveurs de afpa.fr. L'un de ces derniers, qui fait autorité, donne l'adresse IP. On parcourt donc le nom de droite à gauche. Le récursif garde la réponse en cache pendant la durée du TTL.",
 "p": [
@@ -899,7 +899,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Présente les principaux types d'enregistrements DNS avec un exemple pour chacun.",
 "r": "A : relie un nom à une adresse IPv4 (nomdedomaine.com A 46.31.192.222). AAAA : relie un nom à une adresse IPv6. CNAME : fait d'un nom un alias d'un autre nom, qui hérite de ses sous-domaines. MX : indique les serveurs de messagerie du domaine. PTR : associe une adresse IP à un nom, pour la résolution inverse.",
 "p": [
@@ -945,7 +945,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Explique la hiérarchie du DNS : racine, TLD, domaines, délégations et zones.",
 "r": "Le DNS est hiérarchique et distribué. Au sommet, la racine, notée « . », gérée par 13 identités de serveurs (A à M). Juste dessous, les domaines de premier niveau (TLD) : .fr, .de, .co.uk. Un domaine peut créer des sous-domaines et les déléguer à d'autres serveurs. Ces délégations créent des zones : un ensemble de domaines non délégués configurés sur un même serveur. On lit un nom de droite à gauche, et le FQDN se termine par un point.",
 "p": [
@@ -986,7 +986,7 @@
 },
 {
 "t": "DNS",
-"s": "Cours DNS (David Rodriguez)",
+"s": "Cours DNS",
 "q": "Explique les notions de cache, de TTL et de réponse « faisant autorité ».",
 "r": "Pour ne pas refaire toute la résolution, un serveur récursif garde les réponses en cache. Chaque enregistrement a un TTL qui fixe combien de temps il peut rester en cache (souvent un jour, 86 400 s ; 0 = pas de cache). Une réponse qui vient du serveur primaire ou secondaire du domaine fait autorité. Une réponse venant du cache d'un récursif ne fait pas autorité (non-authoritative answer) et n'est pas forcément à jour. Les navigateurs ont aussi leur propre cache.",
 "p": [
@@ -1024,7 +1024,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Pourquoi utilise-t-on la NAT et comment fonctionne-t-elle quand un PC va sur Internet à travers une box ?",
 "r": "Les adresses privées ne circulent pas sur Internet, et les adresses IPv4 publiques manquent. La box (NAT dynamique) remplace l'adresse source privée du PC par son adresse publique et garde l'association dans sa table (adresse privée, serveur, ports). Le serveur répond à l'adresse publique de la box, qui remet l'adresse privée du PC. Une seule adresse publique suffit ainsi pour toute la maison.",
 "p": [
@@ -1069,7 +1069,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Explique ce qu'est la PAT et donne l'exemple du serveur web hébergé derrière une box.",
 "r": "La PAT (Port Address Translation) joue sur les ports. Quand deux connexions ne diffèrent que par l'adresse interne, le routeur change le port source externe pour les distinguer. Pour héberger un serveur web chez soi, on configure sur la box une redirection du port 80 vers l'adresse privée du serveur. Le client, qui a trouvé l'adresse publique de la box par le DNS, envoie sa requête à la box. Elle remplace la destination par l'adresse du serveur, puis remet son adresse publique sur la réponse. Le client croit que la box héberge le site. Sans redirection, le NAT dynamique bloque les connexions entrantes.",
 "p": [
@@ -1110,7 +1110,7 @@
 },
 {
 "t": "NAT / PAT",
-"s": "Cours NAT/PAT (David Rodriguez)",
+"s": "Cours NAT/PAT",
 "q": "Décris les 3 types de translation et l'exemple Cisco du cours (Inside Local / Inside Global).",
 "r": "Il y a 3 types : n adresses privées vers 1 publique (la box), n privées vers m publiques (un pool), et 1 privée vers 1 publique (traduction fixe). Exemple Cisco : le PC 10.1.1.1 envoie un paquet vers 170.1.1.1. Le routeur, configuré pour traduire 10.1.1.x, prend une adresse libre dans sa liste d'adresses globales (200.1.1.1). Il inscrit 10.1.1.1 (Inside Local) et 200.1.1.1 (Inside Global) dans sa table, puis traduit l'adresse source.",
 "p": [
@@ -1154,7 +1154,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Qu'est-ce qu'un VLAN et quels avantages apporte-t-il ?",
 "r": "Un VLAN est un réseau local qui regroupe des machines de façon logique et non physique. Il peut s'étendre sur plusieurs switchs, et ce n'est pas un réseau virtualisé. Il permet de s'affranchir des contraintes de localisation et d'adressage. Ses avantages : souplesse (on change l'architecture par simple paramétrage des switchs), sécurité, et réduction de la diffusion (les broadcasts restent dans leur VLAN). Bonne pratique : un sous-réseau par VLAN.",
 "p": [
@@ -1196,7 +1196,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Explique la différence entre un port d'accès et un port trunk, et le rôle de l'étiquette 802.1Q.",
 "r": "Un port d'accès (access) relie un équipement (PC, imprimante) qui appartient à un seul VLAN. La trame arrive sans étiquette : le switch y ajoute l'étiquette VLAN à l'entrée et la retire à la sortie, sans que les PC le sachent. Un port trunk (liaison) transporte plusieurs VLAN, entre switchs ou vers un routeur, et garde l'étiquette pour que le switch d'en face sache à quel VLAN appartient la trame. L'étiquette 802.1Q fait 4 octets, insérée dans la trame, avec un numéro de VLAN sur 12 bits. Le VLAN natif circule sans étiquette.",
 "p": [
@@ -1239,7 +1239,7 @@
 },
 {
 "t": "VLAN",
-"s": "Cours VLAN (David Rodriguez)",
+"s": "Cours VLAN",
 "q": "Présente le protocole VTP et ses trois modes.",
 "r": "VTP (VLAN Trunk Protocol) est un protocole Cisco de niveau 2. Il évite de configurer les VLAN switch par switch : les informations circulent uniquement par les trunks, entre switchs d'un même domaine VTP (un seul domaine par switch, même version). En mode Server, on crée, modifie et supprime les VLAN et on les propage. En mode Client, le switch reçoit la configuration, s'y synchronise et la retransmet, mais ne peut rien modifier. En mode Transparent, on modifie les VLAN en local seulement, sans propager ni se synchroniser. Chaque modification augmente le numéro de révision.",
 "p": [
@@ -1281,7 +1281,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Qu'est-ce qu'un routeur et quel est son rôle dans un réseau ?",
 "r": "Un routeur est un ordinateur spécialisé dans l'envoi de paquets. Il interconnecte les réseaux, avec au minimum deux connexions, et c'est le seul équipement capable de faire passer un paquet d'un réseau à un autre. Il se base sur l'adresse IP de destination, qu'il compare aux entrées de sa table de routage, pour choisir le meilleur chemin. Il limite les domaines de broadcast sur chacune de ses interfaces. Les routeurs s'échangent les réseaux qu'ils connaissent grâce aux protocoles de routage.",
 "p": [
@@ -1324,7 +1324,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Décris les étapes du démarrage d'un routeur Cisco et ce que contient chaque mémoire.",
 "r": "1. POST : diagnostics en ROM du processeur, de la mémoire et des interfaces. 2. Bootstrap en ROM : il teste le matériel et lance l'IOS. 3. Lecture du registre de configuration (en NVRAM). 4. Chargement de l'IOS, stocké en flash. 5. Chargement de la startup-config (en NVRAM), qui devient la running-config en RAM. La RAM contient aussi la table de routage et se vide à l'extinction : il faut sauvegarder avec copy running-config startup-config.",
 "p": [
@@ -1366,7 +1366,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Compare le routage statique et le routage dynamique, et explique l'exemple R1 / R2 du cours.",
 "r": "En routage statique, l'administrateur saisit les routes à la main : adapté aux petits réseaux et aux réseaux d'extrémité. En routage dynamique, un protocole (comme RIP) remplit les tables tout seul, choisit la meilleure route et s'adapte si un lien est coupé : adapté aux grands réseaux. Exemple : PC1 (192.168.1.0/24) derrière R1 veut joindre PC2 (192.168.2.0/24) derrière R2. R1 ne connaît pas 192.168.2.0, qui n'est pas directement connecté : on ajoute sur R1 une route vers 192.168.2.0 via R2, et sur R2 une route de retour vers 192.168.1.0 via R1. Il faut donc 2 routes.",
 "p": [
@@ -1415,7 +1415,7 @@
 },
 {
 "t": "Routeurs",
-"s": "Cours Les routeurs (David Rodriguez)",
+"s": "Cours Les routeurs",
 "q": "Présente le protocole RIP, ses versions, et comment l'activer sur un routeur Cisco.",
 "r": "RIP (Routing Information Protocol) est un protocole de routage dynamique : les routeurs s'échangent leurs routes. La version 1 ne gère que les adresses par classe (classful : A en /8, B en /16, C en /24). La version 2 gère le CIDR (classless), donc n'importe quel masque. Pour l'activer : conf t, router rip, version 2, puis network pour chaque réseau à annoncer. Remarque : ton cours le dit « à état de lien », mais RIP est en réalité un protocole à vecteur de distance (il compte les sauts) ; OSPF est à état de lien.",
 "p": [

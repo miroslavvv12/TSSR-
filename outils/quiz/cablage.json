@@ -1,7 +1,7 @@
 [
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 2",
+  "s": "Cours Le câblage réseau, p. 2",
   "q": "Qu'est-ce que le câblage réseau ?",
   "o": [
    "La base physique qui permet au réseau de fonctionner en assurant la connectivité",
@@ -19,7 +19,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 3",
+  "s": "Cours Le câblage réseau, p. 3",
   "q": "Lequel de ces critères n'est PAS cité par le cours pour choisir son câblage ?",
   "o": [
    "La couleur des câbles",
@@ -37,7 +37,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 4",
+  "s": "Cours Le câblage réseau, p. 4",
   "q": "Quel câblage relie les bâtiments entre eux ?",
   "o": [
    "Le câblage primaire (fédérateur)",
@@ -55,7 +55,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 4",
+  "s": "Cours Le câblage réseau, p. 4",
   "q": "Avec quoi réalise-t-on en principe le câblage tertiaire (horizontal) ?",
   "o": [
    "En paire torsadée",
@@ -73,7 +73,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 4",
+  "s": "Cours Le câblage réseau, p. 4",
   "q": "Comment appelle-t-on aussi le câblage secondaire, qui relie les étages d'un immeuble ?",
   "o": [
    "Vertical, ou backbone",
@@ -91,7 +91,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 5",
+  "s": "Cours Le câblage réseau, p. 5",
   "q": "Que veut dire VDI dans « réseau VDI » ?",
   "o": [
    "Voix, Données, Images",
@@ -109,7 +109,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 5",
+  "s": "Cours Le câblage réseau, p. 5",
   "q": "Quelle norme impose un coffret VDI dans les logements neufs en France depuis 2010 ?",
   "o": [
    "NF C 15-100",
@@ -127,7 +127,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 7",
+  "s": "Cours Le câblage réseau, p. 7",
   "q": "Pourquoi les fils d'un câble à paires torsadées sont-ils entrelacés ?",
   "o": [
    "Pour supprimer les bruits (diaphonie) dus aux paires voisines et aux sources externes",
@@ -145,7 +145,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 8",
+  "s": "Cours Le câblage réseau, p. 8",
   "q": "Que veut dire UTP ?",
   "o": [
    "Unshielded Twisted Pair : paire torsadée non blindée",
@@ -163,7 +163,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 8",
+  "s": "Cours Le câblage réseau, p. 8",
   "q": "Quel câble a un blindage général par une feuille d'aluminium ?",
   "o": [
    "FTP (Foiled Twisted Pair)",
@@ -181,7 +181,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 8",
+  "s": "Cours Le câblage réseau, p. 8",
   "q": "Le câble passe près de moteurs, sur une grande longueur. Quel câble conseille le cours ?",
   "o": [
    "S/STP : chaque paire blindée, plus un blindage général",
@@ -199,7 +199,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 9",
+  "s": "Cours Le câblage réseau, p. 9",
   "q": "Quel est le débit maximal d'un câble de catégorie 6a selon le cours ?",
   "o": [
    "10 Gbit/s",
@@ -217,7 +217,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 9",
+  "s": "Cours Le câblage réseau, p. 9",
   "q": "Quelle est la bande passante maximale d'un câble Cat6a ?",
   "o": [
    "500 MHz",
@@ -235,7 +235,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 9",
+  "s": "Cours Le câblage réseau, p. 9",
   "q": "Quelle longueur maximale le cours donne-t-il pour un segment en paire torsadée ?",
   "o": [
    "De 30 à 100 mètres",
@@ -253,7 +253,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 10",
+  "s": "Cours Le câblage réseau, p. 10",
   "q": "Qu'est-ce que RJ45 ?",
   "o": [
    "Le connecteur couramment utilisé pour les connexions Ethernet",
@@ -271,7 +271,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 11",
+  "s": "Cours Le câblage réseau, p. 11",
   "q": "Selon le schéma du cours, quel câble pour relier un switch à un PC ?",
   "o": [
    "Un câble droit",
@@ -289,7 +289,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 11",
+  "s": "Cours Le câblage réseau, p. 11",
   "q": "Selon le schéma du cours, quel câble pour relier deux switchs ?",
   "o": [
    "Un câble croisé",
@@ -307,7 +307,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 12",
+  "s": "Cours Le câblage réseau, p. 12",
   "q": "Que conseille le cours au moment de la recette d'une installation ?",
   "o": [
    "Tester les connexions",
@@ -325,7 +325,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 12",
+  "s": "Cours Le câblage réseau, p. 12",
   "q": "Lequel de ces gestes est à éviter selon les bonnes pratiques du cours ?",
   "o": [
    "Serrer trop fort les colliers ou agrafer les câbles",
@@ -343,7 +343,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 13",
+  "s": "Cours Le câblage réseau, p. 13",
   "q": "Comment la fibre optique transmet-elle les données ?",
   "o": [
    "Sous forme de lumière (photons)",
@@ -361,7 +361,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 13",
+  "s": "Cours Le câblage réseau, p. 13",
   "q": "Comment s'appelle le phénomène qui guide la lumière dans la fibre ?",
   "o": [
    "La réflexion totale",
@@ -379,7 +379,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 14",
+  "s": "Cours Le câblage réseau, p. 14",
   "q": "Quelle fibre est faite pour les gros débits sur de longues distances ?",
   "o": [
    "La fibre monomode",
@@ -397,7 +397,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 15",
+  "s": "Cours Le câblage réseau, p. 15",
   "q": "Quelle est la différence entre fibre multimode à saut d'indice et à gradient d'indice ?",
   "o": [
    "Saut d'indice : le rayon change brutalement de trajet ; gradient d'indice : il s'incurve progressivement",
@@ -415,7 +415,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 17",
+  "s": "Cours Le câblage réseau, p. 17",
   "q": "D'après le tableau du cours, quelle distance en 10 Gbit/s (10GBase-SR) avec une fibre multimode OM4 ?",
   "o": [
    "400 m",
@@ -433,7 +433,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 18",
+  "s": "Cours Le câblage réseau, p. 18",
   "q": "Pourquoi faut-il respecter le rayon de courbure d'une fibre ?",
   "o": [
    "Un angle trop fermé empêche la lumière de rester guidée et peut abîmer la fibre",
@@ -451,7 +451,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 8 et 11",
+  "s": "Cours Le câblage réseau, p. 8 et 11",
   "q": "Un technicien relie deux switchs récents avec un câble droit UTP près d'un gros moteur, et le lien est instable. Quelle correction le cours permet-il de justifier ?",
   "o": [
    "Passer à un câble blindé (S/FTP ou S/STP) à cause des parasites",
@@ -469,7 +469,7 @@
  },
  {
   "t": "Câblage réseau",
-  "s": "Cours Le câblage réseau (David Rodriguez), p. 8",
+  "s": "Cours Le câblage réseau, p. 8",
   "q": "Le cours dit de ne pas utiliser l'UTP sur les réseaux informatiques. Est-ce la pratique courante ?",
   "o": [
    "Non : l'UTP est très utilisé en entreprise là où il n'y a pas de parasites ; c'est un point à revoir avec ton formateur",
