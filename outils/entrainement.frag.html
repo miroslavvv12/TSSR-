@@ -17216,11 +17216,11 @@ const eiPassive = (sp, r) => sp.passive ? eiIfs(sp, r).filter(i => i.role === 'l
 function eiNbCount(sp, r) { let k = sp.links.filter(l => l.a === r || l.b === r).length; for (const n of sp.lans) if (n.rs.length > 1 && n.rs.some(x => x[0] === r)) k += n.rs.length - 1; return k; }
 const eiAdj = sp => sp.links.length + sp.lans.reduce((s, n) => s + (n.rs.length * (n.rs.length - 1)) / 2, 0);
 function eiNet(sp) {
-  const pcs = []; for (const n of sp.lans) for (const [id, a] of n.pcs) pcs.push(S.newPC(id, a, m2s(n.p), n.rs[0][2]));
+  const pcs = []; for (const n of sp.lans) for (const [id, a, g] of n.pcs) pcs.push(S.newPC(id, a, m2s(n.p), g || n.rs[0][2]));
   const links = sp.links.map(l => [l.a, l.ia, l.b, l.ib]);
-  for (const n of sp.lans) { if (n.sw) { n.rs.forEach(([r, ifn], k) => links.push([r, ifn, n.sw, 'g0/' + (k + 1)])); n.pcs.forEach(([id], k) => links.push([id, '', n.sw, 'f0/' + (k + 1)])); } else links.push([n.pcs[0][0], '', n.rs[0][0], n.rs[0][1]]); }
-  const N = S.mkNet([...sp.routers.map(r => S.R(r)), ...sp.lans.filter(n => n.sw).map(n => S.SW(n.sw)), ...pcs], links);
-  for (const n of sp.lans) if (n.sw) S.preset(N, n.sw, ['conf t', 'hostname ' + n.sw, 'end']);
+  for (const n of sp.lans) { if (n.wire) { links.push(...n.wire.links); } else if (n.sw) { n.rs.forEach(([r, ifn], k) => links.push([r, ifn, n.sw, 'g0/' + (k + 1)])); n.pcs.forEach(([id], k) => links.push([id, '', n.sw, 'f0/' + (k + 1)])); } else links.push([n.pcs[0][0], '', n.rs[0][0], n.rs[0][1]]); }
+  const N = S.mkNet([...sp.routers.map(r => S.R(r)), ...eiSws(sp).map(w => S.SW(w)), ...pcs], links);
+  for (const n of sp.lans) { if (n.wire) for (const [w, a, g] of n.wire.sws) S.preset(N, w, ['conf t', 'hostname ' + w, 'interface vlan 1', 'ip address ' + a + ' ' + m2s(n.p), 'no shutdown', 'exit', 'ip default-gateway ' + g, 'end']); else if (n.sw) S.preset(N, n.sw, ['conf t', 'hostname ' + n.sw, 'end']); }
   const cfg = eiCfg(sp); if (sp.faults) for (const f of sp.faults) FAULTS[f.t].apply(cfg, f, sp);
   for (const r of sp.routers) S.preset(N, r, eiLines(cfg[r], sp));
   N.params = sp; return N;
@@ -17249,7 +17249,7 @@ const eiIfOk = (N, r, i) => { const x = I(N, r, i.ifn); return x.ip === ip(i.ip)
 const eiNbs = (N, r) => (S.build(N).eigrp.nb[r] || []).length;
 const eiAllNb = (N, sp) => sp.routers.every(r => eiNbs(N, r) === eiNbCount(sp, r));
 const eiRemote = sp => { const own = r => eiIfs(sp, r).map(i => net2s(i.ip, i.p)); const all = []; for (const r of sp.routers) for (const i of eiAnn(sp, r)) all.push(net2s(i.ip, i.p)); return r => [...new Set(all)].filter(n => !own(r).includes(n)); };
-const pcsOf = sp => sp.lans.flatMap(n => n.pcs.map(([id, a]) => ({ id, ip: a, gw: n.rs[0][2] })));
+const pcsOf = sp => sp.lans.flatMap(n => n.pcs.map(([id, a, g]) => ({ id, ip: a, gw: g || n.rs[0][2] })));
 // Script de test (commandes tapées sur chaque appareil)
 const eiIfCmds = (sp, r) => eiIfs(sp, r).flatMap(i => ['interface ' + SH(i.ifn).toLowerCase(), 'ip address ' + i.ip + ' ' + m2s(i.p), ...(i.dce ? ['clock rate ' + sp.clock] : []), ...(i.role === 'inet' ? [] : ['no shutdown']), 'exit']);
 const eiEigrpCmds = (sp, r) => ['router eigrp ' + sp.as, ...eiAnn(sp, r).map(i => 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p)), 'no auto-summary', 'exit'];
@@ -17302,7 +17302,7 @@ function eiTasks(sp) {
     N => dv(N, r).routes.some(x => x.net === 0 && x.mask === 0) && !!dv(N, r).eigrp && dv(N, r).eigrp.redist && ok2.every(x => S.build(N).rt[x].some(y => y.code === 'D*EX')) && !!dv(N, ok2[0]).seen['show ip route'],
     `Une route par défaut sert quand aucune autre route ne correspond (« tout le reste », vers Internet) : réseau 0.0.0.0, masque 0.0.0.0. Ici elle sort par l'interface loopback 1. Les autres routeurs ne la connaissent pas : il faut demander à EIGRP de « redistribuer » les routes statiques (mode routeur EIGRP).`,
     [[r, wrap(['ip route 0.0.0.0 0.0.0.0 loopback1', 'router eigrp ' + sp.as, 'redistribute static'])], [ok2[0], ['enable', 'show ip route']]]]); }
-  const tg = [pcz !== pc1 ? pcz.ip : sp.links[sp.links.length - 1].ipb, ...(sp.inet ? [sp.inet.ip] : [])];
+  const tg = sp.ping || [pcz !== pc1 ? pcz.ip : sp.links[sp.links.length - 1].ipb, ...(sp.inet ? [sp.inet.ip] : [])];
   T.push([`Depuis ${pc1.id}, pingue ${tg.join(' puis ')}.`, tg.map(a => `Clique sur ${pc1.id} : ping ${a}`).join('\n') + '\n\nSi ça échoue : sur chaque routeur, show ip route (la destination est-elle connue ?) et show ip eigrp neighbors.',
     N => tg.every(a => dv(N, pc1.id).seen['ping ' + a] === true) && (!sp.faults || eiAllNb(N, sp)),
     `Le PC envoie tout ce qui n'est pas dans son réseau à sa passerelle (${pc1.gw}), qui suit sa table de routage. Le ping doit aller ET revenir : chaque routeur du chemin doit connaître les deux réseaux.`,
@@ -17347,7 +17347,7 @@ function eiTopo(sp) {
   const L = [`   ${sp.routers.length} routeurs ${shape} · EIGRP AS ${sp.as}`, '   Liaisons entre routeurs :'];
   for (const l of sp.links) { const s = l.ia.startsWith('Serial'); L.push(`     ${l.a} ${SH(l.ia)} ${s ? '═══ série ═══' : '─── Ethernet ───'} ${SH(l.ib)} ${l.b}   réseau ${net2s(l.ipa, l.p)}/${l.p} (${l.a} .${l.ipa.split('.')[3]}, ${l.b} .${l.ipb.split('.')[3]})`); }
   L.push('   Réseaux locaux :');
-  for (const n of sp.lans) L.push(`     ${n.rs.map(([r, ifn, a]) => `${r} ${SH(ifn)} ${a}/${n.p}`).join(' + ')} ── ${n.sw ? '[switch ' + n.sw + '] ── ' : ''}${n.pcs.map(([id, a]) => id + ' ' + a).join(', ')} (passerelle ${n.rs[0][2]})`);
+  for (const n of sp.lans) if (n.wire) { L.push(`     Réseau ${net2s(n.rs[0][2], n.p)}/${n.p} :`); for (const [a, ia, b, ib] of n.wire.links) L.push(`       ${a}${ia ? ' ' + ia.toUpperCase() : ''} ── ${b} ${ib.toUpperCase()}`); for (const [r, , a] of n.rs) L.push(`       ${r} G0/1 = ${a}`); for (const [w, a, g] of n.wire.sws) L.push(`       ${w} (VLAN 1) = ${a}, passerelle ${g}`); for (const [id, a, g] of n.pcs) L.push(`       ${id} = ${a}, passerelle ${g || n.rs[0][2]}`); } else L.push(`     ${n.rs.map(([r, ifn, a]) => `${r} ${SH(ifn)} ${a}/${n.p}`).join(' + ')} ── ${n.sw ? '[switch ' + n.sw + '] ── ' : ''}${n.pcs.map(([id, a]) => id + ' ' + a).join(', ')} (passerelle ${n.rs[0][2]})`);
   if (sp.inet) L.push(`   ${sp.inet.r} Lo1 ${sp.inet.ip}/${sp.inet.p} : simule Internet`);
   return L.join('\n');
 }
@@ -17403,11 +17403,14 @@ const EI_FIX = [
   { shape: 'line', routers: ['R1', 'R2'], as: 50, clock: 128000, pre: true, passive: true,
     links: [{ a: 'R1', ia: 'GigabitEthernet0/0', b: 'R2', ib: 'GigabitEthernet0/0', p: 30, ipa: '172.16.0.1', ipb: '172.16.0.2' }],
     lans: [{ p: 25, rs: [['R1', 'GigabitEthernet0/1', '172.16.10.1']], pcs: [['PC1', '172.16.10.10']] }, { p: 26, rs: [['R2', 'GigabitEthernet0/1', '172.16.20.1']], pcs: [['PC2', '172.16.20.20']] }] },
-  // 2. Topologie du TP : 3 routeurs, liaisons série, R1 et R3 sur le même LAN 192.168.1.0/24 (switch S1), Lo1 sur R2
-  { shape: 'tri', routers: ['R1', 'R2', 'R3'], as: 10, clock: 128000, pre: false, passive: false,
+  // 2. Topologie du TP 2.4.3.4 (Cisco Networking Academy, « Configuration des protocoles HSRP et GLBP », partie 1, étape 7) :
+  //    3 routeurs, liaisons série (DCE sur R1 S0/0/0 et R2 S0/0/1), Lo1 sur R2, R1 et R3 sur le LAN 192.168.1.0/24
+  //    par deux switchs reliés entre eux (R1 G0/1 – S1 F0/5, S1 F0/3 – S3 F0/3, R3 G0/1 – S3 F0/5), EIGRP AS 1.
+  { shape: 'tri', routers: ['R1', 'R2', 'R3'], as: 1, clock: 128000, pre: false, passive: false,
     links: [{ a: 'R1', ia: 'Serial0/0/0', b: 'R2', ib: 'Serial0/0/0', p: 30, ipa: '10.1.1.1', ipb: '10.1.1.2' }, { a: 'R2', ia: 'Serial0/0/1', b: 'R3', ib: 'Serial0/0/1', p: 30, ipa: '10.2.2.2', ipb: '10.2.2.1' }],
-    lans: [{ p: 24, rs: [['R1', 'GigabitEthernet0/1', '192.168.1.1'], ['R3', 'GigabitEthernet0/1', '192.168.1.3']], pcs: [['PC1', '192.168.1.10']], sw: 'S1' }],
-    inet: { r: 'R2', ip: '209.165.200.225', p: 27 } },
+    lans: [{ p: 24, rs: [['R1', 'GigabitEthernet0/1', '192.168.1.1'], ['R3', 'GigabitEthernet0/1', '192.168.1.3']], pcs: [['PC-A', '192.168.1.31', '192.168.1.1'], ['PC-C', '192.168.1.33', '192.168.1.3']],
+      wire: { sws: [['S1', '192.168.1.11', '192.168.1.1'], ['S3', '192.168.1.13', '192.168.1.3']], links: [['R1', 'g0/1', 'S1', 'f0/5'], ['S1', 'f0/3', 'S3', 'f0/3'], ['R3', 'g0/1', 'S3', 'f0/5'], ['PC-A', '', 'S1', 'f0/6'], ['PC-C', '', 'S3', 'f0/18']] } }],
+    inet: { r: 'R2', ip: '209.165.200.225', p: 27 }, ping: ['10.1.1.2', '10.2.2.2', '10.2.2.1', '209.165.200.225'] },
   // 3. Quatre routeurs en ligne, 10.x, /26 /27 /30, série et Ethernet, DCE côté R3, switch sur le LAN de R4, AS 200
   { shape: 'line', routers: ['R1', 'R2', 'R3', 'R4'], as: 200, clock: 64000, pre: true, passive: true,
     links: [{ a: 'R1', ia: 'GigabitEthernet0/0', b: 'R2', ib: 'GigabitEthernet0/0', p: 30, ipa: '10.0.12.1', ipb: '10.0.12.2' }, { a: 'R3', ia: 'Serial0/0/0', b: 'R2', ib: 'Serial0/0/1', p: 30, ipa: '10.0.23.2', ipb: '10.0.23.1' }, { a: 'R3', ia: 'GigabitEthernet0/0', b: 'R4', ib: 'GigabitEthernet0/0', p: 30, ipa: '10.0.34.1', ipb: '10.0.34.2' }],
@@ -17419,7 +17422,8 @@ const EI_FIX = [
     lans: [{ p: 24, rs: [['R1', 'GigabitEthernet0/1', '192.168.10.1']], pcs: [['PC1', '192.168.10.10']] }, { p: 25, rs: [['R2', 'GigabitEthernet0/1', '192.168.20.1']], pcs: [['PC2', '192.168.20.50']] }, { p: 27, rs: [['R3', 'GigabitEthernet0/1', '192.168.30.30']], pcs: [['PC3', '192.168.30.2']] }],
     faults: [{ t: 'as', r: 'R3', bad: 78 }, { t: 'net', r: 'R2', ifn: 'GigabitEthernet0/1' }, { t: 'clock', r: 'R1', ifn: 'Serial0/0/0' }] },
 ];
-const eiDevs = sp => [...sp.routers, ...sp.lans.filter(n => n.sw).map(n => n.sw), ...pcsOf(sp).map(x => x.id)];
+const eiSws = sp => sp.lans.flatMap(n => n.wire ? n.wire.sws.map(x => x[0]) : n.sw ? [n.sw] : []);
+const eiDevs = sp => [...sp.routers, ...eiSws(sp), ...pcsOf(sp).map(x => x.id)];
 
 /* ---------- Pédagogie : modes, dictionnaire des commandes, notions, récapitulatifs ---------- */
 // Modes : [invite type, nom, comment y arriver]
@@ -17899,7 +17903,7 @@ const LABS = [
  ],
 },
 eiLab('eigrp1', 3, 'EIGRP : deux routeurs voisins', EI_FIX[0]),
-eiLab('eigrptp', 4, 'EIGRP : le TP (3 routeurs, liaisons série, route par défaut)', EI_FIX[1]),
+Object.assign(eiLab('eigrptp', 4, 'EIGRP : ton TP 2.4.3.4, partie 1 (3 routeurs, 2 switchs, route par défaut)', EI_FIX[1]), { intro: "C'est la partie 1 (étapes 4, 7 et 8) de ton TP 2.4.3.4 « Configuration des protocoles HSRP et GLBP » : mêmes appareils, mêmes câbles, mêmes adresses, EIGRP dans l'AS 1. Les switchs S1 et S3 et les PC sont déjà prêts. Les parties 2 et 3 (HSRP et GLBP) ne sont pas dans ce simulateur." }),
 eiLab('eigrp4', 4, 'EIGRP : quatre routeurs en ligne', EI_FIX[2]),
 eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[3]),
 {
