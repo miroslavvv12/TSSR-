@@ -424,7 +424,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rc{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;border-left:3px solid var(--fg);padding:2px 0 2px 10px;font-size:14.5px;line-height:1.45}
 .rc code{font:600 14px var(--f-mono);overflow-wrap:anywhere}.rc .rc-m{font:12.5px var(--f-mono);color:var(--muted)}
 .ci-tasks .hint.h2,.curtask .hint.h2{border-left-style:double;border-left-width:4px}
-.term{margin:0;font:13.5px/1.45 var(--f-mono);background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:10px 10px 0 0;padding:12px 14px;height:380px;overflow:auto;white-space:pre;cursor:text}
+.term{margin:0;font:13.5px/1.45 var(--f-mono);background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:10px 10px 0 0;padding:12px 14px;height:380px;overflow-y:auto;overflow-x:hidden;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
 @media (max-width:600px){.term{font-size:12px;height:340px}}
 .term-in{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font:15px var(--f-mono);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:6px 14px;background:var(--sunk)}
 .term-in .ps{white-space:nowrap;font-weight:600;max-width:100%;overflow-wrap:anywhere}
@@ -494,7 +494,7 @@ details summary{cursor:pointer;font-weight:500}
 /* Lab ouvert sur PC : la page prend toute la largeur, consignes et terminal plus grands ; les consignes restent visibles (défilent à part). */
 @media (min-width:1024px){
   .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width:1760px}
-  .labview .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px}
+  .labview .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:18px}
   .labview .ci-brief{position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto}
   .labview .ci-brief .q{font-size:26px}
   .labview .ci-brief p{font-size:18px;line-height:1.55}
