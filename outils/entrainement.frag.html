@@ -498,14 +498,26 @@ details summary{cursor:pointer;font-weight:500}
 @media (min-width:1024px){
   .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width:1760px}
   .labview .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:18px}
-  .labview .ci-brief{position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto}
+  /* Le lab tient dans la hauteur de l'écran : --labh est calculé en JS (place sous la barre des boutons). */
+  .labview .ci-grid > .card{height:var(--labh,auto)}
+  .labview .ci-brief{overflow:auto}
+  .labview .ci-grid > .card:not(.ci-brief){display:flex;flex-direction:column}
+  .labview .ci-grid > .card:not(.ci-brief) > div:has(> .term){flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .labview .ci-grid > .card:not(.ci-brief) .term{flex:1 1 0;min-height:140px;height:auto!important}
+  .labview .ci-grid > .card:not(.ci-brief){padding:16px 18px;gap:10px}
+  .labview .buddy{margin-top:0;gap:8px}
+  .labview .bud-face{width:44px;height:44px}
+  .labview .bud-name{display:none}
+  .labview .bud-bubble{max-height:5.4em;overflow:auto;padding:6px 10px}
+  .labview .ci-notion{padding:12px 20px}
+  .labview .term-keys .btn{padding:6px 10px}
   .labview .ci-brief .q{font-size:calc(26px*var(--labz,1))}
   .labview .ci-brief p{font-size:calc(18px*var(--labz,1));line-height:1.55}
   .labview .ci-brief .topo{font-size:calc(15px*var(--labz,1))}
   .labview .ci-tasks{gap:12px}
   .labview .ci-tasks li{font-size:calc(18px*var(--labz,1));line-height:1.5;grid-template-columns:24px minmax(0,1fr) auto}
   .labview .ci-tasks .hint{font-size:calc(15px*var(--labz,1))}
-  .labview .term{height:max(520px,calc(100vh - 330px));font-size:calc(16px*var(--labz,1))}
+  .labview .term{font-size:calc(16px*var(--labz,1))}
   .labview .term-in,.labview .term-in input[type=text],.labview .term-in input[type=password]{font-size:calc(17px*var(--labz,1))}
 }
 /* Plein écran : seulement quand un lab est ouvert. */
@@ -513,10 +525,6 @@ body.labfull:has(section:not([hidden]) > .labview:not([hidden])){padding-left:0}
 body.labfull:has(section:not([hidden]) > .labview:not([hidden])) :is(.side,.scrim,header,main > .wrap > .foot){display:none!important}
 body.labfull:has(section:not([hidden]) > .labview:not([hidden])) main{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
 body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width:none}
-@media (min-width:1024px){
-  body.labfull .labview .ci-brief{top:12px;max-height:calc(100vh - 24px)}
-  body.labfull .labview .term{height:max(520px,calc(100vh - 250px))}
-}
 .sc[aria-current="true"]{border:2px solid var(--fg)}
 .tag{align-self:flex-start;font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.6px;color:var(--accent)}
 .ticket{margin:0;padding:10px 14px;border-left:3px solid var(--accent);background:var(--sunk);border-radius:0 8px 8px 0;font-size:15px}
@@ -4387,7 +4395,25 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
     });
   });
   ['ciBack','lxBack'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ setFull(false) }); });
-  apply();
+  /* Sur PC, consignes et terminal prennent la hauteur restante de l'écran : la ligne où l'on tape et le haut du terminal restent visibles sans défiler. */
+  var fitQ=0;
+  function fit(){
+    fitQ=0;
+    document.querySelectorAll('.labview').forEach(function(v){
+      var g=v.querySelector('.ci-grid'); if(!g) return;
+      if(v.hidden || !v.offsetParent || innerWidth<1024){ g.style.removeProperty('--labh'); return; }
+      var top=g.getBoundingClientRect().top+scrollY, h=Math.floor(innerHeight-top-14);
+      if(h<380) h=Math.floor(innerHeight-(document.body.classList.contains('labfull')?24:96));
+      g.style.setProperty('--labh',Math.max(380,h)+'px');
+    });
+  }
+  function fitSoon(){ if(!fitQ) fitQ=setTimeout(fit,30); }
+  addEventListener('resize',fitSoon);
+  document.addEventListener('fullscreenchange',fitSoon);
+  document.addEventListener('toggle',fitSoon,true);
+  new MutationObserver(fitSoon).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['hidden','open']});
+  new MutationObserver(fitSoon).observe(document.body,{attributes:true,attributeFilter:['class']});
+  apply(); fitSoon();
 })();
 </script>
 
