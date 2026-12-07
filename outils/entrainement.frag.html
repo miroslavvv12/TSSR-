@@ -869,11 +869,11 @@ details summary{cursor:pointer;font-weight:500}
   </div>
   <div id="clCartes" class="cl-top" hidden>
     <div class="cl-row" style="justify-content:space-between"><div class="cl-row"><select id="clFcCat" aria-label="Thème des cartes"></select><select id="clFcDir" aria-label="Sens des cartes"><option value="tc">Rôle → commande</option><option value="ct">Commande → rôle</option></select></div>
-    <div class="cl-score"><span><b id="clFcKnown">0</b>sues</span><span><b id="clFcLeft">0</b>à apprendre</span></div></div>
+    <div class="cl-score"><span><b id="clFcKnown">0</b>maîtrisées</span><span><b id="clFcLeft">0</b>à revoir</span></div></div>
     <div class="cl-prog"><div id="clFcBar"></div></div>
     <div class="cl-card" id="clCard" tabindex="0" role="button" aria-label="Retourner la carte"></div>
     <div class="actions"><button class="btn" id="clFcAgain">À revoir</button><button class="btn primary" id="clFcFlip">Retourner</button><button class="btn" id="clFcGot">✓ Je sais</button></div>
-    <p class="empty">Les cartes « Je sais » sortent du paquet (gardé sur cet appareil). <button class="link" id="clFcReset">Remettre ce paquet à zéro</button></p>
+    <p class="empty">Répétition espacée : une carte « Je sais » revient dans 1, 3, 7, 21 puis 60 jours ; « À revoir » la fait revenir tout de suite. Une carte est maîtrisée au niveau 3. <button class="link" id="clFcReset">Remettre ce paquet à zéro</button></p>
   </div>
   <div id="clQuiz" class="cl-top" hidden>
     <div class="cl-row" style="justify-content:space-between"><select id="clQzCat" aria-label="Thème du quiz"></select>
@@ -3714,40 +3714,54 @@ function seqRe(s,top){const U=[];let i=0;s=s.trim();
 const QZ=[];for(const L of LINES){if(/…|\.\.\.|\/ | \/|\bpuis\b|\bou\b|\+|\(|,/.test(L.c))continue;if(/\|/.test(L.c.replace(/\{[^}]*\}|\[[^\]]*\]/g,'')))continue;
  try{L.rx=new RegExp('^\\s*'+seqRe(L.c,true)+'\\s*$','i');QZ.push(L)}catch(e){}}
 function catOpts(sel,list){const cnt={};list.forEach(x=>cnt[x.f.c]=(cnt[x.f.c]||0)+1);
- sel.innerHTML=`<option value="">Tous les thèmes (${list.length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
+ sel.innerHTML=`<option value="">Tous les thèmes (${list.length})</option><option value="err">⚠ Mes erreurs (${list.filter(x=>ERR[x.id]).length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-let KNOWN=load('tssr-ciscolib-cartes',[]),fcQ=[],fcBack=false;
-const fcDeck=()=>{const c=g('clFcCat').value;return LINES.filter(l=>!c||l.f.c===c)};
-function fcBuild(){fcQ=shuffle(fcDeck().filter(l=>!KNOWN.includes(l.id)));fcBack=false;fcShow()}
-function fcShow(){const deck=fcDeck(),known=deck.filter(l=>KNOWN.includes(l.id)).length;
- g('clFcKnown').textContent=known;g('clFcLeft').textContent=deck.length-known;g('clFcBar').style.width=(deck.length?known/deck.length*100:0)+'%';
+/* Répétition espacée : chaque carte a un niveau b (0 à 5) et une date de retour d. « Je sais » la fait monter d'un niveau
+   (retour dans 1, 3, 7, 21 puis 60 jours), « À revoir » la remet au niveau 0 et la fait revenir dans quelques cartes. */
+const IV=[1,3,7,21,60],DAY=864e5,MAXB=IV.length;
+let SR=(()=>{const v=load('tssr-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
+let ERR=load('tssr-ciscolib-erreurs',{});
+const errN=()=>Object.keys(ERR).length;
+function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr-ciscolib-erreurs',ERR);refreshErr()}
+function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr-ciscolib-erreurs',ERR);refreshErr()}
+const due=l=>{const r=SR[l.id];return !r||r.d<=Date.now()};
+const fcDeck=()=>{const c=g('clFcCat').value;return LINES.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c))};
+const inDays=t=>{const n=Math.max(1,Math.round((t-Date.now())/DAY));return n===1?'demain':'dans '+n+' jours'};
+function fcBuild(){const d=fcDeck().filter(due);fcQ=shuffle(d.filter(l=>SR[l.id])).concat(shuffle(d.filter(l=>!SR[l.id])));fcBack=false;fcShow()}
+function fcShow(){const deck=fcDeck(),mast=deck.filter(l=>SR[l.id]&&SR[l.id].b>=3).length;
+ g('clFcKnown').textContent=mast;g('clFcLeft').textContent=fcQ.length;g('clFcBar').style.width=(deck.length?mast/deck.length*100:0)+'%';
  const L=fcQ[0],card=g('clCard');card.classList.toggle('back',fcBack);
- if(!L){card.innerHTML='<div class="big">Paquet terminé 🎉</div><div class="sm">Toutes les cartes de ce thème sont sues. « Remettre ce paquet à zéro » pour recommencer.</div>';return}
- const mode=esc(MODES[L.m]?.p||''),dir=g('clFcDir').value,cmd=`<div class="big mono">${esc(L.c)}</div>`,role=`<div class="big">${esc(L.d)}</div>`;
- card.innerHTML=`<div class="lab">${esc(L.f.t)}</div>`+(fcBack?(dir==='tc'?cmd:role)+`<div class="sm">Mode : ${mode}</div>`:(dir==='tc'?role:cmd)+'<div class="sm">Touche pour retourner</div>')}
+ if(!L){const nx=deck.map(l=>SR[l.id]?.d).filter(Boolean).sort((a,b)=>a-b)[0];
+  card.innerHTML=deck.length?`<div class="big">Rien à revoir pour l'instant 🎉</div><div class="sm">${nx?'Prochaine carte de ce thème '+inDays(nx)+'.':''} Les cartes reviennent quand tu commences à les oublier : c'est ça qui les ancre.</div>`:'<div class="big">Aucune carte ici</div><div class="sm">Pas encore d\'erreur enregistrée au quiz. Choisis un autre thème.</div>';return}
+ const r=SR[L.id],mode=esc(MODES[L.m]?.p||''),dir=g('clFcDir').value,cmd=`<div class="big mono">${esc(L.c)}</div>`,role=`<div class="big">${esc(L.d)}</div>`;
+ const lvl=r?`Niveau ${r.b}/${MAXB}`:'Nouvelle carte';
+ card.innerHTML=`<div class="lab">${esc(L.f.t)} · ${lvl}</div>`+(fcBack?(dir==='tc'?cmd:role)+`<div class="sm">Mode : ${mode} · « Je sais » : retour ${inDays(Date.now()+IV[Math.min(r?r.b:0,MAXB-1)]*DAY)}</div>`:(dir==='tc'?role:cmd)+'<div class="sm">Touche pour retourner</div>')}
 const fcFlip=()=>{fcBack=!fcBack;fcShow()};
 g('clCard').addEventListener('click',fcFlip);g('clCard').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();fcFlip()}});
 g('clFcFlip').onclick=fcFlip;
-g('clFcAgain').onclick=()=>{if(fcQ.length){fcQ.push(fcQ.shift());fcBack=false;fcShow()}};
-g('clFcGot').onclick=()=>{if(fcQ.length){KNOWN.push(fcQ.shift().id);store('tssr-ciscolib-cartes',KNOWN);fcBack=false;fcShow()}};
-g('clFcReset').onclick=()=>{const ids=new Set(fcDeck().map(l=>l.id));KNOWN=KNOWN.filter(id=>!ids.has(id));store('tssr-ciscolib-cartes',KNOWN);fcBuild()};
+g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={b:0,d:Date.now()};store('tssr-ciscolib-cartes',SR);errAdd(L.id);fcQ.splice(Math.min(3,fcQ.length),0,L);fcBack=false;fcShow()};
+g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
+g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr-ciscolib-cartes',SR);fcBuild()};
 g('clFcCat').onchange=fcBuild;g('clFcDir').onchange=()=>{fcBack=false;fcShow()};
-let QS=load('tssr-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false;
+let QS=load('tssr-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
 function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr-ciscolib-quiz',QS)}
-function qzNext(){const c=g('clQzCat').value,pool=QZ.filter(l=>!c||l.f.c===c);let n=pool[Math.floor(Math.random()*pool.length)];
+function qzNext(){const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
+ if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir 🎉';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
+ let n=pool[Math.floor(Math.random()*pool.length)];
  if(pool.length>1)while(n===qzCur)n=pool[Math.floor(Math.random()*pool.length)];
  qzCur=n;qzDone=false;g('clQzQ').textContent=n.d;g('clQzD').textContent='Fiche : '+n.f.t;
  const p=MODES[n.m]?.p||'#';g('clQzP').textContent=/^\(/.test(p)&&!/Cisco/.test(p)?'R1'+p:p;
  g('clQzIn').value='';g('clQzFb').className='cl-fb';g('clQzFb').textContent='';qzScore()}
 g('clQzForm').addEventListener('submit',e=>{e.preventDefault();if(!qzCur)return;const v=g('clQzIn').value.trim();if(!v)return;
  if(qzDone){qzNext();return}const fb=g('clQzFb');
- if(qzCur.rx.test(v)){QS.ok++;QS.st++;qzDone=true;fb.className='cl-fb good';fb.innerHTML=`✓ Juste. Syntaxe : <code>${esc(qzCur.c)}</code>. Entrée pour la suivante.`}
- else{QS.no++;QS.st=0;fb.className='cl-fb bad';fb.innerHTML='✗ Pas encore. Réessaie, ou demande un indice.'}qzScore()});
+ if(qzCur.rx.test(v)){QS.ok++;QS.st++;qzDone=true;if(!qzMiss)errOk(qzCur.id);fb.className='cl-fb good';fb.innerHTML=`✓ Juste. Syntaxe : <code>${esc(qzCur.c)}</code>. Entrée pour la suivante.`}
+ else{QS.no++;QS.st=0;if(!qzMiss){qzMiss=true;errAdd(qzCur.id)}fb.className='cl-fb bad';fb.innerHTML='✗ Pas encore. Réessaie, ou demande un indice.'}qzScore()});
 g('clQzHint').onclick=()=>{if(!qzCur)return;const w=qzCur.c.split(' ');g('clQzFb').className='cl-fb';g('clQzFb').innerHTML=`Commence par <code>${esc(w[0])}</code>, ${w.length} élément${w.length>1?'s':''}.`};
-g('clQzShow').onclick=()=>{if(!qzCur)return;if(!qzDone){QS.st=0;qzScore()}qzDone=true;g('clQzFb').className='cl-fb';g('clQzFb').innerHTML=`Réponse : <code>${esc(qzCur.c)}</code> · <button class="link" data-f="${qzCur.f.id}">ouvrir la fiche</button>`};
+g('clQzShow').onclick=()=>{if(!qzCur)return;if(!qzDone){QS.st=0;qzScore();if(!qzMiss){qzMiss=true;errAdd(qzCur.id)}}qzDone=true;g('clQzFb').className='cl-fb';g('clQzFb').innerHTML=`Réponse : <code>${esc(qzCur.c)}</code> · <button class="link" data-f="${qzCur.f.id}">ouvrir la fiche</button>`};
 g('clQzNext').onclick=()=>{qzNext();g('clQzIn').focus({preventScroll:true})};
 g('clQzCat').onchange=qzNext;
-catOpts(g('clFcCat'),LINES);catOpts(g('clQzCat'),QZ);
+function refreshErr(){for(const[id,l]of[['clFcCat',LINES],['clQzCat',QZ]]){const s=g(id),v=s.value;catOpts(s,l);s.value=v}}
+refreshErr();
 function setView(v){document.querySelectorAll('#clView .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
  g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
@@ -16376,7 +16390,7 @@ $('#reset').onclick=()=>{$('#resetConfirm').hidden=false};
 $('#resetYes').onclick=()=>{S.score={};S.miss={};S.chrono={};S.qlast={};S.qdue={};S.qn=0;S.srs={};save();['quiz','ouv','sr','cmd','ports','ordre','dep'].forEach(renderScore);$('#resetConfirm').hidden=true;if(srMode==='chrono')crReset();S.depBest={};S.osiBest={};save();depList();osiNew();if(typeof revCount==='function')revCount()};
 
 /* Transfert de la progression entre appareils, sans réseau : un code texte (compressé si possible) */
-const SYNC_KEYS=['tssr-entrainement','tssr-cisco','tssr-linux'];
+const SYNC_KEYS=['tssr-entrainement','tssr-cisco','tssr-linux','tssr-ciscolib-fav','tssr-ciscolib-cartes','tssr-ciscolib-quiz','tssr-ciscolib-erreurs'];
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
 const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function zip(u8,dir){const cs=dir?new CompressionStream('gzip'):new DecompressionStream('gzip');return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer())}
@@ -16402,7 +16416,7 @@ $('#syncPickBtn').onclick=()=>$('#syncPick').click();
 $('#syncPick').onchange=async e=>{const f=e.target.files[0];if(f)$('#syncIn').value=await f.text()};
 
 /* ---------- Transfert par QR codes animés (sans réseau) ----------
-   Le contenu est le même que le code TSSR (3 clés localStorage). Pour réduire la taille, chaque clé de question (« thème|question »)
+   Le contenu est le même que le code TSSR (clés localStorage de SYNC_KEYS). Pour réduire la taille, chaque clé de question (« thème|question »)
    est remplacée par « §hash » (FNV-1a, 7 caractères) et retrouvée à l'arrivée ; puis gzip ; puis découpage en images de 800 octets.
    En-tête de chaque image : 'T','Q', version, gzip?, session (2 octets), n° (2), total (2). */
 const fnv=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).padStart(7,'0').slice(-7)};
@@ -16447,13 +16461,13 @@ async function qrDone(){const G=qrGot;qrStop();const len=G.parts.reduce((a,p)=>a
   catch(e){$('#qrZone').innerHTML='<p>Le transfert a échoué. Recommence le scan.</p>';return}
   $('#qrZone').innerHTML=`<p><strong>✓ Tout est reçu</strong> (progression du ${esc(d.date)}).</p><div class="actions"><button class="btn primary" id="qrApply">Remplacer ma progression par celle-ci</button><button class="btn" id="qrCancel">Annuler</button></div><p class="empty">La progression actuelle de cet appareil sera remplacée.</p>`;
   $('#qrCancel').onclick=()=>{$('#qrZone').hidden=true};
-  $('#qrApply').onclick=()=>{for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else localStorage.removeItem(k)}catch(e){}}location.reload()}}
+  $('#qrApply').onclick=()=>{for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else if(k in d)localStorage.removeItem(k)}catch(e){}}location.reload()}}
 $('#qrShow').onclick=qrShowFn;$('#qrScan').onclick=qrScanFn;
 window.TSSR_QR={feed:qrFeed};
 let syncArm=false;
 $('#syncImp').onclick=async()=>{let d;try{d=await syncDecode($('#syncIn').value)}catch(e){$('#syncMsg').textContent='Ce code n\'est pas reconnu. Vérifie qu\'il est complet (il commence par TSSR).';return}
   if(!syncArm){syncArm=true;$('#syncImp').textContent='Confirmer : remplacer ma progression';$('#syncMsg').textContent=`Code valide, créé le ${d.date}. Clique encore pour remplacer la progression de cet appareil.`;return}
-  for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else localStorage.removeItem(k)}catch(e){}}
+  for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else if(k in d)localStorage.removeItem(k)}catch(e){}}
   location.reload()};
 
 /* Signaler une erreur : enregistré sur l'appareil (S.reports), à copier pour Claude */
@@ -18453,7 +18467,7 @@ function bkRender(){const L=bkGet(),E=$('#bkList');if(!E)return;
   E.innerHTML=L.length?`<ul class="hist">${L.map((b,i)=>`<li><strong>${new Date(b.d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong> <button class="link" data-bk="${i}">Restaurer</button></li>`).join('')}</ul>`:'<p class="empty">Première copie automatique : dans quelques secondes.</p>';
   $$('#bkList [data-bk]').forEach(b=>b.onclick=async()=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirmer : remplacer ma progression actuelle';return}
     let d;try{d=await syncDecode(L[+b.dataset.bk].c)}catch(e){$('#bkMsg').textContent='Cette sauvegarde est illisible.';return}
-    for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else localStorage.removeItem(k)}catch(e){}}location.reload()})}
+    for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else if(k in d)localStorage.removeItem(k)}catch(e){}}location.reload()})}
 $('#bkDl').onclick=async()=>{await bkFile();$('#bkMsg').textContent='Fichier enregistré. Range-le en lieu sûr (Fichiers sur iPhone, Documents sur PC). Pour le remettre : « Choisir un fichier » puis « Importer ».'};
 document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{bkAuto().then(bkRender).catch(()=>{})},1500);
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}});
