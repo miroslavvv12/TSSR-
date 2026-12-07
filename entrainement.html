@@ -4043,7 +4043,10 @@ const st=document.createElement('style');st.textContent=`
 #bipV .bv-set input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
 #bipV .bv-set output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
 #bipV .bv-ps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-#bipV .bv-tip{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.4}`;
+#bipV .bv-tip{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.4}
+#bipV .bv-nat{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+#bipV .bv-nat progress{width:100%;height:10px;accent-color:var(--accent)}
+#bipV .bv-nat .bv-f{flex-wrap:wrap;margin-top:6px}`;
 document.head.appendChild(st);
 const back=document.getElementById('backApp');if(!back)return;
 const btn=document.createElement('button');btn.id='bipVBtn';btn.className='backapp';btn.type='button';btn.textContent='🎤';btn.title='Poser une question à Bip';btn.setAttribute('aria-label','Poser une question à Bip');btn.setAttribute('aria-expanded','false');
@@ -4060,6 +4063,11 @@ box.innerHTML=`<div class="bv-in"><div class="bv-h"><b>🤖 Demande à Bip</b><b
 <label>Vitesse <input type="range" id="bvRate" min="0.6" max="1.6" step="0.05"><output id="bvRateO"></output></label>
 <label>Hauteur <input type="range" id="bvPitch" min="0.2" max="2" step="0.05"><output id="bvPitchO"></output></label>
 <div class="bv-f"><button type="button" class="btn" id="bvTest">▶ Écouter</button><button type="button" class="btn" id="bvRaz">Par défaut</button></div>
+<div class="bv-nat" id="bvNat"><b>🌟 Voix naturelle (sans Internet)</b>
+<p class="bv-tip" id="bvNatInfo"></p>
+<div class="bv-f" id="bvNatDl"><button type="button" class="btn primary" data-q="medium">Télécharger (≈ 93 Mo)</button><button type="button" class="btn" data-q="low">Version légère (≈ 58 Mo)</button></div>
+<div id="bvNatProg" hidden><progress max="1" value="0"></progress> <span></span> <button type="button" class="btn" id="bvNatStop">Annuler</button></div>
+<div id="bvNatOk" hidden><label><input type="checkbox" id="bvNatUse"> Bip parle avec la voix naturelle</label><div class="bv-f"><button type="button" class="btn" id="bvNatDel">Supprimer la voix</button></div></div></div>
 <p class="bv-tip">Plus belle voix : sur iPhone, Réglages → Accessibilité → Contenu énoncé → Voix → Français, puis télécharge une voix « améliorée » ou « premium ». Sur PC : Paramètres → Heure et langue → Voix. Les voix marquées « en ligne » ont besoin d'Internet.</p></details></div>`;
 document.body.appendChild(box);
 const $b=id=>document.getElementById(id),log=$b('bvLog'),inp=$b('bvQ'),mic=$b('bvMic'),spk=$b('bvSpk');
@@ -4110,10 +4118,88 @@ function pickVoice(){if(!TTS)return;const V=speechSynthesis.getVoices();const F=
  voice=(P.v&&L.find(v=>v.voiceURI===P.v))||L.find(v=>/^fr(-|_)FR/i.test(v.lang)&&/premium|enhanced|améliorée/i.test(v.name+v.voiceURI))||L.find(v=>/^fr(-|_)FR/i.test(v.lang)&&v.localService!==false&&/google|amélie|thomas|audrey|denise|julie|hortense|paul/i.test(v.name))||L.find(v=>/^fr(-|_)FR/i.test(v.lang))||L[0]||null;
  vSel.innerHTML=L.length?L.map(v=>`<option value="${esc(v.voiceURI)}"${v===voice?' selected':''}>${esc(vLabel(v))}</option>`).join(''):'<option value="">Voix du système</option>'}
 function showVals(){rate.value=num(P.r,1);pitch.value=num(P.p,1);$b('bvRateO').textContent='×'+(+rate.value).toFixed(2);$b('bvPitchO').textContent=(+pitch.value).toFixed(2)}
-const hush=()=>{if(TTS)speechSynthesis.cancel()};
-function speak(txt){const u=new SpeechSynthesisUtterance(txt);u.lang=voice?voice.lang:'fr-FR';if(voice)u.voice=voice;u.rate=num(P.r,1);u.pitch=num(P.p,1);speechSynthesis.speak(u)}
-function say(t){if(!TTS||!spk.checked)return;hush();speak(String(t).replace(/→/g,'').replace(/•/g,'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').slice(0,450))}
-const test=()=>{if(!TTS)return;hush();speak("Salut, c'est Bip ! Voilà ma nouvelle voix. Le VLAN 10, c'est la compta.")};
+/* ----- Voix naturelle : Piper (synthèse neuronale, voix française « Siwis », licence CC-BY 4.0), calculée dans l'appareil ----------
+   Téléchargée une fois à la demande (moteur ONNX Runtime Web + phonémiseur eSpeak + modèle), gardée dans le cache « tssr-voix-1 »
+   (que sw.js ne supprime pas), puis lancée dans un Web Worker : marche ensuite sans Internet. */
+const NAT=(()=>{const VC='tssr-voix-1',HF='https://huggingface.co/diffusionstudio/piper-voices/resolve/main/fr/fr_FR/siwis/',
+ RT={ortJs:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js',ortWasm:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort-wasm-simd.wasm',
+  ppJs:'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.js',ppWasm:'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm',ppData:'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data'},
+ SZ={ortJs:142930,ortWasm:10595041,ppJs:120714,ppWasm:635212,ppData:18077249},MS={medium:63201294,low:28130791},
+ mU=q=>`${HF}${q}/fr_FR-siwis-${q}.onnx`,files=q=>[...Object.keys(RT).map(k=>[RT[k],SZ[k]]),[mU(q)+'.json',3000],[mU(q),MS[q]]],
+ TY={js:'text/javascript',wasm:'application/wasm'};
+ let W=null,wq=null,ready=null,seq=0,pend={},abort=null;
+ const ok=typeof caches!=='undefined'&&typeof Worker!=='undefined'&&typeof WebAssembly!=='undefined'&&!!(window.AudioContext||window.webkitAudioContext);
+ async function have(q){if(!ok||!q)return false;try{const c=await caches.open(VC);for(const [u] of files(q))if(!await c.match(u))return false;return true}catch(e){return false}}
+ async function download(q,prog){const c=await caches.open(VC),L=files(q),tot=L.reduce((a,[,s])=>a+s,0);let done=0;abort=new AbortController();
+  try{for(const [u,s] of L){if(await c.match(u)){done+=s;prog(done/tot);continue}
+   const r=await fetch(u,{signal:abort.signal,mode:'cors',cache:'no-store'});const ct=r.headers.get('content-type')||'';
+   if(!r.ok||/text\/html/.test(ct))throw new Error('réponse '+r.status);
+   const rd=r.body.getReader(),parts=[];let n=0;for(;;){const {done:f,value}=await rd.read();if(f)break;parts.push(value);n+=value.length;prog((done+Math.min(n,s))/tot)}
+   if(n<s*0.9)throw new Error('fichier incomplet');const ext=(u.match(/\.(js|wasm)$/)||[])[1];
+   await c.put(u,new Response(new Blob(parts,{type:TY[ext]||'application/octet-stream'})));done+=s;prog(done/tot)}}
+  finally{abort=null}}
+ const cancel=()=>{if(abort)abort.abort()};
+ async function remove(){stop();try{await caches.delete(VC)}catch(e){}}
+ function stop(){if(W){W.terminate();W=null}wq=null;ready=null;for(const k in pend){pend[k].rej(new Error('arrêt'))}pend={}}
+ const WSRC=`let sess,cfg,F;
+const toIds=J=>{const M=cfg.phoneme_id_map;if(!J.phonemes||!M)return J.phoneme_ids;
+ const P=Array.isArray(J.phonemes)?J.phonemes.flatMap(x=>Array.from(String(x))):Array.from(String(J.phonemes)),g=k=>M[k]||[],o=[...g('^'),...g('_')];
+ for(const p of P){if(!M[p])continue;o.push(...M[p],...g('_'))}o.push(...g('$'));return o};
+const phon=text=>new Promise((res,rej)=>{createPiperPhonemize({print:d=>{try{res(toIds(JSON.parse(d)))}catch(e){rej(e)}},printErr:()=>{},
+ locateFile:u=>u.endsWith('.wasm')?F.ppWasm:u.endsWith('.data')?F.ppData:u}).then(m=>m.callMain(['-l',cfg.espeak.voice,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data']),rej)});
+onmessage=async e=>{const m=e.data;try{
+ if(m.t==='init'){F=m.f;cfg=m.cfg;importScripts(F.ortJs,F.ppJs);ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths={'ort-wasm-simd.wasm':F.ortWasm,'ort-wasm.wasm':F.ortWasm};
+  sess=await ort.InferenceSession.create(m.model,{executionProviders:['wasm']});postMessage({t:'ok',id:m.id});return}
+ const ids=await phon(m.text),I=cfg.inference,B=a=>BigInt64Array.from(a.map(x=>BigInt(x)));
+ const feeds={input:new ort.Tensor('int64',B(ids),[1,ids.length]),input_lengths:new ort.Tensor('int64',B([ids.length]),[1]),
+  scales:new ort.Tensor('float32',Float32Array.from([I.noise_scale,I.length_scale*m.len,I.noise_w]),[3])};
+ if(cfg.num_speakers>1)feeds.sid=new ort.Tensor('int64',B([0]),[1]);
+ const out=(await sess.run(feeds)).output.data,pcm=new Float32Array(out);postMessage({t:'ok',id:m.id,pcm,sr:cfg.audio.sample_rate},[pcm.buffer])
+}catch(err){postMessage({t:'err',id:m.id,msg:String(err&&err.message||err)})}};`;
+ const call=(msg,tr)=>new Promise((res,rej)=>{const id=++seq;pend[id]={res,rej};W.postMessage({...msg,id},tr||[])});
+ function start(q){if(ready&&wq===q)return ready;stop();wq=q;
+  ready=(async()=>{const c=await caches.open(VC),bu=async(u,t)=>{const r=await c.match(u);if(!r)throw new Error('voix non téléchargée');const b=await r.blob();return URL.createObjectURL(t?new Blob([b],{type:t}):b)};
+   const f={ortJs:await bu(RT.ortJs,TY.js),ortWasm:await bu(RT.ortWasm,TY.wasm),ppJs:await bu(RT.ppJs,TY.js),ppWasm:await bu(RT.ppWasm,TY.wasm),ppData:await bu(RT.ppData)};
+   const cfg=JSON.parse(await (await c.match(mU(q)+'.json')).text()),model=await (await c.match(mU(q))).arrayBuffer();
+   W=new Worker(URL.createObjectURL(new Blob([WSRC],{type:TY.js})));
+   W.onmessage=e=>{const m=e.data,p=pend[m.id];if(!p)return;delete pend[m.id];m.t==='ok'?p.res(m):p.rej(new Error(m.msg))};
+   W.onerror=e=>{for(const k in pend)pend[k].rej(new Error(e.message||'worker'));pend={}};
+   await call({t:'init',f,cfg,model},[model])})();
+  ready.catch(()=>{if(wq===q)stop()});return ready}
+ /* Lecture : Web Audio (débloqué au toucher), phrases calculées une par une et enchaînées */
+ let AC=null,gen=0,at=0,srcs=[];
+ const unlock=()=>{if(!ok)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()};
+ const split=t=>{const out=[];for(const s of t.match(/[^.!?;:\n]+[.!?;:\n]*/g)||[t]){let x=s.trim();while(x.length>220){const i=x.lastIndexOf(',',220)>60?x.lastIndexOf(',',220)+1:x.lastIndexOf(' ',220);out.push(x.slice(0,i));x=x.slice(i).trim()}if(x.replace(/[^a-z0-9]/gi,''))out.push(x)}return out};
+ function hush(){gen++;for(const s of srcs){try{s.stop()}catch(e){}}srcs=[];at=0}
+ async function say(text,q,rate){unlock();const g=++gen;await start(q);for(const part of split(text)){if(g!==gen)return;
+   const r=await call({t:'say',text:part,len:1/Math.max(.5,rate||1)});if(g!==gen)return;
+   const b=AC.createBuffer(1,r.pcm.length,r.sr);b.copyToChannel(r.pcm,0);const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);
+   const t0=Math.max(AC.currentTime+.05,at);s.start(t0);at=t0+b.duration;srcs.push(s);s.onended=()=>{srcs=srcs.filter(x=>x!==s)}}}
+ return{ok,have,download,cancel,remove,start,say,hush,unlock,playing:()=>srcs.length,MB:{medium:93,low:58}}})();
+const hush=()=>{if(TTS)speechSynthesis.cancel();NAT.hush()};
+function speak(txt){if(P.nat){NAT.say(txt,P.nat,num(P.r,1)).catch(e=>{natFail(e);sysSpeak(txt)});return}sysSpeak(txt)}
+function sysSpeak(txt){if(!TTS)return;const u=new SpeechSynthesisUtterance(txt);u.lang=voice?voice.lang:'fr-FR';if(voice)u.voice=voice;u.rate=num(P.r,1);u.pitch=num(P.p,1);speechSynthesis.speak(u)}
+function say(t){if((!TTS&&!P.nat)||!spk.checked)return;hush();speak(String(t).replace(/→/g,'').replace(/•/g,'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').slice(0,450))}
+const test=()=>{hush();speak("Salut, c'est Bip ! Voilà ma nouvelle voix. Le VLAN 10, c'est la compta.")};
+let natWarned=false;function natFail(e){if(natWarned)return;natWarned=true;add('bv-bip',esc("La voix naturelle n'a pas pu démarrer sur cet appareil ("+(e&&e.message||e)+"). J'utilise la voix du système. Tu peux réessayer plus tard, ou essayer l'autre version dans ⚙️ Régler la voix de Bip."))}
+/* Panneau « Voix naturelle » */
+async function natUI(){const info=$b('bvNatInfo');if(!NAT.ok){$b('bvNat').hidden=true;return}
+ const q=(await NAT.have('medium'))?'medium':(await NAT.have('low'))?'low':null;
+ if(P.nat&&P.nat!==q){P.nat=q||undefined;if(!q)delete P.nat;savP()}
+ $b('bvNatDl').hidden=!!q;$b('bvNatOk').hidden=!q;$b('bvNatUse').checked=!!P.nat;$b('bvNatUse').dataset.q=q||'';
+ pitch.disabled=!!P.nat;
+ info.textContent=q?`Voix « Siwis »${q==='low'?' (version légère)':''} installée sur cet appareil : elle marche sans Internet. La première phrase peut prendre quelques secondes. La hauteur ne s'applique pas à cette voix. Sur iPhone, si tu n'entends rien, enlève le mode silencieux.`
+  :"Une vraie voix française, calculée dans ton appareil (moteur Piper, voix « Siwis »). À télécharger une fois avec Internet (de préférence en Wi-Fi), ensuite elle marche hors ligne. Bip met 1 à 3 secondes de plus à parler."}
+$b('bvNatDl').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const q=b.dataset.q,pg=$b('bvNatProg'),bar=pg.querySelector('progress'),lb=pg.querySelector('span');
+ NAT.unlock();$b('bvNatDl').hidden=true;pg.hidden=false;
+ try{await NAT.download(q,f=>{bar.value=f;lb.textContent=Math.round(f*100)+' % de '+NAT.MB[q]+' Mo'});
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  P.nat=q;savP();pg.hidden=true;natWarned=false;await natUI();lb.textContent='';test()}
+ catch(e){pg.hidden=true;$b('bvNatDl').hidden=false;$b('bvNatInfo').textContent=(e&&e.name==='AbortError')?'Téléchargement annulé.':"Le téléchargement n'a pas abouti ("+(e&&e.message||e)+"). Vérifie ta connexion à Internet puis réessaie : ce qui est déjà téléchargé est gardé."}});
+$b('bvNatStop').onclick=()=>NAT.cancel();
+$b('bvNatUse').onchange=e=>{if(e.target.checked)P.nat=e.target.dataset.q;else delete P.nat;savP();natWarned=false;natUI();test()};
+$b('bvNatDel').onclick=async()=>{if(!confirm('Supprimer la voix naturelle de cet appareil ? Il faudra la retélécharger pour la réutiliser.'))return;delete P.nat;savP();await NAT.remove();natUI()};
+natUI();
 if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;showVals();
  vSel.onchange=()=>{P.v=vSel.value;savP();pickVoice();test()};
  rate.oninput=()=>{P.r=+rate.value;showVals()};pitch.oninput=()=>{P.p=+pitch.value;showVals()};
@@ -4141,14 +4227,14 @@ mic.onclick=()=>{if(!SR){add('bv-bip',esc("Le micro direct n'est pas disponible 
 function examples(){const C=window.CiscoUI&&CiscoUI.ctx?CiscoUI.ctx():{open:false};
  const L=C.open?['Je bloque','Pourquoi ça ne marche pas ?','C\'est quoi le VLAN natif ?','Pourquoi preempt ?']:['C\'est quoi un trunk ?','Comment configurer OSPF ?','Pourquoi un relais DHCP ?','C\'est quoi preempt ?'];
  $b('bvEx').innerHTML=L.map(x=>`<button class="chip" type="button">${esc(x)}</button>`).join('');$b('bvEx').querySelectorAll('button').forEach(b=>b.onclick=()=>ask(b.textContent))}
-function open(){box.hidden=false;btn.setAttribute('aria-expanded','true');examples();
+function open(){box.hidden=false;btn.setAttribute('aria-expanded','true');examples();if(P.nat){NAT.unlock();NAT.start(P.nat).catch(()=>{})}
  if(!log.children.length)add('bv-bip',esc("Salut ! Pose-moi ta question avec le micro 🎤 ou au clavier. Je réponds avec ce que contient l'appli : notions, commandes, « pourquoi ». En lab, dis « je bloque » ou « pourquoi ça ne marche pas »."));
  if(matchMedia('(pointer:fine)').matches)inp.focus()}
 function close(){box.hidden=true;btn.setAttribute('aria-expanded','false');stopRec();hush()}
 btn.onclick=()=>box.hidden?open():close();
 box.querySelector('.bv-x').onclick=close;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
-window.BipVoix={ask,open,close,answer};
+window.BipVoix={ask,open,close,answer,nat:NAT};
 })();
 </script>
 
