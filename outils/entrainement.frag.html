@@ -856,8 +856,13 @@ details summary{cursor:pointer;font-weight:500}
 #clib .cl-fb{min-height:22px;margin-top:10px;font-size:15px}
 #clib .cl-fb.good{color:var(--ok)} #clib .cl-fb.bad{color:var(--ko)}
 #clib .cl-fb code{font-family:var(--f-mono)}
+#clib .cl-log{background:none;border:0;padding:0;margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+#clib .cl-log:empty{display:none}
+#clib .cl-log .ok{color:var(--ok)}
+#clib .cl-step{font-size:15px;margin:0 0 8px}
+#clib .cl-step b{color:var(--accent)}
 </style>
-  <div class="bar"><div class="chips" id="clView"><button class="chip" data-v="lib" aria-pressed="true">📚 Fiches</button><button class="chip" data-v="cartes" aria-pressed="false">🃏 Cartes</button><button class="chip" data-v="quiz" aria-pressed="false">⌨️ Quiz</button></div><span class="score" id="clCount"></span></div>
+  <div class="bar"><div class="chips" id="clView"><button class="chip" data-v="lib" aria-pressed="true">📚 Fiches</button><button class="chip" data-v="cartes" aria-pressed="false">🃏 Cartes</button><button class="chip" data-v="quiz" aria-pressed="false">⌨️ Quiz</button><button class="chip" data-v="scen" aria-pressed="false">🧩 Scénarios</button></div><span class="score" id="clCount"></span></div>
   <div id="clLib" class="cl-top">
     <div id="clListV" class="cl-top">
       <input id="clQ" class="cl-srch" type="search" autocomplete="off" spellcheck="false" placeholder="ex. configurer OSPF, ip address, mot de passe console…" aria-label="Chercher une opération ou une commande Cisco">
@@ -874,6 +879,17 @@ details summary{cursor:pointer;font-weight:500}
     <div class="cl-card" id="clCard" tabindex="0" role="button" aria-label="Retourner la carte"></div>
     <div class="actions"><button class="btn" id="clFcAgain">À revoir</button><button class="btn primary" id="clFcFlip">Retourner</button><button class="btn" id="clFcGot">✓ Je sais</button></div>
     <p class="empty">Répétition espacée : une carte « Je sais » revient dans 1, 3, 7, 21 puis 60 jours ; « À revoir » la fait revenir tout de suite. Une carte est maîtrisée au niveau 3. <button class="link" id="clFcReset">Remettre ce paquet à zéro</button></p>
+  </div>
+  <div id="clScen" class="cl-top" hidden>
+    <div class="cl-row" style="justify-content:space-between"><select id="clScCat" aria-label="Thème des scénarios"></select>
+    <div class="cl-score"><span><b id="clScDone">0</b>réussis</span><span><b id="clScStep">0/0</b>étapes</span></div></div>
+    <div class="cl-term"><div class="qq" id="clScT"></div><div class="qd" id="clScB"></div>
+      <pre id="clScLog" class="cl-log"></pre>
+      <div class="cl-step" id="clScD"></div>
+      <form class="cl-tline" id="clScForm"><span id="clScP"></span><input id="clScIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tape la commande de cette étape"></form>
+      <div class="cl-fb" id="clScFb" aria-live="polite"></div></div>
+    <div class="actions"><button class="btn" id="clScHint">Indice</button><button class="btn" id="clScShow">Voir la commande</button><button class="btn primary" id="clScNext">Autre scénario</button></div>
+    <p class="empty">Une tâche complète, étape par étape, comme sur l'équipement : l'invite te montre le mode où tu es. Les abréviations marchent, et tes propres valeurs (numéros, noms, adresses) sont acceptées quand la syntaxe est juste.</p>
   </div>
   <div id="clQuiz" class="cl-top" hidden>
     <div class="cl-row" style="justify-content:space-between"><select id="clQzCat" aria-label="Thème du quiz"></select>
@@ -3663,7 +3679,8 @@ const exHTML=ex=>String(ex||'').split('\n').map(l=>{const m=l.match(PROMPT);retu
 const exCopy=ex=>{const out=[];for(const l of String(ex||'').split('\n')){const m=l.match(PROMPT);if(m&&m[3].trim())out.push(m[3])}return out.length?out.join('\n'):ex};
 const link=(id,req)=>BY[id]?`<button class="${req?'req':''}" data-f="${id}">${req?'↳ ':''}${esc(BY[id].t)}</button>`:'';
 function renderDet(){const f=BY[st.cur];if(!f)return;const fav=FAV.includes(f.id);
- let h=`<div><button class="btn" data-back="1">← Toutes les fiches</button></div>
+ const prac=f.ex&&!['asa','wlc'].includes(f.c)&&!['asa','wlc'].includes(f.d);
+ let h=`<div class="cl-row"><button class="btn" data-back="1">← Toutes les fiches</button>${prac?'<button class="btn" data-prac="1">⌨️ Pratiquer dans le terminal</button>':''}</div>
 <div class="cl-dh"><div><div class="cl-cat">${esc(CN[f.c]||'')} · ${esc(DEV[f.d]||DEV.both)}</div><h2>${esc(f.t)}</h2></div>
 <button class="cl-star" data-fav="${f.id}" aria-pressed="${fav}" aria-label="${fav?'Retirer des favoris':'Ajouter aux favoris'}">${fav?'★':'☆'}</button></div>
 <p style="margin:0">${esc(f.b)}</p>${modeBlock(f)}`;
@@ -3693,6 +3710,7 @@ g('clib').addEventListener('click',e=>{const t=e.target.closest('button');if(!t|
  if(t.dataset.fav){const id=t.dataset.fav;FAV=FAV.includes(id)?FAV.filter(x=>x!==id):FAV.concat(id);store('tssr-ciscolib-fav',FAV);renderCats();renderList();renderDet();return}
  if(t.dataset.cp){copy(t,cpText(t.dataset.cp));return}
  if(t.dataset.back){back();return}
+ if(t.dataset.prac){practice(BY[st.cur]);return}
  if(t.dataset.v&&t.parentElement.id==='clView'){setView(t.dataset.v);return}});
 /* ----- Cartes mémoire et quiz ----- */
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -3713,6 +3731,51 @@ function seqRe(s,top){const U=[];let i=0;s=s.trim();
  let r='';for(const u of U){if(u.opt)r+=r?'(?:\\s+'+u.re+')?':'(?:'+u.re+'\\s+)?';else r+=(r&&!r.endsWith('\\s+)?')?'\\s+':'')+u.re}return r}
 const QZ=[];for(const L of LINES){if(/…|\.\.\.|\/ | \/|\bpuis\b|\bou\b|\+|\(|,/.test(L.c))continue;if(/\|/.test(L.c.replace(/\{[^}]*\}|\[[^\]]*\]/g,'')))continue;
  try{L.rx=new RegExp('^\\s*'+seqRe(L.c,true)+'\\s*$','i');QZ.push(L)}catch(e){}}
+/* ----- Lien avec le simulateur Cisco ----- */
+// Fiche la plus proche d'une commande tapée (même début de mots, abréviations comprises), pour le lien « Revoir la fiche » des labs.
+function match(raw){const w=String(raw||'').trim().replace(/^(do|no)\s+/i,'').split(/\s+/).filter(Boolean);if(!w.length)return null;let best=null,bs=0;
+ for(const L of LINES){const lw=L.c.replace(/^no\s+/,'').split(/\s+/);let k=0;
+  while(k<w.length&&k<lw.length&&/^[a-z][\w\-]*$/i.test(lw[k])&&w[k].length>=(k?1:2)&&lw[k].toLowerCase().startsWith(w[k].toLowerCase()))k++;
+  let pc=0;if(k<w.length&&k<lw.length){const a=w[k].toLowerCase(),b=lw[k].toLowerCase();while(pc<a.length&&a[pc]===b[pc])pc++}
+  const sc=k*100+pc*10-lw.length;if(k&&sc>bs){bs=sc;best={L,k,pc}}}
+ return best&&(best.k>=Math.min(2,w.length)||best.pc>=3)?{id:best.L.f.id,t:best.L.f.t,c:best.L.c}:null}
+function practice(f){if(!f||!window.CiscoUI)return;const cmds=exCopy(f.ex).split('\n').slice(0,10).join('\n');
+ const nav=document.querySelector('#sideNav button[data-tab="cisco"]');if(nav)nav.click();
+ CiscoUI.practice(`Fiche « ${f.t} ». Essaie ces commandes ici (bac à sable vierge, adapte les noms d'interfaces) :\n${cmds}`,f.d==='sw'?'SW1':'R1')}
+/* ----- Scénarios : refaire l'exemple d'une fiche commande par commande ----- */
+const normIf=s=>s.replace(/\b(gigabitethernet|gigabit|gig|gi|g)\s*(?=\d)/ig,'g').replace(/\b(fastethernet|fast|fa|f)\s*(?=\d)/ig,'f').replace(/\b(serial|ser|se|s)\s*(?=\d)/ig,'s');
+const NAV=[[/^en(a(b(le?)?)?)?$/i,'Passe en mode privilégié.'],[/^conf(i(g(u(re?)?)?)?)?\s+t(e(r(m(i(n(al?)?)?)?)?)?)?$/i,'Entre en configuration globale.'],[/^end$/i,'Reviens directement en mode privilégié.'],[/^exit$/i,"Quitte le mode actuel (remonte d'un niveau)."],[/^(wr(i(te?)?)?(\s+mem(o(ry?)?)?)?|copy\s+run\S*\s+start\S*)$/i,'Enregistre la configuration (running → startup).']];
+const rxOf=c=>{try{return new RegExp('^\\s*'+seqRe(c,true)+'\\s*$','i')}catch(e){return null}};
+function stepOf(f,p,c){const lit=rxOf(normIf(c)),acc=[],own=LINES.filter(l=>l.f===f);
+ const cand=own.concat(LINES.filter(l=>l.f!==f));let d='',lid=null,m;
+ if(m=/^int(?:e(?:r(?:f(?:a(?:ce?)?)?)?)?)?\s+(range\s+)?(.+)$/i.exec(c))d=(m[1]?"Sélectionne la plage d'interfaces ":"Entre dans l'interface ")+m[2]+'.';
+ else if(m=/^line\s+(con\S*|vty)\s+(.+)$/i.exec(c))d='Entre dans la ligne '+m[1]+' '+m[2]+'.';
+ if(d)for(const L of own)if((L.rx===undefined?(L.rx=rxOf(L.c)):L.rx)&&L.rx.test(c)){lid=L.id;acc.push(L.rx);break}
+ if(!d)for(const L of cand){if(L.rx===undefined)L.rx=rxOf(L.c);if(L.rx&&L.rx.test(c)){d=L.d;lid=L.id;acc.push(L.rx);break}}
+ if(!d)for(const v of f.v||[]){const m=/^(.*?)(?:\s{2,}\((.*)\))?$/.exec(v),r=rxOf(m[1]);if(r&&r.test(c)){d=m[2]?'Vérifie : '+m[2]+'.':'Vérifie le résultat.';acc.push(r);break}}
+ if(!d)for(const[r,t]of NAV)if(r.test(c)){d=t;break}
+ if(d&&acc.length&&!/^Entre dans/.test(d)){if(d.length<30||/^Ex\./.test(d))d=d.replace(/\.?$/,'')+` (commande qui commence par « ${c.split(' ')[0]} »).`;
+  const vals=c.split(/\s+/).slice(1).filter(w=>/\d/.test(w)||/^[A-Z][A-Z0-9_\-]+$/.test(w)||/^".*"$/.test(w)).filter(w=>!d.includes(w));
+  if(vals.length)d+=' Valeurs de l\'exemple : '+vals.join(', ')+'.'}
+ return{p,c,d,lid,acc,lit}}
+const SC=[];for(const f of FI){if(!f.ex||/\.\.\.|…|Ctrl|\?\s*$/m.test(f.ex))continue;const st=[];let ok=true;
+ for(const l of f.ex.split('\n')){const m=l.match(PROMPT);if(!m||!m[3].trim())continue;if(/^(C:|PC)/i.test(m[2])){ok=false;break}const s=stepOf(f,m[2],m[3].trim());if(!s.d||!s.lit){ok=false;break}st.push(s)}
+ if(ok&&st.length>=3&&st.length<=14)SC.push({f,st})}
+let scCur=null,scI=0,scMiss=false,scHint=0,scHelp=0;
+function scPick(){const c=g('clScCat').value,pool=SC.filter(x=>!c||x.f.c===c);let n=pool[Math.floor(Math.random()*pool.length)];if(pool.length>1)while(n===scCur)n=pool[Math.floor(Math.random()*pool.length)];
+ scCur=n;scI=0;scHelp=0;g('clScLog').innerHTML='';g('clScT').textContent=n.f.t;g('clScB').textContent='Objectif : '+n.f.b;scStep()}
+function scStep(){const S=scCur.st[scI];g('clScStep').textContent=scI+'/'+scCur.st.length;g('clScDone').textContent=QS.sc||0;scMiss=false;scHint=0;g('clScFb').className='cl-fb';g('clScFb').textContent='';g('clScIn').value='';
+ if(!S){g('clScD').innerHTML='';g('clScP').textContent='';g('clScForm').hidden=true;if(!scHelp){QS.sc=(QS.sc||0)+1;qzScore()}g('clScDone').textContent=QS.sc||0;
+  g('clScFb').className='cl-fb good';g('clScFb').innerHTML=(scHelp?`Scénario terminé, avec la réponse à ${scHelp} étape${scHelp>1?'s':''}. Refais-le plus tard sans aide pour qu'il compte. `:'🏆 Scénario réussi sans aide ! ')+`<button class="link" data-f="${scCur.f.id}">Revoir la fiche</button>`;return}
+ g('clScForm').hidden=false;g('clScD').innerHTML=`<b>Étape ${scI+1}.</b> ${esc(S.d)}`;g('clScP').textContent=S.p}
+function scLog(c,ok){g('clScLog').innerHTML+=`<span class="pr">${esc(scCur.st[scI].p)} </span><span class="${ok?'ok':''}">${esc(c)}</span>\n`}
+g('clScForm').addEventListener('submit',e=>{e.preventDefault();if(!scCur)return;const S=scCur.st[scI],v=g('clScIn').value.trim();if(!S||!v)return;
+ if(S.acc.some(r=>r.test(v))||S.lit.test(normIf(v))){if(!scMiss&&S.lid)errOk(S.lid);scLog(v,true);scI++;scStep();return}
+ if(!scMiss){scMiss=true;if(S.lid)errAdd(S.lid)}g('clScFb').className='cl-fb bad';g('clScFb').textContent='✗ Pas encore. Regarde le mode dans l\'invite, puis réessaie (ou demande un indice).'});
+g('clScHint').onclick=()=>{const S=scCur&&scCur.st[scI];if(!S)return;scHint++;const w=S.c.split(' ');g('clScFb').className='cl-fb';g('clScFb').innerHTML=scHint<2?`Commence par <code>${esc(w[0])}</code>, ${w.length} élément${w.length>1?'s':''}.`:`Début : <code>${esc(w.slice(0,Math.ceil(w.length/2)).join(' '))} …</code>`};
+g('clScShow').onclick=()=>{const S=scCur&&scCur.st[scI];if(!S)return;scHelp++;if(!scMiss&&S.lid)errAdd(S.lid);scLog(S.c,false);scI++;scStep();if(scCur.st[scI]){g('clScFb').className='cl-fb';g('clScFb').innerHTML=`Commande de l'exemple : <code>${esc(S.c)}</code>`}};
+g('clScNext').onclick=()=>{scPick();g('clScIn').focus({preventScroll:true})};
+g('clScCat').onchange=scPick;
 function catOpts(sel,list){const cnt={};list.forEach(x=>cnt[x.f.c]=(cnt[x.f.c]||0)+1);
  sel.innerHTML=`<option value="">Tous les thèmes (${list.length})</option><option value="err">⚠ Mes erreurs (${list.filter(x=>ERR[x.id]).length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -3762,11 +3825,12 @@ g('clQzNext').onclick=()=>{qzNext();g('clQzIn').focus({preventScroll:true})};
 g('clQzCat').onchange=qzNext;
 function refreshErr(){for(const[id,l]of[['clFcCat',LINES],['clQzCat',QZ]]){const s=g(id),v=s.value;catOpts(s,l);s.value=v}}
 refreshErr();
+{const cnt={};SC.forEach(x=>cnt[x.f.c]=(cnt[x.f.c]||0)+1);g('clScCat').innerHTML=`<option value="">Tous les thèmes (${SC.length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
 function setView(v){document.querySelectorAll('#clView .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
- g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';
+ g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';g('clScen').hidden=v!=='scen';if(v==='scen'&&!scCur)scPick();
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
 renderCats();renderList();
-return{F:FI,CN,open,count:FI.length};
+return{F:FI,CN,open,match,count:FI.length,scen:SC.length};
 })();
 </script>
 </section>
@@ -21543,7 +21607,7 @@ if (typeof document !== 'undefined') (function () {
   const ASTUCES = ['Tab complète le mot que tu as commencé : « conf » + Tab → « configure ».', 'Tape ? pour voir les commandes possibles dans le mode où tu es. « show ? » liste tout ce qu\'on peut afficher.', 'En configuration, ajoute « do » devant une commande show ou ping : do show ip interface brief.', 'Lis l\'invite avant de taper : R1> utilisateur, R1# privilégié, R1(config)# configuration, R1(config-if)# interface.', 'end (ou Ctrl+Z) te ramène directement en mode privilégié, d\'où que tu sois.', 'Les flèches ↑ et ↓ rappellent tes commandes précédentes : pratique pour corriger une faute.', 'Les abréviations marchent : conf t, int g0/1, sh ip int br, copy run start.', 'Après chaque étape, vérifie : show ip interface brief, show ip route, show running-config.', 'Un ping qui échoue ? Pense à l\'aller ET au retour : chaque routeur doit connaître les deux réseaux.', 'Sur un PC, ipconfig affiche son adresse et sa passerelle ; tracert montre par où passent les paquets.'];
   function say(text, mood) { bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
   function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
-  function budReset() { budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
+  function budReset() { budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = true; if (libBtn) libBtn.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
     budN = (ST.labs[lab.id] || {}).n || 0;
     say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Touche-moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
   function budAfter(raw, tip, n0, n1) {
@@ -21621,7 +21685,18 @@ if (typeof document !== 'undefined') (function () {
     let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { }
     inp.value = r.keep != null ? r.keep : '';
     paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1);
+    libLink(raw, /%\s*(Invalid|Incomplete|Ambiguous|Unrecognized)/.test(r.out || '') || !!tip);
   }
+  // Commande refusée : lien vers la fiche de la Bibliothèque Cisco (onglet Bibliothèque, window.CLIB) qui l'explique
+  let libBtn = null;
+  function libLink(raw, bad) {
+    if (!libBtn) { libBtn = document.createElement('button'); libBtn.className = 'link'; libBtn.id = 'ciLib'; libBtn.hidden = true; bubble.insertAdjacentElement('afterend', libBtn);
+      libBtn.onclick = () => { const t = document.querySelector('#sideNav button[data-tab="clib"]'); if (t) t.click(); window.CLIB.open(libBtn.dataset.f); }; }
+    const d = N && N.devs[dev], m = bad && raw.trim() && d && d.kind !== 'pc' && window.CLIB ? window.CLIB.match(raw) : null;
+    libBtn.hidden = !m; if (m) { libBtn.dataset.f = m.id; libBtn.textContent = '📚 Revoir la fiche : ' + m.t; }
+  }
+  // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, Bip affiche les commandes à essayer
+  window.CiscoUI = { practice(text, devId) { if (lab.id !== 'libre') loadLab('libre'); openLab(); if (devId && lab.devs.includes(devId)) showDev(devId); say(text, 'think'); libLink('', false); } };
   function help() { const d = eff(); if (d.kind === 'pc') { run('help'); return; } const v = inp.value.replace(/\?$/, ''); write(S.prompt(N.devs[dev], N) + v + '?\n'); const r = S.exec(N, dev, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); }
   inp.addEventListener('keydown', e => {
     const d = eff();
