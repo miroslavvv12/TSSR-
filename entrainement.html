@@ -229,6 +229,15 @@ h1 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
 .plstep .tx span{font-size:13.5px;color:var(--muted)}
 .plstep .btn{flex:none}
 .plhist{display:flex;flex-wrap:wrap;gap:8px}
+/* Plan de révision (ECF / titre) : sur PC seulement (demande du 07/12/2026). */
+@media (max-width:999.98px){.pconly{display:none!important}}
+.ecfdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ecfdays button{text-align:left;font:500 13.5px/1.35 var(--f-ui);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.ecfdays button small{color:var(--muted);font-size:12px}
+.ecfdays button.ok{border:2px solid var(--ok)}
+.ecfdays button[aria-current="true"]{border:2px solid var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.plstep .ecfck{flex:none;min-width:84px}
+.ecfnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .plhist div{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--surface)}
 .plhist div.ok{border:2px solid var(--ok)}
 /* Commandes Cisco par niveaux */
@@ -622,6 +631,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   <nav id="sideNav">
     <button data-tab="home" data-sec="titre"><span class="ic" aria-hidden="true">🏠</span><span class="lb">Accueil</span> <span class="cnt" id="goalCnt"></span></button>
     <button data-tab="plan" data-sec="titre"><span class="ic" aria-hidden="true">📅</span><span class="lb">Séance du jour</span> <span class="cnt" id="planCnt"></span></button>
+    <button data-tab="ecf" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">🎯</span><span class="lb">Plan de révision</span> <span class="cnt" id="ecfCnt"></span></button>
     <button data-tab="titre" data-sec="titre"><span class="ic" aria-hidden="true">🎓</span><span class="lb">Mon titre TSSR</span></button>
     <button data-tab="search" data-sec="titre"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Rechercher</span></button>
     <button data-tab="dp" data-sec="titre"><span class="ic" aria-hidden="true">📁</span><span class="lb">Dossier professionnel</span></button>
@@ -672,6 +682,10 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 
 <section id="plan" hidden>
   <div id="plBody" style="display:flex;flex-direction:column;gap:14px"></div>
+</section>
+
+<section id="ecf" hidden>
+  <div id="ecfBody" style="display:flex;flex-direction:column;gap:14px"></div>
 </section>
 
 <section id="search" hidden>
@@ -17081,7 +17095,7 @@ lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
   $$('#sideNav button').forEach(b=>{const on=b.dataset.tab===t&&(!b.dataset.qm||b.dataset.qm===qm);if(on)cur=b;on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('#curTitle').textContent=cur?'· '+cur.querySelector('.lb').textContent.trim():''}
-function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
+function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${t} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus()}
 $$('#sideNav button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);if(!wide.matches)sideSet(false);window.scrollTo({top:0})});
 
@@ -19021,6 +19035,88 @@ function planGo(k){const P=plan(),nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"
   if(pr.k==='dep'){nav('dep');const i=DEP.findIndex(x=>x.id===pr.id);return depStart(i<0?0:i)}
   if(pr.k==='sr')return nav('sr');nav('cmd');const m=$('#cmdMode [data-v="mem"]');m&&m.click()}
 
+/* ---------- Plan de révision (PC seulement) : programmes « ECF » (15 soirs, réseau + système) et « Titre TSSR » (tous les thèmes, en boucle) ----------
+   S.ecf = {p: programme choisi, d: {ecf|titre: {j: jour en cours (0…), t: tour (1, 2…), ok: {'j:i': 1} étapes cochées}}}.
+   Un jour n'avance que quand Dimitri clique « Jour suivant » : un soir sauté ne fait rien perdre. Les labs se cochent seuls quand ils sont réussis. */
+function ecfSt(){S.ecf=S.ecf||{p:'ecf',d:{}};const P=S.ecf;P.d[P.p]=P.d[P.p]||{j:0,t:1,ok:{}};return P.d[P.p]}
+function ecfHas(t){return QTHEMES.includes(t)}
+function ecfFiche(t){return{k:'fiche',a:t,ic:'📒',t:(FICHES.some(f=>f.t===t)?'Relire la fiche : ':'Relire le mémo : ')+t,sub:'L\'essentiel du cours. Pour le cours complet : « ← Mes cours » dans l\'appli.',min:10}}
+function ecfQcm(t,n){n=n||10;return{k:'qcm',a:t,ic:'📝',t:`${n} QCM : ${t}`,sub:'Réponds sans regarder la fiche.',min:n}}
+function ecfOuv(t){return OUV.some(x=>x.t===t)?{k:'ouv',a:t,ic:'✍️',t:'1 question ouverte : '+t,sub:'Réponds avec tes mots, comme devant le jury.',min:8}:null}
+function ecfLab(k,id){const L=k==='cisco'?(typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[]):(typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[]),l=L.find(x=>x.id===id);
+  return l?{k:'lab',a:k+':'+id,ic:k==='cisco'?'🔌':'🐧',t:`Lab ${k==='cisco'?'Cisco':'Linux'} ${l.n} · ${l.titre}`,sub:'Tape les commandes toi-même. Se coche tout seul quand le lab est réussi.',min:20}:null}
+function ecfRev(){return{k:'rev',ic:'🔁',t:'À revoir : les questions dues',sub:'La révision espacée : ce que tu risques d\'oublier.',min:10}}
+function ecfTheme(r,s,labs,extra){const L=[ecfRev()];r.filter(ecfHas).forEach(t=>{L.push(ecfFiche(t),ecfQcm(t))});(labs||[]).forEach(x=>L.push(ecfLab(x[0],x[1])));
+  if(r[0]&&ecfHas(r[0]))L.push(ecfOuv(r[0]));(extra||[]).forEach(x=>L.push(x));if(s&&ecfHas(s))L.push(ecfFiche(s),ecfQcm(s));return L.filter(Boolean)}
+const ECF_EXAM=(sc,lab)=>({k:'exam',a:sc,ic:'⏱️',t:'Examen blanc · '+lab,sub:'Chronométré, noté sur 20. Ensuite, relis chaque erreur.',min:45});
+const ECF_BILAN={k:'bilan',ic:'📊',t:'Mon bilan : regarde tes points faibles',sub:'Puis refais 10 QCM sur le thème le plus faible.',min:15};
+const ECF_ORAL={k:'oral',ic:'🎤',t:'Entretien technique : 5 questions à voix haute',sub:'Explique comme devant le jury.',min:15};
+const ECF_SR={k:'sr',ic:'🧮',t:'5 exercices de sous-réseaux',sub:'Adressage IP : calcul de masque, réseau, broadcast.',min:15};
+const ECF_CMD={k:'cmd',ic:'⌨️',t:'Commandes Cisco : niveaux 1 à 5',sub:'Retrouver la bonne commande de mémoire.',min:10};
+const ECF_CARTES={k:'cartes',ic:'🃏',t:'Cartes mémoire : 15 cartes',sub:'Tout le programme mélangé.',min:10};
+function ecfDays(p){
+  if(p==='ecf')return[
+    {n:'Initiation aux réseaux, OSI · Hardware',L:ecfTheme(['Initiation aux réseaux','Modèle OSI'],'Hardware',[['cisco','base']])},
+    {n:'Câblage, adressage IP · Windows 11',L:ecfTheme(['Câblage réseau'],'Prise en main Windows 11',[['cisco','if']],[ECF_SR])},
+    {n:'VLAN et trunk · Systèmes Windows',L:ecfTheme(['VLAN'],'Systèmes Windows',[['cisco','vlan'],['cisco','trunk']])},
+    {n:'Routeurs, routage statique · Partitionnement',L:ecfTheme(['Routeurs'],'Partitionnement',[['cisco','static'],['cisco','ros']])},
+    {n:'Routage dynamique · Machines virtuelles',L:ecfTheme(['Routage dynamique (EIGRP)'],'Machines virtuelles',[['cisco','rip'],['cisco','ospf'],['cisco','eigrp1']])},
+    {n:'Examen blanc n° 1',L:[ECF_EXAM('cours','mes cours'),ECF_BILAN]},
+    {n:'Soirée légère',light:1,L:[ecfRev(),ECF_CARTES]},
+    {n:'HSRP, GLBP · Droits NTFS',L:ecfTheme(['Redondance de passerelle (HSRP, GLBP)'],'Droits NTFS et partage',[['cisco','hsrp']])},
+    {n:'DHCP · Linux 1 (fichiers)',L:ecfTheme(['DHCP'],'Linux',[['cisco','dhcp'],['linux','arbo'],['linux','fich']])},
+    {n:'DNS · Linux 2 (droits, utilisateurs)',L:ecfTheme(['DNS'],null,[['linux','droits'],['linux','users']])},
+    {n:'NAT/PAT, ACL · Veille technologique',L:ecfTheme(['NAT / PAT'],'Veille technologique',[['cisco','nat'],['cisco','acl']])},
+    {n:'Dépannage et Défi du jour',L:[ecfRev(),ecfLab('cisco','defi'),ecfLab('cisco','dep1'),ecfLab('cisco','dep3'),ECF_CMD].filter(Boolean)},
+    {n:'Examen blanc n° 2',L:[ECF_EXAM('cours','mes cours'),ECF_BILAN]},
+    {n:'Tes points faibles',L:[ecfRev(),ECF_BILAN,ecfLab('cisco','dep2'),ecfLab('cisco','dep4'),ECF_ORAL].filter(Boolean)},
+    {n:'Veille de l\'ECF : léger',light:1,L:[ecfRev(),ECF_CARTES]}];
+  /* Titre TSSR : chaque soir un thème de tes cours + un thème du titre (hors cours) + un lab ; tous les 6 jours un examen blanc d'un bloc ; tous les 7 jours une soirée légère. */
+  const A=CT.filter(t=>t!=='Anglais technique'),B=HCT.filter(t=>t!=='Anglais technique'),n=Math.max(A.length,B.length);
+  const labs=[...(typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[]).filter(l=>!['libre','defi','swdefi','rtdefi','eialea','eidepa'].includes(l.id)).map(l=>['cisco',l.id]),...(typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[]).filter(l=>l.id!=='libre').map(l=>['linux',l.id])];
+  const D=[];let i=0,b=0;
+  while(i<n){
+    if(D.length%7===6){D.push({n:'Soirée légère',light:1,L:[ecfRev(),ECF_CARTES]});continue}
+    if(D.length%7===5){const bl=TITRE.blocs[b%3];D.push({n:`Examen blanc · Bloc ${b%3+1} ${bl.court}`,L:[ECF_EXAM('bc:'+(b%3),`Bloc ${b%3+1} · ${bl.court}`),ECF_ORAL]});b++;continue}
+    const a=A[i%A.length],h=B[i%B.length],lb=labs.length?labs[i%labs.length]:null,L=[ecfRev(),ecfFiche(a),ecfQcm(a),ecfLab(...(lb||['cisco','']))].filter(Boolean);
+    if(h){L.push(ecfFiche(h),ecfQcm(h));const o=ecfOuv(h);if(o)L.push(o)}
+    D.push({n:`${a} · ${h||''}`,L});i++}
+  for(let k=0;k<3;k++)D.push({n:`Examen blanc · Bloc ${k+1} ${TITRE.blocs[k].court}`,L:[ECF_EXAM('bc:'+k,`Bloc ${k+1} · ${TITRE.blocs[k].court}`),ECF_BILAN]});
+  D.push({n:'Examen blanc complet + entretien',L:[ECF_EXAM('all','tout le titre'),ECF_ORAL]});
+  return D}
+function ecfOk(st,j,i,x){if(x.k==='lab'){const [k,id]=x.a.split(':');if(labDone('tssr-'+k,id))return true}return !!st.ok[j+':'+i]}
+function ecfCount(){const e=$('#ecfCnt');if(!e||!S.ecf)return;const st=ecfSt(),D=ecfDays(S.ecf.p),d=D[st.j%D.length];if(!d){e.textContent='';return}
+  const n=d.L.filter((x,i)=>ecfOk(st,st.j,i,x)).length;e.textContent=n===d.L.length?'✓':`${n}/${d.L.length}`}
+function ecfGo(x){const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
+  if(x.k==='rev')return nav('quiz','rev');if(x.k==='bilan')return nav('quiz','bilan');if(x.k==='oral')return nav('quiz','oral');if(x.k==='cartes')return nav('quiz','cartes');
+  if(x.k==='fiche'){fiTheme=S.pref.fiTheme=x.a;save();nav('quiz','fiche');return fiRender()}
+  if(x.k==='qcm')return goQuiz(x.a,'qcm');if(x.k==='ouv')return goQuiz(x.a,'ouv');if(x.k==='exam')return goQuiz(x.a,'exam');
+  if(x.k==='lab'){const [k,id]=x.a.split(':');nav(k);const b=$(`#${k==='cisco'?'ci':'lx'}Labs .sc[data-v="${id}"]`);return b&&b.click()}
+  if(x.k==='sr')return nav('sr');if(x.k==='cmd'){nav('cmd');const m=$('#cmdMode [data-v="niv"]');return m&&m.click()}}
+function ecfRender(){const B=$('#ecfBody');if(!B)return;const P=S.ecf||(S.ecf={p:'ecf',d:{}}),st=ecfSt(),D=ecfDays(P.p),N=D.length,j=st.j%N,d=D[j];
+  const done=d.L.map((x,i)=>ecfOk(st,st.j,i,x)),n=done.filter(Boolean).length,min=d.L.reduce((a,x,i)=>a+(done[i]?0:x.min),0),nx=d.L.findIndex((x,i)=>!done[i]);
+  const hist=st.h||{};
+  B.innerHTML=`<div class="card"><span class="eyebrow">🎯 Plan de révision</span>
+    <div class="chips" id="ecfProg"><button class="chip" data-v="ecf" aria-pressed="${P.p==='ecf'}">ECF · réseau + système (15 soirs)</button><button class="chip" data-v="titre" aria-pressed="${P.p==='titre'}">Titre TSSR complet (${ecfDays('titre').length} soirs)</button></div>
+    <p class="empty" style="margin:0">${P.p==='ecf'?'Tous tes cours depuis le début : réseau (le bloc de l\'ECF) et système. Environ 1 h 30 à 2 h par soir.':'Les 3 blocs du titre : tes cours et les thèmes du titre que tes cours ne couvrent pas encore (questions « hors cours »). Pour la certification.'} Le plan avance quand tu cliques « Jour suivant » : si tu sautes un soir, tu reprends où tu en étais. À la fin, il recommence (tour suivant, plus exigeant).</p>
+    <div class="serbar"><span>Jour ${j+1}/${N} · tour ${st.t}</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*j/N)}%"></i></span></div></div>
+  <div class="card"><span class="eyebrow">Ce soir · jour ${j+1}${d.light?' · soirée légère':''}</span><h2 style="margin:0;font-size:22px">${esc(d.n)}</h2>
+    ${st.t>1?'<p class="empty" style="margin:0">Tour '+st.t+' : fais les labs sans indice et les QCM sans relire la fiche avant.</p>':''}
+    <div class="serbar"><span>${n}/${d.L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*n/d.L.length)}%"></i></span></div>
+    <div>${d.L.map((x,i)=>`<div class="plstep ${done[i]?'ok':''}"><span class="mk" aria-hidden="true">${done[i]?'✓':x.ic}</span><span class="tx"><b>${esc(x.t)}</b><span>${esc(x.sub)} · ~${x.min} min</span></span>${done[i]?'':`<button class="btn${i===nx?' primary':''}" data-eg="${i}">${i===nx?'Commencer':'Y aller'}</button>`}${x.k==='lab'&&done[i]&&!st.ok[st.j+':'+i]?'':`<button class="btn ecfck" data-ek="${i}" aria-pressed="${!!done[i]}">${done[i]?'↺ Décocher':'✓ Fait'}</button>`}</div>`).join('')}</div>
+    <p class="empty" style="margin:0">${n===d.L.length?'🎉 Soirée terminée, bravo ! Passe au jour suivant demain.':`Encore environ ${min} minutes. Coche « ✓ Fait » quand une étape est finie.`}</p>
+    <div class="ecfnav"><button class="btn${n===d.L.length?' primary':''}" id="ecfNext">Jour suivant →</button><button class="btn" id="ecfPrev"${st.j?'':' disabled'}>← Jour précédent</button><button class="link" id="ecfReset">Recommencer ce programme au jour 1</button></div></div>
+  <details class="card"><summary>📋 Tout le programme (${N} soirs)</summary><div class="ecfdays" style="margin-top:12px">${D.map((x,k)=>`<button data-ej="${k}" class="${hist[k]?'ok':''}" aria-current="${k===j}"><b>Jour ${k+1}${hist[k]?' ✓':''}</b><small>${esc(x.n)}</small></button>`).join('')}</div>
+    <p class="empty" style="margin:8px 0 0">Clique un jour pour y aller. ✓ = soirée terminée.</p></details>`;
+  $$('#ecfProg .chip').forEach(b=>b.onclick=()=>{P.p=b.dataset.v;save();ecfRender();ecfCount()});
+  $$('#ecfBody [data-eg]').forEach(b=>b.onclick=()=>ecfGo(d.L[+b.dataset.eg]));
+  $$('#ecfBody [data-ek]').forEach(b=>b.onclick=()=>{const k=st.j+':'+b.dataset.ek;if(st.ok[k])delete st.ok[k];else st.ok[k]=1;save();ecfRender();ecfCount()});
+  const move=to=>{const all=d.L.every((x,i)=>ecfOk(st,st.j,i,x));if(all)(st.h=st.h||{})[j]=1;st.ok={};
+    if(to>=N){st.t++;st.h={};to=0;toast('🔁 Programme terminé : on repart pour un tour, plus exigeant !')}st.j=Math.max(0,to);save();ecfRender();ecfCount();window.scrollTo({top:0})};
+  $('#ecfNext').onclick=()=>move(j+1);$('#ecfPrev').onclick=()=>move(j-1);
+  $$('#ecfBody [data-ej]').forEach(b=>b.onclick=()=>move(+b.dataset.ej));
+  const r=$('#ecfReset');r.onclick=()=>{if(!r.dataset.arm){r.dataset.arm=1;r.textContent='Confirmer : revenir au jour 1 (tes scores ne changent pas)';return}P.d[P.p]={j:0,t:1,ok:{}};save();ecfRender();ecfCount()}}
+
 /* ---------- Sauvegardes ----------
    1) copie automatique quotidienne dans l'appli (clé tssr-sauvegardes, 7 derniers jours, hors transfert) ;
    2) rappel hebdomadaire sur l'accueil pour télécharger un fichier (S.bkFile = jour du dernier fichier) ;
@@ -19181,7 +19277,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours();
 if(S.pref.tab&&S.pref.tab!=='home')S.pref.lastTab=S.pref.tab;
 goalMark();tab('home');
 // Les labs Cisco et Linux sont chargés par les scripts suivants : la pratique du jour est choisie une fois tout chargé.
-document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender()}catch(e){}});
+document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount()}catch(e){}});
 })();
 </script>
 <script>
