@@ -224,6 +224,16 @@ h1 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
 .ecfdays button[aria-current="true"]{border:2px solid var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
 .plstep .ecfck{flex:none;min-width:84px}
 .ecfnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.errc{display:flex;flex-direction:column;gap:6px;padding:16px 18px}
+.errc .q{font-size:17px}
+.errc .ko,.errc .okr{margin:0;padding:6px 10px;border-radius:8px;font-size:15px}
+.errc .ko{background:var(--kobg);border-left:3px solid var(--ko)}.errc .okr{background:var(--okbg);border-left:3px solid var(--ok)}
+.errc code{font:600 14.5px var(--f-mono);overflow-wrap:anywhere}
+.errc .actions{margin-top:4px}
+#ecfTimer{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;align-items:center;gap:8px;background:var(--surface);border:2px solid var(--fg);border-radius:999px;padding:6px 8px 6px 14px;box-shadow:0 6px 18px rgba(0,0,0,.25);font:600 15px var(--f-mono);font-variant-numeric:tabular-nums}
+#ecfTimer .btn{padding:5px 10px;font-size:13px}
+#ecfTimer.brk{border-color:var(--accent)}
+body.labfull #ecfTimer{opacity:.85}
 .plhist div{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--surface)}
 .plhist div.ok{border:2px solid var(--ok)}
 /* Commandes Cisco par niveaux */
@@ -618,6 +628,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
     <button data-tab="home" data-sec="titre"><span class="ic" aria-hidden="true">🏠</span><span class="lb">Accueil</span> <span class="cnt" id="goalCnt"></span></button>
     <button data-tab="plan" data-sec="titre"><span class="ic" aria-hidden="true">📅</span><span class="lb">Séance du jour</span> <span class="cnt" id="planCnt"></span></button>
     <button data-tab="ecf" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">🎯</span><span class="lb">Plan de révision</span> <span class="cnt" id="ecfCnt"></span></button>
+    <button data-tab="carnet" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">📕</span><span class="lb">Carnet d'erreurs</span> <span class="cnt" id="errCnt"></span></button>
     <button data-tab="titre" data-sec="titre"><span class="ic" aria-hidden="true">🎓</span><span class="lb">Mon titre TSSR</span></button>
     <button data-tab="search" data-sec="titre"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Rechercher</span></button>
     <button data-tab="dp" data-sec="titre"><span class="ic" aria-hidden="true">📁</span><span class="lb">Dossier professionnel</span></button>
@@ -672,6 +683,13 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 
 <section id="ecf" hidden>
   <div id="ecfBody" style="display:flex;flex-direction:column;gap:14px"></div>
+</section>
+
+<section id="carnet" hidden>
+  <div class="card"><span class="eyebrow">📕 Carnet d'erreurs</span><h2 style="margin:0;font-size:22px">Tes erreurs, avec la bonne réponse</h2>
+    <p class="empty" style="margin:0">Chaque QCM ou carte ratée et chaque commande refusée dans un lab s'ajoute ici toute seule. Relis-le avant un examen blanc et la veille de l'ECF. Quand tu as compris, clique « Compris ✓ » : l'erreur sort du carnet.</p>
+    <div class="chips" id="errF"></div></div>
+  <div id="errList" style="display:flex;flex-direction:column;gap:10px"></div>
 </section>
 
 <section id="search" hidden>
@@ -17081,7 +17099,7 @@ lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
   $$('#sideNav button').forEach(b=>{const on=b.dataset.tab===t&&(!b.dataset.qm||b.dataset.qm===qm);if(on)cur=b;on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('#curTitle').textContent=cur?'· '+cur.querySelector('.lb').textContent.trim():''}
-function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
+function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${t} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus()}
 $$('#sideNav button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);if(!wide.matches)sideSet(false);window.scrollTo({top:0})});
 
@@ -18632,7 +18650,7 @@ function qAnswer(btn){
   if(qDone)return;qDone=true;$('#qGive').hidden=true;$('#qHint').hidden=true;const ok=!!btn&&btn.dataset.i==='0',k=qKey(qCur),aid=qHintLvl>0;
   S.miss[k]=ok?Math.max(0,(S.miss[k]||0)-1):(S.miss[k]||0)+1;
   if(ok)delete S.qdue[k];else S.qdue[k]=S.qn+Q_DELAI;
-  srsMark(k,ok);if(ok&&aid){S.srs[k]=[1,DAY()+1];save()}tally('quiz',ok);revCount();if(qMode==='qcm')serRec('qcm',ok,k);
+  srsMark(k,ok);if(ok&&aid){S.srs[k]=[1,DAY()+1];save()}if(!ok)errAdd({k:'q',id:k,r:btn?qCur.o[+btn.dataset.i]:null});tally('quiz',ok);revCount();if(qMode==='qcm')serRec('qcm',ok,k);
   $$('#qOpts .opt').forEach(b=>{const i=+b.dataset.i;b.disabled=true;
     if(i===0)b.classList.add('ok');else if(b===btn)b.classList.add('ko');
     b.insertAdjacentHTML('beforeend',`<span class="ox">${i===0?'Bonne réponse.':esc((qCur.x||[])[i-1]||'')}</span>`)});
@@ -18969,7 +18987,7 @@ function fcDraw(){const x=fcCur,F=$('#fcFace');F.classList.toggle('back',fcBack)
   if(fcBack){$('#fcNo').onclick=()=>fcAns(false);$('#fcYes').onclick=()=>fcAns(true)}else $('#fcFlip').onclick=fcFlip}
 function fcFlip(){if(!fcCur||fcBack)return;fcBack=true;fcDraw()}
 function fcAns(ok){if(!fcCur||!fcBack)return;const k=qKey(fcCur);S.miss[k]=ok?Math.max(0,(S.miss[k]||0)-1):(S.miss[k]||0)+1;srsMark(k,ok);
-  if(!ok)S.qdue[k]=S.qn+Q_DELAI;else delete S.qdue[k];tally('cartes',ok);serRec('cartes',ok,k);revCount();toastLite(ok?cheer(true):'On la reverra bientôt.');fcNew()}
+  if(!ok)S.qdue[k]=S.qn+Q_DELAI;else delete S.qdue[k];if(!ok&&fcCur)errAdd({k:'q',id:qKey(fcCur),r:null});tally('cartes',ok);serRec('cartes',ok,k);revCount();toastLite(ok?cheer(true):'On la reverra bientôt.');fcNew()}
 function toastLite(t){if(typeof toast==='function')toast(t)}
 $('#fcFace').onclick=()=>{fcBack?null:fcFlip()};
 
@@ -19039,6 +19057,7 @@ function ecfTheme(r,s,labs,extra){const L=[ecfRev()];r.filter(ecfHas).forEach(t=
 const ECF_EXAM=(sc,lab)=>({k:'exam',a:sc,ic:'⏱️',t:'Examen blanc · '+lab,sub:'Chronométré, noté sur 20. Ensuite, relis chaque erreur.',min:45});
 const ECF_BILAN={k:'bilan',ic:'📊',t:'Mon bilan : tes résultats par thème',sub:'Pour voir où tu en es.',min:5};
 const ECF_W=i=>({k:'weak',i});
+const ECF_CARNET={k:'carnet',ic:'📕',t:'Relire ton carnet d\'erreurs',sub:'Tes QCM ratés et tes commandes refusées, avec la bonne réponse. Se coche quand tu l\'ouvres.',min:15};
 const ECF_ORAL={k:'oral',ic:'🎤',t:'Entretien technique : 5 questions à voix haute',sub:'Explique comme devant le jury.',min:15};
 const ECF_SR={k:'sr',ic:'🧮',t:'5 exercices de sous-réseaux',sub:'Adressage IP : calcul de masque, réseau, broadcast.',min:15};
 const ECF_CMD={k:'cmd',ic:'⌨️',t:'Commandes Cisco : niveaux 1 à 5',sub:'Retrouver la bonne commande de mémoire.',min:10};
@@ -19058,8 +19077,8 @@ function ecfDays(p){
     {n:'NAT/PAT, ACL · Veille technologique',L:ecfTheme(['NAT / PAT'],'Veille technologique',[['cisco','nat'],['cisco','acl']])},
     {n:'Dépannage et Défi du jour',L:[ecfRev(),ecfLab('cisco','defi'),ecfLab('cisco','dep1'),ecfLab('cisco','dep3'),ECF_CMD].filter(Boolean)},
     {n:'Examen blanc n° 2',L:[ECF_EXAM('cours','mes cours'),ECF_W(0),ECF_W(1)]},
-    {n:'Tes points faibles',L:[ecfRev(),ECF_BILAN,ECF_W(0),ECF_W(1),ECF_W(2),ecfLab('cisco','dep2'),ecfLab('cisco','dep4'),ECF_ORAL].filter(Boolean)},
-    {n:'Veille de l\'ECF : léger',light:1,L:[ecfRev(),ECF_CARTES]}];
+    {n:'Tes points faibles',L:[ecfRev(),ECF_CARNET,ECF_BILAN,ECF_W(0),ECF_W(1),ECF_W(2),ecfLab('cisco','dep2'),ecfLab('cisco','dep4'),ECF_ORAL].filter(Boolean)},
+    {n:'Veille de l\'ECF : léger',light:1,L:[ecfRev(),ECF_CARNET,ECF_CARTES]}];
   /* Titre TSSR : chaque soir un thème de tes cours + un thème du titre (hors cours) + un lab ; tous les 6 jours un examen blanc d'un bloc ; tous les 7 jours une soirée légère. */
   const A=CT.filter(t=>t!=='Anglais technique'),B=HCT.filter(t=>t!=='Anglais technique'),n=Math.max(A.length,B.length);
   const labs=[...(typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[]).filter(l=>!['libre','defi','swdefi','rtdefi','eialea','eidepa'].includes(l.id)).map(l=>['cisco',l.id]),...(typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[]).filter(l=>l.id!=='libre').map(l=>['linux',l.id])];
@@ -19077,7 +19096,7 @@ function ecfAuto(st,x){const c=st.c||{},g=k=>c[k]||0;
   switch(x.k){case'lab':{const [k,id]=x.a.split(':');return labDone('tssr-'+k,id)}
     case'qcm':return g('q:'+x.a)>=(x.n||10);case'fiche':return !!c['f:'+x.a];case'ouv':return g('o:'+x.a)>=1;
     case'rev':return g('rev')>=10||!QUIZ.some(isDue);case'cartes':return g('cartes')>=15;case'sr':return g('sr')>=5;case'cmd':return g('cmd')>=10;
-    case'exam':return !!c['e:'+x.a];case'oral':return !!c.oral;case'bilan':return !!c.bilan}return false}
+    case'exam':return !!c['e:'+x.a];case'oral':return !!c.oral;case'bilan':return !!c.bilan;case'carnet':return !!c.carnet}return false}
 function ecfOk(st,j,i,x){return !!st.ok[j+':'+i]||ecfAuto(st,x)}
 function ecfMark(k){if(!S.ecf)return;const st=ecfSt(),c=st.c=st.c||{};c[k]=1;if(k.startsWith('e:'))delete st.weak;save();ecfCount()}
 function ecfTally(m){if(!S.ecf)return;const st=ecfSt(),c=st.c=st.c||{},inc=k=>{c[k]=(c[k]||0)+1};
@@ -19102,14 +19121,15 @@ function ecfGo(x){const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[d
   if(x.k==='fiche'){fiTheme=S.pref.fiTheme=x.a;save();nav('quiz','fiche');return fiRender()}
   if(x.k==='qcm')return goQuiz(x.a,'qcm');if(x.k==='ouv')return goQuiz(x.a,'ouv');if(x.k==='exam')return goQuiz(x.a,'exam');
   if(x.k==='lab'){const [k,id]=x.a.split(':');nav(k);const b=$(`#${k==='cisco'?'ci':'lx'}Labs .sc[data-v="${id}"]`);return b&&b.click()}
-  if(x.k==='sr')return nav('sr');if(x.k==='cmd'){nav('cmd');const m=$('#cmdMode [data-v="niv"]');return m&&m.click()}}
+  if(x.k==='carnet')return nav('carnet');if(x.k==='sr')return nav('sr');if(x.k==='cmd'){nav('cmd');const m=$('#cmdMode [data-v="niv"]');return m&&m.click()}}
 function ecfRender(){const B=$('#ecfBody');if(!B)return;const P=S.ecf||(S.ecf={p:'ecf',d:{}}),st=ecfSt(),D=ecfDays(P.p),N=D.length,j=st.j%N,d0=D[j],d={n:d0.n,light:d0.light,L:ecfSteps(st,d0,P.p)};
   const done=d.L.map((x,i)=>ecfOk(st,st.j,i,x)),n=done.filter(Boolean).length,min=d.L.reduce((a,x,i)=>a+(done[i]?0:x.min),0),nx=d.L.findIndex((x,i)=>!done[i]&&d.L[i].k!=='wait');
   const hist=st.h||{};
   B.innerHTML=`<div class="card"><span class="eyebrow">🎯 Plan de révision</span>
     <div class="chips" id="ecfProg"><button class="chip" data-v="ecf" aria-pressed="${P.p==='ecf'}">ECF · réseau + système (15 soirs)</button><button class="chip" data-v="titre" aria-pressed="${P.p==='titre'}">Titre TSSR complet (${ecfDays('titre').length} soirs)</button></div>
     <p class="empty" style="margin:0">${P.p==='ecf'?'Tous tes cours depuis le début : réseau (le bloc de l\'ECF) et système. Environ 1 h 30 à 2 h par soir.':'Les 3 blocs du titre : tes cours et les thèmes du titre que tes cours ne couvrent pas encore (questions « hors cours »). Pour la certification.'} Le plan avance quand tu cliques « Jour suivant » : si tu sautes un soir, tu reprends où tu en étais. À la fin, il recommence (tour suivant, plus exigeant).</p>
-    <div class="serbar"><span>Jour ${j+1}/${N} · tour ${st.t}</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*j/N)}%"></i></span></div></div>
+    <div class="serbar"><span>Jour ${j+1}/${N} · tour ${st.t}</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*j/N)}%"></i></span></div>
+    <div class="ecfnav">${S.tm&&!S.tm.end?`<span>⏱️ Minuteur en cours (en bas à droite).</span><button class="btn" id="ecfTmX">Arrêter le minuteur</button>`:`<span>⏱️ Minuteur de soirée :</span><button class="btn" data-tm="90">1 h 30</button><button class="btn" data-tm="120">2 h</button><span class="empty">pause conseillée toutes les 45 min</span>`}</div></div>
   <div class="card"><span class="eyebrow">Ce soir · jour ${j+1}${d.light?' · soirée légère':''}</span><h2 style="margin:0;font-size:22px">${esc(d.n)}</h2>
     ${st.t>1?'<p class="empty" style="margin:0">Tour '+st.t+' : fais les labs sans indice et les QCM sans relire la fiche avant.</p>':''}
     <div class="serbar"><span>${n}/${d.L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*n/d.L.length)}%"></i></span></div>
@@ -19119,6 +19139,7 @@ function ecfRender(){const B=$('#ecfBody');if(!B)return;const P=S.ecf||(S.ecf={p
   <details class="card"><summary>📋 Tout le programme (${N} soirs)</summary><div class="ecfdays" style="margin-top:12px">${D.map((x,k)=>`<button data-ej="${k}" class="${hist[k]?'ok':''}" aria-current="${k===j}"><b>Jour ${k+1}${hist[k]?' ✓':''}</b><small>${esc(x.n)}</small></button>`).join('')}</div>
     <p class="empty" style="margin:8px 0 0">Clique un jour pour y aller. ✓ = soirée terminée.</p></details>`;
   $$('#ecfProg .chip').forEach(b=>b.onclick=()=>{P.p=b.dataset.v;save();ecfRender();ecfCount()});
+  $$('#ecfBody [data-tm]').forEach(b=>b.onclick=()=>tmStart(+b.dataset.tm));const tx=$('#ecfTmX');if(tx)tx.onclick=tmStop;
   $$('#ecfBody [data-eg]').forEach(b=>b.onclick=()=>ecfGo(d.L[+b.dataset.eg]));
   $$('#ecfBody [data-ek]').forEach(b=>b.onclick=()=>{const k=st.j+':'+b.dataset.ek;if(st.ok[k])delete st.ok[k];else st.ok[k]=1;save();ecfRender();ecfCount()});
   const move=to=>{const all=d.L.every((x,i)=>ecfOk(st,st.j,i,x));if(all)(st.h=st.h||{})[j]=1;st.ok={};st.c={};delete st.weak;
@@ -19130,6 +19151,51 @@ function ecfRender(){const B=$('#ecfBody');if(!B)return;const P=S.ecf||(S.ecf={p
 function ecfHome(){if(!S.ecf||!wide.matches)return null;const st=ecfSt(),D=ecfDays(S.ecf.p),j=st.j%D.length,d=D[j],L=ecfSteps(st,d,S.ecf.p),n=L.filter((x,i)=>ecfOk(st,st.j,i,x)).length;
   return['ecf',`Ce soir · jour ${j+1}/${D.length} du plan`,`<p><strong>${esc(d.n)}</strong></p><div class="serbar"><span>${n}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*n/L.length)}%"></i></span></div><p class="empty" style="margin:0">${S.ecf.p==='ecf'?'Programme ECF':'Programme Titre TSSR'} · tout est préparé, étape par étape.</p>`,n===L.length?'Voir ma soirée':n?'Continuer ma soirée':'Commencer ma soirée']}
 
+/* ---------- Carnet d'erreurs (PC) : S.errs = [{k:'q', id: qKey, r: réponse choisie, n, d} | {k:'cisco'|'linux', lab, ln, lt, cmd, tip, task, n, d}], le plus récent en premier, 150 maximum.
+   Rempli par qAnswer et les cartes (QCM ratés) et par les labs (window.TSSRErr, commandes refusées par Bip). « Compris ✓ » retire l'erreur. */
+function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.lab+'|'+x.cmd.toLowerCase();const k=key(e),o=S.errs.find(x=>key(x)===k);
+  if(o){o.n=(o.n||1)+1;o.d=Date.now();if(e.r!==undefined)o.r=e.r;if(e.tip)o.tip=e.tip;S.errs=[o,...S.errs.filter(x=>x!==o)]}else S.errs.unshift(Object.assign(e,{n:1,d:Date.now()}));
+  S.errs=S.errs.slice(0,150);save();errCount()}
+window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}};
+function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
+let errFil='all';
+function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
+  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
+  chips('errF',errFil,v=>{errFil=v;errRender()});
+  const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+  $('#errList').innerHTML=V.length?V.map((e,i)=>{const fois=e.n>1?` · ${e.n} fois`:'';
+    if(e.k==='q'){const x=e.x,ri=e.r!=null?x.o.indexOf(e.r):-1,why=ri>0&&x.x?x.x[ri-1]:'';
+      return`<div class="card errc"><span class="eyebrow">📝 ${esc(x.t)} · ${when(e.d)}${fois}</span><div class="q">${esc(x.q)}</div>
+      ${e.r!=null&&ri!==0?`<p class="ko">❌ Ta réponse : ${esc(e.r)}${why?`<br><small>${esc(why)}</small>`:''}</p>`:'<p class="ko">❌ Tu ne savais pas.</p>'}
+      <p class="okr">✅ Bonne réponse : <strong>${esc(x.o[0])}</strong></p>${x.e?`<p style="margin:0">${esc(x.e)}</p>`:''}<p class="empty" style="margin:0;font-size:13px">${esc(x.s||'')}</p>
+      <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-eq="${i}">Refaire des QCM sur ce thème</button></div></div>`}
+    return`<div class="card errc"><span class="eyebrow">${e.k==='cisco'?'🔌 Lab Cisco':'🐧 Lab Linux'} ${e.ln} · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
+      ${e.task?`<div><small class="empty">Tâche :</small> ${esc(e.task)}</div>`:''}<p class="ko">❌ Tu as tapé : <code>${esc(e.cmd)}</code></p><p class="okr">💡 ${esc(e.tip)}</p>
+      <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-el="${i}">Rouvrir le lab</button></div></div>`}).join('')
+    :`<div class="card"><p class="empty" style="margin:0">${L.length?'Rien dans cette catégorie.':'Ton carnet est vide : tes erreurs apparaîtront ici au fil des QCM et des labs.'}</p></div>`;
+  const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
+  $$('#errList [data-eo]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.eo];S.errs=(S.errs||[]).filter(x=>!(x.k===e.k&&x.d===e.d&&(x.id||x.cmd)===(e.id||e.cmd)));save();errCount();errRender()});
+  $$('#errList [data-eq]').forEach(b=>b.onclick=()=>goQuiz(V[+b.dataset.eq].x.t,'qcm'));
+  $$('#errList [data-el]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.el];nav(e.k);const s=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);s&&s.click()});
+  try{ecfMark('carnet')}catch(x){}}
+/* ---------- Minuteur de soirée (PC) : S.tm = {s: début (ms), dur: minutes, pz: début de pause ou null, off: ms en pause, br: nb de pauses proposées, end: fini}.
+   Une pause de 5 min est proposée toutes les 45 min de travail ; pastille #ecfTimer en bas à droite sur toutes les pages. */
+function tmEl(){const t=S.tm;if(!t)return 0;const now=Date.now();return now-t.s-(t.off||0)-(t.pz?now-t.pz:0)}
+const tmF=ms=>{ms=Math.max(0,Math.floor(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60,p=n=>String(n).padStart(2,'0');return(h?h+':'+p(m):m)+':'+p(s)};
+function tmStart(min){S.tm={s:Date.now(),dur:min,pz:null,off:0,br:0};save();tmTick();if($('#ecfBody')&&!$('#ecf').hidden)ecfRender()}
+function tmStop(){S.tm=null;save();tmTick();if(!$('#ecf').hidden)ecfRender()}
+function tmPause(){const t=S.tm;if(!t)return;if(t.pz){t.off=(t.off||0)+Date.now()-t.pz;t.pz=null}else t.pz=Date.now();save();tmTick()}
+function tmTick(){let e=$('#ecfTimer');const t=S.tm;if(!t||!wide.matches){if(e)e.remove();return}
+  if(!e){e=document.createElement('div');e.id='ecfTimer';e.className='pconly';e.setAttribute('role','timer');document.body.appendChild(e);
+    e.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.t==='p')tmPause();if(b.dataset.t==='x')tmStop();if(b.dataset.t==='g')$('#sideNav button[data-tab="ecf"]').click()}}
+  const el=tmEl(),D=t.dur*60000,brk=Math.floor(el/(45*60000));
+  if(!t.end&&el>=D){t.end=1;save();toast('🎉 Ta soirée de révision est finie ! Repose-toi, ça aide à retenir.')}
+  else if(!t.pz&&brk>t.br&&el<D){t.br=brk;save();toast('☕ 45 minutes : fais une pause de 5 minutes (lève-toi, bois de l\'eau).')}
+  const pzm=t.pz?Date.now()-t.pz:0;if(t.pz&&pzm>=5*60000&&!t.pzw){t.pzw=1;save();toast('⏱️ 5 minutes de pause : on reprend !')}if(!t.pz)t.pzw=0;
+  const txt=t.end?'🎉 Soirée finie':t.pz?`☕ Pause ${tmF(pzm)}`:`⏱️ ${tmF(el)} / ${tmF(D)}`;
+  const k=(t.end?'e':t.pz?'p':'r');if(e.dataset.k!==k){e.dataset.k=k;e.innerHTML=`<span class="tmt"></span>${t.end?'':`<button class="btn" data-t="p">${t.pz?'▶ Reprendre':'⏸ Pause'}</button>`}<button class="btn" data-t="g" title="Ouvrir le plan">🎯</button><button class="btn" data-t="x" aria-label="Arrêter le minuteur">✕</button>`}
+  e.classList.toggle('brk',!!t.pz);e.querySelector('.tmt').textContent=txt}
+setInterval(()=>{try{tmTick()}catch(e){}},1000);
 /* ---------- Sauvegardes ----------
    1) copie automatique quotidienne dans l'appli (clé tssr-sauvegardes, 7 derniers jours, hors transfert) ;
    2) rappel hebdomadaire sur l'accueil pour télécharger un fichier (S.bkFile = jour du dernier fichier) ;
@@ -19292,7 +19358,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
 if(S.pref.tab&&S.pref.tab!=='home')S.pref.lastTab=S.pref.tab;
 goalMark();tab('home');
 // Les labs Cisco et Linux sont chargés par les scripts suivants : la pratique du jour est choisie une fois tout chargé.
-document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount()}catch(e){}});
+document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount();errCount();tmTick()}catch(e){}});
 })();
 </script>
 <script>
@@ -19955,7 +20021,7 @@ if (typeof document !== 'undefined') (function () {
     budN = n1;
     if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
     if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (tip ? ' Ce refus était justement voulu : ' + tip : '') + (f >= 0 ? `\nTâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); return; }
+    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
     if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé 👍 Continue.', 'neutral'); }
   }
   function budAct(a) {
@@ -22368,7 +22434,7 @@ if (typeof document !== 'undefined') (function () {
     say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Touche-moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
   function budAfter(raw, tip, n0, n1) {
     budN = n1;
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); return; }
+    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
     if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo ! Regarde le récapitulatif : ce que tu as appris et les commandes utilisées.', 'happy'); return; }
     if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (f >= 0 ? ` Tâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
     if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est accepté 👍 Continue.', 'neutral'); }

@@ -2375,7 +2375,7 @@ if (typeof document !== 'undefined') (function () {
     say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Touche-moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
   function budAfter(raw, tip, n0, n1) {
     budN = n1;
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); return; }
+    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
     if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo ! Regarde le récapitulatif : ce que tu as appris et les commandes utilisées.', 'happy'); return; }
     if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (f >= 0 ? ` Tâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
     if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est accepté 👍 Continue.', 'neutral'); }

@@ -656,7 +656,7 @@ if (typeof document !== 'undefined') (function () {
     budN = n1;
     if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
     if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (tip ? ' Ce refus était justement voulu : ' + tip : '') + (f >= 0 ? `\nTâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); return; }
+    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
     if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé 👍 Continue.', 'neutral'); }
   }
   function budAct(a) {
