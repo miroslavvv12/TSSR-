@@ -67,6 +67,10 @@ frag = re.sub(r'/\*QRLIB_DEBUT\*/.*?/\*QRLIB_FIN\*/', lambda m: '/*QRLIB_DEBUT*/
 lx = open(p('outils', 'linux_sim.js'), encoding='utf-8').read().replace('</', '<\\/')
 assert '/*LINUX_DEBUT*/' in frag and '/*LINUX_FIN*/' in frag
 frag = re.sub(r'/\*LINUX_DEBUT\*/.*?/\*LINUX_FIN\*/', lambda m: '/*LINUX_DEBUT*/\n' + lx + '\n/*LINUX_FIN*/', frag, count=1, flags=re.S)
+# Bibliothèque de commandes Cisco (outils/ciscolib/fiches-*.js, appels F({...})), injectée entre /*CISCOLIB_DEBUT*/ et /*CISCOLIB_FIN*/.
+cl = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(p('outils', 'ciscolib', 'fiches-*.js')))).replace('</', '<\\/')
+assert '/*CISCOLIB_DEBUT*/' in frag and '/*CISCOLIB_FIN*/' in frag and cl
+frag = re.sub(r'/\*CISCOLIB_DEBUT\*/.*?/\*CISCOLIB_FIN\*/', lambda m: '/*CISCOLIB_DEBUT*/\n' + cl + '\n/*CISCOLIB_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
