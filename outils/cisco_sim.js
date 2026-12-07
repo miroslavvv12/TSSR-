@@ -2124,6 +2124,64 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
   ['Sauvegarde R1.', 'copy run start', N => S.saved(dv(N, 'R1')) && rules(N, 'R1', '10').some(x => x.act === 'permit' && x.src.any)],
  ],
 },
+{
+ id: 'dephsrp', niv: 5, titre: 'Dépannage : HSRP ne joue pas son rôle',
+ intro: "Panne signalée : « R1 est réparé depuis ce matin, mais tout le trafic passe encore par R3. Et pendant la maintenance de R3, le poste PC-C a perdu Internet alors que R1 marchait. » HSRP est en place (groupe 1, adresse virtuelle 192.168.1.254, R1 priorité 150). Trouve les 2 erreurs.",
+ get topo() { return tpTopo() + '\n   HSRP groupe 1 sur G0/1 de R1 et R3, adresse virtuelle 192.168.1.254.'; },
+ devs: ['R1', 'R3', 'S1', 'PC-A', 'PC-C', 'R2', 'S3'],
+ make: () => { const N = tpNet(true);
+  S.preset(N, 'R1', ['conf t', 'interface g0/1', 'standby 1 ip ' + VIP, 'standby 1 priority 150', 'end']);
+  S.preset(N, 'R3', ['conf t', 'interface g0/1', 'standby 1 ip ' + VIP, 'end']);
+  S.build(N); for (const k of Object.keys(N.fhrp || {})) if (k.startsWith('hsrp|')) N.fhrp[k].active = 'R3';
+  dv(N, 'PC-C').gw = ip('192.168.1.3'); return N; },
+ tasks: [
+  ['Constate : sur R1, affiche l\'état HSRP. R1 a la priorité 150, pourtant il n\'est pas Active.', 'show standby brief  (sur R1, en mode privilégié)\n→ R1 : Pri 150, State Standby, pas de lettre « P ». R3 est Active.\nCause : sans preempt, le routeur actif garde sa place même quand un routeur de plus haute priorité revient.', N => !!(dv(N, 'R1').seen['show standby brief'] || dv(N, 'R1').seen['show standby'])],
+  ['Corrige R1 pour qu\'il reprenne sa place de routeur actif (maintenant et après chaque panne).', 'Solution : interface g0/1\nstandby 1 preempt\n→ R1 repasse Active (show standby brief : lettre P).', N => fh(N, 'R1', 'hsrp').pre && fhAct(N, 'hsrp') === 'R1'],
+  ['Sur PC-C, regarde la passerelle configurée.', 'Clique sur PC-C : ipconfig\n→ passerelle 192.168.1.3 : c\'est l\'adresse réelle de R3, pas l\'adresse virtuelle. Quand R3 s\'arrête, PC-C n\'a plus de passerelle, même si R1 marche.', N => !!dv(N, 'PC-C').seen['ipconfig']],
+  ['Corrige la passerelle de PC-C.', `Solution (sur PC-C) : netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}\nMême adresse, même masque ; la passerelle devient l'adresse virtuelle HSRP.`, N => gwOk(N, 'PC-C')],
+  ['Teste la redondance : sur S1, éteins F0/5 (R1 « débranché »), pingue 209.165.200.225 depuis PC-A et PC-C, puis rallume F0/5.', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A et sur PC-C : ping ${TPN}   → réponses, via R3\nSur S1 : no shutdown\nSur R1 : show standby brief   → de nouveau Active, grâce à preempt.`, N => stick(N, 'dh5', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-C').seen['ping ' + TPN + ' gw ' + VIP] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
+  ['Sauvegarde R1.', 'copy run start  (sur R1)', N => allSaved(N, ['R1']) && fh(N, 'R1', 'hsrp').pre],
+ ],
+},
+{
+ id: 'depros', niv: 4, titre: 'Dépannage : routage inter-VLAN en panne',
+ intro: "Panne signalée : « Les PC du VLAN 10 et du VLAN 20 ne se joignent plus, et le VLAN 20 ne joint même pas sa passerelle. » Le router-on-a-stick est déjà configuré. Trouve les 2 erreurs, en observant avant de corriger.",
+ topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 ┐\n                               ├ [ SW1 ] G0/1 ═══ trunk ═══ G0/0 [ R1 ]\n   PC2 V20 192.168.20.1 ─ Fa0/2 ┘                       G0/0.10 : 192.168.10.254\n                                                         G0/0.20 : 192.168.20.254',
+ devs: ['R1', 'SW1', 'PC1', 'PC2'],
+ make: () => { const N = S.mkNet([S.SW('SW1'), S.R('R1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]);
+  S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'vlan 10', 'vlan 20', 'int f0/1', 'switchport mode access', 'switchport access vlan 10', 'int f0/2', 'switchport mode access', 'switchport access vlan 20', 'int g0/1', 'switchport mode trunk', 'end']);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0.10', 'encapsulation dot1q 10', 'ip address 192.168.10.254 255.255.255.0', 'int g0/0.20', 'encapsulation dot1q 30', 'ip address 192.168.20.254 255.255.255.0', 'end']); return N; },
+ tasks: [
+  ['Constate : PC1 ne joint même pas sa passerelle 192.168.10.254.', 'Clique sur PC1 : ping 192.168.10.254 (échec)', N => dv(N, 'PC1').seen['ping 192.168.10.254'] !== undefined],
+  ['Sur R1, vérifie l\'état des interfaces.', 'show ip interface brief\n→ GigabitEthernet0/0 est « administratively down », et ses sous-interfaces sont down avec elle.', N => !!dv(N, 'R1').seen['show ip interface brief']],
+  ['Corrige l\'interface physique de R1.', 'Solution : interface g0/0\nno shutdown\nLes sous-interfaces dépendent de l\'interface physique. Sur un routeur, les interfaces sont éteintes par défaut.', N => !I(N, 'R1', 'GigabitEthernet0/0').shut],
+  ['PC1 joint maintenant sa passerelle, mais pas PC2. Depuis PC2, pingue 192.168.20.254, puis regarde la configuration de G0/0.20 sur R1.', 'Sur PC2 : ping 192.168.20.254 (échec)\nSur R1 : show running-config, partie interface GigabitEthernet0/0.20\n→ encapsulation dot1Q 30, alors que PC2 est dans le VLAN 20 : la sous-interface attend des trames étiquetées 30.', N => dv(N, 'PC2').seen['ping 192.168.20.254'] !== undefined && !!dv(N, 'R1').seen['show running-config']],
+  ['Corrige la sous-interface G0/0.20.', 'Solution : interface g0/0.20\nencapsulation dot1q 20\nPuis vérifie que l\'adresse 192.168.20.254 est toujours là (show ip interface brief).', N => I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20 && hasIp(N, 'R1', 'GigabitEthernet0/0.20', '192.168.20.254', '255.255.255.0')],
+  ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.20.1', N => dv(N, 'PC1').seen['ping 192.168.20.1'] === true],
+  ['Sauvegarde R1.', 'copy run start  (sur R1)', N => allSaved(N, ['R1']) && I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20],
+ ],
+},
+{
+ id: 'depospf', niv: 5, titre: 'Dépannage : OSPF sans voisins',
+ intro: "Panne signalée : « Depuis une modification d'hier soir, PC1 ne joint plus PC3 ni Internet. » OSPF est configuré sur les trois routeurs (processus 1). Trouve les 2 erreurs : un routeur qui n'envoie plus de Hello, et un lien mal annoncé.",
+ topo: '   PC1 192.168.1.1 ─ [R1] ── 10.0.0.0/30 ── [R2] ── 10.0.0.4/30 ── [R3] ── 203.0.113.0/30 ── [FAI] Lo0 8.8.8.8\n              G0/0 .254  G0/1 .1          .2 G0/1  S0/0/0 .5    .6 S0/0/0  G0/1 .2           .1\n                                   R2 G0/0 : 192.168.2.254/24       R3 G0/0 : 192.168.3.254/24 ─ PC3 192.168.3.1\n   Tout doit être dans la zone 0. R3 diffuse la route par défaut vers le FAI.',
+ devs: ['R1', 'R2', 'R3', 'PC1', 'PC3', 'FAI'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.R('FAI'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0'], ['R3', 'g0/1', 'FAI', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'exit', 'router ospf 1', 'router-id 1.1.1.1', 'network 192.168.1.0 0.0.0.255 area 0', 'network 10.0.0.0 0.0.0.3 area 0', 'passive-interface g0/0', 'passive-interface g0/1', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'exit', 'router ospf 1', 'router-id 2.2.2.2', 'network 10.0.0.0 0.0.0.3 area 0', 'network 10.0.0.4 0.0.0.3 area 1', 'network 192.168.2.0 0.0.0.255 area 0', 'passive-interface g0/0', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.252', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'router ospf 1', 'router-id 3.3.3.3', 'network 10.0.0.4 0.0.0.3 area 0', 'network 192.168.3.0 0.0.0.255 area 0', 'passive-interface g0/0', 'default-information originate', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.252', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'exit', 'ip route 192.168.0.0 255.255.0.0 203.0.113.2', 'ip route 10.0.0.0 255.0.0.0 203.0.113.2', 'end']); return N; },
+ tasks: [
+  ['Constate : PC1 ne joint pas PC3.', 'Clique sur PC1 : ping 192.168.3.1 (échec)', N => dv(N, 'PC1').seen['ping 192.168.3.1'] !== undefined],
+  ['Sur R2, affiche les voisins OSPF : il devrait en avoir deux (R1 et R3).', 'show ip ospf neighbor  (sur R2)\n→ aucun voisin : les deux liens de R2 posent problème.', N => !!dv(N, 'R2').seen['show ip ospf neighbor']],
+  ['Sur R1, cherche pourquoi il n\'est pas voisin de R2.', 'show ip protocols  (sur R1)\n→ Passive Interface(s) : GigabitEthernet0/0 et GigabitEthernet0/1.\nG0/1 est le lien vers R2 : une interface passive n\'envoie plus de Hello, donc pas de voisin.', N => !!dv(N, 'R1').seen['show ip protocols']],
+  ['Corrige R1, en laissant G0/0 (côté PC) passive.', 'Solution : router ospf 1\nno passive-interface g0/1\n→ message %OSPF-5-ADJCHG … FULL', N => { const o = dv(N, 'R1').ospf; return !!o && !o.passive.includes('GigabitEthernet0/1') && o.passive.includes('GigabitEthernet0/0'); }],
+  ['R1 et R2 sont voisins, mais R2 ne voit toujours pas R3. Compare, sur R2 et sur R3, la ligne network du lien 10.0.0.4/30.', 'show ip protocols  (sur R2, puis sur R3)\n→ R2 annonce 10.0.0.4 0.0.0.3 dans la zone 1, R3 dans la zone 0.\nLes deux interfaces d\'un même lien doivent être dans la même zone.', N => !!dv(N, 'R2').seen['show ip protocols'] && !!(dv(N, 'R3').seen['show ip protocols'] || dv(N, 'R3').seen['show running-config'])],
+  ['Corrige la zone sur R2.', 'Solution : router ospf 1\nno network 10.0.0.4 0.0.0.3 area 1\nnetwork 10.0.0.4 0.0.0.3 area 0\n(retire d\'abord l\'ancienne ligne)', N => ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0) && !ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 1)],
+  ['Vérifie : R2 a deux voisins, et PC1 joint PC3 et Internet.', 'show ip ospf neighbor  (sur R2)\nSur PC1 : ping 192.168.3.1 puis ping 8.8.8.8', N => (S.build(N).ospf.nb.R2 || []).length === 2 && dv(N, 'PC1').seen['ping 192.168.3.1'] === true && dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+  ['Sauvegarde R1 et R2.', 'copy run start  (sur R1 et sur R2)', N => allSaved(N, ['R1', 'R2']) && ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0)],
+ ],
+},
 eiLab('eialea', 4, 'Lab aléatoire EIGRP : construire', null, false),
 eiLab('eidepa', 5, 'Lab aléatoire EIGRP : dépanner', null, true),
 {

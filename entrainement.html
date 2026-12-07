@@ -875,6 +875,15 @@ details summary{cursor:pointer;font-weight:500}
 #clib .cl-log .ok{color:var(--ok)}
 #clib .cl-step{font-size:15px;margin:0 0 8px}
 #clib .cl-step b{color:var(--accent)}
+#clib .cl-why{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px;background:var(--surface);margin:0 0 8px}
+#clib .cl-why .lab{font-size:13px;color:var(--accent);font-weight:600;margin-bottom:4px}
+#clib .cl-why>b{display:block;font-size:16px;line-height:1.35;margin-bottom:6px}
+#clib .cl-opt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:15px var(--f-ui);cursor:pointer;min-height:44px}
+#clib .cl-opt:hover{border-color:var(--accent)}
+#clib .cl-opt.good{border-color:var(--ok);background:var(--okbg)}
+#clib .cl-opt.bad{border-color:var(--ko);background:var(--kobg)}
+#clib .cl-wfb{font-size:14.5px;margin-top:6px}
+#clib .cl-wfb .btn{margin-top:8px}
 </style>
   <div class="bar"><div class="chips" id="clView"><button class="chip" data-v="lib" aria-pressed="true">📚 Fiches</button><button class="chip" data-v="cartes" aria-pressed="false">🃏 Cartes</button><button class="chip" data-v="quiz" aria-pressed="false">⌨️ Quiz</button><button class="chip" data-v="scen" aria-pressed="false">🧩 Scénarios</button></div><span class="score" id="clCount"></span></div>
   <div id="clLib" class="cl-top">
@@ -916,7 +925,8 @@ details summary{cursor:pointer;font-weight:500}
   </div>
 <script>
 window.CLIB=(function(){
-const FI=(()=>{const L=[],F=o=>L.push(o);
+const WHY={};
+const FI=(()=>{const L=[],F=o=>L.push(o),Y=(id,a)=>{WHY[id]=a};
 /*CISCOLIB_DEBUT*/
 /* Fiches 1/4 : modes, base, sécurisation, sauvegarde, interfaces */
 
@@ -3610,6 +3620,120 @@ pg:['AP et WLC dans le même VLAN : découverte par broadcast, l\'option 43 n\'e
 no:'no option 43',
 see:['wlc-aireos','dhcp-serveur']});
 
+// Questions « Pourquoi ? » posées avant de taper les commandes (fiche, scénario, quiz).
+// Y(idFiche, [[question, bonne réponse, mauvaise 1, mauvaise 2, mauvaise 3, explication], ...])
+Y("vlan-creer",[
+ ["À quoi sert un VLAN ?","Découper un switch en plusieurs réseaux séparés (domaines de broadcast)","Augmenter le débit des ports","Relier deux sites distants par Internet","Donner une adresse IP aux PC","Chaque VLAN est un domaine de broadcast à part : les PC de VLAN différents ne se voient pas sans routeur. On sépare ainsi les services (Compta, RH…), on limite les broadcasts et on renforce la sécurité."]]);
+Y("port-access",[
+ ["Un PC est dans le VLAN 10, un autre dans le VLAN 20, sur le même switch. Peuvent-ils se pinguer directement ?","Non : il faut un routeur ou un switch de niveau 3 (routage inter-VLAN)","Oui, ils sont sur le même switch","Oui, si leurs ports sont en mode trunk","Seulement si les deux VLAN ont le même nom","Deux VLAN = deux réseaux IP différents. Pour passer de l'un à l'autre, il faut router : router-on-a-stick ou SVI sur un switch de niveau 3."],
+ ["Pourquoi taper switchport mode access avant switchport access vlan ?","Pour forcer le port en accès et couper la négociation DTP : il ne deviendra jamais trunk","Sans elle, le VLAN n'est pas créé","Pour donner une adresse IP au port","Pour activer le port","Un port en mode dynamique peut négocier un trunk avec l'équipement d'en face (DTP). Le forcer en accès est plus sûr et plus prévisible."]]);
+Y("trunk",[
+ ["À quoi sert un trunk ?","Faire passer plusieurs VLAN sur un seul câble (entre switchs ou vers un routeur)","Relier un PC à un VLAN","Additionner la bande passante de plusieurs câbles","Bloquer les boucles réseau","Le trunk 802.1Q ajoute à chaque trame une étiquette avec le numéro de VLAN, pour que l'équipement d'en face sache à quel VLAN elle appartient. Additionner des câbles, c'est EtherChannel."],
+ ["Que contient l'étiquette 802.1Q ajoutée sur un trunk ?","Le numéro du VLAN de la trame","L'adresse IP de destination","Un chiffrement de la trame","La priorité Spanning Tree du switch","4 octets insérés dans la trame Ethernet, dont 12 bits pour le VLAN (1 à 4094). Le switch les retire avant d'envoyer la trame à un PC."]]);
+Y("trunk-allowed",[
+ ["Qu'est-ce que le VLAN natif d'un trunk ?","Le VLAN dont les trames passent sans étiquette (VLAN 1 par défaut)","Le VLAN de gestion du switch","Le seul VLAN autorisé sur le trunk","Le premier VLAN créé","Il doit être le même des deux côtés : sinon CDP signale un « native VLAN mismatch » et des trames passent d'un VLAN à l'autre."],
+ ["Pourquoi taper switchport trunk allowed vlan add 30 plutôt que switchport trunk allowed vlan 30 ?","Sans add, la liste est remplacée : seul le VLAN 30 resterait autorisé","add crée le VLAN 30 s'il n'existe pas","C'est pareil, add est facultatif","add active le trunk","Erreur classique qui coupe tous les autres VLAN du trunk. Vérifie toujours avec show interfaces trunk."]]);
+Y("vlan-natif-securite",[
+ ["Pourquoi mettre le VLAN natif sur un VLAN inutilisé (ex. 999) ?","Pour empêcher le saut de VLAN (VLAN hopping) par double étiquette","Pour que le trunk monte plus vite","Parce que le VLAN 1 ne peut pas être natif","Pour économiser des adresses IP","Une trame à deux étiquettes, envoyée depuis le VLAN natif, peut sauter dans un autre VLAN. Avec un VLAN natif vide, l'attaque ne mène nulle part."]]);
+Y("dtp",[
+ ["Pourquoi couper DTP (switchport nonegotiate) sur les trunks ?","Pour qu'un équipement pirate ne puisse pas négocier un trunk et accéder à tous les VLAN","Pour augmenter le débit","Parce que DTP bloque le ping","Pour activer 802.1Q","DTP négocie les trunks tout seul. Un attaquant peut s'en servir (switch spoofing). On fixe les modes à la main : access, ou trunk + nonegotiate."]]);
+Y("vtp",[
+ ["Quel est le grand danger de VTP ?","Un switch branché avec un numéro de révision plus élevé peut effacer les VLAN de tout le domaine","Il ralentit les trunks","Il désactive Spanning Tree","Il supprime les adresses IP","Le switch qui a la révision la plus haute impose sa base VLAN. Remets la révision à zéro (passage en mode transparent puis retour) avant de brancher un switch."]]);
+Y("etherchannel-lacp",[
+ ["À quoi sert un EtherChannel ?","Regrouper plusieurs câbles en un seul lien logique : plus de débit, de la redondance, sans blocage STP","Faire passer plusieurs VLAN sur un câble","Relier deux sites par VPN","Choisir le pont racine","Sans EtherChannel, Spanning Tree bloquerait les câbles en double entre deux switchs. Regroupés, ils comptent pour un seul lien et transportent tous du trafic."],
+ ["LACP : quelle combinaison de modes forme le canal ?","active d'un côté, active ou passive de l'autre","passive des deux côtés","on d'un côté, active de l'autre","desirable d'un côté, active de l'autre","Il faut au moins un côté qui propose (active) : passive–passive, personne ne commence. desirable et auto, c'est PAgP (Cisco) ; on ne négocie rien. LACP est le standard 802.3ad."],
+ ["Que doivent avoir en commun les ports d'un EtherChannel ?","Même vitesse, même duplex, même mode (accès ou trunk) et mêmes VLAN","La même adresse IP","Le même numéro de port des deux côtés","La même adresse MAC","Un seul port différent et il est suspendu du canal. Configure tous les ports d'un coup (interface range) pour éviter les écarts."]]);
+Y("stp-mode",[
+ ["Pourquoi le Spanning Tree existe-t-il ?","Pour bloquer les chemins en double et éviter les boucles (tempêtes de broadcast)","Pour partager la charge sur tous les liens","Pour router entre VLAN","Pour chiffrer les trames","Avec deux chemins entre switchs, un broadcast tournerait sans fin et saturerait le réseau. STP garde un seul chemin actif et réactive un lien bloqué si l'actif tombe."],
+ ["Qu'apporte Rapid PVST+ par rapport à PVST+ ?","Une convergence bien plus rapide (quelques secondes au lieu de 30 à 50)","Le partage de charge sur tous les liens","Un seul arbre pour tous les VLAN","Plus aucun port bloqué","RSTP (802.1w) négocie directement avec le voisin au lieu d'attendre les temporisations listening et learning."]]);
+Y("stp-root",[
+ ["Comment est élu le pont racine ?","Le switch au plus petit Bridge ID (priorité, puis adresse MAC)","Le switch à la plus grande priorité","Le switch le plus récent","Le switch qui a le plus de ports","Priorité par défaut 32768 (+ numéro du VLAN). Sans réglage, c'est la plus petite MAC qui gagne, souvent le plus vieux switch. On choisit donc la racine soi-même : spanning-tree vlan 10 root primary ou priority 4096."]]);
+Y("portfast",[
+ ["Pourquoi activer PortFast sur les ports des PC ?","Le port passe tout de suite en transmission au lieu d'attendre une trentaine de secondes : le PC obtient son DHCP à temps","Pour augmenter le débit du port","Pour bloquer les boucles","Pour en faire un trunk","Seulement vers des postes : vers un switch, PortFast pourrait créer une boucle. On l'associe à BPDU Guard."]]);
+Y("bpduguard",[
+ ["Que fait BPDU Guard si quelqu'un branche un switch sur un port PortFast ?","Il coupe le port (err-disabled) dès qu'un BPDU arrive","Il passe le port en trunk","Le switch pirate devient pont racine","Rien, il l'ignore","Un PC n'envoie jamais de BPDU. Un BPDU sur un port de poste veut dire switch non autorisé ou boucle : le port reste coupé jusqu'à ce qu'on intervienne."]]);
+Y("port-security",[
+ ["À quoi sert port-security ?","Limiter et fixer les adresses MAC autorisées sur un port d'accès","Chiffrer le trafic du port","Bloquer des adresses IP","Empêcher les boucles","On évite qu'un intrus branche son PC (ou un switch) sur une prise. sticky retient la première MAC vue et l'écrit dans la configuration."],
+ ["Violation en mode shutdown (par défaut) : que se passe-t-il ?","Le port passe en err-disabled : plus rien ne passe jusqu'à shutdown puis no shutdown","Seules les trames de l'intrus sont jetées, sans alerte","Le switch redémarre","Le port change de VLAN","restrict jette les trames de l'intrus et journalise ; protect les jette sans rien dire ; shutdown coupe le port."]]);
+Y("err-disabled",[
+ ["Un port est err-disabled. Comment le réactiver, une fois la cause corrigée ?","shutdown puis no shutdown sur l'interface","no switchport port-security","Un reload est obligatoire","clear mac address-table suffit","Le port reste coupé tant qu'on ne le relance pas. Corrige d'abord la cause (show interfaces status err-disabled, show port-security interface), sinon il retombe aussitôt."]]);
+Y("ports-inutilises",[
+ ["Pourquoi éteindre les ports inutilisés et les mettre dans un VLAN vide ?","Pour qu'une prise libre ne donne pas accès au réseau","Seulement pour économiser de l'électricité","Parce que Spanning Tree l'exige","Pour libérer des adresses MAC","Bonne pratique de durcissement : shutdown, plus switchport access vlan 999 (un VLAN « parking » sans routage)."]]);
+Y("dhcp-snooping",[
+ ["Contre quoi protège DHCP Snooping ?","Un faux serveur DHCP branché sur le réseau, qui donnerait une fausse passerelle","Les boucles Spanning Tree","Les mots de passe faibles","Le saut de VLAN","Seuls les ports « trust » (vers le vrai serveur ou le routeur) peuvent envoyer des réponses DHCP. Celles qui arrivent sur les autres ports sont jetées."]]);
+Y("roas",[
+ ["Router-on-a-stick : pourquoi une sous-interface par VLAN ?","Chaque sous-interface est la passerelle d'un VLAN et reconnaît son étiquette 802.1Q","Pour avoir plus de débit","Parce qu'une interface physique ne peut pas avoir d'adresse IP","Pour créer les VLAN sur le routeur","Le câble vers le switch est un trunk. encapsulation dot1q 10 dit à la sous-interface quelles trames sont les siennes ; son adresse IP sert de passerelle aux PC du VLAN 10."],
+ ["Le port du switch relié au routeur (router-on-a-stick) doit être en mode…","trunk","accès, dans le VLAN 1","accès, dans le VLAN 10","éteint","Il transporte tous les VLAN jusqu'au routeur. En mode accès, un seul VLAN arriverait au routeur."],
+ ["Les sous-interfaces sont bien configurées, mais rien ne passe. Que vérifier sur le routeur ?","Que l'interface physique (G0/0) est allumée : no shutdown","Que les sous-interfaces ont un no shutdown chacune","Que le routeur a ip routing","Que le VLAN existe sur le routeur","Les sous-interfaces dépendent de l'interface physique : si G0/0 est éteinte, toutes ses sous-interfaces sont down. Un routeur a ses interfaces éteintes par défaut."]]);
+Y("svi-l3",[
+ ["À quoi sert ip routing sur un switch de niveau 3 ?","À activer le routage entre ses interfaces VLAN (SVI)","À créer les VLAN","À activer les trunks","À donner une adresse de gestion","Sans ip routing, le switch de niveau 3 se comporte comme un switch de niveau 2 : ses SVI ont une adresse mais ne routent pas entre elles."]]);
+Y("route-statique",[
+ ["Une route statique est en place, mais le ping échoue. Cause la plus probable ?","Il manque la route de retour sur l'autre routeur","Le masque doit être écrit en masque générique","Il faut redémarrer le routeur","Spanning Tree bloque le ping","Un ping fait l'aller ET le retour : chaque routeur doit connaître le réseau de destination et celui de la source."],
+ ["Dans ip route 192.168.2.0 255.255.255.0 10.0.0.2, que représente 10.0.0.2 ?","Le prochain saut : l'adresse du routeur voisin, sur un lien direct","L'adresse du PC de destination","L'adresse de ce routeur","Un masque générique","Le prochain saut doit être joignable directement (dans le réseau d'une de tes interfaces), sinon la route n'entre pas dans la table."]]);
+Y("route-defaut",[
+ ["À quoi sert une route par défaut (0.0.0.0 0.0.0.0) ?","Envoyer vers un voisin (souvent le FAI) tout ce qui ne correspond à aucune autre route","Bloquer les réseaux inconnus","Remplacer toutes les routes statiques","Donner une passerelle aux PC","C'est la route la moins précise (/0) : elle ne sert que si aucune route plus précise ne correspond. Elle apparaît en S* dans show ip route."]]);
+Y("route-flottante",[
+ ["Pourquoi donner une distance administrative plus grande (ex. 10) à une route statique de secours ?","Pour qu'elle ne s'installe que si la route principale disparaît","Pour qu'elle passe en priorité","Pour la chiffrer","Pour la partager avec OSPF","Plus la distance est petite, plus la route est préférée (statique 1, EIGRP 90, OSPF 110). La route flottante reste en réserve."]]);
+Y("ospf-base",[
+ ["Dans network 10.0.0.0 0.0.0.3 area 0, que veut dire 0.0.0.3 ?","Un masque générique (wildcard) : 0 = bit vérifié, 1 = bit libre ; ici un /30","Le numéro de la zone","Le coût du lien","Le masque /3","On le calcule en faisant 255 moins chaque octet du masque : 255.255.255.252 donne 0.0.0.3."],
+ ["Deux routeurs OSPF ne deviennent pas voisins. Laquelle de ces causes peut l'expliquer ?","Leurs interfaces sur ce lien ne sont pas dans la même zone","Ils n'ont pas le même numéro de processus (router ospf 1 / router ospf 2)","Ils ont des router-id différents","Ils ont des adresses IP différentes","Le numéro de processus est local et peut différer. Doivent correspondre : zone, sous-réseau, temporisations Hello/Dead, authentification, MTU ; et l'interface ne doit pas être passive. Les router-id, eux, doivent être différents."],
+ ["Pourquoi rendre passive l'interface côté PC ?","Pour ne plus envoyer de Hello vers les PC tout en continuant d'annoncer ce réseau","Pour éteindre l'interface","Pour ne plus annoncer ce réseau","Pour la mettre dans la zone 0","Pas de routeur côté PC : inutile (et risqué) d'y chercher des voisins. Mais jamais passive sur un lien entre routeurs, sinon plus de voisin."]]);
+Y("ospf-default",[
+ ["À quoi sert default-information originate ?","Diffuser à tous les routeurs OSPF la route par défaut du routeur de sortie","Créer une route par défaut sur ce routeur","Annoncer tous les réseaux connectés","Remettre OSPF à zéro","Le routeur doit déjà avoir sa route par défaut (ip route 0.0.0.0 0.0.0.0 …). Les autres la voient en O*E2."]]);
+Y("ospf-dr",[
+ ["Pourquoi OSPF élit-il un DR sur un réseau Ethernet ?","Pour limiter les échanges : chacun se synchronise avec le DR au lieu de tous les autres","Pour choisir la route par défaut","Pour bloquer les boucles","Pour chiffrer les mises à jour","La plus grande priorité d'interface gagne (1 par défaut), puis le plus grand router-id. Priorité 0 = jamais DR. L'élection n'est pas préemptive."]]);
+Y("ospf-cout",[
+ ["Pourquoi changer auto-cost reference-bandwidth ?","Avec la valeur par défaut (100 Mbit/s), FastEthernet, Gigabit et 10 Gigabit ont tous le coût 1","Pour accélérer la convergence","Pour augmenter le débit","Pour changer de zone","Coût = référence ÷ bande passante. Avec une référence de 10000 (10 Gbit/s), OSPF distingue les liens rapides. À régler pareil sur tous les routeurs."]]);
+Y("eigrp",[
+ ["Deux routeurs EIGRP ne deviennent pas voisins. Que vérifier en premier ?","Le numéro d'AS (router eigrp 100) : il doit être identique","Le router-id, qui doit être identique","La zone, qui doit être 0","La distance administrative","Contrairement au numéro de processus OSPF, l'AS EIGRP doit être le même partout. Vérifie aussi les lignes network et les interfaces passives (show ip protocols)."],
+ ["Pourquoi no auto-summary en EIGRP (sur les anciens IOS) ?","Pour éviter le résumé automatique aux frontières de classe, qui casse les réseaux discontinus","Pour activer EIGRP","Pour couper les voisins","Pour chiffrer les annonces","Avec auto-summary, 10.1.0.0/16 et 10.2.0.0/16 séparés par un autre réseau seraient tous deux annoncés en 10.0.0.0/8 : routes contradictoires."]]);
+Y("rip",[
+ ["Pourquoi version 2 et no auto-summary en RIP ?","La v2 envoie les masques (VLSM) ; no auto-summary évite le résumé aux frontières de classe","La v2 permet plus de 15 sauts","La v2 utilise la bande passante comme métrique","La v1 n'existe pas sur Cisco","RIP reste limité à 15 sauts et ne compte que les sauts, pas la bande passante."]]);
+Y("dhcp-serveur",[
+ ["Pourquoi exclure des adresses (ip dhcp excluded-address) ?","Pour que le DHCP ne distribue pas les adresses fixes : routeur, serveurs, imprimantes","Pour bloquer certains PC","Parce que le pool ne marche pas sans","Pour réserver des adresses publiques","Sinon un PC pourrait recevoir l'adresse de la passerelle : conflit d'adresses."],
+ ["Que transmet default-router dans un pool DHCP ?","La passerelle par défaut que recevront les PC","L'adresse du serveur DHCP","La route par défaut du routeur","Le serveur DNS","Une erreur ici et les PC ont bien une adresse, mais ne sortent pas de leur réseau."]]);
+Y("dhcp-relais",[
+ ["Pourquoi un relais DHCP (ip helper-address) ?","La demande DHCP est un broadcast : le routeur ne la laisse pas passer, le relais la transmet au serveur","Pour remplacer le serveur DHCP","Pour accélérer le DHCP","Pour chiffrer les baux","Le helper se met sur l'interface côté clients (là où arrive le broadcast) et contient l'adresse du serveur."]]);
+Y("nat-pat",[
+ ["Que permet la PAT (NAT overload) ?","Faire sortir tout le LAN avec une seule adresse publique, en distinguant les connexions par le numéro de port","Donner une adresse publique fixe à chaque PC","Publier un serveur web","Bloquer Internet","C'est ce que fait une box. ip nat inside / outside sur les bonnes interfaces, une ACL qui désigne le LAN, puis ip nat inside source list … interface … overload."],
+ ["Que se passe-t-il si on oublie ip nat inside sur l'interface LAN ?","Aucune traduction : les paquets sortent avec leur adresse privée et la réponse ne revient pas","Rien, c'est facultatif","Le routeur redémarre","Seul le ping marche","Le routeur ne traduit que ce qui passe d'une interface inside à une interface outside. Vérifie avec show ip nat translations."]]);
+Y("nat-statique",[
+ ["Pourquoi une NAT statique pour un serveur web interne ?","Pour que les clients d'Internet le joignent toujours à la même adresse publique","Pour économiser des adresses publiques","Pour qu'il sorte plus vite sur Internet","Pour bloquer les attaques","La PAT ne laisse passer que les connexions parties de l'intérieur. Une traduction fixe (ou une redirection de port) rend le serveur joignable de l'extérieur."]]);
+Y("acl-standard",[
+ ["Où placer une ACL standard ?","Près de la destination","Près de la source","Sur le switch","N'importe où, c'est pareil","Elle ne regarde que l'adresse source : placée près de la source, elle couperait aussi l'accès à tout le reste. L'ACL étendue (source, destination, port) se place près de la source."],
+ ["Une ACL ne contient que deny host 192.168.1.20. Que devient le reste du trafic ?","Il est bloqué aussi, à cause du deny any implicite à la fin","Il passe","Seul le ping passe","L'ACL est ignorée","Chaque ACL finit par un « deny any » invisible. Il faut une ligne permit pour ce qui doit passer."]]);
+Y("acl-etendue",[
+ ["Pourquoi l'ordre des lignes d'une ACL compte-t-il ?","Le routeur s'arrête à la première ligne qui correspond","Le routeur lit les lignes de bas en haut","Les deny passent toujours avant les permit","L'ordre n'a pas d'importance","Mets les règles les plus précises en premier (deny host …) et les plus générales à la fin (permit any)."]]);
+Y("acl-appliquer",[
+ ["ip access-group 10 in sur G0/0 : quel trafic est filtré ?","Celui qui entre dans le routeur par G0/0","Celui qui sort par G0/0","Tout le trafic du routeur","Seulement le trafic envoyé par le routeur lui-même","in et out se voient depuis le routeur. Une ACL d'interface ne filtre pas les paquets créés par le routeur lui-même."]]);
+Y("acl-vty",[
+ ["Pour limiter l'accès SSH au routeur, pourquoi access-class sur les lignes VTY plutôt qu'une ACL sur chaque interface ?","access-class filtre les connexions d'administration, quelle que soit l'interface d'arrivée","access-group ne marche pas en SSH","access-class chiffre la connexion","C'est la même chose","Une seule ligne protège l'accès à toutes les adresses du routeur."]]);
+Y("hsrp",[
+ ["Quel problème résout HSRP ?","Un PC n'a qu'une passerelle : HSRP lui donne une passerelle virtuelle, reprise par un routeur de secours si l'actif tombe","Il répartit la charge entre tous les routeurs","Il remplace le routage dynamique","Il bloque les boucles entre routeurs","Les PC utilisent l'adresse virtuelle comme passerelle. Le routeur actif y répond ; le standby prend le relais quand il n'entend plus ses Hello (hold time 10 s)."],
+ ["R1 a la priorité 150, R3 la priorité 100. R1 tombe, puis revient. Qui est actif ?","R3, sauf si R1 a standby preempt","R1, toujours","Les deux","Aucun des deux","Sans preempt, le routeur actif garde sa place même si un meilleur revient. preempt rend la main au routeur de plus haute priorité."],
+ ["Quelle passerelle mettre sur les PC avec HSRP ?","L'adresse IP virtuelle du groupe","L'adresse réelle du routeur actif","L'adresse du routeur standby","Aucune : HSRP la donne tout seul","Un PC qui garde l'adresse réelle d'un routeur perd tout quand ce routeur tombe : la redondance ne lui sert à rien."]]);
+Y("glbp",[
+ ["Qu'apporte GLBP par rapport à HSRP ?","Le partage de charge : plusieurs routeurs font passer le trafic en même temps","Un standard ouvert, multi-constructeurs","Le chiffrement","Une adresse virtuelle","L'AVG répond aux requêtes ARP avec, à tour de rôle, la MAC virtuelle de chaque routeur. Avec HSRP, le standby attend sans rien faire. Le standard ouvert, c'est VRRP."]]);
+Y("vrrp",[
+ ["Quelle est la différence principale entre VRRP et HSRP ?","VRRP est un standard (multi-constructeurs), HSRP est propre à Cisco","VRRP fait du partage de charge","VRRP n'a pas d'adresse virtuelle","HSRP est plus récent","Même principe (maître et secours, adresse virtuelle). Avec VRRP, la préemption est active par défaut."]]);
+Y("ssh",[
+ ["Pourquoi SSH plutôt que Telnet ?","SSH chiffre la session : identifiants et commandes ne circulent pas en clair","SSH est plus rapide","Telnet ne marche pas sur Cisco","SSH n'a pas besoin de mot de passe","Avec Telnet, une capture Wireshark montre le mot de passe en clair. SSH demande un nom de domaine, des clés RSA (768 bits au moins pour la v2), un compte local et transport input ssh."],
+ ["Pourquoi faut-il ip domain-name avant crypto key generate rsa ?","Le nom de la clé est construit avec le nom d'hôte et le nom de domaine","Pour que le DNS fonctionne","Pour activer Telnet","Ce n'est pas nécessaire","Sans hostname personnalisé ni nom de domaine, l'équipement refuse de générer les clés."]]);
+Y("enable-secret",[
+ ["Pourquoi enable secret plutôt qu'enable password ?","enable secret est stocké haché ; enable password est en clair","enable password ne marche pas sur un switch","enable secret n'est demandé qu'une fois","C'est pareil","Si les deux existent, enable secret l'emporte."]]);
+Y("service-password-encryption",[
+ ["Que protège vraiment service password-encryption ?","Il évite qu'on lise les mots de passe d'un coup d'œil dans la configuration (chiffrement faible, type 7)","Il chiffre les sessions Telnet","Il remplace enable secret","Il rend les mots de passe incassables","Le type 7 se casse en quelques secondes : ça protège seulement d'un regard par-dessus l'épaule."]]);
+Y("console-password",[
+ ["Sous line console 0, à quoi sert login après password ?","Sans login, le mot de passe n'est jamais demandé","Il crée un compte utilisateur","Il chiffre le mot de passe","Il active SSH","login = « demande le mot de passe de la ligne » ; login local = « demande un compte username »."]]);
+Y("copy-run-start",[
+ ["Que se passe-t-il au redémarrage si on oublie copy running-config startup-config ?","Tout ce qui a été changé depuis la dernière sauvegarde est perdu","Rien, la sauvegarde est automatique","L'équipement ne redémarre pas","Seuls les mots de passe sont perdus","La running-config est en RAM (effacée à l'arrêt), la startup-config en NVRAM. Au démarrage, l'équipement charge la startup-config."]]);
+Y("base-switch",[
+ ["Pourquoi une adresse IP sur interface vlan 1 d'un switch de niveau 2 ?","Pour l'administrer à distance (SSH, ping) ; elle ne sert pas au trafic des PC","Pour router entre les VLAN","Pour que les ports fonctionnent","Pour faire du DHCP","Un switch de niveau 2 commute sans adresse IP. L'adresse de gestion et ip default-gateway servent juste à le joindre depuis un autre réseau."]]);
+Y("ipv6-routage",[
+ ["Pourquoi taper ipv6 unicast-routing ?","Sans elle, le routeur ne route pas l'IPv6 et n'envoie pas de Router Advertisements","Pour activer l'IPv4","Pour créer l'adresse link-local","Pour activer OSPFv2","Sans RA, les PC en SLAAC ne reçoivent ni préfixe ni passerelle."]]);
+Y("slaac",[
+ ["Avec SLAAC, d'où vient la passerelle par défaut du PC ?","De l'adresse link-local du routeur, apprise par les Router Advertisements","D'un serveur DHCPv6 obligatoire","De l'adresse globale du routeur, tapée à la main","Du serveur DNS","Le RA donne le préfixe /64 ; le PC fabrique son adresse et prend la link-local du routeur comme passerelle."]]);
+
 /*CISCOLIB_FIN*/
 return L})();
 const g=id=>document.getElementById(id);
@@ -3698,6 +3822,7 @@ function renderDet(){const f=BY[st.cur];if(!f)return;const fav=FAV.includes(f.id
 <div class="cl-dh"><div><div class="cl-cat">${esc(CN[f.c]||'')} · ${esc(DEV[f.d]||DEV.both)}</div><h2>${esc(f.t)}</h2></div>
 <button class="cl-star" data-fav="${f.id}" aria-pressed="${fav}" aria-label="${fav?'Retirer des favoris':'Ajouter aux favoris'}">${fav?'★':'☆'}</button></div>
 <p style="margin:0">${esc(f.b)}</p>${modeBlock(f)}`;
+ if(WHY[f.id])h+=`<h3>Avant les commandes : pourquoi ?</h3><div id="clWhyF"></div>`;
  if(f.id==='modes-cli')h+=`<h3>Tous les modes</h3><div>`+Object.values(MODES).map(M=>`<div class="cl-sl"><div class="cm">${esc(M.p)}</div><div></div><div class="ds">${esc(M.n)} · ${esc(M.e)}</div></div>`).join('')+'</div>';
  if(f.pr&&f.pr.length)h+=`<h3>Prérequis : à faire avant</h3><div class="cl-links">${f.pr.map(id=>link(id,true)).join('')}</div>`;
  if(f.s&&f.s.length)h+=`<h3>Syntaxe</h3><div>`+f.s.map((x,i)=>`<div class="cl-sl"><div class="cm"><span class="pm">${esc(MODES[x[0]]?.p||'')}</span>${esc(x[1])}</div><button class="cl-cp" data-cp="s${i}">Copier</button><div class="ds">${esc(x[2])}</div></div>`).join('')+'</div>';
@@ -3709,7 +3834,7 @@ function renderDet(){const f=BY[st.cur];if(!f)return;const fav=FAV.includes(f.id
  const see=(f.see||[]).filter(id=>BY[id]),used=FI.filter(x=>(x.pr||[]).includes(f.id)&&!see.includes(x.id)).map(x=>x.id);
  if(see.length||used.length)h+=`<h3>Voir aussi</h3><div class="cl-links">${see.concat(used).map(id=>link(id)).join('')}</div>`;
  h+=`<p class="cl-foot">Syntaxe IOS 15 (Catalyst 2960/3560, ISR 1900/4000) ; elle peut varier selon le modèle et la version. Ces fiches sont des notions générales (hors cours), à comparer avec tes cours.</p>`;
- g('clDet').innerHTML=h}
+ g('clDet').innerHTML=h;if(WHY[f.id]){const L=WHY[f.id],go=k=>whyBox(g('clWhyF'),L[k],k+1<L.length?()=>go(k+1):null,'Question suivante →');go(0)}}
 function open(id){if(!BY[id])return;setView('lib');st.cur=id;renderDet();g('clListV').hidden=true;g('clDet').hidden=false;window.scrollTo(0,0)}
 function back(){g('clDet').hidden=true;g('clListV').hidden=false;const a=g('clList').querySelector(`[data-f="${st.cur}"]`);if(a)a.scrollIntoView({block:'center'})}
 function cpText(k){const f=BY[st.cur];if(!f)return'';if(k==='ex')return exCopy(f.ex);if(k[0]==='s')return f.s[+k.slice(1)][1];if(k[0]==='v')return f.v[+k.slice(1)].replace(/\s{2,}\(.*\)$/,'');return''}
@@ -3777,7 +3902,8 @@ const SC=[];for(const f of FI){if(!f.ex||/\.\.\.|…|Ctrl|\?\s*$/m.test(f.ex))co
  if(ok&&st.length>=3&&st.length<=14)SC.push({f,st})}
 let scCur=null,scI=0,scMiss=false,scHint=0,scHelp=0;
 function scPick(){const c=g('clScCat').value,pool=SC.filter(x=>!c||x.f.c===c);let n=pool[Math.floor(Math.random()*pool.length)];if(pool.length>1)while(n===scCur)n=pool[Math.floor(Math.random()*pool.length)];
- scCur=n;scI=0;scHelp=0;g('clScLog').innerHTML='';g('clScT').textContent=n.f.t;g('clScB').textContent='Objectif : '+n.f.b;scStep()}
+ scCur=n;scI=0;scHelp=0;g('clScLog').innerHTML='';g('clScT').textContent=n.f.t;g('clScB').textContent='Objectif : '+n.f.b;
+ const W=WHY[n.f.id];if(W){g('clScForm').hidden=true;g('clScP').textContent='';g('clScFb').textContent='';g('clScStep').textContent='0/'+n.st.length;whyBox(g('clScD'),W[Math.floor(Math.random()*W.length)],scStep,'Je passe aux commandes →')}else scStep()}
 function scStep(){const S=scCur.st[scI];g('clScStep').textContent=scI+'/'+scCur.st.length;g('clScDone').textContent=QS.sc||0;scMiss=false;scHint=0;g('clScFb').className='cl-fb';g('clScFb').textContent='';g('clScIn').value='';
  if(!S){g('clScD').innerHTML='';g('clScP').textContent='';g('clScForm').hidden=true;if(!scHelp){QS.sc=(QS.sc||0)+1;qzScore()}g('clScDone').textContent=QS.sc||0;
   g('clScFb').className='cl-fb good';g('clScFb').innerHTML=(scHelp?`Scénario terminé, avec la réponse à ${scHelp} étape${scHelp>1?'s':''}. Refais-le plus tard sans aide pour qu'il compte. `:'🏆 Scénario réussi sans aide ! ')+`<button class="link" data-f="${scCur.f.id}">Revoir la fiche</button>`;return}
@@ -3793,7 +3919,15 @@ g('clScCat').onchange=scPick;
 function catOpts(sel,list){const cnt={};list.forEach(x=>cnt[x.f.c]=(cnt[x.f.c]||0)+1);
  sel.innerHTML=`<option value="">Tous les thèmes (${list.length})</option><option value="err">⚠ Mes erreurs (${list.filter(x=>ERR[x.id]).length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-/* Répétition espacée : chaque carte a un niveau b (0 à 5) et une date de retour d. « Je sais » la fait monter d'un niveau
+/* Question « Pourquoi ? » (QCM à 4 choix) avant de taper les commandes. it = [question, bonne, fausse, fausse, fausse, explication] */
+function whyBox(el,it,done,label){const opts=shuffle(it.slice(1,5));let answered=false;
+ el.className=el.className.replace(/\b(good|bad)\b/g,'').trim();
+ el.innerHTML=`<div class="cl-why"><div class="lab">🤔 Pourquoi ?</div><b>${esc(it[0])}</b>${opts.map((o,k)=>`<button class="cl-opt" type="button" data-k="${k}">${esc(o)}</button>`).join('')}<div class="cl-wfb" aria-live="polite"></div></div>`;
+ el.querySelectorAll('.cl-opt').forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const ok=opts[+b.dataset.k]===it[1];
+  el.querySelectorAll('.cl-opt').forEach(x=>{if(opts[+x.dataset.k]===it[1])x.classList.add('good')});if(!ok)b.classList.add('bad');
+  QS.wok=(QS.wok||0)+(ok?1:0);QS.wno=(QS.wno||0)+(ok?0:1);qzScore();
+  const fb=el.querySelector('.cl-wfb');fb.innerHTML=`${ok?'✓ Exactement.':'✗ Pas tout à fait.'} ${esc(it[5])}`+(done?`<div><button class="btn primary" type="button">${esc(label||'Continuer →')}</button></div>`:'');
+  if(done)fb.querySelector('button').onclick=done})}/* Répétition espacée : chaque carte a un niveau b (0 à 5) et une date de retour d. « Je sais » la fait monter d'un niveau
    (retour dans 1, 3, 7, 21 puis 60 jours), « À revoir » la remet au niveau 0 et la fait revenir dans quelques cartes. */
 const IV=[1,3,7,21,60],DAY=864e5,MAXB=IV.length;
 let SR=(()=>{const v=load('tssr-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
@@ -3822,13 +3956,14 @@ g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr-cis
 g('clFcCat').onchange=fcBuild;g('clFcDir').onchange=()=>{fcBack=false;fcShow()};
 let QS=load('tssr-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
 function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr-ciscolib-quiz',QS)}
-function qzNext(){const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
+function qzNext(){g('clQzForm').hidden=false;const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
  if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir 🎉';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
  let n=pool[Math.floor(Math.random()*pool.length)];
  if(pool.length>1)while(n===qzCur)n=pool[Math.floor(Math.random()*pool.length)];
  qzCur=n;qzDone=false;g('clQzQ').textContent=n.d;g('clQzD').textContent='Fiche : '+n.f.t;
  const p=MODES[n.m]?.p||'#';g('clQzP').textContent=/^\(/.test(p)&&!/Cisco/.test(p)?'R1'+p:p;
- g('clQzIn').value='';g('clQzFb').className='cl-fb';g('clQzFb').textContent='';qzScore()}
+ g('clQzIn').value='';g('clQzFb').className='cl-fb';g('clQzFb').textContent='';qzScore();
+ const W=WHY[n.f.id];if(W&&Math.random()<.35){g('clQzForm').hidden=true;whyBox(g('clQzFb'),W[Math.floor(Math.random()*W.length)],()=>{g('clQzForm').hidden=false;g('clQzFb').innerHTML='';g('clQzIn').focus({preventScroll:true})},'Je tape la commande →')}}
 g('clQzForm').addEventListener('submit',e=>{e.preventDefault();if(!qzCur)return;const v=g('clQzIn').value.trim();if(!v)return;
  if(qzDone){qzNext();return}const fb=g('clQzFb');
  if(qzCur.rx.test(v)){QS.ok++;QS.st++;qzDone=true;if(!qzMiss)errOk(qzCur.id);fb.className='cl-fb good';fb.innerHTML=`✓ Juste. Syntaxe : <code>${esc(qzCur.c)}</code>. Entrée pour la suivante.`}
@@ -3844,7 +3979,7 @@ function setView(v){document.querySelectorAll('#clView .chip').forEach(b=>b.setA
  g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';g('clScen').hidden=v!=='scen';if(v==='scen'&&!scCur)scPick();
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
 renderCats();renderList();
-return{F:FI,CN,open,match,count:FI.length,scen:SC.length};
+return{F:FI,CN,open,match,count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
 })();
 </script>
 </section>
@@ -21513,6 +21648,64 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
   ['Corrige l\'ACL 10 sans retirer la règle qui bloque PC2.', 'Solution : access-list 10 permit any\n(elle s\'ajoute après le deny)', N => { const r = rules(N, 'R1', '10'); return r.length >= 2 && r[0].act === 'deny' && isHost(r[0].src, '192.168.1.20') && r.some(x => x.act === 'permit' && x.src.any); }],
   ['Vérifie : PC1 joint le serveur et ouvre le site web ; PC2 reste bloqué.', 'Sur PC1 : ping 192.168.2.100 et curl http://192.168.2.100\nSur PC2 : ping 192.168.2.100 (échec)', N => dv(N, 'PC1').seen['ping 192.168.2.100'] === true && dv(N, 'PC1').seen['curl 192.168.2.100'] === true && dv(N, 'PC2').seen['ping 192.168.2.100'] === false],
   ['Sauvegarde R1.', 'copy run start', N => S.saved(dv(N, 'R1')) && rules(N, 'R1', '10').some(x => x.act === 'permit' && x.src.any)],
+ ],
+},
+{
+ id: 'dephsrp', niv: 5, titre: 'Dépannage : HSRP ne joue pas son rôle',
+ intro: "Panne signalée : « R1 est réparé depuis ce matin, mais tout le trafic passe encore par R3. Et pendant la maintenance de R3, le poste PC-C a perdu Internet alors que R1 marchait. » HSRP est en place (groupe 1, adresse virtuelle 192.168.1.254, R1 priorité 150). Trouve les 2 erreurs.",
+ get topo() { return tpTopo() + '\n   HSRP groupe 1 sur G0/1 de R1 et R3, adresse virtuelle 192.168.1.254.'; },
+ devs: ['R1', 'R3', 'S1', 'PC-A', 'PC-C', 'R2', 'S3'],
+ make: () => { const N = tpNet(true);
+  S.preset(N, 'R1', ['conf t', 'interface g0/1', 'standby 1 ip ' + VIP, 'standby 1 priority 150', 'end']);
+  S.preset(N, 'R3', ['conf t', 'interface g0/1', 'standby 1 ip ' + VIP, 'end']);
+  S.build(N); for (const k of Object.keys(N.fhrp || {})) if (k.startsWith('hsrp|')) N.fhrp[k].active = 'R3';
+  dv(N, 'PC-C').gw = ip('192.168.1.3'); return N; },
+ tasks: [
+  ['Constate : sur R1, affiche l\'état HSRP. R1 a la priorité 150, pourtant il n\'est pas Active.', 'show standby brief  (sur R1, en mode privilégié)\n→ R1 : Pri 150, State Standby, pas de lettre « P ». R3 est Active.\nCause : sans preempt, le routeur actif garde sa place même quand un routeur de plus haute priorité revient.', N => !!(dv(N, 'R1').seen['show standby brief'] || dv(N, 'R1').seen['show standby'])],
+  ['Corrige R1 pour qu\'il reprenne sa place de routeur actif (maintenant et après chaque panne).', 'Solution : interface g0/1\nstandby 1 preempt\n→ R1 repasse Active (show standby brief : lettre P).', N => fh(N, 'R1', 'hsrp').pre && fhAct(N, 'hsrp') === 'R1'],
+  ['Sur PC-C, regarde la passerelle configurée.', 'Clique sur PC-C : ipconfig\n→ passerelle 192.168.1.3 : c\'est l\'adresse réelle de R3, pas l\'adresse virtuelle. Quand R3 s\'arrête, PC-C n\'a plus de passerelle, même si R1 marche.', N => !!dv(N, 'PC-C').seen['ipconfig']],
+  ['Corrige la passerelle de PC-C.', `Solution (sur PC-C) : netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}\nMême adresse, même masque ; la passerelle devient l'adresse virtuelle HSRP.`, N => gwOk(N, 'PC-C')],
+  ['Teste la redondance : sur S1, éteins F0/5 (R1 « débranché »), pingue 209.165.200.225 depuis PC-A et PC-C, puis rallume F0/5.', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A et sur PC-C : ping ${TPN}   → réponses, via R3\nSur S1 : no shutdown\nSur R1 : show standby brief   → de nouveau Active, grâce à preempt.`, N => stick(N, 'dh5', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-C').seen['ping ' + TPN + ' gw ' + VIP] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
+  ['Sauvegarde R1.', 'copy run start  (sur R1)', N => allSaved(N, ['R1']) && fh(N, 'R1', 'hsrp').pre],
+ ],
+},
+{
+ id: 'depros', niv: 4, titre: 'Dépannage : routage inter-VLAN en panne',
+ intro: "Panne signalée : « Les PC du VLAN 10 et du VLAN 20 ne se joignent plus, et le VLAN 20 ne joint même pas sa passerelle. » Le router-on-a-stick est déjà configuré. Trouve les 2 erreurs, en observant avant de corriger.",
+ topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 ┐\n                               ├ [ SW1 ] G0/1 ═══ trunk ═══ G0/0 [ R1 ]\n   PC2 V20 192.168.20.1 ─ Fa0/2 ┘                       G0/0.10 : 192.168.10.254\n                                                         G0/0.20 : 192.168.20.254',
+ devs: ['R1', 'SW1', 'PC1', 'PC2'],
+ make: () => { const N = S.mkNet([S.SW('SW1'), S.R('R1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]);
+  S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'vlan 10', 'vlan 20', 'int f0/1', 'switchport mode access', 'switchport access vlan 10', 'int f0/2', 'switchport mode access', 'switchport access vlan 20', 'int g0/1', 'switchport mode trunk', 'end']);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0.10', 'encapsulation dot1q 10', 'ip address 192.168.10.254 255.255.255.0', 'int g0/0.20', 'encapsulation dot1q 30', 'ip address 192.168.20.254 255.255.255.0', 'end']); return N; },
+ tasks: [
+  ['Constate : PC1 ne joint même pas sa passerelle 192.168.10.254.', 'Clique sur PC1 : ping 192.168.10.254 (échec)', N => dv(N, 'PC1').seen['ping 192.168.10.254'] !== undefined],
+  ['Sur R1, vérifie l\'état des interfaces.', 'show ip interface brief\n→ GigabitEthernet0/0 est « administratively down », et ses sous-interfaces sont down avec elle.', N => !!dv(N, 'R1').seen['show ip interface brief']],
+  ['Corrige l\'interface physique de R1.', 'Solution : interface g0/0\nno shutdown\nLes sous-interfaces dépendent de l\'interface physique. Sur un routeur, les interfaces sont éteintes par défaut.', N => !I(N, 'R1', 'GigabitEthernet0/0').shut],
+  ['PC1 joint maintenant sa passerelle, mais pas PC2. Depuis PC2, pingue 192.168.20.254, puis regarde la configuration de G0/0.20 sur R1.', 'Sur PC2 : ping 192.168.20.254 (échec)\nSur R1 : show running-config, partie interface GigabitEthernet0/0.20\n→ encapsulation dot1Q 30, alors que PC2 est dans le VLAN 20 : la sous-interface attend des trames étiquetées 30.', N => dv(N, 'PC2').seen['ping 192.168.20.254'] !== undefined && !!dv(N, 'R1').seen['show running-config']],
+  ['Corrige la sous-interface G0/0.20.', 'Solution : interface g0/0.20\nencapsulation dot1q 20\nPuis vérifie que l\'adresse 192.168.20.254 est toujours là (show ip interface brief).', N => I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20 && hasIp(N, 'R1', 'GigabitEthernet0/0.20', '192.168.20.254', '255.255.255.0')],
+  ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.20.1', N => dv(N, 'PC1').seen['ping 192.168.20.1'] === true],
+  ['Sauvegarde R1.', 'copy run start  (sur R1)', N => allSaved(N, ['R1']) && I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20],
+ ],
+},
+{
+ id: 'depospf', niv: 5, titre: 'Dépannage : OSPF sans voisins',
+ intro: "Panne signalée : « Depuis une modification d'hier soir, PC1 ne joint plus PC3 ni Internet. » OSPF est configuré sur les trois routeurs (processus 1). Trouve les 2 erreurs : un routeur qui n'envoie plus de Hello, et un lien mal annoncé.",
+ topo: '   PC1 192.168.1.1 ─ [R1] ── 10.0.0.0/30 ── [R2] ── 10.0.0.4/30 ── [R3] ── 203.0.113.0/30 ── [FAI] Lo0 8.8.8.8\n              G0/0 .254  G0/1 .1          .2 G0/1  S0/0/0 .5    .6 S0/0/0  G0/1 .2           .1\n                                   R2 G0/0 : 192.168.2.254/24       R3 G0/0 : 192.168.3.254/24 ─ PC3 192.168.3.1\n   Tout doit être dans la zone 0. R3 diffuse la route par défaut vers le FAI.',
+ devs: ['R1', 'R2', 'R3', 'PC1', 'PC3', 'FAI'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.R('FAI'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0'], ['R3', 'g0/1', 'FAI', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'exit', 'router ospf 1', 'router-id 1.1.1.1', 'network 192.168.1.0 0.0.0.255 area 0', 'network 10.0.0.0 0.0.0.3 area 0', 'passive-interface g0/0', 'passive-interface g0/1', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'exit', 'router ospf 1', 'router-id 2.2.2.2', 'network 10.0.0.0 0.0.0.3 area 0', 'network 10.0.0.4 0.0.0.3 area 1', 'network 192.168.2.0 0.0.0.255 area 0', 'passive-interface g0/0', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.252', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'router ospf 1', 'router-id 3.3.3.3', 'network 10.0.0.4 0.0.0.3 area 0', 'network 192.168.3.0 0.0.0.255 area 0', 'passive-interface g0/0', 'default-information originate', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.252', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'exit', 'ip route 192.168.0.0 255.255.0.0 203.0.113.2', 'ip route 10.0.0.0 255.0.0.0 203.0.113.2', 'end']); return N; },
+ tasks: [
+  ['Constate : PC1 ne joint pas PC3.', 'Clique sur PC1 : ping 192.168.3.1 (échec)', N => dv(N, 'PC1').seen['ping 192.168.3.1'] !== undefined],
+  ['Sur R2, affiche les voisins OSPF : il devrait en avoir deux (R1 et R3).', 'show ip ospf neighbor  (sur R2)\n→ aucun voisin : les deux liens de R2 posent problème.', N => !!dv(N, 'R2').seen['show ip ospf neighbor']],
+  ['Sur R1, cherche pourquoi il n\'est pas voisin de R2.', 'show ip protocols  (sur R1)\n→ Passive Interface(s) : GigabitEthernet0/0 et GigabitEthernet0/1.\nG0/1 est le lien vers R2 : une interface passive n\'envoie plus de Hello, donc pas de voisin.', N => !!dv(N, 'R1').seen['show ip protocols']],
+  ['Corrige R1, en laissant G0/0 (côté PC) passive.', 'Solution : router ospf 1\nno passive-interface g0/1\n→ message %OSPF-5-ADJCHG … FULL', N => { const o = dv(N, 'R1').ospf; return !!o && !o.passive.includes('GigabitEthernet0/1') && o.passive.includes('GigabitEthernet0/0'); }],
+  ['R1 et R2 sont voisins, mais R2 ne voit toujours pas R3. Compare, sur R2 et sur R3, la ligne network du lien 10.0.0.4/30.', 'show ip protocols  (sur R2, puis sur R3)\n→ R2 annonce 10.0.0.4 0.0.0.3 dans la zone 1, R3 dans la zone 0.\nLes deux interfaces d\'un même lien doivent être dans la même zone.', N => !!dv(N, 'R2').seen['show ip protocols'] && !!(dv(N, 'R3').seen['show ip protocols'] || dv(N, 'R3').seen['show running-config'])],
+  ['Corrige la zone sur R2.', 'Solution : router ospf 1\nno network 10.0.0.4 0.0.0.3 area 1\nnetwork 10.0.0.4 0.0.0.3 area 0\n(retire d\'abord l\'ancienne ligne)', N => ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0) && !ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 1)],
+  ['Vérifie : R2 a deux voisins, et PC1 joint PC3 et Internet.', 'show ip ospf neighbor  (sur R2)\nSur PC1 : ping 192.168.3.1 puis ping 8.8.8.8', N => (S.build(N).ospf.nb.R2 || []).length === 2 && dv(N, 'PC1').seen['ping 192.168.3.1'] === true && dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+  ['Sauvegarde R1 et R2.', 'copy run start  (sur R1 et sur R2)', N => allSaved(N, ['R1', 'R2']) && ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0)],
  ],
 },
 eiLab('eialea', 4, 'Lab aléatoire EIGRP : construire', null, false),
