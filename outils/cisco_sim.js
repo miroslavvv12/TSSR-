@@ -1787,6 +1787,86 @@ const GLBP_T = [
 ];
 for (const T of [HSRP_T, GLBP_T]) { const last = T[T.length - 1], ok0 = last[2], prev = T.slice(0, -1); last[2] = N => ok0(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } }); }
 
+/* ---------- Défi du jour : un mini-labo chronométré, vide au départ, différent chaque jour ----------
+   Les indices restent cachés pendant la première moitié du temps (voir l'interface : lab.chrono). */
+const dayIdx = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+const ospf3 = () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.R('FAI'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0'], ['R3', 'g0/1', 'FAI', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.252', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.252', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'exit', 'ip route 192.168.0.0 255.255.0.0 203.0.113.2', 'ip route 10.0.0.0 255.0.0.0 203.0.113.2', 'end']); return N; };
+const DEFIS = [
+ { id: 'vt', titre: '2 VLAN et un trunk', min: 10,
+   intro: "Deux switchs neufs. La Compta (VLAN 10) et les RH (VLAN 20) sont réparties sur les deux : fais-les communiquer chacun dans son VLAN.",
+   topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 [ SW1 ] G0/1 ═══ G0/1 [ SW2 ] Fa0/1 ─ PC3 V10 192.168.10.3\n   PC2 V20 192.168.20.1 ─ Fa0/2                       Fa0/2 ─ PC4 V20 192.168.20.3',
+   devs: ['SW1', 'SW2', 'PC1', 'PC2', 'PC3', 'PC4'],
+   make: () => { const N = S.mkNet([S.SW('SW1'), S.SW('SW2'), S.newPC('PC1', '192.168.10.1', '255.255.255.0'), S.newPC('PC2', '192.168.20.1', '255.255.255.0'), S.newPC('PC3', '192.168.10.3', '255.255.255.0'), S.newPC('PC4', '192.168.20.3', '255.255.255.0')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW2', 'f0/1'], ['PC4', '', 'SW2', 'f0/2'], ['SW1', 'g0/1', 'SW2', 'g0/1']]); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); S.preset(N, 'SW2', ['conf t', 'hostname SW2', 'end']); return N; },
+   tasks: [
+    ['Sur SW1 et SW2 : crée le VLAN 10 (COMPTA) et le VLAN 20 (RH).', 'Sur chaque switch : vlan 10\nname COMPTA\nvlan 20\nname RH', N => ['SW1', 'SW2'].every(s => dv(N, s).vlans[10] && dv(N, s).vlans[20])],
+    ['Sur les deux switchs : Fa0/1 en accès VLAN 10, Fa0/2 en accès VLAN 20.', 'interface f0/1\nswitchport mode access\nswitchport access vlan 10\ninterface f0/2\nswitchport mode access\nswitchport access vlan 20', N => ['SW1', 'SW2'].every(s => access(N, s, 'FastEthernet0/1', 10) && access(N, s, 'FastEthernet0/2', 20))],
+    ['Relie les switchs par un trunk sur G0/1.', 'Sur SW1 et SW2 : interface g0/1\nswitchport mode trunk', N => trunk(N, 'SW1', 'GigabitEthernet0/1') && trunk(N, 'SW2', 'GigabitEthernet0/1')],
+    ['Vérifie : PC1 joint PC3, et PC2 joint PC4.', 'Sur PC1 : ping 192.168.10.3\nSur PC2 : ping 192.168.20.3', N => dv(N, 'PC1').seen['ping 192.168.10.3'] === true && dv(N, 'PC2').seen['ping 192.168.20.3'] === true],
+   ] },
+ { id: 'roas', titre: 'Routage inter-VLAN (router-on-a-stick)', min: 12,
+   intro: "Un switch et un routeur neufs. PC1 (VLAN 10) et PC2 (VLAN 20) doivent se joindre en passant par R1, avec un seul câble.",
+   topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 ┐\n                               ├ [ SW1 ] G0/1 ═══ G0/0 [ R1 ]\n   PC2 V20 192.168.20.1 ─ Fa0/2 ┘          passerelles : 192.168.10.254 et 192.168.20.254',
+   devs: ['SW1', 'R1', 'PC1', 'PC2'],
+   make: () => { const N = S.mkNet([S.SW('SW1'), S.R('R1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+   tasks: [
+    ['Sur SW1 : VLAN 10 et 20, Fa0/1 dans le 10, Fa0/2 dans le 20.', 'vlan 10\nvlan 20\ninterface f0/1\nswitchport mode access\nswitchport access vlan 10\ninterface f0/2\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 20)],
+    ['Sur SW1 : G0/1 (vers R1) en trunk.', 'interface g0/1\nswitchport mode trunk', N => trunk(N, 'SW1', 'GigabitEthernet0/1')],
+    ['Sur R1 : allume G0/0, puis une sous-interface par VLAN avec la bonne passerelle.', 'interface g0/0\nno shutdown\ninterface g0/0.10\nencapsulation dot1q 10\nip address 192.168.10.254 255.255.255.0\ninterface g0/0.20\nencapsulation dot1q 20\nip address 192.168.20.254 255.255.255.0', N => !I(N, 'R1', 'GigabitEthernet0/0').shut && I(N, 'R1', 'GigabitEthernet0/0.10').encap === 10 && hasIp(N, 'R1', 'GigabitEthernet0/0.10', '192.168.10.254', '255.255.255.0') && I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20 && hasIp(N, 'R1', 'GigabitEthernet0/0.20', '192.168.20.254', '255.255.255.0')],
+    ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.20.1', N => dv(N, 'PC1').seen['ping 192.168.20.1'] === true],
+   ] },
+ { id: 'stat', titre: 'Routage statique entre deux routeurs', min: 10,
+   intro: "Deux routeurs neufs relient deux réseaux. Adresse les interfaces et ajoute les routes pour que PC1 joigne PC2.",
+   topo: '   PC1 192.168.1.1 ── G0/0 [ R1 ] G0/1 ──── 10.0.0.0/8 ──── G0/1 [ R2 ] G0/0 ── PC2 192.168.2.1\n                       .254        .1                       .2          .254',
+   devs: ['R1', 'R2', 'PC1', 'PC2'],
+   make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.2.1', '255.255.255.0', '192.168.2.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC2', '', 'R2', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'R2', ['conf t', 'hostname R2', 'end']); return N; },
+   tasks: [
+    ['R1 : G0/0 en 192.168.1.254/24 et G0/1 en 10.0.0.1/8, allumées.', 'interface g0/0\nip address 192.168.1.254 255.255.255.0\nno shutdown\ninterface g0/1\nip address 10.0.0.1 255.0.0.0\nno shutdown', N => hasIp(N, 'R1', 'GigabitEthernet0/0', '192.168.1.254', '255.255.255.0') && hasIp(N, 'R1', 'GigabitEthernet0/1', '10.0.0.1', '255.0.0.0') && !I(N, 'R1', 'GigabitEthernet0/0').shut && !I(N, 'R1', 'GigabitEthernet0/1').shut],
+    ['R2 : G0/0 en 192.168.2.254/24 et G0/1 en 10.0.0.2/8, allumées.', 'interface g0/0\nip address 192.168.2.254 255.255.255.0\nno shutdown\ninterface g0/1\nip address 10.0.0.2 255.0.0.0\nno shutdown', N => hasIp(N, 'R2', 'GigabitEthernet0/0', '192.168.2.254', '255.255.255.0') && hasIp(N, 'R2', 'GigabitEthernet0/1', '10.0.0.2', '255.0.0.0') && !I(N, 'R2', 'GigabitEthernet0/0').shut && !I(N, 'R2', 'GigabitEthernet0/1').shut],
+    ['Une route statique sur chaque routeur, vers le réseau d\'en face.', 'Sur R1 : ip route 192.168.2.0 255.255.255.0 10.0.0.2\nSur R2 : ip route 192.168.1.0 255.255.255.0 10.0.0.1', N => dv(N, 'R1').routes.some(r => r.net === ip('192.168.2.0')) && dv(N, 'R2').routes.some(r => r.net === ip('192.168.1.0'))],
+    ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.2.1', N => dv(N, 'PC1').seen['ping 192.168.2.1'] === true],
+   ] },
+ { id: 'ospf', titre: 'OSPF sur trois routeurs', min: 10,
+   intro: "Les adresses sont prêtes, aucun routage. Mets OSPF (zone 0) sur les trois routeurs et donne Internet à tout le monde.",
+   topo: '   PC1 192.168.1.1 ─ [R1] ── 10.0.0.0/30 ── [R2] ── 10.0.0.4/30 ── [R3] ── 203.0.113.0/30 ── [FAI] Lo0 8.8.8.8\n              G0/0 .254  G0/1 .1          .2 G0/1  S0/0/0 .5    .6 S0/0/0  G0/1 .2           .1\n                                   R2 G0/0 : 192.168.2.254/24       R3 G0/0 : 192.168.3.254/24 ─ PC3 192.168.3.1\n   R3 a une route par défaut vers le FAI.',
+   devs: ['R1', 'R2', 'R3', 'PC1', 'PC3', 'FAI'], make: ospf3,
+   tasks: [
+    ['OSPF (zone 0) sur R1, R2 et R3 : chacun annonce ses réseaux, sauf le lien vers le FAI.', 'router ospf 1\nnetwork <réseau> <masque générique> area 0  (une ligne par réseau, sur chaque routeur)', N => (S.build(N).ospf.nb.R2 || []).length === 2 && ['R1', 'R2', 'R3'].every(r => dv(N, r).ospf && dv(N, r).ospf.nets.length >= 2)],
+    ['Côté PC, rends G0/0 passive sur R1 et R3.', 'router ospf 1\npassive-interface g0/0', N => ['R1', 'R3'].every(r => dv(N, r).ospf && dv(N, r).ospf.passive.includes('GigabitEthernet0/0'))],
+    ['R3 diffuse sa route par défaut dans OSPF.', 'Sur R3 : router ospf 1\ndefault-information originate', N => dv(N, 'R3').ospf && dv(N, 'R3').ospf.dio],
+    ['Vérifie : PC1 joint PC3 et 8.8.8.8.', 'Sur PC1 : ping 192.168.3.1 puis ping 8.8.8.8', N => dv(N, 'PC1').seen['ping 192.168.3.1'] === true && dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+   ] },
+ { id: 'hsrp', titre: 'HSRP entre R1 et R3', min: 10,
+   intro: "Le réseau de ton TP 2.4.3.4 tourne déjà (EIGRP), et les PC ont 192.168.1.254 comme passerelle. Mets HSRP en place pour que cette adresse existe et survive à la panne de R1.",
+   get topo() { return tpTopo(); }, devs: ['R1', 'R3', 'S1', 'PC-A', 'PC-C', 'R2', 'S3'], make: () => tpNet(true),
+   tasks: [
+    ['R1 (G0/1) : groupe 1, adresse virtuelle 192.168.1.254, priorité 150, reprise automatique.', `interface g0/1\nstandby 1 ip ${VIP}\nstandby 1 priority 150\nstandby 1 preempt`, N => fh(N, 'R1', 'hsrp').ip === ip(VIP) && fh(N, 'R1', 'hsrp').prio === 150 && fh(N, 'R1', 'hsrp').pre],
+    ['R3 (G0/1) : même groupe, même adresse virtuelle.', `interface g0/1\nstandby 1 ip ${VIP}`, N => fh(N, 'R3', 'hsrp').ip === ip(VIP) && fhAct(N, 'hsrp') === 'R1'],
+    ['Teste : éteins S1 F0/5, PC-A joint 209.165.200.225 par R3 ; rallume F0/5 : R1 redevient actif.', `Sur S1 : interface f0/5, shutdown\nSur PC-A : ping ${TPN}\nSur S1 : no shutdown`, N => stick(N, 'dfh', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-A').seen['ping ' + TPN] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
+   ] },
+ { id: 'dhcp', titre: 'Serveur DHCP pour un LAN', min: 8,
+   intro: "R1 est neuf. Les deux PC attendent une adresse automatique. Fais de R1 leur passerelle et leur serveur DHCP.",
+   topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ]  192.168.1.254/24\n   PC2 (DHCP) ─ Fa0/2 ┘          DNS à distribuer : 8.8.8.8',
+   devs: ['R1', 'PC1', 'PC2'],
+   make: () => { const N = S.mkNet([S.R('R1'), S.SW('SW1'), S.newPC('PC1'), S.newPC('PC2')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+   tasks: [
+    ['R1 : G0/0 en 192.168.1.254/24, allumée.', 'interface g0/0\nip address 192.168.1.254 255.255.255.0\nno shutdown', N => hasIp(N, 'R1', 'GigabitEthernet0/0', '192.168.1.254', '255.255.255.0') && !I(N, 'R1', 'GigabitEthernet0/0').shut],
+    ['Exclus les adresses 192.168.1.1 à 192.168.1.10 (réservées aux équipements).', 'ip dhcp excluded-address 192.168.1.1 192.168.1.10', N => dv(N, 'R1').dhcp.excl.some(([a, b]) => a <= ip('192.168.1.1') && b >= ip('192.168.1.10'))],
+    ['Pool DHCP pour 192.168.1.0/24 : passerelle 192.168.1.254, DNS 8.8.8.8.', 'ip dhcp pool LAN\nnetwork 192.168.1.0 255.255.255.0\ndefault-router 192.168.1.254\ndns-server 8.8.8.8', N => Object.values(dv(N, 'R1').dhcp.pools).some(p => p.net === ip('192.168.1.0') && p.gw === ip('192.168.1.254'))],
+    ['Vérifie : PC1 obtient une adresse et pingue sa passerelle.', 'Sur PC1 : ipconfig /renew puis ping 192.168.1.254', N => dv(N, 'PC1').dhcpSrv === 'R1' && dv(N, 'PC1').seen['ping 192.168.1.254'] === true],
+   ] },
+];
+const DEFI = { id: 'defi', niv: 3, chrono: true, p: null,
+  cur() { return DEFIS.find(x => x.id === this.p) || DEFIS[dayIdx() % DEFIS.length]; },
+  get titre() { const d = this.cur(); return `Défi du jour : ${d.titre} (${d.min} min)`; },
+  get intro() { const d = this.cur(); return `${d.intro}\nObjectif : ${d.min} minutes. Le chrono part quand tu ouvres le défi. Pas d'indice pendant les ${d.min / 2} premières minutes : cherche avec ? et les commandes show. Un nouveau défi chaque jour.`; },
+  get topo() { return this.cur().topo; }, get devs() { return this.cur().devs; }, get tasks() { return this.cur().tasks; },
+  make() { const d = DEFIS[dayIdx() % DEFIS.length]; this.p = d.id; const N = d.make(); N.params = d.id; N.day = dayIdx(); return N; },
+  stale(N) { return N.day !== dayIdx(); } };
+
 const eiLab = (id, niv, titre, fix, dep) => ({ id, niv, titre, p: null, eigrp: true, rand: !fix, dep: !!dep || !!(fix && fix.faults),
   def() { return this.p || fix || EI_FIX[0]; },
   get topo() { return eiTopo(this.def()); }, get devs() { return eiDevs(this.def()); }, get plan() { return this.def(); },
@@ -2184,6 +2264,7 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
 },
 eiLab('eialea', 4, 'Lab aléatoire EIGRP : construire', null, false),
 eiLab('eidepa', 5, 'Lab aléatoire EIGRP : dépanner', null, true),
+DEFI,
 {
  id: 'libre', n: 17, niv: 0, titre: 'Bac à sable',
  intro: "Aucune consigne : entraîne-toi librement. Tout est vierge.",
@@ -2225,6 +2306,7 @@ if (typeof document !== 'undefined') (function () {
     lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id;
     const s = !fresh && ST.labs[lab.id] && ST.labs[lab.id].net;
     N = null; if (s) { try { N = JSON.parse(s); } catch (e) { N = null; } }
+    if (N && lab.stale && lab.stale(N)) N = null;
     if (!N) N = lab.make(); else { try { S.fixup(N); } catch (e) { N = lab.make(); } }
     if (N.params && 'p' in lab) lab.p = N.params;
     for (const d of Object.values(N.devs)) d.pend = null;
@@ -2237,9 +2319,9 @@ if (typeof document !== 'undefined') (function () {
     q('#ciLabs').innerHTML = LABS.map(l => { const s = ST.labs[l.id] || {}, cur = l.id === lab.id;
       const etat = !l.tasks.length ? 'Terminal libre, sans tâche' : s.done ? '✓ Réussi' : s.n ? `${s.n}/${l.tasks.length} tâches faites` : 'Pas encore fait';
       return `<button class="sc" data-v="${l.id}"${cur ? ' aria-current="true"' : ''}><span class="tag">Lab ${l.n}${l.niv ? ' · niveau ' + l.niv : ''}${cur ? ' · dernier ouvert' : ''}</span><b>${esc(l.titre)}</b><small>${etat}</small></button>`; }).join('');
-    qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (b.dataset.v !== lab.id) loadLab(b.dataset.v); openLab(); });
+    qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
-  function openLab() { q('#ciPick').hidden = true; q('#ciView').hidden = false; window.scrollTo({ top: 0 }); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; window.scrollTo({ top: 0 }); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; window.scrollTo({ top: 0 }); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
@@ -2300,6 +2382,7 @@ if (typeof document !== 'undefined') (function () {
   }
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
+    if (a === 'bloque' && chronoLocked()) { say(`Défi chronométré : pas d'indice avant ${fmtT(lab.cur().min * 30000)}. Cherche avec ? et les commandes show, tu peux le faire !`, 'think'); return; }
     if (a === 'bloque') { if (!T.length) { say('Pas de consigne ici. Commence par enable puis configure terminal, et tape ? pour voir les commandes.', 'think'); return; } if (f < 0) { say('Toutes les tâches sont faites ! Tu peux recommencer le lab pour t\'entraîner encore.', 'happy'); return; }
       if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
       say(budH === 1 ? `Pas de panique ! Voici la méthode, sans la réponse :\n${T[f][3] || L.autoRappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${L.solExplain(T[f])}`, 'think'); return; }
@@ -2348,6 +2431,7 @@ if (typeof document !== 'undefined') (function () {
     const all = n === lab.tasks.length;
     q('#ciProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : '');
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
+    if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
     q('#ciDone').hidden = !all; curTask(); if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
@@ -2376,8 +2460,22 @@ if (typeof document !== 'undefined') (function () {
     const d = N && N.devs[dev], m = bad && raw.trim() && d && d.kind !== 'pc' && window.CLIB ? window.CLIB.match(raw) : null;
     libBtn.hidden = !m; if (m) { libBtn.dataset.f = m.id; libBtn.textContent = '📚 Revoir la fiche : ' + m.t; }
   }
+  // Défi chronométré : temps écoulé, indices cachés pendant la première moitié du temps
+  const fmtT = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const chronoLocked = () => !!(lab && lab.chrono && N && N.t0 && !N.tDone && Date.now() - N.t0 < lab.cur().min * 30000);
+  let chEl = null;
+  function chronoTick() {
+    if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);
+      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciCurH,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
+    const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciView').classList.toggle('lock', chronoLocked()); if (!on) return;
+    const d = lab.cur(), t = (N.tDone || Date.now()) - N.t0, best = (ST.defi || {})[d.id];
+    chEl.textContent = N.tDone ? `⏱ Réussi en ${fmtT(t)} (objectif ${d.min}:00${best ? ', record ' + fmtT(best) : ''})` : `⏱ ${fmtT(t)} / ${d.min}:00` + (chronoLocked() ? ` · indices à ${fmtT(d.min * 30000)}` : '');
+  }
+  setInterval(() => { if (lab && lab.chrono && !q('#ciView').hidden) chronoTick(); }, 1000);
   // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, Bip affiche les commandes à essayer
-  window.CiscoUI = { practice(text, devId) { if (lab.id !== 'libre') loadLab('libre'); openLab(); if (devId && lab.devs.includes(devId)) showDev(devId); say(text, 'think'); libLink('', false); } };
+  window.CiscoUI = { ctx() { const open = !!lab && !q('#ciView').hidden && !root.hidden, f = open ? curIdx() : -1, T = lab ? lab.tasks : [];
+      return { open, lab: lab && `Lab ${lab.n} · ${lab.titre}`, task: f >= 0 ? T[f][0] : null, rappel: f >= 0 ? (T[f][3] || L.autoRappel(T[f])) : null, sol: f >= 0 ? L.solExplain(T[f]) : null, tip: budTip, locked: chronoLocked(), dev }; },
+    practice(text, devId) { if (lab.id !== 'libre') loadLab('libre'); openLab(); if (devId && lab.devs.includes(devId)) showDev(devId); say(text, 'think'); libLink('', false); } };
   function help() { const d = eff(); if (d.kind === 'pc') { run('help'); return; } const v = inp.value.replace(/\?$/, ''); write(S.prompt(N.devs[dev], N) + v + '?\n'); const r = S.exec(N, dev, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); }
   inp.addEventListener('keydown', e => {
     const d = eff();
