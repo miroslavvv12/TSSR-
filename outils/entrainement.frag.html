@@ -4020,7 +4020,16 @@ const st=document.createElement('style');st.textContent=`
 @media (prefers-reduced-motion:no-preference){#bipV .bv-mic.on{animation:bvp 1s infinite}@keyframes bvp{50%{opacity:.55}}}
 #bipV .bv-ex{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
 #bipV .bv-ex button{flex:none;white-space:nowrap}
-#bipV .bv-o{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}`;
+#bipV .bv-o{font-size:13px;color:var(--muted);display:flex;flex-direction:row;gap:6px;align-items:center}
+#bipV .bv-set{font-size:14px;border-top:1px solid var(--line);padding-top:6px}
+#bipV .bv-set summary{cursor:pointer;color:var(--muted);min-height:32px;display:flex;align-items:center}
+#bipV .bv-set[open]{overflow-y:auto;max-height:46vh;padding-right:10px}
+#bipV .bv-set label{display:flex;flex-direction:row;align-items:center;font-size:14px;color:var(--fg);gap:8px;margin:8px 0}
+#bipV .bv-set select{flex:1;min-width:0;font:15px var(--f-ui);padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--fg)}
+#bipV .bv-set input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+#bipV .bv-set output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+#bipV .bv-ps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#bipV .bv-tip{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.4}`;
 document.head.appendChild(st);
 const back=document.getElementById('backApp');if(!back)return;
 const btn=document.createElement('button');btn.id='bipVBtn';btn.className='backapp';btn.type='button';btn.textContent='🎤';btn.title='Poser une question à Bip';btn.setAttribute('aria-label','Poser une question à Bip');btn.setAttribute('aria-expanded','false');
@@ -4030,7 +4039,14 @@ box.innerHTML=`<div class="bv-in"><div class="bv-h"><b>🤖 Demande à Bip</b><b
 <div class="bv-log" id="bvLog" aria-live="polite"></div>
 <div class="bv-ex" id="bvEx"></div>
 <form class="bv-f" id="bvF"><button type="button" class="bv-mic" id="bvMic" aria-label="Parler à Bip">🎤</button><input id="bvQ" autocomplete="off" enterkeyhint="send" placeholder="Ta question (ex. c'est quoi preempt ?)" aria-label="Ta question"><button class="btn primary" type="submit">Demander</button></form>
-<label class="bv-o"><input type="checkbox" id="bvSpk"> Bip répond à voix haute</label></div>`;
+<label class="bv-o"><input type="checkbox" id="bvSpk"> Bip répond à voix haute</label>
+<details class="bv-set" id="bvSet"><summary>⚙️ Régler la voix de Bip</summary>
+<div class="bv-ps" id="bvPre"><button type="button" class="chip" data-r="1" data-p="1">Normale</button><button type="button" class="chip" data-r="0.85" data-p="0.9">Calme</button><button type="button" class="chip" data-r="1.15" data-p="1.7">Petit robot 🤖</button><button type="button" class="chip" data-r="0.95" data-p="0.6">Grave</button></div>
+<label>Voix <select id="bvVoice"></select></label>
+<label>Vitesse <input type="range" id="bvRate" min="0.6" max="1.6" step="0.05"><output id="bvRateO"></output></label>
+<label>Hauteur <input type="range" id="bvPitch" min="0.2" max="2" step="0.05"><output id="bvPitchO"></output></label>
+<div class="bv-f"><button type="button" class="btn" id="bvTest">▶ Écouter</button><button type="button" class="btn" id="bvRaz">Par défaut</button></div>
+<p class="bv-tip">Plus belle voix : sur iPhone, Réglages → Accessibilité → Contenu énoncé → Voix → Français, puis télécharge une voix « améliorée » ou « premium ». Sur PC : Paramètres → Heure et langue → Voix. Les voix marquées « en ligne » ont besoin d'Internet.</p></details></div>`;
 document.body.appendChild(box);
 const $b=id=>document.getElementById(id),log=$b('bvLog'),inp=$b('bvQ'),mic=$b('bvMic'),spk=$b('bvSpk');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -4071,11 +4087,26 @@ function answer(q){const n=nz(q),C=window.CiscoUI&&CiscoUI.ctx?CiscoUI.ctx():{op
  try{if(typeof seIndex==='function'){const W=nz(q).split(' ').filter(w=>w.length>3);if(W.length){const hit=seIndex().find(e=>W.every(w=>e.n.includes(w)));if(hit)return{t:`${hit.ti} : ${hit.body}`}}}}catch(e){}
  return{t:"Je ne trouve pas la réponse dans l'appli. Reformule avec le mot important : « c'est quoi un trunk », « comment configurer OSPF », « pourquoi preempt ». En lab, tu peux aussi dire « je bloque »."}}
 /* ----- Voix ----- */
-let voice=null;const pickVoice=()=>{if(!TTS)return;const V=speechSynthesis.getVoices();voice=V.find(v=>/^fr(-|_)FR/i.test(v.lang)&&/google|amélie|thomas|audrey|denise|julie/i.test(v.name))||V.find(v=>/^fr/i.test(v.lang))||null};
-if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+/* Réglages : voix (parmi celles installées), vitesse, hauteur ; gardés dans tssr-bip-voix ({spk, v, r, p}) */
+let voice=null;const vSel=$b('bvVoice'),rate=$b('bvRate'),pitch=$b('bvPitch');
+const savP=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+const num=(x,d)=>Number.isFinite(+x)&&x!==null&&x!==''?+x:d;
+const vLabel=v=>v.name.replace(/^Microsoft |^Google /,'').replace(/ - .*$/,'')+(/premium/i.test(v.name+v.voiceURI)?' (premium)':/enhanced|améliorée/i.test(v.name+v.voiceURI)?' (améliorée)':'')+(v.localService===false?' — en ligne':'')+(/^fr/i.test(v.lang)?'':` [${v.lang}]`);
+function pickVoice(){if(!TTS)return;const V=speechSynthesis.getVoices();const F=V.filter(v=>/^fr/i.test(v.lang)),L=F.length?F:V;
+ voice=(P.v&&L.find(v=>v.voiceURI===P.v))||L.find(v=>/^fr(-|_)FR/i.test(v.lang)&&/premium|enhanced|améliorée/i.test(v.name+v.voiceURI))||L.find(v=>/^fr(-|_)FR/i.test(v.lang)&&v.localService!==false&&/google|amélie|thomas|audrey|denise|julie|hortense|paul/i.test(v.name))||L.find(v=>/^fr(-|_)FR/i.test(v.lang))||L[0]||null;
+ vSel.innerHTML=L.length?L.map(v=>`<option value="${esc(v.voiceURI)}"${v===voice?' selected':''}>${esc(vLabel(v))}</option>`).join(''):'<option value="">Voix du système</option>'}
+function showVals(){rate.value=num(P.r,1);pitch.value=num(P.p,1);$b('bvRateO').textContent='×'+(+rate.value).toFixed(2);$b('bvPitchO').textContent=(+pitch.value).toFixed(2)}
 const hush=()=>{if(TTS)speechSynthesis.cancel()};
-function say(t){if(!TTS||!spk.checked)return;hush();const txt=String(t).replace(/→/g,'').replace(/•/g,'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').slice(0,450);
- const u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';if(voice)u.voice=voice;u.rate=1.02;speechSynthesis.speak(u)}
+function speak(txt){const u=new SpeechSynthesisUtterance(txt);u.lang=voice?voice.lang:'fr-FR';if(voice)u.voice=voice;u.rate=num(P.r,1);u.pitch=num(P.p,1);speechSynthesis.speak(u)}
+function say(t){if(!TTS||!spk.checked)return;hush();speak(String(t).replace(/→/g,'').replace(/•/g,'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').slice(0,450))}
+const test=()=>{if(!TTS)return;hush();speak("Salut, c'est Bip ! Voilà ma nouvelle voix. Le VLAN 10, c'est la compta.")};
+if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;showVals();
+ vSel.onchange=()=>{P.v=vSel.value;savP();pickVoice();test()};
+ rate.oninput=()=>{P.r=+rate.value;showVals()};pitch.oninput=()=>{P.p=+pitch.value;showVals()};
+ rate.onchange=pitch.onchange=()=>{savP();test()};
+ $b('bvPre').querySelectorAll('button').forEach(b=>b.onclick=()=>{P.r=+b.dataset.r;P.p=+b.dataset.p;savP();showVals();test()});
+ $b('bvTest').onclick=test;$b('bvRaz').onclick=()=>{delete P.v;delete P.r;delete P.p;savP();pickVoice();showVals();test()};
+}else $b('bvSet').hidden=true;
 function add(cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;log.appendChild(d);while(log.children.length>12)log.firstChild.remove();log.scrollTop=log.scrollHeight;return d}
 function reply(a){const d=add('bv-bip',esc(a.t));const L=document.createElement('div');L.className='bv-links';
  for(const f of a.links||[]){const b=document.createElement('button');b.type='button';b.textContent='📚 Ouvrir la fiche : '+f.t;b.onclick=()=>{close();const t=document.querySelector('#sideNav button[data-tab="clib"]');if(t)t.click();CLIB.open(f.id)};L.appendChild(b)}
