@@ -229,6 +229,7 @@ h1 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
 .plstep .tx span{font-size:13.5px;color:var(--muted)}
 .plstep .btn{flex:none}
 .plhist{display:flex;flex-wrap:wrap;gap:8px}
+.plpart{font:600 12.5px var(--f-ui);text-transform:uppercase;letter-spacing:.8px;color:var(--accent);margin:16px 0 2px;padding-top:6px}
 /* Plan de révision (ECF / titre) : sur PC seulement (demande du 07/12/2026). */
 @media (max-width:999.98px){.pconly{display:none!important}}
 .ecfdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -246,6 +247,7 @@ h1 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
 .errc .actions{margin-top:4px}
 #ecfTimer{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;align-items:center;gap:8px;background:var(--surface);border:2px solid var(--fg);border-radius:999px;padding:6px 8px 6px 14px;box-shadow:0 6px 18px rgba(0,0,0,.25);font:600 15px var(--f-mono);font-variant-numeric:tabular-nums}
 #ecfTimer .btn{padding:5px 10px;font-size:13px}
+@media (max-width:999.98px){#ecfTimer{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));font-size:14px}}
 #ecfTimer.brk{border-color:var(--accent)}
 /* Décodeur de commande */
 .dec-w{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:6px 14px;align-items:baseline}
@@ -4542,7 +4544,14 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   <div id="depBox" style="display:flex;flex-direction:column;gap:14px"></div>
 </section>
 
-<p class="foot">Ta progression est enregistrée sur cet appareil. <button class="link" id="syncOpen">Transférer ma progression (PC ↔ iPhone)</button> · <button class="link" id="repOpen">Mes signalements</button> · <button class="link" id="reset">Remettre les scores à zéro</button> <span id="resetConfirm" hidden> · <button class="link" id="resetYes">Confirmer</button></span></p>
+<p class="foot">Ta progression est enregistrée sur cet appareil. <button class="link" id="syncOpen">Transférer ma progression (PC ↔ iPhone)</button> · <button class="link" id="repOpen">Mes signalements</button> · <button class="link" id="reset">Remettre les scores à zéro</button> <span id="resetConfirm" hidden> · <button class="link" id="resetYes">Confirmer</button></span> · <button class="link" id="resetAll">Tout remettre à zéro</button></p>
+<div class="card sync" id="resetAllBox" hidden>
+  <h2>🧹 Tout remettre à zéro</h2>
+  <p>Efface <strong>toute</strong> ta progression sur cet appareil : scores, questions à revoir, séances, plan de révision, carnet d'erreurs, labs Cisco et Linux, bibliothèque Cisco, dossier professionnel, réglages. L'appli redémarre comme au premier jour.</p>
+  <p>Une copie de sécurité est faite juste avant : tu peux revenir en arrière pendant 7 jours (« Transférer ma progression » → « Mes sauvegardes »).</p>
+  <label style="flex-direction:row;align-items:center;gap:8px;color:var(--fg)"><input type="checkbox" id="resetAllBk"> Effacer aussi les sauvegardes automatiques (aucun retour en arrière possible)</label>
+  <div class="actions"><button class="btn" id="resetAllGo">Tout effacer</button><button class="btn" id="resetAllNo">Annuler</button></div>
+</div>
 <div class="card sync" id="repBox" hidden>
   <h2>Mes signalements</h2>
   <p>Les questions où tu as signalé une erreur. Copie la liste et envoie-la à Claude : il vérifiera chaque question avec ton cours et la corrigera.</p>
@@ -17011,6 +17020,14 @@ function toast(t){let e=$('#toast');if(!e){e=document.createElement('div');e.id=
   e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,3500)}
 ['quiz','ouv','sr','cmd','ports','ordre','dep'].forEach(renderScore);
 $('#reset').onclick=()=>{$('#resetConfirm').hidden=false};
+$('#resetAll').onclick=()=>{const b=$('#resetAllBox');b.hidden=!b.hidden;if(!b.hidden)b.scrollIntoView({block:'nearest'})};
+$('#resetAllNo').onclick=()=>{$('#resetAllBox').hidden=true;const g=$('#resetAllGo');g.textContent='Tout effacer';delete g.dataset.arm};
+$('#resetAllGo').onclick=async()=>{const g=$('#resetAllGo');if(!g.dataset.arm){g.dataset.arm=1;g.textContent='Confirmer : tout effacer maintenant';return}
+  const wipe=$('#resetAllBk').checked;
+  if(!wipe){try{const c=await syncExport();let L=[];try{L=JSON.parse(localStorage.getItem('tssr-sauvegardes')||'[]')||[]}catch(e){}L.unshift({d:today(),date:new Date().toISOString().slice(0,10),c,note:'avant remise à zéro'});
+    for(let n=Math.min(L.length,8);n>0;n--){try{localStorage.setItem('tssr-sauvegardes',JSON.stringify(L.slice(0,n)));break}catch(e){}}}catch(e){}}
+  for(const k of [...SYNC_KEYS,'tssr-lab-vue',...(wipe?['tssr-sauvegardes']:[])]){try{localStorage.removeItem(k)}catch(e){}}
+  location.reload()};
 $('#resetYes').onclick=()=>{S.score={};S.miss={};S.chrono={};S.qlast={};S.qdue={};S.qn=0;S.srs={};save();['quiz','ouv','sr','cmd','ports','ordre','dep'].forEach(renderScore);$('#resetConfirm').hidden=true;if(srMode==='chrono')crReset();S.depBest={};S.osiBest={};save();depList();osiNew();if(typeof revCount==='function')revCount()};
 
 /* Transfert de la progression entre appareils, sans réseau : un code texte (compressé si possible) */
@@ -18902,7 +18919,7 @@ function orRender(){const B=$('#orBody');clearInterval(orTimer);
    <div><strong>${it.k==='lab'?'Ce que le jury attend (tâches du lab et commandes)':'Réponse modèle'}</strong></div><p class="modele" style="white-space:pre-line">${esc(x.model)}</p>
    <div class="empty">Source : ${esc(x.src)}</div>
    <div class="actions"><button class="btn primary" id="orNext">${OR.i+1<OR.items.length?'Question suivante →':'Voir mon bilan'}</button></div>`;
-  $('#orNext').onclick=()=>{dayCount();save();const c=$$('#orBody .ptl input');OR.res.push({q:x.q,n:c.filter(z=>z.checked).length,t:c.length});OR.i++;OR.phase='q';OR.q0=0;OR.notes='';orRender();window.scrollTo({top:0})};
+  $('#orNext').onclick=()=>{dayCount();try{planCount('oral')}catch(e){}save();const c=$$('#orBody .ptl input');OR.res.push({q:x.q,n:c.filter(z=>z.checked).length,t:c.length});OR.i++;OR.phase='q';OR.q0=0;OR.notes='';orRender();window.scrollTo({top:0})};
 }
 
 /* ---------- Glossaire : construit à partir des questions de vocabulaire (niveau 0 à 2) ----------
@@ -19039,44 +19056,62 @@ function planTheme(excl){const now=today(),seen=S.planSeen||{};
   const sc=t=>{const st=tStats([t]),last=seen[t],age=last==null?60:Math.min(60,now-last),fresh=last==null&&!st.v?25:0;
     return age+fresh+(st.p==null?10:(100-st.p)/4)+(HCT.includes(t)?-20:0)+Math.random()*3};
   const L=QTHEMES.filter(t=>t!==excl&&t!=='Anglais technique');return L.sort((a,b)=>sc(b)-sc(a))[0]}
-function planPrat(n){const st=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}').labs||{}}catch(e){return{}}};
-  const next=(L,st)=>(L||[]).find(l=>l.tasks.length&&!(st[l.id]&&st[l.id].done));
-  const r=n%4;
-  if(r===0){const l=next(typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[],st('tssr-cisco'));if(l)return{k:'cisco',id:l.id,label:`Lab Cisco ${l.n} · ${l.titre}`}}
-  if(r===1&&typeof DEP!=='undefined'){const d=DEP.find(x=>S.depBest[x.id]==null)||pick(DEP);return{k:'dep',id:d.id,label:`Scénario de dépannage · ${d.t}`}}
-  if(r===2)return{k:'sr',label:'5 exercices de sous-réseaux'};
-  const l=next(typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[],st('tssr-linux'));if(l)return{k:'linux',id:l.id,label:`Lab Linux ${l.n} · ${l.titre}`};
-  return{k:'cmd',label:'10 commandes de mémoire'}}
-function plan(){const t=today();if(S.plan&&S.plan.d===t)return S.plan;
-  if(S.plan&&!S.plan.logged){S.planLog=S.planLog||[];S.planLog.unshift({d:S.plan.d,theme:S.plan.theme,prat:(S.plan.prat||{}).label||'',done:!!S.plan.done});S.planLog=S.planLog.slice(0,60)}
+/* Séance du soir (v2, 08/12/2026) : 1 h 30 ou 2 h (S.pref.planDur = '90' | '120'), en 4 parties avec une pause.
+   1 Échauffement (révisions dues) · 2 Cours du jour, thème A (fiche, QCM, questions ouvertes ou cartes) · ☕ pause ·
+   3 Pratique (lab complet Cisco/Linux en alternance, commandes Cisco par niveaux, réseau mélangé, sous-réseaux) ·
+   4 Consolidation (10 QCM sur un 2e thème plus faible, puis entretien oral ou ticket de dépannage, en alternance).
+   Compteurs dans S.plan.c (planCount, branché sur tally et sur l'entretien oral). */
+const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa'];
+function planLab(n){const st=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}').labs||{}}catch(e){return{}}};
+  const next=(L,st)=>(L||[]).find(l=>l.tasks.length&&!PLAN_SKIP.includes(l.id)&&!(st[l.id]&&st[l.id].done));
+  const ci=next(typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[],st('tssr-cisco')),lx=next(typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[],st('tssr-linux'));
+  const C=ci&&{k:'cisco',id:ci.id,label:`Lab Cisco ${ci.n} · ${ci.titre}`},L=lx&&{k:'linux',id:lx.id,label:`Lab Linux ${lx.n} · ${lx.titre}`};
+  return (n%2?(L||C):(C||L))||{k:'cisco',id:'defi',label:'Défi du jour (lab chronométré)'}}
+function planTheme2(a){const R=QTHEMES.filter(t=>t!==a&&t!=='Anglais technique').map(t=>({t,st:tStats([t])})).filter(x=>x.st.v>=3).sort((x,y)=>x.st.p-y.st.p);
+  return R.length&&R[0].st.p<80?R[0].t:planTheme(a)}
+function plan(){const t=today();if(S.plan&&S.plan.d===t&&S.plan.v===2)return S.plan;
+  if(S.plan&&S.plan.d===t){const o=S.plan;S.plan={v:2,d:t,theme:o.theme,theme2:planTheme2(o.theme),lab:null,fin:(S.planN||1)%2?'oral':'dep',due:Math.min(20,QUIZ.filter(isDue).length),c:Object.assign({rev:0,fiche:0,qcm:0,ouv:0,fc:0,cn:o.c.cmd||0,sr:0,mix:0,qcm2:0,dep:0,oral:0},o.c),done:false};save();return S.plan}
+  if(S.plan&&!S.plan.logged){S.planLog=S.planLog||[];S.planLog.unshift({d:S.plan.d,theme:S.plan.theme,prat:((S.plan.lab||S.plan.prat)||{}).label||'',done:!!S.plan.done});S.planLog=S.planLog.slice(0,60)}
   S.planN=(S.planN||0)+1;const theme=planTheme();
-  S.plan={d:t,theme,prat:null,due:Math.min(10,QUIZ.filter(isDue).length),c:{rev:0,fiche:0,qcm:0,ouv:0,dep:0,sr:0,cmd:0}};save();return S.plan}
+  S.plan={v:2,d:t,theme,theme2:planTheme2(theme),lab:null,fin:S.planN%2?'oral':'dep',due:Math.min(20,QUIZ.filter(isDue).length),c:{rev:0,fiche:0,qcm:0,ouv:0,fc:0,cn:0,sr:0,mix:0,qcm2:0,dep:0,oral:0}};save();return S.plan}
 function labDone(key,id){try{const x=(JSON.parse(localStorage.getItem(key)||'{}').labs||{})[id];return !!(x&&x.done)}catch(e){return false}}
-function planSteps(){const P=plan();if(!P.prat&&typeof CiscoLabs!=='undefined'){P.prat=planPrat(S.planN-1);save()}if(!P.prat)P.prat0={k:'wait',label:'en préparation…'};const c=P.c,hasO=OUV.some(x=>x.t===P.theme),F=FICHES.some(x=>x.t===P.theme),pr=P.prat||P.prat0;
-  const S1=[];
-  if(P.due)S1.push({k:'rev',ic:'🔁',t:`Révisions : ${P.due} question${P.due>1?'s':''} à revoir`,sub:'Les questions que tu risques d\'oublier.',min:5,ok:c.rev>=P.due,cnt:`${Math.min(c.rev,P.due)}/${P.due}`});
-  S1.push({k:'fiche',ic:'📒',t:`${F?'Lire la fiche':'Lire le mémo'} : ${P.theme}`,sub:'Relis l\'essentiel avant de t\'entraîner.',min:5,ok:!!c.fiche});
-  S1.push({k:'qcm',ic:'📝',t:`10 QCM : ${P.theme}`,sub:'Les questions de ce thème, du plus simple au plus difficile.',min:10,ok:c.qcm>=10,cnt:`${Math.min(c.qcm,10)}/10`});
-  if(window.CLIB)S1.push({k:'mix',ic:'🔀',t:'Réseau mélangé : 8 questions Cisco',sub:'VLAN, trunk, HSRP, OSPF… à la suite. Plus dur sur le moment, mieux retenu.',min:8,ok:(c.mix||0)>=8,cnt:`${Math.min(c.mix||0,8)}/8`});
-  if(hasO)S1.push({k:'ouv',ic:'✍️',t:`1 question ouverte : ${P.theme}`,sub:'Réponds avec tes mots, comme à l\'examen.',min:5,ok:c.ouv>=1});
-  const pok=pr.k==='cisco'?labDone('tssr-cisco',pr.id):pr.k==='linux'?labDone('tssr-linux',pr.id):pr.k==='dep'?c.dep>=1:pr.k==='sr'?c.sr>=5:c.cmd>=10;
-  S1.push({k:'prat',ic:'🛠️',t:'Pratique : '+pr.label,sub:pr.k==='cisco'||pr.k==='linux'?'Termine le lab (toutes les tâches).':pr.k==='dep'?'Résous le ticket jusqu\'au bilan.':'Dans la rubrique Pratique.',min:pr.k==='sr'||pr.k==='cmd'?10:15,ok:pok,cnt:pr.k==='sr'?`${Math.min(c.sr,5)}/5`:pr.k==='cmd'?`${Math.min(c.cmd,10)}/10`:''});
-  return S1}
+const planDur=()=>S.pref.planDur==='90'?90:120;
+function planSteps(){const P=plan();if(!P.lab&&typeof CiscoLabs!=='undefined'){P.lab=planLab(S.planN-1);save()}
+  const c=P.c,long=planDur()===120,hasO=OUV.some(x=>x.t===P.theme),F=FICHES.some(x=>x.t===P.theme),lab=P.lab||{k:'wait',label:'en préparation…'};
+  const due=Math.min(P.due,long?20:15),nq=long?20:15,no=long?2:1,nf=long?15:10,ncn=long?12:8,nsr=long?8:5,L=[];
+  const add=(part,o)=>L.push(Object.assign({part},o));
+  if(due)add(1,{k:'rev',ic:'🔁',t:`${due} question${due>1?'s':''} à revoir`,sub:'Les questions que tu risques d\'oublier (révision espacée).',min:Math.max(5,Math.round(due*0.6)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
+  add(2,{k:'fiche',ic:'📒',t:`${F?'Lire la fiche':'Lire le mémo'} : ${P.theme}`,sub:'Lis-la en entier, à voix haute si tu peux : c\'est la base de la soirée.',min:8,ok:!!c.fiche});
+  add(2,{k:'qcm',ic:'📝',t:`${nq} QCM : ${P.theme}`,sub:'Lis chaque explication, surtout quand tu as juste par hasard.',min:long?20:15,ok:c.qcm>=nq,cnt:`${Math.min(c.qcm,nq)}/${nq}`});
+  if(hasO)add(2,{k:'ouv',ic:'✍️',t:`${no} question${no>1?'s':''} ouverte${no>1?'s':''} : ${P.theme}`,sub:'Rédige vraiment, puis compare avec la réponse modèle.',min:long?12:7,ok:c.ouv>=no,cnt:`${Math.min(c.ouv,no)}/${no}`});
+  else add(2,{k:'fc',ic:'🃏',t:`${nf} cartes mémoire : ${P.theme}`,sub:'Réponds dans ta tête avant de retourner.',min:long?10:7,ok:c.fc>=nf,cnt:`${Math.min(c.fc,nf)}/${nf}`});
+  const lok=lab.k==='cisco'||lab.k==='linux'?labDone('tssr-'+lab.k,lab.id):false;
+  add(3,{k:'lab',ic:'🛠️',t:lab.label,sub:'Fais le lab jusqu\'au bout, toutes les tâches. Utilise Bip et les indices si tu bloques.',min:long?30:25,ok:lok});
+  add(3,{k:'cn',ic:'⌨️',t:`${ncn} commandes Cisco (par niveaux)`,sub:'Commandes → « Cisco : niveaux 1 à 5 » : un objectif, tu tapes la commande.',min:long?8:6,ok:c.cn>=ncn,cnt:`${Math.min(c.cn,ncn)}/${ncn}`});
+  if(window.CLIB&&long)add(3,{k:'mix',ic:'🔀',t:'Réseau mélangé : 8 questions',sub:'VLAN, trunk, routage… à la suite : plus dur sur le moment, mieux retenu.',min:8,ok:c.mix>=8,cnt:`${Math.min(c.mix,8)}/8`});
+  add(3,{k:'sr',ic:'🧮',t:`${nsr} exercices de sous-réseaux`,sub:'Calcul d\'adresses : réseau, broadcast, plage, nombre d\'hôtes.',min:long?10:7,ok:c.sr>=nsr,cnt:`${Math.min(c.sr,nsr)}/${nsr}`});
+  if(long&&P.theme2)add(4,{k:'qcm2',ic:'🎯',t:`10 QCM pour consolider : ${P.theme2}`,sub:'Un thème où tu as le plus de difficultés (ou pas revu depuis longtemps).',min:10,ok:c.qcm2>=10,cnt:`${Math.min(c.qcm2,10)}/10`});
+  if(P.fin==='oral')add(4,{k:'oral',ic:'🎤',t:'Entretien technique : 5 questions',sub:'Réponds à voix haute, 2 minutes par question, comme devant le jury.',min:12,ok:c.oral>=5,cnt:`${Math.min(c.oral,5)}/5`});
+  else add(4,{k:'dep',ic:'🧰',t:'Un ticket de dépannage + ta fiche d\'intervention',sub:'Diagnostic, cause, correction, puis rédige la clôture du ticket.',min:12,ok:c.dep>=1});
+  return L}
 function planCheck(){const P=plan(),L=planSteps(),n=L.filter(x=>x.ok).length,e=$('#planCnt');if(e)e.textContent=n===L.length?'✓':`${n}/${L.length}`;
-  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('📅 Séance du jour terminée, bravo !')}
+  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('📅 Soirée de révision terminée, bravo ! Repose-toi.')}
   return{L,n}}
-function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c,cur=m==='quiz'?qCur:m==='ouv'?oqCur:m==='cartes'?fcCur:null;
-  if(m==='quiz'&&qMode==='rev')c.rev++;else if((m==='quiz'||m==='cartes')&&cur&&cur.t===P.theme)c.qcm++;else if(m==='cartes'&&cur&&isDue(cur))c.rev++;
-  if(m==='ouv'&&cur&&cur.t===P.theme)c.ouv++;if(m==='dep')c.dep++;if(m==='mix')c.mix=(c.mix||0)+1;if(m==='sr')c.sr++;if(m==='cmd')c.cmd++;
-  if(c.qcm||c.ouv)(S.planSeen=S.planSeen||{})[P.theme]=today();planCheck()}
+function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c,cur=m==='quiz'?qCur:m==='ouv'?oqCur:m==='cartes'?fcCur:null,inc=k=>{c[k]=(c[k]||0)+1};
+  if(m==='quiz'&&qMode==='rev')inc('rev');else if(m==='quiz'&&cur&&cur.t===P.theme)inc('qcm');else if((m==='quiz'||m==='cartes')&&cur&&cur.t===P.theme2)inc('qcm2');
+  if(m==='cartes'&&cur){if(cur.t===P.theme){inc('fc');inc('qcm')}else if(isDue(cur))inc('rev')}
+  if(m==='ouv'&&cur&&cur.t===P.theme)inc('ouv');if(m==='dep')inc('dep');if(m==='mix')inc('mix');if(m==='sr')inc('sr');if(m==='cmd')inc('cn');if(m==='oral')inc('oral');
+  if(c.qcm||c.ouv)(S.planSeen=S.planSeen||{})[P.theme]=today();save();planCheck()}
 function planGo(k){const P=plan(),nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   if(k==='rev')return nav('quiz','rev');
   if(k==='fiche'){fiTheme=S.pref.fiTheme=P.theme;save();nav('quiz','fiche');return fiRender()}
   if(k==='mix'){nav('clib');return CLIB.view('mix')}
-  if(k==='qcm')return goQuiz(P.theme,'qcm');if(k==='ouv')return goQuiz(P.theme,'ouv');
-  const pr=P.prat;if(pr.k==='cisco'||pr.k==='linux'){nav(pr.k);const b=$(`#${pr.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${pr.id}"]`);return b&&b.click()}
-  if(pr.k==='dep'){nav('dep');const i=DEP.findIndex(x=>x.id===pr.id);return depStart(i<0?0:i)}
-  if(pr.k==='sr')return nav('sr');nav('cmd');const m=$('#cmdMode [data-v="mem"]');m&&m.click()}
+  if(k==='qcm')return goQuiz(P.theme,'qcm');if(k==='ouv')return goQuiz(P.theme,'ouv');if(k==='fc')return goQuiz(P.theme,'cartes');if(k==='qcm2')return goQuiz(P.theme2,'qcm');
+  if(k==='oral'){orScope=S.pref.orScope='cours';save();return nav('quiz','oral')}
+  if(k==='dep'){nav('dep');const i=DEP.findIndex(x=>S.depBest[x.id]==null);return depStart(i<0?Math.floor(Math.random()*DEP.length):i)}
+  if(k==='sr')return nav('sr');
+  if(k==='cn'){nav('cmd');const m=$('#cmdMode [data-v="niv"]');return m&&m.click()}
+  if(k==='lab'){const lab=P.lab;if(!lab)return;nav(lab.k);const b=$(`#${lab.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${lab.id}"]`);return b&&b.click()}}
 
 /* ---------- Plan de révision (PC seulement) : programmes « ECF » (15 soirs, réseau + système) et « Titre TSSR » (tous les thèmes, en boucle) ----------
    S.ecf = {p: programme choisi, d: {ecf|titre: {j: jour en cours (0…), t: tour (1, 2…), ok: {'j:i': 1} étapes cochées}}}.
@@ -19225,9 +19260,9 @@ const tmF=ms=>{ms=Math.max(0,Math.floor(ms/1000));const h=Math.floor(ms/3600),m=
 function tmStart(min){S.tm={s:Date.now(),dur:min,pz:null,off:0,br:0};save();tmTick();if($('#ecfBody')&&!$('#ecf').hidden)ecfRender()}
 function tmStop(){S.tm=null;save();tmTick();if(!$('#ecf').hidden)ecfRender()}
 function tmPause(){const t=S.tm;if(!t)return;if(t.pz){t.off=(t.off||0)+Date.now()-t.pz;t.pz=null}else t.pz=Date.now();save();tmTick()}
-function tmTick(){let e=$('#ecfTimer');const t=S.tm;if(!t||!wide.matches){if(e)e.remove();return}
-  if(!e){e=document.createElement('div');e.id='ecfTimer';e.className='pconly';e.setAttribute('role','timer');document.body.appendChild(e);
-    e.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.t==='p')tmPause();if(b.dataset.t==='x')tmStop();if(b.dataset.t==='g')$('#sideNav button[data-tab="ecf"]').click()}}
+function tmTick(){let e=$('#ecfTimer');const t=S.tm;if(!t){if(e)e.remove();return}
+  if(!e){e=document.createElement('div');e.id='ecfTimer';e.setAttribute('role','timer');document.body.appendChild(e);
+    e.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.t==='p')tmPause();if(b.dataset.t==='x')tmStop();if(b.dataset.t==='g')$(`#sideNav button[data-tab="${S.ecf&&wide.matches?'ecf':'plan'}"]`).click()}}
   const el=tmEl(),D=t.dur*60000,brk=Math.floor(el/(45*60000));
   if(!t.end&&el>=D){t.end=1;save();toast('🎉 Ta soirée de révision est finie ! Repose-toi, ça aide à retenir.')}
   else if(!t.pz&&brk>t.br&&el<D){t.br=brk;save();toast('☕ 45 minutes : fais une pause de 5 minutes (lève-toi, bois de l\'eau).')}
@@ -19353,7 +19388,7 @@ async function bkAuto(){const t=today();let L=bkGet();if(L[0]&&L[0].d===t)return
 async function bkFile(){const c=await syncExport();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/plain'}));
   a.download='sauvegarde-tssr-'+new Date().toISOString().slice(0,10)+'.txt';document.body.appendChild(a);a.click();a.remove();S.bkFile=today();save()}
 function bkRender(){const L=bkGet(),E=$('#bkList');if(!E)return;
-  E.innerHTML=L.length?`<ul class="hist">${L.map((b,i)=>`<li><strong>${new Date(b.d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong> <button class="link" data-bk="${i}">Restaurer</button></li>`).join('')}</ul>`:'<p class="empty">Première copie automatique : dans quelques secondes.</p>';
+  E.innerHTML=L.length?`<ul class="hist">${L.map((b,i)=>`<li><strong>${new Date(b.d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong>${b.note?` <span class="empty">(${esc(b.note)})</span>`:''} <button class="link" data-bk="${i}">Restaurer</button></li>`).join('')}</ul>`:'<p class="empty">Première copie automatique : dans quelques secondes.</p>';
   $$('#bkList [data-bk]').forEach(b=>b.onclick=async()=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirmer : remplacer ma progression actuelle';return}
     let d;try{d=await syncDecode(L[+b.dataset.bk].c)}catch(e){$('#bkMsg').textContent='Cette sauvegarde est illisible.';return}
     for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else if(k in d)localStorage.removeItem(k)}catch(e){}}location.reload()})}
@@ -19381,19 +19416,26 @@ function remBind(){chips('remD',S.pref.remD||'tous',v=>{S.pref.remD=v;save()});$
   $('#remGo').onclick=()=>{const t=$('#remT').value||'18:30';S.pref.remT=t;save();const ics=icsMake(t,S.pref.remD||'tous');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));a.download='rappel-seance-tssr.ics';document.body.appendChild(a);a.click();a.remove();
     $('#remMsg').textContent=`Fichier créé : séance à ${t}, ${S.pref.remD==='sem'?'du lundi au vendredi':'tous les jours'}. Ouvre-le et touche « Ajouter » (iPhone) ou « Enregistrer » (Outlook). Si rien ne se passe sur iPhone, ouvre l'appli dans Safari et recommence.`}}
-function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0),nx=L.find(x=>!x.ok);
-  const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
-  const log=(S.planLog||[]).slice(0,14);
-  $('#plBody').innerHTML=`<div class="card"><span class="eyebrow">📅 Séance du ${esc(d)}</span><h2 style="margin:0;font-size:22px">Thème du jour : ${esc(P.theme)}</h2>
-    ${S.ecf&&wide.matches?'<p class="empty" style="margin:0">🎯 Tu suis le <button class="link" id="plToEcf">Plan de révision</button> : cette séance est facultative, en plus.</p>':''}<p class="empty" style="margin:0">${HCT.includes(P.theme)?'Thème hors cours. ':''}Programme préparé pour toi : fais les étapes dans l'ordre, elles se cochent toutes seules.</p>
+function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0),tot=L.reduce((a,x)=>a+x.min,0)+5,nx=L.find(x=>!x.ok),dur=planDur();
+  const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),log=(S.planLog||[]).slice(0,14);
+  const PARTS={1:'Partie 1 · Échauffement',2:`Partie 2 · Cours du jour : ${P.theme}`,3:'Partie 3 · Pratique',4:'Partie 4 · Consolidation'};
+  const step=x=>`<div class="plstep ${x.ok?'ok':''}"><span class="mk" aria-hidden="true">${x.ok?'✓':x.ic}</span><span class="tx"><b>${esc(x.t)}</b><span>${esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} · ~${x.min} min</span></span>${x.ok?'':`<button class="btn${x===nx?' primary':''}" data-pg="${x.k}">${x===nx?'Commencer':'Y aller'}</button>`}</div>`;
+  let body='',last=0;for(const x of L){if(x.part!==last){if(last===2)body+='<div class="plstep"><span class="mk" aria-hidden="true">☕</span><span class="tx"><b>Pause de 5 minutes</b><span>Lève-toi, bois de l\'eau, regarde au loin. La pause aide à retenir.</span></span></div>';body+=`<div class="plpart">${esc(PARTS[x.part])}</div>`;last=x.part}body+=step(x)}
+  const tmOn=S.tm&&!S.tm.end;
+  $('#plBody').innerHTML=`<div class="card"><span class="eyebrow">📅 Soirée de révision du ${esc(d)}</span><h2 style="margin:0;font-size:22px">Thème du jour : ${esc(P.theme)}</h2>
+    ${S.ecf&&wide.matches?'<p class="empty" style="margin:0">🎯 Tu suis aussi le <button class="link" id="plToEcf">Plan de révision</button> (PC) : fais l\'un ou l\'autre ce soir, pas les deux.</p>':''}
+    <div class="bar" style="justify-content:flex-start;gap:10px"><span class="empty">Durée de la soirée :</span><div class="chips" id="plDur"><button class="chip" data-v="90">1 h 30</button><button class="chip" data-v="120">2 h</button></div>
+     <button class="btn" id="plTm">${tmOn?'⏱️ Minuteur en cours':`⏱️ Lancer le minuteur (${dur===120?'2 h':'1 h 30'})`}</button></div>
     <div class="serbar"><span>${n}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*n/L.length)}%"></i></span></div>
-    <div>${L.map(x=>`<div class="plstep ${x.ok?'ok':''}"><span class="mk" aria-hidden="true">${x.ok?'✓':x.ic}</span><span class="tx"><b>${esc(x.t)}</b><span>${esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} · ~${x.min} min</span></span>${x.ok?'':`<button class="btn${x===nx?' primary':''}" data-pg="${x.k}">${x===nx?'Commencer':'Y aller'}</button>`}</div>`).join('')}</div>
-    <p class="empty" style="margin:0">${n===L.length?'🎉 Séance terminée ! Reviens demain pour un nouveau thème.':`Encore environ ${min} minutes.`}</p>
+    <div>${body}</div>
+    <p class="empty" style="margin:0">${n===L.length?'🎉 Soirée terminée ! Reviens demain pour un nouveau programme.':`Programme d'environ ${Math.round(tot/5)*5} minutes · encore ~${min} minutes de travail.`}</p>
     ${!P.c.qcm&&!P.c.fiche&&!P.c.ouv?'<div><button class="link" id="plOther">Changer le thème du jour</button></div>':''}</div>
-   <div class="card"><span class="eyebrow">Mes dernières séances</span>${log.length?`<div class="plhist">${log.map(h=>`<div class="${h.done?'ok':''}">${h.done?'✓':'○'} ${new Date(h.d*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${esc(h.theme)}</div>`).join('')}</div><p class="empty" style="margin:0">✓ = séance terminée · ○ = commencée ou pas faite</p>`:'<p class="empty" style="margin:0">Ton historique apparaîtra ici dès demain.</p>'}</div>`;
+   <div class="card"><span class="eyebrow">Mes dernières soirées</span>${log.length?`<div class="plhist">${log.map(h=>`<div class="${h.done?'ok':''}">${h.done?'✓':'○'} ${new Date(h.d*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${esc(h.theme)}</div>`).join('')}</div><p class="empty" style="margin:0">✓ = soirée terminée · ○ = commencée ou pas faite</p>`:'<p class="empty" style="margin:0">Ton historique apparaîtra ici dès demain.</p>'}</div>`;
   $('#plBody').insertAdjacentHTML('beforeend',remCard());remBind();
+  chips('plDur',String(dur),v=>{S.pref.planDur=v;save();planRender()});
+  $('#plTm').onclick=()=>{if(!(S.tm&&!S.tm.end))tmStart(planDur());planRender()};
   $$('#plBody [data-pg]').forEach(b=>b.onclick=()=>planGo(b.dataset.pg));
-  const o=$('#plOther');if(o)o.onclick=()=>{P.theme=planTheme(P.theme);save();planRender()}
+  const o=$('#plOther');if(o)o.onclick=()=>{P.theme=planTheme(P.theme);P.theme2=planTheme2(P.theme);save();planRender()};
   const pe=$('#plToEcf');if(pe)pe.onclick=()=>$('#sideNav button[data-tab="ecf"]').click()}
 function qRefresh(){qFiltSum();qMode==='ouv'?oqNew():qMode==='exam'?exRender():qMode==='fiche'?fiRender():qMode==='bilan'?(bilan(),couverture()):qMode==='oral'?orRender():qMode==='cartes'?fcNew():qNew()}
 function qFiltSum(){const th=qTheme==='all'?'Tout le TSSR':qTheme==='cours'?'Mes cours seulement':selName(qTheme);$('#qFiltSum').textContent=th+' · '+(qNiv==='all'?'tous niveaux':'niveau '+qNiv)}
@@ -19466,7 +19508,7 @@ function hoBipAct(a,b){
   if(a==='astuce'){b.say('Astuce : '+pick(BIP_REV),'happy');return}
   if(a==='qui')b.say('Je suis Bip, un petit routeur qui t\'accompagne dans tes révisions TSSR. Je suis là sur l\'accueil, dans les QCM et dans les labs Cisco et Linux : je t\'explique tes erreurs, je te donne des indices et je t\'encourage. Touche-moi quand tu veux !','happy')}
 function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome();if(EH)C.push(EH);
-  {const P=plan(),{L,n:k}=planCheck();C.push(['plan',EH?'Séance du jour (facultative)':'Séance du jour',`${EH?'<p class="empty" style="margin:0">Tu suis le Plan de révision : la séance du jour est en plus, si tu as le temps.</p>':''}<p>Thème : <strong>${esc(P.theme)}</strong></p><div class="serbar"><span>${k}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*k/L.length)}%"></i></span></div><p class="empty" style="margin:0">Révisions, fiche, QCM, question ouverte et pratique : tout est préparé.</p>`,k===L.length?'Voir ma séance':k?'Continuer ma séance':'Commencer ma séance'])}
+  {const P=plan(),{L,n:k}=planCheck();C.push(['plan',EH?'Séance du jour (facultative)':'Séance du jour',`${EH?'<p class="empty" style="margin:0">Tu suis le Plan de révision : la séance du jour est en plus, si tu as le temps.</p>':''}<p>Thème : <strong>${esc(P.theme)}</strong></p><div class="serbar"><span>${k}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*k/L.length)}%"></i></span></div><p class="empty" style="margin:0">Soirée de ${planDur()===120?'2 h':'1 h 30'} préparée : révisions, cours, lab, commandes, sous-réseaux, oral.</p>`,k===L.length?'Voir ma séance':k?'Continuer ma séance':'Commencer ma séance'])}
   {const sc=S.score.quiz,used=(sc&&sc.n>=20)||(S.planLog||[]).length>=3;if(used&&(S.bkFile==null||today()-S.bkFile>=7))C.push(['bk','Sauvegarde de la semaine','<p>Mets ta progression à l\'abri dans un fichier : même si l\'appli est effacée, tu ne perds rien.</p>'+(S.bkFile!=null?`<p class="empty" style="margin:0">Dernier fichier : il y a ${today()-S.bkFile} jours.</p>`:''),'💾 Télécharger ma sauvegarde'])}
   {const d=dayN(),g=goal(),st=dstreak(),ok=d>=g;
    C.push(['goal','Objectif du jour',`<div class="big">${Math.min(d,g)}<span style="font-size:18px;font-weight:500"> / ${g}</span></div>
