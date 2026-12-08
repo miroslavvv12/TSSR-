@@ -406,6 +406,17 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ci-tasks .hint{grid-column:2/4;margin:2px 0 0;font:13px/1.5 var(--f-mono);background:var(--sunk);border-left:3px solid var(--fg);padding:8px 10px;border-radius:0 6px 6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .ci-done{font-weight:700;border:2px solid var(--fg);border-radius:10px;padding:10px 14px}
 .ci-notion summary{cursor:pointer;font-weight:600;font-size:15px}
+/* 🔋 Mon rythme du soir */
+#fatBox{position:fixed;left:16px;bottom:16px;z-index:45;max-width:min(420px,calc(100vw - 32px));background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:12px 40px 12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#fatBox p{margin:0 0 8px}#fatBox .chips,#fatBox .actions{margin:0;flex-wrap:wrap}
+#fatBox .fatx{position:absolute;top:6px;right:6px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--fg);padding:4px 8px}
+@media (max-width:999.98px){#fatBox{left:12px;right:12px;max-width:none;bottom:calc(64px + env(safe-area-inset-bottom,0px))}}
+#fat .fattab{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+#fat .fatrow{display:grid;grid-template-columns:7.5em 1fr 3.2em 4.5em;gap:8px;align-items:center;font-size:14px}
+#fat .fatbar{height:12px;border-radius:6px;background:var(--sunk);overflow:hidden;border:1px solid var(--line,rgba(0,0,0,.15))}
+#fat .fatbar i{display:block;height:100%;background:var(--accent)}
+#fat .fatv{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}#fat .fatn{color:var(--muted);font-size:12px}
+#fat .fatadv li,#fat .fatlog li{margin:6px 0}#fat .fatlog{padding-left:20px}
 /* 🌙 Mes 15 soirs */
 #soirs h2{font-size:20px}
 #soirs .sc.cur{border:2px solid var(--accent)}
@@ -699,6 +710,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
     <button data-tab="home" data-sec="titre"><span class="ic" aria-hidden="true">🏠</span><span class="lb">Accueil</span> <span class="cnt" id="goalCnt"></span></button>
     <button data-tab="plan" data-sec="titre"><span class="ic" aria-hidden="true">📅</span><span class="lb">Séance du jour</span> <span class="cnt" id="planCnt"></span></button>
     <button data-tab="soirs" data-sec="titre"><span class="ic" aria-hidden="true">🌙</span><span class="lb">Mes 15 soirs</span> <span class="cnt" id="soCnt"></span></button>
+    <button data-tab="fat" data-sec="titre"><span class="ic" aria-hidden="true">🔋</span><span class="lb">Mon rythme du soir</span> <span class="cnt" id="fatCnt"></span></button>
     <button data-tab="ecf" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">🎯</span><span class="lb">Plan de révision</span> <span class="cnt" id="ecfCnt"></span></button>
     <button data-tab="carnet" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">📕</span><span class="lb">Carnet d'erreurs</span> <span class="cnt" id="errCnt"></span></button>
     <button data-tab="titre" data-sec="titre"><span class="ic" aria-hidden="true">🎓</span><span class="lb">Mon titre TSSR</span></button>
@@ -792,6 +804,10 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
     <div class="chips" id="glLet"></div>
   </div>
   <div id="glList" class="gllist"></div>
+</section>
+
+<section id="fat" hidden>
+  <div id="fatBody" style="display:flex;flex-direction:column;gap:14px"></div>
 </section>
 
 <section id="soirs" hidden>
@@ -17056,7 +17072,7 @@ let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 S.score=S.score||{};S.miss=S.miss||{};S.pref=S.pref||{};S.chrono=S.chrono||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function renderScore(m){const s=S.score[m];$$(`[data-score="${m}"]`).forEach(e=>e.textContent=s&&s.n?`${s.ok}/${s.n} justes · ${Math.round(100*s.ok/s.n)} %`:'')}
-function tally(m,ok){const s=S.score[m]||(S.score[m]={ok:0,n:0});s.n++;if(ok)s.ok++;dayCount();try{planCount(m)}catch(e){}try{ecfTally(m)}catch(e){}save();renderScore(m)}
+function tally(m,ok){const s=S.score[m]||(S.score[m]={ok:0,n:0});s.n++;if(ok)s.ok++;dayCount();try{fatAdd(ok)}catch(e){}try{planCount(m)}catch(e){}try{ecfTally(m)}catch(e){}save();renderScore(m)}
 /* ---------- Objectif du jour et jours d'affilée ----------
    S.day = {d: jour, n: réponses du jour} ; S.goal = objectif (20 par défaut) ; S.dstreak = {last: dernier jour où l'objectif a été atteint, n: jours d'affilée}. */
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5)};
@@ -17207,7 +17223,7 @@ lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
   $$('#sideNav button').forEach(b=>{const on=b.dataset.tab===t&&(!b.dataset.qm||b.dataset.qm===qm);if(on)cur=b;on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('#curTitle').textContent=cur?'· '+cur.querySelector('.lb').textContent.trim():''}
-function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',vm:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
+function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',vm:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='fat')fatRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${t} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus()}
 $$('#sideNav button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);if(!wide.matches)sideSet(false);window.scrollTo({top:0})});
 
@@ -19120,6 +19136,113 @@ function soSoir(B,s){const st=soSt(s.n),P=soParts(s),T=soTot(s),k=soN(s);
       tally('soir',ok);save();fin();rer()});
     const c=q('[data-c]');if(c)c.onclick=()=>{st.c[i]=1;save();rer()};
     E.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{st.a[i]=+b.dataset.g;tally('soir',!!st.a[i]);save();fin();rer()})})}
+/* ---------- 🔋 Mon rythme du soir (demande du 08/12/2026 : Dimitri est en formation de 8 h à 17 h ; l'appli observe ses soirées
+   pour voir à quel moment ça devient trop). Tout passe par tally() (réponses justes / fausses) ; les commandes refusées dans les labs
+   (window.TSSRErr) sont comptées à part.
+   S.fat = {cur: soirée en cours, log: soirées finies (60 max)}.
+   Soirée : {s: début (ms), l: dernière activité (ms), a: minutes actives, ev: [[minute active, juste 0/1, heure en minutes]],
+     le: commandes refusées, en: [[minute, énergie 0-3]], j: journée de formation 0 légère / 1 normale / 2 dure, ask: minute de la dernière question,
+     w: [minutes des alertes], st: minute où Dimitri a arrêté pour fatigue, dw: jour de la semaine, ev17: soirée en semaine après 17 h}.
+   Une pause de plus de 45 min ferme la soirée. Minutes actives : écart entre deux réponses plafonné à 10 min (les pauses ne comptent pas). */
+const FAT_GAP=45*60000,FAT_BK=15;
+const FAT_EN=['🥱 Épuisé','😴 Fatigué','😐 Ça va','😀 En forme'],FAT_J=['🙂 Légère','😐 Normale','😩 Dure'];
+const FAT_DW=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+function fatS(){S.fat=S.fat||{cur:null,log:[]};S.fat.log=S.fat.log||[];return S.fat}
+function fatHM(ms){const d=new Date(ms);return d.getHours()*60+d.getMinutes()}
+const fatHh=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')}`;
+const fatPct=(a)=>a.length?a.reduce((x,e)=>x+e[1],0)/a.length:null;
+function fatClose(){const F=fatS(),c=F.cur;if(!c)return;F.cur=null;if(c.ev.length>=5){F.log.unshift(c);F.log=F.log.slice(0,60)}}
+function fatCur(){const F=fatS(),now=Date.now();if(F.cur&&now-F.cur.l>FAT_GAP)fatClose();
+  if(!F.cur){const d=new Date(now);F.cur={s:now,l:now,a:0,ev:[],le:0,en:[],ask:0,w:[],dw:d.getDay(),ev17:d.getDay()>0&&d.getDay()<6&&d.getHours()>=17}}
+  const c=F.cur;c.a+=Math.min(now-c.l,10*60000)/60000;c.l=now;return c}
+/* Chute de réussite : réussite des 20 premières réponses, puis fenêtre glissante de 12 ; baisse d'au moins 20 points et moins de 75 %. */
+function fatDrop(c){const E=c.ev;if(E.length<32)return null;const b=fatPct(E.slice(0,20));
+  for(let i=32;i<=E.length;i++){const r=fatPct(E.slice(i-12,i));if(r<=b-0.2&&r<0.75)return{m:E[i-1][0],b,r}}return null}
+/* Minute où la fatigue apparaît dans une soirée : chute de réussite, énergie « fatigué » ou moins, ou arrêt pour fatigue. */
+function fatLimit(c){const L=[];const d=fatDrop(c);if(d)L.push(d.m);const e=(c.en||[]).find(x=>x[1]<=1);if(e)L.push(e[0]);if(c.st!=null)L.push(c.st);return L.length?Math.min(...L):null}
+function fatAdd(ok){const c=fatCur();c.ev.push([Math.round(c.a*10)/10,ok?1:0,fatHM(Date.now())]);
+  const n=c.ev.length;
+  if(n===1&&c.ev17&&c.j==null)fatBox('day');
+  else if(c.a-c.ask>=30&&n>=10)fatBox('en');
+  else{const E=c.ev,r=n>=32?fatPct(E.slice(-12)):null,b=fatPct(E.slice(0,20)),lw=c.w.length?c.w[c.w.length-1]:-99;
+    if(r!=null&&c.a>=30&&r<=b-0.2&&r<0.75&&c.a-lw>=25){c.w.push(Math.round(c.a));fatBox('warn',{b,r})}}
+  save();fatCount()}
+window.TSSRFatLab=()=>{try{const c=fatCur();c.le++;save()}catch(e){}};
+/* Encadré flottant (en bas à gauche) : journée de formation, énergie, alerte de fatigue. */
+function fatBox(k,o){let e=$('#fatBox');if(!e){e=document.createElement('div');e.id='fatBox';e.setAttribute('role','dialog');e.setAttribute('aria-live','polite');document.body.appendChild(e)}
+  const c=fatS().cur;if(!c)return;e.hidden=false;
+  if(k==='day')e.innerHTML=`<p><strong>🔋 Ta journée de formation (8 h-17 h) a été…</strong></p><div class="chips">${FAT_J.map((t,i)=>`<button class="chip" data-j="${i}">${t}</button>`).join('')}</div><button class="fatx" aria-label="Fermer">✕</button>`;
+  else if(k==='en'){c.ask=c.a;e.innerHTML=`<p><strong>🔋 ${Math.round(c.a)} min de travail ce soir.</strong> Comment tu te sens ?</p><div class="chips">${[3,2,1,0].map(i=>`<button class="chip" data-en="${i}">${FAT_EN[i]}</button>`).join('')}</div><button class="fatx" aria-label="Fermer">✕</button>`}
+  else if(k==='warn')e.innerHTML=`<p><strong>🔋 Signe de fatigue</strong></p><p>Au début de la soirée, tu avais ${Math.round(100*o.b)} % de bonnes réponses ; sur tes 12 dernières, ${Math.round(100*o.r)} %. Après ta journée de formation, c'est souvent le signe que la tête sature.</p><div class="actions"><button class="btn" data-a="pz">☕ Pause de 5 min</button><button class="btn primary" data-a="stop">🌙 J'arrête pour ce soir</button><button class="btn" data-a="go">Je continue</button></div>`;
+  e.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const c=fatS().cur;
+    if(b.classList.contains('fatx')||b.dataset.a==='go'){e.hidden=true;return}
+    if(c&&b.dataset.j!=null){c.j=+b.dataset.j;save();e.hidden=true;return}
+    if(c&&b.dataset.en!=null){const v=+b.dataset.en;c.en.push([Math.round(c.a),v]);save();
+      if(v===0)return fatBox('warn2');if(v===1){e.innerHTML=`<p><strong>😴 Noté.</strong> Fais une vraie pause de 5 min (lève-toi, bois de l'eau). Si ça ne va pas mieux après, arrête-toi pour ce soir.</p><div class="actions"><button class="btn" data-a="pz">☕ Pause de 5 min</button><button class="btn" data-a="stop">🌙 J'arrête pour ce soir</button></div>`;return}
+      e.hidden=true;toast('👍 Noté, continue !');return}
+    if(b.dataset.a==='pz'){e.hidden=true;if(S.tm&&!S.tm.pz)tmPause();toast('☕ Pause de 5 minutes : lève-toi, bois de l\'eau, regarde au loin.');return}
+    if(c&&b.dataset.a==='stop'){c.st=Math.round(c.a);if(S.tm)tmStop();fatClose();save();fatCount();fatBox2stop();return}};
+  if(k==='warn2'){e.innerHTML=`<p><strong>🥱 Épuisé :</strong> continuer maintenant te fera surtout faire des erreurs. Le mieux est d'arrêter pour ce soir.</p><div class="actions"><button class="btn primary" data-a="stop">🌙 J'arrête pour ce soir</button><button class="btn" data-a="go">Encore un peu</button></div>`}}
+function fatBox2stop(){let e=$('#fatBox');if(!e){e=document.createElement('div');e.id='fatBox';e.setAttribute('role','dialog');document.body.appendChild(e)}e.onclick=null;e.hidden=false;e.innerHTML=`<p><strong>🌙 Bonne décision.</strong> C'est noté : ça aide l'appli à trouver ta bonne durée. Repose-toi, le sommeil aide à retenir ce que tu as révisé.</p><button class="fatx" aria-label="Fermer">✕</button>`;e.querySelector('.fatx').onclick=()=>e.hidden=true;if(!$('#fat').hidden)fatRender()}
+/* Analyse de toutes les soirées (celles en semaine après 17 h d'abord). */
+function fatAll(){const F=fatS();const A=F.log.slice();if(F.cur&&F.cur.ev.length>=5)A.unshift(F.cur);return A}
+function fatStats(){const A=fatAll(),E=A.filter(c=>c.ev17),U=E.length>=3?E:A;
+  const lim=U.map(c=>({c,m:fatLimit(c)})),hit=lim.filter(x=>x.m!=null).map(x=>x.m).sort((a,b)=>a-b),dur=U.map(c=>c.a).sort((a,b)=>a-b);
+  const med=a=>a.length?a[Math.floor((a.length-1)/2)]:null;
+  const r={A,U,n:U.length,hit:hit.length,seuil:hit.length>=Math.max(2,Math.ceil(U.length/2))?Math.round(med(hit)):null,dur:Math.round(med(dur)||0)};
+  // Réussite par tranche de 15 min actives, toutes soirées confondues
+  const B=[];U.forEach(c=>c.ev.forEach(e=>{const i=Math.min(7,Math.floor(e[0]/FAT_BK));(B[i]=B[i]||[0,0]);B[i][0]+=e[1];B[i][1]++}));r.B=B;
+  // Réussite par heure de la soirée
+  const H={};U.forEach(c=>c.ev.forEach(e=>{const h=Math.min(23,Math.max(17,Math.floor(e[2]/60)));(H[h]=H[h]||[0,0]);H[h][0]+=e[1];H[h][1]++}));r.H=H;
+  // Selon la journée de formation, et selon le jour de la semaine
+  const J=[[0,0],[0,0],[0,0]],D={};U.forEach(c=>{const p=c.ev.reduce((x,e)=>x+e[1],0);if(c.j!=null){J[c.j][0]+=p;J[c.j][1]+=c.ev.length}(D[c.dw]=D[c.dw]||{ok:0,n:0,a:0,k:0});D[c.dw].ok+=p;D[c.dw].n+=c.ev.length;D[c.dw].a+=c.a;D[c.dw].k++});r.J=J;r.D=D;
+  // Heure tardive : première heure (≥ 20 h) où la réussite perd 15 points sur la moyenne
+  const tot=U.reduce((x,c)=>[x[0]+c.ev.reduce((y,e)=>y+e[1],0),x[1]+c.ev.length],[0,0]);r.moy=tot[1]?tot[0]/tot[1]:null;
+  r.late=Object.keys(H).map(Number).sort((a,b)=>a-b).find(h=>h>=20&&H[h][1]>=15&&H[h][0]/H[h][1]<=r.moy-0.15)??null;
+  return r}
+function fatCount(){const e=$('#fatCnt');if(!e)return;const c=fatS().cur,on=c&&Date.now()-c.l<FAT_GAP;e.textContent=on?Math.round(c.a)+' min':''}
+const fatBar=(p,n)=>`<span class="fatbar" aria-hidden="true"><i style="width:${Math.round(100*p)}%"></i></span><span class="fatv">${Math.round(100*p)} %</span><span class="fatn">${n} rép.</span>`;
+function fatRender(){const b=$('#fatBody');if(!b)return;const F=fatS(),c=F.cur&&Date.now()-F.cur.l<FAT_GAP?F.cur:null,R=fatStats();
+  const H=[];
+  H.push(`<div class="card"><span class="eyebrow">🔋 Mon rythme du soir</span><h2>À quel moment ça devient trop ?</h2>
+   <p>Tu as déjà fait ta journée de formation (8 h-12 h et 13 h-17 h). Le soir, l'appli regarde <strong>tes réponses justes et fausses au fil des minutes</strong> (QCM, questions ouvertes, commandes, exercices, soirées…) et te demande de temps en temps comment tu te sens. Quand ta réussite baisse nettement par rapport au début de la soirée, elle te prévient.</p>
+   <p class="empty" style="margin:0">Après 3 soirées, elle calcule <strong>ton seuil</strong> : le nombre de minutes au bout duquel la fatigue apparaît en général chez toi. Rien n'est envoyé : tout reste sur ton appareil.</p></div>`);
+  if(c){const d=fatDrop(c),b0=fatPct(c.ev.slice(0,20)),r=fatPct(c.ev.slice(-12)),en=c.en.length?c.en[c.en.length-1][1]:null;
+    H.push(`<div class="card"><span class="eyebrow">Ce soir</span><p>Commencé à <strong>${fatHh(fatHM(c.s))}</strong> · <strong>${Math.round(c.a)} min</strong> de travail · ${c.ev.length} réponses${c.le?` · ${c.le} commande${c.le>1?'s':''} refusée${c.le>1?'s':''} dans les labs`:''}.</p>
+     <p>Début de soirée : ${Math.round(100*b0)} % de bonnes réponses${c.ev.length>=20?` · dernières réponses : ${Math.round(100*r)} %`:''}.${c.j!=null?` Journée de formation : ${FAT_J[c.j]}.`:''}${en!=null?` Énergie : ${FAT_EN[en]}.`:''}</p>
+     ${d?`<p><strong>⚠️ Baisse nette depuis la ${Math.round(d.m)}e minute.</strong> Une pause ou l'arrêt pour ce soir serait plus utile que de continuer.</p>`:''}
+     ${R.seuil?`<p>D'après tes soirées, la fatigue arrive vers <strong>${R.seuil} min</strong> : pense à t'arrêter vers <strong>${fatHh(fatHM(c.s)+R.seuil)}</strong> (sans compter les pauses).</p>`:''}
+     <div class="actions"><button class="btn" data-f="en">🔋 Dire comment je me sens</button><button class="btn" data-f="stop">🌙 J'arrête, je suis fatigué</button></div></div>`)}
+  if(!R.n)H.push(`<div class="card"><p class="empty" style="margin:0">Pas encore de soirée enregistrée. Révise normalement ce soir : l'appli commence à mesurer dès ta première réponse.</p></div>`);
+  else{
+    const adv=[];
+    if(R.seuil){adv.push(`En général, la fatigue arrive après <strong>${R.seuil} min</strong> de travail (${R.hit} soirée${R.hit>1?'s':''} sur ${R.n}). Vise des soirées de <strong>${Math.max(30,R.seuil-10)} min</strong> environ, avec une pause de 5 min au milieu.`);
+      if(R.seuil<100)adv.push(`Ta Séance du jour est réglée sur ${planDur()===120?'2 h':'1 h 30'} : ${planDur()===120?'passe-la en 1 h 30':'garde 1 h 30, ou coupe-la en deux'} pour rester sous ton seuil.`)}
+    else if(R.n<3)adv.push(`Encore ${3-R.n} soirée${3-R.n>1?'s':''} et l'appli pourra estimer ton seuil.`);
+    else adv.push(`Pas de baisse nette sur la plupart de tes soirées (durée habituelle : ${R.dur} min). Ce rythme te convient : garde-le.`);
+    if(R.late!=null)adv.push(`Après <strong>${R.late} h</strong>, ta réussite baisse d'au moins 15 points : commence plus tôt ou arrête-toi avant.`);
+    const Jx=R.J.map((v,i)=>v[1]>=15?[i,v[0]/v[1]]:null).filter(Boolean);if(Jx.length>=2){const lo=Jx.slice().sort((a,b)=>a[1]-b[1])[0],hi=Jx.slice().sort((a,b)=>b[1]-a[1])[0];if(hi[1]-lo[1]>=0.1)adv.push(`Après une journée ${FAT_J[lo[0]].split(' ')[1].toLowerCase()}, tu réussis ${Math.round(100*lo[1])} % contre ${Math.round(100*hi[1])} % après une journée ${FAT_J[hi[0]].split(' ')[1].toLowerCase()} : ces soirs-là, fais court (révisions et cartes mémoire plutôt qu'un nouveau cours).`)}
+    const Dx=Object.keys(R.D).map(Number).filter(k=>R.D[k].n>=15).map(k=>[k,R.D[k].ok/R.D[k].n]);if(Dx.length>=3){const lo=Dx.sort((a,b)=>a[1]-b[1])[0];if(R.moy-lo[1]>=0.1)adv.push(`Le <strong>${FAT_DW[lo[0]]}</strong> est ton soir le plus difficile (${Math.round(100*lo[1])} %) : la fatigue de la semaine s'accumule. Prévois une soirée légère ce jour-là.`)}
+    H.push(`<div class="card"><span class="eyebrow">Ce que l'appli a vu (${R.n} soirée${R.n>1?'s':''})</span><ul class="fatadv">${adv.map(x=>`<li>${x}</li>`).join('')}</ul>${R.seuil&&R.seuil<100&&planDur()===120?'<div class="actions"><button class="btn" data-f="dur">Passer ma Séance du jour en 1 h 30</button></div>':''}</div>`);
+    H.push(`<div class="card"><span class="eyebrow">Réussite selon le temps déjà passé ce soir</span><div class="fattab">${R.B.map((v,i)=>v?`<div class="fatrow"><span class="fatl">${i*FAT_BK}-${i===7?'…':(i+1)*FAT_BK} min</span>${fatBar(v[0]/v[1],v[1])}</div>`:'').join('')}</div>
+      <span class="eyebrow" style="display:block;margin-top:14px">Réussite selon l'heure</span><div class="fattab">${Object.keys(R.H).map(Number).sort((a,b)=>a-b).map(h=>`<div class="fatrow"><span class="fatl">${h===17?'avant 18 h':h===23?'23 h et +':h+' h'}</span>${fatBar(R.H[h][0]/R.H[h][1],R.H[h][1])}</div>`).join('')}</div>
+      ${R.J.some(v=>v[1])?`<span class="eyebrow" style="display:block;margin-top:14px">Selon ta journée de formation</span><div class="fattab">${R.J.map((v,i)=>v[1]?`<div class="fatrow"><span class="fatl">${FAT_J[i]}</span>${fatBar(v[0]/v[1],v[1])}</div>`:'').join('')}</div>`:''}
+      ${Object.keys(R.D).length>1?`<span class="eyebrow" style="display:block;margin-top:14px">Selon le jour</span><div class="fattab">${[1,2,3,4,5,6,0].filter(k=>R.D[k]).map(k=>`<div class="fatrow"><span class="fatl">${FAT_DW[k]}</span>${fatBar(R.D[k].ok/R.D[k].n,R.D[k].n)}</div>`).join('')}</div>`:''}
+      <p class="empty" style="margin:10px 0 0">Les pourcentages comptent toutes tes réponses (justes et fausses). Une tranche avec peu de réponses est moins fiable.</p></div>`);
+    H.push(`<div class="card"><span class="eyebrow">Mes dernières soirées</span><ul class="fatlog">${R.A.slice(0,14).map(c=>{const p=fatPct(c.ev),m=fatLimit(c),d=new Date(c.s);
+      return `<li><strong>${FAT_DW[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</strong> · ${fatHh(fatHM(c.s))} · ${Math.round(c.a)} min · ${c.ev.length} rép. · ${Math.round(100*p)} %${c.j!=null?' · journée '+FAT_J[c.j].split(' ')[1].toLowerCase():''} · ${m!=null?`fatigue vers ${Math.round(m)} min${c.st!=null?' (arrêté)':''}`:'pas de baisse nette'}</li>`}).join('')}</ul>
+      <div class="actions"><button class="btn" data-f="clr">Effacer ces mesures</button></div></div>`)}
+  b.innerHTML=H.join('');
+  b.onclick=ev=>{const x=ev.target.closest('[data-f]');if(!x)return;const f=x.dataset.f;
+    if(f==='en'){if(fatS().cur)fatBox('en')}
+    if(f==='stop'){const c=fatS().cur;if(c){c.st=Math.round(c.a);if(S.tm)tmStop();fatClose();save();fatCount();fatBox2stop()}}
+    if(f==='dur'){S.pref.planDur='90';save();toast('Séance du jour réglée sur 1 h 30.');fatRender()}
+    if(f==='clr'){if(!x.dataset.arm){x.dataset.arm=1;x.textContent='Confirmer : effacer';return}S.fat={cur:null,log:[]};save();fatCount();fatRender()}}}
+/* Carte de l'accueil : seulement quand il y a quelque chose d'utile à dire. */
+function fatHome(){const F=fatS(),c=F.cur&&Date.now()-F.cur.l<FAT_GAP?F.cur:null,R=fatStats();
+  if(c&&fatDrop(c))return['fat','Mon rythme du soir','<p><strong>⚠️ Ta réussite baisse nettement ce soir.</strong> Une pause ou l\'arrêt serait plus utile que de continuer.</p>','Voir mon rythme'];
+  if(R.seuil){const st=c?fatHM(c.s):fatHM(Date.now());return['fat','Mon rythme du soir',`<p>La fatigue arrive en général après <strong>${R.seuil} min</strong> de travail le soir.</p><p>${c?'Commencé à '+fatHh(st)+' : ':'Si tu commences maintenant : '}arrête-toi vers <strong>${fatHh(st+R.seuil)}</strong> (sans compter les pauses).</p>`,'Voir mon rythme']}
+  return null}
 /* ---------- 🖥️ Labs réels guidés sur machines virtuelles ----------
    Données : outils/vmlabs/labs.js (VMLABS, VM_PLAN, VM_ERR), injectées par build_entrainement.py entre les marqueurs VMLABS (début et fin).
    On fait les manipulations sur ses propres VM ; pour vérifier, on colle la sortie d'une commande de contrôle,
@@ -19804,7 +19927,7 @@ function ecfHome(){if(!S.ecf||!wide.matches)return null;const st=ecfSt(),D=ecfDa
 function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.lab+'|'+x.cmd.toLowerCase();const k=key(e),o=S.errs.find(x=>key(x)===k);
   if(o){o.n=(o.n||1)+1;o.d=Date.now();if(e.r!==undefined)o.r=e.r;if(e.tip)o.tip=e.tip;S.errs=[o,...S.errs.filter(x=>x!==o)]}else S.errs.unshift(Object.assign(e,{n:1,d:Date.now()}));
   S.errs=S.errs.slice(0,150);save();errCount()}
-window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}};
+window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}try{window.TSSRFatLab()}catch(x){}};
 function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
 let errFil='all';
 function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
@@ -20081,7 +20204,7 @@ function hoBipAct(a,b){
   if(a==='objectif'){const d=dayN(),g=goal(),st=dstreak();b.say(`Tu as donné ${d} réponse${d>1?'s':''} aujourd'hui, ton objectif est ${g}.`+(d>=g?' Objectif atteint 🎯':` Plus que ${g-d}.`)+(st?` Série : ${st} jour${st>1?'s':''} d'affilée 🔥.`:' Atteins ton objectif pour lancer une série de jours 🔥.')+' Tout compte : QCM, questions ouvertes, commandes, exercices.',d>=g?'happy':'neutral');return}
   if(a==='astuce'){b.say('Astuce : '+pick(BIP_REV),'happy');return}
   if(a==='qui')b.say('Je suis Bip, un petit routeur qui t\'accompagne dans tes révisions TSSR. Je suis là sur l\'accueil, dans les QCM et dans les labs Cisco et Linux : je t\'explique tes erreurs, je te donne des indices et je t\'encourage. Touche-moi quand tu veux !','happy')}
-function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome();if(EH)C.push(EH);
+function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome();if(EH)C.push(EH);{let FH=null;try{FH=fatHome()}catch(e){}if(FH)C.push(FH)}
   {const nx=typeof SOIRS!=='undefined'?soNext():null;if(nx){const x=SOIRS[nx-1],k=soN(x),T=soTot(x);C.unshift(['soirs',`Ce soir · soir ${nx}/${SOIRS.length}`,`<p><strong>${esc(x.titre)}</strong> · ${soMin(x.total)}</p><div class="serbar"><span>${k}/${T} faits</span><span class="track" aria-hidden="true"><i style="width:${T?Math.round(100*k/T):0}%"></i></span></div><p class="empty" style="margin:0">Ta soirée de révision : échauffement, 4 blocs d'exercices type ECF, corrigés détaillés.</p>`,k?'Continuer le soir '+nx:'Commencer le soir '+nx])}}
   {const P=plan(),{L,n:k}=planCheck();C.push(['plan',EH?'Séance du jour (facultative)':'Séance du jour',`${EH?'<p class="empty" style="margin:0">Tu suis le Plan de révision : la séance du jour est en plus, si tu as le temps.</p>':''}<p>Thème : <strong>${esc(P.theme)}</strong></p><div class="serbar"><span>${k}/${L.length} étapes</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*k/L.length)}%"></i></span></div><p class="empty" style="margin:0">Soirée de ${planDur()===120?'2 h':'1 h 30'} préparée : révisions, cours, lab, commandes, sous-réseaux, oral.</p>`,k===L.length?'Voir ma séance':k?'Continuer ma séance':'Commencer ma séance'])}
   {const sc=S.score.quiz,used=(sc&&sc.n>=20)||(S.planLog||[]).length>=3;if(used&&(S.bkFile==null||today()-S.bkFile>=7))C.push(['bk','Sauvegarde de la semaine','<p>Mets ta progression à l\'abri dans un fichier : même si l\'appli est effacée, tu ne perds rien.</p>'+(S.bkFile!=null?`<p class="empty" style="margin:0">Dernier fichier : il y a ${today()-S.bkFile} jours.</p>`:''),'💾 Télécharger ma sauvegarde'])}
@@ -20104,12 +20227,13 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   // 4. Progression
   const sc=S.score.quiz,seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,ex=S.exams&&S.exams[0];
   C.push(['prog','Ma progression',`<p>${seen} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${QUIZ.length}${sc&&sc.n?` · ${Math.round(100*sc.ok/sc.n)} % de bonnes réponses`:''}.</p>${ex?`<p>Dernier examen blanc : <strong>${String(ex.note).replace('.',',')}/20</strong> (${ex.d}).</p>`:'<p>Pas encore d\'examen blanc.</p>'}`,'Voir mon bilan']);
-  const HC={soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
+  const HC={fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
   $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   hoBipRender();
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
+    if(k==='fat')return $('#sideNav button[data-tab="fat"]').click();
     if(k==='soirs'){S.so.cur=soNext();save();return $('#sideNav button[data-tab="soirs"]').click()}
     if(k==='ecf')return $('#sideNav button[data-tab="ecf"]').click();
     if(k==='plan')return $('#sideNav button[data-tab="plan"]').click();
@@ -20121,7 +20245,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
 if(S.pref.tab&&S.pref.tab!=='home')S.pref.lastTab=S.pref.tab;
 goalMark();tab('home');
 // Les labs Cisco et Linux sont chargés par les scripts suivants : la pratique du jour est choisie une fois tout chargé.
-document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount();errCount();tmTick()}catch(e){}});
+document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount();errCount();tmTick();fatCount()}catch(e){}});
 })();
 </script>
 <script>
