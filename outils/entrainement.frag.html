@@ -3885,7 +3885,7 @@ function search(q){const toks=tokens(q);if(!toks.length)return{res:[],loose:fals
  const sc=IDX.map(x=>{let s=0,hit=0;
   for(const t of toks){let best=0;for(const a of alts(t)){const w=(has(x.T,a)?10:0)||(has(x.C,a)?8:0)||(has(x.K,a)?6:0)||(has(x.B,a)?2:0);const bo=(x.T.includes(' '+a)?1:0)+(x.N.includes(' '+a)?5:0);best=Math.max(best,w?w+bo:0)}
    s+=WEAK.has(t)?best*.2:best;if(best&&req.includes(t))hit++}
-  for(const p of new Set([qn,qe])){if(p.length<3)continue;if(x.C.includes(p))s+=30;if(x.T.includes(p))s+=20;if(x.E.includes(p))s+=6;if(x.K.includes(p))s+=6;if(x.S.includes('| '+p+' |'))s+=25}
+  for(const p of new Set([qn,qe])){if(p.length<3)continue;if(x.C.includes(p))s+=30;if(x.T.includes(p))s+=20;if(x.E.includes(p))s+=6;if(x.K.includes(p))s+=6;if(x.S.includes('| '+p+' |'))s+=25;s+=3*x.S.split('|').filter(c=>c.trim().startsWith(p+' ')).length}
   return{f:x.f,sc:s,all:hit===req.length}}).filter(r=>r.sc>0);
  let res=sc.filter(r=>r.all),loose=false;if(!res.length){res=sc;loose=true}
  res.sort((a,b)=>b.sc-a.sc);return{res:res.slice(0,60).map(r=>r.f),loose}}

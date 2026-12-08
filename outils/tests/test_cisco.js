@@ -24,6 +24,18 @@ const SOL = {
   dep2: [['PC1', ['ping 192.168.10.3']], ['PC2', ['ping 192.168.20.3']], ['SW2', W('do show vlan brief;interface f0/1;switchport access vlan 10')], ['SW1', W('do show interfaces trunk;interface g0/1;switchport trunk allowed vlan add 10')], ['PC1', ['ping 192.168.10.3']], ['SW1', ['copy run start', '']], ['SW2', ['copy run start', '']]],
   dep3: [['PC3', ['ipconfig /renew']], ['R2', W('do show running-config;interface g0/0;no ip helper-address;ip helper-address 10.0.0.1')], ['PC3', ['ipconfig /renew', 'ping 192.168.10.10']], ['R1', W('ip dhcp pool LAN20;default-router 192.168.20.254')], ['PC3', ['ipconfig /renew', 'ping 192.168.10.10']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
   dep4: [['PC1', ['ping 192.168.2.100']], ['R1', W('do show access-lists;access-list 10 permit any')], ['PC1', ['ping 192.168.2.100', 'curl http://192.168.2.100']], ['PC2', ['ping 192.168.2.100']], ['R1', ['copy run start', '']]],
+  dephsrp: [['R1', ['enable', 'show standby brief', ...W('interface g0/1;standby 1 preempt').slice(1)]], ['PC-C', ['ipconfig', 'netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 192.168.1.254']], ['S1', W('interface f0/5;shutdown')], ['PC-A', ['ping 209.165.200.225']], ['PC-C', ['ping 209.165.200.225']], ['S1', W('interface f0/5;no shutdown')], ['R1', ['show standby brief', 'copy run start', '']]],
+  depros: [['PC1', ['ping 192.168.10.254']], ['R1', ['enable', 'show ip interface brief', ...W('interface g0/0;no shutdown').slice(1)]], ['PC2', ['ping 192.168.20.254']], ['R1', ['show running-config', ...W('interface g0/0.20;encapsulation dot1q 20').slice(1)]], ['PC1', ['ping 192.168.20.1']], ['R1', ['copy run start', '']]],
+  depospf: [['PC1', ['ping 192.168.3.1']], ['R2', ['enable', 'show ip ospf neighbor']], ['R1', ['enable', 'show ip protocols', ...W('router ospf 1;no passive-interface g0/1').slice(1)]], ['R2', ['show ip protocols']], ['R3', ['enable', 'show ip protocols']], ['R2', [...W('router ospf 1;no network 10.0.0.4 0.0.0.3 area 1;network 10.0.0.4 0.0.0.3 area 0').slice(1), 'show ip ospf neighbor']], ['PC1', ['ping 192.168.3.1', 'ping 8.8.8.8']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
+};
+// Défi du jour : une solution par défi (le défi change avec le jour)
+const DEFI_SOL = {
+  vt: [...['SW1', 'SW2'].map(s => [s, W('vlan 10;name COMPTA;vlan 20;name RH;interface f0/1;switchport mode access;switchport access vlan 10;interface f0/2;switchport mode access;switchport access vlan 20;interface g0/1;switchport mode trunk')]), ['PC1', ['ping 192.168.10.3']], ['PC2', ['ping 192.168.20.3']]],
+  roas: [['SW1', W('vlan 10;vlan 20;interface f0/1;switchport mode access;switchport access vlan 10;interface f0/2;switchport mode access;switchport access vlan 20;interface g0/1;switchport mode trunk')], ['R1', W('interface g0/0;no shutdown;interface g0/0.10;encapsulation dot1q 10;ip address 192.168.10.254 255.255.255.0;interface g0/0.20;encapsulation dot1q 20;ip address 192.168.20.254 255.255.255.0')], ['PC1', ['ping 192.168.20.1']]],
+  stat: [['R1', W('interface g0/0;ip address 192.168.1.254 255.255.255.0;no shutdown;interface g0/1;ip address 10.0.0.1 255.0.0.0;no shutdown;exit;ip route 192.168.2.0 255.255.255.0 10.0.0.2')], ['R2', W('interface g0/0;ip address 192.168.2.254 255.255.255.0;no shutdown;interface g0/1;ip address 10.0.0.2 255.0.0.0;no shutdown;exit;ip route 192.168.1.0 255.255.255.0 10.0.0.1')], ['PC1', ['ping 192.168.2.1']]],
+  ospf: [['R1', W('router ospf 1;network 192.168.1.0 0.0.0.255 area 0;network 10.0.0.0 0.0.0.3 area 0;passive-interface g0/0')], ['R2', W('router ospf 1;network 10.0.0.0 0.0.0.3 area 0;network 10.0.0.4 0.0.0.3 area 0;network 192.168.2.0 0.0.0.255 area 0')], ['R3', W('router ospf 1;network 10.0.0.4 0.0.0.3 area 0;network 192.168.3.0 0.0.0.255 area 0;passive-interface g0/0;default-information originate')], ['PC1', ['ping 192.168.3.1', 'ping 8.8.8.8']]],
+  hsrp: [['R1', W('interface g0/1;standby 1 ip 192.168.1.254;standby 1 priority 150;standby 1 preempt')], ['R3', W('interface g0/1;standby 1 ip 192.168.1.254')], ['S1', W('interface f0/5;shutdown')], ['PC-A', ['ping 209.165.200.225']], ['S1', W('interface f0/5;no shutdown')]],
+  dhcp: [['R1', W('interface g0/0;ip address 192.168.1.254 255.255.255.0;no shutdown;exit;ip dhcp excluded-address 192.168.1.1 192.168.1.10;ip dhcp pool LAN;network 192.168.1.0 255.255.255.0;default-router 192.168.1.254;dns-server 8.8.8.8')], ['PC1', ['ipconfig /renew', 'ping 192.168.1.254']]],
 };
 // Labs de la fiche (valeurs dans lab.p)
 const fiche = (L) => { const p = L.p, sw = L.id.startsWith('sw'), id = sw ? 'S1' : 'R1', last = sw ? 15 : 4;
@@ -33,7 +45,7 @@ let fails = 0; const say = (...a) => { fails++; console.log('ÉCHEC', ...a); };
 function runLab(L) {
   const N = L.make(); const T = L.tasks; if (!T.length) return;
   T.forEach((t, i) => { let ok = false; try { ok = !!t[2](N); } catch (e) { } if (ok) say(L.id, 'tâche', i + 1, 'validée au départ'); });
-  const sol = T.every(t => t[4]) ? T.flatMap(t => t[4]) : /defi|base/.test(L.id) && L.id !== 'base' ? fiche(L) : SOL[L.id];
+  const sol = T.every(t => t[4]) ? T.flatMap(t => t[4]) : L.id === 'defi' ? DEFI_SOL[L.p] : /^(sw|rt)(defi|base)$/.test(L.id) ? fiche(L) : SOL[L.id];
   if (!sol) { say(L.id, 'pas de solution de test'); return; }
   // Comme l'appli : toutes les tâches sont revérifiées après chaque commande (certaines retiennent un événement passé)
   for (const [d, cmds] of sol) for (const c of cmds) { S.exec(N, d, c); T.forEach(t => { try { t[2](N); } catch (e) { } }); }
@@ -41,6 +53,9 @@ function runLab(L) {
 }
 for (const L of LABS) runLab(L);
 console.log(`${LABS.length} labs testés`);
+{ // les 6 défis du jour : on avance la date d'un jour à chaque tirage
+  const now = Date.now, D = LABS.find(l => l.id === 'defi'), vus = new Set();
+  if (D) { for (let k = 0; k < 6; k++) { Date.now = () => now() + k * 864e5; runLab(D); vus.add(D.p); } Date.now = now; if (vus.size !== 6) say('défi du jour : seulement', vus.size, 'défis tirés'); console.log(`${vus.size} défis du jour testés`); } }
 if (S.Labs) {
   for (let k = 0; k < 300; k++) for (const id of ['eialea', 'eidepa']) runLab(LABS.find(l => l.id === id));
   console.log('600 labs EIGRP aléatoires testés');
