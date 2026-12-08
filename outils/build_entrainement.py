@@ -76,6 +76,10 @@ frag = re.sub(r'/\*CISCOLIB_DEBUT\*/.*?/\*CISCOLIB_FIN\*/', lambda m: '/*CISCOLI
 vml = open(p('outils', 'vmlabs', 'labs.js'), encoding='utf-8').read().replace('</', '<\\/')
 assert '/*VMLABS_DEBUT*/' in frag and '/*VMLABS_FIN*/' in frag
 frag = re.sub(r'/\*VMLABS_DEBUT\*/.*?/\*VMLABS_FIN\*/', lambda m: '/*VMLABS_DEBUT*/\n' + vml + '\n/*VMLABS_FIN*/', frag, count=1, flags=re.S)
+# 15 soirs de révision (outils/soirs/soirs.js, généré par cours_prives/sessions_soir/export_app.py), injectés entre /*SOIRS_DEBUT*/ et /*SOIRS_FIN*/.
+sj = open(p('outils', 'soirs', 'soirs.js'), encoding='utf-8').read().replace('</', '<\\/')
+assert '/*SOIRS_DEBUT*/' in frag and '/*SOIRS_FIN*/' in frag
+frag = re.sub(r'/\*SOIRS_DEBUT\*/.*?/\*SOIRS_FIN\*/', lambda m: '/*SOIRS_DEBUT*/\n' + sj + '\n/*SOIRS_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
