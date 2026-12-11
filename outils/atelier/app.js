@@ -1,0 +1,210 @@
+/* Entraînement ECF : affichage, indices, solution, suivi. Rendu dans <section id="atelier">. */
+(()=>{
+const DATA=window.ECF_DATA, KEY='tssr-ecf', root=document.getElementById('atelier');
+if(!root||!DATA)return;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+ST.cur=ST.cur||'s1';
+const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
+const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
+const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
+const variant=(s,step)=>{const p=ss(s).pv;if(p[step.id]==null){p[step.id]=Math.floor(Math.random()*step.pannes.length);save()}return step.pannes[p[step.id]]};
+
+/* styles propres à la page (préfixe ecf-) */
+const css=document.createElement('style');
+css.textContent=`
+#atelier .ecf-head h2{font-size:21px;margin:0}
+#atelier .ecf-head p{margin:0;line-height:1.55}
+#atelier .ecf-topo{margin:0;font:12.5px/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+#atelier .ecf-t{border-collapse:collapse;width:100%;font-size:14px}
+#atelier .ecf-t th,#atelier .ecf-t td{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+#atelier .ecf-t th{color:var(--muted);font-weight:500}
+#atelier .ecf-wrapt{overflow-x:auto}
+#atelier .ecf-plan td:first-child{font-family:var(--f-mono);white-space:nowrap}
+#atelier .ecf-plan tr.pause td{color:var(--muted);font-style:italic}
+#atelier .ecf-prog{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--muted)}
+#atelier .ecf-pbar{flex:1;min-width:140px;height:8px;border:1px solid var(--fg);border-radius:4px}
+#atelier .ecf-pbar i{display:block;height:100%;background:var(--fg)}
+#atelier .ecf-step{padding:0;gap:0}
+#atelier .ecf-step>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#atelier .ecf-step>summary::-webkit-details-marker{display:none}
+#atelier .ecf-step>summary::before{content:"▸";color:var(--muted)}
+#atelier .ecf-step[open]>summary::before{content:"▾"}
+#atelier .ecf-num{font:600 13px var(--f-mono);color:var(--muted)}
+#atelier .ecf-tt{font-weight:600;font-size:16px;flex:1;min-width:200px}
+#atelier .ecf-badge{font:500 12px var(--f-mono);border:1px solid var(--line);border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--muted)}
+#atelier .ecf-badge.ok{border:2px solid var(--fg);color:var(--fg);font-weight:700}
+#atelier .ecf-badge.sol{border-style:dashed;color:var(--fg)}
+#atelier .ecf-body{padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+#atelier .ecf-lab{font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 4px}
+#atelier .ecf-obj{margin:0;font-size:16px}
+#atelier .ecf-cons{border-left:3px solid var(--fg);padding:2px 0 2px 12px}
+#atelier .ecf-cons p{margin:0 0 6px;line-height:1.55}#atelier .ecf-cons p:last-child{margin:0}
+#atelier .ecf-bonus{border:1px dashed var(--fg);border-radius:8px;padding:6px 10px;font-size:14px}
+#atelier .ecf-bonus::before{content:"BONUS · ";font-weight:700;letter-spacing:.5px}
+#atelier .ecf-inj{border:2px dashed var(--fg);border-radius:10px;padding:0}
+#atelier .ecf-inj summary{cursor:pointer;padding:10px 14px;font-weight:600}
+#atelier .ecf-inj div{padding:0 14px 12px;line-height:1.55}
+#atelier .ecf-hints{display:flex;flex-direction:column;gap:8px}
+#atelier .ecf-hbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#atelier .ecf-hbtns .btn:disabled,#atelier .ecf-solbtn:disabled{opacity:.45;cursor:not-allowed}
+#atelier .ecf-cnt{font:13px var(--f-mono);color:var(--muted);margin-left:auto}
+#atelier .ecf-hint{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;line-height:1.55;background:var(--sunk)}
+#atelier .ecf-hint b.n{font-weight:700;margin-right:6px}
+#atelier .ecf-hint code,#atelier .ecf-cons code,#atelier .ecf-test code,#atelier .ecf-inj code,#atelier .ecf-sol code,#atelier .ecf-memo code{font-family:var(--f-mono);font-size:.92em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:0 5px;overflow-wrap:anywhere}
+#atelier .ecf-sol{border:2px solid var(--fg);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+#atelier .ecf-sol h4,#atelier .ecf-memo h4{margin:0;font-size:14px}
+#atelier .ecf-cmds{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#atelier .ecf-cmds li{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+#atelier .ecf-cmds .c{font:600 14px var(--f-mono);overflow-wrap:anywhere}
+#atelier .ecf-cmds .e{font-size:14px;color:var(--muted)}
+#atelier .ecf-crit{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+#atelier .ecf-test{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.55}
+#atelier label.ecf-done{flex-direction:row;align-items:center;gap:10px;font-size:16px;color:var(--fg);font-weight:600;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:10px 12px;align-self:flex-start}
+#atelier label.ecf-done input{width:22px;height:22px;accent-color:var(--accent);margin:0}
+#atelier .ecf-end h3{margin:0;font-size:18px}
+#atelier .ecf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+#atelier .ecf-stats div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+#atelier .ecf-stats b{display:block;font:600 24px var(--f-mono)}
+#atelier .ecf-stats span{font-size:13px;color:var(--muted)}
+#atelier .ecf-memo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+#atelier .ecf-memo section{display:block;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+#atelier .ecf-memo ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:14px}
+#atelier .ecf-memo li span{color:var(--muted)}
+#atelier .ecf-guide{border:1px solid var(--fg);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+#atelier .ecf-guide h4{margin:0;font-size:15px}
+#atelier .ecf-guide p{margin:0 0 6px;line-height:1.55}
+#atelier .ecf-guide .ecf-cmds{border-left:3px solid var(--line);padding-left:10px}
+#atelier .ecf-doc{font-size:13px;color:var(--muted);line-height:1.5;border-top:1px solid var(--line);padding-top:8px}
+#atelier .ecf-doc a{color:inherit}
+#atelier .ecf-badge.g{color:var(--fg);border-color:var(--fg)}
+#atelier .ecf-lock{color:var(--muted);font-style:italic;margin:0}
+#atelier .ecf-msg{font-size:14px;color:var(--muted);margin:0}
+@media (min-width:1024px){#atelier .ecf-tt{font-size:18px}#atelier .ecf-cmds .c{font-size:15px}#atelier .ecf-topo{font-size:13.5px}}
+@media print{#atelier .ecf-step:not([open]){display:none}}
+`;
+document.head.appendChild(css);
+
+/* planning : étapes enchaînées depuis l'heure de début, pause de 15 min après les étapes marquées */
+const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+'h'+String(m%60).padStart(2,'0');
+function planning(s){let t=toMin(s.debut);const rows=[];
+  s.steps.forEach((st,i)=>{rows.push(`<tr><td>${hhmm(t)} – ${hhmm(t+st.min)}</td><td>${i+1}. ${esc(st.titre)}${st.skip?' <em>(facultative)</em>':''}${st.bonus&&!st.guide?' <em>(bonus inclus)</em>':''}</td></tr>`);t+=st.min;
+    if(s.pauses.includes(st.id)){rows.push(`<tr class="pause"><td>${hhmm(t)} – ${hhmm(t+15)}</td><td>Pause (15 min) : lève-toi, bois, ne regarde pas l’écran</td></tr>`);t+=15}});
+  const sk=s.steps.map((x,i)=>x.skip?`étape ${i+1} (${esc(x.skip)})`:'').filter(Boolean);
+  return{html:`<div class="ecf-wrapt"><table class="ecf-t ecf-plan">${rows.join('')}</table></div>${sk.length?`<p class="ecf-msg" style="margin-top:8px"><strong>Si tu manques de temps</strong>, saute dans cet ordre : ${sk.join(' ; ')}. Garde les parties guidées : ce sont les notions qui ne sont pas dans tes cours.</p>`:''}`,fin:hhmm(t)}}
+
+function guideHTML(g){
+  return `<div class="ecf-guide">
+   <div><h4>1. À quoi ça sert</h4>${g.role}</div>
+   <div><h4>2. Pas à pas : tape chaque commande en même temps dans Packet Tracer</h4>${g.demarche.map(b=>`<p class="ecf-lab" style="margin-top:10px">${esc(b.h)}</p>${cmdList(b.c)}`).join('')}</div>
+   <div><h4>3. Vérification : ce que tu dois voir</h4>${cmdList(g.verif)}</div>
+   <div class="ecf-doc">${g.doc}</div></div>`}
+
+function cmdList(c){return `<ul class="ecf-cmds">${c.map(([x,e])=>`<li><span class="c">${esc(x)}</span>${e?`<span class="e">${esc(e)}</span>`:''}</li>`).join('')}</ul>`}
+
+function solHTML(s,step){
+  if(step.type==='plan')return `<h4>Exemple corrigé</h4><div class="ecf-wrapt">${step.exemple}</div><h4>Ta réponse est correcte si…</h4><ul class="ecf-crit">${step.criteres.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><p class="ecf-msg">Plusieurs réponses sont possibles : compare la tienne aux critères, pas seulement à l’exemple.</p>`;
+  if(step.panne){const v=variant(s,step);return `<p style="margin:0">${esc(step.solIntro)}</p><h4>Ta panne : ${v.inj.replace(/<code>/g,'').replace(/<\/code>/g,'')}</h4><h4>Correction</h4>${cmdList(v.fix)}`}
+  return step.sol.map(b=>`<h4>${esc(b.h)}</h4>${cmdList(b.c)}`).join('');
+}
+
+function stepHTML(s,step,i,openId){
+  const o=sst(s,step.id), H=step.ind;
+  const badges=[`<span class="ecf-badge">${step.min} min</span>`,`<span class="ecf-badge">Indices ${o.h}/3</span>`];
+  if(step.guide)badges.unshift('<span class="ecf-badge g">Guidé</span>');
+  if(step.skip)badges.push('<span class="ecf-badge">Facultative</span>');
+  if(o.sol)badges.push('<span class="ecf-badge sol">Solution vue</span>');
+  if(o.ok)badges.push('<span class="ecf-badge ok">✓ Réussie</span>');
+  const hints=H.slice(0,o.h).map((h,k)=>`<div class="ecf-hint"><b class="n">Indice ${k+1}${k===0?' · piste':k===1?' · méthode':' · structure à compléter'}</b>${h}</div>`).join('');
+  const next=o.h<3?`<button class="btn ecf-hbtn" data-a="hint">Ouvrir l’indice ${o.h+1}</button>`:'';
+  const solBtn=o.sol?'':`<button class="btn ecf-solbtn" data-a="sol" ${o.h<3?'disabled title="Ouvre d’abord les 3 indices"':''}>${o.h<3?`Solution (ouvre d’abord les ${3-o.h} indice${3-o.h>1?'s':''} restant${3-o.h>1?'s':''})`:'Voir la solution'}</button>`;
+  const inj=step.panne?`<details class="ecf-inj"><summary>Panne à introduire (lis-la, applique-la, puis referme ce cadre)</summary><div>${variant(s,step).inj}</div></details>`:'';
+  return `<details class="card ecf-step" data-id="${step.id}" ${step.id===openId?'open':''}>
+  <summary><span class="ecf-num">Étape ${i+1}</span><span class="ecf-tt">${esc(step.titre)}</span>${badges.join('')}</summary>
+  <div class="ecf-body">
+   <div><p class="ecf-lab">Objectif</p><p class="ecf-obj">${esc(step.obj)} <span class="ecf-msg">(temps conseillé : ${step.min} min)</span></p></div>
+   ${step.bonus?`<div class="ecf-bonus">${esc(step.bonus)}</div>`:''}
+   ${step.guide?guideHTML(step.guide):''}
+   <div><p class="ecf-lab">${step.guide?'4. À toi de jouer (seul, avec les indices si besoin)':'Consigne'}</p><div class="ecf-cons">${step.consigne}</div></div>
+   ${inj}
+   <div class="ecf-hints"><p class="ecf-lab">Indices (dans l’ordre)</p>${hints}
+    <div class="ecf-hbtns">${next}${solBtn}<span class="ecf-cnt">${o.h}/3 indice${o.h>1?'s':''} ouvert${o.h>1?'s':''}</span></div></div>
+   ${o.sol?`<div class="ecf-sol"><p class="ecf-lab" style="margin:0">Solution</p>${solHTML(s,step)}</div>`:''}
+   <div><p class="ecf-lab">Test de validation</p><div class="ecf-test">${step.test}</div></div>
+   <label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}> Étape réussie</label>
+  </div></details>`;
+}
+
+function bilanHTML(s){
+  const cat={sans:[],ind:[],sol:[],non:[]};
+  s.steps.forEach((st,i)=>{const o=sst(s,st.id),x={i:i+1,st,o};
+    if(!o.ok)cat.non.push(x);else if(o.sol)cat.sol.push(x);else if(o.h>0)cat.ind.push(x);else cat.sans.push(x)});
+  const li=a=>a.map(x=>`<li>Étape ${x.i} · ${esc(x.st.titre)}${x.o.h&&!x.o.sol?` (${x.o.h} indice${x.o.h>1?'s':''})`:''}</li>`).join('');
+  const work=[...cat.sol,...cat.non,...cat.ind.filter(x=>x.o.h>=2)];
+  return `<div class="ecf-stats"><div><b>${cat.sans.length}</b><span>réussies sans indice</span></div><div><b>${cat.ind.length}</b><span>réussies avec indices</span></div><div><b>${cat.sol.length}</b><span>avec la solution</span></div><div><b>${cat.non.length}</b><span>non validées</span></div></div>
+  ${cat.sans.length?`<details><summary>Réussies sans indice (${cat.sans.length})</summary><ul>${li(cat.sans)}</ul></details>`:''}
+  ${cat.ind.length?`<details><summary>Réussies avec indices (${cat.ind.length})</summary><ul>${li(cat.ind)}</ul></details>`:''}
+  ${cat.sol.length?`<details open><summary>Avec la solution (${cat.sol.length})</summary><ul>${li(cat.sol)}</ul></details>`:''}
+  ${cat.non.length?`<details open><summary>Non validées (${cat.non.length})</summary><ul>${li(cat.non)}</ul></details>`:''}
+  <h3>Ce qu’il faut retravailler avant jeudi</h3>
+  ${work.length?`<ul>${work.map(x=>`<li><strong>${esc(x.st.notion)}</strong><br><span class="ecf-msg">Étape ${x.i} : ${x.o.sol?'solution consultée':!x.o.ok?'non validée':x.o.h+' indices'} → refais-la de zéro sans aide, puis chronomètre-toi.</span></li>`).join('')}</ul>`:'<p>Rien de bloquant : toutes les étapes sont validées avec au plus un indice. Refais la séance en visant zéro indice et moins de temps.</p>'}`;
+}
+
+const DR=window.ECF_DRILLS;
+const chipsHTML=cur=>`<div class="chips" id="ecfSess">${DATA.map(x=>[x.id,x.court]).concat(DR?Object.entries(DR.modes):[]).map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur}">${esc(n)}</button>`).join('')}</div>`;
+function render(keepOpen){
+  if(DR&&DR.modes[ST.cur]){root.innerHTML=chipsHTML(ST.cur)+'<div id="ecfDrill"></div><p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »).</p>';
+    bind();DR.render(root.querySelector('#ecfDrill'),ST.cur);return}
+  const s=sess(), st=ss(s), pl=planning(s);
+  const nOk=s.steps.filter(x=>sst(s,x.id).ok).length, nH=s.steps.reduce((a,x)=>a+sst(s,x.id).h,0);
+  const openId=keepOpen!==undefined?keepOpen:(s.steps.find(x=>!sst(s,x.id).ok)||{}).id;
+  const all=nOk===s.steps.length;
+  root.innerHTML=`
+  ${chipsHTML(s.id)}
+  <div class="card ecf-head">
+   <span class="eyebrow">Entraînement ECF · Packet Tracer · ${esc(s.jour)}</span>
+   <h2>${esc(s.titre)}</h2>${s.contexte}
+   <pre class="ecf-topo">${esc(s.topo)}</pre>
+   <details open><summary>Planning de la matinée (${hhmm(toMin(s.debut))} – ${pl.fin})</summary>${pl.html}</details>
+   <div class="ecf-prog"><span>${nOk}/${s.steps.length} étapes réussies · ${nH} indice${nH>1?'s':''} ouvert${nH>1?'s':''}</span><span class="ecf-pbar"><i style="width:${100*nOk/s.steps.length}%"></i></span></div>
+  </div>
+  ${s.steps.map((x,i)=>stepHTML(s,x,i,openId)).join('')}
+  <div class="card ecf-end">
+   <h3>Fin de séance</h3>
+   ${st.fin?bilanHTML(s):`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.</p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}</button></div>`}
+   ${st.fin?`<h3>Fiche mémo des commandes</h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${esc(b.h)}</h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}</code><br><span>${esc(e)}</span></li>`).join('')}</ul></section>`).join('')}</div>`:''}
+   <div class="actions"><button class="btn" data-a="reset">Recommencer la séance</button></div>
+   <p class="ecf-msg" id="ecfMsg"></p>
+  </div>
+  <p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.</p>`;
+  bind();
+}
+
+let armFin=false, armReset=false;
+function bind(){
+  root.querySelectorAll('#ecfSess .chip').forEach(b=>b.onclick=()=>{ST.cur=b.dataset.v;save();armFin=armReset=false;render();root.scrollIntoView({block:'start'})});
+  root.querySelectorAll('[data-a]').forEach(el=>{
+    const a=el.dataset.a, card=el.closest('.ecf-step'), s=sess();
+    if(a==='ok'){el.onchange=()=>{const o=sst(s,card.dataset.id);o.ok=el.checked;
+      if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save();
+      const idx=s.steps.findIndex(x=>x.id===card.dataset.id), nx=s.steps.slice(idx+1).find(x=>!sst(s,x.id).ok);
+      render(el.checked?(nx||{}).id:card.dataset.id);
+      if(el.checked&&nx){const c=root.querySelector(`.ecf-step[data-id="${nx.id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'})}};return}
+    el.onclick=()=>{
+      if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
+      else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
+      else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);
+        if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}
+        armFin=false;ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
+      else if(a==='reset'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance';root.querySelector('#ecfMsg').textContent='Indices, solutions, cases cochées et pannes tirées de cette séance seront effacés.';return}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};save();render();root.scrollIntoView({block:'start'})}
+    }});
+}
+function focusIn(id,sel){const c=root.querySelector(`.ecf-step[data-id="${id}"] ${sel}`);if(c)c.scrollIntoView({block:'nearest',behavior:'smooth'})}
+
+/* Rendu au premier affichage de la rubrique (tab('atelier') appelle ECF_RENDER), pas au chargement de la page. */
+window.ECF_RENDER=()=>render();
+if(!root.hidden)render();
+})();

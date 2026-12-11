@@ -80,6 +80,10 @@ frag = re.sub(r'/\*VMLABS_DEBUT\*/.*?/\*VMLABS_FIN\*/', lambda m: '/*VMLABS_DEBU
 sj = open(p('outils', 'soirs', 'soirs.js'), encoding='utf-8').read().replace('</', '<\\/')
 assert '/*SOIRS_DEBUT*/' in frag and '/*SOIRS_FIN*/' in frag
 frag = re.sub(r'/\*SOIRS_DEBUT\*/.*?/\*SOIRS_FIN\*/', lambda m: '/*SOIRS_DEBUT*/\n' + sj + '\n/*SOIRS_FIN*/', frag, count=1, flags=re.S)
+# Atelier ECF (outils/atelier/data.js, exercices.js, app.js : 2 séances Packet Tracer guidées + 5 exercices), injecté entre /*ATELIER_DEBUT*/ et /*ATELIER_FIN*/.
+at = '\n'.join(open(p('outils', 'atelier', f), encoding='utf-8').read() for f in ('data.js', 'exercices.js', 'app.js')).replace('</', '<\\/')
+assert '/*ATELIER_DEBUT*/' in frag and '/*ATELIER_FIN*/' in frag
+frag = re.sub(r'/\*ATELIER_DEBUT\*/.*?/\*ATELIER_FIN\*/', lambda m: '/*ATELIER_DEBUT*/\n' + at + '\n/*ATELIER_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
@@ -95,14 +99,36 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceW
 }).catch(()=>{});
  let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r&&!document.getElementById('updE').hidden){r=true;location.reload()}});}
 </script>"""
-open(p('entrainement.html'), 'w', encoding='utf-8').write(HEAD + frag + '\n' + SWJS + '\n</body>\n</html>\n')
+# Vitesse d'ouverture (demande du 11/12/2026) : les gros blocs <script> (> 30 ko) sortent de la page dans js/<nom>.<empreinte>.js,
+# au même endroit et dans le même ordre (même comportement). Le navigateur garde ces fichiers en cache avec leur code déjà compilé :
+# la page ne fait plus que ~60 ko et l'appli s'ouvre plus vite, surtout sur iPhone. Les QR codes (servent seulement au transfert) se chargent à part (async).
+import shutil
+page = HEAD + frag + '\n' + SWJS + '\n</body>\n</html>\n'
+shutil.rmtree(p('js'), ignore_errors=True); os.makedirs(p('js'))
+JS = []
+def ext(m):
+    code = m.group(1)
+    if len(code) < 30000:
+        return m.group(0)
+    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli')) if k in code), 'bloc%d' % len(JS))
+    f = 'js/%s.%s.js' % (nom, hashlib.sha1(code.encode('utf-8')).hexdigest()[:10])
+    open(p(f), 'w', encoding='utf-8', newline='\n').write(code)
+    JS.append(f)
+    return '<script src="%s"%s></script>' % (f, ' async' if nom == 'qr' else '')
+page = re.sub(r'<script>(.*?)</script>', ext, page, flags=re.S)
+open(p('entrainement.html'), 'w', encoding='utf-8').write(page)
+print(len(JS), 'fichiers js/ :', ', '.join(JS), '; page', len(page.encode('utf-8')) // 1024, 'ko')
 
 sw = open(p('sw.js'), encoding='utf-8').read()
+# Fichiers js/ dans le cache hors ligne : on retire les anciens, on ajoute ceux de cette construction.
+m = re.search(r'const FILES=(\[.*?\]);', sw)
+files = [f for f in json.loads(m.group(1)) if not f.startswith('js/')] + JS
+sw = sw.replace(m.group(0), 'const FILES=' + json.dumps(files, ensure_ascii=False).replace('","', '", "') + ';')
 if '"entrainement.html"' not in sw:
     sw = sw.replace('"index.html", ', '"index.html", "entrainement.html", ', 1)
 if '"manifest-entrainement.webmanifest"' not in sw:
     sw = sw.replace('"manifest.webmanifest", ', '"manifest.webmanifest", "manifest-entrainement.webmanifest", ', 1)
-h = hashlib.sha1(b''.join(open(p(f), 'rb').read() for f in ('entrainement.html', 'index.html', 'content.enc'))).hexdigest()[:10]
+h = hashlib.sha1(b''.join(open(p(f), 'rb').read() for f in ['entrainement.html', 'index.html', 'content.enc'] + JS)).hexdigest()[:10]
 sw = re.sub(r"tssr-[0-9a-f]+", "tssr-" + h, sw, count=1)
 open(p('sw.js'), 'w', encoding='utf-8').write(sw)
 print('entrainement.html construit, cache', 'tssr-' + h)
