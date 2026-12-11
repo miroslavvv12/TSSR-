@@ -539,6 +539,93 @@ function run(sid,step,vi){const sp=specOf(sid,step.id),A=R.a[sid+':'+step.id]||{
  const ok=items.some(x=>x.s===1)&&!items.some(x=>x.s===0||(x.s===2&&x.req));
  return{groups:G,ok,plan:newPlan,own:!!R.p[sid]}}
 
+/* ---------- exemples de ce qu'il faut coller (autre réseau : ne donne pas la réponse) ---------- */
+const EXS={
+run:`R-EXEMPLE#show running-config
+Building configuration...
+!
+hostname R-EXEMPLE
+!
+enable secret 5 $1$mERr$hx5rVt7rPNoS4wqbXKX7m0
+!
+interface GigabitEthernet0/0
+ ip address 10.5.5.254 255.255.255.0
+ duplex auto
+!
+interface Serial0/0/0
+ ip address 10.9.9.1 255.255.255.252
+ clock rate 128000
+!
+line con 0
+ password 7 0822455D0A16
+ login
+!
+end`,
+vlan:`SW-EXEMPLE#show vlan brief
+
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/3, Fa0/4, Fa0/5, Fa0/6
+50   COMPTA                           active    Fa0/1, Fa0/2
+1002 fddi-default                     active
+
+SW-EXEMPLE#show running-config
+Building configuration...
+!
+hostname SW-EXEMPLE
+!
+interface FastEthernet0/1
+ switchport access vlan 50
+ switchport mode access
+!
+end`,
+ib:`R-EXEMPLE#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     10.5.5.254      YES manual up                    up
+GigabitEthernet0/1     unassigned      YES unset  administratively down down
+Serial0/0/0            10.9.9.1        YES manual up                    up`,
+route:`R-EXEMPLE#show ip route
+Gateway of last resort is not set
+
+     10.0.0.0/8 is variably subnetted, 4 subnets, 3 masks
+C       10.5.5.0/24 is directly connected, GigabitEthernet0/0
+L       10.5.5.254/32 is directly connected, GigabitEthernet0/0
+C       10.9.9.0/30 is directly connected, Serial0/0/0
+S       10.6.6.0/24 [1/0] via 10.9.9.2`,
+ctl:`R-EXEMPLE#show controllers s0/0/0
+Interface Serial0/0/0
+Hardware is PowerQUICC MPC860
+DCE V.35, clock rate 128000`,
+pc:`C:\\>ipconfig
+
+FastEthernet0 Connection:(default port)
+
+   Link-local IPv6 Address.........: FE80::201:42FF:FE5A:1
+   IPv4 Address....................: 10.5.5.1
+   Subnet Mask.....................: 255.255.255.0
+   Default Gateway.................: 10.5.5.254
+
+C:\\>ping 10.5.5.2
+
+Pinging 10.5.5.2 with 32 bytes of data:
+
+Reply from 10.5.5.2: bytes=32 time<1ms TTL=128
+Reply from 10.5.5.2: bytes=32 time<1ms TTL=128
+
+(sans copier-coller, une ligne par PC : 10.5.5.1 / 255.255.255.0 / 10.5.5.254)`,
+nat:`C:\\>ping 198.51.100.1
+
+Pinging 198.51.100.1 with 32 bytes of data:
+
+Reply from 198.51.100.1: bytes=32 time=2ms TTL=126
+
+R-EXEMPLE#show ip nat translations
+Pro  Inside global     Inside local       Outside local      Outside global
+icmp 203.0.113.9:1     10.5.5.1:1         198.51.100.1:1     198.51.100.1:1`};
+function exKind(b){if(b.id==='tr')return 'nat';if(/^(pcs?|srv)$/.test(b.id))return 'pc';const w=b.what||'';
+ return /vlan brief/.test(w)?'vlan':/interface brief/.test(w)?'ib':/show ip route/.test(w)&&!/running/.test(w)?'route':/controllers/.test(w)?'ctl':'run'}
+const exHTML=b=>`<details class="ecf-exm"><summary>Voir un exemple de ce qu’il faut coller</summary><pre>${esc(EXS[exKind(b)])}</pre><p class="ecf-msg">Exemple sur un autre réseau (adresses 10.x) : il montre la forme, ne recopie pas ces valeurs.</p></details>`;
+
 /* ---------- affichage ---------- */
 const css=document.createElement('style');
 css.textContent=`
@@ -555,6 +642,8 @@ css.textContent=`
 #atelier .ecf-quiz{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0;min-width:0}
 #atelier .ecf-quiz legend{font-weight:600;font-size:14.5px;padding:0 4px}
 #atelier .ecf-quiz label{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--fg);padding:4px 0;cursor:pointer}
+#atelier .ecf-exm summary{cursor:pointer;font-size:13.5px;color:var(--muted)}
+#atelier .ecf-exm pre{margin:6px 0;font:12.5px/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:pre}
 #atelier .ecf-res{display:flex;flex-direction:column;gap:8px}
 #atelier .ecf-res h5{margin:6px 0 0;font-size:14.5px}
 #atelier .ecf-res ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -588,7 +677,7 @@ function html(sid,step,vi,ex){const sp=specOf(sid,step.id);if(!sp)return'';const
  const pnote=usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}</p>`:'';
  return `<div class="ecf-vf"><p class="ecf-lab">Vérifier ma réponse</p><p class="ecf-msg" style="margin:0">${sp.intro||'Colle ce que tu as fait dans Packet Tracer : je te dis ce qui est juste, ce qui est faux, pourquoi, et quoi taper.'}</p>
  ${sp.form?formHTML(sp.form,A.f||{}):''}${sp.quiz?quizHTML(key,sp.quiz,A.q||{}):''}
- ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(b.lab)}${b.opt?' <em class="ecf-msg">(facultatif)</em>':''}</b><span class="h">${b.help}</span><textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(b.lab)}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}</textarea></div>`).join('')}
+ ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(b.lab)}${b.opt?' <em class="ecf-msg">(facultatif)</em>':''}</b><span class="h">${b.help}</span>${exHTML(b)}<textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(b.lab)}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}</textarea></div>`).join('')}
  ${pnote}<div class="ecf-hbtns"><button class="btn primary" data-a="vf">Vérifier ma réponse</button>${A.done||Object.keys(A.b||{}).length||Object.keys(A.f||{}).length?'<button class="btn" data-a="vfclr">Effacer</button>':''}</div>
  ${r?resHTML(r):''}${ex&&A.done?`<p class="ecf-sum" role="status">✓ Réponse enregistrée${A.n>1?` (${A.n} fois)`:''} · mode examen : le corrigé s’affiche quand tu termines l’examen.</p>`:''}</div>`}
 function collect(card){const A={b:{},f:{},q:{}};card.querySelectorAll('.ecf-vf [data-box]').forEach(t=>A.b[t.dataset.box]=t.value);card.querySelectorAll('.ecf-vf [data-f]').forEach(t=>A.f[t.dataset.f]=t.value);card.querySelectorAll('.ecf-vf input[data-q]:checked').forEach(x=>A.q[x.dataset.q]=+x.value);return A}

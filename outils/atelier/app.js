@@ -12,6 +12,7 @@ const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false
 const EXMIN=210; /* mode examen : 3 h 30, comme une séance */
 const exOn=s=>{const e=ss(s).ex;return !!(e&&!e.end)};
 const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const mn=ms=>Math.round((ms||0)/60000);
 const variant=(s,step)=>{const p=ss(s).pv;if(p[step.id]==null){p[step.id]=Math.floor(Math.random()*step.pannes.length);save()}return step.pannes[p[step.id]]};
 
 /* styles propres à la page (préfixe ecf-) */
@@ -123,6 +124,7 @@ function stepHTML(s,step,i,openId){
   if(step.skip)badges.push('<span class="ecf-badge">Facultative</span>');
   if(o.sol)badges.push('<span class="ecf-badge sol">Solution vue</span>');
   if(o.ok)badges.push('<span class="ecf-badge ok">✓ Réussie</span>');
+  if(mn(o.t))badges.push(`<span class="ecf-badge ecf-tm${mn(o.t)>step.min*1.5?' sol':''}">⏱ ${mn(o.t)} min</span>`);
   const hints=H.slice(0,o.h).map((h,k)=>`<div class="ecf-hint"><b class="n">Indice ${k+1}${k===0?' · piste':k===1?' · méthode':' · structure à compléter'}</b>${h}</div>`).join('');
   const next=o.h<3?`<button class="btn ecf-hbtn" data-a="hint">Ouvrir l’indice ${o.h+1}</button>`:'';
   const solBtn=o.sol?'':`<button class="btn ecf-solbtn" data-a="sol" ${o.h<3?'disabled title="Ouvre d’abord les 3 indices"':''}>${o.h<3?`Solution (ouvre d’abord les ${3-o.h} indice${3-o.h>1?'s':''} restant${3-o.h>1?'s':''})`:'Voir la solution'}</button>`;
@@ -155,6 +157,10 @@ function firstHTML(s){const V=window.ECF_VERIF;if(!V)return'';
   ${f2.length?`<details open><summary>Justes après plusieurs essais (${f2.length}) : à refaire</summary><ul>${li(f2)}</ul></details>`:''}
   ${f0.length?`<details open><summary>Pas encore justes (${f0.length})</summary><ul>${li(f0)}</ul></details>`:''}
   <p class="ecf-msg">Le jour de l’ECF, tu n’as qu’un essai : refais en priorité les étapes qui n’étaient pas justes du premier coup. Tes erreurs sont dans le Carnet d’erreurs (sur PC).</p>`}
+function timeHTML(s){const L=s.steps.map((st,i)=>({i:i+1,st,t:mn(sst(s,st.id).t)})).filter(x=>x.t);if(!L.length)return'';
+  const tot=L.reduce((a,x)=>a+x.t,0),slow=L.filter(x=>x.t>x.st.min*1.5);
+  return `<h3>Ton temps par étape</h3><div class="ecf-wrapt"><table class="ecf-t"><tr><th>Étape</th><th>Ton temps</th><th>Conseillé</th></tr>${L.map(x=>`<tr><td>${x.i} · ${esc(x.st.titre)}</td><td>${x.t>x.st.min*1.5?'<strong>⚠ ':''}${x.t} min${x.t>x.st.min*1.5?'</strong>':''}</td><td>${x.st.min} min</td></tr>`).join('')}<tr><td><strong>Total</strong></td><td><strong>${dur(tot*60000)}</strong></td><td>${dur(s.steps.reduce((a,x)=>a+x.min,0)*60000)}</td></tr></table></div>
+  <p class="ecf-msg">${slow.length?`Tu perds du temps sur : ${slow.map(x=>'étape '+x.i).join(', ')} (plus de 1,5 fois le temps conseillé). Refais-les en te chronométrant.`:'Tu tiens les temps conseillés : bien.'} Le temps compte seulement quand l’étape est ouverte, la page affichée et que tu as fait quelque chose dans les 5 dernières minutes.</p>`}
 function examHTML(s){const e=ss(s).ex;if(!e||!e.end)return'';const t=e.end-e.t0,ok=s.steps.filter(x=>sst(s,x.id).ok).length;
   return `<div class="ecf-exam"><b>🎓 Examen terminé en ${dur(t)}${t>EXMIN*60000?` (${dur(t-EXMIN*60000)} de plus que les 3 h 30)`:''}</b><span>${ok}/${s.steps.length} étapes justes au corrigé. Le corrigé de chaque étape est affiché dans l’étape (ouvre-la).</span></div>`}
 function bilanHTML(s){
@@ -170,7 +176,7 @@ function bilanHTML(s){
   ${cat.non.length?`<details open><summary>Non validées (${cat.non.length})</summary><ul>${li(cat.non)}</ul></details>`:''}
   <h3>Ce qu’il faut retravailler avant jeudi</h3>
   ${work.length?`<ul>${work.map(x=>`<li><strong>${esc(x.st.notion)}</strong><br><span class="ecf-msg">Étape ${x.i} : ${x.o.sol?'solution consultée':!x.o.ok?'non validée':x.o.h+' indices'} → refais-la de zéro sans aide, puis chronomètre-toi.</span></li>`).join('')}</ul>`:'<p>Rien de bloquant : toutes les étapes sont validées avec au plus un indice. Refais la séance en visant zéro indice et moins de temps.</p>'}
-  ${firstHTML(s)}`;
+  ${firstHTML(s)}${timeHTML(s)}`;
 }
 
 function exHead(s){const e=ss(s).ex;
@@ -212,6 +218,14 @@ function render(keepOpen){
   clearInterval(exTimer);exTimer=null;if(exOn(s)){exTick();exTimer=setInterval(exTick,15000)}
 }
 
+let lastAct=Date.now(),lastOpen=null,tTick=null;
+function timeTick(){if(root.hidden||document.hidden||Date.now()-lastAct>300000)return;const s=sess();if(!s||!s.steps)return;
+  const open=[...root.querySelectorAll('.ecf-step[open]')].map(c=>c.dataset.id);if(!open.length)return;
+  const id=open.includes(lastOpen)?lastOpen:open[0],o=sst(s,id),m0=mn(o.t);o.t=(o.t||0)+20000;save();
+  if(mn(o.t)!==m0){const c=root.querySelector(`.ecf-step[data-id="${id}"] .ecf-tm`);if(c)c.textContent=`⏱ ${mn(o.t)} min`}}
+['click','keydown','input','scroll'].forEach(ev=>root.addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
+root.addEventListener('toggle',e=>{const c=e.target;if(c.classList&&c.classList.contains('ecf-step')&&c.open){lastOpen=c.dataset.id;lastAct=Date.now()}},true);
+if(!tTick)tTick=setInterval(timeTick,20000);
 let armFin=false, armReset=false;
 function bind(){
   keepDraft();
@@ -247,6 +261,25 @@ function focusIn(id,sel){const c=root.querySelector(`.ecf-step[data-id="${id}"] 
 
 /* Rendu au premier affichage de la rubrique (tab('atelier') appelle ECF_RENDER), pas au chargement de la page. */
 window.ECF_RENDER=()=>render();
+/* Compte à rebours jusqu'à l'ECF (jeudi 17/12/2026) : quoi faire chaque jour, pour la carte de l'accueil. */
+const ECF_DAY='2026-12-17';
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const PROG={
+ '2026-12-11':{h:'Ce soir : échauffement',t:'Un exercice court de l’Atelier : « Blocs de config » (20 min), puis « Calcul rapide » (10 min). Demain matin, la séance 1.',go:'blocs'},
+ '2026-12-12':{h:'Aujourd’hui : séance 1 (3 h 30)',t:'Switch, VLAN, routeur, HSRP guidé, dans Packet Tracer. Vérifie chaque étape avec « Vérifier ma réponse ».',go:'s1'},
+ '2026-12-13':{h:'Aujourd’hui : séance 2 (3 h 30)',t:'Sous-réseaux, routage statique, RIP, OSPF, EIGRP guidé, DHCP, NAT guidé.',go:'s2'},
+ '2026-12-14':{h:'Ce soir : séance 1 en mode examen',t:'Refais la séance 1 de zéro, en mode examen : chrono, sans indice, corrigé à la fin.',go:'s1',ex:1},
+ '2026-12-15':{h:'Ce soir : séance 2 en mode examen',t:'Refais la séance 2 de zéro, en mode examen.',go:'s2',ex:1},
+ '2026-12-16':{h:'Ce soir : tes points faibles',t:'Relis ton Carnet d’erreurs (sur PC), refais les étapes qui n’étaient pas justes du premier coup (bilan des séances), puis une série de « Calcul rapide ». Couche-toi tôt.',go:'carnet'},
+ '2026-12-17':{h:'C’est aujourd’hui !',t:'Relis seulement la fiche mémo des commandes (en bas de chaque séance). Pendant l’épreuve : lis toute la consigne, fais le plan d’adressage d’abord, vérifie après chaque étape (ping, show), sauvegarde.',go:'s1'}};
+window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY+'T12:00')-new Date(t+'T12:00'))/86400000);if(n<0||n>14)return null;
+  const p=PROG[t]||{h:'Avant l’ECF',t:'Fais les 2 séances de l’Atelier ECF, puis refais-les en mode examen.',go:'s1'};let prog='';
+  const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
+  return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
+window.ECF_GO=go=>{const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
+  if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
+  ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
+if(window.homeRender){const h=document.getElementById('home');if(h&&!h.hidden)try{homeRender()}catch(e){}}
 window.ECF_OPEN=(sid,id)=>{if(!DATA.some(x=>x.id===sid))return;ST.cur=sid;save();render(id);const c=root.querySelector(`.ecf-step[data-id="${id}"]`);c&&setTimeout(()=>c.scrollIntoView({block:'start'}),60)};
 if(!root.hidden)render();
 })();
