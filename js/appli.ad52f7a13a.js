@@ -2871,11 +2871,12 @@ function ecfHome(){if(!S.ecf||!wide.matches)return null;const st=ecfSt(),D=ecfDa
 function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.lab+'|'+x.cmd.toLowerCase();const k=key(e),o=S.errs.find(x=>key(x)===k);
   if(o){o.n=(o.n||1)+1;o.d=Date.now();if(e.r!==undefined)o.r=e.r;if(e.tip)o.tip=e.tip;S.errs=[o,...S.errs.filter(x=>x!==o)]}else S.errs.unshift(Object.assign(e,{n:1,d:Date.now()}));
   S.errs=S.errs.slice(0,150);save();errCount()}
+window.TSSRErrAdd=e=>errAdd(e);
 window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}try{window.TSSRFatLab()}catch(x){}};
 function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
 let errFil='all';
 function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
-  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
+  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`],['ecf',`Atelier ECF (${n('ecf')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
   chips('errF',errFil,v=>{errFil=v;errRender()});
   const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
   $('#errList').innerHTML=V.length?V.map((e,i)=>{const fois=e.n>1?` · ${e.n} fois`:'';
@@ -2884,6 +2885,9 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
       ${e.r!=null&&ri!==0?`<p class="ko">❌ Ta réponse : ${esc(e.r)}${why?`<br><small>${esc(why)}</small>`:''}</p>`:'<p class="ko">❌ Tu ne savais pas.</p>'}
       <p class="okr">✅ Bonne réponse : <strong>${esc(x.o[0])}</strong></p>${x.e?`<p style="margin:0">${esc(x.e)}</p>`:''}<p class="empty" style="margin:0;font-size:13px">${esc(x.s||'')}</p>
       <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-eq="${i}">Refaire des QCM sur ce thème</button></div></div>`}
+    if(e.k==='ecf')return`<div class="card errc"><span class="eyebrow">🧩 Atelier ECF · ${esc(e.ln)} · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
+      <p class="ko">❌ ${esc(e.cmd)}</p>${e.tip?`<p style="margin:0">${esc(e.tip)}</p>`:''}${e.fix?`<p class="okr">💡 À taper : <code>${esc(e.fix)}</code></p>`:''}
+      <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-ea="${i}">Rouvrir l’étape</button></div></div>`;
     return`<div class="card errc"><span class="eyebrow">${e.k==='cisco'?'🔌 Lab Cisco':'🐧 Lab Linux'} ${e.ln} · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
       ${e.task?`<div><small class="empty">Tâche :</small> ${esc(e.task)}</div>`:''}<p class="ko">❌ Tu as tapé : <code>${esc(e.cmd)}</code></p><p class="okr">💡 ${esc(e.tip)}</p>
       <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-ed="${i}">🔎 Décoder la commande</button><button class="btn" data-el="${i}">Rouvrir le lab</button></div></div>`}).join('')
@@ -2891,6 +2895,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   $$('#errList [data-eo]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.eo];S.errs=(S.errs||[]).filter(x=>!(x.k===e.k&&x.d===e.d&&(x.id||x.cmd)===(e.id||e.cmd)));save();errCount();errRender()});
   $$('#errList [data-eq]').forEach(b=>b.onclick=()=>goQuiz(V[+b.dataset.eq].x.t,'qcm'));
+  $$('#errList [data-ea]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ea],[sid,id]=e.lab.split(':');nav('atelier');if(window.ECF_OPEN)ECF_OPEN(sid,id)});
   $$('#errList [data-ed]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ed];decOpen(e.cmd,e.k)});
   $$('#errList [data-el]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.el];nav(e.k);const s=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);s&&s.click()});
   try{ecfMark('carnet')}catch(x){}}

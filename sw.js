@@ -1,5 +1,5 @@
-const CACHE='tssr-5d5d28f365';
-const FILES=["./", "index.html", "entrainement.html", "manifest.webmanifest", "manifest-entrainement.webmanifest", "keys.json", "content.enc", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "js/bibliotheque.9aa255da6f.js", "js/qr.1612bb2cf1.js", "js/appli.9363b0f105.js", "js/cisco.a9c503acb4.js", "js/atelier.1e171eb2de.js"];
+const CACHE='tssr-db7437286d';
+const FILES=["./", "index.html", "entrainement.html", "manifest.webmanifest", "manifest-entrainement.webmanifest", "keys.json", "content.enc", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "js/bibliotheque.9aa255da6f.js", "js/qr.1612bb2cf1.js", "js/appli.ad52f7a13a.js", "js/cisco.a9c503acb4.js", "js/atelier.600dbb4845.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&!k.startsWith('tssr-voix')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('message',e=>{if(e.data==='skip')self.skipWaiting()});

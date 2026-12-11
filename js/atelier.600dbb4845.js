@@ -1807,7 +1807,7 @@ function resHTML(r){const all=r.groups.reduce((a,g)=>a.concat(g.items),[]),n=[0,
  return `<div class="ecf-res" role="status"><p class="ecf-sum ${r.ok?'ok':'ko'}">${r.ok?'✓ Tout est juste':'✗ Pas encore'} · ${n[1]} juste${n[1]>1?'s':''}${n[0]?` · ${n[0]} erreur${n[0]>1?'s':''}`:''}${n[2]?` · ${n[2]} à compléter`:''}<\/p>
  ${r.groups.map(g=>`${g.h?`<h5>${esc(g.h)}<\/h5>`:''}<ul>${g.items.map(x=>`<li class="${cls[x.s]}"><span class="m" aria-hidden="true">${mk[x.s]}<\/span><span><span class="vh">${lab[x.s]} : <\/span><b>${esc(x.t)}<\/b>${x.w?`<br>${esc(x.w)}`:''}${x.fix?`<br><span class="fx">À taper : <code>${esc(x.fix)}<\/code><\/span>`:''}<\/span><\/li>`).join('')}<\/ul>`).join('')}
  ${r.note?`<p class="ecf-msg">${r.note}<\/p>`:''}<\/div>`}
-function html(sid,step,vi){const sp=specOf(sid,step.id);if(!sp)return'';const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done?run(sid,step,vi):null;
+function html(sid,step,vi,ex){const sp=specOf(sid,step.id);if(!sp)return'';const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done&&!ex?run(sid,step,vi):null;
  if(r&&sp.form)r.note=r.plan?'Plan enregistré : les étapes suivantes sont vérifiées avec <strong>ton<\/strong> plan.':(R.p[sid]?'Ce plan a des erreurs : les étapes suivantes restent vérifiées avec ton dernier plan juste.':'Ce plan a des erreurs : en attendant, les étapes suivantes sont vérifiées avec le plan de l’exemple.');
  const usesPlan=!sp.form&&!sp.quiz||sp.boxes;
  const pnote=usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}<\/p>`:'';
@@ -1815,12 +1815,19 @@ function html(sid,step,vi){const sp=specOf(sid,step.id);if(!sp)return'';const ke
  ${sp.form?formHTML(sp.form,A.f||{}):''}${sp.quiz?quizHTML(key,sp.quiz,A.q||{}):''}
  ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(b.lab)}${b.opt?' <em class="ecf-msg">(facultatif)<\/em>':''}<\/b><span class="h">${b.help}<\/span><textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(b.lab)}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}<\/textarea><\/div>`).join('')}
  ${pnote}<div class="ecf-hbtns"><button class="btn primary" data-a="vf">Vérifier ma réponse<\/button>${A.done||Object.keys(A.b||{}).length||Object.keys(A.f||{}).length?'<button class="btn" data-a="vfclr">Effacer<\/button>':''}<\/div>
- ${r?resHTML(r):''}<\/div>`}
+ ${r?resHTML(r):''}${ex&&A.done?`<p class="ecf-sum" role="status">✓ Réponse enregistrée${A.n>1?` (${A.n} fois)`:''} · mode examen : le corrigé s’affiche quand tu termines l’examen.<\/p>`:''}<\/div>`}
 function collect(card){const A={b:{},f:{},q:{}};card.querySelectorAll('.ecf-vf [data-box]').forEach(t=>A.b[t.dataset.box]=t.value);card.querySelectorAll('.ecf-vf [data-f]').forEach(t=>A.f[t.dataset.f]=t.value);card.querySelectorAll('.ecf-vf input[data-q]:checked').forEach(x=>A.q[x.dataset.q]=+x.value);return A}
-function keep(sid,id,card){const A=collect(card);A.done=0;R.a[sid+':'+id]=A;save()}
-function check(sid,step,vi,card){const A=collect(card);A.done=1;R.a[sid+':'+step.id]=A;const r=run(sid,step,vi);if(r.plan&&r.ok)R.p[sid]=r.plan;save();return r}
+const meta=o=>({n:o.n||0,okAt:o.okAt||0});
+function keep(sid,id,card){const k=sid+':'+id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=0;R.a[k]=A;save()}
+function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(r.plan&&r.ok)R.p[sid]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
+/* Erreurs vers le Carnet d'erreurs (errAdd du fragment) : une entrée par ✗, regroupée si elle revient. */
+function toCarnet(sid,step,r){if(typeof window.TSSRErrAdd!=='function')return;const D=(window.ECF_DATA||[]).find(x=>x.id===sid);if(!D)return;const i=D.steps.findIndex(x=>x.id===step.id);
+ r.groups.forEach(g=>g.items.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd({k:'ecf',lab:sid+':'+step.id,cmd:(g.h&&!x.t.startsWith(g.h)&&!(g.h==='PC'&&/^PC /.test(x.t))?g.h+' · ':'')+x.t,tip:x.w||'',fix:x.fix||'',ln:D.court,lt:`Étape ${i+1} · ${step.titre}`})}catch(e){}}))}
+/* Fin d'examen : chaque étape répondue est corrigée, ses erreurs vont au carnet. Renvoie {id: résultat}. */
+function grade(sid,steps,pv){const out={};steps.forEach(st=>{const A=R.a[sid+':'+st.id];if(!specOf(sid,st.id)||!A||!A.done)return;const r=run(sid,st,pv[st.id]||0);out[st.id]=r;toCarnet(sid,st,r)});return out}
+const stat=(sid,id)=>{const A=R.a[sid+':'+id]||{};return{n:A.n||0,okAt:A.okAt||0}};
 function clear(sid,id){delete R.a[sid+':'+id];save()}
-window.ECF_VERIF={has:(sid,id)=>!!specOf(sid,id),html,check,keep,clear,_parse:parse,_run:run,_R:()=>R,_set:(k,A)=>{R.a[k]=A;save()}};
+window.ECF_VERIF={has:(sid,id)=>!!specOf(sid,id),html,check,keep,clear,grade,stat,_parse:parse,_run:run,_R:()=>R,_set:(k,A)=>{R.a[k]=A;save()}};
 })();
 
 /* Entraînement ECF : affichage, indices, solution, suivi. Rendu dans <section id="atelier">. */
@@ -1834,6 +1841,9 @@ ST.cur=ST.cur||'s1';
 const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
 const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
+const EXMIN=210; /* mode examen : 3 h 30, comme une séance */
+const exOn=s=>{const e=ss(s).ex;return !!(e&&!e.end)};
+const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const variant=(s,step)=>{const p=ss(s).pv;if(p[step.id]==null){p[step.id]=Math.floor(Math.random()*step.pannes.length);save()}return step.pannes[p[step.id]]};
 
 /* styles propres à la page (préfixe ecf-) */
@@ -1904,6 +1914,9 @@ css.textContent=`
 #atelier .ecf-doc{font-size:13px;color:var(--muted);line-height:1.5;border-top:1px solid var(--line);padding-top:8px}
 #atelier .ecf-doc a{color:inherit}
 #atelier .ecf-badge.g{color:var(--fg);border-color:var(--fg)}
+#atelier .ecf-exam{border:2px solid var(--fg);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+#atelier .ecf-exam b.t{font:700 22px var(--f-mono)}
+#atelier .ecf-exam.over b.t{text-decoration:underline wavy}
 #atelier .ecf-lock{color:var(--muted);font-style:italic;margin:0}
 #atelier .ecf-msg{font-size:14px;color:var(--muted);margin:0}
 @media (min-width:1024px){#atelier .ecf-tt{font-size:18px}#atelier .ecf-cmds .c{font-size:15px}#atelier .ecf-topo{font-size:13.5px}}
@@ -1936,7 +1949,7 @@ function solHTML(s,step){
 }
 
 function stepHTML(s,step,i,openId){
-  const o=sst(s,step.id), H=step.ind;
+  const o=sst(s,step.id), H=step.ind, ex=exOn(s);
   const badges=[`<span class="ecf-badge">${step.min} min<\/span>`,`<span class="ecf-badge">Indices ${o.h}/3<\/span>`];
   if(step.guide)badges.unshift('<span class="ecf-badge g">Guidé<\/span>');
   if(step.skip)badges.push('<span class="ecf-badge">Facultative<\/span>');
@@ -1954,30 +1967,51 @@ function stepHTML(s,step,i,openId){
    ${step.guide?guideHTML(step.guide):''}
    <div><p class="ecf-lab">${step.guide?'4. À toi de jouer (seul, avec les indices si besoin)':'Consigne'}<\/p><div class="ecf-cons">${step.consigne}<\/div><\/div>
    ${inj}
-   <div class="ecf-hints"><p class="ecf-lab">Indices (dans l’ordre)<\/p>${hints}
-    <div class="ecf-hbtns">${next}${solBtn}<span class="ecf-cnt">${o.h}/3 indice${o.h>1?'s':''} ouvert${o.h>1?'s':''}<\/span><\/div><\/div>
+   ${ex?'<p class="ecf-lock">Mode examen : pas d’indice ni de solution, comme le jour de l’ECF.<\/p>':`<div class="ecf-hints"><p class="ecf-lab">Indices (dans l’ordre)<\/p>${hints}
+    <div class="ecf-hbtns">${next}${solBtn}<span class="ecf-cnt">${o.h}/3 indice${o.h>1?'s':''} ouvert${o.h>1?'s':''}<\/span><\/div><\/div>`}
    ${o.sol?`<div class="ecf-sol"><p class="ecf-lab" style="margin:0">Solution<\/p>${solHTML(s,step)}<\/div>`:''}
    <div><p class="ecf-lab">Test de validation<\/p><div class="ecf-test">${step.test}<\/div><\/div>
-   ${window.ECF_VERIF&&ECF_VERIF.has(s.id,step.id)?ECF_VERIF.html(s.id,step,ss(s).pv[step.id]||0):''}
-   <label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}> Étape réussie<\/label>
+   ${window.ECF_VERIF&&ECF_VERIF.has(s.id,step.id)?ECF_VERIF.html(s.id,step,ss(s).pv[step.id]||0,ex):''}
+   ${ex?'':`<label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}> Étape réussie<\/label>`}
   <\/div><\/details>`;
 }
 
+function firstHTML(s){const V=window.ECF_VERIF;if(!V)return'';
+  const L=s.steps.map((st,i)=>({i:i+1,st,v:V.has(s.id,st.id)?V.stat(s.id,st.id):null})).filter(x=>x.v&&x.v.n);
+  if(!L.length)return'';
+  const f1=L.filter(x=>x.v.okAt===1),f2=L.filter(x=>x.v.okAt>1),f0=L.filter(x=>!x.v.okAt);
+  const li=a=>a.map(x=>`<li>Étape ${x.i} · ${esc(x.st.titre)}${x.v.okAt>1?` (juste au ${x.v.okAt}e essai)`:!x.v.okAt?` (${x.v.n} vérification${x.v.n>1?'s':''})`:''}<\/li>`).join('');
+  return `<h3>« Vérifier ma réponse » : juste du premier coup ?<\/h3>
+  <div class="ecf-stats"><div><b>${f1.length}<\/b><span>justes du 1er coup<\/span><\/div><div><b>${f2.length}<\/b><span>justes après plusieurs essais<\/span><\/div><div><b>${f0.length}<\/b><span>pas encore justes<\/span><\/div><\/div>
+  ${f1.length?`<details><summary>Justes du 1er coup (${f1.length})<\/summary><ul>${li(f1)}<\/ul><\/details>`:''}
+  ${f2.length?`<details open><summary>Justes après plusieurs essais (${f2.length}) : à refaire<\/summary><ul>${li(f2)}<\/ul><\/details>`:''}
+  ${f0.length?`<details open><summary>Pas encore justes (${f0.length})<\/summary><ul>${li(f0)}<\/ul><\/details>`:''}
+  <p class="ecf-msg">Le jour de l’ECF, tu n’as qu’un essai : refais en priorité les étapes qui n’étaient pas justes du premier coup. Tes erreurs sont dans le Carnet d’erreurs (sur PC).<\/p>`}
+function examHTML(s){const e=ss(s).ex;if(!e||!e.end)return'';const t=e.end-e.t0,ok=s.steps.filter(x=>sst(s,x.id).ok).length;
+  return `<div class="ecf-exam"><b>🎓 Examen terminé en ${dur(t)}${t>EXMIN*60000?` (${dur(t-EXMIN*60000)} de plus que les 3 h 30)`:''}<\/b><span>${ok}/${s.steps.length} étapes justes au corrigé. Le corrigé de chaque étape est affiché dans l’étape (ouvre-la).<\/span><\/div>`}
 function bilanHTML(s){
   const cat={sans:[],ind:[],sol:[],non:[]};
   s.steps.forEach((st,i)=>{const o=sst(s,st.id),x={i:i+1,st,o};
     if(!o.ok)cat.non.push(x);else if(o.sol)cat.sol.push(x);else if(o.h>0)cat.ind.push(x);else cat.sans.push(x)});
   const li=a=>a.map(x=>`<li>Étape ${x.i} · ${esc(x.st.titre)}${x.o.h&&!x.o.sol?` (${x.o.h} indice${x.o.h>1?'s':''})`:''}<\/li>`).join('');
   const work=[...cat.sol,...cat.non,...cat.ind.filter(x=>x.o.h>=2)];
-  return `<div class="ecf-stats"><div><b>${cat.sans.length}<\/b><span>réussies sans indice<\/span><\/div><div><b>${cat.ind.length}<\/b><span>réussies avec indices<\/span><\/div><div><b>${cat.sol.length}<\/b><span>avec la solution<\/span><\/div><div><b>${cat.non.length}<\/b><span>non validées<\/span><\/div><\/div>
+  return `${examHTML(s)}<div class="ecf-stats"><div><b>${cat.sans.length}<\/b><span>réussies sans indice<\/span><\/div><div><b>${cat.ind.length}<\/b><span>réussies avec indices<\/span><\/div><div><b>${cat.sol.length}<\/b><span>avec la solution<\/span><\/div><div><b>${cat.non.length}<\/b><span>non validées<\/span><\/div><\/div>
   ${cat.sans.length?`<details><summary>Réussies sans indice (${cat.sans.length})<\/summary><ul>${li(cat.sans)}<\/ul><\/details>`:''}
   ${cat.ind.length?`<details><summary>Réussies avec indices (${cat.ind.length})<\/summary><ul>${li(cat.ind)}<\/ul><\/details>`:''}
   ${cat.sol.length?`<details open><summary>Avec la solution (${cat.sol.length})<\/summary><ul>${li(cat.sol)}<\/ul><\/details>`:''}
   ${cat.non.length?`<details open><summary>Non validées (${cat.non.length})<\/summary><ul>${li(cat.non)}<\/ul><\/details>`:''}
   <h3>Ce qu’il faut retravailler avant jeudi<\/h3>
-  ${work.length?`<ul>${work.map(x=>`<li><strong>${esc(x.st.notion)}<\/strong><br><span class="ecf-msg">Étape ${x.i} : ${x.o.sol?'solution consultée':!x.o.ok?'non validée':x.o.h+' indices'} → refais-la de zéro sans aide, puis chronomètre-toi.<\/span><\/li>`).join('')}<\/ul>`:'<p>Rien de bloquant : toutes les étapes sont validées avec au plus un indice. Refais la séance en visant zéro indice et moins de temps.<\/p>'}`;
+  ${work.length?`<ul>${work.map(x=>`<li><strong>${esc(x.st.notion)}<\/strong><br><span class="ecf-msg">Étape ${x.i} : ${x.o.sol?'solution consultée':!x.o.ok?'non validée':x.o.h+' indices'} → refais-la de zéro sans aide, puis chronomètre-toi.<\/span><\/li>`).join('')}<\/ul>`:'<p>Rien de bloquant : toutes les étapes sont validées avec au plus un indice. Refais la séance en visant zéro indice et moins de temps.<\/p>'}
+  ${firstHTML(s)}`;
 }
 
+function exHead(s){const e=ss(s).ex;
+  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen<\/b> · temps écoulé<\/span><b class="t" id="ecfExT">0 h 00<\/b><span>sur 3 h 30. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).<\/span><\/div>`;
+  if(e&&e.end)return '';
+  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)<\/summary><p class="ecf-msg" style="margin:6px 0">Chrono de 3 h 30, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.<\/p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen<\/button><\/div><\/details>`}
+let exTimer=null;
+function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(!el||!e||e.end){clearInterval(exTimer);exTimer=null;return}
+  const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>EXMIN*60000);if(t>EXMIN*60000)el.textContent+=' · temps dépassé'}
 const DR=window.ECF_DRILLS;
 const chipsHTML=cur=>`<div class="chips" id="ecfSess">${DATA.map(x=>[x.id,x.court]).concat(DR?Object.entries(DR.modes):[]).map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur}">${esc(n)}<\/button>`).join('')}<\/div>`;
 function render(keepOpen){
@@ -1994,18 +2028,20 @@ function render(keepOpen){
    <h2>${esc(s.titre)}<\/h2>${s.contexte}
    <pre class="ecf-topo">${esc(s.topo)}<\/pre>
    <details open><summary>Planning de la matinée (${hhmm(toMin(s.debut))} – ${pl.fin})<\/summary>${pl.html}<\/details>
+   ${exHead(s)}
    <div class="ecf-prog"><span>${nOk}/${s.steps.length} étapes réussies · ${nH} indice${nH>1?'s':''} ouvert${nH>1?'s':''}<\/span><span class="ecf-pbar"><i style="width:${100*nOk/s.steps.length}%"><\/i><\/span><\/div>
   <\/div>
   ${s.steps.map((x,i)=>stepHTML(s,x,i,openId)).join('')}
   <div class="card ecf-end">
    <h3>Fin de séance<\/h3>
-   ${st.fin?bilanHTML(s):`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.<\/p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}<\/button><\/div>`}
+   ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des 3 h 30), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.<\/p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé<\/button><\/div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.<\/p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}<\/button><\/div>`}
    ${st.fin?`<h3>Fiche mémo des commandes<\/h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${esc(b.h)}<\/h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}<\/code><br><span>${esc(e)}<\/span><\/li>`).join('')}<\/ul><\/section>`).join('')}<\/div>`:''}
    <div class="actions"><button class="btn" data-a="reset">Recommencer la séance<\/button><\/div>
    <p class="ecf-msg" id="ecfMsg"><\/p>
   <\/div>
   <p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.<\/p>`;
   bind();
+  clearInterval(exTimer);exTimer=null;if(exOn(s)){exTick();exTimer=setInterval(exTick,15000)}
 }
 
 let armFin=false, armReset=false;
@@ -2021,11 +2057,16 @@ function bind(){
       if(el.checked&&nx){const c=root.querySelector(`.ecf-step[data-id="${nx.id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'})}};return}
     if(a==='vf'||a==='vfclr'){el.onclick=()=>{const V=window.ECF_VERIF,id=card.dataset.id,step=s.steps.find(x=>x.id===id);
       if(a==='vfclr'){V.clear(s.id,id);render(id);return}
-      const r=V.check(s.id,step,ss(s).pv[id]||0,card);if(r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
+      const ex=exOn(s),r=V.check(s.id,step,ss(s).pv[id]||0,card,ex);if(!ex&&r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
       render(id);focusIn(id,'.ecf-res')};return}
     el.onclick=()=>{
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
+      else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
+      else if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
+        armFin=false;const e=ss(s).ex;e.end=Date.now();const res=window.ECF_VERIF?ECF_VERIF.grade(s.id,s.steps,ss(s).pv):{};
+        s.steps.forEach(x=>{sst(s,x.id).ok=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
       else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);
         if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}
         armFin=false;ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
@@ -2038,6 +2079,7 @@ function focusIn(id,sel){const c=root.querySelector(`.ecf-step[data-id="${id}"] 
 
 /* Rendu au premier affichage de la rubrique (tab('atelier') appelle ECF_RENDER), pas au chargement de la page. */
 window.ECF_RENDER=()=>render();
+window.ECF_OPEN=(sid,id)=>{if(!DATA.some(x=>x.id===sid))return;ST.cur=sid;save();render(id);const c=root.querySelector(`.ecf-step[data-id="${id}"]`);c&&setTimeout(()=>c.scrollIntoView({block:'start'}),60)};
 if(!root.hidden)render();
 })();
 
