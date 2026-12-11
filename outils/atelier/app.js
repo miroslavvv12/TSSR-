@@ -133,6 +133,7 @@ function stepHTML(s,step,i,openId){
     <div class="ecf-hbtns">${next}${solBtn}<span class="ecf-cnt">${o.h}/3 indice${o.h>1?'s':''} ouvert${o.h>1?'s':''}</span></div></div>
    ${o.sol?`<div class="ecf-sol"><p class="ecf-lab" style="margin:0">Solution</p>${solHTML(s,step)}</div>`:''}
    <div><p class="ecf-lab">Test de validation</p><div class="ecf-test">${step.test}</div></div>
+   ${window.ECF_VERIF&&ECF_VERIF.has(s.id,step.id)?ECF_VERIF.html(s.id,step,ss(s).pv[step.id]||0):''}
    <label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}> Étape réussie</label>
   </div></details>`;
 }
@@ -184,6 +185,7 @@ function render(keepOpen){
 
 let armFin=false, armReset=false;
 function bind(){
+  keepDraft();
   root.querySelectorAll('#ecfSess .chip').forEach(b=>b.onclick=()=>{ST.cur=b.dataset.v;save();armFin=armReset=false;render();root.scrollIntoView({block:'start'})});
   root.querySelectorAll('[data-a]').forEach(el=>{
     const a=el.dataset.a, card=el.closest('.ecf-step'), s=sess();
@@ -192,6 +194,10 @@ function bind(){
       const idx=s.steps.findIndex(x=>x.id===card.dataset.id), nx=s.steps.slice(idx+1).find(x=>!sst(s,x.id).ok);
       render(el.checked?(nx||{}).id:card.dataset.id);
       if(el.checked&&nx){const c=root.querySelector(`.ecf-step[data-id="${nx.id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'})}};return}
+    if(a==='vf'||a==='vfclr'){el.onclick=()=>{const V=window.ECF_VERIF,id=card.dataset.id,step=s.steps.find(x=>x.id===id);
+      if(a==='vfclr'){V.clear(s.id,id);render(id);return}
+      const r=V.check(s.id,step,ss(s).pv[id]||0,card);if(r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
+      render(id);focusIn(id,'.ecf-res')};return}
     el.onclick=()=>{
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
@@ -199,9 +205,10 @@ function bind(){
         if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}
         armFin=false;ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
       else if(a==='reset'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance';root.querySelector('#ecfMsg').textContent='Indices, solutions, cases cochées et pannes tirées de cette séance seront effacés.';return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};save();render();root.scrollIntoView({block:'start'})}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};save();if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));render();root.scrollIntoView({block:'start'})}
     }});
 }
+function keepDraft(){root.querySelectorAll('.ecf-step .ecf-vf').forEach(v=>{const card=v.closest('.ecf-step'),s=sess();let t;v.oninput=v.onchange=()=>{clearTimeout(t);t=setTimeout(()=>window.ECF_VERIF.keep(s.id,card.dataset.id,card),400)}})}
 function focusIn(id,sel){const c=root.querySelector(`.ecf-step[data-id="${id}"] ${sel}`);if(c)c.scrollIntoView({block:'nearest',behavior:'smooth'})}
 
 /* Rendu au premier affichage de la rubrique (tab('atelier') appelle ECF_RENDER), pas au chargement de la page. */
