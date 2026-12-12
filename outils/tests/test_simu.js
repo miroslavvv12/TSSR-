@@ -197,6 +197,72 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   x=ios(N,'r1',['conf t','vlan 10']);ok('routeur : vlan refusé + explication',/Invalid input/.test(x.out)&&/switch/.test(x.res[1].fr),x.out+x.res[1].fr);
   x=ios(N,'r1',['end','show vlan brief']);ok('routeur : show vlan refusé',/Invalid input/.test(x.out),x.out);
 
+  /* ===== étape 4 : OSPF, DHCP, relais, DNS ===== */
+  const ospf=(N,id,nets,extra=[])=>ios(N,id,['conf t','router ospf 1',...extra,...nets.map(n=>'network '+n),'end']);
+  N=line3();ospf(N,'r1',['172.16.1.0 0.0.0.255 area 0','10.0.12.0 0.0.0.255 area 0']);ospf(N,'r2',['10.0.0.0 0.255.255.255 area 0']);ospf(N,'r3',['192.168.3.0 0.0.0.255 area 0','10.0.23.0 0.0.0.255 area 0']);
+  N.run(60000);{const nb=Object.values(N.devs.r1.ospf.nb)[0],t0=N.devs.r1.ospf.ifs['Gi0/1'].up;ok('OSPF Ethernet : FULL seulement après l’attente de 40 s (élection DR/BDR)',nb&&nb.full-t0>=35000&&nb.full-t0<=55000,nb&&(nb.full-t0))}
+  ok('OSPF : Hello envoyés en multicast 224.0.0.5',N.trace.some(t=>t.f.type==='ospf'&&t.f.dst==='0100.5e00.0005'));
+  x=ios(N,'r1',['sh ip ospf neighbor']);ok('OSPF : voisin FULL avec DR/BDR',/10\.0\.23\.2\s+1   FULL\/(DR|BDR)\s+00:00:[0-4]\d    10\.0\.12\.2\s+GigabitEthernet0\/1/.test(x.out),x.out);
+  
+  x=ios(N,'r1',['sh ip route']);ok('OSPF : route O avec coût 3',/O     192\.168\.3\.0\/24 \[110\/3\] via 10\.0\.12\.2, \d\d:\d\d:\d\d, GigabitEthernet0\/1/.test(x.out),x.out);
+  r=cmd(N,'a','ping 192.168.3.10',6000);r=cmd(N,'a','ping 192.168.3.10',6000);ok('OSPF : ping de bout en bout',reply(r.out)===4&&/TTL=125/.test(r.out),r.out);
+  x=ios(N,'r1',['sh ip protocols']);ok('show ip protocols : OSPF et router-id = plus grande adresse',/Routing Protocol is "ospf 1"/.test(x.out)&&/Router ID 172\.16\.1\.254/.test(x.out)&&/172\.16\.1\.0 0\.0\.0\.255 area 0/.test(x.out),x.out);
+  x=ios(N,'r1',['sh ip ospf interface brief']);ok('show ip ospf interface brief',/Gi0\/1\s+1\s+0\s+10\.0\.12\.1\/24\s+1\s+(DR|BDR)\s+1\/1/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','router ospf 1','router-id 1.1.1.1','end']);ok('router-id changé : message « clear ip ospf process »',/Reload or use "clear ip ospf process"/.test(x.out),x.out);
+  x=ios(N,'r1',['clear ip ospf process','sh ip protocols'],['yes']);ok('clear ip ospf process : nouveau router-id',/Router ID 1\.1\.1\.1/.test(x.out),x.out);
+  x=ios(N,'r1',['sh run']);ok('running-config : router ospf',/router ospf 1\n router-id 1\.1\.1\.1\n log-adjacency-changes\n network 172\.16\.1\.0 0\.0\.0\.255 area 0\n network 10\.0\.12\.0 0\.0\.0\.255 area 0/.test(x.out),x.out);
+  ios(N,'r3',['conf t','int g0/0','shut','end']);N.refresh();N.run(500);x=ios(N,'r1',['sh ip route ospf']);ok('OSPF : réseau éteint → route retirée',!/192\.168\.3\.0/.test(x.out),x.out);
+  /* zone différente, loopback, passive, coût série, route par défaut */
+  N=line3();ospf(N,'r1',['10.0.12.0 0.0.0.255 area 0']);ospf(N,'r2',['10.0.12.0 0.0.0.255 area 1']);N.run(60000);x=ios(N,'r1',['sh ip ospf neighbor']);
+  ok('OSPF : zones différentes → pas de voisin',!/10\.0\.12\.2/.test(x.out),x.out);
+  N=line3();ios(N,'r1',['conf t','int lo0','ip add 1.1.1.1 255.255.255.255','end']);x=ios(N,'r1',['sh ip int br']);ok('loopback : up/up sans câble',/Loopback0\s+1\.1\.1\.1\s+YES manual up\s+up/.test(x.out),x.out);
+  ospf(N,'r1',['10.0.12.0 0.0.0.255 area 0','1.1.1.1 0.0.0.0 area 0','172.16.1.0 0.0.0.255 area 0'],['passive-interface g0/0']);ospf(N,'r2',['10.0.12.0 0.0.0.255 area 0']);N.run(60000);
+  x=ios(N,'r1',['sh ip protocols']);ok('router-id = adresse de la loopback',/Router ID 1\.1\.1\.1/.test(x.out)&&/Passive Interface\(s\):\n    GigabitEthernet0\/0/.test(x.out),x.out);
+  x=ios(N,'r2',['sh ip route']);ok('loopback annoncée en /32 + réseau passif annoncé',/O        1\.1\.1\.1\/32 \[110\/2\]/.test(x.out)||/O     1\.1\.1\.1\/32 \[110\/2\]/.test(x.out),x.out);ok('réseau d’une interface passive annoncé',/172\.16\.1\.0\/24 \[110\/2\]/.test(x.out),x.out);
+  ok('passive-interface : aucun Hello vers les PC',!N.trace.some(t=>t.f.type==='ospf'&&t.to.d==='a'));
+  N=wan();ospf(N,'r1',['192.168.1.0 0.0.0.255 area 0','10.0.0.0 0.0.0.3 area 0']);ospf(N,'r2',['192.168.2.0 0.0.0.255 area 0','10.0.0.0 0.0.0.3 area 0'],['default-information originate']);ios(N,'r2',['conf t','ip route 0.0.0.0 0.0.0.0 g0/0','end']);N.run(1500);
+  x=ios(N,'r1',['sh ip ospf neighbor']);ok('OSPF série : FULL tout de suite, sans DR',/FULL\/  -/.test(x.out)&&/Serial0\/0\/0/.test(x.out),x.out);
+  x=ios(N,'r1',['sh ip route']);ok('OSPF série : coût 64 + 1 = 65',/O     192\.168\.2\.0\/24 \[110\/65\] via 10\.0\.0\.2/.test(x.out),x.out);
+  ok('default-information originate : O*E2',/O\*E2  0\.0\.0\.0\/0 \[110\/1\] via 10\.0\.0\.2/.test(x.out)&&/Gateway of last resort is 10\.0\.0\.2/.test(x.out),x.out);
+  ios(N,'r1',['conf t','int s0/0/0','ip ospf cost 10','end']);N.refresh();x=ios(N,'r1',['sh ip route ospf']);ok('ip ospf cost : coût imposé',/\[110\/11\]/.test(x.out),x.out);
+  /* DHCP sur le routeur */
+  const dlan=()=>{const N=new Net();N.add('router',{id:'r1',name:'R1'});N.add('switch',{id:'sw'});N.add('pc',{id:'a',cfg:{dhcp:true}});N.add('pc',{id:'b',cfg:{dhcp:true}});
+   N.link('r1','Gi0/0','sw','Gi0/1');N.link('a','Fa0','sw','Fa0/1');N.link('b','Fa0','sw','Fa0/2');ios(N,'r1',['en','conf t','int g0/0','ip add 192.168.1.1 255.255.255.0','no sh','end']);return N};
+  N=dlan();N.refresh();N.run(8000);r=cmd(N,'a','ipconfig');ok('sans serveur DHCP : adresse APIPA 169.254',/Autoconfiguration IPv4 Address\. \. : 169\.254\.\d+\.\d+/.test(r.out)&&/255\.255\.0\.0/.test(r.out),r.out);
+  N=dlan();x=ios(N,'r1',['conf t','ip dhcp excluded-address 192.168.1.1 192.168.1.10','ip dhcp pool LAN','network 192.168.1.0 255.255.255.0','default-router 192.168.1.1','dns-server 192.168.1.50','domain-name tssr.lan','end']);
+  ok('ip dhcp pool : mode dhcp-config',/\(dhcp-config\)#default-router/.test(x.out),x.out);
+  N.refresh();cmd(N,'b','ipconfig /renew');r=cmd(N,'a','ipconfig /renew');r=cmd(N,'a','ipconfig /all');ok('DHCP : le PC reçoit 192.168.1.11 (après les exclues)',/DHCP Enabled\. \. \. \. \. \. \. \. \. \. \. : Yes/.test(r.out)&&/IPv4 Address\. \. \. \. \. \. \. \. \. \. \. : 192\.168\.1\.1[12]/.test(r.out)&&/Default Gateway \. \. \. \. \. \. \. \. \. : 192\.168\.1\.1$/m.test(r.out)&&/DHCP Server \. \. \. \. \. \. \. \. \. \. \. : 192\.168\.1\.1/.test(r.out)&&/DNS Servers \. \. \. \. \. \. \. \. \. \. \. : 192\.168\.1\.50/.test(r.out),r.out);
+  ok('DHCP : échange DISCOVER / OFFER / REQUEST / ACK',['DISCOVER','OFFER','REQUEST','ACK'].every(o=>N.trace.some(t=>t.f.ip&&t.f.ip.udp&&t.f.ip.udp.dhcp&&t.f.ip.udp.dhcp.op===o)));
+  x=ios(N,'r1',['sh ip dhcp binding']);ok('show ip dhcp binding : 2 baux',(x.out.match(/192\.168\.1\.1[12]\s/g)||[]).length===2&&/Automatic/.test(x.out),x.out);
+  r=cmd(N,'a','ping 192.168.1.1');ok('PC en DHCP : ping de la passerelle',reply(r.out)>=3,r.out);
+  r=cmd(N,'a','ipconfig /release');ok('ipconfig /release : plus d’adresse',!/IPv4 Address/.test(r.out),r.out);
+  r=cmd(N,'a','ipconfig /renew');ok('ipconfig /renew : adresse retrouvée',/IPv4 Address\. \. \. \. \. \. \. \. \. \. \. : 192\.168\.1\.1\d/.test(r.out),r.out);
+  r=cmd(N,'b','ipconfig /renew');x=ios(N,'r1',['sh run']);ok('running-config : excluded-address et pool',/ip dhcp excluded-address 192\.168\.1\.1 192\.168\.1\.10\n!\nip dhcp pool LAN\n network 192\.168\.1\.0 255\.255\.255\.0\n default-router 192\.168\.1\.1\n dns-server 192\.168\.1\.50\n domain-name tssr\.lan/.test(x.out),x.out);
+  r=cmd(N,'a','ping 10.9.9.9');N2=wan();r=cmd(N2,'a','ipconfig /renew');ok('ipconfig /renew avec une adresse fixe : refus',/no adapter is in the state permissible/.test(r.out),r.out);
+  /* agent de relais */
+  const relay=helper=>{const N=new Net();N.add('router',{id:'r1',name:'R1'});N.add('router',{id:'r2',name:'R2'});N.add('pc',{id:'a',cfg:{dhcp:true}});
+   N.link('r1','Gi0/1','r2','Gi0/1');N.link('a','Fa0','r1','Gi0/0');
+   ios(N,'r1',['en','conf t','int g0/0','ip add 192.168.10.1 255.255.255.0',...(helper?['ip helper-address 10.0.0.2']:[]),'no sh','int g0/1','ip add 10.0.0.1 255.255.255.252','no sh','end']);
+   ios(N,'r2',['en','conf t','int g0/1','ip add 10.0.0.2 255.255.255.252','no sh','ip route 192.168.10.0 255.255.255.0 10.0.0.1','ip dhcp excluded-address 192.168.10.1','ip dhcp pool L10','network 192.168.10.0 255.255.255.0','default-router 192.168.10.1','end']);N.refresh();cmd(N,'a','ipconfig /renew');return N};
+  N=relay(false);r=cmd(N,'a','ipconfig');ok('serveur DHCP dans un autre réseau, sans relais : APIPA',/169\.254\./.test(r.out),r.out);
+  N=relay(true);r=cmd(N,'a','ipconfig');ok('ip helper-address : le PC reçoit 192.168.10.2 par le relais',/IPv4 Address\. \. \. \. \. \. \. \. \. \. \. : 192\.168\.10\.2/.test(r.out)&&/Default Gateway \. \. \. \. \. \. \. \. \. : 192\.168\.10\.1/.test(r.out),r.out);
+  ok('relais : la demande part en unicast vers le serveur',N.trace.some(t=>t.f.ip&&t.f.ip.udp&&t.f.ip.udp.dhcp&&t.f.ip.dst===S.ip.n('10.0.0.2')&&t.f.ip.udp.dhcp.gi===S.ip.n('192.168.10.1')));
+  x=ios(N,'r1',['sh run']);ok('running-config : ip helper-address',/interface GigabitEthernet0\/0\n ip address 192\.168\.10\.1 255\.255\.255\.0\n ip helper-address 10\.0\.0\.2/.test(x.out),x.out);
+  /* serveur DHCP et DNS (machine serveur) */
+  N=new Net();N.add('switch',{id:'sw'});N.add('server',{id:'s',name:'SRV',cfg:{ip:'192.168.1.50',mask:'255.255.255.0',gw:'192.168.1.1',svc:{dhcp:{on:true,pools:[{name:'serverPool',start:'192.168.1.100',mask:'255.255.255.0',gw:'192.168.1.1',dns:'192.168.1.50',max:20}]},dns:{on:true,recs:[{n:'www.tssr.lan',a:'192.168.1.50'}]}}}});
+  N.add('pc',{id:'a',cfg:{dhcp:true}});N.link('s','Fa0','sw','Fa0/1');N.link('a','Fa0','sw','Fa0/2');N.refresh();N.run(3000);
+  r=cmd(N,'a','ipconfig');ok('serveur DHCP (machine) : le PC reçoit 192.168.1.100',/192\.168\.1\.100/.test(r.out),r.out);
+  r=cmd(N,'a','nslookup www.tssr.lan');ok('nslookup : nom → adresse',/Name:    www\.tssr\.lan\nAddress:  192\.168\.1\.50/.test(r.out),r.out);
+  r=cmd(N,'a','nslookup inconnu.tssr.lan');ok('nslookup : nom inconnu',/Non-existent domain/.test(r.out),r.out);
+  r=cmd(N,'a','ping www.tssr.lan');ok('ping par le nom',/Pinging www\.tssr\.lan \[192\.168\.1\.50\] with 32 bytes/.test(r.out)&&reply(r.out)>=3,r.out);
+  N.devs.s.cfg.svc.dns.on=false;r=cmd(N,'a','ping www.tssr.lan');ok('DNS coupé : nom introuvable',/could not find host www\.tssr\.lan/.test(r.out),r.out);
+  /* switch N3 : serveur DHCP pour un VLAN */
+  N=new Net();N.add('mls',{id:'m',name:'SW3'});N.add('pc',{id:'a',cfg:{dhcp:true}});N.link('a','Fa0','m','Fa0/1');
+  ios(N,'m',['en','conf t','ip routing','vlan 10','int fa0/1','sw mo acc','sw acc vl 10','int vlan 10','ip add 10.10.0.254 255.255.255.0','no sh','ip dhcp pool V10','network 10.10.0.0 255.255.255.0','default-router 10.10.0.254','end']);N.refresh();cmd(N,'a','ipconfig /renew');
+  r=cmd(N,'a','ipconfig');ok('switch N3 : DHCP pour le VLAN 10',/IPv4 Address\. \. \. \. \. \. \. \. \. \. \. : 10\.10\.0\.1$/m.test(r.out),r.out);
+  x=ios(N,'m',['conf t','int vlan 10','ip helper-address 10.20.0.5','end','sh run']);ok('switch N3 : ip helper-address sur une interface VLAN',/interface Vlan10\n ip address 10\.10\.0\.254 255\.255\.255\.0\n ip helper-address 10\.20\.0\.5/.test(x.out),x.out);
+  x=ios(N2,'r1',['conf t','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','router-id 9.9.9.9','end','show ip ospf']);ok('show ip ospf : processus',/Routing Process "ospf 1" with ID/.test(x.out),x.out);
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};

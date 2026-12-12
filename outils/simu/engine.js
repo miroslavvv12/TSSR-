@@ -48,14 +48,14 @@ const TYPES={
  router:{nom:'Routeur',ports:['Gi0/0','Gi0/1','Gi0/2','Se0/0/0','Se0/0/1'],role:'router',pre:'Router',ios:1}
 };
 S.TYPES=TYPES;
-const LONG={Fa:'FastEthernet',Gi:'GigabitEthernet',Se:'Serial'};
-S.portLong=p=>p.replace(/^(Fa|Gi|Se)/,m=>LONG[m]);
+const LONG={Fa:'FastEthernet',Gi:'GigabitEthernet',Se:'Serial',Lo:'Loopback'};
+S.portLong=p=>p.replace(/^(Fa|Gi|Se|Lo)/,m=>LONG[m]);
 
 function macOf(id,i){let h=2166136261;const s=id+':'+i;for(let k=0;k<s.length;k++){h^=s.charCodeAt(k);h=Math.imul(h,16777619)>>>0}
  const hex=('00e0'+h.toString(16).padStart(8,'0')).slice(0,12);return hex.slice(0,4)+'.'+hex.slice(4,8)+'.'+hex.slice(8,12)}
 S.macOf=macOf;
 S.macWin=m=>m.replace(/\./g,'').toUpperCase().match(/../g).join('-');
-const BC='ffff.ffff.ffff';
+const BC='ffff.ffff.ffff',BC32=0xFFFFFFFF;
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- le réseau ---------- */
@@ -113,6 +113,7 @@ const L3={
  mine(net,d,a){return this.ifs(net,d).find(x=>x.a===a)},
  rx(net,d,i,f){const rt=d.role.routing&&d.role.routing(d);
   if(f.type==='rip'){if(rt)RIP.rx(net,d,i,f);return}
+  if(f.type==='ospf'){if(rt)OSPF.rx(net,d,i,f);return}
   if(f.dst!==i.mac&&f.dst!==BC&&!i.p2p)return;
   if(f.type==='arp'){const a=f.arp;
    if(a.tip===i.a||(a.op===2&&a.tmac===i.mac))this.learn(net,d,a.sip,a.smac,i);
@@ -121,6 +122,7 @@ const L3={
    else if(a.op===1&&rt&&!ip.same(a.tip,i.a,i.p)){const r=RT.lookup(net,d,a.tip);if(!r.err&&r.i.n!==i.n){this.learn(net,d,a.sip,a.smac,i);net.log('arp',d.id,`${d.name} répond à la place de ${ip.s(a.tip)} (proxy ARP)`);i.send({src:i.mac,dst:a.smac,type:'arp',arp:{op:2,sip:a.tip,smac:i.mac,tip:a.sip,tmac:a.smac}})}}
    return}
   if(f.type==='ip'){const P=f.ip;if(P.dst!==i.a&&P.dst!==ip.bcast(i.a,i.p)&&P.dst!==0xFFFFFFFF&&!this.mine(net,d,P.dst)){if(rt)RT.forward(net,d,i,P);return}
+   if(P.proto==='udp'){if(d.role.udp)d.role.udp(net,d,i,P);return}
    if(P.proto==='icmp'){const c=P.icmp;
     if(c.type===8){net.log('icmp',d.id,`${d.name} répond au ping de ${ip.s(P.src)}`);this.sendIp(net,d,{dst:P.src,proto:'icmp',ttl:d.ios?255:128,icmp:{type:0,id:c.id,seq:c.seq}})}
     else{const o=c.orig||c,k=o.id+':'+o.seq,w=d.icmpWait[k];if(w){delete d.icmpWait[k];net.sch.cancel(w.to);w.cb({type:c.type,code:c.code,from:P.src,ttl:P.ttl,rtt:net.t-w.t0})}}}}},
@@ -130,12 +132,12 @@ const L3={
  arpAge(d){return d.ios?14400000:120000},
  /* envoi d'un paquet IP. Retourne null, ou un motif d'échec : noip, nogw, gwfar, nolink */
  sendIp(net,d,o){const r=this.route(net,d,o.dst);if(r.err)return r.err;const i=r.i;if(!i.up)return'nolink';
-  const pkt={src:i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp};
+  const pkt={src:i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp};
   return this.xmit(net,d,i,r.nh,pkt)},
  /* remet un paquet sur l'interface i vers le prochain saut nh (ARP si besoin ; une liaison série n'a pas d'ARP) */
  xmit(net,d,i,nh,pkt){const o={dst:pkt.dst},r={nh};
   if(i.p2p){this.emit(i,'p2p',pkt);return null}
-  if(o.dst===ip.bcast(i.a,i.p)){this.emit(i,BC,pkt);return null}
+  if(o.dst===ip.bcast(i.a,i.p)||o.dst===BC32){this.emit(i,BC,pkt);return null}
   for(const k in d.arp)if(net.t-d.arp[k].t>this.arpAge(d))delete d.arp[k];
   const e=d.arp[r.nh];if(e){this.emit(i,e.mac,pkt);return null}
   const pend=d.wait.some(w=>w.nh===r.nh)||(d.ios&&d.arpAsk&&d.arpAsk[r.nh]>net.t-1000);
@@ -155,22 +157,79 @@ const l3init=d=>{d.arp={};d.wait=[];d.icmpWait={};d.arpAsk={}};
 /* ---------- rôles ---------- */
 const ROLES={};
 
+/* ---------- DHCP : client (DORA), serveur (routeur, switch N3, serveur), APIPA ---------- */
+const DHCPC={
+ start(net,d,cb){if(d.dhc){if(cb)d.dhc.cbs.push(cb);return}const xid=1+Math.floor(Math.random()*1e9);const c=d.dhc={xid,st:'disc',cbs:cb?[cb]:[],tries:0};d.dhcpTried=true;
+  const disc=()=>{if(d.dhc!==c||c.st!=='disc')return;if(c.tries++>=3){this.fail(net,d);return}
+   net.log('dhcp',d.id,`${d.name} cherche un serveur DHCP : DHCP DISCOVER envoyé à tout le réseau (diffusion)`);this.send(net,d,{op:'DISCOVER',xid,chaddr:d.ports.Fa0.mac});c.to=net.sch.at(1500,disc)};disc()},
+ send(net,d,msg){net.send(d.id,'Fa0',{src:d.ports.Fa0.mac,dst:BC,type:'ip',ip:{src:0,dst:BC32,ttl:128,proto:'udp',udp:{sp:68,dp:67,dhcp:msg}}})},
+ rx(net,d,P){const m=P.udp.dhcp,c=d.dhc;if(!c||m.xid!==c.xid||m.chaddr!==d.ports.Fa0.mac)return;
+  if(m.op==='OFFER'&&c.st==='disc'){c.st='req';net.sch.cancel(c.to);net.log('dhcp',d.id,`${d.name} reçoit l’offre ${m.yi} et la demande : DHCP REQUEST (diffusion)`);
+   this.send(net,d,{op:'REQUEST',xid:c.xid,chaddr:m.chaddr,req:m.yi,sid:m.sid});c.to=net.sch.at(2000,()=>this.fail(net,d))}
+  else if(m.op==='ACK'&&c.st==='req'){net.sch.cancel(c.to);d.dh={a:ip.n(m.yi),p:ip.maskP(m.mask),gw:ip.n(m.gw),dns:m.dns||'',srv:m.sid,dom:m.dom||'',t:net.t};d.arp={};
+   net.log('dhcp',d.id,`${d.name} a son adresse : ${m.yi} (DHCP ACK)`);this.done(net,d,true)}
+  else if(m.op==='NAK'){net.sch.cancel(c.to);net.log('dhcp',d.id,`${d.name} : le serveur refuse (DHCP NAK)`);this.fail(net,d)}},
+ fail(net,d){const c=d.dhc;if(c&&c.to)net.sch.cancel(c.to);let h=0;for(const ch of d.ports.Fa0.mac)h=(h*31+ch.charCodeAt(0))>>>0;
+  d.dh={a:(ip.n('169.254.0.0')+((h%254+1)<<8)+((h>>>8)%254+1))>>>0,p:16,gw:null,dns:'',apipa:true,t:net.t};
+  net.log('dhcp',d.id,`${d.name} : aucun serveur DHCP n’a répondu → adresse automatique APIPA ${ip.s(d.dh.a)}`);this.done(net,d,false);
+  /* comme Windows : nouvel essai toutes les 5 minutes */
+  const me=d.dh;net.sch.at(300000,()=>{if(net.devs[d.id]===d&&d.dh===me&&d.cfg.dhcp&&!d.dhc)this.start(net,d)})},
+ done(net,d,ok){const c=d.dhc;d.dhc=null;(c&&c.cbs||[]).forEach(f=>f(ok))},
+ release(net,d){if(d.dh&&!d.dh.apipa&&d.dh.srv!=null){net.log('dhcp',d.id,`${d.name} rend son adresse (DHCP RELEASE)`);L3.sendIp(net,d,{dst:d.dh.srv,proto:'udp',udp:{sp:68,dp:67,dhcp:{op:'RELEASE',chaddr:d.ports.Fa0.mac}}})}d.dh=null;d.arp={}}
+};
+const DHCPS={
+ pools(net,d){if(d.type==='server'){const c=d.cfg.svc.dhcp;return(c.pools||[]).map(p=>{const a=ip.n(p.start),pr=ip.maskP(p.mask);if(a==null||pr==null)return null;
+   return{name:p.name,net:ip.net(a,pr),p:pr,gw:p.gw||'',dns:p.dns||'',first:a,last:Math.min(a+Math.max(0,(+p.max||0))-1,ip.bcast(a,pr)-1)}}).filter(Boolean)}
+  const c=d.cfg.run.dhcp;if(!c)return[];return Object.entries(c.pools||{}).filter(([,p])=>p.net!=null).map(([name,p])=>({name,net:p.net,p:p.p,gw:p.gw||'',dns:p.dns||'',dom:p.dom||'',first:p.net+1,last:ip.bcast(p.net,p.p)-1,ex:c.ex||[]}))},
+ used(net,a){for(const id in net.devs)if(L3.ifs(net,net.devs[id]).some(i=>i.a===a))return true;return false},
+ alloc(net,d,P,mac){const L=d.leases;for(const k in L)if(L[k].mac===mac&&L[k].pool===P.name)return+k;
+  for(let a=P.first;a<=P.last;a++){if(L[a])continue;if((P.ex||[]).some(([x,y])=>a>=x&&a<=y))continue;if(this.used(net,a))continue;return a}return null},
+ release(d,mac){const L=d.leases||{};for(const k in L)if(L[k].mac===mac)delete L[k]},
+ serve(net,d,i,m){d.leases=d.leases||{};const ref=m.gi||i.a;const P=this.pools(net,d).find(p=>ip.net(ref,p.p)===p.net);
+  if(!P){if(m.op==='DISCOVER')net.log('dhcp',d.id,`${d.name} reçoit une demande DHCP mais n’a aucun pool pour le réseau de ${ip.s(ref)}`);return}
+  const L=d.leases,base={xid:m.xid,chaddr:m.chaddr,sid:i.a,mask:ip.s(ip.pMask(P.p)),gw:P.gw,dns:P.dns,dom:P.dom||'',gi:m.gi};
+  if(m.op==='DISCOVER'){const a=this.alloc(net,d,P,m.chaddr);if(a==null){net.log('dhcp',d.id,`${d.name} : plus aucune adresse libre dans le pool ${P.name}`);return}
+   net.log('dhcp',d.id,`${d.name} propose ${ip.s(a)} : DHCP OFFER (pool ${P.name})`);this.reply(net,d,i,m,Object.assign({op:'OFFER',yi:ip.s(a)},base))}
+  else if(m.op==='REQUEST'){if(m.sid!==i.a)return;const a=ip.n(m.req),cur=L[a];
+   if(a==null||ip.net(a,P.p)!==P.net||(cur&&cur.mac!==m.chaddr)){this.reply(net,d,i,m,Object.assign({op:'NAK'},base));return}
+   this.release(d,m.chaddr);L[a]={mac:m.chaddr,pool:P.name,t:net.t};net.log('dhcp',d.id,`${d.name} confirme ${ip.s(a)} : DHCP ACK`);this.reply(net,d,i,m,Object.assign({op:'ACK',yi:ip.s(a)},base))}},
+ reply(net,d,i,m,msg){if(m.gi){L3.sendIp(net,d,{dst:m.gi,proto:'udp',udp:{sp:67,dp:67,dhcp:msg}});return}
+  i.send({src:i.mac,dst:BC,type:'ip',ip:{src:i.a,dst:BC32,ttl:d.ios?255:128,proto:'udp',udp:{sp:67,dp:68,dhcp:msg}}})}
+};
+S.DHCPC=DHCPC;S.DHCPS=DHCPS;
+/* client DNS des postes */
+const DNSC={resolve(net,d,name,cb){const srv=ROLES.host.dns(d);if(srv==null){net.sch.at(0,()=>cb(null,'nodns'));return}const id=(d._dns=(d._dns||0)+1);
+ d.dnsWait[id]={cb,to:net.sch.at(2000,()=>{delete d.dnsWait[id];cb(null,'timeout')})};net.log('dns',d.id,`${d.name} demande au DNS ${ip.s(srv)} l’adresse de « ${name} »`);
+ const r=L3.sendIp(net,d,{dst:srv,proto:'udp',udp:{sp:49152+id%1000,dp:53,dns:{id,q:name}}});if(r){net.sch.cancel(d.dnsWait[id].to);delete d.dnsWait[id];net.sch.at(0,()=>cb(null,r))}}};
+S.DNSC=DNSC;
+
 /* poste (PC, portable, serveur) */
 ROLES.host={
- init(net,d){l3init(d);const c=d.cfg;c.ip=c.ip||'';c.mask=c.mask||'';c.gw=c.gw||'';c.dns=c.dns||''},
- addr(d){const a=ip.n(d.cfg.ip),p=ip.maskP(d.cfg.mask);return a!=null&&p!=null?{a,p,gw:ip.n(d.cfg.gw)}:null},
+ init(net,d){l3init(d);const c=d.cfg;c.ip=c.ip||'';c.mask=c.mask||'';c.gw=c.gw||'';c.dns=c.dns||'';c.dhcp=!!c.dhcp;d.dh=null;d.dhc=null;d.leases={};d.dnsWait={};
+  if(d.type==='server'){c.svc=c.svc||{};c.svc.dhcp=Object.assign({on:false,pools:[]},c.svc.dhcp||{});c.svc.dns=Object.assign({on:false,recs:[]},c.svc.dns||{})}},
+ addr(d){if(d.cfg.dhcp)return d.dh&&d.dh.a!=null?{a:d.dh.a,p:d.dh.p,gw:d.dh.gw,dhcp:1}:null;const a=ip.n(d.cfg.ip),p=ip.maskP(d.cfg.mask);return a!=null&&p!=null?{a,p,gw:ip.n(d.cfg.gw)}:null},
  port(d){return'Fa0'},
  l3(net,d){const A=this.addr(d);if(!A)return[];return[{n:'Fa0',a:A.a,p:A.p,mac:d.ports.Fa0.mac,up:net.portUp(d.id,'Fa0'),send:f=>net.send(d.id,'Fa0',f)}]},
  gw(d){const A=this.addr(d);return A?A.gw:null},
- rx(net,d,inp,f){if(f.tag!=null)return;/* une carte réseau de PC ignore les trames étiquetées 802.1Q */const I=this.l3(net,d);if(I[0])L3.rx(net,d,I[0],f)}
+ dns(d){return ip.n(d.cfg.dhcp?(d.dh&&d.dh.dns):d.cfg.dns)},
+ rx(net,d,inp,f){if(f.tag!=null)return;/* une carte réseau de PC ignore les trames étiquetées 802.1Q */
+  if(f.type==='ip'&&f.ip.proto==='udp'&&f.ip.udp.dp===68){if(f.dst===d.ports.Fa0.mac||f.dst===BC)DHCPC.rx(net,d,f.ip);return}
+  const I=this.l3(net,d);if(I[0])L3.rx(net,d,I[0],f)},
+ udp(net,d,i,P){const u=P.udp;
+  if(d.type==='server'&&u.dp===67&&u.dhcp){if(u.dhcp.op==='RELEASE'){DHCPS.release(d,u.dhcp.chaddr);return}if(d.cfg.svc.dhcp.on)DHCPS.serve(net,d,i,u.dhcp);return}
+  if(d.type==='server'&&u.dp===53&&u.dns&&!u.dns.resp){const c=d.cfg.svc.dns;if(!c.on)return;const r=(c.recs||[]).find(x=>x.n.toLowerCase()===String(u.dns.q).toLowerCase());
+   net.log('dns',d.id,`${d.name} (DNS) : « ${u.dns.q} » → ${r?r.a:'inconnu'}`);L3.sendIp(net,d,{dst:P.src,proto:'udp',udp:{sp:53,dp:u.sp,dns:{id:u.dns.id,q:u.dns.q,a:r?r.a:null,resp:1}}});return}
+  if(u.sp===53&&u.dns&&u.dns.resp){const w=d.dnsWait[u.dns.id];if(w){delete d.dnsWait[u.dns.id];net.sch.cancel(w.to);w.cb(u.dns.a?ip.n(u.dns.a):null,u.dns.a?'':'nx')}}},
+ linkChange(net,d,p,up){if(up){d.dhcpTried=false}},
+ after(net,d){if(d.cfg.dhcp&&!d.dh&&!d.dhc&&!d.dhcpTried&&net.portUp(d.id,'Fa0')){d.dhcpTried=true;net.sch.at(10,()=>{if(net.devs[d.id]===d&&!d.dh&&!d.dhc)DHCPC.start(net,d)})}}
 };
 
 /* switch de niveau 2 (Catalyst 2960) : VLAN, ports access / trunk 802.1Q, DTP simplifié, table MAC par VLAN, interfaces VLAN (SVI) de gestion */
 const IFDEF={shut:false,desc:'',mode:'auto',av:1,nv:1,al:'all',pf:false,nonego:false};
 const SW={
  AGE:300000,
- defRun(name){return{host:name,secret:'',enpw:'',spe:false,dl:true,motd:'',dgw:'',iprt:false,routes:[],rip:null,ifs:{},svi:{'1':{ip:'',mask:'',shut:true,desc:''}},con:{pw:'',login:false,ls:false},vty:{pw:'',login:true,ls:false}}},
- init(net,d){l3init(d);d.ios=1;d.mac={};const c=d.cfg;c.run=Object.assign(this.defRun(d.name),c.run||{});if(!c.vlans)c.vlans={'1':{n:'default'}};if(c.start===undefined)c.start=null;
+ defRun(name){return{host:name,secret:'',enpw:'',spe:false,dl:true,motd:'',dgw:'',iprt:false,routes:[],rip:null,ospf:null,dhcp:null,ifs:{},svi:{'1':{ip:'',mask:'',shut:true,desc:''}},con:{pw:'',login:false,ls:false},vty:{pw:'',login:true,ls:false}}},
+ init(net,d){l3init(d);d.ios=1;d.mac={};d.leases={};const c=d.cfg;c.run=Object.assign(this.defRun(d.name),c.run||{});if(!c.vlans)c.vlans={'1':{n:'default'}};if(c.start===undefined)c.start=null;
   c.run.host=d.name;d.cpu=macOf(d.id,99);d.cli=null;d.sviSt={}},
  ifc(d,p){return Object.assign({},IFDEF,d.cfg.run.ifs[p]||{})},
  setIf(d,p,k,v){const r=d.cfg.run.ifs,o=r[p]||(r[p]={});if(v===IFDEF[k])delete o[k];else o[k]=v;if(!Object.keys(o).length)delete r[p]},
@@ -189,7 +248,7 @@ const SW={
   if(inp!=='CPU'&&f.src!==BC){const k=v+'|'+f.src,old=d.mac[k];if(!old||old.port!==inp)net.log('mac',d.id,`${d.name} apprend ${f.src} sur ${inp} (VLAN ${v})`);d.mac[k]={port:inp,t:now,v,m:f.src}}
   for(const k in d.mac)if(now-d.mac[k].t>this.AGE)delete d.mac[k];
   /* trame pour le switch lui-même (son interface VLAN) */
-  const svi=inp!=='CPU'&&this.sviIf(net,d,v);if(svi&&svi.up&&(f.dst===d.cpu||f.dst===BC||f.dst===RIP_MC)){const g=Object.assign({},f);delete g.tag;L3.rx(net,d,svi,g);if(f.dst===d.cpu)return}
+  const svi=inp!=='CPU'&&this.sviIf(net,d,v);if(svi&&svi.up&&(f.dst===d.cpu||f.dst===BC||f.dst===RIP_MC||f.dst===OSPF_MC)){const g=Object.assign({},f);delete g.tag;L3.rx(net,d,svi,g);if(f.dst===d.cpu)return}
   const e=f.dst!==BC&&d.mac[v+'|'+f.dst];
   if(e){if(e.port!==inp&&this.inVlan(net,d,e.port,v))this.out(net,d,e.port,f,v);return}
   if(f.dst!==BC)net.log('flood',d.id,`${d.name} ne connaît pas ${f.dst} dans le VLAN ${v} : il inonde la trame sur les ports de ce VLAN`);
@@ -207,10 +266,11 @@ const SW={
   else{net.con(d.id,`%LINK-5-CHANGED: Interface ${L}, changed state to ${this.ifc(d,p).shut?'administratively down':'down'}`);net.con(d.id,`%LINEPROTO-5-UPDOWN: Line protocol on Interface ${L}, changed state to down`)}
   if(!up)this.down(net,d)},
  /* état des interfaces VLAN : messages quand elles montent / descendent */
- after(net,d){for(const v in d.cfg.run.svi){const u=this.sviUp(net,d,v);if(d.sviSt[v]===undefined){d.sviSt[v]=u;continue}if(u!==d.sviSt[v]){d.sviSt[v]=u;net.con(d.id,`%LINEPROTO-5-UPDOWN: Line protocol on Interface Vlan${v}, changed state to ${u?'up':'down'}`)}}RIP.after(net,d)},
+ after(net,d){for(const v in d.cfg.run.svi){const u=this.sviUp(net,d,v);if(d.sviSt[v]===undefined){d.sviSt[v]=u;continue}if(u!==d.sviSt[v]){d.sviSt[v]=u;net.con(d.id,`%LINEPROTO-5-UPDOWN: Line protocol on Interface Vlan${v}, changed state to ${u?'up':'down'}`)}}RIP.after(net,d);OSPF.after(net,d)},
+ udp(net,d,i,P){if(d.type==='mls')iosUdp(net,d,i,P)},
  table(d,now){return Object.values(d.mac).filter(e=>now-e.t<=this.AGE).map(e=>({mac:e.m,port:e.port,vlan:e.v})).sort((a,b)=>a.vlan-b.vlan||a.port.localeCompare(b.port,undefined,{numeric:true}))},
  /* redémarrage : la configuration de démarrage remplace celle en cours ; les VLAN (fichier vlan.dat) restent */
- reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Switch'),c.start?clone(c.start):{});d.name=c.run.host;d.mac={};l3init(d);d.sviSt={};d.cli=null;RIP.reset(net,d);for(const p in d.ports)d.ports[p].st=false;net.refresh()}
+ reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Switch'),c.start?clone(c.start):{});d.name=c.run.host;d.mac={};l3init(d);d.sviSt={};d.cli=null;RIP.reset(net,d);OSPF.reset(net,d);d.leases={};for(const p in d.ports)d.ports[p].st=false;net.refresh()}
 };
 ROLES.switch=SW;
 
@@ -223,6 +283,7 @@ const RT={
  table(net,d){const I=L3.ifs(net,d).filter(i=>i.up&&i.a!=null),R=[];
   for(const i of I){R.push({c:'C',n:ip.net(i.a,i.p),p:i.p,ad:0,m:0,i});R.push({c:'L',n:i.a,p:32,ad:0,m:0,i})}
   if(d.rip)for(const k in d.rip.db){const e=d.rip.db[k];if(e.m>=16)continue;const i=I.find(x=>x.n===e.i);if(i)R.push({c:'R',n:e.n,p:e.p,ad:120,m:e.m,nh:e.nh,i,t:e.t})}
+  if(OSPF.on(d))for(const r of OSPF.routes(net,d)){const i=I.find(x=>x.n===r.i.n);if(i)R.push(Object.assign({},r,{i}))}
   const best=L=>{const B={};for(const r of L){const k=r.n+'/'+r.p;if(!B[k]||r.ad<B[k].ad)B[k]=r}return Object.values(B)};
   const st=(d.cfg.run.routes||[]);let res=[];
   /* routes statiques : interface de sortie active, ou prochain saut joignable (récursif, 3 passes) */
@@ -292,24 +353,124 @@ const RIP={
 };
 S.RIP=RIP;
 
+/* ---------- OSPF : Hello toutes les 10 s (mort après 40 s), élection DR/BDR sur Ethernet (attente de 40 s), voisins FULL,
+   calcul du plus court chemin (SPF, Dijkstra) avec coût = 10^8 / bande passante (série 1544 kbit/s → 64, Fast/Gigabit → 1).
+   Le router-id est choisi au démarrage du processus et ne change qu'après « clear ip ospf process » ou un redémarrage. */
+const OSPF_MC='0100.5e00.0005';
+const OSPF={
+ ver:0,
+ on(d){return!!(d.role.routing&&d.role.routing(d)&&d.cfg.run.ospf)},
+ st(d){return d.ospf||(d.ospf={nb:{},ifs:{},tm:null,trg:null,rid:null,sig:''})},
+ reset(net,d){if(d.ospf){if(d.ospf.tm)net.sch.cancel(d.ospf.tm);if(d.ospf.trg)net.sch.cancel(d.ospf.trg)}d.ospf=null;this.ver++},
+ icfg(d,n){if(d.role===RTR)return RTR.ifc(d,n);const s=d.cfg.run.svi&&d.cfg.run.svi[n.replace(/^Vlan/,'')];return s||{}},
+ area(d,i){const c=d.cfg.run.ospf;if(!c||i.a==null)return null;for(const s of c.nets)if(((i.a&~s.w)>>>0)===((s.n&~s.w)>>>0))return s.area;return null},
+ cost(d,i){const x=this.icfg(d,i.n);if(x.cost)return x.cost;if(i.lo||/^Vlan/.test(i.n))return 1;
+  const bw=x.bw||(i.n.startsWith('Se')?1544:i.n.startsWith('Fa')?100000:1000000);return Math.max(1,Math.floor(1e8/(bw*1000)))},
+ pri(d,i){const x=this.icfg(d,i.n);return x.pri==null?1:x.pri},
+ ifs(net,d){return L3.ifs(net,d).filter(i=>i.up&&i.a!=null&&this.area(d,i)!=null)},
+ passive(d,i){return!!(i.lo||(d.cfg.run.ospf.pas||[]).includes(i.n))},
+ calcRid(net,d){const c=d.cfg.run.ospf;if(c.rid)return ip.n(c.rid);const I=L3.ifs(net,d).filter(i=>i.up&&i.a!=null),lo=I.filter(i=>i.lo),L=lo.length?lo:I;
+  return L.length?Math.max(...L.map(i=>i.a)):null},
+ pid(d){return d.cfg.run.ospf.pid},
+ after(net,d){if(!this.on(d)){if(d.ospf)this.reset(net,d);return}const s=this.st(d);this.ver++;
+  if(s.rid==null){s.rid=this.calcRid(net,d);if(s.rid==null){if(!s.norid){s.norid=1;net.con(d.id,`%OSPF-4-NORTRID: OSPF process ${this.pid(d)} failed to allocate unique router-id and cannot start`)}return}s.norid=0}
+  const I=this.ifs(net,d),names=I.map(i=>i.n);
+  for(const k in s.nb){const i=I.find(x=>x.n===s.nb[k].i);if(!i||this.passive(d,i))this.drop(net,d,k,'Interface down or detached')}
+  for(const i of I)if(!s.ifs[i.n])s.ifs[i.n]={up:net.t,wait:i.p2p||this.passive(d,i)?0:net.t+40000,dr:0,bdr:0};
+  for(const n in s.ifs)if(!names.includes(n))delete s.ifs[n];
+  const sig=JSON.stringify([d.cfg.run.ospf,I.map(i=>[i.n,i.a,i.p,this.cost(d,i),this.pri(d,i)])]);if(sig!==s.sig){s.sig=sig;this.trig(net,d)}
+  if(!s.tm)s.tm=net.sch.at(10000,()=>this.tick(net,d))},
+ trig(net,d){const s=this.st(d);if(s.trg)return;s.trg=net.sch.at(20,()=>{s.trg=null;if(net.devs[d.id]===d&&this.on(d))this.hello(net,d)})},
+ tick(net,d){const s=d.ospf;if(!s)return;s.tm=null;if(net.devs[d.id]!==d||!this.on(d))return;
+  for(const k in s.nb)if(net.t-s.nb[k].t>40000)this.drop(net,d,k,'Dead timer expired');
+  for(const n in s.ifs){const x=s.ifs[n];if(x.wait&&net.t>=x.wait){x.wait=0;this.elect(net,d,n)}}
+  this.hello(net,d);s.tm=net.sch.at(10000,()=>this.tick(net,d))},
+ drop(net,d,k,why){const s=d.ospf,nb=s.nb[k];if(!nb)return;delete s.nb[k];this.ver++;
+  if(nb.st==='FULL')net.con(d.id,`%OSPF-5-ADJCHG: Process ${this.pid(d)}, Nbr ${ip.s(nb.rid)} on ${S.portLong(nb.i)} from FULL to DOWN, Neighbor Down: ${why}`);
+  net.log('ospf',d.id,`${d.name} perd son voisin OSPF ${ip.s(nb.rid)} (${why==='Dead timer expired'?'plus aucun Hello depuis 40 s':'interface coupée ou retirée d’OSPF'})`);
+  const x=s.ifs[nb.i];if(x&&(x.dr===nb.rid||x.bdr===nb.rid)){if(x.dr===nb.rid)x.dr=0;if(x.bdr===nb.rid)x.bdr=0;if(!x.wait)this.elect(net,d,nb.i)}},
+ hello(net,d){const s=d.ospf;if(!s||s.rid==null)return;
+  for(const i of this.ifs(net,d)){if(this.passive(d,i))continue;const x=s.ifs[i.n]||{};
+   const seen=Object.values(s.nb).filter(n=>n.i===i.n).map(n=>n.rid);
+   i.send({src:i.mac,dst:i.p2p?'p2p':OSPF_MC,type:'ospf',ospf:{rid:s.rid,area:this.area(d,i),src:i.a,p:i.p,pri:this.pri(d,i),dr:x.dr||0,bdr:x.bdr||0,seen,p2p:!!i.p2p}})}},
+ rx(net,d,i,f){if(!this.on(d))return;const s=this.st(d),H=f.ospf;if(s.rid==null)return;
+  const ar=this.area(d,i);if(ar==null||this.passive(d,i))return;
+  if(H.rid===s.rid){net.log('ospf',d.id,`${d.name} reçoit un Hello OSPF avec SON router-id ${ip.s(H.rid)} : deux routeurs ont le même router-id, pas de voisinage`);return}
+  if(!i.p2p&&(H.p!==i.p||!ip.same(H.src,i.a,i.p))){net.log('ospf',d.id,`${d.name} ignore le Hello OSPF de ${ip.s(H.src)} sur ${i.n} : masque ou réseau différent du sien`);return}
+  if(H.area!==ar){net.log('ospf',d.id,`${d.name} ignore le Hello OSPF de ${ip.s(H.src)} sur ${i.n} : zone (area) ${H.area} au lieu de ${ar}`);return}
+  const k=H.rid+'@'+i.n;let nb=s.nb[k];const x=s.ifs[i.n]||(s.ifs[i.n]={up:net.t,wait:i.p2p?0:net.t+40000,dr:0,bdr:0});
+  if(!nb){nb=s.nb[k]={rid:H.rid,a:H.src,i:i.n,pri:H.pri,st:'INIT',t:net.t,up:net.t};net.log('ospf',d.id,`${d.name} reçoit un Hello OSPF de ${ip.s(H.rid)} sur ${i.n} : nouveau voisin`);this.trig(net,d);this.ver++}
+  nb.t=net.t;nb.a=H.src;nb.pri=H.pri;nb.dr=H.dr;nb.bdr=H.bdr;
+  if(!H.seen.includes(s.rid)){if(nb.st!=='INIT'){nb.st='INIT';this.ver++}return}
+  if(nb.st==='INIT'){nb.st='2WAY';this.ver++;this.trig(net,d)}
+  if(x.wait&&(H.dr||H.bdr)){x.wait=0;x.dr=H.dr;x.bdr=H.bdr}
+  if(x.wait)return;this.elect(net,d,i.n)},
+ elect(net,d,n){const s=d.ospf,x=s.ifs[n];if(!x)return;const i=L3.ifs(net,d).find(y=>y.n===n);if(!i)return;
+  if(i.p2p){x.dr=x.bdr=0;this.adj(net,d,n);return}
+  const C=[{rid:s.rid,pri:this.pri(d,i)},...Object.values(s.nb).filter(b=>b.i===n&&b.st!=='INIT').map(b=>({rid:b.rid,pri:b.pri}))].filter(c=>c.pri>0);
+  const best=L=>L.sort((a,b)=>b.pri-a.pri||b.rid-a.rid)[0],has=r=>!!r&&C.some(c=>c.rid===r);
+  if(!has(x.dr)){x.dr=has(x.bdr)?x.bdr:0;if(x.dr&&x.dr===x.bdr)x.bdr=0}
+  if(!x.dr){const b=best(C.slice());x.dr=b?b.rid:0}
+  if(!has(x.bdr)||x.bdr===x.dr){const b=best(C.filter(c=>c.rid!==x.dr));x.bdr=b?b.rid:0}
+  this.adj(net,d,n)},
+ adj(net,d,n){const s=d.ospf,x=s.ifs[n];const i=L3.ifs(net,d).find(y=>y.n===n);
+  for(const nb of Object.values(s.nb)){if(nb.i!==n||nb.st==='INIT')continue;
+   const want=!!(i&&i.p2p)||x.dr===s.rid||x.bdr===s.rid||x.dr===nb.rid||x.bdr===nb.rid;
+   if(want&&nb.st!=='FULL'){nb.st='FULL';nb.full=net.t;this.ver++;net.con(d.id,`%OSPF-5-ADJCHG: Process ${this.pid(d)}, Nbr ${ip.s(nb.rid)} on ${S.portLong(n)} from LOADING to FULL, Loading Done`);
+    net.log('ospf',d.id,`${d.name} et ${ip.s(nb.rid)} sont voisins OSPF (FULL) : ils ont échangé leurs bases de données`)}
+   else if(!want&&nb.st==='FULL'){nb.st='2WAY';this.ver++}}},
+ role(d,n,rid){const x=d.ospf&&d.ospf.ifs[n];if(!x||(!x.dr&&!x.bdr))return'-';return x.dr===rid?'DR':x.bdr===rid?'BDR':'DROTHER'},
+ /* calcul SPF : graphe des routeurs voisins (FULL, ou 2WAY entre deux DROTHER d'un réseau qui a un DR) */
+ routes(net,d){const s=d.ospf;if(!s||s.rid==null||!this.on(d))return[];if(s.cv===this.ver&&s.cache)return s.cache;
+  const R={},IF={};for(const id in net.devs){const D=net.devs[id];if(D.ospf&&D.ospf.rid!=null&&this.on(D)){R[id]=D;IF[id]=L3.ifs(net,D)}}
+  const full=(D,b)=>b.st==='FULL'||Object.values(D.ospf.nb).some(o=>o.i===b.i&&o.st==='FULL');
+  const edges=U=>{const L=[];for(const b of Object.values(U.ospf.nb)){if(b.st==='INIT'||!full(U,b))continue;
+    const X=Object.values(R).find(X=>X.ospf.rid===b.rid&&Object.values(X.ospf.nb).some(o=>o.rid===U.ospf.rid&&o.st!=='INIT'&&full(X,o)));if(!X)continue;
+    const i=IF[U.id].find(y=>y.n===b.i);if(!i)continue;L.push({to:X.id,c:this.cost(U,i),a:b.a,i:b.i,t:b.full||b.up})}return L};
+  const dist={[d.id]:0},hop={},done={};
+  for(;;){let u=null;for(const id in dist)if(!done[id]&&(u==null||dist[id]<dist[u]))u=id;if(u==null)break;done[u]=1;
+   for(const e of edges(R[u])){const nd=dist[u]+e.c;if(dist[e.to]==null||nd<dist[e.to]){dist[e.to]=nd;hop[e.to]=u===d.id?{nh:e.a,i:e.i,t:e.t}:hop[u]}}}
+  const mine=L3.ifs(net,d).filter(i=>i.up&&i.a!=null),myAreas=new Set(this.ifs(net,d).map(i=>this.area(d,i)));const B={};
+  for(const id in dist){if(id===d.id||!hop[id])continue;const D=R[id];
+   for(const i of this.ifs(net,D)){const p=i.lo?32:i.p,n=i.lo?i.a:ip.net(i.a,i.p);if(mine.some(y=>y.p===p&&ip.net(y.a,y.p)===n))continue;
+    const m=dist[id]+this.cost(D,i),k=n+'/'+p;if(!B[k]||m<B[k].m)B[k]={c:'O',sub:myAreas.has(this.area(D,i))?'':'IA',n,p,ad:110,m,nh:hop[id].nh,i:{n:hop[id].i},t:hop[id].t}}
+   const dio=D.cfg.run.ospf.dio;if(dio&&(dio==='always'||(D.cfg.run.routes||[]).some(r=>r.n===0&&r.p===0))){const k='0/0';if(!B[k]||dist[id]<B[k].dd)B[k]={c:'O',sub:'E2',n:0,p:0,ad:110,m:1,dd:dist[id],nh:hop[id].nh,i:{n:hop[id].i},t:hop[id].t}}}
+  s.cv=this.ver;s.cache=Object.values(B);return s.cache},
+ clear(net,d){if(!d.ospf)return;const s=d.ospf;for(const k in s.nb)this.drop(net,d,k,'Interface down or detached');this.reset(net,d);this.after(net,d)}
+};
+S.OSPF=OSPF;
+/* DHCP sur un équipement Cisco : serveur (ip dhcp pool) ou agent de relais (ip helper-address) */
+function iosUdp(net,d,i,P){const u=P.udp;if(!u||!u.dhcp)return;const m=u.dhcp,mine=a=>L3.ifs(net,d).find(x=>x.a===a);
+ if(u.dp===67&&['OFFER','ACK','NAK'].includes(m.op)){const g=m.gi!=null&&mine(m.gi);if(!g)return;
+  net.log('dhcp',d.id,`${d.name} (agent de relais) renvoie la réponse DHCP ${m.op} vers le client sur ${g.n}`);
+  g.send({src:g.mac,dst:BC,type:'ip',ip:{src:g.a,dst:BC32,ttl:255,proto:'udp',udp:{sp:67,dp:68,dhcp:m}}});return}
+ if(u.dp!==67)return;
+ if(m.op==='RELEASE'){DHCPS.release(d,m.chaddr);return}
+ const ref=m.gi||i.a;if(d.cfg.run.dhcp&&DHCPS.pools(net,d).some(p=>ip.net(ref,p.p)===p.net)){DHCPS.serve(net,d,i,m);return}
+ const hl=m.gi?[]:(OSPF.icfg(d,i.n).helper||[]);
+ for(const h of hl){net.log('dhcp',d.id,`${d.name} (agent de relais : ip helper-address) transmet le DHCP ${m.op} au serveur ${h}`);
+  L3.sendIp(net,d,{dst:ip.n(h),proto:'udp',udp:{sp:67,dp:67,dhcp:Object.assign({},m,{gi:i.a})}})}
+ if(!hl.length&&!m.gi&&m.op==='DISCOVER'&&d.cfg.run.dhcp)net.log('dhcp',d.id,`${d.name} reçoit un DHCP DISCOVER sur ${i.n} mais n’a aucun pool pour ce réseau`)}
+
 /* routeur (style Cisco 2911) : interfaces éteintes au départ, sous-interfaces 802.1Q, liaisons série (DCE = 1er appareil du câble) */
-const RIFDEF={shut:true,ip:'',mask:'',desc:'',clock:0,enc:null,bw:0};
+const RIFDEF={shut:true,ip:'',mask:'',desc:'',clock:0,enc:null,bw:0,cost:0,pri:null,helper:null};
 const CLOCKS=[1200,2400,4800,9600,14400,19200,28800,32000,38400,48000,56000,57600,64000,72000,115200,125000,128000,148000,250000,500000,800000,1000000,1300000,2000000,4000000,8000000];
 const RTR={
  CLOCKS,
- defRun(name){return{host:name,secret:'',enpw:'',spe:false,dl:true,motd:'',noRt:false,ifs:{},routes:[],rip:null,con:{pw:'',login:false,ls:false},vty:{pw:'',login:true,ls:false}}},
- init(net,d){l3init(d);d.ios=1;const c=d.cfg;c.run=Object.assign(this.defRun(d.name),c.run||{});if(c.start===undefined)c.start=null;c.run.host=d.name;d.cli=null;d.ifSt={}},
- base(p){return p.includes('.')?Object.assign({},RIFDEF,{shut:false}):RIFDEF},
+ defRun(name){return{host:name,secret:'',enpw:'',spe:false,dl:true,motd:'',noRt:false,ifs:{},routes:[],rip:null,ospf:null,dhcp:null,con:{pw:'',login:false,ls:false},vty:{pw:'',login:true,ls:false}}},
+ init(net,d){l3init(d);d.ios=1;const c=d.cfg;c.run=Object.assign(this.defRun(d.name),c.run||{});if(c.start===undefined)c.start=null;c.run.host=d.name;d.cli=null;d.ifSt={};d.leases={}},
+ base(p){return p.includes('.')||p.startsWith('Lo')?Object.assign({},RIFDEF,{shut:false}):RIFDEF},
  ifc(d,p){return Object.assign({},this.base(p),d.cfg.run.ifs[p]||{})},
- setIf(d,p,k,v){const r=d.cfg.run.ifs,o=r[p]||(r[p]={});const b=this.base(p);if(v===b[k]||v==null)delete o[k];else o[k]=v;if(!Object.keys(o).length&&!p.includes('.'))delete r[p]},
+ setIf(d,p,k,v){const r=d.cfg.run.ifs,o=r[p]||(r[p]={});const b=this.base(p);if(v===b[k]||v==null)delete o[k];else o[k]=v;if(!Object.keys(o).length&&!p.includes('.')&&!p.startsWith('Lo'))delete r[p]},
  adminUp(d,p){return!this.ifc(d,p).shut},
  proto(net,d,p){if(!p.startsWith('Se'))return true;const l=net.linkOf(d.id,p);if(!l)return false;const D=net.devs[l.a.d];return!!(D&&D.role.ifc&&D.role.ifc(D,l.a.p).clock)},
  isDCE(net,d,p){const l=net.linkOf(d.id,p);return!l||(l.a.d===d.id&&l.a.p===p)},
  subs(d,p){return Object.keys(d.cfg.run.ifs).filter(k=>k.startsWith(p+'.')).sort((a,b)=>+a.split('.')[1]-+b.split('.')[1])},
- names(d){const L=[];for(const p in d.ports){L.push(p);L.push(...this.subs(d,p))}return L},
- up(net,d,n){return net.lineUp(d.id,n.split('.')[0])&&!this.ifc(d,n).shut},
+ names(d){const L=[];for(const p in d.ports){L.push(p);L.push(...this.subs(d,p))}L.push(...Object.keys(d.cfg.run.ifs).filter(k=>k.startsWith('Lo')).sort((a,b)=>+a.slice(2)-+b.slice(2)));return L},
+ up(net,d,n){if(n.startsWith('Lo'))return!this.ifc(d,n).shut;return net.lineUp(d.id,n.split('.')[0])&&!this.ifc(d,n).shut},
  l3(net,d){const L=[];for(const n of this.names(d)){const c=this.ifc(d,n),a=ip.n(c.ip),p=ip.maskP(c.mask);if(a==null||p==null)continue;const ph=n.split('.')[0],sub=n.includes('.');
    if(sub&&!c.enc)continue;
+   if(n.startsWith('Lo')){L.push({n,a,p,mac:'0000.0000.0000',up:this.up(net,d,n),lo:1,send:()=>{}});continue}
    L.push({n,a,p,mac:d.ports[ph].mac,up:this.up(net,d,n),p2p:ph.startsWith('Se'),vlan:sub?c.enc.v:null,nat:sub&&!!c.enc.nat,
     send:f=>{const g=Object.assign({},f);delete g.tag;if(sub&&!c.enc.nat)g.tag=c.enc.v;net.send(d.id,ph,g)}})}return L},
  routing(d){return!d.cfg.run.noRt},
@@ -320,26 +481,34 @@ const RTR={
  linkChange(net,d,p,up){const L=S.portLong(p);net.con(d.id,`%LINK-5-CHANGED: Interface ${L}, changed state to ${up?'up':this.ifc(d,p).shut?'administratively down':'down'}`);
   if(!up)for(const k in d.arp)if(d.arp[k].i.split('.')[0]===p)delete d.arp[k]},
  after(net,d){for(const n of this.names(d)){const u=this.up(net,d,n);if(d.ifSt[n]===undefined){d.ifSt[n]=u;continue}
-   if(u!==d.ifSt[n]){d.ifSt[n]=u;const L=S.portLong(n);if(n.includes('.'))net.con(d.id,`%LINK-5-CHANGED: Interface ${L}, changed state to ${u?'up':this.ifc(d,n).shut?'administratively down':'down'}`);
+   if(u!==d.ifSt[n]){d.ifSt[n]=u;const L=S.portLong(n);if(n.includes('.')||n.startsWith('Lo'))net.con(d.id,`%LINK-5-CHANGED: Interface ${L}, changed state to ${u?'up':this.ifc(d,n).shut?'administratively down':'down'}`);
     net.con(d.id,`%LINEPROTO-5-UPDOWN: Line protocol on Interface ${L}, changed state to ${u?'up':'down'}`)}}
-  for(const n in d.ifSt)if(!this.names(d).includes(n))delete d.ifSt[n];RIP.after(net,d)},
- reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Router'),c.start?clone(c.start):{});d.name=c.run.host;l3init(d);d.ifSt={};d.cli=null;RIP.reset(net,d);for(const p in d.ports)d.ports[p].st=false;net.refresh()}
+  for(const n in d.ifSt)if(!this.names(d).includes(n))delete d.ifSt[n];RIP.after(net,d);OSPF.after(net,d)},
+ udp(net,d,i,P){iosUdp(net,d,i,P)},
+ reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Router'),c.start?clone(c.start):{});d.name=c.run.host;l3init(d);d.ifSt={};d.cli=null;RIP.reset(net,d);OSPF.reset(net,d);d.leases={};for(const p in d.ports)d.ports[p].st=false;net.refresh()}
 };
 ROLES.router=RTR;
 
 /* ---------- invite de commandes des PC (sorties en anglais, comme sous Windows) ---------- */
 const FAILMSG='PING: transmit failed. General failure.';
 const Cmd={
- run(net,d,line,out,end){const t=line.trim().split(/\s+/),c=(t[0]||'').toLowerCase(),H=ROLES.host;const fin=()=>end&&end();
+ run(net,d,line,out,end,nm){const t=line.trim().split(/\s+/),c=(t[0]||'').toLowerCase(),H=ROLES.host;const fin=()=>end&&end();
   if(!c){fin();return}
-  if(c==='ipconfig'){out(this.ipconfig(net,d,(t[1]||'').toLowerCase()));fin();return}
+  if(c==='ipconfig'){const o=(t[1]||'').toLowerCase();
+   if((o==='/renew'||o==='/release')&&d.cfg.dhcp){if(o==='/release'){DHCPC.release(net,d);out(this.ipconfig(net,d,''));fin();return}
+    DHCPC.start(net,d,ok=>{out(ok?this.ipconfig(net,d,''):'\nAn error occurred while renewing interface Ethernet : unable to contact your DHCP server. Request has timed out.\n'+this.ipconfig(net,d,''));fin()});return}
+   out(this.ipconfig(net,d,o));fin();return}
+  if(c==='nslookup'){const q=t[1];if(!q){out('Usage: nslookup <name>');fin();return}const srv=ROLES.host.dns(d);
+   if(srv==null){out('*** Default servers are not available\nServer:  UnKnown\nAddress:  127.0.0.1\n\n*** UnKnown can\'t find '+q+': No response from server');fin();return}
+   DNSC.resolve(net,d,q,(a,err)=>{out(`Server:  UnKnown\nAddress:  ${ip.s(srv)}\n`);out(a!=null?`Name:    ${q}\nAddress:  ${ip.s(a)}`:err==='nx'?`*** UnKnown can't find ${q}: Non-existent domain`:'DNS request timed out.\n    timeout was 2 seconds.\n*** Request to UnKnown timed-out');fin()});return}
   if(c==='arp'){const o=(t[1]||'').toLowerCase();
    if(o==='-a'||o==='/a'){const A=H.addr(d);const L=Object.entries(d.arp).filter(([,e])=>net.t-e.t<=L3.arpAge(d));
     out(!A||!L.length?'No ARP Entries Found.':`\nInterface: ${ip.s(A.a)} --- 0x2\n  Internet Address      Physical Address      Type\n`+L.map(([k,e])=>`  ${ip.s(+k).padEnd(22)}${S.macWin(e.mac).toLowerCase().padEnd(22)}dynamic`).join('\n'));fin();return}
    if(o==='-d'||o==='/d'){d.arp={};out('');fin();return}
    out('Usage: arp -a  (display the ARP table)  |  arp -d  (delete the ARP table)');fin();return}
-  if(c==='ping'){const dst=ip.n(t[t.length-1]);if(t.length<2||dst==null){out(t.length<2?'Usage: ping <IP address>':`Ping request could not find host ${t[t.length-1]}. Please check the name and try again.`);fin();return}
-   out(`\nPinging ${ip.s(dst)} with 32 bytes of data:\n`);let i=0,ok=0,rt=[];
+  if(c==='ping'){const arg=t[t.length-1];const dst=ip.n(arg);if(t.length<2){out('Usage: ping <IP address>');fin();return}
+   if(dst==null){if(/^[a-z][a-z0-9.-]*$/i.test(arg)&&!nm){DNSC.resolve(net,d,arg,a=>{if(a==null){out(`Ping request could not find host ${arg}. Please check the name and try again.`);fin()}else this.run(net,d,'ping '+ip.s(a),out,end,arg)});return}out(`Ping request could not find host ${arg}. Please check the name and try again.`);fin();return}
+   out(nm?`\nPinging ${nm} [${ip.s(dst)}] with 32 bytes of data:\n`:`\nPinging ${ip.s(dst)} with 32 bytes of data:\n`);let i=0,ok=0,rt=[];
    const one=()=>{L3.echo(net,d,dst,128,r=>{
      if(r&&r.fail)out(FAILMSG);
      else if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));out(`Reply from ${ip.s(r.from)}: bytes=32 time${r.rtt<1?'<1':'='+Math.round(r.rtt)}ms TTL=${r.ttl}`)}
@@ -356,19 +525,22 @@ const Cmd={
       const un=res.find(x=>x&&x.type===3);
       out(`  ${String(ttl).padStart(2)}${col.padEnd(27)} ${from!=null?ip.s(from)+(un?` reports: Destination ${un.code===1?'host':'net'} unreachable.`:''):'Request timed out.'}`);
       if(from===dst||un||ttl>=30||res.every(x=>x&&x.fail)){out('\nTrace complete.');fin()}else{ttl++;hop()}}},1000)};probe(0)};hop();return}
-  if(c==='help'||c==='?'){out('Commands: ipconfig, ipconfig /all, ping <IP>, tracert <IP>, arp -a, arp -d, cls');fin();return}
+  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, arp -a, arp -d, cls');fin();return}
   if(c==='cls'){out('\f');fin();return}
   out(`'${t[0]}' is not recognized as an internal or external command,\noperable program or batch file.`);fin()},
- ipconfig(net,d,opt){const c=d.cfg,A=ROLES.host.addr(d),linked=!!d.ports.Fa0.link;
-  if(opt&&opt!=='/all')return opt==='/release'||opt==='/renew'?'The operation failed as no adapter is in the state permissible for this operation.\n(DHCP arrive à l’étape 4 du simulateur.)':`Error: unrecognized or incomplete command line.\n\nUSAGE:\n    ipconfig [/all | /release | /renew]`;
+ ipconfig(net,d,opt){const c=d.cfg,A=ROLES.host.addr(d),linked=!!d.ports.Fa0.link,dh=c.dhcp?d.dh:null;
+  if(opt&&opt!=='/all')return opt==='/release'||opt==='/renew'?'The operation failed as no adapter is in the state permissible for this operation.\n(The adapter has a static IP address: choose DHCP in the IP configuration.)':`Error: unrecognized or incomplete command line.\n\nUSAGE:\n    ipconfig [/all | /release | /renew]`;
   const L=['','Windows IP Configuration',''];
   if(opt==='/all')L.push(`   Host Name . . . . . . . . . . . . : ${d.name}`,'');
   L.push('','Ethernet adapter Ethernet:','');
   if(!linked){L.push('   Media State . . . . . . . . . . . : Media disconnected','   Connection-specific DNS Suffix  . :');if(opt==='/all')L.push(`   Physical Address. . . . . . . . . : ${S.macWin(d.ports.Fa0.mac)}`);return L.join('\n')}
-  L.push('   Connection-specific DNS Suffix  . :');
-  if(opt==='/all')L.push(`   Description . . . . . . . . . . . : Ethernet adapter`,`   Physical Address. . . . . . . . . : ${S.macWin(d.ports.Fa0.mac)}`,'   DHCP Enabled. . . . . . . . . . . : No');
-  L.push(`   IPv4 Address. . . . . . . . . . . : ${A?ip.s(A.a):'0.0.0.0'}`,`   Subnet Mask . . . . . . . . . . . : ${A?ip.s(ip.pMask(A.p)):'0.0.0.0'}`,`   Default Gateway . . . . . . . . . : ${c.gw&&ip.n(c.gw)!=null?c.gw:''}`);
-  if(opt==='/all')L.push(`   DNS Servers . . . . . . . . . . . : ${c.dns||''}`);
+  L.push(`   Connection-specific DNS Suffix  . : ${dh&&dh.dom||''}`);
+  if(opt==='/all')L.push(`   Description . . . . . . . . . . . : Ethernet adapter`,`   Physical Address. . . . . . . . . : ${S.macWin(d.ports.Fa0.mac)}`,`   DHCP Enabled. . . . . . . . . . . : ${c.dhcp?'Yes':'No'}`);
+  if(dh&&dh.apipa)L.push(`   Autoconfiguration IPv4 Address. . : ${ip.s(dh.a)}`,`   Subnet Mask . . . . . . . . . . . : 255.255.0.0`,`   Default Gateway . . . . . . . . . :`);
+  else if(c.dhcp&&!dh)L.push(`   Default Gateway . . . . . . . . . :`);
+  else{const gw=c.dhcp?(dh.gw!=null?ip.s(dh.gw):''):(c.gw&&ip.n(c.gw)!=null?c.gw:'');
+   L.push(`   IPv4 Address. . . . . . . . . . . : ${A?ip.s(A.a):'0.0.0.0'}`,`   Subnet Mask . . . . . . . . . . . : ${A?ip.s(ip.pMask(A.p)):'0.0.0.0'}`,`   Default Gateway . . . . . . . . . : ${gw}`)}
+  if(opt==='/all'){if(dh&&!dh.apipa&&dh.srv!=null)L.push(`   DHCP Server . . . . . . . . . . . : ${ip.s(dh.srv)}`);L.push(`   DNS Servers . . . . . . . . . . . : ${c.dhcp?(dh&&dh.dns||''):(c.dns||'')}`)}
   return L.join('\n')}
 };
 S.Cmd=Cmd;S.ROLES=ROLES;S.RIFDEF=RIFDEF;S.BC=BC;S.clone=clone;S.IFDEF=IFDEF;

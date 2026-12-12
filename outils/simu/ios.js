@@ -22,6 +22,8 @@ const MODES={
  line:{p:'(config-line)#',nom:'Configuration de ligne',fr:'Accès console ou à distance (vty) : mot de passe, login.'},
  rif:{p:'(config-if)#',nom:'Configuration d’interface',fr:'Réglages de l’interface du routeur : <code>ip address</code>, <code>no shutdown</code> (les interfaces d’un routeur sont éteintes au départ), <code>clock rate</code> côté DCE d’une liaison série.'},
  subif:{p:'(config-subif)#',nom:'Sous-interface',fr:'Une « interface virtuelle » dans un port physique, pour un VLAN : d’abord <code>encapsulation dot1Q N</code>, puis <code>ip address</code>. C’est le « router-on-a-stick ».'},
+ ospf:{p:'(config-router)#',nom:'Configuration du routage OSPF',fr:'Réglages d’OSPF : <code>network</code> réseau + masque générique + <code>area</code> (la zone, 0 = zone principale), <code>router-id</code>, <code>passive-interface</code> (vers les PC), <code>default-information originate</code>.'},
+ dhcp:{p:'(dhcp-config)#',nom:'Pool DHCP',fr:'Ce que le serveur DHCP donnera aux PC : <code>network</code> (réseau + masque), <code>default-router</code> (la passerelle), <code>dns-server</code>, <code>domain-name</code>. Les adresses à ne pas donner : <code>ip dhcp excluded-address</code> en configuration globale.'},
  router:{p:'(config-router)#',nom:'Configuration du routage RIP',fr:'Réglages du protocole RIP : <code>version 2</code>, <code>network</code> (les réseaux branchés sur ce routeur), <code>no auto-summary</code>, <code>passive-interface</code>.'}
 };
 
@@ -31,9 +33,9 @@ const A=(t,en,fr,o={})=>Object.assign({t,en,fr},o);
 const LBL=n=>n.t==='kw'?n.k:n.t==='num'?`<${n.r[0]}-${n.r[1]}>`:n.t==='ip'?'A.B.C.D':n.t==='line'?'LINE':n.t==='slot'?'<0-9>':n.t==='range'?'<0-9>':n.t==='vlist'?'WORD':'WORD';
 
 /* ---------- découpage de la ligne ---------- */
-const IFT=[['FastEthernet','Fa'],['GigabitEthernet','Gi'],['Serial','Se']];
+const IFT=[['FastEthernet','Fa'],['GigabitEthernet','Gi'],['Serial','Se'],['Loopback','Lo']];
 function tokens(line){const T=[];const re=/\S+/g;let m;while((m=re.exec(line))){const w=m[0],at=m.index;
-  const s=/^([a-zA-Z]+)(\d+\/\d+(?:\/\d+)?(?:\.\d+)?)$/.exec(w);
+  const s=/^([a-zA-Z]+)(\d+\/\d+(?:\/\d+)?(?:\.\d+)?)$/.exec(w)||/^(lo|loo|loop|loopb|loopba|loopbac|loopback)(\d+)$/i.exec(w);
   if(s&&IFT.some(([L])=>L.toLowerCase().startsWith(s[1].toLowerCase()))){T.push({w:s[1],at});T.push({w:s[2],at:at+s[1].length});continue}
   const v=/^(vl|vla|vlan)(\d+)$/i.exec(w);if(v&&T.length&&'interface'.startsWith(T[T.length-1].w.toLowerCase())&&T[T.length-1].w.length>=3){T.push({w:v[1],at});T.push({w:v[2],at:at+v[1].length});continue}
   T.push({w,at})}return T}
@@ -84,12 +86,13 @@ function buildCfg(d,R){if(d.type==='router')return buildCfgR(d,R);const L=['!','
  if(!R.dl)L.push('no ip domain-lookup','!');
  if(R.iprt)L.push('ip routing','!');
  L.push('spanning-tree mode pvst','spanning-tree extend system-id','!');
+ if(d.type==='mls')L.push(...dhcpCfg(R));
  for(const p in d.ports){const c=Object.assign({},S.IFDEF,R.ifs[p]||{});L.push('interface '+S.portLong(p));
   if(c.desc)L.push(' description '+c.desc);if(c.av!==1)L.push(' switchport access vlan '+c.av);if(c.nv!==1)L.push(' switchport trunk native vlan '+c.nv);
   if(c.al!=='all')L.push(' switchport trunk allowed vlan '+c.al);
   if(c.mode!=='auto')L.push(' switchport mode '+(c.mode==='desirable'?'dynamic desirable':c.mode));if(c.nonego)L.push(' switchport nonegotiate');
   if(c.shut)L.push(' shutdown');if(c.pf)L.push(' spanning-tree portfast');L.push('!')}
- for(const v of Object.keys(R.svi).sort((a,b)=>a-b)){const s=R.svi[v];L.push('interface Vlan'+v);if(s.desc)L.push(' description '+s.desc);L.push(s.ip?` ip address ${s.ip} ${s.mask}`:' no ip address');if(s.shut)L.push(' shutdown');L.push('!')}
+ for(const v of Object.keys(R.svi).sort((a,b)=>a-b)){const s=R.svi[v];L.push('interface Vlan'+v);if(s.desc)L.push(' description '+s.desc);L.push(s.ip?` ip address ${s.ip} ${s.mask}`:' no ip address');(s.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(s.cost)L.push(' ip ospf cost '+s.cost);if(s.pri!=null)L.push(' ip ospf priority '+s.pri);if(s.shut)L.push(' shutdown');L.push('!')}
  if(R.iprt)L.push(...rtCfg(R));
  if(R.dgw)L.push('ip default-gateway '+R.dgw,'!');
  if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
@@ -292,12 +295,12 @@ const LG=n=>S.portLong(n);
 const hms=ms=>{const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
 function ROUTEKW(fr){const go=f=>c=>out(c,routingOn(c.d)?sRouteFull(c,f):sRoute(c));
  return K('route','IP routing table',fr,{run:go(null),ch:[K('connected','Connected','Seulement les réseaux branchés directement (C) et les adresses du routeur (L).',{run:go('C')}),
-  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')})]})}
+  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')}),K('ospf','Open Shortest Path First (OSPF)','Seulement les routes apprises par OSPF (O).',{run:go('O')})]})}
 function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
  const L=['Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP','       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area','       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2','       E1 - OSPF external type 1, E2 - OSPF external type 2, E - EGP','       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area','       * - candidate default, U - per-user static route, o - ODR','       P - periodic downloaded static route','',
   df?`Gateway of last resort is ${df.nh!=null?ip.s(df.nh):'0.0.0.0'} to network 0.0.0.0`:'Gateway of last resort is not set',''];
  const rows=T.filter(r=>!f||r.c===f);
- const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
+ const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')+(r.sub==='E2'?'E2':r.sub==='IA'?' IA':'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
   if(r.c==='C'||r.c==='L')return`${code}${dst} is directly connected, ${LG(r.i.n)}`;
   if(r.c==='S')return r.nh==null?`${code}${dst} is directly connected, ${LG(r.ifn)}`:`${code}${dst} [${r.ad}/0] via ${ip.s(r.nh)}${r.ifn?', '+LG(r.ifn):''}`;
   return`${code}${dst} [${r.ad}/${r.m}] via ${ip.s(r.nh)}, ${hms(c.net.t-r.t)}, ${LG(r.i.n)}`};
@@ -307,7 +310,8 @@ function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
   const M=new Set(g.L.map(r=>r.p));L.push(M.size===1?`      ${ip.s(g.mj.n)}/${[...M][0]} is subnetted, ${g.L.length} subnets`:`      ${ip.s(g.mj.n)}/${g.mj.p} is variably subnetted, ${g.L.length} subnets, ${M.size} masks`);
   g.L.forEach(r=>L.push(line(r,9)))}
  rows.filter(r=>r.p===0).forEach(r=>L.push(line(r,6)));return L.join('\n')}
-function sProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const net=c.net,d=c.d,v=R.v,I=S.RIP.ifs(net,d),db=d.rip?Object.values(d.rip.db):[];
+function sProt(c){return[sOspfProt(c),sRipProt(c)].filter(Boolean).join('\n\n')}
+function sRipProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const net=c.net,d=c.d,v=R.v,I=S.RIP.ifs(net,d),db=d.rip?Object.values(d.rip.db):[];
  const L=['Routing Protocol is "rip"','Outgoing update filter list for all interfaces is not set','Incoming update filter list for all interfaces is not set',
   `Sending updates every 30 seconds, next due in ${d.rip&&d.rip.tm?Math.max(0,Math.ceil((d.rip.tm.t-net.t)/1000)):30} seconds`,'Invalid after 180 seconds, hold down 180, flushed after 240','Redistributing: rip',
   `Default version control: send version ${v===2?2:1}, receive ${v===2?'2':v===1?'1':'any version'}`,'  Interface             Send  Recv  Triggered RIP  Key-chain'];
@@ -316,24 +320,25 @@ function sProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const net=c
  if((R.pas||[]).length)L.push('Passive Interface(s):',...R.pas.map(p=>'\t'+LG(p)));
  const src={};db.forEach(e=>{if(!src[e.nh]||src[e.nh]<e.t)src[e.nh]=e.t});
  L.push('Routing Information Sources:','\tGateway         Distance      Last Update',...Object.entries(src).map(([g,t])=>`\t${pad(ip.s(+g),16)}${String(120).padStart(8)}      ${hms(net.t-t)}`),'Distance: (default is 120)');return L.join('\n')}
-function rtCfg(R){const L=[];if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
+function rtCfg(R){const L=[];if(R.ospf){const o=R.ospf;L.push('router ospf '+o.pid);if(o.rid)L.push(' router-id '+o.rid);L.push(' log-adjacency-changes');(o.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));o.nets.forEach(x=>L.push(` network ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`));if(o.dio)L.push(' default-information originate'+(o.dio==='always'?' always':''));L.push('!')}if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
   R.rip.nets.slice().sort((a,b)=>a-b).forEach(n=>L.push(' network '+ip.s(n)));if(R.rip.dio)L.push(' default-information originate');if(R.rip.auto===false)L.push(' no auto-summary');L.push('!')}
  L.push('ip classless');(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');return L}
 function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
  if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
- if(!R.dl)L.push('no ip domain-lookup','!');if(R.noRt)L.push('no ip routing','!');
+ L.push(...dhcpCfg(R));if(!R.dl)L.push('no ip domain-lookup','!');if(R.noRt)L.push('no ip routing','!');
  for(const n of RTR.names(d)){const c=RTR.ifc(d,n),sub=n.includes('.');L.push('interface '+LG(n));if(c.desc)L.push(' description '+c.desc);
   if(sub&&c.enc)L.push(` encapsulation dot1Q ${c.enc.v}${c.enc.nat?' native':''}`);L.push(c.ip?` ip address ${c.ip} ${c.mask}`:' no ip address');
+  (c.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(c.cost)L.push(' ip ospf cost '+c.cost);if(c.pri!=null)L.push(' ip ospf priority '+c.pri);
   if(c.bw)L.push(' bandwidth '+c.bw);if(!sub&&n.startsWith('Gi'))L.push(' duplex auto',' speed auto');if(c.clock)L.push(' clock rate '+c.clock);if(c.shut)L.push(' shutdown');L.push('!')}
  L.push(...rtCfg(R),'ip flow-export version 9','!');
  if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
  const ln=o=>{const x=[];if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(' login');return x};
  L.push('line con 0',...ln(R.con),'!','line aux 0','!','line vty 0 4',...ln(R.vty),'!','!','end');return L.join('\n')}
-function stR(c,n){const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0];if(x.shut||RTR.ifc(d,ph).shut)return['administratively down','down'];
+function stR(c,n){const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0];if(x.shut||RTR.ifc(d,ph).shut)return['administratively down','down'];if(n.startsWith('Lo'))return['up','up'];
  const l1=c.net.portUp(d.id,ph);return[l1?'up':'down',RTR.up(c.net,d,n)?'up':'down']}
 function sIpBriefR(c){const L=['Interface              IP-Address      OK? Method Status                Protocol '];
  for(const n of RTR.names(c.d)){const x=RTR.ifc(c.d,n),[s,p]=stR(c,n);L.push(pad(LG(n),23)+pad(x.ip||'unassigned',16)+'YES '+pad(x.ip?'manual':'unset',7)+pad(s,22)+p)}return L.join('\n')}
-function sIfR(c,n){const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0],[s,p]=stR(c,n),P=d.ports[ph],se=ph.startsWith('Se'),sub=n.includes('.');
+function sIfR(c,n){if(n.startsWith('Lo')){const x=RTR.ifc(c.d,n),[s,p]=stR(c,n);return[`${LG(n)} is ${s}, line protocol is ${p}`,'  Hardware is Loopback',...(x.desc?['  Description: '+x.desc]:[]),...(x.ip?[`  Internet address is ${x.ip}/${ip.maskP(x.mask)}`]:[]),'  MTU 1514 bytes, BW 8000000 Kbit/sec, DLY 5000 usec,','  Encapsulation LOOPBACK, loopback not set'].join('\n')}const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0],[s,p]=stR(c,n),P=d.ports[ph],se=ph.startsWith('Se'),sub=n.includes('.');
  const L=[`${LG(n)} is ${s}, line protocol is ${p}`,se?'  Hardware is HD64570':`  Hardware is ${sub?'PQUICC_FEC':'CN Gigabit Ethernet'}, address is ${P.mac} (bia ${P.mac})`];
  if(x.desc)L.push('  Description: '+x.desc);if(x.ip)L.push(`  Internet address is ${x.ip}/${ip.maskP(x.mask)}`);
  L.push(se?`  MTU 1500 bytes, BW ${x.bw||1544} Kbit/sec, DLY 20000 usec,`:`  MTU 1500 bytes, BW ${x.bw||1000000} Kbit/sec, DLY 10 usec,`,'     reliability 255/255, txload 1/255, rxload 1/255');
@@ -359,13 +364,15 @@ function SHOWR(priv){const ch=[
  ch.sort((a,b)=>a.k.localeCompare(b.k));return K('show','Show running system information','Affiche des informations (état, tables, configuration). Ne modifie rien.',{ch})}
 
 /* sélection d'une interface de routeur */
-function RIFSEL(run_,sub,extra){return[K('GigabitEthernet','GigabitEthernet IEEE 802.3z','Port GigabitEthernet du routeur : Gi0/0, Gi0/1 ou Gi0/2.',{ch:[A('slot','GigabitEthernet interface number','Numéro, ex. 0/0'+(sub?' (sous-interface : 0/0.10)':'')+'.',{pre:'Gi',sub,run:run_,ch:extra})]}),
- K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0 ou Se0/0/1.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]})]}
+function RIFSEL(run_,sub,extra,lo){return[K('GigabitEthernet','GigabitEthernet IEEE 802.3z','Port GigabitEthernet du routeur : Gi0/0, Gi0/1 ou Gi0/2.',{ch:[A('slot','GigabitEthernet interface number','Numéro, ex. 0/0'+(sub?' (sous-interface : 0/0.10)':'')+'.',{pre:'Gi',sub,run:run_,ch:extra})]}),
+ K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0 ou Se0/0/1.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]}),
+ ...(lo?[K('Loopback','Loopback interface','Interface virtuelle, toujours active (sauf shutdown) : sert d’identifiant stable au routeur (router-id OSPF) ou à simuler un réseau.',{ch:[A('num','Loopback interface number','Numéro (ex. 0).',{r:[0,2147483647],run:(c,a)=>run_(c,a.slice(0,-1).concat('Lo'+a[a.length-1]))})]})]:[])]}
 const ri=c=>RTR.ifc(c.d,c.d.cli.rif),rset=(c,k,v)=>RTR.setIf(c.d,c.d.cli.rif,k,v);
 function IFKW_R(){return K('interface','Select an interface to configure','Choisit l’interface à configurer (g0/0, s0/0/0, ou g0/0.10 pour une sous-interface).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];
+  if(n.startsWith('Lo')){if(!run(c).ifs[n]){run(c).ifs[n]={};c.d.ifSt[n]=false}enter(c,'rif',{rif:n,ifs:null});changed(c);return}
   if(n.includes('.')){if(!run(c).ifs[n]){if(n.startsWith('Se')){c.out('% Invalid input detected at \'^\' marker.');c.err='Une sous-interface .N se crée sur un port Ethernet (g0/0.10), pas sur un port série.';return}RTR.setIf(c.d,n,'sub',1);c.d.ifSt[n]=false}enter(c,'subif',{rif:n,ifs:null});changed(c)}
-  else enter(c,'rif',{rif:n,ifs:null})},true)})}
-const NOIF_R=K('interface','Select an interface to configure','Supprime une sous-interface (ex. no interface g0/0.10).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];if(!n.includes('.')){c.out('% Invalid input detected at \'^\' marker.');c.err='On ne peut supprimer que des sous-interfaces (avec un point, ex. g0/0.10).';return}delete run(c).ifs[n];changed(c)},true)});
+  else enter(c,'rif',{rif:n,ifs:null})},true,null,true)})}
+const NOIF_R=K('interface','Select an interface to configure','Supprime une sous-interface (ex. no interface g0/0.10).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];if(!n.includes('.')&&!n.startsWith('Lo')){c.out('% Invalid input detected at \'^\' marker.');c.err='On ne peut supprimer que des sous-interfaces (avec un point, ex. g0/0.10) ou des loopbacks.';return}delete run(c).ifs[n];delete c.d.ifSt[n];changed(c)},true,null,true)});
 function rShut(c,v){const n=c.d.cli.rif,was=ri(c).shut;rset(c,'shut',v);
  if(!n.includes('.')&&was!==v){const o=c.net.peer(c.d.id,n);if(!o||!c.net.adminUp(o.d,o.p))c.out(`%LINK-5-CHANGED: Interface ${LG(n)}, changed state to ${v?'administratively down':'down'}`)}changed(c)}
 function rAddr(c,a,m){const n=c.d.cli.rif,p=ip.maskP(m),A_=ip.n(a);
@@ -431,16 +438,117 @@ function mkROUTER(k){const PIF=go=>k==='r'?RIFSEL(go,true):[K('Vlan','Vlan inter
    K('version','Set routing protocol version','Revient au réglage d’usine (envoie v1, accepte v1 et v2).',{run:c=>{ripc(c).v=0;changed(c)}})]}),
   K('passive-interface','Suppress routing updates on an interface','N’envoie plus de mises à jour RIP sur cette interface (vers des PC : inutile et moins sûr). Ne jamais le mettre vers un autre routeur.',{ch:PIF(pas(true))}),
   K('version','Set routing protocol version','Version de RIP : 2 envoie aussi les masques (indispensable avec des sous-réseaux).',{ch:[A('num','version','1 ou 2.',{r:[1,2],run:(c,a)=>{ripc(c).v=a[1];changed(c)}})]})]}
+/* ---------- étape 4 : OSPF, serveur DHCP, agent de relais ---------- */
+const OS=S.OSPF,DS=S.DHCPS;
+function graft(L,path,add){let hit=false;const R_=L.map(n=>{if(n.k!==path[0])return n;hit=true;if(path.length===1)return Object.assign({},n,{ch:(n.ch||[]).concat(add)});return Object.assign({},n,{ch:graft(n.ch||[],path.slice(1),add)})});return R_}
+const srt=L=>L.sort((a,b)=>(a.k||'~').localeCompare(b.k||'~'));
+/* réglages IP d'interface : agent de relais, coût et priorité OSPF */
+const IPXK=(g,st)=>[K('helper-address','Specify a destination address for UDP broadcasts','Agent de relais DHCP : les demandes DHCP (envoyées à tout le réseau) reçues sur cette interface sont transmises à ce serveur, qui est dans un AUTRE réseau.',{ch:[A('ip','IP destination address','Adresse IP du serveur DHCP.',{run:(c,a)=>{const h=(g(c).helper||[]).slice(),v=a[a.length-1];if(!h.includes(v))h.push(v);st(c,'helper',h)}})]}),
+ K('ospf','OSPF interface commands','Réglages OSPF de cette interface.',{ch:[K('cost','Interface cost','Coût OSPF imposé à cette interface (sinon : 10^8 ÷ bande passante en bit/s). Plus petit = chemin préféré.',{ch:[A('num','Cost','1 à 65535.',{r:[1,65535],run:(c,a)=>{st(c,'cost',a[a.length-1]);changed(c)}})]}),
+  K('priority','Router priority','Priorité pour l’élection du DR sur ce réseau : la plus grande gagne ; 0 = ne sera jamais DR ni BDR. Défaut : 1.',{ch:[A('num','Priority','0 à 255.',{r:[0,255],run:(c,a)=>{st(c,'pri',a[a.length-1]);changed(c)}})]})]})];
+const NOIPXK=(g,st)=>[K('helper-address','Specify a destination address for UDP broadcasts','Retire l’agent de relais (toutes les adresses, ou une seule).',{run:c=>st(c,'helper',null),ch:[A('ip','IP destination address','Adresse à retirer.',{run:(c,a)=>{const h=(g(c).helper||[]).filter(x=>x!==a[a.length-1]);st(c,'helper',h.length?h:null)}})]}),
+ K('ospf','OSPF interface commands','OSPF.',{ch:[K('cost','Interface cost','Revient au coût calculé.',{run:c=>{st(c,'cost',0);changed(c)}}),K('priority','Router priority','Revient à la priorité 1.',{run:c=>{st(c,'pri',null);changed(c)}})]})];
+const svSet=(c,k,v)=>{const x=svi(c);if(v==null||v===0)delete x[k];else x[k]=v};
+const ext4if=L=>srt(graft(graft(L,['ip'],IPXK(ri,rset)),['no','ip'],NOIPXK(ri,rset)));
+const ext4svi=L=>srt(graft(graft(L,['ip'],IPXK(svi,svSet)),['no','ip'],NOIPXK(svi,svSet)));
+/* DHCP : configuration globale */
+const dhc=c=>run(c).dhcp||(run(c).dhcp={pools:{},ex:[]});
+function exSet(c,a,b,del){const x=ip.n(a),y=ip.n(b);if(y<x){c.out('% Invalid input detected');c.err='La 2e adresse doit être plus grande que la 1re (plage de la plus petite à la plus grande).';return}const D=dhc(c);
+ D.ex=D.ex.filter(e=>!(e[0]===x&&e[1]===y));if(!del)D.ex.push([x,y]);changed(c)}
+const EXA=del=>K('excluded-address','Prevent DHCP from assigning certain addresses',del?'Ne réserve plus ces adresses.':'Adresses que le serveur DHCP ne donnera JAMAIS (passerelle, serveurs, imprimantes…). Une adresse, ou une plage : la 1re puis la dernière.',{ch:[A('ip','Low IP address','Première (ou seule) adresse exclue.',{run:(c,a)=>exSet(c,a[a.length-1],a[a.length-1],del),ch:[A('ip','High IP address','Dernière adresse exclue.',{run:(c,a)=>exSet(c,a[a.length-2],a[a.length-1],del)})]})]});
+const DHCPKW=K('dhcp','Configure DHCP server and relay parameters','Serveur DHCP de cet équipement.',{ch:[EXA(false),
+ K('pool','Configure DHCP address pools','Crée une réserve d’adresses (pool) et entre dans son mode (dhcp-config).',{ch:[A('word','Pool name','Nom du pool (ex. LAN10).',{run:(c,a)=>{const P=dhc(c).pools,n=a[a.length-1];if(!P[n])P[n]={};enter(c,'dhcp',{pool:n,ifs:null});changed(c)}})]})]});
+const NODHCPKW=K('dhcp','Configure DHCP server and relay parameters','DHCP.',{ch:[EXA(true),
+ K('pool','Configure DHCP address pools','Supprime un pool.',{ch:[A('word','Pool name','Nom du pool.',{run:(c,a)=>{const D=dhc(c),n=a[a.length-1];if(!D.pools[n]){c.out(`%DHCP pool ${n} not found`);c.err='Ce pool n’existe pas : regarde son nom exact avec <code>do show running-config</code>.';return}delete D.pools[n];changed(c)}})]})]});
+/* DHCP : mode dhcp-config */
+const pool=c=>dhc(c).pools[c.d.cli.pool];
+const DHCPCMD=srt([
+ K('default-router','Default routers','Passerelle donnée aux PC : l’adresse de l’interface du routeur dans CE réseau.',{ch:[A('ip','Router\'s IP address','Adresse de la passerelle.',{run:(c,a)=>{pool(c).gw=a[a.length-1];changed(c)}})]}),
+ K('dns-server','DNS servers','Serveur DNS donné aux PC (il traduit les noms en adresses IP).',{ch:[A('ip','Server\'s IP address','Adresse du serveur DNS.',{run:(c,a)=>{pool(c).dns=a[a.length-1];changed(c)}})]}),
+ K('do','To run exec commands in config mode','Lance une commande du mode privilégié sans quitter la configuration.',{ch:[A('line','Exec Command','La commande.',{run:(c,a)=>doCmd(c,a[1])})]}),
+ K('domain-name','Domain name','Nom de domaine donné aux PC (ex. tssr.lan).',{ch:[A('word','Domain name','Le nom.',{run:(c,a)=>{pool(c).dom=a[a.length-1];changed(c)}})]}),
+ K('end','Exit to privileged EXEC mode','Revient au mode privilégié (#).',{run:c=>{enter(c,'priv',{pool:null});c.out('%SYS-5-CONFIG_I: Configured from console by console')}}),
+ K('exit','Exit from DHCP pool configuration mode','Retour en configuration globale.',{run:c=>enter(c,'config',{pool:null})}),
+ K('lease','Address lease time','Durée du bail (par défaut 1 jour).',{ch:[A('num','Days','Nombre de jours.',{r:[0,365],run:(c,a)=>{pool(c).lease=a[a.length-1]}}),K('infinite','Infinite lease','Bail sans fin.',{run:c=>{pool(c).lease='infinite'}})]}),
+ K('network','Network number and mask','Le réseau que ce pool sert : adresse du réseau puis masque (ex. 192.168.10.0 255.255.255.0).',{ch:[A('ip','Network number in dotted-decimal notation','Adresse du réseau.',{ch:[A('ip','Network mask','Masque complet.',{run:(c,a)=>{const n=ip.n(a[1]),p=ip.maskP(a[2]);if(p==null){c.out('% Invalid input detected');c.err='Masque invalide (ex. 255.255.255.0).';return}
+   for(const [k,o] of Object.entries(dhc(c).pools))if(k!==c.d.cli.pool&&o.net===ip.net(n,p)&&o.p===p){c.out(`% ${ip.s(ip.net(n,p))}/${p} is already in use by pool ${k}`);c.err=`Ce réseau est déjà servi par le pool ${k}.`;return}
+   const P=pool(c);P.net=ip.net(n,p);P.p=p;changed(c)}})]})]}),
+ K('no','Negate a command or set its defaults','Annule une commande.',{ch:[K('default-router','Default routers','Retire la passerelle.',{run:c=>{delete pool(c).gw;changed(c)}}),K('dns-server','DNS servers','Retire le DNS.',{run:c=>{delete pool(c).dns;changed(c)}}),
+  K('domain-name','Domain name','Retire le nom de domaine.',{run:c=>{delete pool(c).dom}}),K('network','Network number and mask','Retire le réseau du pool.',{run:c=>{const P=pool(c);delete P.net;delete P.p;changed(c)}})]})]);
+function dhcpCfg(R){const D=R.dhcp;if(!D)return[];const L=[];D.ex.forEach(([x,y])=>L.push('ip dhcp excluded-address '+ip.s(x)+(y!==x?' '+ip.s(y):'')));if(D.ex.length)L.push('!');
+ for(const [n,p] of Object.entries(D.pools)){L.push('ip dhcp pool '+n);if(p.net!=null)L.push(` network ${ip.s(p.net)} ${ip.s(ip.pMask(p.p))}`);if(p.gw)L.push(' default-router '+p.gw);if(p.dns)L.push(' dns-server '+p.dns);if(p.dom)L.push(' domain-name '+p.dom);if(p.lease!=null)L.push(' lease '+p.lease);L.push('!')}return L}
+/* OSPF : configuration */
+const osc=c=>run(c).ospf;
+const OSPFKW=K('ospf','Open Shortest Path First (OSPF)','OSPF : chaque routeur connaît toute la carte de la zone et calcule le chemin le moins coûteux (coût = selon le débit). Le numéro (ex. 1) est local au routeur.',{ch:[A('num','Process ID','Numéro de processus (1 à 65535) ; il peut être différent d’un routeur à l’autre.',{r:[1,65535],run:(c,a)=>{const R=run(c),p=a[a.length-1];if(!R.ospf)R.ospf={pid:p,rid:'',nets:[],pas:[],dio:false};else if(R.ospf.pid!==p){R.ospf.pid=p}enter(c,'ospf',{ifs:null});changed(c)}})]});
+const NOOSPFKW=K('ospf','Open Shortest Path First (OSPF)','Supprime OSPF.',{ch:[A('num','Process ID','Numéro du processus.',{r:[1,65535],run:(c,a)=>{const R=run(c);if(!R.ospf||R.ospf.pid!==a[a.length-1]){c.out('%OSPF: Process not found');return}R.ospf=null;changed(c)}})]});
+function onet(c,a,del){const n=ip.n(a[a.length-4]),w=ip.n(a[a.length-3]),ar=a[a.length-1],O=osc(c);
+ const k=O.nets.findIndex(x=>x.n===n&&x.w===w);if(del){if(k<0){c.out('% OSPF: No matching network statement');return}O.nets.splice(k,1);changed(c);return}
+ if(k>=0){if(O.nets[k].area!==ar){c.out(`% OSPF: "network ${ip.s(n)} ${ip.s(w)} area ${O.nets[k].area}" is already configured`);c.err='Ce réseau est déjà dans une autre zone : retire d’abord l’ancienne ligne avec <code>no network …</code>.';return}return}
+ O.nets.push({n,w,area:ar});changed(c)}
+function mkOSPF(k){const PIF=go=>k==='r'?RIFSEL(go,true,null,true):[K('Vlan','Vlan interface','Interface VLAN.',{ch:[A('num','Vlan interface number','Numéro.',{r:[1,4094],run:(c,a)=>go(c,['','','Vlan'+a[a.length-1]])})]})];
+ const pas=on=>(c,a)=>{const n=a[a.length-1],O=osc(c);O.pas=(O.pas||[]).filter(x=>x!==n);if(on)O.pas.push(n);changed(c)};
+ const NET=del=>K('network','Enable routing on an IP network',del?'Retire une ligne network.':'Active OSPF sur les interfaces dont l’adresse correspond : adresse + masque GÉNÉRIQUE (l’inverse du masque : 0.0.0.255 pour un /24) + area (la zone, 0 = principale).',{ch:[A('ip','Network number','Adresse du réseau (ex. 192.168.1.0).',{ch:[A('ip','OSPF wild card bits','Masque générique : 0.0.0.255 pour un /24, 0.0.0.3 pour un /30.',{ch:[K('area','Set the OSPF area ID','La zone OSPF.',{ch:[A('num','OSPF area ID as a decimal value','Numéro de zone (0 = zone principale, le « backbone »).',{r:[0,4294967295],run:(c,a)=>onet(c,a,del)})]})]})]})]});
+ return srt([K('default-information','Control distribution of default information','Route par défaut.',{ch:[K('originate','Distribute a default route','Annonce aux autres routeurs OSPF la route par défaut de CE routeur (il doit en avoir une : ip route 0.0.0.0 0.0.0.0 …).',{run:c=>{osc(c).dio=true;changed(c)},ch:[K('always','Always advertise default route','Annonce la route par défaut même si ce routeur n’en a pas.',{run:c=>{osc(c).dio='always';changed(c)}})]})]}),
+  K('do','To run exec commands in config mode','Lance une commande du mode privilégié sans quitter la configuration.',{ch:[A('line','Exec Command','La commande.',{run:(c,a)=>doCmd(c,a[1])})]}),
+  K('end','Exit to privileged EXEC mode','Revient au mode privilégié (#).',{run:c=>{enter(c,'priv');c.out('%SYS-5-CONFIG_I: Configured from console by console')}}),
+  K('exit','Exit from routing protocol configuration mode','Retour en configuration globale.',{run:c=>enter(c,'config')}),NET(false),
+  K('no','Negate a command or set its defaults','Annule une commande.',{ch:[K('default-information','Control distribution of default information','Route par défaut.',{ch:[K('originate','Distribute a default route','N’annonce plus la route par défaut.',{run:c=>{osc(c).dio=false;changed(c)}})]}),NET(true),
+   K('passive-interface','Suppress routing updates on an interface','Renvoie les Hello OSPF sur cette interface.',{ch:PIF(pas(false))}),
+   K('router-id','router-id for this OSPF process','Retire le router-id imposé.',{run:c=>{osc(c).rid='';c.out('% OSPF: Reload or use "clear ip ospf process" command, for this to take effect');c.changed&&c.changed()}})]}),
+  K('passive-interface','Suppress routing updates on an interface','N’envoie plus de Hello OSPF sur cette interface (vers des PC) : son réseau reste annoncé. Jamais vers un autre routeur : le voisinage tomberait.',{ch:PIF(pas(true))}),
+  K('router-id','router-id for this OSPF process','Identifiant du routeur dans OSPF (écrit comme une adresse IP, ex. 1.1.1.1). À choisir AVANT les network ; sinon : clear ip ospf process.',{ch:[A('ip','OSPF router-id in IP address format','L’identifiant (ex. 1.1.1.1).',{run:(c,a)=>{const O=osc(c),v=a[a.length-1];O.rid=v;const st=c.d.ospf;if(st&&st.rid!=null&&st.rid!==ip.n(v)){c.out('% OSPF: Reload or use "clear ip ospf process" command, for this to take effect');c.err='Normal : un routeur OSPF garde son router-id tant qu’on ne relance pas OSPF. En mode privilégié : <code>clear ip ospf process</code> puis <code>yes</code>.'}changed(c)}})]})])}
+const ext4c=L=>srt(graft(L.map(n=>n.k==='router'?ROUTERKW4:n.k==='no'?Object.assign({},n,{ch:n.ch.map(x=>x.k==='router'?NOROUTER4:x)}):n),[],[]));
+/* OSPF et DHCP : affichages */
+function sOspfNb(c){const d=c.d,s=d.ospf;if(!s||!OS.on(d))return'';const L=['','Neighbor ID     Pri   State           Dead Time   Address         Interface'];
+ for(const nb of Object.values(s.nb).sort((a,b)=>b.rid-a.rid)){const i=L3.ifs(c.net,d).find(x=>x.n===nb.i),p2p=i&&i.p2p,ro=p2p?'  -':OS.role(d,nb.i,nb.rid);
+  L.push(`${pad(ip.s(nb.rid),16)}${String(p2p?0:nb.pri).padStart(3)}   ${pad((nb.st==='2WAY'?'2WAY':nb.st)+'/'+ro,16)}${hms(Math.max(0,40000-(c.net.t-nb.t)))}    ${pad(ip.s(nb.a),16)}${LG(nb.i)}`)}return L.join('\n')}
+function ifState(c,i){const d=c.d,s=d.ospf,x=s&&s.ifs[i.n];if(i.lo)return'LOOP';if(i.p2p)return'P2P';if(!x)return'DOWN';if(x.wait)return'WAIT';return OS.role(d,i.n,s.rid)}
+function sOspfIfBrief(c){const d=c.d;if(!OS.on(d)||!d.ospf)return'';const L=['Interface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C'];
+ for(const i of OS.ifs(c.net,d)){const nb=Object.values(d.ospf.nb).filter(n=>n.i===i.n);L.push(`${pad(i.n,13)}${pad(OS.pid(d),6)}${pad(OS.area(d,i),16)}${pad(ip.s(i.a)+'/'+i.p,19)}${pad(OS.cost(d,i),6)}${pad(ifState(c,i),6)}${nb.filter(n=>n.st==='FULL').length}/${nb.length}`)}return L.join('\n')}
+function sOspfIf(c){const d=c.d,s=d.ospf;if(!OS.on(d)||!s)return'';const L=[];
+ for(const i of OS.ifs(c.net,d)){const x=s.ifs[i.n]||{},nb=Object.values(s.nb).filter(n=>n.i===i.n),st=ifState(c,i);
+  L.push(`${LG(i.n)} is up, line protocol is up`,`  Internet address is ${ip.s(i.a)}/${i.p}, Area ${OS.area(d,i)}`);
+  if(i.lo){L.push(`  Process ID ${OS.pid(d)}, Router ID ${ip.s(s.rid)}, Network Type LOOPBACK, Cost: 1`,'  Loopback interface is treated as a stub Host');continue}
+  L.push(`  Process ID ${OS.pid(d)}, Router ID ${ip.s(s.rid)}, Network Type ${i.p2p?'POINT_TO_POINT':'BROADCAST'}, Cost: ${OS.cost(d,i)}`,`  Transmit Delay is 1 sec, State ${i.p2p?'POINT_TO_POINT':st},${i.p2p?'':' Priority '+OS.pri(d,i)}`);
+  const who=r=>{if(r===s.rid)return ip.s(i.a);const n=nb.find(b=>b.rid===r);return n?ip.s(n.a):'0.0.0.0'};
+  if(!i.p2p){if(x.dr)L.push(`  Designated Router (ID) ${ip.s(x.dr)}, Interface address ${who(x.dr)}`);else L.push('  No designated router on this network');
+   if(x.bdr)L.push(`  Backup Designated Router (ID) ${ip.s(x.bdr)}, Interface address ${who(x.bdr)}`);else L.push('  No backup designated router on this network')}
+  L.push('  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5',OS.passive(d,i)?'    No Hellos (Passive interface)':`    Hello due in 00:00:${String(Math.max(0,Math.ceil(((s.tm&&s.tm.t)||c.net.t)-c.net.t)/1000)).padStart(2,'0')}`);
+  const adj=nb.filter(n=>n.st==='FULL');L.push(`  Neighbor Count is ${nb.length}, Adjacent neighbor count is ${adj.length}`);
+  adj.forEach(n=>L.push(`    Adjacent with neighbor ${ip.s(n.rid)}${x.dr===n.rid?'  (Designated Router)':x.bdr===n.rid?'  (Backup Designated Router)':''}`));L.push('  Suppress hello for 0 neighbor(s)')}return L.join('\n')}
+function sOspf(c){const d=c.d,s=d.ospf;if(!OS.on(d)||!s||s.rid==null)return'';const I=OS.ifs(c.net,d),A_=[...new Set(I.map(i=>OS.area(d,i)))].sort((a,b)=>a-b);
+ const L=[` Routing Process "ospf ${OS.pid(d)}" with ID ${ip.s(s.rid)}`,' Supports only single TOS(TOS0) routes',' Supports opaque LSA',' SPF schedule delay 5 secs, Hold time between two SPFs 10 secs',' Minimum LSA interval 5 secs. Minimum LSA arrival 1 secs',' Number of external LSA 0. Checksum Sum 0x000000',` Number of areas in this router is ${A_.length}. ${A_.length} normal 0 stub 0 nssa`,' External flood list length 0'];
+ A_.forEach(a=>L.push(`    Area ${a===0?'BACKBONE(0)':a}`,`        Number of interfaces in this area is ${I.filter(i=>OS.area(d,i)===a).length}`,'        Area has no authentication','        SPF algorithm executed 1 times'));return L.join('\n')}
+function sOspfProt(c){const d=c.d,O=run(c).ospf;if(!O||!routingOn(d))return'';const s=d.ospf,A_=[...new Set(O.nets.map(x=>x.area))];
+ const L=[`Routing Protocol is "ospf ${O.pid}"`,'  Outgoing update filter list for all interfaces is not set','  Incoming update filter list for all interfaces is not set',`  Router ID ${s&&s.rid!=null?ip.s(s.rid):'0.0.0.0'}`,`  Number of areas in this router is ${A_.length}. ${A_.length} normal 0 stub 0 nssa`,'  Maximum path: 4','  Routing for Networks:',...O.nets.map(x=>`    ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`)];
+ if((O.pas||[]).length)L.push('  Passive Interface(s):',...O.pas.map(p=>'    '+LG(p)));
+ L.push('  Routing Information Sources:','    Gateway         Distance      Last Update',...(s?Object.values(s.nb).filter(n=>n.st==='FULL').map(n=>`    ${pad(ip.s(n.rid),16)}${String(110).padStart(8)}      ${hms(c.net.t-(n.full||n.up))}`):[]),'  Distance: (default is 110)');return L.join('\n')}
+function sDhcpBind(c){const L=['IP address       Client-ID/              Lease expiration        Type','                 Hardware address'];
+ for(const [a,l] of Object.entries(c.d.leases||{}).sort((x,y)=>x[0]-y[0]))L.push(`${pad(ip.s(+a),17)}${pad(l.mac.toUpperCase(),24)}${pad('--',24)}Automatic`);return L.join('\n')}
+function sDhcpPool(c){const P=DS.pools(c.net,c.d),L=[];for(const p of P){const tot=p.last-p.first+1,ls=Object.values(c.d.leases||{}).filter(l=>l.pool===p.name).length,ex=(p.ex||[]).reduce((n,[x,y])=>n+Math.max(0,Math.min(y,p.last)-Math.max(x,p.first)+1),0);
+ L.push('',`Pool ${p.name} :`,' Utilization mark (high/low)    : 100 / 0',' Subnet size (first/next)       : 0 / 0',` Total addresses                : ${tot}`,` Leased addresses               : ${ls}`,` Excluded addresses             : ${ex}`,' Pending event                  : none',' 1 subnet is currently in the pool',' Current index        IP address range                    Leased/Excluded/Total',` ${pad(ip.s(p.first),21)}${pad(ip.s(p.first),17)}- ${pad(ip.s(p.last),18)}${pad(ls,5)}/ ${pad(ex,6)}/ ${tot}`)}return L.join('\n')}
+const SHOWIP4=[K('ospf','OSPF information','Résumé d’OSPF sur cet appareil (router-id, zones).',{run:c=>out(c,sOspf(c)),ch:[
+  K('interface','Interface information','Détail OSPF de chaque interface : zone, coût, état (DR, BDR…), voisins.',{run:c=>out(c,sOspfIf(c)),ch:[K('brief','Brief summary of OSPF interfaces','Tableau : chaque interface OSPF, sa zone, son coût, son état et ses voisins.',{run:c=>out(c,sOspfIfBrief(c))})]}),
+  K('neighbor','Neighbor list','Les voisins OSPF : router-id, état (FULL = base de données échangée ; DR/BDR sur Ethernet), adresse, interface. La commande clé pour vérifier OSPF.',{run:c=>out(c,sOspfNb(c))})]}),
+ K('dhcp','Show items in the DHCP database','Serveur DHCP.',{ch:[K('binding','DHCP address bindings','Les adresses déjà données par le serveur DHCP (bail) et à quelle adresse MAC.',{run:c=>out(c,sDhcpBind(c))}),
+  K('pool','DHCP pools information','Les pools : nombre d’adresses, louées, exclues.',{run:c=>out(c,sDhcpPool(c))})]})];
+const CLEARIP4=K('ip','IP','IP.',{ch:[K('dhcp','Delete items from the DHCP database','Base DHCP.',{ch:[K('binding','DHCP address bindings','Baux DHCP.',{ch:[K('*','Clear all automatic bindings','Efface tous les baux : les PC devront redemander une adresse.',{run:c=>{c.d.leases={}}})]})]}),
+ K('ospf','OSPF clear commands','OSPF.',{ch:[K('process','Reset OSPF process','Relance OSPF : voisins perdus puis retrouvés ; le nouveau router-id est pris en compte.',{run:c=>c.ask('Reset ALL OSPF processes? [no]: ',v=>{if(/^y/i.test(v)){OS.clear(c.net,c.d);c.changed&&c.changed()}})})]})]});
+const ext4u=L=>graft(L,['show','ip'],SHOWIP4);
+const ext4p=L=>{let T=graft(L,['show','ip'],SHOWIP4);if(T.some(n=>n.k==='clear'))T=graft(T,['clear'],[CLEARIP4]);else T=T.concat([K('clear','Reset functions','Remet à zéro une table ou un processus.',{ch:[CLEARIP4]})]);return srt(T)};
+
 /* configuration globale du routeur et du switch multicouche : celle du switch, adaptée */
 function mapC(k){const isR=k==='r';
  return C.filter(n=>!(isR&&n.k==='vlan')).map(n=>{
   if(n.k==='interface')return isR?IFKW_R():n;
-  if(n.k==='ip')return Object.assign({},n,{ch:[...n.ch.filter(x=>!(isR&&x.k==='default-gateway')),routeTree(k),IPROUTING]});
-  if(n.k==='no')return Object.assign({},n,{ch:[...n.ch.filter(x=>!(isR&&x.k==='vlan')).map(x=>x.k==='ip'?Object.assign({},x,{ch:[...x.ch.filter(y=>!(isR&&y.k==='default-gateway')),routeTree(k,true),NOIPROUTING]}):x),NOROUTER,...(isR?[NOIF_R]:[])]});
+  if(n.k==='ip')return Object.assign({},n,{ch:[...n.ch.filter(x=>!(isR&&x.k==='default-gateway')),routeTree(k),IPROUTING,DHCPKW]});
+  if(n.k==='no')return Object.assign({},n,{ch:[...n.ch.filter(x=>!(isR&&x.k==='vlan')).map(x=>x.k==='ip'?Object.assign({},x,{ch:[...x.ch.filter(y=>!(isR&&y.k==='default-gateway')),routeTree(k,true),NOIPROUTING,NODHCPKW]}):x),NOROUTER,...(isR?[NOIF_R]:[])]});
   return n}).concat([ROUTERKW])}
+const ROUTERKW4=Object.assign({},ROUTERKW,{fr:'Active un protocole de routage dynamique : router rip, ou router ospf 1.',ch:[...ROUTERKW.ch,OSPFKW]});
+const NOROUTER4=Object.assign({},NOROUTER,{ch:[...NOROUTER.ch,NOOSPFKW]});
 const TREESET={sw:{user:mkU('sw'),priv:mkP('sw'),config:C,if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD},
- mls:{user:mkU('mls'),priv:mkP('mls'),config:mapC('mls'),if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD,router:[...mkROUTER('mls')]},
- r:{user:mkU('r'),priv:mkP('r'),config:mapC('r'),rif:[...RIFCMD,IFKW_R()],subif:[...SUBCMD,IFKW_R()],line:LINECMD,router:[...mkROUTER('r')]}};
+ mls:{user:ext4u(mkU('mls')),priv:ext4p(mkP('mls')),config:ext4c(mapC('mls')),if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:ext4svi([...SVICMD,IFKW()]),vlan:VLANCMD,line:LINECMD,router:[...mkROUTER('mls')],ospf:mkOSPF('mls'),dhcp:DHCPCMD},
+ r:{user:ext4u(mkU('r')),priv:ext4p(mkP('r')),config:ext4c(mapC('r')),rif:ext4if([...RIFCMD,IFKW_R()]),subif:ext4if([...SUBCMD,IFKW_R()]),line:LINECMD,router:[...mkROUTER('r')],ospf:mkOSPF('r'),dhcp:DHCPCMD}};
 for(const s in TREESET)for(const k in TREESET[s])TREESET[s][k].sort((a,b)=>(a.k||'~').localeCompare(b.k||'~'));
 const TREES=TREESET.sw;
 
@@ -454,9 +562,8 @@ function reload(c){const go=()=>c.ask('Proceed with reload? [confirm]',v=>{if(v=
 function doCmd(c,line){const cli=c.d.cli,m=cli.mode;cli.mode='priv';const r=execIn(c,TREESET[KIND(c.d)].priv,line,'do ');if(cli.mode==='priv')cli.mode=m;else if(cli.mode!=='off'&&cli.mode!=='user')cli.mode=m;return r}
 
 /* ---------- explications en français ---------- */
-const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable</code>',config:'Depuis le mode # : <code>configure terminal</code>',if:'Depuis (config)# : <code>interface fa0/1</code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1</code>',vlan:'Depuis (config)# : <code>vlan 10</code>',line:'Depuis (config)# : <code>line console 0</code> ou <code>line vty 0 15</code>',rif:'Depuis (config)# : <code>interface g0/0</code> (ou s0/0/0)',subif:'Depuis (config)# : <code>interface g0/0.10</code> (port + point + numéro)',router:'Depuis (config)# : <code>router rip</code>'};
-const LATER=[[/^(router ospf|show ip ospf|ip helper|ip dhcp|show ip dhcp|ip ospf)/i,'OSPF, le serveur DHCP et le relais arrivent à l’étape 4 du simulateur.'],
- [/^(show spanning|spanning-tree mode|spanning-tree vlan|standby|show standby)/i,'STP et HSRP arrivent à l’étape 5 du simulateur.']];
+const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable</code>',config:'Depuis le mode # : <code>configure terminal</code>',if:'Depuis (config)# : <code>interface fa0/1</code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1</code>',vlan:'Depuis (config)# : <code>vlan 10</code>',line:'Depuis (config)# : <code>line console 0</code> ou <code>line vty 0 15</code>',rif:'Depuis (config)# : <code>interface g0/0</code> (ou s0/0/0)',subif:'Depuis (config)# : <code>interface g0/0.10</code> (port + point + numéro)',router:'Depuis (config)# : <code>router rip</code>',ospf:'Depuis (config)# : <code>router ospf 1</code>',dhcp:'Depuis (config)# : <code>ip dhcp pool NOM</code>'};
+const LATER=[[/^(show spanning|spanning-tree mode|spanning-tree vlan|standby|show standby)/i,'STP et HSRP arrivent à l’étape 5 du simulateur.']];
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
 function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],esc=s=>String(s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
  for(const[re,msg]of LATER)if(re.test(line.trim()))return msg;
