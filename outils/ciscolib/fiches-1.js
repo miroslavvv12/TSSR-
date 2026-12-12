@@ -43,6 +43,8 @@ R1(config-line)# exec-timeout 10 0`,
 v:['show history','show terminal'],
 pg:['Les abréviations doivent être non ambiguës : « s » ne suffit pas (show, setup…), « sh » oui.','Une faute de frappe en mode privilégié est prise pour un nom d\'hôte : le routeur cherche un DNS et bloque ~30 s. Voir no ip domain-lookup.'],
 no:'no logging synchronous / terminal no length',
+pr:["modes-cli"],
+prw:{"modes-cli": "L'aide « ? » ne propose que les commandes du mode où tu es : sache d'abord lire l'invite."},
 see:['no-domain-lookup','filtrer-show','modes-cli']});
 
 F({id:'base-switch', c:'base', d:'sw', t:'Configuration de base d\'un commutateur (procédure complète)',
@@ -222,6 +224,8 @@ Toute connexion est journalisee.
 v:['show banner motd','show running-config | begin banner'],
 pg:['Si le délimiteur apparaît dans le texte, la bannière est coupée.','Éviter « Bienvenue » : juridiquement, cela peut passer pour une invitation.'],
 no:'no banner motd',
+pr:["modes-cli"],
+prw:{"modes-cli": "banner motd se tape en configuration globale (invite (config)#)."},
 see:['base-switch']});
 
 F({id:'no-domain-lookup', c:'base', d:'both', t:'Désactiver la résolution DNS (no ip domain-lookup)',
@@ -233,6 +237,8 @@ ex:`R1(config)# no ip domain-lookup`,
 v:['show running-config | include domain'],
 pg:['Si on veut utiliser des noms (ping serveur.lan), garder la résolution et définir ip name-server.'],
 no:'ip domain-lookup',
+pr:["modes-cli"],
+prw:{"modes-cli": "Se tape en configuration globale (invite (config)#)."},
 see:['aide-cli','base-switch']});
 
 F({id:'utilisateur-local', c:'securite-acces', d:'both', t:'Comptes utilisateurs locaux (username)',
@@ -249,6 +255,8 @@ R1(config-line)# login local`,
 v:['show running-config | include username','show users'],
 pg:['« username x password y » stocke en clair (type 0/7) : utiliser secret.','Après « login local », le mot de passe de ligne n\'est plus utilisé.','Avec aaa new-model, c\'est AAA qui décide (login local n\'est plus pris en compte).'],
 no:'no username <nom>',
+pr:["modes-cli", "vty-telnet"],
+prw:{"modes-cli": "username se tape en configuration globale, login local sur les lignes (config-line).", "vty-telnet": "Après login local, le mot de passe de ligne n'est plus utilisé : sache d'abord configurer les lignes."},
 see:['ssh','aaa-local','console-password']});
 
 F({id:'ssh', c:'securite-acces', d:'both', t:'Configurer SSH (accès distant sécurisé)',
@@ -313,6 +321,8 @@ Building configuration...
 v:['show startup-config','show running-config'],
 pg:['La running-config est en RAM : sans sauvegarde, un reload ou une coupure efface tout.','copy start run FUSIONNE, il ne remplace pas : des lignes de la running peuvent rester.','Les VLAN d\'un switch sont dans flash:vlan.dat, pas dans la startup-config.'],
 no:'erase startup-config (efface la sauvegarde)',
+pr:["modes-cli"],
+prw:{"modes-cli": "copy se tape en mode privilégié (#), pas en configuration."},
 see:['copy-tftp','effacer-config']});
 
 F({id:'copy-tftp', c:'sauvegarde', d:'both', t:'Sauvegarder / restaurer via TFTP (ou USB, flash)',
@@ -352,6 +362,8 @@ Proceed with reload? [confirm]`,
 v:['show startup-config  (→ startup-config is not present)','show vlan brief'],
 pg:['Répondre « yes » à « Save? » réécrit la config qu\'on voulait effacer.','Oublier vlan.dat : les VLAN réapparaissent au redémarrage.','Action irréversible : faire une sauvegarde TFTP avant.'],
 no:'Irréversible (restaurer depuis une sauvegarde).',
+pr:["copy-tftp"],
+prw:{"copy-tftp": "Action irréversible : sauvegarde la configuration ailleurs avant d'effacer."},
 see:['copy-tftp','recuperation-mdp-routeur']});
 
 F({id:'svi-gestion', c:'interfaces', d:'sw', t:'Adresse IP de gestion d\'un commutateur (SVI interface vlan)',
@@ -393,6 +405,8 @@ R1(config-if)# no shutdown`,
 v:['show ip interface brief','show interfaces g0/1','show running-config interface g0/1'],
 pg:['Le masque s\'écrit en décimal (255.255.255.0), pas en /24.','Deux interfaces d\'un routeur ne peuvent pas être dans le même réseau (« overlaps with »).','Liaison série en labo : le côté DCE doit avoir clock rate 64000.','up/down = câble ou autre extrémité ; administratively down = no shutdown oublié.'],
 no:'no ip address / shutdown',
+pr:["modes-cli"],
+prw:{"modes-cli": "interface se tape en configuration globale, puis ip address en mode interface (config-if)."},
 see:['etat-interfaces','loopback','dhcp-client','ipv6-adresse']});
 
 F({id:'loopback', c:'interfaces', d:'r', t:'Interface loopback',
@@ -406,6 +420,8 @@ R1(config-if)# ip address 1.1.1.1 255.255.255.255`,
 v:['show ip interface brief | include Loopback'],
 pg:['La loopback est up dès sa création (pas de no shutdown nécessaire).','OSPF annonce une loopback en /32 sauf ip ospf network point-to-point.'],
 no:'no interface loopback 0',
+pr:["ip-interface-routeur"],
+prw:{"ip-interface-routeur": "Même commande ip address que sur une interface physique, sans no shutdown."},
 see:['ospf-base','ip-interface-routeur']});
 
 F({id:'interface-range', c:'interfaces', d:'sw', t:'Configurer plusieurs ports à la fois (interface range)',
@@ -421,6 +437,8 @@ SW1(config-if-range)# no shutdown`,
 v:['show vlan brief','show interfaces status'],
 pg:['Sur certains IOS il faut un espace avant et après le tiret.','Le type d\'interface doit être répété après chaque virgule.'],
 no:'Les commandes s\'annulent avec no dans la même plage ; default interface range … remet à zéro.',
+pr:["modes-cli"],
+prw:{"modes-cli": "Se tape en configuration globale ; tu passes en mode (config-if-range)."},
 see:['port-access','ports-inutilises']});
 
 F({id:'speed-duplex', c:'interfaces', d:'both', t:'Vitesse, duplex, description, auto-MDIX',
@@ -438,6 +456,8 @@ SW1(config-if)# duplex full`,
 v:['show interfaces f0/24','show interfaces status'],
 pg:['Duplex forcé d\'un côté et auto de l\'autre → duplex mismatch (collisions tardives, lenteurs).','Erreurs CRC / runts en hausse : câble, duplex ou port défectueux.'],
 no:'no speed / no duplex / no description (retour à auto)',
+pr:["etat-interfaces"],
+prw:{"etat-interfaces": "Regarde d'abord le duplex et les erreurs du port (CRC, collisions) avant de forcer quoi que ce soit."},
 see:['etat-interfaces','etherchannel-lacp']});
 
 F({id:'etat-interfaces', c:'verification', d:'both', t:'Vérifier l\'état des interfaces',
@@ -456,4 +476,6 @@ GigabitEthernet0/1     10.0.12.1       YES manual administratively down down`,
 v:['show ip interface brief'],
 pg:['up/up : tout va bien. administratively down : shutdown. down/down : câble, port distant, ou SVI sans port actif. up/down : souci de couche 2 (encapsulation, clock rate, keepalive).'],
 no:'Commandes de lecture, pas de forme no.',
+pr:["modes-cli"],
+prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."},
 see:['show-essentiels','speed-duplex','err-disabled']});
