@@ -119,7 +119,7 @@ function parse(text){
   if(P(f,'hostname',3)){C.cfg=true;C.host=t[1]||null;ctx=null;continue}
   if(P(f,'copy',2)&&tl[1]&&P(tl[1],'running-config',3)||f==='wr'||P(f,'write',3)){C.saved=true;continue}
   if(!/^[a-z]/.test(f))continue;
-  if(ctx&&(ind||!isGlobal(tl))){C.cfg=true;
+  if(ctx&&(ind||!isGlobal(tl)||(ctx.k==='rtr'&&P(f,'version',3)&&/^[12]$/.test(tl[1]||'')))){C.cfg=true;
    if(ctx.k==='if')ctx.a.forEach(c=>C.ifs[c].l.push(L));
    else if(ctx.k==='rtr')C.rtr[ctx.key].push(L);
    else if(ctx.k==='ln')C.ln[ctx.key].push(L);

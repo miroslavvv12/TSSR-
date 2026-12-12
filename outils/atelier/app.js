@@ -197,10 +197,10 @@ const DR=window.ECF_DRILLS;
 /* liste des labs d'1 heure : un par soir, dans l'ordre, chacun avec sa topologie */
 const nextLab=()=>LABS.find(l=>!labDone(l))||LABS[0];
 function labsHTML(){const nx=nextLab(),nd=LABS.filter(labDone).length;
-  return `<div class="card ecf-head"><span class="eyebrow">Packet Tracer · 1 heure par soir</span><h2>Labs d’1 heure</h2><p>${LABS.length} labs, un par soir, chacun sur une topologie différente : un routeur, un switch et un routeur, des VLAN, deux sites, OSPF, DHCP, NAT et PAT guidés, HSRP, un dépannage complet, puis VLSM et routes statiques, EIGRP, DHCP avec agent de relais et, pour finir, un mini-ECF. Même méthode que les séances : indices en 3 temps, solution, « Vérifier ma réponse », bilan. Le mode examen de chaque lab dure 1 heure.</p><div class="ecf-prog"><span>${nd}/${LABS.length} labs terminés</span><span class="ecf-pbar"><i style="width:${100*nd/LABS.length}%"></i></span></div></div>
+  return `<div class="card ecf-head"><span class="eyebrow">Packet Tracer · 1 h à 2 h par soir</span><h2>Labs Packet Tracer (1 h à 2 h)</h2><p>${LABS.length} labs, un par soir, chacun sur une topologie différente : un routeur, un switch et un routeur, des VLAN, deux sites, OSPF, DHCP, NAT et PAT guidés, HSRP, un dépannage complet, puis VLSM et routes statiques, EIGRP, DHCP avec agent de relais, un mini-ECF, RIP v2, toutes les routes statiques à la main, et deux grands labs de 2 h (VLAN + OSPF + DHCP ; RIP v2 + NAT/PAT). Même méthode que les séances : indices en 3 temps, solution, « Vérifier ma réponse », bilan. Le mode examen dure le temps du lab (1 h ou 2 h).</p><div class="ecf-prog"><span>${nd}/${LABS.length} labs terminés</span><span class="ecf-pbar"><i style="width:${100*nd/LABS.length}%"></i></span></div></div>
   <div class="ecf-labs">${LABS.map(l=>{const o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length,d=labDone(l);
    return `<button class="card ecf-lab-c${d?' done':''}${l===nx?' next':''}" data-lab="${l.id}"><span class="eyebrow">Lab ${l.num} · ${esc(l.niveau)}</span><strong>${esc(l.titre.replace(/^Lab \d+ : /,''))}</strong><span class="ecf-msg">${d?'✓ Terminé':ok?`${ok}/${l.steps.length} étapes réussies`:'Pas commencé'}${l===nx&&!d?' · ▶ à faire ce soir':''}</span></button>`}).join('')}</div>`}
-const chipsHTML=cur=>`<div class="chips" id="ecfSess">${DATA.filter(x=>!x.lab).map(x=>[x.id,x.court]).concat(LABS.length?[['labs','🧪 Labs d’1 heure']]:[]).concat(DR?Object.entries(DR.modes):[]).map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur||(id==='labs'&&LABS.some(l=>l.id===cur))}">${esc(n)}</button>`).join('')}</div>`;
+const chipsHTML=cur=>`<div class="chips" id="ecfSess">${DATA.filter(x=>!x.lab).map(x=>[x.id,x.court]).concat(LABS.length?[['labs','🧪 Labs (1 h à 2 h)']]:[]).concat(DR?Object.entries(DR.modes):[]).map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur||(id==='labs'&&LABS.some(l=>l.id===cur))}">${esc(n)}</button>`).join('')}</div>`;
 function render(keepOpen){
   if(DR&&DR.modes[ST.cur]){root.innerHTML=chipsHTML(ST.cur)+'<div id="ecfDrill"></div><p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »).</p>';
     bind();DR.render(root.querySelector('#ecfDrill'),ST.cur);return}
@@ -212,9 +212,9 @@ function render(keepOpen){
   const all=nOk===s.steps.length;
   root.innerHTML=`
   ${chipsHTML(s.id)}
-  ${s.lab?'<div class="actions" style="margin:0 0 10px"><button class="btn" data-lab-back>← Tous les labs d’1 h</button></div>':''}
+  ${s.lab?'<div class="actions" style="margin:0 0 10px"><button class="btn" data-lab-back>← Tous les labs</button></div>':''}
   <div class="card ecf-head">
-   <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · 1 heure`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}</span>
+   <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · ${exLbl(s)}`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}</span>
    <h2>${esc(s.titre)}</h2>${s.contexte}
    <pre class="ecf-topo">${esc(s.topo)}</pre>
    <details open><summary>Planning ${s.lab?'de la soirée':'de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})</summary>${pl.html}</details>
@@ -294,7 +294,7 @@ window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY
   const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
   return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
 window.ECF_LAB=()=>{if(!LABS.length)return null;const l=nextLab(),nd=LABS.filter(labDone).length,o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length;
-  return{id:l.id,h:`Lab d’1 h · ${nd}/${LABS.length} terminés`,t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
+  return{id:l.id,h:`Lab du soir · ${nd}/${LABS.length} terminés`,dur:exLbl(l),t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
 window.ECF_GO=go=>{const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
   if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
   ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
