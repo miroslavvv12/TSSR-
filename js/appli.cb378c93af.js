@@ -2032,6 +2032,93 @@ function soRender(){const B=$('#soBody');if(!B||typeof SOIRS==='undefined')retur
     ${nx?`<div class="actions"><button class="btn primary" data-so="${nx}">${soN(SOIRS[nx-1])?'Continuer':'Commencer'} le soir ${nx} →</button></div>`:'<p><b>🏆 Les 15 soirs sont faits. Bravo !</b> Tu peux en refaire un : les QCM et les exercices restent disponibles.</p>'}</div>
    <div class="sclist">${SOIRS.map(x=>{const st=S.so.d[x.n]||{},k=soN(x),T=soTot(x);return `<button class="sc${x.n===nx?' cur':''}" data-so="${x.n}"><small>Soir ${x.n} · ${soMin(x.total)}</small><b>${esc(x.titre)}</b><small>${st.done?'✓ Terminé':k?`${k}/${T} faits`:'Pas commencé'}</small></button>`}).join('')}</div>`;
   $$('#soBody [data-so]').forEach(b=>b.onclick=()=>{S.so.cur=+b.dataset.so;save();soRender();window.scrollTo({top:0})})}
+/* ---------- 🌙 Correction automatique des soirs (demande du 09/12/2026 : « ma question, je réponds, et la réponse apparaît en dessous
+   en me disant ce que j'ai eu juste ou pas »). Chaque petite question d'exercice (a), b)…) et chaque case de tableau est corrigée
+   à part : on compare la réponse tapée aux valeurs en gras du corrigé (nombres, mots), case par case pour les tableaux.
+   Verdicts : ok (juste), mid (en partie), ko (faux), nsp (je ne sais pas), see (pas de correction automatique : à juger soi-même). */
+const soNorm=t=>String(t||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,"'").replace(/\s+/g,' ').trim();
+const SO_STOP=new Set('les des une un le la de du et ou en au aux pour par sur dans avec sans est sont qui que quoi plus pas son ses leur leurs cette ce ces il elle on se sa tout tous toute comme mais donc car avoir etre fait faire peut tres bien chaque entre aussi ont sert'.split(' '));
+const soWords=t=>soNorm(t).replace(/[^a-z0-9. ]/g,' ').split(/\s+/).map(w=>w.replace(/^\.+|\.+$/g,'')).filter(w=>w.length>=3&&!SO_STOP.has(w));
+const soNums=t=>(soNorm(t).replace(/(\d) (\d{3})\b/g,'$1$2').match(/\d+(?:[.,]\d+)*/g)||[]).map(x=>x.replace(/,/g,'.'));
+const soTok=t=>soNorm(t).split(/[\s,;:()]+/).filter(Boolean);
+/* Part des mots-clés d'un texte attendu retrouvés dans la réponse (racine de 5 lettres : « routeurs » = « routeur »). */
+function soWordHit(ans,key){const kw=[...new Set(soWords(key))];if(!kw.length)return null;const aw=soWords(ans);
+  return kw.filter(w=>aw.some(x=>x===w||(w.length>=5&&x.length>=5&&x.slice(0,5)===w.slice(0,5)))).length/kw.length}
+function soHas(ans,key){const A=soNorm(ans),K=soNorm(key);if(!K)return true;if(!A)return false;
+  if(K.length>=3&&A.includes(K))return true;if(soTok(ans).includes(K))return true;
+  const kn=soNums(key);if(kn.length){const an=new Set(soNums(ans));return kn.every(n=>an.has(n))}
+  const h=soWordHit(ans,key);return h!=null&&h>=0.6}
+/* Une case : liste « A, B, C » → en partie si une partie seulement ; « — » ou « (…) » = information, pas de faute. */
+function soCell(ans,exp){const E=soNorm(exp),A=soNorm(ans);
+  if(!E||/^[—–-]+$/.test(E))return !A||/^[—–-]+$|^(aucun|rien|non|-)$/.test(A)?'ok':'info';
+  if(/^\(.*\)$/.test(E))return A&&soHas(ans,exp.replace(/[()]/g,''))?'ok':'info';
+  if(!A)return 'ko';if(A===E||soHas(ans,exp))return 'ok';
+  const L=String(exp).replace(/<[^>]+>/g,'').split(/[,;]| et | ou /).map(x=>x.trim()).filter(x=>x.length>1);
+  if(L.length>1){const f=L.filter(x=>soHas(ans,x)).length;return f===L.length?'ok':f?'mid':'ko'}
+  const h=soWordHit(ans,exp);return h!=null&&h>=0.3?'mid':'ko'}
+const soTpl=h=>{const t=document.createElement('template');t.innerHTML=h;return t};
+const soClean=h=>soTpl(String(h||'').replace(/^(\s|<br\s*\/?>)+|(\s|<br\s*\/?>)+$/g,'')).innerHTML.trim();
+/* Corrigé découpé : morceaux par lettre (a), b)…), tableaux (lignes de données), listes, texte général. */
+function soCo(it){if(it._co)return it._co;const co=it.co||'';
+  const tabs=[...soTpl(co).content.querySelectorAll('table')].map(tb=>[...tb.querySelectorAll('tr')].filter(r=>[...r.children].some(c=>c.tagName==='TD')).map(r=>[...r.children].map(c=>c.innerHTML)));
+  const lis=[...soTpl(co).content.querySelectorAll('li')].map(l=>l.innerHTML);
+  const rest=co.replace(/<table[\s\S]*?<\/table>/g,''),re=/<b>\s*([a-z0-9]{1,2}[).])\s*<\/b>/gi,ms=[...rest.matchAll(re)],seg={};
+  ms.forEach((m,k)=>{const a=m.index+m[0].length,b=k+1<ms.length?ms[k+1].index:rest.length;seg[m[1].toLowerCase()]=soClean(rest.slice(a,b))});
+  const gen=soClean(ms.length?rest.slice(0,ms[0].index):rest);
+  return it._co={tabs,lis,seg,gen:soNorm(gen)?gen:''}}
+const soBold=h=>[...new Set([...String(h||'').matchAll(/<b>([\s\S]*?)<\/b>/g)].map(m=>m[1].replace(/<[^>]+>/g,'').trim()).filter(x=>x&&x.length<=60&&!/^[a-z0-9]{1,2}[).]$/i.test(x)))];
+function soPair(P,rows,ti){const bl=rows.map(r=>[...r.children].filter(c=>c.classList.contains('blank')).length);
+  const cand=P.tabs.filter(t=>t.length===rows.length&&t.every((r,k)=>r.length>=bl[k]));
+  const m=cand.includes(P.tabs[ti])?P.tabs[ti]:cand[0];
+  if(m)return rows.map((r,k)=>{const cs=[...r.children],cr=m[k];if(cr.length===cs.length)return cs.map((c,j)=>c.classList.contains('blank')?cr[j]:null).filter(x=>x!=null);return cr.slice(cr.length-bl[k])});
+  if(P.lis.length===rows.length&&bl.every(x=>x===1))return P.lis.map(x=>[x]);
+  return null}
+const SO_V={ok:'✓ Juste',mid:'≈ En partie',ko:'✗ Pas encore',nsp:'✗ Je ne savais pas',see:'👀 Compare avec la réponse'};
+const soVerdict=v=>`<p class="soverd ${v}"><b>${SO_V[v]||''}</b></p>`;
+/* Un exercice : le sujet est découpé en questions (zone d'écriture + Valider) et en tableaux (cases à remplir + Vérifier). */
+function soExBody(it,i,st){const P=soCo(it),T=soTpl(it.su),R=T.content,W=[];let ti=0,li=0;
+  R.querySelectorAll('table').forEach(tb=>{const rows=[...tb.querySelectorAll('tr')].filter(r=>r.querySelector('td.blank'));if(!rows.length)return;
+    const k='t'+(ti++),exp=soPair(P,rows,ti-1),res=st.c[i+':'+k],cnt={ok:0,mid:0,ko:0,info:0};W.push({k,ty:'tab',exp,rows:rows.map(r=>[...r.children].filter(c=>c.classList.contains('blank')).length)});
+    rows.forEach((r,ri)=>[...r.children].filter(c=>c.classList.contains('blank')).forEach((c,ci)=>{const id=`${k}:${ri}:${ci}`,v=st.w[i+':'+id]||'',e=exp?exp[ri][ci]:null;
+      if(res&&e!=null){const x=soCell(v,e);cnt[x]++;c.className='blank '+x;c.innerHTML=`<span class="socv">${x==='ok'?'✓':x==='mid'?'≈':x==='ko'?'✗':'ℹ️'} ${v?esc(v):'<i>(vide)</i>'}</span>${x!=='ok'?`<span class="soce">→ ${e}</span>`:''}`}
+      else c.innerHTML=`<input class="socell" data-cw="${id}" value="${esc(v)}" ${res?'disabled':''} autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Case à remplir">`}));
+    const box=document.createElement('div');box.className='sow';
+    box.innerHTML=!res?`<div class="actions"><button class="btn primary" data-sv="${k}">✅ Vérifier le tableau</button><button class="btn" data-snsp="${k}">Je ne sais pas</button></div>`
+      :`<div class="sofb">${exp?`<p><b>Tableau : ${cnt.ok} ✓ juste${cnt.ok>1?'s':''}${cnt.mid?` · ${cnt.mid} ≈ en partie`:''}${cnt.ko?` · ${cnt.ko} ✗ à revoir (la bonne réponse est écrite sous ta case)`:''}</b></p>`:`${soVerdict(res)}<p><b>Corrigé du tableau :</b></p>${(it.co.match(/<table[\s\S]*?<\/table>/g)||[]).join('')||P.lis.map(x=>`<p>${x}</p>`).join('')||it.co}`}${P.gen?`<div class="sogen">${P.gen}</div>`:''}</div>${res==='see'?soSelf(k):''}`;
+    tb.after(box)});
+  const blocks=[...R.querySelectorAll('.lines,.fig')].filter(el=>!(el.classList.contains('fig')&&el.nextElementSibling&&el.nextElementSibling.classList.contains('lines')));
+  const nq=R.querySelectorAll('.q').length;
+  blocks.forEach(el=>{let q=el.previousElementSibling;while(q&&q.classList.contains('fig'))q=q.previousElementSibling;if(q&&!q.classList.contains('q'))q=null;
+    const lab=q&&q.querySelector('.n')?q.querySelector('.n').textContent.trim().toLowerCase():null;
+    const seg=lab&&P.seg[lab]!=null?P.seg[lab]:(!lab&&nq<=1&&P.gen?P.gen:null);
+    const k='l'+(li++),keys=soBold(seg),res=st.c[i+':'+k],lines=el.classList.contains('lines'),v=st.w[i+':'+k]||'';W.push({k,ty:'q',seg,keys,lines});
+    const box=document.createElement('div');box.className='sow';
+    let h=lines?'':'<p class="small" style="margin:0">✏️ Fais ce schéma sur papier, puis compare avec la correction.</p>';h+=lines?`<textarea class="oqin" data-sw="${k}" placeholder="Ta réponse…" style="min-height:${Math.max(48,24*el.children.length+20)}px" ${res&&res!=='see'?'readonly':''}>${esc(v)}</textarea>`:'';
+    if(!res)h+=`<div class="actions"><button class="btn primary" data-sv="${k}">✅ ${lines?'Valider ma réponse':'J\'ai fini : voir la correction'}</button><button class="btn" data-snsp="${k}">Je ne sais pas</button></div>`;
+    else{const f=keys.filter(x=>soHas(v,x)),m=keys.filter(x=>!soHas(v,x));
+      h+=`<div class="sofb">${soVerdict(res)}${lines&&keys.length&&res!=='nsp'?`${f.length?`<p>✓ Tu as trouvé : ${f.map(esc).join(' · ')}</p>`:''}${m.length?`<p>✗ Il manque : ${m.map(esc).join(' · ')}</p>`:''}`:''}
+        <div class="soexp"><b>Réponse attendue :</b> ${seg||'voir le corrigé complet ci-dessous.'}</div></div>${res==='see'?soSelf(k):''}`}
+    box.innerHTML=h;el.replaceWith(box)});
+  it._w=W;
+  return T.innerHTML}
+const soSelf=k=>`<div class="actions"><span class="small">Alors, tu avais juste ?</span><button class="btn" data-sg="${k}" data-v="ok">✓ Oui</button><button class="btn" data-sg="${k}" data-v="mid">≈ En partie</button><button class="btn" data-sg="${k}" data-v="ko">✗ Non</button></div>`;
+/* Verdict d'une question ou d'un tableau. */
+function soEval(it,i,st,k){const w=(it._w||[]).find(x=>x.k===k);if(!w)return 'see';
+  if(w.ty==='tab'){if(!w.exp)return 'see';let s=0,n=0;w.rows.forEach((nb,ri)=>{for(let ci=0;ci<nb;ci++){const x=soCell(st.w[i+':'+k+':'+ri+':'+ci]||'',w.exp[ri][ci]);if(x==='info')continue;n++;s+=x==='ok'?1:x==='mid'?0.5:0}});
+    if(!n)return 'ok';const r=s/n;return r>=0.8?'ok':r>=0.4?'mid':'ko'}
+  const v=st.w[i+':'+k]||'';if(!w.lines||!w.keys.length||!w.seg)return 'see';
+  const f=w.keys.filter(x=>soHas(v,x)).length;return f===w.keys.length?'ok':f?'mid':'ko'}
+/* Exercice fini quand tout est corrigé : note de l'exercice (juste = 1, en partie = ½). */
+function soExDone(it,i,st){const W=it._w||[];if(!W.length||st.a[i]!=null)return;const V=W.map(w=>st.c[i+':'+w.k]);if(V.some(v=>!v||v==='see'))return;
+  const r=V.reduce((a,v)=>a+(v==='ok'?1:v==='mid'?0.5:0),0)/V.length;st.a[i]=r>=0.6?1:0;st.v=st.v||{};st.v[i]=r>=0.8?'ok':r>=0.4?'mid':'ko';tally('soir',r>=0.6)}
+/* Définitions, réponses courtes, questions ouvertes : verdict automatique. */
+function soAuto(it,ans){if(it.k==='court')return soCell(ans,it.r)==='info'?'ok':soCell(ans,it.r);
+  if(it.k==='def'){if(soHas(ans,it.d))return 'ok';const c=soCell(ans,it.d);if(c==='ok'||c==='mid')return c;const h=soWordHit(ans,it.d+' '+(it.e||''));return h!=null&&h>=0.25?'mid':'ko'}
+  if(it.k==='ouv'){let P=it.p||[],f;if(P.length)f=P.filter(p=>soOuvPt(ans,p)).length;else{P=soBold(it.rh||'');if(!P.length){const h=soWordHit(ans,it.r||'');return h>=0.5?'ok':h>=0.25?'mid':'ko'}f=P.filter(k=>soHas(ans,k)).length}
+    const r=f/P.length;return r>=0.8?'ok':r>=0.4?'mid':'ko'}
+  return 'see'}
+function soOuvPt(ans,p){const kw=[...new Set(soWords(p))];if(!kw.length)return false;const aw=soWords(ans);
+  const f=kw.filter(w=>aw.some(x=>x===w||(w.length>=5&&x.length>=5&&x.slice(0,5)===w.slice(0,5)))).length;return f>=Math.ceil(kw.length/3)}
 function soItem(it,i,st){const a=st.a[i],done=a!=null,src=it.s?`<span class="src">(${esc(it.s)})</span>`:'';
   const grade=(lbl1,lbl2)=>done?`<p class="sograde">${a?'✓ '+lbl1:'✗ '+lbl2}</p>`:`<div class="actions sogr"><button class="btn" data-g="1">✓ ${lbl1}</button><button class="btn" data-g="0">✗ ${lbl2}</button></div>`;
   const ta=(ph,h)=>`<textarea class="oqin" data-w placeholder="${ph}" style="min-height:${h}px">${esc(st.w[i]||'')}</textarea>`;
@@ -2040,15 +2127,22 @@ function soItem(it,i,st){const a=st.a[i],done=a!=null,src=it.s?`<span class="src
   if(it.k==='qcm'||it.k==='vf'){const O=it.k==='vf'?['Vrai','Faux']:it.o,good=it.k==='vf'?(it.r==='V'?0:1):it.b;
     return `<div class="soit${done?(a===good?' ok':' ko'):''}" data-i="${i}"><p class="soq">${esc(it.q)}</p><div class="opts${it.k==='qcm'?' col':''}">${O.map((o,j)=>`<button class="opt${done&&j===good?' ok':''}${done&&j===a&&a!==good?' bad':''}" data-o="${j}" ${done?'disabled':''}>${done&&j===good?'✓ ':done&&j===a?'✗ ':''}${esc(o)}</button>`).join('')}</div>
       ${done?`<div class="sofb"><p><b>${a===good?'✓ Juste.':'✗ Pas tout à fait.'}</b> Réponse : <b>${esc(O[good])}</b>. ${esc(it.e)}</p>${it.k==='qcm'?`<ul class="small">${it.o.map((o,j)=>j!==good&&it.x[j]?`<li>${esc(o)} : ${esc(it.x[j])}</li>`:'').join('')}</ul>`:''}${src}</div>`:''}</div>`}
-  if(it.k==='def')return `<div class="soit" data-i="${i}"><p class="soq">${esc(it.q)}</p>${ta('Ta définition en 2 ou 3 phrases…',70)}
-    ${st.c[i]?`<div class="sofb"><p><b>${esc(it.d)}.</b> ${esc(it.e)}</p>${src}</div>${grade('Je savais','À revoir')}`:'<div class="actions"><button class="btn" data-c>Voir la définition</button></div>'}</div>`;
-  if(it.k==='ouv')return `<div class="soit" data-i="${i}"><p class="soq">${esc(it.q)}</p>${ta('Ta réponse…',140)}
-    ${st.c[i]?`<div class="sofb"><p><b>Réponse modèle :</b> ${it.rh||esc(it.r)}</p>${it.p&&it.p.length?`<p style="margin:6px 0 0"><b>Points attendus :</b></p><ul class="small">${it.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${src}</div>${grade('J\'avais l\'essentiel','À revoir')}`:'<div class="actions"><button class="btn" data-c>Voir la réponse modèle</button></div>'}</div>`;
-  if(it.k==='court')return `<div class="soit" data-i="${i}"><p class="soq">${esc(it.q)}</p>${ta('Ta réponse…',44)}
-    ${st.c[i]?`<div class="sofb"><p><b>${esc(it.r)}</b> — ${esc(it.e)}</p>${src}</div>${grade('Juste','Faux')}`:'<div class="actions"><button class="btn" data-c>Voir la réponse</button></div>'}</div>`;
-  if(it.k==='ex')return `<div class="soit soex${done?' done':''}" data-i="${i}"><h3 class="soh">${esc(it.t)} <small>⏱ ${it.m} min · ${esc(it.ty)}</small></h3><div class="sosu">${it.su}</div>
-    ${ta('Tes réponses (pour les schémas et les tableaux, travaille sur papier)…',120)}
-    ${st.c[i]?`<div class="sofb soco"><p class="eyebrow" style="margin:0 0 6px">Corrigé</p>${it.co}</div>${grade('J\'ai réussi','À retravailler')}`:'<div class="actions"><button class="btn" data-c>Voir le corrigé</button></div>'}</div>`;
+  const ro=done?' readonly':'',vOf=(st.v&&st.v[i])||(a?'ok':'ko');
+  const ask='<div class="actions"><button class="btn primary" data-val>✅ Valider ma réponse</button><button class="btn" data-nsp>Je ne sais pas</button></div>';
+  const fix=`<p class="small sofix">Pas d'accord avec la correction ? <button class="link" data-fx="1">J'avais juste</button> · <button class="link" data-fx="0">J'avais faux</button></p>`;
+  const fb=inner=>`<div class="sofb">${soVerdict(vOf)}${inner}${src}</div>${fix}`;
+  const tb=(ph,h)=>`<textarea class="oqin" data-w placeholder="${ph}" style="min-height:${h}px"${ro}>${esc(st.w[i]||'')}</textarea>`;
+  if(it.k==='def')return `<div class="soit${done?' '+vOf:''}" data-i="${i}"><p class="soq">${esc(it.q)}</p>${tb('Ta définition en 2 ou 3 phrases…',70)}
+    ${done?fb(`<p><b>Réponse :</b> ${esc(it.d)}.</p><p>${esc(it.e)}</p>`):ask}</div>`;
+  if(it.k==='ouv'){const w=st.w[i]||'',K=(it.p&&it.p.length)?null:soBold(it.rh||'');const P=K||it.p||[],ptOk=x=>K?soHas(w,x):soOuvPt(w,x);return `<div class="soit${done?' '+vOf:''}" data-i="${i}"><p class="soq">${esc(it.q)}</p>${tb('Ta réponse…',140)}
+    ${done?fb(`${P.length?`<p><b>Points attendus :</b></p><ul class="sopts">${P.map(x=>{const f=vOf!=='nsp'&&ptOk(x);return `<li>${f?'✓':'✗'} ${esc(x)}${f?'':' <span class="small">(pas trouvé dans ta réponse)</span>'}</li>`}).join('')}</ul>`:''}<div class="soexp"><b>Réponse modèle :</b> ${it.rh||esc(it.r)}</div>`):ask}</div>`}
+  if(it.k==='court')return `<div class="soit${done?' '+vOf:''}" data-i="${i}"><p class="soq">${esc(it.q)}</p>${tb('Ta réponse…',44)}
+    ${done?fb(`<p><b>Réponse :</b> ${esc(it.r)}</p><p>${esc(it.e)}</p>`):ask}</div>`;
+  if(it.k==='ex'){const body=soExBody(it,i,st),W=it._w||[],nb=W.filter(w=>st.c[i+':'+w.k]).length;
+    return `<div class="soit soex${done?' done':''}" data-i="${i}"><h3 class="soh">${esc(it.t)} <small>⏱ ${it.m} min · ${esc(it.ty)}</small></h3><div class="sosu">${body}</div>
+    ${W.length?(done?`<p class="soverd ${(st.v&&st.v[i])||(a?'ok':'ko')}"><b>Exercice terminé : ${a?'✓ réussi':'à retravailler'}</b></p>`:`<p class="small" style="margin:0">${nb}/${W.length} question${W.length>1?'s':''} corrigée${nb>1?'s':''}.</p>`)
+      :`${ta('Tes réponses (pour les schémas, travaille sur papier)…',120)}${st.c[i]?`<div class="sofb soco"><p class="eyebrow" style="margin:0 0 6px">Corrigé</p>${it.co}</div>${grade('J\'ai réussi','À retravailler')}`:'<div class="actions"><button class="btn primary" data-c>✅ J\'ai fini : voir le corrigé</button></div>'}`}
+    ${W.length?`<details class="soall"><summary>📄 Tout le corrigé de l'exercice</summary><div class="sofb soco">${it.co}</div></details>`:''}</div>`}
   return ''}
 function soSoir(B,s){const st=soSt(s.n),P=soParts(s),T=soTot(s),k=soN(s);
   const pdone=p=>p.L.every(i=>!soQ(s.A[i])||st.a[i]!=null),first=P.findIndex(p=>!pdone(p));
@@ -2079,6 +2173,19 @@ function soSoir(B,s){const st=soSt(s.n),P=soParts(s),T=soTot(s),k=soN(s);
       if(it.k==='qcm'&&soInQuiz(it.key)){srsMark(it.key,ok);if(!ok)try{errAdd({k:'q',id:it.key,r:it.o[j]})}catch(e){}}
       tally('soir',ok);save();fin();rer()});
     const c=q('[data-c]');if(c)c.onclick=()=>{st.c[i]=1;save();rer()};
+    const after=()=>{soExDone(it,i,st);save();fin();rer()};
+    E.querySelectorAll('[data-sw]').forEach(t=>t.oninput=()=>{st.w[i+':'+t.dataset.sw]=t.value.slice(0,4000);save()});
+    E.querySelectorAll('[data-cw]').forEach(t=>{t.oninput=()=>{st.w[i+':'+t.dataset.cw]=t.value.slice(0,300);save()};
+      t.onkeydown=ev=>{if(ev.key!=='Enter')return;ev.preventDefault();const L=[...E.querySelectorAll('[data-cw]')],n=L[L.indexOf(t)+1];if(n)n.focus()}});
+    E.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{const k=b.dataset.sv,w=(it._w||[]).find(x=>x.k===k);
+      if(w&&w.ty==='q'&&w.lines&&!soNorm(st.w[i+':'+k])){toast('Écris d\'abord ta réponse, ou touche « Je ne sais pas ».');return}
+      const v=soEval(it,i,st,k);st.c[i+':'+k]=v;if(v!=='see')tally('soir',v==='ok');after()});
+    E.querySelectorAll('[data-snsp]').forEach(b=>b.onclick=()=>{st.c[i+':'+b.dataset.snsp]='nsp';tally('soir',false);after()});
+    E.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;st.c[i+':'+b.dataset.sg]=v;tally('soir',v==='ok');after()});
+    const vb=q('[data-val]');if(vb)vb.onclick=()=>{const ans=st.w[i]||'';if(!soNorm(ans)){toast('Écris d\'abord ta réponse, ou touche « Je ne sais pas ».');return}
+      const v=soAuto(it,ans);st.v=st.v||{};st.v[i]=v;st.a[i]=v==='ok'?1:0;tally('soir',v==='ok');save();fin();rer()};
+    const nb=q('[data-nsp]');if(nb)nb.onclick=()=>{st.v=st.v||{};st.v[i]='nsp';st.a[i]=0;tally('soir',false);save();fin();rer()};
+    E.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{st.a[i]=+b.dataset.fx;st.v=st.v||{};st.v[i]=st.a[i]?'ok':'ko';save();rer()});
     E.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{st.a[i]=+b.dataset.g;tally('soir',!!st.a[i]);save();fin();rer()})})}
 /* ---------- 🔋 Mon rythme du soir (demande du 08/12/2026 : Dimitri est en formation de 8 h à 17 h ; l'appli observe ses soirées
    pour voir à quel moment ça devient trop). Tout passe par tally() (réponses justes / fausses) ; les commandes refusées dans les labs
@@ -3181,13 +3288,15 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   const sc=S.score.quiz,seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,ex=S.exams&&S.exams[0];
   C.push(['prog','Ma progression',`<p>${seen} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${QUIZ.length}${sc&&sc.n?` · ${Math.round(100*sc.ok/sc.n)} % de bonnes réponses`:''}.</p>${ex?`<p>Dernier examen blanc : <strong>${String(ex.note).replace('.',',')}/20</strong> (${ex.d}).</p>`:'<p>Pas encore d\'examen blanc.</p>'}`,'Voir mon bilan']);
   {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}`,T.btn])}
-  const HC={atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
-  $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
+  {const Lb=window.ECF_LAB&&ECF_LAB();if(Lb)C.splice(C[0]&&C[0][0]==='atel'?1:0,0,['lab',Lb.h,`<p><strong>${esc(Lb.t)}</strong></p><p class="empty" style="margin:0">${esc(Lb.niv)}${Lb.prog?' · '+esc(Lb.prog):''} · Packet Tracer, 1 heure, avec indices et « Vérifier ma réponse ».</p>`,Lb.btn])}
+  const HC={lab:['🧪','--c-prat'],atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
+  $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   hoBipRender();
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
     if(k==='atel'){const T=ECF_TODAY();return ECF_GO(T?T.go:'s1')}
+    if(k==='lab'){const L=ECF_LAB();return ECF_GO(L?L.id:'labs')}
     if(k==='fat')return $('#sideNav button[data-tab="fat"]').click();
     if(k==='soirs'){S.so.cur=soNext();save();return $('#sideNav button[data-tab="soirs"]').click()}
     if(k==='ecf')return $('#sideNav button[data-tab="ecf"]').click();
