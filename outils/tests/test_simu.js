@@ -263,6 +263,25 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   x=ios(N,'m',['conf t','int vlan 10','ip helper-address 10.20.0.5','end','sh run']);ok('switch N3 : ip helper-address sur une interface VLAN',/interface Vlan10\n ip address 10\.10\.0\.254 255\.255\.255\.0\n ip helper-address 10\.20\.0\.5/.test(x.out),x.out);
   x=ios(N2,'r1',['conf t','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','router-id 9.9.9.9','end','show ip ospf']);ok('show ip ospf : processus',/Routing Process "ospf 1" with ID/.test(x.out),x.out);
 
+ /* câbles : droit / croisé / série / console (cours Le câblage réseau, p. 11) */
+ {const C=S.cableFor,M=new Net();const p=M.add('pc',{id:'p'}),q=M.add('pc',{id:'q'}),w=M.add('switch',{id:'w'}),w2=M.add('switch',{id:'w2'}),r1=M.add('router',{id:'r1'}),r2=M.add('router',{id:'r2'}),m=M.add('mls',{id:'m'}),sv=M.add('server',{id:'sv'});
+  ok('câble : PC–switch droit, switch–switch croisé',C(p,w)==='straight'&&C(w,w2)==='cross'&&C(w,m)==='cross'&&C(sv,w)==='straight');
+  ok('câble : routeur–switch droit, routeur–routeur croisé, routeur–PC croisé, PC–PC croisé',C(r1,w)==='straight'&&C(r1,r2)==='cross'&&C(r1,p)==='cross'&&C(p,q)==='cross');
+  ok('câble : série entre ports Se',C(r1,r2,'Se0/0/0')==='serial');
+  let l=M.link('p','Fa0','w','Fa0/1');ok('câble auto = le bon (droit)',l.kind==='straight'&&M.portUp('p','Fa0'));
+  l=M.link('w','Gi0/1','w2','Gi0/1',{kind:'straight'});ok('mauvais câble (droit entre 2 switchs) : lien éteint',l&&l.kind==='straight'&&!M.cableOk(l)&&!M.portUp('w','Gi0/1'));
+  M.setKind(l.id,'cross');ok('croisé mis : lien allumé',M.portUp('w','Gi0/1'));
+  ok('câble série refusé entre ports Ethernet',!M.link('q','Fa0','w','Fa0/2',{kind:'serial'}));
+  const sj=JSON.stringify(M.toJSON());ok('type de câble gardé dans le projet',Net.from(JSON.parse(sj)).links.every((x,i)=>x.kind===M.links[i].kind));
+  ok('console : PC → routeur',!!M.conLink('q','r1')&&M.conOf('r1').pc==='q');
+  ok('console : refusée entre deux PC ou en double',!M.conLink('p','sv')&&!M.conLink('q','w'));
+  ok('console : inversée (routeur puis PC) acceptée',!!M.conLink('w2','p')&&M.conOf('p').dev==='w2');
+  ok('console : gardée dans le projet',Net.from(JSON.parse(JSON.stringify(M.toJSON()))).cons.length===2);
+  /* ping à travers un mauvais câble : rien ne passe */
+  const K=new Net();K.add('pc',{id:'a',cfg:{ip:'10.0.0.1',mask:'255.255.255.0'}});K.add('pc',{id:'b',cfg:{ip:'10.0.0.2',mask:'255.255.255.0'}});K.link('a','Fa0','b','Fa0',{kind:'straight'});
+  r=cmd(K,'a','ping 10.0.0.2');ok('PC–PC en câble droit : ping échoue',!/Reply from/.test(r.out),r.out);
+  K.setKind(K.links[0].id,'cross');r=cmd(K,'a','ping 10.0.0.2');ok('PC–PC en câble croisé : ping OK',/Reply from 10\.0\.0\.2/.test(r.out),r.out)}
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};

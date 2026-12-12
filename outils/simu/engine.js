@@ -40,14 +40,22 @@ class Sched{
 /* ---------- appareils : types et ports ---------- */
 const range=(pre,a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(pre+i);return r};
 const TYPES={
- pc:{nom:'PC',ports:['Fa0'],role:'host',pre:'PC'},
- laptop:{nom:'Portable',ports:['Fa0'],role:'host',pre:'Portable'},
+ pc:{nom:'PC',ports:['Fa0'],role:'host',pre:'PC',rs232:1},
+ laptop:{nom:'Portable',ports:['Fa0'],role:'host',pre:'Portable',rs232:1},
  server:{nom:'Serveur',ports:['Fa0'],role:'host',pre:'Serveur'},
  switch:{nom:'Switch',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2'],role:'switch',pre:'Switch',ios:1},
  mls:{nom:'Switch N3',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2'],role:'switch',pre:'MLS',ios:1},
  router:{nom:'Routeur',ports:['Gi0/0','Gi0/1','Gi0/2','Se0/0/0','Se0/0/1'],role:'router',pre:'Router',ios:1}
 };
 S.TYPES=TYPES;
+/* ---------- câbles (cours « Le câblage réseau », p. 11) ----------
+   droit = entre équipements DIFFÉRENTS (PC–switch, routeur–switch) ; croisé = entre équipements SEMBLABLES (switch–switch, PC–PC, routeur–routeur) et routeur–PC ;
+   série = entre deux ports Se de routeurs (DCE au 1er bout) ; console (bleu) = port RS232 d'un PC → port Console d'un switch ou d'un routeur.
+   Un mauvais câble Ethernet laisse le lien éteint (le simulateur ne fait pas d'Auto-MDIX, comme le cours). */
+const CABLES={straight:'droit',cross:'croisé',serial:'série',console:'console'};
+const grp=d=>TYPES[d.type].role==='switch'?'sw':'end';
+S.CABLES=CABLES;
+S.cableFor=(A,B,pa)=>pa&&pa.startsWith('Se')?'serial':grp(A)===grp(B)?'cross':'straight';
 const LONG={Fa:'FastEthernet',Gi:'GigabitEthernet',Se:'Serial',Lo:'Loopback'};
 S.portLong=p=>p.replace(/^(Fa|Gi|Se|Lo)/,m=>LONG[m]);
 
@@ -60,7 +68,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- le réseau ---------- */
 class Net{
- constructor(){this.sch=new Sched();this.devs={};this.links=[];this.trace=[];this.ev=[];this.lid=0;this.tn=0}
+ constructor(){this.sch=new Sched();this.devs={};this.links=[];this.cons=[];this.trace=[];this.ev=[];this.lid=0;this.tn=0}
  get t(){return this.sch.t}
  log(proto,dev,msg){this.ev.push({t:this.t,proto,dev,msg});if(this.ev.length>3000)this.ev.splice(0,1000)}
  /* message affiché sur la console d'un équipement (comme les %LINK-5-CHANGED d'IOS) */
@@ -69,11 +77,12 @@ class Net{
   const d={id,type,name:o.name||id,x:o.x||0,y:o.y||0,cfg:o.cfg?clone(o.cfg):{},ports:{},con:[]};
   T.ports.forEach((p,i)=>{d.ports[p]={name:p,mac:macOf(id,i),link:null,st:false,rx:0,tx:0}});
   this.devs[id]=d;d.role=ROLES[T.role];d.role.init(this,d);return d}
- remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));delete this.devs[id];this.refresh()}
+ remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));this.cons=this.cons.filter(c=>c.pc!==id&&c.dev!==id);delete this.devs[id];this.refresh()}
  link(a,pa,b,pb,o={}){const A=this.devs[a],B=this.devs[b];if(!A||!B||a===b)return null;if(!A.ports[pa]||!B.ports[pb])return null;if(A.ports[pa].link||B.ports[pb].link)return null;
   if(pa.startsWith('Se')!==pb.startsWith('Se'))return null;
-  const l={id:o.id||'L'+(++this.lid),a:{d:a,p:pa},b:{d:b,p:pb}};this.links.push(l);A.ports[pa].link=l.id;B.ports[pb].link=l.id;
-  this.log('lien',a,`Câble ${A.name} ${pa} ↔ ${B.name} ${pb}`);if(!o.quiet)this.refresh();return l}
+  const good=S.cableFor(A,B,pa),k=!o.kind||o.kind==='auto'?good:o.kind;if((k==='serial')!==(good==='serial'))return null;
+  const l={id:o.id||'L'+(++this.lid),a:{d:a,p:pa},b:{d:b,p:pb},kind:k};this.links.push(l);A.ports[pa].link=l.id;B.ports[pb].link=l.id;
+  this.log('lien',a,`Câble ${CABLES[k]} ${A.name} ${pa} ↔ ${B.name} ${pb}`+(k!==good?` : MAUVAIS câble (il faut un câble ${CABLES[good]})`:''));if(!o.quiet)this.refresh();return l}
  unlink(lid,quiet){const i=this.links.findIndex(l=>l.id===lid);if(i<0)return;const l=this.links[i];this.links.splice(i,1);
   const A=this.devs[l.a.d],B=this.devs[l.b.d];if(A)A.ports[l.a.p].link=null;if(B)B.ports[l.b.p].link=null;
   [A,B].forEach(d=>d&&d.role.down&&d.role.down(this,d));if(!quiet)this.refresh()}
@@ -81,7 +90,15 @@ class Net{
  peer(d,p){const l=this.linkOf(d,p);if(!l)return null;return l.a.d===d&&l.a.p===p?l.b:l.a}
  /* port allumé côté administration (shutdown / no shutdown) */
  adminUp(d,p){const D=this.devs[d];return!!D&&(!D.role.adminUp||D.role.adminUp(D,p))}
- linkUp(l){return this.adminUp(l.a.d,l.a.p)&&this.adminUp(l.b.d,l.b.p)}
+ cableOk(l){const A=this.devs[l.a.d],B=this.devs[l.b.d];return!!A&&!!B&&l.kind===S.cableFor(A,B,l.a.p)}
+ linkUp(l){return this.cableOk(l)&&this.adminUp(l.a.d,l.a.p)&&this.adminUp(l.b.d,l.b.p)}
+ setKind(lid,k){const l=this.links.find(x=>x.id===lid);if(!l)return false;l.kind=k;this.refresh();return true}
+ /* câble console : un PC (port RS232) → le port Console d'un switch ou d'un routeur ; ne transporte pas de trames, seulement le terminal */
+ conLink(pc,dev,o={}){const P=this.devs[pc],D=this.devs[dev];if(!P||!D)return null;if(TYPES[D.type].rs232&&TYPES[P.type].ios){[pc,dev]=[dev,pc];return this.conLink(pc,dev,o)}
+  if(!TYPES[P.type].rs232||!TYPES[D.type].ios)return null;if(this.cons.some(c=>c.pc===pc||c.dev===dev))return null;
+  const c={id:o.id||'C'+(++this.lid),pc,dev};this.cons.push(c);this.log('lien',pc,`Câble console ${P.name} RS232 ↔ ${D.name} Console`);return c}
+ conUnlink(id){this.cons=this.cons.filter(c=>c.id!==id)}
+ conOf(id){return this.cons.find(c=>c.pc===id||c.dev===id)||null}
  portUp(d,p){const l=this.linkOf(d,p);return!!l&&this.linkUp(l)}
  /* protocole de ligne : en plus du câble, une liaison série a besoin de l'horloge (clock rate) côté DCE */
  lineUp(d,p){if(!this.portUp(d,p))return false;const l=this.linkOf(d,p);return[l.a,l.b].every(e=>{const D=this.devs[e.d];return!D.role.proto||D.role.proto(this,D,e.p)})}
@@ -95,8 +112,9 @@ class Net{
   this.trace.push({n:++this.tn,t:this.t,from:{d,p},to:o,f});if(this.trace.length>4000)this.trace.splice(0,2000);
   this.sch.at(0.05,()=>{const D=this.devs[o.d];if(D&&this.adminUp(o.d,o.p)&&D.ports[o.p].link===l.id){D.ports[o.p].rx++;D.role.rx(this,D,o.p,f)}});return true}
  run(ms){return this.sch.run(ms)}
- toJSON(){return{v:1,devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p]}))}}
- static from(j){const n=new Net();(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
+ toJSON(){return{v:1,devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p],k:l.kind})),cons:this.cons.map(c=>({id:c.id,pc:c.pc,dev:c.dev}))}}
+ static from(j){const n=new Net();(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1,kind:l.k});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
+  (j&&j.cons||[]).forEach(c=>{const r=n.conLink(c.pc,c.dev,{id:c.id});if(r){const k=+String(c.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
   for(const id in n.devs)for(const p in n.devs[id].ports)n.devs[id].ports[p].st=n.portUp(id,p);
   for(const id in n.devs){const d=n.devs[id];if(d.role.after){d.role.after(n,d);d.con=[]}}return n}
 }

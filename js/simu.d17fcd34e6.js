@@ -43,14 +43,22 @@ class Sched{
 /* ---------- appareils : types et ports ---------- */
 const range=(pre,a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(pre+i);return r};
 const TYPES={
- pc:{nom:'PC',ports:['Fa0'],role:'host',pre:'PC'},
- laptop:{nom:'Portable',ports:['Fa0'],role:'host',pre:'Portable'},
+ pc:{nom:'PC',ports:['Fa0'],role:'host',pre:'PC',rs232:1},
+ laptop:{nom:'Portable',ports:['Fa0'],role:'host',pre:'Portable',rs232:1},
  server:{nom:'Serveur',ports:['Fa0'],role:'host',pre:'Serveur'},
  switch:{nom:'Switch',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2'],role:'switch',pre:'Switch',ios:1},
  mls:{nom:'Switch N3',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2'],role:'switch',pre:'MLS',ios:1},
  router:{nom:'Routeur',ports:['Gi0/0','Gi0/1','Gi0/2','Se0/0/0','Se0/0/1'],role:'router',pre:'Router',ios:1}
 };
 S.TYPES=TYPES;
+/* ---------- câbles (cours « Le câblage réseau », p. 11) ----------
+   droit = entre équipements DIFFÉRENTS (PC–switch, routeur–switch) ; croisé = entre équipements SEMBLABLES (switch–switch, PC–PC, routeur–routeur) et routeur–PC ;
+   série = entre deux ports Se de routeurs (DCE au 1er bout) ; console (bleu) = port RS232 d'un PC → port Console d'un switch ou d'un routeur.
+   Un mauvais câble Ethernet laisse le lien éteint (le simulateur ne fait pas d'Auto-MDIX, comme le cours). */
+const CABLES={straight:'droit',cross:'croisé',serial:'série',console:'console'};
+const grp=d=>TYPES[d.type].role==='switch'?'sw':'end';
+S.CABLES=CABLES;
+S.cableFor=(A,B,pa)=>pa&&pa.startsWith('Se')?'serial':grp(A)===grp(B)?'cross':'straight';
 const LONG={Fa:'FastEthernet',Gi:'GigabitEthernet',Se:'Serial',Lo:'Loopback'};
 S.portLong=p=>p.replace(/^(Fa|Gi|Se|Lo)/,m=>LONG[m]);
 
@@ -63,7 +71,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- le réseau ---------- */
 class Net{
- constructor(){this.sch=new Sched();this.devs={};this.links=[];this.trace=[];this.ev=[];this.lid=0;this.tn=0}
+ constructor(){this.sch=new Sched();this.devs={};this.links=[];this.cons=[];this.trace=[];this.ev=[];this.lid=0;this.tn=0}
  get t(){return this.sch.t}
  log(proto,dev,msg){this.ev.push({t:this.t,proto,dev,msg});if(this.ev.length>3000)this.ev.splice(0,1000)}
  /* message affiché sur la console d'un équipement (comme les %LINK-5-CHANGED d'IOS) */
@@ -72,11 +80,12 @@ class Net{
   const d={id,type,name:o.name||id,x:o.x||0,y:o.y||0,cfg:o.cfg?clone(o.cfg):{},ports:{},con:[]};
   T.ports.forEach((p,i)=>{d.ports[p]={name:p,mac:macOf(id,i),link:null,st:false,rx:0,tx:0}});
   this.devs[id]=d;d.role=ROLES[T.role];d.role.init(this,d);return d}
- remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));delete this.devs[id];this.refresh()}
+ remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));this.cons=this.cons.filter(c=>c.pc!==id&&c.dev!==id);delete this.devs[id];this.refresh()}
  link(a,pa,b,pb,o={}){const A=this.devs[a],B=this.devs[b];if(!A||!B||a===b)return null;if(!A.ports[pa]||!B.ports[pb])return null;if(A.ports[pa].link||B.ports[pb].link)return null;
   if(pa.startsWith('Se')!==pb.startsWith('Se'))return null;
-  const l={id:o.id||'L'+(++this.lid),a:{d:a,p:pa},b:{d:b,p:pb}};this.links.push(l);A.ports[pa].link=l.id;B.ports[pb].link=l.id;
-  this.log('lien',a,`Câble ${A.name} ${pa} ↔ ${B.name} ${pb}`);if(!o.quiet)this.refresh();return l}
+  const good=S.cableFor(A,B,pa),k=!o.kind||o.kind==='auto'?good:o.kind;if((k==='serial')!==(good==='serial'))return null;
+  const l={id:o.id||'L'+(++this.lid),a:{d:a,p:pa},b:{d:b,p:pb},kind:k};this.links.push(l);A.ports[pa].link=l.id;B.ports[pb].link=l.id;
+  this.log('lien',a,`Câble ${CABLES[k]} ${A.name} ${pa} ↔ ${B.name} ${pb}`+(k!==good?` : MAUVAIS câble (il faut un câble ${CABLES[good]})`:''));if(!o.quiet)this.refresh();return l}
  unlink(lid,quiet){const i=this.links.findIndex(l=>l.id===lid);if(i<0)return;const l=this.links[i];this.links.splice(i,1);
   const A=this.devs[l.a.d],B=this.devs[l.b.d];if(A)A.ports[l.a.p].link=null;if(B)B.ports[l.b.p].link=null;
   [A,B].forEach(d=>d&&d.role.down&&d.role.down(this,d));if(!quiet)this.refresh()}
@@ -84,7 +93,15 @@ class Net{
  peer(d,p){const l=this.linkOf(d,p);if(!l)return null;return l.a.d===d&&l.a.p===p?l.b:l.a}
  /* port allumé côté administration (shutdown / no shutdown) */
  adminUp(d,p){const D=this.devs[d];return!!D&&(!D.role.adminUp||D.role.adminUp(D,p))}
- linkUp(l){return this.adminUp(l.a.d,l.a.p)&&this.adminUp(l.b.d,l.b.p)}
+ cableOk(l){const A=this.devs[l.a.d],B=this.devs[l.b.d];return!!A&&!!B&&l.kind===S.cableFor(A,B,l.a.p)}
+ linkUp(l){return this.cableOk(l)&&this.adminUp(l.a.d,l.a.p)&&this.adminUp(l.b.d,l.b.p)}
+ setKind(lid,k){const l=this.links.find(x=>x.id===lid);if(!l)return false;l.kind=k;this.refresh();return true}
+ /* câble console : un PC (port RS232) → le port Console d'un switch ou d'un routeur ; ne transporte pas de trames, seulement le terminal */
+ conLink(pc,dev,o={}){const P=this.devs[pc],D=this.devs[dev];if(!P||!D)return null;if(TYPES[D.type].rs232&&TYPES[P.type].ios){[pc,dev]=[dev,pc];return this.conLink(pc,dev,o)}
+  if(!TYPES[P.type].rs232||!TYPES[D.type].ios)return null;if(this.cons.some(c=>c.pc===pc||c.dev===dev))return null;
+  const c={id:o.id||'C'+(++this.lid),pc,dev};this.cons.push(c);this.log('lien',pc,`Câble console ${P.name} RS232 ↔ ${D.name} Console`);return c}
+ conUnlink(id){this.cons=this.cons.filter(c=>c.id!==id)}
+ conOf(id){return this.cons.find(c=>c.pc===id||c.dev===id)||null}
  portUp(d,p){const l=this.linkOf(d,p);return!!l&&this.linkUp(l)}
  /* protocole de ligne : en plus du câble, une liaison série a besoin de l'horloge (clock rate) côté DCE */
  lineUp(d,p){if(!this.portUp(d,p))return false;const l=this.linkOf(d,p);return[l.a,l.b].every(e=>{const D=this.devs[e.d];return!D.role.proto||D.role.proto(this,D,e.p)})}
@@ -98,8 +115,9 @@ class Net{
   this.trace.push({n:++this.tn,t:this.t,from:{d,p},to:o,f});if(this.trace.length>4000)this.trace.splice(0,2000);
   this.sch.at(0.05,()=>{const D=this.devs[o.d];if(D&&this.adminUp(o.d,o.p)&&D.ports[o.p].link===l.id){D.ports[o.p].rx++;D.role.rx(this,D,o.p,f)}});return true}
  run(ms){return this.sch.run(ms)}
- toJSON(){return{v:1,devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p]}))}}
- static from(j){const n=new Net();(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
+ toJSON(){return{v:1,devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p],k:l.kind})),cons:this.cons.map(c=>({id:c.id,pc:c.pc,dev:c.dev}))}}
+ static from(j){const n=new Net();(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1,kind:l.k});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
+  (j&&j.cons||[]).forEach(c=>{const r=n.conLink(c.pc,c.dev,{id:c.id});if(r){const k=+String(c.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
   for(const id in n.devs)for(const p in n.devs[id].ports)n.devs[id].ports[p].st=n.portUp(id,p);
   for(const id in n.devs){const d=n.devs[id];if(d.role.after){d.role.after(n,d);d.con=[]}}return n}
 }
@@ -1317,7 +1335,7 @@ const svgIcon=(t,sz=28)=>`<svg viewBox="-24 -20 48 40" width="${sz}" height="${M
 /* ---------- état de l'interface ---------- */
 let net=null,root=null,svg=null,vp=null;
 const V={tx:0,ty:0,k:1};
-let mode='select',cab=null,hist=[],hpos=-1,speed=1,running=false,lastN=0,anims=[];
+let cabKind='auto',mode='select',cab=null,hist=[],hpos=-1,speed=1,running=false,lastN=0,anims=[];
 const TERM={};
 const W={id:null,tab:null};
 
@@ -1353,8 +1371,11 @@ function drawLinks(){const L=$('#smL',svg);if(!L)return;const W_=warm();
   const r=Math.min(40,len*.3),p1=[A.x+ux*r,A.y+uy*r],p2=[B.x-ux*r,B.y-uy*r];
   const lab=(c,s,txt,e)=>{if(V.k<.7)return'';const q=Math.min(70,len*.42),x=c.x+s*ux*q+nx*12,y=c.y+s*uy*q+ny*12;const tag=e?(e.t==='trunk'?' · 802.1Q':e.t==='dce'?' · DCE':' · V'+e.v):'';
    return`<text class="sm-pl" x="${x}" y="${y+4}" text-anchor="middle">${esc(txt)}${tag}<\/text>`};
-  return`<g data-l="${l.id}" class="sm-link ${up?'up':'down'}${trunk?' trunk':''}"><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>${trunk?`<line class="tw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`:''}<line class="w" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"${col}/>`+
-   `<circle class="led" cx="${p1[0]}" cy="${p1[1]}" r="4.5"/><circle class="led" cx="${p2[0]}" cy="${p2[1]}" r="4.5"/>${lab(A,1,l.a.p,ea)}${lab(B,-1,l.b.p,eb)}<\/g>`}).join('')}
+  const bad=!net.cableOk(l),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,KL={straight:'D',cross:'X',serial:'S'}[l.kind]||'?';
+  return`<g data-l="${l.id}" class="sm-link ${up?'up':'down'}${trunk?' trunk':''} k-${l.kind}${bad?' bad':''}"><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>${trunk?`<line class="tw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`:''}<line class="w" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"${col}/>`+
+   `<circle class="led" cx="${p1[0]}" cy="${p1[1]}" r="4.5"/><circle class="led" cx="${p2[0]}" cy="${p2[1]}" r="4.5"/>${lab(A,1,l.a.p,ea)}${lab(B,-1,l.b.p,eb)}${len>90?`<g class="kb"><circle cx="${mx}" cy="${my}" r="9"/><text x="${mx}" y="${my+3.6}" text-anchor="middle">${bad?'!':KL}<\/text><\/g>`:''}<\/g>`}).join('')
+ +net.cons.map(c=>{const A=net.devs[c.pc],B=net.devs[c.dev];if(!A||!B)return'';const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,cx=mx+(B.y-A.y)*.15,cy=my-(B.x-A.x)*.15,d_=`M${A.x} ${A.y} Q${cx} ${cy} ${B.x} ${B.y}`;
+  return`<g data-l="${c.id}" class="sm-link con"><path class="hit" d="${d_}" fill="none"/><path class="w" d="${d_}" fill="none"/><g class="kb"><circle cx="${(mx+cx)/2}" cy="${(my+cy)/2}" r="9"/><text x="${(mx+cx)/2}" y="${(my+cy)/2+3.6}" text-anchor="middle">C<\/text><\/g><\/g>`}).join('')}
 function subOf(d){if(isR(d)){const L=RTR.names(d).filter(n=>RTR.ifc(d,n).ip);return L.length?`${L[0]} ${RTR.ifc(d,L[0]).ip}${L.length>1?' +'+(L.length-1):''}`:''}if(isSw(d)){const s=Object.entries(d.cfg.run.svi).filter(([,x])=>x.ip);return s.length?`Vlan${s[0][0]} ${s[0][1].ip}${s.length>1?' +'+(s.length-1):''}`:''}const A=ROLES.host.addr(d);return A?`${ip.s(A.a)}/${A.p}`:'sans IP'}
 function devSVG(d){const sel=W.id===d.id||(cab&&cab.a===d.id),on=Object.values(d.ports).some(p=>p.st),nm=esc(d.name),w=Math.max(46,d.name.length*7.4+18),sub=subOf(d);
  return`<g data-id="${d.id}" class="sm-dev t-${d.type}${sel?' sel':''}" transform="translate(${d.x},${d.y})"><rect class="hit" x="-40" y="-34" width="80" height="${sub?110:94}" rx="14"/>
@@ -1379,20 +1400,40 @@ function nextName(type){const pre=TYPES[type].pre,used=new Set(Object.values(net
 function freeSpot(c){const L=Object.values(net.devs);for(let r=0;r<2000;r+=45)for(let k=0,n=Math.max(1,Math.round(r/14));k<n;k++){const a=k/n*2*Math.PI,x=c.x+r*Math.cos(a),y=c.y+r*Math.sin(a);if(L.every(d=>Math.abs(d.x-x)>95||Math.abs(d.y-y)>110))return{x:Math.round(x),y:Math.round(y)}}return c}
 function addDev(type){const p=freeSpot(center());const d=net.add(type,{name:nextName(type),x:p.x,y:p.y});commit();toast(`${d.name} ajouté : fais-le glisser, puis relie-le avec « Câble ».`);return d}
 function delDev(id){const d=net.devs[id];if(!d)return;net.remove(id);delete TERM[id];if(W.id===id)closeWin();commit();toast(`${d.name} supprimé (↶ pour annuler)`)}
-function delLink(lid){net.unlink(lid);commit();toast('Câble retiré (↶ pour annuler)')}
+function delLink(lid){if(net.cons.some(c=>c.id===lid))net.conUnlink(lid);else net.unlink(lid);commit();drawLinks();toast('Câble retiré (↶ pour annuler)')}
 function rename(d,v){if(isIos(d))d.cfg.run.host=v;d.name=v}
 
 /* ---------- modes ---------- */
+const CK=[['auto','⚡','Automatique','Le simulateur met le bon câble tout seul (droit, croisé ou série).'],
+ ['straight','D','Droit','Entre équipements DIFFÉRENTS : PC–switch, routeur–switch, serveur–switch.'],
+ ['cross','X','Croisé','Entre équipements SEMBLABLES : switch–switch, PC–PC, routeur–routeur ; et routeur–PC.'],
+ ['serialDCE','S','Série DCE','Entre deux routeurs (ports Se, liaison WAN). Le 1er routeur touché est le côté DCE : il donne l’horloge (clock rate).'],
+ ['serialDTE','S','Série DTE','Même câble série, mais le 1er routeur touché est le côté DTE : il suit l’horloge de l’autre.'],
+ ['console','C','Console (bleu)','Du port RS232 d’un PC au port Console d’un switch ou d’un routeur : on le configure ensuite avec le « Terminal » du PC.']];
+const ckName=k=>(CK.find(x=>x[0]===k)||CK[0])[2].toLowerCase();
+function cablePick(){const box=$('#smPick');box.innerHTML=`<div class="sm-sheet"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🔌 Quel câble ?<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
+ <div class="sm-cks">${CK.map(([k,i,n,t])=>`<button class="sm-ck k-${k}${cabKind===k?' on':''}" data-ck="${k}"><span class="ci">${i}<\/span><span><b>${n}<\/b><small>${t}<\/small><\/span><\/button>`).join('')}<\/div>
+ <p class="sm-mut">Mémo du cours (Le câblage réseau, p. 11) : <b>droit<\/b> entre équipements différents, <b>croisé<\/b> entre équipements semblables et entre routeur et PC. Un mauvais câble laisse le lien éteint (voyants rouges). <i>Hors cours : beaucoup d’appareils récents s’adaptent seuls (Auto-MDIX).<\/i><\/p><\/div>`;
+ openOv(box);box.onclick=e=>{const b=e.target.closest('[data-ck]');if(b){cabKind=b.dataset.ck;closeOv(box);setMode('cable')}else if(e.target===box||e.target.closest('[data-close]'))closeOv(box)}}
 function setMode(m){mode=m;cab=null;$$('[data-mode]',root).forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
  const tip=$('#smTip');tip.hidden=m==='select';
- tip.querySelector('span').textContent=m==='cable'?'Câble : touche le 1er appareil.':m==='delete'?'Supprimer : touche un appareil ou un câble.':'';drawDevs()}
+ tip.querySelector('span').textContent=m==='cable'?`Câble ${ckName(cabKind)} : touche le 1er appareil.`:m==='delete'?'Supprimer : touche un appareil ou un câble.':'';drawDevs()}
 function cableTap(id){const d=net.devs[id];
+ if(cabKind==='console'){const T=TYPES[d.type];if(!T.rs232&&!T.ios){toast('Le câble console relie un PC ou un portable (port RS232) au port Console d’un switch ou d’un routeur.');return}
+  if(!cab){if(net.conOf(id)){toast(`${d.name} a déjà un câble console.`);return}cab={a:id};$('#smTip span').textContent=`Câble console depuis ${d.name} : touche ${T.ios?'le PC':'le switch ou le routeur'}.`;drawDevs();return}
+  if(id===cab.a){toast('Choisis un autre appareil.');return}const A=net.devs[cab.a],r=net.conLink(cab.a,id);cab=null;
+  if(r){commit();toast(`Câble console : ${net.devs[r.pc].name} RS232 ↔ ${net.devs[r.dev].name} Console. Ouvre le PC → onglet « Terminal ».`)}
+  else toast(TYPES[A.type].ios===TYPES[d.type].ios?'Un câble console relie un PC à un switch ou un routeur (pas deux appareils du même genre).':'Un des deux appareils a déjà un câble console.');
+  $('#smTip span').textContent='Câble console : touche le 1er appareil (ou ✕ pour arrêter).';drawDevs();return}
  if(!cab){pickPort(id,p=>{cab={a:id,pa:p,se:p.startsWith('Se')};$('#smTip span').textContent=`Câble depuis ${d.name} ${p} : touche le 2e appareil.`;drawDevs()});return}
  if(id===cab.a){toast('Choisis un autre appareil.');return}
- pickPort(id,p=>{const r=net.link(cab.a,cab.pa,id,p);if(!r&&cab.se!==p.startsWith('Se')){toast('Un port série (Se) se relie seulement à un autre port série.');return}const A=net.devs[cab.a];cab=null;
-  if(r){commit();toast(`Câblé : ${A.name} ${r.a.p} ↔ ${d.name} ${p}`)}else toast('Impossible : un des deux ports est déjà utilisé.');
+ pickPort(id,p=>{const k=cabKind.startsWith('serial')?'serial':cabKind,r=cabKind==='serialDTE'?net.link(id,p,cab.a,cab.pa,{kind:k}):net.link(cab.a,cab.pa,id,p,{kind:k});if(!r&&cab.se!==p.startsWith('Se')){toast('Un port série (Se) se relie seulement à un autre port série.');return}const A=net.devs[cab.a];cab=null;
+  if(r&&!net.cableOk(r)){const g=S.cableFor(A,d,r.a.p);commit();toast(`✗ Mauvais câble : entre ${TYPES[A.type].nom} et ${TYPES[d.type].nom}, il faut un câble ${S.CABLES[g]}. Le lien reste éteint (touche le câble pour corriger).`)}
+  else if(r){commit();toast(`Câble ${S.CABLES[r.kind]} : ${A.name} ${cab===null?'':''}${r.a.d===A.id?r.a.p:r.b.p} ↔ ${d.name} ${p}`)}else toast('Impossible : un des deux ports est déjà utilisé.');
   $('#smTip span').textContent='Câble : touche le 1er appareil (ou ✕ pour arrêter).';drawDevs()})}
-function pickPort(id,cb){const d=net.devs[id],ports=Object.values(d.ports),ok=p=>!p.link&&(!cab||cab.a===id||cab.se===p.name.startsWith('Se')),free=ports.filter(ok);
+function pickPort(id,cb){const d=net.devs[id],ports=Object.values(d.ports),req=cabKind.startsWith('serial')?true:cabKind==='straight'||cabKind==='cross'?false:cab&&cab.a!==id?cab.se:null,ok=p=>!p.link&&(req==null||req===p.name.startsWith('Se')),free=ports.filter(ok);
+ if(req===true&&!ports.some(p=>p.name.startsWith('Se'))){toast(`${d.name} n’a pas de port série : le câble série relie deux routeurs.`);return}
+ if(req===false&&!ports.some(p=>!p.name.startsWith('Se'))){toast('Pas de port Ethernet ici.');return}
  if(cab&&cab.a!==id&&!free.length){toast(cab.se?`${d.name} n’a pas de port série libre : une liaison série relie deux routeurs.`:`${d.name} n’a plus de port libre de ce type.`);return}
  if(!free.length){toast(`${d.name} n'a plus de port libre.`);return}
  if(ports.length===1){cb(free[0].name);return}
@@ -1425,23 +1466,28 @@ function wire(){const st=$('.sm-stage',root),P=new Map();let g=null;
  st.addEventListener('pointerup',up);st.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size)g=null});
  st.addEventListener('wheel',e=>{e.preventDefault();const p=loc(e);zoomAt(e.deltaY<0?1.12:1/1.12,p.x,p.y)},{passive:false})}
 
-function linkInfo(lid){const l=net.links.find(x=>x.id===lid);if(!l)return;const A=net.devs[l.a.d],B=net.devs[l.b.d],up=net.cableUp(l),l1=net.linkUp(l),se=l.a.p.startsWith('Se');
+function conInfo(c){const A=net.devs[c.pc],B=net.devs[c.dev],box=$('#smPick');box.innerHTML=`<div class="sm-sheet"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🔌 Câble console<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
+ <p>${esc(A.name)} <b>RS232<\/b><br>↕<br>${esc(B.name)} <b>Console<\/b><\/p><p>Le câble console (bleu, aussi appelé « rollover ») sert à configurer un switch ou un routeur neuf, qui n’a pas encore d’adresse IP. Il ne transporte pas le trafic du réseau.<\/p>
+ <p class="sm-mut">Pour l’utiliser : ouvre ${esc(A.name)} → onglet <b>Terminal<\/b>. Tu es alors sur la console de ${esc(B.name)}.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-open>Ouvrir le Terminal de ${esc(A.name)}<\/button><button class="sm-btn sm-danger" data-del>🗑 Retirer ce câble<\/button><\/div><\/div>`;
+ openOv(box);box.onclick=e=>{if(e.target.closest('[data-del]')){closeOv(box);delLink(c.id)}else if(e.target.closest('[data-open]')){closeOv(box);openDev(c.pc,'con')}else if(e.target===box||e.target.closest('[data-close]'))closeOv(box)}}
+function linkInfo(lid){const cn=net.cons.find(x=>x.id===lid);if(cn){conInfo(cn);return}const l=net.links.find(x=>x.id===lid);if(!l)return;const good=S.cableFor(net.devs[l.a.d],net.devs[l.b.d],l.a.p),bad=l.kind!==good;const A=net.devs[l.a.d],B=net.devs[l.b.d],up=net.cableUp(l),l1=net.linkUp(l),se=l.a.p.startsWith('Se');
  const side=(d,p)=>{const e=endInfo(d,p);return`${esc(d.name)} <b>${S.portLong(p)}<\/b>${se?` <span class="sm-tag">${l.a.d===d.id?'DCE':'DTE'}<\/span>`:e?` <span class="sm-tag">${e.t==='trunk'?'802.1Q':'VLAN '+e.v}<\/span>`:''}`};
  const tr=[endInfo(A,l.a.p),endInfo(B,l.b.p)].some(e=>e&&e.t==='trunk');
  const box=$('#smPick');box.innerHTML=`<div class="sm-sheet"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🔌 Câble<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p>${side(A,l.a.p)}<br>↕<br>${side(B,l.b.p)}<\/p>
-  <p>${up?'<span class="sm-ok">✓ Lien actif<\/span> (voyants verts, trait plein) : les trames peuvent passer.':l1&&se?'<span class="sm-ko">✗ Protocole de ligne « down »<\/span> : le câble série est branché, mais il manque l’horloge. Sur '+esc(A.name)+' (côté DCE) : <code>interface '+l.a.p.toLowerCase()+'<\/code> puis <code>clock rate 64000<\/code>.':'<span class="sm-ko">✗ Lien coupé<\/span> (voyants rouges, pointillés) : un des deux ports est éteint (shutdown ; les ports d’un routeur sont éteints tant qu’on n’a pas tapé no shutdown).'}<\/p>
+  <p>Type : <b>câble ${S.CABLES[l.kind]}<\/b>${se?'':l.kind==='straight'?' (pour relier des équipements différents)':' (pour relier des équipements semblables, ou un routeur et un PC)'}.<\/p>
+  ${bad?`<p class="sm-dh ko"><span><span class="sm-ko">✗ Mauvais câble.<\/span> Entre ${TYPES[A.type].nom.toLowerCase()} et ${TYPES[B.type].nom.toLowerCase()}, il faut un câble <b>${S.CABLES[good]}<\/b> : ${good==='straight'?'les deux appareils sont différents':'les deux appareils sont du même genre (ou routeur et PC)'}. Avec ce câble, les paires d’émission et de réception ne se font pas face : rien ne passe.<\/span><\/p><div class="sm-row"><button class="sm-btn sm-go" data-fix>Mettre un câble ${S.CABLES[good]}<\/button><\/div>`:''}
+  <p>${up?'<span class="sm-ok">✓ Lien actif<\/span> (voyants verts, trait plein) : les trames peuvent passer.':l1&&se?'<span class="sm-ko">✗ Protocole de ligne « down »<\/span> : le câble série est branché, mais il manque l’horloge. Sur '+esc(A.name)+' (côté DCE) : <code>interface '+l.a.p.toLowerCase()+'<\/code> puis <code>clock rate 64000<\/code>.':bad?'<span class="sm-ko">✗ Lien coupé<\/span> (voyants rouges, pointillés) à cause du mauvais câble.':'<span class="sm-ko">✗ Lien coupé<\/span> (voyants rouges, pointillés) : un des deux ports est éteint (shutdown ; les ports d’un routeur sont éteints tant qu’on n’a pas tapé no shutdown).'}<\/p>
   ${se?'<p class="sm-mut">Liaison série : relie deux routeurs à distance (WAN). Le côté DCE fournit l’horloge (clock rate), le côté DTE la suit.<\/p>':''}
   ${tr?'<p class="sm-mut">Trunk : ce câble transporte plusieurs VLAN ; chaque trame porte l’étiquette de son VLAN (norme 802.1Q), sauf celles du VLAN natif.<\/p>':''}
-  ${se?'':'<p class="sm-mut">Le simulateur choisit tout seul le bon câble (droit ou croisé).<\/p>'}
   <div class="sm-row"><button class="sm-btn sm-danger" data-del>🗑 Retirer ce câble<\/button><\/div><\/div>`;
- openOv(box);box.onclick=e=>{if(e.target.closest('[data-del]')){closeOv(box);delLink(lid)}else if(e.target===box||e.target.closest('[data-close]'))closeOv(box)}}
+ openOv(box);box.onclick=e=>{if(e.target.closest('[data-fix]')){net.setKind(lid,good);commit();drawLinks();closeOv(box);toast(`Câble ${S.CABLES[good]} mis : le lien s’allume.`)}else if(e.target.closest('[data-del]')){closeOv(box);delLink(lid)}else if(e.target===box||e.target.closest('[data-close]'))closeOv(box)}}
 
 /* ---------- fenêtre d'un appareil ---------- */
 function openDev(id,tab){const d=net.devs[id],host=TYPES[d.type].role==='host';if(W.id!==id)W.tab=null;W.id=id;W.tab=tab||W.tab||(host?'ip':'cli');drawWin();drawDevs()}
 function closeWin(){W.id=null;if(root)root.classList.remove('simwin');const w=$('#smWin');if(w){w.hidden=true;w.innerHTML=''}if(svg)drawDevs()}
 function drawWin(){const d=net.devs[W.id],w=$('#smWin');if(!d){closeWin();return}const host=TYPES[d.type].role==='host';const fresh=w.hidden;
- const tabs=host?[['ip','Configuration IP'],['cmd','Invite de commandes'],...(d.type==='server'?[['svc','Services']]:[])]:isR(d)?[['cli','Terminal'],['ifs','Interfaces'],['rt','Routage']]:[['cli','Terminal'],['ports','Ports'],['vlan','VLAN'],['mac','Table MAC'],...(d.type==='mls'?[['rt','Routage']]:[])];
+ const tabs=host?[['ip','Configuration IP'],['cmd','Invite de commandes'],...(TYPES[d.type].rs232?[['con','Terminal']]:[]),...(d.type==='server'?[['svc','Services']]:[])]:isR(d)?[['cli','Terminal'],['ifs','Interfaces'],['rt','Routage']]:[['cli','Terminal'],['ports','Ports'],['vlan','VLAN'],['mac','Table MAC'],...(d.type==='mls'?[['rt','Routage']]:[])];
  w.innerHTML=`<div class="sm-sheet sm-big"><div class="sm-grab"><\/div><div class="sm-wh">${chip(d.type)}<input class="sm-name" value="${esc(d.name)}" aria-label="Nom de l'appareil" maxlength="24" spellcheck="false" autocapitalize="off">
   <button class="sm-ib" data-help title="Aide" aria-label="Aide">?<\/button><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <div class="sm-tabs" role="tablist">${tabs.map(([k,t])=>`<button data-tab="${k}" role="tab" class="${W.tab===k?'on':''}">${t}<\/button>`).join('')}<\/div>
@@ -1453,14 +1499,15 @@ function drawWin(){const d=net.devs[W.id],w=$('#smWin');if(!d){closeWin();return
  w.onclick=e=>{const t=e.target;if(t.closest('[data-close]')||t===w)closeWin();else if(t.closest('[data-help]'))openHelp();else if(t.closest('[data-deldev]'))delDev(d.id);
   else if(t.closest('.sm-tabs [data-tab]')){W.tab=t.closest('[data-tab]').dataset.tab;drawWin()}
   else if(t.closest('[data-refresh]'))drawWin();else if(t.closest('[data-aide]'))openHelp(t.closest('[data-aide]').dataset.aide)};
- if(W.tab==='ip')wireIp(d);if(W.tab==='svc')wireSvc(d);if(W.tab==='cmd'||W.tab==='cli')wireTerm(d)}
+ if(W.tab==='ip')wireIp(d);if(W.tab==='svc')wireSvc(d);if(W.tab==='cmd'||W.tab==='cli')wireTerm(d);if(W.tab==='con'){const c=net.conOf(d.id);if(c)wireTerm(net.devs[c.dev],d.id)}}
 function body(d){
  if(W.tab==='ip'){const c=d.cfg;return`<div class="sm-form">
   <div class="sm-seg" role="radiogroup" aria-label="Mode d’adressage"><button type="button" data-ipm="static" class="${c.dhcp?'':'on'}" aria-pressed="${!c.dhcp}">Statique<\/button><button type="button" data-ipm="dhcp" class="${c.dhcp?'on':''}" aria-pressed="${!!c.dhcp}">DHCP<\/button><\/div>
   ${c.dhcp?dhcpBox(d):[['ip','Adresse IPv4','192.168.1.10'],['mask','Masque de sous-réseau','255.255.255.0'],['gw','Passerelle par défaut','192.168.1.254'],['dns','Serveur DNS','192.168.1.53']].map(([k,l,ph])=>`<label class="sm-f"><span>${l}<\/span><input data-k="${k}" value="${esc(c[k])}" placeholder="${ph}" inputmode="decimal" autocomplete="off" spellcheck="false"><\/label>`).join('')}
   <div id="smVal" class="sm-val">${c.dhcp?'':valMsgs(d).map(m=>`<p class="${m.k}">${m.k==='ko'?'✗':'⚠'} ${m.m}<\/p>`).join('')}<\/div>
   <p class="sm-mut">Adresse MAC de la carte : <code>${S.macWin(d.ports.Fa0.mac)}<\/code>. Les changements s’appliquent dès que tu quittes la case. Masque : tu peux écrire /24.<\/p><\/div>`}
- if(W.tab==='cmd'||W.tab==='cli'){const ios=W.tab==='cli',T=term(d);
+ if(W.tab==='con'){const c=net.conOf(d.id);if(!c)return`<div class="sm-dh"><p><b>Terminal<\/b> = le logiciel du PC qui affiche la console d’un switch ou d’un routeur, à travers un câble console.<\/p><p>Aucun câble console n’est branché sur ${esc(d.name)}. Choisis 🔌 Câble → <b>Console (bleu)<\/b>, touche ${esc(d.name)} puis le switch ou le routeur.<\/p><p class="sm-mut">Réglages utilisés par un vrai terminal : 9600 bauds, 8 bits de données, pas de parité, 1 bit d’arrêt (9600 8N1).<\/p><\/div>`;d=net.devs[c.dev]}
+ if(W.tab==='cmd'||W.tab==='cli'||W.tab==='con'){const ios=W.tab!=='cmd',T=term(d);
   return`<div class="sm-term${ios?' ios':''}"><div class="sm-th"><span class="sm-dots"><i><\/i><i><\/i><i><\/i><\/span><span class="sm-tt">${ios?esc(d.name)+' · console':esc(d.name)+' · invite de commandes'}<\/span>${ios?`<button class="sm-mode" id="smMode" type="button"><\/button>`:''}<\/div>
    <div class="sm-out" aria-live="polite"><\/div>
    <div class="sm-in"><span id="smPr"><\/span><input id="smCmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Commande"><\/div><\/div>
@@ -1469,7 +1516,7 @@ function body(d){
   <div id="smWhy" class="sm-why" hidden><\/div>
   <p class="sm-mut sm-tnote">${ios?'Abréviations acceptées (conf t, int fa0/1, sh vlan br). <b>?<\/b> = commandes possibles ici, <b>Tab<\/b> = compléter le mot. Réponses du switch en anglais, explications en français dessous.':'Commandes : ipconfig [/all | /release | /renew], ping (adresse ou nom), tracert, nslookup, arp -a, arp -d, cls. Réponses en anglais, comme dans Packet Tracer.'}<\/p>`}
  if(W.tab==='ports'){return`<div class="sm-tabwrap"><table class="sm-tab"><tr><th>Port<\/th><th>État<\/th><th>Mode<\/th><th>Relié à<\/th><\/tr>${Object.values(d.ports).map(p=>{const o=p.link&&net.peer(d.id,p.name),od=o&&net.devs[o.d],x=SW.ifc(d,p.name),tr=SW.eff(net,d,p.name)==='trunk';
-   const st=x.shut?'<span class="sm-st off">✗ éteint<\/span>':p.st?'<span class="sm-st up">● up<\/span>':'<span class="sm-st">○ libre<\/span>';
+   const lk=p.link&&net.linkOf(d.id,p.name),st=x.shut?'<span class="sm-st off">✗ éteint<\/span>':p.st?'<span class="sm-st up">● up<\/span>':lk&&!net.cableOk(lk)?'<span class="sm-st off">✗ mauvais câble<\/span>':p.link?'<span class="sm-st">○ down<\/span>':'<span class="sm-st">○ libre<\/span>';
    return`<tr><td><code>${p.name}<\/code>${x.desc?`<small class="sm-mut"> ${esc(x.desc)}<\/small>`:''}<\/td><td>${st}<\/td><td>${tr?'<span class="sm-tag">trunk<\/span>':`access · VLAN ${x.av}${SW.vlanOk(d,x.av)?'':' <b>(inexistant)<\/b>'}`}<\/td><td>${od?esc(od.name)+' '+o.p:'—'}<\/td><\/tr>`}).join('')}<\/table><\/div>
   <p class="sm-mut">Par défaut, un port est en « dynamic auto » : il devient trunk seulement si le switch d’en face le demande. Règle les ports dans le Terminal.<\/p>`}
  if(W.tab==='vlan'){const V_=d.cfg.vlans;return`<div class="sm-vlans">${Object.keys(V_).map(Number).sort((a,b)=>a-b).map(v=>{const P=Object.keys(d.ports).filter(p=>SW.eff(net,d,p)!=='trunk'&&SW.ifc(d,p).av===v);
@@ -1477,7 +1524,7 @@ function body(d){
   <p class="sm-mut">Créer un VLAN : dans le Terminal, <code>vlan 10<\/code> puis <code>name COMPTA<\/code> (mode configuration). Les VLAN sont gardés même sans sauvegarde (fichier vlan.dat), comme sur un vrai switch.<\/p>`}
  if(W.tab==='svc')return body2svc(d);
  if(W.tab==='ifs'){return`<div class="sm-tabwrap"><table class="sm-tab"><tr><th>Interface<\/th><th>Adresse<\/th><th>État<\/th><th>Relié à<\/th><\/tr>${RTR.names(d).map(n=>{const x=RTR.ifc(d,n),ph=n.split('.')[0],sub=n.includes('.'),o=!sub&&net.peer(d.id,ph),od=o&&net.devs[o.d],up=RTR.up(net,d,n);
-   const st=x.shut?'<span class="sm-st off">✗ éteinte<\/span>':up?'<span class="sm-st up">● up<\/span>':net.portUp(d.id,ph)?'<span class="sm-st">◐ protocole down<\/span>':'<span class="sm-st">○ down<\/span>';
+   const lk=!sub&&!n.startsWith('Lo')&&net.linkOf(d.id,ph),st=lk&&!net.cableOk(lk)?'<span class="sm-st off">✗ mauvais câble<\/span>':x.shut?'<span class="sm-st off">✗ éteinte<\/span>':up?'<span class="sm-st up">● up<\/span>':net.portUp(d.id,ph)?'<span class="sm-st">◐ protocole down<\/span>':'<span class="sm-st">○ down<\/span>';
    return`<tr><td><code>${sub?'&nbsp;&nbsp;↳ ':''}${n}<\/code>${sub?`<small class="sm-mut"> VLAN ${x.enc?x.enc.v+(x.enc.nat?' natif':''):'?'}<\/small>`:''}${ph.startsWith('Se')&&!sub&&d.ports[ph].link?`<small class="sm-mut"> ${RTR.isDCE(net,d,ph)?'DCE':'DTE'}${x.clock?' · '+x.clock:''}<\/small>`:''}<\/td><td><code>${x.ip?x.ip+'/'+ip.maskP(x.mask):'—'}<\/code><\/td><td>${st}<\/td><td>${od?esc(od.name)+' '+o.p:sub?'':'—'}<\/td><\/tr>`}).join('')}<\/table><\/div>
   <p class="sm-mut">Les interfaces d’un routeur sont <b>éteintes au départ<\/b> : il faut <code>no shutdown<\/code>. Une sous-interface (g0/0.10) sert un VLAN sur un seul câble (router-on-a-stick). Règle tout dans le Terminal.<\/p>`}
  if(W.tab==='rt'){if(!(d.role.routing&&d.role.routing(d)))return`<p>Le routage est désactivé : ce switch multicouche ne fait pas passer les paquets d’un VLAN à l’autre. Dans le Terminal, en configuration : <code>ip routing<\/code>.<\/p>`;
@@ -1558,12 +1605,12 @@ const SUGG={off:[],user:['enable','show ?','ping '],priv:['configure terminal','
  rif:['ip address ','no shutdown','clock rate 64000','ip helper-address ','ip ospf cost ','description ','exit'],subif:['encapsulation dot1Q 10','ip address ','ip helper-address ','exit'],
  ospf:['router-id 1.1.1.1','network ','passive-interface g0/0','default-information originate','exit'],dhcp:['network ','default-router ','dns-server ','domain-name ','exit'],router:['version 2','network ','no auto-summary','passive-interface g0/0','default-information originate','exit'],
  range:['switchport mode access','switchport access vlan 10','shutdown','no shutdown','exit'],svi:['ip address 192.168.1.250 255.255.255.0','no shutdown','exit'],vlan:['name ','exit'],line:['password ','login','logging synchronous','exit']};
-function wireTerm(d){const w=$('#smWin'),T=term(d),ios=isIos(d),inp=$('#smCmd',w),out=$('.sm-out',w);
+function wireTerm(d,own){own=own||d.id;const w=$('#smWin'),T=term(d),ios=isIos(d),inp=$('#smCmd',w),out=$('.sm-out',w);
  const ctx={net,d,out:(s,same)=>{if(T.tok!==ctx.tok)return;String(s).split('\n').forEach((x,i)=>{if(same&&i===0&&T.out.length)T.out[T.out.length-1]+=x;else T.out.push(x)});if(T.out.length>600)T.out.splice(0,T.out.length-600);redraw()},
   ask:(p,cb,o)=>{T.ask={p,cb,pw:o&&o.pw}},coach:h=>{T.why=h;redraw()},changed:()=>{commit();const n=$('#smWin .sm-name');if(n&&document.activeElement!==n)n.value=d.name},
   busy:(b,info)=>{T.busy=b;if(!b&&info&&info.ping)T.why=pingWhyIos(d,info.ping);redraw();if(!b)focusIn()},tok:T.tok};
  const focusIn=()=>{const i=$('#smCmd');if(i&&!T.busy)i.focus({preventScroll:true})};
- const redraw=()=>{const o=$('#smWin .sm-out');if(!o||W.id!==d.id)return;o.innerHTML=renderOut(T);o.scrollTop=o.scrollHeight;const i=$('#smCmd'),pr=$('#smPr');
+ const redraw=()=>{const o=$('#smWin .sm-out');if(!o||W.id!==own)return;o.innerHTML=renderOut(T);o.scrollTop=o.scrollHeight;const i=$('#smCmd'),pr=$('#smPr');
   if(pr)pr.textContent=T.ask?T.ask.p:ios?IOS.prompt(d):'C:\\>';if(i){i.disabled=T.busy;i.type=T.ask&&T.ask.pw?'password':'text'}
   const y=$('#smWhy');if(y){y.hidden=!T.why;y.innerHTML=T.why?`<span class="sm-why-h">💬 En français<\/span>${T.why}`:''}
   if(ios){const st=IOS.state(d),m=$('#smMode');if(m){m.textContent=({off:'⏻ veille',user:'› utilisateur',priv:'# privilégié',config:'⚙ config',if:'⚙ interface',range:'⚙ plage',svi:'⚙ interface VLAN',vlan:'⚙ VLAN',line:'⚙ ligne'})[st.mode];m.title=st.nom+' — touche pour l’explication';m.dataset.m=st.mode}
@@ -1604,6 +1651,7 @@ function pingWhyIos(d,p){const nm=isR(d)?'le routeur':'le switch';if(p.ok===5)re
 /* explication en français sous le résultat d'une commande de PC */
 function why(d,line,out){const t=line.trim().toLowerCase().split(/\s+/),c=t[0],H=ROLES.host,A=H.addr(d);
  const help=k=>` <button class="sm-lnk" data-aide="${k}">Aide<\/button>`;
+ {const lk=net.linkOf(d.id,'Fa0');if(lk&&!net.cableOk(lk)&&(c==='ping'||c==='tracert'||c==='ipconfig')){const o=net.peer(d.id,'Fa0'),D=net.devs[o.d],g=S.cableFor(d,D,'Fa0');return`<span class="sm-ko">✗<\/span> <b>Mauvais câble<\/b> entre ${esc(d.name)} et ${esc(D.name)} : c’est un câble ${S.CABLES[lk.kind]}, il faut un câble <b>${S.CABLES[g]}<\/b> (${g==='straight'?'équipements différents':'équipements semblables, ou routeur–PC'}). Le lien est éteint. Touche le câble sur la carte pour le changer.`}}
  if(c==='ipconfig'&&/unable to contact your DHCP server/.test(out))return`<span class="sm-ko">✗<\/span> Aucun serveur DHCP n’a répondu : le PC prend une adresse <b>APIPA<\/b> (169.254.x.x). Il faut un serveur DHCP dans ce réseau (routeur : <code>ip dhcp pool<\/code>) ou un agent de relais sur la passerelle (<code>ip helper-address<\/code>).`+help('dhcp');
  if(c==='ipconfig'&&/\/renew/.test(line)&&/IPv4 Address/.test(out))return`<span class="sm-ok">✓<\/span> Le PC a reçu son adresse du serveur DHCP en 4 messages : DISCOVER (je cherche un serveur), OFFER (je te propose), REQUEST (je prends), ACK (c’est noté).`+help('dhcp');
  if(c==='ipconfig'&&/\/release/.test(line))return`Le PC a rendu son adresse au serveur DHCP (DHCP RELEASE). <code>ipconfig /renew<\/code> en redemande une.`;
@@ -1722,7 +1770,7 @@ function loop(){if(!root||root.closest('[hidden]')||root.hidden){clearInterval(l
   A.innerHTML=anims.map(a=>{const F=net.devs[a.f],T=net.devs[a.t];if(!F||!T)return'';const u=(ts-a.t0)/dur,e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,x=F.x+(T.x-F.x)*e,y=F.y+(T.y-F.y)*e;
    const ring=a.tag!=null?`<circle class="sm-pk tag" cx="${x}" cy="${y}" r="10"/>`:'';
    return ring+(a.k==='arp'?`<rect class="sm-pk arp" x="${x-6}" y="${y-6}" width="12" height="12" rx="3"/>`:`<circle class="sm-pk icmp" cx="${x}" cy="${y}" r="6.5"/>`)}).join('')}
- if(W.id&&TERM[W.id]&&TERM[W.id].flush)TERM[W.id].flush();
+ {let tid=W.id;if(tid&&W.tab==='con'){const c=net.conOf(tid);tid=c&&c.dev}if(tid&&TERM[tid]&&TERM[tid].flush)TERM[tid].flush()}
  if(!loop.b||ts-loop.b>250){loop.b=ts;drawBar();
   /* voyants des nœuds et liens : redessinés si un état a changé (ex. trunk négocié) */
   const sig=Object.values(net.devs).map(d=>d.dh?d.dh.a:'').join(',')+net.links.map(l=>net.cableUp(l)?1:0).join('')+Object.values(net.devs).map(d=>isR(d)?RTR.names(d).join(','):isSw(d)?Object.keys(d.ports).map(p=>d.ports[p].link?SW.eff(net,d,p)[0]:'').join(''):'').join('');
@@ -1746,6 +1794,18 @@ const css=document.createElement('style');css.textContent=`
 #simu button:disabled{opacity:.35;cursor:default}
 #simu .sm-dock{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
 #simu{--smz:1}
+#simu .sm-link .kb circle{fill:var(--surface);stroke:var(--line);stroke-width:1.5}#simu .sm-link .kb text{font:700 10px var(--f-mono,monospace);fill:var(--fg);pointer-events:none}
+#simu .sm-link.bad .kb circle{fill:var(--sm-ko);stroke:var(--sm-ko)}#simu .sm-link.bad .kb text{fill:#fff}
+#simu .sm-link.k-serial .w{stroke-width:3}:root[data-look="warm"] #simu .sm-link.k-serial.up .w{stroke:#e5534b}
+#simu .sm-link.con .w{stroke:#58a6ff;stroke-width:2.5;stroke-opacity:.85}#simu .sm-link.con .kb circle{stroke:#58a6ff}
+:root[data-look="warm"] #simu .sm-link.k-cross .kb circle{stroke:#a371f7}:root[data-look="warm"] #simu .sm-link.k-straight .kb circle{stroke:var(--muted)}
+#simu .sm-cks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+#simu .sm-ck{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);cursor:pointer;font:inherit}
+#simu .sm-ck:hover{background:var(--sunk)}#simu .sm-ck.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+#simu .sm-ck .ci{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px var(--f-mono,monospace);border:2px solid var(--line);background:var(--bg)}
+#simu .sm-ck b{display:block;font-size:15px}#simu .sm-ck small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+#simu .sm-ck.k-console .ci{border-color:#58a6ff;color:#58a6ff}:root[data-look="warm"] #simu .sm-ck.k-cross .ci{border-color:#a371f7}:root[data-look="warm"] #simu .sm-ck.k-serialDCE .ci,:root[data-look="warm"] #simu .sm-ck.k-serialDTE .ci{border-color:#e5534b}
+
 @media (max-width:420px){#simu .sm-tabs button{padding-left:8px;padding-right:8px;font-size:13px;white-space:nowrap}}
 #simu .sm-body{zoom:var(--smz)}
 #simu .sm-out{color:#d5dce4;line-height:1.55}
@@ -1933,7 +1993,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
   svg=$('#smSvg',root);vp=$('#smVP',svg);vueApply();
   root.addEventListener('click',e=>{const t=e.target;
    const a=t.closest('[data-add]');if(a){setMode('select');addDev(a.dataset.add);return}
-   const m=t.closest('.sm-dock [data-mode]');if(m){setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
+   const m=t.closest('.sm-dock [data-mode]');if(m){if(m.dataset.mode==='cable'&&mode!=='cable'){cablePick();return}setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
    if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
    if(t.closest('#smTipX'))setMode('select');else if(t.closest('#smUndo'))undo();else if(t.closest('#smRedo'))redo();
    else if(t.closest('#smProj'))openProjects();else if(t.closest('#smHelpB'))openHelp();
@@ -2216,6 +2276,25 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   r=cmd(N,'a','ipconfig');ok('switch N3 : DHCP pour le VLAN 10',/IPv4 Address\. \. \. \. \. \. \. \. \. \. \. : 10\.10\.0\.1$/m.test(r.out),r.out);
   x=ios(N,'m',['conf t','int vlan 10','ip helper-address 10.20.0.5','end','sh run']);ok('switch N3 : ip helper-address sur une interface VLAN',/interface Vlan10\n ip address 10\.10\.0\.254 255\.255\.255\.0\n ip helper-address 10\.20\.0\.5/.test(x.out),x.out);
   x=ios(N2,'r1',['conf t','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','router-id 9.9.9.9','end','show ip ospf']);ok('show ip ospf : processus',/Routing Process "ospf 1" with ID/.test(x.out),x.out);
+
+ /* câbles : droit / croisé / série / console (cours Le câblage réseau, p. 11) */
+ {const C=S.cableFor,M=new Net();const p=M.add('pc',{id:'p'}),q=M.add('pc',{id:'q'}),w=M.add('switch',{id:'w'}),w2=M.add('switch',{id:'w2'}),r1=M.add('router',{id:'r1'}),r2=M.add('router',{id:'r2'}),m=M.add('mls',{id:'m'}),sv=M.add('server',{id:'sv'});
+  ok('câble : PC–switch droit, switch–switch croisé',C(p,w)==='straight'&&C(w,w2)==='cross'&&C(w,m)==='cross'&&C(sv,w)==='straight');
+  ok('câble : routeur–switch droit, routeur–routeur croisé, routeur–PC croisé, PC–PC croisé',C(r1,w)==='straight'&&C(r1,r2)==='cross'&&C(r1,p)==='cross'&&C(p,q)==='cross');
+  ok('câble : série entre ports Se',C(r1,r2,'Se0/0/0')==='serial');
+  let l=M.link('p','Fa0','w','Fa0/1');ok('câble auto = le bon (droit)',l.kind==='straight'&&M.portUp('p','Fa0'));
+  l=M.link('w','Gi0/1','w2','Gi0/1',{kind:'straight'});ok('mauvais câble (droit entre 2 switchs) : lien éteint',l&&l.kind==='straight'&&!M.cableOk(l)&&!M.portUp('w','Gi0/1'));
+  M.setKind(l.id,'cross');ok('croisé mis : lien allumé',M.portUp('w','Gi0/1'));
+  ok('câble série refusé entre ports Ethernet',!M.link('q','Fa0','w','Fa0/2',{kind:'serial'}));
+  const sj=JSON.stringify(M.toJSON());ok('type de câble gardé dans le projet',Net.from(JSON.parse(sj)).links.every((x,i)=>x.kind===M.links[i].kind));
+  ok('console : PC → routeur',!!M.conLink('q','r1')&&M.conOf('r1').pc==='q');
+  ok('console : refusée entre deux PC ou en double',!M.conLink('p','sv')&&!M.conLink('q','w'));
+  ok('console : inversée (routeur puis PC) acceptée',!!M.conLink('w2','p')&&M.conOf('p').dev==='w2');
+  ok('console : gardée dans le projet',Net.from(JSON.parse(JSON.stringify(M.toJSON()))).cons.length===2);
+  /* ping à travers un mauvais câble : rien ne passe */
+  const K=new Net();K.add('pc',{id:'a',cfg:{ip:'10.0.0.1',mask:'255.255.255.0'}});K.add('pc',{id:'b',cfg:{ip:'10.0.0.2',mask:'255.255.255.0'}});K.link('a','Fa0','b','Fa0',{kind:'straight'});
+  r=cmd(K,'a','ping 10.0.0.2');ok('PC–PC en câble droit : ping échoue',!/Reply from/.test(r.out),r.out);
+  K.setKind(K.links[0].id,'cross');r=cmd(K,'a','ping 10.0.0.2');ok('PC–PC en câble croisé : ping OK',/Reply from 10\.0\.0\.2/.test(r.out),r.out)}
 
  }
  return R}
