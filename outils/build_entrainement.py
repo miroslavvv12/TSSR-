@@ -81,7 +81,7 @@ sj = open(p('outils', 'soirs', 'soirs.js'), encoding='utf-8').read().replace('</
 assert '/*SOIRS_DEBUT*/' in frag and '/*SOIRS_FIN*/' in frag
 frag = re.sub(r'/\*SOIRS_DEBUT\*/.*?/\*SOIRS_FIN\*/', lambda m: '/*SOIRS_DEBUT*/\n' + sj + '\n/*SOIRS_FIN*/', frag, count=1, flags=re.S)
 # Atelier ECF (outils/atelier/data.js, exercices.js, app.js : 2 séances Packet Tracer guidées + 5 exercices), injecté entre /*ATELIER_DEBUT*/ et /*ATELIER_FIN*/.
-at = '\n'.join(open(p('outils', 'atelier', f), encoding='utf-8').read() for f in ('data.js', 'exercices.js', 'verif.js', 'app.js')).replace('</', '<\\/')
+at = '\n'.join(open(p('outils', 'atelier', f), encoding='utf-8').read() for f in ('data.js', 'labs1.js', 'labs2.js', 'exercices.js', 'verif.js', 'app.js')).replace('</', '<\\/')
 assert '/*ATELIER_DEBUT*/' in frag and '/*ATELIER_FIN*/' in frag
 frag = re.sub(r'/\*ATELIER_DEBUT\*/.*?/\*ATELIER_FIN\*/', lambda m: '/*ATELIER_DEBUT*/\n' + at + '\n/*ATELIER_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
