@@ -257,6 +257,8 @@ R1(config-if)# no shutdown`,
 v:['show ip interface brief  (Method DHCP)','show dhcp lease'],
 pg:['La route par défaut reçue est installée avec une AD de 254.'],
 no:'no ip address dhcp',
+pr:["ip-interface-routeur"],
+prw:{"ip-interface-routeur": "Même mode interface que pour une adresse fixe ; pense au no shutdown."},
 see:['dhcp-serveur','nat-pat']});
 
 F({id:'nat-statique', c:'nat', d:'r', t:'NAT statique et redirection de port',
@@ -340,6 +342,8 @@ R1(config-if)# ip access-group 10 out`,
 v:['show access-lists','show ip interface g0/1  (Outgoing access list is 10)'],
 pg:['Deny implicite à la fin : sans permit, tout est bloqué.','Ordre de lecture de haut en bas, la première correspondance gagne : le plus précis en premier.','Placer une ACL standard au plus PRÈS DE LA DESTINATION.','Une ACL n\'agit qu\'une fois appliquée (ip access-group ou access-class).'],
 no:'no access-list 10 (supprime TOUTE l\'ACL)',
+pr:["ip-interface-routeur"],
+prw:{"ip-interface-routeur": "Connais les réseaux derrière chaque interface pour choisir où placer l'ACL (près de la destination)."},
 see:['acl-appliquer','acl-etendue','acl-nommee','acl-vty']});
 
 F({id:'acl-etendue', c:'acl', d:'r', t:'ACL étendue numérotée (100-199)',
@@ -357,6 +361,8 @@ R1(config-subif)# ip access-group 110 in`,
 v:['show access-lists 110  (compteurs « matches »)','show ip interface g0/0.10'],
 pg:['Placer une ACL étendue au plus PRÈS DE LA SOURCE.','Ne pas oublier les flux de retour et les protocoles d\'infrastructure (DHCP, DNS, OSPF…).','Le port se place après l\'adresse à laquelle il s\'applique (source ou destination).'],
 no:'no access-list 110',
+pr:["acl-standard"],
+prw:{"acl-standard": "Mêmes règles (lecture de haut en bas, deny implicite, masque générique), avec destination et ports en plus."},
 see:['acl-nommee','acl-appliquer','acl-modifier']});
 
 F({id:'acl-nommee', c:'acl', d:'r', t:'ACL nommée (standard ou étendue)',
@@ -378,6 +384,8 @@ R1(config-if)# ip access-group FILTRE-WEB in`,
 v:['show access-lists FILTRE-WEB','show ip access-lists'],
 pg:['Le nom est sensible à la casse.','Même règles de placement que les numérotées.'],
 no:'no ip access-list extended FILTRE-WEB',
+pr:["acl-standard"],
+prw:{"acl-standard": "Mêmes règles et même placement que les ACL numérotées."},
 see:['acl-modifier','acl-appliquer']});
 
 F({id:'acl-appliquer', c:'acl', d:'r', t:'Appliquer une ACL à une interface (ip access-group)',

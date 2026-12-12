@@ -14,6 +14,8 @@ SW1(config-vlan)# exit`,
 v:['show vlan brief','show vlan id 10'],
 pg:['Le VLAN est réellement créé à la sortie du mode (exit ou changement de mode) sur certains IOS.','Les VLAN sont stockés dans flash:vlan.dat (pas dans la startup-config, sauf en VTP transparent).','En VTP client, impossible de créer un VLAN.'],
 no:'no vlan 10 (les ports qui y étaient deviennent inactifs : les réaffecter)',
+pr:["base-switch"],
+prw:{"base-switch": "Le switch doit avoir sa configuration de base (nom, accès protégés)."},
 see:['port-access','trunk','vtp','vlan-supprimer']});
 
 F({id:'port-access', c:'vlan', d:'sw', t:'Affecter un port à un VLAN (mode access)',
@@ -63,6 +65,8 @@ SW1(config)# no vlan 10`,
 v:['show vlan brief'],
 pg:['Réaffecter les ports AVANT de supprimer le VLAN, sinon ils deviennent inactifs.','Le VLAN 1 et les VLAN 1002-1005 ne se suppriment pas.'],
 no:'vlan <id> pour le recréer',
+pr:["port-access"],
+prw:{"port-access": "Réaffecte les ports du VLAN AVANT de le supprimer, sinon ils deviennent inactifs."},
 see:['vlan-creer','effacer-config']});
 
 F({id:'trunk', c:'trunk', d:'sw', t:'Configurer un trunk 802.1Q',
@@ -135,6 +139,8 @@ SW1(config-if)# switchport mode dynamic desirable`,
 v:['show dtp interface g0/2','show interfaces g0/2 switchport  (Administrative / Operational Mode)'],
 pg:['Deux ports en dynamic auto restent en access : le trunk ne monte jamais.','Bonne pratique : forcer access ou trunk et ajouter switchport nonegotiate.'],
 no:'switchport mode access ou switchport mode trunk',
+pr:["trunk"],
+prw:{"trunk": "DTP négocie un trunk : comprends d'abord ce qu'est un trunk et comment le forcer."},
 see:['trunk','vlan-natif-securite']});
 
 F({id:'vtp', c:'trunk', d:'sw', t:'VTP : propager les VLAN entre switchs',
@@ -199,6 +205,8 @@ SW1(config-if)# switchport mode trunk`,
 v:['show etherchannel summary','show pagp neighbor'],
 pg:['On ne mélange pas les protocoles : LACP d\'un côté, PAgP de l\'autre = pas de canal.','Mode on sans le même réglage en face = boucle possible.'],
 no:'no channel-group',
+pr:["speed-duplex", "interface-range"],
+prw:{"speed-duplex": "Les ports d'un même canal doivent avoir la même vitesse et le même duplex.", "interface-range": "On configure tous les ports membres d'un coup."},
 see:['etherchannel-lacp']});
 
 F({id:'etherchannel-loadbalance', c:'etherchannel', d:'sw', t:'Répartition de charge EtherChannel',
@@ -224,6 +232,8 @@ ex:`SW1(config)# spanning-tree mode rapid-pvst`,
 v:['show spanning-tree','show spanning-tree summary','show spanning-tree vlan 10'],
 pg:['Ne jamais désactiver STP (no spanning-tree vlan) sur un réseau avec redondance : tempête de broadcast garantie.','Rôles de ports : Root, Designated, Alternate/Backup (bloqué).'],
 no:'spanning-tree mode pvst',
+pr:["trunk"],
+prw:{"trunk": "STP protège les liens redondants entre switchs, en général des trunks."},
 see:['stp-root','portfast','bpduguard','stp-cout']});
 
 F({id:'stp-root', c:'stp', d:'sw', t:'Choisir le pont racine (root bridge)',
@@ -346,6 +356,8 @@ SW1(config-if)# no shutdown`,
 v:['show errdisable recovery','show interfaces status'],
 pg:['Si la cause est toujours là (même PC pirate), le port retombe aussitôt.'],
 no:'no errdisable recovery cause <cause>',
+pr:["etat-interfaces", "port-security"],
+prw:{"etat-interfaces": "Repère d'abord le port en err-disabled (show interfaces status).", "port-security": "Cause la plus fréquente : une violation de port-security ; sache la reconnaître."},
 see:['port-security','bpduguard']});
 
 F({id:'ports-inutilises', c:'securite-ports', d:'sw', t:'Sécuriser les ports inutilisés',
@@ -365,6 +377,8 @@ SW1(config-if-range)# shutdown`,
 v:['show interfaces status','show vlan brief'],
 pg:['Ne pas utiliser le VLAN 1 comme parking : c\'est le VLAN par défaut de tout.'],
 no:'no shutdown + switchport access vlan <bon vlan>',
+pr:["vlan-creer", "interface-range"],
+prw:{"vlan-creer": "Crée d'abord le VLAN « parking » où ranger les ports libres (pas le VLAN 1).", "interface-range": "Pour traiter tous les ports libres d'un coup."},
 see:['port-security','vlan-natif-securite']});
 
 F({id:'dhcp-snooping', c:'securite-ports', d:'sw', t:'DHCP Snooping (contre les faux serveurs DHCP)',
@@ -387,6 +401,8 @@ SW1(config-if-range)# ip dhcp snooping limit rate 6`,
 v:['show ip dhcp snooping','show ip dhcp snooping binding'],
 pg:['Oublier le trust sur l\'uplink : plus aucun client n\'obtient d\'adresse.','Option 82 ajoutée par le switch : certains serveurs refusent les requêtes (clients sans IP).'],
 no:'no ip dhcp snooping',
+pr:["dhcp-serveur"],
+prw:{"dhcp-serveur": "Sache où est le vrai serveur DHCP : son port (ou l'uplink) sera le seul de confiance."},
 see:['dai','dhcp-serveur','port-security']});
 
 F({id:'dai', c:'securite-ports', d:'sw', t:'Dynamic ARP Inspection (DAI)',
@@ -418,6 +434,8 @@ SW1(config)# monitor session 1 destination interface f0/24`,
 v:['show monitor session 1'],
 pg:['Le port de destination ne sert plus au trafic normal pendant la session.'],
 no:'no monitor session 1',
+pr:["modes-cli"],
+prw:{"modes-cli": "monitor session se tape en configuration globale."},
 see:['show-essentiels']});
 
 F({id:'roas', c:'intervlan', d:'r', t:'Routage inter-VLAN « router-on-a-stick »',

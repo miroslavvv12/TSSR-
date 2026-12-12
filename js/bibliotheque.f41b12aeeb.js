@@ -48,6 +48,8 @@ R1(config-line)# exec-timeout 10 0`,
 v:['show history','show terminal'],
 pg:['Les abréviations doivent être non ambiguës : « s » ne suffit pas (show, setup…), « sh » oui.','Une faute de frappe en mode privilégié est prise pour un nom d\'hôte : le routeur cherche un DNS et bloque ~30 s. Voir no ip domain-lookup.'],
 no:'no logging synchronous / terminal no length',
+pr:["modes-cli"],
+prw:{"modes-cli": "L'aide « ? » ne propose que les commandes du mode où tu es : sache d'abord lire l'invite."},
 see:['no-domain-lookup','filtrer-show','modes-cli']});
 
 F({id:'base-switch', c:'base', d:'sw', t:'Configuration de base d\'un commutateur (procédure complète)',
@@ -227,6 +229,8 @@ Toute connexion est journalisee.
 v:['show banner motd','show running-config | begin banner'],
 pg:['Si le délimiteur apparaît dans le texte, la bannière est coupée.','Éviter « Bienvenue » : juridiquement, cela peut passer pour une invitation.'],
 no:'no banner motd',
+pr:["modes-cli"],
+prw:{"modes-cli": "banner motd se tape en configuration globale (invite (config)#)."},
 see:['base-switch']});
 
 F({id:'no-domain-lookup', c:'base', d:'both', t:'Désactiver la résolution DNS (no ip domain-lookup)',
@@ -238,6 +242,8 @@ ex:`R1(config)# no ip domain-lookup`,
 v:['show running-config | include domain'],
 pg:['Si on veut utiliser des noms (ping serveur.lan), garder la résolution et définir ip name-server.'],
 no:'ip domain-lookup',
+pr:["modes-cli"],
+prw:{"modes-cli": "Se tape en configuration globale (invite (config)#)."},
 see:['aide-cli','base-switch']});
 
 F({id:'utilisateur-local', c:'securite-acces', d:'both', t:'Comptes utilisateurs locaux (username)',
@@ -254,6 +260,8 @@ R1(config-line)# login local`,
 v:['show running-config | include username','show users'],
 pg:['« username x password y » stocke en clair (type 0/7) : utiliser secret.','Après « login local », le mot de passe de ligne n\'est plus utilisé.','Avec aaa new-model, c\'est AAA qui décide (login local n\'est plus pris en compte).'],
 no:'no username <nom>',
+pr:["modes-cli", "vty-telnet"],
+prw:{"modes-cli": "username se tape en configuration globale, login local sur les lignes (config-line).", "vty-telnet": "Après login local, le mot de passe de ligne n'est plus utilisé : sache d'abord configurer les lignes."},
 see:['ssh','aaa-local','console-password']});
 
 F({id:'ssh', c:'securite-acces', d:'both', t:'Configurer SSH (accès distant sécurisé)',
@@ -318,6 +326,8 @@ Building configuration...
 v:['show startup-config','show running-config'],
 pg:['La running-config est en RAM : sans sauvegarde, un reload ou une coupure efface tout.','copy start run FUSIONNE, il ne remplace pas : des lignes de la running peuvent rester.','Les VLAN d\'un switch sont dans flash:vlan.dat, pas dans la startup-config.'],
 no:'erase startup-config (efface la sauvegarde)',
+pr:["modes-cli"],
+prw:{"modes-cli": "copy se tape en mode privilégié (#), pas en configuration."},
 see:['copy-tftp','effacer-config']});
 
 F({id:'copy-tftp', c:'sauvegarde', d:'both', t:'Sauvegarder / restaurer via TFTP (ou USB, flash)',
@@ -357,6 +367,8 @@ Proceed with reload? [confirm]`,
 v:['show startup-config  (→ startup-config is not present)','show vlan brief'],
 pg:['Répondre « yes » à « Save? » réécrit la config qu\'on voulait effacer.','Oublier vlan.dat : les VLAN réapparaissent au redémarrage.','Action irréversible : faire une sauvegarde TFTP avant.'],
 no:'Irréversible (restaurer depuis une sauvegarde).',
+pr:["copy-tftp"],
+prw:{"copy-tftp": "Action irréversible : sauvegarde la configuration ailleurs avant d'effacer."},
 see:['copy-tftp','recuperation-mdp-routeur']});
 
 F({id:'svi-gestion', c:'interfaces', d:'sw', t:'Adresse IP de gestion d\'un commutateur (SVI interface vlan)',
@@ -398,6 +410,8 @@ R1(config-if)# no shutdown`,
 v:['show ip interface brief','show interfaces g0/1','show running-config interface g0/1'],
 pg:['Le masque s\'écrit en décimal (255.255.255.0), pas en /24.','Deux interfaces d\'un routeur ne peuvent pas être dans le même réseau (« overlaps with »).','Liaison série en labo : le côté DCE doit avoir clock rate 64000.','up/down = câble ou autre extrémité ; administratively down = no shutdown oublié.'],
 no:'no ip address / shutdown',
+pr:["modes-cli"],
+prw:{"modes-cli": "interface se tape en configuration globale, puis ip address en mode interface (config-if)."},
 see:['etat-interfaces','loopback','dhcp-client','ipv6-adresse']});
 
 F({id:'loopback', c:'interfaces', d:'r', t:'Interface loopback',
@@ -411,6 +425,8 @@ R1(config-if)# ip address 1.1.1.1 255.255.255.255`,
 v:['show ip interface brief | include Loopback'],
 pg:['La loopback est up dès sa création (pas de no shutdown nécessaire).','OSPF annonce une loopback en /32 sauf ip ospf network point-to-point.'],
 no:'no interface loopback 0',
+pr:["ip-interface-routeur"],
+prw:{"ip-interface-routeur": "Même commande ip address que sur une interface physique, sans no shutdown."},
 see:['ospf-base','ip-interface-routeur']});
 
 F({id:'interface-range', c:'interfaces', d:'sw', t:'Configurer plusieurs ports à la fois (interface range)',
@@ -426,6 +442,8 @@ SW1(config-if-range)# no shutdown`,
 v:['show vlan brief','show interfaces status'],
 pg:['Sur certains IOS il faut un espace avant et après le tiret.','Le type d\'interface doit être répété après chaque virgule.'],
 no:'Les commandes s\'annulent avec no dans la même plage ; default interface range … remet à zéro.',
+pr:["modes-cli"],
+prw:{"modes-cli": "Se tape en configuration globale ; tu passes en mode (config-if-range)."},
 see:['port-access','ports-inutilises']});
 
 F({id:'speed-duplex', c:'interfaces', d:'both', t:'Vitesse, duplex, description, auto-MDIX',
@@ -443,6 +461,8 @@ SW1(config-if)# duplex full`,
 v:['show interfaces f0/24','show interfaces status'],
 pg:['Duplex forcé d\'un côté et auto de l\'autre → duplex mismatch (collisions tardives, lenteurs).','Erreurs CRC / runts en hausse : câble, duplex ou port défectueux.'],
 no:'no speed / no duplex / no description (retour à auto)',
+pr:["etat-interfaces"],
+prw:{"etat-interfaces": "Regarde d'abord le duplex et les erreurs du port (CRC, collisions) avant de forcer quoi que ce soit."},
 see:['etat-interfaces','etherchannel-lacp']});
 
 F({id:'etat-interfaces', c:'verification', d:'both', t:'Vérifier l\'état des interfaces',
@@ -461,6 +481,8 @@ GigabitEthernet0/1     10.0.12.1       YES manual administratively down down`,
 v:['show ip interface brief'],
 pg:['up/up : tout va bien. administratively down : shutdown. down/down : câble, port distant, ou SVI sans port actif. up/down : souci de couche 2 (encapsulation, clock rate, keepalive).'],
 no:'Commandes de lecture, pas de forme no.',
+pr:["modes-cli"],
+prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."},
 see:['show-essentiels','speed-duplex','err-disabled']});
 
 /* Fiches 2/4 : VLAN, trunks, VTP, EtherChannel, STP, sécurité des ports, inter-VLAN */
@@ -479,6 +501,8 @@ SW1(config-vlan)# exit`,
 v:['show vlan brief','show vlan id 10'],
 pg:['Le VLAN est réellement créé à la sortie du mode (exit ou changement de mode) sur certains IOS.','Les VLAN sont stockés dans flash:vlan.dat (pas dans la startup-config, sauf en VTP transparent).','En VTP client, impossible de créer un VLAN.'],
 no:'no vlan 10 (les ports qui y étaient deviennent inactifs : les réaffecter)',
+pr:["base-switch"],
+prw:{"base-switch": "Le switch doit avoir sa configuration de base (nom, accès protégés)."},
 see:['port-access','trunk','vtp','vlan-supprimer']});
 
 F({id:'port-access', c:'vlan', d:'sw', t:'Affecter un port à un VLAN (mode access)',
@@ -528,6 +552,8 @@ SW1(config)# no vlan 10`,
 v:['show vlan brief'],
 pg:['Réaffecter les ports AVANT de supprimer le VLAN, sinon ils deviennent inactifs.','Le VLAN 1 et les VLAN 1002-1005 ne se suppriment pas.'],
 no:'vlan <id> pour le recréer',
+pr:["port-access"],
+prw:{"port-access": "Réaffecte les ports du VLAN AVANT de le supprimer, sinon ils deviennent inactifs."},
 see:['vlan-creer','effacer-config']});
 
 F({id:'trunk', c:'trunk', d:'sw', t:'Configurer un trunk 802.1Q',
@@ -600,6 +626,8 @@ SW1(config-if)# switchport mode dynamic desirable`,
 v:['show dtp interface g0/2','show interfaces g0/2 switchport  (Administrative / Operational Mode)'],
 pg:['Deux ports en dynamic auto restent en access : le trunk ne monte jamais.','Bonne pratique : forcer access ou trunk et ajouter switchport nonegotiate.'],
 no:'switchport mode access ou switchport mode trunk',
+pr:["trunk"],
+prw:{"trunk": "DTP négocie un trunk : comprends d'abord ce qu'est un trunk et comment le forcer."},
 see:['trunk','vlan-natif-securite']});
 
 F({id:'vtp', c:'trunk', d:'sw', t:'VTP : propager les VLAN entre switchs',
@@ -664,6 +692,8 @@ SW1(config-if)# switchport mode trunk`,
 v:['show etherchannel summary','show pagp neighbor'],
 pg:['On ne mélange pas les protocoles : LACP d\'un côté, PAgP de l\'autre = pas de canal.','Mode on sans le même réglage en face = boucle possible.'],
 no:'no channel-group',
+pr:["speed-duplex", "interface-range"],
+prw:{"speed-duplex": "Les ports d'un même canal doivent avoir la même vitesse et le même duplex.", "interface-range": "On configure tous les ports membres d'un coup."},
 see:['etherchannel-lacp']});
 
 F({id:'etherchannel-loadbalance', c:'etherchannel', d:'sw', t:'Répartition de charge EtherChannel',
@@ -689,6 +719,8 @@ ex:`SW1(config)# spanning-tree mode rapid-pvst`,
 v:['show spanning-tree','show spanning-tree summary','show spanning-tree vlan 10'],
 pg:['Ne jamais désactiver STP (no spanning-tree vlan) sur un réseau avec redondance : tempête de broadcast garantie.','Rôles de ports : Root, Designated, Alternate/Backup (bloqué).'],
 no:'spanning-tree mode pvst',
+pr:["trunk"],
+prw:{"trunk": "STP protège les liens redondants entre switchs, en général des trunks."},
 see:['stp-root','portfast','bpduguard','stp-cout']});
 
 F({id:'stp-root', c:'stp', d:'sw', t:'Choisir le pont racine (root bridge)',
@@ -811,6 +843,8 @@ SW1(config-if)# no shutdown`,
 v:['show errdisable recovery','show interfaces status'],
 pg:['Si la cause est toujours là (même PC pirate), le port retombe aussitôt.'],
 no:'no errdisable recovery cause <cause>',
+pr:["etat-interfaces", "port-security"],
+prw:{"etat-interfaces": "Repère d'abord le port en err-disabled (show interfaces status).", "port-security": "Cause la plus fréquente : une violation de port-security ; sache la reconnaître."},
 see:['port-security','bpduguard']});
 
 F({id:'ports-inutilises', c:'securite-ports', d:'sw', t:'Sécuriser les ports inutilisés',
@@ -830,6 +864,8 @@ SW1(config-if-range)# shutdown`,
 v:['show interfaces status','show vlan brief'],
 pg:['Ne pas utiliser le VLAN 1 comme parking : c\'est le VLAN par défaut de tout.'],
 no:'no shutdown + switchport access vlan <bon vlan>',
+pr:["vlan-creer", "interface-range"],
+prw:{"vlan-creer": "Crée d'abord le VLAN « parking » où ranger les ports libres (pas le VLAN 1).", "interface-range": "Pour traiter tous les ports libres d'un coup."},
 see:['port-security','vlan-natif-securite']});
 
 F({id:'dhcp-snooping', c:'securite-ports', d:'sw', t:'DHCP Snooping (contre les faux serveurs DHCP)',
@@ -852,6 +888,8 @@ SW1(config-if-range)# ip dhcp snooping limit rate 6`,
 v:['show ip dhcp snooping','show ip dhcp snooping binding'],
 pg:['Oublier le trust sur l\'uplink : plus aucun client n\'obtient d\'adresse.','Option 82 ajoutée par le switch : certains serveurs refusent les requêtes (clients sans IP).'],
 no:'no ip dhcp snooping',
+pr:["dhcp-serveur"],
+prw:{"dhcp-serveur": "Sache où est le vrai serveur DHCP : son port (ou l'uplink) sera le seul de confiance."},
 see:['dai','dhcp-serveur','port-security']});
 
 F({id:'dai', c:'securite-ports', d:'sw', t:'Dynamic ARP Inspection (DAI)',
@@ -883,6 +921,8 @@ SW1(config)# monitor session 1 destination interface f0/24`,
 v:['show monitor session 1'],
 pg:['Le port de destination ne sert plus au trafic normal pendant la session.'],
 no:'no monitor session 1',
+pr:["modes-cli"],
+prw:{"modes-cli": "monitor session se tape en configuration globale."},
 see:['show-essentiels']});
 
 F({id:'roas', c:'intervlan', d:'r', t:'Routage inter-VLAN « router-on-a-stick »',
@@ -1201,6 +1241,8 @@ R1(config-if)# no shutdown`,
 v:['show ip interface brief  (Method DHCP)','show dhcp lease'],
 pg:['La route par défaut reçue est installée avec une AD de 254.'],
 no:'no ip address dhcp',
+pr:["ip-interface-routeur"],
+prw:{"ip-interface-routeur": "Même mode interface que pour une adresse fixe ; pense au no shutdown."},
 see:['dhcp-serveur','nat-pat']});
 
 F({id:'nat-statique', c:'nat', d:'r', t:'NAT statique et redirection de port',
@@ -1284,6 +1326,8 @@ R1(config-if)# ip access-group 10 out`,
 v:['show access-lists','show ip interface g0/1  (Outgoing access list is 10)'],
 pg:['Deny implicite à la fin : sans permit, tout est bloqué.','Ordre de lecture de haut en bas, la première correspondance gagne : le plus précis en premier.','Placer une ACL standard au plus PRÈS DE LA DESTINATION.','Une ACL n\'agit qu\'une fois appliquée (ip access-group ou access-class).'],
 no:'no access-list 10 (supprime TOUTE l\'ACL)',
+pr:["ip-interface-routeur"],
+prw:{"ip-interface-routeur": "Connais les réseaux derrière chaque interface pour choisir où placer l'ACL (près de la destination)."},
 see:['acl-appliquer','acl-etendue','acl-nommee','acl-vty']});
 
 F({id:'acl-etendue', c:'acl', d:'r', t:'ACL étendue numérotée (100-199)',
@@ -1301,6 +1345,8 @@ R1(config-subif)# ip access-group 110 in`,
 v:['show access-lists 110  (compteurs « matches »)','show ip interface g0/0.10'],
 pg:['Placer une ACL étendue au plus PRÈS DE LA SOURCE.','Ne pas oublier les flux de retour et les protocoles d\'infrastructure (DHCP, DNS, OSPF…).','Le port se place après l\'adresse à laquelle il s\'applique (source ou destination).'],
 no:'no access-list 110',
+pr:["acl-standard"],
+prw:{"acl-standard": "Mêmes règles (lecture de haut en bas, deny implicite, masque générique), avec destination et ports en plus."},
 see:['acl-nommee','acl-appliquer','acl-modifier']});
 
 F({id:'acl-nommee', c:'acl', d:'r', t:'ACL nommée (standard ou étendue)',
@@ -1322,6 +1368,8 @@ R1(config-if)# ip access-group FILTRE-WEB in`,
 v:['show access-lists FILTRE-WEB','show ip access-lists'],
 pg:['Le nom est sensible à la casse.','Même règles de placement que les numérotées.'],
 no:'no ip access-list extended FILTRE-WEB',
+pr:["acl-standard"],
+prw:{"acl-standard": "Mêmes règles et même placement que les ACL numérotées."},
 see:['acl-modifier','acl-appliquer']});
 
 F({id:'acl-appliquer', c:'acl', d:'r', t:'Appliquer une ACL à une interface (ip access-group)',
@@ -1457,6 +1505,8 @@ ex:`R1(config)# ipv6 unicast-routing`,
 v:['show running-config | include ipv6 unicast','show ipv6 interface g0/0'],
 pg:['Sans cette commande, le routeur a des adresses IPv6 mais ne route pas et n\'envoie pas de RA : les postes ne s\'autoconfigurent pas.'],
 no:'no ipv6 unicast-routing',
+pr:["modes-cli"],
+prw:{"modes-cli": "ipv6 unicast-routing se tape en configuration globale."},
 see:['ipv6-adresse','slaac','ipv6-route']});
 
 F({id:'ipv6-adresse', c:'ipv6', d:'both', t:'Adresser une interface en IPv6',
@@ -1657,6 +1707,8 @@ SW1         Gig 0/0         152       S I          WS-C2960   Gig 0/1`,
 v:['show cdp','show cdp interface'],
 pg:['CDP divulgue des infos : le couper vers l\'extérieur et les ports utilisateurs (sauf téléphones IP).'],
 no:'cdp run / cdp enable',
+pr:["etat-interfaces"],
+prw:{"etat-interfaces": "CDP ne voit les voisins que sur les interfaces actives (up/up)."},
 see:['lldp','voice-vlan']});
 
 F({id:'lldp', c:'supervision', d:'both', t:'LLDP : découverte standard des voisins',
@@ -1671,6 +1723,8 @@ SW1# show lldp neighbors`,
 v:['show lldp','show lldp neighbors detail'],
 pg:['Les infos apparaissent après le premier envoi (30 s par défaut).'],
 no:'no lldp run',
+pr:["cdp"],
+prw:{"cdp": "Même principe que CDP, en version standard (toutes marques)."},
 see:['cdp']});
 
 F({id:'ntp', c:'supervision', d:'both', t:'NTP et horloge',
@@ -1692,6 +1746,8 @@ SW1(config)# ntp server 192.168.1.254`,
 v:['show clock detail','show ntp status','show ntp associations'],
 pg:['La synchronisation peut prendre plusieurs minutes (« Clock is unsynchronized »).','clock set se tape en mode privilégié, pas en config.'],
 no:'no ntp server 192.168.1.10',
+pr:["ping-traceroute"],
+prw:{"ping-traceroute": "Le serveur NTP doit être joignable : teste-le d'abord avec ping."},
 see:['syslog']});
 
 F({id:'syslog', c:'supervision', d:'both', t:'Syslog : journaux locaux et serveur',
@@ -1733,6 +1789,8 @@ R1(config)# snmp-server enable traps`,
 v:['show snmp','show snmp community','show snmp user'],
 pg:['Ne jamais garder « public » / « private ».','v2c circule en clair : SNMPv3 authPriv en production.'],
 no:'no snmp-server community Sup3rv1s',
+pr:["acl-standard", "ntp"],
+prw:{"acl-standard": "Une ACL standard limite les postes autorisés à interroger l'équipement.", "ntp": "Une heure juste rend les alertes (traps) exploitables."},
 see:['syslog']});
 
 F({id:'show-essentiels', c:'verification', d:'both', t:'Les commandes show essentielles',
@@ -1763,6 +1821,8 @@ O     192.168.20.0/24 [110/2] via 10.0.12.2, 00:05:12, GigabitEthernet0/1`,
 v:['show ?'],
 pg:['[110/2] = [distance administrative / métrique].','En mode config, préfixer avec do.'],
 no:'Commandes de lecture.',
+pr:["modes-cli"],
+prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."},
 see:['filtrer-show','etat-interfaces','depannage-methode']});
 
 F({id:'filtrer-show', c:'verification', d:'both', t:'Filtrer l\'affichage (| include, section, begin)',
@@ -1780,6 +1840,8 @@ SW1# show running-config | include hostname|enable`,
 v:['show running-config | ?'],
 pg:['Le filtre est sensible à la casse.','| permet des expressions régulières (a|b = a ou b).'],
 no:'Commandes de lecture.',
+pr:["show-essentiels"],
+prw:{"show-essentiels": "On filtre la sortie d'une commande show : connais d'abord les show utiles."},
 see:['show-essentiels','aide-cli']});
 
 F({id:'ping-traceroute', c:'verification', d:'both', t:'Ping, ping étendu, traceroute',
@@ -1799,6 +1861,8 @@ Success rate is 100 percent (100/100)`,
 v:['show ip route <destination>'],
 pg:['Premier ping « .!!!! » = délai de résolution ARP : normal.','Un ping depuis le routeur part de l\'interface de sortie : utiliser source pour tester le retour vers un LAN.','Ctrl+Shift+6 interrompt.'],
 no:'—',
+pr:["ip-interface-routeur", "svi-gestion"],
+prw:{"ip-interface-routeur": "Il faut des interfaces adressées et actives pour tester.", "svi-gestion": "Sur un switch, c'est l'adresse de gestion (SVI) qui permet de pinguer."},
 see:['depannage-methode','debug']});
 
 F({id:'debug', c:'verification', d:'both', t:'Debug : voir les événements en temps réel',
@@ -1816,6 +1880,8 @@ All possible debugging has been turned off`,
 v:['show debugging'],
 pg:['Sur un équipement chargé, un debug verbeux (debug all, debug ip packet) peut le saturer.','Taper « u all » d\'avance pour couper vite.'],
 no:'undebug all / terminal no monitor',
+pr:["show-essentiels"],
+prw:{"show-essentiels": "Essaie d'abord les show : un debug charge l'équipement."},
 see:['ping-traceroute','syslog']});
 
 F({id:'mac-arp', c:'verification', d:'both', t:'Tables MAC et ARP',
@@ -1834,6 +1900,8 @@ Vlan    Mac Address       Type        Ports
 v:['show mac address-table count'],
 pg:['Une MAC vue sur un trunk = le poste est derrière un autre switch : suivre CDP.','Les entrées vieillissent après 300 s par défaut.'],
 no:'—',
+pr:["ping-traceroute"],
+prw:{"ping-traceroute": "Les tables se remplissent quand du trafic passe : un ping suffit à les alimenter."},
 see:['port-security','cdp']});
 
 F({id:'depannage-methode', c:'verification', d:'both', t:'Méthode de dépannage couche par couche',
@@ -1854,6 +1922,8 @@ R1# traceroute 192.168.20.1`,
 v:['show logging'],
 pg:['Toujours penser au chemin retour.','Côté PC : ipconfig /all, passerelle et masque.'],
 no:'—',
+pr:["etat-interfaces", "show-essentiels", "ping-traceroute"],
+prw:{"etat-interfaces": "Couche 1-2 : savoir lire l'état des interfaces.", "show-essentiels": "Couche 3 : routes, adresses, protocoles.", "ping-traceroute": "Tester et trouver où ça s'arrête."},
 see:['etat-interfaces','show-essentiels','ping-traceroute']});
 
 F({id:'recuperation-mdp-routeur', c:'maintenance', d:'r', t:'Récupération de mot de passe (routeur)',
@@ -1882,6 +1952,8 @@ R1# reload`,
 v:['show version | include register'],
 pg:['Après copy start run, les interfaces sont souvent shutdown : faire no shutdown.','Oublier config-register 0x2102 : au prochain reload, la config est encore ignorée.','Nécessite un accès physique (console).'],
 no:'config-register 0x2102',
+pr:["boot-ios"],
+prw:{"boot-ios": "La méthode change le registre de configuration (0x2142 puis retour à 0x2102) : comprends son rôle."},
 see:['recuperation-mdp-switch','boot-ios']});
 
 F({id:'recuperation-mdp-switch', c:'maintenance', d:'sw', t:'Récupération de mot de passe (switch 2960)',
@@ -1908,6 +1980,8 @@ SW1# copy running-config startup-config`,
 v:['dir flash:'],
 pg:['Les noms de fichiers varient selon modèle : faire dir flash: d\'abord.'],
 no:'—',
+pr:["copy-run-start"],
+prw:{"copy-run-start": "À la fin, il faut recharger puis réécrire la configuration sauvegardée."},
 see:['recuperation-mdp-routeur']});
 
 F({id:'boot-ios', c:'maintenance', d:'both', t:'Image IOS de démarrage (boot system, registre)',
@@ -1927,6 +2001,8 @@ R1# reload in 5`,
 v:['show boot','show version'],
 pg:['Une faute dans le nom de l\'image : le routeur prend la première image valide ou tombe en ROMMON.','« reload in 10 » avant une modif risquée à distance = filet de sécurité.'],
 no:'no boot system',
+pr:["copy-tftp"],
+prw:{"copy-tftp": "Garde une copie de l'IOS et de la configuration avant de changer d'image."},
 see:['ios-mise-a-jour','recuperation-mdp-routeur']});
 
 F({id:'ios-mise-a-jour', c:'maintenance', d:'both', t:'Mettre à jour l\'IOS (copy tftp flash)',
@@ -2123,6 +2199,8 @@ SW1(config-if-range)# storm-control action trap`,
 v:['show storm-control broadcast'],
 pg:['action shutdown met le port en err-disabled.'],
 no:'no storm-control broadcast level',
+pr:["err-disabled"],
+prw:{"err-disabled": "L'action shutdown met le port en err-disabled : sache le réactiver."},
 see:['err-disabled','bpduguard']});
 
 F({id:'ip-source-guard', c:'securite-ports', d:'sw', t:'IP Source Guard et MAC statique',
@@ -2238,6 +2316,8 @@ R1(config)# ntp source loopback 0`,
 v:['show running-config | include http|source'],
 pg:['Utiliser une loopback comme source : elle reste joignable même si une interface tombe.'],
 no:'ip http server',
+pr:["loopback"],
+prw:{"loopback": "Une loopback fait une bonne interface source : elle reste joignable si une interface tombe."},
 see:['securiser-acces','loopback']});
 
 F({id:'archive', c:'sauvegarde', d:'both', t:'Archive de configuration et retour arrière',
@@ -2295,6 +2375,8 @@ R1(config-if)# ip tcp adjust-mss 1360`,
 v:['show interfaces g0/1 | include MTU','ping 10.0.0.2 size 1500 df-bit'],
 pg:['MTU différent des deux côtés : OSPF bloqué en EXSTART.'],
 no:'no ip mtu',
+pr:["etat-interfaces"],
+prw:{"etat-interfaces": "show interfaces affiche le MTU actuel : compare les deux côtés du lien."},
 see:['gre','ospf-mtu']});
 
 F({id:'dns-client', c:'base', d:'both', t:'Utiliser un serveur DNS (ip name-server)',
@@ -2312,6 +2394,8 @@ R1(config)# ip host SRV-FICHIERS 192.168.1.20`,
 v:['show hosts','ping srv-fichiers'],
 pg:['Avec la résolution active, une faute de frappe bloque ~30 s : garder logging synchronous et Ctrl+Shift+6.'],
 no:'no ip name-server 192.168.1.10',
+pr:["no-domain-lookup", "ping-traceroute"],
+prw:{"no-domain-lookup": "La résolution doit rester active : pas de no ip domain-lookup.", "ping-traceroute": "Le serveur DNS doit être joignable."},
 see:['no-domain-lookup']});
 
 F({id:'cpu-memoire', c:'verification', d:'both', t:'CPU, mémoire, matériel (show processes, inventory, tech-support)',
@@ -2328,6 +2412,8 @@ CPU utilization for five seconds: 87%/62%; one minute: 80%; five minutes: 75%`,
 v:['show version','show environment'],
 pg:['87%/62% : le 2e chiffre est la part due aux interruptions (trafic traité par le CPU).','Un debug actif est une cause classique de CPU élevé.'],
 no:'—',
+pr:["show-essentiels"],
+prw:{"show-essentiels": "Mêmes commandes show, en mode privilégié."},
 see:['debug','show-essentiels']});
 
 F({id:'licence', c:'maintenance', d:'r', t:'Licences IOS (technology package)',
@@ -2346,6 +2432,8 @@ R1# reload`,
 v:['show license','show version'],
 pg:['Le package ne devient actif qu\'après reload.'],
 no:'no license boot module c1900 technology-package securityk9',
+pr:["copy-run-start"],
+prw:{"copy-run-start": "Le package ne devient actif qu'après reload : sauvegarde la configuration avant."},
 see:['boot-ios']});
 
 F({id:'iosxe-install', c:'maintenance', d:'both', t:'Mettre à jour IOS-XE en mode install',
@@ -2396,6 +2484,8 @@ R1(config-if)# service-policy output WAN-SORTIE`,
 v:['show policy-map interface g0/1','show class-map','show policy-map'],
 pg:['La QoS n\'agit qu\'en cas de congestion (file pleine).','Les noms de classes sont sensibles à la casse.','La voix utilise DSCP EF (46), la signalisation CS3.'],
 no:'no service-policy output WAN-SORTIE / no policy-map … / no class-map …',
+pr:["acl-etendue"],
+prw:{"acl-etendue": "Une class-map reconnaît souvent le trafic avec une ACL étendue (match access-group)."},
 see:['qos-switch','qos-police-shape']});
 
 F({id:'qos-switch', c:'qos', d:'sw', t:'QoS sur switch : faire confiance au téléphone',
@@ -2529,6 +2619,8 @@ ciscoasa(config-network-object)# nat (inside,outside) dynamic interface`,
 v:['show interface ip brief','show nameif','show route','show xlate','show nat'],
 pg:['Le ping de l\'intérieur vers Internet échoue tant que l\'inspection ICMP n\'est pas activée (les réponses sont bloquées).','L\'ASA utilise des masques en décimal et le mot-clé « route », pas « ip route ».','Sauvegarde : write memory.'],
 no:'no nat (inside,outside) dynamic interface / no route outside …',
+pr:["nat-pat", "route-defaut"],
+prw:{"nat-pat": "L'ASA fait sortir le LAN avec du PAT, même principe que sur un routeur.", "route-defaut": "Même route par défaut vers le FAI, avec le mot-clé route au lieu de ip route."},
 see:['asa-acl','asa-dmz','asa-gestion']});
 
 F({id:'asa-acl', c:'asa', d:'asa', t:'ASA : ACL, access-group et inspection ICMP',
@@ -2676,6 +2768,8 @@ WLC(config-policy-tag)# wlan EMPLOYES policy POL-EMPLOYES`,
 v:['show wlan summary','show ap summary','show wireless client summary'],
 pg:['Sans association dans un policy tag appliqué aux AP, le SSID n\'est jamais diffusé.'],
 no:'no wlan EMPLOYES',
+pr:["wlc-ap-join"],
+prw:{"wlc-ap-join": "Les AP doivent d'abord être joints au contrôleur pour diffuser le SSID."},
 see:['wlc-aireos','wlc-ap-join']});
 
 F({id:'wlc-ap-join', c:'wlc', d:'both', t:'Faire rejoindre le contrôleur par les AP (option 43)',
@@ -2899,7 +2993,7 @@ function renderDet(){const f=BY[st.cur];if(!f)return;const fav=FAV.includes(f.id
 <p style="margin:0">${esc(f.b)}</p>${modeBlock(f)}`;
  if(WHY[f.id])h+=`<h3>Avant les commandes : pourquoi ?</h3><div id="clWhyF"></div>`;
  if(f.id==='modes-cli')h+=`<h3>Tous les modes</h3><div>`+Object.values(MODES).map(M=>`<div class="cl-sl"><div class="cm">${esc(M.p)}</div><div></div><div class="ds">${esc(M.n)} · ${esc(M.e)}</div></div>`).join('')+'</div>';
- if(f.pr&&f.pr.length)h+=`<h3>Prérequis : à faire avant</h3><div class="cl-links">${f.pr.map(id=>link(id,true)).join('')}</div>`;
+ h+=f.pr&&f.pr.length?`<h3>Prérequis : à faire avant</h3><div class="cl-pr">${f.pr.filter(id=>BY[id]).map(id=>`<div>${link(id,true)}${f.prw&&f.prw[id]?`<span>${esc(f.prw[id])}</span>`:''}</div>`).join('')}</div>`:`<h3>Prérequis</h3><p class="cl-info">Aucun : c'est le point de départ, à lire en premier.</p>`;
  if(f.s&&f.s.length)h+=`<h3>Syntaxe</h3><div>`+f.s.map((x,i)=>`<div class="cl-sl"><div class="cm"><span class="pm">${esc(MODES[x[0]]?.p||'')}</span>${esc(x[1])}</div><button class="cl-cp" data-cp="s${i}">Copier</button><div class="ds">${esc(x[2])}</div></div>`).join('')+'</div>';
  if(f.p&&f.p.length)h+=`<h3>Paramètres</h3><div style="overflow-x:auto"><table>${f.p.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></div>`;
  if(f.ex)h+=`<h3>Exemple <button class="cl-cp" data-cp="ex">Copier les commandes</button></h3><pre>${exHTML(f.ex)}</pre>`;

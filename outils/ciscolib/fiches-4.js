@@ -8,6 +8,8 @@ ex:`R1(config)# ipv6 unicast-routing`,
 v:['show running-config | include ipv6 unicast','show ipv6 interface g0/0'],
 pg:['Sans cette commande, le routeur a des adresses IPv6 mais ne route pas et n\'envoie pas de RA : les postes ne s\'autoconfigurent pas.'],
 no:'no ipv6 unicast-routing',
+pr:["modes-cli"],
+prw:{"modes-cli": "ipv6 unicast-routing se tape en configuration globale."},
 see:['ipv6-adresse','slaac','ipv6-route']});
 
 F({id:'ipv6-adresse', c:'ipv6', d:'both', t:'Adresser une interface en IPv6',
@@ -208,6 +210,8 @@ SW1         Gig 0/0         152       S I          WS-C2960   Gig 0/1`,
 v:['show cdp','show cdp interface'],
 pg:['CDP divulgue des infos : le couper vers l\'extérieur et les ports utilisateurs (sauf téléphones IP).'],
 no:'cdp run / cdp enable',
+pr:["etat-interfaces"],
+prw:{"etat-interfaces": "CDP ne voit les voisins que sur les interfaces actives (up/up)."},
 see:['lldp','voice-vlan']});
 
 F({id:'lldp', c:'supervision', d:'both', t:'LLDP : découverte standard des voisins',
@@ -222,6 +226,8 @@ SW1# show lldp neighbors`,
 v:['show lldp','show lldp neighbors detail'],
 pg:['Les infos apparaissent après le premier envoi (30 s par défaut).'],
 no:'no lldp run',
+pr:["cdp"],
+prw:{"cdp": "Même principe que CDP, en version standard (toutes marques)."},
 see:['cdp']});
 
 F({id:'ntp', c:'supervision', d:'both', t:'NTP et horloge',
@@ -243,6 +249,8 @@ SW1(config)# ntp server 192.168.1.254`,
 v:['show clock detail','show ntp status','show ntp associations'],
 pg:['La synchronisation peut prendre plusieurs minutes (« Clock is unsynchronized »).','clock set se tape en mode privilégié, pas en config.'],
 no:'no ntp server 192.168.1.10',
+pr:["ping-traceroute"],
+prw:{"ping-traceroute": "Le serveur NTP doit être joignable : teste-le d'abord avec ping."},
 see:['syslog']});
 
 F({id:'syslog', c:'supervision', d:'both', t:'Syslog : journaux locaux et serveur',
@@ -284,6 +292,8 @@ R1(config)# snmp-server enable traps`,
 v:['show snmp','show snmp community','show snmp user'],
 pg:['Ne jamais garder « public » / « private ».','v2c circule en clair : SNMPv3 authPriv en production.'],
 no:'no snmp-server community Sup3rv1s',
+pr:["acl-standard", "ntp"],
+prw:{"acl-standard": "Une ACL standard limite les postes autorisés à interroger l'équipement.", "ntp": "Une heure juste rend les alertes (traps) exploitables."},
 see:['syslog']});
 
 F({id:'show-essentiels', c:'verification', d:'both', t:'Les commandes show essentielles',
@@ -314,6 +324,8 @@ O     192.168.20.0/24 [110/2] via 10.0.12.2, 00:05:12, GigabitEthernet0/1`,
 v:['show ?'],
 pg:['[110/2] = [distance administrative / métrique].','En mode config, préfixer avec do.'],
 no:'Commandes de lecture.',
+pr:["modes-cli"],
+prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."},
 see:['filtrer-show','etat-interfaces','depannage-methode']});
 
 F({id:'filtrer-show', c:'verification', d:'both', t:'Filtrer l\'affichage (| include, section, begin)',
@@ -331,6 +343,8 @@ SW1# show running-config | include hostname|enable`,
 v:['show running-config | ?'],
 pg:['Le filtre est sensible à la casse.','| permet des expressions régulières (a|b = a ou b).'],
 no:'Commandes de lecture.',
+pr:["show-essentiels"],
+prw:{"show-essentiels": "On filtre la sortie d'une commande show : connais d'abord les show utiles."},
 see:['show-essentiels','aide-cli']});
 
 F({id:'ping-traceroute', c:'verification', d:'both', t:'Ping, ping étendu, traceroute',
@@ -350,6 +364,8 @@ Success rate is 100 percent (100/100)`,
 v:['show ip route <destination>'],
 pg:['Premier ping « .!!!! » = délai de résolution ARP : normal.','Un ping depuis le routeur part de l\'interface de sortie : utiliser source pour tester le retour vers un LAN.','Ctrl+Shift+6 interrompt.'],
 no:'—',
+pr:["ip-interface-routeur", "svi-gestion"],
+prw:{"ip-interface-routeur": "Il faut des interfaces adressées et actives pour tester.", "svi-gestion": "Sur un switch, c'est l'adresse de gestion (SVI) qui permet de pinguer."},
 see:['depannage-methode','debug']});
 
 F({id:'debug', c:'verification', d:'both', t:'Debug : voir les événements en temps réel',
@@ -367,6 +383,8 @@ All possible debugging has been turned off`,
 v:['show debugging'],
 pg:['Sur un équipement chargé, un debug verbeux (debug all, debug ip packet) peut le saturer.','Taper « u all » d\'avance pour couper vite.'],
 no:'undebug all / terminal no monitor',
+pr:["show-essentiels"],
+prw:{"show-essentiels": "Essaie d'abord les show : un debug charge l'équipement."},
 see:['ping-traceroute','syslog']});
 
 F({id:'mac-arp', c:'verification', d:'both', t:'Tables MAC et ARP',
@@ -385,6 +403,8 @@ Vlan    Mac Address       Type        Ports
 v:['show mac address-table count'],
 pg:['Une MAC vue sur un trunk = le poste est derrière un autre switch : suivre CDP.','Les entrées vieillissent après 300 s par défaut.'],
 no:'—',
+pr:["ping-traceroute"],
+prw:{"ping-traceroute": "Les tables se remplissent quand du trafic passe : un ping suffit à les alimenter."},
 see:['port-security','cdp']});
 
 F({id:'depannage-methode', c:'verification', d:'both', t:'Méthode de dépannage couche par couche',
@@ -405,6 +425,8 @@ R1# traceroute 192.168.20.1`,
 v:['show logging'],
 pg:['Toujours penser au chemin retour.','Côté PC : ipconfig /all, passerelle et masque.'],
 no:'—',
+pr:["etat-interfaces", "show-essentiels", "ping-traceroute"],
+prw:{"etat-interfaces": "Couche 1-2 : savoir lire l'état des interfaces.", "show-essentiels": "Couche 3 : routes, adresses, protocoles.", "ping-traceroute": "Tester et trouver où ça s'arrête."},
 see:['etat-interfaces','show-essentiels','ping-traceroute']});
 
 F({id:'recuperation-mdp-routeur', c:'maintenance', d:'r', t:'Récupération de mot de passe (routeur)',
@@ -433,6 +455,8 @@ R1# reload`,
 v:['show version | include register'],
 pg:['Après copy start run, les interfaces sont souvent shutdown : faire no shutdown.','Oublier config-register 0x2102 : au prochain reload, la config est encore ignorée.','Nécessite un accès physique (console).'],
 no:'config-register 0x2102',
+pr:["boot-ios"],
+prw:{"boot-ios": "La méthode change le registre de configuration (0x2142 puis retour à 0x2102) : comprends son rôle."},
 see:['recuperation-mdp-switch','boot-ios']});
 
 F({id:'recuperation-mdp-switch', c:'maintenance', d:'sw', t:'Récupération de mot de passe (switch 2960)',
@@ -459,6 +483,8 @@ SW1# copy running-config startup-config`,
 v:['dir flash:'],
 pg:['Les noms de fichiers varient selon modèle : faire dir flash: d\'abord.'],
 no:'—',
+pr:["copy-run-start"],
+prw:{"copy-run-start": "À la fin, il faut recharger puis réécrire la configuration sauvegardée."},
 see:['recuperation-mdp-routeur']});
 
 F({id:'boot-ios', c:'maintenance', d:'both', t:'Image IOS de démarrage (boot system, registre)',
@@ -478,6 +504,8 @@ R1# reload in 5`,
 v:['show boot','show version'],
 pg:['Une faute dans le nom de l\'image : le routeur prend la première image valide ou tombe en ROMMON.','« reload in 10 » avant une modif risquée à distance = filet de sécurité.'],
 no:'no boot system',
+pr:["copy-tftp"],
+prw:{"copy-tftp": "Garde une copie de l'IOS et de la configuration avant de changer d'image."},
 see:['ios-mise-a-jour','recuperation-mdp-routeur']});
 
 F({id:'ios-mise-a-jour', c:'maintenance', d:'both', t:'Mettre à jour l\'IOS (copy tftp flash)',
