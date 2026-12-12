@@ -85,13 +85,13 @@ function buildCfg(d,R){if(d.type==='router')return buildCfgR(d,R);const L=['!','
  if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
  if(!R.dl)L.push('no ip domain-lookup','!');
  if(R.iprt)L.push('ip routing','!');
- L.push('spanning-tree mode pvst','spanning-tree extend system-id','!');
+ {const T=R.stp||{mode:'pvst',prio:{},off:{}};L.push('spanning-tree mode '+(T.mode||'pvst'),'spanning-tree extend system-id');Object.keys(T.prio||{}).sort((a,b)=>a-b).forEach(v=>L.push(`spanning-tree vlan ${v} priority ${T.prio[v]}`));Object.keys(T.off||{}).sort((a,b)=>a-b).forEach(v=>L.push('no spanning-tree vlan '+v));L.push('!')}
  if(d.type==='mls')L.push(...dhcpCfg(R));
  for(const p in d.ports){const c=Object.assign({},S.IFDEF,R.ifs[p]||{});L.push('interface '+S.portLong(p));
   if(c.desc)L.push(' description '+c.desc);if(c.av!==1)L.push(' switchport access vlan '+c.av);if(c.nv!==1)L.push(' switchport trunk native vlan '+c.nv);
   if(c.al!=='all')L.push(' switchport trunk allowed vlan '+c.al);
   if(c.mode!=='auto')L.push(' switchport mode '+(c.mode==='desirable'?'dynamic desirable':c.mode));if(c.nonego)L.push(' switchport nonegotiate');
-  if(c.shut)L.push(' shutdown');if(c.pf)L.push(' spanning-tree portfast');L.push('!')}
+  if(c.shut)L.push(' shutdown');if(c.pf)L.push(' spanning-tree portfast');if(c.bg)L.push(' spanning-tree bpduguard enable');if(c.stc)L.push(' spanning-tree cost '+c.stc);if(c.spp!=null)L.push(' spanning-tree port-priority '+c.spp);L.push('!')}
  for(const v of Object.keys(R.svi).sort((a,b)=>a-b)){const s=R.svi[v];L.push('interface Vlan'+v);if(s.desc)L.push(' description '+s.desc);L.push(s.ip?` ip address ${s.ip} ${s.mask}`:' no ip address');(s.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(s.cost)L.push(' ip ospf cost '+s.cost);if(s.pri!=null)L.push(' ip ospf priority '+s.pri);if(s.shut)L.push(' shutdown');L.push('!')}
  if(R.iprt)L.push(...rtCfg(R));
  if(R.dgw)L.push('ip default-gateway '+R.dgw,'!');
@@ -127,7 +127,7 @@ function sTrunk(c){const d=c.d,T=Object.keys(d.ports).filter(p=>SW.eff(c.net,d,p
 function sMac(c,A){const d=c.d;let L=SW.table(d,c.net.t);const vi=A.indexOf('vlan');if(vi>=0)L=L.filter(e=>e.vlan===A[vi+1]);const ii=A.indexOf('interface');if(ii>=0)L=L.filter(e=>e.port===A[ii+2]);
  return`          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n\n`+L.map(e=>`${String(e.vlan).padStart(4)}    ${pad(e.mac,18)}DYNAMIC     ${e.port}`).join('\n')+(L.length?'\n':'')}
 function sStatus(c){const d=c.d,L=['','Port      Name               Status       Vlan       Duplex  Speed Type'];
- for(const p in d.ports){const x=SW.ifc(d,p),st=x.shut?'disabled':c.net.portUp(d.id,p)?'connected':'notconnect',tr=SW.eff(c.net,d,p)==='trunk';
+ for(const p in d.ports){const x=SW.ifc(d,p),st=x.shut?'disabled':SW.errd(d,p)?'err-disabled':c.net.portUp(d.id,p)?'connected':'notconnect',tr=SW.eff(c.net,d,p)==='trunk';
   L.push(pad(p,10)+pad(x.desc.slice(0,18),19)+pad(st,13)+pad(tr?'trunk':x.av,11)+pad('auto',8)+pad('auto',6)+(p.startsWith('Gi')?'10/100/1000BaseTX':'10/100BaseTX'))}return L.join('\n')}
 function sIf1(c,p){const d=c.d,x=SW.ifc(d,p),P=d.ports[p],[s,pr]=stIf(c,p),gi=p.startsWith('Gi');
  return[`${S.portLong(p)} is ${s}, line protocol is ${pr} (${s==='up'?'connected':x.shut?'disabled':'notconnect'})`,`  Hardware is Lance, address is ${P.mac} (bia ${P.mac})`,...(x.desc?[`  Description: ${x.desc}`]:[]),
@@ -329,6 +329,7 @@ function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log d
  for(const n of RTR.names(d)){const c=RTR.ifc(d,n),sub=n.includes('.');L.push('interface '+LG(n));if(c.desc)L.push(' description '+c.desc);
   if(sub&&c.enc)L.push(` encapsulation dot1Q ${c.enc.v}${c.enc.nat?' native':''}`);L.push(c.ip?` ip address ${c.ip} ${c.mask}`:' no ip address');
   (c.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(c.cost)L.push(' ip ospf cost '+c.cost);if(c.pri!=null)L.push(' ip ospf priority '+c.pri);
+  if(c.sb)Object.keys(c.sb).sort((a,b)=>a-b).forEach(g=>{const x=c.sb[g];L.push(' standby '+g+' ip'+(x.ip?' '+x.ip:''));if(x.pri!=null&&x.pri!==100)L.push(` standby ${g} priority ${x.pri}`);if(x.pre)L.push(` standby ${g} preempt`)});
   if(c.bw)L.push(' bandwidth '+c.bw);if(!sub&&n.startsWith('Gi'))L.push(' duplex auto',' speed auto');if(c.clock)L.push(' clock rate '+c.clock);if(c.shut)L.push(' shutdown');L.push('!')}
  L.push(...rtCfg(R),'ip flow-export version 9','!');
  if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
@@ -546,9 +547,81 @@ function mapC(k){const isR=k==='r';
   return n}).concat([ROUTERKW])}
 const ROUTERKW4=Object.assign({},ROUTERKW,{fr:'Active un protocole de routage dynamique : router rip, ou router ospf 1.',ch:[...ROUTERKW.ch,OSPFKW]});
 const NOROUTER4=Object.assign({},NOROUTER,{ch:[...NOROUTER.ch,NOOSPFKW]});
-const TREESET={sw:{user:mkU('sw'),priv:mkP('sw'),config:C,if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD},
- mls:{user:ext4u(mkU('mls')),priv:ext4p(mkP('mls')),config:ext4c(mapC('mls')),if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:ext4svi([...SVICMD,IFKW()]),vlan:VLANCMD,line:LINECMD,router:[...mkROUTER('mls')],ospf:mkOSPF('mls'),dhcp:DHCPCMD},
- r:{user:ext4u(mkU('r')),priv:ext4p(mkP('r')),config:ext4c(mapC('r')),rif:ext4if([...RIFCMD,IFKW_R()]),subif:ext4if([...SUBCMD,IFKW_R()]),line:LINECMD,router:[...mkROUTER('r')],ospf:mkOSPF('r'),dhcp:DHCPCMD}};
+
+/* ---------- étape 5 : STP (switchs) et HSRP (routeurs) — hors cours, d'après la documentation Cisco ---------- */
+const STPm=S.STP,HS=S.HSRP;
+const bidS=b=>b.m.replace(/\./g,'').toUpperCase().match(/..../g).join('.');
+const ST_ROLE={Root:'Root',Desg:'Desg',Altn:'Altn',Back:'Back'};
+function sStp(c,only){const d=c.d,T=STPm.cfg(d),Rs=d.stp||{},L=[];const vl=only!=null?[only]:Object.keys(Rs).map(Number).sort((a,b)=>a-b);
+ if(only!=null&&!SW.vlanOk(d,only))return'Spanning tree instance(s) for vlan '+only+' does not exist.';
+ if(only!=null&&!STPm.on(d,only))return'Spanning tree instance(s) for vlan '+only+' does not exist.';
+ if(!vl.length)return'No spanning tree instance exists.';
+ for(const v of vl){const R=Rs[v];if(!R){L.push('Spanning tree instance(s) for vlan '+v+' does not exist.');continue}const me=STPm.bid(d,v),isRoot=R.rootDev===d.id;
+  L.push(vname(v),'  Spanning tree enabled protocol '+(T.mode==='rapid-pvst'?'rstp':'ieee'),'  Root ID    Priority    '+R.root.p,'             Address     '+bidS(R.root));
+  if(isRoot)L.push('             This bridge is the root');else L.push('             Cost        '+R.cost,'             Port        '+STPm.pnum(d,R.rp)+'('+S.portLong(R.rp)+')');
+  L.push('             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec','','  Bridge ID  Priority    '+me.p+'  (priority '+(me.p-v)+' sys-id-ext '+v+')','             Address     '+bidS(me),
+   '             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec','             Aging Time  300 sec','','Interface        Role Sts Cost      Prio.Nbr Type','---------------- ---- --- --------- -------- --------------------------------');
+  for(const p of Object.keys(R.ports)){const P=R.ports[p];L.push(pad(p,17)+pad(ST_ROLE[P.role],5)+pad(STPm.st(d,p,v),4)+pad(P.cost,10)+pad(P.pid[0]+'.'+P.pid[1],9)+'P2p'+(P.edge?' Edge':''))}
+  L.push('')}
+ return L.join('\n')}
+const STPSHOW=K('spanning-tree','Spanning tree topology','Spanning Tree (hors cours) : qui est le pont racine, et pour chaque port son rôle (Root, Desg, Altn) et son état (FWD = transmet, BLK = bloqué, LIS/LRN = en attente).',{run:c=>out(c,sStp(c)),
+ ch:[K('vlan','VLAN Switch Spanning Trees','Seulement un VLAN.',{ch:[A('num','VLAN number','Numéro du VLAN.',{r:[1,4094],run:(c,a)=>out(c,sStp(c,a[a.length-1]))})]})]});
+const x5s=L=>srt(graft(L,['show'],[STPSHOW]));
+const PRIOS='% Bridge Priority must be in increments of 4096.\n% Allowed values are:\n  0     4096  8192  12288 16384 20480 24576 28672\n  32768 36864 40960 45056 49152 53248 57344 61440';
+function stpRoot(c,v,sec){const T=STPm.cfg(c.d);if(sec){T.prio[v]=28672;return}const R=c.d.stp&&c.d.stp[v];let p=24576;
+ if(R&&R.rootDev!==c.d.id){const rp=R.root.p-v;if(rp<=24576)p=Math.max(0,rp-4096)}T.prio[v]=p}
+const STPCFG=K('spanning-tree','Spanning Tree Subsystem','Réglages du Spanning Tree (hors cours) : il coupe les boucles entre switchs en bloquant des ports.',{ch:[
+ K('mode','Spanning tree operating mode','Version de STP.',{ch:[K('pvst','Per-Vlan spanning tree mode','PVST+ (réglage d’usine) : un arbre par VLAN, 30 s d’attente avant qu’un port transmette.',{run:c=>{STPm.cfg(c.d).mode='pvst';changed(c)}}),
+  K('rapid-pvst','Per-Vlan rapid spanning tree mode','Rapid PVST+ (802.1w) : même principe, mais les ports passent en transmission en 1 à 2 secondes.',{run:c=>{STPm.cfg(c.d).mode='rapid-pvst';changed(c)}})]}),
+ K('vlan','VLAN Switch Spanning Tree','Réglages pour un VLAN.',{ch:[A('num','Spanning tree VLAN id','Numéro du VLAN.',{r:[1,4094],run:(c,a)=>{delete STPm.cfg(c.d).off[a[2]];changed(c)},ch:[
+  K('priority','Set the bridge priority for the spanning tree','Priorité du switch (32768 par défaut, multiple de 4096) : la plus BASSE devient pont racine.',{ch:[A('num','bridge priority in increments of 4096','0 à 61440, par pas de 4096.',{r:[0,61440],run:(c,a)=>{const v=a[2],p=a[4];if(p%4096){c.out(PRIOS);c.err='La priorité STP doit être un multiple de 4096 (0, 4096, 8192… 24576, 28672, 32768).';return}STPm.cfg(c.d).prio[v]=p;changed(c)}})]}),
+  K('root','Configure switch as root','Fait de ce switch le pont racine (primary) ou son remplaçant (secondary).',{ch:[K('primary','Configure this switch as primary root for this spanning tree','Priorité 24576 (ou 4096 de moins que la racine actuelle si elle est déjà plus basse).',{run:(c,a)=>{stpRoot(c,a[2]);changed(c)}}),
+   K('secondary','Configure switch as secondary root','Priorité 28672 : prend le relais si la racine tombe.',{run:(c,a)=>{stpRoot(c,a[2],1);changed(c)}})]})]})]})]});
+const NOSTPCFG=K('spanning-tree','Spanning Tree Subsystem','Annule un réglage STP.',{ch:[K('mode','Spanning tree operating mode','Remet PVST+.',{run:c=>{STPm.cfg(c.d).mode='pvst';changed(c)}}),
+ K('vlan','VLAN Switch Spanning Tree','Pour un VLAN.',{ch:[A('num','Spanning tree VLAN id','Sans rien après : COUPE le Spanning Tree dans ce VLAN (danger : boucles possibles).',{r:[1,4094],run:(c,a)=>{STPm.cfg(c.d).off[a[3]]=true;changed(c)},ch:[
+  K('priority','Set the bridge priority for the spanning tree','Remet la priorité à 32768.',{run:(c,a)=>{delete STPm.cfg(c.d).prio[a[3]];changed(c)}}),
+  K('root','Configure switch as root','Remet la priorité à 32768.',{run:(c,a)=>{delete STPm.cfg(c.d).prio[a[3]];changed(c)}})]})]})]});
+const x5c=L=>srt(graft(L.concat([STPCFG]),['no'],[NOSTPCFG]));
+const IFSTP=[K('bpduguard','Don\'t accept BPDUs on this interface','BPDU Guard : si un switch est branché sur ce port portfast, le port se coupe (err-disabled).',{ch:[K('enable','Enable BPDU guard for this interface','Active la protection.',{run:c=>{eachIf(c,p=>SW.setIf(c.d,p,'bg',true));changed(c)}}),K('disable','Disable BPDU guard for this interface','Désactive la protection.',{run:c=>{eachIf(c,p=>SW.setIf(c.d,p,'bg',false));changed(c)}})]}),
+ K('cost','Change an interface\'s spanning tree port path cost','Coût STP du port (19 pour 100 Mbit/s, 4 pour 1 Gbit/s par défaut) : plus petit = chemin préféré vers la racine.',{ch:[A('num','port path cost','1 à 200000000.',{r:[1,200000000],run:(c,a)=>{eachIf(c,p=>SW.setIf(c.d,p,'stc',a[a.length-1]));changed(c)}})]}),
+ K('port-priority','Change an interface\'s spanning tree port priority','Priorité du port (128 par défaut, multiple de 16) : départage deux liens de même coût.',{ch:[A('num','port priority in increments of 16','0 à 240.',{r:[0,240],run:(c,a)=>{const v=a[a.length-1];if(v%16){c.out('% Port Priority in increments of 16 is required');c.err='La priorité de port doit être un multiple de 16 (0, 16, 32… 128… 240).';return}eachIf(c,p=>SW.setIf(c.d,p,'spp',v));changed(c)}})]})];
+const NOIFSTP=[K('bpduguard','Don\'t accept BPDUs on this interface','Retire BPDU Guard.',{run:c=>{eachIf(c,p=>SW.setIf(c.d,p,'bg',false));changed(c)}}),
+ K('cost','Change an interface\'s spanning tree port path cost','Coût par défaut.',{run:c=>{eachIf(c,p=>SW.setIf(c.d,p,'stc',null));changed(c)}}),
+ K('port-priority','Change an interface\'s spanning tree port priority','Priorité 128.',{run:c=>{eachIf(c,p=>SW.setIf(c.d,p,'spp',null));changed(c)}})];
+const x5i=L=>srt(graft(graft(L,['spanning-tree'],IFSTP),['no','spanning-tree'],NOIFSTP));
+/* HSRP */
+const hsGet=c=>Object.assign({},ri(c).sb||{}),hsSet=(c,o)=>{rset(c,'sb',Object.keys(o).length?o:null);changed(c)};
+function hsUpd(c,g,fn){const o=hsGet(c),x=Object.assign({ip:'',pri:null,pre:false},o[g]||{});fn(x);o[g]=x;hsSet(c,o)}
+const STANDBY=K('standby','HSRP interface configuration commands','HSRP (hors cours) : plusieurs routeurs partagent une adresse de passerelle virtuelle ; si le routeur actif tombe, un autre prend le relais.',{ch:[
+ A('num','group number','Numéro du groupe HSRP (le même sur tous les routeurs du groupe).',{r:[0,255],ch:[
+  K('ip','Enable HSRP and set the virtual IP address','L’adresse IP virtuelle : c’est la passerelle à donner aux PC. Sans adresse : le routeur l’apprend d’un autre membre du groupe.',{run:(c,a)=>hsUpd(c,a[1],x=>{}),ch:[A('ip','Virtual IP address','Adresse virtuelle, dans le réseau de l’interface, libre (ni un PC ni un routeur).',{run:(c,a)=>{const v=ip.n(a[3]),x=ri(c),me=ip.n(x.ip),p=ip.maskP(x.mask);
+    if(me!=null&&p!=null&&!ip.same(v,me,p)){c.out(`% Address ${a[3]} in group ${a[1]} not within a subnet on this interface`);c.err='L’adresse virtuelle doit être dans le réseau de l’interface ('+ip.s(ip.net(me,p))+'/'+p+').';return}
+    if(v===me){c.out(`% address ${a[3]} in group ${a[1]} is the same as the interface address`);c.err='L’adresse virtuelle doit être différente de l’adresse de l’interface : elle est partagée par les routeurs du groupe.';return}
+    hsUpd(c,a[1],x=>{x.ip=a[3]})}})]}),
+  K('preempt','Overthrow lower priority Active routers','Preempt : ce routeur reprend le rôle actif dès qu’il a la plus haute priorité (sinon l’actif en place le garde).',{run:(c,a)=>hsUpd(c,a[1],x=>{x.pre=true})}),
+  K('priority','Priority level','Priorité (100 par défaut) : la plus HAUTE devient active ; à égalité, la plus haute adresse IP.',{ch:[A('num','Priority value','0 à 255.',{r:[0,255],run:(c,a)=>hsUpd(c,a[1],x=>{x.pri=a[3]})})]})]})]});
+const NOSTANDBY=K('standby','HSRP interface configuration commands','Retire HSRP.',{ch:[A('num','group number','Sans rien après : supprime le groupe.',{r:[0,255],run:(c,a)=>{const o=hsGet(c);delete o[a[2]];hsSet(c,o)},ch:[
+ K('ip','Enable HSRP and set the virtual IP address','Supprime le groupe.',{run:(c,a)=>{const o=hsGet(c);delete o[a[2]];hsSet(c,o)}}),
+ K('preempt','Overthrow lower priority Active routers','Retire preempt.',{run:(c,a)=>hsUpd(c,a[2],x=>{x.pre=false})}),
+ K('priority','Priority level','Priorité 100.',{run:(c,a)=>hsUpd(c,a[2],x=>{x.pri=null})})]})]});
+const x5r=L=>srt(graft(L.concat([STANDBY]),['no'],[NOSTANDBY]));
+function hsMine(c){const d=c.d,L=[];if(!d.hsrp)return L;for(const k in d.hsrp){const s=d.hsrp[k];const i=L3i(c,s.n);L.push({s,i})}return L.sort((a,b)=>RTR.names(d).indexOf(a.s.n)-RTR.names(d).indexOf(b.s.n)||a.s.g-b.s.g)}
+const L3i=(c,n)=>S.L3.ifs(c.net,c.d).find(i=>i.n===n);
+function hsWho(c,s,st){const i=L3i(c,s.n);if(s.st===st)return'local';const nb=Object.values(s.nb).find(x=>x.st===st);return nb?ip.s(nb.ip):'unknown'}
+function sStandby(c){return hsMine(c).map(({s,i})=>{const d=c.d,v=HS.vip(d,s),pre=!!(HS.c(d,s)||{}).pre,pri=HS.pri(d,s),act=Object.values(s.nb).find(x=>x.st==='Active'),sb=Object.values(s.nb).find(x=>x.st==='Standby'),age=Math.floor((c.net.t-(s.last||0))/1000);
+  const hm=s=>String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  return[`${S.portLong(s.n)} - Group ${s.g}`,`  State is ${s.st}`,`    ${s.ch} state change${s.ch>1?'s':''}, last state change ${hm(age)}`,`  Virtual IP address is ${v!=null?ip.s(v):'unknown'}`,
+   `  Active virtual MAC address is ${s.st==='Active'||act?HS.vmac(s.g):'unknown'}`,`    Local virtual MAC address is ${HS.vmac(s.g)} (v1 default)`,'  Hello time 3 sec, hold time 10 sec',
+   `  Preemption ${pre?'enabled':'disabled'}`,`  Active router is ${s.st==='Active'?'local':act?ip.s(act.ip)+', priority '+act.pri:'unknown'}`,`  Standby router is ${s.st==='Standby'?'local':sb?ip.s(sb.ip)+', priority '+sb.pri:'unknown'}`,
+   `  Priority ${pri} (${pri===100?'default 100':'configured '+pri})`,`  Group name is "hsrp-${s.n}-${s.g}" (default)`].join('\n')}).join('\n')}
+function sStandbyB(c){const L=['                     P indicates configured to preempt.','                     |','Interface   Grp  Pri P State   Active          Standby         Virtual IP'];
+ for(const{s}of hsMine(c)){const d=c.d,v=HS.vip(d,s);L.push(pad(s.n,12)+pad(s.g,5)+pad(HS.pri(d,s),4)+((HS.c(d,s)||{}).pre?'P ':'  ')+pad(s.st,8)+pad(hsWho(c,s,'Active'),16)+pad(hsWho(c,s,'Standby'),16)+(v!=null?ip.s(v):'unknown'))}
+ return L.join('\n')}
+const STANDBYSHOW=K('standby','Hot Standby Router Protocol (HSRP)','HSRP (hors cours) : état du groupe (Active, Standby, Listen…), adresse virtuelle, priorité, preempt.',{run:c=>out(c,sStandby(c)),ch:[K('brief','Brief output','Tableau résumé : groupe, priorité, P = preempt, état, routeur actif et de secours, adresse virtuelle.',{run:c=>out(c,sStandbyB(c))})]});
+const x5h=L=>srt(graft(L,['show'],[STANDBYSHOW]));
+const TREESET={sw:{user:x5s(mkU('sw')),priv:x5s(mkP('sw')),config:x5c(C),if:x5i([...IFCMD('if'),IFKW()]),range:x5i([...IFCMD('range'),IFKW()]),svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD},
+ mls:{user:x5s(ext4u(mkU('mls'))),priv:x5s(ext4p(mkP('mls'))),config:x5c(ext4c(mapC('mls'))),if:x5i([...IFCMD('if'),IFKW()]),range:x5i([...IFCMD('range'),IFKW()]),svi:ext4svi([...SVICMD,IFKW()]),vlan:VLANCMD,line:LINECMD,router:[...mkROUTER('mls')],ospf:mkOSPF('mls'),dhcp:DHCPCMD},
+ r:{user:x5h(ext4u(mkU('r'))),priv:x5h(ext4p(mkP('r'))),config:ext4c(mapC('r')),rif:x5r(ext4if([...RIFCMD,IFKW_R()])),subif:x5r(ext4if([...SUBCMD,IFKW_R()])),line:LINECMD,router:[...mkROUTER('r')],ospf:mkOSPF('r'),dhcp:DHCPCMD}};
 for(const s in TREESET)for(const k in TREESET[s])TREESET[s][k].sort((a,b)=>(a.k||'~').localeCompare(b.k||'~'));
 const TREES=TREESET.sw;
 
@@ -563,7 +636,7 @@ function doCmd(c,line){const cli=c.d.cli,m=cli.mode;cli.mode='priv';const r=exec
 
 /* ---------- explications en français ---------- */
 const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable</code>',config:'Depuis le mode # : <code>configure terminal</code>',if:'Depuis (config)# : <code>interface fa0/1</code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1</code>',vlan:'Depuis (config)# : <code>vlan 10</code>',line:'Depuis (config)# : <code>line console 0</code> ou <code>line vty 0 15</code>',rif:'Depuis (config)# : <code>interface g0/0</code> (ou s0/0/0)',subif:'Depuis (config)# : <code>interface g0/0.10</code> (port + point + numéro)',router:'Depuis (config)# : <code>router rip</code>',ospf:'Depuis (config)# : <code>router ospf 1</code>',dhcp:'Depuis (config)# : <code>ip dhcp pool NOM</code>'};
-const LATER=[[/^(show spanning|spanning-tree mode|spanning-tree vlan|standby|show standby)/i,'STP et HSRP arrivent à l’étape 5 du simulateur.']];
+const LATER=[];
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
 function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],esc=s=>String(s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
  for(const[re,msg]of LATER)if(re.test(line.trim()))return msg;

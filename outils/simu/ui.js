@@ -42,13 +42,13 @@ function starter(){const n=new Net();
  const b=n.add('pc',{id:'pc2',name:'PC2',x:430,y:290,cfg:{ip:'192.168.1.2',mask:'255.255.255.0'}});
  n.link(a.id,'Fa0',sw.id,'Fa0/1');n.link(b.id,'Fa0',sw.id,'Fa0/2');return n.toJSON()}
 function newProject(name,data){const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);ST.p[id]={n:name,t:Date.now(),d:data||{v:1,devs:[],links:[]}};ST.cur=id;saveST();return id}
-function openProject(id){ST.cur=id;saveST();net=Net.from(ST.p[id].d);hist=[JSON.stringify(net.toJSON())];hpos=0;lastN=0;anims=[];W.id=null;closeWin();for(const k in TERM)delete TERM[k];drawAll();fit()}
+function openProject(id){ST.cur=id;saveST();net=Net.from(ST.p[id].d);net.stpDelay=true;if(step.on)stepToggle(false);hist=[JSON.stringify(net.toJSON())];hpos=0;lastN=0;anims=[];W.id=null;closeWin();for(const k in TERM)delete TERM[k];drawAll();fit()}
 function persist(){const P=ST.p[ST.cur];if(!P)return;P.d=net.toJSON();P.t=Date.now();saveST()}
 
 /* ---------- annuler / rétablir ---------- */
 function commit(){const s=JSON.stringify(net.toJSON());if(s===hist[hpos]){drawAll();return}
  hist=hist.slice(0,hpos+1);hist.push(s);if(hist.length>51)hist.shift();hpos=hist.length-1;persist();drawAll()}
-function restore(s){const keep=net;net=Net.from(JSON.parse(s));
+function restore(s){const keep=net;net=Net.from(JSON.parse(s));net.stpDelay=true;net.bpdu=step.on;
  /* les tables (ARP, MAC) et la session du terminal des appareils inchangés sont gardées */
  for(const id in net.devs){const o=keep.devs[id],d=net.devs[id];if(o&&o.type===d.type){d.arp=o.arp;if(o.mac)d.mac=o.mac;if(o.cli)d.cli=o.cli}}
  persist();if(W.id&&!net.devs[W.id])closeWin();drawAll();if(W.id)drawWin()}
@@ -57,6 +57,8 @@ function redo(){if(hpos<hist.length-1){hpos++;restore(hist[hpos]);toast('Action 
 
 /* ---------- dessin de la carte ---------- */
 function endInfo(d,p){if(isR(d)){if(RTR.subs(d,p).length)return{t:'trunk'};if(p.startsWith('Se')&&RTR.isDCE(net,d,p)&&d.ports[p].link)return{t:'dce'};return null}if(!isSw(d))return null;if(SW.eff(net,d,p)==='trunk')return{t:'trunk'};const v=SW.ifc(d,p).av;return v!==1?{t:'vlan',v}:null}
+/* état STP d'un port de switch pour son voyant : '' = transmet, 'wait' = écoute/apprend (30 s), 'blk' = bloqué */
+function stpLed(d,p){if(!isSw(d)||!d.stpS)return'';const L=[];for(const v in d.stpS){const x=d.stpS[v][p];if(x)L.push(x.st)}if(!L.length||L.includes('FWD'))return'';return L.every(x=>x==='BLK')?'blk':'wait'}
 function drawLinks(){const L=$('#smL',svg);if(!L)return;const W_=warm();
  L.innerHTML=net.links.map(l=>{const A=net.devs[l.a.d],B=net.devs[l.b.d];if(!A||!B)return'';const up=net.cableUp(l);
   const dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
@@ -65,9 +67,10 @@ function drawLinks(){const L=$('#smL',svg);if(!L)return;const W_=warm();
   const r=Math.min(40,len*.3),p1=[A.x+ux*r,A.y+uy*r],p2=[B.x-ux*r,B.y-uy*r];
   const lab=(c,s,txt,e)=>{if(V.k<.7)return'';const q=Math.min(70,len*.42),x=c.x+s*ux*q+nx*12,y=c.y+s*uy*q+ny*12;const tag=e?(e.t==='trunk'?' · 802.1Q':e.t==='dce'?' · DCE':' · V'+e.v):'';
    return`<text class="sm-pl" x="${x}" y="${y+4}" text-anchor="middle">${esc(txt)}${tag}</text>`};
+  const la=up?stpLed(A,l.a.p):'',lb=up?stpLed(B,l.b.p):'';
   const bad=!net.cableOk(l),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,KL={straight:'D',cross:'X',serial:'S'}[l.kind]||'?';
   return`<g data-l="${l.id}" class="sm-link ${up?'up':'down'}${trunk?' trunk':''} k-${l.kind}${bad?' bad':''}"><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>${trunk?`<line class="tw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`:''}<line class="w" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"${col}/>`+
-   `<circle class="led" cx="${p1[0]}" cy="${p1[1]}" r="4.5"/><circle class="led" cx="${p2[0]}" cy="${p2[1]}" r="4.5"/>${lab(A,1,l.a.p,ea)}${lab(B,-1,l.b.p,eb)}${len>90?`<g class="kb"><circle cx="${mx}" cy="${my}" r="9"/><text x="${mx}" y="${my+3.6}" text-anchor="middle">${bad?'!':KL}</text></g>`:''}</g>`}).join('')
+   `<circle class="led ${la}" cx="${p1[0]}" cy="${p1[1]}" r="4.5"/><circle class="led ${lb}" cx="${p2[0]}" cy="${p2[1]}" r="4.5"/>${lab(A,1,l.a.p,ea)}${lab(B,-1,l.b.p,eb)}${len>90?`<g class="kb"><circle cx="${mx}" cy="${my}" r="9"/><text x="${mx}" y="${my+3.6}" text-anchor="middle">${bad?'!':KL}</text></g>`:''}</g>`}).join('')
  +net.cons.map(c=>{const A=net.devs[c.pc],B=net.devs[c.dev];if(!A||!B)return'';const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,cx=mx+(B.y-A.y)*.15,cy=my-(B.x-A.x)*.15,d_=`M${A.x} ${A.y} Q${cx} ${cy} ${B.x} ${B.y}`;
   return`<g data-l="${c.id}" class="sm-link con"><path class="hit" d="${d_}" fill="none"/><path class="w" d="${d_}" fill="none"/><g class="kb"><circle cx="${(mx+cx)/2}" cy="${(my+cy)/2}" r="9"/><text x="${(mx+cx)/2}" y="${(my+cy)/2+3.6}" text-anchor="middle">C</text></g></g>`}).join('')}
 function subOf(d){if(isR(d)){const L=RTR.names(d).filter(n=>RTR.ifc(d,n).ip);return L.length?`${L[0]} ${RTR.ifc(d,L[0]).ip}${L.length>1?' +'+(L.length-1):''}`:''}if(isSw(d)){const s=Object.entries(d.cfg.run.svi).filter(([,x])=>x.ip);return s.length?`Vlan${s[0][0]} ${s[0][1].ip}${s.length>1?' +'+(s.length-1):''}`:''}const A=ROLES.host.addr(d);return A?`${ip.s(A.a)}/${A.p}`:'sans IP'}
@@ -173,6 +176,7 @@ function linkInfo(lid){const cn=net.cons.find(x=>x.id===lid);if(cn){conInfo(cn);
   ${bad?`<p class="sm-dh ko"><span><span class="sm-ko">✗ Mauvais câble.</span> Entre ${TYPES[A.type].nom.toLowerCase()} et ${TYPES[B.type].nom.toLowerCase()}, il faut un câble <b>${S.CABLES[good]}</b> : ${good==='straight'?'les deux appareils sont différents':'les deux appareils sont du même genre (ou routeur et PC)'}. Avec ce câble, les paires d’émission et de réception ne se font pas face : rien ne passe.</span></p><div class="sm-row"><button class="sm-btn sm-go" data-fix>Mettre un câble ${S.CABLES[good]}</button></div>`:''}
   <p>${up?'<span class="sm-ok">✓ Lien actif</span> (voyants verts, trait plein) : les trames peuvent passer.':l1&&se?'<span class="sm-ko">✗ Protocole de ligne « down »</span> : le câble série est branché, mais il manque l’horloge. Sur '+esc(A.name)+' (côté DCE) : <code>interface '+l.a.p.toLowerCase()+'</code> puis <code>clock rate 64000</code>.':bad?'<span class="sm-ko">✗ Lien coupé</span> (voyants rouges, pointillés) à cause du mauvais câble.':'<span class="sm-ko">✗ Lien coupé</span> (voyants rouges, pointillés) : un des deux ports est éteint (shutdown ; les ports d’un routeur sont éteints tant qu’on n’a pas tapé no shutdown).'}</p>
   ${se?'<p class="sm-mut">Liaison série : relie deux routeurs à distance (WAN). Le côté DCE fournit l’horloge (clock rate), le côté DTE la suit.</p>':''}
+  ${[[A,l.a.p],[B,l.b.p]].filter(([d,p])=>up&&stpLed(d,p)).map(([d,p])=>stpLed(d,p)==='blk'?`<p class="sm-dh"><span>◯ <b>STP</b> : le port ${p} de ${esc(d.name)} est <b>bloqué</b> (rôle Alternate). C’est voulu : il coupe une boucle entre switchs. Si un autre chemin tombe, il prendra le relais. <span class="sm-hc">hors cours</span></span></p>`:`<p class="sm-dh"><span>◐ <b>STP</b> : le port ${p} de ${esc(d.name)} attend avant de transmettre (écoute 15 s puis apprentissage 15 s). Avec <code>spanning-tree portfast</code> (port vers un PC) ou <code>spanning-tree mode rapid-pvst</code>, c’est immédiat. ×10 accélère le temps.</span></p>`).join('')}
   ${tr?'<p class="sm-mut">Trunk : ce câble transporte plusieurs VLAN ; chaque trame porte l’étiquette de son VLAN (norme 802.1Q), sauf celles du VLAN natif.</p>':''}
   <div class="sm-row"><button class="sm-btn sm-danger" data-del>🗑 Retirer ce câble</button></div></div>`;
  openOv(box);box.onclick=e=>{if(e.target.closest('[data-fix]')){net.setKind(lid,good);commit();drawLinks();closeOv(box);toast(`Câble ${S.CABLES[good]} mis : le lien s’allume.`)}else if(e.target.closest('[data-del]')){closeOv(box);delLink(lid)}else if(e.target===box||e.target.closest('[data-close]'))closeOv(box)}}
@@ -181,7 +185,7 @@ function linkInfo(lid){const cn=net.cons.find(x=>x.id===lid);if(cn){conInfo(cn);
 function openDev(id,tab){const d=net.devs[id],host=TYPES[d.type].role==='host';if(W.id!==id)W.tab=null;W.id=id;W.tab=tab||W.tab||(host?'ip':'cli');drawWin();drawDevs()}
 function closeWin(){W.id=null;if(root)root.classList.remove('simwin');const w=$('#smWin');if(w){w.hidden=true;w.innerHTML=''}if(svg)drawDevs()}
 function drawWin(){const d=net.devs[W.id],w=$('#smWin');if(!d){closeWin();return}const host=TYPES[d.type].role==='host';const fresh=w.hidden;
- const tabs=host?[['ip','Configuration IP'],['cmd','Invite de commandes'],...(TYPES[d.type].rs232?[['con','Terminal']]:[]),...(d.type==='server'?[['svc','Services']]:[])]:isR(d)?[['cli','Terminal'],['ifs','Interfaces'],['rt','Routage']]:[['cli','Terminal'],['ports','Ports'],['vlan','VLAN'],['mac','Table MAC'],...(d.type==='mls'?[['rt','Routage']]:[])];
+ const tabs=host?[['ip','Configuration IP'],['cmd','Invite de commandes'],...(TYPES[d.type].rs232?[['con','Terminal']]:[]),...(d.type==='server'?[['svc','Services']]:[])]:isR(d)?[['cli','Terminal'],['ifs','Interfaces'],['rt','Routage'],...(RTR.names(d).some(n=>RTR.ifc(d,n).sb)?[['hsrp','HSRP']]:[])]:[['cli','Terminal'],['ports','Ports'],['vlan','VLAN'],['stp','STP'],['mac','Table MAC'],...(d.type==='mls'?[['rt','Routage']]:[])];
  w.innerHTML=`<div class="sm-sheet sm-big"><div class="sm-grab"></div><div class="sm-wh">${chip(d.type)}<input class="sm-name" value="${esc(d.name)}" aria-label="Nom de l'appareil" maxlength="24" spellcheck="false" autocapitalize="off">
   <button class="sm-ib" data-help title="Aide" aria-label="Aide">?</button><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
   <div class="sm-tabs" role="tablist">${tabs.map(([k,t])=>`<button data-tab="${k}" role="tab" class="${W.tab===k?'on':''}">${t}</button>`).join('')}</div>
@@ -209,6 +213,7 @@ function body(d){
   <div class="sm-keys">${ios?'<button data-k="tab">Tab ⇥</button><button data-k="q">?</button>':''}<button data-k="up" aria-label="Commande précédente">↑</button><button data-k="down" aria-label="Commande suivante">↓</button><button data-k="stop">${ios?'Ctrl+C':'Arrêter'}</button><button data-k="cls">Effacer</button><button data-k="go" class="sm-go">⏎</button></div>
   <div id="smWhy" class="sm-why" hidden></div>
   <p class="sm-mut sm-tnote">${ios?'Abréviations acceptées (conf t, int fa0/1, sh vlan br). <b>?</b> = commandes possibles ici, <b>Tab</b> = compléter le mot. Réponses du switch en anglais, explications en français dessous.':'Commandes : ipconfig [/all | /release | /renew], ping (adresse ou nom), tracert, nslookup, arp -a, arp -d, cls. Réponses en anglais, comme dans Packet Tracer.'}</p>`}
+ if(W.tab==='stp')return body2stp(d);if(W.tab==='hsrp')return body2hsrp(d);
  if(W.tab==='ports'){return`<div class="sm-tabwrap"><table class="sm-tab"><tr><th>Port</th><th>État</th><th>Mode</th><th>Relié à</th></tr>${Object.values(d.ports).map(p=>{const o=p.link&&net.peer(d.id,p.name),od=o&&net.devs[o.d],x=SW.ifc(d,p.name),tr=SW.eff(net,d,p.name)==='trunk';
    const lk=p.link&&net.linkOf(d.id,p.name),st=x.shut?'<span class="sm-st off">✗ éteint</span>':p.st?'<span class="sm-st up">● up</span>':lk&&!net.cableOk(lk)?'<span class="sm-st off">✗ mauvais câble</span>':p.link?'<span class="sm-st">○ down</span>':'<span class="sm-st">○ libre</span>';
    return`<tr><td><code>${p.name}</code>${x.desc?`<small class="sm-mut"> ${esc(x.desc)}</small>`:''}</td><td>${st}</td><td>${tr?'<span class="sm-tag">trunk</span>':`access · VLAN ${x.av}${SW.vlanOk(d,x.av)?'':' <b>(inexistant)</b>'}`}</td><td>${od?esc(od.name)+' '+o.p:'—'}</td></tr>`}).join('')}</table></div>
@@ -262,6 +267,23 @@ function wireIp(d){const w=$('#smWin');
   c[k]=v;inp.value=v;
   if(k==='ip'&&v&&!c.mask){const p=CLS(ip.n(v));if(p){c.mask=ip.s(ip.pMask(p));$('[data-k="mask"]',w).value=c.mask}}
   d.arp={};commit();showVal(d)}})}
+const ROLEFR={Root:['Racine','le chemin le moins cher vers le pont racine'],Desg:['Désigné','transmet vers ce câble'],Altn:['Alternatif','bloqué : coupe la boucle, secours'],Back:['Secours','bloqué']};
+const STFR={FWD:'● transmet',BLK:'◯ bloqué',LIS:'◐ écoute',LRN:'◑ apprend'};
+function body2stp(d){const R=d.stp||{},T=S.STP.cfg(d),vs=Object.keys(R).sort((a,b)=>a-b);
+ const intro=`<p class="sm-mut"><b>Spanning Tree (STP)</b> <span class="sm-hc">hors cours</span> : quand plusieurs switchs sont reliés en boucle, une trame de diffusion tournerait sans fin (tempête). STP élit un <b>pont racine</b> (le switch de plus petite priorité, puis de plus petite adresse MAC), puis bloque les ports en trop. Mode : <b>${T.mode==='rapid-pvst'?'Rapid PVST+':'PVST+'}</b> (un arbre par VLAN).</p>`;
+ if(!vs.length)return intro+'<p>Aucun port relié pour l’instant.</p>';
+ return intro+vs.map(v=>{const x=R[v],rd=net.devs[x.rootDev],me=x.rootDev===d.id,pr=S.STP.prio(d,+v);
+  return`<div class="sm-card sm-stpc"><p><b>VLAN ${v}</b> · pont racine : <b>${esc(rd?rd.name:'?')}</b> (priorité ${x.root.p})${me?' <span class="sm-ok">✓ c’est ce switch</span>':` · coût jusqu’à lui : <b>${x.cost}</b> par <b>${x.rp}</b>`}<br><span class="sm-mut">Priorité de ce switch : ${pr} + ${v} (n° de VLAN) = ${pr+ +v}. Pour en faire la racine : <code>spanning-tree vlan ${v} root primary</code>.</span></p>
+   <div class="sm-tabwrap"><table class="sm-tab"><tr><th>Port</th><th>Rôle</th><th>État</th><th>Coût</th><th>Relié à</th></tr>${Object.entries(x.ports).map(([p,P])=>{const o=net.peer(d.id,p),od=o&&net.devs[o.d],st=S.STP.st(d,p,+v);
+    return`<tr><td><b>${p}</b>${P.edge?' <small>portfast</small>':''}</td><td>${ROLEFR[P.role][0]}<br><small class="sm-mut">${ROLEFR[P.role][1]}</small></td><td class="${st==='FWD'?'sm-ok':st==='BLK'?'sm-ko':''}">${STFR[st]}</td><td>${P.cost}</td><td>${od?esc(od.name)+' '+o.p:''}</td></tr>`}).join('')}</table></div></div>`}).join('')+
+ `<p class="sm-mut">Coût d’un port : 19 en FastEthernet (100 Mbit/s), 4 en GigabitEthernet (1 Gbit/s). Un port neuf attend 30 s (écoute 15 s, apprentissage 15 s) avant de transmettre, sauf <code>spanning-tree portfast</code> (port vers un PC) ou <code>rapid-pvst</code>. Dans le Terminal : <code>show spanning-tree</code>.</p>`}
+function body2hsrp(d){const H=d.hsrp||{},L=Object.values(H);
+ const intro=`<p class="sm-mut"><b>HSRP</b> <span class="sm-hc">hors cours</span> : deux routeurs (ou plus) se partagent une <b>adresse IP virtuelle</b>, donnée comme passerelle aux PC. Un seul routeur est <b>actif</b> (il répond pour l’adresse virtuelle, avec la MAC 0000.0c07.acXX) ; le <b>Standby</b> prend le relais s’il n’entend plus l’actif pendant 10 s. La priorité la plus haute gagne (100 par défaut) ; <code>preempt</code> permet de reprendre la main.</p>`;
+ if(!L.length)return intro+'<p>Aucun groupe actif pour l’instant (interface éteinte ou sans adresse ?).</p>';
+ const SF={Active:'● Active (c’est la passerelle)',Standby:'◑ Standby (secours)',Speak:'◐ Speak (élection en cours)',Listen:'○ Listen (écoute)',Init:'✗ Init (interface coupée)'};
+ return intro+`<div class="sm-tabwrap"><table class="sm-tab"><tr><th>Interface</th><th>Groupe</th><th>Adresse virtuelle</th><th>Priorité</th><th>État</th></tr>${L.map(x=>{const c=S.HSRP.c(d,x)||{},v=S.HSRP.vip(d,x);
+  return`<tr><td><b>${x.n}</b></td><td>${x.g}</td><td>${v!=null?ip.s(v):'?'}</td><td>${S.HSRP.pri(d,x)}${c.pre?' · preempt':''}</td><td class="${x.st==='Active'?'sm-ok':x.st==='Init'?'sm-ko':''}">${SF[x.st]||x.st}</td></tr>`}).join('')}</table></div>
+  <p class="sm-mut">Dans le Terminal : <code>show standby brief</code>. L’élection prend une vingtaine de secondes (écoute, puis Speak, puis Standby → Active) : ×10 accélère le temps.</p>`}
 function body2svc(d){const v=d.cfg.svc,D=v.dhcp,N_=v.dns,sw=(k,on)=>`<label class="sm-sw"><input type="checkbox" data-svc="${k}" ${on?'checked':''}><span>${on?'Activé':'Désactivé'}</span></label>`;
  const L=Object.entries(d.leases||{});
  return`<section class="sm-svc"><h4>🔢 Service DHCP ${sw('dhcp',D.on)}</h4><p class="sm-mut">Donne automatiquement une adresse aux PC réglés en DHCP : ceux de son réseau, ou ceux d’autres réseaux grâce à un agent de relais (<code>ip helper-address</code> sur leur passerelle).</p>
@@ -292,11 +314,11 @@ function showVal(d,extra){const v=$('#smVal');if(!v)return;const L=(extra?[extra
 function term(d){const id=d.id;if(!TERM[id]){TERM[id]={out:isIos(d)?['',isR(d)?'Simulated IOS · Cisco 2911 router (simulation)':d.type==='mls'?'Simulated IOS · Catalyst 3560 (simulation)':'Simulated IOS · Catalyst 2960 (simulation)','','Press RETURN to get started!']:['Packet Simulator PC Command Line 1.0'],h:[],hi:0,busy:false,tok:0,why:'',ask:null}}return TERM[id]}
 function lineCls(s){if(/^\s*\^$/.test(s)||/^% (Invalid|Incomplete|Ambiguous|Unknown|Unrecognized|Bad|Access|Please|Default|Login)/.test(s)||/^Bad mask/.test(s))return'e';if(/^%(LINK|LINEPROTO|SYS)/.test(s))return's';if(/^[\w-]+(\(config[\w-]*\))?[>#]/.test(s)||/^C:\\>/.test(s))return'c';if(/^[!.]+$/.test(s))return'p';if(/^% /.test(s)||/^%Warning/.test(s))return'w';return''}
 function renderOut(T){return T.out.map(s=>{const c=lineCls(s);return c?`<span class="${c}">${esc(s)}</span>`:esc(s)}).join('\n')}
-const sugg=(d,m)=>isR(d)?({priv:['configure terminal','show ip interface brief','show ip route','show running-config','show ip protocols','show controllers serial 0/0/0','show ip ospf neighbor','show ip dhcp binding','copy running-config startup-config'],config:['hostname ','interface g0/0','interface g0/0.10','interface s0/0/0','interface loopback 0','ip route ','router rip','router ospf 1','ip dhcp excluded-address ','ip dhcp pool ','no ip domain-lookup','enable secret ','end']}[m]||SUGG[m]||[]):d.type==='mls'&&m==='config'?['ip routing','vlan 10','interface vlan 10','interface fa0/1','ip route ','router ospf 1','router rip','ip dhcp pool ','hostname ','end']:d.type==='mls'&&m==='priv'?['configure terminal','show ip route','show vlan brief','show ip interface brief','show running-config','copy running-config startup-config']:(SUGG[m]||[]);
-const SUGG={off:[],user:['enable','show ?','ping '],priv:['configure terminal','show running-config','show vlan brief','show ip interface brief','show interfaces trunk','show mac address-table','copy running-config startup-config','disable'],
- config:['hostname ','vlan 10','interface fa0/1','interface range fa0/1 - 5','interface vlan 1','ip default-gateway ','no ip domain-lookup','enable secret ','line console 0','end'],
- if:['switchport mode access','switchport access vlan 10','switchport mode trunk','switchport trunk native vlan ','switchport trunk allowed vlan ','description ','shutdown','no shutdown','exit'],
- rif:['ip address ','no shutdown','clock rate 64000','ip helper-address ','ip ospf cost ','description ','exit'],subif:['encapsulation dot1Q 10','ip address ','ip helper-address ','exit'],
+const sugg=(d,m)=>isR(d)?({priv:['configure terminal','show ip interface brief','show ip route','show running-config','show ip protocols','show controllers serial 0/0/0','show ip ospf neighbor','show ip dhcp binding','show standby brief','copy running-config startup-config'],config:['hostname ','interface g0/0','interface g0/0.10','interface s0/0/0','interface loopback 0','ip route ','router rip','router ospf 1','ip dhcp excluded-address ','ip dhcp pool ','no ip domain-lookup','enable secret ','end']}[m]||SUGG[m]||[]):d.type==='mls'&&m==='config'?['ip routing','vlan 10','interface vlan 10','interface fa0/1','ip route ','router ospf 1','router rip','ip dhcp pool ','hostname ','end']:d.type==='mls'&&m==='priv'?['configure terminal','show ip route','show vlan brief','show ip interface brief','show running-config','copy running-config startup-config']:(SUGG[m]||[]);
+const SUGG={off:[],user:['enable','show ?','ping '],priv:['configure terminal','show running-config','show vlan brief','show ip interface brief','show interfaces trunk','show spanning-tree','show mac address-table','copy running-config startup-config','disable'],
+ config:['hostname ','vlan 10','interface fa0/1','interface range fa0/1 - 5','interface vlan 1','ip default-gateway ','no ip domain-lookup','enable secret ','line console 0','spanning-tree vlan 1 root primary','end'],
+ if:['switchport mode access','switchport access vlan 10','switchport mode trunk','switchport trunk native vlan ','switchport trunk allowed vlan ','spanning-tree portfast','description ','shutdown','no shutdown','exit'],
+ rif:['ip address ','no shutdown','clock rate 64000','ip helper-address ','ip ospf cost ','standby 1 ip ','standby 1 priority 110','standby 1 preempt','description ','exit'],subif:['encapsulation dot1Q 10','ip address ','ip helper-address ','standby 1 ip ','exit'],
  ospf:['router-id 1.1.1.1','network ','passive-interface g0/0','default-information originate','exit'],dhcp:['network ','default-router ','dns-server ','domain-name ','exit'],router:['version 2','network ','no auto-summary','passive-interface g0/0','default-information originate','exit'],
  range:['switchport mode access','switchport access vlan 10','shutdown','no shutdown','exit'],svi:['ip address 192.168.1.250 255.255.255.0','no shutdown','exit'],vlan:['name ','exit'],line:['password ','login','logging synchronous','exit']};
 function wireTerm(d,own){own=own||d.id;const w=$('#smWin'),T=term(d),ios=isIos(d),inp=$('#smCmd',w),out=$('.sm-out',w);
@@ -394,10 +416,10 @@ function openProjects(){const box=$('#smPick'),L=Object.entries(ST.p).sort((a,b)
   <p class="sm-mut">Enregistrés automatiquement dans cet appareil, même hors ligne. Exporte en .json pour garder une copie ou passer d’un appareil à l’autre.</p>
   <div class="sm-plist">${L.map(([id,P])=>`<div class="sm-prj${id===ST.cur?' cur':''}"><div><b>${esc(P.n)}</b><small>${(P.d.devs||[]).length} appareils · ${new Date(P.t).toLocaleDateString('fr-FR')}${id===ST.cur?' · ouvert':''}</small></div>
    <div class="sm-row">${id===ST.cur?'':`<button class="sm-btn sm-go" data-open="${id}">Ouvrir</button>`}<button class="sm-btn" data-ren="${id}">Renommer</button><button class="sm-btn" data-exp="${id}">Exporter</button><button class="sm-btn sm-danger" data-rm="${id}">Supprimer</button></div></div>`).join('')}</div>
-  <div class="sm-row"><button class="sm-btn sm-go" data-new>＋ Projet vide</button><button class="sm-btn" data-ex>＋ Exemple : 2 PC + 1 switch</button><button class="sm-btn" data-ex2>＋ Exemple : 2 switchs, 2 VLAN</button><button class="sm-btn" data-ex3>＋ Exemple : router-on-a-stick</button><button class="sm-btn" data-ex4>＋ Exemple : 3 routeurs</button><button class="sm-btn" data-ex5>＋ Exemple : DHCP + relais + DNS</button><label class="sm-btn">⤒ Importer un .json<input type="file" accept=".json,application/json" hidden id="smImp"></label></div></div>`;
+  <div class="sm-row"><button class="sm-btn sm-go" data-new>＋ Projet vide</button><button class="sm-btn" data-ex>＋ Exemple : 2 PC + 1 switch</button><button class="sm-btn" data-ex2>＋ Exemple : 2 switchs, 2 VLAN</button><button class="sm-btn" data-ex3>＋ Exemple : router-on-a-stick</button><button class="sm-btn" data-ex4>＋ Exemple : 3 routeurs</button><button class="sm-btn" data-ex5>＋ Exemple : DHCP + relais + DNS</button><button class="sm-btn" data-ex6>＋ Exemple : STP + HSRP</button><label class="sm-btn">⤒ Importer un .json<input type="file" accept=".json,application/json" hidden id="smImp"></label></div></div>`;
  openOv(box);
  $('#smImp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);const d=j.topo||j;if(!Array.isArray(d.devs)||!Array.isArray(d.links))throw 0;
-   const bad=d.devs.filter(x=>!TYPES[x.type]).length;const id=newProject((j.nom||f.name.replace(/\.json$/i,'')).slice(0,40),{v:1,devs:d.devs.filter(x=>TYPES[x.type]),links:d.links});closeOv(box);openProject(id);toast('Projet importé'+(bad?` (${bad} appareil(s) inconnu(s) ignoré(s))`:''))}catch(_){toast('Ce fichier n’est pas un projet du simulateur.')}};r.readAsText(f)};
+   const bad=d.devs.filter(x=>!TYPES[x.type]).length;const id=newProject((j.nom||f.name.replace(/\.json$/i,'')).slice(0,40),{v:1,devs:d.devs.filter(x=>TYPES[x.type]),links:d.links,cons:d.cons||[]});closeOv(box);openProject(id);toast('Projet importé'+(bad?` (${bad} appareil(s) inconnu(s) ignoré(s))`:''))}catch(_){toast('Ce fichier n’est pas un projet du simulateur.')}};r.readAsText(f)};
  box.onclick=e=>{const t=e.target,b=k=>t.closest(`[data-${k}]`);
   if(t===box||b('close')){closeOv(box);return}
   if(b('open')){closeOv(box);openProject(b('open').dataset.open)}
@@ -407,6 +429,7 @@ function openProjects(){const box=$('#smPick'),L=Object.entries(ST.p).sort((a,b)
   else if(b('ex3')){closeOv(box);openProject(newProject('Exemple : router-on-a-stick',starter3()))}
   else if(b('ex4')){closeOv(box);openProject(newProject('Exemple : 3 routeurs',starter4()))}
   else if(b('ex5')){closeOv(box);openProject(newProject('Exemple : DHCP + relais + DNS',starter5()))}
+  else if(b('ex6')){closeOv(box);openProject(newProject('Exemple : STP + HSRP',starter6()))}
   else if(b('ren')){const id=b('ren').dataset.ren,P=ST.p[id];const row=b('ren').closest('.sm-prj');row.querySelector('b').outerHTML=`<input class="sm-rn" value="${esc(P.n)}" maxlength="40">`;const i=row.querySelector('.sm-rn');i.focus();i.select();
    const ok=()=>{const v=i.value.trim();if(v){P.n=v;saveST();drawAll()}openProjects()};i.onkeydown=ev=>{if(ev.key==='Enter')ok()};i.onblur=ok}
   else if(b('exp')){const id=b('exp').dataset.exp,P=ST.p[id];const blob=new Blob([JSON.stringify({app:'simulateur-tssr',v:1,nom:P.n,topo:id===ST.cur?net.toJSON():P.d},null,1)],{type:'application/json'});
@@ -427,6 +450,12 @@ function starter5(){const n=new Net();n.add('router',{id:'r1',name:'R1',x:220,y:
  n.add('pc',{id:'pa',name:'PC1',x:120,y:390,cfg:{dhcp:true}});n.add('pc',{id:'pb',name:'PC2',x:320,y:390,cfg:{dhcp:true}});
  n.add('server',{id:'srv',name:'SRV',x:470,y:280,cfg:{ip:'172.16.0.10',mask:'255.255.255.0',gw:'172.16.0.1',dns:'172.16.0.10'}});
  n.link('r1','Gi0/0','sw1','Gi0/1');n.link('pa','Fa0','sw1','Fa0/1');n.link('pb','Fa0','sw1','Fa0/2');n.link('r1','Gi0/1','r2','Gi0/1');n.link('srv','Fa0','r2','Gi0/0');return n.toJSON()}
+/* exemple 6 : 3 switchs en triangle (boucle → STP) et 2 routeurs pour une passerelle HSRP 192.168.1.254 (à configurer) */
+function starter6(){const n=new Net();n.add('router',{id:'r1',name:'R1',x:170,y:30});n.add('router',{id:'r2',name:'R2',x:530,y:30});
+ n.add('switch',{id:'s1',name:'SW1',x:170,y:200});n.add('switch',{id:'s2',name:'SW2',x:530,y:200});n.add('switch',{id:'s3',name:'SW3',x:350,y:350});
+ n.add('pc',{id:'pa',name:'PC1',x:200,y:500,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.254'}});n.add('pc',{id:'pb',name:'PC2',x:500,y:500,cfg:{ip:'192.168.1.11',mask:'255.255.255.0',gw:'192.168.1.254'}});
+ n.link('s1','Gi0/1','s2','Gi0/1');n.link('s2','Gi0/2','s3','Gi0/2');n.link('s3','Gi0/1','s1','Gi0/2');n.link('r1','Gi0/0','s1','Fa0/24');n.link('r2','Gi0/0','s2','Fa0/24');
+ n.link('pa','Fa0','s3','Fa0/1');n.link('pb','Fa0','s3','Fa0/2');return n.toJSON()}
 function starter2(){const n=new Net();const s1=n.add('switch',{id:'sw1',name:'SW1',x:190,y:120}),s2=n.add('switch',{id:'sw2',name:'SW2',x:530,y:120});
  const mk=(id,name,x,y,a)=>n.add('pc',{id,name,x,y,cfg:{ip:a,mask:'255.255.255.0'}});
  mk('pa','PC-A',90,300,'192.168.10.1');mk('pb','PC-B',270,300,'192.168.20.1');mk('pc','PC-C',450,300,'192.168.10.2');mk('pd','PC-D',630,300,'192.168.20.2');
@@ -437,7 +466,7 @@ const GRP=[['Utiliser le simulateur',['cable','pcip']],['Postes : tester et dép
 function gloDef(term){try{if(typeof gloBuild!=='function')return null;const n=S.aide.norm(term);return gloBuild().find(g=>S.aide.norm(g.t)===n)||null}catch(_){return null}}
 function card(e,open){const words=(e.w||[]).map(w=>{const g=gloDef(w);
   return`<li><b>${esc(w)}</b> : ${g?esc(g.d)+` <small class="sm-mut">(ton cours${g.s?' · '+esc(String(g.s).slice(0,60)):''})</small> <button class="sm-lnk" data-glo="${esc(g.t)}">Glossaire</button>`:esc(S.aide.DEF[w]||'')}</li>`}).join('');
- return`<details class="sm-card" ${open?'open':''} data-fid="${e.id}"><summary>${esc(e.t)}${e.hc?' <span class="sm-hc">hors cours</span>':''}${e.dispo>4?` <span class="sm-soon">simulateur : étape ${e.dispo}</span>`:''}</summary>
+ return`<details class="sm-card" ${open?'open':''} data-fid="${e.id}"><summary>${esc(e.t)}${e.hc?' <span class="sm-hc">hors cours</span>':''}${e.dispo>5?` <span class="sm-soon">simulateur : étape ${e.dispo}</span>`:''}</summary>
   <p class="sm-mode">Où : <b>${esc(e.mode)}</b></p>
   <table class="sm-tab">${e.c.map(([c,x])=>`<tr><td><code>${esc(c)}</code></td><td>${esc(x)}</td></tr>`).join('')}</table>
   <p class="sm-mut">Exemple :</p><pre class="sm-ex">${esc(e.ex)}</pre>${words?`<ul class="sm-words">${words}</ul>`:''}</details>`}
@@ -455,19 +484,67 @@ function openHelp(fid){const h=$('#smHelp');openOv(h);
  h.onclick=e=>{const t=e.target;if(t===h||t.closest('[data-close]')){closeOv(h);return}
   const g=t.closest('[data-glo]');if(g){closeOv(h);const b=document.querySelector('#sideNav button[data-tab="glo"]');if(b)b.click();setTimeout(()=>{const i=document.getElementById('glIn');if(i){i.value=g.dataset.glo;i.dispatchEvent(new Event('input'))}},60)}}}
 
+/* ---------- mode pas à pas : le temps s'arrête ; « Trame suivante » fait avancer jusqu'à la prochaine trame, montrée et expliquée ---------- */
+let step={on:false,f:{icmp:1,arp:1,dhcp:1,dns:1,stp:1,hsrp:1,ospf:1,rip:1,autre:1},cur:null,list:[],pend:[],seen:0,auto:null};
+const FK=[['icmp','ICMP'],['arp','ARP'],['dhcp','DHCP'],['dns','DNS'],['stp','STP'],['hsrp','HSRP'],['ospf','OSPF'],['rip','RIP'],['autre','Autres']];
+function fkind(f){if(f.type==='arp'||f.type==='stp'||f.type==='hsrp'||f.type==='ospf'||f.type==='rip')return f.type;if(f.type==='ip'){const P=f.ip;if(P.proto==='icmp')return'icmp';if(P.udp&&P.udp.dhcp)return'dhcp';if(P.udp&&P.udp.dns)return'dns'}return'autre'}
+const macK=m=>m==='ffff.ffff.ffff'?'diffusion (tout le réseau)':/^0100\.5e/.test(m)?'multicast (un groupe d’appareils)':/^0180\.c2|^0100\.0ccc/.test(m)?'multicast des switchs (STP)':m==='p2p'?'aucune : liaison série':'';
+const ipx=a=>a==null?'?':typeof a==='number'?ip.s(a):esc(a);
+function fdesc(tr){const f=tr.f,k=fkind(f),A=net.devs[tr.from.d],B=net.devs[tr.to.d],nm=d=>d?esc(d.name):'?',L=[];let t='',why='';
+ L.push(['Couche 2 · Ethernet',`MAC source <code>${f.src}</code> → MAC destination <code>${f.dst}</code>${macK(f.dst)?' = '+macK(f.dst):''}${f.tag!=null?`<br>Étiquette 802.1Q : <b>VLAN ${f.tag}</b> (sur un trunk)`:''}`]);
+ if(f.type==='arp'){const a=f.arp;
+  if(a.op===1){t='ARP · requête';why=`« Qui a l’adresse ${ip.s(a.tip)} ? Réponds à ${ip.s(a.sip)}. » Envoyée à tout le réseau : l’émetteur connaît l’adresse IP mais pas l’adresse MAC.`}
+  else if(a.sip===a.tip){t='ARP gratuit';why=`Annonce « ${ip.s(a.sip)} est à ${a.smac} » sans qu’on l’ait demandé. HSRP l’envoie quand un routeur devient actif : les switchs apprennent où se trouve la MAC virtuelle.`}
+  else{t='ARP · réponse';why=`« ${ip.s(a.sip)} est à l’adresse MAC ${a.smac}. » Les paquets IP peuvent maintenant partir.`}
+  L.push(['ARP',`IP de l’émetteur ${ip.s(a.sip)} · IP cherchée ${ip.s(a.tip)}`])}
+ else if(f.type==='ip'){const P=f.ip;L.push(['Couche 3 · IP',`IP source <b>${ip.s(P.src)}</b> → IP destination <b>${P.dst===0xFFFFFFFF?'255.255.255.255 (diffusion)':ip.s(P.dst)}</b> · TTL ${P.ttl}`]);
+  if(P.proto==='icmp'){const c=P.icmp;t=c.type===8?'ICMP · Echo Request (ping)':c.type===0?'ICMP · Echo Reply':c.type===11?'ICMP · TTL dépassé':c.type===3?'ICMP · destination injoignable':'ICMP';
+   why=c.type===8?`Un ping vers ${ip.s(P.dst)} : ${nm(A)} le fait suivre vers ${nm(B)}.`:c.type===0?`La réponse au ping repart vers ${ip.s(P.dst)}.`:c.type===11?'Un routeur a reçu un paquet dont le TTL tombait à 0 : il le jette et prévient l’émetteur (c’est ce qu’utilise tracert).':'Un routeur ne connaît pas de route vers la destination : il prévient l’émetteur.';
+   L.push(['ICMP',`type ${c.type}${c.code?' · code '+c.code:''}${c.seq!=null?' · n° '+c.seq:''}`])}
+  else if(P.udp&&P.udp.dhcp){const m=P.udp.dhcp;t='DHCP · '+m.op;
+   why=({DISCOVER:'Le PC cherche un serveur DHCP : il s’adresse à tout le réseau (il n’a pas encore d’adresse : source 0.0.0.0).',OFFER:`Le serveur propose l’adresse ${m.yi||''}.`,REQUEST:`Le PC demande officiellement l’adresse ${m.req||''}.`,ACK:`Le serveur confirme : l’adresse ${m.yi||''} est attribuée pour la durée du bail.`,NAK:'Le serveur refuse la demande.',RELEASE:'Le PC rend son adresse.'})[m.op]||'';
+   if(m.gi)why+=` Le message passe par l’agent de relais ${ip.s(m.gi)} (ip helper-address).`;L.push(['UDP',`port ${P.udp.sp} → port ${P.udp.dp} (67 = serveur DHCP, 68 = client)`])}
+  else if(P.udp&&P.udp.dns){const q=P.udp.dns;t=q.resp?'DNS · réponse':'DNS · question';why=q.resp?(q.a!=null?`« ${esc(q.q)} a l’adresse ${ipx(q.a)}. »`:`Le serveur ne connaît pas le nom ${esc(q.q)}.`):`« Quelle est l’adresse de ${esc(q.q)} ? »`;L.push(['UDP',`port ${P.udp.sp} → port ${P.udp.dp} (53 = DNS)`])}
+  else t='Paquet IP'}
+ else if(f.type==='stp'){const b=f.stp;t=`STP · BPDU (VLAN ${b.v})`;why=`Message du Spanning Tree, envoyé toutes les 2 s par chaque port désigné : « le pont racine a la priorité ${b.root.p}, je suis à un coût ${b.cost} de lui ». Chaque switch compare et en déduit le rôle de ses ports.`;L.push(['BPDU',`racine ${b.root.p} / ${b.root.m} · coût ${b.cost} · pont émetteur ${b.br.p} / ${b.br.m} · port ${b.pid.join('.')}`])}
+ else if(f.type==='hsrp'){const h=f.hsrp;t=`HSRP · Hello (groupe ${h.g})`;why=`${nm(A)} annonce toutes les 3 s : « je suis ${h.st}, priorité ${h.pri} ». Si l’actif se tait pendant 10 s, le Standby prend sa place.`;L.push(['IP / UDP',`${ip.s(h.ip)} → 224.0.0.2 · UDP 1985 · adresse virtuelle ${ipx(h.vip)}`])}
+ else if(f.type==='ospf'){const o=f.ospf;t='OSPF · Hello';why=`${nm(A)} (router-id ${ip.s(o.rid)}) salue ses voisins OSPF de la zone ${o.area}, toutes les 10 s, et liste ceux qu’il entend déjà.`;L.push(['IP',`${ip.s(o.src)} → 224.0.0.5 (tous les routeurs OSPF)`])}
+ else if(f.type==='rip'){const r=f.rip;t=`RIP v${r.v} · mise à jour`;why=`${nm(A)} envoie sa table de routage (${r.r.length} route${r.r.length>1?'s':''}) à ses voisins, toutes les 30 s.`;L.push(['IP / UDP',`${ip.s(r.src)} → ${r.v===2?'224.0.0.9':'255.255.255.255'} · UDP 520`])}
+ return{k,t,why,L,from:nm(A)+' '+tr.from.p,to:nm(B)+' '+tr.to.p}}
+function stepToggle(on){step.on=on==null?!step.on:on;if(step.auto){clearInterval(step.auto);step.auto=null}net.bpdu=step.on;
+ const b=$('#smStep');if(b){b.classList.toggle('on',step.on);b.setAttribute('aria-pressed',step.on)}
+ if(step.on){step.list=[];step.pend=[];step.cur=null;step.seen=net.trace.length?net.trace[net.trace.length-1].n:0;net.refresh();anims=[];toast('Pas à pas : le temps est arrêté. Lance un ping, puis « Trame suivante ».')}
+ else{loop.l=performance.now();lastN=net.trace.length?net.trace[net.trace.length-1].n:0;toast('Retour au temps réel.')}
+ drawStep()}
+function stepCollect(){const tr=net.trace,nw=[];for(let i=tr.length-1;i>=0&&tr[i].n>step.seen;i--)nw.unshift(tr[i]);if(tr.length)step.seen=Math.max(step.seen,tr[tr.length-1].n);nw.forEach(x=>{if(step.f[fkind(x.f)])step.pend.push(x)})}
+function stepNext(){if(!step.on)return;stepCollect();let n=0,msg='';const t0=net.t;
+ while(!step.pend.length&&n<60000){const q=net.sch.q;if(!q.length){msg='Rien ne se passe sur le réseau : lance un ping depuis l’Invite de commandes d’un PC, puis « Trame suivante ».';break}
+  if(q[0].t-t0>120000){msg='Aucune trame (avec ces filtres) dans les 2 prochaines minutes simulées.';break}net.sch.step();n++;stepCollect()}
+ const x=step.pend.shift();if(x){step.cur=x;step.list.push(x);if(step.list.length>40)step.list.shift();anims=[{f:x.from.d,t:x.to.d,k:x.f.type,tag:x.f.tag,t0:performance.now(),slow:1}]}
+ else{if(step.auto)stepAuto();toast(msg||'Pas d’autre trame pour l’instant.')}
+ drawStep();drawLinks();drawDevs()}
+function stepAuto(){if(step.auto){clearInterval(step.auto);step.auto=null}else{step.auto=setInterval(()=>{if(!step.on||!root||root.closest('[hidden]')){clearInterval(step.auto);step.auto=null;return}stepNext()},1300);stepNext()}drawStep()}
+function drawStep(){const P=$('#smStepP');if(!P)return;P.hidden=!step.on;root.classList.toggle('stepping',step.on);if(!step.on)return;
+ const c=step.cur&&fdesc(step.cur);
+ P.innerHTML=`<div class="hd"><b>⏯ Pas à pas</b><span class="tm">⏱ ${(net.t/1000).toFixed(3).replace('.',',')} s</span><span class="sm-sp"></span><button class="sm-btn sm-go" id="smSNext">▶ Trame suivante</button><button class="sm-btn" id="smSAuto">${step.auto?'⏸ Pause':'⏵ Lecture'}</button><button class="sm-x" id="smSX" aria-label="Quitter le pas à pas">✕</button></div>
+  <div class="fl">${FK.map(([k,n])=>`<button data-fk="${k}" class="${step.f[k]?'on':''}" aria-pressed="${!!step.f[k]}">${step.f[k]?'✓ ':''}${n}</button>`).join('')}</div>
+  ${c?`<div class="cur"><p class="ti"><span class="sm-fk k-${c.k}">${c.k.toUpperCase()}</span> <b>${c.t}</b></p><p class="ft">${c.from} → ${c.to}</p><p class="why">${c.why}</p>
+   <dl>${c.L.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`:`<p class="sm-mut">Le temps est arrêté. Lance une commande (ex. ping depuis l’Invite de commandes d’un PC), puis touche <b>Trame suivante</b> : chaque trame est montrée sur la carte, avec son contenu couche par couche. Les filtres cachent les protocoles qui ne t’intéressent pas (ils continuent de tourner).</p>`}
+  ${step.list.length?`<details class="hist"><summary>Trames vues (${step.list.length})</summary><ol>${step.list.map((x,i)=>{const d=fdesc(x);return`<li><button data-sh="${i}" class="${x===step.cur?'on':''}">${(x.t/1000).toFixed(3)} s · ${d.t} · ${d.from} → ${d.to}</button></li>`}).join('')}</ol></details>`:''}`}
+
 /* ---------- horloge : temps réel, animation des trames, messages console ---------- */
 function loop(){if(!root||root.closest('[hidden]')||root.hidden){clearInterval(loop.h);running=false;return}
- const ts=performance.now(),dt=Math.min(250,ts-(loop.l||ts));loop.l=ts;net.run(dt*speed);
- const tr=net.trace;for(let i=tr.length-1;i>=0&&tr[i].n>lastN;i--){if(anims.length<60)anims.push({f:tr[i].from.d,t:tr[i].to.d,k:tr[i].f.type,tag:tr[i].f.tag,t0:ts})}
+ const ts=performance.now(),dt=Math.min(250,ts-(loop.l||ts));loop.l=ts;if(!step.on)net.run(dt*speed);
+ const tr=net.trace;if(!step.on)for(let i=tr.length-1;i>=0&&tr[i].n>lastN;i--){if(anims.length<60)anims.push({f:tr[i].from.d,t:tr[i].to.d,k:tr[i].f.type,tag:tr[i].f.tag,t0:ts})}
  if(tr.length)lastN=tr[tr.length-1].n;
- const A=$('#smA',svg);if(A&&(anims.length||A.firstChild)){const dur=speed>1?180:450;anims=anims.filter(a=>ts-a.t0<dur);
-  A.innerHTML=anims.map(a=>{const F=net.devs[a.f],T=net.devs[a.t];if(!F||!T)return'';const u=(ts-a.t0)/dur,e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,x=F.x+(T.x-F.x)*e,y=F.y+(T.y-F.y)*e;
+ const A=$('#smA',svg);if(A&&(anims.length||A.firstChild)){const D_=a=>a.slow?1100:speed>1?180:450;anims=anims.filter(a=>ts-a.t0<D_(a));
+  A.innerHTML=anims.map(a=>{const F=net.devs[a.f],T=net.devs[a.t];if(!F||!T)return'';const u=(ts-a.t0)/D_(a),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,x=F.x+(T.x-F.x)*e,y=F.y+(T.y-F.y)*e;
    const ring=a.tag!=null?`<circle class="sm-pk tag" cx="${x}" cy="${y}" r="10"/>`:'';
    return ring+(a.k==='arp'?`<rect class="sm-pk arp" x="${x-6}" y="${y-6}" width="12" height="12" rx="3"/>`:`<circle class="sm-pk icmp" cx="${x}" cy="${y}" r="6.5"/>`)}).join('')}
  {let tid=W.id;if(tid&&W.tab==='con'){const c=net.conOf(tid);tid=c&&c.dev}if(tid&&TERM[tid]&&TERM[tid].flush)TERM[tid].flush()}
  if(!loop.b||ts-loop.b>250){loop.b=ts;drawBar();
   /* voyants des nœuds et liens : redessinés si un état a changé (ex. trunk négocié) */
-  const sig=Object.values(net.devs).map(d=>d.dh?d.dh.a:'').join(',')+net.links.map(l=>net.cableUp(l)?1:0).join('')+Object.values(net.devs).map(d=>isR(d)?RTR.names(d).join(','):isSw(d)?Object.keys(d.ports).map(p=>d.ports[p].link?SW.eff(net,d,p)[0]:'').join(''):'').join('');
+  const sig=Object.values(net.devs).map(d=>(d.dh?d.dh.a:'')+(d.stpS?Object.values(d.stpS).map(v=>Object.keys(v).map(p=>p+v[p].st).join('')).join(''):'')+(d.hsrp?Object.values(d.hsrp).map(x=>x.st).join(''):'')).join(',')+net.links.map(l=>net.cableUp(l)?1:0).join('')+Object.values(net.devs).map(d=>isR(d)?RTR.names(d).join(','):isSw(d)?Object.keys(d.ports).map(p=>d.ports[p].link?SW.eff(net,d,p)[0]:'').join(''):'').join('');
   if(sig!==loop.sig){loop.sig=sig;drawLinks();drawDevs()}}}
 function startLoop(){if(running)return;running=true;loop.l=0;loop.h=setInterval(loop,40)}
 
@@ -488,6 +565,25 @@ const css=document.createElement('style');css.textContent=`
 #simu button:disabled{opacity:.35;cursor:default}
 #simu .sm-dock{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
 #simu{--smz:1}
+#simu .sm-link.up .led.wait{fill:#f0b429;stroke:#f0b429;stroke-dasharray:2 2;filter:none}
+#simu .sm-link.up .led.blk{fill:var(--surface);stroke:#f0b429;stroke-width:3;filter:none}
+#simu .sm-legend i.blk{background:transparent;border:2.5px solid #f0b429;box-sizing:border-box}
+#simu #smStep.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#simu .sm-stepp{position:absolute;left:10px;bottom:10px;width:min(560px,calc(100% - 70px));max-height:min(62%,520px);overflow:auto;background:var(--sm-glass);backdrop-filter:blur(10px);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;z-index:5;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:calc(14px*var(--smz))}
+#simu .sm-stepp .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:-10px;background:inherit;padding:2px 0 6px}
+#simu .sm-stepp .tm{font-family:var(--f-mono,monospace);color:var(--muted);font-size:.9em}
+#simu .sm-stepp .fl{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
+#simu .sm-stepp .fl button{font:inherit;font-size:.82em;padding:3px 9px;border-radius:999px;border:1.5px dashed var(--line);background:transparent;color:var(--muted);cursor:pointer}
+#simu .sm-stepp .fl button.on{border-style:solid;color:var(--fg);background:var(--sunk)}
+#simu .sm-stepp .ti{margin:2px 0;font-size:1.05em}#simu .sm-stepp .ft{margin:0 0 6px;color:var(--muted);font-size:.9em}#simu .sm-stepp .why{margin:0 0 8px;line-height:1.5}
+#simu .sm-stepp dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 10px;margin:0;font-size:.92em}#simu .sm-stepp dt{color:var(--muted);font-weight:600}#simu .sm-stepp dd{margin:0;line-height:1.45;overflow-wrap:anywhere}
+#simu .sm-stepp .hist{margin-top:8px}#simu .sm-stepp .hist ol{margin:6px 0 0;padding-left:18px;max-height:160px;overflow:auto}#simu .sm-stepp .hist button{font:inherit;font-size:.85em;background:none;border:0;color:var(--fg);text-align:left;cursor:pointer;padding:2px 0}#simu .sm-stepp .hist button.on{font-weight:700;text-decoration:underline}
+#simu .sm-fk{display:inline-block;font:700 .72em var(--f-mono,monospace);padding:2px 6px;border-radius:6px;border:1.5px solid var(--line)}
+:root[data-look="warm"] #simu .sm-fk.k-icmp{border-color:#58a6ff;color:#58a6ff}:root[data-look="warm"] #simu .sm-fk.k-arp{border-color:#f0b429;color:#c99410}:root[data-look="warm"] #simu .sm-fk.k-stp{border-color:#2fb6a3;color:#2fb6a3}:root[data-look="warm"] #simu .sm-fk.k-hsrp{border-color:#f0884a;color:#f0884a}:root[data-look="warm"] #simu .sm-fk.k-dhcp,:root[data-look="warm"] #simu .sm-fk.k-dns{border-color:#a371f7;color:#a371f7}
+#simu .sm-stpc{padding:10px 12px;margin:10px 0;border:1.5px solid var(--line);border-radius:14px}
+@media (min-width:900px){#simu .sm-stepp{left:auto;right:10px;top:10px;bottom:auto;width:min(440px,46%);max-height:calc(100% - 80px)}}
+@media (max-width:640px){#simu .sm-stepp{left:6px;right:6px;width:auto;bottom:6px;max-height:46%;font-size:13px}#simu .sm-stepp .hd .sm-btn{padding:7px 10px}}
+
 #simu .sm-link .kb circle{fill:var(--surface);stroke:var(--line);stroke-width:1.5}#simu .sm-link .kb text{font:700 10px var(--f-mono,monospace);fill:var(--fg);pointer-events:none}
 #simu .sm-link.bad .kb circle{fill:var(--sm-ko);stroke:var(--sm-ko)}#simu .sm-link.bad .kb text{fill:#fff}
 #simu .sm-link.k-serial .w{stroke-width:3}:root[data-look="warm"] #simu .sm-link.k-serial.up .w{stroke:#e5534b}
@@ -672,23 +768,25 @@ function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
   root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet</span> ▾</button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶</button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷</button>
-   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
+   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas</span></button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}</button>`).join('')}<span class="sep"></span>
    <button data-mode="cable" title="Relier deux appareils"><span class="em">🔌</span>Câble</button><button data-mode="delete" title="Supprimer"><span class="em">🗑</span>Supprimer</button></div>
   <div class="sm-stage"><svg id="smSvg" aria-label="Carte du réseau"><defs><pattern id="smGrid" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="sm-gd" cx="1.5" cy="1.5" r="1.5"/></pattern></defs>
    <g id="smVP"><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#smGrid)"/><g id="smL"></g><g id="smA"></g><g id="smD"></g></g></svg>
    <div class="sm-empty" id="smEmpty" hidden>Carte vide.<br>Ajoute un PC et un switch avec la barre du haut,<br>ou ouvre 📁 → un exemple.</div>
    <div class="sm-tip" id="smTip" hidden><span></span><button class="sm-x" id="smTipX" aria-label="Arrêter">✕</button></div>
-   <div class="sm-legend"><span><i style="background:var(--sm-ok)"></i>actif</span><span><i style="background:var(--sm-ko)"></i>coupé</span><span><i style="background:#58a6ff"></i>ICMP</span><span><i style="background:#f0b429;border-radius:2px"></i>ARP</span></div>
+   <div class="sm-legend"><span><i style="background:var(--sm-ok)"></i>actif</span><span><i style="background:var(--sm-ko)"></i>coupé</span><span><i style="background:#58a6ff"></i>ICMP</span><span><i style="background:#f0b429;border-radius:2px"></i>ARP</span><span><i class="blk"></i>bloqué (STP)</span></div>
+   <div class="sm-stepp" id="smStepP" hidden></div>
    <div class="sm-zoom"><button id="smZin" aria-label="Zoomer">＋</button><button id="smZout" aria-label="Dézoomer">－</button><button id="smFit" aria-label="Tout voir">⤢</button></div></div>
   <div class="sm-stat" id="smStat"></div>
-  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS. À venir : HSRP/STP et mode pas à pas, labs corrigés, correction de ton travail Packet Tracer.</p>
+  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. À venir : bouton Diagnostiquer et labs corrigés, correction de ton travail Packet Tracer.</p>
   <div class="sm-ov" id="smWin" hidden></div><div class="sm-ov" id="smPick" hidden></div><div class="sm-ov" id="smHelp" hidden></div><div class="sm-toast" id="smToast" hidden></div>`;
   svg=$('#smSvg',root);vp=$('#smVP',svg);vueApply();
   root.addEventListener('click',e=>{const t=e.target;
    const a=t.closest('[data-add]');if(a){setMode('select');addDev(a.dataset.add);return}
    const m=t.closest('.sm-dock [data-mode]');if(m){if(m.dataset.mode==='cable'&&mode!=='cable'){cablePick();return}setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
-   if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
+   if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
+   {const fk=t.closest('[data-fk]');if(fk){step.f[fk.dataset.fk]=!step.f[fk.dataset.fk];drawStep();return}const sh=t.closest('[data-sh]');if(sh){step.cur=step.list[+sh.dataset.sh];drawStep();return}}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
    if(t.closest('#smTipX'))setMode('select');else if(t.closest('#smUndo'))undo();else if(t.closest('#smRedo'))redo();
    else if(t.closest('#smProj'))openProjects();else if(t.closest('#smHelpB'))openHelp();
    else if(t.closest('#smSpeed')){speed=speed===1?10:1;$('#smSpeed').innerHTML=`⏩ <span class="lbl">Vitesse</span> ×${speed}`;toast(speed>1?'Temps simulé 10 fois plus rapide (ping, tracert…).':'Temps simulé à vitesse normale.')}
@@ -703,5 +801,5 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openProject,newProject,starter2,starter3,starter4,starter5,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();

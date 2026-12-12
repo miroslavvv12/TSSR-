@@ -34,6 +34,7 @@ class Sched{
  constructor(){this.t=0;this.q=[];this.seq=0;this.count=0}
  at(dt,fn){const e={t:this.t+Math.max(0,dt),s:this.seq++,fn};let lo=0,hi=this.q.length;while(lo<hi){const m=(lo+hi)>>1;const x=this.q[m];if(x.t<e.t||(x.t===e.t&&x.s<e.s))lo=m+1;else hi=m}this.q.splice(lo,0,e);return e}
  cancel(e){const i=this.q.indexOf(e);if(i>=0)this.q.splice(i,1)}
+ step(){if(!this.q.length)return false;const e=this.q.shift();this.t=e.t;e.fn();this.count++;return true}
  run(ms,cap=200000){const end=ms==null?Infinity:this.t+ms;let n=0;while(this.q.length&&this.q[0].t<=end){const e=this.q.shift();this.t=e.t;e.fn();if(++n>cap){this.q.length=0;return false}}if(end!==Infinity)this.t=end;this.count+=n;return true}
 }
 
@@ -105,6 +106,7 @@ class Net{
  cableUp(l){return this.linkUp(l)&&this.lineUp(l.a.d,l.a.p)}
  /* recalcule l'état de chaque port et prévient les équipements des changements (messages console) */
  refresh(){for(const id in this.devs){const d=this.devs[id];for(const p in d.ports){const P=d.ports[p],up=this.portUp(id,p);if(up!==P.st){P.st=up;d.role.linkChange&&d.role.linkChange(this,d,p,up)}}}
+  STP.run(this);
   for(const id in this.devs){const d=this.devs[id];d.role.after&&d.role.after(this,d)}}
  send(d,p,f){const l=this.linkOf(d,p);if(!l||!this.linkUp(l))return false;const o=l.a.d===d&&l.a.p===p?l.b:l.a;
   f=Object.assign({},f,{hops:(f.hops||0)+1});if(f.hops>64){this.log('boucle',d,'Trame abandonnée : elle a traversé plus de 64 équipements (boucle entre switchs ?)');this.loop=true;return false}
@@ -114,6 +116,7 @@ class Net{
  run(ms){return this.sch.run(ms)}
  toJSON(){return{v:1,devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p],k:l.kind})),cons:this.cons.map(c=>({id:c.id,pc:c.pc,dev:c.dev}))}}
  static from(j){const n=new Net();(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1,kind:l.k});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
+  STP.settle(n);
   (j&&j.cons||[]).forEach(c=>{const r=n.conLink(c.pc,c.dev,{id:c.id});if(r){const k=+String(c.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
   for(const id in n.devs)for(const p in n.devs[id].ports)n.devs[id].ports[p].st=n.portUp(id,p);
   for(const id in n.devs){const d=n.devs[id];if(d.role.after){d.role.after(n,d);d.con=[]}}return n}
@@ -128,7 +131,7 @@ const L3={
  ifs(net,d){return d.role.l3(net,d)},
  route(net,d,dst){if(d.role.routing&&d.role.routing(d))return RT.lookup(net,d,dst);const I=this.ifs(net,d);let i=I.find(x=>x.a!=null&&ip.same(dst,x.a,x.p));if(i)return{i,nh:dst};
   const gw=d.role.gw&&d.role.gw(d);if(gw==null)return{err:I.length?'nogw':'noip'};i=I.find(x=>ip.same(gw,x.a,x.p));if(!i)return{err:'gwfar'};return{i,nh:gw}},
- mine(net,d,a){return this.ifs(net,d).find(x=>x.a===a)},
+ mine(net,d,a){return this.ifs(net,d).find(x=>x.a===a)||(d.role.vip?d.role.vip(net,d,a):null)},
  rx(net,d,i,f){const rt=d.role.routing&&d.role.routing(d);
   if(f.type==='rip'){if(rt)RIP.rx(net,d,i,f);return}
   if(f.type==='ospf'){if(rt)OSPF.rx(net,d,i,f);return}
@@ -142,7 +145,7 @@ const L3={
   if(f.type==='ip'){const P=f.ip;if(P.dst!==i.a&&P.dst!==ip.bcast(i.a,i.p)&&P.dst!==0xFFFFFFFF&&!this.mine(net,d,P.dst)){if(rt)RT.forward(net,d,i,P);return}
    if(P.proto==='udp'){if(d.role.udp)d.role.udp(net,d,i,P);return}
    if(P.proto==='icmp'){const c=P.icmp;
-    if(c.type===8){net.log('icmp',d.id,`${d.name} répond au ping de ${ip.s(P.src)}`);this.sendIp(net,d,{dst:P.src,proto:'icmp',ttl:d.ios?255:128,icmp:{type:0,id:c.id,seq:c.seq}})}
+    if(c.type===8){net.log('icmp',d.id,`${d.name} répond au ping de ${ip.s(P.src)}`);this.sendIp(net,d,{dst:P.src,src:d.role.vip&&d.role.vip(net,d,P.dst)?P.dst:null,proto:'icmp',ttl:d.ios?255:128,icmp:{type:0,id:c.id,seq:c.seq}})}
     else{const o=c.orig||c,k=o.id+':'+o.seq,w=d.icmpWait[k];if(w){delete d.icmpWait[k];net.sch.cancel(w.to);w.cb({type:c.type,code:c.code,from:P.src,ttl:P.ttl,rtt:net.t-w.t0})}}}}},
  learn(net,d,ipn,mac,i){const known=d.arp[ipn];if(!known||known.mac!==mac)net.log('arp',d.id,`${d.name} note dans sa table ARP : ${ip.s(ipn)} → ${mac}`);d.arp[ipn]={mac,t:net.t,i:i.n};
   const go=d.wait.filter(w=>w.nh===ipn);d.wait=d.wait.filter(w=>w.nh!==ipn);go.forEach(w=>{net.sch.cancel(w.to);this.emit(i,mac,w.pkt)})},
@@ -150,7 +153,7 @@ const L3={
  arpAge(d){return d.ios?14400000:120000},
  /* envoi d'un paquet IP. Retourne null, ou un motif d'échec : noip, nogw, gwfar, nolink */
  sendIp(net,d,o){const r=this.route(net,d,o.dst);if(r.err)return r.err;const i=r.i;if(!i.up)return'nolink';
-  const pkt={src:i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp};
+  const pkt={src:o.src||i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp};
   return this.xmit(net,d,i,r.nh,pkt)},
  /* remet un paquet sur l'interface i vers le prochain saut nh (ARP si besoin ; une liaison série n'a pas d'ARP) */
  xmit(net,d,i,nh,pkt){const o={dst:pkt.dst},r={nh};
@@ -178,8 +181,8 @@ const ROLES={};
 /* ---------- DHCP : client (DORA), serveur (routeur, switch N3, serveur), APIPA ---------- */
 const DHCPC={
  start(net,d,cb){if(d.dhc){if(cb)d.dhc.cbs.push(cb);return}const xid=1+Math.floor(Math.random()*1e9);const c=d.dhc={xid,st:'disc',cbs:cb?[cb]:[],tries:0};d.dhcpTried=true;
-  const disc=()=>{if(d.dhc!==c||c.st!=='disc')return;if(c.tries++>=3){this.fail(net,d);return}
-   net.log('dhcp',d.id,`${d.name} cherche un serveur DHCP : DHCP DISCOVER envoyé à tout le réseau (diffusion)`);this.send(net,d,{op:'DISCOVER',xid,chaddr:d.ports.Fa0.mac});c.to=net.sch.at(1500,disc)};disc()},
+  const disc=()=>{if(d.dhc!==c||c.st!=='disc')return;if(c.tries++>=(net.stpDelay?5:3)){this.fail(net,d);return}
+   net.log('dhcp',d.id,`${d.name} cherche un serveur DHCP : DHCP DISCOVER envoyé à tout le réseau (diffusion)`);this.send(net,d,{op:'DISCOVER',xid,chaddr:d.ports.Fa0.mac});c.to=net.sch.at(net.stpDelay?[4000,8000,16000,32000,32000][c.tries-1]:1500,disc)};disc()},
  send(net,d,msg){net.send(d.id,'Fa0',{src:d.ports.Fa0.mac,dst:BC,type:'ip',ip:{src:0,dst:BC32,ttl:128,proto:'udp',udp:{sp:68,dp:67,dhcp:msg}}})},
  rx(net,d,P){const m=P.udp.dhcp,c=d.dhc;if(!c||m.xid!==c.xid||m.chaddr!==d.ports.Fa0.mac)return;
   if(m.op==='OFFER'&&c.st==='disc'){c.st='req';net.sch.cancel(c.to);net.log('dhcp',d.id,`${d.name} reçoit l’offre ${m.yi} et la demande : DHCP REQUEST (diffusion)`);
@@ -250,30 +253,32 @@ const SW={
  init(net,d){l3init(d);d.ios=1;d.mac={};d.leases={};const c=d.cfg;c.run=Object.assign(this.defRun(d.name),c.run||{});if(!c.vlans)c.vlans={'1':{n:'default'}};if(c.start===undefined)c.start=null;
   c.run.host=d.name;d.cpu=macOf(d.id,99);d.cli=null;d.sviSt={}},
  ifc(d,p){return Object.assign({},IFDEF,d.cfg.run.ifs[p]||{})},
- setIf(d,p,k,v){const r=d.cfg.run.ifs,o=r[p]||(r[p]={});if(v===IFDEF[k])delete o[k];else o[k]=v;if(!Object.keys(o).length)delete r[p]},
- adminUp(d,p){return!this.ifc(d,p).shut},
+ setIf(d,p,k,v){if(k==='shut'&&d.errd)delete d.errd[p];const r=d.cfg.run.ifs,o=r[p]||(r[p]={});if(v===IFDEF[k]||v==null)delete o[k];else o[k]=v;if(!Object.keys(o).length)delete r[p]},
+ adminUp(d,p){return!this.ifc(d,p).shut&&!(d.errd&&d.errd[p])},
+ errd(d,p){return!!(d.errd&&d.errd[p])},
  vlanOk(d,v){return!!d.cfg.vlans[String(v)]},
  /* mode effectif d'un port : trunk ou access (DTP : auto + auto = access ; auto + trunk/desirable = trunk) */
  eff(net,d,p){const c=this.ifc(d,p);if(c.mode==='trunk')return'trunk';if(c.mode==='access')return'access';
   const o=net.peer(d.id,p),D=o&&net.devs[o.d];if(!D||D.role!==SW||!net.portUp(d.id,p))return'access';const pc=SW.ifc(D,o.p);if(pc.nonego)return'access';
   if(c.mode==='desirable')return['trunk','auto','desirable'].includes(pc.mode)?'trunk':'access';return['trunk','desirable'].includes(pc.mode)?'trunk':'access'},
  inVlan(net,d,p,v){if(!this.vlanOk(d,v))return false;const c=this.ifc(d,p);return this.eff(net,d,p)==='trunk'?VL.has(c.al,v):c.av===v},
- rx(net,d,inp,f){const c=this.ifc(d,inp),tr=this.eff(net,d,inp)==='trunk';let v;
+ rx(net,d,inp,f){if(f.type==='stp')return;const c=this.ifc(d,inp),tr=this.eff(net,d,inp)==='trunk';let v;
   if(tr){v=f.tag!=null?f.tag:c.nv;if(!VL.has(c.al,v)||!this.vlanOk(d,v))return}
   else{if(f.tag!=null&&f.tag!==c.av)return;v=c.av;if(!this.vlanOk(d,v))return}
   this.fwd(net,d,inp,f,v)},
- fwd(net,d,inp,f,v){const now=net.t;
+ fwd(net,d,inp,f,v){const now=net.t,ps=STP.st(d,inp,v);if(ps==='BLK'||ps==='LIS')return;
   if(inp!=='CPU'&&f.src!==BC){const k=v+'|'+f.src,old=d.mac[k];if(!old||old.port!==inp)net.log('mac',d.id,`${d.name} apprend ${f.src} sur ${inp} (VLAN ${v})`);d.mac[k]={port:inp,t:now,v,m:f.src}}
   for(const k in d.mac)if(now-d.mac[k].t>this.AGE)delete d.mac[k];
+  if(ps==='LRN')return;/* learning : le port apprend les adresses mais ne transmet pas encore */
   /* trame pour le switch lui-même (son interface VLAN) */
   const svi=inp!=='CPU'&&this.sviIf(net,d,v);if(svi&&svi.up&&(f.dst===d.cpu||f.dst===BC||f.dst===RIP_MC||f.dst===OSPF_MC)){const g=Object.assign({},f);delete g.tag;L3.rx(net,d,svi,g);if(f.dst===d.cpu)return}
   const e=f.dst!==BC&&d.mac[v+'|'+f.dst];
   if(e){if(e.port!==inp&&this.inVlan(net,d,e.port,v))this.out(net,d,e.port,f,v);return}
   if(f.dst!==BC)net.log('flood',d.id,`${d.name} ne connaît pas ${f.dst} dans le VLAN ${v} : il inonde la trame sur les ports de ce VLAN`);
   for(const p in d.ports)if(p!==inp&&d.ports[p].link&&this.inVlan(net,d,p,v))this.out(net,d,p,f,v)},
- out(net,d,p,f,v){const g=Object.assign({},f);delete g.tag;if(this.eff(net,d,p)==='trunk'&&v!==this.ifc(d,p).nv)g.tag=v;net.send(d.id,p,g)},
+ out(net,d,p,f,v){if(STP.st(d,p,v)!=='FWD')return;const g=Object.assign({},f);delete g.tag;if(this.eff(net,d,p)==='trunk'&&v!==this.ifc(d,p).nv)g.tag=v;net.send(d.id,p,g)},
  down(net,d){for(const k in d.mac){const p=d.mac[k].port;if(!d.ports[p]||!d.ports[p].link||!net.portUp(d.id,p))delete d.mac[k]}},
- sviUp(net,d,v){const s=d.cfg.run.svi[String(v)];if(!s||s.shut||!this.vlanOk(d,v))return false;for(const p in d.ports)if(net.portUp(d.id,p)&&this.inVlan(net,d,p,+v))return true;return false},
+ sviUp(net,d,v){const s=d.cfg.run.svi[String(v)];if(!s||s.shut||!this.vlanOk(d,v))return false;for(const p in d.ports)if(net.portUp(d.id,p)&&this.inVlan(net,d,p,+v)&&STP.st(d,p,+v)==='FWD')return true;return false},
  sviIf(net,d,v){const s=d.cfg.run.svi[String(v)];if(!s)return null;const a=ip.n(s.ip),pr=ip.maskP(s.mask);if(a==null||pr==null)return null;
   return{n:'Vlan'+v,a,p:pr,mac:d.cpu,up:this.sviUp(net,d,v),send:f=>this.fwd(net,d,'CPU',f,+v)}},
  l3(net,d){return Object.keys(d.cfg.run.svi).map(v=>this.sviIf(net,d,v)).filter(Boolean)},
@@ -288,9 +293,125 @@ const SW={
  udp(net,d,i,P){if(d.type==='mls')iosUdp(net,d,i,P)},
  table(d,now){return Object.values(d.mac).filter(e=>now-e.t<=this.AGE).map(e=>({mac:e.m,port:e.port,vlan:e.v})).sort((a,b)=>a.vlan-b.vlan||a.port.localeCompare(b.port,undefined,{numeric:true}))},
  /* redémarrage : la configuration de démarrage remplace celle en cours ; les VLAN (fichier vlan.dat) restent */
- reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Switch'),c.start?clone(c.start):{});d.name=c.run.host;d.mac={};l3init(d);d.sviSt={};d.cli=null;RIP.reset(net,d);OSPF.reset(net,d);d.leases={};for(const p in d.ports)d.ports[p].st=false;net.refresh()}
+ reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Switch'),c.start?clone(c.start):{});d.name=c.run.host;d.mac={};d.errd={};l3init(d);d.sviSt={};d.cli=null;RIP.reset(net,d);OSPF.reset(net,d);d.leases={};for(const p in d.ports)d.ports[p].st=false;net.refresh()}
 };
 ROLES.switch=SW;
+/* ---------- STP : Spanning Tree par VLAN (PVST+, ou rapid-pvst) — hors cours, d'après la documentation Cisco ----------
+   Rôles calculés sur la vue d'ensemble du réseau (les BPDU affichées en mode pas à pas portent ce résultat), avec les vraies règles :
+   pont racine = plus petit identifiant (priorité + numéro de VLAN, puis adresse MAC) ; port racine = coût le plus bas vers la racine
+   (19 pour 100 Mbit/s, 4 pour 1 Gbit/s), puis identifiant du voisin, puis priorité.numéro de port ; un seul port désigné par segment,
+   les autres « Alternate » (bloqués). États : blocking → listening (15 s) → learning (15 s) → forwarding ; portfast ou rapid-pvst = tout de suite.
+   net.stpDelay = attendre ces 30 s (le simulateur l'active ; les tests du moteur seulement quand ils le demandent). */
+const STP_MC='0180.c200.0000',PVST_MC='0100.0ccc.cccd';
+const cmpK=(a,b)=>{for(let i=0;i<a.length;i++){const x=a[i],y=b[i];const c=typeof x==='object'?STP.cmpB(x,y):x-y;if(c)return c}return 0};
+const STP={
+ isSw:d=>!!d&&d.role===ROLES.switch,
+ cfg(d){const r=d.cfg.run;if(!r.stp)r.stp={mode:'pvst',prio:{},off:{}};return r.stp},
+ prio(d,v){const p=this.cfg(d).prio[v];return p!=null?p:32768},
+ bid(d,v){return{p:this.prio(d,v)+v,m:d.cpu}},
+ cmpB(a,b){return a.p-b.p||(a.m<b.m?-1:a.m>b.m?1:0)},
+ on(d,v){return!this.cfg(d).off[v]},
+ pnum(d,p){return Object.keys(d.ports).indexOf(p)+1},
+ ppri(d,p){const c=SW.ifc(d,p);return c.spp!=null?c.spp:128},
+ pcost(net,d,p){const c=SW.ifc(d,p);if(c.stc)return c.stc;const o=net.peer(d.id,p);return p.startsWith('Gi')&&o&&o.p.startsWith('Gi')?4:19},
+ vlans(d){return Object.keys(d.cfg.vlans).map(Number).filter(v=>v<1002)},
+ ports(net,d,v){return Object.keys(d.ports).filter(p=>d.ports[p].link&&net.portUp(d.id,p)&&SW.inVlan(net,d,p,v))},
+ calc(net){const sws=Object.values(net.devs).filter(d=>this.isSw(d)),res={},allV=new Set();sws.forEach(d=>this.vlans(d).forEach(v=>allV.add(v)));
+  for(const v of allV){const mem=sws.filter(d=>SW.vlanOk(d,v)&&this.on(d,v)),adj={};
+   for(const d of mem){adj[d.id]=[];for(const p of this.ports(net,d,v)){const o=net.peer(d.id,p),D=net.devs[o.d];const sw=mem.includes(D)&&this.ports(net,D,v).includes(o.p);adj[d.id].push({p,sw,q:sw?D:null,op:o.p})}}
+   const seen=new Set();
+   for(const d0 of mem){if(seen.has(d0.id))continue;const comp=[],stk=[d0];seen.add(d0.id);
+    while(stk.length){const d=stk.pop();comp.push(d);for(const a of adj[d.id])if(a.sw&&!seen.has(a.q.id)){seen.add(a.q.id);stk.push(a.q)}}
+    const root=comp.reduce((b,d)=>!b||this.cmpB(this.bid(d,v),this.bid(b,v))<0?d:b,null);
+    const rc={[root.id]:0},done=new Set();
+    for(;;){let u=null;for(const d of comp)if(!done.has(d.id)&&rc[d.id]!=null&&(!u||rc[d.id]<rc[u.id]))u=d;if(!u)break;done.add(u.id);
+     for(const a of adj[u.id])if(a.sw&&a.q!==u){const c=rc[u.id]+this.pcost(net,a.q,a.op);if(rc[a.q.id]==null||c<rc[a.q.id])rc[a.q.id]=c}}
+    const rp={};
+    for(const d of comp){if(d===root)continue;let best=null;
+     for(const a of adj[d.id]){if(!a.sw||a.q===d)continue;const k=[rc[a.q.id]+this.pcost(net,d,a.p),this.bid(a.q,v),this.ppri(a.q,a.op),this.pnum(a.q,a.op),this.ppri(d,a.p),this.pnum(d,a.p)];
+      if(!best||cmpK(k,best.k)<0)best={k,p:a.p}}rp[d.id]=best?best.p:null}
+    for(const d of comp){const R={root:this.bid(root,v),rootDev:root.id,cost:rc[d.id],rp:rp[d.id]||null,ports:{}};
+     for(const a of adj[d.id]){const pid=[this.ppri(d,a.p),this.pnum(d,a.p)];let role;
+      if(!a.sw)role='Desg';else if(a.p===rp[d.id])role='Root';
+      else{const me=[rc[d.id],this.bid(d,v),pid[0],pid[1]],him=[rc[a.q.id],this.bid(a.q,v),this.ppri(a.q,a.op),this.pnum(a.q,a.op)];role=cmpK(me,him)<0?'Desg':a.q===d?'Back':'Altn'}
+      R.ports[a.p]={role,cost:this.pcost(net,d,a.p),pid,edge:!!SW.ifc(d,a.p).pf,peerSw:a.sw}}
+     (res[d.id]=res[d.id]||{})[v]=R}}}
+  return res},
+ /* appelé par net.refresh() : recalcule les rôles et lance les minuteries d'état */
+ run(net){const res=this.calc(net),guard=[];
+  for(const d of Object.values(net.devs)){if(!this.isSw(d))continue;const R=res[d.id]||{};d.stp=R;const SS=d.stpS||(d.stpS={}),rapid=this.cfg(d).mode==='rapid-pvst';
+   for(const v in SS){for(const p in SS[v])if(!R[v]||!R[v].ports[p]){this.cancel(net,SS[v][p]);delete SS[v][p]}if(!R[v])delete SS[v]}
+   for(const v in R){const sv=SS[v]||(SS[v]={});
+    for(const p in R[v].ports){const P=R[v].ports[p];let s=sv[p];if(!s)s=sv[p]={st:'BLK'};
+     if(P.peerSw&&SW.ifc(d,p).bg&&P.edge)guard.push([d,p]);
+     if(P.role!=='Desg'&&P.role!=='Root'){this.cancel(net,s);s.st='BLK';continue}
+     if(s.st==='FWD'||s.tm)continue;
+     if(!net.stpDelay||P.edge||rapid){s.st='FWD';continue}
+     this.go(net,d,s,'LIS',+v,p)}}
+   if(net.bpdu&&!d.bpT&&Object.keys(R).length)this.tick(net,d)}
+  /* BPDU Guard : un port portfast qui reçoit une BPDU (un switch y est branché) est coupé (err-disable) */
+  for(const[d,p]of guard){if(d.errd&&d.errd[p])continue;(d.errd=d.errd||{})[p]=true;const L=S.portLong(p);
+   net.con(d.id,`%SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port ${L} with BPDU Guard enabled. Disabling port.`);net.con(d.id,`%PM-4-ERR_DISABLE: bpduguard error detected on ${p}, putting ${p} in err-disable state`);
+   net.log('stp',d.id,`${d.name} coupe ${p} : BPDU Guard a vu un switch branché sur un port portfast`);net.sch.at(1,()=>net.refresh())}},
+ go(net,d,s,st,v,p){s.st=st;net.log('stp',d.id,`${d.name} ${p} (VLAN ${v}) passe en ${st==='LIS'?'listening':'learning'} : 15 s d’attente`);
+  s.tm=net.sch.at(15000,()=>{s.tm=null;if(net.devs[d.id]!==d||s.st!==st)return;if(st==='LIS')this.go(net,d,s,'LRN',v,p);else{s.st='FWD';net.log('stp',d.id,`${d.name} ${p} (VLAN ${v}) passe en forwarding : il transmet les trames`);net.refresh()}})},
+ cancel(net,s){if(s&&s.tm){net.sch.cancel(s.tm);s.tm=null}},
+ /* projet ouvert : le réseau « tournait déjà », tout est convergé */
+ settle(net){this.run(net);for(const d of Object.values(net.devs))if(d.stpS)for(const v in d.stpS)for(const p in d.stpS[v]){const s=d.stpS[v][p];if(s.tm){this.cancel(net,s);s.st='FWD'}}net.refresh()},
+ st(d,p,v){if(!this.isSw(d)||p==='CPU')return'FWD';if(!this.on(d,v))return'FWD';const s=d.stpS&&d.stpS[v]&&d.stpS[v][p];return s?s.st:'FWD'},
+ /* BPDU (seulement quand le mode pas à pas les affiche) : toutes les 2 s, sur chaque port désigné */
+ tick(net,d){d.bpT=net.sch.at(2000,()=>{d.bpT=null;if(net.devs[d.id]!==d||!net.bpdu)return;this.tick(net,d)});
+  for(const v in d.stp){const R=d.stp[v];for(const p in R.ports){const P=R.ports[p];if(P.role!=='Desg'||!P.peerSw||this.st(d,p,+v)==='BLK')continue;
+   const c=SW.ifc(d,p),tr=SW.eff(net,d,p)==='trunk',f={src:d.ports[p].mac,dst:+v===1||!tr?STP_MC:PVST_MC,type:'stp',stp:{v:+v,root:R.root,cost:R.cost,br:this.bid(d,+v),pid:P.pid}};
+   if(tr&&+v!==c.nv)f.tag=+v;net.send(d.id,p,f)}}}
+};
+S.STP=STP;
+
+/* ---------- HSRP version 1 (hors cours ; documentation Cisco : « Use HSRP Preempt and Track », guide HSRP IOS 15) ----------
+   Hello multicast 224.0.0.2 (MAC 0100.5e00.0002), UDP 1985, toutes les 3 s ; temps d'attente (hold) 10 s.
+   Priorité 100 par défaut ; la plus haute gagne, à égalité la plus haute adresse IP. Sans preempt, un routeur actif le reste.
+   Adresse MAC virtuelle 0000.0c07.acXX (XX = groupe en hexadécimal). États : Init, Listen, Speak, Standby, Active. */
+const HSRP_MC='0100.5e00.0002';
+const HSRP={
+ vmac(g){return'0000.0c07.ac'+(+g).toString(16).padStart(2,'0')},
+ c(d,s){const c=RTR.ifc(d,s.n).sb;return c&&c[s.g]},
+ pri(d,s){const c=this.c(d,s);return c&&c.pri!=null?c.pri:100},
+ vip(d,s){const c=this.c(d,s);return c&&c.ip?ip.n(c.ip):s.learn!=null?s.learn:null},
+ iface(net,d,s){return L3.ifs(net,d).find(i=>i.n===s.n)},
+ after(net,d){const H=d.hsrp||(d.hsrp={}),live=new Set();
+  for(const i of L3.ifs(net,d)){if(i.lo)continue;const C=RTR.ifc(d,i.n).sb;if(!C)continue;
+   for(const g in C){const k=i.n+'|'+g;live.add(k);let s=H[k];if(!s)s=H[k]={n:i.n,g:+g,st:'Init',nb:{},ch:0,since:net.t,learn:null,tm:null};
+    if(!i.up||i.a==null){if(s.st!=='Init'){this.set(net,d,s,'Init');s.nb={}}continue}
+    if(s.st==='Init')this.set(net,d,s,'Listen');if(!s.tm)this.tick(net,d,s)}}
+  for(const k in H)if(!live.has(k)){if(H[k].tm)net.sch.cancel(H[k].tm);delete H[k]}},
+ tick(net,d,s){s.tm=net.sch.at(3000,()=>{s.tm=null;if(net.devs[d.id]!==d||!d.hsrp||d.hsrp[s.n+'|'+s.g]!==s||s.st==='Init')return;this.tick(net,d,s);
+   for(const k in s.nb)if(net.t-s.nb[k].t>10000)delete s.nb[k];this.eval(net,d,s);this.hello(net,d,s)});
+  this.hello(net,d,s)},
+ hello(net,d,s){if(!['Speak','Standby','Active'].includes(s.st))return;const i=this.iface(net,d,s);if(!i||!i.up)return;
+  i.send({src:s.st==='Active'?this.vmac(s.g):i.mac,dst:HSRP_MC,type:'hsrp',hsrp:{g:s.g,st:s.st,pri:this.pri(d,s),ip:i.a,vip:this.vip(d,s),pre:!!(this.c(d,s)||{}).pre}})},
+ better(a,b){return a.pri-b.pri||a.ip-b.ip},
+ eval(net,d,s){const i=this.iface(net,d,s);if(!i||!i.up||this.vip(d,s)==null)return;const me={pri:this.pri(d,s),ip:i.a},pre=!!(this.c(d,s)||{}).pre;
+  const nb=Object.values(s.nb),act=nb.find(x=>x.st==='Active'),sbs=nb.filter(x=>x.st==='Standby'||x.st==='Speak'),sb=nb.find(x=>x.st==='Standby'),age=net.t-s.since;
+  if(s.st!=='Active'&&act&&pre&&this.better(me,act)>0){this.set(net,d,s,'Active');return}
+  switch(s.st){
+   case'Listen':if((!act||!sb)&&age>=10000)this.set(net,d,s,'Speak');break;
+   case'Speak':if(sb&&act&&this.better(sb,me)>0){this.set(net,d,s,'Listen');break}
+    if(age>=10000&&!sbs.some(x=>this.better(x,me)>0))this.set(net,d,s,'Standby');break;
+   case'Standby':if(!act){this.set(net,d,s,'Active');break}if(sb&&this.better(sb,me)>0)this.set(net,d,s,'Listen');break;
+   case'Active':if(act&&this.better(act,me)>0)this.set(net,d,s,'Speak');break}},
+ rx(net,d,i,f){const H=f.hsrp;const s=d.hsrp&&d.hsrp[i.n+'|'+H.g];if(!s||s.st==='Init'||H.ip===i.a)return;
+  s.nb[H.ip]={st:H.st,pri:H.pri,ip:H.ip,pre:H.pre,t:net.t};const c=this.c(d,s);if(c&&!c.ip&&H.vip!=null)s.learn=H.vip;
+  if(H.st==='Active'||s.st==='Active')this.eval(net,d,s)},
+ set(net,d,s,st){const old=s.st;s.st=st;s.since=net.t;s.ch++;s.last=net.t;
+  if(old!=='Init')net.con(d.id,`%HSRP-6-STATECHANGE: ${S.portLong(s.n)} Grp ${s.g} state ${old} -> ${st}`);
+  net.log('hsrp',d.id,`${d.name} ${s.n} groupe ${s.g} : ${old} → ${st}`);
+  if(st==='Active'){const i=this.iface(net,d,s),v=this.vip(d,s);if(i&&v!=null){const m=this.vmac(s.g);i.send({src:m,dst:BC,type:'arp',arp:{op:2,sip:v,smac:m,tip:v,tmac:BC}});this.hello(net,d,s)}}},
+ /* groupes où ce routeur est actif sur l'interface n : [{vip, mac}] */
+ active(d,n){const L=[];if(!d.hsrp)return L;for(const k in d.hsrp){const s=d.hsrp[k];if(s.n===n&&s.st==='Active'){const v=this.vip(d,s);if(v!=null)L.push({vip:v,mac:this.vmac(s.g),s})}}return L},
+ reset(net,d){if(d.hsrp)for(const k in d.hsrp)if(d.hsrp[k].tm)net.sch.cancel(d.hsrp[k].tm);d.hsrp={}}
+};
+S.HSRP=HSRP;
+
 
 /* ---------- routage IP (routeurs, switchs multicouches) ----------
    table = routes connectées (C) et locales (L) des interfaces actives, statiques (S, distance 1 par défaut), RIP (R, 120).
@@ -471,7 +592,7 @@ function iosUdp(net,d,i,P){const u=P.udp;if(!u||!u.dhcp)return;const m=u.dhcp,mi
  if(!hl.length&&!m.gi&&m.op==='DISCOVER'&&d.cfg.run.dhcp)net.log('dhcp',d.id,`${d.name} reçoit un DHCP DISCOVER sur ${i.n} mais n’a aucun pool pour ce réseau`)}
 
 /* routeur (style Cisco 2911) : interfaces éteintes au départ, sous-interfaces 802.1Q, liaisons série (DCE = 1er appareil du câble) */
-const RIFDEF={shut:true,ip:'',mask:'',desc:'',clock:0,enc:null,bw:0,cost:0,pri:null,helper:null};
+const RIFDEF={shut:true,ip:'',mask:'',desc:'',clock:0,enc:null,bw:0,cost:0,pri:null,helper:null,sb:null};
 const CLOCKS=[1200,2400,4800,9600,14400,19200,28800,32000,38400,48000,56000,57600,64000,72000,115200,125000,128000,148000,250000,500000,800000,1000000,1300000,2000000,4000000,8000000];
 const RTR={
  CLOCKS,
@@ -495,15 +616,22 @@ const RTR={
  gw(){return null},
  rx(net,d,port,f){const I=this.l3(net,d).filter(i=>i.n.split('.')[0]===port);
   const i=f.tag!=null?I.find(x=>x.vlan===f.tag&&!x.nat):(I.find(x=>!x.n.includes('.'))||I.find(x=>x.nat));
-  if(i&&i.up)L3.rx(net,d,i,f)},
+  if(!i||!i.up)return;
+  if(f.type==='hsrp'){HSRP.rx(net,d,i,f);return}
+  const va=HSRP.active(d,i.n);
+  if(va.length){if(f.type==='arp'&&f.arp.op===1){const h=va.find(x=>x.vip===f.arp.tip);if(h){L3.learn(net,d,f.arp.sip,f.arp.smac,i);net.log('arp',d.id,`${d.name} (HSRP actif) répond : ${ip.s(h.vip)} est à ${h.mac}`);i.send({src:h.mac,dst:f.arp.smac,type:'arp',arp:{op:2,sip:h.vip,smac:h.mac,tip:f.arp.sip,tmac:f.arp.smac}});return}}
+   if(va.some(x=>x.mac===f.dst))f=Object.assign({},f,{dst:i.mac})}
+  L3.rx(net,d,i,f)},
+ /* adresse virtuelle HSRP dont ce routeur est actif → l'interface qui la porte */
+ vip(net,d,a){for(const i of L3.ifs(net,d))if(HSRP.active(d,i.n).some(x=>x.vip===a))return i;return null},
  linkChange(net,d,p,up){const L=S.portLong(p);net.con(d.id,`%LINK-5-CHANGED: Interface ${L}, changed state to ${up?'up':this.ifc(d,p).shut?'administratively down':'down'}`);
   if(!up)for(const k in d.arp)if(d.arp[k].i.split('.')[0]===p)delete d.arp[k]},
  after(net,d){for(const n of this.names(d)){const u=this.up(net,d,n);if(d.ifSt[n]===undefined){d.ifSt[n]=u;continue}
    if(u!==d.ifSt[n]){d.ifSt[n]=u;const L=S.portLong(n);if(n.includes('.')||n.startsWith('Lo'))net.con(d.id,`%LINK-5-CHANGED: Interface ${L}, changed state to ${u?'up':this.ifc(d,n).shut?'administratively down':'down'}`);
     net.con(d.id,`%LINEPROTO-5-UPDOWN: Line protocol on Interface ${L}, changed state to ${u?'up':'down'}`)}}
-  for(const n in d.ifSt)if(!this.names(d).includes(n))delete d.ifSt[n];RIP.after(net,d);OSPF.after(net,d)},
+  for(const n in d.ifSt)if(!this.names(d).includes(n))delete d.ifSt[n];RIP.after(net,d);OSPF.after(net,d);HSRP.after(net,d)},
  udp(net,d,i,P){iosUdp(net,d,i,P)},
- reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Router'),c.start?clone(c.start):{});d.name=c.run.host;l3init(d);d.ifSt={};d.cli=null;RIP.reset(net,d);OSPF.reset(net,d);d.leases={};for(const p in d.ports)d.ports[p].st=false;net.refresh()}
+ reload(net,d){const c=d.cfg;c.run=Object.assign(this.defRun('Router'),c.start?clone(c.start):{});d.name=c.run.host;l3init(d);d.ifSt={};d.cli=null;HSRP.reset(net,d);RIP.reset(net,d);OSPF.reset(net,d);d.leases={};for(const p in d.ports)d.ports[p].st=false;net.refresh()}
 };
 ROLES.router=RTR;
 

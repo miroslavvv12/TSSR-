@@ -47,7 +47,9 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* 10. boucle sans STP : la tempête est arrêtée par le garde-fou */
  N=new Net();N.add('switch',{id:'s1'});N.add('switch',{id:'s2'});N.add('pc',{id:'a',cfg:{ip:'10.0.0.1',mask:'255.0.0.0'}});
  N.link('s1','Gi0/1','s2','Gi0/1');N.link('s1','Gi0/2','s2','Gi0/2');N.link('a','Fa0','s1','Fa0/1');
- const t0=Date.now();cmd(N,'a','ping 10.0.0.9',4000);ok('boucle entre switchs : le moteur ne se bloque pas',Date.now()-t0<3000&&N.loop===true);
+ cmd(N,'a','ping 10.0.0.9',4000);ok('boucle entre switchs + STP : pas de tempête',!N.loop);
+ for(const k of ['s1','s2'])S.STP.cfg(N.devs[k]).off[1]=true;N.refresh();
+ const t0=Date.now();cmd(N,'a','ping 10.0.0.9',4000);ok('boucle sans STP (no spanning-tree vlan 1) : le moteur ne se bloque pas',Date.now()-t0<3000&&N.loop===true);
  /* 11. enregistrement / chargement */
  N=lan();const J=JSON.parse(JSON.stringify(N.toJSON()));const N2=Net.from(J);r=cmd(N2,'pc1','ping 192.168.1.2');
  ok('projet rechargé depuis JSON : ping OK',(r.out.match(/Reply/g)||[]).length===4&&N2.links.length===2);
@@ -281,6 +283,53 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   const K=new Net();K.add('pc',{id:'a',cfg:{ip:'10.0.0.1',mask:'255.255.255.0'}});K.add('pc',{id:'b',cfg:{ip:'10.0.0.2',mask:'255.255.255.0'}});K.link('a','Fa0','b','Fa0',{kind:'straight'});
   r=cmd(K,'a','ping 10.0.0.2');ok('PC–PC en câble droit : ping échoue',!/Reply from/.test(r.out),r.out);
   K.setKind(K.links[0].id,'cross');r=cmd(K,'a','ping 10.0.0.2');ok('PC–PC en câble croisé : ping OK',/Reply from 10\.0\.0\.2/.test(r.out),r.out)}
+
+ /* étape 5 : STP */
+ {const M=new Net();['a','b','c'].forEach(k=>M.add('switch',{id:k,name:'S'+k.toUpperCase()}));
+  M.link('a','Gi0/1','b','Gi0/1');M.link('b','Gi0/2','c','Gi0/2');M.link('c','Gi0/1','a','Gi0/2');
+  M.add('pc',{id:'p1',cfg:{ip:'10.0.0.1',mask:'255.255.255.0'}});M.add('pc',{id:'p2',cfg:{ip:'10.0.0.2',mask:'255.255.255.0'}});M.link('p1','Fa0','a','Fa0/1');M.link('p2','Fa0','c','Fa0/1');
+  const devs=['a','b','c'].map(k=>M.devs[k]),root=devs.slice().sort((x,y)=>x.cpu<y.cpu?-1:1)[0];
+  ok('STP : pont racine = plus petite adresse MAC',devs.every(d=>d.stp[1].rootDev===root.id));
+  const roles=devs.flatMap(d=>Object.entries(d.stp[1].ports).filter(([p])=>p.startsWith('Gi')).map(([,P])=>P.role));
+  ok('STP : triangle → 1 port Altn bloqué, 2 Root, 3 Desg',roles.filter(r=>r==='Altn').length===1&&roles.filter(r=>r==='Root').length===2&&roles.filter(r=>r==='Desg').length===3,roles.join(','));
+  let r=cmd(M,'p1','ping 10.0.0.2');ok('STP : ping à travers le triangle, sans tempête',/Reply from 10\.0\.0\.2/.test(r.out)&&!M.loop,r.out);
+  let x=ios(M,'b',['en','sh spanning-tree']);ok('show spanning-tree : format',/VLAN0001\n  Spanning tree enabled protocol ieee\n  Root ID    Priority    32769/.test(x.out)&&/Interface        Role Sts Cost      Prio\.Nbr Type/.test(x.out)&&/Gi0\/1 +(Root|Desg|Altn) (FWD|BLK) 4 +128\.25 +P2p/.test(x.out),x.out);
+  x=ios(M,'b',['conf t','spanning-tree vlan 1 priority 4097']);ok('priorité STP non multiple de 4096 refusée',/increments of 4096/.test(x.out),x.out);
+  x=ios(M,'b',['spanning-tree vlan 1 root primary','end','sh spanning-tree vlan 1']);ok('root primary : SB devient la racine',/This bridge is the root/.test(x.out)&&/Priority    24577/.test(x.out)&&devs.every(d=>d.stp[1].rootDev==='b'),x.out);
+  x=ios(M,'b',['sh run']);ok('running-config : spanning-tree vlan 1 priority',/spanning-tree mode pvst\nspanning-tree extend system-id\nspanning-tree vlan 1 priority 24576/.test(x.out),x.out);
+  ok('STP : le port bloqué est maintenant entre SA et SC',['a','c'].some(k=>Object.values(M.devs[k].stp[1].ports).some(P=>P.role==='Altn'))&&!Object.values(M.devs.b.stp[1].ports).some(P=>P.role==='Altn'));
+  x=ios(M,'a',['en','conf t','int gi0/1','spanning-tree cost 100','end']);ok('spanning-tree cost : le chemin change',M.devs.a.stp[1].rp==='Gi0/2',M.devs.a.stp[1].rp);
+  /* minuteries : 30 s avant forwarding */
+  M.stpDelay=true;M.add('pc',{id:'p3',cfg:{ip:'10.0.0.3',mask:'255.255.255.0'}});M.link('p3','Fa0','b','Fa0/5');
+  ok('STP : port neuf en listening',S.STP.st(M.devs.b,'Fa0/5',1)==='LIS');M.run(16000);ok('STP : learning après 15 s',S.STP.st(M.devs.b,'Fa0/5',1)==='LRN');M.run(15000);ok('STP : forwarding après 30 s',S.STP.st(M.devs.b,'Fa0/5',1)==='FWD');
+  M.add('pc',{id:'p4'});ios(M,'b',['conf t','int fa0/6','spanning-tree portfast','end']);M.link('p4','Fa0','b','Fa0/6');ok('portfast : forwarding tout de suite',S.STP.st(M.devs.b,'Fa0/6',1)==='FWD');
+  ios(M,'c',['en','conf t','spanning-tree mode rapid-pvst','end']);M.add('pc',{id:'p5'});M.link('p5','Fa0','c','Fa0/7');ok('rapid-pvst : forwarding tout de suite',S.STP.st(M.devs.c,'Fa0/7',1)==='FWD');
+  x=ios(M,'c',['sh spanning-tree']);ok('rapid-pvst : protocole rstp',/enabled protocol rstp/.test(x.out),x.out);
+  /* BPDU Guard */
+  M.unlink(M.links.find(l=>l.a.d==='p4'||l.b.d==='p4').id);ios(M,'b',['conf t','int fa0/6','spanning-tree bpduguard enable','end']);M.add('switch',{id:'d'});M.link('d','Fa0/1','b','Fa0/6');M.run(100);
+  x=ios(M,'b',['sh int status']);ok('BPDU Guard : port err-disabled',/Fa0\/6 +\S* *err-disabled/.test(x.out)&&!M.portUp('b','Fa0/6'),x.out.split('\n').find(l=>l.startsWith('Fa0/6')));
+  ok('BPDU Guard : message console',M.devs.b.con.some(m=>/BLOCK_BPDUGUARD/.test(m)));
+  x=ios(M,'b',['sh run']);ok('running-config : bpduguard',/ spanning-tree portfast\n spanning-tree bpduguard enable/.test(x.out),x.out)}
+ /* étape 5 : HSRP */
+ {const M=new Net();M.add('router',{id:'r1',name:'R1'});M.add('router',{id:'r2',name:'R2'});M.add('switch',{id:'s'});M.add('pc',{id:'p',cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.254'}});
+  M.link('r1','Gi0/0','s','Gi0/1');M.link('r2','Gi0/0','s','Gi0/2');M.link('p','Fa0','s','Fa0/1');
+  ios(M,'r1',['en','conf t','int g0/0','ip add 192.168.1.1 255.255.255.0','no sh','standby 1 ip 192.168.1.254','standby 1 priority 110','standby 1 preempt','end']);
+  let x=ios(M,'r2',['en','conf t','int g0/0','ip add 192.168.1.2 255.255.255.0','no sh','standby 1 ip 192.168.1.254','end']);M.run(60000);
+  const st=k=>{const s=Object.values(M.devs[k].hsrp||{})[0];return s&&s.st};
+  ok('HSRP : R1 (110) Active, R2 Standby',st('r1')==='Active'&&st('r2')==='Standby',st('r1')+'/'+st('r2'));
+  ok('HSRP : messages STATECHANGE',M.devs.r1.con.some(m=>/%HSRP-6-STATECHANGE: GigabitEthernet0\/0 Grp 1 state Standby -> Active/.test(m)),M.devs.r1.con.filter(m=>/HSRP/.test(m)).join(' | '));
+  let r=cmd(M,'p','ping 192.168.1.254');ok('HSRP : ping de l\'adresse virtuelle',/Reply from 192\.168\.1\.254/.test(r.out),r.out);
+  r=cmd(M,'p','arp -a');ok('HSRP : MAC virtuelle 0000.0c07.ac01 chez le PC',/00-00-0c-07-ac-01/.test(r.out),r.out);
+  x=ios(M,'r1',['sh standby brief']);ok('show standby brief',/Gi0\/0 +1 +110 P Active  local +192\.168\.1\.2 +192\.168\.1\.254/.test(x.out),x.out);
+  x=ios(M,'r2',['sh standby']);ok('show standby : R2',/State is Standby/.test(x.out)&&/Active router is 192\.168\.1\.1, priority 110/.test(x.out)&&/Virtual IP address is 192\.168\.1\.254/.test(x.out)&&/Hello time 3 sec, hold time 10 sec/.test(x.out),x.out);
+  ios(M,'r1',['conf t','int g0/0','shutdown','end']);M.run(15000);ok('HSRP : R1 éteint → R2 Active',st('r2')==='Active',st('r2'));
+  M.devs.p.arp={};r=cmd(M,'p','ping 192.168.1.254');ok('HSRP : la passerelle répond toujours (R2)',/Reply from 192\.168\.1\.254/.test(r.out),r.out);
+  ios(M,'r1',['conf t','int g0/0','no shutdown','end']);M.run(40000);ok('HSRP : preempt → R1 reprend Active',st('r1')==='Active'&&st('r2')==='Standby',st('r1')+'/'+st('r2'));
+  x=ios(M,'r1',['sh run']);ok('running-config : standby',/ standby 1 ip 192\.168\.1\.254\n standby 1 priority 110\n standby 1 preempt/.test(x.out),x.out);
+  x=ios(M,'r2',['conf t','int g0/0','standby 2 ip 10.9.9.9']);ok('standby ip hors du réseau refusée',/not within a subnet/.test(x.out),x.out);
+  /* sans preempt : R1 ne reprend pas la main */
+  ios(M,'r1',['conf t','int g0/0','no standby 1 preempt','shutdown','end']);M.run(15000);ios(M,'r1',['conf t','int g0/0','no shutdown','end']);M.run(40000);
+  ok('HSRP sans preempt : R2 reste Active',st('r2')==='Active'&&st('r1')==='Standby',st('r1')+'/'+st('r2'))}
 
  }
  return R}
