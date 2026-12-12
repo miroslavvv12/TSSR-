@@ -5,7 +5,9 @@
    ctx = {net, d, out(texte, surLaMêmeLigne), ask(invite, cb, {pw}), coach(html), changed()}. État de la session : d.cli. */
 (function(G){
 const S=G.SIMU;if(!S)return;
-const {ip,VL,ROLES,L3,clone}=S;const SW=ROLES.switch;
+const {ip,VL,ROLES,L3,clone,RT}=S;const SW=ROLES.switch,RTR=ROLES.router;
+const KIND=d=>d.type==='router'?'r':d.type==='mls'?'mls':'sw';
+const routingOn=d=>!!(d.role.routing&&d.role.routing(d));
 
 /* ---------- modes ---------- */
 const MODES={
@@ -17,7 +19,10 @@ const MODES={
  range:{p:'(config-if-range)#',nom:'Plusieurs interfaces',fr:'Chaque commande s’applique à tous les ports de la plage choisie.'},
  svi:{p:'(config-if)#',nom:'Interface VLAN',fr:'Interface virtuelle du VLAN : sert à donner une adresse IP de gestion au switch.'},
  vlan:{p:'(config-vlan)#',nom:'Configuration de VLAN',fr:'Tu règles le VLAN choisi (son nom avec <code>name</code>). <code>exit</code> revient en configuration globale.'},
- line:{p:'(config-line)#',nom:'Configuration de ligne',fr:'Accès console ou à distance (vty) : mot de passe, login.'}
+ line:{p:'(config-line)#',nom:'Configuration de ligne',fr:'Accès console ou à distance (vty) : mot de passe, login.'},
+ rif:{p:'(config-if)#',nom:'Configuration d’interface',fr:'Réglages de l’interface du routeur : <code>ip address</code>, <code>no shutdown</code> (les interfaces d’un routeur sont éteintes au départ), <code>clock rate</code> côté DCE d’une liaison série.'},
+ subif:{p:'(config-subif)#',nom:'Sous-interface',fr:'Une « interface virtuelle » dans un port physique, pour un VLAN : d’abord <code>encapsulation dot1Q N</code>, puis <code>ip address</code>. C’est le « router-on-a-stick ».'},
+ router:{p:'(config-router)#',nom:'Configuration du routage RIP',fr:'Réglages du protocole RIP : <code>version 2</code>, <code>network</code> (les réseaux branchés sur ce routeur), <code>no auto-summary</code>, <code>passive-interface</code>.'}
 };
 
 /* ---------- constructeurs de nœuds ---------- */
@@ -26,9 +31,9 @@ const A=(t,en,fr,o={})=>Object.assign({t,en,fr},o);
 const LBL=n=>n.t==='kw'?n.k:n.t==='num'?`<${n.r[0]}-${n.r[1]}>`:n.t==='ip'?'A.B.C.D':n.t==='line'?'LINE':n.t==='slot'?'<0-9>':n.t==='range'?'<0-9>':n.t==='vlist'?'WORD':'WORD';
 
 /* ---------- découpage de la ligne ---------- */
-const IFT=[['FastEthernet','Fa'],['GigabitEthernet','Gi']];
+const IFT=[['FastEthernet','Fa'],['GigabitEthernet','Gi'],['Serial','Se']];
 function tokens(line){const T=[];const re=/\S+/g;let m;while((m=re.exec(line))){const w=m[0],at=m.index;
-  const s=/^([a-zA-Z]+)(\d+\/\d+)$/.exec(w);
+  const s=/^([a-zA-Z]+)(\d+\/\d+(?:\/\d+)?(?:\.\d+)?)$/.exec(w);
   if(s&&IFT.some(([L])=>L.toLowerCase().startsWith(s[1].toLowerCase()))){T.push({w:s[1],at});T.push({w:s[2],at:at+s[1].length});continue}
   const v=/^(vl|vla|vlan)(\d+)$/i.exec(w);if(v&&T.length&&'interface'.startsWith(T[T.length-1].w.toLowerCase())&&T[T.length-1].w.length>=3){T.push({w:v[1],at});T.push({w:v[2],at:at+v[1].length});continue}
   T.push({w,at})}return T}
@@ -44,7 +49,7 @@ function m1(n,T,i,c){const t=T[i]&&T[i].w;if(t==null)return null;const lw=t.toLo
   case'word':return{n:1,v:t};
   case'line':return{n:T.length-i,v:T.slice(i).map(x=>x.w).join(' ')};
   case'ip':return ip.n(t)!=null?{n:1,v:t}:null;
-  case'slot':return/^\d+\/\d+$/.test(t)&&c.d.ports[n.pre+t]?{n:1,v:n.pre+t}:null;
+  case'slot':{const m=(n.sub?/^(\d+\/\d+(?:\/\d+)?)(?:\.(\d+))?$/:/^(\d+\/\d+(?:\/\d+)?)$/).exec(t);if(!m||!c.d.ports[n.pre+m[1]])return null;if(m[2]!=null&&(+m[2]<1||+m[2]>4094))return null;return{n:1,v:n.pre+m[1]+(m[2]!=null?'.'+(+m[2]):'')}}
   case'range':{const r=portsOfRange(c.d,c.line.slice(T[i].at));return r?{n:T.length-i,v:r}:null}
   case'vlist':{const P=VL.parse(t);return P!==undefined&&P!==null&&P.size?{n:1,v:t}:null}
  }return null}
@@ -70,12 +75,14 @@ function md5ish(pw){const A='./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklm
 function eachIf(c,fn){(c.d.cli.ifs||[]).forEach(p=>fn(p))}
 function ensureVlan(c,v){const V=c.d.cfg.vlans;if(!V[v]){V[v]={n:vname(v)};return true}return false}
 function changed(c){c.net.refresh();c.changed&&c.changed()}
-function modified(d){const c=d.cfg;return JSON.stringify(c.run)!==JSON.stringify(c.start||SW.defRun('Switch'))}
+const canon=o=>Array.isArray(o)?'['+o.map(canon).join(',')+']':o&&typeof o==='object'?'{'+Object.keys(o).sort().filter(k=>o[k]!==undefined).map(k=>JSON.stringify(k)+':'+canon(o[k])).join(',')+'}':JSON.stringify(o);
+function modified(d){const c=d.cfg;return canon(c.run)!==canon(Object.assign(d.role.defRun(d.type==='router'?'Router':'Switch'),c.start||{}))}
 
 /* ---------- running-config ---------- */
-function buildCfg(d,R){const L=['!','version 15.0','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
+function buildCfg(d,R){if(d.type==='router')return buildCfgR(d,R);const L=['!','version 15.0','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
  if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
  if(!R.dl)L.push('no ip domain-lookup','!');
+ if(R.iprt)L.push('ip routing','!');
  L.push('spanning-tree mode pvst','spanning-tree extend system-id','!');
  for(const p in d.ports){const c=Object.assign({},S.IFDEF,R.ifs[p]||{});L.push('interface '+S.portLong(p));
   if(c.desc)L.push(' description '+c.desc);if(c.av!==1)L.push(' switchport access vlan '+c.av);if(c.nv!==1)L.push(' switchport trunk native vlan '+c.nv);
@@ -83,6 +90,7 @@ function buildCfg(d,R){const L=['!','version 15.0','no service timestamps log da
   if(c.mode!=='auto')L.push(' switchport mode '+(c.mode==='desirable'?'dynamic desirable':c.mode));if(c.nonego)L.push(' switchport nonegotiate');
   if(c.shut)L.push(' shutdown');if(c.pf)L.push(' spanning-tree portfast');L.push('!')}
  for(const v of Object.keys(R.svi).sort((a,b)=>a-b)){const s=R.svi[v];L.push('interface Vlan'+v);if(s.desc)L.push(' description '+s.desc);L.push(s.ip?` ip address ${s.ip} ${s.mask}`:' no ip address');if(s.shut)L.push(' shutdown');L.push('!')}
+ if(R.iprt)L.push(...rtCfg(R));
  if(R.dgw)L.push('ip default-gateway '+R.dgw,'!');
  if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
  const ln=(o)=>{const x=[];if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(' login');return x};
@@ -131,18 +139,19 @@ function sArp(c){const d=c.d,L=['Protocol  Address          Age (min)  Hardware 
  for(const i of L3.ifs(c.net,d))L.push(`Internet  ${pad(ip.s(i.a),17)}${pad('-',11)}${pad(i.mac,16)}ARPA   ${i.n}`);
  for(const k in d.arp){const e=d.arp[k];L.push(`Internet  ${pad(ip.s(+k),17)}${pad(String(Math.floor((c.net.t-e.t)/60000)),11)}${pad(e.mac,16)}ARPA   ${e.i}`)}return L.join('\n')}
 function sRoute(c){const g=run(c).dgw;return`Default gateway is ${g||'not set'}\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty`}
-function sVersion(c){return`Simulated Catalyst 2960 switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces (24 FastEthernet, 2 GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
+function sVersion(c){if(KIND(c.d)==='r')return`Cisco IOS Software, C2900 Software (simulation), Version 15.1\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\nCisco CISCO2911/K9 (simulated) processor\n3 Gigabit Ethernet interfaces\n2 Low-speed serial(sync/async) network interface(s)\nConfiguration register is 0x2102`;if(KIND(c.d)==='mls')return`Simulated Catalyst 3560 multilayer switch (TSSR simulator)\nIOS-style software, Version 12.2 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`;return`Simulated Catalyst 2960 switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces (24 FastEthernet, 2 GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
 
 /* ---------- ping et traceroute IOS ---------- */
 function iosPing(c,dst){const d=c.d,net=c.net;const D=ip.n(dst);
- c.out('Type escape sequence to abort.');c.out(`Sending 5, 100-byte ICMP Echos to ${ip.s(D)}, timeout is 2 seconds:`);c.out('');let i=0,ok=0;const rt=[];c.busy(true);
- const one=()=>{L3.echo(net,d,D,255,r=>{if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));c.out('!',1)}else c.out(r&&r.fail==='noip'?'.':'.',1);
+ c.out('Type escape sequence to abort.');c.out(`Sending 5, 100-byte ICMP Echos to ${ip.s(D)}, timeout is 2 seconds:`);c.out('');let i=0,ok=0,u=0;const rt=[];c.busy(true);
+ const one=()=>{L3.echo(net,d,D,255,r=>{if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));c.out('!',1)}else{if(r&&r.type===3)u++;c.out(r&&r.type===3?'U':'.',1)}
    if(++i<5)net.sch.at(r&&r.fail?2000:r&&r.type===0?0:0,one);
-   else{c.out(`Success rate is ${ok*20} percent (${ok}/5)`+(ok?`, round-trip min/avg/max = ${Math.min(...rt)}/${Math.round(rt.reduce((a,b)=>a+b,0)/ok)}/${Math.max(...rt)} ms`:''));c.busy(false,{ping:{ok,dst:ip.s(D)}})}},2000)};one()}
+   else{c.out(`Success rate is ${ok*20} percent (${ok}/5)`+(ok?`, round-trip min/avg/max = ${Math.min(...rt)}/${Math.round(rt.reduce((a,b)=>a+b,0)/ok)}/${Math.max(...rt)} ms`:''));c.busy(false,{ping:{ok,dst:ip.s(D),u}})}},2000)};one()}
 function iosTrace(c,dst){const d=c.d,net=c.net,D=ip.n(dst);c.out('Type escape sequence to abort.');c.out(`Tracing the route to ${ip.s(D)}`);c.out('');let ttl=1;c.busy(true);
  const hop=()=>{const res=[];const probe=k=>{L3.echo(net,d,D,ttl,r=>{res.push(r);if(k<2)probe(k+1);else{const f=(res.find(x=>x&&!x.fail)||{}).from;
-   c.out(`  ${ttl} `+(f!=null?ip.s(f)+' '+res.map(x=>x&&!x.fail?Math.round(x.rtt)+' msec':'*').join(' '):res.map(()=>'*').join('    ')));
-   if(f===D||ttl>=30||res.every(x=>x&&x.fail))c.busy(false);else{ttl++;hop()}}},2000)};probe(0)};hop()}
+   const un=res.some(x=>x&&x.type===3);
+   c.out(`  ${ttl} `+(f!=null?ip.s(f)+' '+res.map(x=>x&&!x.fail?(x.type===3?'!N':Math.round(x.rtt)+' msec'):'*').join(' '):res.map(()=>'*').join('    ')));
+   if(f===D||un||ttl>=30||res.every(x=>x&&x.fail))c.busy(false);else{ttl++;hop()}}},2000)};probe(0)};hop()}
 
 /* ---------- arbres de commandes ---------- */
 const IP_ARG=(fr,run)=>A('ip','Destination address',fr,{run});
@@ -151,7 +160,7 @@ const TRACE=K('traceroute','Trace route to destination','Montre les équipements
 const IFSEL=(fr)=>[K('FastEthernet','FastEthernet IEEE 802.3','Port FastEthernet (100 Mbit/s) : Fa0/1 à Fa0/24.',{ch:[A('slot','FastEthernet interface number','Numéro du port, ex. 0/1.',{pre:'Fa',run:fr})]}),
  K('GigabitEthernet','GigabitEthernet IEEE 802.3z','Port GigabitEthernet (1 Gbit/s) : Gi0/1 ou Gi0/2.',{ch:[A('slot','GigabitEthernet interface number','Numéro du port, ex. 0/1.',{pre:'Gi',run:fr})]})];
 const out=(c,s)=>{c.out(s);};
-function SHOW(priv){const ch=[
+function SHOW(priv,kind){const ch=[
  K('arp','ARP table','Table ARP du switch (adresses IP ↔ MAC connues par son interface VLAN).',{run:c=>out(c,sArp(c))}),
  K('history','Display the session command history','Les dernières commandes tapées.',{run:c=>out(c,(c.d.cli.h||[]).slice(-10).map(x=>'  '+x).join('\n'))}),
  K('interfaces','Interface status and configuration','État détaillé des ports (ou d’un seul port).',{run:c=>out(c,Object.keys(c.d.ports).map(p=>sIf1(c,p)).join('\n'))
@@ -161,7 +170,8 @@ function SHOW(priv){const ch=[
    ,K('trunk','Show interface trunk information','Les ports en trunk, leur VLAN natif et les VLAN autorisés.',{run:c=>out(c,sTrunk(c))})]}),
  K('ip','IP information','Informations IP.',{ch:[K('arp','IP ARP table','Table ARP.',{run:c=>out(c,sArp(c))}),
    K('interface','IP interface status and configuration','État IP des interfaces.',{ch:[K('brief','Brief summary of IP status and configuration','Tableau résumé : chaque interface, son adresse, son état (up/down).',{run:c=>out(c,sIpBrief(c))})]}),
-   K('route','IP routing table','Sur un switch de niveau 2 : la passerelle par défaut du switch.',{run:c=>out(c,sRoute(c))})]}),
+   K('protocols','IP routing protocol process parameters and statistics','Les protocoles de routage actifs (RIP : version, réseaux annoncés, voisins).',{run:c=>out(c,sProt(c))}),
+   ROUTEKW('Sur un switch de niveau 2 : la passerelle par défaut du switch. Sur un switch multicouche avec ip routing : la table de routage.')]}),
  K('mac','MAC configuration','Table d’adresses MAC.',{ch:[K('address-table','MAC forwarding table','Table MAC : quelle adresse est derrière quel port, par VLAN.',{run:(c,a)=>out(c,sMac(c,a)),
    ch:[K('dynamic','dynamic entry type','Seulement les adresses apprises.',{run:(c,a)=>out(c,sMac(c,a))}),K('vlan','VLAN keyword','Seulement un VLAN.',{ch:[A('num','VLAN number','Numéro du VLAN.',{r:[1,4094],run:(c,a)=>out(c,sMac(c,a))})]}),
     K('interface','interface keyword','Seulement un port.',{ch:IFSEL((c,a)=>out(c,sMac(c,a)))})]})]}),
@@ -176,11 +186,11 @@ const EXITEND=[K('exit','Exit from configuration mode','Remonte d’un niveau (i
  K('end','Exit to privileged EXEC mode','Revient directement au mode privilégié (#).',{run:c=>{enter(c,'priv',{ifs:null,vl:null,ln:null});c.out('%SYS-5-CONFIG_I: Configured from console by console')}}),
  K('do','To run exec commands in config mode','Lance une commande du mode privilégié sans quitter la configuration (ex. do show vlan brief).',{ch:[A('line','Exec Command','La commande à lancer.',{run:(c,a)=>doCmd(c,a[1])})]})];
 
-const U=[K('enable','Turn on privileged commands','Passe en mode privilégié (#).',{run:c=>{const R=run(c);if(!R.secret&&!R.enpw){enter(c,'priv');return}let n=0;
+const mkU=k=>[K('enable','Turn on privileged commands','Passe en mode privilégié (#).',{run:c=>{const R=run(c);if(!R.secret&&!R.enpw){enter(c,'priv');return}let n=0;
   const tryPw=()=>c.ask('Password:',v=>{if(v===(R.secret||R.enpw)){enter(c,'priv');c.changed&&c.changed(1)}else if(++n<3)tryPw();else c.out(R.secret?'% Bad secrets':'% Access denied')},{pw:1});tryPw()}}),
  K('exit','Exit from the EXEC','Ferme la session console.',{run:c=>logout(c)}),K('logout','Exit from the EXEC','Ferme la session console.',{run:c=>logout(c)}),
- PING,SHOW(false),TRACE];
-const P=[K('clear','Reset functions','Remet à zéro une table.',{ch:[K('mac','MAC configuration','Table MAC.',{ch:[K('address-table','MAC forwarding table','Table MAC.',{ch:[K('dynamic','dynamic entry type','Efface les adresses MAC apprises (le switch les réapprendra).',{run:c=>{c.d.mac={}}})]})]})]}),
+ PING,k==='r'?SHOWR(false):SHOW(false,k),TRACE];
+const mkP=k=>[...(k==='r'?[]:[K('clear','Reset functions','Remet à zéro une table.',{ch:[K('mac','MAC configuration','Table MAC.',{ch:[K('address-table','MAC forwarding table','Table MAC.',{ch:[K('dynamic','dynamic entry type','Efface les adresses MAC apprises (le switch les réapprendra).',{run:c=>{c.d.mac={}}})]})]})]})]),
  K('configure','Enter configuration mode','Passe en configuration globale. Forme courte : conf t.',{run:c=>c.ask('Configuring from terminal, memory, or network [terminal]? ',v=>{if(!v||'terminal'.startsWith(v.toLowerCase()))confT(c);else c.out('?Must be "terminal", "memory" or "network"')}),
   ch:[K('terminal','Configure from the terminal','Configuration depuis le clavier (le cas normal).',{run:c=>confT(c)})]}),
  K('copy','Copy from one file to another','Copie un fichier de configuration.',{ch:[K('running-config','Copy from current system configuration','La configuration en cours…',{ch:[K('startup-config','Copy to startup configuration','… vers celle de démarrage : c’est la SAUVEGARDE. Sans elle, tout est perdu au redémarrage.',{run:c=>c.ask('Destination filename [startup-config]? ',()=>save(c))})]})]}),
@@ -188,7 +198,7 @@ const P=[K('clear','Reset functions','Remet à zéro une table.',{ch:[K('mac','M
  K('erase','Erase a filesystem','Efface un fichier.',{ch:[K('startup-config','Erase contents of configuration memory','Efface la configuration de démarrage (le switch redémarrera « vide »).',{run:c=>c.ask('Erasing the nvram filesystem will remove all configuration files! Continue? [confirm]',v=>{if(v===''||/^y/i.test(v)){c.d.cfg.start=null;c.out('[OK]');c.out('Erase of nvram: complete');c.out('%SYS-7-NV_BLOCK_INIT: Initialized the geometry of nvram');c.changed&&c.changed()}})})]}),
  K('exit','Exit from the EXEC','Ferme la session console.',{run:c=>logout(c)}),
  PING,K('reload','Halt and perform a cold restart','Redémarre le switch : il recharge la configuration de démarrage.',{run:c=>reload(c)}),
- SHOW(true),TRACE,
+ k==='r'?SHOWR(true):SHOW(true,k),TRACE,
  K('write','Write running configuration to memory, network, or terminal','Sauvegarde la configuration (ancienne forme de copy running-config startup-config).',{run:c=>save(c),ch:[K('memory','Write to NV memory','Sauvegarde dans la mémoire de démarrage.',{run:c=>save(c)})]})];
 
 const IFCMD=(target)=>[
@@ -277,36 +287,192 @@ const C=[
  K('service','Modify use of network based services','Services du switch.',{ch:[K('password-encryption','Encrypt system passwords','Chiffre (faiblement, type 7) les mots de passe affichés dans la configuration.',{run:c=>{run(c).spe=true}})]}),
  K('vlan','Vlan commands','Crée un VLAN (ou le modifie) et entre dans son mode.',{ch:[A('vlist','ISL VLAN IDs 1-1005','Numéro du VLAN (ex. 10) ; plusieurs : 10,20.',{run:(c,a)=>{const L=[...VL.parse(a[1])];for(const v of L)if(!(v>=1002&&v<=1005))ensureVlan(c,v);enter(c,'vlan',{vls:L.filter(v=>c.d.cfg.vlans[v]),ifs:null});c.changed&&c.changed()}})]})];
 
-const TREES={user:U,priv:P,config:C,if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD};
-for(const k in TREES)TREES[k].sort((a,b)=>(a.k||'~').localeCompare(b.k||'~'));
+/* ---------- routeur et switch multicouche : routage ---------- */
+const LG=n=>S.portLong(n);
+const hms=ms=>{const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
+function ROUTEKW(fr){const go=f=>c=>out(c,routingOn(c.d)?sRouteFull(c,f):sRoute(c));
+ return K('route','IP routing table',fr,{run:go(null),ch:[K('connected','Connected','Seulement les réseaux branchés directement (C) et les adresses du routeur (L).',{run:go('C')}),
+  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')})]})}
+function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
+ const L=['Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP','       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area','       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2','       E1 - OSPF external type 1, E2 - OSPF external type 2, E - EGP','       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area','       * - candidate default, U - per-user static route, o - ODR','       P - periodic downloaded static route','',
+  df?`Gateway of last resort is ${df.nh!=null?ip.s(df.nh):'0.0.0.0'} to network 0.0.0.0`:'Gateway of last resort is not set',''];
+ const rows=T.filter(r=>!f||r.c===f);
+ const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
+  if(r.c==='C'||r.c==='L')return`${code}${dst} is directly connected, ${LG(r.i.n)}`;
+  if(r.c==='S')return r.nh==null?`${code}${dst} is directly connected, ${LG(r.ifn)}`:`${code}${dst} [${r.ad}/0] via ${ip.s(r.nh)}${r.ifn?', '+LG(r.ifn):''}`;
+  return`${code}${dst} [${r.ad}/${r.m}] via ${ip.s(r.nh)}, ${hms(c.net.t-r.t)}, ${LG(r.i.n)}`};
+ const G={};for(const r of rows.filter(r=>r.p>0)){const mj=RT.major(r.n);(G[mj.n]=G[mj.n]||{mj,L:[]}).L.push(r)}
+ for(const g of Object.values(G).sort((a,b)=>a.mj.n-b.mj.n)){g.L.sort((a,b)=>a.n-b.n||a.p-b.p);
+  if(g.L.length===1&&g.L[0].p===g.mj.p){L.push(line(g.L[0],6));continue}
+  const M=new Set(g.L.map(r=>r.p));L.push(M.size===1?`      ${ip.s(g.mj.n)}/${[...M][0]} is subnetted, ${g.L.length} subnets`:`      ${ip.s(g.mj.n)}/${g.mj.p} is variably subnetted, ${g.L.length} subnets, ${M.size} masks`);
+  g.L.forEach(r=>L.push(line(r,9)))}
+ rows.filter(r=>r.p===0).forEach(r=>L.push(line(r,6)));return L.join('\n')}
+function sProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const net=c.net,d=c.d,v=R.v,I=S.RIP.ifs(net,d),db=d.rip?Object.values(d.rip.db):[];
+ const L=['Routing Protocol is "rip"','Outgoing update filter list for all interfaces is not set','Incoming update filter list for all interfaces is not set',
+  `Sending updates every 30 seconds, next due in ${d.rip&&d.rip.tm?Math.max(0,Math.ceil((d.rip.tm.t-net.t)/1000)):30} seconds`,'Invalid after 180 seconds, hold down 180, flushed after 240','Redistributing: rip',
+  `Default version control: send version ${v===2?2:1}, receive ${v===2?'2':v===1?'1':'any version'}`,'  Interface             Send  Recv  Triggered RIP  Key-chain'];
+ I.filter(i=>!(R.pas||[]).includes(i.n)).forEach(i=>L.push(`  ${pad(LG(i.n),22)}${pad(v===2?2:1,6)}${v===2?'2':v===1?'1':'2 1'}`));
+ L.push(R.auto===false?'Automatic network summarization is not in effect':'Automatic network summarization is in effect','Maximum path: 4','Routing for Networks:',...R.nets.slice().sort((a,b)=>a-b).map(n=>'\t'+ip.s(n)));
+ if((R.pas||[]).length)L.push('Passive Interface(s):',...R.pas.map(p=>'\t'+LG(p)));
+ const src={};db.forEach(e=>{if(!src[e.nh]||src[e.nh]<e.t)src[e.nh]=e.t});
+ L.push('Routing Information Sources:','\tGateway         Distance      Last Update',...Object.entries(src).map(([g,t])=>`\t${pad(ip.s(+g),16)}${String(120).padStart(8)}      ${hms(net.t-t)}`),'Distance: (default is 120)');return L.join('\n')}
+function rtCfg(R){const L=[];if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
+  R.rip.nets.slice().sort((a,b)=>a-b).forEach(n=>L.push(' network '+ip.s(n)));if(R.rip.dio)L.push(' default-information originate');if(R.rip.auto===false)L.push(' no auto-summary');L.push('!')}
+ L.push('ip classless');(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');return L}
+function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
+ if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
+ if(!R.dl)L.push('no ip domain-lookup','!');if(R.noRt)L.push('no ip routing','!');
+ for(const n of RTR.names(d)){const c=RTR.ifc(d,n),sub=n.includes('.');L.push('interface '+LG(n));if(c.desc)L.push(' description '+c.desc);
+  if(sub&&c.enc)L.push(` encapsulation dot1Q ${c.enc.v}${c.enc.nat?' native':''}`);L.push(c.ip?` ip address ${c.ip} ${c.mask}`:' no ip address');
+  if(c.bw)L.push(' bandwidth '+c.bw);if(!sub&&n.startsWith('Gi'))L.push(' duplex auto',' speed auto');if(c.clock)L.push(' clock rate '+c.clock);if(c.shut)L.push(' shutdown');L.push('!')}
+ L.push(...rtCfg(R),'ip flow-export version 9','!');
+ if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
+ const ln=o=>{const x=[];if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(' login');return x};
+ L.push('line con 0',...ln(R.con),'!','line aux 0','!','line vty 0 4',...ln(R.vty),'!','!','end');return L.join('\n')}
+function stR(c,n){const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0];if(x.shut||RTR.ifc(d,ph).shut)return['administratively down','down'];
+ const l1=c.net.portUp(d.id,ph);return[l1?'up':'down',RTR.up(c.net,d,n)?'up':'down']}
+function sIpBriefR(c){const L=['Interface              IP-Address      OK? Method Status                Protocol '];
+ for(const n of RTR.names(c.d)){const x=RTR.ifc(c.d,n),[s,p]=stR(c,n);L.push(pad(LG(n),23)+pad(x.ip||'unassigned',16)+'YES '+pad(x.ip?'manual':'unset',7)+pad(s,22)+p)}return L.join('\n')}
+function sIfR(c,n){const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0],[s,p]=stR(c,n),P=d.ports[ph],se=ph.startsWith('Se'),sub=n.includes('.');
+ const L=[`${LG(n)} is ${s}, line protocol is ${p}`,se?'  Hardware is HD64570':`  Hardware is ${sub?'PQUICC_FEC':'CN Gigabit Ethernet'}, address is ${P.mac} (bia ${P.mac})`];
+ if(x.desc)L.push('  Description: '+x.desc);if(x.ip)L.push(`  Internet address is ${x.ip}/${ip.maskP(x.mask)}`);
+ L.push(se?`  MTU 1500 bytes, BW ${x.bw||1544} Kbit/sec, DLY 20000 usec,`:`  MTU 1500 bytes, BW ${x.bw||1000000} Kbit/sec, DLY 10 usec,`,'     reliability 255/255, txload 1/255, rxload 1/255');
+ if(sub)L.push(`  Encapsulation 802.1Q Virtual LAN, Vlan ID  ${x.enc?x.enc.v:1}`,'  ARP type: ARPA, ARP Timeout 04:00:00');
+ else{L.push(se?'  Encapsulation HDLC, loopback not set, keepalive set (10 sec)':'  Encapsulation ARPA, loopback not set');if(!se)L.push('  Keepalive set (10 sec)',s==='up'?'  Full-duplex, 1Gb/s, media type is RJ45':'  Auto Duplex, Auto Speed, media type is RJ45');
+  L.push('  ARP type: ARPA, ARP Timeout 04:00:00','  Last input 00:00:08, output 00:00:05, output hang never','  Queueing strategy: fifo',`     ${P.rx} packets input, ${P.rx*64} bytes, 0 no buffer`,'     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort',`     ${P.tx} packets output, ${P.tx*64} bytes, 0 underruns`,'     0 output errors, 0 collisions, 1 interface resets')}
+ return L.join('\n')}
+function sCtrl(c,n){const d=c.d,l=c.net.linkOf(d.id,n),x=RTR.ifc(d,n);const L=[`Interface ${LG(n)}`,'Hardware is PowerQUICC MPC860'];
+ if(!l)L.push('No serial cable attached');else if(RTR.isDCE(c.net,d,n))L.push(x.clock?`DCE V.35, clock rate ${x.clock}`:'DCE V.35, no clock');else{const o=c.net.peer(d.id,n),D=c.net.devs[o.d];L.push(D.role.ifc(D,o.p).clock?'DTE V.35 TX and RX clocks detected.':'DTE V.35 clocks stopped.')}
+ return L.join('\n')}
+function SHOWR(priv){const ch=[
+ K('arp','ARP table','Table ARP du routeur : adresses IP ↔ MAC de ses voisins sur chaque réseau.',{run:c=>out(c,sArp(c))}),
+ K('controllers','Interface controllers status','État matériel d’un port série : côté DCE (qui donne l’horloge) ou DTE, et la valeur de clock rate.',{ch:[K('Serial','Serial','Port série.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',run:(c,a)=>out(c,sCtrl(c,a[a.length-1]))})]})]}),
+ K('history','Display the session command history','Les dernières commandes tapées.',{run:c=>out(c,(c.d.cli.h||[]).slice(-10).map(x=>'  '+x).join('\n'))}),
+ K('interfaces','Interface status and configuration','État détaillé des interfaces (ou d’une seule).',{run:c=>out(c,RTR.names(c.d).map(n=>sIfR(c,n)).join('\n')),ch:RIFSEL((c,a)=>{const n=a[a.length-1];if(!RTR.names(c.d).includes(n)){c.out('% Invalid input detected');return}out(c,sIfR(c,n))},true)}),
+ K('ip','IP information','Informations IP.',{ch:[K('arp','IP ARP table','Table ARP.',{run:c=>out(c,sArp(c))}),
+  K('interface','IP interface status and configuration','État IP des interfaces.',{ch:[K('brief','Brief summary of IP status and configuration','Tableau résumé : chaque interface, son adresse, son état (up/down). La 1re commande à taper pour vérifier un routeur.',{run:c=>out(c,sIpBriefR(c))})]}),
+  K('protocols','IP routing protocol process parameters and statistics','Les protocoles de routage actifs (RIP : version, réseaux annoncés, voisins).',{run:c=>out(c,sProt(c))}),
+  ROUTEKW('Table de routage : tous les réseaux que le routeur sait joindre, et par où (C connecté, S statique, R RIP).')]}),
+ K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))})];
+ if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
+  K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
+ ch.sort((a,b)=>a.k.localeCompare(b.k));return K('show','Show running system information','Affiche des informations (état, tables, configuration). Ne modifie rien.',{ch})}
+
+/* sélection d'une interface de routeur */
+function RIFSEL(run_,sub,extra){return[K('GigabitEthernet','GigabitEthernet IEEE 802.3z','Port GigabitEthernet du routeur : Gi0/0, Gi0/1 ou Gi0/2.',{ch:[A('slot','GigabitEthernet interface number','Numéro, ex. 0/0'+(sub?' (sous-interface : 0/0.10)':'')+'.',{pre:'Gi',sub,run:run_,ch:extra})]}),
+ K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0 ou Se0/0/1.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]})]}
+const ri=c=>RTR.ifc(c.d,c.d.cli.rif),rset=(c,k,v)=>RTR.setIf(c.d,c.d.cli.rif,k,v);
+function IFKW_R(){return K('interface','Select an interface to configure','Choisit l’interface à configurer (g0/0, s0/0/0, ou g0/0.10 pour une sous-interface).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];
+  if(n.includes('.')){if(!run(c).ifs[n]){if(n.startsWith('Se')){c.out('% Invalid input detected at \'^\' marker.');c.err='Une sous-interface .N se crée sur un port Ethernet (g0/0.10), pas sur un port série.';return}RTR.setIf(c.d,n,'sub',1);c.d.ifSt[n]=false}enter(c,'subif',{rif:n,ifs:null});changed(c)}
+  else enter(c,'rif',{rif:n,ifs:null})},true)})}
+const NOIF_R=K('interface','Select an interface to configure','Supprime une sous-interface (ex. no interface g0/0.10).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];if(!n.includes('.')){c.out('% Invalid input detected at \'^\' marker.');c.err='On ne peut supprimer que des sous-interfaces (avec un point, ex. g0/0.10).';return}delete run(c).ifs[n];changed(c)},true)});
+function rShut(c,v){const n=c.d.cli.rif,was=ri(c).shut;rset(c,'shut',v);
+ if(!n.includes('.')&&was!==v){const o=c.net.peer(c.d.id,n);if(!o||!c.net.adminUp(o.d,o.p))c.out(`%LINK-5-CHANGED: Interface ${LG(n)}, changed state to ${v?'administratively down':'down'}`)}changed(c)}
+function rAddr(c,a,m){const n=c.d.cli.rif,p=ip.maskP(m),A_=ip.n(a);
+ if(n.includes('.')&&!ri(c).enc){c.out('% Configuring IP routing on a LAN subinterface is only allowed if that\nsubinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q,\nor ISL vLAN.');c.err='Sur une sous-interface, il faut d’abord dire quel VLAN elle traite : <code>encapsulation dot1Q 10</code>, puis l’adresse IP.';return}
+ if(p==null||p===0||(p<31&&(A_===ip.net(A_,p)||A_===ip.bcast(A_,p)))){c.out(`Bad mask ${p==null?'0x'+(ip.n(m)>>>0).toString(16).toUpperCase():'/'+p} for address ${a}`);c.err=p==null?'Le masque n’est pas valide (les bits à 1 doivent être à gauche : 255.255.255.0…).':`${a} est l’adresse du réseau ou de diffusion pour ce masque : choisis une adresse d’hôte.`;return}
+ for(const x of RTR.names(c.d)){if(x===n)continue;const o=RTR.ifc(c.d,x),oa=ip.n(o.ip),op=ip.maskP(o.mask);if(oa==null||op==null)continue;const q=Math.min(p,op);
+  if(ip.net(oa,q)===ip.net(A_,q)){c.out(`% ${ip.s(ip.net(A_,p))} overlaps with ${LG(x)}`);c.err=`Ce réseau est déjà utilisé par l’interface ${LG(x)} : chaque interface d’un routeur doit être dans un réseau différent.`;return}}
+ rset(c,'ip',a);rset(c,'mask',m);changed(c)}
+function rEnc(c,v,nat){const n=c.d.cli.rif,ph=n.split('.')[0];const o=RTR.subs(c.d,ph).find(x=>x!==n&&RTR.ifc(c.d,x).enc&&RTR.ifc(c.d,x).enc.v===v);
+ if(o){c.out(`%Configuration of multiple subinterfaces of the same main interface\n with the same VID (${v}) is not permitted.\n This VID is already configured on ${LG(o)}.`);c.err=`Le VLAN ${v} est déjà traité par ${LG(o)} : une seule sous-interface par VLAN.`;return}
+ rset(c,'enc',nat?{v,nat:true}:{v});changed(c)}
+const SUBDESC=K('description','Interface specific description','Ajoute une description (ex. « VLAN 10 COMPTA »).',{ch:[A('line','Up to 240 characters describing this interface','Le texte.',{run:(c,a)=>rset(c,'desc',a[1].slice(0,240))})]});
+const RIPADDR=K('ip','Interface Internet Protocol config commands','Réglages IP de l’interface.',{ch:[K('address','Set the IP address of an interface','Donne une adresse IP à l’interface (elle sert de passerelle aux PC de ce réseau).',{ch:[A('ip','IP address','Adresse IP.',{ch:[A('ip','IP subnet mask','Masque en notation complète (255.255.255.0).',{run:(c,a)=>rAddr(c,a[2],a[3])})]})]})]});
+const REXIT=[K('exit','Exit from interface configuration mode','Retour en configuration globale.',{run:c=>enter(c,'config',{rif:null})}),...EXITEND.slice(1)];
+const RNO=extra=>K('no','Negate a command or set its defaults','Annule une commande.',{ch:[K('description','Interface specific description','Retire la description.',{run:c=>rset(c,'desc','')}),
+ K('ip','Interface Internet Protocol config commands','IP.',{ch:[K('address','Set the IP address of an interface','Retire l’adresse IP.',{run:c=>{rset(c,'ip','');rset(c,'mask','');changed(c)}})]}),
+ K('shutdown','Shutdown the selected interface','Allume l’interface (indispensable sur un routeur : ses interfaces sont éteintes au départ).',{run:c=>rShut(c,false)}),...extra]});
+const RIFCMD=[SUBDESC,RIPADDR,...REXIT,
+ K('bandwidth','Set bandwidth informational parameter','Débit indiqué (en kbit/s) : ne change pas la vitesse réelle, sert aux protocoles de routage.',{ch:[A('num','Bandwidth in kilobits','kbit/s.',{r:[1,10000000],run:(c,a)=>rset(c,'bw',a[1])})]}),
+ K('clock','Configure serial interface clock','Horloge de la liaison série.',{ch:[K('rate','Configure serial interface clock speed','Vitesse de l’horloge, seulement côté DCE (ex. clock rate 64000).',{ch:[A('num','Choose clockrate from list above','Valeur en bit/s : 64000, 128000…',{r:[300,8000000],run:(c,a)=>{const n=c.d.cli.rif,v=a[2];
+  if(!n.startsWith('Se')){c.out(' '.repeat(promptOf(c.d).length)+'^');c.out("% Invalid input detected at '^' marker.");c.err='clock rate ne se règle que sur un port série (s0/0/0), côté DCE.';return}
+  if(!RTR.CLOCKS.includes(v)){c.out(' '.repeat(promptOf(c.d).length+11)+'^');c.out("% Invalid input detected at '^' marker.");c.err='Valeur non proposée par IOS. Valeurs courantes : 64000, 128000, 2000000.';return}
+  if(!RTR.isDCE(c.net,c.d,n)){c.out('This command applies only to DCE interfaces');c.err='Ce côté du câble série est DTE : l’horloge se règle sur l’autre routeur (côté DCE). <code>show controllers serial 0/0/0</code> dit de quel côté tu es.';return}
+  rset(c,'clock',v);changed(c)}})]})]}),
+ RNO([K('bandwidth','Set bandwidth informational parameter','Retire le débit indiqué.',{run:c=>rset(c,'bw',0)}),K('clock','Configure serial interface clock','Horloge.',{ch:[K('rate','Configure serial interface clock speed','Retire l’horloge (la liaison tombe).',{run:c=>{rset(c,'clock',0);changed(c)}})]})]),
+ K('shutdown','Shutdown the selected interface','Éteint l’interface (administratively down).',{run:c=>rShut(c,true)})];
+const SUBCMD=[SUBDESC,RIPADDR,...REXIT,
+ K('encapsulation','Set encapsulation type for an interface','Choisit l’étiquetage des trames de la sous-interface.',{ch:[K('dot1Q','IEEE 802.1Q Virtual LAN','Norme 802.1Q : la sous-interface traite les trames étiquetées avec ce numéro de VLAN.',{ch:[A('num','IEEE 802.1Q VLAN ID','Numéro du VLAN (1 à 4094).',{r:[1,4094],run:(c,a)=>rEnc(c,a[2]),ch:[K('native','Make this as native vlan','VLAN natif : la sous-interface traite les trames SANS étiquette.',{run:(c,a)=>rEnc(c,a[2],true)})]})]})]}),
+ RNO([K('encapsulation','Set encapsulation type for an interface','Retire l’encapsulation (et donc l’adresse IP ne sert plus).',{run:c=>{rset(c,'enc',null);rset(c,'ip','');rset(c,'mask','');changed(c)}})]),
+ K('shutdown','Shutdown the selected interface','Éteint la sous-interface.',{run:c=>rShut(c,true)})];
+
+/* routes statiques */
+function addRoute(c,a,del){const n=ip.n(a[2]),m=a[3],p=ip.maskP(m);let nh,ifn,ad,last;
+ for(const x of a.slice(4)){if(typeof x==='number'){if(last==='Vlan')ifn='Vlan'+x;else ad=x}else if(ip.n(x)!=null)nh=ip.n(x);else if(/^(Gi|Se|Fa)\d/.test(x))ifn=x;last=x}
+ if(p==null||ip.net(n,p)!==n){c.out('%Inconsistent address and mask');c.err=p==null?'Le masque n’est pas valide.':`${a[2]} n’est pas une adresse de réseau pour le masque ${m} (les bits d’hôte doivent être à 0). Réseau correct : ${ip.s(ip.net(n,p))}.`;return}
+ const R=run(c);R.routes=R.routes||[];
+ if(del){const k=R.routes.length;R.routes=R.routes.filter(r=>!(r.n===n&&r.p===p&&(nh==null||r.nh===nh)&&(ifn==null||r.ifn===ifn)));if(R.routes.length===k){c.out('%No matching route to delete');c.err='Aucune route statique ne correspond : regarde la liste avec <code>do show running-config</code>.'}changed(c);return}
+ if(nh!=null&&L3.ifs(c.net,c.d).some(i=>i.a===nh)){c.out("%Invalid next hop address (it's this router)");c.err='Le prochain saut est une adresse de CE routeur : il faut l’adresse du routeur VOISIN, dans le réseau qui vous relie.';return}
+ if(nh==null&&ifn==null)return;
+ const o=R.routes.find(r=>r.n===n&&r.p===p&&r.nh===nh&&r.ifn===ifn);if(o){if(ad)o.ad=ad;else delete o.ad}else R.routes.push(Object.assign({n,p},nh!=null?{nh}:{},ifn?{ifn}:{},ad?{ad}:{}));changed(c)}
+function routeTree(k,del){const go=(c,a)=>addRoute(c,a,del);const AD=A('num','Distance metric for this route','Distance administrative (1 à 255) : une valeur plus grande fait une route « de secours ».',{r:[1,255],run:go});
+ const NH=A('ip','Forwarding router\'s address','Adresse du routeur voisin (prochain saut), dans le réseau qui vous relie.',{run:go,ch:[AD]});
+ const X=k==='r'?RIFSEL(go,true,[NH,AD]):[K('Vlan','Vlan interface','Interface VLAN de sortie.',{ch:[A('num','Vlan interface number','Numéro.',{r:[1,4094],run:go,ch:[NH,AD]})]})];
+ return K('route','Establish static routes',del?'Retire une route statique.':'Ajoute une route statique : réseau, masque, puis prochain saut (ou interface de sortie). 0.0.0.0 0.0.0.0 = route par défaut.',{ch:[A('ip','Destination prefix','Réseau à joindre (ex. 192.168.2.0 ; 0.0.0.0 pour la route par défaut).',{ch:[A('ip','Destination prefix mask','Masque du réseau (0.0.0.0 pour la route par défaut).',del?{run:go,ch:[NH,...X]}:{ch:[NH,...X]})]})]})}
+const IPROUTING=K('routing','Enable IP routing','Active le routage entre les interfaces (déjà actif sur un routeur ; à taper sur un switch multicouche).',{run:c=>{if(KIND(c.d)==='r')run(c).noRt=false;else run(c).iprt=true;changed(c)}});
+const NOIPROUTING=K('routing','Enable IP routing','Désactive le routage : l’appareil ne fait plus passer les paquets d’un réseau à l’autre.',{run:c=>{if(KIND(c.d)==='r')run(c).noRt=true;else run(c).iprt=false;changed(c)}});
+/* RIP */
+const ripc=c=>run(c).rip;
+const ROUTERKW=K('router','Enable a routing process','Active un protocole de routage dynamique (ici : router rip).',{ch:[K('rip','Routing Information Protocol (RIP)','RIP : les routeurs s’échangent leurs réseaux toutes les 30 s ; la meilleure route = le moins de sauts (15 au plus).',{run:c=>{const R=run(c);if(!R.rip)R.rip={v:0,nets:[],pas:[],auto:true,dio:false};enter(c,'router',{ifs:null});changed(c)}})]});
+const NOROUTER=K('router','Enable a routing process','Supprime un protocole de routage.',{ch:[K('rip','Routing Information Protocol (RIP)','Supprime toute la configuration RIP.',{run:c=>{run(c).rip=null;changed(c)}})]});
+function mkROUTER(k){const PIF=go=>k==='r'?RIFSEL(go,true):[K('Vlan','Vlan interface','Interface VLAN.',{ch:[A('num','Vlan interface number','Numéro.',{r:[1,4094],run:(c,a)=>go(c,['','','Vlan'+a[a.length-1]])})]})];
+ const pas=(on)=>(c,a)=>{const n=a[a.length-1],R=ripc(c);R.pas=(R.pas||[]).filter(x=>x!==n);if(on)R.pas.push(n);changed(c)};
+ return[K('auto-summary','Enable automatic network number summarization','Résumé automatique par classe (réglage d’usine) : à couper avec no auto-summary quand un réseau est découpé en sous-réseaux.',{run:c=>{ripc(c).auto=true;changed(c)}}),
+  K('default-information','Control distribution of default information','Route par défaut.',{ch:[K('originate','Distribute a default route','Annonce une route par défaut (0.0.0.0/0) aux autres routeurs RIP : à faire sur le routeur qui mène à Internet.',{run:c=>{ripc(c).dio=true;changed(c)}})]}),
+  K('do','To run exec commands in config mode','Lance une commande du mode privilégié sans quitter la configuration.',{ch:[A('line','Exec Command','La commande.',{run:(c,a)=>doCmd(c,a[1])})]}),
+  K('end','Exit to privileged EXEC mode','Revient au mode privilégié (#).',{run:c=>{enter(c,'priv');c.out('%SYS-5-CONFIG_I: Configured from console by console')}}),
+  K('exit','Exit from routing protocol configuration mode','Retour en configuration globale.',{run:c=>enter(c,'config')}),
+  K('network','Enable routing on an IP network','Annonce un réseau BRANCHÉ sur ce routeur (son adresse de réseau ; RIP la ramène à sa classe A, B ou C).',{ch:[A('ip','Network number','Adresse du réseau (ex. 192.168.1.0).',{run:(c,a)=>{const n=RT.major(ip.n(a[1])).n,R=ripc(c);if(!R.nets.includes(n))R.nets.push(n);changed(c)}})]}),
+  K('no','Negate a command or set its defaults','Annule une commande.',{ch:[K('auto-summary','Enable automatic network number summarization','Coupe le résumé automatique : les sous-réseaux sont annoncés avec leur vrai masque (RIP version 2).',{run:c=>{ripc(c).auto=false;changed(c)}}),
+   K('default-information','Control distribution of default information','Route par défaut.',{ch:[K('originate','Distribute a default route','N’annonce plus la route par défaut.',{run:c=>{ripc(c).dio=false;changed(c)}})]}),
+   K('network','Enable routing on an IP network','N’annonce plus ce réseau.',{ch:[A('ip','Network number','Adresse du réseau.',{run:(c,a)=>{const n=RT.major(ip.n(a[2])).n,R=ripc(c);R.nets=R.nets.filter(x=>x!==n);changed(c)}})]}),
+   K('passive-interface','Suppress routing updates on an interface','Renvoie les mises à jour sur cette interface.',{ch:PIF(pas(false))}),
+   K('version','Set routing protocol version','Revient au réglage d’usine (envoie v1, accepte v1 et v2).',{run:c=>{ripc(c).v=0;changed(c)}})]}),
+  K('passive-interface','Suppress routing updates on an interface','N’envoie plus de mises à jour RIP sur cette interface (vers des PC : inutile et moins sûr). Ne jamais le mettre vers un autre routeur.',{ch:PIF(pas(true))}),
+  K('version','Set routing protocol version','Version de RIP : 2 envoie aussi les masques (indispensable avec des sous-réseaux).',{ch:[A('num','version','1 ou 2.',{r:[1,2],run:(c,a)=>{ripc(c).v=a[1];changed(c)}})]})]}
+/* configuration globale du routeur et du switch multicouche : celle du switch, adaptée */
+function mapC(k){const isR=k==='r';
+ return C.filter(n=>!(isR&&n.k==='vlan')).map(n=>{
+  if(n.k==='interface')return isR?IFKW_R():n;
+  if(n.k==='ip')return Object.assign({},n,{ch:[...n.ch.filter(x=>!(isR&&x.k==='default-gateway')),routeTree(k),IPROUTING]});
+  if(n.k==='no')return Object.assign({},n,{ch:[...n.ch.filter(x=>!(isR&&x.k==='vlan')).map(x=>x.k==='ip'?Object.assign({},x,{ch:[...x.ch.filter(y=>!(isR&&y.k==='default-gateway')),routeTree(k,true),NOIPROUTING]}):x),NOROUTER,...(isR?[NOIF_R]:[])]});
+  return n}).concat([ROUTERKW])}
+const TREESET={sw:{user:mkU('sw'),priv:mkP('sw'),config:C,if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD},
+ mls:{user:mkU('mls'),priv:mkP('mls'),config:mapC('mls'),if:[...IFCMD('if'),IFKW()],range:[...IFCMD('range'),IFKW()],svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD,router:[...mkROUTER('mls')]},
+ r:{user:mkU('r'),priv:mkP('r'),config:mapC('r'),rif:[...RIFCMD,IFKW_R()],subif:[...SUBCMD,IFKW_R()],line:LINECMD,router:[...mkROUTER('r')]}};
+for(const s in TREESET)for(const k in TREESET[s])TREESET[s][k].sort((a,b)=>(a.k||'~').localeCompare(b.k||'~'));
+const TREES=TREESET.sw;
 
 /* ---------- actions ---------- */
 function confT(c){enter(c,'config');c.out('Enter configuration commands, one per line.  End with CNTL/Z.')}
 function save(c){c.out('Building configuration...');c.d.cfg.start=clone(c.d.cfg.run);c.out('[OK]');c.changed&&c.changed()}
 function logout(c){enter(c,'off',{ifs:null});c.out('');c.out(`${c.d.name} con0 is now available`);c.out('');c.out('');c.out('');c.out('');c.out('');c.out('Press RETURN to get started.')}
-function reload(c){const go=()=>c.ask('Proceed with reload? [confirm]',v=>{if(v===''||/^y/i.test(v)){c.busy(true);c.net.sch.at(1500,()=>{SW.reload(c.net,c.d);c.d.cli={mode:'off',h:[]};
-   ['','C2960 Boot Loader (simulation)','Loading flash:/c2960-simulated.bin...','##########################################','','Simulated IOS starting...','',`${c.d.cfg.start?'Configuration loaded from startup-config.':'No startup configuration found : factory defaults.'}`,'','Press RETURN to get started!'].forEach(x=>c.out(x));c.busy(false,{reload:1});c.changed&&c.changed()})}});
+function reload(c){const go=()=>c.ask('Proceed with reload? [confirm]',v=>{if(v===''||/^y/i.test(v)){c.busy(true);c.net.sch.at(1500,()=>{c.d.role.reload(c.net,c.d);c.d.cli={mode:'off',h:[]};
+   [...(KIND(c.d)==='r'?['','System Bootstrap, Version 15.1 (simulation)','Cisco 2911 (simulated) processor','Loading flash0:c2900-simulated.bin...']:['','C'+(KIND(c.d)==='mls'?'3560':'2960')+' Boot Loader (simulation)','Loading flash:/c'+(KIND(c.d)==='mls'?'3560':'2960')+'-simulated.bin...']),'##########################################','','Simulated IOS starting...','',`${c.d.cfg.start?'Configuration loaded from startup-config.':'No startup configuration found : factory defaults.'}`,'','Press RETURN to get started!'].forEach(x=>c.out(x));c.busy(false,{reload:1});c.changed&&c.changed()})}});
  if(modified(c.d)){const q=()=>c.ask('System configuration has been modified. Save? [yes/no]:',v=>{if(/^y(es?)?$/i.test(v)){save(c);go()}else if(/^no?$/i.test(v))go();else{c.out("% Please answer 'yes' or 'no'.");q()}});q()}else go()}
-function doCmd(c,line){const cli=c.d.cli,m=cli.mode;cli.mode='priv';const r=execIn(c,P,line,'do ');if(cli.mode==='priv')cli.mode=m;else if(cli.mode!=='off'&&cli.mode!=='user')cli.mode=m;return r}
+function doCmd(c,line){const cli=c.d.cli,m=cli.mode;cli.mode='priv';const r=execIn(c,TREESET[KIND(c.d)].priv,line,'do ');if(cli.mode==='priv')cli.mode=m;else if(cli.mode!=='off'&&cli.mode!=='user')cli.mode=m;return r}
 
 /* ---------- explications en français ---------- */
-const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable</code>',config:'Depuis le mode # : <code>configure terminal</code>',if:'Depuis (config)# : <code>interface fa0/1</code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1</code>',vlan:'Depuis (config)# : <code>vlan 10</code>',line:'Depuis (config)# : <code>line console 0</code> ou <code>line vty 0 15</code>'};
-const LATER=[[/^(router|ip routing|ip route|show ip ospf|show ip protocols|ip helper|ip dhcp|show ip dhcp|encapsulation)/i,'Cette commande sert sur un routeur ou un switch multicouche : ils arrivent aux étapes 3 et 4 du simulateur.'],
+const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable</code>',config:'Depuis le mode # : <code>configure terminal</code>',if:'Depuis (config)# : <code>interface fa0/1</code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1</code>',vlan:'Depuis (config)# : <code>vlan 10</code>',line:'Depuis (config)# : <code>line console 0</code> ou <code>line vty 0 15</code>',rif:'Depuis (config)# : <code>interface g0/0</code> (ou s0/0/0)',subif:'Depuis (config)# : <code>interface g0/0.10</code> (port + point + numéro)',router:'Depuis (config)# : <code>router rip</code>'};
+const LATER=[[/^(router ospf|show ip ospf|ip helper|ip dhcp|show ip dhcp|ip ospf)/i,'OSPF, le serveur DHCP et le relais arrivent à l’étape 4 du simulateur.'],
  [/^(show spanning|spanning-tree mode|spanning-tree vlan|standby|show standby)/i,'STP et HSRP arrivent à l’étape 5 du simulateur.']];
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
-function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,esc=s=>String(s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],esc=s=>String(s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
  for(const[re,msg]of LATER)if(re.test(line.trim()))return msg;
  if(r.err==='ambiguous')return`Plusieurs commandes commencent par « <b>${esc(T[r.i].w)}</b> » : ${r.cands.map(x=>'<code>'+x+'</code>').join(', ')}. Tape une ou deux lettres de plus.`;
  if(r.err==='incomplete'){const ch=(r.node&&r.node.ch||[]).map(LBL).slice(0,8);return`Il manque la suite de la commande. Ajoute un espace et <code>?</code> pour voir ce qui est attendu${ch.length?' : '+ch.map(x=>'<code>'+esc(x)+'</code>').join(', '):''}.`}
  /* la commande existe-t-elle dans un autre mode ? */
- const order=['priv','config','if','vlan','line','svi','user'];
- for(const k of order){if(k===m)continue;const t=walk(c,TREES[k],T);if(t.ok){
-   if((m==='config'||m==='if'||m==='range'||m==='svi'||m==='vlan'||m==='line')&&k==='priv')return`<code>${esc(line.trim())}</code> se tape en mode privilégié (#). En configuration, ajoute <b>do</b> devant : <code>do ${esc(line.trim())}</code>.`;
+ const order=['priv','config','if','rif','subif','router','vlan','line','svi','user'];
+ for(const k of order){if(k===m||!TS[k])continue;const t=walk(c,TS[k],T);if(t.ok){
+   if(m!=='user'&&m!=='priv'&&k==='priv')return`<code>${esc(line.trim())}</code> se tape en mode privilégié (#). En configuration, ajoute <b>do</b> devant : <code>do ${esc(line.trim())}</code>.`;
    return`Cette commande existe, mais en <b>${MODES[k].nom}</b> (invite <code>${MODES[k].p}</code>). Tu es en ${MODES[m].nom} (<code>${MODES[m].p}</code>). ${WAY[k]}.`}}
+ const other=KIND(c.d)==='r'?[['sw','un switch'],['mls','un switch multicouche']]:[...(KIND(c.d)==='sw'?[['mls','un switch multicouche (Switch N3)']]:[]),['r','un routeur']];
+ for(const[o,nom]of other)for(const k of order){const tr=TREESET[o][k];if(!tr||(TS[k]&&walk(c,TS[k],T).ok))continue;if(walk(c,tr,T).ok)return`Cette commande n’existe pas sur cet appareil : elle se tape sur <b>${nom}</b> (en ${MODES[k].nom}).`+(o==='mls'&&/routing|route|rip/.test(line)?' Un switch de niveau 2 (2960) ne route pas ; prends un « Switch N3 » ou un routeur.':'')}
  const bad=T[r.i];if(!bad)return'';const lv=r.level||[];
  const num=lv.find(n=>n.t==='num');if(num&&/^\d+$/.test(bad.w))return`Valeur hors limites : ici il faut un nombre entre ${num.r[0]} et ${num.r[1]}.`;
  if(lv.some(n=>n.t==='ip'))return`« ${esc(bad.w)} » n’est pas une adresse IP valide (4 nombres de 0 à 255 séparés par des points).`;
- if(lv.some(n=>n.t==='slot'))return`Le port « ${esc(bad.w)} » n’existe pas sur ce switch : FastEthernet 0/1 à 0/24, GigabitEthernet 0/1 et 0/2.`;
+ if(lv.some(n=>n.t==='slot'))return KIND(c.d)==='r'?`L’interface « ${esc(bad.w)} » n’existe pas sur ce routeur : GigabitEthernet 0/0 à 0/2, Serial 0/0/0 et 0/0/1 (sous-interface : g0/0.10).`:`Le port « ${esc(bad.w)} » n’existe pas sur ce switch : FastEthernet 0/1 à 0/24, GigabitEthernet 0/1 et 0/2.`;
  if(lv.some(n=>n.t==='range'))return'Plage de ports mal écrite. Exemple : <code>interface range fa0/1 - 10</code> ou <code>interface range fa0/1 - 5 , fa0/10</code>.';
  if(lv.some(n=>n.t==='vlist'))return'Liste de VLAN mal écrite : un numéro de 1 à 4094, ou une liste comme <code>10,20</code> ou <code>10-20</code>.';
  const kws=lv.filter(n=>n.t==='kw').map(n=>n.k);const best=kws.map(k=>[k,lev(bad.w.toLowerCase(),k.toLowerCase().slice(0,Math.max(bad.w.length,3)))]).sort((a,b)=>a[1]-b[1])[0];
@@ -316,10 +482,10 @@ function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,esc=s=>String(s).repla
 /* ---------- exécution d'une ligne ---------- */
 function execIn(c,roots,line,pre=''){const T=tokens(line);c.line=line;if(!T.length)return{ok:1};
  const r=walk(c,roots,T);
- if(r.ok){r.node.run(c,r.args,r);const fr=r.node.fr;return{ok:1,fr,node:r.node}}
+ if(r.ok){c.err=null;r.node.run(c,r.args,r);if(c.err){const e=c.err;c.err=null;c.out('');return{err:'sem',fr:e}}const fr=r.node.fr;return{ok:1,fr,node:r.node}}
  const cli=c.d.cli;
  /* en sous-mode de configuration, IOS essaie aussi la commande en configuration globale */
- if(['if','range','svi','vlan','line'].includes(cli.mode)&&!pre){const r2=walk(c,C,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})</i>`}}}
+ if(['if','range','svi','vlan','line','rif','subif','router'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})</i>`}}}
  const pl=pre.length+promptOf(c.d).length;
  if(r.err==='ambiguous')c.out(`% Ambiguous command:  "${line.trim()}"`);
  else if(r.err==='incomplete')c.out('% Incomplete command.');
@@ -327,7 +493,7 @@ function execIn(c,roots,line,pre=''){const T=tokens(line);c.line=line;if(!T.leng
  else{c.out(' '.repeat(pl+T[r.i].at)+'^');c.out("% Invalid input detected at '^' marker.")}
  c.out('');return{err:r.err,fr:explain(c,line,T,r)}}
 function promptOf(d){const m=d.cli?d.cli.mode:'off';return m==='off'?'':d.name+MODES[m].p}
-function treeOf(d){return TREES[d.cli.mode]||[]}
+function treeOf(d){return TREESET[KIND(d)][d.cli.mode]||[]}
 function ensure(d){if(!d.cli)d.cli={mode:'off',h:[]};return d.cli}
 
 const IOS={MODES,TREES,tokens,walk,

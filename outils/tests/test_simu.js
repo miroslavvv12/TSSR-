@@ -67,7 +67,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
    if(!d.cli||d.cli.mode==='off'){IOS.exec(c,'');}
    const res=[];for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}out+='\n'+IOS.prompt(d)+l;res.push(IOS.exec(c,l));while(c.q&&ans.length){const q=c.q;c.q=null;q(ans.shift())}N.run(12000)}
    return{out,res,d}};
-  const lan2=()=>{const N=new Net();N.add('switch',{id:'sw',name:'Switch'});
+  let N2;const lan2=()=>{const N=new Net();N.add('switch',{id:'sw',name:'Switch'});
    [['a','10'],['b','10'],['c','20']].forEach(([k],i)=>{N.add('pc',{id:k,cfg:{ip:'192.168.1.'+(i+1),mask:'255.255.255.0'}});N.link(k,'Fa0','sw','Fa0/'+(i+1))});return N};
   let N=lan2();let x=ios(N,'sw',['en','conf t','vlan 10','name COMPTA','int fa0/1','sw mo acc','sw acc vl 10','int fa0/2','switchport mode access','switchport access vlan 10','int fa0/3','sw mo acc','sw acc vl 20','end']);
   ok('IOS : abréviations acceptées, retour en #',x.res.every(r=>r.ok)&&x.d.cli.mode==='priv',x.out);
@@ -117,6 +117,86 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   x=ios(N,'sw',['conf t','int range fa0/4 - 6','desc libre','end']);ok('interface range',['Fa0/4','Fa0/5','Fa0/6'].every(p=>S.ROLES.switch.ifc(N.devs.sw,p).desc==='libre'),x.out);
   x=ios(N,'sw',['conf t','no vlan 1']);ok('VLAN 1 non supprimable',/Default VLAN 1 may not be deleted/.test(x.out),x.out);
   ok('JSON : config IOS gardée',(()=>{const N2=Net.from(JSON.parse(JSON.stringify(N.toJSON())));return S.ROLES.switch.ifc(N2.devs.sw,'Fa0/4').desc==='libre'&&N2.devs.sw.cfg.run.svi['1'].ip==='192.168.1.250'})());
+  /* ===== étape 3 : routeurs, inter-VLAN, routes statiques, RIP ===== */
+  const R0=S.ROLES.router,RT=S.RT;
+  const reply=o=>(o.match(/Reply from [\d.]+: bytes/g)||[]).length;
+  /* router-on-a-stick */
+  const roas=()=>{const N=new Net();N.add('router',{id:'r1',name:'Router'});N.add('switch',{id:'sw',name:'Switch'});
+   N.add('pc',{id:'a',cfg:{ip:'192.168.10.1',mask:'255.255.255.0',gw:'192.168.10.254'}});N.add('pc',{id:'b',cfg:{ip:'192.168.20.1',mask:'255.255.255.0',gw:'192.168.20.254'}});
+   N.link('r1','Gi0/0','sw','Gi0/1');N.link('a','Fa0','sw','Fa0/1');N.link('b','Fa0','sw','Fa0/2');
+   ios(N,'sw',['en','conf t','vlan 10','vlan 20','int fa0/1','sw mo acc','sw acc vl 10','int fa0/2','sw mo acc','sw acc vl 20','int gi0/1','sw mo tr','end']);return N};
+  N=roas();x=ios(N,'r1',['en','conf t','int g0/0','no sh','int g0/0.10','ip add 192.168.10.254 255.255.255.0']);
+  ok('sous-interface sans encapsulation : refus',/only allowed if that/.test(x.out)&&/encapsulation dot1Q/.test(x.res[5].fr),x.out);
+  x=ios(N,'r1',['encapsulation dot1Q 10','ip add 192.168.10.254 255.255.255.0','int g0/0.20','enc dot1q 20','ip add 192.168.20.254 255.255.255.0','end']);
+  ok('router-on-a-stick : commandes acceptées, mode config-subif',x.res.every(r=>r.ok)&&/\(config-subif\)#enc dot1q 20/.test(x.out),x.out);
+  N.refresh();N.run(100);r=cmd(N,'a','ping 192.168.20.1');
+  ok('router-on-a-stick : VLAN 10 → VLAN 20 (TTL 127)',reply(r.out)>=3&&/TTL=127/.test(r.out),r.out);
+  r=cmd(N,'a','ping 192.168.20.1');ok('router-on-a-stick : 2e ping 4/4',reply(r.out)===4,r.out);
+  ok('router-on-a-stick : trames étiquetées vers le routeur',N.trace.some(t=>t.to.d==='r1'&&t.f.tag===20));
+  x=ios(N,'r1',['sh ip int br']);ok('show ip int br : sous-interfaces',/GigabitEthernet0\/0\.10\s+192\.168\.10\.254\s+YES manual up\s+up/.test(x.out)&&/GigabitEthernet0\/1\s+unassigned\s+YES unset\s+administratively down down/.test(x.out),x.out);
+  x=ios(N,'r1',['sh run']);ok('running-config : encapsulation dot1Q',/interface GigabitEthernet0\/0\.10\n encapsulation dot1Q 10\n ip address 192\.168\.10\.254 255\.255\.255\.0/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','int g0/0.30','enc dot1q 10','end']);ok('même VLAN sur 2 sous-interfaces : refus',/same VID \(10\)/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','int g0/1','ip add 192.168.10.1 255.255.255.0','end']);ok('ip address qui chevauche : refus',/overlaps with GigabitEthernet0\/0\.10/.test(x.out),x.out);
+  /* switch multicouche */
+  N=new Net();N.add('mls',{id:'m',name:'Switch'});N.add('pc',{id:'a',cfg:{ip:'10.10.0.1',mask:'255.255.255.0',gw:'10.10.0.254'}});N.add('pc',{id:'b',cfg:{ip:'10.20.0.1',mask:'255.255.255.0',gw:'10.20.0.254'}});
+  N.link('a','Fa0','m','Fa0/1');N.link('b','Fa0','m','Fa0/2');
+  ios(N,'m',['en','conf t','vlan 10','vlan 20','int fa0/1','sw mo acc','sw acc vl 10','int fa0/2','sw mo acc','sw acc vl 20','int vlan 10','ip add 10.10.0.254 255.255.255.0','no sh','int vlan 20','ip add 10.20.0.254 255.255.255.0','no sh','end']);N.refresh();
+  r=cmd(N,'a','ping 10.20.0.1');ok('switch N3 sans ip routing : pas de passage',reply(r.out)===0,r.out);
+  ios(N,'m',['conf t','ip routing','end']);N.refresh();r=cmd(N,'a','ping 10.20.0.1');r=cmd(N,'a','ping 10.20.0.1');
+  ok('switch N3 avec ip routing : SVI inter-VLAN',reply(r.out)===4,r.out);
+  x=ios(N,'m',['sh ip route']);ok('switch N3 : show ip route',/C        10\.10\.0\.0\/24 is directly connected, Vlan10/.test(x.out),x.out);
+  N2=lan2();x=ios(N2,'sw',['en','conf t','ip routing']);ok('switch 2960 : ip routing refusé + explication',/Invalid input/.test(x.out)&&/multicouche/.test(x.res[2].fr),x.out+x.res[2].fr);
+  /* routes statiques sur liaison série */
+  const wan=(clock=true)=>{const N=new Net();N.add('router',{id:'r1',name:'R1'});N.add('router',{id:'r2',name:'R2'});
+   N.add('pc',{id:'a',cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.254'}});N.add('pc',{id:'b',cfg:{ip:'192.168.2.10',mask:'255.255.255.0',gw:'192.168.2.254'}});
+   N.link('r1','Se0/0/0','r2','Se0/0/0');N.link('a','Fa0','r1','Gi0/0');N.link('b','Fa0','r2','Gi0/0');
+   ios(N,'r1',['en','conf t','int g0/0','ip add 192.168.1.254 255.255.255.0','no sh','int s0/0/0','ip add 10.0.0.1 255.255.255.252',...(clock?['clock rate 64000']:[]),'no sh','end']);
+   ios(N,'r2',['en','conf t','int g0/0','ip add 192.168.2.254 255.255.255.0','no sh','int s0/0/0','ip add 10.0.0.2 255.255.255.252','no sh','end']);N.refresh();return N};
+  N=wan(false);x=ios(N,'r1',['sh ip int br']);ok('série sans clock rate : up / down',/Serial0\/0\/0\s+10\.0\.0\.1\s+YES manual up\s+down/.test(x.out),x.out);
+  x=ios(N,'r1',['sh controllers serial 0/0/0']);ok('show controllers : DCE sans horloge',/DCE V\.35, no clock/.test(x.out),x.out);
+  x=ios(N,'r2',['conf t','int s0/0/0','clock rate 64000','end']);ok('clock rate côté DTE : refus',/applies only to DCE/.test(x.out),x.out);
+  N=wan();r=cmd(N,'a','ping 192.168.2.10');ok('sans route : Destination net unreachable',/Destination net unreachable/.test(r.out),r.out);
+  x=ios(N,'r1',['ping 192.168.2.10']);ok('ping IOS sans route : 0 percent',/Success rate is 0 percent/.test(x.out),x.out);
+  ios(N,'r1',['conf t','ip route 192.168.2.0 255.255.255.0 10.0.0.2','end']);ios(N,'r2',['conf t','ip route 0.0.0.0 0.0.0.0 s0/0/0','end']);
+  r=cmd(N,'a','ping 192.168.2.10');r=cmd(N,'a','ping 192.168.2.10');ok('routes statiques : ping de LAN à LAN',reply(r.out)===4&&/TTL=126/.test(r.out),r.out);
+  r=cmd(N,'a','tracert 192.168.2.10');ok('tracert : 3 sauts',/ 1 .*192\.168\.1\.254/.test(r.out)&&/ 2 .*10\.0\.0\.2/.test(r.out)&&/ 3 .*192\.168\.2\.10/.test(r.out),r.out);
+  x=ios(N,'r1',['sh ip route']);ok('show ip route : S et C',/S     192\.168\.2\.0\/24 \[1\/0\] via 10\.0\.0\.2/.test(x.out)&&/Gateway of last resort is not set/.test(x.out)&&/      10\.0\.0\.0\/8 is variably subnetted, 2 subnets, 2 masks\nC        10\.0\.0\.0\/30 is directly connected, Serial0\/0\/0\nL        10\.0\.0\.1\/32 is directly connected, Serial0\/0\/0/.test(x.out),x.out);
+  x=ios(N,'r2',['sh ip route']);ok('route par défaut : Gateway of last resort',/Gateway of last resort is 0\.0\.0\.0 to network 0\.0\.0\.0/.test(x.out)&&/S\*    0\.0\.0\.0\/0 is directly connected, Serial0\/0\/0/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','ip route 192.168.2.1 255.255.255.0 10.0.0.2','ip route 1.1.1.0 255.255.255.0 10.0.0.1','end']);ok('ip route : erreurs (masque, prochain saut)',/Inconsistent address and mask/.test(x.out)&&/it's this router/.test(x.out),x.out);
+  x=ios(N,'r1',['sh run']);ok('running-config : ip route',/ip route 192\.168\.2\.0 255\.255\.255\.0 10\.0\.0\.2/.test(x.out)&&/clock rate 64000/.test(x.out),x.out);
+  ios(N,'r1',['conf t','int s0/0/0','shut','end']);N.refresh();x=ios(N,'r1',['sh ip route']);ok('interface éteinte : route statique retirée',!/192\.168\.2\.0/.test(x.out),x.out);
+  /* RIP v2 sur 3 routeurs */
+  const line3=()=>{const N=new Net();['r1','r2','r3'].forEach(k=>N.add('router',{id:k,name:k.toUpperCase()}));
+   N.add('pc',{id:'a',cfg:{ip:'172.16.1.10',mask:'255.255.255.0',gw:'172.16.1.254'}});N.add('pc',{id:'c',cfg:{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.254'}});
+   N.link('r1','Gi0/1','r2','Gi0/1');N.link('r2','Gi0/2','r3','Gi0/2');N.link('a','Fa0','r1','Gi0/0');N.link('c','Fa0','r3','Gi0/0');
+   ios(N,'r1',['en','conf t','int g0/0','ip add 172.16.1.254 255.255.255.0','no sh','int g0/1','ip add 10.0.12.1 255.255.255.0','no sh','end']);
+   ios(N,'r2',['en','conf t','int g0/1','ip add 10.0.12.2 255.255.255.0','no sh','int g0/2','ip add 10.0.23.2 255.255.255.0','no sh','end']);
+   ios(N,'r3',['en','conf t','int g0/0','ip add 192.168.3.254 255.255.255.0','no sh','int g0/2','ip add 10.0.23.3 255.255.255.0','no sh','end']);N.refresh();return N};
+  const rip=(N,id,nets,extra=[])=>ios(N,id,['conf t','router rip','version 2',...nets.map(n=>'network '+n),...extra,'end']);
+  N=line3();rip(N,'r1',['172.16.0.0','10.0.0.0'],['no auto-summary']);rip(N,'r2',['10.0.0.0'],['no auto-summary']);rip(N,'r3',['192.168.3.0','10.0.0.0'],['no auto-summary']);N.run(2000);
+  x=ios(N,'r1',['sh ip route']);ok('RIP : R1 apprend 192.168.3.0 à 2 sauts',/R     192\.168\.3\.0\/24 \[120\/2\] via 10\.0\.12\.2, \d\d:\d\d:\d\d, GigabitEthernet0\/1/.test(x.out)&&/R        10\.0\.23\.0\/24 \[120\/1\]/.test(x.out),x.out);
+  r=cmd(N,'a','ping 192.168.3.10');r=cmd(N,'a','ping 192.168.3.10');ok('RIP : ping de bout en bout',reply(r.out)===4&&/TTL=125/.test(r.out),r.out);
+  x=ios(N,'r1',['sh ip protocols']);ok('show ip protocols',/Routing Protocol is "rip"/.test(x.out)&&/send version 2, receive 2/.test(x.out)&&/Automatic network summarization is not in effect/.test(x.out)&&/\t10\.0\.12\.2\s+120/.test(x.out),x.out);
+  x=ios(N,'r1',['sh run']);ok('running-config : router rip',/router rip\n version 2\n network 10\.0\.0\.0\n network 172\.16\.0\.0\n no auto-summary/.test(x.out),x.out);
+  ok('RIP : mises à jour envoyées en multicast',N.trace.some(t=>t.f.type==='rip'&&t.f.dst==='0100.5e00.0009'));
+  N.run(65000);x=ios(N,'r1',['sh ip route rip']);ok('RIP : routes rafraîchies (30 s)',/192\.168\.3\.0\/24 \[120\/2\] via 10\.0\.12\.2, 00:00:[0-3]\d/.test(x.out),x.out);
+  ios(N,'r3',['conf t','int g0/0','shut','end']);N.refresh();N.run(1000);x=ios(N,'r1',['sh ip route']);ok('RIP : réseau éteint → retiré tout de suite (mise à jour déclenchée)',!/R     192\.168\.3\.0/.test(x.out),x.out);
+  ios(N,'r3',['conf t','int g0/0','no shut','end']);N.refresh();N.run(1000);x=ios(N,'r1',['sh ip route']);ok('RIP : réseau rallumé → réappris',/R     192\.168\.3\.0/.test(x.out),x.out);
+  /* auto-summary, passive-interface, versions, route par défaut */
+  N=line3();rip(N,'r1',['172.16.0.0','10.0.0.0']);rip(N,'r2',['10.0.0.0']);N.run(2000);x=ios(N,'r2',['sh ip route']);
+  ok('RIP auto-summary : 172.16.1.0/24 annoncé comme 172.16.0.0/16',/R     172\.16\.0\.0\/16 \[120\/1\]/.test(x.out),x.out);
+  N=line3();rip(N,'r1',['172.16.0.0','10.0.0.0'],['passive-interface g0/1']);rip(N,'r2',['10.0.0.0']);N.run(2000);x=ios(N,'r2',['sh ip route']);
+  ok('passive-interface vers le voisin : rien n’est appris',!/172\.16/.test(x.out),x.out);
+  N=line3();ios(N,'r1',['conf t','router rip','network 172.16.0.0','network 10.0.0.0','end']);rip(N,'r2',['10.0.0.0']);N.run(2000);x=ios(N,'r2',['sh ip route']);
+  ok('RIP v1 reçu par un routeur v2 : ignoré',!/172\.16/.test(x.out),x.out);
+  N=line3();rip(N,'r1',['172.16.0.0','10.0.0.0'],['no auto-summary']);rip(N,'r2',['10.0.0.0']);rip(N,'r3',['10.0.0.0'],['default-information originate']);ios(N,'r3',['conf t','ip route 0.0.0.0 0.0.0.0 g0/0','end']);N.run(2000);
+  x=ios(N,'r1',['sh ip route']);ok('default-information originate : R* chez R1',/R\*    0\.0\.0\.0\/0 \[120\/2\] via 10\.0\.12\.2/.test(x.out)&&/Gateway of last resort is 10\.0\.12\.2/.test(x.out),x.out);
+  /* sauvegarde et reload d'un routeur */
+  N=wan();x=ios(N,'r1',['copy run start','reload'],['','']);N.run(3000);ok('routeur : reload garde la config sauvegardée',S.ROLES.router.ifc(N.devs.r1,'Se0/0/0').ip==='10.0.0.1'&&N.devs.r1.cfg.start,x.out);
+  ok('routeur : config gardée dans le JSON',(()=>{const N2=Net.from(JSON.parse(JSON.stringify(N.toJSON())));return S.ROLES.router.ifc(N2.devs.r1,'Gi0/0').ip==='192.168.1.254'&&!S.ROLES.router.ifc(N2.devs.r1,'Gi0/0').shut})());
+  x=ios(N,'r1',['conf t','vlan 10']);ok('routeur : vlan refusé + explication',/Invalid input/.test(x.out)&&/switch/.test(x.res[1].fr),x.out+x.res[1].fr);
+  x=ios(N,'r1',['end','show vlan brief']);ok('routeur : show vlan refusé',/Invalid input/.test(x.out),x.out);
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
