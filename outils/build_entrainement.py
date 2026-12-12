@@ -88,6 +88,10 @@ frag = re.sub(r'/\*ATELIER_DEBUT\*/.*?/\*ATELIER_FIN\*/', lambda m: '/*ATELIER_D
 ng = '\n'.join(open(p('outils', 'natguide', f), encoding='utf-8').read() for f in ('data.js', 'app.js')).replace('</', '<\\/')
 assert '/*NATG_DEBUT*/' in frag and '/*NATG_FIN*/' in frag
 frag = re.sub(r'/\*NATG_DEBUT\*/.*?/\*NATG_FIN\*/', lambda m: '/*NATG_DEBUT*/\n' + ng + '\n/*NATG_FIN*/', frag, count=1, flags=re.S)
+# Simulateur réseau (outils/simu/engine.js, aide.js, ui.js + tests/test_simu.js pour SIMU_TESTS()), injecté entre /*SIMU_DEBUT*/ et /*SIMU_FIN*/.
+sm = '\n'.join(open(p('outils', *f), encoding='utf-8').read() for f in (('simu', 'engine.js'), ('simu', 'aide.js'), ('simu', 'ui.js'), ('tests', 'test_simu.js'))).replace('</', '<\\/')
+assert '/*SIMU_DEBUT*/' in frag and '/*SIMU_FIN*/' in frag
+frag = re.sub(r'/\*SIMU_DEBUT\*/.*?/\*SIMU_FIN\*/', lambda m: '/*SIMU_DEBUT*/\n' + sm + '\n/*SIMU_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
@@ -114,7 +118,7 @@ def ext(m):
     code = m.group(1)
     if len(code) < 30000:
         return m.group(0)
-    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*NATG_DEBUT*/', 'natpat'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli')) if k in code), 'bloc%d' % len(JS))
+    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*NATG_DEBUT*/', 'natpat'), ('/*SIMU_DEBUT*/', 'simu'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli')) if k in code), 'bloc%d' % len(JS))
     f = 'js/%s.%s.js' % (nom, hashlib.sha1(code.encode('utf-8')).hexdigest()[:10])
     open(p(f), 'w', encoding='utf-8', newline='\n').write(code)
     JS.append(f)
