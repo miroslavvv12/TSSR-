@@ -4,13 +4,15 @@ const DATA=window.ECF_DATA, KEY='tssr-ecf', root=document.getElementById('atelie
 if(!root||!DATA)return;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-const save=()=>{try{for(const k in ST)if(/^x\d+$/.test(k)&&ST[k]&&ST[k].fin){ST.xd=ST.xd||{};if(!ST.xd[k]){const d=new Date();ST.xd[k]=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
 ST.cur=ST.cur||'s1';
 const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
 const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
-const EXMIN=210; /* mode examen : 3 h 30 pour une séance, s.exMin (60) pour un exercice d'1 h */
-const exMin=s=>s.exMin||EXMIN, exTxt=s=>s.exMin?dur(s.exMin*60000).replace(' 00',''):'3 h 30';
+const exMin=s=>s.lab?s.steps.reduce((a,x)=>a+x.min,0):210; /* mode examen : 3 h 30 pour une séance, la somme des étapes pour un lab */
+const exLbl=s=>{const m=exMin(s);return Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'')};
+const LABS=DATA.filter(x=>x.lab);
+const labDone=s=>{const o=ST[s.id];return !!(o&&(o.fin||s.steps.every(x=>o.st[x.id]&&o.st[x.id].ok)))};
 const exOn=s=>{const e=ss(s).ex;return !!(e&&!e.end)};
 const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const mn=ms=>Math.round((ms||0)/60000);
@@ -20,6 +22,10 @@ const variant=(s,step)=>{const p=ss(s).pv;if(p[step.id]==null){p[step.id]=Math.f
 const css=document.createElement('style');
 css.textContent=`
 #atelier .ecf-head h2{font-size:21px;margin:0}
+#atelier .ecf-labs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
+#atelier .ecf-lab-c{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit;cursor:pointer;margin:0;border:1px dashed var(--line,#999)}
+#atelier .ecf-lab-c.done{border:2px solid var(--ok,var(--fg))}
+#atelier .ecf-lab-c.next{border:2px solid var(--accent,var(--fg))}
 #atelier .ecf-head p{margin:0;line-height:1.55}
 #atelier .ecf-topo{margin:0;font:12.5px/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
 #atelier .ecf-t{border-collapse:collapse;width:100%;font-size:14px}
@@ -89,9 +95,6 @@ css.textContent=`
 #atelier .ecf-exam.over b.t{text-decoration:underline wavy}
 #atelier .ecf-lock{color:var(--muted);font-style:italic;margin:0}
 #atelier .ecf-msg{font-size:14px;color:var(--muted);margin:0}
-#atelier .ecf-xrow{margin-top:-4px}
-#atelier .ecf-xrow .chip{font-variant-numeric:tabular-nums}
-#atelier .ecf-xintro p{margin:0;line-height:1.55}
 @media (min-width:1024px){#atelier .ecf-tt{font-size:18px}#atelier .ecf-cmds .c{font-size:15px}#atelier .ecf-topo{font-size:13.5px}}
 @media print{#atelier .ecf-step:not([open]){display:none}}
 `;
@@ -166,7 +169,7 @@ function timeHTML(s){const L=s.steps.map((st,i)=>({i:i+1,st,t:mn(sst(s,st.id).t)
   return `<h3>Ton temps par étape</h3><div class="ecf-wrapt"><table class="ecf-t"><tr><th>Étape</th><th>Ton temps</th><th>Conseillé</th></tr>${L.map(x=>`<tr><td>${x.i} · ${esc(x.st.titre)}</td><td>${x.t>x.st.min*1.5?'<strong>⚠ ':''}${x.t} min${x.t>x.st.min*1.5?'</strong>':''}</td><td>${x.st.min} min</td></tr>`).join('')}<tr><td><strong>Total</strong></td><td><strong>${dur(tot*60000)}</strong></td><td>${dur(s.steps.reduce((a,x)=>a+x.min,0)*60000)}</td></tr></table></div>
   <p class="ecf-msg">${slow.length?`Tu perds du temps sur : ${slow.map(x=>'étape '+x.i).join(', ')} (plus de 1,5 fois le temps conseillé). Refais-les en te chronométrant.`:'Tu tiens les temps conseillés : bien.'} Le temps compte seulement quand l’étape est ouverte, la page affichée et que tu as fait quelque chose dans les 5 dernières minutes.</p>`}
 function examHTML(s){const e=ss(s).ex;if(!e||!e.end)return'';const t=e.end-e.t0,ok=s.steps.filter(x=>sst(s,x.id).ok).length;
-  return `<div class="ecf-exam"><b>🎓 Examen terminé en ${dur(t)}${t>exMin(s)*60000?` (${dur(t-exMin(s)*60000)} de plus que les ${exTxt(s)})`:''}</b><span>${ok}/${s.steps.length} étapes justes au corrigé. Le corrigé de chaque étape est affiché dans l’étape (ouvre-la).</span></div>`}
+  return `<div class="ecf-exam"><b>🎓 Examen terminé en ${dur(t)}${t>exMin(s)*60000?` (${dur(t-exMin(s)*60000)} de plus que les ${exLbl(s)})`:''}</b><span>${ok}/${s.steps.length} étapes justes au corrigé. Le corrigé de chaque étape est affiché dans l’étape (ouvre-la).</span></div>`}
 function bilanHTML(s){
   const cat={sans:[],ind:[],sol:[],non:[]};
   s.steps.forEach((st,i)=>{const o=sst(s,st.id),x={i:i+1,st,o};
@@ -184,49 +187,46 @@ function bilanHTML(s){
 }
 
 function exHead(s){const e=ss(s).ex;
-  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen</b> · temps écoulé</span><b class="t" id="ecfExT">0 h 00</b><span>sur ${exTxt(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).</span></div>`;
+  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen</b> · temps écoulé</span><b class="t" id="ecfExT">0 h 00</b><span>sur ${exLbl(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).</span></div>`;
   if(e&&e.end)return '';
-  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)</summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exTxt(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans ${s.grp?'cet exercice':'cette séance'}.</p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen</button></div></details>`}
+  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)</summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exLbl(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.</p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen</button></div></details>`}
 let exTimer=null;
 function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(!el||!e||e.end){clearInterval(exTimer);exTimer=null;return}
   const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>exMin(s)*60000);if(t>exMin(s)*60000)el.textContent+=' · temps dépassé'}
 const DR=window.ECF_DRILLS;
-const XS=DATA.filter(x=>x.grp==='x');
-const ymdL=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const xDone=x=>!!(ST[x.id]&&ST[x.id].fin);
-/* exercice du jour : le premier pas encore terminé ; « fait aujourd'hui » si un exercice a été terminé aujourd'hui */
-function xToday(){const t=ymdL(new Date()),xd=ST.xd||{},fait=XS.find(x=>xd[x.id]===t),next=XS.find(x=>!xDone(x));return{fait,next,cur:fait&&(!next||ST.cur!==next.id)?fait:next}}
-const chipsHTML=cur=>{const isX=/^x\d+$/.test(cur),xt=xToday();
- const main=DATA.filter(x=>!x.grp).map(x=>[x.id,x.court]).concat(XS.length?[['xgo','Exercices 1 h']]:[]).concat(DR?Object.entries(DR.modes):[]);
- return `<div class="chips" id="ecfSess">${main.map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur||(id==='xgo'&&isX)}">${esc(n)}</button>`).join('')}</div>`+
- (isX?`<div class="chips ecf-xrow" id="ecfX" aria-label="Les 10 exercices">${XS.map(x=>`<button class="chip" data-v="${x.id}" aria-pressed="${x.id===cur}" title="${esc(x.titre)}">${x.n}${xDone(x)?' ✓':''}${xt.next&&x.id===xt.next.id&&!xt.fait?' · du jour':''}</button>`).join('')}</div>`:'')};
-function xIntro(s){const xt=xToday(),n=XS.filter(xDone).length;
- return `<div class="card ecf-xintro"><p><strong>10 exercices d’1 h</strong>, un par soir, dans l’ordre : ils reprennent tout ce que l’ECF peut demander (VLAN, routage inter-VLAN, VLSM et routes statiques, OSPF, EIGRP, DHCP et relais, NAT et PAT, HSRP), et le n° 10 est un mini-ECF complet. ${n}/10 terminé${n>1?'s':''}.</p>
- <p class="ecf-msg" style="margin-top:6px">${xt.fait?`Exercice du jour fait ✓ (n° ${xt.fait.n}).${xt.next?` Le suivant (n° ${xt.next.n}) est pour demain, ou maintenant si tu as encore de l’énergie.`:''}`:xt.next?`Exercice du jour : n° ${xt.next.n}, « ${esc(xt.next.titre.replace(/^Exo \d+ : /,''))} ».`:'Tout est fait : refais-les en mode examen (1 h, sans indice).'} Chaque étape a ses indices en 3 temps, sa solution et « Vérifier ma réponse ».</p></div>`}
+/* liste des labs d'1 heure : un par soir, dans l'ordre, chacun avec sa topologie */
+const nextLab=()=>LABS.find(l=>!labDone(l))||LABS[0];
+function labsHTML(){const nx=nextLab(),nd=LABS.filter(labDone).length;
+  return `<div class="card ecf-head"><span class="eyebrow">Packet Tracer · 1 heure par soir</span><h2>Labs d’1 heure</h2><p>${LABS.length} labs, un par soir, chacun sur une topologie différente : un routeur, un switch et un routeur, des VLAN, deux sites, OSPF, DHCP, NAT et PAT guidés, HSRP, un dépannage complet, puis VLSM et routes statiques, EIGRP, DHCP avec agent de relais et, pour finir, un mini-ECF. Même méthode que les séances : indices en 3 temps, solution, « Vérifier ma réponse », bilan. Le mode examen de chaque lab dure 1 heure.</p><div class="ecf-prog"><span>${nd}/${LABS.length} labs terminés</span><span class="ecf-pbar"><i style="width:${100*nd/LABS.length}%"></i></span></div></div>
+  <div class="ecf-labs">${LABS.map(l=>{const o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length,d=labDone(l);
+   return `<button class="card ecf-lab-c${d?' done':''}${l===nx?' next':''}" data-lab="${l.id}"><span class="eyebrow">Lab ${l.num} · ${esc(l.niveau)}</span><strong>${esc(l.titre.replace(/^Lab \d+ : /,''))}</strong><span class="ecf-msg">${d?'✓ Terminé':ok?`${ok}/${l.steps.length} étapes réussies`:'Pas commencé'}${l===nx&&!d?' · ▶ à faire ce soir':''}</span></button>`}).join('')}</div>`}
+const chipsHTML=cur=>`<div class="chips" id="ecfSess">${DATA.filter(x=>!x.lab).map(x=>[x.id,x.court]).concat(LABS.length?[['labs','🧪 Labs d’1 heure']]:[]).concat(DR?Object.entries(DR.modes):[]).map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur||(id==='labs'&&LABS.some(l=>l.id===cur))}">${esc(n)}</button>`).join('')}</div>`;
 function render(keepOpen){
   if(DR&&DR.modes[ST.cur]){root.innerHTML=chipsHTML(ST.cur)+'<div id="ecfDrill"></div><p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »).</p>';
     bind();DR.render(root.querySelector('#ecfDrill'),ST.cur);return}
+  if(ST.cur==='labs'){root.innerHTML=chipsHTML('labs')+labsHTML()+'<p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.</p>';bind();
+    root.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>{ST.cur=b.dataset.lab;save();render();root.scrollIntoView({block:'start'})});return}
   const s=sess(), st=ss(s), pl=planning(s);
   const nOk=s.steps.filter(x=>sst(s,x.id).ok).length, nH=s.steps.reduce((a,x)=>a+sst(s,x.id).h,0);
   const openId=keepOpen!==undefined?keepOpen:(s.steps.find(x=>!sst(s,x.id).ok)||{}).id;
   const all=nOk===s.steps.length;
   root.innerHTML=`
   ${chipsHTML(s.id)}
-  ${s.grp?xIntro(s):''}
+  ${s.lab?'<div class="actions" style="margin:0 0 10px"><button class="btn" data-lab-back>← Tous les labs d’1 h</button></div>':''}
   <div class="card ecf-head">
-   <span class="eyebrow">Entraînement ECF · Packet Tracer · ${esc(s.jour)}</span>
+   <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · 1 heure`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}</span>
    <h2>${esc(s.titre)}</h2>${s.contexte}
    <pre class="ecf-topo">${esc(s.topo)}</pre>
-   <details ${s.grp?'':'open'}><summary>${s.grp?'Planning de l’heure':'Planning de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})</summary>${pl.html}</details>
+   <details open><summary>Planning ${s.lab?'de la soirée':'de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})</summary>${pl.html}</details>
    ${exHead(s)}
    <div class="ecf-prog"><span>${nOk}/${s.steps.length} étapes réussies · ${nH} indice${nH>1?'s':''} ouvert${nH>1?'s':''}</span><span class="ecf-pbar"><i style="width:${100*nOk/s.steps.length}%"></i></span></div>
   </div>
   ${s.steps.map((x,i)=>stepHTML(s,x,i,openId)).join('')}
   <div class="card ecf-end">
-   <h3>${s.grp?'Fin de l’exercice':'Fin de séance'}</h3>
-   ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des ${exTxt(s)}), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.</p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé</button></div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.</p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}</button></div>`}
+   <h3>${s.lab?'Fin du lab':'Fin de séance'}</h3>
+   ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des ${exLbl(s)}), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.</p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé</button></div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.</p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}</button></div>`}
    ${st.fin?`<h3>Fiche mémo des commandes</h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${esc(b.h)}</h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}</code><br><span>${esc(e)}</span></li>`).join('')}</ul></section>`).join('')}</div>`:''}
-   <div class="actions"><button class="btn" data-a="reset">${s.grp?'Recommencer l’exercice':'Recommencer la séance'}</button></div>
+   <div class="actions"><button class="btn" data-a="reset">${s.lab?'Recommencer ce lab':'Recommencer la séance'}</button></div>
    <p class="ecf-msg" id="ecfMsg"></p>
   </div>
   <p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.</p>`;
@@ -245,7 +245,8 @@ if(!tTick)tTick=setInterval(timeTick,20000);
 let armFin=false, armReset=false;
 function bind(){
   keepDraft();
-  root.querySelectorAll('#ecfSess .chip,#ecfX .chip').forEach(b=>b.onclick=()=>{let v=b.dataset.v;if(v==='xgo'){const t=xToday();v=(ST.xl&&!xDone(XS.find(x=>x.id===ST.xl)||{})?ST.xl:null)||(t.cur||XS[0]).id}if(/^x\d+$/.test(v))ST.xl=v;ST.cur=v;save();armFin=armReset=false;render();root.scrollIntoView({block:'start'})});
+  const bk=root.querySelector('[data-lab-back]');if(bk)bk.onclick=()=>{ST.cur='labs';save();render();root.scrollIntoView({block:'start'})};
+  root.querySelectorAll('#ecfSess .chip').forEach(b=>b.onclick=()=>{ST.cur=b.dataset.v;save();armFin=armReset=false;render();root.scrollIntoView({block:'start'})});
   root.querySelectorAll('[data-a]').forEach(el=>{
     const a=el.dataset.a, card=el.closest('.ecf-step'), s=sess();
     if(a==='ok'){el.onchange=()=>{const o=sst(s,card.dataset.id);o.ok=el.checked;
@@ -260,16 +261,16 @@ function bind(){
     el.onclick=()=>{
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
-      else if(a==='exam'){if(!armReset){armReset=true;el.textContent=s.grp?'Confirmer : effacer cet exercice et lancer le chrono':'Confirmer : effacer cette séance et lancer le chrono';return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(ST.xd)delete ST.xd[s.id];if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
+      else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
       else if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;const e=ss(s).ex;e.end=Date.now();const res=window.ECF_VERIF?ECF_VERIF.grade(s.id,s.steps,ss(s).pv):{};
         s.steps.forEach(x=>{sst(s,x.id).ok=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
       else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);
         if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}
         armFin=false;ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
-      else if(a==='reset'){if(!armReset){armReset=true;el.textContent=s.grp?'Confirmer : effacer cet exercice':'Confirmer : effacer cette séance';root.querySelector('#ecfMsg').textContent=`Indices, solutions, cases cochées et pannes tirées de ${s.grp?'cet exercice':'cette séance'} seront effacés.`;return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};if(ST.xd)delete ST.xd[s.id];save();if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));render();root.scrollIntoView({block:'start'})}
+      else if(a==='reset'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance';root.querySelector('#ecfMsg').textContent='Indices, solutions, cases cochées et pannes tirées de cette séance seront effacés.';return}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};save();if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));render();root.scrollIntoView({block:'start'})}
     }});
 }
 function keepDraft(){root.querySelectorAll('.ecf-step .ecf-vf').forEach(v=>{const card=v.closest('.ecf-step'),s=sess();let t;v.oninput=v.onchange=()=>{clearTimeout(t);t=setTimeout(()=>window.ECF_VERIF.keep(s.id,card.dataset.id,card),400)}})}
@@ -291,9 +292,10 @@ const PROG={
 window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY+'T12:00')-new Date(t+'T12:00'))/86400000);if(n<0||n>14)return null;
   const p=PROG[t]||{h:'Avant l’ECF',t:'Fais les 2 séances de l’Atelier ECF, puis refais-les en mode examen.',go:'s1'};let prog='';
   const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
-  {const xt=XS.length&&xToday();if(xt&&xt.next&&!xt.fait)prog=(prog?prog+' · ':'')+`Exercice d’1 h du jour : n° ${xt.next.n} (Atelier ECF › Exercices 1 h)`;else if(xt&&xt.fait)prog=(prog?prog+' · ':'')+`Exercice d’1 h du jour fait ✓`}
   return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
-window.ECF_GO=go=>{if(go==='x'){const t=xToday();go=(t.cur||XS[0]).id}const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
+window.ECF_LAB=()=>{if(!LABS.length)return null;const l=nextLab(),nd=LABS.filter(labDone).length,o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length;
+  return{id:l.id,h:`Lab d’1 h · ${nd}/${LABS.length} terminés`,t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
+window.ECF_GO=go=>{const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
   if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
   ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
 if(window.homeRender){const h=document.getElementById('home');if(h&&!h.hidden)try{homeRender()}catch(e){}}

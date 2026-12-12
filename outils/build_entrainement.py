@@ -80,10 +80,14 @@ frag = re.sub(r'/\*VMLABS_DEBUT\*/.*?/\*VMLABS_FIN\*/', lambda m: '/*VMLABS_DEBU
 sj = open(p('outils', 'soirs', 'soirs.js'), encoding='utf-8').read().replace('</', '<\\/')
 assert '/*SOIRS_DEBUT*/' in frag and '/*SOIRS_FIN*/' in frag
 frag = re.sub(r'/\*SOIRS_DEBUT\*/.*?/\*SOIRS_FIN\*/', lambda m: '/*SOIRS_DEBUT*/\n' + sj + '\n/*SOIRS_FIN*/', frag, count=1, flags=re.S)
-# Atelier ECF (outils/atelier/data.js, exos.js, exercices.js, verif.js, app.js : 2 séances Packet Tracer guidées, 10 exercices d'1 h, 5 exercices), injecté entre /*ATELIER_DEBUT*/ et /*ATELIER_FIN*/.
-at = '\n'.join(open(p('outils', 'atelier', f), encoding='utf-8').read() for f in ('data.js', 'exos.js', 'exercices.js', 'verif.js', 'app.js')).replace('</', '<\\/')
+# Atelier ECF (outils/atelier/data.js, exercices.js, app.js : 2 séances Packet Tracer guidées + 5 exercices), injecté entre /*ATELIER_DEBUT*/ et /*ATELIER_FIN*/.
+at = '\n'.join(open(p('outils', 'atelier', f), encoding='utf-8').read() for f in ('data.js', 'labs1.js', 'labs2.js', 'exos.js', 'exercices.js', 'verif.js', 'app.js')).replace('</', '<\\/')
 assert '/*ATELIER_DEBUT*/' in frag and '/*ATELIER_FIN*/' in frag
 frag = re.sub(r'/\*ATELIER_DEBUT\*/.*?/\*ATELIER_FIN\*/', lambda m: '/*ATELIER_DEBUT*/\n' + at + '\n/*ATELIER_FIN*/', frag, count=1, flags=re.S)
+# NAT / PAT pas à pas (outils/natguide/data.js, app.js), injecté entre /*NATG_DEBUT*/ et /*NATG_FIN*/.
+ng = '\n'.join(open(p('outils', 'natguide', f), encoding='utf-8').read() for f in ('data.js', 'app.js')).replace('</', '<\\/')
+assert '/*NATG_DEBUT*/' in frag and '/*NATG_FIN*/' in frag
+frag = re.sub(r'/\*NATG_DEBUT\*/.*?/\*NATG_FIN\*/', lambda m: '/*NATG_DEBUT*/\n' + ng + '\n/*NATG_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
@@ -110,7 +114,7 @@ def ext(m):
     code = m.group(1)
     if len(code) < 30000:
         return m.group(0)
-    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli')) if k in code), 'bloc%d' % len(JS))
+    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*NATG_DEBUT*/', 'natpat'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli')) if k in code), 'bloc%d' % len(JS))
     f = 'js/%s.%s.js' % (nom, hashlib.sha1(code.encode('utf-8')).hexdigest()[:10])
     open(p(f), 'w', encoding='utf-8', newline='\n').write(code)
     JS.append(f)

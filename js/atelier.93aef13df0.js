@@ -679,7 +679,638 @@ window.ECF_DATA = [
 }
 ];
 
-/* Atelier ECF : 10 exercices Packet Tracer d'environ 1 h (entreprises et scénarios fictifs).
+/* Labs d'1 heure (1 à 5) : un lab Packet Tracer par jour, même format que les séances (indices en 3 temps, solution,
+   « Vérifier ma réponse » décrit par chk). Ajoutés à window.ECF_DATA avec lab:true. Entreprises fictives. */
+(()=>{
+const PW='Mot de passe enable : <code>class<\/code> ; mot de passe console : <code>cisco<\/code>.';
+const BASE_IND=n=>[
+ `Cinq choses à régler : le nom, le mot de passe du mode privilégié (chiffré), la console (mot de passe + demande à la connexion), la recherche DNS sur les fautes de frappe, le chiffrement des mots de passe. Puis la sauvegarde.`,
+ `Tout se fait en mode configuration globale <code>(config)#<\/code>, sauf la console qui a son propre mode (line). « Chiffré » = secret, pas password. La sauvegarde se fait en mode privilégié (#).`,
+ `<code>hostname ${n}<\/code> · <code>enable ______ class<\/code> · <code>line console 0<\/code> → <code>password cisco<\/code> → <code>_____<\/code> · <code>no ip domain-______<\/code> · <code>service password-__________<\/code> · <code>copy running-config ______-config<\/code>`];
+const BASE_SOL=n=>[{h:`Sur ${n}`,c:[
+ ['enable · configure terminal','Mode privilégié puis configuration globale.'],
+ [`hostname ${n}`,'Nom d’hôte : il apparaît dans l’invite.'],
+ ['enable secret class','Mot de passe du mode privilégié, haché dans la configuration.'],
+ ['line console 0',''],['password cisco',''],['login','Demande le mot de passe à la connexion.'],['exit',''],
+ ['no ip domain-lookup','Une faute de frappe ne bloque plus la console (« Translating… »).'],
+ ['service password-encryption','Chiffre les mots de passe encore lisibles (console).'],
+ ['end · copy running-config startup-config','Sauvegarde : la configuration survit à un redémarrage.']]}];
+const BASE_TEST=`Sors de la console (exit) et rentre : le mot de passe <code>cisco<\/code> est demandé. <code>enable<\/code> demande <code>class<\/code>. Dans <code>show running-config<\/code>, plus aucun mot de passe en clair.`;
+const L=[];
+
+/* ============================== LAB 1 : un routeur, deux réseaux ============================== */
+L.push({id:'l1',lab:true,num:1,niveau:'Routeur',court:'Lab 1 · Un routeur',titre:'Lab 1 : un routeur, deux réseaux',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Cabinet Lemaire<\/strong> (fictif) a deux salles : l’<strong>accueil<\/strong> et les <strong>bureaux<\/strong>. Chaque salle a son petit switch (non configuré) et son réseau. Un routeur Cisco 1941 relie les deux réseaux.<\/p>
+<p>Plan d’adressage imposé : accueil <code>192.168.1.0/24<\/code>, bureaux <code>192.168.2.0/24<\/code> ; le routeur prend <code>.254<\/code> dans chaque réseau, les PC <code>.1<\/code> et <code>.2<\/code>. ${PW}<\/p>`,
+ topo:`             [R-LEMAIRE]  Cisco 1941
+          G0/0 |         | G0/1
+               |         |
+        G0/1 [SW-A]     [SW-B] G0/1     (2960, non configurés)
+       Fa0/1 Fa0/2     Fa0/1 Fa0/2
+      PC-A1  PC-A2     PC-B1  PC-B2
+   192.168.1.0/24      192.168.2.0/24
+     (accueil)           (bureaux)`,
+ steps:[
+ {id:'cab',titre:'Placement et câblage',min:8,notion:'Câblage : câble droit entre équipements différents (cours Câblage réseau)',
+  obj:'Construire la topologie avec les bons câbles sur les bons ports.',
+  consigne:`<p>Place un routeur 1941, deux switchs 2960 et quatre PC. Câble chaque PC sur Fa0/1 ou Fa0/2 de son switch, et le port G0/1 de chaque switch sur le routeur (SW-A → G0/0, SW-B → G0/1). Nomme les équipements comme sur le schéma. Puis réponds aux questions.<\/p>`,
+  ind:[`PC–switch et switch–routeur : des équipements de types différents. Quel câble cuivre ?`,`Prends le câble toi-même (pas l’éclair « automatique ») : tu choisis ainsi le port à chaque bout.`,`Copper <b>________<\/b>-<b>_______<\/b> · SW-A G0/1 → R <b>G0/_<\/b> · SW-B G0/1 → R <b>G0/_<\/b>`],
+  sol:[{h:'Dans Packet Tracer',c:[['Câble Copper Straight-Through partout','Câble droit : équipements de types différents.'],['SW-A G0/1 → R-LEMAIRE G0/0 ; SW-B G0/1 → R-LEMAIRE G0/1',''],['Config > Display Name : R-LEMAIRE, SW-A, SW-B, PC-A1…','']]}],
+  test:`Les voyants PC–switch passent au vert. Côté routeur, ils restent rouges : normal, ses interfaces sont éteintes par défaut.`,
+  chk:{quiz:[
+   {q:'Quel câble entre un PC et un switch ?',o:['Croisé (Cross-Over)','Droit (Straight-Through)','Console','Série'],a:1,w:'deux équipements de types différents : câble droit.'},
+   {q:'Sur quel port du routeur arrive le switch des bureaux ?',o:['G0/0','Fa0/1','G0/1','S0/0/0'],a:2,w:'SW-B (bureaux) → G0/1, voir le schéma.'},
+   {q:'Les voyants côté routeur restent rouges. Pourquoi ?',o:['Mauvais câble','Interfaces du routeur éteintes par défaut','Switch non configuré','Il manque un VLAN'],a:1,w:'il faudra un no shutdown sur chaque interface.'}]}},
+ {id:'base',titre:'Configuration de base du routeur',min:15,notion:'Configuration de base Cisco (doc « Configuration de base d’un routeur Cisco »)',
+  obj:'Nommer et sécuriser le routeur, puis sauvegarder.',
+  consigne:`<p>Sur le routeur : nom <code>R-LEMAIRE<\/code>, mot de passe chiffré du mode privilégié <code>class<\/code>, mot de passe <code>cisco<\/code> demandé sur la console, plus de recherche DNS sur les fautes de frappe, mots de passe chiffrés, sauvegarde.<\/p>`,
+  ind:BASE_IND('R-LEMAIRE'),sol:BASE_SOL('R-LEMAIRE'),test:BASE_TEST,
+  chk:{dev:[{h:'R-LEMAIRE',base:true,save:true}]}},
+ {id:'intf',titre:'Les deux interfaces du routeur',min:12,notion:'Interface de routeur : une adresse par réseau, passerelle des PC (cours Routeurs)',
+  obj:'Donner au routeur une adresse dans chaque réseau et allumer ses interfaces.',
+  consigne:`<p>Configure G0/0 (accueil) et G0/1 (bureaux) avec l’adresse <code>.254<\/code> de leur réseau, masque /24, et allume-les.<\/p>`,
+  ind:[`Le routeur a une « patte » dans chaque réseau : chaque interface prend une adresse du réseau qui y est branché. Et un routeur Cisco a ses interfaces éteintes au départ.`,`Entre dans chaque interface (mode config-if), donne l’adresse et le masque en notation complète (255.255.255.x), puis rallume-la.`,`<code>interface g0/_<\/code> → <code>ip address 192.168.__.254 255.255.255.___<\/code> → <code>no ________<\/code> (×2)`],
+  sol:[{h:'Sur R-LEMAIRE (configure terminal)',c:[['interface g0/0','Côté accueil.'],['ip address 192.168.1.254 255.255.255.0',''],['no shutdown','Allume l’interface.'],['interface g0/1','Côté bureaux.'],['ip address 192.168.2.254 255.255.255.0',''],['no shutdown',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show ip interface brief<\/code> : G0/0 et G0/1 en <strong>up / up<\/strong> avec leur adresse.`,
+  chk:{dev:[{h:'R-LEMAIRE',ifs:[['g0/0','192.168.1.254',24,{lab:'accueil'}],['g0/1','192.168.2.254',24,{lab:'bureaux'}]],save:true}]}},
+ {id:'pc',titre:'Adresses des PC et tests',min:10,notion:'Passerelle par défaut d’un poste (cours Initiation aux réseaux)',
+  obj:'Configurer les 4 PC et tester les deux réseaux.',
+  consigne:`<p>Donne une IP fixe aux 4 PC (.1 et .2 de leur réseau, masque /24, passerelle = le routeur). Teste : PC-A1 → PC-A2, puis PC-A1 → PC-B1.<\/p>`,
+  ind:[`Un PC parle directement aux PC de son réseau ; pour l’autre réseau, il passe par sa passerelle. Laquelle, pour l’accueil ? pour les bureaux ?`,`Desktop › IP Configuration › Static. La passerelle de chaque PC est l’adresse du routeur dans SON réseau.`,`PC-A1 : 192.168.1.1 / 255.255.255.0 / passerelle 192.168.1.<b>___<\/b> · PC-B1 : 192.168.2.1 / … / passerelle 192.168.<b>_<\/b>.254`],
+  sol:[{h:'Sur les PC (Desktop › IP Configuration)',c:[['PC-A1','192.168.1.1 / 255.255.255.0 / passerelle 192.168.1.254'],['PC-A2','192.168.1.2 / 255.255.255.0 / passerelle 192.168.1.254'],['PC-B1','192.168.2.1 / 255.255.255.0 / passerelle 192.168.2.254'],['PC-B2','192.168.2.2 / 255.255.255.0 / passerelle 192.168.2.254']]}],
+  test:`PC-A1 → <code>ping 192.168.1.2<\/code> et <code>ping 192.168.2.1<\/code> répondent (le tout premier paquet peut se perdre : résolution ARP).`,
+  chk:{pcs:[{n:'PC-A1',ip:'192.168.1.1',p:24,gw:'192.168.1.254'},{n:'PC-A2',ip:'192.168.1.2',p:24,gw:'192.168.1.254'},{n:'PC-B1',ip:'192.168.2.1',p:24,gw:'192.168.2.254'},{n:'PC-B2',ip:'192.168.2.2',p:24,gw:'192.168.2.254'}],ping:'un ping vers l’autre réseau',pingWhy:'Vers l’autre réseau : vérifie la passerelle du PC, puis que les 2 interfaces du routeur sont up / up.'}},
+ {id:'verif',titre:'Vérifications et recette',min:15,notion:'Table de routage : réseaux directement connectés (C) (cours Routeurs)',
+  obj:'Prouver que tout marche, comme devant le jury.',
+  consigne:`<p>Sur le routeur, affiche l’état des interfaces et la table de routage, puis vérifie la sauvegarde. Explique à voix haute pourquoi le routeur connaît les deux réseaux sans aucune route ajoutée.<\/p>`,
+  ind:[`Deux commandes « show » : une pour l’état des interfaces, une pour les routes. Et une pour la configuration sauvegardée.`,`Dans la table de routage, cherche les lignes qui commencent par C : ce sont les réseaux branchés directement sur le routeur.`,`<code>show ip interface ______<\/code> · <code>show ip _____<\/code> · <code>show ________-config<\/code>`],
+  sol:[{h:'Sur R-LEMAIRE (#)',c:[['show ip interface brief','G0/0 et G0/1 up / up.'],['show ip route','C 192.168.1.0/24 et C 192.168.2.0/24 : réseaux directement connectés, appris dès que l’interface est active.'],['show startup-config','La configuration sauvegardée existe.']]}],
+  test:`Deux lignes C dans <code>show ip route<\/code>, et <code>show startup-config<\/code> affiche ta configuration.`,
+  chk:{dev:[{h:'R-LEMAIRE',what:'la sortie de show ip interface brief, show ip route et show startup-config',help:'Sur le routeur (#) : <code>show ip interface brief<\/code>, <code>show ip route<\/code>, puis <code>show startup-config<\/code> ; copie le tout et colle ici.',state:[['g0/0','up'],['g0/1','up']],rtNeed:[['C','192.168.1.0',24],['C','192.168.2.0',24]],save:true}]}}
+ ],
+ pauses:[],
+ memo:[{h:'Routeur',c:[['interface g0/0 · ip address A.B.C.D MASQUE · no shutdown','Une adresse par réseau, interface allumée.'],['show ip interface brief','up / up = active.'],['show ip route','C = directement connecté.']]},{h:'Base',c:[['hostname · enable secret · line console 0 (password, login)','Sécurité minimale.'],['no ip domain-lookup · service password-encryption',''],['copy running-config startup-config','Sauvegarde.']]}]
+});
+
+/* ============================== LAB 2 : switch administrable + routeur ============================== */
+L.push({id:'l2',lab:true,num:2,niveau:'Switch et routeur',court:'Lab 2 · Switch + routeur',titre:'Lab 2 : un switch administrable et un routeur',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Boulangerie Petit<\/strong> (fictive) : un switch 2960 et un routeur 1941. Le switch doit être <strong>administrable à distance<\/strong> : il lui faut une adresse IP (sur l’interface VLAN 1), une passerelle et un mot de passe pour les connexions Telnet.<\/p>
+<p>Réseau : <code>192.168.10.0/24<\/code>. Routeur <code>.254<\/code>, switch <code>.2<\/code>, PC-CAISSE <code>.1<\/code>, PC-BUREAU <code>.11<\/code>. ${PW}<\/p>`,
+ topo:`        [R-PETIT]  1941
+           | G0/0
+           | G0/1
+        [SW-PETIT]  2960   (gestion : interface VLAN 1 = 192.168.10.2)
+       Fa0/1    Fa0/2
+     PC-CAISSE  PC-BUREAU
+     .1         .11        réseau 192.168.10.0/24`,
+ steps:[
+ {id:'swbase',titre:'Configuration de base du switch',min:15,notion:'Configuration de base d’un switch (doc « Configuration de base d’un switch Cisco »)',
+  obj:'Nommer et sécuriser le switch.',
+  consigne:`<p>Câble le tout (câbles droits : PC → Fa0/1 et Fa0/2, switch G0/1 → routeur G0/0). Sur le switch : nom <code>SW-PETIT<\/code>, enable secret <code>class<\/code>, console <code>cisco<\/code> avec login, pas de recherche DNS, mots de passe chiffrés, sauvegarde.<\/p>`,
+  ind:BASE_IND('SW-PETIT'),sol:BASE_SOL('SW-PETIT'),test:BASE_TEST,
+  chk:{dev:[{h:'SW-PETIT',base:true,save:true}]}},
+ {id:'svi',titre:'Adresse de gestion et accès Telnet du switch',min:12,notion:'Interface VLAN 1 (SVI), ip default-gateway, lignes VTY (doc « Configuration de base d’un switch »)',
+  obj:'Rendre le switch joignable et administrable à distance.',
+  consigne:`<p>Donne au switch l’adresse <code>192.168.10.2/24<\/code> sur l’interface VLAN 1 et la passerelle <code>192.168.10.254<\/code>. Protège les connexions à distance (lignes VTY 0 à 15) par le mot de passe <code>cisco<\/code>, demandé à la connexion.<\/p>`,
+  ind:[`Un switch n’a pas d’adresse sur ses ports : on la met sur une interface virtuelle, celle du VLAN 1. Comme un PC, il a aussi besoin d’une passerelle pour répondre à un autre réseau.`,`L’interface VLAN 1 se règle comme une interface de routeur (adresse, masque, et elle est éteinte au départ). La passerelle est une commande globale. Les lignes VTY se règlent comme la console.`,`<code>interface vlan _<\/code> → <code>ip address 192.168.10.2 255.255.255.0<\/code> → <code>no shutdown<\/code> · <code>ip default-________ 192.168.10.254<\/code> · <code>line vty 0 15<\/code> → <code>password cisco<\/code> → <code>login<\/code>`],
+  sol:[{h:'Sur SW-PETIT (configure terminal)',c:[['interface vlan 1','Interface virtuelle de gestion.'],['ip address 192.168.10.2 255.255.255.0',''],['no shutdown','Elle est éteinte par défaut.'],['exit',''],['ip default-gateway 192.168.10.254','Passerelle du switch (il ne route pas).'],['line vty 0 15','Les 16 lignes de connexion à distance (Telnet).'],['password cisco',''],['login',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show ip interface brief<\/code> : Vlan1 en up / up (elle passe up dès qu’un port du VLAN 1 est actif).`,
+  chk:{dev:[{h:'SW-PETIT',svi:{vlan:1,ip:'192.168.10.2',p:24,gw:'192.168.10.254'},vty:true,save:true}]}},
+ {id:'rbase',titre:'Le routeur : base et interface',min:15,notion:'Configuration de base d’un routeur, interface LAN (cours Routeurs)',
+  obj:'Configurer le routeur, passerelle du réseau.',
+  consigne:`<p>Sur le routeur : nom <code>R-PETIT<\/code>, enable secret <code>class<\/code>, console <code>cisco<\/code> avec login, pas de recherche DNS, mots de passe chiffrés ; G0/0 en <code>192.168.10.254/24<\/code>, allumée ; sauvegarde.<\/p>`,
+  ind:[`C’est la même configuration de base que le switch, plus une interface : celle qui va vers le switch.`,`Fais d’abord la base (comme sur le switch), puis entre dans G0/0 : adresse, masque complet, et rallume-la.`,`… base … · <code>interface g0/0<\/code> → <code>ip address 192.168.10.254 255.255.255.0<\/code> → <code>no ________<\/code>`],
+  sol:[...BASE_SOL('R-PETIT').map(b=>({h:b.h,c:b.c.slice(0,-1)})),{h:'Sur R-PETIT : interface',c:[['interface g0/0',''],['ip address 192.168.10.254 255.255.255.0',''],['no shutdown',''],['end · copy running-config startup-config','']]}],
+  test:`Le voyant routeur–switch passe au vert ; <code>show ip interface brief<\/code> : G0/0 up / up.`,
+  chk:{dev:[{h:'R-PETIT',base:true,ifs:[['g0/0','192.168.10.254',24]],save:true}]}},
+ {id:'pc',titre:'Les PC et le test Telnet',min:8,notion:'IP fixe d’un poste, Telnet (cours Initiation aux réseaux)',
+  obj:'Configurer les PC et administrer le switch depuis un PC.',
+  consigne:`<p>IP fixes : PC-CAISSE <code>.1<\/code>, PC-BUREAU <code>.11<\/code>, masque /24, passerelle le routeur. Depuis PC-BUREAU : ping du switch, ping du routeur, puis <code>telnet 192.168.10.2<\/code> (mot de passe <code>cisco<\/code>).<\/p>`,
+  ind:[`Tous les équipements sont dans le même réseau : passerelle = le routeur.`,`Desktop › IP Configuration pour l’adresse ; Desktop › Command Prompt pour ping et telnet.`,`PC-BUREAU : 192.168.10.11 / 255.255.255.0 / passerelle 192.168.10.<b>___<\/b> · <code>ping 192.168.10.2<\/code> · <code>telnet 192.168.10.2<\/code>`],
+  sol:[{h:'Sur les PC',c:[['PC-CAISSE','192.168.10.1 / 255.255.255.0 / passerelle 192.168.10.254'],['PC-BUREAU','192.168.10.11 / 255.255.255.0 / passerelle 192.168.10.254'],['PC-BUREAU > Command Prompt : telnet 192.168.10.2','« Password: » → cisco, puis l’invite SW-PETIT> : tu administres le switch à distance.']]}],
+  test:`Les pings vers .2 et .254 répondent ; Telnet affiche l’invite <code>SW-PETIT&gt;<\/code>.`,
+  chk:{pcs:[{n:'PC-CAISSE',ip:'192.168.10.1',p:24,gw:'192.168.10.254'},{n:'PC-BUREAU',ip:'192.168.10.11',p:24,gw:'192.168.10.254'}],ping:'un ping vers le switch (192.168.10.2)',pingWhy:'Vers le switch : son interface VLAN 1 a-t-elle l’adresse et no shutdown ? Vers le routeur : G0/0 up ?'}},
+ {id:'verif',titre:'Vérifications et sauvegarde',min:10,notion:'show ip interface brief sur switch et routeur',
+  obj:'Vérifier les deux équipements comme devant le jury.',
+  consigne:`<p>Affiche l’état des interfaces du switch et du routeur, et vérifie que les deux configurations sont sauvegardées.<\/p>`,
+  ind:[`Une même commande résume l’état des interfaces sur les deux équipements.`,`Sur le switch, regarde la ligne Vlan1 ; sur le routeur, la ligne GigabitEthernet0/0. Puis la configuration sauvegardée.`,`<code>show ip interface brief<\/code> · <code>show startup-config<\/code> (sur chacun)`],
+  sol:[{h:'Sur SW-PETIT et R-PETIT (#)',c:[['show ip interface brief','SW : Vlan1 192.168.10.2 up / up ; R : G0/0 192.168.10.254 up / up.'],['show startup-config','Configuration sauvegardée.']]}],
+  test:`Vlan1 et G0/0 up / up, et une startup-config sur les deux.`,
+  chk:{dev:[{h:'SW-PETIT',what:'la sortie de show ip interface brief et show startup-config',help:'Sur le switch : <code>show ip interface brief<\/code> puis <code>show startup-config<\/code>.',state:[['vlan1','up']],save:true},{h:'R-PETIT',what:'la sortie de show ip interface brief et show startup-config',help:'Sur le routeur : <code>show ip interface brief<\/code> puis <code>show startup-config<\/code>.',state:[['g0/0','up']],save:true}]}}
+ ],
+ pauses:[],
+ memo:[{h:'Switch administrable',c:[['interface vlan 1 · ip address … · no shutdown','Adresse de gestion.'],['ip default-gateway A.B.C.D','Passerelle du switch.'],['line vty 0 15 · password · login','Accès Telnet protégé.']]},{h:'Base',c:[['hostname · enable secret · line console 0','Sécurité minimale.'],['copy running-config startup-config','Sauvegarde.']]}]
+});
+
+/* ============================== LAB 3 : VLAN et router-on-a-stick ============================== */
+const L3D={10:['fa0/1','fa0/2'],20:['fa0/11','fa0/12']};
+L.push({id:'l3',lab:true,num:3,niveau:'VLAN et routeur',court:'Lab 3 · VLAN + routeur',titre:'Lab 3 : deux VLAN et un routeur (router-on-a-stick)',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Garage Rousseau<\/strong> (fictif) : l’<strong>atelier<\/strong> (VLAN 10) et le <strong>bureau<\/strong> (VLAN 20) partagent le même switch, mais doivent être séparés. Ils communiquent par le routeur, relié au switch par un seul câble (trunk).<\/p>
+<p>VLAN 10 ATELIER : <code>192.168.10.0/24<\/code> ; VLAN 20 BUREAU : <code>192.168.20.0/24<\/code>. Passerelles en <code>.254<\/code> (sous-interfaces G0/0.10 et G0/0.20), PC en <code>.1<\/code> et <code>.2<\/code>.<\/p>`,
+ topo:`        [R-ROUSSEAU]  1941
+             | G0/0  (sous-interfaces .10 et .20)
+             | G0/1  (trunk)
+        [SW-ROUSSEAU]  2960
+    Fa0/1  Fa0/2   |  Fa0/11  Fa0/12
+    PC-AT1 PC-AT2  |  PC-BU1  PC-BU2
+    VLAN 10 ATELIER|  VLAN 20 BUREAU`,
+ steps:[
+ {id:'vlan',titre:'Création des VLAN et ports access',min:15,notion:'VLAN et ports access (fiche VLAN)',
+  obj:'Créer les deux VLAN et y ranger les ports des PC.',
+  consigne:`<p>Câble (PC sur les ports du schéma, switch G0/1 → routeur G0/0). Sur le switch, nom <code>SW-ROUSSEAU<\/code> ; crée le VLAN 10 <code>ATELIER<\/code> et le VLAN 20 <code>BUREAU<\/code> ; mets Fa0/1-2 dans le VLAN 10 et Fa0/11-12 dans le VLAN 20, en mode access.<\/p>`,
+  ind:[`Un VLAN se crée et se nomme ; puis chaque port de PC est mis en mode « access » dans un seul VLAN.`,`Pour régler deux ports d’un coup : interface range. Vérifie ensuite avec la commande qui liste les VLAN et leurs ports.`,`<code>vlan 10<\/code> → <code>name ATELIER<\/code> · <code>interface range fa0/1 - 2<\/code> → <code>switchport mode ______<\/code> → <code>switchport access vlan __<\/code> · <code>show vlan brief<\/code>`],
+  sol:[{h:'Sur SW-ROUSSEAU (configure terminal)',c:[['hostname SW-ROUSSEAU',''],['vlan 10',''],['name ATELIER',''],['vlan 20',''],['name BUREAU',''],['interface range fa0/1 - 2',''],['switchport mode access','Port pour un poste.'],['switchport access vlan 10',''],['interface range fa0/11 - 12',''],['switchport mode access',''],['switchport access vlan 20',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show vlan brief<\/code> : Fa0/1-2 sur la ligne 10 ATELIER, Fa0/11-12 sur la ligne 20 BUREAU.`,
+  chk:{dev:[{h:'SW-ROUSSEAU',what:'la sortie de show vlan brief et de show running-config',help:'Sur le switch : <code>show vlan brief<\/code> puis <code>show running-config<\/code>.',vlans:[[10,'ATELIER'],[20,'BUREAU']],acc:{'fa0/1':10,'fa0/2':10,'fa0/11':20,'fa0/12':20},save:true}]}},
+ {id:'trunk',titre:'Le trunk vers le routeur',min:5,notion:'Trunk 802.1Q (fiche VLAN)',
+  obj:'Faire passer les deux VLAN sur le câble vers le routeur.',
+  consigne:`<p>Passe le port G0/1 du switch en mode trunk.<\/p>`,
+  ind:[`Un port access ne porte qu’un VLAN. Le lien vers le routeur doit porter les deux.`,`Une seule commande sur l’interface G0/1 du switch.`,`<code>interface g0/1<\/code> → <code>switchport mode _____<\/code>`],
+  sol:[{h:'Sur SW-ROUSSEAU',c:[['interface g0/1',''],['switchport mode trunk','Les trames portent l’étiquette de leur VLAN (802.1Q).'],['end · copy running-config startup-config','']]}],
+  test:`<code>show interfaces trunk<\/code> : G0/1 en trunking, VLAN 10 et 20 autorisés.`,
+  chk:{dev:[{h:'SW-ROUSSEAU',trunk:['g0/1'],save:true}]}},
+ {id:'roas',titre:'Les sous-interfaces du routeur',min:15,notion:'Router-on-a-stick : sous-interfaces, encapsulation dot1Q (fiche VLAN)',
+  obj:'Donner une passerelle à chaque VLAN sur une seule interface physique.',
+  consigne:`<p>Sur le routeur, nom <code>R-ROUSSEAU<\/code> : allume G0/0 (sans adresse), puis crée G0/0.10 (VLAN 10, <code>192.168.10.254/24<\/code>) et G0/0.20 (VLAN 20, <code>192.168.20.254/24<\/code>).<\/p>`,
+  ind:[`Une sous-interface par VLAN, sur la même interface physique. Chacune doit savoir quelle étiquette de VLAN elle traite, et porte la passerelle de ce VLAN.`,`L’interface physique est seulement allumée. Dans chaque sous-interface : d’abord l’encapsulation (sinon IOS refuse l’adresse), puis l’adresse.`,`<code>interface g0/0<\/code> → <code>no shutdown<\/code> · <code>interface g0/0.10<\/code> → <code>encapsulation dot1Q __<\/code> → <code>ip address 192.168.10.254 255.255.255.0<\/code> (idem pour .20)`],
+  sol:[{h:'Sur R-ROUSSEAU (configure terminal)',c:[['hostname R-ROUSSEAU',''],['interface g0/0',''],['no shutdown','Les sous-interfaces suivent son état.'],['interface g0/0.10',''],['encapsulation dot1Q 10','Traite les trames étiquetées VLAN 10.'],['ip address 192.168.10.254 255.255.255.0','Passerelle du VLAN 10.'],['interface g0/0.20',''],['encapsulation dot1Q 20',''],['ip address 192.168.20.254 255.255.255.0',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show ip interface brief<\/code> : G0/0, G0/0.10 et G0/0.20 en up / up.`,
+  chk:{dev:[{h:'R-ROUSSEAU',subs:{par:'g0/0',l:[[10,'192.168.10.254',24],[20,'192.168.20.254',24]]},save:true}]}},
+ {id:'pc',titre:'PC et tests entre VLAN',min:10,notion:'Routage inter-VLAN',
+  obj:'Configurer les PC et vérifier que les VLAN communiquent par le routeur.',
+  consigne:`<p>IP fixes des 4 PC (.1 et .2 de leur VLAN, /24, passerelle .254 de leur VLAN). Teste PC-AT1 → PC-AT2 (même VLAN) puis PC-AT1 → PC-BU1 (autre VLAN).<\/p>`,
+  ind:[`La passerelle de chaque PC est la sous-interface du routeur de SON VLAN.`,`Même VLAN : le switch suffit. Autre VLAN : le paquet monte au routeur par le trunk, puis redescend.`,`PC-BU1 : 192.168.20.1 / 255.255.255.0 / passerelle 192.168.<b>__<\/b>.254`],
+  sol:[{h:'Sur les PC',c:[['PC-AT1','192.168.10.1 / 255.255.255.0 / passerelle 192.168.10.254'],['PC-AT2','192.168.10.2 / 255.255.255.0 / passerelle 192.168.10.254'],['PC-BU1','192.168.20.1 / 255.255.255.0 / passerelle 192.168.20.254'],['PC-BU2','192.168.20.2 / 255.255.255.0 / passerelle 192.168.20.254']]}],
+  test:`Les deux pings répondent.`,
+  chk:{pcs:[{n:'PC-AT1',ip:'192.168.10.1',p:24,gw:'192.168.10.254'},{n:'PC-AT2',ip:'192.168.10.2',p:24,gw:'192.168.10.254'},{n:'PC-BU1',ip:'192.168.20.1',p:24,gw:'192.168.20.254'},{n:'PC-BU2',ip:'192.168.20.2',p:24,gw:'192.168.20.254'}],ping:'un ping vers l’autre VLAN',pingWhy:'Entre VLAN : passerelle du PC, trunk G0/1 du switch, encapsulation et adresses des sous-interfaces.'}},
+ {id:'panne',titre:'Dépannage : deux pannes',min:15,notion:'Diagnostic : show vlan brief, show ip interface brief',
+  obj:'Retrouver et corriger deux pannes en partant des symptômes.',
+  consigne:`<p>Introduis ces deux pannes, puis oublie-les : sur le switch <code>interface fa0/2<\/code> → <code>switchport access vlan 20<\/code> ; sur le routeur <code>interface g0/0.20<\/code> → <code>shutdown<\/code>.<\/p><p>Symptômes : « PC-AT2 ne joint plus son collègue PC-AT1 » et « le bureau ne joint plus sa passerelle ». Diagnostique et corrige.<\/p>`,
+  ind:[`Deux symptômes, deux zones : le premier reste dans un VLAN (le switch), le second touche la passerelle d’un VLAN (le routeur).`,`Sur le switch, la commande qui montre le VLAN de chaque port ; sur le routeur, celle qui montre l’état de chaque interface (cherche « administratively down »).`,`<code>show vlan brief<\/code> → <code>interface fa0/_<\/code> → <code>switchport access vlan __<\/code> · <code>show ip interface brief<\/code> → <code>interface g0/0.__<\/code> → <code>no ________<\/code>`],
+  sol:[{h:'Sur SW-ROUSSEAU',c:[['show vlan brief','Fa0/2 apparaît dans le VLAN 20.'],['interface fa0/2',''],['switchport access vlan 10','Retour dans le VLAN de l’atelier.']]},{h:'Sur R-ROUSSEAU',c:[['show ip interface brief','G0/0.20 : administratively down.'],['interface g0/0.20',''],['no shutdown','']]}],
+  test:`PC-AT2 joint PC-AT1 ; PC-BU1 joint 192.168.20.254 et PC-AT1.`,
+  chk:{dev:[{h:'SW-ROUSSEAU',what:'la sortie de show vlan brief',help:'Après ta correction, sur le switch : <code>show vlan brief<\/code>.',acc:{'fa0/1':10,'fa0/2':10,'fa0/11':20,'fa0/12':20}},{h:'R-ROUSSEAU',what:'la sortie de show ip interface brief',help:'Après ta correction, sur le routeur : <code>show ip interface brief<\/code>.',state:[['g0/0','up'],['g0/0.10','up'],['g0/0.20','up']]}]}}
+ ],
+ pauses:[],
+ memo:[{h:'VLAN',c:[['vlan 10 · name NOM','Créer et nommer.'],['interface range fa0/1 - 2 · switchport mode access · switchport access vlan 10','Ports des PC.'],['interface g0/1 · switchport mode trunk','Lien vers le routeur.'],['show vlan brief · show interfaces trunk','Vérifier.']]},{h:'Router-on-a-stick',c:[['interface g0/0 · no shutdown','Interface physique, sans adresse.'],['interface g0/0.10 · encapsulation dot1Q 10 · ip address …','Une sous-interface par VLAN.']]}]
+});
+
+/* ============================== LAB 4 : deux switchs, un trunk, un routeur ============================== */
+L.push({id:'l4',lab:true,num:4,niveau:'2 switchs, VLAN et routeur',court:'Lab 4 · 2 switchs',titre:'Lab 4 : deux switchs reliés par un trunk',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Collège Martin<\/strong> (fictif) : un switch au rez-de-chaussée, un à l’étage. Les <strong>professeurs<\/strong> (VLAN 10) et les <strong>élèves<\/strong> (VLAN 20) sont présents aux deux étages. Le routeur est au rez-de-chaussée.<\/p>
+<p>VLAN 10 PROFS : <code>10.10.10.0/24<\/code> ; VLAN 20 ELEVES : <code>10.10.20.0/24<\/code>. Passerelles <code>.254<\/code>.<\/p>`,
+ topo:`        [R-COLLEGE] 1941
+             | G0/0
+             | G0/2 (trunk)
+        [SW-RDC] 2960 ---- G0/1  trunk  G0/1 ---- [SW-ETAGE] 2960
+       Fa0/1     Fa0/2                       Fa0/1      Fa0/2
+     PC-PROF1  PC-ELEVE1                   PC-PROF2   PC-ELEVE2
+     VLAN 10   VLAN 20                     VLAN 10    VLAN 20
+     10.10.10.1 10.10.20.1                 10.10.10.2 10.10.20.2`,
+ steps:[
+ {id:'cab',titre:'Câblage',min:5,notion:'Câble croisé entre deux switchs (cours Câblage réseau)',
+  obj:'Relier les deux switchs et le routeur avec les bons câbles.',
+  consigne:`<p>Place le routeur, les deux switchs et les 4 PC, câble selon le schéma, puis réponds aux questions.<\/p>`,
+  ind:[`Deux équipements du même type (switch–switch) : quel câble ?`,`En pratique les 2960 s’adaptent (auto-MDIX), mais à l’ECF on attend le câble « théorique ».`,`Switch–switch : Copper <b>_____<\/b>-<b>____<\/b> · switch–routeur : Copper <b>________<\/b>-<b>_______<\/b>`],
+  sol:[{h:'Dans Packet Tracer',c:[['SW-RDC G0/1 ↔ SW-ETAGE G0/1 : Copper Cross-Over','Même type d’équipement : câble croisé.'],['SW-RDC G0/2 → R-COLLEGE G0/0 : Copper Straight-Through',''],['PC → Fa0/1 et Fa0/2 : Copper Straight-Through','']]}],
+  test:`Tous les voyants entre switchs et PC passent au vert.`,
+  chk:{quiz:[
+   {q:'Quel câble entre deux switchs ?',o:['Droit','Croisé (Cross-Over)','Console','Série DCE'],a:1,w:'deux équipements du même type : câble croisé.'},
+   {q:'Quel port de SW-RDC va vers le routeur ?',o:['G0/1','Fa0/24','G0/2','Fa0/1'],a:2,w:'G0/1 sert au lien vers SW-ETAGE, G0/2 au routeur.'},
+   {q:'PC-PROF2 (étage) doit joindre PC-PROF1 (rez-de-chaussée). Par où passent ses trames ?',o:['Par le routeur','Par le trunk entre les switchs','Par aucun câble','Par le VLAN 1'],a:1,w:'même VLAN : le trunk entre switchs suffit, sans routeur.'}]}},
+ {id:'vlan',titre:'Les VLAN sur les deux switchs',min:15,notion:'VLAN : à créer sur chaque switch (fiche VLAN)',
+  obj:'Créer les mêmes VLAN aux deux étages et ranger les ports.',
+  consigne:`<p>Sur chaque switch (noms <code>SW-RDC<\/code> et <code>SW-ETAGE<\/code>) : VLAN 10 <code>PROFS<\/code> et VLAN 20 <code>ELEVES<\/code> ; Fa0/1 en access VLAN 10, Fa0/2 en access VLAN 20.<\/p>`,
+  ind:[`Les VLAN ne se propagent pas tout seuls : chaque switch doit les connaître.`,`Même configuration sur les deux switchs (seul le nom change). Tu peux la préparer dans un bloc-notes et la coller dans chaque CLI.`,`<code>vlan 10<\/code> → <code>name PROFS<\/code> · <code>vlan 20<\/code> → <code>name ELEVES<\/code> · <code>interface fa0/1<\/code> → <code>switchport mode access<\/code> → <code>switchport access vlan 10<\/code> (fa0/2 → 20)`],
+  sol:['SW-RDC','SW-ETAGE'].map(n=>({h:`Sur ${n} (configure terminal)`,c:[[`hostname ${n}`,''],['vlan 10',''],['name PROFS',''],['vlan 20',''],['name ELEVES',''],['interface fa0/1',''],['switchport mode access',''],['switchport access vlan 10',''],['interface fa0/2',''],['switchport mode access',''],['switchport access vlan 20',''],['end · copy running-config startup-config','']]})),
+  test:`<code>show vlan brief<\/code> sur chaque switch : Fa0/1 dans 10 PROFS, Fa0/2 dans 20 ELEVES.`,
+  chk:{dev:['SW-RDC','SW-ETAGE'].map(h=>({h,what:'la sortie de show vlan brief et de show running-config',help:`Sur ${h} : <code>show vlan brief<\/code> puis <code>show running-config<\/code>.`,vlans:[[10,'PROFS'],[20,'ELEVES']],acc:{'fa0/1':10,'fa0/2':20},save:true}))}},
+ {id:'trunk',titre:'Les trunks',min:10,notion:'Trunk entre switchs et vers le routeur (fiche VLAN)',
+  obj:'Faire passer les deux VLAN entre les étages et vers le routeur.',
+  consigne:`<p>Mets en trunk : sur SW-RDC, G0/1 (vers l’étage) et G0/2 (vers le routeur) ; sur SW-ETAGE, G0/1.<\/p>`,
+  ind:[`Tout lien qui doit porter plusieurs VLAN est un trunk : entre switchs, et vers le routeur.`,`Trois ports au total, sur deux switchs.`,`SW-RDC : <code>interface range g0/1 - 2<\/code> → <code>switchport mode trunk<\/code> · SW-ETAGE : <code>interface g0/1<\/code> → <code>switchport mode trunk<\/code>`],
+  sol:[{h:'Sur SW-RDC',c:[['interface range g0/1 - 2',''],['switchport mode trunk',''],['end · copy running-config startup-config','']]},{h:'Sur SW-ETAGE',c:[['interface g0/1',''],['switchport mode trunk',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show interfaces trunk<\/code> : 2 trunks sur SW-RDC, 1 sur SW-ETAGE. PC-PROF1 → <code>ping 10.10.10.2<\/code> répond (après l’étape PC).`,
+  chk:{dev:[{h:'SW-RDC',trunk:['g0/1','g0/2'],save:true},{h:'SW-ETAGE',trunk:['g0/1'],save:true}]}},
+ {id:'roas',titre:'Le routeur : sous-interfaces',min:15,notion:'Router-on-a-stick (fiche VLAN)',
+  obj:'Donner une passerelle à chaque VLAN.',
+  consigne:`<p>Routeur <code>R-COLLEGE<\/code> : allume G0/0 ; G0/0.10 en <code>10.10.10.254/24<\/code> (VLAN 10), G0/0.20 en <code>10.10.20.254/24<\/code> (VLAN 20).<\/p>`,
+  ind:[`Comme au lab 3 : une sous-interface par VLAN, avec l’étiquette du VLAN et sa passerelle.`,`G0/0 sans adresse mais allumée ; encapsulation avant l’adresse.`,`<code>interface g0/0.10<\/code> → <code>encapsulation dot1Q 10<\/code> → <code>ip address 10.10.10.254 255.255.255.0<\/code>`],
+  sol:[{h:'Sur R-COLLEGE (configure terminal)',c:[['hostname R-COLLEGE',''],['interface g0/0',''],['no shutdown',''],['interface g0/0.10',''],['encapsulation dot1Q 10',''],['ip address 10.10.10.254 255.255.255.0',''],['interface g0/0.20',''],['encapsulation dot1Q 20',''],['ip address 10.10.20.254 255.255.255.0',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show ip interface brief<\/code> : G0/0, G0/0.10, G0/0.20 up / up.`,
+  chk:{dev:[{h:'R-COLLEGE',subs:{par:'g0/0',l:[[10,'10.10.10.254',24],[20,'10.10.20.254',24]]},save:true}]}},
+ {id:'pc',titre:'PC et tests',min:15,notion:'Même VLAN sur deux switchs, routage inter-VLAN',
+  obj:'Vérifier les deux types de communication.',
+  consigne:`<p>IP fixes des 4 PC (adresses du schéma, /24, passerelle .254 de leur VLAN). Teste PC-PROF2 → PC-PROF1 (même VLAN, autre étage) puis PC-ELEVE2 → PC-PROF1 (autre VLAN).<\/p>`,
+  ind:[`Même VLAN à l’autre étage : seul le trunk entre switchs sert. Autre VLAN : le routeur.`,`Si le premier ping échoue : trunk entre switchs ou VLAN mal créé sur un switch. Si seul le second échoue : passerelle, trunk vers le routeur, sous-interfaces.`,`PC-ELEVE2 : 10.10.20.2 / 255.255.255.0 / passerelle 10.10.<b>__<\/b>.254`],
+  sol:[{h:'Sur les PC',c:[['PC-PROF1','10.10.10.1 / 255.255.255.0 / passerelle 10.10.10.254'],['PC-ELEVE1','10.10.20.1 / 255.255.255.0 / passerelle 10.10.20.254'],['PC-PROF2','10.10.10.2 / 255.255.255.0 / passerelle 10.10.10.254'],['PC-ELEVE2','10.10.20.2 / 255.255.255.0 / passerelle 10.10.20.254']]}],
+  test:`Les deux pings répondent.`,
+  chk:{pcs:[{n:'PC-PROF1',ip:'10.10.10.1',p:24,gw:'10.10.10.254'},{n:'PC-ELEVE1',ip:'10.10.20.1',p:24,gw:'10.10.20.254'},{n:'PC-PROF2',ip:'10.10.10.2',p:24,gw:'10.10.10.254'},{n:'PC-ELEVE2',ip:'10.10.20.2',p:24,gw:'10.10.20.254'}],ping:'un ping vers l’autre étage et un vers l’autre VLAN'}}
+ ],
+ pauses:[],
+ memo:[{h:'Plusieurs switchs',c:[['Mêmes VLAN sur chaque switch','Ils ne se propagent pas seuls (sans VTP).'],['switchport mode trunk','Sur chaque lien switch–switch et switch–routeur.'],['Câble croisé','Entre deux switchs.']]},{h:'Routeur',c:[['interface g0/0.X · encapsulation dot1Q X · ip address …','Une sous-interface par VLAN.']]}]
+});
+
+/* ============================== LAB 5 : deux routeurs, routage statique ============================== */
+L.push({id:'l5',lab:true,num:5,niveau:'2 routeurs',court:'Lab 5 · Routage statique',titre:'Lab 5 : deux sites, une liaison série, des routes statiques',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Pharmacie Duval<\/strong> (fictive) : la pharmacie du <strong>centre<\/strong> et son <strong>annexe<\/strong>, reliées par une liaison série. Chaque site a son routeur 1941 (avec un module série HWIC-2T) et son réseau.<\/p>
+<p>Centre : <code>192.168.1.0/24<\/code> ; annexe : <code>192.168.2.0/24<\/code> ; liaison : <code>10.0.0.0/30<\/code> (centre <code>.1<\/code>, côté DCE ; annexe <code>.2<\/code>). Routeurs en <code>.254<\/code> sur leur LAN, PC en <code>.1<\/code>.<\/p>`,
+ topo:`  PC-CENTRE --- [R-CENTRE] S0/0/0 (DCE) ===== S0/0/0 [R-ANNEXE] --- PC-ANNEXE
+  192.168.1.1    G0/0 .254      10.0.0.0/30         G0/0 .254    192.168.2.1
+                       .1                     .2
+  (PC branchés directement sur G0/0 avec un câble croisé)`,
+ steps:[
+ {id:'cab',titre:'Matériel et câblage série',min:8,notion:'Liaison série : module HWIC-2T, côté DCE (TP routage)',
+  obj:'Préparer les routeurs et câbler la liaison série.',
+  consigne:`<p>Ajoute un module HWIC-2T à chaque routeur. Câble la liaison série S0/0/0 – S0/0/0 avec R-CENTRE côté DCE, et chaque PC directement sur G0/0 de son routeur. Puis réponds aux questions.<\/p>`,
+  ind:[`Le module se glisse dans un emplacement vide de l’onglet Physical, routeur éteint.`,`Avec le câble « Serial DCE », le premier équipement cliqué devient le côté DCE (celui qui donne l’horloge). PC–routeur en direct : câble croisé.`,`Physical → interrupteur OFF → glisser <b>HWIC-2T<\/b> → ON · câble Serial <b>DCE<\/b> : cliquer d’abord sur <b>R-______<\/b>`],
+  sol:[{h:'Dans Packet Tracer',c:[['Physical : éteindre, glisser HWIC-2T dans un emplacement, rallumer','Ajoute S0/0/0 et S0/0/1.'],['Câble Serial DCE : clic sur R-CENTRE (S0/0/0) puis R-ANNEXE (S0/0/0)','R-CENTRE devient le côté DCE.'],['PC → G0/0 : Copper Cross-Over','PC et routeur en direct : câble croisé.']]}],
+  test:`Survole la liaison : une horloge apparaît côté R-CENTRE (DCE).`,
+  chk:{quiz:[
+   {q:'Quel module donne des ports série au 1941 ?',o:['HWIC-4ESW','HWIC-2T','NM-1FE-TX','WIC-1ENET'],a:1,w:'2T = 2 ports série.'},
+   {q:'Avec le câble Serial DCE, qui devient DCE ?',o:['Le 2e équipement cliqué','Le 1er équipement cliqué','Celui qui a le plus petit nom','Les deux'],a:1,w:'le premier cliqué : ici R-CENTRE.'},
+   {q:'Câble entre un PC et un routeur, en direct ?',o:['Droit','Croisé','Console','Série'],a:1,w:'PC et routeur se comportent comme deux « hôtes » : câble croisé.'}]}},
+ {id:'intf',titre:'Interfaces des deux routeurs',min:17,notion:'Interfaces LAN et série, clock rate côté DCE (cours Routeurs)',
+  obj:'Adresser et allumer les interfaces des deux routeurs.',
+  consigne:`<p>R-CENTRE : G0/0 <code>192.168.1.254/24<\/code>, S0/0/0 <code>10.0.0.1/30<\/code> avec horloge 128000. R-ANNEXE : G0/0 <code>192.168.2.254/24<\/code>, S0/0/0 <code>10.0.0.2/30<\/code>. Toutes allumées. Noms d’hôte <code>R-CENTRE<\/code> et <code>R-ANNEXE<\/code>.<\/p>`,
+  ind:[`Chaque routeur a deux réseaux : son LAN et la liaison. Le côté DCE donne en plus l’horloge.`,`Un /30 s’écrit 255.255.255.252 (4 adresses, 2 utilisables : .1 et .2). clock rate uniquement sur R-CENTRE.`,`<code>interface s0/0/0<\/code> → <code>ip address 10.0.0.1 255.255.255.___<\/code> → <code>clock rate 128000<\/code> → <code>no shutdown<\/code>`],
+  sol:[{h:'Sur R-CENTRE',c:[['hostname R-CENTRE',''],['interface g0/0',''],['ip address 192.168.1.254 255.255.255.0',''],['no shutdown',''],['interface s0/0/0',''],['ip address 10.0.0.1 255.255.255.252',''],['clock rate 128000','Côté DCE seulement.'],['no shutdown',''],['end · copy running-config startup-config','']]},{h:'Sur R-ANNEXE',c:[['hostname R-ANNEXE',''],['interface g0/0',''],['ip address 192.168.2.254 255.255.255.0',''],['no shutdown',''],['interface s0/0/0',''],['ip address 10.0.0.2 255.255.255.252',''],['no shutdown',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show ip interface brief<\/code> sur chacun : G0/0 et S0/0/0 up / up. Depuis R-CENTRE, <code>ping 10.0.0.2<\/code> répond.`,
+  chk:{dev:[{h:'R-CENTRE',ifs:[['g0/0','192.168.1.254',24,{lab:'LAN'}],['s0/0/0','10.0.0.1',30,{lab:'liaison',dce:true}]],save:true},{h:'R-ANNEXE',ifs:[['g0/0','192.168.2.254',24,{lab:'LAN'}],['s0/0/0','10.0.0.2',30,{lab:'liaison',dte:true}]],save:true}]}},
+ {id:'pc',titre:'Les PC',min:5,notion:'Passerelle par défaut',
+  obj:'Configurer les deux PC.',
+  consigne:`<p>PC-CENTRE <code>192.168.1.1/24<\/code>, PC-ANNEXE <code>192.168.2.1/24<\/code>, passerelle = leur routeur. Teste PC-CENTRE → PC-ANNEXE : ça échoue, pourquoi ?<\/p>`,
+  ind:[`Chaque PC a pour passerelle le routeur de son site.`,`Le paquet arrive à R-CENTRE… qui ne connaît pas le réseau de l’annexe : il n’est pas branché sur lui.`,`PC-ANNEXE : 192.168.2.1 / 255.255.255.0 / passerelle 192.168.2.<b>___<\/b>`],
+  sol:[{h:'Sur les PC',c:[['PC-CENTRE','192.168.1.1 / 255.255.255.0 / passerelle 192.168.1.254'],['PC-ANNEXE','192.168.2.1 / 255.255.255.0 / passerelle 192.168.2.254'],['ping 192.168.2.1 depuis PC-CENTRE','Échec : R-CENTRE n’a pas de route vers 192.168.2.0 (étape suivante).']]}],
+  test:`Chaque PC joint sa passerelle ; le ping vers l’autre site échoue (normal à ce stade).`,
+  chk:{pcs:[{n:'PC-CENTRE',ip:'192.168.1.1',p:24,gw:'192.168.1.254'},{n:'PC-ANNEXE',ip:'192.168.2.1',p:24,gw:'192.168.2.254'}]}},
+ {id:'static',titre:'Les routes statiques',min:15,notion:'Route statique : réseau, masque, prochain saut (cours Routeurs)',
+  obj:'Apprendre à chaque routeur le réseau de l’autre site.',
+  consigne:`<p>Ajoute sur chaque routeur une route statique vers le LAN de l’autre site, par l’adresse du voisin sur la liaison série.<\/p>`,
+  ind:[`Un routeur ne connaît que les réseaux branchés sur lui. Pour l’autre LAN, il faut lui dire : « pour ce réseau, envoie à tel voisin ».`,`Trois informations : le réseau de destination, son masque, et l’adresse du routeur voisin de l’autre côté de la liaison (pas la tienne). Il faut une route dans chaque sens.`,`R-CENTRE : <code>ip route 192.168.2.0 255.255.255.0 10.0.0._<\/code> · R-ANNEXE : <code>ip route 192.168._.0 255.255.255.0 10.0.0._<\/code>`],
+  sol:[{h:'Sur R-CENTRE',c:[['ip route 192.168.2.0 255.255.255.0 10.0.0.2','Pour l’annexe : envoyer à R-ANNEXE.'],['end · copy running-config startup-config','']]},{h:'Sur R-ANNEXE',c:[['ip route 192.168.1.0 255.255.255.0 10.0.0.1','Pour le centre : envoyer à R-CENTRE (la route retour).'],['end · copy running-config startup-config','']]}],
+  test:`PC-CENTRE → <code>ping 192.168.2.1<\/code> répond ; <code>show ip route<\/code> montre une ligne S sur chaque routeur.`,
+  chk:{dev:[{h:'R-CENTRE',routes:[['192.168.2.0',24,'10.0.0.2']],save:true},{h:'R-ANNEXE',routes:[['192.168.1.0',24,'10.0.0.1']],save:true}],ping:'un ping de PC-CENTRE vers PC-ANNEXE',pcsOpt:true,pcsLab:'PC : ping vers l’autre site (facultatif)',pingWhy:'Il faut une route dans chaque sens : le retour aussi.'}},
+ {id:'def',titre:'Une route par défaut à l’annexe',min:15,notion:'Route par défaut 0.0.0.0 0.0.0.0 (cours Routeurs)',
+  obj:'Simplifier la configuration de l’annexe : tout ce qui n’est pas local part vers le centre.',
+  consigne:`<p>L’annexe n’a qu’une sortie : le centre. Remplace sa route statique par une <strong>route par défaut<\/strong> vers R-CENTRE, puis vérifie la table de routage et les pings.<\/p>`,
+  ind:[`Une route par défaut couvre « tous les réseaux » : on l’utilise quand il n’y a qu’une seule sortie.`,`Supprime l’ancienne route (même ligne précédée de no), puis ajoute la route avec 0.0.0.0 comme réseau et comme masque.`,`<code>no ip route 192.168.1.0 255.255.255.0 10.0.0.1<\/code> · <code>ip route 0.0.0.0 0.0.0.0 10.0.0._<\/code> · <code>show ip route<\/code> → ligne <b>S*<\/b>`],
+  sol:[{h:'Sur R-ANNEXE',c:[['no ip route 192.168.1.0 255.255.255.0 10.0.0.1','Supprime la route précise.'],['ip route 0.0.0.0 0.0.0.0 10.0.0.1','Route par défaut : tout le reste part vers R-CENTRE.'],['end · copy running-config startup-config',''],['show ip route','S* 0.0.0.0/0 via 10.0.0.1 et « Gateway of last resort is 10.0.0.1 ».']]}],
+  test:`<code>show ip route<\/code> de R-ANNEXE : une ligne S* ; PC-ANNEXE → <code>ping 192.168.1.1<\/code> répond toujours.`,
+  chk:{dev:[{h:'R-ANNEXE',routes:[['192.168.1.0',24,'10.0.0.1',{def:true}]],save:true}],ping:'un ping entre les deux PC',pcsOpt:true,pcsLab:'PC : ping entre les sites (facultatif)'}}
+ ],
+ pauses:[],
+ memo:[{h:'Liaison série',c:[['HWIC-2T, routeur éteint','Ajoute S0/0/0 et S0/0/1.'],['clock rate 128000','Côté DCE seulement.'],['/30 = 255.255.255.252','2 adresses utilisables.']]},{h:'Routes',c:[['ip route RÉSEAU MASQUE PROCHAIN_SAUT','S, une route dans chaque sens.'],['ip route 0.0.0.0 0.0.0.0 PROCHAIN_SAUT','Route par défaut, S*.'],['no ip route …','Supprimer.']]}]
+});
+
+window.ECF_DATA.push(...L);
+})();
+
+/* Labs d'1 heure (6 à 10). Même format que labs1.js. Entreprises fictives. */
+(()=>{
+const L=[];
+const NAT_DOC=`La notion de NAT/PAT (Inside Local / Inside Global) est dans ton cours NAT/PAT ; les commandes Cisco (<code>ip nat inside<\/code>, <code>ip nat outside<\/code>, <code>ip nat inside source static<\/code>, <code>ip nat inside source list … interface … overload<\/code>, <code>show ip nat translations<\/code>) viennent de la documentation Cisco officielle, guide « Configuring NAT for IP Address Conservation ».`;
+
+/* ============================== LAB 6 : trois routeurs, OSPF ============================== */
+const L6IF={M:[['g0/0','172.16.1.254',24,{lab:'LAN Mairie'}],['s0/0/0','10.1.1.1',30,{lab:'vers l’école',dce:true}],['s0/0/1','10.1.1.5',30,{lab:'vers la médiathèque',dce:true}]],
+ E:[['g0/0','172.16.2.254',24,{lab:'LAN École'}],['s0/0/0','10.1.1.2',30,{lab:'vers la mairie',dte:true}]],
+ B:[['g0/0','172.16.3.254',24,{lab:'LAN Médiathèque'}],['s0/0/0','10.1.1.6',30,{lab:'vers la mairie',dte:true}]]};
+L.push({id:'l6',lab:true,num:6,niveau:'3 routeurs',court:'Lab 6 · OSPF',titre:'Lab 6 : trois sites reliés par OSPF',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Mairie de Bellerive<\/strong> (fictive) : la mairie est reliée à l’<strong>école<\/strong> et à la <strong>médiathèque<\/strong> par deux liaisons série. Plutôt que d’écrire des routes à la main, les routeurs s’échangent leurs réseaux avec <strong>OSPF<\/strong> (zone 0).<\/p>
+<p>LAN : mairie <code>172.16.1.0/24<\/code>, école <code>172.16.2.0/24<\/code>, médiathèque <code>172.16.3.0/24<\/code> (routeurs en .254, un PC en .1). Liaisons : mairie–école <code>10.1.1.0/30<\/code> (mairie .1, DCE), mairie–médiathèque <code>10.1.1.4/30<\/code> (mairie .5, DCE). Les routeurs ont déjà un module HWIC-2T.<\/p>`,
+ topo:`  PC-ECOLE --[R-ECOLE] S0/0/0 ===10.1.1.0/30=== S0/0/0 (DCE) [R-MAIRIE] S0/0/1 (DCE) ===10.1.1.4/30=== S0/0/0 [R-MEDIA]-- PC-MEDIA
+  172.16.2.1    G0/0 .254   .2                  .1     G0/0 .254    .5                     .6   G0/0 .254   172.16.3.1
+                                                         |
+                                                     PC-MAIRIE 172.16.1.1
+  (PC branchés directement sur G0/0, câble croisé)`,
+ steps:[
+ {id:'intf',titre:'Interfaces des trois routeurs',min:20,notion:'Interfaces LAN et série, /30, clock rate (cours Routeurs)',
+  obj:'Adresser et allumer toutes les interfaces.',
+  consigne:`<p>Câble selon le schéma (R-MAIRIE côté DCE sur ses deux liaisons). Noms <code>R-MAIRIE<\/code>, <code>R-ECOLE<\/code>, <code>R-MEDIA<\/code>. Configure toutes les interfaces du schéma, horloge 128000 sur les côtés DCE, et allume-les.<\/p>`,
+  ind:[`Chaque liaison /30 a 2 adresses utilisables : .1/.2 pour la première, .5/.6 pour la seconde. La mairie, côté DCE, donne l’horloge sur ses deux interfaces série.`,`Fais un routeur à la fois. Masque /30 = 255.255.255.252, /24 = 255.255.255.0. clock rate seulement sur R-MAIRIE.`,`R-MAIRIE : <code>interface s0/0/1<\/code> → <code>ip address 10.1.1.5 255.255.255.252<\/code> → <code>clock rate 128000<\/code> → <code>no shutdown<\/code>`],
+  sol:[{h:'Sur R-MAIRIE',c:[['hostname R-MAIRIE',''],['interface g0/0',''],['ip address 172.16.1.254 255.255.255.0',''],['no shutdown',''],['interface s0/0/0',''],['ip address 10.1.1.1 255.255.255.252',''],['clock rate 128000','Côté DCE.'],['no shutdown',''],['interface s0/0/1',''],['ip address 10.1.1.5 255.255.255.252',''],['clock rate 128000',''],['no shutdown',''],['end · copy running-config startup-config','']]},
+   {h:'Sur R-ECOLE',c:[['hostname R-ECOLE',''],['interface g0/0',''],['ip address 172.16.2.254 255.255.255.0',''],['no shutdown',''],['interface s0/0/0',''],['ip address 10.1.1.2 255.255.255.252',''],['no shutdown',''],['end · copy running-config startup-config','']]},
+   {h:'Sur R-MEDIA',c:[['hostname R-MEDIA',''],['interface g0/0',''],['ip address 172.16.3.254 255.255.255.0',''],['no shutdown',''],['interface s0/0/0',''],['ip address 10.1.1.6 255.255.255.252',''],['no shutdown',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show ip interface brief<\/code> : tout en up / up. Depuis R-MAIRIE, <code>ping 10.1.1.2<\/code> et <code>ping 10.1.1.6<\/code> répondent.`,
+  chk:{dev:[{h:'R-MAIRIE',ifs:L6IF.M,save:true},{h:'R-ECOLE',ifs:L6IF.E,save:true},{h:'R-MEDIA',ifs:L6IF.B,save:true}]}},
+ {id:'ospf',titre:'OSPF dans la zone 0',min:20,notion:'OSPF : router ospf, network + masque générique + area 0 (cours Routeurs)',
+  obj:'Faire annoncer par chaque routeur tous ses réseaux.',
+  consigne:`<p>Sur chaque routeur, active OSPF (processus 1) et annonce chacun de ses réseaux (LAN et liaisons) dans la zone 0.<\/p>`,
+  ind:[`OSPF annonce les réseaux des interfaces que tu « inclus » avec des lignes network. Une ligne par réseau branché sur le routeur, toutes dans la même zone.`,`La ligne network prend le réseau, son masque générique (l’inverse du masque : /24 → 0.0.0.255, /30 → 0.0.0.3) et la zone. Le numéro de processus est local (1 partout, c’est plus simple).`,`<code>router ospf 1<\/code> → <code>network 172.16.1.0 0.0.0.___ area 0<\/code> → <code>network 10.1.1.0 0.0.0._ area 0<\/code> …`],
+  sol:[{h:'Sur R-MAIRIE',c:[['router ospf 1',''],['network 172.16.1.0 0.0.0.255 area 0','Son LAN.'],['network 10.1.1.0 0.0.0.3 area 0','Liaison école.'],['network 10.1.1.4 0.0.0.3 area 0','Liaison médiathèque.'],['end · copy running-config startup-config','']]},
+   {h:'Sur R-ECOLE',c:[['router ospf 1',''],['network 172.16.2.0 0.0.0.255 area 0',''],['network 10.1.1.0 0.0.0.3 area 0',''],['end · copy running-config startup-config','']]},
+   {h:'Sur R-MEDIA',c:[['router ospf 1',''],['network 172.16.3.0 0.0.0.255 area 0',''],['network 10.1.1.4 0.0.0.3 area 0',''],['end · copy running-config startup-config','']]}],
+  test:`Messages « Nbr … from LOADING to FULL » sur la console ; <code>show ip ospf neighbor<\/code> : voisins en FULL.`,
+  chk:{dev:[{h:'R-MAIRIE',ospf:[['172.16.1.0',24],['10.1.1.0',30],['10.1.1.4',30]],save:true},{h:'R-ECOLE',ospf:[['172.16.2.0',24],['10.1.1.0',30]],save:true},{h:'R-MEDIA',ospf:[['172.16.3.0',24],['10.1.1.4',30]],save:true}]}},
+ {id:'pc',titre:'PC et tests de bout en bout',min:10,notion:'Passerelle, ping entre sites',
+  obj:'Vérifier que les trois sites communiquent.',
+  consigne:`<p>IP fixes : PC-MAIRIE <code>172.16.1.1<\/code>, PC-ECOLE <code>172.16.2.1<\/code>, PC-MEDIA <code>172.16.3.1<\/code>, /24, passerelle .254. Teste PC-ECOLE → PC-MEDIA (il traverse la mairie).<\/p>`,
+  ind:[`Chaque PC a pour passerelle le routeur de son site.`,`Si le ping échoue : sur R-ECOLE, la table de routage contient-elle une ligne O vers 172.16.3.0 ?`,`PC-ECOLE : 172.16.2.1 / 255.255.255.0 / passerelle 172.16.2.<b>___<\/b>`],
+  sol:[{h:'Sur les PC',c:[['PC-MAIRIE','172.16.1.1 / 255.255.255.0 / passerelle 172.16.1.254'],['PC-ECOLE','172.16.2.1 / 255.255.255.0 / passerelle 172.16.2.254'],['PC-MEDIA','172.16.3.1 / 255.255.255.0 / passerelle 172.16.3.254']]}],
+  test:`PC-ECOLE → <code>ping 172.16.3.1<\/code> répond ; <code>tracert 172.16.3.1<\/code> passe par 10.1.1.1.`,
+  chk:{pcs:[{n:'PC-MAIRIE',ip:'172.16.1.1',p:24,gw:'172.16.1.254'},{n:'PC-ECOLE',ip:'172.16.2.1',p:24,gw:'172.16.2.254'},{n:'PC-MEDIA',ip:'172.16.3.1',p:24,gw:'172.16.3.254'}],ping:'un ping de l’école vers la médiathèque',pingWhy:'Regarde show ip route sur chaque routeur : il faut des lignes O vers les LAN des autres sites.'}},
+ {id:'verif',titre:'Vérifier OSPF comme devant le jury',min:10,notion:'show ip route (O, DA 110), show ip ospf neighbor',
+  obj:'Lire la table de routage et les voisins.',
+  consigne:`<p>Sur R-ECOLE, affiche la table de routage et les voisins OSPF. Explique : que veut dire « O », et que représentent les deux nombres entre crochets ?<\/p>`,
+  ind:[`Deux commandes show : les routes, et les voisins du protocole.`,`Dans la table, O = appris par OSPF ; entre crochets : [distance administrative / métrique (coût)].`,`<code>show ip route<\/code> · <code>show ip ospf ________<\/code>`],
+  sol:[{h:'Sur R-ECOLE (#)',c:[['show ip route','O 172.16.1.0/24 et O 172.16.3.0/24 [110/x] via 10.1.1.1 : appris par OSPF ; 110 = distance administrative d’OSPF, x = coût.'],['show ip ospf neighbor','Un voisin (R-MAIRIE) en FULL.']]}],
+  test:`Deux routes O vers les autres LAN, et un voisin FULL.`,
+  chk:{dev:[{h:'R-ECOLE',what:'la sortie de show ip route',help:'Sur R-ECOLE : <code>show ip route<\/code> (et <code>show ip ospf neighbor<\/code>).',rtNeed:[['O','172.16.1.0',24],['O','172.16.3.0',24],['C','172.16.2.0',24]]}]}}
+ ],
+ pauses:[],
+ memo:[{h:'OSPF',c:[['router ospf 1','Processus local.'],['network RÉSEAU MASQUE_GÉNÉRIQUE area 0','Une ligne par réseau du routeur.'],['/24 → 0.0.0.255 · /30 → 0.0.0.3','Masque générique = 255.255.255.255 − masque.'],['show ip ospf neighbor · show ip route','FULL ; routes O [110/coût].']]}]
+});
+
+/* ============================== LAB 7 : DHCP pour deux VLAN ============================== */
+L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DHCP',titre:'Lab 7 : un serveur DHCP pour deux VLAN',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Clinique des Tilleuls<\/strong> (fictive) : les <strong>soignants<\/strong> (VLAN 10) et l’<strong>accueil<\/strong> (VLAN 20). Les PC ne doivent plus être configurés à la main : le routeur leur distribue leur adresse par <strong>DHCP<\/strong>. Un serveur DNS (IP fixe) est dans le VLAN 10.<\/p>
+<p>VLAN 10 SOIGNANTS <code>192.168.10.0/24<\/code>, VLAN 20 ACCUEIL <code>192.168.20.0/24<\/code> ; passerelles .254 ; SRV-DNS <code>192.168.10.10<\/code> ; adresses .1 à .10 de chaque réseau réservées (jamais distribuées).<\/p>`,
+ topo:`        [R-CLINIQUE] 1941   (serveur DHCP)
+             | G0/0 (.10 et .20)
+             | G0/1 trunk
+        [SW-CLINIQUE] 2960
+   Fa0/1   Fa0/2   Fa0/3     |  Fa0/11   Fa0/12
+   PC-S1   PC-S2   SRV-DNS   |  PC-A1    PC-A2
+   VLAN 10 SOIGNANTS (DHCP)  |  VLAN 20 ACCUEIL (DHCP)
+                  192.168.10.10 (fixe)`,
+ steps:[
+ {id:'sw',titre:'Le switch : VLAN, ports et trunk',min:15,notion:'VLAN, ports access, trunk (fiche VLAN)',
+  obj:'Préparer le switch.',
+  consigne:`<p>Câble selon le schéma. Switch <code>SW-CLINIQUE<\/code> : VLAN 10 <code>SOIGNANTS<\/code> (Fa0/1, Fa0/2, Fa0/3) et VLAN 20 <code>ACCUEIL<\/code> (Fa0/11, Fa0/12), en access ; G0/1 en trunk.<\/p>`,
+  ind:[`Comme au lab 3, avec un port de plus dans le VLAN 10 pour le serveur.`,`interface range permet de régler Fa0/1 à Fa0/3 d’un coup.`,`<code>interface range fa0/1 - 3<\/code> → <code>switchport mode access<\/code> → <code>switchport access vlan 10<\/code> · <code>interface g0/1<\/code> → <code>switchport mode trunk<\/code>`],
+  sol:[{h:'Sur SW-CLINIQUE',c:[['hostname SW-CLINIQUE',''],['vlan 10',''],['name SOIGNANTS',''],['vlan 20',''],['name ACCUEIL',''],['interface range fa0/1 - 3',''],['switchport mode access',''],['switchport access vlan 10',''],['interface range fa0/11 - 12',''],['switchport mode access',''],['switchport access vlan 20',''],['interface g0/1',''],['switchport mode trunk',''],['end · copy running-config startup-config','']]}],
+  test:`<code>show vlan brief<\/code> et <code>show interfaces trunk<\/code> conformes au schéma.`,
+  chk:{dev:[{h:'SW-CLINIQUE',what:'la sortie de show vlan brief et de show running-config',help:'Sur le switch : <code>show vlan brief<\/code> puis <code>show running-config<\/code>.',vlans:[[10,'SOIGNANTS'],[20,'ACCUEIL']],acc:{'fa0/1':10,'fa0/2':10,'fa0/3':10,'fa0/11':20,'fa0/12':20},trunk:['g0/1'],save:true}]}},
+ {id:'roas',titre:'Le routeur : sous-interfaces',min:10,notion:'Router-on-a-stick (fiche VLAN)',
+  obj:'Donner une passerelle à chaque VLAN.',
+  consigne:`<p>Routeur <code>R-CLINIQUE<\/code> : G0/0 allumée ; G0/0.10 <code>192.168.10.254/24<\/code>, G0/0.20 <code>192.168.20.254/24<\/code>.<\/p>`,
+  ind:[`Une sous-interface par VLAN, avec l’étiquette du VLAN et la passerelle.`,`Encapsulation avant l’adresse ; G0/0 allumée.`,`<code>interface g0/0.20<\/code> → <code>encapsulation dot1Q 20<\/code> → <code>ip address 192.168.20.254 255.255.255.0<\/code>`],
+  sol:[{h:'Sur R-CLINIQUE',c:[['hostname R-CLINIQUE',''],['interface g0/0',''],['no shutdown',''],['interface g0/0.10',''],['encapsulation dot1Q 10',''],['ip address 192.168.10.254 255.255.255.0',''],['interface g0/0.20',''],['encapsulation dot1Q 20',''],['ip address 192.168.20.254 255.255.255.0',''],['end · copy running-config startup-config','']]}],
+  test:`G0/0.10 et G0/0.20 up / up.`,
+  chk:{dev:[{h:'R-CLINIQUE',subs:{par:'g0/0',l:[[10,'192.168.10.254',24],[20,'192.168.20.254',24]]},save:true}]}},
+ {id:'dhcp',titre:'Les deux pools DHCP',min:20,notion:'DHCP sur routeur Cisco : excluded-address, pool, network, default-router, dns-server (cours DHCP)',
+  obj:'Faire distribuer par le routeur une adresse, une passerelle et un DNS à chaque VLAN.',
+  consigne:`<p>Sur R-CLINIQUE : exclus <code>.1<\/code> à <code>.10<\/code> de chaque réseau ; crée le pool <code>SOIGNANTS<\/code> (réseau du VLAN 10, passerelle .254, DNS 192.168.10.10) et le pool <code>ACCUEIL<\/code> (réseau du VLAN 20, passerelle .254, même DNS). Donne au serveur SRV-DNS son IP fixe <code>192.168.10.10/24<\/code>, passerelle .254.<\/p>`,
+  ind:[`Un pool par réseau. Chaque pool dit : quel réseau distribuer, quelle passerelle donner (option 3), quel DNS (option 6). Les adresses réservées (serveur…) sont exclues avant, en configuration globale.`,`Les exclusions se tapent en mode (config)#. Puis « ip dhcp pool NOM » ouvre le mode du pool (dhcp-config) où l’on met network, default-router, dns-server.`,`<code>ip dhcp excluded-address 192.168.10.1 192.168.10.10<\/code> · <code>ip dhcp pool SOIGNANTS<\/code> → <code>network 192.168.10.0 255.255.255.0<\/code> → <code>default-router 192.168.10.254<\/code> → <code>dns-server 192.168.10.10<\/code>`],
+  sol:[{h:'Sur R-CLINIQUE (configure terminal)',c:[['ip dhcp excluded-address 192.168.10.1 192.168.10.10','Réservées (serveur, imprimantes…).'],['ip dhcp excluded-address 192.168.20.1 192.168.20.10',''],['ip dhcp pool SOIGNANTS',''],['network 192.168.10.0 255.255.255.0','Réseau distribué.'],['default-router 192.168.10.254','Passerelle donnée aux clients.'],['dns-server 192.168.10.10','DNS donné aux clients.'],['ip dhcp pool ACCUEIL',''],['network 192.168.20.0 255.255.255.0',''],['default-router 192.168.20.254',''],['dns-server 192.168.10.10',''],['end · copy running-config startup-config','']]},{h:'Sur SRV-DNS',c:[['Desktop › IP Configuration','192.168.10.10 / 255.255.255.0 / passerelle 192.168.10.254']]}],
+  test:`Un PC passé en DHCP reçoit une adresse à partir de .11 ; <code>show ip dhcp binding<\/code> liste les baux.`,
+  chk:{dev:[{h:'R-CLINIQUE',dhcp:[{name:'SOIGNANTS',net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{name:'ACCUEIL',net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],save:true}]}},
+ {id:'pc',titre:'Les PC en DHCP',min:15,notion:'Client DHCP : ipconfig /all, /renew, APIPA 169.254 (cours DHCP)',
+  obj:'Passer les PC en DHCP et vérifier ce qu’ils reçoivent.',
+  consigne:`<p>Passe les 4 PC en DHCP. Sur un PC de chaque VLAN : <code>ipconfig /all<\/code>, puis ping du serveur DNS (192.168.10.10) et d’un PC de l’autre VLAN.<\/p>`,
+  ind:[`Un PC en DHCP demande tout seul : adresse, masque, passerelle, DNS.`,`Desktop › IP Configuration › DHCP. Si l’adresse commence par 169.254, aucun serveur n’a répondu : vérifie le pool du réseau de ce PC (et le trunk / la sous-interface).`,`<code>ipconfig /all<\/code> → IPv4 192.168.__.11 et plus, passerelle .254, DNS 192.168.10.10 · <code>ping 192.168.10.10<\/code>`],
+  sol:[{h:'Sur les PC',c:[['Desktop › IP Configuration › DHCP','« DHCP request successful ».'],['Command Prompt : ipconfig /all','Adresse à partir de .11, passerelle .254 de son VLAN, DNS 192.168.10.10.'],['ping 192.168.10.10','Le serveur répond (depuis les deux VLAN).']]}],
+  test:`Les PC ont une adresse à partir de .11, la bonne passerelle et le DNS ; les pings répondent.`,
+  chk:{dhcp:[{net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],pcsLab:'PC : ipconfig /all, puis ping',ping:'un ping vers le serveur DNS'}}
+ ],
+ pauses:[],
+ memo:[{h:'DHCP (routeur)',c:[['ip dhcp excluded-address DÉBUT FIN','Avant les pools.'],['ip dhcp pool NOM · network · default-router · dns-server','Un pool par réseau.'],['show ip dhcp binding','Baux distribués.']]},{h:'Client',c:[['ipconfig /all · /release · /renew','Voir, rendre, redemander.'],['169.254.x.x','Aucun serveur DHCP n’a répondu.']]}]
+});
+
+/* ============================== LAB 8 : NAT statique et PAT (guidé) ============================== */
+const L8R={ifs:[['g0/0','192.168.50.254',24,{lab:'LAN'}],['g0/1','203.0.113.1',29,{lab:'vers le fournisseur'}]]};
+L.push({id:'l8',lab:true,num:8,niveau:'NAT et PAT (guidé)',court:'Lab 8 · NAT + PAT guidé',titre:'Lab 8 : NAT statique et PAT, pas à pas',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Agence Horizon Voyages<\/strong> (fictive) a un réseau privé <code>192.168.50.0/24<\/code> : deux PC et un serveur web <strong>SRV-WEB<\/strong> (<code>192.168.50.10<\/code>). Son fournisseur d’accès lui donne le petit bloc public <code>203.0.113.0/29<\/code>.<\/p>
+<p>Objectifs : 1) les PC sortent sur Internet en partageant l’adresse publique du routeur (<strong>PAT<\/strong>) ; 2) le serveur web est joignable depuis Internet sur une adresse publique fixe, <code>203.0.113.3<\/code> (<strong>NAT statique<\/strong>). « Internet » est simulé par le routeur du fournisseur R-FAI et son interface Loopback 0 (<code>198.51.100.1<\/code>). Ces plages sont réservées aux exemples de documentation.<\/p>`,
+ topo:`  PC1 .1 ─┐                                         203.0.113.0/29
+  PC2 .2 ─┼─ [SW-HORIZON] ── G0/0 [R-HORIZON] G0/1 ══════════════ G0/0 [R-FAI]  Lo0 198.51.100.1
+  SRV-WEB ┘   192.168.50.0/24   .254           .1        (croisé)  .6          (« Internet »)
+  .10                                    publique du serveur : .3`,
+ steps:[
+ {id:'prep',titre:'Préparer le réseau et « Internet »',min:12,notion:'Adresses privées / publiques, route par défaut (cours NAT/PAT, cours Routeurs)',
+  obj:'Construire la topologie et donner au routeur sa sortie vers le fournisseur.',
+  guide:{
+   role:`<p>Les adresses <code>192.168.x.x<\/code> sont <strong>privées<\/strong> : elles ne sont jamais routées sur Internet. Pour sortir, le routeur de l’agence devra remplacer l’adresse privée par une adresse <strong>publique<\/strong> : c’est la <strong>NAT<\/strong> (traduction d’adresses). Avant cela, on construit le réseau et la sortie vers le fournisseur.<\/p>`,
+   demarche:[
+    {h:'Dans Packet Tracer',c:[['2 routeurs 1941 (R-HORIZON, R-FAI), 1 switch 2960, 2 PC, 1 serveur (SRV-WEB)',''],['Câbles droits : PC, serveur et R-HORIZON G0/0 sur le switch',''],['Câble croisé : R-HORIZON G0/1 → R-FAI G0/0','Routeur à routeur en cuivre.']]},
+    {h:'Sur R-FAI (le fournisseur)',c:[['enable · configure terminal · hostname R-FAI',''],['interface g0/0',''],['ip address 203.0.113.6 255.255.255.248','Le /29 du client : 8 adresses (.0 à .7), 6 utilisables.'],['no shutdown',''],['interface loopback 0','Interface virtuelle, toujours active.'],['ip address 198.51.100.1 255.255.255.0','Simule un serveur sur Internet. R-FAI ne connaît pas 192.168.50.0 : comme sur Internet.']]},
+    {h:'Sur R-HORIZON',c:[['hostname R-HORIZON',''],['interface g0/0',''],['ip address 192.168.50.254 255.255.255.0',''],['no shutdown',''],['interface g0/1',''],['ip address 203.0.113.1 255.255.255.248','Adresse publique du routeur.'],['no shutdown',''],['exit',''],['ip route 0.0.0.0 0.0.0.0 203.0.113.6','Route par défaut : tout le reste part vers le fournisseur.']]},
+    {h:'Sur les PC et le serveur',c:[['PC1','192.168.50.1 / 255.255.255.0 / passerelle 192.168.50.254'],['PC2','192.168.50.2 / 255.255.255.0 / passerelle 192.168.50.254'],['SRV-WEB','192.168.50.10 / 255.255.255.0 / passerelle 192.168.50.254 (Services › HTTP : On)']]}],
+   verif:[['PC1 : ping 192.168.50.254','La passerelle répond.'],['PC1 : ping 198.51.100.1','Échec : le paquet arrive chez R-FAI avec une source privée, et R-FAI ne sait pas lui répondre. C’est ce que la NAT va régler.']],
+   doc:NAT_DOC},
+  consigne:`<p>Fais la démarche ci-dessus, puis vérifie ta configuration avec « Vérifier ma réponse ».<\/p>`,
+  ind:[`Trois blocs : les câbles, les adresses des deux routeurs, la route par défaut de R-HORIZON.`,`Un /29 s’écrit 255.255.255.248. La route par défaut part vers l’adresse de R-FAI.`,`<code>ip route 0.0.0.0 0.0.0.0 203.0.113._<\/code>`],
+  sol:[{h:'Sur R-HORIZON',c:[['interface g0/0 · ip address 192.168.50.254 255.255.255.0 · no shutdown',''],['interface g0/1 · ip address 203.0.113.1 255.255.255.248 · no shutdown',''],['ip route 0.0.0.0 0.0.0.0 203.0.113.6','']]},{h:'Sur R-FAI',c:[['interface g0/0 · ip address 203.0.113.6 255.255.255.248 · no shutdown',''],['interface loopback 0 · ip address 198.51.100.1 255.255.255.0','']]}],
+  test:`R-HORIZON → <code>ping 203.0.113.6<\/code> répond ; PC1 → <code>ping 198.51.100.1<\/code> échoue (normal avant la NAT).`,
+  chk:{dev:[{h:'R-HORIZON',ifs:L8R.ifs,routes:[['198.51.100.0',24,'203.0.113.6',{def:true}]]},{h:'R-FAI',ifs:[['g0/0','203.0.113.6',29],['lo0','198.51.100.1',24,{noup:true,lab:'« Internet »'}]]}]}},
+ {id:'pat',titre:'PAT guidé : les PC sortent sur Internet',min:18,notion:'PAT (overload) : plusieurs postes, une adresse publique, distingués par les ports (cours NAT/PAT)',
+  obj:'Faire partager l’adresse publique du routeur à tous les postes.',
+  guide:{
+   role:`<p>La <strong>PAT<\/strong> (traduction d’adresse et de port, mot-clé <code>overload<\/code>) remplace l’adresse source privée de chaque paquet par l’adresse publique du routeur, et garde l’association dans une table : <strong>Inside local<\/strong> (l’adresse privée du PC) → <strong>Inside global<\/strong> (l’adresse publique, avec un numéro de port pour distinguer les postes). C’est ce que fait ta box à la maison.<\/p><p>Il faut dire au routeur 3 choses : quelles interfaces sont côté privé (<em>inside<\/em>) et côté Internet (<em>outside<\/em>), quelles adresses traduire (une liste d’accès), et en quelle adresse les traduire.<\/p>`,
+   demarche:[{h:'Sur R-HORIZON (configure terminal)',c:[
+    ['access-list 1 permit 192.168.50.0 0.0.0.255','Liste des adresses à traduire : tout le LAN (masque générique, comme pour OSPF).'],
+    ['interface g0/0',''],['ip nat inside','Côté réseau privé.'],
+    ['interface g0/1',''],['ip nat outside','Côté Internet.'],['exit',''],
+    ['ip nat inside source list 1 interface g0/1 overload','« Traduis les sources de la liste 1 en l’adresse de G0/1, en partageant (overload) ». '],
+    ['end · copy running-config startup-config','']]}],
+   verif:[['PC1 puis PC2 : ping 198.51.100.1','Ça répond.'],['R-HORIZON : show ip nat translations','Juste après les pings : lignes icmp, Inside global 203.0.113.1:x et Inside local 192.168.50.1:x / .2:x. Même adresse publique pour les deux PC, ports différents.']],
+   doc:NAT_DOC},
+  consigne:`<p><strong>À toi de jouer :<\/strong> après la démarche, fais pinguer 198.51.100.1 par PC1 et PC2, puis affiche la table de traduction. Explique à voix haute la différence entre Inside local et Inside global.<\/p>`,
+  ind:[`Trois réglages : inside/outside sur les interfaces, la liste des adresses, la règle de traduction.`,`La liste d’accès prend un masque générique (0.0.0.255 pour un /24). La règle utilise l’interface G0/1 et le mot overload.`,`<code>access-list 1 permit 192.168.50.0 0.0.0.___<\/code> · <code>ip nat ______<\/code> / <code>ip nat _______<\/code> · <code>ip nat inside source list 1 interface g0/1 ________<\/code>`],
+  sol:[{h:'Sur R-HORIZON',c:[['access-list 1 permit 192.168.50.0 0.0.0.255',''],['interface g0/0',''],['ip nat inside',''],['interface g0/1',''],['ip nat outside',''],['exit',''],['ip nat inside source list 1 interface g0/1 overload',''],['end · copy running-config startup-config','']]}],
+  test:`Les pings vers 198.51.100.1 répondent ; <code>show ip nat translations<\/code> montre 203.0.113.1 comme Inside global pour les deux PC.`,
+  chk:{dev:[{h:'R-HORIZON',nat:{in:['g0/0'],out:'g0/1',pat:[['192.168.50.0',24]]},save:true}],ping:'un ping de PC1 vers 198.51.100.1',pcsLab:'PC : ping 198.51.100.1',pingWhy:'Vérifie ip nat inside / outside, la liste 1 et la règle overload, puis la route par défaut.'}},
+ {id:'stat',titre:'NAT statique guidé : publier le serveur web',min:15,notion:'NAT statique : une adresse privée ↔ une adresse publique fixe (cours NAT/PAT)',
+  obj:'Rendre SRV-WEB joignable depuis Internet sur 203.0.113.3.',
+  guide:{
+   role:`<p>La PAT ne marche que dans un sens : un PC de l’agence ouvre la connexion. Pour qu’un client sur Internet puisse joindre le <strong>serveur<\/strong>, il lui faut une adresse publique <strong>fixe<\/strong>, toujours associée à la même adresse privée : c’est la <strong>NAT statique<\/strong>. Ici : <code>192.168.50.10<\/code> (Inside local) ↔ <code>203.0.113.3<\/code> (Inside global). Le routeur répond à la place du serveur pour l’adresse 203.0.113.3 sur le réseau du fournisseur.<\/p>`,
+   demarche:[{h:'Sur R-HORIZON (configure terminal)',c:[
+    ['ip nat inside source static 192.168.50.10 203.0.113.3','Association fixe, dans les deux sens. Les interfaces inside / outside sont déjà marquées.'],
+    ['end · copy running-config startup-config','']]}],
+   verif:[['R-FAI : ping 203.0.113.3','Ça répond : c’est le serveur, traduit par R-HORIZON.'],['Pour le fun : sur R-FAI il n’y a pas de navigateur, mais un PC branché côté fournisseur pourrait ouvrir http://203.0.113.3',''],['R-HORIZON : show ip nat translations','Une ligne fixe « --- 203.0.113.3 192.168.50.10 --- --- » (toujours présente), plus les lignes du ping.']],
+   doc:NAT_DOC},
+  consigne:`<p><strong>À toi de jouer :<\/strong> après la démarche, depuis R-FAI, <code>ping 203.0.113.3<\/code>, puis affiche la table de traduction de R-HORIZON. Pourquoi la ligne du serveur reste-t-elle même sans trafic ?<\/p>`,
+  ind:[`Une seule commande : elle associe l’adresse privée du serveur à son adresse publique.`,`Mode configuration globale ; d’abord l’adresse privée (inside local), puis la publique (inside global).`,`<code>ip nat inside source ______ 192.168.50.10 203.0.113._<\/code>`],
+  sol:[{h:'Sur R-HORIZON',c:[['ip nat inside source static 192.168.50.10 203.0.113.3','Traduction fixe du serveur.'],['end · copy running-config startup-config','']]}],
+  test:`R-FAI → <code>ping 203.0.113.3<\/code> répond ; la ligne statique apparaît dans <code>show ip nat translations<\/code>.`,
+  chk:{dev:[{h:'R-HORIZON',nat:{in:['g0/0'],out:'g0/1',stat:[['192.168.50.10','203.0.113.3']]},save:true}],ping:'le ping de R-FAI vers 203.0.113.3',pcsOpt:true,pcsLab:'R-FAI : ping 203.0.113.3 (facultatif)'}},
+ {id:'toi',titre:'À toi de jouer : un 2e serveur et un 2e réseau',min:15,notion:'NAT statique et liste d’accès de la PAT',
+  obj:'Appliquer seul ce que tu viens de faire.',
+  consigne:`<p>L’agence ajoute : 1) un serveur de messagerie <strong>SRV-MAIL<\/strong> en <code>192.168.50.11<\/code>, à publier sur <code>203.0.113.4<\/code> ; 2) un réseau Wi-Fi invités <code>192.168.60.0/24<\/code> (sur G0/2 du routeur, en .254), qui doit sortir sur Internet par la même PAT. Configure R-HORIZON (et le serveur).<\/p>`,
+  ind:[`Deux ajouts : une 2e traduction fixe, et un 2e réseau dans la liste des adresses traduites. Le nouveau réseau arrive par une nouvelle interface : de quel côté est-elle ?`,`Ajoute une ligne à la même liste d’accès 1 ; la règle PAT ne change pas. G0/2 reçoit son adresse, no shutdown et ip nat inside.`,`<code>ip nat inside source static 192.168.50.11 203.0.113._<\/code> · <code>access-list 1 permit 192.168.60.0 0.0.0.255<\/code> · <code>interface g0/2<\/code> → <code>ip address 192.168.60.254 255.255.255.0<\/code> → <code>ip nat ______<\/code> → <code>no shutdown<\/code>`],
+  sol:[{h:'Sur R-HORIZON',c:[['ip nat inside source static 192.168.50.11 203.0.113.4','Publie SRV-MAIL.'],['access-list 1 permit 192.168.60.0 0.0.0.255','Le réseau invités sera traduit aussi.'],['interface g0/2',''],['ip address 192.168.60.254 255.255.255.0',''],['ip nat inside','Côté privé.'],['no shutdown',''],['end · copy running-config startup-config','']]},{h:'Sur SRV-MAIL',c:[['IP Configuration','192.168.50.11 / 255.255.255.0 / passerelle 192.168.50.254']]}],
+  test:`R-FAI → <code>ping 203.0.113.4<\/code> répond ; un PC branché sur G0/2 (192.168.60.1, passerelle .254) joint 198.51.100.1.`,
+  chk:{dev:[{h:'R-HORIZON',ifs:[['g0/2','192.168.60.254',24,{lab:'réseau invités'}]],nat:{in:['g0/0','g0/2'],out:'g0/1',stat:[['192.168.50.10','203.0.113.3'],['192.168.50.11','203.0.113.4']],pat:[['192.168.50.0',24],['192.168.60.0',24]]},save:true}]}}
+ ],
+ pauses:[],
+ memo:[{h:'NAT / PAT',c:[['ip nat inside / ip nat outside','Sur l’interface côté privé / côté Internet.'],['access-list 1 permit RÉSEAU MASQUE_GÉNÉRIQUE','Adresses à traduire (PAT).'],['ip nat inside source list 1 interface g0/1 overload','PAT : tous derrière l’adresse de G0/1.'],['ip nat inside source static PRIVÉE PUBLIQUE','NAT statique : publier un serveur.'],['show ip nat translations','Inside local → Inside global.']]}]
+});
+
+/* ============================== LAB 9 : HSRP ============================== */
+L.push({id:'l9',lab:true,num:9,niveau:'2 routeurs, HSRP (guidé)',court:'Lab 9 · HSRP',titre:'Lab 9 : une passerelle de secours avec HSRP',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Cabinet Arnaud<\/strong> (fictif) ne veut plus perdre le réseau quand son routeur tombe. Deux routeurs partagent une <strong>passerelle virtuelle<\/strong> <code>192.168.30.254<\/code> : si le principal tombe, le secours prend le relais sans toucher aux PC.<\/p>
+<p>Réseau <code>192.168.30.0/24<\/code> : R-PRINCIPAL <code>.252<\/code>, R-SECOURS <code>.253<\/code>, passerelle virtuelle <code>.254<\/code> (groupe HSRP 1), PC <code>.1<\/code> et <code>.2<\/code>.<\/p>`,
+ topo:`   [R-PRINCIPAL] .252        [R-SECOURS] .253
+         G0/0 |                   | G0/0
+        Fa0/23|                   |Fa0/24
+              +---[SW-ARNAUD]-----+       passerelle virtuelle : 192.168.30.254
+                  Fa0/1   Fa0/2
+                  PC1 .1  PC2 .2`,
+ steps:[
+ {id:'intf',titre:'Les deux routeurs et les PC',min:12,notion:'Interfaces LAN, passerelle des PC',
+  obj:'Mettre en place le réseau de base.',
+  consigne:`<p>Câble selon le schéma (câbles droits). R-PRINCIPAL G0/0 <code>192.168.30.252/24<\/code>, R-SECOURS G0/0 <code>192.168.30.253/24<\/code>, allumées. PC1 <code>.1<\/code> et PC2 <code>.2<\/code>, /24, passerelle <code>192.168.30.254<\/code> (elle ne répond pas encore : normal).<\/p>`,
+  ind:[`Chaque routeur a sa propre adresse réelle ; les PC, eux, utiliseront l’adresse virtuelle comme passerelle.`,`Configure chaque G0/0 (adresse, no shutdown) et nomme les routeurs.`,`<code>interface g0/0<\/code> → <code>ip address 192.168.30.25_ 255.255.255.0<\/code> → <code>no shutdown<\/code>`],
+  sol:[{h:'Sur R-PRINCIPAL',c:[['hostname R-PRINCIPAL',''],['interface g0/0',''],['ip address 192.168.30.252 255.255.255.0',''],['no shutdown','']]},{h:'Sur R-SECOURS',c:[['hostname R-SECOURS',''],['interface g0/0',''],['ip address 192.168.30.253 255.255.255.0',''],['no shutdown','']]},{h:'Sur les PC',c:[['PC1','192.168.30.1 / 255.255.255.0 / passerelle 192.168.30.254'],['PC2','192.168.30.2 / 255.255.255.0 / passerelle 192.168.30.254']]}],
+  test:`PC1 → <code>ping 192.168.30.252<\/code> et <code>.253<\/code> répondent ; <code>ping 192.168.30.254<\/code> échoue (pas encore de HSRP).`,
+  chk:{dev:[{h:'R-PRINCIPAL',ifs:[['g0/0','192.168.30.252',24]]},{h:'R-SECOURS',ifs:[['g0/0','192.168.30.253',24]]}],pcs:[{n:'PC1',ip:'192.168.30.1',p:24,gw:'192.168.30.254'},{n:'PC2',ip:'192.168.30.2',p:24,gw:'192.168.30.254'}],pcsOpt:true}},
+ {id:'hsrp',titre:'HSRP guidé',min:20,notion:'HSRP : groupe, adresse virtuelle, priorité, preempt (TP 2.4.3.4)',
+  obj:'Créer la passerelle virtuelle partagée par les deux routeurs.',
+  guide:{
+   role:`<p><strong>HSRP<\/strong> fait travailler deux routeurs en équipe : un <strong>actif<\/strong> répond pour l’adresse virtuelle (192.168.30.254), l’autre est en <strong>veille<\/strong> (standby) et surveille. Si l’actif tombe, le standby devient actif en quelques secondes. Le routeur actif est celui qui a la plus haute <strong>priorité<\/strong> (100 par défaut) ; avec <strong>preempt<\/strong>, il reprend sa place quand il revient.<\/p>`,
+   demarche:[{h:'Sur R-PRINCIPAL (configure terminal)',c:[
+    ['interface g0/0',''],['standby 1 ip 192.168.30.254','Groupe 1, adresse virtuelle = passerelle des PC.'],['standby 1 priority 150','Plus haute que 100 : il sera actif.'],['standby 1 preempt','Reprend le rôle actif après une panne.'],['end · copy running-config startup-config','']]}],
+   verif:[['R-PRINCIPAL : show standby brief','State Active, Virtual IP 192.168.30.254.'],['PC1 : ping 192.168.30.254','La passerelle virtuelle répond.']],
+   doc:`Commandes du TP 2.4.3.4 « Configuration des protocoles HSRP et GLBP » (partie 2), vérifiées sur la documentation Cisco (guide « Configuring HSRP »).`},
+  consigne:`<p><strong>À toi de jouer :<\/strong> configure R-SECOURS dans le même groupe HSRP, avec la même adresse virtuelle et la priorité par défaut.<\/p>`,
+  ind:[`Même groupe, même adresse virtuelle : sinon les deux routeurs ne travaillent pas ensemble.`,`Une seule commande suffit sur R-SECOURS (sa priorité reste 100 par défaut, donc il sera standby).`,`<code>interface g0/0<\/code> → <code>standby _ ip 192.168.30.254<\/code>`],
+  sol:[{h:'Sur R-PRINCIPAL',c:[['interface g0/0',''],['standby 1 ip 192.168.30.254',''],['standby 1 priority 150',''],['standby 1 preempt',''],['end · copy running-config startup-config','']]},{h:'Sur R-SECOURS',c:[['interface g0/0',''],['standby 1 ip 192.168.30.254','Même groupe, même adresse virtuelle ; priorité 100 par défaut.'],['end · copy running-config startup-config','']]}],
+  test:`<code>show standby brief<\/code> : R-PRINCIPAL Active, R-SECOURS Standby.`,
+  chk:{dev:[{h:'R-PRINCIPAL',hsrp:{c:'g0/0',g:1,vip:'192.168.30.254',act:true},save:true},{h:'R-SECOURS',hsrp:{c:'g0/0',g:1,vip:'192.168.30.254'},save:true}]}},
+ {id:'ping',titre:'Les PC utilisent la passerelle virtuelle',min:8,notion:'Passerelle virtuelle',
+  obj:'Vérifier que les PC joignent la passerelle virtuelle.',
+  consigne:`<p>Depuis PC1 : <code>ping 192.168.30.254<\/code>, puis <code>arp -a<\/code>. Quelle adresse MAC voit-il pour la passerelle ?<\/p>`,
+  ind:[`La passerelle n’est plus un routeur précis mais une adresse partagée.`,`arp -a affiche les correspondances IP ↔ MAC connues du PC.`,`MAC virtuelle HSRP : <code>0000.0c07.ac__<\/code> (__ = numéro du groupe en hexadécimal)`],
+  sol:[{h:'Sur PC1',c:[['ping 192.168.30.254','Répond.'],['arp -a','192.168.30.254 → 0000.0c07.ac01 : la MAC virtuelle du groupe 1, portée par le routeur actif.']]}],
+  test:`Le ping répond ; la MAC de .254 est 0000.0c07.ac01.`,
+  chk:{ping:'un ping vers 192.168.30.254',pcsLab:'PC1 : ping 192.168.30.254'}},
+ {id:'panne',titre:'Test de panne : le principal tombe',min:15,notion:'Bascule HSRP',
+  obj:'Prouver que la passerelle survit à la panne du routeur principal.',
+  consigne:`<p>Lance <code>ping -t 192.168.30.254<\/code> sur PC1 (ou plusieurs pings). Éteins l’interface G0/0 de R-PRINCIPAL. Observe les pings, puis affiche l’état HSRP de R-SECOURS.<\/p>`,
+  ind:[`On simule la panne en éteignant l’interface du principal.`,`Sur R-SECOURS, la commande qui résume l’état HSRP doit montrer qu’il est devenu actif.`,`R-PRINCIPAL : <code>interface g0/0<\/code> → <code>________<\/code> · R-SECOURS : <code>show standby ______<\/code>`],
+  sol:[{h:'Sur R-PRINCIPAL',c:[['interface g0/0',''],['shutdown','Simule la panne.']]},{h:'Sur R-SECOURS',c:[['show standby brief','State : Active (message %HSRP-6-STATECHANGE … Standby -> Active).']]},{h:'Sur PC1',c:[['ping 192.168.30.254','Un ou deux paquets perdus pendant la bascule, puis ça répond à nouveau.']]}],
+  test:`R-SECOURS passe Active ; les pings reprennent après 1 ou 2 pertes.`,
+  chk:{dev:[{h:'R-SECOURS',what:'la sortie de show standby brief',help:'Sur R-SECOURS : <code>show standby brief<\/code>.',sb:{g:1,st:'active'}},{h:'R-PRINCIPAL',what:'la sortie de show ip interface brief',help:'Sur R-PRINCIPAL : <code>show ip interface brief<\/code>.',state:[['g0/0','shut']]}]}},
+ {id:'retour',titre:'Retour du principal (preempt)',min:5,notion:'preempt',
+  obj:'Vérifier que le principal reprend sa place.',
+  consigne:`<p>Rallume G0/0 de R-PRINCIPAL et attends quelques secondes. Qui est actif ? Pourquoi ?<\/p>`,
+  ind:[`Le principal a une priorité plus haute… mais cela suffit-il pour reprendre la place ?`,`C’est preempt qui l’autorise à reprendre le rôle actif.`,`<code>no shutdown<\/code> · <code>show standby brief<\/code> sur R-PRINCIPAL → Active`],
+  sol:[{h:'Sur R-PRINCIPAL',c:[['interface g0/0 · no shutdown',''],['show standby brief','Active à nouveau, grâce à priority 150 + preempt.']]}],
+  test:`R-PRINCIPAL redevient Active, R-SECOURS Standby.`,
+  chk:{dev:[{h:'R-PRINCIPAL',what:'la sortie de show standby brief',help:'Sur R-PRINCIPAL : <code>show standby brief<\/code>.',sb:{g:1,st:'active'}}]}}
+ ],
+ pauses:[],
+ memo:[{h:'HSRP',c:[['standby 1 ip ADRESSE_VIRTUELLE','Même groupe et même adresse sur les deux routeurs.'],['standby 1 priority 150 · standby 1 preempt','Sur le principal.'],['show standby brief','Active / Standby.'],['Passerelle des PC = adresse virtuelle','MAC 0000.0c07.acXX.']]}]
+});
+
+/* ============================== LAB 10 : dépannage complet ============================== */
+const L10SW=`enable
+configure terminal
+hostname SW-LEROY
+vlan 10
+ name BUREAU
+vlan 20
+ name QUAI
+interface range fa0/1 - 2
+ switchport mode access
+ switchport access vlan 10
+interface fa0/11
+ switchport mode access
+ switchport access vlan 20
+interface fa0/12
+ switchport mode access
+ switchport access vlan 10
+interface g0/1
+ switchport mode trunk
+end`;
+const L10R1=`enable
+configure terminal
+hostname R-LEROY
+interface g0/0
+ no shutdown
+interface g0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.254 255.255.255.0
+interface g0/0.20
+ encapsulation dot1Q 2
+ ip address 192.168.20.254 255.255.255.0
+interface g0/1
+ ip address 10.0.0.1 255.255.255.252
+ shutdown
+exit
+ip route 192.168.30.0 255.255.255.0 10.0.0.2
+end`;
+const L10R2=`enable
+configure terminal
+hostname R-DEPOT
+interface g0/0
+ ip address 192.168.30.254 255.255.255.0
+ no shutdown
+interface g0/1
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+exit
+ip route 192.168.10.0 255.255.255.0 10.0.0.1
+ip route 192.168.20.0 255.255.255.0 10.0.0.5
+end`;
+const pre=t=>`<pre class="ecf-topo">${t}<\/pre>`;
+L.push({id:'l10',lab:true,num:10,niveau:'Dépannage complet',court:'Lab 10 · Dépannage',titre:'Lab 10 : cinq pannes à retrouver',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Transports Leroy<\/strong> (fictifs) : un siège avec deux VLAN (BUREAU 10, QUAI 20) en router-on-a-stick, relié à un <strong>dépôt<\/strong> par un câble entre routeurs. Un technicien pressé a tout configuré… avec <strong>cinq erreurs<\/strong>. Tu charges sa configuration, puis tu joues le technicien qui répare, symptôme par symptôme.<\/p>
+<p>Plan : VLAN 10 <code>192.168.10.0/24<\/code>, VLAN 20 <code>192.168.20.0/24<\/code>, dépôt <code>192.168.30.0/24<\/code> (passerelles .254) ; liaison R-LEROY G0/1 <code>10.0.0.1/30<\/code> ↔ R-DEPOT G0/1 <code>10.0.0.2/30<\/code>.<\/p>`,
+ topo:`        [R-LEROY] G0/1 .1 ===10.0.0.0/30 (croisé)=== .2 G0/1 [R-DEPOT] G0/0 .254 --- PC-DEPOT 192.168.30.1
+           | G0/0 (.10 / .20)                                         (câble croisé, en direct)
+           | G0/1 trunk
+        [SW-LEROY]
+   Fa0/1   Fa0/2  |  Fa0/11   Fa0/12
+   PC-BU1  PC-BU2 |  PC-QU1   PC-QU2
+   .10.1   .10.2  |  .20.1    .20.2      (passerelles .254)`,
+ steps:[
+ {id:'charge',titre:'Charger la configuration de départ',min:10,notion:'Méthode de dépannage : du plus proche au plus loin (cours Initiation aux réseaux)',
+  obj:'Mettre en place le réseau « cassé ».',
+  consigne:`<p>Construis la topologie et câble-la. Dans le CLI de chaque équipement, colle le script correspondant (copie le bloc, puis clic droit › coller ou Ctrl+V dans le CLI). Configure les PC avec les adresses du schéma, sauf <strong>PC-DEPOT<\/strong> : passerelle <code>192.168.30.25<\/code> (c’est la 5<sup>e<\/sup> erreur, faite exprès). Ne lis pas les scripts en détail : les erreurs y sont cachées. Puis réponds aux questions de méthode.<\/p>
+<p><strong>SW-LEROY<\/strong><\/p>${pre(L10SW)}<p><strong>R-LEROY<\/strong><\/p>${pre(L10R1)}<p><strong>R-DEPOT<\/strong><\/p>${pre(L10R2)}`,
+  ind:[`Le CLI accepte un collage de plusieurs lignes : elles s’exécutent comme si tu les tapais.`,`Colle chaque script en mode utilisateur (Router&gt; ou Switch&gt;) : il commence par enable.`,`Ordre conseillé : switch, R-LEROY, R-DEPOT, puis les PC.`],
+  sol:[{h:'Méthode',c:[['Couche par couche, du plus proche au plus loin','Câbles et voyants → interfaces (up/up) → VLAN et trunk → adresses et passerelles → routes.'],['Un test à la fois, et noter le résultat','Ping de la passerelle, puis du même réseau, puis d’un autre réseau.']]}],
+  test:`Les trois équipements ont leur nom d’hôte ; les PC ont leur adresse.`,
+  chk:{quiz:[
+   {q:'Un PC ne joint rien. Premier test logique ?',o:['Ping d’un serveur distant','Ping de sa propre passerelle','Redémarrer le routeur','Changer le câble'],a:1,w:'on commence au plus proche : si la passerelle ne répond pas, inutile de chercher plus loin.'},
+   {q:'Deux PC du même VLAN ne se joignent pas. Où chercher en premier ?',o:['Les routes du routeur','Le VLAN des ports sur le switch','Le NAT','Le DNS'],a:1,w:'dans un même VLAN, le routeur ne sert pas : c’est le switch (VLAN des ports) et les adresses.'},
+   {q:'Quelle commande montre « administratively down » ?',o:['show vlan brief','show ip interface brief','show ip route','ipconfig'],a:1,w:'show ip interface brief résume l’état de chaque interface.'}]}},
+ {id:'p1',titre:'Panne 1 : « PC-QU2 ne joint pas son collègue »',min:10,notion:'Diagnostic VLAN : show vlan brief',
+  obj:'Corriger la panne du quai.',
+  consigne:`<p>Symptôme : PC-QU2 ne joint pas PC-QU1 (même service, même réseau). Trouve et corrige.<\/p>`,
+  ind:[`Même réseau, même service : le routeur n’intervient pas. Reste le switch.`,`Regarde dans quel VLAN est chaque port des PC du quai.`,`<code>show vlan brief<\/code> → <code>interface fa0/12<\/code> → <code>switchport access vlan __<\/code>`],
+  sol:[{h:'Sur SW-LEROY',c:[['show vlan brief','Fa0/12 est dans le VLAN 10 au lieu du 20.'],['interface fa0/12',''],['switchport access vlan 20','']]}],
+  test:`PC-QU2 → <code>ping 192.168.20.1<\/code> répond.`,
+  chk:{dev:[{h:'SW-LEROY',what:'la sortie de show vlan brief',help:'Après ta correction : <code>show vlan brief<\/code>.',acc:{'fa0/1':10,'fa0/2':10,'fa0/11':20,'fa0/12':20}}]}},
+ {id:'p2',titre:'Panne 2 : « le quai ne joint pas sa passerelle »',min:10,notion:'Sous-interface : encapsulation dot1Q',
+  obj:'Corriger la passerelle du VLAN 20.',
+  consigne:`<p>Symptôme : les PC du quai joignent leurs collègues, mais pas 192.168.20.254. Le bureau, lui, joint sa passerelle.<\/p>`,
+  ind:[`Un seul VLAN touché, et le switch marche (panne 1 réglée) : regarde la sous-interface de ce VLAN sur le routeur.`,`L’état peut être up / up et la configuration fausse : lis la configuration de G0/0.20.`,`<code>show running-config<\/code> (partie interface GigabitEthernet0/0.20) → <code>encapsulation dot1Q __<\/code>`],
+  sol:[{h:'Sur R-LEROY',c:[['show running-config','G0/0.20 : encapsulation dot1Q 2 au lieu de 20.'],['interface g0/0.20',''],['encapsulation dot1Q 20','IOS peut retirer l’adresse quand l’encapsulation change : vérifie-la et retape-la si besoin.'],['ip address 192.168.20.254 255.255.255.0','']]}],
+  test:`PC-QU1 → <code>ping 192.168.20.254<\/code> et <code>ping 192.168.10.1<\/code> répondent.`,
+  chk:{dev:[{h:'R-LEROY',subs:{par:'g0/0',l:[[10,'192.168.10.254',24],[20,'192.168.20.254',24]]}}]}},
+ {id:'p3',titre:'Panne 3 : « personne ne joint le dépôt »',min:10,notion:'Interface éteinte : administratively down',
+  obj:'Rétablir la liaison vers le dépôt.',
+  consigne:`<p>Symptôme : aucun PC du siège ne joint le dépôt, et depuis R-LEROY <code>ping 10.0.0.2<\/code> échoue.<\/p>`,
+  ind:[`Le routeur ne joint même pas son voisin direct : le problème est sur la liaison elle-même.`,`Regarde l’état des interfaces de R-LEROY.`,`<code>show ip interface brief<\/code> → G0/1 « administratively down » → <code>no ________<\/code>`],
+  sol:[{h:'Sur R-LEROY',c:[['show ip interface brief','G0/1 : administratively down.'],['interface g0/1',''],['no shutdown','']]}],
+  test:`R-LEROY → <code>ping 10.0.0.2<\/code> répond.`,
+  chk:{dev:[{h:'R-LEROY',what:'la sortie de show ip interface brief',help:'Après ta correction : <code>show ip interface brief<\/code>.',state:[['g0/1','up']]}]}},
+ {id:'p4',titre:'Panne 4 : « le bureau joint le dépôt, pas le quai »',min:10,notion:'Route statique : prochain saut',
+  obj:'Corriger la route retour.',
+  consigne:`<p>Symptôme : PC-BU1 joint PC-DEPOT (passerelle de PC-DEPOT mise à part, voir panne 5), mais pas PC-QU1. Indice : pense au chemin <em>retour<\/em>.<\/p>`,
+  ind:[`L’aller marche (le siège connaît le dépôt). C’est le retour, depuis R-DEPOT vers le quai, qui coince.`,`Regarde les routes de R-DEPOT : le prochain saut vers 192.168.20.0 est-il bien l’adresse de R-LEROY sur la liaison ?`,`<code>show ip route<\/code> / <code>show running-config<\/code> · <code>no ip route 192.168.20.0 255.255.255.0 10.0.0.5<\/code> · <code>ip route 192.168.20.0 255.255.255.0 10.0.0._<\/code>`],
+  sol:[{h:'Sur R-DEPOT',c:[['show running-config','ip route 192.168.20.0 … 10.0.0.5 : ce voisin n’existe pas.'],['no ip route 192.168.20.0 255.255.255.0 10.0.0.5',''],['ip route 192.168.20.0 255.255.255.0 10.0.0.1','']]}],
+  test:`Depuis R-DEPOT, <code>ping 192.168.20.254<\/code> répond.`,
+  chk:{dev:[{h:'R-DEPOT',routes:[['192.168.10.0',24,'10.0.0.1'],['192.168.20.0',24,'10.0.0.1']]}]}},
+ {id:'p5',titre:'Panne 5 : « PC-DEPOT ne sort pas de son réseau »',min:10,notion:'Passerelle d’un poste',
+  obj:'Corriger le poste du dépôt, puis sauvegarder.',
+  consigne:`<p>Symptôme : PC-DEPOT joint son routeur (192.168.30.254) mais aucun autre réseau. Corrige, teste tout, puis sauvegarde les trois équipements.<\/p>`,
+  ind:[`Il joint son routeur mais ne sort pas : à qui envoie-t-il les paquets destinés aux autres réseaux ?`,`Compare la passerelle de ipconfig à l’adresse du routeur.`,`<code>ipconfig<\/code> → Default Gateway 192.168.30.<b>___<\/b> · puis <code>copy running-config startup-config<\/code> sur les 3 équipements`],
+  sol:[{h:'Sur PC-DEPOT',c:[['Desktop › IP Configuration','192.168.30.1 / 255.255.255.0 / passerelle 192.168.30.254']]},{h:'Sur les 3 équipements',c:[['copy running-config startup-config','']]}],
+  test:`PC-DEPOT joint PC-BU1 et PC-QU1.`,
+  chk:{pcs:[{n:'PC-DEPOT',ip:'192.168.30.1',p:24,gw:'192.168.30.254'}],ping:'un ping de PC-DEPOT vers un PC du siège',pcsLab:'PC-DEPOT : ipconfig, puis ping'}}
+ ],
+ pauses:[],
+ memo:[{h:'Méthode',c:[['Du plus proche au plus loin','Passerelle → même réseau → autre réseau.'],['show vlan brief','VLAN des ports.'],['show ip interface brief','administratively down = shutdown.'],['show running-config','Encapsulation, routes, adresses.'],['ipconfig','Adresse, masque, passerelle du poste.']]}]
+});
+
+window.ECF_DATA.push(...L);
+})();
+
+/* Atelier ECF : labs d'1 h n° 11 à 14 (VLSM + statique, EIGRP, DHCP + relais, mini-ECF), à la suite de labs1.js / labs2.js.
+   Écrits d'abord comme une série de 10 (d'où le tableau X) ; seuls les 4 sujets absents des labs 1 à 10 sont gardés (choix de Dimitri, 12/12/2026).
    Même forme que les séances (data.js) ; chaque étape a en plus « v » : ce que « Vérifier ma réponse » contrôle
    (correcteur générique de verif.js). Les blocs de solution qui ont « d » sont rejoués dans le simulateur Cisco
    par outils/tests/test_exos.js (commandes séparées par « · »). */
@@ -1241,7 +1872,7 @@ const X=[
   obj:'Relier les deux sites.',
   consigne:`<p>Nomme <code>R-SIEGE<\/code> et <code>R-CAVE<\/code>, adresse les interfaces du tableau (horloge 64000 côté DCE). R-SIEGE : route statique vers le LAN Cave ; R-CAVE : route par défaut vers R-SIEGE. SRV-DNS : 192.168.10.5 /24, passerelle .254. Laisse les PC en DHCP.<\/p>`,
   ind:[`Avant le DHCP, le routage doit marcher : la réponse du serveur doit pouvoir revenir à la cave.`,
-   `Même méthode que l’exercice 4 : interfaces, clock rate, ip route.`,
+   `Même méthode que le lab 11 : interfaces, clock rate, ip route.`,
    `R-SIEGE : <code>ip route 192.168.20.0 255.255.255.0 10.0.0.2<\/code> · R-CAVE : <code>ip route 0.0.0.0 0.0.0.0 10.0.0.1<\/code>`],
   sol:[{h:'Sur R-SIEGE',d:'R-SIEGE',c:[['hostname R-SIEGE',''],['interface g0/0 · ip address 192.168.10.254 255.255.255.0 · no shutdown',''],['interface s0/0/0 · ip address 10.0.0.1 255.255.255.252 · clock rate 64000 · no shutdown',''],['exit · ip route 192.168.20.0 255.255.255.0 10.0.0.2','Vers le LAN Cave.']]},
    {h:'Sur R-CAVE',d:'R-CAVE',c:[['hostname R-CAVE',''],['interface g0/0 · ip address 192.168.20.254 255.255.255.0 · no shutdown',''],['interface s0/0/0 · ip address 10.0.0.2 255.255.255.252 · no shutdown',''],['exit · ip route 0.0.0.0 0.0.0.0 10.0.0.1','Route par défaut vers le siège.']]},
@@ -1495,7 +2126,7 @@ const X=[
   obj:'Le switch complet en moins d’un quart d’heure.',
   consigne:`<p><code>SW-KERLANN<\/code> : configuration de base (enable secret <code>class<\/code>, console <code>cisco<\/code> + login, no ip domain-lookup, service password-encryption), VLAN 10 <code>BUREAUX<\/code> et 20 <code>PRODUCTION<\/code>, ports access, G0/1 en trunk. Sauvegarde.<\/p>`,
   ind:[`Base, VLAN, ports, trunk, sauvegarde : dans cet ordre, sans rien oublier.`,
-   `Tout est dans les exercices 1 et 2.`,
+   `Tout est dans les labs 2 et 3.`,
    `<code>hostname<\/code> · <code>enable secret<\/code> · <code>line console 0<\/code> · <code>vlan 10<\/code> · <code>interface range fa0/1 - 2<\/code> · <code>interface g0/1<\/code> → <code>switchport mode trunk<\/code>`],
   sol:[{h:'Sur SW-KERLANN',d:'SW-KERLANN',c:[...baseSol('SW-KERLANN').slice(1),['vlan 10 · name BUREAUX',''],['vlan 20 · name PRODUCTION',''],['interface range fa0/1 - 2 · switchport mode access · switchport access vlan 10',''],['interface range fa0/11 - 12 · switchport mode access · switchport access vlan 20',''],['interface g0/1 · switchport mode trunk',''],['end · copy running-config startup-config','']]}],
   test:`<code>show vlan brief<\/code> : les 4 ports dans leurs VLAN, G0/1 absent (trunk).`,
@@ -1505,7 +2136,7 @@ const X=[
   obj:'Passerelles des deux VLAN et lien vers le fournisseur.',
   consigne:`<p>Tape la configuration de R-FAI donnée ci-dessous. <code>R-KERLANN<\/code> : G0/0 allumée, sous-interfaces .10 et .20 (passerelles .254), G0/1 = 203.0.113.10/30, route par défaut vers le fournisseur.<\/p>
 <p><strong>R-FAI (à recopier) :<\/strong> <code>hostname R-FAI<\/code> · <code>interface g0/1<\/code> · <code>ip address 203.0.113.9 255.255.255.252<\/code> · <code>no shutdown<\/code> · <code>interface g0/0<\/code> · <code>ip address 198.51.100.254 255.255.255.0<\/code> · <code>no shutdown<\/code>. SRV-INTERNET : 198.51.100.20 /24, passerelle 198.51.100.254.<\/p>`,
-  ind:[`Deux sous-interfaces comme à l’exercice 2, une interface publique et une route par défaut comme à l’exercice 8.`,
+  ind:[`Deux sous-interfaces comme au lab 3, une interface publique et une route par défaut comme au lab 8.`,
    `Encapsulation avant l’adresse ; /30 = 255.255.255.252.`,
    `<code>interface g0/0.10<\/code> → <code>encapsulation dot1Q 10<\/code> → <code>ip address 192.168.10.254 255.255.255.0<\/code> · <code>ip route 0.0.0.0 0.0.0.0 203.0.113.9<\/code>`],
   sol:[{h:'Sur R-FAI (donné)',d:'R-FAI',c:[['hostname R-FAI',''],['interface g0/1 · ip address 203.0.113.9 255.255.255.252 · no shutdown',''],['interface g0/0 · ip address 198.51.100.254 255.255.255.0 · no shutdown','']]},
@@ -1544,7 +2175,8 @@ const X=[
   v:{b:[pB('Un PC par VLAN : ipconfig /all, puis ping 198.51.100.20',[{k:'pcs',dh:DH},png('198.51.100.20',{need:1})])]}}],
  memo:[{h:'Ordre de travail ECF',c:[['1. Switch : base, VLAN, ports, trunk','Vérifie : show vlan brief.'],['2. Routeur : sous-interfaces, WAN, route par défaut','Vérifie : show ip interface brief, ping.'],['3. DHCP : exclusions puis pools','Vérifie : ipconfig /all.'],['4. PAT : inside (sous-interfaces), outside, ACL, overload','Vérifie : show ip nat translations.'],['5. copy running-config startup-config partout','']]}]}})()
 ];
-X.forEach((x,i)=>{Object.assign(x,{id:'x'+(i+1),grp:'x',n:i+1,court:'Exo '+(i+1),jour:'Exercice d’1 h · n° '+(i+1),debut:'19:00',pauses:[],exMin:60});D.push(x)});
+const KEEP=[[3,'VLSM et routage statique','VLSM + statique'],[5,'EIGRP et route par défaut','EIGRP'],[6,'DHCP et agent de relais','DHCP + relais'],[9,'Mini-ECF','Mini-ECF']];
+KEEP.forEach(([i,niveau,c],k)=>{const x=X[i],num=11+k;Object.assign(x,{id:'l'+num,lab:true,num,niveau,court:`Lab ${num} · ${c}`,titre:x.titre.replace(/^Exo \d+ : /,`Lab ${num} : `),jour:'Lab d’1 heure',debut:'18:30',pauses:[]});D.push(x)});
 })();
 
 
@@ -2618,7 +3250,7 @@ const SPEC={
 };
 SPEC.plan={form:'p1',intro:'Recopie ton tableau (fait sur papier). Chaque adresse est vérifiée, et ton plan est ensuite utilisé pour vérifier les étapes suivantes.'};
 SPEC.decoup={form:'p2',intro:'Recopie ton découpage. Masque : 255.255.255.x ou /xx. Chaque calcul est vérifié, et ton plan sert ensuite pour les étapes suivantes.'};
-/* ---------- exercices d'1 h (séances x1…x10) : contrôles décrits dans les données (step.v) ---------- */
+/* ---------- labs 11 à 14 (exos.js) : contrôles décrits dans les données (step.v), forme {b:[boîtes], quiz} ---------- */
 const nTok=w=>{const c=/^[a-z]/.test(w)&&/\d/.test(w)?canonIf(w):null;return c||w};
 const mt2=(t,pat)=>{const T=t.map(nTok),e=pat.toLowerCase().split(' ').map(nTok);return T.length>=e.length&&e.every((w,i)=>w==='*'||(/^[\d.\/]+$/.test(w)?T[i]===w:P(T[i],w,1)))};
 function rKey(C,r){if(r==='ospf')return Object.keys(C.rtr).find(x=>x.startsWith('ospf'));return C.rtr[r]?r:null}
@@ -2768,7 +3400,159 @@ function xSpec(sid,id,vi){const D=(window.ECF_DATA||[]).find(x=>x.id===sid),st=D
  return XS[k]={intro:v.intro,quiz:v.quiz,boxes,run:(X,box)=>boxes.forEach(b=>box(b.id,b.dev||(b.lab||'PC'),C=>{
   if(b.dev&&!C.cfg&&!C.vb&&!Object.keys(C.ib).length&&!C.rt.length&&!C.sb.length&&!C.nat.length&&!C.ping.length)return needC(C);
   const seen={},out=[];b.c.forEach(ch=>xChk(C,ch,b.dev).forEach(r=>{if(!seen[r.t]){seen[r.t]=1;out.push(r)}}));return out}))}}
-const specOf=(sid,id,vi)=>/^x\d+$/.test(sid)?xSpec(sid,id,vi):SPEC[(sid==='s2'&&id==='nat')?'nat':id]&&((sid==='s1')===['plan','cab','swbase','vlan','pc','rbase','intervlan','hsrp','verif','p1','p2','p3'].includes(id))?SPEC[id]:null;
+const xHas=(sid,id)=>{const D=(window.ECF_DATA||[]).find(x=>x.id===sid),st=D&&D.steps.find(x=>x.id===id);return !!(st&&(st.v||(st.pannes&&st.pannes.some(p=>p.v))))};
+const specOf=(sid,id,vi)=>xHas(sid,id)?xSpec(sid,id,vi):/^l\d/.test(sid)?labSpec(sid,id):specS(sid,id);
+const labSpec=(sid,id)=>{const s=(window.ECF_DATA||[]).find(x=>x.id===sid),st=s&&s.steps.find(x=>x.id===id);return st&&st.chk?(st._spec||(st._spec=genSpec(st))):null};
+const specS=(sid,id)=>SPEC[(sid==='s2'&&id==='nat')?'nat':id]&&((sid==='s1')===['plan','cab','swbase','vlan','pc','rbase','intervlan','hsrp','verif','p1','p2','p3'].includes(id))?SPEC[id]:null;
+
+/* ---------- labs d'1 heure : vérification générique, décrite dans data_labs.js (champ chk de chaque étape) ----------
+   chk = {intro, quiz, dev:[{h, what, help, opt, base, vty, ifs, svi, vlans, acc, trunk, subs, routes, rip, ospf, eigrp,
+          dhcp, nat, hsrp, sb, rtNeed, state, save}], pcs:[{n,ip,p,gw}] | dhcp:[{net,p,gw,dns,ex}], pcsLab, pcsOpt, ping, pingWhy} */
+const G_=x=>typeof x==='string'?ipN(x):x;
+function gIfs(C,ifs){const it=[];(ifs||[]).forEach(([c,ip,p,o])=>{o=o||{};const want=G_(ip),S={net:netOf(want,p),p},a=ifAddr(C,c),lab=`${fIf(c)}${o.lab?' ('+o.lab+')':''}`,fix=`interface ${c} · ip address ${ipS(want)} ${mS(p)}`;
+  if(!a)it.push(KO(`${lab} : adresse IP`,'Pas d’adresse IP sur cette interface.',fix));
+  else if(a.p!=null&&a.p!==p)it.push(KO(`${lab} : masque ${mS(a.p)}`,`Il doit être ${mS(p)} (/${p}), comme dans la consigne.`,fix));
+  else if(a.ip===want)it.push(OK(`${lab} : ${ipS(a.ip)}${a.p!=null?' '+mS(a.p):''}`));
+  else it.push(KO(`${lab} : ${ipS(a.ip)}`,`La consigne demande ${ipS(want)}${hostOk(a.ip,S)?' (ton adresse est dans le bon réseau, mais les PC et l’autre routeur attendent celle-là)':' : ton adresse n’est même pas dans le bon réseau'}.`,fix));
+  if(o.noup)return;const st=ifState(C,c);
+  if(st==='up')it.push(OK(`${fIf(c)} active (up)`));
+  else if(st==='down')it.push(KO(`${fIf(c)} : up / down`,c[0]==='s'?'Allumée, mais la liaison ne monte pas : câble série, et clock rate côté DCE.':'Allumée, mais rien au bout : vérifie le câble.'));
+  else it.push(KO(`${fIf(c)} éteinte`,st==='shut'?'Elle est en shutdown (administratively down).':'Je ne vois pas no shutdown : les interfaces d’un routeur sont éteintes par défaut.',`interface ${c} · no shutdown`));
+  if(o.dce){const b=C.ib[c];it.push(fnd(IFL(C,c),'clock rate').length||(C.ctl[c]&&C.ctl[c].clk)||(b&&b.st==='up'&&b.pr==='up')?OK(`${fIf(c)} : clock rate (côté DCE)`):KO(`${fIf(c)} : clock rate`,'Ce routeur est côté DCE : c’est lui qui donne l’horloge de la liaison série. Sans clock rate, elle reste up / down.',`interface ${c} · clock rate 128000`))}
+  if(o.dte&&fnd(IFL(C,c),'clock rate').length)it.push(KO(`${fIf(c)} : clock rate côté DTE`,'Ce routeur est côté DTE : IOS refuse la commande (« This command applies only to DCE interfaces »).'))});return it}
+function gVlans(C,vl){return(vl||[]).map(([id,nom])=>{const src=C.vb&&C.vb[id]?C.vb[id]:C.vl[id];
+  if(!src)return C.vb?KO(`VLAN ${id} ${nom}`,'Ce VLAN n’existe pas sur ce switch.',`vlan ${id} · name ${nom}`):NC(`VLAN ${id} ${nom}`,'Sur un 2960, les VLAN ne sont pas dans show running-config : colle aussi show vlan brief.',true);
+  if(!src.name||/^VLAN0*\d+$/i.test(src.name))return KO(`VLAN ${id} sans nom`,`Donne-lui le nom ${nom}.`,`vlan ${id} · name ${nom}`);
+  if(src.name.toUpperCase()!==nom.toUpperCase())return KO(`VLAN ${id} nommé « ${src.name} »`,`La consigne demande ${nom}.`,`vlan ${id} · name ${nom}`);
+  return OK(`VLAN ${id} ${nom}`)})}
+function gAcc(C,acc){const it=[];Object.keys(acc||{}).forEach(c=>{const v=acc[c],lab=`${fIf(c)} → VLAN ${v}`,pv=portVlan(C,c),mode=last(IFL(C,c),'switchport mode'),fix=`interface ${c} · switchport mode access · switchport access vlan ${v}`;
+  if(!pv)it.push(NC(lab,'Je ne vois pas ce port : colle show vlan brief.',true));
+  else if(mode&&P(mode.t[2],'trunk',1))it.push(KO(lab,'Ce port est en trunk : un PC se branche sur un port access.',fix));
+  else if(pv.v===v)it.push(C.ifs[c]&&C.ifs[c].l.length&&!mode?KO(lab+' : mode access manquant','Bon VLAN, mais sans switchport mode access le port reste « dynamique ».',`interface ${c} · switchport mode access`):OK(lab));
+  else if(pv.v===1)it.push(KO(lab,'Le port est encore dans le VLAN 1 (default).',fix));
+  else if(pv.v==null)it.push(KO(lab,'Ce port n’apparaît dans aucun VLAN de show vlan brief (trunk ou éteint ?).',fix));
+  else it.push(KO(`${fIf(c)} est dans le VLAN ${pv.v}`,`Il doit être dans le VLAN ${v}.`,`interface ${c} · switchport access vlan ${v}`))});return it}
+function gTrunk(C,c){const mode=last(IFL(C,c),'switchport mode');
+  if(mode&&P(mode.t[2],'trunk',1))return OK(`${fIf(c)} en mode trunk`);
+  if(C.vb){for(const id in C.vb)if(C.vb[id].ports.includes(c))return KO(`${fIf(c)} en access (VLAN ${id})`,'Un port access ne transporte qu’un VLAN : ce lien doit être un trunk.',`interface ${c} · switchport mode trunk`);if(!C.cfg)return OK(`${fIf(c)} absent de show vlan brief : c’est un trunk`)}
+  return KO(`${fIf(c)} en mode trunk`,`Je ne vois pas switchport mode trunk sur ${fIf(c)}.`,`interface ${c} · switchport mode trunk`)}
+function gSvi(C,o){const it=[],c='vlan'+(o.vlan||1),a=ifAddr(C,c),want=G_(o.ip),fix=`interface vlan ${o.vlan||1} · ip address ${ipS(want)} ${mS(o.p)} · no shutdown`;
+  it.push(!a?KO(`Interface VLAN ${o.vlan||1} : adresse`,'Le switch n’a pas d’adresse de gestion.',fix):a.ip!==want||(a.p!=null&&a.p!==o.p)?KO(`Interface VLAN ${o.vlan||1} : ${ipS(a.ip)}${a.p!=null?' '+mS(a.p):''}`,`La consigne demande ${ipS(want)} ${mS(o.p)}.`,fix):OK(`Interface VLAN ${o.vlan||1} : ${ipS(want)}`));
+  const st=ifState(C,c,false);it.push(st==='up'||(st==null&&C.run)?OK(`Interface VLAN ${o.vlan||1} active`):KO(`Interface VLAN ${o.vlan||1} éteinte`,'L’interface VLAN d’un switch est éteinte par défaut : no shutdown.',`interface vlan ${o.vlan||1} · no shutdown`));
+  const g=last(C.g,'ip default-gateway'),gw=G_(o.gw);it.push(g&&ipN(g.t[2])===gw?OK(`ip default-gateway ${ipS(gw)}`):KO('Passerelle du switch',g?`${g.t[2]} au lieu de ${ipS(gw)}.`:'Sans ip default-gateway, le switch ne peut pas répondre à un poste d’un autre réseau.',`ip default-gateway ${ipS(gw)}`));return it}
+function gVty(C){const v=C.ln.vty;if(!v)return[KO('Lignes VTY (accès à distance)','Je ne trouve pas line vty.','line vty 0 15 · password cisco · login')];const p=last(v,'password');
+  return[p?OK('Mot de passe VTY'):KO('Mot de passe VTY','Dans line vty, il manque password.','password cisco'),v.some(L=>L.t.length===1&&P(L.t[0],'login',3))?OK('login sur les lignes VTY'):KO('login sur les lignes VTY','Sans login, le mot de passe n’est pas demandé (et sans mot de passe, Telnet est refusé).','login')]}
+function gSubs(C,o){const par=o.par||'g0/0',it=[],st=ifState(C,par);
+  it.push(st==='up'?OK(`${fIf(par)} active`):KO(`${fIf(par)} éteinte`,'Les sous-interfaces suivent l’état de l’interface physique : no shutdown sur elle.',`interface ${par} · no shutdown`));
+  o.l.forEach(([id,ip,p])=>{const want=G_(ip),v={id,gw:want,net:netOf(want,p),p};
+   const cand=Object.keys(C.ifs).concat(Object.keys(C.ib)).filter(c=>c.startsWith(par+'.'));const c=cand.find(c=>{const e=last(IFL(C,c),'encapsulation dot1q');return e&&+e.t[2]===id})||(C.ifs[par+'.'+id]||C.ib[par+'.'+id]?par+'.'+id:null);
+   const fix=`interface ${par}.${id} · encapsulation dot1Q ${id} · ip address ${ipS(want)} ${mS(p)}`;
+   if(!c){it.push(KO(`Sous-interface du VLAN ${id}`,`Je ne trouve pas ${fIf(par)}.${id} (ni de sous-interface en dot1Q ${id}).`,fix));return}
+   const e=last(IFL(C,c),'encapsulation dot1q');
+   if(C.ifs[c])it.push(!e?KO(`${fIf(c)} : encapsulation`,`Il manque encapsulation dot1Q ${id}.`,`encapsulation dot1Q ${id}`):+e.t[2]!==id?KO(`${fIf(c)} : dot1Q ${e.t[2]}`,`Le numéro après dot1Q doit être celui du VLAN (${id}).`,`encapsulation dot1Q ${id}`):OK(`${fIf(c)} : encapsulation dot1Q ${id}`));
+   const a=ifAddr(C,c);it.push(!a?KO(`${fIf(c)} : adresse`,`Il manque l’adresse de passerelle du VLAN ${id}.`,`ip address ${ipS(want)} ${mS(p)}`):a.ip!==want||(a.p!=null&&a.p!==p)?KO(`${fIf(c)} : ${ipS(a.ip)}${a.p!=null?' '+mS(a.p):''}`,`Elle doit être ${ipS(want)} ${mS(p)}, la passerelle des PC du VLAN ${id}.`,`ip address ${ipS(want)} ${mS(p)}`):OK(`${fIf(c)} : ${ipS(want)}`))});return it}
+function gRoutes(C,list){const rs=routesOf(C),it=[];if(!rs.length&&!C.rt.length)return[KO('Routes statiques','Je ne trouve aucune commande ip route.',list.map(([n,p,nh])=>`ip route ${n} ${mS(p)} ${nh}`).join(' · '))];
+  rs.filter(x=>x.p!=null&&x.net!=null&&netOf(x.net,x.p)!==x.net).forEach(x=>it.push(KO(x.raw,`IOS la refuse (« Inconsistent address and mask ») : le réseau est ${ipS(netOf(x.net,x.p))}.`)));
+  const good=rs.filter(x=>x.p!=null&&x.net!=null&&netOf(x.net,x.p)===x.net);
+  list.forEach(([n,p,nh,o])=>{o=o||{};const D={net:G_(n),p},NH=G_(nh),lab=`Route vers ${cidr(D)}`,fix=o.def?`ip route 0.0.0.0 0.0.0.0 ${nh}`:`ip route ${ipS(D.net)} ${mS(p)} ${nh}`;
+   const b=good.filter(x=>x.p<=p&&netOf(D.net,x.p)===x.net).sort((a,c)=>c.p-a.p)[0];
+   if(!b){it.push(KO(lab,'Aucune route ne couvre ce réseau : le routeur ne sait pas où envoyer ces paquets.',fix));return}
+   if(o.def&&b.p!==0){it.push(KO(`${lab} : route précise`,'La consigne demande une route par défaut (0.0.0.0 0.0.0.0) à la place.',fix));return}
+   const via=b.nh!=null?ipS(b.nh):fIf(b.ifc);
+   it.push(b.nh===NH||(o.ifc&&b.ifc===o.ifc)?OK(`${lab} : via ${via}${b.p===0?' (route par défaut)':''}`):KO(`${lab} : via ${via}`,`Le prochain saut doit être l’adresse du routeur voisin, de l’autre côté de la liaison : ${nh}.`,fix))});return it}
+function gNets(C,kind,nets){const k=Object.keys(C.rtr).find(x=>x.startsWith(kind));const it=[];
+  if(!k)return[KO(`router ${kind}`,`Je ne trouve pas router ${kind}.`,kind==='ospf'?'router ospf 1':`router eigrp ${nets.as||1}`)];
+  if(kind==='eigrp'&&nets.as&&k.split(' ')[1]!==String(nets.as))it.push(KO(k,`La consigne demande le numéro ${nets.as} : avec des numéros différents, les routeurs ne deviennent pas voisins.`,`router eigrp ${nets.as}`));else it.push(OK(`router ${k}`));
+  const st=stmts(C.rtr[k]).map(y=>kind==='eigrp'&&y.w!=null&&y.w>=HALF?{...y,w:T32-1-y.w}:y);
+  if(kind==='ospf')st.filter(y=>y.w!=null&&y.w>=HALF).forEach(y=>it.push(KO(y.raw,'OSPF attend un masque générique (0.0.0.x), pas 255.255.255.x.')));
+  (nets.l||nets).forEach(([n,p])=>{const N=G_(n),s=st.find(y=>{if(y.n==null)return false;if(y.w==null)return kind!=='ospf'&&netOf(N,24)===netOf(y.n,24);if(y.w>=HALF)return false;const q=wp(y.w);return q!=null&&q<=p&&netOf(N,q)===netOf(y.n,q)}),fix=`network ${ipS(N)} ${wS(p)}${kind==='ospf'?' area 0':''}`,lab=`${ipS(N)}/${p} annoncé`;
+   if(!s)it.push(KO(lab,'Aucune ligne network ne couvre ce réseau.',fix));else if(kind==='ospf'&&s.area!=='0'&&s.area!=='0.0.0.0')it.push(KO(`${lab} : area ${s.area||'?'}`,'Tous les routeurs sont dans la zone 0.',fix));else it.push(OK(`${lab} : ${s.raw}`))});
+  if(kind==='eigrp'){const L=C.rtr[k];it.push(fnd(L,'no auto-summary').length?OK('no auto-summary'):C.run?NC('no auto-summary','Je ne la vois pas : tape-la quand même.'):KO('no auto-summary manquant','Sans elle, EIGRP peut résumer tes sous-réseaux en un seul réseau de classe.','no auto-summary'))}
+  return it}
+function gRip(C,nets){const rip=C.rtr.rip;if(!rip)return[KO('router rip','Je ne trouve pas router rip.','router rip · version 2 · network '+nets[0])];const it=[];
+  it.push(fnd(rip,'version 2').length?OK('version 2'):KO('version 2 manquante','RIP v1 n’envoie pas les masques.','version 2'));
+  const have=fnd(rip,'network').map(L=>ipN(L.t[1])).filter(x=>x!=null);
+  nets.forEach(n=>{const N=G_(n),cl=netOf(N,N<HALF?8:N<3221225472?16:24);it.push(have.some(h=>netOf(h,N<HALF?8:N<3221225472?16:24)===cl)?OK(`network ${ipS(cl)}`):KO(`network ${ipS(cl)}`,'RIP annonce les réseaux par classe : ce réseau n’est pas annoncé.',`network ${ipS(cl)}`))});
+  const bad=fnd(rip,'passive-interface').map(L=>canonIf(L.t.slice(1).join(''))).filter(c=>c&&c[0]==='s');if(bad.length)it.push(KO(`passive-interface ${fIf(bad[0])}`,'En passive, RIP n’envoie plus rien vers l’autre routeur.',`no passive-interface ${bad[0]}`));
+  return it}
+function gDhcp(C,list){const it=[],pools=Object.values(C.pool);
+  const ex=fnd(C.g,'ip dhcp excluded-address').filter(L=>L.t[0]==='ip').map(L=>[ipN(L.t[3]),L.t[4]!=null?ipN(L.t[4]):ipN(L.t[3])]).filter(x=>x[0]!=null);const isEx=x=>ex.some(([a,b])=>x>=a&&x<=b);
+  list.forEach(d=>{const N=G_(d.net),gw=G_(d.gw),dns=d.dns?G_(d.dns):null,S={net:N,p:d.p};
+   if(d.ex){const a=G_(d.ex[0]),b=G_(d.ex[1]),miss=[];for(let x=a;x<=b;x++)if(!isEx(x))miss.push(x);it.push(miss.length?KO(`${ipS(a)} à ${ipS(b)} exclues`,`Pas exclues : ${miss.length>3?ipS(miss[0])+' … '+ipS(miss[miss.length-1]):miss.map(ipS).join(', ')}.`,`ip dhcp excluded-address ${ipS(a)} ${ipS(b)}`):OK(`${ipS(a)} à ${ipS(b)} exclues`))}
+   const pv=pools.map(pp=>{const n=last(pp.l,'network'),r=last(pp.l,'default-router'),s=last(pp.l,'dns-server');return{nm:pp.name,n:n?ipN(n.t[1]):null,p:n?pMask(n.t[2]):null,r:r?ipN(r.t[1]):null,s:s?ipN(s.t[1]):null}});
+   const Q=pv.find(x=>x.n===N)||pv.find(x=>x.n!=null&&inS(x.n,S))||(d.name&&pv.find(x=>x.nm.toUpperCase()===d.name.toUpperCase()));
+   const fixAll=`ip dhcp pool ${d.name||'NOM'} · network ${ipS(N)} ${mS(d.p)} · default-router ${ipS(gw)}${dns?' · dns-server '+ipS(dns):''}`;
+   if(!Q){it.push(KO(`Pool pour ${cidr(S)}`,pools.length?'Aucun pool ne distribue ce réseau.':'Aucun ip dhcp pool sur ce routeur.',fixAll));return}
+   it.push(Q.n===N&&Q.p===d.p?OK(`Pool ${Q.nm} : network ${cidr(S)}`):KO(`Pool ${Q.nm} : network`,`Le pool doit être network ${ipS(N)} ${mS(d.p)} (le réseau de l’interface du routeur).`,`network ${ipS(N)} ${mS(d.p)}`));
+   it.push(Q.r===gw?OK(`default-router ${ipS(gw)}`):KO(Q.r==null?`Pool ${Q.nm} : default-router manquant`:`Pool ${Q.nm} : default-router ${ipS(Q.r)}`,`Les clients doivent recevoir leur passerelle : ${ipS(gw)}.`,`default-router ${ipS(gw)}`));
+   if(dns)it.push(Q.s===dns?OK(`dns-server ${ipS(dns)}`):KO(Q.s==null?`Pool ${Q.nm} : dns-server manquant`:`Pool ${Q.nm} : dns-server ${ipS(Q.s)}`,`Le serveur DNS demandé est ${ipS(dns)}.`,`dns-server ${ipS(dns)}`))});return it}
+function gNat(C,o){const it=[],io=c=>{const L=IFL(C,c).filter(L=>L.t[0]==='ip'&&P(L.t[1],'nat',2)&&L.t.length===3).pop();return L?(P(L.t[2],'inside',2)?'inside':P(L.t[2],'outside',2)?'outside':null):null};
+  (o.in||[]).concat(o.out?[o.out]:[]).forEach(c=>{const w=c===o.out?'outside':'inside',v=io(c);it.push(v===w?OK(`${fIf(c)} : ip nat ${w}`):KO(`${fIf(c)} : ip nat ${w}`,v?`Marquée « ${v} » : c’est l’inverse (inside = côté privé, outside = côté Internet).`:w==='inside'?'Le réseau privé arrive par cette interface : marque-la inside.':'L’interface vers le fournisseur doit être marquée outside.',`interface ${c} · ip nat ${w}`))});
+  const gl=fnd(C.g,'ip nat inside source').filter(L=>L.t[0]==='ip');
+  (o.stat||[]).forEach(([l,g])=>{const L=gl.find(x=>P(x.t[4]||'','static',2)&&ipN(x.t[5])===G_(l)),fix=`ip nat inside source static ${l} ${g}`;
+   it.push(!L?KO(`NAT statique ${l} → ${g}`,'Il manque la traduction fixe de ce serveur.',fix):ipN(L.t[6])!==G_(g)?KO(`NAT statique ${l} → ${L.t[6]}`,`L’adresse publique demandée est ${g}.`,fix):OK(`NAT statique ${l} → ${g}`))});
+  if(o.pat){const n=gl.find(x=>x.t.some(y=>P(y,'list',2)));let list='1';
+   if(!n)it.push(KO('Règle PAT (ip nat inside source list)','Il manque la règle qui traduit les postes.',`ip nat inside source list 1 interface ${o.out} overload`));
+   else{const li=n.t.findIndex(x=>P(x,'list',2));list=n.t[li+1];const ii=n.t.findIndex(x=>P(x,'interface',3)),ifc=ii>0?canonIf(n.t.slice(ii+1).filter(x=>!P(x,'overload',2)).join('')):null;
+    if(ifc!==o.out)it.push(KO('Traduction vers l’interface publique',`La règle doit utiliser l’adresse de ${fIf(o.out)} (interface ${o.out}).`,`ip nat inside source list ${list} interface ${o.out} overload`));
+    it.push(n.t.some(x=>P(x,'overload',2))?OK(`PAT : list ${list} interface ${fIf(o.out)} overload`):KO('overload manquant','Sans overload, une seule adresse privée à la fois : la PAT partage l’adresse publique grâce aux ports.',`ip nat inside source list ${list} interface ${o.out} overload`))}
+   const perm=fnd(C.g,'access-list').filter(L=>L.t[0]==='access-list'&&L.t[1]===list&&P(L.t[2],'permit',2)).map(L=>L.t[3]==='any'?{n:0,w:T32-1}:{n:ipN(L.t[3]),w:L.t[4]!=null?ipN(L.t[4]):0});
+   o.pat.forEach(([nn,p])=>{const N=G_(nn),ok=perm.some(x=>x.n!=null&&(x.w<HALF||x.w===T32-1)&&wp(x.w)!=null&&wp(x.w)<=p&&netOf(N,wp(x.w))===netOf(x.n,wp(x.w)));
+    perm.filter(x=>x.w>=HALF&&x.w!==T32-1).length&&!it.some(i=>i.t==='Masque de l’access-list')&&it.push(KO('Masque de l’access-list','Une access-list prend un masque générique (0.0.0.x), pas le masque de sous-réseau.'));
+    it.push(ok?OK(`${ipS(N)}/${p} dans la liste ${list}`):KO(`${ipS(N)}/${p} dans la liste ${list}`,'Ces adresses ne sont pas dans la liste : elles ne sont pas traduites.',`access-list ${list} permit ${ipS(N)} ${wS(p)}`))})}
+  return it}
+function gHsrp(C,o){const it=[],sb=stby(C,o.c),x=sb[o.g],vip=G_(o.vip);
+  if(!x){const g2=Object.keys(sb).find(g=>sb[g].ip===vip);return[KO(`standby ${o.g} sur ${fIf(o.c)}`,g2!=null?`Tu as utilisé le groupe ${g2} : il faut le groupe ${o.g}, le même sur les deux routeurs.`:`Aucune commande standby ${o.g} sur ${fIf(o.c)}.`,`interface ${o.c} · standby ${o.g} ip ${ipS(vip)}${o.act?` · standby ${o.g} priority 150 · standby ${o.g} preempt`:''}`)]}
+  it.push(x.ip===vip?OK(`standby ${o.g} ip ${ipS(vip)}`):KO(`standby ${o.g} ip ${x.ip!=null?ipS(x.ip):'?'}`,`L’adresse virtuelle doit être la passerelle des PC : ${ipS(vip)}.`,`standby ${o.g} ip ${ipS(vip)}`));
+  const pr=x.pri==null?100:x.pri;
+  if(o.act){it.push(pr>100?OK(`priorité ${pr}`):KO(`priorité ${pr}${x.pri==null?' (par défaut)':''}`,'Plus haute que 100 (valeur par défaut de l’autre routeur), pour être le routeur actif.',`standby ${o.g} priority 150`));it.push(x.pre?OK(`standby ${o.g} preempt`):KO('preempt manquant','Sans preempt, ce routeur ne reprend pas le rôle actif quand il revient après une panne.',`standby ${o.g} preempt`))}
+  else if(pr>100)it.push(KO(`priorité ${pr}`,'Le routeur de secours doit garder une priorité plus basse que le routeur principal.',`no standby ${o.g} priority`));
+  return it}
+function gState(C,list){return list.map(([c,w])=>{const st=ifState(C,c,/^(fa|g0\/[12])/.test(c)&&!C.ifs[c]);return st===w||(w==='up'&&st==null&&C.run)?OK(`${fIf(c)} ${w==='up'?'up':'éteinte'}`):KO(`${fIf(c)} : ${st==='shut'?'administratively down':st==='down'?'up / down':'état inconnu'}`,w==='up'?'Elle doit être active.':'Elle doit être éteinte (shutdown).',`interface ${c} · ${w==='up'?'no ':''}shutdown`)})}
+function gRt(C,need){if(!C.rt.length)return[NC('show ip route','Colle aussi la sortie de show ip route pour que je vérifie les routes apprises.',true)];
+  return need.map(([code,n,p])=>{const N=G_(n),r=C.rt.find(x=>x.code[0]===code[0]&&x.net===N&&(x.p==null||x.p===p));return r?OK(`Route ${code} vers ${ipS(N)}/${p}`):KO(`Route ${code} vers ${ipS(N)}/${p}`,code==='C'?'Réseau directement connecté absent : l’interface est-elle active ?':`Le routeur n’a pas appris ce réseau${code==='O'?' par OSPF':code==='R'?' par RIP':code==='D'?' par EIGRP':''}. Vérifie les lignes network et les voisins.`)})}
+function gSb(C,o){const r=C.sb.find(x=>x.grp===o.g);if(!r)return[NC('show standby brief','Colle la sortie de show standby brief.',true)];return[r.st===o.st?OK(`show standby : ${r.st === 'active'?'Active':'Standby'} (groupe ${o.g})`):KO(`show standby : ${r.st}`,`Ce routeur devrait être ${o.st==='active'?'Active':'Standby'}.${o.st==='active'?' Priorité plus haute et preempt ?':''}`)]}
+function chkDev(C,d){if(!C.cfg&&!Object.keys(C.ib).length&&!C.vb&&!C.rt.length&&!C.sb.length&&!Object.keys(C.ctl).length)return needC(C);
+  let it=[];if(d.base){const b=cBase(C,d.h);it=b.slice(0,b.length-1)}else if(C.host||C.cfg)it.push(cHost(C,d.h));
+  if(d.vty)it.push(...gVty(C));
+  if(d.ifs)it.push(...gIfs(C,d.ifs));
+  if(d.svi)it.push(...gSvi(C,d.svi));
+  if(d.vlans)it.push(...gVlans(C,d.vlans));
+  if(d.acc)it.push(...gAcc(C,d.acc));
+  if(d.trunk)d.trunk.forEach(c=>it.push(gTrunk(C,c)));
+  if(d.subs)it.push(...gSubs(C,d.subs));
+  if(d.routes)it.push(...gRoutes(C,d.routes));
+  if(d.rip)it.push(...gRip(C,d.rip));
+  if(d.ospf)it.push(...gNets(C,'ospf',d.ospf));
+  if(d.eigrp)it.push(...gNets(C,'eigrp',d.eigrp));
+  if(d.dhcp)it.push(...gDhcp(C,d.dhcp));
+  if(d.nat)it.push(...gNat(C,d.nat));
+  if(d.hsrp)it.push(...gHsrp(C,d.hsrp));
+  if(d.state)it.push(...gState(C,d.state));
+  if(d.rtNeed)it.push(...gRt(C,d.rtNeed));
+  if(d.sb)it.push(...gSb(C,d.sb));
+  if(d.save)it.push(saveItem(C));
+  return it}
+function chkPCs(C,k){const it=[],pcs=C.pc.filter(p=>p.ip);
+  if(k.pcs||k.dhcp){if(!pcs.length)it.push(NC('Configuration IP des PC','Colle la sortie de ipconfig (ou une ligne « IP / masque / passerelle » par PC).',!k.pingOnly));
+   pcs.forEach(p=>{const lab=`PC ${ipS(p.ip)}`;
+    if(ipS(p.ip).startsWith('169.254.')){it.push(KO(lab,k.dhcp?'Adresse 169.254.x.x : le PC n’a reçu aucune réponse DHCP. Vérifie le pool et ip dhcp excluded-address, puis ipconfig /renew.':'Adresse automatique 169.254.x.x : mets une IP fixe (IP Configuration › Static).'));return}
+    if(k.dhcp){const d=k.dhcp.find(d=>inS(p.ip,{net:G_(d.net),p:d.p}));if(!d){it.push(KO(lab,'Cette adresse n’est dans aucun réseau distribué par le DHCP : le PC est-il en DHCP ?'));return}
+     const sub=[],ex=d.ex?[G_(d.ex[0]),G_(d.ex[1])]:null;if(ex&&p.ip>=ex[0]&&p.ip<=ex[1])sub.push('adresse dans la plage exclue : elle ne vient pas du DHCP (PC encore en IP fixe ?)');
+     if(p.mask!=null&&mp(p.mask)!==d.p)sub.push(`masque ${ipS(p.mask)} au lieu de ${mS(d.p)}`);if(p.gw!==G_(d.gw))sub.push(`passerelle ${p.gw!=null?ipS(p.gw):'absente'} au lieu de ${d.gw}`);if(d.dns&&p.dns!=null&&p.dns!==G_(d.dns))sub.push(`DNS ${ipS(p.dns)} au lieu de ${d.dns}`);
+     it.push(sub.length?KO(lab,sub.join(' ; ')+'.'):OK(`${lab} : reçue du DHCP, passerelle${d.dns&&p.dns!=null?' et DNS':''} justes`));if(d.dns&&p.dns==null)it.push(NC(`${lab} : DNS`,'Tape ipconfig /all pour voir le serveur DNS.'));return}
+    const e=k.pcs.find(x=>G_(x.ip)===p.ip)||k.pcs.find(x=>inS(p.ip,{net:netOf(G_(x.ip),x.p),p:x.p}));
+    if(!e){it.push(KO(lab,'Cette adresse n’est dans aucun réseau de la consigne.'));return}
+    const sub=[];if(G_(e.ip)!==p.ip)sub.push(`la consigne donne ${e.ip} à ${e.n}`);if(p.mask==null)sub.push('masque non trouvé');else if(mp(p.mask)!==e.p)sub.push(`masque ${ipS(p.mask)} au lieu de ${mS(e.p)}`);
+    if(p.gw==null)sub.push(`pas de passerelle (attendu ${e.gw})`);else if(p.gw!==G_(e.gw))sub.push(`passerelle ${ipS(p.gw)} au lieu de ${e.gw}`);
+    it.push(sub.length?KO(`${lab} (${e.n})`,sub.join(' ; ')+'.','Desktop › IP Configuration › Static'):OK(`${e.n} ${ipS(p.ip)} : masque et passerelle justes`))});
+   const want=(k.pcs||[]).length;if(want&&pcs.length&&pcs.length<want)it.push(NC(`${pcs.length} PC vérifié${pcs.length>1?'s':''} sur ${want}`,'Colle aussi ipconfig des autres PC.'))}
+  C.ping.filter(g=>g.dst!=null).forEach(g=>it.push(g.ok>0?OK(`ping ${ipS(g.dst)} : réponse`):KO(`ping ${ipS(g.dst)} : pas de réponse`,k.pingWhy||'Vérifie dans l’ordre : adresse et passerelle du PC, état des interfaces (show ip interface brief), puis les routes. Le 1er paquet peut se perdre (ARP) : relance.')));
+  if(k.ping&&!C.ping.length)it.push(NC('Tests ping',`Ajoute ${k.ping} (la sortie complète, avec « Pinging… »).`,true));
+  return it}
+function genSpec(st){const k=st.chk;if(!k)return null;const boxes=(k.dev||[]).map(d=>Object.assign(cfg('d_'+d.h,d.lab||d.h,d.what,d.help),{opt:!!d.opt}));
+  if(k.pcs||k.dhcp||k.ping)boxes.push(pcb('pcs',k.pcsLab||'PC : ipconfig, puis tes ping',k.pcsOpt));
+  return{intro:k.intro,quiz:k.quiz,boxes,run:(X,box)=>{(k.dev||[]).forEach(d=>box('d_'+d.h,d.lab||d.h,C=>chkDev(C,d)));if(k.pcs||k.dhcp||k.ping)box('pcs','PC',C=>chkPCs(C,k))}}}
 
 /* ---------- moteur : lit les réponses, lance les contrôles ---------- */
 function run(sid,step,vi){const sp=specOf(sid,step.id,vi),A=R.a[sid+':'+step.id]||{},pl=plan(sid),B={},G=[];
@@ -2917,7 +3701,7 @@ function resHTML(r){const all=r.groups.reduce((a,g)=>a.concat(g.items),[]),n=[0,
 function html(sid,step,vi,ex){const sp=specOf(sid,step.id,vi);if(!sp)return'';const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done&&!ex?run(sid,step,vi):null;
  if(r&&sp.form)r.note=r.plan?'Plan enregistré : les étapes suivantes sont vérifiées avec <strong>ton<\/strong> plan.':(R.p[sid]?'Ce plan a des erreurs : les étapes suivantes restent vérifiées avec ton dernier plan juste.':'Ce plan a des erreurs : en attendant, les étapes suivantes sont vérifiées avec le plan de l’exemple.');
  const usesPlan=!sp.form&&!sp.quiz||sp.boxes;
- const pnote=!/^x\d+$/.test(sid)&&usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}<\/p>`:'';
+ const pnote=sid[0]==='s'&&usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}<\/p>`:'';
  return `<div class="ecf-vf"><p class="ecf-lab">Vérifier ma réponse<\/p><p class="ecf-msg" style="margin:0">${sp.intro||'Colle ce que tu as fait dans Packet Tracer : je te dis ce qui est juste, ce qui est faux, pourquoi, et quoi taper.'}<\/p>
  ${sp.form?formHTML(sp.form,A.f||{}):''}${sp.quiz?quizHTML(key,sp.quiz,A.q||{}):''}
  ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(b.lab)}${b.opt?' <em class="ecf-msg">(facultatif)<\/em>':''}<\/b><span class="h">${b.help}<\/span>${exHTML(b)}<textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(b.lab)}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}<\/textarea><\/div>`).join('')}
@@ -2943,13 +3727,15 @@ const DATA=window.ECF_DATA, KEY='tssr-ecf', root=document.getElementById('atelie
 if(!root||!DATA)return;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-const save=()=>{try{for(const k in ST)if(/^x\d+$/.test(k)&&ST[k]&&ST[k].fin){ST.xd=ST.xd||{};if(!ST.xd[k]){const d=new Date();ST.xd[k]=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
 ST.cur=ST.cur||'s1';
 const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
 const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
-const EXMIN=210; /* mode examen : 3 h 30 pour une séance, s.exMin (60) pour un exercice d'1 h */
-const exMin=s=>s.exMin||EXMIN, exTxt=s=>s.exMin?dur(s.exMin*60000).replace(' 00',''):'3 h 30';
+const exMin=s=>s.lab?s.steps.reduce((a,x)=>a+x.min,0):210; /* mode examen : 3 h 30 pour une séance, la somme des étapes pour un lab */
+const exLbl=s=>{const m=exMin(s);return Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'')};
+const LABS=DATA.filter(x=>x.lab);
+const labDone=s=>{const o=ST[s.id];return !!(o&&(o.fin||s.steps.every(x=>o.st[x.id]&&o.st[x.id].ok)))};
 const exOn=s=>{const e=ss(s).ex;return !!(e&&!e.end)};
 const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const mn=ms=>Math.round((ms||0)/60000);
@@ -2959,6 +3745,10 @@ const variant=(s,step)=>{const p=ss(s).pv;if(p[step.id]==null){p[step.id]=Math.f
 const css=document.createElement('style');
 css.textContent=`
 #atelier .ecf-head h2{font-size:21px;margin:0}
+#atelier .ecf-labs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
+#atelier .ecf-lab-c{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit;cursor:pointer;margin:0;border:1px dashed var(--line,#999)}
+#atelier .ecf-lab-c.done{border:2px solid var(--ok,var(--fg))}
+#atelier .ecf-lab-c.next{border:2px solid var(--accent,var(--fg))}
 #atelier .ecf-head p{margin:0;line-height:1.55}
 #atelier .ecf-topo{margin:0;font:12.5px/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
 #atelier .ecf-t{border-collapse:collapse;width:100%;font-size:14px}
@@ -3028,9 +3818,6 @@ css.textContent=`
 #atelier .ecf-exam.over b.t{text-decoration:underline wavy}
 #atelier .ecf-lock{color:var(--muted);font-style:italic;margin:0}
 #atelier .ecf-msg{font-size:14px;color:var(--muted);margin:0}
-#atelier .ecf-xrow{margin-top:-4px}
-#atelier .ecf-xrow .chip{font-variant-numeric:tabular-nums}
-#atelier .ecf-xintro p{margin:0;line-height:1.55}
 @media (min-width:1024px){#atelier .ecf-tt{font-size:18px}#atelier .ecf-cmds .c{font-size:15px}#atelier .ecf-topo{font-size:13.5px}}
 @media print{#atelier .ecf-step:not([open]){display:none}}
 `;
@@ -3105,7 +3892,7 @@ function timeHTML(s){const L=s.steps.map((st,i)=>({i:i+1,st,t:mn(sst(s,st.id).t)
   return `<h3>Ton temps par étape<\/h3><div class="ecf-wrapt"><table class="ecf-t"><tr><th>Étape<\/th><th>Ton temps<\/th><th>Conseillé<\/th><\/tr>${L.map(x=>`<tr><td>${x.i} · ${esc(x.st.titre)}<\/td><td>${x.t>x.st.min*1.5?'<strong>⚠ ':''}${x.t} min${x.t>x.st.min*1.5?'<\/strong>':''}<\/td><td>${x.st.min} min<\/td><\/tr>`).join('')}<tr><td><strong>Total<\/strong><\/td><td><strong>${dur(tot*60000)}<\/strong><\/td><td>${dur(s.steps.reduce((a,x)=>a+x.min,0)*60000)}<\/td><\/tr><\/table><\/div>
   <p class="ecf-msg">${slow.length?`Tu perds du temps sur : ${slow.map(x=>'étape '+x.i).join(', ')} (plus de 1,5 fois le temps conseillé). Refais-les en te chronométrant.`:'Tu tiens les temps conseillés : bien.'} Le temps compte seulement quand l’étape est ouverte, la page affichée et que tu as fait quelque chose dans les 5 dernières minutes.<\/p>`}
 function examHTML(s){const e=ss(s).ex;if(!e||!e.end)return'';const t=e.end-e.t0,ok=s.steps.filter(x=>sst(s,x.id).ok).length;
-  return `<div class="ecf-exam"><b>🎓 Examen terminé en ${dur(t)}${t>exMin(s)*60000?` (${dur(t-exMin(s)*60000)} de plus que les ${exTxt(s)})`:''}<\/b><span>${ok}/${s.steps.length} étapes justes au corrigé. Le corrigé de chaque étape est affiché dans l’étape (ouvre-la).<\/span><\/div>`}
+  return `<div class="ecf-exam"><b>🎓 Examen terminé en ${dur(t)}${t>exMin(s)*60000?` (${dur(t-exMin(s)*60000)} de plus que les ${exLbl(s)})`:''}<\/b><span>${ok}/${s.steps.length} étapes justes au corrigé. Le corrigé de chaque étape est affiché dans l’étape (ouvre-la).<\/span><\/div>`}
 function bilanHTML(s){
   const cat={sans:[],ind:[],sol:[],non:[]};
   s.steps.forEach((st,i)=>{const o=sst(s,st.id),x={i:i+1,st,o};
@@ -3123,49 +3910,46 @@ function bilanHTML(s){
 }
 
 function exHead(s){const e=ss(s).ex;
-  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen<\/b> · temps écoulé<\/span><b class="t" id="ecfExT">0 h 00<\/b><span>sur ${exTxt(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).<\/span><\/div>`;
+  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen<\/b> · temps écoulé<\/span><b class="t" id="ecfExT">0 h 00<\/b><span>sur ${exLbl(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).<\/span><\/div>`;
   if(e&&e.end)return '';
-  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)<\/summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exTxt(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans ${s.grp?'cet exercice':'cette séance'}.<\/p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen<\/button><\/div><\/details>`}
+  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)<\/summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exLbl(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.<\/p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen<\/button><\/div><\/details>`}
 let exTimer=null;
 function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(!el||!e||e.end){clearInterval(exTimer);exTimer=null;return}
   const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>exMin(s)*60000);if(t>exMin(s)*60000)el.textContent+=' · temps dépassé'}
 const DR=window.ECF_DRILLS;
-const XS=DATA.filter(x=>x.grp==='x');
-const ymdL=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const xDone=x=>!!(ST[x.id]&&ST[x.id].fin);
-/* exercice du jour : le premier pas encore terminé ; « fait aujourd'hui » si un exercice a été terminé aujourd'hui */
-function xToday(){const t=ymdL(new Date()),xd=ST.xd||{},fait=XS.find(x=>xd[x.id]===t),next=XS.find(x=>!xDone(x));return{fait,next,cur:fait&&(!next||ST.cur!==next.id)?fait:next}}
-const chipsHTML=cur=>{const isX=/^x\d+$/.test(cur),xt=xToday();
- const main=DATA.filter(x=>!x.grp).map(x=>[x.id,x.court]).concat(XS.length?[['xgo','Exercices 1 h']]:[]).concat(DR?Object.entries(DR.modes):[]);
- return `<div class="chips" id="ecfSess">${main.map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur||(id==='xgo'&&isX)}">${esc(n)}<\/button>`).join('')}<\/div>`+
- (isX?`<div class="chips ecf-xrow" id="ecfX" aria-label="Les 10 exercices">${XS.map(x=>`<button class="chip" data-v="${x.id}" aria-pressed="${x.id===cur}" title="${esc(x.titre)}">${x.n}${xDone(x)?' ✓':''}${xt.next&&x.id===xt.next.id&&!xt.fait?' · du jour':''}<\/button>`).join('')}<\/div>`:'')};
-function xIntro(s){const xt=xToday(),n=XS.filter(xDone).length;
- return `<div class="card ecf-xintro"><p><strong>10 exercices d’1 h<\/strong>, un par soir, dans l’ordre : ils reprennent tout ce que l’ECF peut demander (VLAN, routage inter-VLAN, VLSM et routes statiques, OSPF, EIGRP, DHCP et relais, NAT et PAT, HSRP), et le n° 10 est un mini-ECF complet. ${n}/10 terminé${n>1?'s':''}.<\/p>
- <p class="ecf-msg" style="margin-top:6px">${xt.fait?`Exercice du jour fait ✓ (n° ${xt.fait.n}).${xt.next?` Le suivant (n° ${xt.next.n}) est pour demain, ou maintenant si tu as encore de l’énergie.`:''}`:xt.next?`Exercice du jour : n° ${xt.next.n}, « ${esc(xt.next.titre.replace(/^Exo \d+ : /,''))} ».`:'Tout est fait : refais-les en mode examen (1 h, sans indice).'} Chaque étape a ses indices en 3 temps, sa solution et « Vérifier ma réponse ».<\/p><\/div>`}
+/* liste des labs d'1 heure : un par soir, dans l'ordre, chacun avec sa topologie */
+const nextLab=()=>LABS.find(l=>!labDone(l))||LABS[0];
+function labsHTML(){const nx=nextLab(),nd=LABS.filter(labDone).length;
+  return `<div class="card ecf-head"><span class="eyebrow">Packet Tracer · 1 heure par soir<\/span><h2>Labs d’1 heure<\/h2><p>${LABS.length} labs, un par soir, chacun sur une topologie différente : un routeur, un switch et un routeur, des VLAN, deux sites, OSPF, DHCP, NAT et PAT guidés, HSRP, un dépannage complet, puis VLSM et routes statiques, EIGRP, DHCP avec agent de relais et, pour finir, un mini-ECF. Même méthode que les séances : indices en 3 temps, solution, « Vérifier ma réponse », bilan. Le mode examen de chaque lab dure 1 heure.<\/p><div class="ecf-prog"><span>${nd}/${LABS.length} labs terminés<\/span><span class="ecf-pbar"><i style="width:${100*nd/LABS.length}%"><\/i><\/span><\/div><\/div>
+  <div class="ecf-labs">${LABS.map(l=>{const o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length,d=labDone(l);
+   return `<button class="card ecf-lab-c${d?' done':''}${l===nx?' next':''}" data-lab="${l.id}"><span class="eyebrow">Lab ${l.num} · ${esc(l.niveau)}<\/span><strong>${esc(l.titre.replace(/^Lab \d+ : /,''))}<\/strong><span class="ecf-msg">${d?'✓ Terminé':ok?`${ok}/${l.steps.length} étapes réussies`:'Pas commencé'}${l===nx&&!d?' · ▶ à faire ce soir':''}<\/span><\/button>`}).join('')}<\/div>`}
+const chipsHTML=cur=>`<div class="chips" id="ecfSess">${DATA.filter(x=>!x.lab).map(x=>[x.id,x.court]).concat(LABS.length?[['labs','🧪 Labs d’1 heure']]:[]).concat(DR?Object.entries(DR.modes):[]).map(([id,n])=>`<button class="chip" data-v="${id}" aria-pressed="${id===cur||(id==='labs'&&LABS.some(l=>l.id===cur))}">${esc(n)}<\/button>`).join('')}<\/div>`;
 function render(keepOpen){
   if(DR&&DR.modes[ST.cur]){root.innerHTML=chipsHTML(ST.cur)+'<div id="ecfDrill"><\/div><p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »).<\/p>';
     bind();DR.render(root.querySelector('#ecfDrill'),ST.cur);return}
+  if(ST.cur==='labs'){root.innerHTML=chipsHTML('labs')+labsHTML()+'<p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.<\/p>';bind();
+    root.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>{ST.cur=b.dataset.lab;save();render();root.scrollIntoView({block:'start'})});return}
   const s=sess(), st=ss(s), pl=planning(s);
   const nOk=s.steps.filter(x=>sst(s,x.id).ok).length, nH=s.steps.reduce((a,x)=>a+sst(s,x.id).h,0);
   const openId=keepOpen!==undefined?keepOpen:(s.steps.find(x=>!sst(s,x.id).ok)||{}).id;
   const all=nOk===s.steps.length;
   root.innerHTML=`
   ${chipsHTML(s.id)}
-  ${s.grp?xIntro(s):''}
+  ${s.lab?'<div class="actions" style="margin:0 0 10px"><button class="btn" data-lab-back>← Tous les labs d’1 h<\/button><\/div>':''}
   <div class="card ecf-head">
-   <span class="eyebrow">Entraînement ECF · Packet Tracer · ${esc(s.jour)}<\/span>
+   <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · 1 heure`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}<\/span>
    <h2>${esc(s.titre)}<\/h2>${s.contexte}
    <pre class="ecf-topo">${esc(s.topo)}<\/pre>
-   <details ${s.grp?'':'open'}><summary>${s.grp?'Planning de l’heure':'Planning de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})<\/summary>${pl.html}<\/details>
+   <details open><summary>Planning ${s.lab?'de la soirée':'de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})<\/summary>${pl.html}<\/details>
    ${exHead(s)}
    <div class="ecf-prog"><span>${nOk}/${s.steps.length} étapes réussies · ${nH} indice${nH>1?'s':''} ouvert${nH>1?'s':''}<\/span><span class="ecf-pbar"><i style="width:${100*nOk/s.steps.length}%"><\/i><\/span><\/div>
   <\/div>
   ${s.steps.map((x,i)=>stepHTML(s,x,i,openId)).join('')}
   <div class="card ecf-end">
-   <h3>${s.grp?'Fin de l’exercice':'Fin de séance'}<\/h3>
-   ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des ${exTxt(s)}), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.<\/p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé<\/button><\/div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.<\/p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}<\/button><\/div>`}
+   <h3>${s.lab?'Fin du lab':'Fin de séance'}<\/h3>
+   ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des ${exLbl(s)}), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.<\/p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé<\/button><\/div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.<\/p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}<\/button><\/div>`}
    ${st.fin?`<h3>Fiche mémo des commandes<\/h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${esc(b.h)}<\/h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}<\/code><br><span>${esc(e)}<\/span><\/li>`).join('')}<\/ul><\/section>`).join('')}<\/div>`:''}
-   <div class="actions"><button class="btn" data-a="reset">${s.grp?'Recommencer l’exercice':'Recommencer la séance'}<\/button><\/div>
+   <div class="actions"><button class="btn" data-a="reset">${s.lab?'Recommencer ce lab':'Recommencer la séance'}<\/button><\/div>
    <p class="ecf-msg" id="ecfMsg"><\/p>
   <\/div>
   <p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.<\/p>`;
@@ -3184,7 +3968,8 @@ if(!tTick)tTick=setInterval(timeTick,20000);
 let armFin=false, armReset=false;
 function bind(){
   keepDraft();
-  root.querySelectorAll('#ecfSess .chip,#ecfX .chip').forEach(b=>b.onclick=()=>{let v=b.dataset.v;if(v==='xgo'){const t=xToday();v=(ST.xl&&!xDone(XS.find(x=>x.id===ST.xl)||{})?ST.xl:null)||(t.cur||XS[0]).id}if(/^x\d+$/.test(v))ST.xl=v;ST.cur=v;save();armFin=armReset=false;render();root.scrollIntoView({block:'start'})});
+  const bk=root.querySelector('[data-lab-back]');if(bk)bk.onclick=()=>{ST.cur='labs';save();render();root.scrollIntoView({block:'start'})};
+  root.querySelectorAll('#ecfSess .chip').forEach(b=>b.onclick=()=>{ST.cur=b.dataset.v;save();armFin=armReset=false;render();root.scrollIntoView({block:'start'})});
   root.querySelectorAll('[data-a]').forEach(el=>{
     const a=el.dataset.a, card=el.closest('.ecf-step'), s=sess();
     if(a==='ok'){el.onchange=()=>{const o=sst(s,card.dataset.id);o.ok=el.checked;
@@ -3199,16 +3984,16 @@ function bind(){
     el.onclick=()=>{
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
-      else if(a==='exam'){if(!armReset){armReset=true;el.textContent=s.grp?'Confirmer : effacer cet exercice et lancer le chrono':'Confirmer : effacer cette séance et lancer le chrono';return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(ST.xd)delete ST.xd[s.id];if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
+      else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
       else if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;const e=ss(s).ex;e.end=Date.now();const res=window.ECF_VERIF?ECF_VERIF.grade(s.id,s.steps,ss(s).pv):{};
         s.steps.forEach(x=>{sst(s,x.id).ok=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
       else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);
         if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}
         armFin=false;ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
-      else if(a==='reset'){if(!armReset){armReset=true;el.textContent=s.grp?'Confirmer : effacer cet exercice':'Confirmer : effacer cette séance';root.querySelector('#ecfMsg').textContent=`Indices, solutions, cases cochées et pannes tirées de ${s.grp?'cet exercice':'cette séance'} seront effacés.`;return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};if(ST.xd)delete ST.xd[s.id];save();if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));render();root.scrollIntoView({block:'start'})}
+      else if(a==='reset'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance';root.querySelector('#ecfMsg').textContent='Indices, solutions, cases cochées et pannes tirées de cette séance seront effacés.';return}
+        armReset=false;ST[s.id]={st:{},fin:false,pv:{}};save();if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));render();root.scrollIntoView({block:'start'})}
     }});
 }
 function keepDraft(){root.querySelectorAll('.ecf-step .ecf-vf').forEach(v=>{const card=v.closest('.ecf-step'),s=sess();let t;v.oninput=v.onchange=()=>{clearTimeout(t);t=setTimeout(()=>window.ECF_VERIF.keep(s.id,card.dataset.id,card),400)}})}
@@ -3230,9 +4015,10 @@ const PROG={
 window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY+'T12:00')-new Date(t+'T12:00'))/86400000);if(n<0||n>14)return null;
   const p=PROG[t]||{h:'Avant l’ECF',t:'Fais les 2 séances de l’Atelier ECF, puis refais-les en mode examen.',go:'s1'};let prog='';
   const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
-  {const xt=XS.length&&xToday();if(xt&&xt.next&&!xt.fait)prog=(prog?prog+' · ':'')+`Exercice d’1 h du jour : n° ${xt.next.n} (Atelier ECF › Exercices 1 h)`;else if(xt&&xt.fait)prog=(prog?prog+' · ':'')+`Exercice d’1 h du jour fait ✓`}
   return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
-window.ECF_GO=go=>{if(go==='x'){const t=xToday();go=(t.cur||XS[0]).id}const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
+window.ECF_LAB=()=>{if(!LABS.length)return null;const l=nextLab(),nd=LABS.filter(labDone).length,o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length;
+  return{id:l.id,h:`Lab d’1 h · ${nd}/${LABS.length} terminés`,t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
+window.ECF_GO=go=>{const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
   if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
   ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
 if(window.homeRender){const h=document.getElementById('home');if(h&&!h.hidden)try{homeRender()}catch(e){}}

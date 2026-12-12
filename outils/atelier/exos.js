@@ -1,4 +1,5 @@
-/* Atelier ECF : 10 exercices Packet Tracer d'environ 1 h (entreprises et scénarios fictifs).
+/* Atelier ECF : labs d'1 h n° 11 à 14 (VLSM + statique, EIGRP, DHCP + relais, mini-ECF), à la suite de labs1.js / labs2.js.
+   Écrits d'abord comme une série de 10 (d'où le tableau X) ; seuls les 4 sujets absents des labs 1 à 10 sont gardés (choix de Dimitri, 12/12/2026).
    Même forme que les séances (data.js) ; chaque étape a en plus « v » : ce que « Vérifier ma réponse » contrôle
    (correcteur générique de verif.js). Les blocs de solution qui ont « d » sont rejoués dans le simulateur Cisco
    par outils/tests/test_exos.js (commandes séparées par « · »). */
@@ -560,7 +561,7 @@ const X=[
   obj:'Relier les deux sites.',
   consigne:`<p>Nomme <code>R-SIEGE</code> et <code>R-CAVE</code>, adresse les interfaces du tableau (horloge 64000 côté DCE). R-SIEGE : route statique vers le LAN Cave ; R-CAVE : route par défaut vers R-SIEGE. SRV-DNS : 192.168.10.5 /24, passerelle .254. Laisse les PC en DHCP.</p>`,
   ind:[`Avant le DHCP, le routage doit marcher : la réponse du serveur doit pouvoir revenir à la cave.`,
-   `Même méthode que l’exercice 4 : interfaces, clock rate, ip route.`,
+   `Même méthode que le lab 11 : interfaces, clock rate, ip route.`,
    `R-SIEGE : <code>ip route 192.168.20.0 255.255.255.0 10.0.0.2</code> · R-CAVE : <code>ip route 0.0.0.0 0.0.0.0 10.0.0.1</code>`],
   sol:[{h:'Sur R-SIEGE',d:'R-SIEGE',c:[['hostname R-SIEGE',''],['interface g0/0 · ip address 192.168.10.254 255.255.255.0 · no shutdown',''],['interface s0/0/0 · ip address 10.0.0.1 255.255.255.252 · clock rate 64000 · no shutdown',''],['exit · ip route 192.168.20.0 255.255.255.0 10.0.0.2','Vers le LAN Cave.']]},
    {h:'Sur R-CAVE',d:'R-CAVE',c:[['hostname R-CAVE',''],['interface g0/0 · ip address 192.168.20.254 255.255.255.0 · no shutdown',''],['interface s0/0/0 · ip address 10.0.0.2 255.255.255.252 · no shutdown',''],['exit · ip route 0.0.0.0 0.0.0.0 10.0.0.1','Route par défaut vers le siège.']]},
@@ -814,7 +815,7 @@ const X=[
   obj:'Le switch complet en moins d’un quart d’heure.',
   consigne:`<p><code>SW-KERLANN</code> : configuration de base (enable secret <code>class</code>, console <code>cisco</code> + login, no ip domain-lookup, service password-encryption), VLAN 10 <code>BUREAUX</code> et 20 <code>PRODUCTION</code>, ports access, G0/1 en trunk. Sauvegarde.</p>`,
   ind:[`Base, VLAN, ports, trunk, sauvegarde : dans cet ordre, sans rien oublier.`,
-   `Tout est dans les exercices 1 et 2.`,
+   `Tout est dans les labs 2 et 3.`,
    `<code>hostname</code> · <code>enable secret</code> · <code>line console 0</code> · <code>vlan 10</code> · <code>interface range fa0/1 - 2</code> · <code>interface g0/1</code> → <code>switchport mode trunk</code>`],
   sol:[{h:'Sur SW-KERLANN',d:'SW-KERLANN',c:[...baseSol('SW-KERLANN').slice(1),['vlan 10 · name BUREAUX',''],['vlan 20 · name PRODUCTION',''],['interface range fa0/1 - 2 · switchport mode access · switchport access vlan 10',''],['interface range fa0/11 - 12 · switchport mode access · switchport access vlan 20',''],['interface g0/1 · switchport mode trunk',''],['end · copy running-config startup-config','']]}],
   test:`<code>show vlan brief</code> : les 4 ports dans leurs VLAN, G0/1 absent (trunk).`,
@@ -824,7 +825,7 @@ const X=[
   obj:'Passerelles des deux VLAN et lien vers le fournisseur.',
   consigne:`<p>Tape la configuration de R-FAI donnée ci-dessous. <code>R-KERLANN</code> : G0/0 allumée, sous-interfaces .10 et .20 (passerelles .254), G0/1 = 203.0.113.10/30, route par défaut vers le fournisseur.</p>
 <p><strong>R-FAI (à recopier) :</strong> <code>hostname R-FAI</code> · <code>interface g0/1</code> · <code>ip address 203.0.113.9 255.255.255.252</code> · <code>no shutdown</code> · <code>interface g0/0</code> · <code>ip address 198.51.100.254 255.255.255.0</code> · <code>no shutdown</code>. SRV-INTERNET : 198.51.100.20 /24, passerelle 198.51.100.254.</p>`,
-  ind:[`Deux sous-interfaces comme à l’exercice 2, une interface publique et une route par défaut comme à l’exercice 8.`,
+  ind:[`Deux sous-interfaces comme au lab 3, une interface publique et une route par défaut comme au lab 8.`,
    `Encapsulation avant l’adresse ; /30 = 255.255.255.252.`,
    `<code>interface g0/0.10</code> → <code>encapsulation dot1Q 10</code> → <code>ip address 192.168.10.254 255.255.255.0</code> · <code>ip route 0.0.0.0 0.0.0.0 203.0.113.9</code>`],
   sol:[{h:'Sur R-FAI (donné)',d:'R-FAI',c:[['hostname R-FAI',''],['interface g0/1 · ip address 203.0.113.9 255.255.255.252 · no shutdown',''],['interface g0/0 · ip address 198.51.100.254 255.255.255.0 · no shutdown','']]},
@@ -863,5 +864,6 @@ const X=[
   v:{b:[pB('Un PC par VLAN : ipconfig /all, puis ping 198.51.100.20',[{k:'pcs',dh:DH},png('198.51.100.20',{need:1})])]}}],
  memo:[{h:'Ordre de travail ECF',c:[['1. Switch : base, VLAN, ports, trunk','Vérifie : show vlan brief.'],['2. Routeur : sous-interfaces, WAN, route par défaut','Vérifie : show ip interface brief, ping.'],['3. DHCP : exclusions puis pools','Vérifie : ipconfig /all.'],['4. PAT : inside (sous-interfaces), outside, ACL, overload','Vérifie : show ip nat translations.'],['5. copy running-config startup-config partout','']]}]}})()
 ];
-X.forEach((x,i)=>{Object.assign(x,{id:'x'+(i+1),grp:'x',n:i+1,court:'Exo '+(i+1),jour:'Exercice d’1 h · n° '+(i+1),debut:'19:00',pauses:[],exMin:60});D.push(x)});
+const KEEP=[[3,'VLSM et routage statique','VLSM + statique'],[5,'EIGRP et route par défaut','EIGRP'],[6,'DHCP et agent de relais','DHCP + relais'],[9,'Mini-ECF','Mini-ECF']];
+KEEP.forEach(([i,niveau,c],k)=>{const x=X[i],num=11+k;Object.assign(x,{id:'l'+num,lab:true,num,niveau,court:`Lab ${num} · ${c}`,titre:x.titre.replace(/^Exo \d+ : /,`Lab ${num} : `),jour:'Lab d’1 heure',debut:'18:30',pauses:[]});D.push(x)});
 })();

@@ -1,4 +1,4 @@
-/* Exercices d'1 h de l'Atelier ECF : node outils/tests/test_exos.js
+/* Labs d'1 h n° 11 à 14 de l'Atelier ECF (outils/atelier/exos.js) : node outils/tests/test_exos.js
    Pour chaque exercice : construit le réseau dans le simulateur Cisco, rejoue les commandes de la solution
    (blocs « d »), refuse toute erreur IOS (%), puis colle les vraies sorties du simulateur
    (show running-config, show vlan brief, ipconfig, ping…) dans « Vérifier ma réponse » : chaque étape
@@ -17,29 +17,17 @@ let fails = 0; const say = (...a) => { fails++; console.log('ÉCHEC', ...a); };
 // Topologies du simulateur (mêmes noms que les équipements des exercices)
 const R = S.R, SW = S.SW, PC = (id) => S.newPC(id);
 const T = {
-  x1: () => S.mkNet([SW('SW-LEMAIRE'), ...['PC-COMPTA1', 'PC-COMPTA2', 'PC-RH1', 'PC-RH2', 'PC-ADMIN'].map(PC)], [['PC-COMPTA1', '', 'SW-LEMAIRE', 'f0/1'], ['PC-COMPTA2', '', 'SW-LEMAIRE', 'f0/2'], ['PC-RH1', '', 'SW-LEMAIRE', 'f0/6'], ['PC-RH2', '', 'SW-LEMAIRE', 'f0/7'], ['PC-ADMIN', '', 'SW-LEMAIRE', 'f0/24']]),
-  x2: () => S.mkNet([R('R-DUVAL'), SW('SW-DUVAL'), ...['PC-AT1', 'PC-AT2', 'PC-BUR1', 'PC-BUR2', 'PC-ACC'].map(PC)], [['SW-DUVAL', 'g0/1', 'R-DUVAL', 'g0/0'], ['PC-AT1', '', 'SW-DUVAL', 'f0/1'], ['PC-AT2', '', 'SW-DUVAL', 'f0/2'], ['PC-BUR1', '', 'SW-DUVAL', 'f0/11'], ['PC-BUR2', '', 'SW-DUVAL', 'f0/12'], ['PC-ACC', '', 'SW-DUVAL', 'f0/21']]),
-  x3: () => S.mkNet([R('R-ARNAUD'), SW('SW-RDC'), SW('SW-ETAGE'), ...['PC-ACC1', 'PC-ACC2', 'PC-SOIN1', 'PC-SOIN2'].map(PC)], [['SW-RDC', 'g0/2', 'R-ARNAUD', 'g0/0'], ['SW-RDC', 'g0/1', 'SW-ETAGE', 'g0/1'], ['PC-ACC1', '', 'SW-RDC', 'f0/1'], ['PC-SOIN1', '', 'SW-RDC', 'f0/11'], ['PC-ACC2', '', 'SW-ETAGE', 'f0/1'], ['PC-SOIN2', '', 'SW-ETAGE', 'f0/11']]),
-  x4: () => S.mkNet([R('R-SIEGE'), R('R-DEPOT'), PC('PC-SIEGE'), PC('PC-DEPOT')], [['R-SIEGE', 's0/0/0', 'R-DEPOT', 's0/0/0'], ['PC-SIEGE', '', 'R-SIEGE', 'g0/0'], ['PC-DEPOT', '', 'R-DEPOT', 'g0/0']]),
-  x5: () => S.mkNet([R('R-CENTRE'), R('R-NORD'), R('R-SUD'), PC('PC-CENTRE'), PC('PC-NORD'), PC('PC-SUD')], [['R-CENTRE', 's0/0/0', 'R-NORD', 's0/0/0'], ['R-CENTRE', 's0/0/1', 'R-SUD', 's0/0/0'], ['R-NORD', 'g0/1', 'R-SUD', 'g0/1'], ['PC-CENTRE', '', 'R-CENTRE', 'g0/0'], ['PC-NORD', '', 'R-NORD', 'g0/0'], ['PC-SUD', '', 'R-SUD', 'g0/0']]),
-  x6: () => S.mkNet([R('R-DIRECTION'), R('R-SILO'), R('R-MAGASIN'), PC('PC-DIR'), PC('PC-SILO'), PC('PC-MAG')], [['R-DIRECTION', 's0/0/0', 'R-SILO', 's0/0/0'], ['R-DIRECTION', 's0/0/1', 'R-MAGASIN', 's0/0/0'], ['PC-DIR', '', 'R-DIRECTION', 'g0/0'], ['PC-SILO', '', 'R-SILO', 'g0/0'], ['PC-MAG', '', 'R-MAGASIN', 'g0/0']]),
-  x7: () => S.mkNet([R('R-SIEGE'), R('R-CAVE'), SW('SW1'), SW('SW2'), PC('SRV-DNS'), PC('PC-SIEGE1'), PC('PC-SIEGE2'), PC('PC-CAVE1'), PC('PC-CAVE2')], [['R-SIEGE', 's0/0/0', 'R-CAVE', 's0/0/0'], ['SW1', 'g0/1', 'R-SIEGE', 'g0/0'], ['SW2', 'g0/1', 'R-CAVE', 'g0/0'], ['SRV-DNS', '', 'SW1', 'f0/1'], ['PC-SIEGE1', '', 'SW1', 'f0/2'], ['PC-SIEGE2', '', 'SW1', 'f0/3'], ['PC-CAVE1', '', 'SW2', 'f0/1'], ['PC-CAVE2', '', 'SW2', 'f0/2']]),
-  x8: () => S.mkNet([R('R-HORIZON'), R('R-FAI'), SW('SW-HORIZON'), PC('PC-AGENT1'), PC('PC-AGENT2'), S.newPC('SRV-WEB', null, null, null, true), PC('PC-INTERNET')], [['SW-HORIZON', 'g0/1', 'R-HORIZON', 'g0/0'], ['R-HORIZON', 'g0/1', 'R-FAI', 'g0/1'], ['PC-AGENT1', '', 'SW-HORIZON', 'f0/1'], ['PC-AGENT2', '', 'SW-HORIZON', 'f0/2'], ['SRV-WEB', '', 'SW-HORIZON', 'f0/3'], ['PC-INTERNET', '', 'R-FAI', 'g0/0']]),
-  x9: () => S.mkNet([R('R-A'), R('R-B'), R('R-FAI'), SW('SW-LABO'), PC('PC1'), PC('PC2')], [['R-A', 'g0/0', 'SW-LABO', 'f0/23'], ['R-B', 'g0/0', 'SW-LABO', 'f0/24'], ['R-A', 'g0/1', 'R-FAI', 'g0/0'], ['R-B', 'g0/1', 'R-FAI', 'g0/1'], ['PC1', '', 'SW-LABO', 'f0/1'], ['PC2', '', 'SW-LABO', 'f0/2']]),
-  x10: () => S.mkNet([R('R-KERLANN'), R('R-FAI'), SW('SW-KERLANN'), PC('PC-BUR1'), PC('PC-BUR2'), PC('PC-PROD1'), PC('PC-PROD2'), PC('SRV-INTERNET')], [['SW-KERLANN', 'g0/1', 'R-KERLANN', 'g0/0'], ['R-KERLANN', 'g0/1', 'R-FAI', 'g0/1'], ['SRV-INTERNET', '', 'R-FAI', 'g0/0'], ['PC-BUR1', '', 'SW-KERLANN', 'f0/1'], ['PC-BUR2', '', 'SW-KERLANN', 'f0/2'], ['PC-PROD1', '', 'SW-KERLANN', 'f0/11'], ['PC-PROD2', '', 'SW-KERLANN', 'f0/12']]),
+  l11: () => S.mkNet([R('R-SIEGE'), R('R-DEPOT'), PC('PC-SIEGE'), PC('PC-DEPOT')], [['R-SIEGE', 's0/0/0', 'R-DEPOT', 's0/0/0'], ['PC-SIEGE', '', 'R-SIEGE', 'g0/0'], ['PC-DEPOT', '', 'R-DEPOT', 'g0/0']]),
+  l12: () => S.mkNet([R('R-DIRECTION'), R('R-SILO'), R('R-MAGASIN'), PC('PC-DIR'), PC('PC-SILO'), PC('PC-MAG')], [['R-DIRECTION', 's0/0/0', 'R-SILO', 's0/0/0'], ['R-DIRECTION', 's0/0/1', 'R-MAGASIN', 's0/0/0'], ['PC-DIR', '', 'R-DIRECTION', 'g0/0'], ['PC-SILO', '', 'R-SILO', 'g0/0'], ['PC-MAG', '', 'R-MAGASIN', 'g0/0']]),
+  l13: () => S.mkNet([R('R-SIEGE'), R('R-CAVE'), SW('SW1'), SW('SW2'), PC('SRV-DNS'), PC('PC-SIEGE1'), PC('PC-SIEGE2'), PC('PC-CAVE1'), PC('PC-CAVE2')], [['R-SIEGE', 's0/0/0', 'R-CAVE', 's0/0/0'], ['SW1', 'g0/1', 'R-SIEGE', 'g0/0'], ['SW2', 'g0/1', 'R-CAVE', 'g0/0'], ['SRV-DNS', '', 'SW1', 'f0/1'], ['PC-SIEGE1', '', 'SW1', 'f0/2'], ['PC-SIEGE2', '', 'SW1', 'f0/3'], ['PC-CAVE1', '', 'SW2', 'f0/1'], ['PC-CAVE2', '', 'SW2', 'f0/2']]),
+  l14: () => S.mkNet([R('R-KERLANN'), R('R-FAI'), SW('SW-KERLANN'), PC('PC-BUR1'), PC('PC-BUR2'), PC('PC-PROD1'), PC('PC-PROD2'), PC('SRV-INTERNET')], [['SW-KERLANN', 'g0/1', 'R-KERLANN', 'g0/0'], ['R-KERLANN', 'g0/1', 'R-FAI', 'g0/1'], ['SRV-INTERNET', '', 'R-FAI', 'g0/0'], ['PC-BUR1', '', 'SW-KERLANN', 'f0/1'], ['PC-BUR2', '', 'SW-KERLANN', 'f0/2'], ['PC-PROD1', '', 'SW-KERLANN', 'f0/11'], ['PC-PROD2', '', 'SW-KERLANN', 'f0/12']]),
 };
 // Adresses fixes des postes (les autres sont en DHCP), posées au début de l'étape indiquée
 const FIX = {
-  x1: { pc: [['PC-COMPTA1', '192.168.10.1', '192.168.10.254'], ['PC-COMPTA2', '192.168.10.2', '192.168.10.254'], ['PC-RH1', '192.168.20.1', '192.168.20.254'], ['PC-RH2', '192.168.20.2', '192.168.20.254'], ['PC-ADMIN', '192.168.99.10', '192.168.99.254']] },
-  x2: { pc: [['PC-AT1', '10.0.10.1', '10.0.10.254'], ['PC-AT2', '10.0.10.2', '10.0.10.254'], ['PC-BUR1', '10.0.20.1', '10.0.20.254'], ['PC-BUR2', '10.0.20.2', '10.0.20.254'], ['PC-ACC', '10.0.30.1', '10.0.30.254']] },
-  x3: { test1: [['PC-ACC1', '192.168.10.11', '192.168.10.254'], ['PC-ACC2', '192.168.10.12', '192.168.10.254'], ['PC-SOIN1', '192.168.20.11', '192.168.20.254'], ['PC-SOIN2', '192.168.20.12', '192.168.20.254']] },
-  x4: { test: [['PC-SIEGE', '10.50.0.1', '10.50.0.126', '255.255.255.128'], ['PC-DEPOT', '10.50.0.129', '10.50.0.190', '255.255.255.192']] },
-  x5: { intf: [['PC-CENTRE', '172.16.1.1', '172.16.1.254'], ['PC-NORD', '172.16.2.1', '172.16.2.254'], ['PC-SUD', '172.16.3.1', '172.16.3.254']] },
-  x6: { intf: [['PC-DIR', '192.168.1.1', '192.168.1.254'], ['PC-SILO', '192.168.2.1', '192.168.2.254'], ['PC-MAG', '192.168.3.1', '192.168.3.254']] },
-  x7: { intf: [['SRV-DNS', '192.168.10.5', '192.168.10.254']], dyn: ['PC-SIEGE1', 'PC-SIEGE2', 'PC-CAVE1', 'PC-CAVE2'] },
-  x8: { intf: [['PC-AGENT1', '192.168.1.10', '192.168.1.254'], ['PC-AGENT2', '192.168.1.11', '192.168.1.254'], ['SRV-WEB', '192.168.1.100', '192.168.1.254'], ['PC-INTERNET', '198.51.100.10', '198.51.100.254']] },
-  x9: { prep: [['PC1', '192.168.1.10', '192.168.1.254'], ['PC2', '192.168.1.11', '192.168.1.254']] },
-  x10: { ros: [['SRV-INTERNET', '198.51.100.20', '198.51.100.254']], dyn: ['PC-BUR1', 'PC-BUR2', 'PC-PROD1', 'PC-PROD2'] },
+  l11: { test: [['PC-SIEGE', '10.50.0.1', '10.50.0.126', '255.255.255.128'], ['PC-DEPOT', '10.50.0.129', '10.50.0.190', '255.255.255.192']] },
+  l12: { intf: [['PC-DIR', '192.168.1.1', '192.168.1.254'], ['PC-SILO', '192.168.2.1', '192.168.2.254'], ['PC-MAG', '192.168.3.1', '192.168.3.254']] },
+  l13: { intf: [['SRV-DNS', '192.168.10.5', '192.168.10.254']], dyn: ['PC-SIEGE1', 'PC-SIEGE2', 'PC-CAVE1', 'PC-CAVE2'] },
+  l14: { ros: [['SRV-INTERNET', '198.51.100.20', '198.51.100.254']], dyn: ['PC-BUR1', 'PC-BUR2', 'PC-PROD1', 'PC-PROD2'] },
 };
 const PRIV = /^(copy|show|ping|write|wr)\b/;
 function play(N, dev, cmds, tag) {
@@ -93,7 +81,7 @@ function verify(ex, step, vi, N, label, quiet) {
   if (!r.ok) { say(label, 'pas « tout juste » avec la bonne configuration :'); r.groups.forEach(g => g.items.filter(x => x.s === 0 || (x.s === 2 && x.req)).forEach(x => console.log('    ', g.h, '·', x.t, '·', x.w))); }
 }
 let nEx = 0, nSt = 0, nInj = 0;
-for (const ex of DATA.filter(x => x.grp === 'x')) {
+for (const ex of DATA.filter(x => x.lab && x.num >= 11)) {
   nEx++; const mk = T[ex.id]; if (!mk) { say(ex.id, 'pas de topologie de test'); continue; }
   const N = mk(), F = FIX[ex.id] || {};
   if (ex.steps.reduce((a, s) => a + s.min, 0) !== 60) say(ex.id, 'durée totale', ex.steps.reduce((a, s) => a + s.min, 0), 'min au lieu de 60');
