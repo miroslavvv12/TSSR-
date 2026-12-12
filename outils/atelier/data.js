@@ -82,7 +82,7 @@ window.ECF_DATA = [
  {id:'vlan', titre:'Création des VLAN et ports en mode access', min:20,
   notion:'VLAN : créer, nommer, affecter un port access (fiche VLAN, partie 2 § 2)',
   obj:'Créer les trois VLAN et placer chaque port de PC dans le bon VLAN.',
-  consigne:`<p>Crée les VLAN 10 <code>ADMINISTRATION</code>, 20 <code>PRODUCTION</code> et 30 <code>COMMERCIAL</code>. Configure les six ports des PC en mode access, chacun dans le VLAN de son service (voir le schéma). Sauvegarde.</p>`,
+  consigne:`<p>Crée les VLAN 10 <code>ADMINISTRATION</code>, VLAN 20 <code>PRODUCTION</code> et VLAN 30 <code>COMMERCIAL</code>. Configure les six ports des PC en mode access, chacun dans le VLAN de son service (voir le schéma). Sauvegarde.</p>`,
   ind:[
    `Deux actions distinctes : créer le VLAN (et le nommer), puis dire à chaque port qu’il est un port access et à quel VLAN il appartient.`,
    `La création se fait en configuration globale (sous-mode config-vlan). L’affectation se fait port par port, en configuration d’interface. Vérifie avec la commande qui liste les VLAN et leurs ports.`,
@@ -123,7 +123,7 @@ window.ECF_DATA = [
    ['PC-PROD1 : 172.18.20.1 / 255.255.255.0 / passerelle 172.18.20.254','PC-PROD2 : 172.18.20.2.'],
    ['PC-COM1 : 172.18.30.1 / 255.255.255.0 / passerelle 172.18.30.254','PC-COM2 : 172.18.30.2.']]},
    {h:'Tests (Desktop > Command Prompt)',c:[
-   ['ping 172.18.10.2  (depuis PC-ADM1)','Même VLAN : Reply. À refaire dans les VLAN 20 et 30.'],
+   ['ping 172.18.10.2  (depuis PC-ADM1)','Même VLAN : Reply. À refaire dans le VLAN 20 et le VLAN 30.'],
    ['ping 172.18.20.1  (depuis PC-ADM1)','Autre VLAN : Request timed out. Normal : aucun routeur ne fait encore passer le trafic entre VLAN.']]}],
   test:`Dans chaque VLAN, un ping entre les deux PC répond (Reply). Entre deux VLAN, le ping échoue : c’est le résultat attendu à cette étape.`},
 
@@ -159,7 +159,7 @@ window.ECF_DATA = [
   consigne:`<p>Le lien switch–routeur doit transporter les trois VLAN. Configure-le côté switch, puis crée côté routeur ce qu’il faut pour que le routeur ait une adresse (la passerelle) dans chaque VLAN. Sauvegarde les deux équipements.</p>`,
   ind:[
    `Un seul câble, trois VLAN : quel type de port transporte plusieurs VLAN ? Et sur le routeur, comment avoir trois adresses sur une seule interface physique ?`,
-   `Côté switch : mode trunk sur G0/1. Côté routeur : une sous-interface par VLAN (G0/0.10, .20, .30) avec l’encapsulation 802.1Q et l’adresse de passerelle du plan.`,
+   `Côté switch : mode trunk sur G0/1. Côté routeur : une sous-interface par VLAN (G0/0.10, G0/0.20, G0/0.30) avec l’encapsulation 802.1Q et l’adresse de passerelle du plan.`,
    `Switch : <code>interface g0/1</code> → <code>switchport mode _____</code>. Routeur : <code>interface g0/0.__</code> → <code>encapsulation ______ __</code> → <code>ip address 172.18.__.___ 255.255.255.0</code>`
   ],
   sol:[{h:'Sur SW-VASSEUR (configure terminal)',c:[
