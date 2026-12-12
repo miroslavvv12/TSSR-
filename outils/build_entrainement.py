@@ -89,7 +89,7 @@ ng = '\n'.join(open(p('outils', 'natguide', f), encoding='utf-8').read() for f i
 assert '/*NATG_DEBUT*/' in frag and '/*NATG_FIN*/' in frag
 frag = re.sub(r'/\*NATG_DEBUT\*/.*?/\*NATG_FIN\*/', lambda m: '/*NATG_DEBUT*/\n' + ng + '\n/*NATG_FIN*/', frag, count=1, flags=re.S)
 # Simulateur réseau (outils/simu/engine.js, aide.js, ui.js + tests/test_simu.js pour SIMU_TESTS()), injecté entre /*SIMU_DEBUT*/ et /*SIMU_FIN*/.
-sm = '\n'.join(open(p('outils', *f), encoding='utf-8').read() for f in (('simu', 'engine.js'), ('simu', 'aide.js'), ('simu', 'ui.js'), ('tests', 'test_simu.js'))).replace('</', '<\\/')
+sm = '\n'.join(open(p('outils', *f), encoding='utf-8').read() for f in (('simu', 'engine.js'), ('simu', 'ios.js'), ('simu', 'aide.js'), ('simu', 'ui.js'), ('tests', 'test_simu.js'))).replace('</', '<\\/')
 assert '/*SIMU_DEBUT*/' in frag and '/*SIMU_FIN*/' in frag
 frag = re.sub(r'/\*SIMU_DEBUT\*/.*?/\*SIMU_FIN\*/', lambda m: '/*SIMU_DEBUT*/\n' + sm + '\n/*SIMU_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
