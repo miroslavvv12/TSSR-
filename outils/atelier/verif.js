@@ -87,19 +87,19 @@ function parse(text){
   if((m=/^Interface (Serial\S+)/.exec(s))&&/Hardware is/i.test(lines[k+1]||'')){ctl=canonIf(m[1]);continue}
   if(ctl&&(m=/^(DCE|DTE) V\.35/i.exec(s))){C.ctl[ctl]={t:m[1].toUpperCase(),clk:/clock rate \d+/i.test(s)};continue}
   if(/^\S+ Connection:/.test(s)){pc=null;wait=null;continue}
-  if((m=/^(?:Autoconfiguration )?(?:IPv4 Address|IP Address|IP-Address)[\s.]*:\s*(\S*)/i.exec(s))){pc={ip:ipN(m[1].replace(/\(.*$/,'')),mask:null,gw:null,dns:null};C.pc.push(pc);wait=null;continue}
-  if(pc&&(m=/^Subnet Mask[\s.]*:\s*(\S*)/i.exec(s))){pc.mask=ipN(m[1]);continue}
-  if(pc&&(m=/^Default Gateway[\s.]*:\s*(\S*)/i.exec(s))){const v=ipN(m[1]);if(v!=null)pc.gw=v;else wait='gw';continue}
-  if(pc&&(m=/^DNS Servers?[\s.]*:\s*(\S*)/i.exec(s))){const v=ipN(m[1]);if(v!=null)pc.dns=v;else wait='dns';continue}
+  if((m=/^(?:Autoconfiguration )?(?:IPv4 Address|IP Address|IP-Address|Adresse IPv4)[\s.]*:\s*(\S*)/i.exec(s))){pc={ip:ipN(m[1].replace(/\(.*$/,'')),mask:null,gw:null,dns:null};C.pc.push(pc);wait=null;continue}
+  if(pc&&(m=/^(?:Subnet Mask|Masque de sous-r[ée]seau)[\s.]*:\s*(\S*)/i.exec(s))){pc.mask=ipN(m[1]);continue}
+  if(pc&&(m=/^(?:Default Gateway|Passerelle par d[ée]faut)[\s.]*:\s*(\S*)/i.exec(s))){const v=ipN(m[1]);if(v!=null)pc.gw=v;else wait='gw';continue}
+  if(pc&&(m=/^(?:DNS Servers?|Serveurs? DNS)[\s.]*:\s*(\S*)/i.exec(s))){const v=ipN(m[1]);if(v!=null)pc.dns=v;else wait='dns';continue}
   if(wait&&pc&&ipN(s)!=null){pc[wait]=ipN(s);wait=null;continue}
   wait=null;
   if((m=RE.man.exec(s))){const p=pMask(m[2]);pc={ip:ipN(m[1]),mask:p!=null?pm(p):null,gw:ipN(m[3]),dns:null,man:true};C.pc.push(pc);continue}
-  if((m=/^Pinging (\S+)/i.exec(s))){pg={dst:ipN(m[1]),ok:0,ko:0,src:pc?pc.ip:null};C.ping.push(pg);continue}
+  if((m=/^(?:Pinging|Envoi d.une requ[êe]te .Ping.)\s+(\S+)/i.exec(s))){pg={dst:ipN(m[1]),ok:0,ko:0,src:pc?pc.ip:null};C.ping.push(pg);continue}
   if((m=/^Sending \d+, \d+-byte ICMP Echos to (\S+?),/i.exec(s))){pg={dst:ipN(m[1]),ok:0,ko:0,src:null,rt:true};C.ping.push(pg);continue}
-  if(pg&&/^Reply from/i.test(s)){if(/unreachable|expired/i.test(s))pg.ko++;else pg.ok++;continue}
-  if(pg&&/^(Request timed out|Destination host unreachable)/i.test(s)){pg.ko++;continue}
+  if(pg&&/^(?:Reply from|R[ée]ponse de)/i.test(s)){if(/unreachable|expired/i.test(s))pg.ko++;else pg.ok++;continue}
+  if(pg&&/^(Request timed out|Destination host unreachable|D[ée]lai d.attente|Impossible de joindre)/i.test(s)){pg.ko++;continue}
   if(pg&&(m=/^Success rate is (\d+) percent/i.exec(s))){const r=+m[1];pg.ok=r>0?1:0;pg.ko=r<100?1:0;continue}
-  if(/^(Packets:|Ping statistics|Approximate round trip|Minimum =|Type escape sequence)/i.test(s)||/^[!.U]{2,}$/.test(s))continue;
+  if(/^(Packets:|Paquets\s*:|Statistiques Ping|Configuration IP de Windows|Carte Ethernet|Adresse physique|DHCP activ|Serveur DHCP|Ping statistics|Approximate round trip|Minimum =|Type escape sequence)/i.test(s)||/^[!.U]{2,}$/.test(s))continue;
   if(/^(icmp|tcp|udp|---)\s+\d/i.test(s)){C.nat.push((s.match(new RegExp(IP,'g'))||[]).map(ipN));continue}
   if(/\bFULL\//.test(s)){C.full++;continue}
   if((m=RE.sb.exec(s))){C.sb.push({grp:+m[2],pri:+m[3],pre:!!m[4],st:m[5].toLowerCase()});continue}
@@ -143,7 +143,7 @@ function ifState(C,c,sw){const b=C.ib[c];if(b)return b.st==='up'&&b.pr==='up'?'u
  if(st)return st;if(sw||(C.ifs[c]&&C.run))return 'up';return null}
 function routesOf(C){let a=[];C.g.forEach(L=>{const no=L.t[0]==='no',t=no?L.t.slice(1):L.t;if(t[0]!=='ip'||!mt(t,'ip route'))return;const n=ipN(t[2]),m=ipN(t[3]);
   if(no){a=a.filter(x=>!(x.net===n&&x.mask===m));return}
-  const nh=ipN(t[4]);a.push({net:n,mask:m,p:mp(m),nh,ifc:nh==null?canonIf(t[4]||''):null,raw:L.r.join(' ')})});
+  const nh=ipN(t[4]);a.push({net:n,mask:m,p:mp(m),nh,ifc:nh==null?(canonIf(t[4]||'')||canonIf((t[4]||'')+(t[5]||''))):null,raw:L.r.join(' ')})});
  C.rt.filter(x=>/^S/.test(x.code)).forEach(x=>{if(!a.some(y=>y.net===x.net&&y.p===x.p))a.push({net:x.net,mask:x.p!=null?pm(x.p):null,p:x.p,nh:x.via,ifc:x.ifc,raw:'S '+ipS(x.net)+'/'+x.p})});
  return a}
 
@@ -525,10 +525,160 @@ const SPEC={
 };
 SPEC.plan={form:'p1',intro:'Recopie ton tableau (fait sur papier). Chaque adresse est vérifiée, et ton plan est ensuite utilisé pour vérifier les étapes suivantes.'};
 SPEC.decoup={form:'p2',intro:'Recopie ton découpage. Masque : 255.255.255.x ou /xx. Chaque calcul est vérifié, et ton plan sert ensuite pour les étapes suivantes.'};
-const specOf=(sid,id)=>SPEC[(sid==='s2'&&id==='nat')?'nat':id]&&((sid==='s1')===['plan','cab','swbase','vlan','pc','rbase','intervlan','hsrp','verif','p1','p2','p3'].includes(id))?SPEC[id]:null;
+/* ---------- exercices d'1 h (séances x1…x10) : contrôles décrits dans les données (step.v) ---------- */
+const nTok=w=>{const c=/^[a-z]/.test(w)&&/\d/.test(w)?canonIf(w):null;return c||w};
+const mt2=(t,pat)=>{const T=t.map(nTok),e=pat.toLowerCase().split(' ').map(nTok);return T.length>=e.length&&e.every((w,i)=>w==='*'||(/^[\d.\/]+$/.test(w)?T[i]===w:P(T[i],w,1)))};
+function rKey(C,r){if(r==='ospf')return Object.keys(C.rtr).find(x=>x.startsWith('ospf'));return C.rtr[r]?r:null}
+function ctxL(C,c){if(c==='g')return C.g;const i=c.indexOf(':'),k=c.slice(0,i),v=c.slice(i+1);
+ if(k==='if')return IFL(C,canonIf(v));if(k==='rtr'){const kk=rKey(C,v);return kk?C.rtr[kk]:[]}if(k==='ln')return C.ln[v]||[];if(k==='pool'){const p=C.pool[v.toUpperCase()];return p?p.l:[]}return[]}
+function ctxFix(c){if(c==='g')return'';const i=c.indexOf(':'),k=c.slice(0,i),v=c.slice(i+1);
+ return k==='if'?`interface ${v} · `:k==='rtr'?`router ${v==='ospf'?'ospf 1':v} · `:k==='ln'?(v==='con'?'line console 0 · ':'line vty 0 4 · '):k==='pool'?`ip dhcp pool ${v} · `:''}
+const clsP=a=>a<2147483648?8:a<3221225472?16:24;
+const wild=c=>c.w!=null?` ${c.w}`:'';
+function xPorts(C,c){return c.p.map(pp=>{const pc=canonIf(pp),lab=`${fIf(pc)} → VLAN ${c.id}`,pv=portVlan(C,pc),mode=last(IFL(C,pc),'switchport mode'),trunk=mode&&P(mode.t[2],'trunk',1),fix=`interface ${pc} · switchport mode access · switchport access vlan ${c.id}`;
+ if(!pv)return NC(lab,'Je ne vois pas ce port : colle show vlan brief (ou show running-config du switch).',true);
+ if(trunk)return KO(lab,'Ce port est en mode trunk : un PC se branche sur un port access.',fix);
+ if(pv.v===c.id)return C.ifs[pc]&&C.ifs[pc].l.length&&!mode?KO(lab+' : mode access manquant','Le port est dans le bon VLAN, mais sans switchport mode access il reste en mode « dynamique » et pourrait devenir un trunk.',`interface ${pc} · switchport mode access`):OK(lab);
+ if(pv.v==null)return KO(lab,'Ce port n’apparaît dans aucun VLAN de show vlan brief (trunk ou éteint ?).',fix);
+ if(pv.v===1)return KO(lab,'Le port est encore dans le VLAN 1 (default) : il n’a pas été affecté.',fix);
+ return KO(`${fIf(pc)} est dans le VLAN ${pv.v}`,`Il doit être dans le VLAN ${c.id} : son PC se retrouve coupé de son service.`,`interface ${pc} · switchport access vlan ${c.id}`)})}
+function xVlan(C,c){const src=C.vb&&C.vb[c.id]?C.vb[c.id]:C.vl[c.id],fix=`vlan ${c.id} · name ${c.n}`,lab=`VLAN ${c.id} ${c.n}`;
+ if(!src)return C.vb?KO(lab,'Ce VLAN n’existe pas sur ce switch'+(c.w?` : ${c.w}`:'.'),fix):NC(lab,'Sur un switch 2960, les VLAN ne sont pas dans show running-config (ils sont rangés à part, dans vlan.dat) : colle aussi show vlan brief.',true);
+ if(!src.name||/^VLAN0*\d+$/i.test(src.name))return KO(`VLAN ${c.id} sans nom`,`Il a le nom par défaut : donne-lui le nom ${c.n}.`,fix);
+ if(src.name.toUpperCase()!==c.n.toUpperCase())return KO(`VLAN ${c.id} nommé « ${src.name} »`,`La consigne demande le nom ${c.n}.`,fix);
+ return OK(lab)}
+function xTrunk(C,c){const ic=canonIf(c.i),mode=last(IFL(C,ic),'switchport mode'),fix=`interface ${ic} · switchport mode trunk`;
+ if(mode&&P(mode.t[2],'trunk',1))return OK(`${fIf(ic)} en mode trunk`);
+ if(mode)return KO(`${fIf(ic)} en mode ${mode.t[2]}`,'Un port access ne transporte qu’un seul VLAN : ce lien doit être un trunk'+(c.w?` (${c.w})`:'.'),fix);
+ if(C.vb){for(const id in C.vb)if(C.vb[id].ports.includes(ic))return KO(`${fIf(ic)} en access (VLAN ${id})`,'Un port access ne transporte qu’un seul VLAN : ce lien doit être un trunk.',fix);
+  if(!C.cfg)return OK(`${fIf(ic)} absent de show vlan brief : c’est bien un trunk`)}
+ return KO(`${fIf(ic)} en mode trunk`,`Je ne vois pas switchport mode trunk sur ${fIf(ic)}`+(c.w?` : ${c.w}`:'.'),fix)}
+function xIp(C,c){const ic=canonIf(c.i),a=ifAddr(C,ic),want=ipN(c.a),p=pMask(c.m),fix=`interface ${ic} · ip address ${c.a} ${c.m}`,lab=fIf(ic)+(c.lab?` (${c.lab})`:'');
+ if(!a)return KO(`${lab} : adresse IP`,'Pas d’adresse IP sur cette interface.',fix);
+ if(a.ip!==want)return KO(`${lab} : ${ipS(a.ip)}`,`L’adresse attendue est ${c.a}${a.ip!=null&&p!=null&&netOf(a.ip,p)!==netOf(want,p)?' : ton adresse n’est même pas dans le bon réseau':''}.`,fix);
+ if(a.p!=null&&a.p!==p)return KO(`${lab} : masque ${mS(a.p)}`,`Le masque attendu est ${c.m} (/${p}) : tous les équipements d’un même réseau ont le même masque.`,fix);
+ return OK(`${lab} : ${c.a}${a.p!=null?' '+mS(a.p):''}`)}
+function xUp(C,c){const ic=canonIf(c.i),st=ifState(C,ic,!!c.sw),fix=`interface ${ic} · no shutdown`;
+ if(st==='up')return OK(`${fIf(ic)} active`);
+ if(st==='down')return KO(`${fIf(ic)} : up / down`,'Allumée, mais le lien en face ne répond pas : vérifie le câble et l’interface de l’autre côté'+(/^s/.test(ic)?' (et clock rate côté DCE).':'.'));
+ return KO(`${fIf(ic)} éteinte`,st==='shut'?'Elle est en shutdown (administratively down).':'Je ne vois pas no shutdown : les interfaces d’un routeur (et l’interface VLAN d’un switch) sont éteintes par défaut.',fix)}
+function xSub(C,c){const par=canonIf(c.i),gw=ipN(c.a),p=pMask(c.m),S={net:netOf(gw,p),p},fix=`interface ${par}.${c.id} · encapsulation dot1Q ${c.id} · ip address ${c.a} ${c.m}`;
+ const cand=Object.keys(C.ifs).concat(Object.keys(C.ib)).filter(k=>k.startsWith(par+'.'));
+ const sc=cand.find(k=>{const e=last(IFL(C,k),'encapsulation dot1q');return e&&+e.t[2]===c.id})||(C.ifs[par+'.'+c.id]||C.ib[par+'.'+c.id]?par+'.'+c.id:null);
+ if(!sc)return[KO(`Sous-interface du VLAN ${c.id}`,`Je ne trouve pas ${fIf(par)}.${c.id}.`,fix)];
+ const it=[],e=last(IFL(C,sc),'encapsulation dot1q');
+ if(C.ifs[sc]){if(!e)it.push(KO(`${fIf(sc)} : encapsulation`,`Il manque encapsulation dot1Q ${c.id} : sans elle, la sous-interface ne sait pas quel VLAN elle traite (et IOS refuse son adresse IP).`,`encapsulation dot1Q ${c.id}`));
+  else if(+e.t[2]!==c.id)it.push(KO(`${fIf(sc)} : dot1Q ${e.t[2]}`,`Le numéro après dot1Q doit être celui du VLAN (${c.id}) : c’est l’étiquette des trames de ce VLAN sur le trunk.`,`encapsulation dot1Q ${c.id}`));
+  else it.push(OK(`${fIf(sc)} : encapsulation dot1Q ${c.id}`))}
+ const a=ifAddr(C,sc);
+ if(!a)it.push(KO(`${fIf(sc)} : adresse IP`,`Il manque l’adresse de passerelle du VLAN ${c.id}.`,`ip address ${c.a} ${c.m}`));
+ else if(a.ip!==gw)it.push(KO(`${fIf(sc)} : ${ipS(a.ip)}`,`Elle doit être la passerelle des PC du VLAN ${c.id} : ${c.a}${inS(a.ip,S)?'':' (ton adresse n’est même pas dans le réseau du VLAN)'}.`,`ip address ${c.a} ${c.m}`));
+ else if(a.p!=null&&a.p!==p)it.push(KO(`${fIf(sc)} : masque ${mS(a.p)}`,`Il doit être ${c.m}, le même que celui des PC du VLAN.`,`ip address ${c.a} ${c.m}`));
+ else it.push(OK(`${fIf(sc)} : ${c.a}${a.p!=null?' '+mS(a.p):''}`));
+ const b=C.ib[sc];if(b&&!(b.st==='up'&&b.pr==='up'))it.push(KO(`${fIf(sc)} : ${b.st} / ${b.pr}`,`La sous-interface suit l’état de ${fIf(par)} : allume-la (no shutdown) et vérifie le trunk côté switch.`));
+ return it}
+function xLine(C,c){const L=ctxL(C,c.c),pats=[].concat(c.p),hit=L.find(x=>pats.some(pt=>mt2(x.t,pt))),lab=c.lab||pats[0];
+ if(c.no)return hit?KO(c.lab||`« ${hit.r.join(' ')} » à retirer`,c.w||'Cette ligne ne doit pas être là.',c.fix||(ctxFix(c.c)+'no '+hit.r.join(' '))):OK(c.okl||`Pas de « ${pats[0]} »`);
+ return hit?OK(lab,c.ok||''):KO(lab,c.w||'Ligne absente.',c.fix||(ctxFix(c.c)+pats[0]))}
+function xCover(C,c){const lab=c.lab||`Réseau ${c.n} annoncé`,proto=c.r.split(' ')[0],fix=c.fix||`router ${c.r==='ospf'?'ospf 1':c.r} · network ${c.n}${wild(c)}${proto==='ospf'?' area '+(c.area||'0'):''}`;
+ let k=rKey(C,c.r);
+ if(!k){const o=Object.keys(C.rtr).find(x=>x.startsWith(proto+' '));
+  if(o&&proto==='eigrp')return[KO(`router ${o} au lieu de router ${c.r}`,`Le numéro d’AS doit être le même sur tous les routeurs (${c.r.split(' ')[1]}) : sinon ils ne deviennent jamais voisins.`,`no router ${o} · router ${c.r}`)];
+  return[KO(`router ${c.r==='ospf'?'ospf':c.r}`,`Je ne trouve pas la section router ${c.r==='ospf'?'ospf':c.r}.`,`router ${c.r==='ospf'?'ospf 1':c.r}`)]}
+ const ipA=ipN(c.a),st=stmts(C.rtr[k]),it=[];
+ const s=st.find(y=>{if(y.n==null)return false;let w=y.w;if(proto==='eigrp'&&w!=null&&w>=HALF)w=T32-1-w;
+  if(proto==='rip'||w==null){const p=clsP(ipA);return netOf(ipA,p)===netOf(y.n,p)}
+  if(w>=HALF)return false;const p=wp(w);return p!=null&&netOf(ipA,p)===netOf(y.n,p)});
+ if(proto==='ospf')st.filter(y=>y.w!=null&&y.w>=HALF).forEach(y=>it.push(KO(y.raw,'OSPF attend un masque générique (wildcard) : l’inverse du masque, 0.0.0.x, pas 255.255.255.x.',fix)));
+ if(!s)it.push(KO(lab,`Aucune ligne network ne couvre ${c.a} : ${proto.toUpperCase()} n’annonce pas ce réseau (et ne cherche pas de voisin sur cette interface).`,fix));
+ else if(proto==='ospf'&&s.area!==(c.area||'0')&&s.area!=='0.0.0.0')it.push(KO(`${lab} : area ${s.area||'?'}`,'Tous les routeurs sont dans la zone 0 : avec une autre zone, ils ne deviennent pas voisins sur ce lien.',fix));
+ else it.push(OK(`${lab} : ${s.raw}`));
+ return it}
+function xRoute(C,c){const rs=routesOf(C),N=ipN(c.n),M=ipN(c.m),lab=c.lab||`Route ${c.n} ${c.m}`,fix=`ip route ${c.n} ${c.m} ${c.nh||c.ifc}`;
+ const r=rs.find(x=>x.net===N&&(x.mask===M||x.p===mp(M)));
+ if(!r){const near=rs.find(x=>x.net===N);return KO(lab,near?`Tu as une route vers ${c.n} mais avec le masque ${near.mask!=null?ipS(near.mask):'?'} : il doit être ${c.m}.`:(c.w||'Route absente : ce routeur ne sait pas où envoyer les paquets vers ce réseau.'),fix)}
+ if(c.nh&&r.nh!==ipN(c.nh)&&!(c.ifc&&r.ifc===canonIf(c.ifc)))return KO(`${lab} via ${r.nh!=null?ipS(r.nh):fIf(r.ifc)}`,`Le prochain saut doit être ${c.nh} : l’adresse du routeur voisin, sur le réseau qui vous relie (pas ta propre adresse, ni un réseau lointain).`,fix);
+ if(!c.nh&&c.ifc&&r.ifc!==canonIf(c.ifc)&&r.nh==null)return KO(`${lab} via ${fIf(r.ifc)}`,`La sortie doit être ${fIf(canonIf(c.ifc))}.`,fix);
+ return OK(`${lab} via ${r.nh!=null?ipS(r.nh):fIf(r.ifc)}`)}
+function xRt(C,c){const lab=c.lab||`Route ${c.code} vers ${c.n}`;
+ if(!C.rt.length)return NC(lab,'Colle aussi show ip route pour que je vérifie la table de routage (facultatif).');
+ const h=C.rt.find(x=>x.code[0]===c.code[0]&&x.net===ipN(c.n));return h?OK(lab):KO(lab,c.w||`Pas de ligne ${c.code} pour ${c.n} dans show ip route : ce réseau n’est pas (encore) appris. Attends quelques secondes et relance, puis vérifie les lignes network des routeurs.`)}
+function xNbr(C,c){const n=c.p==='eigrp'?C.eig.length:C.full,lab=`${c.n} voisin${c.n>1?'s':''} ${c.p==='eigrp'?'EIGRP':'OSPF'}`;
+ if(!n)return NC(lab,`Colle aussi ${c.p==='eigrp'?'show ip eigrp neighbors':'show ip ospf neighbor'} pour vérifier les voisins (facultatif).`);
+ return n>=c.n?OK(`${n} voisin${n>1?'s':''} ${c.p==='eigrp'?'EIGRP':'OSPF (FULL)'}`):KO(`${n} voisin${n>1?'s':''} sur ${c.n}`,'Il manque un voisin : vérifie les lignes network des deux côtés du lien'+(c.p==='eigrp'?', le même numéro d’AS':', la même zone')+', et que l’interface est up / up.')}
+function xSb(C,c){const ic=canonIf(c.i),x=stby(C,ic)[c.g],fx=`interface ${ic} · standby ${c.g} ip ${c.ip}`,it=[];
+ if(!x){const sb=stby(C,ic),g2=Object.keys(sb).find(g=>sb[g].ip===ipN(c.ip));return[KO(`HSRP groupe ${c.g} sur ${fIf(ic)}`,g2!=null?`Tu as utilisé le groupe ${g2} : la consigne demande le groupe ${c.g} (le même numéro sur les deux routeurs).`:`Aucune commande standby ${c.g} sur ${fIf(ic)}.`,fx)]}
+ it.push(x.ip===ipN(c.ip)?OK(`standby ${c.g} ip ${c.ip}`):KO(`standby ${c.g} ip ${x.ip!=null?ipS(x.ip):'?'}`,`L’adresse virtuelle doit être ${c.ip} (la passerelle des PC), la même sur les deux routeurs.`,fx));
+ if(c.pri!=null){const pr=x.pri==null?100:x.pri;it.push(c.pri>100?(pr>100?OK(`Priorité ${pr}`):KO(`Priorité ${pr}${x.pri==null?' (par défaut)':''}`,'Elle doit être plus haute que 100 (valeur par défaut de l’autre routeur) pour que ce routeur soit actif.',`standby ${c.g} priority ${c.pri}`)):(pr<=100?OK(`Priorité ${pr}${x.pri==null?' (par défaut)':''}`):KO(`Priorité ${pr}`,'Ce routeur est le secours : sa priorité doit rester plus basse que celle du routeur principal.',`no standby ${c.g} priority`)))}
+ if(c.pre)it.push(x.pre?OK(`standby ${c.g} preempt`):KO('preempt manquant','Sans preempt, ce routeur ne reprend pas le rôle actif quand il revient après une panne.',`standby ${c.g} preempt`));
+ if(c.st&&C.sb.length){const b=C.sb.find(y=>y.grp===c.g);if(b)it.push(b.st===c.st?OK(`show standby brief : ${b.st}`):KO(`show standby brief : ${b.st}`,`Ce routeur devrait être ${c.st==='active'?'actif (Active)':'en secours (Standby)'} : vérifie les priorités et preempt.`))}
+ return it}
+function xPool(C,c){const pools=Object.values(C.pool),it=[],fix=`ip dhcp pool ${c.name} · network ${c.net} ${c.m} · default-router ${c.gw}${c.dns?' · dns-server '+c.dns:''}`;
+ if(!pools.length)return[KO(`Pool DHCP ${c.name}`,'Aucun ip dhcp pool dans ce que tu as collé.',fix)];
+ const pv=pools.map(pp=>{const n=last(pp.l,'network'),d=last(pp.l,'default-router'),s=last(pp.l,'dns-server');return{nm:pp.name,n:n?ipN(n.t[1]):null,p:n?pMask(n.t[2]):null,d:d?ipN(d.t[1]):null,s:s?ipN(s.t[1]):null}});
+ const N=ipN(c.net),p=pMask(c.m),Q=pv.find(x=>x.n===N)||pv.find(x=>x.nm.toUpperCase()===c.name.toUpperCase());
+ if(!Q)return[KO(`Pool pour ${c.net}`,`Aucun pool ne distribue le réseau ${c.net}.`,fix)];
+ if(Q.n==null)it.push(KO(`Pool ${Q.nm} : network`,'Il manque la ligne network (le réseau à distribuer).',`network ${c.net} ${c.m}`));
+ else if(Q.n!==N||Q.p!==p)it.push(KO(`Pool ${Q.nm} : network ${ipS(Q.n)}${Q.p!=null?' '+mS(Q.p):''}`,`Le pool doit correspondre au réseau ${c.net} ${c.m} : sinon le serveur ne répond pas aux clients de ce LAN.`,`network ${c.net} ${c.m}`));
+ else it.push(OK(`Pool ${Q.nm} : network ${c.net} ${c.m}`));
+ it.push(Q.d===ipN(c.gw)?OK(`default-router ${c.gw}`):KO(Q.d==null?'default-router manquant':`default-router ${ipS(Q.d)}`,`Les clients doivent recevoir leur passerelle, ${c.gw} (option 3) : sinon ils ne sortent pas de leur réseau.`,`default-router ${c.gw}`));
+ if(c.dns)it.push(Q.s===ipN(c.dns)?OK(`dns-server ${c.dns}`):KO(Q.s==null?'dns-server manquant':`dns-server ${ipS(Q.s)}`,`Le serveur DNS à donner est ${c.dns} (option 6).`,`dns-server ${c.dns}`));
+ return it}
+function xExcl(C,c){const ex=fnd(C.g,'ip dhcp excluded-address').filter(L=>L.t[0]==='ip').map(L=>[ipN(L.t[3]),L.t[4]!=null?ipN(L.t[4]):ipN(L.t[3])]).filter(x=>x[0]!=null);
+ const a=ipN(c.a),b=ipN(c.b||c.a),miss=[];for(let x=a;x<=b;x++)if(!ex.some(([u,v])=>x>=u&&x<=v))miss.push(x);
+ const lab=c.lab||(c.b?`${c.a} à ${c.b} exclues`:`${c.a} exclue`),fix=`ip dhcp excluded-address ${c.a}${c.b?' '+c.b:''}`;
+ return !miss.length?OK(lab):KO(lab,(!ex.length?'Aucune commande ip dhcp excluded-address.':`Pas exclue${miss.length>1?'s':''} : ${miss.length>3?`${ipS(miss[0])} … ${ipS(miss[miss.length-1])} (${miss.length} adresses)`:miss.map(ipS).join(', ')}.`)+' '+(c.w||'Le serveur pourrait distribuer ces adresses déjà prises (conflit d’adresse).'),fix)}
+function xAcl(C,c){const acl=fnd(C.g,'access-list').filter(L=>L.t[0]==='access-list'&&L.t[1]===String(c.l));const fix=`access-list ${c.l} permit ${c.n} ${c.w}`;
+ if(!acl.length)return KO(`access-list ${c.l}`,`Je ne trouve aucune ligne access-list ${c.l}${c.why?' : '+c.why:'.'}`,fix);
+ const perm=acl.filter(L=>P(L.t[2],'permit',2)).map(L=>L.t[3]==='any'?{n:0,w:T32-1}:P(L.t[3],'host',2)?{n:ipN(L.t[4]),w:0}:{n:ipN(L.t[3]),w:L.t[4]!=null?ipN(L.t[4]):0});
+ if(perm.some(x=>x.w>=HALF&&x.w!==T32-1))return KO(`access-list ${c.l} : masque`,'Une liste de contrôle d’accès prend un masque générique (0.0.0.x), pas le masque de sous-réseau.',fix);
+ const S={net:ipN(c.n),p:wp(ipN(c.w))},ok=perm.some(x=>{const p=wp(x.w);return x.n!=null&&p!=null&&p<=S.p&&netOf(S.net,p)===netOf(x.n,p)});
+ return ok?OK(`access-list ${c.l} autorise ${c.n}/${S.p}`):KO(`access-list ${c.l} : ${c.n}/${S.p} absent`,'Ces adresses ne sont pas autorisées par la liste : elles ne seront pas traduites.',fix)}
+function xPCs(C,c){const L=(c.L||[]).map(([n,ip,m,gw])=>({n,ip:ipN(ip),p:pMask(m),gw:ipN(gw)})),D=(c.dh||[]).map(([n,net,m,gw,dns])=>({n,S:{net:ipN(net),p:pMask(m)},gw:ipN(gw),dns:dns?ipN(dns):null}));
+ const pcs=C.pc.filter(p=>p.ip!=null);if(!pcs.length)return[NC('Configuration IP des PC','Je ne trouve aucune adresse : colle la sortie de ipconfig (ou une ligne « IP / masque / passerelle » par PC).',true)];
+ const it=[],seen={};
+ pcs.forEach(p=>{const lab=`PC ${ipS(p.ip)}`;
+  if(ipS(p.ip).startsWith('169.254.')){it.push(KO(lab+' (169.254.x.x)',D.length?'Adresse APIPA : le PC n’a reçu aucune réponse DHCP. Vérifie le pool (network), l’agent de relais (ip helper-address) et que le PC est bien en mode DHCP, puis ipconfig /renew.':'Adresse automatique (APIPA) : le PC n’a pas d’IP fixe. IP Configuration › Static, puis saisis l’adresse.'));return}
+  if(seen[p.ip])return;seen[p.ip]=1;const sub=[];
+  const e=L.find(x=>x.ip===p.ip),d=!e&&D.find(x=>inS(p.ip,x.S));
+  if(e){if(p.mask==null)sub.push('masque non trouvé');else if(mp(p.mask)!==e.p)sub.push(`masque ${ipS(p.mask)} au lieu de ${mS(e.p)}`);
+   if(p.gw==null)sub.push(`pas de passerelle (attendu ${ipS(e.gw)})`);else if(p.gw!==e.gw)sub.push(`passerelle ${ipS(p.gw)} au lieu de ${ipS(e.gw)}`);
+   it.push(sub.length?KO(`${e.n} (${ipS(p.ip)})`,sub.join(' ; ')+'.','Desktop › IP Configuration › Static'):OK(`${e.n} : ${ipS(p.ip)}, masque et passerelle justes`));return}
+  if(d&&d.dns===p.ip){it.push(OK(`${ipS(p.ip)} : le serveur DNS (adresse fixe)`));return}
+  if(d){if(p.mask==null||mp(p.mask)!==d.S.p)sub.push(`masque ${p.mask!=null?ipS(p.mask):'?'} au lieu de ${mS(d.S.p)}`);
+   if(p.gw!==d.gw)sub.push(p.gw==null?`pas de passerelle (attendu ${ipS(d.gw)}) : vérifie default-router dans le pool`:`passerelle ${ipS(p.gw)} au lieu de ${ipS(d.gw)} : vérifie default-router dans le pool`);
+   if(d.dns!=null&&!p.man&&p.dns!==d.dns)sub.push(p.dns==null?`DNS absent (attendu ${ipS(d.dns)}) : utilise ipconfig /all, et vérifie dns-server dans le pool`:`DNS ${ipS(p.dns)} au lieu de ${ipS(d.dns)}`);
+   it.push(sub.length?KO(`${d.n} (${ipS(p.ip)})`,sub.join(' ; ')+'.'):OK(`${d.n} : ${ipS(p.ip)} reçue par DHCP, passerelle${d.dns!=null&&!p.man?' et DNS':''} justes`));return}
+  const near=L.filter(x=>netOf(x.ip,x.p)===netOf(p.ip,x.p));
+  it.push(KO(lab,near.length?`Cette adresse n’est pas dans le plan. Sur ce réseau : ${near.map(x=>`${x.n} = ${ipS(x.ip)}`).join(', ')}.`:'Cette adresse n’est dans aucun réseau de la consigne.','Desktop › IP Configuration'))});
+ const want=L.length+D.length;if(c.all!==false&&pcs.length<want)it.push(NC(`${pcs.length} PC vérifié${pcs.length>1?'s':''} sur ${want}`,'Colle aussi ipconfig des autres PC pour tout vérifier.'));
+ return it}
+function xPing(C,c){const d=ipN(c.d),g=C.ping.filter(x=>x.dst===d&&(c.s==null||x.src==null||x.src===ipN(c.s))),lab=c.lab||`ping ${c.d}`;
+ if(!g.length)return NC(lab,c.need?`Ajoute ce test : ping ${c.d} (colle la sortie complète, avec la ligne du début).`:'Pas trouvé dans ce que tu as collé (facultatif).',!!c.need);
+ const good=g.some(x=>x.ok>0);
+ if(c.x===false)return good?KO(lab+' : répond',c.w||'Ce ping ne devrait pas répondre ici.'):OK(lab+' : échec attendu',c.ok||'');
+ return good?OK(lab+' : réponse'):KO(lab+' : pas de réponse',c.w||'Vérifie dans l’ordre : l’adresse, le masque et la passerelle du PC, puis les interfaces et les routes des routeurs. Le 1er paquet peut se perdre (ARP) : relance le ping.')}
+function xChk(C,c,dev){switch(c.k){
+ case 'host':return[cHost(C,c.v||dev)];case 'base':return cBase(C,c.v||dev,{});case 'saved':return[saveItem(C)];
+ case 'vlan':return[xVlan(C,c)];case 'acc':return xPorts(C,c);case 'trunk':return[xTrunk(C,c)];
+ case 'ip':return[xIp(C,c)];case 'up':return[xUp(C,c)];case 'sub':return xSub(C,c);case 'line':return[xLine(C,c)];
+ case 'cover':return xCover(C,c);case 'route':return[xRoute(C,c)];case 'rt':return[xRt(C,c)];case 'nbr':return[xNbr(C,c)];
+ case 'sb':return xSb(C,c);case 'pool':return xPool(C,c);case 'excl':return[xExcl(C,c)];case 'acl':return[xAcl(C,c)];
+ case 'pcs':return xPCs(C,c);case 'ping':return[xPing(C,c)];}return[]}
+const XK={cfg:[null,null],vb:['la sortie de show vlan brief et de show running-config',H_VB],ib:['la sortie de show ip interface brief',H_IB],
+ rt:['la sortie de show ip route','Sur le routeur (#) : <code>show ip route</code>, copie et colle ici (tu peux ajouter show running-config).'],
+ sb:['la sortie de show standby brief et de show running-config','Sur le routeur (#) : <code>show standby brief</code> puis <code>show running-config</code>, copie et colle ici.'],
+ nat:['la sortie de show ip nat translations (et de show running-config)','Fais d’abord le ping demandé depuis le PC, puis tout de suite sur le routeur (#) : <code>show ip nat translations</code>. Ajoute <code>show running-config</code>.']};
+const XS={};
+function xSpec(sid,id,vi){const D=(window.ECF_DATA||[]).find(x=>x.id===sid),st=D&&D.steps.find(x=>x.id===id),pv=st&&st.pannes&&st.pannes[vi||0]&&st.pannes[vi||0].v,k=sid+':'+id+(pv?':'+(vi||0):'');if(k in XS)return XS[k];const v=pv||(st&&st.v);if(!v)return XS[k]=null;
+ const boxes=(v.b||[]).map(b=>b.t==='pc'?Object.assign(pcb(b.id,b.lab,b.opt),{c:b.c}):Object.assign(cfg(b.id,b.lab||b.dev,b.what||(XK[b.t||'cfg']||[])[0]||undefined,b.help||(XK[b.t||'cfg']||[])[1]||undefined),{c:b.c,dev:b.dev,opt:!!b.opt}));
+ return XS[k]={intro:v.intro,quiz:v.quiz,boxes,run:(X,box)=>boxes.forEach(b=>box(b.id,b.dev||(b.lab||'PC'),C=>{
+  if(b.dev&&!C.cfg&&!C.vb&&!Object.keys(C.ib).length&&!C.rt.length&&!C.sb.length&&!C.nat.length&&!C.ping.length)return needC(C);
+  const seen={},out=[];b.c.forEach(ch=>xChk(C,ch,b.dev).forEach(r=>{if(!seen[r.t]){seen[r.t]=1;out.push(r)}}));return out}))}}
+const specOf=(sid,id,vi)=>/^x\d+$/.test(sid)?xSpec(sid,id,vi):SPEC[(sid==='s2'&&id==='nat')?'nat':id]&&((sid==='s1')===['plan','cab','swbase','vlan','pc','rbase','intervlan','hsrp','verif','p1','p2','p3'].includes(id))?SPEC[id]:null;
 
 /* ---------- moteur : lit les réponses, lance les contrôles ---------- */
-function run(sid,step,vi){const sp=specOf(sid,step.id),A=R.a[sid+':'+step.id]||{},pl=plan(sid),B={},G=[];
+function run(sid,step,vi){const sp=specOf(sid,step.id,vi),A=R.a[sid+':'+step.id]||{},pl=plan(sid),B={},G=[];
  (sp.boxes||[]).forEach(b=>{const t=(A.b||{})[b.id];B[b.id]=t&&t.trim()?parse(t):null});
  const X={B,A,pl,vi:vi||0};let newPlan=null;
  if(sp.form){const r=(sp.form==='p1'?vP1:vP2)(A.f||{});G.push(...r.groups);newPlan=r.plan}
@@ -622,7 +772,7 @@ Reply from 198.51.100.1: bytes=32 time=2ms TTL=126
 R-EXEMPLE#show ip nat translations
 Pro  Inside global     Inside local       Outside local      Outside global
 icmp 203.0.113.9:1     10.5.5.1:1         198.51.100.1:1     198.51.100.1:1`};
-function exKind(b){if(b.id==='tr')return 'nat';if(/^(pcs?|srv)$/.test(b.id))return 'pc';const w=b.what||'';
+function exKind(b){if(b.id==='tr'||/nat translations/.test(b.what||''))return 'nat';if(/^(pcs?|srv)$/.test(b.id))return 'pc';const w=b.what||'';
  return /vlan brief/.test(w)?'vlan':/interface brief/.test(w)?'ib':/show ip route/.test(w)&&!/running/.test(w)?'route':/controllers/.test(w)?'ctl':'run'}
 const exHTML=b=>`<details class="ecf-exm"><summary>Voir un exemple de ce qu’il faut coller</summary><pre>${esc(EXS[exKind(b)])}</pre><p class="ecf-msg">Exemple sur un autre réseau (adresses 10.x) : il montre la forme, ne recopie pas ces valeurs.</p></details>`;
 
@@ -671,10 +821,10 @@ function resHTML(r){const all=r.groups.reduce((a,g)=>a.concat(g.items),[]),n=[0,
  return `<div class="ecf-res" role="status"><p class="ecf-sum ${r.ok?'ok':'ko'}">${r.ok?'✓ Tout est juste':'✗ Pas encore'} · ${n[1]} juste${n[1]>1?'s':''}${n[0]?` · ${n[0]} erreur${n[0]>1?'s':''}`:''}${n[2]?` · ${n[2]} à compléter`:''}</p>
  ${r.groups.map(g=>`${g.h?`<h5>${esc(g.h)}</h5>`:''}<ul>${g.items.map(x=>`<li class="${cls[x.s]}"><span class="m" aria-hidden="true">${mk[x.s]}</span><span><span class="vh">${lab[x.s]} : </span><b>${esc(x.t)}</b>${x.w?`<br>${esc(x.w)}`:''}${x.fix?`<br><span class="fx">À taper : <code>${esc(x.fix)}</code></span>`:''}</span></li>`).join('')}</ul>`).join('')}
  ${r.note?`<p class="ecf-msg">${r.note}</p>`:''}</div>`}
-function html(sid,step,vi,ex){const sp=specOf(sid,step.id);if(!sp)return'';const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done&&!ex?run(sid,step,vi):null;
+function html(sid,step,vi,ex){const sp=specOf(sid,step.id,vi);if(!sp)return'';const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done&&!ex?run(sid,step,vi):null;
  if(r&&sp.form)r.note=r.plan?'Plan enregistré : les étapes suivantes sont vérifiées avec <strong>ton</strong> plan.':(R.p[sid]?'Ce plan a des erreurs : les étapes suivantes restent vérifiées avec ton dernier plan juste.':'Ce plan a des erreurs : en attendant, les étapes suivantes sont vérifiées avec le plan de l’exemple.');
  const usesPlan=!sp.form&&!sp.quiz||sp.boxes;
- const pnote=usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}</p>`:'';
+ const pnote=!/^x\d+$/.test(sid)&&usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}</p>`:'';
  return `<div class="ecf-vf"><p class="ecf-lab">Vérifier ma réponse</p><p class="ecf-msg" style="margin:0">${sp.intro||'Colle ce que tu as fait dans Packet Tracer : je te dis ce qui est juste, ce qui est faux, pourquoi, et quoi taper.'}</p>
  ${sp.form?formHTML(sp.form,A.f||{}):''}${sp.quiz?quizHTML(key,sp.quiz,A.q||{}):''}
  ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(b.lab)}${b.opt?' <em class="ecf-msg">(facultatif)</em>':''}</b><span class="h">${b.help}</span>${exHTML(b)}<textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(b.lab)}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}</textarea></div>`).join('')}
@@ -688,7 +838,7 @@ function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(coll
 function toCarnet(sid,step,r){if(typeof window.TSSRErrAdd!=='function')return;const D=(window.ECF_DATA||[]).find(x=>x.id===sid);if(!D)return;const i=D.steps.findIndex(x=>x.id===step.id);
  r.groups.forEach(g=>g.items.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd({k:'ecf',lab:sid+':'+step.id,cmd:(g.h&&!x.t.startsWith(g.h)&&!(g.h==='PC'&&/^PC /.test(x.t))?g.h+' · ':'')+x.t,tip:x.w||'',fix:x.fix||'',ln:D.court,lt:`Étape ${i+1} · ${step.titre}`})}catch(e){}}))}
 /* Fin d'examen : chaque étape répondue est corrigée, ses erreurs vont au carnet. Renvoie {id: résultat}. */
-function grade(sid,steps,pv){const out={};steps.forEach(st=>{const A=R.a[sid+':'+st.id];if(!specOf(sid,st.id)||!A||!A.done)return;const r=run(sid,st,pv[st.id]||0);out[st.id]=r;toCarnet(sid,st,r)});return out}
+function grade(sid,steps,pv){const out={};steps.forEach(st=>{const A=R.a[sid+':'+st.id];if(!specOf(sid,st.id,pv[st.id]||0)||!A||!A.done)return;const r=run(sid,st,pv[st.id]||0);out[st.id]=r;toCarnet(sid,st,r)});return out}
 const stat=(sid,id)=>{const A=R.a[sid+':'+id]||{};return{n:A.n||0,okAt:A.okAt||0}};
 function clear(sid,id){delete R.a[sid+':'+id];save()}
 window.ECF_VERIF={has:(sid,id)=>!!specOf(sid,id),html,check,keep,clear,grade,stat,_parse:parse,_run:run,_R:()=>R,_set:(k,A)=>{R.a[k]=A;save()}};
