@@ -85,7 +85,7 @@ window.ECF_DATA = [
  {id:'vlan', titre:'Création des VLAN et ports en mode access', min:20,
   notion:'VLAN : créer, nommer, affecter un port access (fiche VLAN, partie 2 § 2)',
   obj:'Créer les trois VLAN et placer chaque port de PC dans le bon VLAN.',
-  consigne:`<p>Crée les VLAN 10 <code>ADMINISTRATION<\/code>, 20 <code>PRODUCTION<\/code> et 30 <code>COMMERCIAL<\/code>. Configure les six ports des PC en mode access, chacun dans le VLAN de son service (voir le schéma). Sauvegarde.<\/p>`,
+  consigne:`<p>Crée les VLAN 10 <code>ADMINISTRATION<\/code>, VLAN 20 <code>PRODUCTION<\/code> et VLAN 30 <code>COMMERCIAL<\/code>. Configure les six ports des PC en mode access, chacun dans le VLAN de son service (voir le schéma). Sauvegarde.<\/p>`,
   ind:[
    `Deux actions distinctes : créer le VLAN (et le nommer), puis dire à chaque port qu’il est un port access et à quel VLAN il appartient.`,
    `La création se fait en configuration globale (sous-mode config-vlan). L’affectation se fait port par port, en configuration d’interface. Vérifie avec la commande qui liste les VLAN et leurs ports.`,
@@ -126,7 +126,7 @@ window.ECF_DATA = [
    ['PC-PROD1 : 172.18.20.1 / 255.255.255.0 / passerelle 172.18.20.254','PC-PROD2 : 172.18.20.2.'],
    ['PC-COM1 : 172.18.30.1 / 255.255.255.0 / passerelle 172.18.30.254','PC-COM2 : 172.18.30.2.']]},
    {h:'Tests (Desktop > Command Prompt)',c:[
-   ['ping 172.18.10.2  (depuis PC-ADM1)','Même VLAN : Reply. À refaire dans les VLAN 20 et 30.'],
+   ['ping 172.18.10.2  (depuis PC-ADM1)','Même VLAN : Reply. À refaire dans le VLAN 20 et le VLAN 30.'],
    ['ping 172.18.20.1  (depuis PC-ADM1)','Autre VLAN : Request timed out. Normal : aucun routeur ne fait encore passer le trafic entre VLAN.']]}],
   test:`Dans chaque VLAN, un ping entre les deux PC répond (Reply). Entre deux VLAN, le ping échoue : c’est le résultat attendu à cette étape.`},
 
@@ -162,7 +162,7 @@ window.ECF_DATA = [
   consigne:`<p>Le lien switch–routeur doit transporter les trois VLAN. Configure-le côté switch, puis crée côté routeur ce qu’il faut pour que le routeur ait une adresse (la passerelle) dans chaque VLAN. Sauvegarde les deux équipements.<\/p>`,
   ind:[
    `Un seul câble, trois VLAN : quel type de port transporte plusieurs VLAN ? Et sur le routeur, comment avoir trois adresses sur une seule interface physique ?`,
-   `Côté switch : mode trunk sur G0/1. Côté routeur : une sous-interface par VLAN (G0/0.10, .20, .30) avec l’encapsulation 802.1Q et l’adresse de passerelle du plan.`,
+   `Côté switch : mode trunk sur G0/1. Côté routeur : une sous-interface par VLAN (G0/0.10, G0/0.20, G0/0.30) avec l’encapsulation 802.1Q et l’adresse de passerelle du plan.`,
    `Switch : <code>interface g0/1<\/code> → <code>switchport mode _____<\/code>. Routeur : <code>interface g0/0.__<\/code> → <code>encapsulation ______ __<\/code> → <code>ip address 172.18.__.___ 255.255.255.0<\/code>`
   ],
   sol:[{h:'Sur SW-VASSEUR (configure terminal)',c:[
@@ -1886,7 +1886,10 @@ const ip=ipN;
 const P1D={v:[[10,'ADMINISTRATION'],[20,'PRODUCTION'],[30,'COMMERCIAL']].map(([id,nom])=>({id,nom,net:ip(`172.18.${id}.0`),p:24,gw:ip(`172.18.${id}.254`),pc:[ip(`172.18.${id}.1`),ip(`172.18.${id}.2`)]}))};
 const P2D={L:{S:{net:ip('192.168.40.0'),p:25,gw:ip('192.168.40.126')},E:{net:ip('192.168.40.128'),p:26,gw:ip('192.168.40.190')},A:{net:ip('192.168.40.192'),p:27,gw:ip('192.168.40.222')}},
  K:{SE:{net:ip('192.168.40.224'),p:30,s:ip('192.168.40.225'),o:ip('192.168.40.226')},SA:{net:ip('192.168.40.228'),p:30,s:ip('192.168.40.229'),o:ip('192.168.40.230')}},dns:ip('192.168.40.10')};
-const plan=sid=>sid==='s1'?(R.p.s1||P1D):(R.p.s2||P2D);
+/* Mode examen avec variante (app.js, window.ECF_VX) : échange appliqué à ce qui est collé puis aux messages ; le plan validé pendant l'examen est gardé à part (s1x / s2x). */
+const VX=sid=>(window.ECF_VX&&window.ECF_VX(sid))||null;
+const pk=sid=>VX(sid)?sid+'x':sid;
+const plan=sid=>sid==='s1'?(R.p[pk(sid)]||P1D):(R.p[pk(sid)]||P2D);
 const PORTS={10:['fa0/1','fa0/2'],20:['fa0/11','fa0/12'],30:['fa0/21','fa0/22']};
 const PCN={10:'PC-ADM',20:'PC-PROD',30:'PC-COM'};
 const SITE={S:'Siège',E:'Entrepôt',A:'Agence'};
@@ -2322,7 +2325,7 @@ const SPEC={
 'vlan':{boxes:[cfg('sw','SW-VASSEUR','la sortie de show vlan brief et de show running-config',H_VB)],run:(X,box)=>box('sw','SW-VASSEUR',C=>!C.cfg&&!C.vb?needC(C):[...cVlans(C,X.pl),...cPorts(C,X.pl),saveItem(C)])},
 'pc':{boxes:[pcb('pcs','Les 6 PC (ipconfig, puis tes ping)')],run:(X,box)=>box('pcs','PC',C=>{const a=cPCs(C,X.pl,6);a.push(...cPings(C,X.pl,'pc'));if(!C.ping.length)a.push(NC('Tests ping','Ajoute au moins un ping entre deux PC du même VLAN (la sortie complète, avec « Pinging… »).',true));return a})},
 'rbase':{boxes:[cfg('r','R-VASSEUR')],run:(X,box)=>box('r','R-VASSEUR',C=>{const n=needC(C);if(n)return n;const a=cBase(C,'R-VASSEUR');a.splice(a.length-1,0,...g00(C));
-  const ad=ifAddr(C,'g0/0');if(ad)a.push(KO(`G0/0 a l’adresse ${ipS(ad.ip)}`,'L’interface physique ne porte pas d’adresse : à l’étape suivante, les passerelles vont sur les sous-interfaces G0/0.10, .20, .30.','interface g0/0 · no ip address'));return a})},
+  const ad=ifAddr(C,'g0/0');if(ad)a.push(KO(`G0/0 a l’adresse ${ipS(ad.ip)}`,'L’interface physique ne porte pas d’adresse : à l’étape suivante, les passerelles vont sur les sous-interfaces G0/0.10, G0/0.20 et G0/0.30.','interface g0/0 · no ip address'));return a})},
 'intervlan':{boxes:[cfg('sw','SW-VASSEUR'),cfg('r','R-VASSEUR'),pcb('pcs','PC : ping entre VLAN',true)],run:(X,box)=>{
   box('sw','SW-VASSEUR',C=>!C.cfg&&!C.vb?needC(C):[cTrunk(C),saveItem(C)]);
   box('r','R-VASSEUR',C=>{if(!C.cfg&&!Object.keys(C.ib).length)return needC(C);const a=[...g00(C)];X.pl.v.forEach(v=>a.push(...cSub(C,v)));a.push(saveItem(C));return a});
@@ -2534,7 +2537,8 @@ function genSpec(st){const k=st.chk;if(!k)return null;const boxes=(k.dev||[]).ma
   return{intro:k.intro,quiz:k.quiz,boxes,run:(X,box)=>{(k.dev||[]).forEach(d=>box('d_'+d.h,d.lab||d.h,C=>chkDev(C,d)));if(k.pcs||k.dhcp||k.ping)box('pcs','PC',C=>chkPCs(C,k))}}}
 
 /* ---------- moteur : lit les réponses, lance les contrôles ---------- */
-function run(sid,step,vi){const sp=specOf(sid,step.id),A=R.a[sid+':'+step.id]||{},pl=plan(sid),B={},G=[];
+function run(sid,step,vi){const sp=specOf(sid,step.id),W=VX(sid),A0=R.a[sid+':'+step.id]||{},pl=plan(sid),B={},G=[];
+ const A=W?Object.assign({},A0,{b:Object.fromEntries(Object.entries(A0.b||{}).map(([k,v])=>[k,W(String(v))])),f:Object.fromEntries(Object.entries(A0.f||{}).map(([k,v])=>[k,W(String(v))]))}):A0;
  (sp.boxes||[]).forEach(b=>{const t=(A.b||{})[b.id];B[b.id]=t&&t.trim()?parse(t):null});
  const X={B,A,pl,vi:vi||0};let newPlan=null;
  if(sp.form){const r=(sp.form==='p1'?vP1:vP2)(A.f||{});G.push(...r.groups);newPlan=r.plan}
@@ -2542,8 +2546,9 @@ function run(sid,step,vi){const sp=specOf(sid,step.id),A=R.a[sid+':'+step.id]||{
  const box=(id,h,fn)=>{const b=sp.boxes.find(x=>x.id===id),C=B[id];if(!C){if(!b.opt)G.push({h,items:[NC('Case vide',`Colle ici ${b.what||'ta réponse'} pour que je vérifie.`,true)]});return}G.push({h,items:fn(C)})};
  if(sp.run)sp.run(X,box,G);
  const items=G.reduce((a,g)=>a.concat(g.items),[]);
+ if(W){G.forEach(g=>{if(g.h)g.h=W(g.h)});const sn=new Set();items.forEach(x=>{if(sn.has(x))return;sn.add(x);['t','w','fix'].forEach(k=>{if(typeof x[k]==='string')x[k]=W(x[k])})})}
  const ok=items.some(x=>x.s===1)&&!items.some(x=>x.s===0||(x.s===2&&x.req));
- return{groups:G,ok,plan:newPlan,own:!!R.p[sid]}}
+ return{groups:G,ok,plan:newPlan,own:!!R.p[pk(sid)]}}
 
 /* ---------- exemples de ce qu'il faut coller (autre réseau : ne donne pas la réponse) ---------- */
 const EXS={
@@ -2667,36 +2672,36 @@ css.textContent=`
 #atelier .ecf-res li.ko,#atelier .ecf-sum.ko{border-color:var(--ko)}
 `;
 document.head.appendChild(css);
-function formHTML(kind,f){const inp=(k,lab,ph)=>`<label><span>${lab}<\/span><input type="text" data-f="${k}" value="${esc(f[k]||'')}" placeholder="${esc(ph||'')}" autocomplete="off" autocapitalize="off" spellcheck="false"><\/label>`;
- if(kind==='p1')return P1D.v.map(v=>`<fieldset class="ecf-fs"><legend>VLAN ${v.id} · ${cap(v.nom)}<\/legend>${inp(`v${v.id}net`,'Réseau','172.18.x.x')}${inp(`v${v.id}mask`,'Masque','255.255.x.x ou /xx')}${inp(`v${v.id}gw`,'Passerelle (routeur)')}${inp(`v${v.id}pc1`,PCN[v.id]+'1')}${inp(`v${v.id}pc2`,PCN[v.id]+'2')}<\/fieldset>`).join('');
+function formHTML(kind,f,W){W=W||(x=>x);const inp=(k,lab,ph)=>`<label><span>${W(lab)}<\/span><input type="text" data-f="${k}" value="${esc(f[k]||'')}" placeholder="${esc(W(ph||''))}" autocomplete="off" autocapitalize="off" spellcheck="false"><\/label>`;
+ if(kind==='p1')return P1D.v.map(v=>`<fieldset class="ecf-fs"><legend>${W(`VLAN ${v.id} · ${cap(v.nom)}`)}<\/legend>${inp(`v${v.id}net`,'Réseau','172.18.x.x')}${inp(`v${v.id}mask`,'Masque','255.255.x.x ou /xx')}${inp(`v${v.id}gw`,'Passerelle (routeur)')}${inp(`v${v.id}pc1`,PCN[v.id]+'1')}${inp(`v${v.id}pc2`,PCN[v.id]+'2')}<\/fieldset>`).join('');
  return Object.keys(NEED).map(k=>`<fieldset class="ecf-fs"><legend>${ROWL[k]}${NEED[k]>2?` (${NEED[k]} postes)`:''}<\/legend>${inp(k+'net','Réseau','192.168.40.x')}${inp(k+'mask','Masque','255.255.255.x ou /xx')}${inp(k+'first','1re utilisable')}${inp(k+'last','Dernière utilisable')}${inp(k+'bc','Broadcast')}<\/fieldset>`).join('')+
   `<fieldset class="ecf-fs"><legend>Adresses attribuées<\/legend>${AT2.map(([k,l])=>inp(k,l)).join('')}<\/fieldset>`}
-function quizHTML(key,qs,ans){return qs.map((q,i)=>`<fieldset class="ecf-quiz"><legend>${i+1}. ${esc(q.q)}<\/legend>${q.o.map((o,j)=>`<label><input type="radio" name="vq-${esc(key)}-${i}" data-q="${i}" value="${j}" ${+ans[i]===j&&ans[i]!=null?'checked':''}> ${esc(o)}<\/label>`).join('')}<\/fieldset>`).join('')}
+function quizHTML(key,qs,ans,W){W=W||(x=>x);return qs.map((q,i)=>`<fieldset class="ecf-quiz"><legend>${i+1}. ${esc(W(q.q))}<\/legend>${q.o.map((o,j)=>`<label><input type="radio" name="vq-${esc(key)}-${i}" data-q="${i}" value="${j}" ${+ans[i]===j&&ans[i]!=null?'checked':''}> ${esc(W(o))}<\/label>`).join('')}<\/fieldset>`).join('')}
 function resHTML(r){const all=r.groups.reduce((a,g)=>a.concat(g.items),[]),n=[0,1,2].map(s=>all.filter(x=>x.s===s).length);
  const lab=['Erreur','Juste','À compléter'],cls=['ko','ok','nc'],mk=['✗','✓','?'];
  return `<div class="ecf-res" role="status"><p class="ecf-sum ${r.ok?'ok':'ko'}">${r.ok?'✓ Tout est juste':'✗ Pas encore'} · ${n[1]} juste${n[1]>1?'s':''}${n[0]?` · ${n[0]} erreur${n[0]>1?'s':''}`:''}${n[2]?` · ${n[2]} à compléter`:''}<\/p>
  ${r.groups.map(g=>`${g.h?`<h5>${esc(g.h)}<\/h5>`:''}<ul>${g.items.map(x=>`<li class="${cls[x.s]}"><span class="m" aria-hidden="true">${mk[x.s]}<\/span><span><span class="vh">${lab[x.s]} : <\/span><b>${esc(x.t)}<\/b>${x.w?`<br>${esc(x.w)}`:''}${x.fix?`<br><span class="fx">À taper : <code>${esc(x.fix)}<\/code><\/span>`:''}<\/span><\/li>`).join('')}<\/ul>`).join('')}
  ${r.note?`<p class="ecf-msg">${r.note}<\/p>`:''}<\/div>`}
-function html(sid,step,vi,ex){const sp=specOf(sid,step.id);if(!sp)return'';const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done&&!ex?run(sid,step,vi):null;
- if(r&&sp.form)r.note=r.plan?'Plan enregistré : les étapes suivantes sont vérifiées avec <strong>ton<\/strong> plan.':(R.p[sid]?'Ce plan a des erreurs : les étapes suivantes restent vérifiées avec ton dernier plan juste.':'Ce plan a des erreurs : en attendant, les étapes suivantes sont vérifiées avec le plan de l’exemple.');
+function html(sid,step,vi,ex){const sp=specOf(sid,step.id);if(!sp)return'';const W=VX(sid)||(x=>x),own=!!R.p[pk(sid)];const key=sid+':'+step.id,A=R.a[key]||{};const r=A.done&&!ex?run(sid,step,vi):null;
+ if(r&&sp.form)r.note=r.plan?'Plan enregistré : les étapes suivantes sont vérifiées avec <strong>ton<\/strong> plan.':(own?'Ce plan a des erreurs : les étapes suivantes restent vérifiées avec ton dernier plan juste.':'Ce plan a des erreurs : en attendant, les étapes suivantes sont vérifiées avec le plan de l’exemple.');
  const usesPlan=!sp.form&&!sp.quiz||sp.boxes;
- const pnote=sid[0]==='s'&&usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${R.p[sid]?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}<\/p>`:'';
- return `<div class="ecf-vf"><p class="ecf-lab">Vérifier ma réponse<\/p><p class="ecf-msg" style="margin:0">${sp.intro||'Colle ce que tu as fait dans Packet Tracer : je te dis ce qui est juste, ce qui est faux, pourquoi, et quoi taper.'}<\/p>
- ${sp.form?formHTML(sp.form,A.f||{}):''}${sp.quiz?quizHTML(key,sp.quiz,A.q||{}):''}
- ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(b.lab)}${b.opt?' <em class="ecf-msg">(facultatif)<\/em>':''}<\/b><span class="h">${b.help}<\/span>${exHTML(b)}<textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(b.lab)}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}<\/textarea><\/div>`).join('')}
+ const pnote=sid[0]==='s'&&usesPlan&&!sp.form&&step.id!=='cab'&&step.id!=='swbase'?`<p class="ecf-msg">${own?'Vérifié avec ton plan d’adressage (étape 1).':'Vérifié avec le plan de l’exemple corrigé : valide ton plan à l’étape 1 pour que j’utilise le tien.'}<\/p>`:'';
+ return `<div class="ecf-vf"><p class="ecf-lab">Vérifier ma réponse<\/p><p class="ecf-msg" style="margin:0">${W(sp.intro||'')||'Colle ce que tu as fait dans Packet Tracer : je te dis ce qui est juste, ce qui est faux, pourquoi, et quoi taper.'}<\/p>
+ ${sp.form?formHTML(sp.form,A.f||{},W):''}${sp.quiz?quizHTML(key,sp.quiz,A.q||{},W):''}
+ ${(sp.boxes||[]).map(b=>`<div class="ecf-vbox"><b class="l">${esc(W(b.lab))}${b.opt?' <em class="ecf-msg">(facultatif)<\/em>':''}<\/b><span class="h">${W(b.help||'')}<\/span>${exHTML(b)}<textarea data-box="${b.id}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(W(b.lab))}" placeholder="Colle ici…">${esc((A.b||{})[b.id]||'')}<\/textarea><\/div>`).join('')}
  ${pnote}<div class="ecf-hbtns"><button class="btn primary" data-a="vf">Vérifier ma réponse<\/button>${A.done||Object.keys(A.b||{}).length||Object.keys(A.f||{}).length?'<button class="btn" data-a="vfclr">Effacer<\/button>':''}<\/div>
  ${r?resHTML(r):''}${ex&&A.done?`<p class="ecf-sum" role="status">✓ Réponse enregistrée${A.n>1?` (${A.n} fois)`:''} · mode examen : le corrigé s’affiche quand tu termines l’examen.<\/p>`:''}<\/div>`}
 function collect(card){const A={b:{},f:{},q:{}};card.querySelectorAll('.ecf-vf [data-box]').forEach(t=>A.b[t.dataset.box]=t.value);card.querySelectorAll('.ecf-vf [data-f]').forEach(t=>A.f[t.dataset.f]=t.value);card.querySelectorAll('.ecf-vf input[data-q]:checked').forEach(x=>A.q[x.dataset.q]=+x.value);return A}
 const meta=o=>({n:o.n||0,okAt:o.okAt||0});
 function keep(sid,id,card){const k=sid+':'+id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=0;R.a[k]=A;save()}
-function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(r.plan&&r.ok)R.p[sid]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
+function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(r.plan&&r.ok)R.p[pk(sid)]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
 /* Erreurs vers le Carnet d'erreurs (errAdd du fragment) : une entrée par ✗, regroupée si elle revient. */
 function toCarnet(sid,step,r){if(typeof window.TSSRErrAdd!=='function')return;const D=(window.ECF_DATA||[]).find(x=>x.id===sid);if(!D)return;const i=D.steps.findIndex(x=>x.id===step.id);
  r.groups.forEach(g=>g.items.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd({k:'ecf',lab:sid+':'+step.id,cmd:(g.h&&!x.t.startsWith(g.h)&&!(g.h==='PC'&&/^PC /.test(x.t))?g.h+' · ':'')+x.t,tip:x.w||'',fix:x.fix||'',ln:D.court,lt:`Étape ${i+1} · ${step.titre}`})}catch(e){}}))}
 /* Fin d'examen : chaque étape répondue est corrigée, ses erreurs vont au carnet. Renvoie {id: résultat}. */
 function grade(sid,steps,pv){const out={};steps.forEach(st=>{const A=R.a[sid+':'+st.id];if(!specOf(sid,st.id)||!A||!A.done)return;const r=run(sid,st,pv[st.id]||0);out[st.id]=r;toCarnet(sid,st,r)});return out}
 const stat=(sid,id)=>{const A=R.a[sid+':'+id]||{};return{n:A.n||0,okAt:A.okAt||0}};
-function clear(sid,id){delete R.a[sid+':'+id];save()}
+function clear(sid,id){delete R.a[sid+':'+id];if(id==='plan'||id==='decoup')delete R.p[sid+'x'];save()}
 window.ECF_VERIF={has:(sid,id)=>!!specOf(sid,id),html,check,keep,clear,grade,stat,_parse:parse,_run:run,_R:()=>R,_set:(k,A)=>{R.a[k]=A;save()}};
 })();
 
@@ -2708,7 +2713,37 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
 ST.cur=ST.cur||'s1';
-const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
+/* Mode examen des séances 1 et 2 : une variante (autre entreprise, autres adresses, autres numéros de VLAN) pour ne pas
+   refaire la séance guidée de mémoire (demande du 12/12/2026). La variante est un ÉCHANGE : appliqué une fois, il passe du
+   texte d'origine à la variante ; appliqué une 2e fois, il revient à l'origine. Le texte des étapes est affiché à travers lui,
+   et « Vérifier ma réponse » (verif.js, window.ECF_VX) l'applique à ce que Dimitri colle, vérifie avec les valeurs d'origine,
+   puis l'applique aux messages. Une valeur de l'origine tapée par erreur devient donc une valeur fausse. */
+const VXS={s1:[null,{b:'172.20',v:[15,25,35],n:'LEMAIRE'},{b:'10.30',v:[40,50,60],n:'GARNIER'},{b:'172.24',v:[11,21,31],n:'ROUSSEL'},{b:'10.44',v:[100,110,120],n:'PERRIN'},{b:'172.29',v:[12,22,32],n:'FONTAINE'}],
+ s2:[null,{o:12,n:'Blanchard'},{o:64,n:'Carpentier'},{o:77,n:'Lefort'},{o:130,n:'Martel'},{o:201,n:'Renaud'}]};
+const VXN=sid=>(VXS[sid]||[]).length-1;
+const swapper=(pairs)=>{const m={};pairs.forEach(([a,b])=>{m[a]=b;m[b]=a});return x=>m[x]!=null?m[x]:x};
+const vxCache={};
+function mkW(sid,v){const k=sid+':'+v;if(vxCache[k])return vxCache[k];const V=VXS[sid][v];let W;
+  if(sid==='s1'){const sg=swapper([[10,V.v[0]],[20,V.v[1]],[30,V.v[2]]].map(([a,b])=>[String(a),String(b)])),pf=swapper([['172.18',V.b]]),
+     nm=swapper([['VASSEUR',V.n],['Vasseur',V.n[0]+V.n.slice(1).toLowerCase()],['vasseur',V.n.toLowerCase()]]),
+     bq=V.b.replace('.','\\.'),reIp=new RegExp('\\b(172\\.18|'+bq+')\\.(?:(\\d{1,3}|x)\\b|(?=<|_))','g'),reN=new RegExp('VASSEUR|Vasseur|vasseur|'+V.n+'|'+V.n[0]+V.n.slice(1).toLowerCase()+'|'+V.n.toLowerCase(),'g');
+   const lst=t=>t.replace(/\d+/g,sg);
+   W=t=>t.replace(reIp,(_,a,o)=>pf(a)+'.'+(o==null?'':sg(o)))
+     .replace(/\b(vlans?)(\s*)(\d+(?:\s*[,-]\s*\d+)*)/gi,(_,a,b,c)=>a+b+lst(c))
+     .replace(/\b(dot1q\s+)(\d+)/gi,(_,a,b)=>a+sg(b))
+     .replace(/(\d\/\d+)\.(\d+)\b/g,(_,a,b)=>a+'.'+sg(b))
+     .replace(/^(\s*)(\d+)(\s+[A-Za-z][\w-]*\s+(?:active|act\/|suspended|sus\/))/gim,(_,a,b,c)=>a+sg(b)+c)
+     .replace(/(<td>)(\d+)(?= (?:Admin|Produc|Commer))/g,(_,a,b)=>a+sg(b))
+     .replace(reN,nm)}
+  else{const o=String(V.o),pf=swapper([['40',o]]),M=V.n,re=new RegExp('\\b192\\.168\\.(40|'+o+')(?=\\.)','g'),reN=new RegExp('Morel|MOREL|'+M+'|'+M.toUpperCase(),'g'),nm=swapper([['Morel',M],['MOREL',M.toUpperCase()]]);
+   W=t=>t.replace(re,(_,a)=>'192.168.'+pf(a)).replace(reN,nm)}
+  return vxCache[k]=W}
+window.ECF_VX=sid=>{const e=ST[sid]&&ST[sid].ex;return e&&e.v&&VXS[sid]&&VXS[sid][e.v]?mkW(sid,e.v):null};
+window.ECF_VXT=mkW; /* pour les tests */
+const deep=(o,W)=>typeof o==='string'?W(o):Array.isArray(o)?o.map(x=>deep(x,W)):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([k,x])=>[k,k==='id'||k[0]==='_'?x:deep(x,W)])):o;
+const vwCache={};
+const vw=s=>{if(!s||s.lab)return s;const W=window.ECF_VX(s.id);if(!W)return s;const k=s.id+':'+ST[s.id].ex.v;return vwCache[k]||(vwCache[k]=deep(s,W))};
+const sess=()=>vw(DATA.find(s=>s.id===ST.cur)||DATA[0]);
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
 const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
 const exMin=s=>s.lab?s.steps.reduce((a,x)=>a+x.min,0):210; /* mode examen : 3 h 30 pour une séance, la somme des étapes pour un lab */
@@ -2888,10 +2923,11 @@ function bilanHTML(s){
   ${firstHTML(s)}${timeHTML(s)}`;
 }
 
+function vxNote(s){const e=ss(s).ex;if(!e||!e.v)return'';return `<p class="ecf-vx" style="margin:6px 0 0;flex-basis:100%">🔀 <b>Variante ${e.v}<\/b> : ${s.id==='s1'?'autre entreprise, autres adresses et autres numéros de VLAN':'autre entreprise et autre bloc d’adresses'} que la séance guidée. Lis bien la consigne : les valeurs de la séance guidée seront comptées fausses.<\/p>`}
 function exHead(s){const e=ss(s).ex;
-  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen<\/b> · temps écoulé<\/span><b class="t" id="ecfExT">0 h 00<\/b><span>sur ${exLbl(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).<\/span><\/div>`;
-  if(e&&e.end)return '';
-  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)<\/summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exLbl(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.<\/p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen<\/button><\/div><\/details>`}
+  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen<\/b> · temps écoulé<\/span><b class="t" id="ecfExT">0 h 00<\/b><span>sur ${exLbl(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).<\/span>${vxNote(s)}<\/div>`;
+  if(e&&e.end)return e.v?`<p class="ecf-msg">${vxNote(s).replace(/<\/?p[^>]*>/g,'')}<\/p>`:'';
+  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)<\/summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exLbl(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.${VXN(s.id)>0?' Les valeurs changent à chaque examen (autres adresses, autres VLAN) : tu ne peux pas répondre de mémoire.':''}<\/p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen<\/button><\/div><\/details>`}
 let exTimer=null;
 function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(!el||!e||e.end){clearInterval(exTimer);exTimer=null;return}
   const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>exMin(s)*60000);if(t>exMin(s)*60000)el.textContent+=' · temps dépassé'}
@@ -2964,7 +3000,7 @@ function bind(){
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
+        armReset=false;const vn=VXN(s.id)>0?((ST.vn&&ST.vn[s.id])||0)%VXN(s.id)+1:0;if(vn){ST.vn=ST.vn||{};ST.vn[s.id]=vn}ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now(),v:vn}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
       else if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;const e=ss(s).ex;e.end=Date.now();const res=window.ECF_VERIF?ECF_VERIF.grade(s.id,s.steps,ss(s).pv):{};
         s.steps.forEach(x=>{sst(s,x.id).ok=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}

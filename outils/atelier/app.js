@@ -6,7 +6,37 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
 ST.cur=ST.cur||'s1';
-const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
+/* Mode examen des séances 1 et 2 : une variante (autre entreprise, autres adresses, autres numéros de VLAN) pour ne pas
+   refaire la séance guidée de mémoire (demande du 12/12/2026). La variante est un ÉCHANGE : appliqué une fois, il passe du
+   texte d'origine à la variante ; appliqué une 2e fois, il revient à l'origine. Le texte des étapes est affiché à travers lui,
+   et « Vérifier ma réponse » (verif.js, window.ECF_VX) l'applique à ce que Dimitri colle, vérifie avec les valeurs d'origine,
+   puis l'applique aux messages. Une valeur de l'origine tapée par erreur devient donc une valeur fausse. */
+const VXS={s1:[null,{b:'172.20',v:[15,25,35],n:'LEMAIRE'},{b:'10.30',v:[40,50,60],n:'GARNIER'},{b:'172.24',v:[11,21,31],n:'ROUSSEL'},{b:'10.44',v:[100,110,120],n:'PERRIN'},{b:'172.29',v:[12,22,32],n:'FONTAINE'}],
+ s2:[null,{o:12,n:'Blanchard'},{o:64,n:'Carpentier'},{o:77,n:'Lefort'},{o:130,n:'Martel'},{o:201,n:'Renaud'}]};
+const VXN=sid=>(VXS[sid]||[]).length-1;
+const swapper=(pairs)=>{const m={};pairs.forEach(([a,b])=>{m[a]=b;m[b]=a});return x=>m[x]!=null?m[x]:x};
+const vxCache={};
+function mkW(sid,v){const k=sid+':'+v;if(vxCache[k])return vxCache[k];const V=VXS[sid][v];let W;
+  if(sid==='s1'){const sg=swapper([[10,V.v[0]],[20,V.v[1]],[30,V.v[2]]].map(([a,b])=>[String(a),String(b)])),pf=swapper([['172.18',V.b]]),
+     nm=swapper([['VASSEUR',V.n],['Vasseur',V.n[0]+V.n.slice(1).toLowerCase()],['vasseur',V.n.toLowerCase()]]),
+     bq=V.b.replace('.','\\.'),reIp=new RegExp('\\b(172\\.18|'+bq+')\\.(?:(\\d{1,3}|x)\\b|(?=<|_))','g'),reN=new RegExp('VASSEUR|Vasseur|vasseur|'+V.n+'|'+V.n[0]+V.n.slice(1).toLowerCase()+'|'+V.n.toLowerCase(),'g');
+   const lst=t=>t.replace(/\d+/g,sg);
+   W=t=>t.replace(reIp,(_,a,o)=>pf(a)+'.'+(o==null?'':sg(o)))
+     .replace(/\b(vlans?)(\s*)(\d+(?:\s*[,-]\s*\d+)*)/gi,(_,a,b,c)=>a+b+lst(c))
+     .replace(/\b(dot1q\s+)(\d+)/gi,(_,a,b)=>a+sg(b))
+     .replace(/(\d\/\d+)\.(\d+)\b/g,(_,a,b)=>a+'.'+sg(b))
+     .replace(/^(\s*)(\d+)(\s+[A-Za-z][\w-]*\s+(?:active|act\/|suspended|sus\/))/gim,(_,a,b,c)=>a+sg(b)+c)
+     .replace(/(<td>)(\d+)(?= (?:Admin|Produc|Commer))/g,(_,a,b)=>a+sg(b))
+     .replace(reN,nm)}
+  else{const o=String(V.o),pf=swapper([['40',o]]),M=V.n,re=new RegExp('\\b192\\.168\\.(40|'+o+')(?=\\.)','g'),reN=new RegExp('Morel|MOREL|'+M+'|'+M.toUpperCase(),'g'),nm=swapper([['Morel',M],['MOREL',M.toUpperCase()]]);
+   W=t=>t.replace(re,(_,a)=>'192.168.'+pf(a)).replace(reN,nm)}
+  return vxCache[k]=W}
+window.ECF_VX=sid=>{const e=ST[sid]&&ST[sid].ex;return e&&e.v&&VXS[sid]&&VXS[sid][e.v]?mkW(sid,e.v):null};
+window.ECF_VXT=mkW; /* pour les tests */
+const deep=(o,W)=>typeof o==='string'?W(o):Array.isArray(o)?o.map(x=>deep(x,W)):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([k,x])=>[k,k==='id'||k[0]==='_'?x:deep(x,W)])):o;
+const vwCache={};
+const vw=s=>{if(!s||s.lab)return s;const W=window.ECF_VX(s.id);if(!W)return s;const k=s.id+':'+ST[s.id].ex.v;return vwCache[k]||(vwCache[k]=deep(s,W))};
+const sess=()=>vw(DATA.find(s=>s.id===ST.cur)||DATA[0]);
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
 const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
 const exMin=s=>s.lab?s.steps.reduce((a,x)=>a+x.min,0):210; /* mode examen : 3 h 30 pour une séance, la somme des étapes pour un lab */
@@ -186,10 +216,11 @@ function bilanHTML(s){
   ${firstHTML(s)}${timeHTML(s)}`;
 }
 
+function vxNote(s){const e=ss(s).ex;if(!e||!e.v)return'';return `<p class="ecf-vx" style="margin:6px 0 0;flex-basis:100%">🔀 <b>Variante ${e.v}</b> : ${s.id==='s1'?'autre entreprise, autres adresses et autres numéros de VLAN':'autre entreprise et autre bloc d’adresses'} que la séance guidée. Lis bien la consigne : les valeurs de la séance guidée seront comptées fausses.</p>`}
 function exHead(s){const e=ss(s).ex;
-  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen</b> · temps écoulé</span><b class="t" id="ecfExT">0 h 00</b><span>sur ${exLbl(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).</span></div>`;
-  if(e&&e.end)return '';
-  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)</summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exLbl(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.</p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen</button></div></details>`}
+  if(e&&!e.end)return `<div class="ecf-exam" id="ecfEx"><span>🎓 <b>Mode examen</b> · temps écoulé</span><b class="t" id="ecfExT">0 h 00</b><span>sur ${exLbl(s)}. Pas d’indice, pas de solution, et « Vérifier ma réponse » enregistre sans corriger. Le corrigé complet s’affiche quand tu termines l’examen (en bas de la page).</span>${vxNote(s)}</div>`;
+  if(e&&e.end)return e.v?`<p class="ecf-msg">${vxNote(s).replace(/<\/?p[^>]*>/g,'')}</p>`:'';
+  return `<details><summary>🎓 Mode examen (comme le jour de l’ECF)</summary><p class="ecf-msg" style="margin:6px 0">Chrono de ${exLbl(s)}, aucun indice ni solution, et tes réponses ne sont corrigées qu’à la fin. Ça efface ce que tu as fait dans cette séance.${VXN(s.id)>0?' Les valeurs changent à chaque examen (autres adresses, autres VLAN) : tu ne peux pas répondre de mémoire.':''}</p><div class="actions"><button class="btn primary" data-a="exam">Lancer le mode examen</button></div></details>`}
 let exTimer=null;
 function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(!el||!e||e.end){clearInterval(exTimer);exTimer=null;return}
   const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>exMin(s)*60000);if(t>exMin(s)*60000)el.textContent+=' · temps dépassé'}
@@ -262,7 +293,7 @@ function bind(){
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}
-        armReset=false;ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
+        armReset=false;const vn=VXN(s.id)>0?((ST.vn&&ST.vn[s.id])||0)%VXN(s.id)+1:0;if(vn){ST.vn=ST.vn||{};ST.vn[s.id]=vn}ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now(),v:vn}};if(window.ECF_VERIF)s.steps.forEach(x=>ECF_VERIF.clear(s.id,x.id));save();render();root.scrollIntoView({block:'start'})}
       else if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;const e=ss(s).ex;e.end=Date.now();const res=window.ECF_VERIF?ECF_VERIF.grade(s.id,s.steps,ss(s).pv):{};
         s.steps.forEach(x=>{sst(s,x.id).ok=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}
