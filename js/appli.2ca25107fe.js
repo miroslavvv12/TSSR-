@@ -43,7 +43,7 @@ $('#resetAllGo').onclick=async()=>{const g=$('#resetAllGo');if(!g.dataset.arm){g
 $('#resetYes').onclick=()=>{S.score={};S.miss={};S.chrono={};S.qlast={};S.qdue={};S.qn=0;S.srs={};save();['quiz','ouv','sr','cmd','ports','ordre','dep'].forEach(renderScore);$('#resetConfirm').hidden=true;if(srMode==='chrono')crReset();S.depBest={};S.osiBest={};save();depList();osiNew();if(typeof revCount==='function')revCount()};
 
 /* Transfert de la progression entre appareils, sans réseau : un code texte (compressé si possible) */
-const SYNC_KEYS=['tssr-entrainement','tssr-cisco','tssr-linux','tssr-ciscolib-fav','tssr-ciscolib-cartes','tssr-ciscolib-quiz','tssr-ciscolib-erreurs','tssr-ecf','tssr-ecf-drill'];
+const SYNC_KEYS=['tssr-entrainement','tssr-cisco','tssr-linux','tssr-ciscolib-fav','tssr-ciscolib-cartes','tssr-ciscolib-quiz','tssr-ciscolib-erreurs','tssr-ecf','tssr-ecf-drill','tssr-natg'];
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
 const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function zip(u8,dir){const cs=dir?new CompressionStream('gzip'):new DecompressionStream('gzip');return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer())}
@@ -167,7 +167,7 @@ lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
   $$('#sideNav button').forEach(b=>{const on=b.dataset.tab===t&&(!b.dataset.qm||b.dataset.qm===qm);if(on)cur=b;on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('#curTitle').textContent=cur?'· '+cur.querySelector('.lb').textContent.trim():''}
-function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',atelier:'prat',vm:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='fat')fatRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
+function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',atelier:'prat',natg:'prat',vm:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='natg'&&window.NATG_RENDER)NATG_RENDER();if(t==='fat')fatRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${t} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus()}
 $$('#sideNav button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);if(!wide.matches)sideSet(false);window.scrollTo({top:0})});
 
@@ -2983,7 +2983,7 @@ window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}try{window.TSSRFatLab()}c
 function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
 let errFil='all';
 function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
-  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`],['ecf',`Atelier ECF (${n('ecf')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
+  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`],['ecf',`Atelier ECF (${n('ecf')})`],['nat',`NAT / PAT (${n('nat')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
   chips('errF',errFil,v=>{errFil=v;errRender()});
   const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
   $('#errList').innerHTML=V.length?V.map((e,i)=>{const fois=e.n>1?` · ${e.n} fois`:'';
@@ -2995,6 +2995,9 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
     if(e.k==='ecf')return`<div class="card errc"><span class="eyebrow">🧩 Atelier ECF · ${esc(e.ln)} · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
       <p class="ko">❌ ${esc(e.cmd)}</p>${e.tip?`<p style="margin:0">${esc(e.tip)}</p>`:''}${e.fix?`<p class="okr">💡 À taper : <code>${esc(e.fix)}</code></p>`:''}
       <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-ea="${i}">Rouvrir l’étape</button></div></div>`;
+    if(e.k==='nat')return`<div class="card errc"><span class="eyebrow">🔁 NAT / PAT pas à pas · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
+      <p class="ko">❌ ${esc(e.cmd)}</p>${e.tip?`<p style="margin:0">${esc(e.tip)}</p>`:''}${e.fix?`<p class="okr">✅ Bonne réponse : <code>${esc(e.fix)}</code></p>`:''}
+      <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-en="${i}">Rouvrir la question</button></div></div>`;
     return`<div class="card errc"><span class="eyebrow">${e.k==='cisco'?'🔌 Lab Cisco':'🐧 Lab Linux'} ${e.ln} · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
       ${e.task?`<div><small class="empty">Tâche :</small> ${esc(e.task)}</div>`:''}<p class="ko">❌ Tu as tapé : <code>${esc(e.cmd)}</code></p><p class="okr">💡 ${esc(e.tip)}</p>
       <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-ed="${i}">🔎 Décoder la commande</button><button class="btn" data-el="${i}">Rouvrir le lab</button></div></div>`}).join('')
@@ -3003,6 +3006,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   $$('#errList [data-eo]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.eo];S.errs=(S.errs||[]).filter(x=>!(x.k===e.k&&x.d===e.d&&(x.id||x.cmd)===(e.id||e.cmd)));save();errCount();errRender()});
   $$('#errList [data-eq]').forEach(b=>b.onclick=()=>goQuiz(V[+b.dataset.eq].x.t,'qcm'));
   $$('#errList [data-ea]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ea],[sid,id]=e.lab.split(':');nav('atelier');if(window.ECF_OPEN)ECF_OPEN(sid,id)});
+  $$('#errList [data-en]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.en];nav('natg');if(window.NATG_OPEN)NATG_OPEN(e.lab)});
   $$('#errList [data-ed]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ed];decOpen(e.cmd,e.k)});
   $$('#errList [data-el]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.el];nav(e.k);const s=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);s&&s.click()});
   try{ecfMark('carnet')}catch(x){}}

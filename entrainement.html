@@ -751,6 +751,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
     <button data-tab="quiz" data-qm="bilan" data-sec="cours"><span class="ic" aria-hidden="true">📊</span><span class="lb">Mon bilan</span></button>
     <div class="grp" data-sec="prat">Pratique</div>
     <button data-tab="atelier" data-sec="prat"><span class="ic" aria-hidden="true">🧩</span><span class="lb">Atelier ECF</span></button>
+    <button data-tab="natg" data-sec="prat"><span class="ic" aria-hidden="true">🔁</span><span class="lb">NAT / PAT pas à pas</span></button>
     <button data-tab="cmd" data-sec="prat"><span class="ic" aria-hidden="true">⌨️</span><span class="lb">Commandes</span></button>
     <button data-tab="cisco" data-sec="prat"><span class="ic" aria-hidden="true">🔌</span><span class="lb">Cisco</span></button>
     <button data-tab="clib" data-sec="prat"><span class="ic" aria-hidden="true">📚</span><span class="lb">Bibliothèque</span></button>
@@ -840,6 +841,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 </section>
 
 <section id="atelier" hidden></section>
+<section id="natg" hidden></section>
 
 <section id="vm" hidden>
   <div id="vmBody" style="display:flex;flex-direction:column;gap:14px"></div>
@@ -1602,9 +1604,10 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.2dd32e18e1.js"></script>
-<script src="js/cisco.a9c503acb4.js"></script>
+<script src="js/appli.2ca25107fe.js"></script>
+<script src="js/cisco.9fb7fa2516.js"></script>
 <script src="js/atelier.313278b7d7.js"></script>
+<script src="js/natpat.9f2c9dad7f.js"></script>
 
 <div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);white-space:nowrap">Nouvelle version disponible · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
 <script>
