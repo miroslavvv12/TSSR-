@@ -42,7 +42,7 @@ function starter(){const n=new Net();
  const b=n.add('pc',{id:'pc2',name:'PC2',x:430,y:290,cfg:{ip:'192.168.1.2',mask:'255.255.255.0'}});
  n.link(a.id,'Fa0',sw.id,'Fa0/1');n.link(b.id,'Fa0',sw.id,'Fa0/2');return n.toJSON()}
 function newProject(name,data){const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);ST.p[id]={n:name,t:Date.now(),d:data||{v:1,devs:[],links:[]}};ST.cur=id;saveST();return id}
-function openProject(id){ST.cur=id;saveST();net=Net.from(ST.p[id].d);net.stpDelay=true;if(step.on)stepToggle(false);hist=[JSON.stringify(net.toJSON())];hpos=0;lastN=0;anims=[];W.id=null;closeWin();for(const k in TERM)delete TERM[k];drawAll();fit()}
+function openProject(id){ST.cur=id;saveST();net=Net.from(ST.p[id].d);net.stpDelay=true;if(step.on)stepToggle(false);hist=[JSON.stringify(net.toJSON())];hpos=0;lastN=0;anims=[];W.id=null;closeWin();for(const k in TERM)delete TERM[k];drawAll();fit();drawLab()}
 function persist(){const P=ST.p[ST.cur];if(!P)return;P.d=net.toJSON();P.t=Date.now();saveST()}
 
 /* ---------- annuler / rétablir ---------- */
@@ -532,6 +532,61 @@ function drawStep(){const P=$('#smStepP');if(!P)return;P.hidden=!step.on;root.cl
    <dl>${c.L.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`:`<p class="sm-mut">Le temps est arrêté. Lance une commande (ex. ping depuis l’Invite de commandes d’un PC), puis touche <b>Trame suivante</b> : chaque trame est montrée sur la carte, avec son contenu couche par couche. Les filtres cachent les protocoles qui ne t’intéressent pas (ils continuent de tourner).</p>`}
   ${step.list.length?`<details class="hist"><summary>Trames vues (${step.list.length})</summary><ol>${step.list.map((x,i)=>{const d=fdesc(x);return`<li><button data-sh="${i}" class="${x===step.cur?'on':''}">${(x.t/1000).toFixed(3)} s · ${d.t} · ${d.from} → ${d.to}</button></li>`}).join('')}</ol></details>`:''}`}
 
+
+/* ---------- étape 6 : Diagnostiquer, pings entre tous les PC, labs guidés ---------- */
+const LV={ko:['✗','Bloquant'],warn:['⚠','À vérifier'],info:['ℹ','Info']};
+function openDiag(pa){const box=$('#smDg'),F=S.diag(net),n={ko:0,warn:0,info:0};F.forEach(f=>n[f.lvl]++);
+ const it=f=>`<li class="dg-${f.lvl}"><span class="dg-ic" aria-label="${LV[f.lvl][1]}">${LV[f.lvl][0]}</span><div><b>${esc(f.t)}</b>${f.w?`<p>${f.w}</p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :</span> ${f.f}</p>`:''}${f.id&&net.devs[f.id]?`<button class="sm-btn dg-open" data-dgo="${f.id}">Ouvrir ${esc(f.dev)}</button>`:''}</div></li>`;
+ box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"></div><div class="sm-wh"><strong>🩺 Diagnostic du réseau</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
+  <p class="dg-sum">${F.length?`<span class="dg-ko">✗ ${n.ko} bloquant${n.ko>1?'s':''}</span><span class="dg-warn">⚠ ${n.warn} à vérifier</span><span class="dg-info">ℹ ${n.info} info</span>`:'<span class="dg-ok">✓ Aucune erreur trouvée dans la configuration.</span>'}</p>
+  ${F.length?`<ul class="dg-list">${F.map(it).join('')}</ul>`:''}
+  <div class="dg-pa"><div class="sm-row"><button class="sm-btn sm-go" data-pingall>📶 Tester les pings entre tous les PC</button></div><div id="smPA">${pa||'<p class="sm-mut">Fait un ping de chaque PC vers chaque autre, sur une copie du réseau (90 s simulées pour laisser DHCP, OSPF, STP… se mettre en place). Ton réseau n’est pas modifié.</p>'}</div></div>
+  <p class="sm-mut dg-note">Le diagnostic lit la configuration et cherche les erreurs les plus fréquentes. Il ne voit pas tout : en cas de doute, vérifie avec <code>ping</code>, <code>show ip interface brief</code>, <code>show vlan brief</code>, <code>show ip route</code>.</p></div>`;
+ openOv(box);
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}
+  const o=t.closest('[data-dgo]');if(o){closeOv(box);openDev(o.dataset.dgo);return}
+  if(t.closest('[data-pingall]')){const z=$('#smPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…</p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(net))},30)}}}
+function pingTable(P){const H=P.hosts;if(H.length<2)return'<p class="sm-mut">Il faut au moins 2 PC ou serveurs avec une adresse IP.</p>';
+ const g=(a,b)=>P.R.find(r=>r.a===a&&r.b===b),ko=P.R.filter(r=>!r.ok),nm=id=>esc((H.find(h=>h.id===id)||{}).name);
+ return`<p class="dg-sum">${ko.length?`<span class="dg-ko">✗ ${ko.length} ping${ko.length>1?'s':''} sur ${P.R.length} échoue${ko.length>1?'nt':''}</span>`:`<span class="dg-ok">✓ Les ${P.R.length} pings réussissent</span>`}</p>
+ <div class="dg-mx"><table><thead><tr><th>de ↓ vers →</th>${H.map(h=>`<th>${esc(h.name)}<small>${h.a}</small></th>`).join('')}</tr></thead><tbody>${H.map(a=>`<tr><th>${esc(a.name)}</th>${H.map(b=>{if(a===b)return'<td class="me">—</td>';const r=g(a.id,b.id);return`<td class="${r.ok?'ok':'ko'}" title="${r.ok?'réussi':esc(r.why)}">${r.ok?'✓':'✗'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+ ${ko.length?`<ul class="dg-pko">${ko.slice(0,12).map(r=>`<li>✗ ${nm(r.a)} → ${nm(r.b)} : ${esc(r.why||'échec')}</li>`).join('')}${ko.length>12?`<li>… et ${ko.length-12} autres</li>`:''}</ul><p class="sm-mut">Pour la cause, regarde la liste du diagnostic au-dessus, ou fais un <code>tracert</code> depuis le PC.</p>`:''}`}
+const LABS=S.LABS||[];
+function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
+function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';
+ box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"></div><div class="sm-wh"><strong>🎯 Labs guidés</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
+  <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.</p>
+  <div class="lb-list">${LABS.map(l=>{const h=l.niv!==niv?`<h4>${(niv=l.niv)}</h4>`:'';return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':l.n}</span><span class="lb-t"><b>${esc(l.t)}</b><small>${l.tasks.length} tâches · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}</small></span><span class="lb-go">›</span></button>`}).join('')}</div></div>`;
+ openOv(box);
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
+function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`Lab ${L.n} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lmin=false;saveST();openProject(id);toast('Lab ouvert : suis les tâches dans le panneau.')}
+function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
+function labTick(){const C=curLab();if(!C||!C.L)return;C.P.ld=C.P.ld||{};let ch=false;
+ const st=C.L.tasks.map((t,i)=>{const ok=labOk(C,i);if(ok&&t.stick&&!C.P.ld[i]){C.P.ld[i]=1;ch=true}return ok});
+ const sig=st.join('');if(sig!==labTick.sig){const prev=labTick.sig;labTick.sig=sig;
+  if(prev&&prev.length===sig.length){const k=st.findIndex((x,i)=>x&&prev[i]==='f');if(k>=0)toast('✓ Tâche '+(k+1)+' réussie !')}
+  if(st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;toast('🎉 Lab réussi !')}
+  drawLab(st)}
+ if(ch)saveST()}
+function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden=!(C&&C.L);if(P.hidden)return;
+ const L=C.L;st=st||L.tasks.map((t,i)=>labOk(C,i));labTick.sig=st.join('');const n=st.filter(Boolean).length,all=n===L.tasks.length,H=C.P.lh||{};
+ P.classList.toggle('min',!!C.P.lmin);
+ P.innerHTML=`<div class="hd"><b>🎯 Lab ${L.n} · ${esc(L.t)}</b>${L.hc?'<span class="lb-hc">hors cours</span>':''}<span class="lb-pr">${n}/${L.tasks.length}</span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}</button></div>
+  <div class="lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${L.tasks.length}" aria-valuenow="${n}"><i style="width:${100*n/L.tasks.length}%"></i></div>
+  <div class="lb-body">
+  <details class="lb-no"${n||innerWidth<=640?'':' open'}><summary>📘 La notion</summary><p>${esc(L.notion.quoi)}</p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></details>
+  <ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}</span><div><p>${esc(t.t)}</p>
+   ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}</p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}</p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}</button>`:''}`:''}</div></li>`}).join('')}</ol>
+  ${all?`<div class="lb-win"><b>🎉 Lab réussi !</b><p>À retenir :</p><ul>${L.recap.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›</button><button class="sm-btn" data-lall>Tous les labs</button></div></div>`:''}
+  <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer</button><button class="sm-btn" data-lreset>↺ Recommencer</button></div></div>`}
+function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
+ if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
+ const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
+ if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lall]')){openLabs();return true}
+ if(t.closest('[data-lnext]')){const k=LABS.indexOf(C.L);if(LABS[k+1])startLab(LABS[k+1].id);else openLabs();return true}
+ if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
+ return false}
+
 /* ---------- horloge : temps réel, animation des trames, messages console ---------- */
 function loop(){if(!root||root.closest('[hidden]')||root.hidden){clearInterval(loop.h);running=false;return}
  const ts=performance.now(),dt=Math.min(250,ts-(loop.l||ts));loop.l=ts;if(!step.on)net.run(dt*speed);
@@ -542,7 +597,7 @@ function loop(){if(!root||root.closest('[hidden]')||root.hidden){clearInterval(l
    const ring=a.tag!=null?`<circle class="sm-pk tag" cx="${x}" cy="${y}" r="10"/>`:'';
    return ring+(a.k==='arp'?`<rect class="sm-pk arp" x="${x-6}" y="${y-6}" width="12" height="12" rx="3"/>`:`<circle class="sm-pk icmp" cx="${x}" cy="${y}" r="6.5"/>`)}).join('')}
  {let tid=W.id;if(tid&&W.tab==='con'){const c=net.conOf(tid);tid=c&&c.dev}if(tid&&TERM[tid]&&TERM[tid].flush)TERM[tid].flush()}
- if(!loop.b||ts-loop.b>250){loop.b=ts;drawBar();
+ if(!loop.b||ts-loop.b>250){loop.b=ts;drawBar();if(!loop.lb||ts-loop.lb>500){loop.lb=ts;labTick()}
   /* voyants des nœuds et liens : redessinés si un état a changé (ex. trunk négocié) */
   const sig=Object.values(net.devs).map(d=>(d.dh?d.dh.a:'')+(d.stpS?Object.values(d.stpS).map(v=>Object.keys(v).map(p=>p+v[p].st).join('')).join(''):'')+(d.hsrp?Object.values(d.hsrp).map(x=>x.st).join(''):'')).join(',')+net.links.map(l=>net.cableUp(l)?1:0).join('')+Object.values(net.devs).map(d=>isR(d)?RTR.names(d).join(','):isSw(d)?Object.keys(d.ports).map(p=>d.ports[p].link?SW.eff(net,d,p)[0]:'').join(''):'').join('');
   if(sig!==loop.sig){loop.sig=sig;drawLinks();drawDevs()}}}
@@ -582,6 +637,39 @@ const css=document.createElement('style');css.textContent=`
 :root[data-look="warm"] #simu .sm-fk.k-icmp{border-color:#58a6ff;color:#58a6ff}:root[data-look="warm"] #simu .sm-fk.k-arp{border-color:#f0b429;color:#c99410}:root[data-look="warm"] #simu .sm-fk.k-stp{border-color:#2fb6a3;color:#2fb6a3}:root[data-look="warm"] #simu .sm-fk.k-hsrp{border-color:#f0884a;color:#f0884a}:root[data-look="warm"] #simu .sm-fk.k-dhcp,:root[data-look="warm"] #simu .sm-fk.k-dns{border-color:#a371f7;color:#a371f7}
 #simu .sm-stpc{padding:10px 12px;margin:10px 0;border:1.5px solid var(--line);border-radius:14px}
 @media (min-width:900px){#simu .sm-stepp{left:auto;right:10px;top:10px;bottom:auto;width:min(440px,46%);max-height:calc(100% - 80px)}}
+#simu .sm-labp{position:absolute;left:10px;top:10px;width:min(400px,calc(100% - 70px));max-height:calc(100% - 70px);overflow:auto;background:var(--sm-glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;z-index:4;box-shadow:0 8px 30px rgba(0,0,0,.22);font-size:calc(14px*var(--smz))}
+#simu .sm-labp.min .lb-body{display:none}#simu .sm-labp.min{max-height:none}
+#simu .sm-labp .hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#simu .sm-labp .hd b{font-size:1em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#simu .lb-hc,#simu .sm-labs small{color:var(--muted)}#simu .lb-hc{font-size:.78em;border:1px dashed var(--line);border-radius:999px;padding:1px 7px}
+#simu .lb-pr{font-family:var(--f-mono,monospace);font-size:.9em;color:var(--muted)}
+#simu .lb-bar{height:6px;border-radius:6px;background:var(--sunk);margin:6px 0 8px;overflow:hidden}#simu .lb-bar i{display:block;height:100%;background:var(--sm-ok);transition:width .3s}
+#simu .lb-no{margin:0 0 6px;border:1px solid var(--line);border-radius:12px;padding:6px 10px}#simu .lb-no summary{cursor:pointer;font-weight:600}#simu .lb-no p{margin:6px 0}
+#simu .lb-no dl{margin:0}#simu .lb-no dt{font-weight:600;margin-top:5px}#simu .lb-no dd{margin:0 0 0 2px;color:var(--muted)}
+#simu .lb-tk{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#simu .lb-tk li{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:12px;border:1.5px dashed var(--line)}
+#simu .lb-tk li.ok{border-style:solid;border-color:color-mix(in srgb,var(--sm-ok) 55%,var(--line))}#simu .lb-tk li.ok p{color:var(--muted)}
+#simu .lb-tk p{margin:0;line-height:1.4}#simu .lb-ck{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid var(--muted);color:var(--muted);font-size:13px}
+#simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
+#simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
+#simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .lb-win{margin-top:8px;padding:9px 11px;border-radius:12px;border:2px solid var(--sm-ok)}#simu .lb-win p,#simu .lb-win ul{margin:5px 0}
+#simu .lb-ft{margin-top:8px}#simu .lb-ft .sm-btn{min-height:34px;font-size:.88em}
+#simu .lb-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}#simu .lb-list h4{margin:10px 0 2px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#simu .lb-it{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 11px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;font:inherit}
+#simu .lb-it:hover{background:var(--sunk)}#simu .lb-t{flex:1;display:flex;flex-direction:column}#simu .lb-go{font-size:20px;color:var(--muted)}
+#simu .lb-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:1.5px dashed var(--line)}#simu .lb-it.done .lb-n{border:2px solid var(--sm-ok);color:var(--sm-ok)}
+#simu .dg-sum{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#simu .dg-sum span{padding:3px 10px;border-radius:999px;font-weight:600;font-size:13px}
+#simu .dg-ko{border:2px solid var(--sm-ko)}#simu .dg-warn{border:2px dashed #e3a008}#simu .dg-info{border:1px dotted var(--muted)}#simu .dg-ok{border:2px solid var(--sm-ok)}
+#simu .dg-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:7px}
+#simu .dg-list li{display:flex;gap:10px;padding:9px 11px;border-radius:13px;background:var(--surface)}#simu .dg-list li.dg-ko{border:2px solid var(--sm-ko)}#simu .dg-list li.dg-warn{border:2px dashed #e3a008}#simu .dg-list li.dg-info{border:1px dotted var(--line)}
+#simu .dg-list p{margin:4px 0 0;line-height:1.45}#simu .dg-ic{flex:none;font-weight:700;width:22px;text-align:center;font-size:16px}
+#simu .dg-fix span{font-weight:600}#simu .dg-mode{font-family:var(--f-mono,monospace);font-size:.85em;color:var(--muted);margin-right:3px}
+#simu .dg-open{margin-top:6px;min-height:32px;font-size:13px}#simu .dg-pa{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}#simu .dg-note{margin-top:12px}
+#simu .dg-mx{overflow:auto;margin:6px 0}#simu .dg-mx table{border-collapse:collapse;font-size:13px}#simu .dg-mx th,#simu .dg-mx td{border:1px solid var(--line);padding:4px 7px;text-align:center}
+#simu .dg-mx th small{display:block;font-weight:400;color:var(--muted);font-family:var(--f-mono,monospace);font-size:11px}#simu .dg-mx td.ok{color:var(--sm-ok);font-weight:700}#simu .dg-mx td.ko{color:var(--sm-ko);font-weight:700;background:color-mix(in srgb,var(--sm-ko) 10%,transparent)}#simu .dg-mx td.me{color:var(--muted)}
+#simu .dg-pko{margin:6px 0;padding-left:18px;font-size:13px}
+@media (max-width:640px){#simu .sm-labp{left:6px;right:6px;width:auto;top:auto;bottom:6px;max-height:48%;font-size:13px}#simu.stepping .sm-labp{display:none}}
+@media (min-width:900px){#simu.stepping .sm-labp{max-height:calc(100% - 80px)}}
 @media (max-width:640px){#simu .sm-stepp{left:6px;right:6px;width:auto;bottom:6px;max-height:46%;font-size:13px}#simu .sm-stepp .hd .sm-btn{padding:7px 10px}}
 
 #simu .sm-link .kb circle{fill:var(--surface);stroke:var(--line);stroke-width:1.5}#simu .sm-link .kb text{font:700 10px var(--f-mono,monospace);fill:var(--fg);pointer-events:none}
@@ -768,7 +856,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
   root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet</span> ▾</button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶</button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷</button>
-   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas</span></button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
+   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas</span></button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer</span></button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs</span></button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}</button>`).join('')}<span class="sep"></span>
    <button data-mode="cable" title="Relier deux appareils"><span class="em">🔌</span>Câble</button><button data-mode="delete" title="Supprimer"><span class="em">🗑</span>Supprimer</button></div>
   <div class="sm-stage"><svg id="smSvg" aria-label="Carte du réseau"><defs><pattern id="smGrid" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="sm-gd" cx="1.5" cy="1.5" r="1.5"/></pattern></defs>
@@ -776,16 +864,16 @@ function render(){root=document.getElementById('simu');if(!root)return;
    <div class="sm-empty" id="smEmpty" hidden>Carte vide.<br>Ajoute un PC et un switch avec la barre du haut,<br>ou ouvre 📁 → un exemple.</div>
    <div class="sm-tip" id="smTip" hidden><span></span><button class="sm-x" id="smTipX" aria-label="Arrêter">✕</button></div>
    <div class="sm-legend"><span><i style="background:var(--sm-ok)"></i>actif</span><span><i style="background:var(--sm-ko)"></i>coupé</span><span><i style="background:#58a6ff"></i>ICMP</span><span><i style="background:#f0b429;border-radius:2px"></i>ARP</span><span><i class="blk"></i>bloqué (STP)</span></div>
-   <div class="sm-stepp" id="smStepP" hidden></div>
+   <div class="sm-stepp" id="smStepP" hidden></div><div class="sm-labp" id="smLabP" hidden></div>
    <div class="sm-zoom"><button id="smZin" aria-label="Zoomer">＋</button><button id="smZout" aria-label="Dézoomer">－</button><button id="smFit" aria-label="Tout voir">⤢</button></div></div>
   <div class="sm-stat" id="smStat"></div>
-  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. À venir : bouton Diagnostiquer et labs corrigés, correction de ton travail Packet Tracer.</p>
-  <div class="sm-ov" id="smWin" hidden></div><div class="sm-ov" id="smPick" hidden></div><div class="sm-ov" id="smHelp" hidden></div><div class="sm-toast" id="smToast" hidden></div>`;
+  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. 6 bouton Diagnostiquer, test des pings, labs corrigés. À venir : correction de ton travail Packet Tracer.</p>
+  <div class="sm-ov" id="smWin" hidden></div><div class="sm-ov" id="smPick" hidden></div><div class="sm-ov" id="smHelp" hidden></div><div class="sm-ov" id="smDg" hidden></div><div class="sm-toast" id="smToast" hidden></div>`;
   svg=$('#smSvg',root);vp=$('#smVP',svg);vueApply();
   root.addEventListener('click',e=>{const t=e.target;
    const a=t.closest('[data-add]');if(a){setMode('select');addDev(a.dataset.add);return}
    const m=t.closest('.sm-dock [data-mode]');if(m){if(m.dataset.mode==='cable'&&mode!=='cable'){cablePick();return}setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
-   if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
+   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
    {const fk=t.closest('[data-fk]');if(fk){step.f[fk.dataset.fk]=!step.f[fk.dataset.fk];drawStep();return}const sh=t.closest('[data-sh]');if(sh){step.cur=step.list[+sh.dataset.sh];drawStep();return}}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
    if(t.closest('#smTipX'))setMode('select');else if(t.closest('#smUndo'))undo();else if(t.closest('#smRedo'))redo();
    else if(t.closest('#smProj'))openProjects();else if(t.closest('#smHelpB'))openHelp();
@@ -793,7 +881,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
    else if(t.closest('#smZin')||t.closest('#smZout')){const r=$('.sm-stage',root).getBoundingClientRect();zoomAt(t.closest('#smZin')?1.25:.8,r.width/2,r.height/2)}
    else if(t.closest('#smFit'))fit()});
   document.addEventListener('keydown',e=>{if(root.closest('[hidden]')||root.hidden)return;const tg=e.target;if(tg&&/INPUT|TEXTAREA/.test(tg.tagName))return;
-   if(e.key==='Escape'){if(!$('#smHelp').hidden)closeOv($('#smHelp'));else if(!$('#smPick').hidden)closeOv($('#smPick'));else if(W.id)closeWin();else setMode('select')}
+   if(e.key==='Escape'){if(!$('#smDg').hidden)closeOv($('#smDg'));else if(!$('#smHelp').hidden)closeOv($('#smHelp'));else if(!$('#smPick').hidden)closeOv($('#smPick'));else if(W.id)closeWin();else setMode('select')}
    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}});
   wire();
   if(!ST.cur||!ST.p[ST.cur]){const k=Object.keys(ST.p);ST.cur=k[0]||newProject('Mon premier réseau',starter())}
@@ -801,5 +889,5 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();

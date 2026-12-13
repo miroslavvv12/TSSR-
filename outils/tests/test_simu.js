@@ -331,9 +331,80 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ios(M,'r1',['conf t','int g0/0','no standby 1 preempt','shutdown','end']);M.run(15000);ios(M,'r1',['conf t','int g0/0','no shutdown','end']);M.run(40000);
   ok('HSRP sans preempt : R2 reste Active',st('r2')==='Active'&&st('r1')==='Standby',st('r1')+'/'+st('r2'))}
 
+ /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
+ if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
+  const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
+  ok('labs : 12 labs, topologies valides',S.LABS.length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
+  /* diagnostic sur le lab de dépannage 11 */
+  let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
+  ok('diag : mauvais câble',has(/Mauvais câble entre PC1/),F.map(f=>f.t).join(' | '));
+  ok('diag : interface éteinte',has(/R1 Gi0\/1 est éteint/),F.map(f=>f.t).join(' | '));
+  ok('diag : passerelle injoignable',has(/PC2 : la passerelle 192\.168\.1\.1 est injoignable/),F.map(f=>f.t).join(' | '));
+  ok('diag : masque différent du routeur',has(/PC3 : masque \/16/),F.map(f=>f.t).join(' | '));
+  ok('diag : bloquants en premier',F[0].lvl==='ko');
+  let P=S.pingAll(M);ok('pings entre tous : PC1 échoue (câble)',P.R.some(r=>r.a==='p1'&&!r.ok)&&P.hosts.length===4);
+  /* corrections */
+  const l1=M.links.find(l=>l.a.d==='p1'||l.b.d==='p1');M.setKind(l1.id,'straight');ios(M,'r1',['en','conf t','int g0/1','no shut','end']);HS(M,'p2',{gw:'192.168.1.254'});HS(M,'p3',{mask:'255.255.255.0'});M.refresh();M.run(3000);
+  for(const p of['p1','p2','p3'])cmd(M,p,'ping 10.10.10.10');
+  ok('lab 11 : corrigé → toutes les tâches',bad('s11',M).length===0,bad('s11',M).join(','));
+  F=S.diag(M);ok('diag : plus de bloquant après correction',!F.some(f=>f.lvl==='ko'),F.map(f=>f.t).join(' | '));
+  P=S.pingAll(M);ok('pings entre tous : tout réussit',P.R.every(r=>r.ok),JSON.stringify(P.R.filter(r=>!r.ok)));
+  /* lab 1 */
+  M=mkL('s1');M.link('p1','Fa0','sw','Fa0/1');M.link('p2','Fa0','sw','Fa0/2');HS(M,'p1',{ip:'192.168.1.1',mask:'255.255.255.0'});HS(M,'p2',{ip:'192.168.1.2',mask:'255.255.255.0'});M.refresh();cmd(M,'p1','ping 192.168.1.2');
+  ok('lab 1 réussi',bad('s1',M).length===0,bad('s1',M).join(','));
+  /* lab 2 */
+  M=mkL('s2');ios(M,'sw',['en','conf t','hostname SW-COMPTA','enable secret cisco','line console 0','password cisco','login','exit','interface vlan 1','ip address 192.168.1.250 255.255.255.0','no shutdown','exit','ip default-gateway 192.168.1.254','line vty 0 15','password cisco','login','end']);cmd(M,'p1','ping 192.168.1.250');
+  ok('lab 2 : non sauvegardé détecté',bad('s2',M).join(',')==='8',bad('s2',M).join(','));
+  ok('diag : config non sauvegardée',S.diag(M).some(f=>/non sauvegardée/.test(f.t)));
+  ios(M,'sw',['copy run start'],['']);ok('lab 2 réussi',bad('s2',M).length===0,bad('s2',M).join(','));
+  /* lab 3 */
+  M=mkL('s3');for(const s of['s1','s2'])ios(M,s,['en','conf t','vlan 10','name COMPTA','vlan 20','name RH','int fa0/1','switchport mode access','switchport access vlan 10','int fa0/2','switchport mode access','switchport access vlan 20','int gi0/1','switchport mode trunk','end']);
+  M.run(5000);cmd(M,'pa','ping 192.168.10.2');cmd(M,'pb','ping 192.168.20.2');ok('lab 3 réussi',bad('s3',M).length===0,bad('s3',M).join(','));
+  /* lab 4 */
+  M=mkL('s4');ios(M,'sw1',['en','conf t','int fa0/1','switchport mode access','switchport access vlan 10','int fa0/2','switchport mode access','switchport access vlan 20','int gi0/1','switchport mode trunk','end']);
+  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 192.168.10.254 255.255.255.0','int g0/0.20','encapsulation dot1Q 20','ip address 192.168.20.254 255.255.255.0','end']);M.run(5000);
+  cmd(M,'pa','ping 192.168.20.1');ok('lab 4 réussi',bad('s4',M).length===0,bad('s4',M).join(','));
+  /* labs 5, 6, 7 : même topologie */
+  const base3=M=>{ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.254 255.255.255.0','no shut','int s0/0/0','ip address 10.0.0.1 255.255.255.252','clock rate 64000','no shut','end']);
+   ios(M,'r2',['en','conf t','int s0/0/0','ip address 10.0.0.2 255.255.255.252','no shut','int s0/0/1','ip address 10.0.0.5 255.255.255.252','clock rate 64000','no shut','end']);
+   ios(M,'r3',['en','conf t','int g0/0','ip address 192.168.3.254 255.255.255.0','no shut','int s0/0/1','ip address 10.0.0.6 255.255.255.252','no shut','end'])};
+  M=mkL('s5');base3(M);ok('lab 5 : tâches 1-2 faites, routes manquantes',bad('s5',M).join(',')==='3,4,5,6',bad('s5',M).join(','));
+  ok('diag : routes manquantes',S.diag(M).some(f=>/R1 ne sait pas joindre/.test(f.t)),S.diag(M).map(f=>f.t).join(' | '));
+  ios(M,'r1',['conf t','ip route 0.0.0.0 0.0.0.0 10.0.0.2','end']);ios(M,'r3',['conf t','ip route 192.168.1.0 255.255.255.0 10.0.0.5','end']);ios(M,'r2',['conf t','ip route 192.168.1.0 255.255.255.0 10.0.0.1','ip route 192.168.3.0 255.255.255.0 10.0.0.6','end']);
+  cmd(M,'pa','ping 192.168.3.10');ok('lab 5 réussi',bad('s5',M).length===0,bad('s5',M).join(','));
+  M=mkL('s6');base3(M);ios(M,'r1',['conf t','router rip','version 2','no auto-summary','network 192.168.1.0','network 10.0.0.0','passive-interface g0/0','end']);ios(M,'r2',['conf t','router rip','version 2','no auto-summary','network 10.0.0.0','end']);
+  ios(M,'r3',['conf t','router rip','version 2','no auto-summary','network 10.0.0.0','network 192.168.3.0','passive-interface g0/0','end']);M.run(60000);cmd(M,'pa','ping 192.168.3.10');ok('lab 6 réussi',bad('s6',M).length===0,bad('s6',M).join(','));
+  M=mkL('s7');base3(M);ios(M,'r1',['conf t','router ospf 1','router-id 1.1.1.1','network 192.168.1.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0','end']);ios(M,'r2',['conf t','router ospf 1','router-id 2.2.2.2','network 10.0.0.0 0.0.0.3 area 0','network 10.0.0.4 0.0.0.3 area 0','end']);
+  ios(M,'r3',['conf t','router ospf 1','router-id 3.3.3.3','network 10.0.0.4 0.0.0.3 area 0','network 192.168.3.0 0.0.0.255 area 0','end']);for(const r of['r1','r2','r3'])ios(M,r,['clear ip ospf process'],['yes']);M.run(90000);cmd(M,'pa','ping 192.168.3.10');ok('lab 7 réussi',bad('s7',M).length===0,bad('s7',M).join(','));
+  /* lab 8 */
+  M=mkL('s8');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','int g0/1','ip address 10.0.0.1 255.255.255.252','no shut','exit','ip route 172.16.0.0 255.255.255.0 10.0.0.2','end']);
+  ios(M,'r2',['en','conf t','int g0/0','ip address 172.16.0.1 255.255.255.0','no shut','int g0/1','ip address 10.0.0.2 255.255.255.252','no shut','exit','ip route 192.168.1.0 255.255.255.0 10.0.0.1','end']);
+  M.devs.srv.cfg.svc.dhcp={on:true,pools:[{name:'LAN',start:'192.168.1.100',mask:'255.255.255.0',gw:'192.168.1.1',dns:'172.16.0.10',max:50}]};M.devs.srv.cfg.svc.dns={on:true,recs:[{n:'www.tssr.lan',a:'172.16.0.10'}]};
+  M.devs.pa.dh=null;S.DHCPC.start(M,M.devs.pa);M.run(70000);
+  ok('diag : relais DHCP manquant expliqué',S.diag(M).some(f=>/PC1 n’a pas reçu/.test(f.t)&&/helper-address/.test(f.w)),S.diag(M).map(f=>f.t+' : '+f.w).join(' | '));
+  ios(M,'r1',['conf t','int g0/0','ip helper-address 172.16.0.10','end']);M.devs.pa.dh=null;S.DHCPC.start(M,M.devs.pa);M.run(20000);cmd(M,'pa','ping www.tssr.lan');
+  ok('lab 8 réussi',bad('s8',M).length===0,bad('s8',M).join(','));
+  /* lab 9 */
+  M=mkL('s9');ios(M,'s3',['en','conf t','spanning-tree vlan 1 root primary','spanning-tree mode rapid-pvst','int range fa0/1 - 2','spanning-tree portfast','spanning-tree bpduguard enable','end']);
+  for(const s of['s1','s2'])ios(M,s,['en','conf t','spanning-tree mode rapid-pvst','end']);M.run(10000);cmd(M,'pa','ping 192.168.1.11');ok('lab 9 réussi',bad('s9',M).length===0,bad('s9',M).join(','));
+  ok('diag : STP signalé en info',S.diag(M).some(f=>f.lvl==='info'&&/STP bloque/.test(f.t)));
+  /* lab 10 */
+  M=mkL('s10');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','standby 1 ip 192.168.1.254','standby 1 priority 110','standby 1 preempt','end']);
+  ios(M,'r2',['en','conf t','int g0/0','ip address 192.168.1.2 255.255.255.0','no shut','standby 1 ip 192.168.1.254','end']);M.run(40000);cmd(M,'pa','ping 192.168.1.254');
+  ok('lab 10 : tâches 1-5',bad('s10',M).join(',')==='6',bad('s10',M).join(','));
+  ios(M,'r1',['conf t','int g0/0','shutdown','end']);M.run(15000);const L10=LB('s10');ok('lab 10 : bascule vers R2',L10.tasks[5].ok(M));
+  ios(M,'r1',['conf t','int g0/0','no shutdown','end']);M.run(40000);ok('lab 10 : R1 reprend la main',L10.tasks[6].ok(M));
+  /* lab 12 */
+  M=mkL('s12');M.run(3000);F=S.diag(M);
+  ok('diag : VLAN natif différent',F.some(f=>/VLAN natif différent/.test(f.t)),F.map(f=>f.t).join(' | '));
+  ok('diag : VLAN 20 refusé sur le trunk',F.some(f=>/VLAN 20 refusé/.test(f.t)),F.map(f=>f.t).join(' | '));
+  ios(M,'s2',['en','conf t','int fa0/1','switchport access vlan 10','int gi0/1','switchport trunk native vlan 1','end']);ios(M,'s1',['en','conf t','int gi0/1','switchport trunk allowed vlan add 20','end']);M.run(5000);
+  cmd(M,'pa','ping 192.168.10.2');cmd(M,'pb','ping 192.168.20.2');ok('lab 12 réussi',bad('s12',M).length===0,bad('s12',M).join(','))}
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);

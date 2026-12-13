@@ -657,7 +657,7 @@ const Cmd={
    out(nm?`\nPinging ${nm} [${ip.s(dst)}] with 32 bytes of data:\n`:`\nPinging ${ip.s(dst)} with 32 bytes of data:\n`);let i=0,ok=0,rt=[];
    const one=()=>{L3.echo(net,d,dst,128,r=>{
      if(r&&r.fail)out(FAILMSG);
-     else if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));out(`Reply from ${ip.s(r.from)}: bytes=32 time${r.rtt<1?'<1':'='+Math.round(r.rtt)}ms TTL=${r.ttl}`)}
+     else if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));(d.pingOk=d.pingOk||{})[ip.s(dst)]=net.t;out(`Reply from ${ip.s(r.from)}: bytes=32 time${r.rtt<1?'<1':'='+Math.round(r.rtt)}ms TTL=${r.ttl}`)}
      else if(r&&r.type===3){ok++;out(`Reply from ${ip.s(r.from)}: Destination ${r.code===1?'host':'net'} unreachable.`)}
      else if(r&&r.type===11){ok++;out(`Reply from ${ip.s(r.from)}: TTL expired in transit.`)}
      else out('Request timed out.');
