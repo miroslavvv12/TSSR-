@@ -429,9 +429,53 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   r=M.setHw('sw',{model:'2960-24TT'});ok('revenir à 24 ports avec Fa0/48 câblé : refusé',r.err==='cable');
   const m3=M.add('mls',{id:'m',name:'M',cfg:{model:'3560-48PS'}});ok('3560-48PS : Gi0/1 à Gi0/4',!!m3.ports['Gi0/4']&&!!m3.ports['Fa0/48'])}
 
+ /* ---------- étape 7 : correction à partir du texte de Packet Tracer ---------- */
+ if(S.PT){const P=S.PT,LB=id=>S.LABS.find(l=>l.id===id);
+  /* texte « comme Packet Tracer » produit par le simulateur : prompt + commande + sortie */
+  const dump=(M,ids,cmds)=>ids.map(id=>{const d=M.devs[id];if(!d.ios){let o='';Cmd.run(M,d,'ipconfig /all',t=>{o+=t+'\n'},()=>{});M.run(100);return d.name+'\nC:\\>ipconfig /all\n'+o}
+   return cmds(d).map(c=>{const x=ios(M,id,[c]);return x.out.replace(/^\n/,'')}).join('\n')}).join('\n');
+  ok('PT : noms d’interfaces',P.ifShort('Fas 0/1')==='Fa0/1'&&P.ifShort('GigabitEthernet0/0.10')==='Gi0/0.10'&&P.ifShort('Ser 0/0/0')==='Se0/0/0'&&P.macN('00-01-43-96-A2-B1')==='0001.4396.a2b1');
+  ok('PT : lecture CDP',(r=>r.length===1&&r[0].peer==='R2'&&r[0].lp==='Se0/0/0'&&r[0].pp==='Se0/0/1')(P.pCdp(['Device ID    Local Intrfce   Holdtme    Capability   Platform    Port ID','R2           Ser 0/0/0       155            R        C2900       Ser 0/0/1'])));
+  ok('PT : lecture ipconfig /all (format Packet Tracer)',(o=>o.ip==='192.168.1.10'&&o.mask==='255.255.255.0'&&o.gw==='192.168.1.1'&&o.mac==='0001.4396.a2b1')(P.pIpc(['FastEthernet0 Connection:(default port)','','   Physical Address................: 0001.4396.A2B1','   IPv4 Address....................: 192.168.1.10','   Subnet Mask.....................: 255.255.255.0','   Default Gateway.................: ::','                                     192.168.1.1'])));
+  ok('PT : --More-- retiré, blocs par prompt',(B=>B.length===2&&B[0].dev==='R1'&&B[0].kind==='run'&&B[1].kind==='cdp'&&!B[0].lines.some(l=>/More/.test(l)))(P.split('R1#sh run\nhostname R1\n --More-- \n!\nR1#show cdp neighbors\nx')));
+  /* lab 5 fait « dans Packet Tracer » */
+  let M=Net.from(LB('s5').topo());const r3=['r1','r2','r3'];
+  ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.254 255.255.255.0','no shut','int s0/0/0','ip address 10.0.0.1 255.255.255.252','clock rate 64000','no shut','exit','ip route 0.0.0.0 0.0.0.0 10.0.0.2','end']);
+  ios(M,'r2',['en','conf t','int s0/0/0','ip address 10.0.0.2 255.255.255.252','no shut','int s0/0/1','ip address 10.0.0.5 255.255.255.252','clock rate 64000','no shut','exit','ip route 192.168.1.0 255.255.255.0 10.0.0.1','ip route 192.168.3.0 255.255.255.0 10.0.0.6','end']);
+  ios(M,'r3',['en','conf t','int g0/0','ip address 192.168.3.254 255.255.255.0','no shut','int s0/0/1','ip address 10.0.0.6 255.255.255.252','no shut','exit','ip route 192.168.1.0 255.255.255.0 10.0.0.5','end']);
+  M.run(5000);cmd(M,'pa','ping 192.168.3.10');cmd(M,'pc','ping 192.168.1.10');
+  let txt=dump(M,['r1','r2','r3','pa','pc'],d=>['show running-config','show cdp neighbors','show arp']);
+  let C=P.correct(txt,LB('s5'));
+  ok('PT lab 5 : 5 appareils, 4 câbles reconstruits',C.count===5&&C.links===4,C.count+' / '+C.links+' '+C.notes.join(' | ')+' miss:'+C.miss.join(','));
+  ok('PT lab 5 : toutes les tâches justes',C.tasks.every(t=>t.st==='ok'),C.tasks.map(t=>t.st).join(',')+' bad:'+C.bad.join(' | '));
+  ok('PT : aucune ligne de config incomprise',C.bad.length===0,C.bad.join(' | '));
+  /* même travail avec une route oubliée sur R3 */
+  ios(M,'r3',['conf t','no ip route 192.168.1.0 255.255.255.0 10.0.0.5','end']);txt=dump(M,['r1','r2','r3','pa','pc'],d=>['show running-config','show cdp neighbors','show arp']);
+  C=P.correct(txt,LB('s5'));ok('PT lab 5 : route oubliée → tâche R3 et ping fausses',C.tasks[3].st==='ko'&&C.tasks[5].st==='ko'&&C.tasks[0].st==='ok',C.tasks.map(t=>t.st).join(','));
+  ok('PT : le diagnostic voit la route manquante',S.diag(C.net).some(f=>/R3 ne sait pas joindre/.test(f.t)));
+  /* lab 3 : VLAN (noms dans show vlan brief), trunk, PC trouvés par la table MAC */
+  M=Net.from(LB('s3').topo());for(const s of['s1','s2'])ios(M,s,['en','conf t','vlan 10','name COMPTA','vlan 20','name RH','int fa0/1','switchport mode access','switchport access vlan 10','int fa0/2','switchport mode access','switchport access vlan 20','int gi0/1','switchport mode trunk','end']);
+  M.run(5000);cmd(M,'pa','ping 192.168.10.2');cmd(M,'pb','ping 192.168.20.2');
+  txt=dump(M,['s1','s2','pa','pb','pc','pd'],d=>['show running-config','show vlan brief','show cdp neighbors','show mac address-table']);
+  C=P.correct(txt,LB('s3'));ok('PT lab 3 : 6 appareils, 5 câbles',C.count===6&&C.links===5,C.count+'/'+C.links+' miss:'+C.miss.join(','));
+  ok('PT lab 3 : toutes les tâches justes',C.tasks.every(t=>t.st==='ok'),C.tasks.map(t=>t.st).join(',')+' bad:'+C.bad.join(' | '));
+  /* lab 2 : sauvegarde vérifiable seulement avec show startup-config */
+  M=Net.from(LB('s2').topo());ios(M,'sw',['en','conf t','hostname SW-COMPTA','enable secret cisco','service password-encryption','line console 0','password cisco','login','exit','interface vlan 1','ip address 192.168.1.250 255.255.255.0','no shutdown','exit','ip default-gateway 192.168.1.254','line vty 0 15','password cisco','login','end','copy run start'],['']);
+  M.run(3000);cmd(M,'p1','ping 192.168.1.250');txt=dump(M,['sw','p1'],d=>['show running-config','show mac address-table']);
+  C=P.correct(txt,LB('s2'));ok('PT lab 2 : hostname changé → switch reconnu',C.count===2&&C.links===1,C.notes.join(' | '));
+  ok('PT lab 2 : sans show startup-config, sauvegarde « ? »',C.tasks[7].st==='?'&&C.tasks.slice(0,7).every(t=>t.st==='ok'),C.tasks.map(t=>t.st).join(',')+' bad:'+C.bad.join(' | '));
+  C=P.correct(dump(M,['sw','p1'],d=>['show running-config','show startup-config','show mac address-table']),LB('s2'));ok('PT lab 2 : avec show startup-config, sauvegarde juste',C.tasks[7].st==='ok',C.tasks.map(t=>t.st).join(','));
+  /* texte écrit comme Packet Tracer (version, duplex, no ip address, mot de passe chiffré, ancien routeur en FastEthernet) */
+  {const t='Router#show running-config\nBuilding configuration...\n\nCurrent configuration : 700 bytes\n!\nversion 12.4\nno service timestamps log datetime msec\nservice password-encryption\n!\nhostname R9\n!\nenable secret 5 $1$mERr$hx5rVt7rPNoS4wqbXKX7m0\n!\nip cef\nno ipv6 cef\n!\ninterface FastEthernet0/0\n ip address 10.20.0.254 255.255.255.0\n duplex auto\n speed auto\n!\ninterface FastEthernet0/1\n no ip address\n duplex auto\n speed auto\n shutdown\n!\nip classless\n!\nline con 0\n password 7 0822455D0A16\n login\n!\nline vty 0 4\n login\n!\nend\n\nR9#show arp\nProtocol  Address          Age (min)  Hardware Addr   Type   Interface\nInternet  10.20.0.10              1   0001.6471.9C3D  ARPA   FastEthernet0/0\n\nPC-X\nC:\\>ipconfig /all\n\nFastEthernet0 Connection:(default port)\n   Physical Address................: 0001.6471.9C3D\n   IPv4 Address....................: 10.20.0.10\n   Subnet Mask.....................: 255.255.255.0\n   Default Gateway.................: ::\n                                     10.20.0.254\n';
+   const C2=P.correct(t,null),R9=Object.values(C2.net.devs).find(d=>d.type==='router');
+   ok('PT : texte Packet Tracer réel (routeur FastEthernet, secret chiffré) lu',C2.count===2&&C2.links===1&&C2.bad.length===0&&R9.name==='R9'&&S.ROLES.router.ifc(R9,'Gi0/0').ip==='10.20.0.254'&&!S.ROLES.router.ifc(R9,'Gi0/0').shut&&S.ROLES.router.ifc(R9,'Gi0/1').shut,C2.bad.join(' | ')+' '+C2.notes.join(' | '));
+   ok('PT : le PC répond au ping de sa passerelle',S.diag(C2.net).filter(f=>f.lvl==='ko').length===0)}
+  /* sans lab : réseau libre reconstruit */
+  C=P.correct(txt,null);ok('PT sans lab : réseau reconstruit, pas de tâches',C.tasks===null&&C.count===2)}
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);

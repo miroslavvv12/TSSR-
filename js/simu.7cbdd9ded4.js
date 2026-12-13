@@ -865,6 +865,12 @@ function sInventory(c){const d=c.d,L=[],e=(n,ds,pid,vid,k)=>L.push(`NAME: "${n}"
  if(d.type==='router'){e('CISCO2911/K9 chassis','CISCO2911/K9 chassis','CISCO2911/K9','V07 ','ch');const M=S.modsOf(d.cfg);for(let s=0;s<4;s++)if(M[s])e(`${S.MODS[M[s]].desc} on Slot 0 SubSlot ${s}`,S.MODS[M[s]].desc,M[s],'V01 ','s'+s)}
  else{const m=hwm(d);e('1',m.pid,m.pid,'V02 ','ch')}
  return L.join('\n')}
+/* show cdp neighbors (CDP : annonces toutes les 60 s entre équipements Cisco ; ici, voisins dont le câble est branché) */
+function sCdp(c){const d=c.d,net=c.net,ab=p=>p.replace(/^Fa/,'Fas ').replace(/^Gi/,'Gig ').replace(/^Se/,'Ser '),cap={router:'R B S I',switch:'S I',mls:'R S I'},plat={router:'C2900',switch:'2960',mls:'3560'};
+ const L=['Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge','                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone','Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID'];
+ for(const p in d.ports){const l=net.linkOf(d.id,p);if(!l||!net.cableUp(l)||!net.adminUp(d.id,p))continue;const o=net.peer(d.id,p),D=net.devs[o.d];if(!D||!D.ios||!net.adminUp(o.d,o.p))continue;
+  L.push(pad(D.name,17)+pad(ab(p),18)+pad(String(120+(D.id.length*7)%50),11)+pad(cap[D.type],12)+pad(plat[D.type],10)+ab(o.p))}
+ return L.join('\n')}
 function sVersion(c){if(KIND(c.d)==='r')return`Cisco IOS Software, C2900 Software (simulation), Version 15.1\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\nCisco CISCO2911/K9 (simulated) processor\n${cnt(c.d,'Gi')} Gigabit Ethernet interfaces\n${cnt(c.d,'Se')?cnt(c.d,'Se')+' Low-speed serial(sync/async) network interface(s)\n':''}Configuration register is 0x2102`;if(KIND(c.d)==='mls')return`Simulated ${hwm(c.d).nom} multilayer switch (TSSR simulator)\nIOS-style software, Version 12.2 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n${Object.keys(c.d.ports).length} Ethernet interfaces\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`;return`Simulated ${hwm(c.d).nom} switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n${Object.keys(c.d.ports).length} Ethernet interfaces (${cnt(c.d,'Fa')} FastEthernet, ${cnt(c.d,'Gi')} GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
 
 /* ---------- ping et traceroute IOS ---------- */
@@ -901,7 +907,7 @@ function SHOW(priv,kind){const ch=[
  K('mac','MAC configuration','Table d’adresses MAC.',{ch:[K('address-table','MAC forwarding table','Table MAC : quelle adresse est derrière quel port, par VLAN.',{run:(c,a)=>out(c,sMac(c,a)),
    ch:[K('dynamic','dynamic entry type','Seulement les adresses apprises.',{run:(c,a)=>out(c,sMac(c,a))}),K('vlan','VLAN keyword','Seulement un VLAN.',{ch:[A('num','VLAN number','Numéro du VLAN.',{r:[1,4094],run:(c,a)=>out(c,sMac(c,a))})]}),
     K('interface','interface keyword','Seulement un port.',{ch:IFSEL((c,a)=>out(c,sMac(c,a)))})]})]}),
- K('version','System hardware and software status','Modèle, version, adresse MAC du switch.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : modèle exact et numéro de série.',{run:c=>out(c,sInventory(c))}),
+ K('version','System hardware and software status','Modèle, version, adresse MAC du switch.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : modèle exact et numéro de série.',{run:c=>out(c,sInventory(c))}),K('cdp','CDP information','Voisins Cisco directement reliés (CDP) : nom, port local, port d’en face.',{ch:[K('neighbors','CDP neighbor entries','Tableau des voisins : Device ID, Local Intrfce, Port ID.',{run:c=>out(c,sCdp(c))})]}),
  K('vlan','VTP VLAN status','Les VLAN, leur nom et leurs ports access.',{run:c=>out(c,sVlanBrief(c,1)),ch:[K('brief','VTP all VLAN status in brief','Tableau des VLAN : numéro, nom, ports access de chacun (les trunks n’y figurent pas).',{run:c=>out(c,sVlanBrief(c))})]})];
  if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
   K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
@@ -1082,7 +1088,7 @@ function SHOWR(priv){const ch=[
   K('interface','IP interface status and configuration','État IP des interfaces.',{ch:[K('brief','Brief summary of IP status and configuration','Tableau résumé : chaque interface, son adresse, son état (up/down). La 1re commande à taper pour vérifier un routeur.',{run:c=>out(c,sIpBriefR(c))})]}),
   K('protocols','IP routing protocol process parameters and statistics','Les protocoles de routage actifs (RIP : version, réseaux annoncés, voisins).',{run:c=>out(c,sProt(c))}),
   ROUTEKW('Table de routage : tous les réseaux que le routeur sait joindre, et par où (C connecté, S statique, R RIP).')]}),
- K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : châssis et cartes branchées dans chaque emplacement (HWIC-2T…).',{run:c=>out(c,sInventory(c))})];
+ K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : châssis et cartes branchées dans chaque emplacement (HWIC-2T…).',{run:c=>out(c,sInventory(c))}),K('cdp','CDP information','Voisins Cisco directement reliés (CDP) : nom, port local, port d’en face.',{ch:[K('neighbors','CDP neighbor entries','Tableau des voisins : Device ID, Local Intrfce, Port ID.',{run:c=>out(c,sCdp(c))})]})];
  if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
   K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
  ch.sort((a,b)=>a.k.localeCompare(b.k));return K('show','Show running system information','Affiche des informations (état, tables, configuration). Ne modifie rien.',{ch})}
@@ -1129,7 +1135,7 @@ const SUBCMD=[SUBDESC,RIPADDR,...REXIT,
  K('shutdown','Shutdown the selected interface','Éteint la sous-interface.',{run:c=>rShut(c,true)})];
 
 /* routes statiques */
-function addRoute(c,a,del){const n=ip.n(a[2]),m=a[3],p=ip.maskP(m);let nh,ifn,ad,last;
+function addRoute(c,a,del){if(a.length&&/^no$/i.test(String(a[0])))a=a.slice(1);const n=ip.n(a[2]),m=a[3],p=ip.maskP(m);let nh,ifn,ad,last;
  for(const x of a.slice(4)){if(typeof x==='number'){if(last==='Vlan')ifn='Vlan'+x;else ad=x}else if(ip.n(x)!=null)nh=ip.n(x);else if(/^(Gi|Se|Fa)\d/.test(x))ifn=x;last=x}
  if(p==null||ip.net(n,p)!==n){c.out('%Inconsistent address and mask');c.err=p==null?'Le masque n’est pas valide.':`${a[2]} n’est pas une adresse de réseau pour le masque ${m} (les bits d’hôte doivent être à 0). Réseau correct : ${ip.s(ip.net(n,p))}.`;return}
  const R=run(c);R.routes=R.routes||[];
@@ -1661,12 +1667,13 @@ const rif=(n,id,i,a,p)=>{const d=D(n,id);if(!d)return false;const c=RTR.ifc(d,i)
 const rup=(n,id,i)=>{const d=D(n,id);return!!d&&RTR.up(n,d,i)};
 const knows=(n,id,k)=>{const d=D(n,id);if(!d)return false;const[a,p]=k.split('/');const N=ip.n(a);return RT.table(n,d).some(r=>r.p<=+p&&ip.net(N,r.p)===r.n)};
 const knowsBy=(n,id,k,c)=>{const d=D(n,id);if(!d)return false;const[a,p]=k.split('/');return RT.table(n,d).some(r=>r.n===ip.n(a)&&r.p===+p&&r.c===c)};
-const pinged=(n,id,a)=>{const d=D(n,id);return!!(d&&d.pingOk&&d.pingOk[a])};
+/* en correction Packet Tracer (n.ptMode), le ping est rejoué dans le réseau reconstruit */
+const pinged=(n,id,a)=>{const d=D(n,id);if(!d)return false;if(n.ptMode){const k=id+'>'+a;n.ptP=n.ptP||{};if(!(k in n.ptP)){let ok=false;for(let i=0;i<3&&!ok;i++){let r;L3.echo(n,d,ip.n(a),128,x=>{r=x},2000);n.run(2500);ok=!!(r&&r.type===0)}n.ptP[k]=ok}return n.ptP[k]}return!!(d.pingOk&&d.pingOk[a])};
 const linked=(n,a,b)=>n.links.some(l=>(l.a.d===a&&l.b.d===b||l.a.d===b&&l.b.d===a)&&n.cableOk(l));
 const swv=(n,id,v,nm)=>{const d=D(n,id);const x=d&&d.cfg.vlans[String(v)];return!!x&&(!nm||x.n.toUpperCase()===nm.toUpperCase())};
 const acc=(n,id,p,v)=>{const d=D(n,id);if(!d)return false;const c=SW.ifc(d,p);return c.mode==='access'&&c.av===v};
 const trk=(n,id,p)=>{const d=D(n,id);return!!d&&SW.ifc(d,p).mode==='trunk'};
-const saved=(n,id)=>{const d=D(n,id);return!!d&&!!d.cfg.start&&!cfgChanged(d)};
+const saved=(n,id)=>{const d=D(n,id);if(d&&n.ptMode)return!!d.ptSaved;return!!d&&!!d.cfg.start&&!cfgChanged(d)};
 const hsSt=(n,id)=>{const d=D(n,id);const s=d&&d.hsrp&&Object.values(d.hsrp)[0];return s?s.st:''};
 const T=(t,h1,h2,ok,o={})=>Object.assign({t,h1,h2,ok},o);
 /* petites fabriques de topologies */
@@ -1711,7 +1718,7 @@ const LABS=[
    T('Passerelle par défaut du switch : 192.168.1.254.','Un switch de niveau 2 n’a pas de table de routage : il a une passerelle, en configuration globale.','<code>ip default-gateway 192.168.1.254<\/code>',n=>D(n,'sw').cfg.run.dgw==='192.168.1.254'),
    T('Accès à distance : lignes vty 0 à 15 avec mot de passe + login.','Même principe que la console.','<code>line vty 0 15<\/code> · <code>password cisco<\/code> · <code>login<\/code>',n=>{const c=D(n,'sw').cfg.run.vty;return!!c.pw&&c.login}),
    T('Depuis PC1 : ping 192.168.1.250 (le switch) réussi.','Invite de commandes de PC1.','<code>ping 192.168.1.250<\/code>',n=>pinged(n,'p1','192.168.1.250'),{stick:1}),
-   T('Sauvegarde la configuration.','Sinon tout est perdu au redémarrage.','<code>copy running-config startup-config<\/code> (Entrée pour confirmer)',n=>saved(n,'sw'))],
+   T('Sauvegarde la configuration.','Sinon tout est perdu au redémarrage.','<code>copy running-config startup-config<\/code> (Entrée pour confirmer)',n=>saved(n,'sw'),{ptw:'Pour la vérifier, colle aussi « show startup-config » du switch.'})],
   recap:['hostname, enable secret, line console 0 / line vty 0 15 + password + login.','interface vlan 1 + ip address + no shutdown = adresse de gestion.','ip default-gateway pour un switch de niveau 2.','copy running-config startup-config pour sauvegarder.']},
  {id:'s3',niv:'Facile',t:'VLAN et trunk',dur:30,
   notion:{quoi:'Deux services (Compta en VLAN 10, RH en VLAN 20) répartis sur deux switchs reliés par un trunk.',mots:[['VLAN','Réseau local virtuel : des ports d’un même switch séparés comme s’ils étaient sur deux switchs différents.'],['Port access','Port d’un seul VLAN, pour un PC.'],['Trunk (802.1Q)','Lien qui transporte plusieurs VLAN ; chaque trame porte une étiquette avec son numéro de VLAN.']]},
@@ -1769,10 +1776,10 @@ const LABS=[
   tasks:[T('Adresses : R1 G0/0 192.168.1.1/24 et G0/1 10.0.0.1/30 ; R2 G0/1 10.0.0.2/30 et G0/0 172.16.0.1/24, tout allumé.','interface · ip address · no shutdown.','<code>interface g0/0<\/code> · <code>ip address 192.168.1.1 255.255.255.0<\/code> · <code>no shutdown<\/code>…',n=>rif(n,'r1','Gi0/0','192.168.1.1',24)&&rif(n,'r1','Gi0/1','10.0.0.1',30)&&rif(n,'r2','Gi0/1','10.0.0.2',30)&&rif(n,'r2','Gi0/0','172.16.0.1',24)),
    T('Routage : R1 connaît 172.16.0.0/24 et R2 connaît 192.168.1.0/24 (statique ou OSPF).','Le serveur doit pouvoir répondre au relais.','R1 : <code>ip route 172.16.0.0 255.255.255.0 10.0.0.2<\/code> ; R2 : <code>ip route 192.168.1.0 255.255.255.0 10.0.0.1<\/code>',n=>knows(n,'r1','172.16.0.0/24')&&knows(n,'r2','192.168.1.0/24')),
    T('Serveur SRV : service DHCP activé, pool pour 192.168.1.0/24 avec la passerelle 192.168.1.1 et le DNS 172.16.0.10.','Ouvre SRV → onglet Services.','Pool : 1re adresse <code>192.168.1.100<\/code>, masque <code>255.255.255.0<\/code>, passerelle <code>192.168.1.1<\/code>, DNS <code>172.16.0.10<\/code>.',
-    n=>{const v=D(n,'srv').cfg.svc.dhcp;return v.on&&(v.pools||[]).some(p=>ip.n(p.start)!=null&&ip.maskP(p.mask)===24&&ip.net(ip.n(p.start),24)===ip.n('192.168.1.0')&&p.gw==='192.168.1.1')}),
+    n=>{const v=D(n,'srv').cfg.svc.dhcp;return v.on&&(v.pools||[]).some(p=>ip.n(p.start)!=null&&ip.maskP(p.mask)===24&&ip.net(ip.n(p.start),24)===ip.n('192.168.1.0')&&p.gw==='192.168.1.1')},{pt:'manual',ptw:'Le service DHCP d’un serveur Packet Tracer ne se voit pas dans le texte : vérifie que PC1 reçoit bien une adresse.'}),
    T('R1 : agent de relais sur G0/0 vers 172.16.0.10.','Sur l’interface où arrivent les demandes des PC.','<code>interface g0/0<\/code> · <code>ip helper-address 172.16.0.10<\/code>',n=>(RTR.ifc(D(n,'r1'),'Gi0/0').helper||[]).includes('172.16.0.10')),
-   T('PC1 a reçu une adresse en 192.168.1.x.','PC1 → Configuration IP → Renouveler (ou ipconfig /renew).','<code>ipconfig /renew<\/code> puis <code>ipconfig<\/code>',n=>{const d=D(n,'pa');return!!(d.dh&&!d.dh.apipa&&ip.net(d.dh.a,24)===ip.n('192.168.1.0'))}),
-   T('Service DNS de SRV : nom www.tssr.lan → 172.16.0.10, puis depuis PC1 : ping www.tssr.lan réussi.','Onglet Services de SRV → DNS.','Nom <code>www.tssr.lan<\/code>, adresse <code>172.16.0.10<\/code> ; puis <code>ping www.tssr.lan<\/code>',n=>pinged(n,'pa','172.16.0.10'),{stick:1})],
+   T('PC1 a reçu une adresse en 192.168.1.x.','PC1 → Configuration IP → Renouveler (ou ipconfig /renew).','<code>ipconfig /renew<\/code> puis <code>ipconfig<\/code>',n=>{const d=D(n,'pa');if(d&&d.cfg.ptdhcp)return ip.net(ip.n(d.cfg.ip),24)===ip.n('192.168.1.0');return!!(d.dh&&!d.dh.apipa&&ip.net(d.dh.a,24)===ip.n('192.168.1.0'))}),
+   T('Service DNS de SRV : nom www.tssr.lan → 172.16.0.10, puis depuis PC1 : ping www.tssr.lan réussi.','Onglet Services de SRV → DNS.','Nom <code>www.tssr.lan<\/code>, adresse <code>172.16.0.10<\/code> ; puis <code>ping www.tssr.lan<\/code>',n=>pinged(n,'pa','172.16.0.10'),{stick:1,pt:'manual',ptw:'Le service DNS du serveur ne se voit pas dans le texte : fais le ping www.tssr.lan dans Packet Tracer.'})],
   recap:['Une demande DHCP est une diffusion : elle ne traverse pas un routeur.','ip helper-address sur l’interface côté PC transmet la demande au serveur.','Le serveur a besoin d’une route de retour vers le réseau des PC.']},
  {id:'s9',niv:'Avancé',t:'Spanning Tree (STP)',dur:30,hc:1,
   notion:{quoi:'Trois switchs en triangle : STP bloque un port pour éviter la boucle. On choisit qui est le pont racine.',mots:[['Pont racine','Le switch de plus petite priorité (puis de plus petite MAC). Tous les chemins sont calculés vers lui.'],['Port bloqué (Alternate)','Port coupé par STP pour casser la boucle ; il sert de secours.'],['portfast','Le port passe tout de suite en transmission : seulement vers un PC.']]},
@@ -1790,8 +1797,8 @@ const LABS=[
    T('R1 prioritaire : priorité 110 et preempt.','La plus haute priorité gagne ; preempt pour reprendre la main.','<code>standby 1 priority 110<\/code> · <code>standby 1 preempt<\/code>',n=>{const s=(RTR.ifc(D(n,'r1'),'Gi0/0').sb||{})['1'];return!!s&&s.pri===110&&s.pre}),
    T('R1 est Active et R2 Standby.','L’élection prend ~20 s : ×10 accélère.','<code>show standby brief<\/code>',n=>hsSt(n,'r1')==='Active'&&hsSt(n,'r2')==='Standby'),
    T('Depuis PC1 : ping 192.168.1.254 réussi.','La passerelle virtuelle répond.','<code>ping 192.168.1.254<\/code>',n=>pinged(n,'pa','192.168.1.254'),{stick:1}),
-   T('Panne : éteins R1 G0/0 (shutdown) ; R2 devient Active.','Attends ~10 s (le temps d’attente HSRP).','Sur R1 : <code>interface g0/0<\/code> · <code>shutdown<\/code>',n=>hsSt(n,'r2')==='Active',{stick:1}),
-   T('Rallume R1 G0/0 : grâce à preempt, R1 redevient Active.','no shutdown, puis patiente.','<code>no shutdown<\/code>',n=>hsSt(n,'r1')==='Active'&&hsSt(n,'r2')==='Standby'&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{after:5})],
+   T('Panne : éteins R1 G0/0 (shutdown) ; R2 devient Active.','Attends ~10 s (le temps d’attente HSRP).','Sur R1 : <code>interface g0/0<\/code> · <code>shutdown<\/code>',n=>hsSt(n,'r2')==='Active',{stick:1,pt:'manual',ptw:'Test de panne : fais-le dans Packet Tracer (show standby brief sur R2 après le shutdown).'}),
+   T('Rallume R1 G0/0 : grâce à preempt, R1 redevient Active.','no shutdown, puis patiente.','<code>no shutdown<\/code>',n=>hsSt(n,'r1')==='Active'&&hsSt(n,'r2')==='Standby'&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{after:5,pt:'manual',ptw:'Retour de R1 : vérifie dans Packet Tracer que R1 redevient Active.'})],
   recap:['standby N ip <virtuelle> sur chaque routeur du groupe.','standby N priority + preempt pour choisir l’actif.','Les PC ont l’adresse virtuelle comme passerelle.']},
  {id:'s11',niv:'Dépannage',t:'Dépannage : le petit bureau',dur:25,
   notion:{quoi:'Un réseau déjà monté où 4 choses ne vont pas. Utilise le bouton 🩺 Diagnostiquer et les commandes de vérification.',mots:[['Méthode','Partir du symptôme (le ping échoue), tester couche par couche : câble, adresse, passerelle, routeur.'],['ipconfig','Affiche l’adresse, le masque et la passerelle du PC.'],['show ip interface brief','État et adresse de chaque interface du routeur.']]},
@@ -1821,6 +1828,133 @@ const LABS=[
 ];
 LABS.forEach((l,i)=>l.n=i+1);
 S.LABS=LABS;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Simulateur réseau — étape 7 : correction d'un travail Packet Tracer à partir du TEXTE que Packet Tracer affiche
+   (show running-config, show cdp neighbors, show mac address-table, show arp, show vlan brief, ipconfig /all).
+   Aucun fichier .pkt n'est lu : l'élève copie-colle ce que montrent les terminaux. Le réseau est reconstruit dans le simulateur
+   (la configuration est retapée ligne par ligne dans le terminal IOS simulé), puis corrigé (lab guidé, diagnostic, pings). */
+(function(G){
+const S=G.SIMU;if(!S||!S.IOS)return;
+const {ip,Net,ROLES,IOS}=S;const RTR=ROLES.router;
+
+/* noms d'interfaces : « Fas 0/1 », « FastEthernet0/1 », « Gig0/0 », « Ser 0/0/0 » → Fa0/1, Gi0/0, Se0/0/0 */
+function ifShort(s){const m=/^(fa|fas|fastethernet|gi|gig|gigabitethernet|se|ser|serial|eth|ethernet)\s*(\d+(?:\/\d+)*(?:\.\d+)?)$/i.exec(String(s).trim());if(!m)return null;
+ const t=m[1].toLowerCase();return(t.startsWith('fa')?'Fa':t.startsWith('gi')?'Gi':t.startsWith('se')?'Se':'Fa')+m[2]}
+const macN=s=>{const h=String(s).toLowerCase().replace(/[^0-9a-f]/g,'');return h.length===12?h.slice(0,4)+'.'+h.slice(4,8)+'.'+h.slice(8):null};
+const IPRE=/\b(\d{1,3}(?:\.\d{1,3}){3})\b/;
+
+/* découpe le texte collé en blocs : {dev, cmd, kind, lines} ; un PC = une ligne avec son nom, puis « C:\>ipconfig /all » */
+function split(text){const L=String(text||'').replace(/\r/g,'').split('\n').map(l=>l.replace(/\s*--More--\s*/g,'').replace(/[\b]/g,''));const B=[];let cur=null,lastWord='';
+ const kindOf=c=>{c=c.trim().toLowerCase().replace(/\s+/g,' ');
+  if(/^(do )?sh(o(w)?)? run(n(i(n(g(-config)?)?)?)?)?/.test(c))return'run';if(/^(do )?sh(o(w)?)? start/.test(c))return'start';
+  if(/^(do )?sh(o(w)?)? cdp n/.test(c))return'cdp';if(/^(do )?sh(o(w)?)? mac/.test(c))return'mac';if(/^(do )?sh(o(w)?)? (ip )?arp/.test(c))return'arp';
+  if(/^(do )?sh(o(w)?)? vl(an)? br/.test(c)||/^(do )?sh(o(w)?)? vlan$/.test(c))return'vlan';if(/^ipconfig( \/all)?$/.test(c))return'ipc';return'other'};
+ for(const raw of L){const l=raw.replace(/\s+$/,'');
+  const pc=/^\s*[A-Z]:\\>\s*(.*)$/i.exec(l);
+  if(pc){const k=kindOf(pc[1]);cur={dev:lastWord||'PC',host:1,cmd:pc[1],kind:k,lines:[]};B.push(cur);continue}
+  const pr=/^([A-Za-z][\w.-]{0,62})(\([\w-]+\))?[#>]\s*(.*)$/.exec(l);
+  if(pr&&!/^\s/.test(l)){if(!pr[3]){cur=null;continue}const k=kindOf(pr[3]);cur={dev:pr[1],cmd:pr[3],kind:k,lines:[]};B.push(cur);continue}
+  if(cur)cur.lines.push(l);
+  const w=l.trim();lastWord=/^[A-Za-z][\w.-]{0,30}$/.test(w)?w:(w?'':lastWord)}
+ return B}
+
+/* ---- lecture des sorties ---- */
+function pCdp(lines){const R=[],IF='((?:fas|fa|gig|gi|ser|se|eth)\\s?\\d+(?:\\/\\d+)*)';const re=new RegExp('^(\\S+)\\s+'+IF+'\\s+\\d+\\s+.*?\\s'+IF+'\\s*$','i');
+ for(const l of lines){const m=re.exec(l.trim());if(m&&!/^device/i.test(m[1]))R.push({peer:m[1].split('.')[0],lp:ifShort(m[2]),pp:ifShort(m[3])})}return R}
+function pMac(lines){const R=[];for(const l of lines){const m=/^\s*(\d+)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(\S+)\s+(\S+)\s*$/i.exec(l);if(m&&!/^cpu$/i.test(m[4]))R.push({vlan:+m[1],mac:macN(m[2]),port:ifShort(m[4])})}return R}
+function pArp(lines){const R=[];for(const l of lines){const m=/^\s*Internet\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+([0-9a-f.]{14})\s+ARPA\s+(\S+)/i.exec(l);if(m)R.push({ip:m[1],own:m[2]==='-',mac:macN(m[3]),port:ifShort(m[4])})}return R}
+function pVlan(lines){const R=[];for(const l of lines){const m=/^(\d{1,4})\s+(\S+)\s+(active|act\/unsup|suspended|act\/lshut)/i.exec(l);if(m&&+m[1]>1&&+m[1]<1002)R.push({v:+m[1],n:m[2]})}return R}
+function pIpc(lines){const o={};const get=(re)=>{for(let i=0;i<lines.length;i++){const m=re.exec(lines[i]);if(m){let v=(m[1]||'').trim();if(!IPRE.test(v)){for(let j=i+1;j<lines.length&&/^\s+\S+\s*$/.test(lines[j])&&!/:/.test(lines[j].replace(/::/g,''));j++){const x=IPRE.exec(lines[j]);if(x){v=x[1];break}}}return v}}return''};
+ const a=IPRE.exec(get(/^\s*(?:IPv4 Address|IP Address|Autoconfiguration IPv4 Address)[ .]*:\s*(.*)$/i)||'');o.ip=a?a[1]:'';
+ const m=IPRE.exec(get(/^\s*Subnet Mask[ .]*:\s*(.*)$/i)||'');o.mask=m?m[1]:'';const g=IPRE.exec(get(/^\s*Default Gateway[ .]*:\s*(.*)$/i)||'');o.gw=g?g[1]:'';
+ const d=IPRE.exec(get(/^\s*DNS Servers?[ .]*:\s*(.*)$/i)||'');o.dns=d&&d[1]!=='0.0.0.0'?d[1]:'';const mac=get(/^\s*Physical Address[ .]*:\s*(.*)$/i);o.mac=macN(mac);
+ const ds=IPRE.exec(get(/^\s*DHCP Servers?[ .]*:\s*(.*)$/i)||'');o.dhcp=!!(ds&&ds[1]!=='0.0.0.0')||lines.some(l=>/DHCP Enabled[ .]*:\s*Yes/i.test(l));
+ o.apipa=/^169\.254\./.test(o.ip);return o}
+
+/* running-config → type, cartes / modèle, liste d'interfaces, lignes */
+function pRun(lines){const L=lines.filter(l=>!/^(Building configuration|Current configuration|Last configuration|NVRAM config)/i.test(l.trim()));
+ const ifs=L.map(l=>/^interface\s+(\S+)/i.exec(l)).filter(Boolean).map(m=>m[1]);const host=(L.map(l=>/^hostname\s+(\S+)/i.exec(l)).find(Boolean)||[])[1];
+ const sw=ifs.some(i=>/^vlan\d+$/i.test(i))||L.some(l=>/^\s*switchport\b/i.test(l)),mls=sw&&L.some(l=>/^ip routing\b/i.test(l));
+ const type=sw?(mls?'mls':'switch'):'router';const sh=ifs.map(ifShort).filter(Boolean);const cfg={},notes=[];
+ if(type==='router'){const fa=sh.filter(p=>/^Fa0\/\d+$/.test(p));if(fa.length)notes.push('Routeur avec des ports FastEthernet (modèle 1841/2811) : ils sont lus comme les ports GigabitEthernet du 2911 (Fa0/0 → Gi0/0).');
+  const mods={};for(const p of sh){const m=/^(Se|Gi)0\/(\d)\/\d+$/.exec(p);if(m)mods[m[2]]=m[1]==='Se'?'HWIC-2T':'HWIC-1GE-SFP'}cfg.mods=mods}
+ else{const n48=sh.some(p=>/^Fa0\/(2[5-9]|[34]\d)$/.test(p));cfg.model=type==='mls'?(n48?'3560-48PS':'3560-24PS'):(n48?'2960-48TT':'2960-24TT')}
+ return{type,host,cfg,lines:L,notes,fa:type==='router'}}
+
+/* noms courts IOS → ports du simulateur (routeur ancien modèle : Fa0/x → Gi0/x) */
+const fixP=(D,p)=>D&&D.fa&&p&&/^Fa0\/\d+(\.\d+)?$/.test(p)?p.replace(/^Fa/,'Gi'):p;
+const BENIGN=/^(version |service |no service |boot-|license |ip cef|no ip cef|ipv6 |no ipv6|logging |no logging|ntp |spanning-tree extend|duplex |speed |no ip address|control-plane|end$|security |multilink |crypto |voice-card|redundancy|line aux|transport |exec-timeout|privilege |history |stopbits|flowcontrol|no cdp |cdp |mdix |ip classless|ip flow|ip http|no ip http|ip ssh|username |no ip domain|ip domain|archive|log config|hidekeys|vtp |mac-address|no shutdown$|shutdown$|login$|clock rate|ip subnet-zero|no ip source-route|no ip bootp|ntp|banner |dot11|scheduler|memory-size|no aaa|aaa |interface Vlan1$|no switchport$)/i;
+
+/* reconstruit un réseau ; map : nom (minuscules) → id voulu ; renvoie {net, devs, notes, bad, miss} */
+function build(text,map){const B=split(text),D={},notes=[],bad=[];const key=n=>n.toLowerCase();
+ for(const b of B){const k=key(b.dev);const x=D[k]||(D[k]={name:b.dev,host:!!b.host,blocks:{}});(x.blocks[b.kind]=x.blocks[b.kind]||[]).push(...b.lines)}
+ /* un appareil IOS renommé : son prompt a changé ; on regroupe sous le hostname de sa config */
+ for(const k of Object.keys(D)){const x=D[k];if(x.host||!x.blocks.run)continue;x.R=pRun(x.blocks.run);if(x.R.host&&key(x.R.host)!==k){const y=D[key(x.R.host)];if(!y){D[key(x.R.host)]=x;x.name=x.R.host;delete D[k]}else if(!y.host&&!y.blocks.run){for(const b in y.blocks)(x.blocks[b]=x.blocks[b]||[]).push(...y.blocks[b]);x.name=x.R.host;D[key(x.R.host)]=x;delete D[k]}}}
+ const N=new Net(),idOf={};let n=0;const used=new Set(Object.values(map||{}));
+ const mkId=x=>{const m=map&&map[key(x.name)];if(m)return m;let id='i'+(++n);while(used.has(id))id='i'+(++n);return id};
+ for(const k in D){const x=D[k];
+  if(x.host){const c=x.blocks.ipc?pIpc(x.blocks.ipc):null;if(!c){notes.push(`${x.name} : pas de sortie de ipconfig, appareil ignoré.`);continue}
+   const type=/srv|serv/i.test(x.name)?'server':'pc';const id=mkId(x);x.id=id;x.c=c;idOf[k]=id;
+   N.add(type,{id,name:x.name,cfg:{ip:c.ip,mask:c.mask,gw:c.gw,dns:c.dns,ptdhcp:c.dhcp}});if(c.apipa)notes.push(`${x.name} a une adresse APIPA (${c.ip}) : il n’a pas reçu de réponse DHCP dans Packet Tracer.`);continue}
+  if(!x.R){notes.push(`${x.name} : pas de « show running-config », appareil ignoré.`);continue}
+  const id=mkId(x);x.id=id;idOf[k]=id;N.add(x.R.type,{id,name:x.R.host||x.name,cfg:x.R.cfg});notes.push(...x.R.notes.map(s=>x.name+' : '+s))}
+ /* câbles entre équipements IOS (CDP) ; série : le côté qui a « clock rate » est le DCE */
+ const clockOn=(x,p)=>{let inI=false;for(const l of x.R.lines){const m=/^interface\s+(\S+)/i.exec(l);if(m){inI=fixP(x.R,ifShort(m[1]))===p;continue}if(inI&&/^\s+clock rate/i.test(l))return true;if(!/^\s/.test(l))inI=false}return false};
+ const linkTry=(a,pa,b,pb)=>{const A=N.devs[a],B_=N.devs[b];if(!A||!B_||!A.ports[pa]||!B_.ports[pb]){notes.push(`Câble ${A?A.name:a} ${pa} ↔ ${B_?B_.name:b} ${pb} : port inconnu, ignoré.`);return}if(A.ports[pa].link||B_.ports[pb].link)return;N.link(a,pa,b,pb,{quiet:1})};
+ const cdpSeen=new Set();
+ for(const k in D){const x=D[k];if(x.host||!x.id||!x.blocks.cdp)continue;for(const e of pCdp(x.blocks.cdp)){const y=D[key(e.peer)];if(!y||!y.id){notes.push(`${x.name} voit ${e.peer} (CDP), mais je n’ai pas sa configuration.`);continue}
+   const lp=fixP(x.R,e.lp),pp=fixP(y.R,e.pp),sig=[x.id+lp,y.id+pp].sort().join('|');if(cdpSeen.has(sig))continue;cdpSeen.add(sig);
+   if(lp.startsWith('Se')&&clockOn(y,pp)&&!clockOn(x,lp))linkTry(y.id,pp,x.id,lp);else linkTry(x.id,lp,y.id,pp)}}
+ /* postes : leur MAC (ipconfig /all) dans une table MAC de switch ou une table ARP de routeur */
+ const miss=[];
+ for(const k in D){const h=D[k];if(!h.host||!h.id)continue;if(!h.c.mac){miss.push(h.name);continue}let done=false;
+  const cands=[];for(const j in D){const s=D[j];if(s.host||!s.id)continue;const S_=N.devs[s.id];
+   if(s.blocks.mac)for(const e of pMac(s.blocks.mac))if(e.mac===h.c.mac&&S_.ports[e.port]&&!S_.ports[e.port].link)cands.push({s,p:e.port});
+   if(s.blocks.arp)for(const e of pArp(s.blocks.arp)){const p=fixP(s.R,e.port);if(e.mac===h.c.mac&&p&&!p.includes('.')&&S_.ports[p]&&!S_.ports[p].link)cands.push({s,p})}}
+  /* plusieurs switchs voient la MAC : le bon port est celui qui n'est pas un lien vers un autre équipement (déjà câblé) */
+  for(const c of cands){if(done)break;linkTry(h.id,'Fa0',c.s.id,c.p);done=!!N.devs[h.id].ports.Fa0.link}
+  if(!done)miss.push(h.name)}
+ /* VLAN (show vlan brief) puis configuration retapée dans le terminal simulé */
+ for(const k in D){const x=D[k];if(x.host||!x.id)continue;const d=N.devs[x.id];
+  const c={net:N,d,out:s=>{c.o+=s+'\n'},o:'',ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};IOS.exec(c,'');IOS.exec(c,'enable');if(c.q){c.q('');c.q=null}IOS.exec(c,'configure terminal');
+  const lines=[];if(x.blocks.vlan)for(const v of pVlan(x.blocks.vlan))lines.push('vlan '+v.v,' name '+v.n);
+  /* une interface sans « shutdown » est allumée : on ajoute « no shutdown » (les ports d'un routeur sont éteints par défaut) */
+  let inIf=false,shut=false;const close=()=>{if(inIf&&!shut)lines.push(' no shutdown');inIf=false;shut=false};
+  for(let l of x.R.lines){if(!l.trim()||/^!/.test(l.trim())){continue}if(/^end$/i.test(l.trim()))break;
+   l=l.replace(/^(\s*)(enable secret|enable password|password|username \S+ (?:password|secret))\s+[57]\s+\S+.*$/i,'$1$2 imported');
+   if(x.R.fa)l=l.replace(/FastEthernet0\/(\d)/gi,'GigabitEthernet0/$1');
+   if(!/^\s/.test(l)){close();if(/^interface\s/i.test(l))inIf=true}else if(inIf&&/^\s+shutdown\s*$/i.test(l))shut=true;lines.push(l)}
+  close();if(lines.some(l=>/ imported$/.test(l)))notes.push(`${x.name} : mots de passe chiffrés (service password-encryption / secret) remplacés par « imported ».`);
+  for(const l of lines){const sub=/^\s/.test(l),st=IOS.state(d).mode;if(!sub&&st!=='config'){c.o='';IOS.exec(c,'exit')}
+   c.o='';const r=IOS.exec(c,l.trim());if(c.q){c.q('y');c.q=null}
+   if(/% Invalid|% Incomplete|% Ambiguous|% Unknown/i.test(c.o)||(r&&r.err&&r.err!=='info'))if(!BENIGN.test(l.trim()))bad.push(`${x.name} : ${l.trim()}`)}
+  IOS.exec(c,'end');d.cli=null;d.cfg.start=JSON.parse(JSON.stringify(d.cfg.run))}
+ /* sauvegarde : « show startup-config » collé → on la compare ; sinon on considère la config sauvegardée inconnue */
+ const net=Net.from(N.toJSON());net.pt={miss,notes,bad};
+ for(const k in D){const x=D[k];if(!x.id||x.host)continue;const d=net.devs[x.id];if(!d)continue;d.ptStart=!!x.blocks.start;
+  if(x.blocks.start){const same=x.blocks.start.filter(l=>l.trim()&&!/^!|^(Building|Current|Using|NVRAM|Last)/.test(l.trim())).join('\n')===x.R.lines.filter(l=>l.trim()&&!/^!/.test(l.trim())).join('\n');d.ptSaved=same}}
+ return{net,D,notes,bad,miss}}
+
+/* correction : lab (ou rien) ; les tâches marquées pt:'manual' ne se vérifient pas depuis le texte */
+function correct(text,lab){let map=null;
+ if(lab){const T=Net.from(lab.topo()),B=split(text),seen={};const names=[];for(const b of B){const k=b.dev.toLowerCase();if(!seen[k]){seen[k]=1;names.push({n:b.dev,host:!!b.host,b})}}
+  /* hostnames dans la config */
+  const R={};for(const b of B)if(b.kind==='run'){const r=pRun(b.lines);R[b.dev.toLowerCase()]=r}
+  map={};const free=new Set(Object.keys(T.devs));const typ=x=>x.host?(/srv|serv/i.test(x.n)?'server':'pc'):(R[x.n.toLowerCase()]||{}).type;
+  const nm=x=>((R[x.n.toLowerCase()]||{}).host||x.n).toLowerCase();
+  for(const x of names){const id=[...free].find(i=>T.devs[i].name.toLowerCase()===nm(x));if(id){map[nm(x)]=id;free.delete(id);x.ok=1}}
+  for(const x of names){if(x.ok)continue;const t=typ(x);if(!t)continue;const L=[...free].filter(i=>T.devs[i].type===t),rest=names.filter(y=>!y.ok&&typ(y)===t);if(L.length===1&&rest.length===1){map[nm(x)]=L[0];free.delete(L[0]);x.ok=1}}
+  map.__free=[...free].map(i=>T.devs[i].name)}
+ const free=map?map.__free:[];if(map)delete map.__free;
+ const r=build(text,map);const net=r.net;
+ /* positions sur la carte : celles du lab si l'appareil y est, sinon une grille (routeurs, switchs, postes) */
+ const T0=lab?Net.from(lab.topo()):null,col={router:0,mls:1,switch:1,pc:2,laptop:2,server:2},cnt=[0,0,0];
+ for(const d of Object.values(net.devs)){const t=T0&&T0.devs[d.id];if(t){d.x=t.x;d.y=t.y;continue}const k=col[d.type]||0;d.x=120+cnt[k]++*180;d.y=60+k*170}
+ net.run(120000);net.ptMode=true;
+ let tasks=null;if(lab)tasks=lab.tasks.map((t,i)=>{if(t.pt==='manual')return{t:t.t,st:'?',why:t.ptw||'À vérifier toi-même dans Packet Tracer (pas visible dans le texte collé).'};if(t.info)return{t:t.t,st:'i'};let ok=false;try{ok=!!t.ok(net)}catch(e){}if(!ok&&t.ptw)return{t:t.t,st:'?',why:t.ptw};return{t:t.t,st:ok?'ok':'ko',h:t.h1,s:t.h2}});
+ return{net,tasks,notes:r.notes,bad:r.bad,miss:r.miss,free,count:Object.keys(net.devs).length,links:net.links.length}}
+S.PT={split,pCdp,pMac,pArp,pVlan,pIpc,pRun,build,correct,ifShort,macN};
 })(typeof window!=='undefined'?window:globalThis);
 
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
@@ -2398,13 +2532,79 @@ function pingTable(P){const H=P.hosts;if(H.length<2)return'<p class="sm-mut">Il 
  <div class="dg-mx"><table><thead><tr><th>de ↓ vers →<\/th>${H.map(h=>`<th>${esc(h.name)}<small>${h.a}<\/small><\/th>`).join('')}<\/tr><\/thead><tbody>${H.map(a=>`<tr><th>${esc(a.name)}<\/th>${H.map(b=>{if(a===b)return'<td class="me">—<\/td>';const r=g(a.id,b.id);return`<td class="${r.ok?'ok':'ko'}" title="${r.ok?'réussi':esc(r.why)}">${r.ok?'✓':'✗'}<\/td>`}).join('')}<\/tr>`).join('')}<\/tbody><\/table><\/div>
  ${ko.length?`<ul class="dg-pko">${ko.slice(0,12).map(r=>`<li>✗ ${nm(r.a)} → ${nm(r.b)} : ${esc(r.why||'échec')}<\/li>`).join('')}${ko.length>12?`<li>… et ${ko.length-12} autres<\/li>`:''}<\/ul><p class="sm-mut">Pour la cause, regarde la liste du diagnostic au-dessus, ou fais un <code>tracert<\/code> depuis le PC.<\/p>`:''}`}
 const LABS=S.LABS||[];
+/* ---------- étape 7 : corriger un travail Packet Tracer (texte collé) ---------- */
+const PTEX=`R1#show running-config
+Building configuration...
+hostname R1
+!
+interface GigabitEthernet0/0
+ ip address 10.20.0.254 255.255.255.0
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/1
+ no ip address
+ shutdown
+!
+end
+
+R1#show arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.20.0.254             -   0060.5C2B.1A01  ARPA   GigabitEthernet0/0
+Internet  10.20.0.10              1   0001.6471.9C3D  ARPA   GigabitEthernet0/0
+
+PC-X
+C:\\>ipconfig /all
+
+FastEthernet0 Connection:(default port)
+   Physical Address................: 0001.6471.9C3D
+   IPv4 Address....................: 10.20.0.10
+   Subnet Mask.....................: 255.255.255.0
+   Default Gateway.................: ::
+                                     10.20.0.254`;
+function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C.L.id:'');const txt=ST.ptText||'';
+ box.innerHTML=`<div class="sm-sheet sm-pts"><div class="sm-grab"><\/div><div class="sm-wh"><strong>📋 Corriger mon travail Packet Tracer<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
+  <p class="sm-mut">Tu fais le lab dans Packet Tracer, tu colles ici ce qu’affichent ses terminaux, et l’appli reconstruit ton réseau dans le simulateur pour le corriger. Aucun fichier .pkt n’est lu : seulement le texte.<\/p>
+  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau<\/option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>Lab ${l.n} · ${esc(l.t)}<\/option>`).join('')}<\/select><\/label>
+  <details class="pt-guide"${txt?'':' open'}><summary>📝 Quoi copier dans Packet Tracer<\/summary><ol>
+   <li><b>Noms<\/b> : donne aux équipements les noms du lab (<code>hostname R1<\/code> sur un routeur ; nom affiché pour un PC).<\/li>
+   <li><b>Un ping depuis chaque PC<\/b> vers sa passerelle (ou un autre PC) : les switchs et routeurs notent alors où chaque PC est branché.<\/li>
+   <li><b>Sur chaque routeur et switch<\/b> (onglet CLI) : <code>enable<\/code>, <code>terminal length 0<\/code> (pas de « --More-- »), puis
+    <ul><li><code>show running-config<\/code> et <code>show cdp neighbors<\/code> (les câbles entre équipements Cisco) ;<\/li><li>switch : <code>show vlan brief<\/code> et <code>show mac address-table<\/code> ;<\/li><li>routeur : <code>show arp<\/code> ;<\/li><li>pour vérifier la sauvegarde : <code>show startup-config<\/code>.<\/li><\/ul><\/li>
+   <li>Sélectionne le texte du CLI, copie-le et colle-le ci-dessous, appareil après appareil, <b>en gardant les lignes d’invite<\/b> (« R1#show running-config ») : c’est grâce à elles que l’appli sait quel appareil a affiché quoi.<\/li>
+   <li><b>Pour chaque PC<\/b> : écris son nom sur une ligne, puis colle dessous ce qu’affiche <code>ipconfig /all<\/code> (Desktop → Command Prompt), avec la ligne <code>C:\\>ipconfig /all<\/code>.<\/li><\/ol>
+   <details class="pt-ex"><summary>Voir un exemple de ce qu’il faut coller<\/summary><pre>${esc(PTEX)}<\/pre><\/details><\/details>
+  <textarea id="ptTxt" class="pt-txt" spellcheck="false" autocapitalize="off" placeholder="Colle ici le texte de Packet Tracer…">${esc(txt)}<\/textarea>
+  <div class="sm-row"><button class="sm-btn sm-go" data-ptgo>📋 Corriger<\/button><button class="sm-btn" data-ptclr>Effacer le texte<\/button><\/div>
+  <div id="ptRes"><\/div><\/div>`;
+ openOv(box);const ta=$('#ptTxt',box);ta.oninput=()=>{ST.ptText=ta.value;clearTimeout(openPT.h);openPT.h=setTimeout(saveST,600)};
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}
+  if(t.closest('[data-ptclr]')){ta.value='';ST.ptText='';saveST();$('#ptRes',box).innerHTML='';return}
+  if(t.closest('[data-ptgo]')){const z=$('#ptRes',box);if(!ta.value.trim()){z.innerHTML='<p class="dg-sum"><span class="dg-ko">✗ Rien à corriger : colle d’abord le texte de Packet Tracer.<\/span><\/p>';return}
+   z.innerHTML='<p class="sm-mut">⏳ Je reconstruis ton réseau et je le fais tourner 2 minutes (simulées)…<\/p>';
+   setTimeout(()=>{let r;const L=LABS.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).<\/span><\/p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
+  const hb=t.closest('[data-pth]');if(hb){const li=hb.closest('li');li.querySelectorAll('.lb-h').forEach((x,i)=>{if(x.hidden&&!li.dataset.n)x.hidden=false});return}
+  if(t.closest('[data-ptpa]')){const z=$('#ptPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…<\/p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(openPT.r.net))},30);return}
+  const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · Lab '+L.n+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
+function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 class="pt-h">Résultat<\/h3><p class="dg-sum"><span class="dg-info">${r.count} appareil${r.count>1?'s':''} · ${r.links} câble${r.links>1?'s':''} retrouvé${r.links>1?'s':''}<\/span>`;
+ if(r.tasks){const n=r.tasks.filter(t=>t.st==='ok').length,tot=r.tasks.filter(t=>t.st!=='i').length,q=r.tasks.filter(t=>t.st==='?').length;h+=`<span class="${n===tot?'dg-ok':'dg-ko'}">${n===tot?'✓':'✗'} ${n}/${tot} tâches justes<\/span>${q?`<span class="dg-warn">? ${q} à vérifier toi-même<\/span>`:''}`}
+ h+='<\/p>';
+ if(r.free&&r.free.length)h+=`<p class="pt-w">⚠ Appareils du lab que je n’ai pas trouvés dans le texte : <b>${r.free.map(esc).join(', ')}<\/b>. Vérifie leurs noms (hostname / nom du PC) ou colle leur texte.<\/p>`;
+ if(r.miss&&r.miss.length)h+=`<p class="pt-w">⚠ Je ne sais pas où sont branchés : <b>${r.miss.map(esc).join(', ')}<\/b>. Colle <code>ipconfig /all<\/code> (adresse physique) et, après un ping depuis ces PC, la table MAC des switchs (<code>show mac address-table<\/code>) ou <code>show arp<\/code> du routeur.<\/p>`;
+ if(r.tasks)h+=`<ol class="lb-tk pt-tk">${r.tasks.map(t=>`<li class="${t.st==='ok'?'ok':t.st==='?'?'q':''}"><span class="lb-ck" aria-label="${t.st}">${I[t.st]}<\/span><div><p>${esc(t.t)}<\/p>${t.st==='ko'?`<p class="lb-h" hidden>💡 ${esc(t.h)}<\/p><p class="lb-h lb-s" hidden>🔑 ${t.s}<\/p><button class="lb-hb" data-pth>Indice et solution<\/button>`:''}${t.st==='?'?`<p class="lb-h">${esc(t.why)}<\/p>`:''}<\/div><\/li>`).join('')}<\/ol>`;
+ const F=S.diag(r.net).filter(f=>f.lvl!=='info'||!/non sauvegardée/.test(f.t));
+ h+=`<h3 class="pt-h">🩺 Ce que le diagnostic voit dans ton réseau<\/h3>`+(F.length?`<ul class="dg-list">${F.map(f=>`<li class="dg-${f.lvl}"><span class="dg-ic">${LV[f.lvl][0]}<\/span><div><b>${esc(f.t)}<\/b>${f.w?`<p>${f.w}<\/p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :<\/span> ${f.f}<\/p>`:''}<\/div><\/li>`).join('')}<\/ul>`:'<p class="dg-sum"><span class="dg-ok">✓ Aucune erreur trouvée.<\/span><\/p>');
+ h+=`<div class="dg-pa"><div class="sm-row"><button class="sm-btn" data-ptpa>📶 Tester les pings entre tous les PC<\/button><button class="sm-btn sm-go" data-ptopen="${L?L.id:''}">🖧 Ouvrir mon réseau dans le simulateur<\/button><\/div><div id="ptPA"><\/div><\/div>`;
+ if(r.notes.length||r.bad.length)h+=`<details class="pt-notes"><summary>Détails de la lecture (${r.notes.length+r.bad.length})<\/summary><ul>${r.notes.map(x=>`<li>${esc(x)}<\/li>`).join('')}${r.bad.slice(0,30).map(x=>`<li>Ligne non reprise : <code>${esc(x)}<\/code><\/li>`).join('')}<\/ul><p class="sm-mut">Une ligne non reprise est une commande que le simulateur ne connaît pas encore : elle est ignorée.<\/p><\/details>`;
+ return h}
+
 function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🎯 Labs guidés<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
-  <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p>
+  <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer<\/button><\/div>
   <div class="lb-list">${LABS.map(l=>{const h=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':l.n}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.tasks.length} tâches · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;
  openOv(box);
- box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
 function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`Lab ${L.n} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lmin=false;saveST();openProject(id);toast('Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
 function labTick(){const C=curLab();if(!C||!C.L)return;C.P.ld=C.P.ld||{};let ch=false;
@@ -2424,11 +2624,11 @@ function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden
   <ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}<\/span><div><p>${esc(t.t)}<\/p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
   ${all?`<div class="lb-win"><b>🎉 Lab réussi !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
-  <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button><button class="sm-btn" data-lreset>↺ Recommencer<\/button><\/div><\/div>`}
+  <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button><button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer<\/button><button class="sm-btn" data-lreset>↺ Recommencer<\/button><\/div><\/div>`}
 function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
- if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lall]')){openLabs();return true}
+ if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lpt]')){openPT(C.L.id);return true}if(t.closest('[data-lall]')){openLabs();return true}
  if(t.closest('[data-lnext]')){const k=LABS.indexOf(C.L);if(LABS[k+1])startLab(LABS[k+1].id);else openLabs();return true}
  if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
  return false}
@@ -2483,6 +2683,12 @@ const css=document.createElement('style');css.textContent=`
 :root[data-look="warm"] #simu .sm-fk.k-icmp{border-color:#58a6ff;color:#58a6ff}:root[data-look="warm"] #simu .sm-fk.k-arp{border-color:#f0b429;color:#c99410}:root[data-look="warm"] #simu .sm-fk.k-stp{border-color:#2fb6a3;color:#2fb6a3}:root[data-look="warm"] #simu .sm-fk.k-hsrp{border-color:#f0884a;color:#f0884a}:root[data-look="warm"] #simu .sm-fk.k-dhcp,:root[data-look="warm"] #simu .sm-fk.k-dns{border-color:#a371f7;color:#a371f7}
 #simu .sm-stpc{padding:10px 12px;margin:10px 0;border:1.5px solid var(--line);border-radius:14px}
 @media (min-width:900px){#simu .sm-stepp{left:auto;right:10px;top:10px;bottom:auto;width:min(440px,46%);max-height:calc(100% - 80px)}}
+#simu .pt-lab{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-weight:600}#simu .pt-lab select{font:inherit;font-weight:400;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:4px 8px}
+#simu .pt-guide{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}#simu .pt-guide summary{cursor:pointer;font-weight:600}#simu .pt-guide li{margin:5px 0;line-height:1.45}
+#simu .pt-ex pre{white-space:pre-wrap;font-size:12px;background:var(--sunk);padding:8px;border-radius:9px;max-height:240px;overflow:auto}
+#simu .pt-txt{width:100%;box-sizing:border-box;min-height:180px;font:13px/1.4 var(--f-mono,monospace);border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);padding:9px;margin:6px 0;resize:vertical}
+#simu .pt-h{margin:14px 0 4px;font-size:16px}#simu .pt-w{padding:8px 11px;border-radius:12px;border:2px dashed #e3a008;line-height:1.45}
+#simu .pt-tk li.q{border-style:dotted}#simu .pt-tk li.q .lb-ck{border-style:dotted}#simu .pt-notes{margin-top:10px}#simu .pt-notes summary{cursor:pointer;color:var(--muted)}#simu .pt-notes li{font-size:13px;margin:3px 0}
 #simu .md-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0}
 #simu .md-slot{position:relative;display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--surface)}
 #simu .md-slot.on{border-style:solid;border-color:var(--accent)}#simu label.md-slot{cursor:pointer}#simu .md-slot small{color:var(--muted);font-family:var(--f-mono,monospace);font-size:12px}
@@ -2719,7 +2925,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
    <div class="sm-stepp" id="smStepP" hidden><\/div><div class="sm-labp" id="smLabP" hidden><\/div>
    <div class="sm-zoom"><button id="smZin" aria-label="Zoomer">＋<\/button><button id="smZout" aria-label="Dézoomer">－<\/button><button id="smFit" aria-label="Tout voir">⤢<\/button><\/div><\/div>
   <div class="sm-stat" id="smStat"><\/div>
-  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. 6 bouton Diagnostiquer, test des pings, labs corrigés. À venir : correction de ton travail Packet Tracer.<\/p>
+  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. 6 bouton Diagnostiquer, test des pings, labs corrigés, cartes et modèles · 7 correction de ton travail Packet Tracer (texte collé).<\/p>
   <div class="sm-ov" id="smWin" hidden><\/div><div class="sm-ov" id="smPick" hidden><\/div><div class="sm-ov" id="smHelp" hidden><\/div><div class="sm-ov" id="smDg" hidden><\/div><div class="sm-toast" id="smToast" hidden><\/div>`;
   svg=$('#smSvg',root);vp=$('#smVP',svg);vueApply();
   root.addEventListener('click',e=>{const t=e.target;
@@ -2741,7 +2947,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();
 
 /* Tests du moteur du simulateur réseau (outils/simu/engine.js + aide.js).
@@ -3175,10 +3381,54 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   r=M.setHw('sw',{model:'2960-24TT'});ok('revenir à 24 ports avec Fa0/48 câblé : refusé',r.err==='cable');
   const m3=M.add('mls',{id:'m',name:'M',cfg:{model:'3560-48PS'}});ok('3560-48PS : Gi0/1 à Gi0/4',!!m3.ports['Gi0/4']&&!!m3.ports['Fa0/48'])}
 
+ /* ---------- étape 7 : correction à partir du texte de Packet Tracer ---------- */
+ if(S.PT){const P=S.PT,LB=id=>S.LABS.find(l=>l.id===id);
+  /* texte « comme Packet Tracer » produit par le simulateur : prompt + commande + sortie */
+  const dump=(M,ids,cmds)=>ids.map(id=>{const d=M.devs[id];if(!d.ios){let o='';Cmd.run(M,d,'ipconfig /all',t=>{o+=t+'\n'},()=>{});M.run(100);return d.name+'\nC:\\>ipconfig /all\n'+o}
+   return cmds(d).map(c=>{const x=ios(M,id,[c]);return x.out.replace(/^\n/,'')}).join('\n')}).join('\n');
+  ok('PT : noms d’interfaces',P.ifShort('Fas 0/1')==='Fa0/1'&&P.ifShort('GigabitEthernet0/0.10')==='Gi0/0.10'&&P.ifShort('Ser 0/0/0')==='Se0/0/0'&&P.macN('00-01-43-96-A2-B1')==='0001.4396.a2b1');
+  ok('PT : lecture CDP',(r=>r.length===1&&r[0].peer==='R2'&&r[0].lp==='Se0/0/0'&&r[0].pp==='Se0/0/1')(P.pCdp(['Device ID    Local Intrfce   Holdtme    Capability   Platform    Port ID','R2           Ser 0/0/0       155            R        C2900       Ser 0/0/1'])));
+  ok('PT : lecture ipconfig /all (format Packet Tracer)',(o=>o.ip==='192.168.1.10'&&o.mask==='255.255.255.0'&&o.gw==='192.168.1.1'&&o.mac==='0001.4396.a2b1')(P.pIpc(['FastEthernet0 Connection:(default port)','','   Physical Address................: 0001.4396.A2B1','   IPv4 Address....................: 192.168.1.10','   Subnet Mask.....................: 255.255.255.0','   Default Gateway.................: ::','                                     192.168.1.1'])));
+  ok('PT : --More-- retiré, blocs par prompt',(B=>B.length===2&&B[0].dev==='R1'&&B[0].kind==='run'&&B[1].kind==='cdp'&&!B[0].lines.some(l=>/More/.test(l)))(P.split('R1#sh run\nhostname R1\n --More-- \n!\nR1#show cdp neighbors\nx')));
+  /* lab 5 fait « dans Packet Tracer » */
+  let M=Net.from(LB('s5').topo());const r3=['r1','r2','r3'];
+  ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.254 255.255.255.0','no shut','int s0/0/0','ip address 10.0.0.1 255.255.255.252','clock rate 64000','no shut','exit','ip route 0.0.0.0 0.0.0.0 10.0.0.2','end']);
+  ios(M,'r2',['en','conf t','int s0/0/0','ip address 10.0.0.2 255.255.255.252','no shut','int s0/0/1','ip address 10.0.0.5 255.255.255.252','clock rate 64000','no shut','exit','ip route 192.168.1.0 255.255.255.0 10.0.0.1','ip route 192.168.3.0 255.255.255.0 10.0.0.6','end']);
+  ios(M,'r3',['en','conf t','int g0/0','ip address 192.168.3.254 255.255.255.0','no shut','int s0/0/1','ip address 10.0.0.6 255.255.255.252','no shut','exit','ip route 192.168.1.0 255.255.255.0 10.0.0.5','end']);
+  M.run(5000);cmd(M,'pa','ping 192.168.3.10');cmd(M,'pc','ping 192.168.1.10');
+  let txt=dump(M,['r1','r2','r3','pa','pc'],d=>['show running-config','show cdp neighbors','show arp']);
+  let C=P.correct(txt,LB('s5'));
+  ok('PT lab 5 : 5 appareils, 4 câbles reconstruits',C.count===5&&C.links===4,C.count+' / '+C.links+' '+C.notes.join(' | ')+' miss:'+C.miss.join(','));
+  ok('PT lab 5 : toutes les tâches justes',C.tasks.every(t=>t.st==='ok'),C.tasks.map(t=>t.st).join(',')+' bad:'+C.bad.join(' | '));
+  ok('PT : aucune ligne de config incomprise',C.bad.length===0,C.bad.join(' | '));
+  /* même travail avec une route oubliée sur R3 */
+  ios(M,'r3',['conf t','no ip route 192.168.1.0 255.255.255.0 10.0.0.5','end']);txt=dump(M,['r1','r2','r3','pa','pc'],d=>['show running-config','show cdp neighbors','show arp']);
+  C=P.correct(txt,LB('s5'));ok('PT lab 5 : route oubliée → tâche R3 et ping fausses',C.tasks[3].st==='ko'&&C.tasks[5].st==='ko'&&C.tasks[0].st==='ok',C.tasks.map(t=>t.st).join(','));
+  ok('PT : le diagnostic voit la route manquante',S.diag(C.net).some(f=>/R3 ne sait pas joindre/.test(f.t)));
+  /* lab 3 : VLAN (noms dans show vlan brief), trunk, PC trouvés par la table MAC */
+  M=Net.from(LB('s3').topo());for(const s of['s1','s2'])ios(M,s,['en','conf t','vlan 10','name COMPTA','vlan 20','name RH','int fa0/1','switchport mode access','switchport access vlan 10','int fa0/2','switchport mode access','switchport access vlan 20','int gi0/1','switchport mode trunk','end']);
+  M.run(5000);cmd(M,'pa','ping 192.168.10.2');cmd(M,'pb','ping 192.168.20.2');
+  txt=dump(M,['s1','s2','pa','pb','pc','pd'],d=>['show running-config','show vlan brief','show cdp neighbors','show mac address-table']);
+  C=P.correct(txt,LB('s3'));ok('PT lab 3 : 6 appareils, 5 câbles',C.count===6&&C.links===5,C.count+'/'+C.links+' miss:'+C.miss.join(','));
+  ok('PT lab 3 : toutes les tâches justes',C.tasks.every(t=>t.st==='ok'),C.tasks.map(t=>t.st).join(',')+' bad:'+C.bad.join(' | '));
+  /* lab 2 : sauvegarde vérifiable seulement avec show startup-config */
+  M=Net.from(LB('s2').topo());ios(M,'sw',['en','conf t','hostname SW-COMPTA','enable secret cisco','service password-encryption','line console 0','password cisco','login','exit','interface vlan 1','ip address 192.168.1.250 255.255.255.0','no shutdown','exit','ip default-gateway 192.168.1.254','line vty 0 15','password cisco','login','end','copy run start'],['']);
+  M.run(3000);cmd(M,'p1','ping 192.168.1.250');txt=dump(M,['sw','p1'],d=>['show running-config','show mac address-table']);
+  C=P.correct(txt,LB('s2'));ok('PT lab 2 : hostname changé → switch reconnu',C.count===2&&C.links===1,C.notes.join(' | '));
+  ok('PT lab 2 : sans show startup-config, sauvegarde « ? »',C.tasks[7].st==='?'&&C.tasks.slice(0,7).every(t=>t.st==='ok'),C.tasks.map(t=>t.st).join(',')+' bad:'+C.bad.join(' | '));
+  C=P.correct(dump(M,['sw','p1'],d=>['show running-config','show startup-config','show mac address-table']),LB('s2'));ok('PT lab 2 : avec show startup-config, sauvegarde juste',C.tasks[7].st==='ok',C.tasks.map(t=>t.st).join(','));
+  /* texte écrit comme Packet Tracer (version, duplex, no ip address, mot de passe chiffré, ancien routeur en FastEthernet) */
+  {const t='Router#show running-config\nBuilding configuration...\n\nCurrent configuration : 700 bytes\n!\nversion 12.4\nno service timestamps log datetime msec\nservice password-encryption\n!\nhostname R9\n!\nenable secret 5 $1$mERr$hx5rVt7rPNoS4wqbXKX7m0\n!\nip cef\nno ipv6 cef\n!\ninterface FastEthernet0/0\n ip address 10.20.0.254 255.255.255.0\n duplex auto\n speed auto\n!\ninterface FastEthernet0/1\n no ip address\n duplex auto\n speed auto\n shutdown\n!\nip classless\n!\nline con 0\n password 7 0822455D0A16\n login\n!\nline vty 0 4\n login\n!\nend\n\nR9#show arp\nProtocol  Address          Age (min)  Hardware Addr   Type   Interface\nInternet  10.20.0.10              1   0001.6471.9C3D  ARPA   FastEthernet0/0\n\nPC-X\nC:\\>ipconfig /all\n\nFastEthernet0 Connection:(default port)\n   Physical Address................: 0001.6471.9C3D\n   IPv4 Address....................: 10.20.0.10\n   Subnet Mask.....................: 255.255.255.0\n   Default Gateway.................: ::\n                                     10.20.0.254\n';
+   const C2=P.correct(t,null),R9=Object.values(C2.net.devs).find(d=>d.type==='router');
+   ok('PT : texte Packet Tracer réel (routeur FastEthernet, secret chiffré) lu',C2.count===2&&C2.links===1&&C2.bad.length===0&&R9.name==='R9'&&S.ROLES.router.ifc(R9,'Gi0/0').ip==='10.20.0.254'&&!S.ROLES.router.ifc(R9,'Gi0/0').shut&&S.ROLES.router.ifc(R9,'Gi0/1').shut,C2.bad.join(' | ')+' '+C2.notes.join(' | '));
+   ok('PT : le PC répond au ping de sa passerelle',S.diag(C2.net).filter(f=>f.lvl==='ko').length===0)}
+  /* sans lab : réseau libre reconstruit */
+  C=P.correct(txt,null);ok('PT sans lab : réseau reconstruit, pas de tâches',C.tasks===null&&C.count===2)}
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 

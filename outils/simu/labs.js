@@ -129,12 +129,13 @@ const rif=(n,id,i,a,p)=>{const d=D(n,id);if(!d)return false;const c=RTR.ifc(d,i)
 const rup=(n,id,i)=>{const d=D(n,id);return!!d&&RTR.up(n,d,i)};
 const knows=(n,id,k)=>{const d=D(n,id);if(!d)return false;const[a,p]=k.split('/');const N=ip.n(a);return RT.table(n,d).some(r=>r.p<=+p&&ip.net(N,r.p)===r.n)};
 const knowsBy=(n,id,k,c)=>{const d=D(n,id);if(!d)return false;const[a,p]=k.split('/');return RT.table(n,d).some(r=>r.n===ip.n(a)&&r.p===+p&&r.c===c)};
-const pinged=(n,id,a)=>{const d=D(n,id);return!!(d&&d.pingOk&&d.pingOk[a])};
+/* en correction Packet Tracer (n.ptMode), le ping est rejoué dans le réseau reconstruit */
+const pinged=(n,id,a)=>{const d=D(n,id);if(!d)return false;if(n.ptMode){const k=id+'>'+a;n.ptP=n.ptP||{};if(!(k in n.ptP)){let ok=false;for(let i=0;i<3&&!ok;i++){let r;L3.echo(n,d,ip.n(a),128,x=>{r=x},2000);n.run(2500);ok=!!(r&&r.type===0)}n.ptP[k]=ok}return n.ptP[k]}return!!(d.pingOk&&d.pingOk[a])};
 const linked=(n,a,b)=>n.links.some(l=>(l.a.d===a&&l.b.d===b||l.a.d===b&&l.b.d===a)&&n.cableOk(l));
 const swv=(n,id,v,nm)=>{const d=D(n,id);const x=d&&d.cfg.vlans[String(v)];return!!x&&(!nm||x.n.toUpperCase()===nm.toUpperCase())};
 const acc=(n,id,p,v)=>{const d=D(n,id);if(!d)return false;const c=SW.ifc(d,p);return c.mode==='access'&&c.av===v};
 const trk=(n,id,p)=>{const d=D(n,id);return!!d&&SW.ifc(d,p).mode==='trunk'};
-const saved=(n,id)=>{const d=D(n,id);return!!d&&!!d.cfg.start&&!cfgChanged(d)};
+const saved=(n,id)=>{const d=D(n,id);if(d&&n.ptMode)return!!d.ptSaved;return!!d&&!!d.cfg.start&&!cfgChanged(d)};
 const hsSt=(n,id)=>{const d=D(n,id);const s=d&&d.hsrp&&Object.values(d.hsrp)[0];return s?s.st:''};
 const T=(t,h1,h2,ok,o={})=>Object.assign({t,h1,h2,ok},o);
 /* petites fabriques de topologies */
@@ -179,7 +180,7 @@ const LABS=[
    T('Passerelle par défaut du switch : 192.168.1.254.','Un switch de niveau 2 n’a pas de table de routage : il a une passerelle, en configuration globale.','<code>ip default-gateway 192.168.1.254</code>',n=>D(n,'sw').cfg.run.dgw==='192.168.1.254'),
    T('Accès à distance : lignes vty 0 à 15 avec mot de passe + login.','Même principe que la console.','<code>line vty 0 15</code> · <code>password cisco</code> · <code>login</code>',n=>{const c=D(n,'sw').cfg.run.vty;return!!c.pw&&c.login}),
    T('Depuis PC1 : ping 192.168.1.250 (le switch) réussi.','Invite de commandes de PC1.','<code>ping 192.168.1.250</code>',n=>pinged(n,'p1','192.168.1.250'),{stick:1}),
-   T('Sauvegarde la configuration.','Sinon tout est perdu au redémarrage.','<code>copy running-config startup-config</code> (Entrée pour confirmer)',n=>saved(n,'sw'))],
+   T('Sauvegarde la configuration.','Sinon tout est perdu au redémarrage.','<code>copy running-config startup-config</code> (Entrée pour confirmer)',n=>saved(n,'sw'),{ptw:'Pour la vérifier, colle aussi « show startup-config » du switch.'})],
   recap:['hostname, enable secret, line console 0 / line vty 0 15 + password + login.','interface vlan 1 + ip address + no shutdown = adresse de gestion.','ip default-gateway pour un switch de niveau 2.','copy running-config startup-config pour sauvegarder.']},
  {id:'s3',niv:'Facile',t:'VLAN et trunk',dur:30,
   notion:{quoi:'Deux services (Compta en VLAN 10, RH en VLAN 20) répartis sur deux switchs reliés par un trunk.',mots:[['VLAN','Réseau local virtuel : des ports d’un même switch séparés comme s’ils étaient sur deux switchs différents.'],['Port access','Port d’un seul VLAN, pour un PC.'],['Trunk (802.1Q)','Lien qui transporte plusieurs VLAN ; chaque trame porte une étiquette avec son numéro de VLAN.']]},
@@ -237,10 +238,10 @@ const LABS=[
   tasks:[T('Adresses : R1 G0/0 192.168.1.1/24 et G0/1 10.0.0.1/30 ; R2 G0/1 10.0.0.2/30 et G0/0 172.16.0.1/24, tout allumé.','interface · ip address · no shutdown.','<code>interface g0/0</code> · <code>ip address 192.168.1.1 255.255.255.0</code> · <code>no shutdown</code>…',n=>rif(n,'r1','Gi0/0','192.168.1.1',24)&&rif(n,'r1','Gi0/1','10.0.0.1',30)&&rif(n,'r2','Gi0/1','10.0.0.2',30)&&rif(n,'r2','Gi0/0','172.16.0.1',24)),
    T('Routage : R1 connaît 172.16.0.0/24 et R2 connaît 192.168.1.0/24 (statique ou OSPF).','Le serveur doit pouvoir répondre au relais.','R1 : <code>ip route 172.16.0.0 255.255.255.0 10.0.0.2</code> ; R2 : <code>ip route 192.168.1.0 255.255.255.0 10.0.0.1</code>',n=>knows(n,'r1','172.16.0.0/24')&&knows(n,'r2','192.168.1.0/24')),
    T('Serveur SRV : service DHCP activé, pool pour 192.168.1.0/24 avec la passerelle 192.168.1.1 et le DNS 172.16.0.10.','Ouvre SRV → onglet Services.','Pool : 1re adresse <code>192.168.1.100</code>, masque <code>255.255.255.0</code>, passerelle <code>192.168.1.1</code>, DNS <code>172.16.0.10</code>.',
-    n=>{const v=D(n,'srv').cfg.svc.dhcp;return v.on&&(v.pools||[]).some(p=>ip.n(p.start)!=null&&ip.maskP(p.mask)===24&&ip.net(ip.n(p.start),24)===ip.n('192.168.1.0')&&p.gw==='192.168.1.1')}),
+    n=>{const v=D(n,'srv').cfg.svc.dhcp;return v.on&&(v.pools||[]).some(p=>ip.n(p.start)!=null&&ip.maskP(p.mask)===24&&ip.net(ip.n(p.start),24)===ip.n('192.168.1.0')&&p.gw==='192.168.1.1')},{pt:'manual',ptw:'Le service DHCP d’un serveur Packet Tracer ne se voit pas dans le texte : vérifie que PC1 reçoit bien une adresse.'}),
    T('R1 : agent de relais sur G0/0 vers 172.16.0.10.','Sur l’interface où arrivent les demandes des PC.','<code>interface g0/0</code> · <code>ip helper-address 172.16.0.10</code>',n=>(RTR.ifc(D(n,'r1'),'Gi0/0').helper||[]).includes('172.16.0.10')),
-   T('PC1 a reçu une adresse en 192.168.1.x.','PC1 → Configuration IP → Renouveler (ou ipconfig /renew).','<code>ipconfig /renew</code> puis <code>ipconfig</code>',n=>{const d=D(n,'pa');return!!(d.dh&&!d.dh.apipa&&ip.net(d.dh.a,24)===ip.n('192.168.1.0'))}),
-   T('Service DNS de SRV : nom www.tssr.lan → 172.16.0.10, puis depuis PC1 : ping www.tssr.lan réussi.','Onglet Services de SRV → DNS.','Nom <code>www.tssr.lan</code>, adresse <code>172.16.0.10</code> ; puis <code>ping www.tssr.lan</code>',n=>pinged(n,'pa','172.16.0.10'),{stick:1})],
+   T('PC1 a reçu une adresse en 192.168.1.x.','PC1 → Configuration IP → Renouveler (ou ipconfig /renew).','<code>ipconfig /renew</code> puis <code>ipconfig</code>',n=>{const d=D(n,'pa');if(d&&d.cfg.ptdhcp)return ip.net(ip.n(d.cfg.ip),24)===ip.n('192.168.1.0');return!!(d.dh&&!d.dh.apipa&&ip.net(d.dh.a,24)===ip.n('192.168.1.0'))}),
+   T('Service DNS de SRV : nom www.tssr.lan → 172.16.0.10, puis depuis PC1 : ping www.tssr.lan réussi.','Onglet Services de SRV → DNS.','Nom <code>www.tssr.lan</code>, adresse <code>172.16.0.10</code> ; puis <code>ping www.tssr.lan</code>',n=>pinged(n,'pa','172.16.0.10'),{stick:1,pt:'manual',ptw:'Le service DNS du serveur ne se voit pas dans le texte : fais le ping www.tssr.lan dans Packet Tracer.'})],
   recap:['Une demande DHCP est une diffusion : elle ne traverse pas un routeur.','ip helper-address sur l’interface côté PC transmet la demande au serveur.','Le serveur a besoin d’une route de retour vers le réseau des PC.']},
  {id:'s9',niv:'Avancé',t:'Spanning Tree (STP)',dur:30,hc:1,
   notion:{quoi:'Trois switchs en triangle : STP bloque un port pour éviter la boucle. On choisit qui est le pont racine.',mots:[['Pont racine','Le switch de plus petite priorité (puis de plus petite MAC). Tous les chemins sont calculés vers lui.'],['Port bloqué (Alternate)','Port coupé par STP pour casser la boucle ; il sert de secours.'],['portfast','Le port passe tout de suite en transmission : seulement vers un PC.']]},
@@ -258,8 +259,8 @@ const LABS=[
    T('R1 prioritaire : priorité 110 et preempt.','La plus haute priorité gagne ; preempt pour reprendre la main.','<code>standby 1 priority 110</code> · <code>standby 1 preempt</code>',n=>{const s=(RTR.ifc(D(n,'r1'),'Gi0/0').sb||{})['1'];return!!s&&s.pri===110&&s.pre}),
    T('R1 est Active et R2 Standby.','L’élection prend ~20 s : ×10 accélère.','<code>show standby brief</code>',n=>hsSt(n,'r1')==='Active'&&hsSt(n,'r2')==='Standby'),
    T('Depuis PC1 : ping 192.168.1.254 réussi.','La passerelle virtuelle répond.','<code>ping 192.168.1.254</code>',n=>pinged(n,'pa','192.168.1.254'),{stick:1}),
-   T('Panne : éteins R1 G0/0 (shutdown) ; R2 devient Active.','Attends ~10 s (le temps d’attente HSRP).','Sur R1 : <code>interface g0/0</code> · <code>shutdown</code>',n=>hsSt(n,'r2')==='Active',{stick:1}),
-   T('Rallume R1 G0/0 : grâce à preempt, R1 redevient Active.','no shutdown, puis patiente.','<code>no shutdown</code>',n=>hsSt(n,'r1')==='Active'&&hsSt(n,'r2')==='Standby'&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{after:5})],
+   T('Panne : éteins R1 G0/0 (shutdown) ; R2 devient Active.','Attends ~10 s (le temps d’attente HSRP).','Sur R1 : <code>interface g0/0</code> · <code>shutdown</code>',n=>hsSt(n,'r2')==='Active',{stick:1,pt:'manual',ptw:'Test de panne : fais-le dans Packet Tracer (show standby brief sur R2 après le shutdown).'}),
+   T('Rallume R1 G0/0 : grâce à preempt, R1 redevient Active.','no shutdown, puis patiente.','<code>no shutdown</code>',n=>hsSt(n,'r1')==='Active'&&hsSt(n,'r2')==='Standby'&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{after:5,pt:'manual',ptw:'Retour de R1 : vérifie dans Packet Tracer que R1 redevient Active.'})],
   recap:['standby N ip <virtuelle> sur chaque routeur du groupe.','standby N priority + preempt pour choisir l’actif.','Les PC ont l’adresse virtuelle comme passerelle.']},
  {id:'s11',niv:'Dépannage',t:'Dépannage : le petit bureau',dur:25,
   notion:{quoi:'Un réseau déjà monté où 4 choses ne vont pas. Utilise le bouton 🩺 Diagnostiquer et les commandes de vérification.',mots:[['Méthode','Partir du symptôme (le ping échoue), tester couche par couche : câble, adresse, passerelle, routeur.'],['ipconfig','Affiche l’adresse, le masque et la passerelle du PC.'],['show ip interface brief','État et adresse de chaque interface du routeur.']]},

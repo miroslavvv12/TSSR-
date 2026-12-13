@@ -573,13 +573,79 @@ function pingTable(P){const H=P.hosts;if(H.length<2)return'<p class="sm-mut">Il 
  <div class="dg-mx"><table><thead><tr><th>de ↓ vers →</th>${H.map(h=>`<th>${esc(h.name)}<small>${h.a}</small></th>`).join('')}</tr></thead><tbody>${H.map(a=>`<tr><th>${esc(a.name)}</th>${H.map(b=>{if(a===b)return'<td class="me">—</td>';const r=g(a.id,b.id);return`<td class="${r.ok?'ok':'ko'}" title="${r.ok?'réussi':esc(r.why)}">${r.ok?'✓':'✗'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
  ${ko.length?`<ul class="dg-pko">${ko.slice(0,12).map(r=>`<li>✗ ${nm(r.a)} → ${nm(r.b)} : ${esc(r.why||'échec')}</li>`).join('')}${ko.length>12?`<li>… et ${ko.length-12} autres</li>`:''}</ul><p class="sm-mut">Pour la cause, regarde la liste du diagnostic au-dessus, ou fais un <code>tracert</code> depuis le PC.</p>`:''}`}
 const LABS=S.LABS||[];
+/* ---------- étape 7 : corriger un travail Packet Tracer (texte collé) ---------- */
+const PTEX=`R1#show running-config
+Building configuration...
+hostname R1
+!
+interface GigabitEthernet0/0
+ ip address 10.20.0.254 255.255.255.0
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/1
+ no ip address
+ shutdown
+!
+end
+
+R1#show arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.20.0.254             -   0060.5C2B.1A01  ARPA   GigabitEthernet0/0
+Internet  10.20.0.10              1   0001.6471.9C3D  ARPA   GigabitEthernet0/0
+
+PC-X
+C:\\>ipconfig /all
+
+FastEthernet0 Connection:(default port)
+   Physical Address................: 0001.6471.9C3D
+   IPv4 Address....................: 10.20.0.10
+   Subnet Mask.....................: 255.255.255.0
+   Default Gateway.................: ::
+                                     10.20.0.254`;
+function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C.L.id:'');const txt=ST.ptText||'';
+ box.innerHTML=`<div class="sm-sheet sm-pts"><div class="sm-grab"></div><div class="sm-wh"><strong>📋 Corriger mon travail Packet Tracer</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
+  <p class="sm-mut">Tu fais le lab dans Packet Tracer, tu colles ici ce qu’affichent ses terminaux, et l’appli reconstruit ton réseau dans le simulateur pour le corriger. Aucun fichier .pkt n’est lu : seulement le texte.</p>
+  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau</option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>Lab ${l.n} · ${esc(l.t)}</option>`).join('')}</select></label>
+  <details class="pt-guide"${txt?'':' open'}><summary>📝 Quoi copier dans Packet Tracer</summary><ol>
+   <li><b>Noms</b> : donne aux équipements les noms du lab (<code>hostname R1</code> sur un routeur ; nom affiché pour un PC).</li>
+   <li><b>Un ping depuis chaque PC</b> vers sa passerelle (ou un autre PC) : les switchs et routeurs notent alors où chaque PC est branché.</li>
+   <li><b>Sur chaque routeur et switch</b> (onglet CLI) : <code>enable</code>, <code>terminal length 0</code> (pas de « --More-- »), puis
+    <ul><li><code>show running-config</code> et <code>show cdp neighbors</code> (les câbles entre équipements Cisco) ;</li><li>switch : <code>show vlan brief</code> et <code>show mac address-table</code> ;</li><li>routeur : <code>show arp</code> ;</li><li>pour vérifier la sauvegarde : <code>show startup-config</code>.</li></ul></li>
+   <li>Sélectionne le texte du CLI, copie-le et colle-le ci-dessous, appareil après appareil, <b>en gardant les lignes d’invite</b> (« R1#show running-config ») : c’est grâce à elles que l’appli sait quel appareil a affiché quoi.</li>
+   <li><b>Pour chaque PC</b> : écris son nom sur une ligne, puis colle dessous ce qu’affiche <code>ipconfig /all</code> (Desktop → Command Prompt), avec la ligne <code>C:\\>ipconfig /all</code>.</li></ol>
+   <details class="pt-ex"><summary>Voir un exemple de ce qu’il faut coller</summary><pre>${esc(PTEX)}</pre></details></details>
+  <textarea id="ptTxt" class="pt-txt" spellcheck="false" autocapitalize="off" placeholder="Colle ici le texte de Packet Tracer…">${esc(txt)}</textarea>
+  <div class="sm-row"><button class="sm-btn sm-go" data-ptgo>📋 Corriger</button><button class="sm-btn" data-ptclr>Effacer le texte</button></div>
+  <div id="ptRes"></div></div>`;
+ openOv(box);const ta=$('#ptTxt',box);ta.oninput=()=>{ST.ptText=ta.value;clearTimeout(openPT.h);openPT.h=setTimeout(saveST,600)};
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}
+  if(t.closest('[data-ptclr]')){ta.value='';ST.ptText='';saveST();$('#ptRes',box).innerHTML='';return}
+  if(t.closest('[data-ptgo]')){const z=$('#ptRes',box);if(!ta.value.trim()){z.innerHTML='<p class="dg-sum"><span class="dg-ko">✗ Rien à corriger : colle d’abord le texte de Packet Tracer.</span></p>';return}
+   z.innerHTML='<p class="sm-mut">⏳ Je reconstruis ton réseau et je le fais tourner 2 minutes (simulées)…</p>';
+   setTimeout(()=>{let r;const L=LABS.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).</span></p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
+  const hb=t.closest('[data-pth]');if(hb){const li=hb.closest('li');li.querySelectorAll('.lb-h').forEach((x,i)=>{if(x.hidden&&!li.dataset.n)x.hidden=false});return}
+  if(t.closest('[data-ptpa]')){const z=$('#ptPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…</p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(openPT.r.net))},30);return}
+  const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · Lab '+L.n+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
+function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 class="pt-h">Résultat</h3><p class="dg-sum"><span class="dg-info">${r.count} appareil${r.count>1?'s':''} · ${r.links} câble${r.links>1?'s':''} retrouvé${r.links>1?'s':''}</span>`;
+ if(r.tasks){const n=r.tasks.filter(t=>t.st==='ok').length,tot=r.tasks.filter(t=>t.st!=='i').length,q=r.tasks.filter(t=>t.st==='?').length;h+=`<span class="${n===tot?'dg-ok':'dg-ko'}">${n===tot?'✓':'✗'} ${n}/${tot} tâches justes</span>${q?`<span class="dg-warn">? ${q} à vérifier toi-même</span>`:''}`}
+ h+='</p>';
+ if(r.free&&r.free.length)h+=`<p class="pt-w">⚠ Appareils du lab que je n’ai pas trouvés dans le texte : <b>${r.free.map(esc).join(', ')}</b>. Vérifie leurs noms (hostname / nom du PC) ou colle leur texte.</p>`;
+ if(r.miss&&r.miss.length)h+=`<p class="pt-w">⚠ Je ne sais pas où sont branchés : <b>${r.miss.map(esc).join(', ')}</b>. Colle <code>ipconfig /all</code> (adresse physique) et, après un ping depuis ces PC, la table MAC des switchs (<code>show mac address-table</code>) ou <code>show arp</code> du routeur.</p>`;
+ if(r.tasks)h+=`<ol class="lb-tk pt-tk">${r.tasks.map(t=>`<li class="${t.st==='ok'?'ok':t.st==='?'?'q':''}"><span class="lb-ck" aria-label="${t.st}">${I[t.st]}</span><div><p>${esc(t.t)}</p>${t.st==='ko'?`<p class="lb-h" hidden>💡 ${esc(t.h)}</p><p class="lb-h lb-s" hidden>🔑 ${t.s}</p><button class="lb-hb" data-pth>Indice et solution</button>`:''}${t.st==='?'?`<p class="lb-h">${esc(t.why)}</p>`:''}</div></li>`).join('')}</ol>`;
+ const F=S.diag(r.net).filter(f=>f.lvl!=='info'||!/non sauvegardée/.test(f.t));
+ h+=`<h3 class="pt-h">🩺 Ce que le diagnostic voit dans ton réseau</h3>`+(F.length?`<ul class="dg-list">${F.map(f=>`<li class="dg-${f.lvl}"><span class="dg-ic">${LV[f.lvl][0]}</span><div><b>${esc(f.t)}</b>${f.w?`<p>${f.w}</p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :</span> ${f.f}</p>`:''}</div></li>`).join('')}</ul>`:'<p class="dg-sum"><span class="dg-ok">✓ Aucune erreur trouvée.</span></p>');
+ h+=`<div class="dg-pa"><div class="sm-row"><button class="sm-btn" data-ptpa>📶 Tester les pings entre tous les PC</button><button class="sm-btn sm-go" data-ptopen="${L?L.id:''}">🖧 Ouvrir mon réseau dans le simulateur</button></div><div id="ptPA"></div></div>`;
+ if(r.notes.length||r.bad.length)h+=`<details class="pt-notes"><summary>Détails de la lecture (${r.notes.length+r.bad.length})</summary><ul>${r.notes.map(x=>`<li>${esc(x)}</li>`).join('')}${r.bad.slice(0,30).map(x=>`<li>Ligne non reprise : <code>${esc(x)}</code></li>`).join('')}</ul><p class="sm-mut">Une ligne non reprise est une commande que le simulateur ne connaît pas encore : elle est ignorée.</p></details>`;
+ return h}
+
 function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"></div><div class="sm-wh"><strong>🎯 Labs guidés</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
-  <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.</p>
+  <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.</p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer</button></div>
   <div class="lb-list">${LABS.map(l=>{const h=l.niv!==niv?`<h4>${(niv=l.niv)}</h4>`:'';return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':l.n}</span><span class="lb-t"><b>${esc(l.t)}</b><small>${l.tasks.length} tâches · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}</small></span><span class="lb-go">›</span></button>`}).join('')}</div></div>`;
  openOv(box);
- box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
 function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`Lab ${L.n} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lmin=false;saveST();openProject(id);toast('Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
 function labTick(){const C=curLab();if(!C||!C.L)return;C.P.ld=C.P.ld||{};let ch=false;
@@ -599,11 +665,11 @@ function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden
   <ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}</span><div><p>${esc(t.t)}</p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}</p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}</p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}</button>`:''}`:''}</div></li>`}).join('')}</ol>
   ${all?`<div class="lb-win"><b>🎉 Lab réussi !</b><p>À retenir :</p><ul>${L.recap.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›</button><button class="sm-btn" data-lall>Tous les labs</button></div></div>`:''}
-  <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer</button><button class="sm-btn" data-lreset>↺ Recommencer</button></div></div>`}
+  <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer</button><button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer</button><button class="sm-btn" data-lreset>↺ Recommencer</button></div></div>`}
 function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
- if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lall]')){openLabs();return true}
+ if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lpt]')){openPT(C.L.id);return true}if(t.closest('[data-lall]')){openLabs();return true}
  if(t.closest('[data-lnext]')){const k=LABS.indexOf(C.L);if(LABS[k+1])startLab(LABS[k+1].id);else openLabs();return true}
  if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
  return false}
@@ -658,6 +724,12 @@ const css=document.createElement('style');css.textContent=`
 :root[data-look="warm"] #simu .sm-fk.k-icmp{border-color:#58a6ff;color:#58a6ff}:root[data-look="warm"] #simu .sm-fk.k-arp{border-color:#f0b429;color:#c99410}:root[data-look="warm"] #simu .sm-fk.k-stp{border-color:#2fb6a3;color:#2fb6a3}:root[data-look="warm"] #simu .sm-fk.k-hsrp{border-color:#f0884a;color:#f0884a}:root[data-look="warm"] #simu .sm-fk.k-dhcp,:root[data-look="warm"] #simu .sm-fk.k-dns{border-color:#a371f7;color:#a371f7}
 #simu .sm-stpc{padding:10px 12px;margin:10px 0;border:1.5px solid var(--line);border-radius:14px}
 @media (min-width:900px){#simu .sm-stepp{left:auto;right:10px;top:10px;bottom:auto;width:min(440px,46%);max-height:calc(100% - 80px)}}
+#simu .pt-lab{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-weight:600}#simu .pt-lab select{font:inherit;font-weight:400;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:4px 8px}
+#simu .pt-guide{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}#simu .pt-guide summary{cursor:pointer;font-weight:600}#simu .pt-guide li{margin:5px 0;line-height:1.45}
+#simu .pt-ex pre{white-space:pre-wrap;font-size:12px;background:var(--sunk);padding:8px;border-radius:9px;max-height:240px;overflow:auto}
+#simu .pt-txt{width:100%;box-sizing:border-box;min-height:180px;font:13px/1.4 var(--f-mono,monospace);border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);padding:9px;margin:6px 0;resize:vertical}
+#simu .pt-h{margin:14px 0 4px;font-size:16px}#simu .pt-w{padding:8px 11px;border-radius:12px;border:2px dashed #e3a008;line-height:1.45}
+#simu .pt-tk li.q{border-style:dotted}#simu .pt-tk li.q .lb-ck{border-style:dotted}#simu .pt-notes{margin-top:10px}#simu .pt-notes summary{cursor:pointer;color:var(--muted)}#simu .pt-notes li{font-size:13px;margin:3px 0}
 #simu .md-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0}
 #simu .md-slot{position:relative;display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--surface)}
 #simu .md-slot.on{border-style:solid;border-color:var(--accent)}#simu label.md-slot{cursor:pointer}#simu .md-slot small{color:var(--muted);font-family:var(--f-mono,monospace);font-size:12px}
@@ -894,7 +966,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
    <div class="sm-stepp" id="smStepP" hidden></div><div class="sm-labp" id="smLabP" hidden></div>
    <div class="sm-zoom"><button id="smZin" aria-label="Zoomer">＋</button><button id="smZout" aria-label="Dézoomer">－</button><button id="smFit" aria-label="Tout voir">⤢</button></div></div>
   <div class="sm-stat" id="smStat"></div>
-  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. 6 bouton Diagnostiquer, test des pings, labs corrigés. À venir : correction de ton travail Packet Tracer.</p>
+  <p class="sm-foot-note">Simulateur original (moteur et dessins faits pour cette appli). Étapes faites : 1 postes, câbles, ping · 2 terminal du switch, VLAN, trunks · 3 routeurs, inter-VLAN, routes statiques, RIP · 4 OSPF, DHCP, relais, DNS · 5 STP, HSRP, mode pas à pas. 6 bouton Diagnostiquer, test des pings, labs corrigés, cartes et modèles · 7 correction de ton travail Packet Tracer (texte collé).</p>
   <div class="sm-ov" id="smWin" hidden></div><div class="sm-ov" id="smPick" hidden></div><div class="sm-ov" id="smHelp" hidden></div><div class="sm-ov" id="smDg" hidden></div><div class="sm-toast" id="smToast" hidden></div>`;
   svg=$('#smSvg',root);vp=$('#smVP',svg);vueApply();
   root.addEventListener('click',e=>{const t=e.target;
@@ -916,5 +988,5 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();
