@@ -606,7 +606,7 @@ FastEthernet0 Connection:(default port)
 function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C.L.id:'');const txt=ST.ptText||'';
  box.innerHTML=`<div class="sm-sheet sm-pts"><div class="sm-grab"></div><div class="sm-wh"><strong>📋 Corriger mon travail Packet Tracer</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
   <p class="sm-mut">Tu fais le lab dans Packet Tracer, tu colles ici ce qu’affichent ses terminaux, et l’appli reconstruit ton réseau dans le simulateur pour le corriger. Aucun fichier .pkt n’est lu : seulement le texte.</p>
-  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau</option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>Lab ${l.n} · ${esc(l.t)}</option>`).join('')}</select></label>
+  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau</option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>${l.lbl} · ${esc(l.t)}</option>`).join('')}</select></label>
   <details class="pt-guide"${txt?'':' open'}><summary>📝 Quoi copier dans Packet Tracer</summary><ol>
    <li><b>Noms</b> : donne aux équipements les noms du lab (<code>hostname R1</code> sur un routeur ; nom affiché pour un PC).</li>
    <li><b>Un ping depuis chaque PC</b> vers sa passerelle (ou un autre PC) : les switchs et routeurs notent alors où chaque PC est branché.</li>
@@ -626,7 +626,7 @@ function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C
    setTimeout(()=>{let r;const L=LABS.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).</span></p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
   const hb=t.closest('[data-pth]');if(hb){const li=hb.closest('li');li.querySelectorAll('.lb-h').forEach((x,i)=>{if(x.hidden&&!li.dataset.n)x.hidden=false});return}
   if(t.closest('[data-ptpa]')){const z=$('#ptPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…</p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(openPT.r.net))},30);return}
-  const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · Lab '+L.n+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
+  const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · '+L.lbl+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
 function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 class="pt-h">Résultat</h3><p class="dg-sum"><span class="dg-info">${r.count} appareil${r.count>1?'s':''} · ${r.links} câble${r.links>1?'s':''} retrouvé${r.links>1?'s':''}</span>`;
  if(r.tasks){const n=r.tasks.filter(t=>t.st==='ok').length,tot=r.tasks.filter(t=>t.st!=='i').length,q=r.tasks.filter(t=>t.st==='?').length;h+=`<span class="${n===tot?'dg-ok':'dg-ko'}">${n===tot?'✓':'✗'} ${n}/${tot} tâches justes</span>${q?`<span class="dg-warn">? ${q} à vérifier toi-même</span>`:''}`}
  h+='</p>';
@@ -643,35 +643,48 @@ function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"></div><div class="sm-wh"><strong>🎯 Labs guidés</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
   <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.</p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer</button></div>
-  <div class="lb-list">${LABS.map(l=>{const h=l.niv!==niv?`<h4>${(niv=l.niv)}</h4>`:'';return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':l.n}</span><span class="lb-t"><b>${esc(l.t)}</b><small>${l.tasks.length} tâches · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}</small></span><span class="lb-go">›</span></button>`}).join('')}</div></div>`;
+  <div class="lb-list">${LABS.map(l=>{let h='';if(l.mission&&!openLabs.mh){openLabs.mh=1;h+=`<h3 class="ms-h">💼 Missions en entreprise</h3><p class="sm-mut">Un ticket ou un cahier des charges, comme au travail : de stagiaire à professionnel. Moins de guidage, des contraintes à respecter, une recette (les tests de validation) et ta fiche d'intervention à rédiger. ★★★ = sans indice et dans le temps conseillé.</p>`}h+=l.niv!==niv?`<h4>${(niv=l.niv)}</h4>`:'';const st=(ST.mst||{})[l.id];return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':(l.mission?'M'+l.n:l.n)}</span><span class="lb-t"><b>${esc(l.t)}</b><small>${l.mission?esc(l.ticket.de)+' · ':''}${l.tasks.length} ${l.mission?'critères':'tâches'} · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}${st?' · '+'★'.repeat(st)+'☆'.repeat(3-st):''}</small></span><span class="lb-go">›</span></button>`}).join('')}</div></div>`;openLabs.mh=0;
  openOv(box);
  box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
-function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`Lab ${L.n} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lmin=false;saveST();openProject(id);toast('Lab ouvert : suis les tâches dans le panneau.')}
+function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`${L.lbl} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lsec=0;ST.p[id].lmin=false;saveST();openProject(id);toast(L.mission?'Mission ouverte : lis le ticket dans le panneau.':'Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
 function labTick(){const C=curLab();if(!C||!C.L)return;C.P.ld=C.P.ld||{};let ch=false;
+ if(C.L.mission&&!(ST.labs||{})[C.L.id]&&!document.hidden){C.P.lsec=(C.P.lsec||0)+.5;if(C.P.lsec%30===0){ch=true;const m=$('#smLabP .ms-tm');if(m)m.textContent=msTime(C)}}
  const st=C.L.tasks.map((t,i)=>{const ok=labOk(C,i);if(ok&&t.stick&&!C.P.ld[i]){C.P.ld[i]=1;ch=true}return ok});
  const sig=st.join('');if(sig!==labTick.sig){const prev=labTick.sig;labTick.sig=sig;
   if(prev&&prev.length===sig.length){const k=st.findIndex((x,i)=>x&&prev[i]==='f');if(k>=0)toast('✓ Tâche '+(k+1)+' réussie !')}
-  if(st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;toast('🎉 Lab réussi !')}
+  if(st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;if(C.L.mission){const k=msStars(C);C.P.lstar=k;ST.mst=ST.mst||{};ST.mst[C.L.id]=Math.max(ST.mst[C.L.id]||0,k);toast('🎉 Mission réussie ! '+'★'.repeat(k))}else toast('🎉 Lab réussi !')}
   drawLab(st)}
  if(ch)saveST()}
+const msTime=C=>{const m=Math.floor((C.P.lsec||0)/60);return`⏱ ${m} / ${C.L.dur} min`};
+/* ★★★ sans indice et dans le temps ; une étoile de moins par solution vue (au-delà d'une) ou si le temps conseillé est dépassé de plus de 50 % */
+function msStars(C){const H=C.P.lh||{};const sol=Object.values(H).filter(h=>h>=2).length,ind=Object.values(H).filter(h=>h>=1).length;let k=3;if(ind)k--;if(sol>1)k--;if((C.P.lsec||0)/60>C.L.dur*1.5)k--;return Math.max(1,k)}
+const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function msFiche(C){const L=C.L,v=C.P.lfi||'',r=C.P.lfr;return`<div class="ms-fi"><b>📝 Ta fiche d'intervention</b><p class="sm-mut">Comme en entreprise : on clôture le ticket par écrit (traçabilité, demandée à l'examen). Écris : la demande, ce que tu as vérifié, la cause ou ton choix, ce que tu as fait, comment tu as vérifié, qui tu as informé.</p>
+  <textarea data-lfi rows="6" placeholder="Demande : … Constat : … Fait : … Vérifié : … Informé : …">${esc(v)}</textarea><div class="sm-row"><button class="sm-btn sm-go" data-lfc>Comparer avec la fiche modèle</button></div>
+  ${r?`<ul class="ms-ck">${L.fiche.map(([lb,kw])=>{const ok=kw.some(k=>nrm(v).includes(k));return`<li class="${ok?'ok':'ko'}">${ok?'✓':'✗'} ${esc(lb)}</li>`}).join('')}</ul><p class="sm-mut">Repérage par mots-clés : c'est une aide, relis la fiche modèle.</p><div class="ms-mod"><b>Fiche modèle</b>${L.modele.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}</div>`}
+function msTicket(C,open){const T=C.L.ticket;return`<details class="ms-tk"${open?' open':''}><summary>🎫 ${esc(T.objet)}</summary><p class="ms-meta"><span>De : ${esc(T.de)}</span><span>Priorité : ${esc(T.prio)}</span><span class="ms-tm">${msTime(C)}</span></p><p>${esc(T.ctx)}</p><b>Demande</b><ul>${T.demande.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${T.contraintes.length?`<b>Contraintes</b><ul>${T.contraintes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="ms-pt">🖥️ Dans Packet Tracer : ${esc(T.pt)}</p></details>`}
 function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden=!(C&&C.L);if(P.hidden)return;
  const L=C.L;st=st||L.tasks.map((t,i)=>labOk(C,i));labTick.sig=st.join('');const n=st.filter(Boolean).length,all=n===L.tasks.length,H=C.P.lh||{};
  P.classList.toggle('min',!!C.P.lmin);
- P.innerHTML=`<div class="hd"><b>🎯 Lab ${L.n} · ${esc(L.t)}</b>${L.hc?'<span class="lb-hc">hors cours</span>':''}<span class="lb-pr">${n}/${L.tasks.length}</span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}</button></div>
+ P.oninput=e=>{if(e.target.matches('[data-lfi]')){C.P.lfi=e.target.value;clearTimeout(drawLab.sv);drawLab.sv=setTimeout(saveST,600)}};
+ P.innerHTML=`<div class="hd"><b>${L.mission?'💼':'🎯'} ${L.lbl} · ${esc(L.t)}</b>${L.hc?'<span class="lb-hc">hors cours</span>':''}<span class="lb-pr">${n}/${L.tasks.length}</span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}</button></div>
   <div class="lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${L.tasks.length}" aria-valuenow="${n}"><i style="width:${100*n/L.tasks.length}%"></i></div>
   <div class="lb-body">
-  <details class="lb-no"${n||innerWidth<=640?'':' open'}><summary>📘 La notion</summary><p>${esc(L.notion.quoi)}</p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></details>
-  <ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}</span><div><p>${esc(t.t)}</p>
+  ${L.mission?msTicket(C,!n):''}
+  <details class="lb-no"${n||innerWidth<=640||L.mission?'':' open'}><summary>📘 La notion</summary><p>${esc(L.notion.quoi)}</p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></details>
+  ${L.mission?'<p class="ms-rc">✅ Critères de recette (se cochent tout seuls) :</p>':''}<ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}</span><div><p>${esc(t.t)}</p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}</p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}</p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}</button>`:''}`:''}</div></li>`}).join('')}</ol>
-  ${all?`<div class="lb-win"><b>🎉 Lab réussi !</b><p>À retenir :</p><ul>${L.recap.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›</button><button class="sm-btn" data-lall>Tous les labs</button></div></div>`:''}
+  ${all&&L.mission?`<div class="lb-win"><b>🎉 Mission réussie ! <span class="ms-st" aria-label="${C.P.lstar||msStars(C)} étoiles sur 3">${'★'.repeat(C.P.lstar||msStars(C))}${'☆'.repeat(3-(C.P.lstar||msStars(C)))}</span></b><p class="sm-mut">${msTime(C)} · ${Object.values(C.P.lh||{}).filter(Boolean).length} indice(s) utilisé(s)</p><p>À retenir :</p><ul>${L.recap.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${msFiche(C)}<div class="sm-row"><button class="sm-btn sm-go" data-lnext>Mission suivante ›</button><button class="sm-btn" data-lall>Toutes les missions</button></div></div>`:''}
+  ${all&&!L.mission?`<div class="lb-win"><b>🎉 Lab réussi !</b><p>À retenir :</p><ul>${L.recap.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›</button><button class="sm-btn" data-lall>Tous les labs</button></div></div>`:''}
   <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer</button><button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer</button><button class="sm-btn" data-lreset>↺ Recommencer</button></div></div>`}
 function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
+ if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
  if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lpt]')){openPT(C.L.id);return true}if(t.closest('[data-lall]')){openLabs();return true}
  if(t.closest('[data-lnext]')){const k=LABS.indexOf(C.L);if(LABS[k+1])startLab(LABS[k+1].id);else openLabs();return true}
- if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
+ if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.lsec=0;C.P.lstar=0;C.P.lfr=0;C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
  return false}
 
 /* ---------- horloge : temps réel, animation des trames, messages console ---------- */
@@ -751,6 +764,11 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
+#simu .ms-tk p,#simu .ms-tk ul{margin:5px 0}#simu .ms-tk ul{padding-left:18px}#simu .ms-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em;color:var(--muted)}#simu .ms-pt{font-size:.85em;color:var(--muted)}
+#simu .ms-rc{margin:8px 0 2px;font-weight:600;font-size:.92em}#simu .ms-st{letter-spacing:2px}#simu .ms-fi{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line)}
+#simu .ms-fi textarea{width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:16px;padding:7px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+#simu .ms-ck{list-style:none;padding:0;margin:6px 0}#simu .ms-ck li{padding:2px 0}#simu .ms-ck li.ko{color:var(--muted)}#simu .ms-mod{margin-top:6px;padding:7px 9px;border-radius:9px;background:var(--sunk)}#simu .ms-mod p{margin:4px 0}
 #simu .lb-win{margin-top:8px;padding:9px 11px;border-radius:12px;border:2px solid var(--sm-ok)}#simu .lb-win p,#simu .lb-win ul{margin:5px 0}
 #simu .lb-ft{margin-top:8px}#simu .lb-ft .sm-btn{min-height:34px;font-size:.88em}
 #simu .lb-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}#simu .lb-list h4{margin:10px 0 2px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}

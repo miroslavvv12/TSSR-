@@ -28892,16 +28892,18 @@ const DHCPS={
   const c=d.cfg.run.dhcp;if(!c)return[];return Object.entries(c.pools||{}).filter(([,p])=>p.net!=null).map(([name,p])=>({name,net:p.net,p:p.p,gw:p.gw||'',dns:p.dns||'',dom:p.dom||'',first:p.net+1,last:ip.bcast(p.net,p.p)-1,ex:c.ex||[]}))},
  used(net,a){for(const id in net.devs)if(L3.ifs(net,net.devs[id]).some(i=>i.a===a))return true;return false},
  alloc(net,d,P,mac){const L=d.leases;for(const k in L)if(L[k].mac===mac&&L[k].pool===P.name)return+k;
-  for(let a=P.first;a<=P.last;a++){if(L[a])continue;if((P.ex||[]).some(([x,y])=>a>=x&&a<=y))continue;if(this.used(net,a))continue;return a}return null},
+  /* adresse déjà proposée à un autre client il y a moins de 60 s : réservée (sinon deux postes reçoivent la même offre) */
+  const O=d.dhOff=d.dhOff||{};for(const k in O)if(net.t-O[k].t>60000)delete O[k];for(const k in O)if(O[k].mac===mac&&!L[k]&&ip.net(+k,P.p)===P.net)return+k;
+  for(let a=P.first;a<=P.last;a++){if(L[a]||O[a])continue;if((P.ex||[]).some(([x,y])=>a>=x&&a<=y))continue;if(this.used(net,a))continue;return a}return null},
  release(d,mac){const L=d.leases||{};for(const k in L)if(L[k].mac===mac)delete L[k]},
  serve(net,d,i,m){d.leases=d.leases||{};const ref=m.gi||i.a;const P=this.pools(net,d).find(p=>ip.net(ref,p.p)===p.net);
   if(!P){if(m.op==='DISCOVER')net.log('dhcp',d.id,`${d.name} reçoit une demande DHCP mais n’a aucun pool pour le réseau de ${ip.s(ref)}`);return}
   const L=d.leases,base={xid:m.xid,chaddr:m.chaddr,sid:i.a,mask:ip.s(ip.pMask(P.p)),gw:P.gw,dns:P.dns,dom:P.dom||'',gi:m.gi};
   if(m.op==='DISCOVER'){const a=this.alloc(net,d,P,m.chaddr);if(a==null){net.log('dhcp',d.id,`${d.name} : plus aucune adresse libre dans le pool ${P.name}`);return}
-   net.log('dhcp',d.id,`${d.name} propose ${ip.s(a)} : DHCP OFFER (pool ${P.name})`);this.reply(net,d,i,m,Object.assign({op:'OFFER',yi:ip.s(a)},base))}
+   (d.dhOff=d.dhOff||{})[a]={mac:m.chaddr,t:net.t};net.log('dhcp',d.id,`${d.name} propose ${ip.s(a)} : DHCP OFFER (pool ${P.name})`);this.reply(net,d,i,m,Object.assign({op:'OFFER',yi:ip.s(a)},base))}
   else if(m.op==='REQUEST'){if(m.sid!==i.a)return;const a=ip.n(m.req),cur=L[a];
    if(a==null||ip.net(a,P.p)!==P.net||(cur&&cur.mac!==m.chaddr)){this.reply(net,d,i,m,Object.assign({op:'NAK'},base));return}
-   this.release(d,m.chaddr);L[a]={mac:m.chaddr,pool:P.name,t:net.t};net.log('dhcp',d.id,`${d.name} confirme ${ip.s(a)} : DHCP ACK`);this.reply(net,d,i,m,Object.assign({op:'ACK',yi:ip.s(a)},base))}},
+   this.release(d,m.chaddr);if(d.dhOff)delete d.dhOff[a];L[a]={mac:m.chaddr,pool:P.name,t:net.t};net.log('dhcp',d.id,`${d.name} confirme ${ip.s(a)} : DHCP ACK`);this.reply(net,d,i,m,Object.assign({op:'ACK',yi:ip.s(a)},base))}},
  reply(net,d,i,m,msg){if(m.gi){L3.sendIp(net,d,{dst:m.gi,proto:'udp',udp:{sp:67,dp:67,dhcp:msg}});return}
   i.send({src:i.mac,dst:BC,type:'ip',ip:{src:i.a,dst:BC32,ttl:d.ios?255:128,proto:'udp',udp:{sp:67,dp:68,dhcp:msg}}})}
 };
@@ -30493,7 +30495,8 @@ const LABS=[
    T('Vérification : PC-A → 192.168.10.2 et PC-B → 192.168.20.2.','Un ping de chaque.','<code>ping 192.168.10.2<\/code> sur PC-A, <code>ping 192.168.20.2<\/code> sur PC-B',n=>pinged(n,'pa','192.168.10.2')&&pinged(n,'pb','192.168.20.2'),{stick:1})],
   recap:['show vlan brief : le bon port dans le bon VLAN.','show interfaces trunk : VLAN autorisés et VLAN natif identiques des deux côtés.']}
 ];
-LABS.forEach((l,i)=>l.n=i+1);
+LABS.forEach((l,i)=>{l.n=i+1;l.lbl='Lab '+(i+1)});
+S.LABH={D,hip,hgw,rif,rup,knows,knowsBy,linked,swv,acc,trk,saved,hsSt,T,mk,pc,set};
 S.LABS=LABS;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -30551,7 +30554,7 @@ function pRun(lines){const L=lines.filter(l=>!/^(Building configuration|Current 
 
 /* noms courts IOS → ports du simulateur (routeur ancien modèle : Fa0/x → Gi0/x) */
 const fixP=(D,p)=>D&&D.fa&&p&&/^Fa0\/\d+(\.\d+)?$/.test(p)?p.replace(/^Fa/,'Gi'):p;
-const BENIGN=/^(version |service |no service |boot-|license |ip cef|no ip cef|ipv6 |no ipv6|logging |no logging|ntp |spanning-tree extend|duplex |speed |no ip address|control-plane|end$|security |multilink |crypto |voice-card|redundancy|line aux|transport |exec-timeout|privilege |history |stopbits|flowcontrol|no cdp |cdp |mdix |ip classless|ip flow|ip http|no ip http|ip ssh|username |no ip domain|ip domain|archive|log config|hidekeys|vtp |mac-address|no shutdown$|shutdown$|login$|clock rate|ip subnet-zero|no ip source-route|no ip bootp|ntp|banner |dot11|scheduler|memory-size|no aaa|aaa |interface Vlan1$|no switchport$)/i;
+const BENIGN=/^(router-id |log-adjacency-changes|version |service |no service |boot-|license |ip cef|no ip cef|ipv6 |no ipv6|logging |no logging|ntp |spanning-tree extend|duplex |speed |no ip address|control-plane|end$|security |multilink |crypto |voice-card|redundancy|line aux|transport |exec-timeout|privilege |history |stopbits|flowcontrol|no cdp |cdp |mdix |ip classless|ip flow|ip http|no ip http|ip ssh|username |no ip domain|ip domain|archive|log config|hidekeys|vtp |mac-address|no shutdown$|shutdown$|login$|clock rate|ip subnet-zero|no ip source-route|no ip bootp|ntp|banner |dot11|scheduler|memory-size|no aaa|aaa |interface Vlan1$|no switchport$)/i;
 
 /* reconstruit un réseau ; map : nom (minuscules) → id voulu ; renvoie {net, devs, notes, bad, miss} */
 function build(text,map){const B=split(text),D={},notes=[],bad=[];const key=n=>n.toLowerCase();
@@ -30622,6 +30625,205 @@ function correct(text,lab){let map=null;
  let tasks=null;if(lab)tasks=lab.tasks.map((t,i)=>{if(t.pt==='manual')return{t:t.t,st:'?',why:t.ptw||'À vérifier toi-même dans Packet Tracer (pas visible dans le texte collé).'};if(t.info)return{t:t.t,st:'i'};let ok=false;try{ok=!!t.ok(net)}catch(e){}if(!ok&&t.ptw)return{t:t.t,st:'?',why:t.ptw};return{t:t.t,st:ok?'ok':'ko',h:t.h1,s:t.h2}});
  return{net,tasks,notes:r.notes,bad:r.bad,miss:r.miss,free,count:Object.keys(net.devs).length,links:net.links.length}}
 S.PT={split,pCdp,pMac,pArp,pVlan,pIpc,pRun,build,correct,ifShort,macN};
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Simulateur réseau — étape 8 : missions en entreprise, du stagiaire au professionnel.
+   Chaque mission est un ticket ou un cahier des charges (scénarios écrits pour cette appli) ; les critères de recette sont vérifiés
+   automatiquement, dont les pings et le test de panne, rejoués sur une COPIE du réseau (le réseau de l'élève n'est pas touché). */
+(function(G){
+const S=G.SIMU;if(!S||!S.LABS||!S.LABH||!S.IOS)return;
+const {ip,Net,ROLES,L3,RT}=S;const SW=ROLES.switch,RTR=ROLES.router;
+const {D,hip,hgw,rif,rup,knowsBy,linked,swv,acc,trk,saved,hsSt,T,mk,pc}=S.LABH;
+
+/* ---- recette sur une copie : le réseau tourne 60 s (DHCP, OSPF, HSRP…), puis ping ; « mut » = panne à provoquer avant ---- */
+function sig(n){return JSON.stringify(n.toJSON())}
+function reach(n,from,dst,mut){if(!n.devs[from])return false;const s=sig(n);if(!n._rc||n._rc.s!==s)n._rc={s,r:{}};const k=from+'>'+dst+'|'+(mut?mut.k:'');if(k in n._rc.r)return n._rc.r[k];
+ const c=Net.from(n.toJSON());for(const d of Object.values(c.devs))if(d.cfg.dhcp&&!d.cfg.ptdhcp&&c.portUp(d.id,'Fa0')&&!d.dh)S.DHCPC.start(c,d);c.run(60000);
+ if(mut){mut.f(c);c.refresh();c.run(mut.ms||30000)}
+ const d=c.devs[from];let ok=false;for(let i=0;i<3&&!ok;i++){let r;L3.echo(c,d,ip.n(dst),128,x=>{r=x},2000);c.run(2500);ok=!!(r&&r.type===0)}
+ return n._rc.r[k]=ok}
+S.reach=reach;
+const pcVlan=(n,id)=>{const l=n.links.find(l=>l.a.d===id||l.b.d===id);if(!l||!n.cableOk(l))return null;const o=l.a.d===id?l.b:l.a,X=n.devs[o.d];if(!X||X.role!==SW||SW.eff(n,X,o.p)==='trunk')return null;return SW.ifc(X,o.p).av};
+const subOf=(n,id,v)=>{const d=D(n,id);if(!d)return null;const nm=RTR.names(d).find(x=>x.includes('.')&&RTR.ifc(d,x).enc&&RTR.ifc(d,x).enc.v===v);return nm?RTR.ifc(d,nm):null};
+const ipOf=(n,id)=>{const d=D(n,id);if(!d)return null;if(d.cfg.dhcp&&!d.cfg.ptdhcp)return d.dh&&!d.dh.apipa?ip.s(d.dh.a):null;return d.cfg.ip||null};
+const inNet=(a,net,p)=>{const x=ip.n(a);return x!=null&&ip.net(x,p)===ip.n(net)&&x!==ip.n(net)&&x!==ip.bcast(ip.n(net),p)};
+const gotDhcp=(n,id,net,lo)=>{const d=D(n,id);if(!d)return false;const a=d.cfg.ptdhcp?ip.n(d.cfg.ip):(d.dh&&!d.dh.apipa?d.dh.a:null);return a!=null&&ip.net(a,24)===ip.n(net)&&(a&255)>=lo};
+const secure=(n,id)=>{const d=D(n,id);return!!d&&!!(d.cfg.run.secret||d.cfg.run.enpw)&&!!d.cfg.run.con.pw&&d.cfg.run.con.login};
+/* configuration d'un équipement « déjà en service » : tapée dans le terminal simulé puis sauvegardée */
+function cli(n,id,lines,save=true){const d=n.devs[id];const c={net:n,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');S.IOS.exec(c,'enable');S.IOS.exec(c,'configure terminal');
+ for(const l of lines){S.IOS.exec(c,l);if(c.q){c.q('');c.q=null}}S.IOS.exec(c,'end');d.cli=null;if(save)d.cfg.start=JSON.parse(JSON.stringify(d.cfg.run))}
+const srv=(n,id,name,x,y,c)=>n.add('server',{id,name,x,y,cfg:c});
+/* ticket : {de, objet, prio, ctx, demande:[], contraintes:[], pt} ; fiche : rubriques attendues [libellé, [mots]] + modèle */
+const FICHE=[['La demande ou le symptôme',['demande','symptome','probleme','plus','panne','ticket','souhait','besoin']],['Ce que tu as vérifié ou testé',['ping','show','ipconfig','verifi','test','constat']],['La cause (ou le choix technique)',['cause','parce','erreur','mauvais','oubli','choix','vlan','masque','passerelle','route','ospf','hsrp','dhcp']],['Ce que tu as fait',['configur','ajout','corrig','modifi','cre','branch','cabl','active','remis','change']],['Comment tu as vérifié que ça marche',['ping','fonctionne','marche','ok','reussi','joint','repond']],['Information de l’utilisateur ou du responsable',['inform','prevenu','previen','signal','utilisateur','responsable','client','cloture']]];
+
+const M=[];
+/* ===================== STAGIAIRE ===================== */
+M.push({id:'m1',niv:'Stagiaire',t:'Un nouveau poste à l’accueil',dur:20,after:'s1',
+ ticket:{de:'Mme Martin, responsable administrative',objet:'Ticket #1042 · Installer le poste de l’accueil',prio:'Normale',ctx:'Le réseau des bureaux est 192.168.10.0/24, passerelle 192.168.10.254 (R1). Les postes ont des adresses à partir de .11 : PC-COMPTA a .11, PC-DIR a .12. Le serveur de l’entreprise est 172.16.0.10.',
+  demande:['Brancher PC-ACCUEIL sur le switch.','Lui donner la prochaine adresse libre du plan, avec la bonne passerelle.','Vérifier qu’il accède au serveur.'],contraintes:['Ne pas modifier les autres postes.'],
+  pt:'Routeur 2911 « R1 » : G0/0 vers SW1 G0/1, G0/1 vers le serveur SRV. Switch 2960 « SW1 » : PC-COMPTA sur Fa0/1, PC-DIR sur Fa0/2. Ajoute PC-ACCUEIL.'},
+ notion:{quoi:'Ajouter un poste dans un réseau existant : le brancher, choisir une adresse libre du plan d’adressage, et tester.',mots:[['Plan d’adressage','Le tableau qui dit quelle adresse a chaque appareil. On y prend la prochaine adresse libre pour ne pas créer de doublon.'],['Recette','Les tests qui prouvent que la demande est faite (ici : le nouveau poste joint le serveur).']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:350,y:30});n.add('switch',{id:'sw',name:'SW1',x:350,y:200});srv(n,'srv','SRV',620,30,{ip:'172.16.0.10',mask:'255.255.255.0',gw:'172.16.0.254'});
+  pc(n,'pa','PC-COMPTA',170,380,{ip:'192.168.10.11',mask:'255.255.255.0',gw:'192.168.10.254'});pc(n,'pb','PC-DIR',350,400,{ip:'192.168.10.12',mask:'255.255.255.0',gw:'192.168.10.254'});pc(n,'pn','PC-ACCUEIL',560,380);
+  n.link('r1','Gi0/0','sw','Gi0/1');n.link('srv','Fa0','r1','Gi0/1');n.link('pa','Fa0','sw','Fa0/1');n.link('pb','Fa0','sw','Fa0/2');
+  cli(n,'r1',['interface g0/0','ip address 192.168.10.254 255.255.255.0','no shutdown','interface g0/1','ip address 172.16.0.254 255.255.255.0','no shutdown'])}),
+ tasks:[T('PC-ACCUEIL est branché sur SW1 avec le bon câble.','PC et switch : équipements différents.','🔌 Câble droit entre PC-ACCUEIL et un port libre de SW1 (Fa0/3).',n=>linked(n,'pn','sw')),
+  T('PC-ACCUEIL a la prochaine adresse libre du plan, avec le bon masque.','.11 et .12 sont pris.','Adresse <code>192.168.10.13<\/code>, masque <code>255.255.255.0<\/code>.',n=>hip(n,'pn','192.168.10.13',24)),
+  T('Sa passerelle est celle du plan.','C’est l’adresse de R1 dans le réseau des bureaux.','Passerelle <code>192.168.10.254<\/code>.',n=>hgw(n,'pn','192.168.10.254')),
+  T('Recette : PC-ACCUEIL joint le serveur 172.16.0.10.','Vérifie l’adresse, le masque, la passerelle et le câble.','Sur PC-ACCUEIL : <code>ping 172.16.0.10<\/code>.',n=>reach(n,'pn','172.16.0.10')),
+  T('Les autres postes n’ont pas été modifiés.','Contrainte du ticket.','PC-COMPTA reste en .11, PC-DIR en .12, passerelle .254.',n=>hip(n,'pn','192.168.10.13',24)&&hip(n,'pa','192.168.10.11',24)&&hip(n,'pb','192.168.10.12',24)&&hgw(n,'pa','192.168.10.254')&&hgw(n,'pb','192.168.10.254'))],
+ recap:['Toujours partir du plan d’adressage : prochaine adresse libre, même masque, même passerelle.','Tester avec un ping vers la ressource demandée (ici le serveur).','Noter l’adresse donnée dans le plan et dans la fiche d’intervention.'],
+ modele:['Demande : installer le poste de l’accueil (ticket #1042).','Fait : PC-ACCUEIL branché sur SW1 Fa0/3 (câble droit), adresse 192.168.10.13/24, passerelle 192.168.10.254.','Vérifié : ping 172.16.0.10 réussi depuis PC-ACCUEIL.','Plan d’adressage mis à jour (.13 = PC-ACCUEIL). Mme Martin informée, ticket clôturé.']});
+
+M.push({id:'m2',niv:'Stagiaire',t:'Isoler les postes de la comptabilité',dur:25,after:'s3',
+ ticket:{de:'M. Bernard, directeur',objet:'Demande #2210 · Les postes de la compta ne doivent plus être visibles',prio:'Normale',ctx:'Tous les postes sont sur SW1, dans le même réseau 192.168.1.0/24 : PC-ACC1 (.11, Fa0/1), PC-ACC2 (.12, Fa0/2), PC-CPT1 (.21, Fa0/3), PC-CPT2 (.22, Fa0/4).',
+  demande:['Créer le VLAN 20 nommé COMPTA.','Y mettre les deux postes de la comptabilité.','Les postes de l’accueil ne doivent plus joindre la comptabilité ; la comptabilité doit toujours se joindre.'],contraintes:['Ne pas changer les adresses IP aujourd’hui.','Sauvegarder la configuration du switch.'],
+  pt:'Switch 2960 « SW1 », 4 PC branchés de Fa0/1 à Fa0/4 avec les adresses du ticket.'},
+ notion:{quoi:'Un VLAN sépare un switch en plusieurs réseaux : deux postes dans des VLAN différents ne se voient plus, même s’ils ont des adresses du même réseau.',mots:[['VLAN','Réseau local virtuel : un groupe de ports du switch qui forme son propre domaine de diffusion.'],['Port access','Port qui appartient à un seul VLAN (pour un PC).']]},
+ topo:()=>mk(n=>{n.add('switch',{id:'sw',name:'SW1',x:350,y:120});const P=[['a1','PC-ACC1',.11,1,110],['a2','PC-ACC2',.12,2,270],['c1','PC-CPT1',.21,3,430],['c2','PC-CPT2',.22,4,590]];
+  for(const[id,nm,k,f,x]of P){pc(n,id,nm,x,320,{ip:'192.168.1.'+Math.round(k*100),mask:'255.255.255.0'});n.link(id,'Fa0','sw','Fa0/'+f)}}),
+ tasks:[T('VLAN 20 nommé COMPTA sur SW1.','En configuration globale.','<code>vlan 20<\/code> · <code>name COMPTA<\/code>',n=>swv(n,'sw',20,'COMPTA')),
+  T('Les ports de PC-CPT1 et PC-CPT2 sont dans le VLAN 20.','Mode access puis VLAN.','<code>interface range fa0/3 - 4<\/code> · <code>switchport mode access<\/code> · <code>switchport access vlan 20<\/code>',n=>acc(n,'sw','Fa0/3',20)&&acc(n,'sw','Fa0/4',20)),
+  T('Recette : PC-CPT1 joint toujours PC-CPT2.','Ils sont dans le même VLAN.','<code>ping 192.168.1.22<\/code> depuis PC-CPT1.',n=>acc(n,'sw','Fa0/3',20)&&reach(n,'c1','192.168.1.22')),
+  T('Recette : PC-ACC1 ne joint plus PC-CPT1.','C’est le but de la demande : il ne doit plus y avoir de réponse.','<code>ping 192.168.1.21<\/code> depuis PC-ACC1 → « Request timed out ».',n=>!reach(n,'a1','192.168.1.21')&&acc(n,'sw','Fa0/3',20)),
+  T('Recette : PC-ACC1 joint toujours PC-ACC2.','L’accueil reste dans le VLAN 1.','<code>ping 192.168.1.12<\/code> depuis PC-ACC1.',n=>acc(n,'sw','Fa0/3',20)&&reach(n,'a1','192.168.1.12')),
+  T('Configuration de SW1 sauvegardée.','Sinon tout est perdu au redémarrage.','<code>copy running-config startup-config<\/code>',n=>swv(n,'sw',20)&&saved(n,'sw'),{ptw:'Colle aussi « show startup-config » de SW1 pour le vérifier.'})],
+ recap:['vlan 20 · name COMPTA, puis switchport access vlan 20 sur les ports concernés.','Un test « ne doit plus joindre » fait partie de la recette autant qu’un test qui réussit.','Sauvegarder après chaque changement validé.'],
+ modele:['Demande #2210 : isoler la comptabilité.','Fait : VLAN 20 COMPTA créé sur SW1, Fa0/3 et Fa0/4 en access VLAN 20, configuration sauvegardée.','Vérifié : PC-CPT1 → PC-CPT2 OK ; PC-ACC1 → PC-CPT1 sans réponse (attendu) ; PC-ACC1 → PC-ACC2 OK.','Reste à faire : changer l’adressage de la compta lors d’une prochaine intervention. M. Bernard informé.']});
+
+M.push({id:'m3',niv:'Stagiaire',t:'Plus rien ne marche au 1er étage',dur:25,after:'s11',
+ ticket:{de:'Accueil (appel téléphonique)',objet:'Incident #1107 · Plus d’accès au serveur au 1er étage',prio:'Haute',ctx:'Depuis ce matin, au 1er étage (switch SW2), plus rien ne marche : ni le serveur, ni les dossiers partagés. Au rez-de-chaussée (SW1), tout va bien. Un prestataire est passé hier soir. Réseau 192.168.10.0/24, passerelle .254, serveur 172.16.0.10.',
+  demande:['Rétablir l’accès au serveur pour PC-ETAGE1 et PC-ETAGE2.'],contraintes:['Ne pas changer le plan d’adressage.','Le rez-de-chaussée doit continuer de fonctionner.'],
+  pt:'R1 (G0/0 → SW1 G0/1, G0/1 → SRV) ; SW1 G0/2 → SW2 G0/1 ; PC-RDC sur SW1 Fa0/1 ; PC-ETAGE1 et PC-ETAGE2 sur SW2 Fa0/1 et Fa0/2. Recopie les pannes de la carte du simulateur.'},
+ notion:{quoi:'Dépanner avec méthode : partir du symptôme, comparer ce qui marche (rez-de-chaussée) et ce qui ne marche pas (étage), tester couche par couche.',mots:[['Couche par couche','Câble et port allumé, puis VLAN, puis adresse et passerelle, puis routage.'],['show ip interface brief','Sur un switch : état de chaque port (up/down, administratively down).']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:300,y:30});n.add('switch',{id:'s1',name:'SW1',x:200,y:200});n.add('switch',{id:'s2',name:'SW2',x:520,y:200});srv(n,'srv','SRV',600,30,{ip:'172.16.0.10',mask:'255.255.255.0',gw:'172.16.0.254'});
+  pc(n,'pr','PC-RDC',120,380,{ip:'192.168.10.11',mask:'255.255.255.0',gw:'192.168.10.254'});pc(n,'pe','PC-ETAGE1',440,380,{ip:'192.168.10.31',mask:'255.255.255.0',gw:'192.168.10.254'});pc(n,'pf','PC-ETAGE2',620,380,{ip:'192.168.10.32',mask:'255.255.255.0',gw:'192.168.10.245'});
+  n.link('r1','Gi0/0','s1','Gi0/1');n.link('srv','Fa0','r1','Gi0/1');n.link('s1','Gi0/2','s2','Gi0/1');n.link('pr','Fa0','s1','Fa0/1');n.link('pe','Fa0','s2','Fa0/1');n.link('pf','Fa0','s2','Fa0/2');
+  cli(n,'r1',['interface g0/0','ip address 192.168.10.254 255.255.255.0','no shutdown','interface g0/1','ip address 172.16.0.254 255.255.255.0','no shutdown']);
+  cli(n,'s2',['vlan 30','name INVITES','interface gi0/1','shutdown','interface fa0/1','switchport mode access','switchport access vlan 30'])}),
+ tasks:[T('Le lien entre SW1 et SW2 est de nouveau actif.','Regarde l’état des ports de SW2.','Sur SW2 : <code>show ip interface brief<\/code> → Gi0/1 « administratively down » : <code>interface gi0/1<\/code> · <code>no shutdown<\/code>',n=>{const s2=D(n,'s2');return!!s2&&n.portUp('s2','Gi0/1')}),
+  T('Recette : PC-ETAGE1 joint le serveur.','Son port est-il dans le bon VLAN ?','Sur SW2 : <code>show vlan brief<\/code> → Fa0/1 est dans le VLAN 30 : <code>interface fa0/1<\/code> · <code>switchport access vlan 1<\/code>',n=>reach(n,'pe','172.16.0.10')),
+  T('Recette : PC-ETAGE2 joint le serveur.','Compare sa configuration IP avec celle de PC-ETAGE1.','<code>ipconfig<\/code> : passerelle 192.168.10.245 → corrige en <code>192.168.10.254<\/code>.',n=>reach(n,'pf','172.16.0.10')),
+  T('Recette : PC-RDC joint toujours le serveur.','Contrainte : ne rien casser au rez-de-chaussée.','<code>ping 172.16.0.10<\/code> depuis PC-RDC.',n=>n.portUp('s2','Gi0/1')&&reach(n,'pr','172.16.0.10')),
+  T('Le plan d’adressage n’a pas changé.','Contrainte du ticket.','Adresses .31 et .32, passerelle .254.',n=>reach(n,'pe','172.16.0.10')&&hip(n,'pe','192.168.10.31',24)&&hip(n,'pf','192.168.10.32',24)&&hgw(n,'pe','192.168.10.254'))],
+ recap:['Comparer ce qui marche et ce qui ne marche pas réduit la zone à chercher (ici : SW2 et ce qui est derrière).','3 pannes différentes : port éteint, port dans un mauvais VLAN, passerelle mal tapée.','Toujours refaire les tests de ce qui marchait avant (non-régression).'],
+ modele:['Incident #1107 : plus d’accès au serveur au 1er étage depuis ce matin.','Constat : SW2 Gi0/1 (lien vers SW1) administratively down ; SW2 Fa0/1 dans le VLAN 30 au lieu du VLAN 1 ; PC-ETAGE2 avec la passerelle 192.168.10.245.','Corrigé : no shutdown sur SW2 Gi0/1, Fa0/1 remis en VLAN 1, passerelle de PC-ETAGE2 = 192.168.10.254, configuration de SW2 sauvegardée.','Vérifié : PC-ETAGE1, PC-ETAGE2 et PC-RDC joignent 172.16.0.10. Accueil prévenu, ticket clôturé. À signaler au prestataire.']});
+
+/* ===================== TECHNICIEN ===================== */
+M.push({id:'m4',niv:'Technicien',t:'Ouverture d’une agence : deux services',dur:45,after:'s4',
+ ticket:{de:'Service informatique du siège',objet:'Cahier des charges · Réseau de l’agence de Lyon',prio:'Projet',ctx:'Le matériel est posé mais rien n’est câblé ni configuré : R1 (2911), SW1 (2960), 2 postes VENTE, 2 postes ADMIN. Bloc d’adresses attribué à l’agence : 172.16.10.0/24.',
+  demande:['VENTE : jusqu’à 50 postes, VLAN 10 nommé VENTE.','ADMIN : jusqu’à 20 postes, VLAN 20 nommé ADMIN.','Découper 172.16.10.0/24 en sous-réseaux les plus petits possibles : VENTE au début du bloc, ADMIN juste après.','Passerelle = 1re adresse utilisable de chaque sous-réseau ; adresses des PC au choix dans leur sous-réseau.','Routage entre les VLAN par router-on-a-stick (un seul câble R1 – SW1).'],contraintes:['Aucune adresse en dehors de 172.16.10.0/24.'],
+  pt:'Place R1 (2911), SW1 (2960), PC-V1, PC-V2, PC-A1, PC-A2. Le câblage est à faire.'},
+ notion:{quoi:'Un vrai cahier des charges : c’est toi qui fais le plan d’adressage (VLSM) avant de configurer.',mots:[['VLSM','Découper un bloc d’adresses en sous-réseaux de tailles différentes, chacun juste assez grand.'],['Adresses utilisables','Dans un sous-réseau, toutes sauf la 1re (adresse du réseau) et la dernière (diffusion). /26 = 64 − 2 = 62.']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:350,y:30});n.add('switch',{id:'sw',name:'SW1',x:350,y:210});
+  pc(n,'v1','PC-V1',100,390);pc(n,'v2','PC-V2',260,400);pc(n,'a1','PC-A1',440,400);pc(n,'a2','PC-A2',600,390)}),
+ tasks:[T('Câblage : R1 et les 4 PC reliés à SW1 avec les bons câbles.','Un seul câble entre R1 et SW1.','Câbles droits : R1 G0/0 → SW1 Gi0/1, PC → Fa0/x.',n=>['r1','v1','v2','a1','a2'].every(x=>linked(n,x,'sw'))),
+  T('VLAN 10 VENTE et VLAN 20 ADMIN sur SW1.','Noms exacts du cahier des charges.','<code>vlan 10<\/code> · <code>name VENTE<\/code> · <code>vlan 20<\/code> · <code>name ADMIN<\/code>',n=>swv(n,'sw',10,'VENTE')&&swv(n,'sw',20,'ADMIN')),
+  T('Les postes VENTE sont dans le VLAN 10, les postes ADMIN dans le VLAN 20.','Ports access.','<code>switchport mode access<\/code> · <code>switchport access vlan 10<\/code> (ou 20) sur chaque port de PC.',n=>pcVlan(n,'v1')===10&&pcVlan(n,'v2')===10&&pcVlan(n,'a1')===20&&pcVlan(n,'a2')===20),
+  T('Plan VENTE conforme : taille, position dans le bloc, passerelle (sur les 2 PC).','50 postes + passerelle : combien de bits d’hôte faut-il au minimum ?','6 bits d’hôte → /26 (62 adresses utilisables) : réseau 172.16.10.0/26, passerelle 172.16.10.1, PC entre .2 et .62.',
+   n=>['v1','v2'].every(x=>{const d=D(n,x);return!!d&&ip.maskP(d.cfg.mask)===26&&inNet(d.cfg.ip,'172.16.10.0',26)&&d.cfg.ip!=='172.16.10.1'&&d.cfg.gw==='172.16.10.1'})&&D(n,'v1').cfg.ip!==D(n,'v2').cfg.ip),
+  T('Plan ADMIN conforme : taille, position (juste après VENTE), passerelle (sur les 2 PC).','20 postes + passerelle : quel masque ? Le sous-réseau commence après la fin de VENTE.','5 bits d’hôte → /27 (30 utilisables) : réseau 172.16.10.64/27, passerelle 172.16.10.65, PC entre .66 et .94.',
+   n=>['a1','a2'].every(x=>{const d=D(n,x);return!!d&&ip.maskP(d.cfg.mask)===27&&inNet(d.cfg.ip,'172.16.10.64',27)&&d.cfg.ip!=='172.16.10.65'&&d.cfg.gw==='172.16.10.65'})&&D(n,'a1').cfg.ip!==D(n,'a2').cfg.ip),
+  T('Router-on-a-stick : une sous-interface par VLAN avec la passerelle, port du switch en trunk.','Sous-interfaces de G0/0 : encapsulation puis adresse.','<code>interface g0/0<\/code> · <code>no shutdown<\/code> · <code>interface g0/0.10<\/code> · <code>encapsulation dot1Q 10<\/code> · <code>ip address 172.16.10.1 255.255.255.192<\/code> · <code>interface g0/0.20<\/code> · <code>encapsulation dot1Q 20<\/code> · <code>ip address 172.16.10.65 255.255.255.224<\/code> ; sur SW1 : <code>interface gi0/1<\/code> · <code>switchport mode trunk<\/code>',
+   n=>{const a=subOf(n,'r1',10),b=subOf(n,'r1',20);return!!a&&!!b&&a.ip==='172.16.10.1'&&ip.maskP(a.mask)===26&&b.ip==='172.16.10.65'&&ip.maskP(b.mask)===27&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut&&trk(n,'sw','Gi0/1')}),
+  T('Recette : PC-V1 joint PC-A1, et PC-A2 joint PC-V2.','Si un ping échoue : 🩺 Diagnostiquer.','<code>ping<\/code> d’un VLAN à l’autre.',n=>{const a=ipOf(n,'a1'),v=ipOf(n,'v2');return!!a&&!!v&&reach(n,'v1',a)&&reach(n,'a2',v)})],
+ recap:['VLSM : on commence par le plus grand besoin, chaque sous-réseau commence là où le précédent finit.','/26 = 62 postes, /27 = 30 postes : on garde de la marge pour la passerelle.','Router-on-a-stick : une sous-interface par VLAN, port du switch en trunk.'],
+ modele:['Cahier des charges agence de Lyon.','Plan : VENTE VLAN 10 = 172.16.10.0/26 (passerelle .1) ; ADMIN VLAN 20 = 172.16.10.64/27 (passerelle .65) ; reste libre : 172.16.10.96 à .255.','Fait : câblage, VLAN, ports access, trunk SW1 Gi0/1, sous-interfaces G0/0.10 et G0/0.20 sur R1, adresses des 4 PC.','Recette : pings VENTE ↔ ADMIN réussis. Plan d’adressage transmis au siège.']});
+
+M.push({id:'m5',niv:'Technicien',t:'Relier le siège et l’agence',dur:40,after:'s7',
+ ticket:{de:'Responsable réseau',objet:'Demande #3305 · Mise en service de la liaison siège – agence',prio:'Normale',ctx:'Les deux réseaux locaux sont déjà en service : siège 192.168.1.0/24 (R1 G0/0 = .1), agence 192.168.2.0/24 (R2 G0/0 = .1). La liaison louée arrive sur les ports série S0/0/0 des deux routeurs ; l’opérateur indique que R1 est côté DCE.',
+  demande:['Câbler la liaison série (R1 côté DCE, horloge 64000).','Adresses de la liaison : 10.0.0.0/30, R1 = .1, R2 = .2.','Routage dynamique OSPF (processus 1, zone 0), router-id 1.1.1.1 et 2.2.2.2.','Pas d’annonces OSPF vers les réseaux des PC (passive-interface).','Sauvegarder les deux routeurs.'],contraintes:['Aucune route statique.'],
+  pt:'R1 et R2 (2911) avec PC-SIEGE (192.168.1.10) et PC-AGENCE (192.168.2.10) déjà branchés et configurés. Câble série DCE côté R1.'},
+ notion:{quoi:'Mettre en service une liaison WAN et un protocole de routage dynamique, comme le ferait un technicien réseau.',mots:[['DCE','Le bout du câble série qui donne l’horloge (clock rate) ; l’autre bout est le DTE.'],['passive-interface','L’interface est annoncée dans OSPF mais n’envoie pas de Hello : on l’utilise vers les PC.']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:180,y:80});n.add('router',{id:'r2',name:'R2',x:540,y:80});
+  pc(n,'ps','PC-SIEGE',180,320,{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'});pc(n,'pg','PC-AGENCE',540,320,{ip:'192.168.2.10',mask:'255.255.255.0',gw:'192.168.2.1'});
+  n.link('ps','Fa0','r1','Gi0/0');n.link('pg','Fa0','r2','Gi0/0');
+  cli(n,'r1',['interface g0/0','ip address 192.168.1.1 255.255.255.0','no shutdown']);cli(n,'r2',['interface g0/0','ip address 192.168.2.1 255.255.255.0','no shutdown'])}),
+ tasks:[T('Câble série entre R1 S0/0/0 et R2 S0/0/0, R1 côté DCE.','🔌 Câble → Série DCE, en touchant R1 en premier.','Câble « Série DCE » de R1 Se0/0/0 vers R2 Se0/0/0.',n=>n.links.some(l=>(l.a.d==='r1'&&l.a.p==='Se0/0/0'&&l.b.d==='r2'&&l.b.p==='Se0/0/0')||(l.b.d==='r1'&&l.b.p==='Se0/0/0'&&l.a.d==='r2'&&l.a.p==='Se0/0/0'))&&RTR.isDCE(n,D(n,'r1'),'Se0/0/0')),
+  T('Liaison en service : 10.0.0.1/30 et 10.0.0.2/30, ligne up/up.','Adresse, horloge côté DCE, no shutdown des deux côtés.','R1 : <code>interface s0/0/0<\/code> · <code>ip address 10.0.0.1 255.255.255.252<\/code> · <code>clock rate 64000<\/code> · <code>no shutdown<\/code> ; R2 : <code>ip address 10.0.0.2 255.255.255.252<\/code> · <code>no shutdown<\/code>',n=>rif(n,'r1','Se0/0/0','10.0.0.1',30)&&rif(n,'r2','Se0/0/0','10.0.0.2',30)&&rup(n,'r1','Se0/0/0')),
+  T('OSPF : chaque routeur a appris le réseau de l’autre (routes « O »).','router ospf 1, puis un network par réseau branché, zone 0.','R1 : <code>router ospf 1<\/code> · <code>router-id 1.1.1.1<\/code> · <code>network 192.168.1.0 0.0.0.255 area 0<\/code> · <code>network 10.0.0.0 0.0.0.3 area 0<\/code> (R2 : 2.2.2.2, 192.168.2.0)',n=>knowsBy(n,'r1','192.168.2.0/24','O')&&knowsBy(n,'r2','192.168.1.0/24','O')),
+  T('Router-id 1.1.1.1 (R1) et 2.2.2.2 (R2).','Dans router ospf 1, avant les network ; sinon clear ip ospf process.','<code>router-id 1.1.1.1<\/code>',n=>{const a=D(n,'r1'),b=D(n,'r2');return!!(a&&b&&a.cfg.run.ospf&&b.cfg.run.ospf&&a.cfg.run.ospf.rid==='1.1.1.1'&&b.cfg.run.ospf.rid==='2.2.2.2')}),
+  T('G0/0 en passive-interface dans OSPF sur les deux routeurs.','Les PC n’ont pas besoin des Hello OSPF.','<code>passive-interface g0/0<\/code> (dans router ospf 1)',n=>['r1','r2'].every(r=>{const o=D(n,r)&&D(n,r).cfg.run.ospf;return!!o&&(o.pas||[]).includes('Gi0/0')})),
+  T('Recette : PC-SIEGE joint PC-AGENCE.','Si ça échoue : show ip route et show ip ospf neighbor.','<code>ping 192.168.2.10<\/code> depuis PC-SIEGE.',n=>reach(n,'ps','192.168.2.10')),
+  T('Aucune route statique, et les deux routeurs sont sauvegardés.','Contrainte et livrable du ticket.','<code>copy running-config startup-config<\/code> sur R1 et R2.',n=>knowsBy(n,'r1','192.168.2.0/24','O')&&['r1','r2'].every(r=>D(n,r)&&!(D(n,r).cfg.run.routes||[]).length&&saved(n,r)),{ptw:'Colle aussi « show startup-config » des deux routeurs pour vérifier la sauvegarde.'})],
+ recap:['Liaison série : DCE = horloge, /30 pour 2 adresses.','OSPF : network + masque générique + area ; router-id avant les network.','passive-interface vers les PC, jamais vers un autre routeur.'],
+ modele:['Demande #3305 : mise en service liaison siège – agence.','Fait : liaison série R1 S0/0/0 (DCE, 64000) – R2 S0/0/0, 10.0.0.0/30 ; OSPF 1 zone 0, router-id 1.1.1.1 / 2.2.2.2, G0/0 passive ; configurations sauvegardées.','Vérifié : show ip ospf neighbor = FULL ; routes O présentes ; ping PC-SIEGE → PC-AGENCE réussi.','Responsable réseau informé.']});
+
+M.push({id:'m6',niv:'Technicien',t:'Des adresses automatiques pour tous',dur:35,after:'s8',
+ ticket:{de:'M. Petit, gérant',objet:'Demande #3412 · Les nouveaux postes doivent avoir leur adresse tout seuls',prio:'Normale',ctx:'Réseau du magasin : 192.168.50.0/24. R1 sera la passerelle (192.168.50.1). Les adresses .1 à .20 sont réservées au matériel (routeur, imprimante, caméras). L’imprimante IMP a déjà l’adresse fixe 192.168.50.5. Les 3 postes sont réglés en DHCP.',
+  demande:['Configurer R1 G0/0 en 192.168.50.1/24.','Créer sur R1 un service DHCP pour le réseau du magasin, avec la passerelle 192.168.50.1.','Ne jamais distribuer les adresses réservées (.1 à .20).','Vérifier que les 3 postes reçoivent une adresse et accèdent à l’imprimante.'],contraintes:['Pas de serveur DHCP séparé : c’est le routeur qui distribue.'],
+  pt:'R1 (2911) G0/0 → SW1 Gi0/1 ; POS1, POS2, POS3 sur SW1 Fa0/1 à Fa0/3 en DHCP ; IMP (serveur ou imprimante) 192.168.50.5 sur Fa0/10.'},
+ notion:{quoi:'Le routeur peut être serveur DHCP : il prête des adresses aux postes, en évitant les adresses réservées.',mots:[['Pool DHCP','La réserve d’adresses que le serveur peut prêter, avec la passerelle et le DNS à donner.'],['Exclusion','Adresses que le serveur ne prête jamais (ip dhcp excluded-address).']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:350,y:30});n.add('switch',{id:'sw',name:'SW1',x:350,y:200});srv(n,'imp','IMP',620,200,{ip:'192.168.50.5',mask:'255.255.255.0',gw:'192.168.50.1'});
+  pc(n,'p1','POS1',140,380,{dhcp:true});pc(n,'p2','POS2',350,400,{dhcp:true});pc(n,'p3','POS3',560,380,{dhcp:true});
+  n.link('r1','Gi0/0','sw','Gi0/1');n.link('p1','Fa0','sw','Fa0/1');n.link('p2','Fa0','sw','Fa0/2');n.link('p3','Fa0','sw','Fa0/3');n.link('imp','Fa0','sw','Fa0/10')}),
+ tasks:[T('R1 G0/0 : 192.168.50.1/24, allumée.','interface · ip address · no shutdown.','<code>interface g0/0<\/code> · <code>ip address 192.168.50.1 255.255.255.0<\/code> · <code>no shutdown<\/code>',n=>rif(n,'r1','Gi0/0','192.168.50.1',24)),
+  T('Pool DHCP pour 192.168.50.0/24 avec la passerelle 192.168.50.1.','ip dhcp pool, puis network et default-router.','<code>ip dhcp pool MAGASIN<\/code> · <code>network 192.168.50.0 255.255.255.0<\/code> · <code>default-router 192.168.50.1<\/code>',n=>{const d=D(n,'r1');return!!d&&S.DHCPS.pools(n,d).some(p=>p.net===ip.n('192.168.50.0')&&p.p===24&&ip.n(String(p.gw))===ip.n('192.168.50.1'))}),
+  T('Adresses .1 à .20 exclues.','En configuration globale, une plage : la 1re puis la dernière.','<code>ip dhcp excluded-address 192.168.50.1 192.168.50.20<\/code>',n=>{const d=D(n,'r1');const E=d&&d.cfg.run.dhcp&&d.cfg.run.dhcp.ex||[];for(let k=1;k<=20;k++){const a=ip.n('192.168.50.'+k);if(!E.some(([x,y])=>a>=x&&a<=y))return false}return true}),
+  T('Les 3 postes ont reçu une adresse entre .21 et .254.','Si un poste a une adresse 169.254.x.x : « Renouveler » (ipconfig /renew) après avoir créé le pool.','Sur chaque poste : Configuration IP → Renouveler, ou <code>ipconfig /renew<\/code>.',n=>['p1','p2','p3'].every(x=>gotDhcp(n,x,'192.168.50.0',21))),
+  T('Recette : chaque poste joint l’imprimante 192.168.50.5.','Le ping prouve que l’adresse reçue est utilisable.','<code>ping 192.168.50.5<\/code> depuis chaque poste.',n=>['p1','p2','p3'].every(x=>reach(n,x,'192.168.50.5')))],
+ recap:['ip dhcp excluded-address en configuration globale, AVANT que les postes ne demandent.','ip dhcp pool : network + default-router (+ dns-server).','Un poste en 169.254.x.x n’a pas eu de réponse DHCP : corriger puis renouveler.'],
+ modele:['Demande #3412 : DHCP pour les postes du magasin.','Fait : R1 G0/0 192.168.50.1/24 ; exclusion 192.168.50.1 – .20 ; pool MAGASIN 192.168.50.0/24, default-router 192.168.50.1 ; configuration sauvegardée.','Vérifié : POS1, POS2, POS3 en .21 et plus (show ip dhcp binding) ; ping 192.168.50.5 réussi depuis chacun.','M. Petit informé.']});
+
+/* ===================== PRO ===================== */
+M.push({id:'m7',niv:'Pro',t:'Incident P1 : le site B est coupé',dur:35,after:'s7',hc:0,
+ ticket:{de:'Supervision (alerte automatique)',objet:'Incident P1 #5501 · Site B injoignable depuis la maintenance de la nuit',prio:'Critique (P1) · à résoudre en 30 min',ctx:'Trois routeurs en ligne : R1 (site A, LAN 192.168.1.0/24) – R2 (cœur) – R3 (site B, LAN 192.168.3.0/24), liaisons série 10.0.0.0/30 et 10.0.0.4/30, OSPF processus 1 zone 0. Le prestataire a modifié R2 et R3 cette nuit. Passerelles : .254 sur chaque LAN.',
+  demande:['Rétablir la communication entre PC-A (site A) et PC-B (site B).'],contraintes:['OSPF doit rester le seul protocole de routage : aucune route statique.','Toute la zone OSPF reste en zone 0.'],
+  pt:'R1 S0/0/0 (DCE) – R2 S0/0/0 ; R2 S0/0/1 (DCE) – R3 S0/0/1 ; PC-A sur R1 G0/0, PC-B sur R3 G0/0. Recopie la configuration du simulateur (avec ses pannes).'},
+ notion:{quoi:'Un incident critique : peu d’indices, du temps compté, des pannes cachées dans la configuration d’un autre.',mots:[['Voisin OSPF','Deux routeurs qui échangent leurs routes. show ip ospf neighbor les liste (FULL = complet).'],['Zone (area)','Les deux bouts d’un lien OSPF doivent être dans la même zone, sinon ils ne deviennent jamais voisins.']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:120,y:120});n.add('router',{id:'r2',name:'R2',x:360,y:120});n.add('router',{id:'r3',name:'R3',x:600,y:120});
+  pc(n,'pa','PC-A',120,320,{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.254'});pc(n,'pb','PC-B',600,320,{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'});
+  n.link('r1','Se0/0/0','r2','Se0/0/0');n.link('r2','Se0/0/1','r3','Se0/0/1');n.link('pa','Fa0','r1','Gi0/0');n.link('pb','Fa0','r3','Gi0/0');
+  cli(n,'r1',['interface g0/0','ip address 192.168.1.254 255.255.255.0','no shutdown','interface s0/0/0','ip address 10.0.0.1 255.255.255.252','clock rate 64000','no shutdown','router ospf 1','router-id 1.1.1.1','passive-interface g0/0','network 192.168.1.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0']);
+  cli(n,'r2',['interface s0/0/0','ip address 10.0.0.2 255.255.255.252','no shutdown','interface s0/0/1','ip address 10.0.0.5 255.255.255.252','clock rate 64000','no shutdown','router ospf 1','router-id 2.2.2.2','passive-interface s0/0/1','network 10.0.0.0 0.0.0.3 area 0','network 10.0.0.4 0.0.0.3 area 0']);
+  cli(n,'r3',['interface g0/0','ip address 192.168.3.254 255.255.255.0','no shutdown','interface s0/0/1','ip address 10.0.0.6 255.255.255.252','no shutdown','router ospf 1','router-id 3.3.3.3','passive-interface g0/0','network 192.168.3.0 0.0.0.255 area 0','network 10.0.0.4 0.0.0.3 area 1'])}),
+ tasks:[T('R2 et R3 sont de nouveau voisins OSPF, et R3 a appris le site A (route « O »).','show ip ospf neighbor sur R2 et R3, puis show ip protocols (interfaces passives, zones).','Deux pannes : sur R2 <code>router ospf 1<\/code> · <code>no passive-interface s0/0/1<\/code> ; sur R3 <code>no network 10.0.0.4 0.0.0.3 area 1<\/code> · <code>network 10.0.0.4 0.0.0.3 area 0<\/code>',n=>knowsBy(n,'r3','192.168.1.0/24','O')&&knowsBy(n,'r1','192.168.3.0/24','O')),
+  T('Recette : PC-B joint PC-A.','Le routage marche, mais PC-B sait-il où envoyer ses paquets ?','<code>ipconfig<\/code> sur PC-B : passerelle 192.168.3.1 → <code>192.168.3.254<\/code>.',n=>reach(n,'pb','192.168.1.10')),
+  T('Contraintes respectées : aucune route statique, tout en zone 0.','Contrainte du ticket.','Pas de <code>ip route<\/code> ; toutes les lignes network en <code>area 0<\/code>.',n=>knowsBy(n,'r3','192.168.1.0/24','O')&&['r1','r2','r3'].every(r=>{const d=D(n,r);return!!d&&!(d.cfg.run.routes||[]).length&&!!d.cfg.run.ospf&&d.cfg.run.ospf.nets.every(x=>x.area===0)}))],
+ recap:['P1 : d’abord rétablir, ensuite documenter.','show ip ospf neighbor → qui manque ; show ip protocols → interfaces passives et réseaux annoncés ; show running-config → zones.','Une panne réseau + une panne poste : toujours finir par un test de bout en bout.'],
+ modele:['Incident P1 #5501 : site B injoignable depuis la maintenance de la nuit.','Constat : R2–R3 pas voisins OSPF : S0/0/1 de R2 en passive-interface, lien 10.0.0.4/30 en area 1 sur R3. PC-B : passerelle 192.168.3.1 au lieu de .254.','Corrigé : no passive-interface s0/0/1 sur R2 ; network 10.0.0.4 0.0.0.3 en area 0 sur R3 ; passerelle de PC-B corrigée ; configurations sauvegardées.','Vérifié : voisins FULL, routes O, ping PC-B → PC-A réussi. Durée : … min. Supervision et prestataire informés.']});
+
+M.push({id:'m8',niv:'Pro',t:'Changement : passerelle redondante sans toucher aux postes',dur:40,after:'s10',hc:1,
+ ticket:{de:'Comité des changements',objet:'Changement CHG-2291 · Rendre la passerelle redondante (HSRP)',prio:'Changement planifié',ctx:'Aujourd’hui R1 est la seule passerelle du réseau 192.168.1.0/24, avec l’adresse 192.168.1.1. Les 40 postes ont cette passerelle écrite à la main. R2 vient d’être posé et câblé (G0/0 vers SW1), mais n’est pas configuré.',
+  demande:['Mettre en place HSRP (groupe 1) entre R1 et R2.','R1 doit rester le routeur principal, et reprendre la main après une panne.','Si R1 tombe, les postes doivent continuer à joindre leur passerelle.'],contraintes:['Les postes gardent la passerelle 192.168.1.1 : on ne les reconfigure pas.','Adresses réelles libres pour les routeurs : 192.168.1.2 et 192.168.1.3.'],
+  pt:'R1 G0/0 (192.168.1.1) et R2 G0/0 vers SW1 Gi0/1 et Gi0/2 ; PC1 (.10) et PC2 (.11), passerelle 192.168.1.1.'},
+ notion:{quoi:'Un changement sur un réseau en production, avec une contrainte forte : l’adresse virtuelle HSRP doit être l’ancienne adresse de R1.',mots:[['Adresse virtuelle','Adresse partagée par les routeurs HSRP : c’est elle que les postes utilisent comme passerelle.'],['Changement planifié','Intervention prévue et validée à l’avance, avec un plan de retour arrière si ça se passe mal.']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:170,y:50});n.add('router',{id:'r2',name:'R2',x:530,y:50});n.add('switch',{id:'sw',name:'SW1',x:350,y:220});
+  pc(n,'pa','PC1',230,400,{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'});pc(n,'pb','PC2',470,400,{ip:'192.168.1.11',mask:'255.255.255.0',gw:'192.168.1.1'});
+  n.link('r1','Gi0/0','sw','Gi0/1');n.link('r2','Gi0/0','sw','Gi0/2');n.link('pa','Fa0','sw','Fa0/1');n.link('pb','Fa0','sw','Fa0/2');
+  cli(n,'r1',['interface g0/0','ip address 192.168.1.1 255.255.255.0','no shutdown'])}),
+ tasks:[T('Les postes n’ont pas été modifiés (passerelle 192.168.1.1).','Contrainte forte du changement.','Ne touche pas aux PC.',n=>!!(RTR.ifc(D(n,'r2'),'Gi0/0').sb||{})['1']&&hgw(n,'pa','192.168.1.1')&&hgw(n,'pb','192.168.1.1')&&hip(n,'pa','192.168.1.10',24)),
+  T('R1 et R2 ont leurs adresses réelles (192.168.1.2 et 192.168.1.3), interfaces allumées.','L’adresse .1 doit être libérée : elle deviendra l’adresse virtuelle.','R1 : <code>interface g0/0<\/code> · <code>ip address 192.168.1.2 255.255.255.0<\/code> ; R2 : <code>ip address 192.168.1.3 255.255.255.0<\/code> · <code>no shutdown<\/code>',n=>rif(n,'r1','Gi0/0','192.168.1.2',24)&&rif(n,'r2','Gi0/0','192.168.1.3',24)),
+  T('Groupe HSRP 1 avec l’adresse virtuelle 192.168.1.1 sur les deux routeurs.','Quelle adresse les postes utilisent-ils déjà ?','<code>standby 1 ip 192.168.1.1<\/code> sur R1 et R2 (après avoir changé leur adresse réelle).',n=>['r1','r2'].every(r=>{const s=(RTR.ifc(D(n,r),'Gi0/0').sb||{})['1'];return!!s&&s.ip==='192.168.1.1'})),
+  T('R1 principal : priorité supérieure à 100 et preempt.','La plus haute priorité gagne ; preempt pour reprendre la main.','R1 : <code>standby 1 priority 110<\/code> · <code>standby 1 preempt<\/code>',n=>{const s=(RTR.ifc(D(n,'r1'),'Gi0/0').sb||{})['1'];const t=(RTR.ifc(D(n,'r2'),'Gi0/0').sb||{})['1'];return!!s&&s.pre&&(s.pri||100)>((t&&t.pri)||100)}),
+  T('Recette : PC1 joint sa passerelle 192.168.1.1.','C’est maintenant l’adresse virtuelle.','<code>ping 192.168.1.1<\/code> depuis PC1.',n=>rif(n,'r1','Gi0/0','192.168.1.2',24)&&reach(n,'pa','192.168.1.1')),
+  T('Recette de panne : R1 G0/0 coupée, PC1 joint toujours 192.168.1.1.','Le test est rejoué automatiquement sur une copie du réseau.','Dans le simulateur : <code>shutdown<\/code> sur R1 G0/0, attendre 10 s, ping ; puis <code>no shutdown<\/code>.',n=>reach(n,'pa','192.168.1.1',{k:'r1down',f:c=>{RTR.setIf(c.devs.r1,'Gi0/0','shut',true)},ms:30000}))],
+ recap:['L’adresse virtuelle peut reprendre une adresse existante : on déplace d’abord l’adresse réelle du routeur.','Priorité + preempt = le routeur principal reprend la main.','Un changement se termine par une recette, y compris un test de panne.'],
+ modele:['Changement CHG-2291 : passerelle redondante HSRP.','Fait : R1 G0/0 → 192.168.1.2, R2 G0/0 → 192.168.1.3 ; HSRP groupe 1, adresse virtuelle 192.168.1.1, R1 priorité 110 + preempt ; configurations sauvegardées.','Recette : ping 192.168.1.1 OK ; panne simulée sur R1 → R2 Active, ping OK ; R1 rétabli → R1 Active.','Retour arrière prévu : remettre 192.168.1.1 sur R1 et retirer HSRP. Comité informé, changement clôturé.']});
+
+M.push({id:'m9',niv:'Pro',t:'Mise en service complète d’un petit site',dur:70,after:'s12',
+ ticket:{de:'Chef de projet',objet:'Projet · Livraison du réseau du site de Nantes (clé en main)',prio:'Projet',ctx:'Matériel posé, rien de câblé : R1 (2911), SW1 et SW2 (2960), PC-U1, PC-U2 (utilisateurs, en DHCP), SRV (serveur de fichiers).',
+  demande:['VLAN 10 USERS et VLAN 20 SERVEURS sur les deux switchs ; SW1 Gi0/1 ↔ SW2 Gi0/1 en trunk.','R1 G0/0 ↔ SW1 Gi0/2 : router-on-a-stick, passerelles 192.168.10.254 (USERS) et 192.168.20.254 (SERVEURS).','PC-U1 sur SW1, PC-U2 et SRV sur SW2.','USERS en DHCP depuis R1 (192.168.10.0/24, adresses .250 à .254 exclues).','SRV en adresse fixe 192.168.20.10/24.','Sécurité : enable secret et mot de passe console (avec login) sur R1, SW1 et SW2.','Tout sauvegarder.'],contraintes:['Recette : les deux utilisateurs accèdent au serveur.'],
+  pt:'Place R1 (2911), SW1, SW2 (2960), PC-U1, PC-U2 (DHCP) et SRV. Tout le câblage est à faire.'},
+ notion:{quoi:'Livrer un site complet comme en entreprise : câblage, VLAN, routage, DHCP, sécurité, sauvegarde, recette.',mots:[['Recette','Les tests faits devant le client à la livraison, qui prouvent que tout le cahier des charges est respecté.'],['Clé en main','Le client reçoit un réseau qui marche, documenté et sauvegardé.']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:200,y:30});n.add('switch',{id:'s1',name:'SW1',x:200,y:200});n.add('switch',{id:'s2',name:'SW2',x:520,y:200});
+  pc(n,'u1','PC-U1',140,390,{dhcp:true});pc(n,'u2','PC-U2',440,390,{dhcp:true});srv(n,'srv','SRV',640,390,{})}),
+ tasks:[T('Câblage complet : SW1–SW2, R1–SW1, PC-U1–SW1, PC-U2 et SRV–SW2.','Bons câbles : croisé entre deux switchs, droit ailleurs.','SW1 Gi0/1 ↔ SW2 Gi0/1 (croisé), R1 G0/0 ↔ SW1 Gi0/2, PC → Fa0/x.',n=>linked(n,'s1','s2')&&linked(n,'r1','s1')&&linked(n,'u1','s1')&&linked(n,'u2','s2')&&linked(n,'srv','s2')),
+  T('VLAN 10 USERS et 20 SERVEURS sur SW1 et SW2.','Sur chaque switch.','<code>vlan 10<\/code> · <code>name USERS<\/code> · <code>vlan 20<\/code> · <code>name SERVEURS<\/code>',n=>['s1','s2'].every(s=>swv(n,s,10,'USERS')&&swv(n,s,20,'SERVEURS'))),
+  T('Ports : PC-U1 et PC-U2 en VLAN 10, SRV en VLAN 20 ; trunks SW1–SW2 et SW1–R1.','access pour les postes, trunk entre équipements.','<code>switchport mode access<\/code> · <code>switchport access vlan 10<\/code> (SRV : 20) ; <code>switchport mode trunk<\/code> sur SW1 Gi0/1, Gi0/2 et SW2 Gi0/1.',
+   n=>pcVlan(n,'u1')===10&&pcVlan(n,'u2')===10&&pcVlan(n,'srv')===20&&n.links.filter(l=>[l.a.d,l.b.d].includes('s1')&&[l.a.d,l.b.d].some(x=>x==='s2'||x==='r1')).every(l=>{const e=l.a.d==='s1'?l.a:l.b;return trk(n,'s1',e.p)})&&n.links.filter(l=>[l.a.d,l.b.d].includes('s2')&&[l.a.d,l.b.d].includes('s1')).length===1),
+  T('R1 : sous-interfaces VLAN 10 (192.168.10.254/24) et VLAN 20 (192.168.20.254/24).','Router-on-a-stick.','<code>interface g0/0.10<\/code> · <code>encapsulation dot1Q 10<\/code> · <code>ip address 192.168.10.254 255.255.255.0<\/code> (idem .20) ; <code>interface g0/0<\/code> · <code>no shutdown<\/code>',n=>{const a=subOf(n,'r1',10),b=subOf(n,'r1',20);return!!a&&!!b&&a.ip==='192.168.10.254'&&ip.maskP(a.mask)===24&&b.ip==='192.168.20.254'&&ip.maskP(b.mask)===24&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut}),
+  T('DHCP USERS sur R1 : pool 192.168.10.0/24, passerelle .254, exclusion .250 à .254.','ip dhcp excluded-address puis ip dhcp pool.','<code>ip dhcp excluded-address 192.168.10.250 192.168.10.254<\/code> · <code>ip dhcp pool USERS<\/code> · <code>network 192.168.10.0 255.255.255.0<\/code> · <code>default-router 192.168.10.254<\/code>',
+   n=>{const d=D(n,'r1');if(!d)return false;const E=d.cfg.run.dhcp&&d.cfg.run.dhcp.ex||[];const ex=[250,251,252,253,254].every(k=>{const a=ip.n('192.168.10.'+k);return E.some(([x,y])=>a>=x&&a<=y)});return ex&&S.DHCPS.pools(n,d).some(p=>p.net===ip.n('192.168.10.0')&&p.p===24&&ip.n(String(p.gw))===ip.n('192.168.10.254'))}),
+  T('SRV : 192.168.20.10/24, passerelle 192.168.20.254.','Adresse fixe.','SRV → Configuration IP.',n=>hip(n,'srv','192.168.20.10',24)&&hgw(n,'srv','192.168.20.254')),
+  T('Recette : PC-U1 et PC-U2 reçoivent une adresse DHCP et joignent SRV.','Renouvelle l’adresse des PC si besoin.','<code>ipconfig /renew<\/code> puis <code>ping 192.168.20.10<\/code>.',n=>reach(n,'u1','192.168.20.10')&&reach(n,'u2','192.168.20.10')&&gotDhcp(n,'u1','192.168.10.0',1)&&gotDhcp(n,'u2','192.168.10.0',1)),
+  T('Sécurité : enable secret et mot de passe console avec login sur R1, SW1 et SW2.','Sur chaque équipement.','<code>enable secret …<\/code> · <code>line console 0<\/code> · <code>password …<\/code> · <code>login<\/code>',n=>['r1','s1','s2'].every(x=>secure(n,x))),
+  T('Les trois équipements sont sauvegardés.','Dernière étape avant la recette.','<code>copy running-config startup-config<\/code> sur R1, SW1, SW2.',n=>['r1','s1','s2'].every(x=>saved(n,x)),{ptw:'Colle aussi « show startup-config » de R1, SW1 et SW2.'})],
+ recap:['Ordre de travail : câblage → VLAN et ports → trunks → routage → services (DHCP) → sécurité → sauvegarde → recette.','Le cahier des charges sert de liste de contrôle pour la recette.','Livrer = documenter (plan d’adressage, configurations sauvegardées, fiche).'],
+ modele:['Projet site de Nantes : livraison du réseau.','Fait : câblage ; VLAN 10 USERS / 20 SERVEURS ; trunks SW1 Gi0/1–SW2 Gi0/1 et SW1 Gi0/2–R1 ; R1 G0/0.10 192.168.10.254, G0/0.20 192.168.20.254 ; DHCP USERS (exclusion .250–.254) ; SRV 192.168.20.10 ; enable secret + console sur les 3 équipements ; tout sauvegardé.','Recette : PC-U1 et PC-U2 reçoivent une adresse et joignent SRV.','Livrables : plan d’adressage et configurations remis au chef de projet.']});
+
+M.forEach((m,i)=>{m.n=i+1;m.lbl='Mission '+(i+1);m.mission=1;m.fiche=FICHE;m.tasks.forEach(t=>{})});
+S.LABS.push(...M);S.MISSIONS=M;S.FICHE=FICHE;
 })(typeof window!=='undefined'?window:globalThis);
 
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
@@ -31232,7 +31434,7 @@ FastEthernet0 Connection:(default port)
 function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C.L.id:'');const txt=ST.ptText||'';
  box.innerHTML=`<div class="sm-sheet sm-pts"><div class="sm-grab"><\/div><div class="sm-wh"><strong>📋 Corriger mon travail Packet Tracer<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Tu fais le lab dans Packet Tracer, tu colles ici ce qu’affichent ses terminaux, et l’appli reconstruit ton réseau dans le simulateur pour le corriger. Aucun fichier .pkt n’est lu : seulement le texte.<\/p>
-  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau<\/option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>Lab ${l.n} · ${esc(l.t)}<\/option>`).join('')}<\/select><\/label>
+  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau<\/option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>${l.lbl} · ${esc(l.t)}<\/option>`).join('')}<\/select><\/label>
   <details class="pt-guide"${txt?'':' open'}><summary>📝 Quoi copier dans Packet Tracer<\/summary><ol>
    <li><b>Noms<\/b> : donne aux équipements les noms du lab (<code>hostname R1<\/code> sur un routeur ; nom affiché pour un PC).<\/li>
    <li><b>Un ping depuis chaque PC<\/b> vers sa passerelle (ou un autre PC) : les switchs et routeurs notent alors où chaque PC est branché.<\/li>
@@ -31252,7 +31454,7 @@ function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C
    setTimeout(()=>{let r;const L=LABS.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).<\/span><\/p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
   const hb=t.closest('[data-pth]');if(hb){const li=hb.closest('li');li.querySelectorAll('.lb-h').forEach((x,i)=>{if(x.hidden&&!li.dataset.n)x.hidden=false});return}
   if(t.closest('[data-ptpa]')){const z=$('#ptPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…<\/p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(openPT.r.net))},30);return}
-  const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · Lab '+L.n+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
+  const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · '+L.lbl+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
 function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 class="pt-h">Résultat<\/h3><p class="dg-sum"><span class="dg-info">${r.count} appareil${r.count>1?'s':''} · ${r.links} câble${r.links>1?'s':''} retrouvé${r.links>1?'s':''}<\/span>`;
  if(r.tasks){const n=r.tasks.filter(t=>t.st==='ok').length,tot=r.tasks.filter(t=>t.st!=='i').length,q=r.tasks.filter(t=>t.st==='?').length;h+=`<span class="${n===tot?'dg-ok':'dg-ko'}">${n===tot?'✓':'✗'} ${n}/${tot} tâches justes<\/span>${q?`<span class="dg-warn">? ${q} à vérifier toi-même<\/span>`:''}`}
  h+='<\/p>';
@@ -31269,35 +31471,48 @@ function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🎯 Labs guidés<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer<\/button><\/div>
-  <div class="lb-list">${LABS.map(l=>{const h=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':l.n}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.tasks.length} tâches · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;
+  <div class="lb-list">${LABS.map(l=>{let h='';if(l.mission&&!openLabs.mh){openLabs.mh=1;h+=`<h3 class="ms-h">💼 Missions en entreprise<\/h3><p class="sm-mut">Un ticket ou un cahier des charges, comme au travail : de stagiaire à professionnel. Moins de guidage, des contraintes à respecter, une recette (les tests de validation) et ta fiche d'intervention à rédiger. ★★★ = sans indice et dans le temps conseillé.<\/p>`}h+=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';const st=(ST.mst||{})[l.id];return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':(l.mission?'M'+l.n:l.n)}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.mission?esc(l.ticket.de)+' · ':''}${l.tasks.length} ${l.mission?'critères':'tâches'} · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}${st?' · '+'★'.repeat(st)+'☆'.repeat(3-st):''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;openLabs.mh=0;
  openOv(box);
  box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
-function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`Lab ${L.n} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lmin=false;saveST();openProject(id);toast('Lab ouvert : suis les tâches dans le panneau.')}
+function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`${L.lbl} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lsec=0;ST.p[id].lmin=false;saveST();openProject(id);toast(L.mission?'Mission ouverte : lis le ticket dans le panneau.':'Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
 function labTick(){const C=curLab();if(!C||!C.L)return;C.P.ld=C.P.ld||{};let ch=false;
+ if(C.L.mission&&!(ST.labs||{})[C.L.id]&&!document.hidden){C.P.lsec=(C.P.lsec||0)+.5;if(C.P.lsec%30===0){ch=true;const m=$('#smLabP .ms-tm');if(m)m.textContent=msTime(C)}}
  const st=C.L.tasks.map((t,i)=>{const ok=labOk(C,i);if(ok&&t.stick&&!C.P.ld[i]){C.P.ld[i]=1;ch=true}return ok});
  const sig=st.join('');if(sig!==labTick.sig){const prev=labTick.sig;labTick.sig=sig;
   if(prev&&prev.length===sig.length){const k=st.findIndex((x,i)=>x&&prev[i]==='f');if(k>=0)toast('✓ Tâche '+(k+1)+' réussie !')}
-  if(st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;toast('🎉 Lab réussi !')}
+  if(st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;if(C.L.mission){const k=msStars(C);C.P.lstar=k;ST.mst=ST.mst||{};ST.mst[C.L.id]=Math.max(ST.mst[C.L.id]||0,k);toast('🎉 Mission réussie ! '+'★'.repeat(k))}else toast('🎉 Lab réussi !')}
   drawLab(st)}
  if(ch)saveST()}
+const msTime=C=>{const m=Math.floor((C.P.lsec||0)/60);return`⏱ ${m} / ${C.L.dur} min`};
+/* ★★★ sans indice et dans le temps ; une étoile de moins par solution vue (au-delà d'une) ou si le temps conseillé est dépassé de plus de 50 % */
+function msStars(C){const H=C.P.lh||{};const sol=Object.values(H).filter(h=>h>=2).length,ind=Object.values(H).filter(h=>h>=1).length;let k=3;if(ind)k--;if(sol>1)k--;if((C.P.lsec||0)/60>C.L.dur*1.5)k--;return Math.max(1,k)}
+const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function msFiche(C){const L=C.L,v=C.P.lfi||'',r=C.P.lfr;return`<div class="ms-fi"><b>📝 Ta fiche d'intervention<\/b><p class="sm-mut">Comme en entreprise : on clôture le ticket par écrit (traçabilité, demandée à l'examen). Écris : la demande, ce que tu as vérifié, la cause ou ton choix, ce que tu as fait, comment tu as vérifié, qui tu as informé.<\/p>
+  <textarea data-lfi rows="6" placeholder="Demande : … Constat : … Fait : … Vérifié : … Informé : …">${esc(v)}<\/textarea><div class="sm-row"><button class="sm-btn sm-go" data-lfc>Comparer avec la fiche modèle<\/button><\/div>
+  ${r?`<ul class="ms-ck">${L.fiche.map(([lb,kw])=>{const ok=kw.some(k=>nrm(v).includes(k));return`<li class="${ok?'ok':'ko'}">${ok?'✓':'✗'} ${esc(lb)}<\/li>`}).join('')}<\/ul><p class="sm-mut">Repérage par mots-clés : c'est une aide, relis la fiche modèle.<\/p><div class="ms-mod"><b>Fiche modèle<\/b>${L.modele.map(x=>`<p>${esc(x)}<\/p>`).join('')}<\/div>`:''}<\/div>`}
+function msTicket(C,open){const T=C.L.ticket;return`<details class="ms-tk"${open?' open':''}><summary>🎫 ${esc(T.objet)}<\/summary><p class="ms-meta"><span>De : ${esc(T.de)}<\/span><span>Priorité : ${esc(T.prio)}<\/span><span class="ms-tm">${msTime(C)}<\/span><\/p><p>${esc(T.ctx)}<\/p><b>Demande<\/b><ul>${T.demande.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${T.contraintes.length?`<b>Contraintes<\/b><ul>${T.contraintes.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>`:''}<p class="ms-pt">🖥️ Dans Packet Tracer : ${esc(T.pt)}<\/p><\/details>`}
 function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden=!(C&&C.L);if(P.hidden)return;
  const L=C.L;st=st||L.tasks.map((t,i)=>labOk(C,i));labTick.sig=st.join('');const n=st.filter(Boolean).length,all=n===L.tasks.length,H=C.P.lh||{};
  P.classList.toggle('min',!!C.P.lmin);
- P.innerHTML=`<div class="hd"><b>🎯 Lab ${L.n} · ${esc(L.t)}<\/b>${L.hc?'<span class="lb-hc">hors cours<\/span>':''}<span class="lb-pr">${n}/${L.tasks.length}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>
+ P.oninput=e=>{if(e.target.matches('[data-lfi]')){C.P.lfi=e.target.value;clearTimeout(drawLab.sv);drawLab.sv=setTimeout(saveST,600)}};
+ P.innerHTML=`<div class="hd"><b>${L.mission?'💼':'🎯'} ${L.lbl} · ${esc(L.t)}<\/b>${L.hc?'<span class="lb-hc">hors cours<\/span>':''}<span class="lb-pr">${n}/${L.tasks.length}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>
   <div class="lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${L.tasks.length}" aria-valuenow="${n}"><i style="width:${100*n/L.tasks.length}%"><\/i><\/div>
   <div class="lb-body">
-  <details class="lb-no"${n||innerWidth<=640?'':' open'}><summary>📘 La notion<\/summary><p>${esc(L.notion.quoi)}<\/p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><\/details>
-  <ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}<\/span><div><p>${esc(t.t)}<\/p>
+  ${L.mission?msTicket(C,!n):''}
+  <details class="lb-no"${n||innerWidth<=640||L.mission?'':' open'}><summary>📘 La notion<\/summary><p>${esc(L.notion.quoi)}<\/p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><\/details>
+  ${L.mission?'<p class="ms-rc">✅ Critères de recette (se cochent tout seuls) :<\/p>':''}<ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}<\/span><div><p>${esc(t.t)}<\/p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
-  ${all?`<div class="lb-win"><b>🎉 Lab réussi !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
+  ${all&&L.mission?`<div class="lb-win"><b>🎉 Mission réussie ! <span class="ms-st" aria-label="${C.P.lstar||msStars(C)} étoiles sur 3">${'★'.repeat(C.P.lstar||msStars(C))}${'☆'.repeat(3-(C.P.lstar||msStars(C)))}<\/span><\/b><p class="sm-mut">${msTime(C)} · ${Object.values(C.P.lh||{}).filter(Boolean).length} indice(s) utilisé(s)<\/p><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${msFiche(C)}<div class="sm-row"><button class="sm-btn sm-go" data-lnext>Mission suivante ›<\/button><button class="sm-btn" data-lall>Toutes les missions<\/button><\/div><\/div>`:''}
+  ${all&&!L.mission?`<div class="lb-win"><b>🎉 Lab réussi !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
   <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button><button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer<\/button><button class="sm-btn" data-lreset>↺ Recommencer<\/button><\/div><\/div>`}
 function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
+ if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
  if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lpt]')){openPT(C.L.id);return true}if(t.closest('[data-lall]')){openLabs();return true}
  if(t.closest('[data-lnext]')){const k=LABS.indexOf(C.L);if(LABS[k+1])startLab(LABS[k+1].id);else openLabs();return true}
- if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
+ if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.lsec=0;C.P.lstar=0;C.P.lfr=0;C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
  return false}
 
 /* ---------- horloge : temps réel, animation des trames, messages console ---------- */
@@ -31377,6 +31592,11 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
+#simu .ms-tk p,#simu .ms-tk ul{margin:5px 0}#simu .ms-tk ul{padding-left:18px}#simu .ms-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em;color:var(--muted)}#simu .ms-pt{font-size:.85em;color:var(--muted)}
+#simu .ms-rc{margin:8px 0 2px;font-weight:600;font-size:.92em}#simu .ms-st{letter-spacing:2px}#simu .ms-fi{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line)}
+#simu .ms-fi textarea{width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:16px;padding:7px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+#simu .ms-ck{list-style:none;padding:0;margin:6px 0}#simu .ms-ck li{padding:2px 0}#simu .ms-ck li.ko{color:var(--muted)}#simu .ms-mod{margin-top:6px;padding:7px 9px;border-radius:9px;background:var(--sunk)}#simu .ms-mod p{margin:4px 0}
 #simu .lb-win{margin-top:8px;padding:9px 11px;border-radius:12px;border:2px solid var(--sm-ok)}#simu .lb-win p,#simu .lb-win ul{margin:5px 0}
 #simu .lb-ft{margin-top:8px}#simu .lb-ft .sm-btn{min-height:34px;font-size:.88em}
 #simu .lb-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}#simu .lb-list h4{margin:10px 0 2px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
@@ -31953,7 +32173,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -32092,10 +32312,46 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   /* sans lab : réseau libre reconstruit */
   C=P.correct(txt,null);ok('PT sans lab : réseau reconstruit, pas de tâches',C.tasks===null&&C.count===2)}
 
+ /* étape 8 : missions en entreprise, chacune résolue comme le ferait l'élève */
+ if(S.MISSIONS){const MB=id=>S.MISSIONS.find(m=>m.id===id),mkM=id=>{const n=Net.from(MB(id).topo());n.run(3000);return n},badM=(id,M)=>MB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
+  const hc=(M,id,c)=>Object.assign(M.devs[id].cfg,c),renew=(M,L)=>{for(const p of L){M.devs[p].dh=null;S.DHCPC.start(M,M.devs[p])}M.run(30000)},sec=['enable secret Tssr2026','line console 0','password cisco','login','exit'];
+  ok('missions : 9, aucune tâche juste au départ',S.MISSIONS.length===9&&S.MISSIONS.every(m=>badM(m.id,mkM(m.id)).length===m.tasks.length),S.MISSIONS.map(m=>m.id+':'+badM(m.id,mkM(m.id)).length+'/'+m.tasks.length).join(' '));
+  let M=mkM('m1');M.link('pn','Fa0','sw','Fa0/3');hc(M,'pn',{ip:'192.168.10.13',mask:'255.255.255.0',gw:'192.168.10.254'});ok('mission 1 réussie',badM('m1',M).length===0,badM('m1',M).join(','));
+  M=mkM('m2');ios(M,'sw',['en','conf t','vlan 20','name COMPTA','int range fa0/3 - 4','switchport mode access','switchport access vlan 20','end','write']);ok('mission 2 réussie',badM('m2',M).length===0,badM('m2',M).join(','));
+  M=mkM('m3');ok('mission 3 : panne de départ (étage coupé)',!S.reach(M,'pe','172.16.0.10'));ios(M,'s2',['en','conf t','int gi0/1','no shutdown','int fa0/1','switchport access vlan 1','end']);M.run(3000);ok('mission 3 : PC-ETAGE2 encore en panne (passerelle)',!S.reach(M,'pf','172.16.0.10'));hc(M,'pf',{gw:'192.168.10.254'});ok('mission 3 réussie',badM('m3',M).length===0,badM('m3',M).join(','));
+  M=mkM('m4');M.link('r1','Gi0/0','sw','Gi0/1');[['v1',1],['v2',2],['a1',3],['a2',4]].forEach(([p,f])=>M.link(p,'Fa0','sw','Fa0/'+f));
+  ios(M,'sw',['en','conf t','vlan 10','name VENTE','vlan 20','name ADMIN','int range fa0/1 - 2','switchport mode access','switchport access vlan 10','int range fa0/3 - 4','switchport mode access','switchport access vlan 20','int gi0/1','switchport mode trunk','end']);
+  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 172.16.10.1 255.255.255.192','int g0/0.20','encapsulation dot1Q 20','ip address 172.16.10.65 255.255.255.224','end']);
+  hc(M,'v1',{ip:'172.16.10.10',mask:'255.255.255.192',gw:'172.16.10.1'});hc(M,'v2',{ip:'172.16.10.11',mask:'255.255.255.192',gw:'172.16.10.1'});hc(M,'a1',{ip:'172.16.10.70',mask:'255.255.255.224',gw:'172.16.10.65'});hc(M,'a2',{ip:'172.16.10.71',mask:'255.255.255.224',gw:'172.16.10.65'});M.run(3000);
+  ok('mission 4 réussie',badM('m4',M).length===0,badM('m4',M).join(','));
+  hc(M,'a2',{mask:'255.255.255.0'});ok('mission 4 : masque /24 refusé pour ADMIN',badM('m4',M).includes(5));
+  M=mkM('m5');M.link('r1','Se0/0/0','r2','Se0/0/0');
+  ios(M,'r1',['en','conf t','int s0/0/0','ip address 10.0.0.1 255.255.255.252','clock rate 64000','no shut','router ospf 1','router-id 1.1.1.1','passive-interface g0/0','network 192.168.1.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0','end','write']);
+  ios(M,'r2',['en','conf t','int s0/0/0','ip address 10.0.0.2 255.255.255.252','no shut','router ospf 1','router-id 2.2.2.2','passive-interface g0/0','network 192.168.2.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0','end','write']);M.run(60000);
+  ok('mission 5 réussie',badM('m5',M).length===0,badM('m5',M).join(','));
+  if(S.PT){cmd(M,'ps','ping 192.168.1.1');cmd(M,'pg','ping 192.168.2.1');const tx=['r1','r2'].map(id=>['show running-config','show startup-config','show cdp neighbors','show arp'].map(c=>ios(M,id,[c]).out.replace(/^\n/,'')).join('\n')).join('\n')+'\n'+['ps','pg'].map(id=>{const d=M.devs[id];let o='';Cmd.run(M,d,'ipconfig /all',t=>{o+=t+'\n'},()=>{});M.run(100);return d.name+'\nC:\\>ipconfig /all\n'+o}).join('\n');
+   const C5=S.PT.correct(tx,MB('m5'));ok('mission 5 corrigée depuis le texte Packet Tracer',C5.count===4&&C5.links===3&&C5.bad.length===0&&C5.tasks.every(t=>t.st==='ok'),C5.bad.join(' | ')+' '+C5.tasks.map(t=>t.st).join(','))}
+  M=mkM('m6');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.50.1 255.255.255.0','no shut','exit','ip dhcp excluded-address 192.168.50.1 192.168.50.20','ip dhcp pool MAGASIN','network 192.168.50.0 255.255.255.0','default-router 192.168.50.1','end']);M.run(3000);renew(M,['p1','p2','p3']);
+  ok('mission 6 réussie',badM('m6',M).length===0,badM('m6',M).join(',')+' '+['p1','p2','p3'].map(p=>JSON.stringify(M.devs[p].dh&&S.ip.s(M.devs[p].dh.a))).join(' '));
+  M=mkM('m7');M.run(60000);ok('mission 7 : site B coupé au départ',!S.reach(M,'pa','192.168.3.10'));
+  ios(M,'r2',['en','conf t','router ospf 1','no passive-interface s0/0/1','end']);ios(M,'r3',['en','conf t','router ospf 1','no network 10.0.0.4 0.0.0.3 area 1','network 10.0.0.4 0.0.0.3 area 0','end']);M.run(60000);
+  ok('mission 7 : routage réparé, passerelle de PC-B encore fausse',badM('m7',M).join(',')==='2',badM('m7',M).join(','));hc(M,'pb',{gw:'192.168.3.254'});ok('mission 7 réussie',badM('m7',M).length===0,badM('m7',M).join(','));
+  M=mkM('m8');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.2 255.255.255.0','standby 1 ip 192.168.1.1','standby 1 priority 110','standby 1 preempt','end']);ios(M,'r2',['en','conf t','int g0/0','ip address 192.168.1.3 255.255.255.0','no shut','standby 1 ip 192.168.1.1','end']);M.run(30000);
+  ok('mission 8 réussie (dont test de panne sur copie)',badM('m8',M).length===0,badM('m8',M).join(','));ok('mission 8 : le réseau de l’élève n’est pas touché par le test de panne',!S.ROLES.router.ifc(M.devs.r1,'Gi0/0').shut);
+  M=mkM('m8');ios(M,'r1',['en','conf t','int g0/0','standby 1 ip 192.168.1.1','end']);ok('mission 8 : garder .1 sur R1 = refusé',badM('m8',M).includes(2));
+  M=mkM('m9');M.link('s1','Gi0/1','s2','Gi0/1');M.link('r1','Gi0/0','s1','Gi0/2');M.link('u1','Fa0','s1','Fa0/1');M.link('u2','Fa0','s2','Fa0/1');M.link('srv','Fa0','s2','Fa0/2');
+  for(const s of['s1','s2'])ios(M,s,['en','conf t','vlan 10','name USERS','vlan 20','name SERVEURS','int fa0/1','switchport mode access','switchport access vlan 10','int gi0/1','switchport mode trunk','exit',...sec,'end','write']);
+  ios(M,'s1',['conf t','int gi0/2','switchport mode trunk','end','write']);ios(M,'s2',['conf t','int fa0/2','switchport mode access','switchport access vlan 20','end','write']);
+  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 192.168.10.254 255.255.255.0','int g0/0.20','encapsulation dot1Q 20','ip address 192.168.20.254 255.255.255.0','exit','ip dhcp excluded-address 192.168.10.250 192.168.10.254','ip dhcp pool USERS','network 192.168.10.0 255.255.255.0','default-router 192.168.10.254','exit',...sec,'end','write']);
+  hc(M,'srv',{ip:'192.168.20.10',mask:'255.255.255.0',gw:'192.168.20.254'});M.run(3000);renew(M,['u1','u2']);
+  ok('mission 9 réussie',badM('m9',M).length===0,badM('m9',M).join(','));
+  ok('missions : chacune a ticket, notion, fiche modèle, récap',S.MISSIONS.every(m=>m.ticket&&m.ticket.demande.length&&m.notion&&m.modele.length>=3&&m.recap.length&&m.tasks.every(t=>t.h1&&t.h2)));
+ }
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 

@@ -288,6 +288,7 @@ const LABS=[
    T('Vérification : PC-A → 192.168.10.2 et PC-B → 192.168.20.2.','Un ping de chaque.','<code>ping 192.168.10.2</code> sur PC-A, <code>ping 192.168.20.2</code> sur PC-B',n=>pinged(n,'pa','192.168.10.2')&&pinged(n,'pb','192.168.20.2'),{stick:1})],
   recap:['show vlan brief : le bon port dans le bon VLAN.','show interfaces trunk : VLAN autorisés et VLAN natif identiques des deux côtés.']}
 ];
-LABS.forEach((l,i)=>l.n=i+1);
+LABS.forEach((l,i)=>{l.n=i+1;l.lbl='Lab '+(i+1)});
+S.LABH={D,hip,hgw,rif,rup,knows,knowsBy,linked,swv,acc,trk,saved,hsSt,T,mk,pc,set};
 S.LABS=LABS;
 })(typeof window!=='undefined'?window:globalThis);

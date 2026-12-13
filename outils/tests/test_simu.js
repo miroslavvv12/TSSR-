@@ -334,7 +334,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -473,9 +473,45 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   /* sans lab : réseau libre reconstruit */
   C=P.correct(txt,null);ok('PT sans lab : réseau reconstruit, pas de tâches',C.tasks===null&&C.count===2)}
 
+ /* étape 8 : missions en entreprise, chacune résolue comme le ferait l'élève */
+ if(S.MISSIONS){const MB=id=>S.MISSIONS.find(m=>m.id===id),mkM=id=>{const n=Net.from(MB(id).topo());n.run(3000);return n},badM=(id,M)=>MB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
+  const hc=(M,id,c)=>Object.assign(M.devs[id].cfg,c),renew=(M,L)=>{for(const p of L){M.devs[p].dh=null;S.DHCPC.start(M,M.devs[p])}M.run(30000)},sec=['enable secret Tssr2026','line console 0','password cisco','login','exit'];
+  ok('missions : 9, aucune tâche juste au départ',S.MISSIONS.length===9&&S.MISSIONS.every(m=>badM(m.id,mkM(m.id)).length===m.tasks.length),S.MISSIONS.map(m=>m.id+':'+badM(m.id,mkM(m.id)).length+'/'+m.tasks.length).join(' '));
+  let M=mkM('m1');M.link('pn','Fa0','sw','Fa0/3');hc(M,'pn',{ip:'192.168.10.13',mask:'255.255.255.0',gw:'192.168.10.254'});ok('mission 1 réussie',badM('m1',M).length===0,badM('m1',M).join(','));
+  M=mkM('m2');ios(M,'sw',['en','conf t','vlan 20','name COMPTA','int range fa0/3 - 4','switchport mode access','switchport access vlan 20','end','write']);ok('mission 2 réussie',badM('m2',M).length===0,badM('m2',M).join(','));
+  M=mkM('m3');ok('mission 3 : panne de départ (étage coupé)',!S.reach(M,'pe','172.16.0.10'));ios(M,'s2',['en','conf t','int gi0/1','no shutdown','int fa0/1','switchport access vlan 1','end']);M.run(3000);ok('mission 3 : PC-ETAGE2 encore en panne (passerelle)',!S.reach(M,'pf','172.16.0.10'));hc(M,'pf',{gw:'192.168.10.254'});ok('mission 3 réussie',badM('m3',M).length===0,badM('m3',M).join(','));
+  M=mkM('m4');M.link('r1','Gi0/0','sw','Gi0/1');[['v1',1],['v2',2],['a1',3],['a2',4]].forEach(([p,f])=>M.link(p,'Fa0','sw','Fa0/'+f));
+  ios(M,'sw',['en','conf t','vlan 10','name VENTE','vlan 20','name ADMIN','int range fa0/1 - 2','switchport mode access','switchport access vlan 10','int range fa0/3 - 4','switchport mode access','switchport access vlan 20','int gi0/1','switchport mode trunk','end']);
+  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 172.16.10.1 255.255.255.192','int g0/0.20','encapsulation dot1Q 20','ip address 172.16.10.65 255.255.255.224','end']);
+  hc(M,'v1',{ip:'172.16.10.10',mask:'255.255.255.192',gw:'172.16.10.1'});hc(M,'v2',{ip:'172.16.10.11',mask:'255.255.255.192',gw:'172.16.10.1'});hc(M,'a1',{ip:'172.16.10.70',mask:'255.255.255.224',gw:'172.16.10.65'});hc(M,'a2',{ip:'172.16.10.71',mask:'255.255.255.224',gw:'172.16.10.65'});M.run(3000);
+  ok('mission 4 réussie',badM('m4',M).length===0,badM('m4',M).join(','));
+  hc(M,'a2',{mask:'255.255.255.0'});ok('mission 4 : masque /24 refusé pour ADMIN',badM('m4',M).includes(5));
+  M=mkM('m5');M.link('r1','Se0/0/0','r2','Se0/0/0');
+  ios(M,'r1',['en','conf t','int s0/0/0','ip address 10.0.0.1 255.255.255.252','clock rate 64000','no shut','router ospf 1','router-id 1.1.1.1','passive-interface g0/0','network 192.168.1.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0','end','write']);
+  ios(M,'r2',['en','conf t','int s0/0/0','ip address 10.0.0.2 255.255.255.252','no shut','router ospf 1','router-id 2.2.2.2','passive-interface g0/0','network 192.168.2.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0','end','write']);M.run(60000);
+  ok('mission 5 réussie',badM('m5',M).length===0,badM('m5',M).join(','));
+  if(S.PT){cmd(M,'ps','ping 192.168.1.1');cmd(M,'pg','ping 192.168.2.1');const tx=['r1','r2'].map(id=>['show running-config','show startup-config','show cdp neighbors','show arp'].map(c=>ios(M,id,[c]).out.replace(/^\n/,'')).join('\n')).join('\n')+'\n'+['ps','pg'].map(id=>{const d=M.devs[id];let o='';Cmd.run(M,d,'ipconfig /all',t=>{o+=t+'\n'},()=>{});M.run(100);return d.name+'\nC:\\>ipconfig /all\n'+o}).join('\n');
+   const C5=S.PT.correct(tx,MB('m5'));ok('mission 5 corrigée depuis le texte Packet Tracer',C5.count===4&&C5.links===3&&C5.bad.length===0&&C5.tasks.every(t=>t.st==='ok'),C5.bad.join(' | ')+' '+C5.tasks.map(t=>t.st).join(','))}
+  M=mkM('m6');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.50.1 255.255.255.0','no shut','exit','ip dhcp excluded-address 192.168.50.1 192.168.50.20','ip dhcp pool MAGASIN','network 192.168.50.0 255.255.255.0','default-router 192.168.50.1','end']);M.run(3000);renew(M,['p1','p2','p3']);
+  ok('mission 6 réussie',badM('m6',M).length===0,badM('m6',M).join(',')+' '+['p1','p2','p3'].map(p=>JSON.stringify(M.devs[p].dh&&S.ip.s(M.devs[p].dh.a))).join(' '));
+  M=mkM('m7');M.run(60000);ok('mission 7 : site B coupé au départ',!S.reach(M,'pa','192.168.3.10'));
+  ios(M,'r2',['en','conf t','router ospf 1','no passive-interface s0/0/1','end']);ios(M,'r3',['en','conf t','router ospf 1','no network 10.0.0.4 0.0.0.3 area 1','network 10.0.0.4 0.0.0.3 area 0','end']);M.run(60000);
+  ok('mission 7 : routage réparé, passerelle de PC-B encore fausse',badM('m7',M).join(',')==='2',badM('m7',M).join(','));hc(M,'pb',{gw:'192.168.3.254'});ok('mission 7 réussie',badM('m7',M).length===0,badM('m7',M).join(','));
+  M=mkM('m8');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.2 255.255.255.0','standby 1 ip 192.168.1.1','standby 1 priority 110','standby 1 preempt','end']);ios(M,'r2',['en','conf t','int g0/0','ip address 192.168.1.3 255.255.255.0','no shut','standby 1 ip 192.168.1.1','end']);M.run(30000);
+  ok('mission 8 réussie (dont test de panne sur copie)',badM('m8',M).length===0,badM('m8',M).join(','));ok('mission 8 : le réseau de l’élève n’est pas touché par le test de panne',!S.ROLES.router.ifc(M.devs.r1,'Gi0/0').shut);
+  M=mkM('m8');ios(M,'r1',['en','conf t','int g0/0','standby 1 ip 192.168.1.1','end']);ok('mission 8 : garder .1 sur R1 = refusé',badM('m8',M).includes(2));
+  M=mkM('m9');M.link('s1','Gi0/1','s2','Gi0/1');M.link('r1','Gi0/0','s1','Gi0/2');M.link('u1','Fa0','s1','Fa0/1');M.link('u2','Fa0','s2','Fa0/1');M.link('srv','Fa0','s2','Fa0/2');
+  for(const s of['s1','s2'])ios(M,s,['en','conf t','vlan 10','name USERS','vlan 20','name SERVEURS','int fa0/1','switchport mode access','switchport access vlan 10','int gi0/1','switchport mode trunk','exit',...sec,'end','write']);
+  ios(M,'s1',['conf t','int gi0/2','switchport mode trunk','end','write']);ios(M,'s2',['conf t','int fa0/2','switchport mode access','switchport access vlan 20','end','write']);
+  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 192.168.10.254 255.255.255.0','int g0/0.20','encapsulation dot1Q 20','ip address 192.168.20.254 255.255.255.0','exit','ip dhcp excluded-address 192.168.10.250 192.168.10.254','ip dhcp pool USERS','network 192.168.10.0 255.255.255.0','default-router 192.168.10.254','exit',...sec,'end','write']);
+  hc(M,'srv',{ip:'192.168.20.10',mask:'255.255.255.0',gw:'192.168.20.254'});M.run(3000);renew(M,['u1','u2']);
+  ok('mission 9 réussie',badM('m9',M).length===0,badM('m9',M).join(','));
+  ok('missions : chacune a ticket, notion, fiche modèle, récap',S.MISSIONS.every(m=>m.ticket&&m.ticket.demande.length&&m.notion&&m.modele.length>=3&&m.recap.length&&m.tasks.every(t=>t.h1&&t.h2)));
+ }
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);

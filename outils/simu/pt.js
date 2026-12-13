@@ -52,7 +52,7 @@ function pRun(lines){const L=lines.filter(l=>!/^(Building configuration|Current 
 
 /* noms courts IOS → ports du simulateur (routeur ancien modèle : Fa0/x → Gi0/x) */
 const fixP=(D,p)=>D&&D.fa&&p&&/^Fa0\/\d+(\.\d+)?$/.test(p)?p.replace(/^Fa/,'Gi'):p;
-const BENIGN=/^(version |service |no service |boot-|license |ip cef|no ip cef|ipv6 |no ipv6|logging |no logging|ntp |spanning-tree extend|duplex |speed |no ip address|control-plane|end$|security |multilink |crypto |voice-card|redundancy|line aux|transport |exec-timeout|privilege |history |stopbits|flowcontrol|no cdp |cdp |mdix |ip classless|ip flow|ip http|no ip http|ip ssh|username |no ip domain|ip domain|archive|log config|hidekeys|vtp |mac-address|no shutdown$|shutdown$|login$|clock rate|ip subnet-zero|no ip source-route|no ip bootp|ntp|banner |dot11|scheduler|memory-size|no aaa|aaa |interface Vlan1$|no switchport$)/i;
+const BENIGN=/^(router-id |log-adjacency-changes|version |service |no service |boot-|license |ip cef|no ip cef|ipv6 |no ipv6|logging |no logging|ntp |spanning-tree extend|duplex |speed |no ip address|control-plane|end$|security |multilink |crypto |voice-card|redundancy|line aux|transport |exec-timeout|privilege |history |stopbits|flowcontrol|no cdp |cdp |mdix |ip classless|ip flow|ip http|no ip http|ip ssh|username |no ip domain|ip domain|archive|log config|hidekeys|vtp |mac-address|no shutdown$|shutdown$|login$|clock rate|ip subnet-zero|no ip source-route|no ip bootp|ntp|banner |dot11|scheduler|memory-size|no aaa|aaa |interface Vlan1$|no switchport$)/i;
 
 /* reconstruit un réseau ; map : nom (minuscules) → id voulu ; renvoie {net, devs, notes, bad, miss} */
 function build(text,map){const B=split(text),D={},notes=[],bad=[];const key=n=>n.toLowerCase();
