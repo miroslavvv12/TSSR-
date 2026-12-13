@@ -402,6 +402,33 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ios(M,'s2',['en','conf t','int fa0/1','switchport access vlan 10','int gi0/1','switchport trunk native vlan 1','end']);ios(M,'s1',['en','conf t','int gi0/1','switchport trunk allowed vlan add 20','end']);M.run(5000);
   cmd(M,'pa','ping 192.168.10.2');cmd(M,'pb','ping 192.168.20.2');ok('lab 12 réussi',bad('s12',M).length===0,bad('s12',M).join(','))}
 
+ /* ---------- cartes des routeurs, modèles de switch ---------- */
+ if(S.portsOf){let M=new Net();const r1=M.add('router',{id:'r1',name:'R1'}),r2=M.add('router',{id:'r2',name:'R2'});
+  ok('routeur : ports par défaut inchangés',Object.keys(r1.ports).join()==='Gi0/0,Gi0/1,Gi0/2,Se0/0/0,Se0/0/1'&&r1.ports['Se0/0/0'].mac===S.macOf('r1',3));
+  ios(M,'r1',['en','conf t','hostname R1','int g0/0','ip address 192.168.1.1 255.255.255.0','end','copy run start'],['']);
+  ios(M,'r1',['conf t','int g0/1','ip address 192.168.9.1 255.255.255.0','end']);
+  let r=M.setHw('r1',{mods:{0:'HWIC-2T',1:'HWIC-2T',2:'HWIC-1GE-SFP'}});M.run(3000);
+  ok('carte HWIC-2T en emplacement 1 → Se0/1/0 et Se0/1/1',!!r.ok&&!!r1.ports['Se0/1/0']&&!!r1.ports['Se0/1/1']&&!!r1.ports['Gi0/2/0'],JSON.stringify(r));
+  ok('changer de carte = redémarrage : config sauvegardée gardée, non sauvegardée perdue',S.ROLES.router.ifc(r1,'Gi0/0').ip==='192.168.1.1'&&!S.ROLES.router.ifc(r1,'Gi0/1').ip);
+  let x=ios(M,'r1',['en','show inventory']);ok('show inventory : cartes',/PID: HWIC-2T/.test(x.out)&&/Slot 0 SubSlot 1/.test(x.out)&&/HWIC-1GE-SFP/.test(x.out)&&/CISCO2911\/K9/.test(x.out),x.out);
+  x=ios(M,'r1',['show version']);ok('show version : 4 Gigabit, 4 séries',/4 Gigabit Ethernet interfaces/.test(x.out)&&/4 Low-speed serial/.test(x.out),x.out);
+  x=ios(M,'r1',['show ip interface brief']);ok('show ip int brief : Serial0/1/0',/Serial0\/1\/0/.test(x.out)&&/GigabitEthernet0\/2\/0/.test(x.out),x.out);
+  M.setHw('r2',{mods:{1:'HWIC-2T'}});M.run(3000);ok('R2 sans carte en emplacement 0',!r2.ports['Se0/0/0']&&!!r2.ports['Se0/1/0']);
+  M.link('r1','Se0/1/0','r2','Se0/1/1');
+  ios(M,'r1',['conf t','int s0/1/0','ip address 10.1.1.1 255.255.255.252','clock rate 64000','no shut','end']);ios(M,'r2',['en','conf t','int s0/1/1','ip address 10.1.1.2 255.255.255.252','no shut','end']);M.run(5000);
+  x=ios(M,'r1',['ping 10.1.1.2']);ok('liaison série sur les nouvelles cartes : ping',/Success rate is (80|100) percent/.test(x.out),x.out);
+  r=M.setHw('r1',{mods:{0:'HWIC-2T'}});ok('retirer une carte câblée : refusé',r.err==='cable'&&r.ports.includes('Se0/1/0')&&!!r1.ports['Se0/1/0']);
+  const M2=Net.from(M.toJSON());ok('cartes gardées à l’enregistrement',!!M2.devs.r1.ports['Se0/1/0']&&!!M2.devs.r1.ports['Gi0/2/0']&&M2.links.length===1&&M2.devs.r1.ports['Se0/1/0'].mac===r1.ports['Se0/1/0'].mac);
+  /* switch 48 ports */
+  M=new Net();const sw=M.add('switch',{id:'sw',name:'SW'});M.add('pc',{id:'a',name:'A',cfg:{ip:'192.168.1.1',mask:'255.255.255.0'}});M.add('pc',{id:'b',name:'B',cfg:{ip:'192.168.1.2',mask:'255.255.255.0'}});
+  M.link('a','Fa0','sw','Fa0/1');ios(M,'sw',['en','conf t','int fa0/1','switchport access vlan 10','end']);
+  r=M.setHw('sw',{model:'2960-48TT'});ok('switch 48 ports : Fa0/48, config gardée',!!r.ok&&Object.keys(sw.ports).length===50&&!!sw.ports['Fa0/48']&&S.ROLES.switch.ifc(sw,'Fa0/1').av===10);
+  M.link('b','Fa0','sw','Fa0/48');ios(M,'sw',['conf t','int fa0/48','switchport access vlan 10','end']);M.run(3000);
+  x=cmd(M,'a','ping 192.168.1.2');ok('ping via Fa0/48',/Reply from 192\.168\.1\.2/.test(x.out),x.out);
+  x=ios(M,'sw',['show version']);ok('show version : 2960-48TT',/Catalyst 2960-48TT/.test(x.out)&&/50 Ethernet interfaces \(48 FastEthernet, 2 GigabitEthernet\)/.test(x.out),x.out);
+  r=M.setHw('sw',{model:'2960-24TT'});ok('revenir à 24 ports avec Fa0/48 câblé : refusé',r.err==='cable');
+  const m3=M.add('mls',{id:'m',name:'M',cfg:{model:'3560-48PS'}});ok('3560-48PS : Gi0/1 à Gi0/4',!!m3.ports['Gi0/4']&&!!m3.ports['Fa0/48'])}
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};

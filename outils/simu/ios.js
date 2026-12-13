@@ -142,7 +142,14 @@ function sArp(c){const d=c.d,L=['Protocol  Address          Age (min)  Hardware 
  for(const i of L3.ifs(c.net,d))L.push(`Internet  ${pad(ip.s(i.a),17)}${pad('-',11)}${pad(i.mac,16)}ARPA   ${i.n}`);
  for(const k in d.arp){const e=d.arp[k];L.push(`Internet  ${pad(ip.s(+k),17)}${pad(String(Math.floor((c.net.t-e.t)/60000)),11)}${pad(e.mac,16)}ARPA   ${e.i}`)}return L.join('\n')}
 function sRoute(c){const g=run(c).dgw;return`Default gateway is ${g||'not set'}\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty`}
-function sVersion(c){if(KIND(c.d)==='r')return`Cisco IOS Software, C2900 Software (simulation), Version 15.1\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\nCisco CISCO2911/K9 (simulated) processor\n3 Gigabit Ethernet interfaces\n2 Low-speed serial(sync/async) network interface(s)\nConfiguration register is 0x2102`;if(KIND(c.d)==='mls')return`Simulated Catalyst 3560 multilayer switch (TSSR simulator)\nIOS-style software, Version 12.2 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`;return`Simulated Catalyst 2960 switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces (24 FastEthernet, 2 GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
+const cnt=(d,t)=>Object.keys(d.ports).filter(p=>p.startsWith(t)).length,hwm=d=>S.MODELS[d.type][d.cfg.model]||S.MODELS[d.type][S.DEFMODEL[d.type]];
+const sn=(d,k)=>{let h=7;for(const ch of d.id+k)h=(h*31+ch.charCodeAt(0))>>>0;return'FTX'+(1500+h%400)+h.toString(36).toUpperCase().slice(0,4).padEnd(4,'X')};
+/* show inventory (forme de la sortie IOS ; numéros de série inventés) */
+function sInventory(c){const d=c.d,L=[],e=(n,ds,pid,vid,k)=>L.push(`NAME: "${n}", DESCR: "${ds}"`,`PID: ${pad(pid,18)}, VID: ${vid}, SN: ${sn(d,k)}`,'');
+ if(d.type==='router'){e('CISCO2911/K9 chassis','CISCO2911/K9 chassis','CISCO2911/K9','V07 ','ch');const M=S.modsOf(d.cfg);for(let s=0;s<4;s++)if(M[s])e(`${S.MODS[M[s]].desc} on Slot 0 SubSlot ${s}`,S.MODS[M[s]].desc,M[s],'V01 ','s'+s)}
+ else{const m=hwm(d);e('1',m.pid,m.pid,'V02 ','ch')}
+ return L.join('\n')}
+function sVersion(c){if(KIND(c.d)==='r')return`Cisco IOS Software, C2900 Software (simulation), Version 15.1\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\nCisco CISCO2911/K9 (simulated) processor\n${cnt(c.d,'Gi')} Gigabit Ethernet interfaces\n${cnt(c.d,'Se')?cnt(c.d,'Se')+' Low-speed serial(sync/async) network interface(s)\n':''}Configuration register is 0x2102`;if(KIND(c.d)==='mls')return`Simulated ${hwm(c.d).nom} multilayer switch (TSSR simulator)\nIOS-style software, Version 12.2 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n${Object.keys(c.d.ports).length} Ethernet interfaces\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`;return`Simulated ${hwm(c.d).nom} switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n${Object.keys(c.d.ports).length} Ethernet interfaces (${cnt(c.d,'Fa')} FastEthernet, ${cnt(c.d,'Gi')} GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
 
 /* ---------- ping et traceroute IOS ---------- */
 function iosPing(c,dst){const d=c.d,net=c.net;const D=ip.n(dst);
@@ -178,7 +185,7 @@ function SHOW(priv,kind){const ch=[
  K('mac','MAC configuration','Table d’adresses MAC.',{ch:[K('address-table','MAC forwarding table','Table MAC : quelle adresse est derrière quel port, par VLAN.',{run:(c,a)=>out(c,sMac(c,a)),
    ch:[K('dynamic','dynamic entry type','Seulement les adresses apprises.',{run:(c,a)=>out(c,sMac(c,a))}),K('vlan','VLAN keyword','Seulement un VLAN.',{ch:[A('num','VLAN number','Numéro du VLAN.',{r:[1,4094],run:(c,a)=>out(c,sMac(c,a))})]}),
     K('interface','interface keyword','Seulement un port.',{ch:IFSEL((c,a)=>out(c,sMac(c,a)))})]})]}),
- K('version','System hardware and software status','Modèle, version, adresse MAC du switch.',{run:c=>out(c,sVersion(c))}),
+ K('version','System hardware and software status','Modèle, version, adresse MAC du switch.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : modèle exact et numéro de série.',{run:c=>out(c,sInventory(c))}),
  K('vlan','VTP VLAN status','Les VLAN, leur nom et leurs ports access.',{run:c=>out(c,sVlanBrief(c,1)),ch:[K('brief','VTP all VLAN status in brief','Tableau des VLAN : numéro, nom, ports access de chacun (les trunks n’y figurent pas).',{run:c=>out(c,sVlanBrief(c))})]})];
  if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
   K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
@@ -359,14 +366,14 @@ function SHOWR(priv){const ch=[
   K('interface','IP interface status and configuration','État IP des interfaces.',{ch:[K('brief','Brief summary of IP status and configuration','Tableau résumé : chaque interface, son adresse, son état (up/down). La 1re commande à taper pour vérifier un routeur.',{run:c=>out(c,sIpBriefR(c))})]}),
   K('protocols','IP routing protocol process parameters and statistics','Les protocoles de routage actifs (RIP : version, réseaux annoncés, voisins).',{run:c=>out(c,sProt(c))}),
   ROUTEKW('Table de routage : tous les réseaux que le routeur sait joindre, et par où (C connecté, S statique, R RIP).')]}),
- K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))})];
+ K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : châssis et cartes branchées dans chaque emplacement (HWIC-2T…).',{run:c=>out(c,sInventory(c))})];
  if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
   K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
  ch.sort((a,b)=>a.k.localeCompare(b.k));return K('show','Show running system information','Affiche des informations (état, tables, configuration). Ne modifie rien.',{ch})}
 
 /* sélection d'une interface de routeur */
 function RIFSEL(run_,sub,extra,lo){return[K('GigabitEthernet','GigabitEthernet IEEE 802.3z','Port GigabitEthernet du routeur : Gi0/0, Gi0/1 ou Gi0/2.',{ch:[A('slot','GigabitEthernet interface number','Numéro, ex. 0/0'+(sub?' (sous-interface : 0/0.10)':'')+'.',{pre:'Gi',sub,run:run_,ch:extra})]}),
- K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0 ou Se0/0/1.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]}),
+ K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0, Se0/0/1 (carte HWIC-2T de l’emplacement 0), Se0/1/0… selon les cartes.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]}),
  ...(lo?[K('Loopback','Loopback interface','Interface virtuelle, toujours active (sauf shutdown) : sert d’identifiant stable au routeur (router-id OSPF) ou à simuler un réseau.',{ch:[A('num','Loopback interface number','Numéro (ex. 0).',{r:[0,2147483647],run:(c,a)=>run_(c,a.slice(0,-1).concat('Lo'+a[a.length-1]))})]})]:[])]}
 const ri=c=>RTR.ifc(c.d,c.d.cli.rif),rset=(c,k,v)=>RTR.setIf(c.d,c.d.cli.rif,k,v);
 function IFKW_R(){return K('interface','Select an interface to configure','Choisit l’interface à configurer (g0/0, s0/0/0, ou g0/0.10 pour une sous-interface).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];

@@ -49,6 +49,18 @@ const TYPES={
  router:{nom:'Routeur',ports:['Gi0/0','Gi0/1','Gi0/2','Se0/0/0','Se0/0/1'],role:'router',pre:'Router',ios:1}
 };
 S.TYPES=TYPES;
+/* ---------- modèles et cartes (doc Cisco : ISR 2911 = 3 ports Gigabit intégrés + 4 emplacements EHWIC, ports d'une carte = 0/emplacement/port ;
+   pas d'insertion à chaud sur les 2900 : on éteint le routeur ; Catalyst 2960/3560 = ports fixes, on choisit le modèle) ---------- */
+const MODS={'HWIC-2T':{nom:'2 ports série (WAN)',desc:'2-Port Serial WAN Interface card',ports:s=>['Se0/'+s+'/0','Se0/'+s+'/1']},
+ 'HWIC-1GE-SFP':{nom:'1 port GigabitEthernet (SFP)',desc:'1-Port GE SFP HWIC',ports:s=>['Gi0/'+s+'/0']}};
+const MODELS={switch:{'2960-24TT':{nom:'Catalyst 2960-24TT',pid:'WS-C2960-24TT-L',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2']},'2960-48TT':{nom:'Catalyst 2960-48TT',pid:'WS-C2960-48TT-L',ports:[...range('Fa0/',1,48),'Gi0/1','Gi0/2']}},
+ mls:{'3560-24PS':{nom:'Catalyst 3560-24PS',pid:'WS-C3560-24PS-S',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2']},'3560-48PS':{nom:'Catalyst 3560-48PS',pid:'WS-C3560-48PS-S',ports:[...range('Fa0/',1,48),...range('Gi0/',1,4)]}}};
+const DEFMODEL={switch:'2960-24TT',mls:'3560-24PS'};
+const pmac=(type,id,p)=>{const i=TYPES[type].ports.indexOf(p);return macOf(id,i>=0?i:p)};
+const mods=c=>c&&c.mods||{0:'HWIC-2T'};
+function portsOf(type,c){if(type==='router'){const L=['Gi0/0','Gi0/1','Gi0/2'],M=mods(c);for(let s=0;s<4;s++)if(M[s]&&MODS[M[s]])L.push(...MODS[M[s]].ports(s));return L}
+ if(MODELS[type]){const m=MODELS[type][c&&c.model]||MODELS[type][DEFMODEL[type]];return m.ports.slice()}return TYPES[type].ports.slice()}
+S.MODS=MODS;S.MODELS=MODELS;S.DEFMODEL=DEFMODEL;S.portsOf=portsOf;S.modsOf=mods;
 /* ---------- câbles (cours « Le câblage réseau », p. 11) ----------
    droit = entre équipements DIFFÉRENTS (PC–switch, routeur–switch) ; croisé = entre équipements SEMBLABLES (switch–switch, PC–PC, routeur–routeur) et routeur–PC ;
    série = entre deux ports Se de routeurs (DCE au 1er bout) ; console (bleu) = port RS232 d'un PC → port Console d'un switch ou d'un routeur.
@@ -76,7 +88,7 @@ class Net{
  con(id,msg){const d=this.devs[id];if(d&&d.con){d.con.push(msg);if(d.con.length>200)d.con.splice(0,100)}}
  add(type,o={}){const T=TYPES[type];if(!T)throw new Error('type inconnu '+type);const id=o.id||(type+'-'+Math.random().toString(36).slice(2,8));
   const d={id,type,name:o.name||id,x:o.x||0,y:o.y||0,cfg:o.cfg?clone(o.cfg):{},ports:{},con:[]};
-  T.ports.forEach((p,i)=>{d.ports[p]={name:p,mac:macOf(id,i),link:null,st:false,rx:0,tx:0}});
+  portsOf(type,d.cfg).forEach(p=>{d.ports[p]={name:p,mac:pmac(type,id,p),link:null,st:false,rx:0,tx:0}});
   this.devs[id]=d;d.role=ROLES[T.role];d.role.init(this,d);return d}
  remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));this.cons=this.cons.filter(c=>c.pc!==id&&c.dev!==id);delete this.devs[id];this.refresh()}
  link(a,pa,b,pb,o={}){const A=this.devs[a],B=this.devs[b];if(!A||!B||a===b)return null;if(!A.ports[pa]||!B.ports[pb])return null;if(A.ports[pa].link||B.ports[pb].link)return null;
@@ -93,6 +105,12 @@ class Net{
  adminUp(d,p){const D=this.devs[d];return!!D&&(!D.role.adminUp||D.role.adminUp(D,p))}
  cableOk(l){const A=this.devs[l.a.d],B=this.devs[l.b.d];return!!A&&!!B&&l.kind===S.cableFor(A,B,l.a.p)}
  linkUp(l){return this.cableOk(l)&&this.adminUp(l.a.d,l.a.p)&&this.adminUp(l.b.d,l.b.p)}
+ /* change les cartes d'un routeur (o.mods) ou le modèle d'un switch (o.model) ; refuse si un port retiré est câblé */
+ setHw(id,o){const d=this.devs[id];if(!d)return{err:'?'};const c=Object.assign({},d.cfg);if(o.mods)c.mods=o.mods;if(o.model)c.model=o.model;const L=portsOf(d.type,c),gone=Object.keys(d.ports).filter(p=>!L.includes(p));
+  const busy=gone.filter(p=>d.ports[p].link||this.cons.some(x=>x.dev===id&&false));if(busy.length)return{err:'cable',ports:busy};
+  if(o.mods)d.cfg.mods=o.mods;if(o.model)d.cfg.model=o.model;const P={};L.forEach(p=>{P[p]=d.ports[p]||{name:p,mac:pmac(d.type,id,p),link:null,st:false,rx:0,tx:0}});d.ports=P;
+  const rm=x=>{if(!x||!x.ifs)return;for(const k in x.ifs)if(gone.includes(k.split('.')[0]))delete x.ifs[k]};rm(d.cfg.run);rm(d.cfg.start);
+  if(d.type==='router'){d.role.reload(this,d)}this.refresh();return{ok:1,gone}}
  setKind(lid,k){const l=this.links.find(x=>x.id===lid);if(!l)return false;l.kind=k;this.refresh();return true}
  /* câble console : un PC (port RS232) → le port Console d'un switch ou d'un routeur ; ne transporte pas de trames, seulement le terminal */
  conLink(pc,dev,o={}){const P=this.devs[pc],D=this.devs[dev];if(!P||!D)return null;if(TYPES[D.type].rs232&&TYPES[P.type].ios){[pc,dev]=[dev,pc];return this.conLink(pc,dev,o)}

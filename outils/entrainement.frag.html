@@ -28719,6 +28719,18 @@ const TYPES={
  router:{nom:'Routeur',ports:['Gi0/0','Gi0/1','Gi0/2','Se0/0/0','Se0/0/1'],role:'router',pre:'Router',ios:1}
 };
 S.TYPES=TYPES;
+/* ---------- modèles et cartes (doc Cisco : ISR 2911 = 3 ports Gigabit intégrés + 4 emplacements EHWIC, ports d'une carte = 0/emplacement/port ;
+   pas d'insertion à chaud sur les 2900 : on éteint le routeur ; Catalyst 2960/3560 = ports fixes, on choisit le modèle) ---------- */
+const MODS={'HWIC-2T':{nom:'2 ports série (WAN)',desc:'2-Port Serial WAN Interface card',ports:s=>['Se0/'+s+'/0','Se0/'+s+'/1']},
+ 'HWIC-1GE-SFP':{nom:'1 port GigabitEthernet (SFP)',desc:'1-Port GE SFP HWIC',ports:s=>['Gi0/'+s+'/0']}};
+const MODELS={switch:{'2960-24TT':{nom:'Catalyst 2960-24TT',pid:'WS-C2960-24TT-L',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2']},'2960-48TT':{nom:'Catalyst 2960-48TT',pid:'WS-C2960-48TT-L',ports:[...range('Fa0/',1,48),'Gi0/1','Gi0/2']}},
+ mls:{'3560-24PS':{nom:'Catalyst 3560-24PS',pid:'WS-C3560-24PS-S',ports:[...range('Fa0/',1,24),'Gi0/1','Gi0/2']},'3560-48PS':{nom:'Catalyst 3560-48PS',pid:'WS-C3560-48PS-S',ports:[...range('Fa0/',1,48),...range('Gi0/',1,4)]}}};
+const DEFMODEL={switch:'2960-24TT',mls:'3560-24PS'};
+const pmac=(type,id,p)=>{const i=TYPES[type].ports.indexOf(p);return macOf(id,i>=0?i:p)};
+const mods=c=>c&&c.mods||{0:'HWIC-2T'};
+function portsOf(type,c){if(type==='router'){const L=['Gi0/0','Gi0/1','Gi0/2'],M=mods(c);for(let s=0;s<4;s++)if(M[s]&&MODS[M[s]])L.push(...MODS[M[s]].ports(s));return L}
+ if(MODELS[type]){const m=MODELS[type][c&&c.model]||MODELS[type][DEFMODEL[type]];return m.ports.slice()}return TYPES[type].ports.slice()}
+S.MODS=MODS;S.MODELS=MODELS;S.DEFMODEL=DEFMODEL;S.portsOf=portsOf;S.modsOf=mods;
 /* ---------- câbles (cours « Le câblage réseau », p. 11) ----------
    droit = entre équipements DIFFÉRENTS (PC–switch, routeur–switch) ; croisé = entre équipements SEMBLABLES (switch–switch, PC–PC, routeur–routeur) et routeur–PC ;
    série = entre deux ports Se de routeurs (DCE au 1er bout) ; console (bleu) = port RS232 d'un PC → port Console d'un switch ou d'un routeur.
@@ -28746,7 +28758,7 @@ class Net{
  con(id,msg){const d=this.devs[id];if(d&&d.con){d.con.push(msg);if(d.con.length>200)d.con.splice(0,100)}}
  add(type,o={}){const T=TYPES[type];if(!T)throw new Error('type inconnu '+type);const id=o.id||(type+'-'+Math.random().toString(36).slice(2,8));
   const d={id,type,name:o.name||id,x:o.x||0,y:o.y||0,cfg:o.cfg?clone(o.cfg):{},ports:{},con:[]};
-  T.ports.forEach((p,i)=>{d.ports[p]={name:p,mac:macOf(id,i),link:null,st:false,rx:0,tx:0}});
+  portsOf(type,d.cfg).forEach(p=>{d.ports[p]={name:p,mac:pmac(type,id,p),link:null,st:false,rx:0,tx:0}});
   this.devs[id]=d;d.role=ROLES[T.role];d.role.init(this,d);return d}
  remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));this.cons=this.cons.filter(c=>c.pc!==id&&c.dev!==id);delete this.devs[id];this.refresh()}
  link(a,pa,b,pb,o={}){const A=this.devs[a],B=this.devs[b];if(!A||!B||a===b)return null;if(!A.ports[pa]||!B.ports[pb])return null;if(A.ports[pa].link||B.ports[pb].link)return null;
@@ -28763,6 +28775,12 @@ class Net{
  adminUp(d,p){const D=this.devs[d];return!!D&&(!D.role.adminUp||D.role.adminUp(D,p))}
  cableOk(l){const A=this.devs[l.a.d],B=this.devs[l.b.d];return!!A&&!!B&&l.kind===S.cableFor(A,B,l.a.p)}
  linkUp(l){return this.cableOk(l)&&this.adminUp(l.a.d,l.a.p)&&this.adminUp(l.b.d,l.b.p)}
+ /* change les cartes d'un routeur (o.mods) ou le modèle d'un switch (o.model) ; refuse si un port retiré est câblé */
+ setHw(id,o){const d=this.devs[id];if(!d)return{err:'?'};const c=Object.assign({},d.cfg);if(o.mods)c.mods=o.mods;if(o.model)c.model=o.model;const L=portsOf(d.type,c),gone=Object.keys(d.ports).filter(p=>!L.includes(p));
+  const busy=gone.filter(p=>d.ports[p].link||this.cons.some(x=>x.dev===id&&false));if(busy.length)return{err:'cable',ports:busy};
+  if(o.mods)d.cfg.mods=o.mods;if(o.model)d.cfg.model=o.model;const P={};L.forEach(p=>{P[p]=d.ports[p]||{name:p,mac:pmac(d.type,id,p),link:null,st:false,rx:0,tx:0}});d.ports=P;
+  const rm=x=>{if(!x||!x.ifs)return;for(const k in x.ifs)if(gone.includes(k.split('.')[0]))delete x.ifs[k]};rm(d.cfg.run);rm(d.cfg.start);
+  if(d.type==='router'){d.role.reload(this,d)}this.refresh();return{ok:1,gone}}
  setKind(lid,k){const l=this.links.find(x=>x.id===lid);if(!l)return false;l.kind=k;this.refresh();return true}
  /* câble console : un PC (port RS232) → le port Console d'un switch ou d'un routeur ; ne transporte pas de trames, seulement le terminal */
  conLink(pc,dev,o={}){const P=this.devs[pc],D=this.devs[dev];if(!P||!D)return null;if(TYPES[D.type].rs232&&TYPES[P.type].ios){[pc,dev]=[dev,pc];return this.conLink(pc,dev,o)}
@@ -29507,7 +29525,14 @@ function sArp(c){const d=c.d,L=['Protocol  Address          Age (min)  Hardware 
  for(const i of L3.ifs(c.net,d))L.push(`Internet  ${pad(ip.s(i.a),17)}${pad('-',11)}${pad(i.mac,16)}ARPA   ${i.n}`);
  for(const k in d.arp){const e=d.arp[k];L.push(`Internet  ${pad(ip.s(+k),17)}${pad(String(Math.floor((c.net.t-e.t)/60000)),11)}${pad(e.mac,16)}ARPA   ${e.i}`)}return L.join('\n')}
 function sRoute(c){const g=run(c).dgw;return`Default gateway is ${g||'not set'}\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty`}
-function sVersion(c){if(KIND(c.d)==='r')return`Cisco IOS Software, C2900 Software (simulation), Version 15.1\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\nCisco CISCO2911/K9 (simulated) processor\n3 Gigabit Ethernet interfaces\n2 Low-speed serial(sync/async) network interface(s)\nConfiguration register is 0x2102`;if(KIND(c.d)==='mls')return`Simulated Catalyst 3560 multilayer switch (TSSR simulator)\nIOS-style software, Version 12.2 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`;return`Simulated Catalyst 2960 switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n26 Ethernet interfaces (24 FastEthernet, 2 GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
+const cnt=(d,t)=>Object.keys(d.ports).filter(p=>p.startsWith(t)).length,hwm=d=>S.MODELS[d.type][d.cfg.model]||S.MODELS[d.type][S.DEFMODEL[d.type]];
+const sn=(d,k)=>{let h=7;for(const ch of d.id+k)h=(h*31+ch.charCodeAt(0))>>>0;return'FTX'+(1500+h%400)+h.toString(36).toUpperCase().slice(0,4).padEnd(4,'X')};
+/* show inventory (forme de la sortie IOS ; numéros de série inventés) */
+function sInventory(c){const d=c.d,L=[],e=(n,ds,pid,vid,k)=>L.push(`NAME: "${n}", DESCR: "${ds}"`,`PID: ${pad(pid,18)}, VID: ${vid}, SN: ${sn(d,k)}`,'');
+ if(d.type==='router'){e('CISCO2911/K9 chassis','CISCO2911/K9 chassis','CISCO2911/K9','V07 ','ch');const M=S.modsOf(d.cfg);for(let s=0;s<4;s++)if(M[s])e(`${S.MODS[M[s]].desc} on Slot 0 SubSlot ${s}`,S.MODS[M[s]].desc,M[s],'V01 ','s'+s)}
+ else{const m=hwm(d);e('1',m.pid,m.pid,'V02 ','ch')}
+ return L.join('\n')}
+function sVersion(c){if(KIND(c.d)==='r')return`Cisco IOS Software, C2900 Software (simulation), Version 15.1\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\nCisco CISCO2911/K9 (simulated) processor\n${cnt(c.d,'Gi')} Gigabit Ethernet interfaces\n${cnt(c.d,'Se')?cnt(c.d,'Se')+' Low-speed serial(sync/async) network interface(s)\n':''}Configuration register is 0x2102`;if(KIND(c.d)==='mls')return`Simulated ${hwm(c.d).nom} multilayer switch (TSSR simulator)\nIOS-style software, Version 12.2 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n${Object.keys(c.d.ports).length} Ethernet interfaces\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`;return`Simulated ${hwm(c.d).nom} switch (TSSR simulator)\nIOS-style software, Version 15.0 (simulation)\n\n${c.d.name} uptime is ${Math.floor(c.net.t/60000)} minutes\n\n${Object.keys(c.d.ports).length} Ethernet interfaces (${cnt(c.d,'Fa')} FastEthernet, ${cnt(c.d,'Gi')} GigabitEthernet)\nBase ethernet MAC Address       : ${c.d.cpu}\nConfiguration register is 0xF`}
 
 /* ---------- ping et traceroute IOS ---------- */
 function iosPing(c,dst){const d=c.d,net=c.net;const D=ip.n(dst);
@@ -29543,7 +29568,7 @@ function SHOW(priv,kind){const ch=[
  K('mac','MAC configuration','Table d’adresses MAC.',{ch:[K('address-table','MAC forwarding table','Table MAC : quelle adresse est derrière quel port, par VLAN.',{run:(c,a)=>out(c,sMac(c,a)),
    ch:[K('dynamic','dynamic entry type','Seulement les adresses apprises.',{run:(c,a)=>out(c,sMac(c,a))}),K('vlan','VLAN keyword','Seulement un VLAN.',{ch:[A('num','VLAN number','Numéro du VLAN.',{r:[1,4094],run:(c,a)=>out(c,sMac(c,a))})]}),
     K('interface','interface keyword','Seulement un port.',{ch:IFSEL((c,a)=>out(c,sMac(c,a)))})]})]}),
- K('version','System hardware and software status','Modèle, version, adresse MAC du switch.',{run:c=>out(c,sVersion(c))}),
+ K('version','System hardware and software status','Modèle, version, adresse MAC du switch.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : modèle exact et numéro de série.',{run:c=>out(c,sInventory(c))}),
  K('vlan','VTP VLAN status','Les VLAN, leur nom et leurs ports access.',{run:c=>out(c,sVlanBrief(c,1)),ch:[K('brief','VTP all VLAN status in brief','Tableau des VLAN : numéro, nom, ports access de chacun (les trunks n’y figurent pas).',{run:c=>out(c,sVlanBrief(c))})]})];
  if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
   K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
@@ -29724,14 +29749,14 @@ function SHOWR(priv){const ch=[
   K('interface','IP interface status and configuration','État IP des interfaces.',{ch:[K('brief','Brief summary of IP status and configuration','Tableau résumé : chaque interface, son adresse, son état (up/down). La 1re commande à taper pour vérifier un routeur.',{run:c=>out(c,sIpBriefR(c))})]}),
   K('protocols','IP routing protocol process parameters and statistics','Les protocoles de routage actifs (RIP : version, réseaux annoncés, voisins).',{run:c=>out(c,sProt(c))}),
   ROUTEKW('Table de routage : tous les réseaux que le routeur sait joindre, et par où (C connecté, S statique, R RIP).')]}),
- K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))})];
+ K('version','System hardware and software status','Modèle, version, interfaces du routeur.',{run:c=>out(c,sVersion(c))}),K('inventory','Show the physical inventory','Matériel : châssis et cartes branchées dans chaque emplacement (HWIC-2T…).',{run:c=>out(c,sInventory(c))})];
  if(priv)ch.push(K('running-config','Current operating configuration','Configuration en cours (en mémoire vive) : perdue au redémarrage si elle n’est pas sauvegardée.',{run:c=>out(c,showRun(c.d))}),
   K('startup-config','Contents of startup configuration','Configuration de démarrage (sauvegardée), chargée au redémarrage.',{run:c=>{const s=c.d.cfg.start;out(c,s?`Using ${buildCfg(c.d,s).length} bytes\n${buildCfg(c.d,s)}`:'startup-config is not present')}}));
  ch.sort((a,b)=>a.k.localeCompare(b.k));return K('show','Show running system information','Affiche des informations (état, tables, configuration). Ne modifie rien.',{ch})}
 
 /* sélection d'une interface de routeur */
 function RIFSEL(run_,sub,extra,lo){return[K('GigabitEthernet','GigabitEthernet IEEE 802.3z','Port GigabitEthernet du routeur : Gi0/0, Gi0/1 ou Gi0/2.',{ch:[A('slot','GigabitEthernet interface number','Numéro, ex. 0/0'+(sub?' (sous-interface : 0/0.10)':'')+'.',{pre:'Gi',sub,run:run_,ch:extra})]}),
- K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0 ou Se0/0/1.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]}),
+ K('Serial','Serial','Port série (liaison WAN entre deux routeurs) : Se0/0/0, Se0/0/1 (carte HWIC-2T de l’emplacement 0), Se0/1/0… selon les cartes.',{ch:[A('slot','Serial interface number','Numéro, ex. 0/0/0.',{pre:'Se',sub,run:run_,ch:extra})]}),
  ...(lo?[K('Loopback','Loopback interface','Interface virtuelle, toujours active (sauf shutdown) : sert d’identifiant stable au routeur (router-id OSPF) ou à simuler un réseau.',{ch:[A('num','Loopback interface number','Numéro (ex. 0).',{r:[0,2147483647],run:(c,a)=>run_(c,a.slice(0,-1).concat('Lo'+a[a.length-1]))})]})]:[])]}
 const ri=c=>RTR.ifc(c.d,c.d.cli.rif),rset=(c,k,v)=>RTR.setIf(c.d,c.d.cli.rif,k,v);
 function IFKW_R(){return K('interface','Select an interface to configure','Choisit l’interface à configurer (g0/0, s0/0/0, ou g0/0.10 pour une sous-interface).',{ch:RIFSEL((c,a)=>{const n=a[a.length-1];
@@ -30652,19 +30677,19 @@ function linkInfo(lid){const cn=net.cons.find(x=>x.id===lid);if(cn){conInfo(cn);
 function openDev(id,tab){const d=net.devs[id],host=TYPES[d.type].role==='host';if(W.id!==id)W.tab=null;W.id=id;W.tab=tab||W.tab||(host?'ip':'cli');drawWin();drawDevs()}
 function closeWin(){W.id=null;if(root)root.classList.remove('simwin');const w=$('#smWin');if(w){w.hidden=true;w.innerHTML=''}if(svg)drawDevs()}
 function drawWin(){const d=net.devs[W.id],w=$('#smWin');if(!d){closeWin();return}const host=TYPES[d.type].role==='host';const fresh=w.hidden;
- const tabs=host?[['ip','Configuration IP'],['cmd','Invite de commandes'],...(TYPES[d.type].rs232?[['con','Terminal']]:[]),...(d.type==='server'?[['svc','Services']]:[])]:isR(d)?[['cli','Terminal'],['ifs','Interfaces'],['rt','Routage'],...(RTR.names(d).some(n=>RTR.ifc(d,n).sb)?[['hsrp','HSRP']]:[])]:[['cli','Terminal'],['ports','Ports'],['vlan','VLAN'],['stp','STP'],['mac','Table MAC'],...(d.type==='mls'?[['rt','Routage']]:[])];
+ const tabs=host?[['ip','Configuration IP'],['cmd','Invite de commandes'],...(TYPES[d.type].rs232?[['con','Terminal']]:[]),...(d.type==='server'?[['svc','Services']]:[])]:isR(d)?[['cli','Terminal'],['ifs','Interfaces'],['rt','Routage'],...(RTR.names(d).some(n=>RTR.ifc(d,n).sb)?[['hsrp','HSRP']]:[]),['mod','Cartes']]:[['cli','Terminal'],['ports','Ports'],['vlan','VLAN'],['stp','STP'],['mac','Table MAC'],...(d.type==='mls'?[['rt','Routage']]:[]),['mod','Modèle']];
  w.innerHTML=`<div class="sm-sheet sm-big"><div class="sm-grab"><\/div><div class="sm-wh">${chip(d.type)}<input class="sm-name" value="${esc(d.name)}" aria-label="Nom de l'appareil" maxlength="24" spellcheck="false" autocapitalize="off">
   <button class="sm-ib" data-help title="Aide" aria-label="Aide">?<\/button><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <div class="sm-tabs" role="tablist">${tabs.map(([k,t])=>`<button data-tab="${k}" role="tab" class="${W.tab===k?'on':''}">${t}<\/button>`).join('')}<\/div>
   <div class="sm-body">${body(d)}<\/div>
-  <div class="sm-foot"><span class="sm-mut">${esc(TYPES[d.type].nom)}${d.type==='switch'?' · niveau 2 (style Catalyst 2960)':d.type==='mls'?' · multicouche (style Catalyst 3560)':isR(d)?' · style Cisco 2911':''}<\/span><button class="sm-btn sm-danger" data-deldev>🗑 Supprimer<\/button><\/div><\/div>`;
+  <div class="sm-foot"><span class="sm-mut">${esc(TYPES[d.type].nom)}${d.type==='switch'||d.type==='mls'?' · '+(S.MODELS[d.type][d.cfg.model]||S.MODELS[d.type][S.DEFMODEL[d.type]]).nom+(d.type==='mls'?' (multicouche)':' (niveau 2)'):isR(d)?' · style Cisco 2911':''}<\/span><button class="sm-btn sm-danger" data-deldev>🗑 Supprimer<\/button><\/div><\/div>`;
  if(fresh)openOv(w);else w.hidden=false;root.classList.add('simwin');fitWin();if(fresh&&document.body.classList.contains('simfull'))setTimeout(fit,60);
  const nm=$('.sm-name',w);nm.onchange=()=>{const v=nm.value.trim().slice(0,24);if(!v||(isIos(d)&&!/^[A-Za-z][A-Za-z0-9-]*$/.test(v))){toast(isIos(d)?'Nom d’un équipement Cisco : une lettre au début, puis lettres, chiffres ou tirets.':'Nom vide.');nm.value=d.name;return}
   if(Object.values(net.devs).some(x=>x.id!==d.id&&x.name.toLowerCase()===v.toLowerCase())){toast('Ce nom est déjà pris.');nm.value=d.name;return}rename(d,v);commit();if(W.tab==='cli')drawWin()};
  w.onclick=e=>{const t=e.target;if(t.closest('[data-close]')||t===w)closeWin();else if(t.closest('[data-help]'))openHelp();else if(t.closest('[data-deldev]'))delDev(d.id);
   else if(t.closest('.sm-tabs [data-tab]')){W.tab=t.closest('[data-tab]').dataset.tab;drawWin()}
   else if(t.closest('[data-refresh]'))drawWin();else if(t.closest('[data-aide]'))openHelp(t.closest('[data-aide]').dataset.aide)};
- if(W.tab==='ip')wireIp(d);if(W.tab==='svc')wireSvc(d);if(W.tab==='cmd'||W.tab==='cli')wireTerm(d);if(W.tab==='con'){const c=net.conOf(d.id);if(c)wireTerm(net.devs[c.dev],d.id)}}
+ if(W.tab==='ip')wireIp(d);if(W.tab==='svc')wireSvc(d);if(W.tab==='mod')wireMod(d);if(W.tab==='cmd'||W.tab==='cli')wireTerm(d);if(W.tab==='con'){const c=net.conOf(d.id);if(c)wireTerm(net.devs[c.dev],d.id)}}
 function body(d){
  if(W.tab==='ip'){const c=d.cfg;return`<div class="sm-form">
   <div class="sm-seg" role="radiogroup" aria-label="Mode d’adressage"><button type="button" data-ipm="static" class="${c.dhcp?'':'on'}" aria-pressed="${!c.dhcp}">Statique<\/button><button type="button" data-ipm="dhcp" class="${c.dhcp?'on':''}" aria-pressed="${!!c.dhcp}">DHCP<\/button><\/div>
@@ -30680,7 +30705,7 @@ function body(d){
   <div class="sm-keys">${ios?'<button data-k="tab">Tab ⇥<\/button><button data-k="q">?<\/button>':''}<button data-k="up" aria-label="Commande précédente">↑<\/button><button data-k="down" aria-label="Commande suivante">↓<\/button><button data-k="stop">${ios?'Ctrl+C':'Arrêter'}<\/button><button data-k="cls">Effacer<\/button><button data-k="go" class="sm-go">⏎<\/button><\/div>
   <div id="smWhy" class="sm-why" hidden><\/div>
   <p class="sm-mut sm-tnote">${ios?'Abréviations acceptées (conf t, int fa0/1, sh vlan br). <b>?<\/b> = commandes possibles ici, <b>Tab<\/b> = compléter le mot. Réponses du switch en anglais, explications en français dessous.':'Commandes : ipconfig [/all | /release | /renew], ping (adresse ou nom), tracert, nslookup, arp -a, arp -d, cls. Réponses en anglais, comme dans Packet Tracer.'}<\/p>`}
- if(W.tab==='stp')return body2stp(d);if(W.tab==='hsrp')return body2hsrp(d);
+ if(W.tab==='mod')return body2mod(d);if(W.tab==='stp')return body2stp(d);if(W.tab==='hsrp')return body2hsrp(d);
  if(W.tab==='ports'){return`<div class="sm-tabwrap"><table class="sm-tab"><tr><th>Port<\/th><th>État<\/th><th>Mode<\/th><th>Relié à<\/th><\/tr>${Object.values(d.ports).map(p=>{const o=p.link&&net.peer(d.id,p.name),od=o&&net.devs[o.d],x=SW.ifc(d,p.name),tr=SW.eff(net,d,p.name)==='trunk';
    const lk=p.link&&net.linkOf(d.id,p.name),st=x.shut?'<span class="sm-st off">✗ éteint<\/span>':p.st?'<span class="sm-st up">● up<\/span>':lk&&!net.cableOk(lk)?'<span class="sm-st off">✗ mauvais câble<\/span>':p.link?'<span class="sm-st">○ down<\/span>':'<span class="sm-st">○ libre<\/span>';
    return`<tr><td><code>${p.name}<\/code>${x.desc?`<small class="sm-mut"> ${esc(x.desc)}<\/small>`:''}<\/td><td>${st}<\/td><td>${tr?'<span class="sm-tag">trunk<\/span>':`access · VLAN ${x.av}${SW.vlanOk(d,x.av)?'':' <b>(inexistant)<\/b>'}`}<\/td><td>${od?esc(od.name)+' '+o.p:'—'}<\/td><\/tr>`}).join('')}<\/table><\/div>
@@ -30744,6 +30769,27 @@ function body2stp(d){const R=d.stp||{},T=S.STP.cfg(d),vs=Object.keys(R).sort((a,
    <div class="sm-tabwrap"><table class="sm-tab"><tr><th>Port<\/th><th>Rôle<\/th><th>État<\/th><th>Coût<\/th><th>Relié à<\/th><\/tr>${Object.entries(x.ports).map(([p,P])=>{const o=net.peer(d.id,p),od=o&&net.devs[o.d],st=S.STP.st(d,p,+v);
     return`<tr><td><b>${p}<\/b>${P.edge?' <small>portfast<\/small>':''}<\/td><td>${ROLEFR[P.role][0]}<br><small class="sm-mut">${ROLEFR[P.role][1]}<\/small><\/td><td class="${st==='FWD'?'sm-ok':st==='BLK'?'sm-ko':''}">${STFR[st]}<\/td><td>${P.cost}<\/td><td>${od?esc(od.name)+' '+o.p:''}<\/td><\/tr>`}).join('')}<\/table><\/div><\/div>`}).join('')+
  `<p class="sm-mut">Coût d’un port : 19 en FastEthernet (100 Mbit/s), 4 en GigabitEthernet (1 Gbit/s). Un port neuf attend 30 s (écoute 15 s, apprentissage 15 s) avant de transmettre, sauf <code>spanning-tree portfast<\/code> (port vers un PC) ou <code>rapid-pvst<\/code>. Dans le Terminal : <code>show spanning-tree<\/code>.<\/p>`}
+
+/* ---------- cartes d'un routeur, modèle d'un switch ---------- */
+const MODP=new Map();
+function body2mod(d){const unsaved=S.cfgChanged&&S.cfgChanged(d);
+ if(isR(d)){const M=MODP.get(d.id)||Object.assign({},S.modsOf(d.cfg)),cur=S.modsOf(d.cfg),diff=[0,1,2,3].some(s=>(M[s]||'')!==(cur[s]||''));
+  return`<p class="sm-mut">Routeur de type Cisco 2911 : 3 ports GigabitEthernet intégrés (Gi0/0, Gi0/1, Gi0/2) et 4 emplacements pour des cartes d’interface (HWIC). Les ports d’une carte s’appellent <b>0/emplacement/port<\/b> : une carte 2 ports série dans l’emplacement 1 donne Se0/1/0 et Se0/1/1.<\/p>
+  <div class="md-slots">${[0,1,2,3].map(s=>{const m=M[s]||'';return`<div class="md-slot${m?' on':''}"><b>Emplacement ${s}<\/b><select data-slot="${s}" aria-label="Carte de l’emplacement ${s}"><option value="">— vide —<\/option>${Object.keys(S.MODS).map(k=>`<option value="${k}"${k===m?' selected':''}>${k} · ${S.MODS[k].nom}<\/option>`).join('')}<\/select><small>${m?S.MODS[m].ports(s).join(', '):'aucun port'}<\/small><\/div>`}).join('')}<\/div>
+  <div class="md-warn">⏻ Sur un vrai 2911, on ne branche pas une carte routeur allumé : on l’éteint, on change la carte, on le rallume. Le simulateur fait pareil : le routeur redémarre${unsaved?' et <b>ta configuration non sauvegardée sera perdue<\/b> (fais d’abord <code>copy running-config startup-config<\/code>)':' (ta configuration sauvegardée sera rechargée)'}. Débranche d’abord les câbles des ports que tu retires.<\/div>
+  <div class="sm-row"><button class="sm-btn sm-go" data-mapply${diff?'':' disabled'}>⏻ Éteindre, changer les cartes, rallumer<\/button>${diff?'<button class="sm-btn" data-mcancel>Annuler<\/button>':''}<\/div>
+  <p class="sm-mut">Vérifier dans le terminal : <code>show inventory<\/code> (cartes branchées), <code>show ip interface brief<\/code> (nouveaux ports).<\/p>`}
+ const T=S.MODELS[d.type],cm=d.cfg.model||S.DEFMODEL[d.type],sel=MODP.get(d.id)||cm;
+ return`<p class="sm-mut">Un switch Catalyst ${d.type==='mls'?'3560':'2960'} a des <b>ports fixes<\/b> : on ne peut pas lui ajouter de ports. Pour en avoir plus, on installe le modèle avec plus de ports. Ici, le simulateur garde ta configuration (comme si tu la recopiais sur le nouveau switch).<\/p>
+  <div class="md-slots">${Object.entries(T).map(([k,m])=>{const fa=m.ports.filter(p=>p.startsWith('Fa')).length,gi=m.ports.length-fa;return`<label class="md-slot${k===sel?' on':''}"><input type="radio" name="mdl" value="${k}"${k===sel?' checked':''}><b>${m.nom}<\/b><small>${m.pid} · ${fa} ports FastEthernet (Fa0/1 à Fa0/${fa}) + ${gi} ports GigabitEthernet (Gi0/1 à Gi0/${gi})${k===cm?' · installé':''}<\/small><\/label>`}).join('')}<\/div>
+  <div class="sm-row"><button class="sm-btn sm-go" data-mapply${sel!==cm?'':' disabled'}>Installer ce modèle<\/button><\/div>`}
+function wireMod(d){const w=$('#smWin');
+ w.querySelectorAll('[data-slot]').forEach(x=>x.onchange=()=>{const M=MODP.get(d.id)||Object.assign({},S.modsOf(d.cfg));if(x.value)M[x.dataset.slot]=x.value;else delete M[x.dataset.slot];MODP.set(d.id,M);drawWin()});
+ w.querySelectorAll('input[name="mdl"]').forEach(x=>x.onchange=()=>{MODP.set(d.id,x.value);drawWin()});
+ const c=$('[data-mcancel]',w);if(c)c.onclick=()=>{MODP.delete(d.id);drawWin()};
+ const a=$('[data-mapply]',w);if(a)a.onclick=()=>{const v=MODP.get(d.id);if(v==null)return;const r=net.setHw(d.id,isR(d)?{mods:v}:{model:v});
+  if(r.err==='cable'){toast('Débranche d’abord le câble de '+r.ports.join(', ')+'.');return}
+  MODP.delete(d.id);if(TERM[d.id])delete TERM[d.id];commit();startLoop();drawWin();toast(isR(d)?'Cartes changées : le routeur redémarre.':'Nouveau modèle installé.')}}
 function body2hsrp(d){const H=d.hsrp||{},L=Object.values(H);
  const intro=`<p class="sm-mut"><b>HSRP<\/b> <span class="sm-hc">hors cours<\/span> : deux routeurs (ou plus) se partagent une <b>adresse IP virtuelle<\/b>, donnée comme passerelle aux PC. Un seul routeur est <b>actif<\/b> (il répond pour l’adresse virtuelle, avec la MAC 0000.0c07.acXX) ; le <b>Standby<\/b> prend le relais s’il n’entend plus l’actif pendant 10 s. La priorité la plus haute gagne (100 par défaut) ; <code>preempt<\/code> permet de reprendre la main.<\/p>`;
  if(!L.length)return intro+'<p>Aucun groupe actif pour l’instant (interface éteinte ou sans adresse ?).<\/p>';
@@ -31104,6 +31150,12 @@ const css=document.createElement('style');css.textContent=`
 :root[data-look="warm"] #simu .sm-fk.k-icmp{border-color:#58a6ff;color:#58a6ff}:root[data-look="warm"] #simu .sm-fk.k-arp{border-color:#f0b429;color:#c99410}:root[data-look="warm"] #simu .sm-fk.k-stp{border-color:#2fb6a3;color:#2fb6a3}:root[data-look="warm"] #simu .sm-fk.k-hsrp{border-color:#f0884a;color:#f0884a}:root[data-look="warm"] #simu .sm-fk.k-dhcp,:root[data-look="warm"] #simu .sm-fk.k-dns{border-color:#a371f7;color:#a371f7}
 #simu .sm-stpc{padding:10px 12px;margin:10px 0;border:1.5px solid var(--line);border-radius:14px}
 @media (min-width:900px){#simu .sm-stepp{left:auto;right:10px;top:10px;bottom:auto;width:min(440px,46%);max-height:calc(100% - 80px)}}
+#simu .md-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0}
+#simu .md-slot{position:relative;display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--surface)}
+#simu .md-slot.on{border-style:solid;border-color:var(--accent)}#simu label.md-slot{cursor:pointer}#simu .md-slot small{color:var(--muted);font-family:var(--f-mono,monospace);font-size:12px}
+#simu .md-slot select{font:inherit;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:4px 8px}
+#simu .md-slot input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}#simu label.md-slot b::before{content:'◯ ';color:var(--muted)}#simu label.md-slot.on b::before{content:'◉ ';color:var(--accent)}
+#simu .md-warn{padding:9px 12px;border-radius:12px;border:2px dashed #e3a008;margin:8px 0;line-height:1.45}
 #simu .sm-labp{position:absolute;left:10px;top:10px;width:min(400px,calc(100% - 70px));max-height:calc(100% - 70px);overflow:auto;background:var(--sm-glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;z-index:4;box-shadow:0 8px 30px rgba(0,0,0,.22);font-size:calc(14px*var(--smz))}
 #simu .sm-labp.min .lb-body{display:none}#simu .sm-labp.min{max-height:none}
 #simu .sm-labp .hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#simu .sm-labp .hd b{font-size:1em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -31762,6 +31814,33 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('diag : VLAN 20 refusé sur le trunk',F.some(f=>/VLAN 20 refusé/.test(f.t)),F.map(f=>f.t).join(' | '));
   ios(M,'s2',['en','conf t','int fa0/1','switchport access vlan 10','int gi0/1','switchport trunk native vlan 1','end']);ios(M,'s1',['en','conf t','int gi0/1','switchport trunk allowed vlan add 20','end']);M.run(5000);
   cmd(M,'pa','ping 192.168.10.2');cmd(M,'pb','ping 192.168.20.2');ok('lab 12 réussi',bad('s12',M).length===0,bad('s12',M).join(','))}
+
+ /* ---------- cartes des routeurs, modèles de switch ---------- */
+ if(S.portsOf){let M=new Net();const r1=M.add('router',{id:'r1',name:'R1'}),r2=M.add('router',{id:'r2',name:'R2'});
+  ok('routeur : ports par défaut inchangés',Object.keys(r1.ports).join()==='Gi0/0,Gi0/1,Gi0/2,Se0/0/0,Se0/0/1'&&r1.ports['Se0/0/0'].mac===S.macOf('r1',3));
+  ios(M,'r1',['en','conf t','hostname R1','int g0/0','ip address 192.168.1.1 255.255.255.0','end','copy run start'],['']);
+  ios(M,'r1',['conf t','int g0/1','ip address 192.168.9.1 255.255.255.0','end']);
+  let r=M.setHw('r1',{mods:{0:'HWIC-2T',1:'HWIC-2T',2:'HWIC-1GE-SFP'}});M.run(3000);
+  ok('carte HWIC-2T en emplacement 1 → Se0/1/0 et Se0/1/1',!!r.ok&&!!r1.ports['Se0/1/0']&&!!r1.ports['Se0/1/1']&&!!r1.ports['Gi0/2/0'],JSON.stringify(r));
+  ok('changer de carte = redémarrage : config sauvegardée gardée, non sauvegardée perdue',S.ROLES.router.ifc(r1,'Gi0/0').ip==='192.168.1.1'&&!S.ROLES.router.ifc(r1,'Gi0/1').ip);
+  let x=ios(M,'r1',['en','show inventory']);ok('show inventory : cartes',/PID: HWIC-2T/.test(x.out)&&/Slot 0 SubSlot 1/.test(x.out)&&/HWIC-1GE-SFP/.test(x.out)&&/CISCO2911\/K9/.test(x.out),x.out);
+  x=ios(M,'r1',['show version']);ok('show version : 4 Gigabit, 4 séries',/4 Gigabit Ethernet interfaces/.test(x.out)&&/4 Low-speed serial/.test(x.out),x.out);
+  x=ios(M,'r1',['show ip interface brief']);ok('show ip int brief : Serial0/1/0',/Serial0\/1\/0/.test(x.out)&&/GigabitEthernet0\/2\/0/.test(x.out),x.out);
+  M.setHw('r2',{mods:{1:'HWIC-2T'}});M.run(3000);ok('R2 sans carte en emplacement 0',!r2.ports['Se0/0/0']&&!!r2.ports['Se0/1/0']);
+  M.link('r1','Se0/1/0','r2','Se0/1/1');
+  ios(M,'r1',['conf t','int s0/1/0','ip address 10.1.1.1 255.255.255.252','clock rate 64000','no shut','end']);ios(M,'r2',['en','conf t','int s0/1/1','ip address 10.1.1.2 255.255.255.252','no shut','end']);M.run(5000);
+  x=ios(M,'r1',['ping 10.1.1.2']);ok('liaison série sur les nouvelles cartes : ping',/Success rate is (80|100) percent/.test(x.out),x.out);
+  r=M.setHw('r1',{mods:{0:'HWIC-2T'}});ok('retirer une carte câblée : refusé',r.err==='cable'&&r.ports.includes('Se0/1/0')&&!!r1.ports['Se0/1/0']);
+  const M2=Net.from(M.toJSON());ok('cartes gardées à l’enregistrement',!!M2.devs.r1.ports['Se0/1/0']&&!!M2.devs.r1.ports['Gi0/2/0']&&M2.links.length===1&&M2.devs.r1.ports['Se0/1/0'].mac===r1.ports['Se0/1/0'].mac);
+  /* switch 48 ports */
+  M=new Net();const sw=M.add('switch',{id:'sw',name:'SW'});M.add('pc',{id:'a',name:'A',cfg:{ip:'192.168.1.1',mask:'255.255.255.0'}});M.add('pc',{id:'b',name:'B',cfg:{ip:'192.168.1.2',mask:'255.255.255.0'}});
+  M.link('a','Fa0','sw','Fa0/1');ios(M,'sw',['en','conf t','int fa0/1','switchport access vlan 10','end']);
+  r=M.setHw('sw',{model:'2960-48TT'});ok('switch 48 ports : Fa0/48, config gardée',!!r.ok&&Object.keys(sw.ports).length===50&&!!sw.ports['Fa0/48']&&S.ROLES.switch.ifc(sw,'Fa0/1').av===10);
+  M.link('b','Fa0','sw','Fa0/48');ios(M,'sw',['conf t','int fa0/48','switchport access vlan 10','end']);M.run(3000);
+  x=cmd(M,'a','ping 192.168.1.2');ok('ping via Fa0/48',/Reply from 192\.168\.1\.2/.test(x.out),x.out);
+  x=ios(M,'sw',['show version']);ok('show version : 2960-48TT',/Catalyst 2960-48TT/.test(x.out)&&/50 Ethernet interfaces \(48 FastEthernet, 2 GigabitEthernet\)/.test(x.out),x.out);
+  r=M.setHw('sw',{model:'2960-24TT'});ok('revenir à 24 ports avec Fa0/48 câblé : refusé',r.err==='cable');
+  const m3=M.add('mls',{id:'m',name:'M',cfg:{model:'3560-48PS'}});ok('3560-48PS : Gi0/1 à Gi0/4',!!m3.ports['Gi0/4']&&!!m3.ports['Fa0/48'])}
 
  }
  return R}
