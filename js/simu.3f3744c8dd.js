@@ -3638,7 +3638,7 @@ function closeOv(o){o.hidden=true}
 /* ---------- gestes : souris et doigts ---------- */
 function wire(){const st=$('.sm-stage',root),P=new Map();let g=null;
  const loc=e=>{const r=st.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
- st.addEventListener('pointerdown',e=>{if(e.button>0||e.target.closest('.sm-zoom,.sm-tip'))return;const p=loc(e);P.set(e.pointerId,p);try{st.setPointerCapture(e.pointerId)}catch(_){}
+ st.addEventListener('pointerdown',e=>{if(e.button>0||e.target.closest('.sm-zoom,.sm-tip,.sm-labp,.sm-stepp'))return;const p=loc(e);P.set(e.pointerId,p);try{st.setPointerCapture(e.pointerId)}catch(_){}
   if(P.size===2){const[a,b]=[...P.values()];g={pinch:1,d:Math.hypot(a.x-b.x,a.y-b.y)||1,k:V.k,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,tx:V.tx,ty:V.ty};return}
   const t=e.target,gd=t.closest&&t.closest('[data-id]'),gl=!gd&&t.closest&&t.closest('[data-l]');
   g={x:p.x,y:p.y,id:gd&&gd.dataset.id,lid:gl&&gl.dataset.l,mv:0,tx:V.tx,ty:V.ty};if(g.id){const d=net.devs[g.id];g.ox=d.x;g.oy=d.y}st.classList.add('grab')});
@@ -3654,7 +3654,7 @@ function wire(){const st=$('.sm-stage',root),P=new Map();let g=null;
   if(G.id){if(mode==='cable')cableTap(G.id);else if(mode==='delete')delDev(G.id);else openDev(G.id)}
   else if(G.lid){if(mode==='delete')delLink(G.lid);else linkInfo(G.lid)}};
  st.addEventListener('pointerup',up);st.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size)g=null});
- st.addEventListener('wheel',e=>{e.preventDefault();const p=loc(e);zoomAt(e.deltaY<0?1.12:1/1.12,p.x,p.y)},{passive:false})}
+ st.addEventListener('wheel',e=>{if(e.target.closest('.sm-labp,.sm-stepp'))return;e.preventDefault();const p=loc(e);zoomAt(e.deltaY<0?1.12:1/1.12,p.x,p.y)},{passive:false})}
 
 function conInfo(c){const A=net.devs[c.pc],B=net.devs[c.dev],box=$('#smPick');box.innerHTML=`<div class="sm-sheet"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🔌 Câble console<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
  <p>${esc(A.name)} <b>RS232<\/b><br>↕<br>${esc(B.name)} <b>Console<\/b><\/p><p>Le câble console (bleu, aussi appelé « rollover ») sert à configurer un switch ou un routeur neuf, qui n’a pas encore d’adresse IP. Il ne transporte pas le trafic du réseau.<\/p>
@@ -4224,6 +4224,34 @@ function rteHist(){const H=(ST.rteH||[]).slice().reverse();return H.length?`<ul 
 const hm=ms=>{const s=Math.max(0,Math.round(ms/1000));return`${Math.floor(s/3600)} h ${String(Math.floor(s/60)%60).padStart(2,'0')} min`};
 function ecfLeft(C){return C.L.dur*60000-(Date.now()-C.P.ecf.t0)}
 function startEcf(size){if(!S.ECF)return;const seed=(Date.now()%1000000007)>>>0,L=S.ECF.gen(seed,size);const id=newProject(`ECF blanc — ${L.comp}`,L.topo());ST.p[id].ecf={seed,size,t0:Date.now()};ST.p[id].lmin=false;saveST();openProject(id);toast('ECF blanc lancé : lis tout le sujet avant de commencer. Bon courage !')}
+/* 🛣 saisie des routes depuis le panneau (demande du 14/12/2026 : taper ses routes sans ouvrir chaque terminal) */
+function rteDv(C){const rs=C.L.rs;let v=C.P.rte.dv;if(!rs.some(r=>r.id===v))v=rs[0].id;return v}
+function rteCmd(r){return`ip route ${S.ip.s(r.n)} ${S.ip.s(S.ip.pMask(r.p))}${r.ifn?' '+r.ifn:''}${r.nh!=null?' '+S.ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`}
+function rteList(C){const d=net.devs[rteDv(C)],R=(d&&d.cfg.run.routes)||[];return R.length?`<ul class="rt-ls">${R.map((r,i)=>`<li><code>${esc(rteCmd(r))}<\/code><button class="lb-hb" data-rtdel="${i}">✕ retirer<\/button><\/li>`).join('')}<\/ul>`:'<p class="sm-mut">Aucune route tapée sur ce routeur pour l’instant.<\/p>'}
+function rteTy(C){const L=C.L,dv=rteDv(C),R=L.rs.find(r=>r.id===dv);
+ const nets=[['0.0.0.0','0.0.0.0','0.0.0.0 — route par défaut (tout le reste)']].concat(L.lans.map(l=>[S.ip.s(l.n),S.ip.s(S.ip.pMask(l.p)),`${S.ip.s(l.n)} /${l.p} — réseau de ${l.nm}`]),L.links.map(l=>[S.ip.s(l.n),'255.255.255.252',`${S.ip.s(l.n)} /30 — liaison ${L.rs[l.i].nm}–${L.rs[l.i+1].nm}`]));
+ const nhs=[];for(const r of L.rs)for(const p of Object.keys(r.ifs).sort())nhs.push([r.ifs[p].ip,`${r.ifs[p].ip} — ${r.nm} ${p}`]);
+ return`<div class="rt-ty" id="rtTy"><b>⌨️ Taper mes routes<\/b>
+ <div class="rt-tabs" role="tablist">${L.rs.map(r=>`<button class="sm-btn${r.id===dv?' sm-go':''}" data-rtdv="${r.id}" role="tab" aria-selected="${r.id===dv}">${r.nm}<\/button>`).join('')}<\/div>
+ <p class="sm-mut">Routes de <b>${R.nm}<\/b> (déjà branché sur : ${Object.keys(R.ifs).sort().map(p=>esc(p+' '+R.ifs[p].ip)).join(', ')}) :<\/p>
+ <div id="rtLs">${rteList(C)}<\/div>
+ <div class="rt-in"><span class="rt-pr">${R.nm}(config)#<\/span><input id="rtIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ip route réseau masque prochain-saut"><button class="sm-btn sm-go" data-rtadd>Entrée<\/button><\/div>
+ <details class="rt-bd"><summary>🧱 M’aider à écrire la commande<\/summary>
+  <label>1. Réseau à joindre <select id="rtN">${nets.map(x=>`<option value="${x[0]} ${x[1]}">${esc(x[2])}<\/option>`).join('')}<\/select><\/label>
+  <label>2. Prochain saut (adresse du voisin) <select id="rtH">${nhs.map(x=>`<option value="${x[0]}">${esc(x[1])}<\/option>`).join('')}<\/select><\/label>
+  <p class="sm-mut">Le masque est mis tout seul (celui du plan d’adressage). Le prochain saut doit être l’adresse du <b>voisin<\/b>, dans un réseau branché sur ${R.nm}.<\/p>
+  <button class="sm-btn" data-rtbuild>➡ Écrire la commande dans la ligne<\/button><\/details>
+ <div id="rtOut" aria-live="polite"><\/div><\/div>`}
+function rteRun(id,line){const d=net.devs[id];if(!d)return null;const old=d.cli,out=[];let r={};d.cli={mode:'off',h:[]};
+ const c={net,d,out:s=>out.push(...String(s).split('\n')),ask:(p,cb)=>{c.q=cb},coach:()=>{},busy:()=>{},changed:()=>{}};
+ try{IOS.exec(c,'');for(const l of ['enable','configure terminal']){IOS.exec(c,l);if(c.q){c.q('');c.q=null}}out.length=0;r=IOS.exec(c,line)||{};if(c.q){c.q('');c.q=null}IOS.exec(c,'end')}finally{d.cli=old}
+ const T=TERM[id];if(T&&T.out){T.out.push(d.name+'(config)#'+line,...out.filter(x=>x.trim()))}
+ commit();const o=out.filter(x=>x.trim()&&!/^%SYS|configured from/i.test(x));return{out:o,fr:r.fr||'',ok:!!r.ok&&!o.some(x=>/^\s*%/.test(x))}}
+function rteSend(C,line){line=line.trim();if(!line)return;const z=$('#rtOut'),dv=rteDv(C),nm=net.devs[dv].name;
+ if(/^(en|enable|conf|configure|end|exit)\b/i.test(line)){z.innerHTML=`<p class="lb-h">ℹ Pas besoin ici : cette ligne est déjà en mode configuration (<code>${esc(nm)}(config)#<\/code>). Tape directement <code>ip route …<\/code>.<\/p>`;return}
+ const R=rteRun(dv,line);const done=!!R.ok;
+ z.innerHTML=`<p class="${done?'rt-ok':'rt-ko'}">${done?'✓ Acceptée par '+esc(nm):'✗ Refusée par '+esc(nm)} : <code>${esc(line)}<\/code><\/p>${R.out.length?`<pre class="rt-pre">${esc(R.out.join('\n'))}<\/pre>`:''}${R.fr?`<p class="lb-h">💬 ${R.fr}<\/p>`:''}${done?'<p class="sm-mut">Acceptée ne veut pas dire juste : quand tu as fini, clique sur « 🔎 Corriger mes routes ».<\/p>':''}`;
+ $('#rtLs').innerHTML=rteList(C);if(done){const i=$('#rtIn');if(i){i.value='';i.focus()}}}
 function ecfPlan(L){return`<table class="ec-plan"><thead><tr><th>Appareil<\/th><th>Interface<\/th><th>Adresse<\/th><th>Masque<\/th><th>Passerelle<\/th><\/tr><\/thead><tbody>${L.plan.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}<\/td>`).join('')}<\/tr>`).join('')}<\/tbody><\/table>`}
 function ecfPanel(C){const L=C.L,E=C.P.ecf,T=L.ticket,done=E.done,left=ecfLeft(C);
  const head=`<div class="hd"><b>🎓 ECF blanc · ${esc(L.comp)}<\/b><span class="lb-pr ec-tm">${done?done.note+'/20':left>0?'⏱ '+hm(left):'⏰ temps écoulé'}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>`;
@@ -4291,14 +4319,16 @@ function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden
  if(C.L.exam){P.classList.toggle('min',!!C.P.lmin);P.oninput=null;P.innerHTML=ecfPanel(C);return}
  if(C.L.casse){P.classList.toggle('min',!!C.P.lmin);P.oninput=null;labTick.cs=casseSig(C);P.innerHTML=cassePanel(C);return}
  const L=C.L;st=st||L.tasks.map((t,i)=>labOk(C,i));labTick.sig=st.join('');const n=st.filter(Boolean).length,all=n===L.tasks.length,H=C.P.lh||{};
- P.classList.toggle('min',!!C.P.lmin);
+ P.classList.toggle('min',!!C.P.lmin);P.classList.toggle('big',!!C.P.lbig);
+ P.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='rtIn'){e.preventDefault();rteSend(C,e.target.value)}};
  P.oninput=e=>{if(e.target.matches('[data-lfi]')){C.P.lfi=e.target.value;clearTimeout(drawLab.sv);drawLab.sv=setTimeout(saveST,600)}};
- P.innerHTML=`<div class="hd"><b>${L.mission?'💼':'🎯'} ${L.lbl} · ${esc(L.t)}<\/b>${L.hc?'<span class="lb-hc">hors cours<\/span>':''}<span class="lb-pr">${n}/${L.tasks.length}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>
+ P.innerHTML=`<div class="hd"><b>${L.mission?'💼':'🎯'} ${L.lbl} · ${esc(L.t)}<\/b>${L.hc?'<span class="lb-hc">hors cours<\/span>':''}<span class="lb-pr">${n}/${L.tasks.length}<\/span><button class="sm-x" data-lbig aria-label="${C.P.lbig?'Panneau normal':'Agrandir le panneau'}" title="${C.P.lbig?'Panneau normal':'Agrandir le panneau'}">${C.P.lbig?'⇤':'⇔'}<\/button><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>
   <div class="lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${L.tasks.length}" aria-valuenow="${n}"><i style="width:${100*n/L.tasks.length}%"><\/i><\/div>
   <div class="lb-body">
   ${L.mission?msTicket(C,!n):''}
   <details class="lb-no"${n||innerWidth<=640||L.mission?'':' open'}><summary>📘 La notion<\/summary><p>${esc(L.notion.quoi)}<\/p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><\/details>
   ${L.rte?`<details class="ms-tk" open><summary>📄 Plan d’adressage (déjà configuré)<\/summary>${ecfPlan(L)}<p class="sm-mut">Liaisons entre routeurs en /30 ; DCE = côté qui donne l’horloge (déjà réglée).<\/p><\/details>`:''}
+  ${L.rte?rteTy(C):''}
   ${L.mission?'<p class="ms-rc">✅ Critères de recette (se cochent tout seuls) :<\/p>':''}<ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}<\/span><div><p>${esc(t.t)}<\/p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
   ${all&&L.mission?`<div class="lb-win"><b>🎉 Mission réussie ! <span class="ms-st" aria-label="${C.P.lstar||msStars(C)} étoiles sur 3">${'★'.repeat(C.P.lstar||msStars(C))}${'☆'.repeat(3-(C.P.lstar||msStars(C)))}<\/span><\/b><p class="sm-mut">${msTime(C)} · ${Object.values(C.P.lh||{}).filter(Boolean).length} indice(s) utilisé(s)<\/p><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${msFiche(C)}<div class="sm-row"><button class="sm-btn sm-go" data-lnext>Mission suivante ›<\/button><button class="sm-btn" data-lall>Toutes les missions<\/button><\/div><\/div>`:''}
@@ -4310,6 +4340,11 @@ function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-cmp]')){if(C.P.casse){const X=C.P.casse;if(!X.done&&!confirm('La comparaison montre directement les lignes changées, donc les pannes. Continuer ?'))return true;openCmp(S.CMP.compare(net,X.sol),'Ta config comparée à la config d’origine (avant les pannes)','Les lignes « manque » ou « en trop » sont les pannes, ou des changements que tu as faits en cherchant.')}
   else if(C.P.ecf){toast('⏳ Je construis la solution du sujet…');setTimeout(()=>openCmp(S.CMP.compare(net,S.CMP.ecfSol(C.L)),'Ta config comparée à la solution du sujet','Une ligne différente n’est pas forcément fausse : plusieurs solutions sont possibles (nom du pool DHCP, numéro d’ACL, réseau annoncé plus large…). Ce qui compte, c’est que le réseau marche et respecte le sujet : le barème fait foi.'),40)}return true}
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
+ if(t.closest('[data-lbig]')){C.P.lbig=!C.P.lbig;saveST();drawLab();return true}
+ if(C.P.rte){const dv=t.closest('[data-rtdv]');if(dv){C.P.rte.dv=dv.dataset.rtdv;saveST();const y=$('#rtTy');if(y){y.outerHTML=rteTy(C);const i=$('#rtIn');i&&i.focus({preventScroll:true})}return true}
+  if(t.closest('[data-rtadd]')){rteSend(C,$('#rtIn').value);return true}
+  if(t.closest('[data-rtbuild]')){const i=$('#rtIn');i.value='ip route '+$('#rtN').value+' '+$('#rtH').value;i.focus();return true}
+  const rd=t.closest('[data-rtdel]');if(rd){const d=net.devs[rteDv(C)],r=(d.cfg.run.routes||[])[+rd.dataset.rtdel];if(r){const R=rteRun(d.id,'no '+rteCmd(r));$('#rtLs').innerHTML=rteList(C);$('#rtOut').innerHTML=`<p class="${R.ok?'rt-ok':'rt-ko'}">${R.ok?'✓ Route retirée':'✗ Pas retirée'} : <code>no ${esc(rteCmd(r))}<\/code><\/p>`}return true}}
  if(t.closest('[data-rtck]')&&C.P.rte){const z=$('#rtRes');C.P.rte.ck=(C.P.rte.ck||0)+1;saveST();z.innerHTML=rteHtml(S.ROUTES.check(C.L,net));z.scrollIntoView({block:'nearest',behavior:'smooth'});return true}
  const rn=t.closest('[data-rtnew]');if(rn){startRte(+rn.dataset.rtnew);return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
@@ -4391,6 +4426,13 @@ const css=document.createElement('style');css.textContent=`
 #simu .md-slot input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}#simu label.md-slot b::before{content:'◯ ';color:var(--muted)}#simu label.md-slot.on b::before{content:'◉ ';color:var(--accent)}
 #simu .md-warn{padding:9px 12px;border-radius:12px;border:2px dashed #e3a008;margin:8px 0;line-height:1.45}
 #simu .sm-labp{position:absolute;left:10px;top:10px;width:min(400px,calc(100% - 70px));max-height:calc(100% - 70px);overflow:auto;background:var(--sm-glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;z-index:4;box-shadow:0 8px 30px rgba(0,0,0,.22);font-size:calc(14px*var(--smz))}
+@media (min-width:900px){#simu .sm-labp{width:min(500px,calc(100% - 70px))}#simu .sm-labp.big{width:min(860px,calc(100% - 70px));max-height:calc(100% - 20px)}}
+#simu .sm-labp{overscroll-behavior:contain}#simu .sm-labp .ec-plan{display:block;overflow-x:auto;max-width:100%}
+#simu .rt-ty{margin:8px 0;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--sunk)}#simu .rt-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#simu .rt-ls{list-style:none;margin:4px 0;padding:0}#simu .rt-ls li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0}#simu .rt-ls code{white-space:normal}
+#simu .rt-in{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}#simu .rt-pr{font-family:ui-monospace,Consolas,monospace;font-size:.9em}#simu .rt-in input{flex:1;min-width:180px;font:inherit;font-family:ui-monospace,Consolas,monospace;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg)}
+#simu .rt-bd label{display:block;margin:4px 0}#simu .rt-bd select{display:block;width:100%;font:inherit;padding:4px;margin-top:2px}
+#simu .rt-ok{border-left:4px solid var(--sm-ok);padding-left:6px}#simu .rt-ko{border-left:4px dashed var(--sm-ko);padding-left:6px}#simu .rt-pre{white-space:pre-wrap;font-size:.85em;margin:4px 0;padding:6px;border-radius:8px;background:var(--bg)}
 #simu .sm-labp.min .lb-body{display:none}#simu .sm-labp.min{max-height:none}
 #simu .sm-labp .hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#simu .sm-labp .hd b{font-size:1em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #simu .lb-hc,#simu .sm-labs small{color:var(--muted)}#simu .lb-hc{font-size:.78em;border:1px dashed var(--line);border-radius:999px;padding:1px 7px}
