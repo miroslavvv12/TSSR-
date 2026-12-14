@@ -3552,20 +3552,20 @@ function redo(){if(hpos<hist.length-1){hpos++;restore(hist[hpos]);toast('Action 
 function endInfo(d,p){if(isR(d)){if(RTR.subs(d,p).length)return{t:'trunk'};if(p.startsWith('Se')&&RTR.isDCE(net,d,p)&&d.ports[p].link)return{t:'dce'};return null}if(!isSw(d))return null;if(SW.eff(net,d,p)==='trunk')return{t:'trunk'};const v=SW.ifc(d,p).av;return v!==1?{t:'vlan',v}:null}
 /* état STP d'un port de switch pour son voyant : '' = transmet, 'wait' = écoute/apprend (30 s), 'blk' = bloqué */
 function stpLed(d,p){if(!isSw(d)||!d.stpS)return'';const L=[];for(const v in d.stpS){const x=d.stpS[v][p];if(x)L.push(x.st)}if(!L.length||L.includes('FWD'))return'';return L.every(x=>x==='BLK')?'blk':'wait'}
-function drawLinks(){const L=$('#smL',svg);if(!L)return;const W_=warm();
+function drawLinks(){const L=$('#smL',svg);if(!L)return;const W_=warm(),TX=[];
  L.innerHTML=net.links.map(l=>{const A=net.devs[l.a.d],B=net.devs[l.b.d];if(!A||!B)return'';const up=net.cableUp(l);
   const dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
   const ea=endInfo(A,l.a.p),eb=endInfo(B,l.b.p),trunk=(ea&&ea.t==='trunk')||(eb&&eb.t==='trunk');
   const vl=[ea,eb].find(e=>e&&e.t==='vlan');const col=W_&&vl&&!trunk?` style="stroke:${vlanHue(vl.v)}"`:'';
   const r=Math.min(40,len*.3),p1=[A.x+ux*r,A.y+uy*r],p2=[B.x-ux*r,B.y-uy*r];
-  const lab=(c,s,txt,e)=>{if(V.k<.7)return'';const q=Math.min(70,len*.42),x=c.x+s*ux*q+nx*12,y=c.y+s*uy*q+ny*12;const tag=e?(e.t==='trunk'?' · 802.1Q':e.t==='dce'?' · DCE':' · V'+e.v):'';
-   return`<text class="sm-pl" x="${x}" y="${y+4}" text-anchor="middle">${esc(txt)}${tag}<\/text>`};
+  const PL=(ST.p[ST.cur]||{}).pl||{};const lab=(c,s,txt,e)=>{if(V.k<.7)return'';const kk=c.id+':'+txt,o=PL[kk]||[0,0],q=Math.min(70,len*.42),x=c.x+s*ux*q+nx*12+o[0],y=c.y+s*uy*q+ny*12+o[1];const tag=e?(e.t==='trunk'?' · 802.1Q':e.t==='dce'?' · DCE':' · V'+e.v):'';
+    TX.push(`<text class="sm-pl" data-l="${l.id}" data-pl="${esc(kk)}" x="${x}" y="${y+4}" text-anchor="middle"><title>Fais-moi glisser pour me déplacer · double-clic : remettre à ma place<\/title>${esc(txt)}${tag}<\/text>`);return''};
   const la=up?stpLed(A,l.a.p):'',lb=up?stpLed(B,l.b.p):'';
   const bad=!net.cableOk(l),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,KL={straight:'D',cross:'X',serial:'S'}[l.kind]||'?';
   return`<g data-l="${l.id}" class="sm-link ${up?'up':'down'}${trunk?' trunk':''} k-${l.kind}${bad?' bad':''}"><line class="hit" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>${trunk?`<line class="tw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`:''}<line class="w" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"${col}/>`+
    `<circle class="led ${la}" cx="${p1[0]}" cy="${p1[1]}" r="4.5"/><circle class="led ${lb}" cx="${p2[0]}" cy="${p2[1]}" r="4.5"/>${lab(A,1,l.a.p,ea)}${lab(B,-1,l.b.p,eb)}${len>90?`<g class="kb"><circle cx="${mx}" cy="${my}" r="9"/><text x="${mx}" y="${my+3.6}" text-anchor="middle">${bad?'!':KL}<\/text><\/g>`:''}<\/g>`}).join('')
  +net.cons.map(c=>{const A=net.devs[c.pc],B=net.devs[c.dev];if(!A||!B)return'';const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,cx=mx+(B.y-A.y)*.15,cy=my-(B.x-A.x)*.15,d_=`M${A.x} ${A.y} Q${cx} ${cy} ${B.x} ${B.y}`;
-  return`<g data-l="${c.id}" class="sm-link con"><path class="hit" d="${d_}" fill="none"/><path class="w" d="${d_}" fill="none"/><g class="kb"><circle cx="${(mx+cx)/2}" cy="${(my+cy)/2}" r="9"/><text x="${(mx+cx)/2}" y="${(my+cy)/2+3.6}" text-anchor="middle">C<\/text><\/g><\/g>`}).join('')}
+  return`<g data-l="${c.id}" class="sm-link con"><path class="hit" d="${d_}" fill="none"/><path class="w" d="${d_}" fill="none"/><g class="kb"><circle cx="${(mx+cx)/2}" cy="${(my+cy)/2}" r="9"/><text x="${(mx+cx)/2}" y="${(my+cy)/2+3.6}" text-anchor="middle">C<\/text><\/g><\/g>`}).join('');const PLg=$('#smPL',svg);if(PLg)PLg.innerHTML=TX.join('')}
 function subOf(d){if(isR(d)){const L=RTR.names(d).filter(n=>RTR.ifc(d,n).ip);return L.length?`${L[0]} ${RTR.ifc(d,L[0]).ip}${L.length>1?' +'+(L.length-1):''}`:''}if(isSw(d)){const s=Object.entries(d.cfg.run.svi).filter(([,x])=>x.ip);return s.length?`Vlan${s[0][0]} ${s[0][1].ip}${s.length>1?' +'+(s.length-1):''}`:''}const A=ROLES.host.addr(d);return A?`${ip.s(A.a)}/${A.p}`:'sans IP'}
 function devSVG(d){const sel=W.id===d.id||(cab&&cab.a===d.id),on=Object.values(d.ports).some(p=>p.st),nm=esc(d.name),w=Math.max(46,d.name.length*7.4+18),sub=subOf(d);
  return`<g data-id="${d.id}" class="sm-dev t-${d.type}${sel?' sel':''}" transform="translate(${d.x},${d.y})"><rect class="hit" x="-40" y="-34" width="80" height="${sub?110:94}" rx="14"/>
@@ -3640,20 +3640,21 @@ function wire(){const st=$('.sm-stage',root),P=new Map();let g=null;
  const loc=e=>{const r=st.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
  st.addEventListener('pointerdown',e=>{if(e.button>0||e.target.closest('.sm-zoom,.sm-tip,.sm-labp,.sm-stepp'))return;const p=loc(e);P.set(e.pointerId,p);try{st.setPointerCapture(e.pointerId)}catch(_){}
   if(P.size===2){const[a,b]=[...P.values()];g={pinch:1,d:Math.hypot(a.x-b.x,a.y-b.y)||1,k:V.k,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,tx:V.tx,ty:V.ty};return}
-  const t=e.target,gd=t.closest&&t.closest('[data-id]'),gl=!gd&&t.closest&&t.closest('[data-l]');
-  g={x:p.x,y:p.y,id:gd&&gd.dataset.id,lid:gl&&gl.dataset.l,mv:0,tx:V.tx,ty:V.ty};if(g.id){const d=net.devs[g.id];g.ox=d.x;g.oy=d.y}st.classList.add('grab')});
+  const t=e.target,pl=t.closest&&t.closest('[data-pl]'),gd=!pl&&t.closest&&t.closest('[data-id]'),gl=!gd&&t.closest&&t.closest('[data-l]');
+  g={x:p.x,y:p.y,id:gd&&gd.dataset.id,lid:gl&&gl.dataset.l,mv:0,tx:V.tx,ty:V.ty};if(pl&&mode!=='delete'){const PP=ST.p[ST.cur];if(PP){const o=(PP.pl||{})[pl.dataset.pl]||[0,0];g.pl={k:pl.dataset.pl,el:pl,o,x0:+pl.getAttribute('x'),y0:+pl.getAttribute('y')}}}if(g.id){const d=net.devs[g.id];g.ox=d.x;g.oy=d.y}st.classList.add('grab')});
  st.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;const p=loc(e);P.set(e.pointerId,p);
   if(g.pinch){if(P.size<2)return;const[a,b]=[...P.values()],nd=Math.hypot(a.x-b.x,a.y-b.y),k=Math.max(.3,Math.min(2.5,g.k*nd/g.d));
    const wx=(g.cx-g.tx)/g.k,wy=(g.cy-g.ty)/g.k,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;V.k=k;V.tx=mx-wx*k;V.ty=my-wy*k;drawVP();return}
-  const dx=p.x-g.x,dy=p.y-g.y;if(!g.mv&&Math.hypot(dx,dy)>7)g.mv=1;if(!g.mv)return;
+  const dx=p.x-g.x,dy=p.y-g.y;if(!g.mv&&Math.hypot(dx,dy)>(g.pl?3:7))g.mv=1;if(!g.mv)return;
+  if(g.pl){g.pl.n=[g.pl.o[0]+dx/V.k,g.pl.o[1]+dy/V.k];g.pl.el.setAttribute('x',g.pl.x0+dx/V.k);g.pl.el.setAttribute('y',g.pl.y0+dy/V.k);return}
   if(g.id&&mode!=='delete'){const d=net.devs[g.id];if(!d)return;d.x=g.ox+dx/V.k;d.y=g.oy+dy/V.k;const n=$(`[data-id="${g.id}"]`,svg);n&&n.setAttribute('transform',`translate(${d.x},${d.y})`);drawLinks()}
   else{V.tx=g.tx+dx;V.ty=g.ty+dy;drawVP()}});
  const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);st.classList.remove('grab');if(!g)return;
   if(g.pinch){if(!P.size){g=null;drawLinks()}return}
-  const G=g;g=null;if(G.mv){if(G.id)commit();return}
+  const G=g;g=null;if(G.mv){if(G.pl&&G.pl.n){const PP=ST.p[ST.cur];PP.pl=PP.pl||{};PP.pl[G.pl.k]=G.pl.n.map(Math.round);saveST()}else if(G.id)commit();return}
   if(G.id){if(mode==='cable')cableTap(G.id);else if(mode==='delete')delDev(G.id);else openDev(G.id)}
   else if(G.lid){if(mode==='delete')delLink(G.lid);else linkInfo(G.lid)}};
- st.addEventListener('pointerup',up);st.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size)g=null});
+ st.addEventListener('pointerup',up);st.addEventListener('dblclick',e=>{const pl=e.target.closest&&e.target.closest('[data-pl]'),PP=ST.p[ST.cur];if(pl&&PP&&PP.pl&&PP.pl[pl.dataset.pl]){delete PP.pl[pl.dataset.pl];saveST();drawLinks();toast('Étiquette remise à sa place.')}});st.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size)g=null});
  st.addEventListener('wheel',e=>{if(e.target.closest('.sm-labp,.sm-stepp'))return;e.preventDefault();const p=loc(e);zoomAt(e.deltaY<0?1.12:1/1.12,p.x,p.y)},{passive:false})}
 
 function conInfo(c){const A=net.devs[c.pc],B=net.devs[c.dev],box=$('#smPick');box.innerHTML=`<div class="sm-sheet"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🔌 Câble console<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
@@ -4543,7 +4544,7 @@ body.simfull #smFull{background:var(--sunk)}
 #simu .sm-link.trunk .w{stroke:var(--dv-switch);stroke-opacity:.95;stroke-width:3}
 #simu .sm-link .hit{stroke:transparent;stroke-width:22;cursor:pointer}
 #simu .sm-link .led{stroke:var(--sunk);stroke-width:2}#simu .sm-link.up .led{fill:var(--sm-ok);filter:drop-shadow(0 0 3px var(--sm-ok))}#simu .sm-link.down .led{fill:var(--sm-ko);filter:drop-shadow(0 0 3px var(--sm-ko))}
-#simu .sm-pl{font:10.5px var(--f-mono);fill:var(--muted);paint-order:stroke;stroke:var(--sunk);stroke-width:4px;stroke-linejoin:round}
+#simu .sm-pl{cursor:grab;touch-action:none;font:10.5px var(--f-mono);fill:var(--muted);paint-order:stroke;stroke:var(--sunk);stroke-width:4px;stroke-linejoin:round}
 #simu .sm-pk{pointer-events:none}#simu .sm-pk.icmp{fill:#58a6ff;filter:drop-shadow(0 0 5px #58a6ff)}#simu .sm-pk.arp{fill:#f0b429;filter:drop-shadow(0 0 5px #f0b429)}#simu .sm-pk.tag{fill:none;stroke:var(--dv-switch);stroke-width:2;stroke-dasharray:3 3}
 #simu .sm-zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:2px;padding:3px;border:1px solid var(--line);border-radius:14px;background:var(--sm-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #simu .sm-zoom button{width:40px;height:40px;border-radius:11px;border:0;background:transparent;color:var(--fg);font:600 18px var(--f-ui);cursor:pointer}#simu .sm-zoom button:hover{background:var(--sunk)}
@@ -4665,7 +4666,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}<\/button>`).join('')}<span class="sep"><\/span>
    <button data-mode="cable" title="Relier deux appareils"><span class="em">🔌<\/span>Câble<\/button><button data-mode="delete" title="Supprimer"><span class="em">🗑<\/span>Supprimer<\/button><\/div>
   <div class="sm-stage"><svg id="smSvg" aria-label="Carte du réseau"><defs><pattern id="smGrid" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="sm-gd" cx="1.5" cy="1.5" r="1.5"/><\/pattern><\/defs>
-   <g id="smVP"><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#smGrid)"/><g id="smL"><\/g><g id="smA"><\/g><g id="smD"><\/g><\/g><\/svg>
+   <g id="smVP"><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#smGrid)"/><g id="smL"><\/g><g id="smA"><\/g><g id="smD"><\/g><g id="smPL"><\/g><\/g><\/svg>
    <div class="sm-empty" id="smEmpty" hidden>Carte vide.<br>Ajoute un PC et un switch avec la barre du haut,<br>ou ouvre 📁 → un exemple.<\/div>
    <div class="sm-tip" id="smTip" hidden><span><\/span><button class="sm-x" id="smTipX" aria-label="Arrêter">✕<\/button><\/div>
    <div class="sm-legend"><span><i style="background:var(--sm-ok)"><\/i>actif<\/span><span><i style="background:var(--sm-ko)"><\/i>coupé<\/span><span><i style="background:#58a6ff"><\/i>ICMP<\/span><span><i style="background:#f0b429;border-radius:2px"><\/i>ARP<\/span><span><i class="blk"><\/i>bloqué (STP)<\/span><\/div>
