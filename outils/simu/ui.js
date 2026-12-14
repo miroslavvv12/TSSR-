@@ -349,7 +349,7 @@ function wireTerm(d,own){own=own||d.id;const w=$('#smWin'),T=term(d),ios=isIos(d
  const focusIn=()=>{const i=$('#smCmd');if(i&&!T.busy)i.focus({preventScroll:true})};
  const redraw=()=>{const o=$('#smWin .sm-out');if(!o||W.id!==own)return;o.innerHTML=renderOut(T);o.scrollTop=o.scrollHeight;const i=$('#smCmd'),pr=$('#smPr');
   if(pr)pr.textContent=T.ask?T.ask.p:ios?IOS.prompt(d):'C:\\>';if(i){i.disabled=T.busy;i.type=T.ask&&T.ask.pw?'password':'text'}
-  const y=$('#smWhy');if(y){y.hidden=!T.why;y.innerHTML=T.why?`<span class="sm-why-h">💬 En français</span>${T.why}`:''}
+  const y=$('#smWhy');if(y){y.hidden=!T.why;y.innerHTML=T.why?`<span class="sm-why-h">💬 En français</span>${T.why}`:'';y.onclick=e=>{const b=e.target.closest('[data-whyp]');if(b)openWhy(d.id,b.dataset.whyp)}}
   if(ios){const st=IOS.state(d),m=$('#smMode');if(m){m.textContent=({off:'⏻ veille',user:'› utilisateur',priv:'# privilégié',config:'⚙ config',if:'⚙ interface',range:'⚙ plage',svi:'⚙ interface VLAN',vlan:'⚙ VLAN',line:'⚙ ligne'})[st.mode];m.title=st.nom+' — touche pour l’explication';m.dataset.m=st.mode}
    const sg=$('#smSugg');if(sg){const L=T.ask?[]:sugg(d,st.mode);sg.innerHTML=L.map(x=>`<button data-s="${esc(x)}">${esc(x.trim())}</button>`).join('')}}};
  ctx.redraw=redraw;
@@ -361,7 +361,7 @@ function wireTerm(d,own){own=own||d.id;const w=$('#smWin'),T=term(d),ios=isIos(d
   T.out.push('C:\\>'+line);if(line.trim()){T.h.push(line);if(T.h.length>50)T.h.shift()}T.hi=T.h.length;
   if(!line.trim()){redraw();return}T.busy=true;const tok=++T.tok;ctx.tok=tok;T.why='';const buf=[];
   Cmd.run(net,d,line,txt=>{if(T.tok!==tok)return;if(txt==='\f'){T.out=[];return}T.out.push(...String(txt).split('\n'));buf.push(txt);if(T.out.length>600)T.out.splice(0,T.out.length-600);redraw()},
-   ()=>{if(T.tok!==tok)return;T.busy=false;T.out.push('');T.why=why(d,line,buf.join('\n'));redraw();focusIn()})};
+   ()=>{if(T.tok!==tok)return;T.busy=false;T.out.push('');T.why=why(d,line,buf.join('\n'));{const m=/^\s*(ping|tracert)\s+(?:-\S+\s+)*(\S+)/i.exec(line),o=buf.join('\n');if(m&&S.WHY&&!/\(0% loss\)|Trace complete/i.test(o))T.why=(T.why||'')+`<p><button class="sm-btn sm-go" data-whyp="${esc(m[2])}">🤔 Pourquoi ce ping échoue ? (saut par saut)</button></p>`}redraw();focusIn()})};
  const help=()=>{if(!ios||T.ask)return;const line=inp.value;const r=IOS.help(ctx,line);T.out.push(IOS.prompt(d)+line+'?',...r.lines);
   T.why=r.fr.length?`Ce que tu peux taper ici :<table class="sm-qt">${r.fr.map(([k,f])=>`<tr><td><code>${esc(k)}</code></td><td>${f||''}</td></tr>`).join('')}</table>`:(r.err?'Le début de la ligne contient déjà une erreur (repère ^).':'Aucune commande ne commence par ces lettres ici.');redraw();focusIn()};
  const tab=()=>{if(!ios||T.ask)return;const v=IOS.complete(ctx,inp.value);if(v!==inp.value)inp.value=v;focusIn()};
@@ -561,17 +561,34 @@ function openDiag(pa){const box=$('#smDg'),F=S.diag(net),n={ko:0,warn:0,info:0};
  box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"></div><div class="sm-wh"><strong>🩺 Diagnostic du réseau</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
   <p class="dg-sum">${F.length?`<span class="dg-ko">✗ ${n.ko} bloquant${n.ko>1?'s':''}</span><span class="dg-warn">⚠ ${n.warn} à vérifier</span><span class="dg-info">ℹ ${n.info} info</span>`:'<span class="dg-ok">✓ Aucune erreur trouvée dans la configuration.</span>'}</p>
   ${F.length?`<ul class="dg-list">${F.map(it).join('')}</ul>`:''}
-  <div class="dg-pa"><div class="sm-row"><button class="sm-btn sm-go" data-pingall>📶 Tester les pings entre tous les PC</button></div><div id="smPA">${pa||'<p class="sm-mut">Fait un ping de chaque PC vers chaque autre, sur une copie du réseau (90 s simulées pour laisser DHCP, OSPF, STP… se mettre en place). Ton réseau n’est pas modifié.</p>'}</div></div>
+  <div class="dg-pa"><div class="sm-row"><button class="sm-btn sm-go" data-pingall>📶 Tester les pings entre tous les PC</button>${S.WHY?'<button class="sm-btn" data-whyo>🤔 Pourquoi mon ping échoue ?</button>':''}</div><div id="smPA">${pa||'<p class="sm-mut">Fait un ping de chaque PC vers chaque autre, sur une copie du réseau (90 s simulées pour laisser DHCP, OSPF, STP… se mettre en place). Ton réseau n’est pas modifié.</p>'}</div></div>
   <p class="sm-mut dg-note">Le diagnostic lit la configuration et cherche les erreurs les plus fréquentes. Il ne voit pas tout : en cas de doute, vérifie avec <code>ping</code>, <code>show ip interface brief</code>, <code>show vlan brief</code>, <code>show ip route</code>.</p></div>`;
  openOv(box);
  box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}
   const o=t.closest('[data-dgo]');if(o){closeOv(box);openDev(o.dataset.dgo);return}
+  if(t.closest('[data-whyo]')){openWhy();return}const wc=t.closest('[data-whyf]');if(wc){openWhy(wc.dataset.whyf,wc.dataset.whyd);return}
   if(t.closest('[data-pingall]')){const z=$('#smPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…</p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(net))},30)}}}
+/* ---------- Pourquoi mon ping échoue ? (étape 12) ---------- */
+function whyHtml(r){if(r.err)return`<p class="dg-sum"><span class="dg-ko">✗ ${esc(r.err)}</span></p>`;
+ const I={ok:'✓',ko:'✗',i:'ℹ'};
+ return`<p class="dg-sum">${r.real===true?'<span class="dg-ok">✓ Dans la simulation, ce ping réussit</span>':r.real===false?'<span class="dg-ko">✗ Dans la simulation, ce ping échoue</span>':''}${r.ok?'<span class="dg-ok">✓ Aller et retour possibles</span>':'<span class="dg-ko">✗ Le paquet est bloqué (voir ✗ ci-dessous)</span>'}</p>
+ <ol class="wy-l">${r.steps.map(x=>x.lvl==='h'?`<li class="wy-h">${esc(x.t)}</li>`:`<li class="dg-${x.lvl==='i'?'info':x.lvl}"><span class="dg-ic">${I[x.lvl]}</span><div>${x.who?`<b>${esc(x.who)}</b> · `:''}${esc(x.t)}${x.fix?`<p class="dg-fix"><span>Pour corriger :</span> ${x.fix}</p>`:''}</div></li>`).join('')}</ol>
+ <p class="sm-mut">Analyse faite sur une copie de ton réseau (60 s simulées). Elle suit les mêmes règles que le simulateur ; vérifie toujours dans le terminal avec la commande proposée.</p>`}
+function openWhy(from,dst,N){N=N||net;const box=$('#smDg'),H=Object.values(N.devs).filter(d=>TYPES[d.type].role==='host');from=from||(H[0]&&H[0].id);
+ const opts=Object.values(N.devs).flatMap(d=>{const L=d.role.l3?d.role.l3(N,d):[];return L.filter(i=>i.a!=null&&!i.lo).map(i=>[S.ip.s(i.a),d.name+(TYPES[d.type].role==='host'?'':' '+i.n)])});
+ box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"></div><div class="sm-wh"><strong>🤔 Pourquoi mon ping échoue ?</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
+  <p class="sm-mut">Choisis le poste de départ et la destination : je suis le paquet saut par saut, à l’aller puis au retour, et je te dis où il est bloqué et pourquoi.</p>
+  <div class="sm-row"><label class="pt-lab">De <select id="wyF">${H.map(d=>`<option value="${d.id}"${d.id===from?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
+  <label class="pt-lab">Vers <input id="wyD" list="wyL" value="${esc(dst||'')}" placeholder="adresse IP ou nom" autocapitalize="off" spellcheck="false"></label><datalist id="wyL">${opts.map(([a,nm])=>`<option value="${a}">${esc(nm)}</option>`).join('')}</datalist>
+  <button class="sm-btn sm-go" data-wygo>Analyser</button></div><div id="wyRes"></div></div>`;
+ openOv(box);const go=()=>{const z=$('#wyRes',box),f=$('#wyF',box).value,t=$('#wyD',box).value.trim();if(!t){z.innerHTML='<p class="sm-mut">Indique une destination.</p>';return}z.innerHTML='<p class="sm-mut">⏳ Je suis le paquet…</p>';setTimeout(()=>{let r;try{r=S.WHY(N,f,t)}catch(e){r={err:'Analyse impossible ('+e.message+')'}}z.innerHTML=whyHtml(r)},30)};
+ $('#wyD',box).onkeydown=e=>{if(e.key==='Enter')go()};
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-wygo]'))go()};if(dst)go()}
 function pingTable(P){const H=P.hosts;if(H.length<2)return'<p class="sm-mut">Il faut au moins 2 PC ou serveurs avec une adresse IP.</p>';
  const g=(a,b)=>P.R.find(r=>r.a===a&&r.b===b),ko=P.R.filter(r=>!r.ok),nm=id=>esc((H.find(h=>h.id===id)||{}).name);
  return`<p class="dg-sum">${ko.length?`<span class="dg-ko">✗ ${ko.length} ping${ko.length>1?'s':''} sur ${P.R.length} échoue${ko.length>1?'nt':''}</span>`:`<span class="dg-ok">✓ Les ${P.R.length} pings réussissent</span>`}</p>
- <div class="dg-mx"><table><thead><tr><th>de ↓ vers →</th>${H.map(h=>`<th>${esc(h.name)}<small>${h.a}</small></th>`).join('')}</tr></thead><tbody>${H.map(a=>`<tr><th>${esc(a.name)}</th>${H.map(b=>{if(a===b)return'<td class="me">—</td>';const r=g(a.id,b.id);return`<td class="${r.ok?'ok':'ko'}" title="${r.ok?'réussi':esc(r.why)}">${r.ok?'✓':'✗'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
- ${ko.length?`<ul class="dg-pko">${ko.slice(0,12).map(r=>`<li>✗ ${nm(r.a)} → ${nm(r.b)} : ${esc(r.why||'échec')}</li>`).join('')}${ko.length>12?`<li>… et ${ko.length-12} autres</li>`:''}</ul><p class="sm-mut">Pour la cause, regarde la liste du diagnostic au-dessus, ou fais un <code>tracert</code> depuis le PC.</p>`:''}`}
+ <div class="dg-mx"><table><thead><tr><th>de ↓ vers →</th>${H.map(h=>`<th>${esc(h.name)}<small>${h.a}</small></th>`).join('')}</tr></thead><tbody>${H.map(a=>`<tr><th>${esc(a.name)}</th>${H.map(b=>{if(a===b)return'<td class="me">—</td>';const r=g(a.id,b.id);return`<td class="${r.ok?'ok':'ko'}" title="${r.ok?'réussi':esc(r.why)+' — touche pour savoir pourquoi'}"${r.ok?'':` data-whyf="${a.id}" data-whyd="${b.a}" role="button" tabindex="0"`}>${r.ok?'✓':'✗'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+ ${ko.length?`<ul class="dg-pko">${ko.slice(0,12).map(r=>`<li>✗ ${nm(r.a)} → ${nm(r.b)} : ${esc(r.why||'échec')}</li>`).join('')}${ko.length>12?`<li>… et ${ko.length-12} autres</li>`:''}</ul><p class="sm-mut">Touche une case ✗ pour suivre le paquet saut par saut (🤔 Pourquoi ?).</p>`:''}`}
 const LABS=S.LABS||[];
 /* ---------- étape 7 : corriger un travail Packet Tracer (texte collé) ---------- */
 const PTEX=`R1#show running-config
@@ -627,6 +644,7 @@ function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C
    setTimeout(()=>{let r;const L=ALL.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).</span></p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);
    if(L&&L.exam&&C&&C.L===L&&!C.P.ecf.done&&r.tasks){const res=r.tasks.map(x=>x.st==='ok');z.insertAdjacentHTML('afterbegin',`<p class="ec-note ${S.ECF.note(L,res)>=10?'ok':'ko'}"><b>${S.ECF.note(L,res)}/20</b><span>Note de ton travail Packet Tracer (les critères « ? » comptent 0 : colle le texte qui manque).</span></p><div class="sm-row"><button class="sm-btn sm-go" data-ptecf>Enregistrer cette note et clore l’épreuve</button></div>`);openPT.res=res}z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
   const hb=t.closest('[data-pth]');if(hb){const li=hb.closest('li');li.querySelectorAll('.lb-h').forEach((x,i)=>{if(x.hidden&&!li.dataset.n)x.hidden=false});return}
+  {const wc=t.closest('[data-whyf]');if(wc&&openPT.r){openWhy(wc.dataset.whyf,wc.dataset.whyd,openPT.r.net);return}}
   if(t.closest('[data-ptpa]')){const z=$('#ptPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…</p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(openPT.r.net))},30);return}
   const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · '+L.lbl+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
 function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 class="pt-h">Résultat</h3><p class="dg-sum"><span class="dg-info">${r.count} appareil${r.count>1?'s':''} · ${r.links} câble${r.links>1?'s':''} retrouvé${r.links>1?'s':''}</span>`;
@@ -818,6 +836,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .wy-l{list-style:none;margin:8px 0;padding:0}#simu .wy-l li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}#simu .wy-l li.wy-h{font-weight:700;border-bottom:1.5px solid var(--line);margin-top:6px}#simu .wy-l .dg-ko{border-left:3px dashed var(--line);padding-left:6px}#simu .dg-mx td.ko[data-whyf]{cursor:pointer;text-decoration:underline dotted}
 #simu .ec-box{margin:10px 0;padding:10px 12px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ec-hist{margin:6px 0 0;padding-left:18px;font-size:.85em}#simu .ec-plan{border-collapse:collapse;font-size:.8em;margin:6px 0;width:100%}#simu .ec-plan td,#simu .ec-plan th{border:1px solid var(--line);padding:3px 5px;text-align:left}#simu .ec-pt{color:var(--muted);white-space:nowrap}#simu .ec-note{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin:6px 0}#simu .ec-note b{font-size:1.8em}#simu .ec-note.ok{border-style:solid}#simu .ec-note.ko{border-style:dashed}#simu .ec-ko .lb-ck{font-weight:700}
 #simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
 #simu .ms-tk p,#simu .ms-tk ul{margin:5px 0}#simu .ms-tk ul{padding-left:18px}#simu .ms-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em;color:var(--muted)}#simu .ms-pt{font-size:.85em;color:var(--muted)}

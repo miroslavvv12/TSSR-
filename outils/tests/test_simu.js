@@ -605,11 +605,19 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
    const r=S.CASSE.make(j0,3,seed,base);ok(`Casse (${size} ${seed}) : 3 pannes cachées, chacune casse un ping`,r&&r.F.length===3,r&&r.F.map(f=>f.ty).join());
    if(r){const B=Net.from(r.j);ok(`Casse (${size} ${seed}) : aucune réparée au départ, pings cassés`,r.F.every(f=>!S.CASSE.fixed(B,f))&&S.CASSE.check(B,base).length>0);
     ok(`Casse (${size} ${seed}) : réseau d'origine = tout réparé`,r.F.every(f=>S.CASSE.fixed(N0,f))&&S.CASSE.check(N0,base).length===0)}}
+  /* Pourquoi mon ping échoue (étape 12) : réseau sain = aller et retour OK ; chaque panne = bloqué, avec la bonne cause */
+  if(S.WHY){const KW={gw:/Personne n’a l’adresse/,hip:/passerelle de .* n’est pas dans son réseau|Personne/,shut:/shutdown/,vlan:/VLAN|n’arrive pas/,trunk:/access|trunk|n’arrive pas/,clock:/horloge/,route:/aucune route|route précise|Personne/,rip:/aucune route|route précise/,ospf:/aucune route|route précise/,dhcp:/Personne n’a l’adresse/,enc:/dot1Q|sous-interface|étiquet/,natin:/aucune règle NAT|Personne|aucune route/,cable:/câble|type/};
+   for(const[seed,size]of[[12,'complet'],[77,'complet'],[123,'complet']]){const L=S.ECF.gen(seed,size);const N=Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);const j0=N.toJSON(),base=S.CASSE.baseOf(j0),N0=Net.from(j0);
+    const w=S.WHY(N0,'a1',L.P.web);ok(`Pourquoi (${L.P.how}) : réseau sain, PC-A1 → WEB aller et retour OK`,w.ok&&w.real===true,w.steps.filter(x=>x.lvl==='ko').map(x=>x.t).join(' | '));
+    const w2=S.WHY(N0,'p2',L.P.srvA);ok(`Pourquoi (${L.P.how}) : l'ACL qui bloque PC-S2 → SRV est trouvée`,!w2.ok&&w2.steps.some(x=>x.lvl==='ko'&&/ACL 110/.test(x.t)),w2.steps.map(x=>x.t).join(' | '));
+    for(const ty in S.CASSE.K){const c=S.CASSE.K[ty].find(j0);if(!c.length)continue;const f=Object.assign({ty},c[0]),j=JSON.parse(JSON.stringify(j0));S.CASSE.K[ty].app(j,f);const B=Net.from(j);
+     const bad=S.CASSE.check(B,base);if(!bad.length)continue;const fd=f.dev&&B.devs[f.dev]&&B.devs[f.dev].name;bad.sort((x,y)=>(y.a===fd)-(x.a===fd));const bb=bad.find(x=>/\(([\d.]+)\)/.test(x.b)&&Object.values(B.devs).some(d=>d.name===x.a));if(!bb)continue;const id=Object.values(B.devs).find(d=>d.name===bb.a).id,dst=bb.b.match(/\(([\d.]+)\)/)[1];
+     const r=S.WHY(B,id,dst);const ko=r.steps.filter(x=>x.lvl==='ko').map(x=>x.t).join(' | ');ok(`Pourquoi : panne ${ty} (${size} ${seed}) trouvée (${bb.a} → ${dst})`,!r.ok&&KW[ty].test(ko),ko||r.steps.map(x=>x.t).join(' | '))}}}
   ok('Casse : 13 types de panne essayés',seen.size>=12,[...seen].join())}
 
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
