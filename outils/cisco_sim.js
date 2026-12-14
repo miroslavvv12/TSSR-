@@ -2452,10 +2452,12 @@ if (typeof document !== 'undefined') (function () {
   function eff() { const d = N.devs[dev]; return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
   function paint() {
     const d = eff(); const pr = S.prompt(N.devs[dev], N);
-    out.textContent = outs[dev]; ps.textContent = pr;
+    out.innerHTML = tFmt(outs[dev]); ps.textContent = pr;
     inp.type = d.pend && d.pend.secret ? 'password' : 'text';
     out.scrollTop = out.scrollHeight;
   }
+  /* commandes tapées : marquées \u0001 invite \u0002 commande, puis affichées en couleur (demande du 14/12/2026 : mieux voir ce qu'on écrit) */
+  const tFmt = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\u0001([^\u0002\n]*)\u0002([^\n]*)/g, (m, p, c) => p + (c ? '<span class="tcmd">' + c + '</span>' : '')); 
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
     if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return 0; }
@@ -2471,7 +2473,7 @@ if (typeof document !== 'undefined') (function () {
   }
   function run(raw) {
     const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret);
-    write(pr + (secret ? '' : raw) + '\n');
+    write('\u0001' + pr + '\u0002' + (secret ? '' : raw) + '\n');
     if (raw.trim() && !secret && d.kind !== 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     if (raw.trim() && !secret && d.kind === 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     hpos[dev] = (d.hist || []).length;

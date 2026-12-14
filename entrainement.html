@@ -541,6 +541,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .term-in .ps{white-space:nowrap;font-weight:600;max-width:100%;overflow-wrap:anywhere}
 @media (max-width:600px){.term-in .ps{white-space:normal}}
 .term-in input[type=text],.term-in input[type=password]{flex:1 1 7em;min-width:7em;border:0;background:none;padding:6px 0;font:16px var(--f-mono);color:var(--fg);outline:none;width:auto}
+/* ce qu'on tape en couleur (14/12/2026) : bleu sur fond clair, jaune ambré sur fond sombre */
+.term-in input[type=text]{color:#0b5fc4;color:light-dark(#0b5fc4,#ffcf5c);font-weight:600;caret-color:currentColor}.term .tcmd{color:#0b5fc4;color:light-dark(#0b5fc4,#ffcf5c);font-weight:600}
 .term-keys{display:flex;flex-wrap:wrap;gap:6px}
 .term-keys .btn{font:600 13px var(--f-mono);padding:7px 11px}
 #ciDevs .chip small{font-size:11px;opacity:.8}
@@ -1607,10 +1609,10 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 
 <script src="js/qr.1612bb2cf1.js" async></script>
 <script src="js/appli.c962448c7a.js"></script>
-<script src="js/cisco.9fb7fa2516.js"></script>
+<script src="js/cisco.a96cbf35e3.js"></script>
 <script src="js/atelier.3c27149c91.js"></script>
 <script src="js/natpat.9f2c9dad7f.js"></script>
-<script src="js/simu.77bb895a62.js"></script>
+<script src="js/simu.9685e1a972.js"></script>
 
 <div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);white-space:nowrap">Nouvelle version disponible · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
 <script>
