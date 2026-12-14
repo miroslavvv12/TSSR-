@@ -4,6 +4,7 @@
 (function(G){
 const S=G.SIMU=G.SIMU||{};
 const DEF={
+ 'EIGRP':'Protocole de routage dynamique de Cisco : voisins découverts par des Hello toutes les 5 s, métrique calculée avec la bande passante la plus faible et le délai cumulé. Distance administrative 90 (routes D). Hors cours : vu dans le TP 2.4.3.4, vérifié sur la documentation Cisco.',
  'SSH':'Secure Shell : accès à distance en ligne de commande, chiffré (port TCP 22). Remplace Telnet, qui envoie tout en clair. Hors cours : vérifié sur la documentation Cisco.',
  'Telnet':'Accès à distance en ligne de commande (port TCP 23), sans chiffrement : un mot de passe tapé peut être lu par quelqu’un qui écoute le réseau.',
  'err-disabled':'État d’un port de switch coupé automatiquement pour se protéger (port-security, BPDU Guard). Il reste coupé jusqu’à shutdown puis no shutdown.',
@@ -81,6 +82,9 @@ const A=[
  {id:'sroute',t:'Voir la table de routage',m:'voir table routage show ip route routes',mode:'#',dispo:3,c:[['show ip route','C = connecté, S = statique, R = RIP, O = OSPF ; S* = route par défaut.']],ex:'R1# show ip route',w:['routeur']},
  {id:'rip',t:'Activer RIP version 2',m:'rip activer rip v2 router rip version 2 network no auto-summary passive-interface',mode:'(config-router)#',dispo:3,
   c:[['router rip','Mode de configuration RIP.'],['version 2','RIP v2 (envoie les masques).'],['network 192.168.1.0','Annonce un réseau (par classe, sans masque).'],['no auto-summary','Pas de résumé automatique.'],['passive-interface g0/0','N’envoie pas de mises à jour vers le LAN.']],ex:'R1(config)# router rip\nR1(config-router)# version 2\nR1(config-router)# network 192.168.1.0\nR1(config-router)# network 10.0.0.0\nR1(config-router)# no auto-summary',w:['RIP']},
+ {id:'eigrp',t:'Activer EIGRP (hors cours, vu dans le TP 2.4.3.4)',m:'eigrp routage dynamique router eigrp as network voisin neighbors dual metrique',mode:'(config)# puis (config-router)#',dispo:14,
+  c:[['router eigrp 100','Démarre EIGRP, AS 100 (le même numéro sur tous les routeurs).'],['network 192.168.1.0 0.0.0.255','Annonce ce réseau et cherche des voisins sur les interfaces couvertes.'],['passive-interface g0/0','Pas de Hello vers les PC.'],['no auto-summary','Pas de résumé par classe (réglage par défaut en IOS 15).'],['redistribute static','Annonce aussi les routes statiques (dont la route par défaut).'],['show ip eigrp neighbors','Les voisins.'],['show ip eigrp topology','FD, successeurs.'],['show ip route eigrp','Les routes D.']],
+  ex:'R1(config)# router eigrp 100\nR1(config-router)# network 192.168.1.0 0.0.0.255\nR1(config-router)# network 10.0.12.0 0.0.0.3\nR1(config-router)# passive-interface g0/0',w:['EIGRP','masque générique']},
  {id:'ospf',t:'Activer OSPF',m:'ospf activer router ospf network area zone router-id voisins',mode:'(config-router)#',dispo:4,
   c:[['router ospf 1','Processus OSPF n° 1 (numéro local).'],['network 192.168.1.0 0.0.0.255 area 0','Réseau, masque générique, zone.'],['router-id 1.1.1.1','Facultatif : identifiant du routeur.'],['show ip ospf neighbor','Voisins (en mode #).']],ex:'R1(config)# router ospf 1\nR1(config-router)# network 192.168.1.0 0.0.0.255 area 0\nR1(config-router)# network 10.0.0.0 0.0.0.3 area 0',w:['OSPF','masque générique']},
  {id:'dhcp',t:'Créer un serveur DHCP sur un routeur',m:'dhcp serveur pool ip dhcp pool default-router dns-server excluded-address distribuer adresses',mode:'(config)# puis (dhcp-config)#',dispo:4,

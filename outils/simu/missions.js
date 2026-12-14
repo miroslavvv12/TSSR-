@@ -271,7 +271,33 @@ const L15={id:'s15',n:15,niv:'Sécurité et Internet',t:'Administrer à distance
   T('Recette : l’adresse MAC de PC-ADMIN est retenue (ping depuis PC-ADMIN, puis show port-security address).','Sticky retient l’adresse dès que le poste envoie une trame.','<code>ping 192.168.1.1</code> sur PC-ADMIN · sur SW1 : <code>show port-security address</code>',n=>{const P=PSC(n,'s1','Fa0/1'),d=D(n,'pa');return!!P&&!!d&&P.macs.some(x=>x.m===d.ports.Fa0.mac)}),
   T('Sauvegarde R1 et SW1.','La clé RSA et les adresses sticky ne survivent à un redémarrage que si la configuration est sauvegardée.','<code>copy running-config startup-config</code> sur les deux',n=>saved(n,'r1')&&saved(n,'s1'),{after:5,ptw:'Colle aussi « show startup-config » de R1 et SW1.'})],
  recap:['SSH : hostname + ip domain-name + crypto key generate rsa (≥ 768 bits pour la v2) + username + line vty : login local, transport input ssh.','À distance, enable demande l’enable secret (« % No password set » s’il n’y en a pas).','Port-security : switchport mode access, puis switchport port-security [maximum N] [mac-address sticky] [violation shutdown|restrict|protect].','Port err-disabled : trouver l’appareil fautif, puis shutdown / no shutdown.']};
-S.LABS.push(L13,L14,L15);
+const NETEG=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:150,y:180});n.add('router',{id:'r2',name:'R2',x:400,y:120});n.add('router',{id:'r3',name:'R3',x:650,y:180});
+ pc(n,'pa','PC-A',150,400,{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'});pc(n,'pc','PC-C',650,400,{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'});
+ n.link('r1','Se0/0/0','r2','Se0/0/0');n.link('r2','Gi0/1','r3','Gi0/1');n.link('pa','Fa0','r1','Gi0/0');n.link('pc','Fa0','r3','Gi0/0');
+ const I=(id,o)=>{const r=n.devs[id].cfg.run;for(const k in o)r.ifs[k]=Object.assign({shut:false},o[k])};
+ I('r1',{'Gi0/0':{ip:'192.168.1.1',mask:'255.255.255.0'},'Se0/0/0':{ip:'10.0.12.1',mask:'255.255.255.252',clock:64000}});
+ I('r2',{'Se0/0/0':{ip:'10.0.12.2',mask:'255.255.255.252'},'Gi0/1':{ip:'10.0.23.1',mask:'255.255.255.252'}});
+ I('r3',{'Gi0/1':{ip:'10.0.23.2',mask:'255.255.255.252'},'Gi0/0':{ip:'192.168.3.1',mask:'255.255.255.0'}});
+ for(const d of ['r1','r2','r3'])n.devs[d].cfg.start=JSON.parse(JSON.stringify(n.devs[d].cfg.run))});
+const egAll=(n,id)=>{const d=D(n,id),E=S.EIGRP;if(!d||!E||!E.on(d)||d.cfg.run.eigrp.as!==100)return false;return L3.ifs(n,d).filter(i=>i.a!=null&&!i.lo).every(i=>E.ifs(n,d).some(x=>x.n===i.n))};
+const egNb=(n,id,k)=>{const d=D(n,id);return!!(d&&d.eigrp)&&Object.keys(d.eigrp.nb).length>=k};
+const L16={id:'s16',n:16,niv:'Avancé',t:'Routage dynamique EIGRP sur trois routeurs',dur:40,lbl:'Lab 16',hc:1,
+ notion:{quoi:'EIGRP est un protocole de routage dynamique de Cisco. Les routeurs voisins se découvrent par des messages Hello, s’échangent leurs réseaux, puis chacun calcule la meilleure route avec une métrique qui tient compte de la bande passante la plus faible du chemin et du délai cumulé.',
+  mots:[['EIGRP','Enhanced Interior Gateway Routing Protocol : protocole de routage de Cisco (vu dans le TP 2.4.3.4). Distance administrative 90 pour ses routes internes (D), 170 pour les routes externes (D EX).'],
+   ['Numéro d’AS','Le nombre tapé après « router eigrp » (ex. 100). Il doit être le même sur tous les routeurs, sinon ils ne deviennent pas voisins.'],
+   ['Masque générique','L’inverse du masque : 0.0.0.3 pour un /30, 0.0.0.255 pour un /24. Il dit quelles interfaces la ligne network couvre.'],
+   ['Successeur','Le voisin par lequel passe la meilleure route. Sa distance totale s’appelle la FD (Feasible Distance).'],
+   ['passive-interface','L’interface n’envoie plus de Hello (inutile vers des PC), mais son réseau reste annoncé.']]},
+ topo:NETEG,
+ tasks:[T('R1 : EIGRP AS 100, qui annonce son LAN 192.168.1.0/24 et la liaison série 10.0.12.0/30.','Une ligne network par réseau, avec le masque générique pour le /30.','<code>router eigrp 100</code> · <code>network 192.168.1.0 0.0.0.255</code> · <code>network 10.0.12.0 0.0.0.3</code>',n=>egAll(n,'r1')),
+  T('R2 : EIGRP AS 100 sur ses deux liaisons (10.0.12.0/30 et 10.0.23.0/30).','Même numéro d’AS que R1.','<code>router eigrp 100</code> · <code>network 10.0.12.0 0.0.0.3</code> · <code>network 10.0.23.0 0.0.0.3</code>',n=>egAll(n,'r2')),
+  T('R3 : EIGRP AS 100 sur 10.0.23.0/30 et son LAN 192.168.3.0/24.','Même chose de l’autre côté.','<code>router eigrp 100</code> · <code>network 10.0.23.0 0.0.0.3</code> · <code>network 192.168.3.0 0.0.0.255</code>',n=>egAll(n,'r3')),
+  T('R2 a deux voisins EIGRP (vérifie avec show ip eigrp neighbors).','Les Hello partent toutes les 5 s : attends quelques secondes.','Sur R2 : <code>show ip eigrp neighbors</code> → 10.0.12.1 et 10.0.23.2',n=>egNb(n,'r2',2),{after:2}),
+  T('Pas de Hello vers les PC : G0/0 passive sur R1 et sur R3.','passive-interface dans le mode du routage.','<code>router eigrp 100</code> · <code>passive-interface g0/0</code> (sur R1 et R3)',n=>{const p=id=>{const d=D(n,id);return!!(d&&d.cfg.run.eigrp&&(d.cfg.run.eigrp.pas||[]).includes('Gi0/0'))};return p('r1')&&p('r3')}),
+  T('R1 connaît le LAN de R3 par EIGRP (ligne D dans show ip route).','La route doit avoir le code D.','Sur R1 : <code>show ip route eigrp</code> → D 192.168.3.0/24 [90/…] via 10.0.12.2',n=>{const d=D(n,'r1');return!!d&&RT.table(n,d).some(r=>r.c==='D'&&ip.s(r.n)==='192.168.3.0'&&r.p===24)}),
+  T('Recette : PC-A joint PC-C.','Ping depuis l’invite de commandes de PC-A.','<code>ping 192.168.3.10</code>',n=>reach(n,'pa','192.168.3.10'),{after:5})],
+ recap:['router eigrp <AS> : le même numéro sur tous les routeurs.','network <réseau> <masque générique> : une ligne par réseau à annoncer (le masque générique est l’inverse du masque).','passive-interface vers les PC.','Vérifier : show ip eigrp neighbors, show ip route eigrp (code D, distance 90), show ip protocols, show ip eigrp topology.']};
+S.LABS.push(L13,L14,L15,L16);
 /* mission 10 : ouvrir Internet à l'agence (NAT + ACL) */
 M.push({id:'m10',niv:'Pro',t:'Ouvrir Internet à l’agence, en sécurité',dur:40,after:'s14',hc:1,
  ticket:{de:'M. Leroy, directeur de l’agence',objet:'Demande #2210 · Accès Internet et intranet de l’agence',prio:'Haute',ctx:'R1 relie le LAN des bureaux (192.168.10.0/24, passerelle .1), le LAN serveurs (192.168.20.0/24, SRV-INTRA en .10, passerelle .1) et la ligne Internet (G0/1, adresse publique 203.0.113.1/24 fournie par l’opérateur).',

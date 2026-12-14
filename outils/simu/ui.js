@@ -557,6 +557,40 @@ function drawStep(){const P=$('#smStepP');if(!P)return;P.hidden=!step.on;root.cl
 
 /* ---------- étape 6 : Diagnostiquer, pings entre tous les PC, labs guidés ---------- */
 const LV={ko:['✗','Bloquant'],warn:['⚠','À vérifier'],info:['ℹ','Info']};
+/* Étape 14 : vue couche 3 = les réseaux IP (bulles) reliés aux routeurs, et les voisins de routage */
+function l3Model(N){const ip=S.ip,nets=new Map(),rts=[];
+ for(const d of Object.values(N.devs)){let I=[];try{I=d.role&&d.role.l3?S.L3.ifs(N,d):[]}catch(e){I=[]}
+  const isR=d.type==='router'||d.type==='mls';
+  if(!isR){const a=d.role&&d.role.addr?d.role.addr(d):null;if(!a||a.a==null)continue;const k=ip.net(a.a,a.p)+'/'+a.p;const g=nets.get(k)||{n:ip.net(a.a,a.p),p:a.p,m:[],h:[]};g.h.push({d,a:a.a});nets.set(k,g);continue}
+  const R={d,L:[]};rts.push(R);
+  for(const i of I){if(i.a==null||i.lo&&false)continue;const k=ip.net(i.a,i.p)+'/'+i.p;const g=nets.get(k)||{n:ip.net(i.a,i.p),p:i.p,m:[],h:[]};g.m.push({d,i});nets.set(k,g);R.L.push({k,i})}}
+ const nb=[];const name=a=>{for(const d of Object.values(N.devs)){try{if(d.role&&d.role.l3&&S.L3.ifs(N,d).some(i=>i.a===a))return d.name}catch(e){}}return ip.s(a)};
+ for(const R of rts){const d=R.d;
+  if(d.ospf)for(const x of Object.values(d.ospf.nb))if(x.st==='FULL')nb.push({p:'OSPF',a:d.name,b:name(x.a),i:x.i});
+  if(d.eigrp)for(const x of Object.values(d.eigrp.nb))nb.push({p:'EIGRP',a:d.name,b:name(x.a),i:x.i});
+  if(d.rip&&d.rip.db){const src=new Set();for(const r of Object.values(d.rip.db))if(r.nh!=null)src.add(r.nh);src.forEach(a=>nb.push({p:'RIP',a:d.name,b:name(a),i:''}))}}
+ return{nets:[...nets.values()],rts,nb}}
+function openL3(){const box=$('#smDg'),M=l3Model(net),ip=S.ip;
+ const devs=Object.values(net.devs);if(!devs.length){toast('Le réseau est vide.');return}
+ const xs=devs.map(d=>d.x),ys=devs.map(d=>d.y),x0=Math.min(...xs)-90,y0=Math.min(...ys)-70,W=Math.max(...xs)-x0+90,H=Math.max(...ys)-y0+70;
+ const pos=g=>{const P=[...g.m.map(m=>m.d),...g.h.map(h=>h.d)];const cx=P.reduce((s,d)=>s+d.x,0)/P.length,cy=P.reduce((s,d)=>s+d.y,0)/P.length;
+  if(g.m.length===1&&g.h.length){const r=g.m[0].d;return{x:(r.x+cx)/2+(cx-r.x)*.4,y:(r.y+cy)/2+(cy-r.y)*.4}}return{x:cx,y:cy+(g.m.length>=2&&!g.h.length?0:0)}};
+ const G=M.nets.map(g=>Object.assign(g,{xy:pos(g)}));
+ const col=g=>g.p>=30?'var(--sm-ser,#b07a2a)':g.h.length?'var(--sm-lan,#2f7d5b)':'var(--sm-tr,#4a6fa5)';
+ let svg=`<svg class="l3-svg" style="aspect-ratio:${W}/${H};height:auto" viewBox="${x0} ${y0} ${W} ${H}" role="img" aria-label="Vue couche 3 : réseaux IP et routeurs">`;
+ for(const g of G)for(const m of g.m)svg+=`<line x1="${m.d.x}" y1="${m.d.y}" x2="${g.xy.x}" y2="${g.xy.y}" class="l3-ln"/><text x="${(m.d.x*2+g.xy.x)/3}" y="${(m.d.y*2+g.xy.y)/3-4}" class="l3-if">${esc(m.i.n)} .${m.i.a&255}${m.i.up?'':' ✗'}</text>`;
+ for(const g of G){const t=`${ip.s(g.n)}/${g.p}`,w=Math.max(96,t.length*7.4+16);svg+=`<g class="l3-net"><rect x="${g.xy.x-w/2}" y="${g.xy.y-17}" width="${w}" height="${g.h.length?44:34}" rx="17" style="stroke:${col(g)}"/><text x="${g.xy.x}" y="${g.xy.y+3}" class="l3-nt">${t}</text>${g.h.length?`<text x="${g.xy.x}" y="${g.xy.y+19}" class="l3-hs">${g.h.length} poste${g.h.length>1?'s':''}</text>`:''}</g>`}
+ for(const R of M.rts)svg+=`<g class="l3-rt"><circle cx="${R.d.x}" cy="${R.d.y}" r="20"/><text x="${R.d.x}" y="${R.d.y+4}">${esc(R.d.name)}</text></g>`;
+ svg+='</svg>';
+ const rows=G.slice().sort((a,b)=>a.n-b.n).map(g=>`<tr><td><b>${ip.s(g.n)}/${g.p}</b></td><td>${g.m.map(m=>`${esc(m.d.name)} ${esc(m.i.n)} = ${ip.s(m.i.a)}`).join('<br>')||'—'}</td><td>${g.h.map(h=>`${esc(h.d.name)} = ${ip.s(h.a)}`).join('<br>')||'—'}</td></tr>`).join('');
+ const nbs=M.nb.length?`<ul class="l3-nb">${M.nb.map(x=>`<li><b>${x.p}</b> : ${esc(x.a)} ↔ ${esc(x.b)}${x.i?` (${esc(x.i)})`:''}</li>`).join('')}</ul>`:'<p class="sm-mut">Aucun voisin de routage dynamique pour l’instant (pas de RIP, OSPF ou EIGRP, ou pas encore de Hello échangés).</p>';
+ const lone=G.filter(g=>g.h.length&&!g.m.length);
+ box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"></div><div class="sm-wh"><strong>🗺 Vue couche 3 (réseaux IP)</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
+  <p class="sm-mut">La carte normale montre les câbles (couche 1-2). Ici, on voit les <b>réseaux IP</b> : chaque bulle est un réseau (adresse/préfixe), chaque rond un routeur ; un trait = une interface du routeur dans ce réseau, avec son nom et le dernier nombre de son adresse. Les switchs disparaissent : ils ne font que relier les appareils d’un même réseau.</p>
+  ${svg}${lone.length?`<p class="dg-warn">⚠ ${lone.map(g=>ip.s(g.n)+'/'+g.p).join(', ')} : des postes, mais aucun routeur dans ce réseau. Ils ne peuvent parler qu’entre eux (passerelle absente ou mal configurée).</p>`:''}
+  <h4>Plan d’adressage lu sur le réseau</h4><table class="l3-tb"><thead><tr><th>Réseau</th><th>Routeurs (interface = adresse)</th><th>Postes</th></tr></thead><tbody>${rows}</tbody></table>
+  <h4>Voisins de routage dynamique</h4>${nbs}</div>`;
+ openOv(box);box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]'))closeOv(box)}}
 function openDiag(pa){const box=$('#smDg'),F=S.diag(net),n={ko:0,warn:0,info:0};F.forEach(f=>n[f.lvl]++);
  const it=f=>`<li class="dg-${f.lvl}"><span class="dg-ic" aria-label="${LV[f.lvl][1]}">${LV[f.lvl][0]}</span><div><b>${esc(f.t)}</b>${f.w?`<p>${f.w}</p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :</span> ${f.f}</p>`:''}${f.id&&net.devs[f.id]?`<button class="sm-btn dg-open" data-dgo="${f.id}">Ouvrir ${esc(f.dev)}</button>`:''}</div></li>`;
  box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"></div><div class="sm-wh"><strong>🩺 Diagnostic du réseau</strong><button class="sm-x" data-close aria-label="Fermer">✕</button></div>
@@ -837,6 +871,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .l3-svg{width:100%;max-height:52vh;min-height:180px;display:block;margin:8px 0;background:var(--sm-bg2,rgba(127,127,127,.06));border-radius:10px}#simu .l3-ln{stroke:currentColor;stroke-width:2;opacity:.55}#simu .l3-if{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.85}#simu .l3-net rect{fill:var(--bg,#fff);stroke-width:2.5}#simu .l3-nt{font:600 12px ui-monospace,monospace;text-anchor:middle;fill:currentColor}#simu .l3-hs{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.75}#simu .l3-rt circle{fill:var(--accent,#4a6fa5);stroke:#fff;stroke-width:2}#simu .l3-rt text{font:700 11px system-ui;text-anchor:middle;fill:#fff}#simu .l3-tb{width:100%;border-collapse:collapse;font-size:.92em}#simu .l3-tb td,#simu .l3-tb th{border-bottom:1px solid rgba(127,127,127,.3);padding:4px 6px;text-align:left;vertical-align:top}#simu .l3-nb{margin:6px 0;padding-left:18px}
 #simu .wy-l{list-style:none;margin:8px 0;padding:0}#simu .wy-l li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}#simu .wy-l li.wy-h{font-weight:700;border-bottom:1.5px solid var(--line);margin-top:6px}#simu .wy-l .dg-ko{border-left:3px dashed var(--line);padding-left:6px}#simu .dg-mx td.ko[data-whyf]{cursor:pointer;text-decoration:underline dotted}
 #simu .ec-box{margin:10px 0;padding:10px 12px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ec-hist{margin:6px 0 0;padding-left:18px;font-size:.85em}#simu .ec-plan{border-collapse:collapse;font-size:.8em;margin:6px 0;width:100%}#simu .ec-plan td,#simu .ec-plan th{border:1px solid var(--line);padding:3px 5px;text-align:left}#simu .ec-pt{color:var(--muted);white-space:nowrap}#simu .ec-note{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin:6px 0}#simu .ec-note b{font-size:1.8em}#simu .ec-note.ok{border-style:solid}#simu .ec-note.ko{border-style:dashed}#simu .ec-ko .lb-ck{font-weight:700}
 #simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
@@ -1048,7 +1083,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
   root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet</span> ▾</button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶</button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷</button>
-   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas</span></button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer</span></button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs</span></button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
+   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas</span></button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer</span></button><button id="smL3" title="Vue couche 3 : les réseaux IP, les routeurs et leurs voisins">🗺 <span class="lbl">Vue IP</span></button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs</span></button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}</button>`).join('')}<span class="sep"></span>
    <button data-mode="cable" title="Relier deux appareils"><span class="em">🔌</span>Câble</button><button data-mode="delete" title="Supprimer"><span class="em">🗑</span>Supprimer</button></div>
   <div class="sm-stage"><svg id="smSvg" aria-label="Carte du réseau"><defs><pattern id="smGrid" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="sm-gd" cx="1.5" cy="1.5" r="1.5"/></pattern></defs>
@@ -1065,7 +1100,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
   root.addEventListener('click',e=>{const t=e.target;
    const a=t.closest('[data-add]');if(a){setMode('select');addDev(a.dataset.add);return}
    const m=t.closest('.sm-dock [data-mode]');if(m){if(m.dataset.mode==='cable'&&mode!=='cable'){cablePick();return}setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
-   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
+   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smL3')){openL3();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
    {const fk=t.closest('[data-fk]');if(fk){step.f[fk.dataset.fk]=!step.f[fk.dataset.fk];drawStep();return}const sh=t.closest('[data-sh]');if(sh){step.cur=step.list[+sh.dataset.sh];drawStep();return}}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
    if(t.closest('#smTipX'))setMode('select');else if(t.closest('#smUndo'))undo();else if(t.closest('#smRedo'))redo();
    else if(t.closest('#smProj'))openProjects();else if(t.closest('#smHelpB'))openHelp();
@@ -1081,5 +1116,5 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openL3,l3Model,openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();

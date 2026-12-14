@@ -30,7 +30,7 @@ const MODES={
 };
 
 /* ---------- constructeurs de nœuds ---------- */
-const H={glob:[],line0:[],line:[],swif:[]};/* points d'accroche pour les modules ajoutés (acces.js) */
+const H={glob:[],line0:[],line:[],swif:[],rt:[],proto:[],rif:[]};/* points d'accroche pour les modules ajoutés (acces.js) */
 const K=(k,en,fr,o={})=>Object.assign({t:'kw',k,en,fr},o);
 const A=(t,en,fr,o={})=>Object.assign({t,en,fr},o);
 const LBL=n=>n.t==='kw'?n.k:n.t==='num'?`<${n.r[0]}-${n.r[1]}>`:n.t==='ip'?'A.B.C.D':n.t==='line'?'LINE':n.t==='slot'?'<0-9>':n.t==='range'?'<0-9>':n.t==='vlist'?'WORD':'WORD';
@@ -311,12 +311,12 @@ const LG=n=>S.portLong(n);
 const hms=ms=>{const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
 function ROUTEKW(fr){const go=f=>c=>out(c,routingOn(c.d)?sRouteFull(c,f):sRoute(c));
  return K('route','IP routing table',fr,{run:go(null),ch:[K('connected','Connected','Seulement les réseaux branchés directement (C) et les adresses du routeur (L).',{run:go('C')}),
-  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')}),K('ospf','Open Shortest Path First (OSPF)','Seulement les routes apprises par OSPF (O).',{run:go('O')})]})}
+  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')}),K('ospf','Open Shortest Path First (OSPF)','Seulement les routes apprises par OSPF (O).',{run:go('O')}),K('eigrp','Enhanced Interior Gateway Routing Protocol (EIGRP)','Seulement les routes apprises par EIGRP (D, D EX).',{run:go('D')})]})}
 function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
  const L=['Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP','       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area','       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2','       E1 - OSPF external type 1, E2 - OSPF external type 2, E - EGP','       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area','       * - candidate default, U - per-user static route, o - ODR','       P - periodic downloaded static route','',
   df?`Gateway of last resort is ${df.nh!=null?ip.s(df.nh):'0.0.0.0'} to network 0.0.0.0`:'Gateway of last resort is not set',''];
  const rows=T.filter(r=>!f||r.c===f);
- const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')+(r.sub==='E2'?'E2':r.sub==='IA'?' IA':'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
+ const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')+(r.sub==='E2'?'E2':r.sub==='IA'?' IA':r.sub==='EX'?(r.p===0?'EX':' EX'):'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
   if(r.c==='C'||r.c==='L')return`${code}${dst} is directly connected, ${LG(r.i.n)}`;
   if(r.c==='S')return r.nh==null?`${code}${dst} is directly connected, ${LG(r.ifn)}`:`${code}${dst} [${r.ad}/0] via ${ip.s(r.nh)}${r.ifn?', '+LG(r.ifn):''}`;
   return`${code}${dst} [${r.ad}/${r.m}] via ${ip.s(r.nh)}, ${hms(c.net.t-r.t)}, ${LG(r.i.n)}`};
@@ -326,7 +326,7 @@ function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
   const M=new Set(g.L.map(r=>r.p));L.push(M.size===1?`      ${ip.s(g.mj.n)}/${[...M][0]} is subnetted, ${g.L.length} subnets`:`      ${ip.s(g.mj.n)}/${g.mj.p} is variably subnetted, ${g.L.length} subnets, ${M.size} masks`);
   g.L.forEach(r=>L.push(line(r,9)))}
  rows.filter(r=>r.p===0).forEach(r=>L.push(line(r,6)));return L.join('\n')}
-function sProt(c){return[sOspfProt(c),sRipProt(c)].filter(Boolean).join('\n\n')}
+function sProt(c){return[...H.proto.map(f=>f(c)),sOspfProt(c),sRipProt(c)].filter(Boolean).join('\n\n')}
 function sRipProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const net=c.net,d=c.d,v=R.v,I=S.RIP.ifs(net,d),db=d.rip?Object.values(d.rip.db):[];
  const L=['Routing Protocol is "rip"','Outgoing update filter list for all interfaces is not set','Incoming update filter list for all interfaces is not set',
   `Sending updates every 30 seconds, next due in ${d.rip&&d.rip.tm?Math.max(0,Math.ceil((d.rip.tm.t-net.t)/1000)):30} seconds`,'Invalid after 180 seconds, hold down 180, flushed after 240','Redistributing: rip',
@@ -336,7 +336,7 @@ function sRipProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const ne
  if((R.pas||[]).length)L.push('Passive Interface(s):',...R.pas.map(p=>'\t'+LG(p)));
  const src={};db.forEach(e=>{if(!src[e.nh]||src[e.nh]<e.t)src[e.nh]=e.t});
  L.push('Routing Information Sources:','\tGateway         Distance      Last Update',...Object.entries(src).map(([g,t])=>`\t${pad(ip.s(+g),16)}${String(120).padStart(8)}      ${hms(net.t-t)}`),'Distance: (default is 120)');return L.join('\n')}
-function rtCfg(R){const L=[];if(R.ospf){const o=R.ospf;L.push('router ospf '+o.pid);if(o.rid)L.push(' router-id '+o.rid);L.push(' log-adjacency-changes');(o.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));o.nets.forEach(x=>L.push(` network ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`));if(o.dio)L.push(' default-information originate'+(o.dio==='always'?' always':''));L.push('!')}if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
+function rtCfg(R){const L=[];H.rt.forEach(f=>L.push(...f(R)));if(R.ospf){const o=R.ospf;L.push('router ospf '+o.pid);if(o.rid)L.push(' router-id '+o.rid);L.push(' log-adjacency-changes');(o.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));o.nets.forEach(x=>L.push(` network ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`));if(o.dio)L.push(' default-information originate'+(o.dio==='always'?' always':''));L.push('!')}if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
   R.rip.nets.slice().sort((a,b)=>a-b).forEach(n=>L.push(' network '+ip.s(n)));if(R.rip.dio)L.push(' default-information originate');if(R.rip.auto===false)L.push(' no auto-summary');L.push('!')}
  L.push('ip classless',...(S.NAT?S.NAT.cfg(R):[]));(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');if(S.ACL)L.push(...S.ACL.cfg(R));return L}
 function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
@@ -748,7 +748,7 @@ function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],
  if(r.err==='ambiguous')return`Plusieurs commandes commencent par « <b>${esc(T[r.i].w)}</b> » : ${r.cands.map(x=>'<code>'+x+'</code>').join(', ')}. Tape une ou deux lettres de plus.`;
  if(r.err==='incomplete'){const ch=(r.node&&r.node.ch||[]).map(LBL).slice(0,8);return`Il manque la suite de la commande. Ajoute un espace et <code>?</code> pour voir ce qui est attendu${ch.length?' : '+ch.map(x=>'<code>'+esc(x)+'</code>').join(', '):''}.`}
  /* la commande existe-t-elle dans un autre mode ? */
- const order=['priv','config','if','rif','subif','router','vlan','line','svi','nacls','nacle','user'];
+ const order=['priv','config','if','rif','subif','router','eigrp','vlan','line','svi','nacls','nacle','user'];
  for(const k of order){if(k===m||!TS[k])continue;const t=walk(c,TS[k],T);if(t.ok){
    if(m!=='user'&&m!=='priv'&&k==='priv')return`<code>${esc(line.trim())}</code> se tape en mode privilégié (#). En configuration, ajoute <b>do</b> devant : <code>do ${esc(line.trim())}</code>.`;
    return`Cette commande existe, mais en <b>${MODES[k].nom}</b> (invite <code>${MODES[k].p}</code>). Tu es en ${MODES[m].nom} (<code>${MODES[m].p}</code>). ${WAY[k]}.`}}
@@ -770,7 +770,7 @@ function execIn(c,roots,line,pre=''){const T=tokens(line);c.line=line;if(!T.leng
  if(r.ok){c.err=null;r.node.run(c,r.args,r);if(c.err){const e=c.err;c.err=null;c.out('');return{err:'sem',fr:e}}const fr=r.node.fr;return{ok:1,fr,node:r.node}}
  const cli=c.d.cli;
  /* en sous-mode de configuration, IOS essaie aussi la commande en configuration globale */
- if(['if','range','svi','vlan','line','rif','subif','router','nacls','nacle','ospf','dhcp'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})</i>`}}}
+ if(['if','range','svi','vlan','line','rif','subif','router','nacls','nacle','ospf','dhcp','eigrp'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})</i>`}}}
  const pl=pre.length+promptOf(c.d).length;
  if(r.err==='ambiguous')c.out(`% Ambiguous command:  "${line.trim()}"`);
  else if(r.err==='incomplete')c.out('% Incomplete command.');
@@ -805,6 +805,6 @@ const IOS={MODES,TREES,tokens,walk,
  state(d){ensure(d);return{mode:d.cli.mode,...MODES[d.cli.mode]}},
  showRun,buildCfg,t7
 };
-IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL};
+IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL,RIFSEL,EXITEND,rset,WAY,routingOn};
 S.IOS=IOS;
 })(typeof window!=='undefined'?window:globalThis);

@@ -334,7 +334,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===15&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===16&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -579,6 +579,12 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   L=LB('s14');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 14 : seule l’observation est cochée au départ',Object.keys(P).join()==='0',JSON.stringify(P));
   io(N,'r1',['en','conf t','int g0/0','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.10.100 203.0.113.5','end','copy running-config startup-config','']);
   P=gate(L,N);ok('lab 14 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+  if(S.EIGRP){const L=LB('s16'),N=Net.from(L.topo());N.run(3000);let P=gate(L,N);ok('lab 16 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
+   io(N,'r1',['en','conf t','router eigrp 100','network 192.168.1.0 0.0.0.255','network 10.0.12.0 0.0.0.3','passive-interface g0/0','end']);
+   io(N,'r2',['en','conf t','router eigrp 100','network 10.0.12.0 0.0.0.3','network 10.0.23.0 0.0.0.3','end']);
+   io(N,'r3',['en','conf t','router eigrp 100','network 10.0.23.0 0.0.0.3','network 192.168.3.0 0.0.0.255','passive-interface g0/0','end']);N.run(20000);
+   P=gate(L,N,P);ok('lab 16 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+   const U=typeof window!=='undefined'&&window.SIMU_UI&&window.SIMU_UI.l3Model,M=U?U(N):null;ok('vue couche 3 : 4 réseaux, 3 routeurs, voisins EIGRP',!M||(M.nets.length===4&&M.rts.length===3&&M.nb.filter(x=>x.p==='EIGRP').length===4),M&&JSON.stringify({n:M.nets.length,r:M.rts.length,nb:M.nb.length}))}
   L=LB('s15');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 15 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
   io(N,'r1',['en','conf t','hostname R1','ip domain-name tssr.lan','crypto key generate rsa','1024','username admin secret Adm1n!','enable secret cisco','ip ssh version 2','line vty 0 4','login local','transport input ssh','end']);
   {const d=N.devs.pa;for(const l of ['ssh -l admin 192.168.1.1','yes','Adm1n!','exit'])Cmd.run(N,d,l,()=>{},()=>{}),N.run(8000)}
@@ -632,6 +638,29 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   o=ios('s1',['en','show port-security']);ok('show port-security : ligne du port',/Fa0\/1\s+1\s+1\s+1\s+Shutdown/.test(o),o);
   ios('s1',['en','conf t','interface fa0/1','shutdown','no shutdown','end']);N.run(2000);ok('shutdown puis no shutdown : le port revient',!sw.errd['Fa0/1']&&N.portUp('s1','Fa0/1'));
  }
+ /* Étape 14 : EIGRP */
+ if(S.EIGRP){const N=new Net();for(const[id,nm]of[['r1','R1'],['r2','R2'],['r3','R3']])N.add('router',{id,name:nm,x:0,y:0});
+  N.add('pc',{id:'pa',name:'PC-A',x:0,y:0,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'pc',name:'PC-C',x:0,y:0,cfg:{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'}});
+  N.link('r1','Se0/0/0','r2','Se0/0/0');N.link('r2','Gi0/1','r3','Gi0/1');N.link('pa','Fa0','r1','Gi0/0');N.link('pc','Fa0','r3','Gi0/0');
+  const ios=(id,lines)=>{const d=N.devs[id],o=[];const c={net:N,d,out:x=>o.push(String(x)),ask:(p,cb)=>{o.push(p);c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);N.run(200);continue}S.IOS.exec(c,l);N.run(200)}return o.join('\n')};
+  ios('r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','int s0/0/0','ip address 10.0.12.1 255.255.255.252','clock rate 64000','no shut','router eigrp 100','network 192.168.1.0','network 10.0.12.0 0.0.0.3','passive-interface g0/0','end']);
+  ios('r2',['en','conf t','int s0/0/0','ip address 10.0.12.2 255.255.255.252','no shut','int g0/1','ip address 10.0.23.1 255.255.255.252','no shut','router eigrp 100','network 10.0.12.0 0.0.0.3','network 10.0.23.0 0.0.0.3','end']);
+  const o3=ios('r3',['en','conf t','int g0/1','ip address 10.0.23.2 255.255.255.252','no shut','int g0/0','ip address 192.168.3.1 255.255.255.0','no shut','router eigrp 100','network 10.0.23.0 0.0.0.3','network 192.168.3.0 255.255.255.0','passive-interface g0/0','end']);
+  ok('EIGRP : masque de sous-réseau converti en masque générique',N.devs.r3.cfg.run.eigrp.nets.some(x=>x.w===255&&ip.s(x.n)==='192.168.3.0'));
+  N.run(30000);
+  const nb=ios('r2',['en','show ip eigrp neighbors']);ok('EIGRP : R2 a 2 voisins',/EIGRP-IPv4 Neighbors for AS\(100\)/.test(nb)&&/10\.0\.12\.1\s+Se0\/0\/0/.test(nb)&&/10\.0\.23\.2\s+Gi0\/1/.test(nb),nb);
+  const rt=ios('r1',['en','show ip route eigrp']);ok('EIGRP : R1 apprend le LAN de R3 en D [90/2170368] par la série',/D\s+192\.168\.3\.0\/24 \[90\/2170368\] via 10\.0\.12\.2, .*Serial0\/0\/0/.test(rt),rt);
+  ok('EIGRP : PC-A ping PC-C (aller et retour)',S.reach(N,'pa','192.168.3.10')&&S.reach(N,'pc','192.168.1.10'));
+  const tp=ios('r1',['en','show ip eigrp topology']);ok('EIGRP : table de topologie (FD, via Connected, via voisin)',/P 192\.168\.1\.0\/24, 1 successors, FD is 2816/.test(tp)&&/via Connected, GigabitEthernet0\/0/.test(tp)&&/P 192\.168\.3\.0\/24, 1 successors, FD is 2170368\n\s+via 10\.0\.12\.2 \(2170368\/3072\), Serial0\/0\/0/.test(tp),tp);
+  const rc=ios('r1',['en','show running-config']);ok('EIGRP : running-config',/router eigrp 100\n passive-interface GigabitEthernet0\/0\n network 192\.168\.1\.0\n network 10\.0\.12\.0 0\.0\.0\.3/.test(rc),rc.slice(rc.indexOf('router eigrp'),rc.indexOf('router eigrp')+160));
+  ok('EIGRP : show ip protocols',/Routing Protocol is "eigrp 100"/.test(ios('r1',['en','show ip protocols'])));
+  ios('r3',['en','conf t','ip route 0.0.0.0 0.0.0.0 Gi0/0','router eigrp 100','redistribute static','end']);N.run(12000);
+  const rd=ios('r1',['en','show ip route']);ok('EIGRP : redistribute static → D*EX 0.0.0.0/0 [170/…]',/D\*EX\s+0\.0\.0\.0\/0 \[170\/\d+\] via 10\.0\.12\.2/.test(rd)&&/Gateway of last resort is 10\.0\.12\.2/.test(rd),rd);
+  const lg=[];const c0=N.con;N.con=(id,m)=>{lg.push(id+':'+m);return c0.call(N,id,m)};
+  ios('r3',['en','conf t','no router eigrp 100','router eigrp 200','network 10.0.0.0','end']);N.run(20000);N.con=c0;
+  ok('EIGRP : AS différent → voisin perdu (holding time expired)',lg.some(x=>/^r2:%DUAL-5-NBRCHANGE: EIGRP-IPv4 100: Neighbor 10\.0\.23\.2 \(GigabitEthernet0\/1\) is down: holding time expired/.test(x)),lg.join(' | '));
+  ok('EIGRP : diagnostic « pas le même numéro d’AS »',S.diag(N).some(f=>/pas le même numéro d’AS/.test(f.t)));
+ }
  /* Casse mon réseau (étape 11) */
  if(S.CASSE&&S.ECF){const seen=new Set();
   for(const[seed,size]of[[12,'complet'],[77,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);const N=Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);const j0=N.toJSON(),N0=Net.from(j0),base=S.CASSE.baseOf(j0);
@@ -654,6 +683,6 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);

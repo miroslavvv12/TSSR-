@@ -953,7 +953,7 @@ const MODES={
 };
 
 /* ---------- constructeurs de nœuds ---------- */
-const H={glob:[],line0:[],line:[],swif:[]};/* points d'accroche pour les modules ajoutés (acces.js) */
+const H={glob:[],line0:[],line:[],swif:[],rt:[],proto:[],rif:[]};/* points d'accroche pour les modules ajoutés (acces.js) */
 const K=(k,en,fr,o={})=>Object.assign({t:'kw',k,en,fr},o);
 const A=(t,en,fr,o={})=>Object.assign({t,en,fr},o);
 const LBL=n=>n.t==='kw'?n.k:n.t==='num'?`<${n.r[0]}-${n.r[1]}>`:n.t==='ip'?'A.B.C.D':n.t==='line'?'LINE':n.t==='slot'?'<0-9>':n.t==='range'?'<0-9>':n.t==='vlist'?'WORD':'WORD';
@@ -1234,12 +1234,12 @@ const LG=n=>S.portLong(n);
 const hms=ms=>{const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
 function ROUTEKW(fr){const go=f=>c=>out(c,routingOn(c.d)?sRouteFull(c,f):sRoute(c));
  return K('route','IP routing table',fr,{run:go(null),ch:[K('connected','Connected','Seulement les réseaux branchés directement (C) et les adresses du routeur (L).',{run:go('C')}),
-  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')}),K('ospf','Open Shortest Path First (OSPF)','Seulement les routes apprises par OSPF (O).',{run:go('O')})]})}
+  K('rip','Routing Information Protocol (RIP)','Seulement les routes apprises par RIP (R).',{run:go('R')}),K('static','Static routes','Seulement les routes statiques (S).',{run:go('S')}),K('ospf','Open Shortest Path First (OSPF)','Seulement les routes apprises par OSPF (O).',{run:go('O')}),K('eigrp','Enhanced Interior Gateway Routing Protocol (EIGRP)','Seulement les routes apprises par EIGRP (D, D EX).',{run:go('D')})]})}
 function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
  const L=['Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP','       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area','       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2','       E1 - OSPF external type 1, E2 - OSPF external type 2, E - EGP','       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area','       * - candidate default, U - per-user static route, o - ODR','       P - periodic downloaded static route','',
   df?`Gateway of last resort is ${df.nh!=null?ip.s(df.nh):'0.0.0.0'} to network 0.0.0.0`:'Gateway of last resort is not set',''];
  const rows=T.filter(r=>!f||r.c===f);
- const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')+(r.sub==='E2'?'E2':r.sub==='IA'?' IA':'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
+ const line=(r,w)=>{const code=(r.c+(r.p===0?'*':'')+(r.sub==='E2'?'E2':r.sub==='IA'?' IA':r.sub==='EX'?(r.p===0?'EX':' EX'):'')).padEnd(w),dst=`${ip.s(r.n)}/${r.p}`;
   if(r.c==='C'||r.c==='L')return`${code}${dst} is directly connected, ${LG(r.i.n)}`;
   if(r.c==='S')return r.nh==null?`${code}${dst} is directly connected, ${LG(r.ifn)}`:`${code}${dst} [${r.ad}/0] via ${ip.s(r.nh)}${r.ifn?', '+LG(r.ifn):''}`;
   return`${code}${dst} [${r.ad}/${r.m}] via ${ip.s(r.nh)}, ${hms(c.net.t-r.t)}, ${LG(r.i.n)}`};
@@ -1249,7 +1249,7 @@ function sRouteFull(c,f){const T=RT.table(c.net,c.d),df=T.find(r=>r.p===0);
   const M=new Set(g.L.map(r=>r.p));L.push(M.size===1?`      ${ip.s(g.mj.n)}/${[...M][0]} is subnetted, ${g.L.length} subnets`:`      ${ip.s(g.mj.n)}/${g.mj.p} is variably subnetted, ${g.L.length} subnets, ${M.size} masks`);
   g.L.forEach(r=>L.push(line(r,9)))}
  rows.filter(r=>r.p===0).forEach(r=>L.push(line(r,6)));return L.join('\n')}
-function sProt(c){return[sOspfProt(c),sRipProt(c)].filter(Boolean).join('\n\n')}
+function sProt(c){return[...H.proto.map(f=>f(c)),sOspfProt(c),sRipProt(c)].filter(Boolean).join('\n\n')}
 function sRipProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const net=c.net,d=c.d,v=R.v,I=S.RIP.ifs(net,d),db=d.rip?Object.values(d.rip.db):[];
  const L=['Routing Protocol is "rip"','Outgoing update filter list for all interfaces is not set','Incoming update filter list for all interfaces is not set',
   `Sending updates every 30 seconds, next due in ${d.rip&&d.rip.tm?Math.max(0,Math.ceil((d.rip.tm.t-net.t)/1000)):30} seconds`,'Invalid after 180 seconds, hold down 180, flushed after 240','Redistributing: rip',
@@ -1259,7 +1259,7 @@ function sRipProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const ne
  if((R.pas||[]).length)L.push('Passive Interface(s):',...R.pas.map(p=>'\t'+LG(p)));
  const src={};db.forEach(e=>{if(!src[e.nh]||src[e.nh]<e.t)src[e.nh]=e.t});
  L.push('Routing Information Sources:','\tGateway         Distance      Last Update',...Object.entries(src).map(([g,t])=>`\t${pad(ip.s(+g),16)}${String(120).padStart(8)}      ${hms(net.t-t)}`),'Distance: (default is 120)');return L.join('\n')}
-function rtCfg(R){const L=[];if(R.ospf){const o=R.ospf;L.push('router ospf '+o.pid);if(o.rid)L.push(' router-id '+o.rid);L.push(' log-adjacency-changes');(o.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));o.nets.forEach(x=>L.push(` network ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`));if(o.dio)L.push(' default-information originate'+(o.dio==='always'?' always':''));L.push('!')}if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
+function rtCfg(R){const L=[];H.rt.forEach(f=>L.push(...f(R)));if(R.ospf){const o=R.ospf;L.push('router ospf '+o.pid);if(o.rid)L.push(' router-id '+o.rid);L.push(' log-adjacency-changes');(o.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));o.nets.forEach(x=>L.push(` network ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`));if(o.dio)L.push(' default-information originate'+(o.dio==='always'?' always':''));L.push('!')}if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
   R.rip.nets.slice().sort((a,b)=>a-b).forEach(n=>L.push(' network '+ip.s(n)));if(R.rip.dio)L.push(' default-information originate');if(R.rip.auto===false)L.push(' no auto-summary');L.push('!')}
  L.push('ip classless',...(S.NAT?S.NAT.cfg(R):[]));(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');if(S.ACL)L.push(...S.ACL.cfg(R));return L}
 function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
@@ -1671,7 +1671,7 @@ function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],
  if(r.err==='ambiguous')return`Plusieurs commandes commencent par « <b>${esc(T[r.i].w)}<\/b> » : ${r.cands.map(x=>'<code>'+x+'<\/code>').join(', ')}. Tape une ou deux lettres de plus.`;
  if(r.err==='incomplete'){const ch=(r.node&&r.node.ch||[]).map(LBL).slice(0,8);return`Il manque la suite de la commande. Ajoute un espace et <code>?<\/code> pour voir ce qui est attendu${ch.length?' : '+ch.map(x=>'<code>'+esc(x)+'<\/code>').join(', '):''}.`}
  /* la commande existe-t-elle dans un autre mode ? */
- const order=['priv','config','if','rif','subif','router','vlan','line','svi','nacls','nacle','user'];
+ const order=['priv','config','if','rif','subif','router','eigrp','vlan','line','svi','nacls','nacle','user'];
  for(const k of order){if(k===m||!TS[k])continue;const t=walk(c,TS[k],T);if(t.ok){
    if(m!=='user'&&m!=='priv'&&k==='priv')return`<code>${esc(line.trim())}<\/code> se tape en mode privilégié (#). En configuration, ajoute <b>do<\/b> devant : <code>do ${esc(line.trim())}<\/code>.`;
    return`Cette commande existe, mais en <b>${MODES[k].nom}<\/b> (invite <code>${MODES[k].p}<\/code>). Tu es en ${MODES[m].nom} (<code>${MODES[m].p}<\/code>). ${WAY[k]}.`}}
@@ -1693,7 +1693,7 @@ function execIn(c,roots,line,pre=''){const T=tokens(line);c.line=line;if(!T.leng
  if(r.ok){c.err=null;r.node.run(c,r.args,r);if(c.err){const e=c.err;c.err=null;c.out('');return{err:'sem',fr:e}}const fr=r.node.fr;return{ok:1,fr,node:r.node}}
  const cli=c.d.cli;
  /* en sous-mode de configuration, IOS essaie aussi la commande en configuration globale */
- if(['if','range','svi','vlan','line','rif','subif','router','nacls','nacle','ospf','dhcp'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})<\/i>`}}}
+ if(['if','range','svi','vlan','line','rif','subif','router','nacls','nacle','ospf','dhcp','eigrp'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})<\/i>`}}}
  const pl=pre.length+promptOf(c.d).length;
  if(r.err==='ambiguous')c.out(`% Ambiguous command:  "${line.trim()}"`);
  else if(r.err==='incomplete')c.out('% Incomplete command.');
@@ -1728,7 +1728,7 @@ const IOS={MODES,TREES,tokens,walk,
  state(d){ensure(d);return{mode:d.cli.mode,...MODES[d.cli.mode]}},
  showRun,buildCfg,t7
 };
-IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL};
+IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL,RIFSEL,EXITEND,rset,WAY,routingOn};
 S.IOS=IOS;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -1923,6 +1923,7 @@ for(const k of ['sw','mls','r']){const T=TREESET[k];
 (function(G){
 const S=G.SIMU=G.SIMU||{};
 const DEF={
+ 'EIGRP':'Protocole de routage dynamique de Cisco : voisins découverts par des Hello toutes les 5 s, métrique calculée avec la bande passante la plus faible et le délai cumulé. Distance administrative 90 (routes D). Hors cours : vu dans le TP 2.4.3.4, vérifié sur la documentation Cisco.',
  'SSH':'Secure Shell : accès à distance en ligne de commande, chiffré (port TCP 22). Remplace Telnet, qui envoie tout en clair. Hors cours : vérifié sur la documentation Cisco.',
  'Telnet':'Accès à distance en ligne de commande (port TCP 23), sans chiffrement : un mot de passe tapé peut être lu par quelqu’un qui écoute le réseau.',
  'err-disabled':'État d’un port de switch coupé automatiquement pour se protéger (port-security, BPDU Guard). Il reste coupé jusqu’à shutdown puis no shutdown.',
@@ -2000,6 +2001,9 @@ const A=[
  {id:'sroute',t:'Voir la table de routage',m:'voir table routage show ip route routes',mode:'#',dispo:3,c:[['show ip route','C = connecté, S = statique, R = RIP, O = OSPF ; S* = route par défaut.']],ex:'R1# show ip route',w:['routeur']},
  {id:'rip',t:'Activer RIP version 2',m:'rip activer rip v2 router rip version 2 network no auto-summary passive-interface',mode:'(config-router)#',dispo:3,
   c:[['router rip','Mode de configuration RIP.'],['version 2','RIP v2 (envoie les masques).'],['network 192.168.1.0','Annonce un réseau (par classe, sans masque).'],['no auto-summary','Pas de résumé automatique.'],['passive-interface g0/0','N’envoie pas de mises à jour vers le LAN.']],ex:'R1(config)# router rip\nR1(config-router)# version 2\nR1(config-router)# network 192.168.1.0\nR1(config-router)# network 10.0.0.0\nR1(config-router)# no auto-summary',w:['RIP']},
+ {id:'eigrp',t:'Activer EIGRP (hors cours, vu dans le TP 2.4.3.4)',m:'eigrp routage dynamique router eigrp as network voisin neighbors dual metrique',mode:'(config)# puis (config-router)#',dispo:14,
+  c:[['router eigrp 100','Démarre EIGRP, AS 100 (le même numéro sur tous les routeurs).'],['network 192.168.1.0 0.0.0.255','Annonce ce réseau et cherche des voisins sur les interfaces couvertes.'],['passive-interface g0/0','Pas de Hello vers les PC.'],['no auto-summary','Pas de résumé par classe (réglage par défaut en IOS 15).'],['redistribute static','Annonce aussi les routes statiques (dont la route par défaut).'],['show ip eigrp neighbors','Les voisins.'],['show ip eigrp topology','FD, successeurs.'],['show ip route eigrp','Les routes D.']],
+  ex:'R1(config)# router eigrp 100\nR1(config-router)# network 192.168.1.0 0.0.0.255\nR1(config-router)# network 10.0.12.0 0.0.0.3\nR1(config-router)# passive-interface g0/0',w:['EIGRP','masque générique']},
  {id:'ospf',t:'Activer OSPF',m:'ospf activer router ospf network area zone router-id voisins',mode:'(config-router)#',dispo:4,
   c:[['router ospf 1','Processus OSPF n° 1 (numéro local).'],['network 192.168.1.0 0.0.0.255 area 0','Réseau, masque générique, zone.'],['router-id 1.1.1.1','Facultatif : identifiant du routeur.'],['show ip ospf neighbor','Voisins (en mode #).']],ex:'R1(config)# router ospf 1\nR1(config-router)# network 192.168.1.0 0.0.0.255 area 0\nR1(config-router)# network 10.0.0.0 0.0.0.3 area 0',w:['OSPF','masque générique']},
  {id:'dhcp',t:'Créer un serveur DHCP sur un routeur',m:'dhcp serveur pool ip dhcp pool default-router dns-server excluded-address distribuer adresses',mode:'(config)# puis (dhcp-config)#',dispo:4,
@@ -2762,7 +2766,33 @@ const L15={id:'s15',n:15,niv:'Sécurité et Internet',t:'Administrer à distance
   T('Recette : l’adresse MAC de PC-ADMIN est retenue (ping depuis PC-ADMIN, puis show port-security address).','Sticky retient l’adresse dès que le poste envoie une trame.','<code>ping 192.168.1.1<\/code> sur PC-ADMIN · sur SW1 : <code>show port-security address<\/code>',n=>{const P=PSC(n,'s1','Fa0/1'),d=D(n,'pa');return!!P&&!!d&&P.macs.some(x=>x.m===d.ports.Fa0.mac)}),
   T('Sauvegarde R1 et SW1.','La clé RSA et les adresses sticky ne survivent à un redémarrage que si la configuration est sauvegardée.','<code>copy running-config startup-config<\/code> sur les deux',n=>saved(n,'r1')&&saved(n,'s1'),{after:5,ptw:'Colle aussi « show startup-config » de R1 et SW1.'})],
  recap:['SSH : hostname + ip domain-name + crypto key generate rsa (≥ 768 bits pour la v2) + username + line vty : login local, transport input ssh.','À distance, enable demande l’enable secret (« % No password set » s’il n’y en a pas).','Port-security : switchport mode access, puis switchport port-security [maximum N] [mac-address sticky] [violation shutdown|restrict|protect].','Port err-disabled : trouver l’appareil fautif, puis shutdown / no shutdown.']};
-S.LABS.push(L13,L14,L15);
+const NETEG=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:150,y:180});n.add('router',{id:'r2',name:'R2',x:400,y:120});n.add('router',{id:'r3',name:'R3',x:650,y:180});
+ pc(n,'pa','PC-A',150,400,{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'});pc(n,'pc','PC-C',650,400,{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'});
+ n.link('r1','Se0/0/0','r2','Se0/0/0');n.link('r2','Gi0/1','r3','Gi0/1');n.link('pa','Fa0','r1','Gi0/0');n.link('pc','Fa0','r3','Gi0/0');
+ const I=(id,o)=>{const r=n.devs[id].cfg.run;for(const k in o)r.ifs[k]=Object.assign({shut:false},o[k])};
+ I('r1',{'Gi0/0':{ip:'192.168.1.1',mask:'255.255.255.0'},'Se0/0/0':{ip:'10.0.12.1',mask:'255.255.255.252',clock:64000}});
+ I('r2',{'Se0/0/0':{ip:'10.0.12.2',mask:'255.255.255.252'},'Gi0/1':{ip:'10.0.23.1',mask:'255.255.255.252'}});
+ I('r3',{'Gi0/1':{ip:'10.0.23.2',mask:'255.255.255.252'},'Gi0/0':{ip:'192.168.3.1',mask:'255.255.255.0'}});
+ for(const d of ['r1','r2','r3'])n.devs[d].cfg.start=JSON.parse(JSON.stringify(n.devs[d].cfg.run))});
+const egAll=(n,id)=>{const d=D(n,id),E=S.EIGRP;if(!d||!E||!E.on(d)||d.cfg.run.eigrp.as!==100)return false;return L3.ifs(n,d).filter(i=>i.a!=null&&!i.lo).every(i=>E.ifs(n,d).some(x=>x.n===i.n))};
+const egNb=(n,id,k)=>{const d=D(n,id);return!!(d&&d.eigrp)&&Object.keys(d.eigrp.nb).length>=k};
+const L16={id:'s16',n:16,niv:'Avancé',t:'Routage dynamique EIGRP sur trois routeurs',dur:40,lbl:'Lab 16',hc:1,
+ notion:{quoi:'EIGRP est un protocole de routage dynamique de Cisco. Les routeurs voisins se découvrent par des messages Hello, s’échangent leurs réseaux, puis chacun calcule la meilleure route avec une métrique qui tient compte de la bande passante la plus faible du chemin et du délai cumulé.',
+  mots:[['EIGRP','Enhanced Interior Gateway Routing Protocol : protocole de routage de Cisco (vu dans le TP 2.4.3.4). Distance administrative 90 pour ses routes internes (D), 170 pour les routes externes (D EX).'],
+   ['Numéro d’AS','Le nombre tapé après « router eigrp » (ex. 100). Il doit être le même sur tous les routeurs, sinon ils ne deviennent pas voisins.'],
+   ['Masque générique','L’inverse du masque : 0.0.0.3 pour un /30, 0.0.0.255 pour un /24. Il dit quelles interfaces la ligne network couvre.'],
+   ['Successeur','Le voisin par lequel passe la meilleure route. Sa distance totale s’appelle la FD (Feasible Distance).'],
+   ['passive-interface','L’interface n’envoie plus de Hello (inutile vers des PC), mais son réseau reste annoncé.']]},
+ topo:NETEG,
+ tasks:[T('R1 : EIGRP AS 100, qui annonce son LAN 192.168.1.0/24 et la liaison série 10.0.12.0/30.','Une ligne network par réseau, avec le masque générique pour le /30.','<code>router eigrp 100<\/code> · <code>network 192.168.1.0 0.0.0.255<\/code> · <code>network 10.0.12.0 0.0.0.3<\/code>',n=>egAll(n,'r1')),
+  T('R2 : EIGRP AS 100 sur ses deux liaisons (10.0.12.0/30 et 10.0.23.0/30).','Même numéro d’AS que R1.','<code>router eigrp 100<\/code> · <code>network 10.0.12.0 0.0.0.3<\/code> · <code>network 10.0.23.0 0.0.0.3<\/code>',n=>egAll(n,'r2')),
+  T('R3 : EIGRP AS 100 sur 10.0.23.0/30 et son LAN 192.168.3.0/24.','Même chose de l’autre côté.','<code>router eigrp 100<\/code> · <code>network 10.0.23.0 0.0.0.3<\/code> · <code>network 192.168.3.0 0.0.0.255<\/code>',n=>egAll(n,'r3')),
+  T('R2 a deux voisins EIGRP (vérifie avec show ip eigrp neighbors).','Les Hello partent toutes les 5 s : attends quelques secondes.','Sur R2 : <code>show ip eigrp neighbors<\/code> → 10.0.12.1 et 10.0.23.2',n=>egNb(n,'r2',2),{after:2}),
+  T('Pas de Hello vers les PC : G0/0 passive sur R1 et sur R3.','passive-interface dans le mode du routage.','<code>router eigrp 100<\/code> · <code>passive-interface g0/0<\/code> (sur R1 et R3)',n=>{const p=id=>{const d=D(n,id);return!!(d&&d.cfg.run.eigrp&&(d.cfg.run.eigrp.pas||[]).includes('Gi0/0'))};return p('r1')&&p('r3')}),
+  T('R1 connaît le LAN de R3 par EIGRP (ligne D dans show ip route).','La route doit avoir le code D.','Sur R1 : <code>show ip route eigrp<\/code> → D 192.168.3.0/24 [90/…] via 10.0.12.2',n=>{const d=D(n,'r1');return!!d&&RT.table(n,d).some(r=>r.c==='D'&&ip.s(r.n)==='192.168.3.0'&&r.p===24)}),
+  T('Recette : PC-A joint PC-C.','Ping depuis l’invite de commandes de PC-A.','<code>ping 192.168.3.10<\/code>',n=>reach(n,'pa','192.168.3.10'),{after:5})],
+ recap:['router eigrp <AS> : le même numéro sur tous les routeurs.','network <réseau> <masque générique> : une ligne par réseau à annoncer (le masque générique est l’inverse du masque).','passive-interface vers les PC.','Vérifier : show ip eigrp neighbors, show ip route eigrp (code D, distance 90), show ip protocols, show ip eigrp topology.']};
+S.LABS.push(L13,L14,L15,L16);
 /* mission 10 : ouvrir Internet à l'agence (NAT + ACL) */
 M.push({id:'m10',niv:'Pro',t:'Ouvrir Internet à l’agence, en sécurité',dur:40,after:'s14',hc:1,
  ticket:{de:'M. Leroy, directeur de l’agence',objet:'Demande #2210 · Accès Internet et intranet de l’agence',prio:'Haute',ctx:'R1 relie le LAN des bureaux (192.168.10.0/24, passerelle .1), le LAN serveurs (192.168.20.0/24, SRV-INTRA en .10, passerelle .1) et la ligne Internet (G0/1, adresse publique 203.0.113.1/24 fournie par l’opérateur).',
@@ -3083,6 +3113,161 @@ function why(net0,fromId,dstStr){const n=Net.from(net0.toJSON());
  if(b.ok)add('ok','',`L’aller et le retour fonctionnent : le ping doit réussir.${real===false?' (Il a pourtant échoué dans la simulation : la cause est peut-être passagère — ARP, convergence du routage — ou hors de ce que je sais analyser ; relance le ping.)':''}`);
  return{steps,real,ok:b.ok,dst:ip.s(dst)}}
 S.WHY=why;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Simulateur réseau — étape 14 : EIGRP (hors cours, vu dans le TP 2.4.3.4 ; vérifié sur la documentation Cisco). Code original.
+   Voisins : Hello multicast 224.0.0.10 toutes les 5 s (liaison série : directement), délai de garde 15 s, même numéro d'AS,
+   même sous-réseau, interface couverte par une ligne network et non passive. Messages %DUAL-5-NBRCHANGE.
+   Routes : métrique classique 256 × (10^7 / bande passante minimale en kbit/s + somme des délais en dizaines de µs),
+   successeur = plus petite distance (FD), successeurs possibles = distance annoncée (RD) < FD ; D (90) et D EX (170, redistribute static) ;
+   no auto-summary par défaut (IOS 15) ; auto-summary = résumé par classe vers un autre réseau principal.
+   Le calcul des routes est fait d'un coup sur les voisinages établis (équivalent au résultat de DUAL une fois convergé). */
+(function(G){
+const S=G.SIMU;if(!S||!S.IOS||!S.IOS._)return;
+const {ip,ROLES,L3,RT}=S;const RTR=ROLES.router;const IOS=S.IOS,{K,A,graft,srt,run,enter,changed,TREESET,RIFSEL,EXITEND,rset,WAY,routingOn}=IOS._;
+const MC='0100.5e00.000a';
+const cfgOf=d=>d.cfg.run.eigrp;
+const major=a=>RT.major(a);
+const wOf=s=>s.w!=null?s.w:(~ip.pMask(major(s.n).p))>>>0;
+const covers=(d,a)=>{const c=cfgOf(d);if(!c||a==null)return false;return c.nets.some(s=>{const w=wOf(s);return((a&~w)>>>0)===((s.n&~w)>>>0)})};
+const BW=n=>n.startsWith('Se')?1544:n.startsWith('Lo')?8000000:n.startsWith('Fa')?100000:1000000;
+const DLY=n=>n.startsWith('Se')?2000:n.startsWith('Lo')?500:n.startsWith('Fa')?10:1;
+const ifcfg=(d,n)=>RTR.ifc(d,n);
+const bw=(d,i)=>ifcfg(d,i.n).bw||BW(i.n),dly=(d,i)=>ifcfg(d,i.n).dly||DLY(i.n);
+const metric=(b,dl)=>256*(Math.floor(1e7/b)+dl);
+
+const E={ver:0,
+ on(d){return d.type==='router'&&routingOn(d)&&!!cfgOf(d)},
+ st(d){return d.eigrp||(d.eigrp={nb:{},tm:null,sig:'',since:{},rid:null})},
+ reset(net,d){if(d.eigrp&&d.eigrp.tm)net.sch.cancel(d.eigrp.tm);if(d.eigrp)for(const k in d.eigrp.nb)this.drop(net,d,k,'interface down');d.eigrp=null;this.ver++},
+ ifs(net,d){return L3.ifs(net,d).filter(i=>i.up&&i.a!=null&&covers(d,i.a))},
+ passive(d,i){return(cfgOf(d).pas||[]).includes(i.n)},
+ rid(net,d){const c=cfgOf(d);if(c.rid)return ip.n(c.rid);const I=L3.ifs(net,d).filter(i=>i.up&&i.a!=null),lo=I.filter(i=>i.lo),L=lo.length?lo:I;return L.length?Math.max(...L.map(i=>i.a)):null},
+ after(net,d){if(!this.on(d)){if(d.eigrp)this.reset(net,d);return}const s=this.st(d),I=this.ifs(net,d);
+  for(const k in s.nb){const i=I.find(x=>x.n===s.nb[k].i);if(!i||this.passive(d,i))this.drop(net,d,k,'interface down')}
+  const sig=JSON.stringify([cfgOf(d),I.map(i=>[i.n,i.a,i.p,bw(d,i),dly(d,i)]),d.cfg.run.routes]);if(sig!==s.sig){s.sig=sig;this.ver++;s.rid=this.rid(net,d);net.sch.at(20,()=>{if(net.devs[d.id]===d&&this.on(d))this.hello(net,d)})}
+  if(!s.tm)s.tm=net.sch.at(5000,()=>this.tick(net,d))},
+ tick(net,d){const s=d.eigrp;if(!s)return;s.tm=null;if(net.devs[d.id]!==d||!this.on(d))return;
+  for(const k in s.nb)if(net.t-s.nb[k].t>15000)this.drop(net,d,k,'holding time expired');
+  this.hello(net,d);s.tm=net.sch.at(5000,()=>this.tick(net,d))},
+ hello(net,d){const c=cfgOf(d);for(const i of this.ifs(net,d)){if(this.passive(d,i)||i.lo)continue;i.send({src:i.mac,dst:i.p2p?'p2p':MC,type:'eigrp',eigrp:{as:c.as,src:i.a,p:i.p}})}},
+ rx(net,d,i,f){if(!this.on(d))return;const H=f.eigrp,c=cfgOf(d);
+  if(i.a==null||!covers(d,i.a)||this.passive(d,i))return;
+  if(H.as!==c.as){net.log('eigrp',d.id,`${d.name} ignore le Hello EIGRP de ${ip.s(H.src)} sur ${i.n} : AS ${H.as} au lieu de ${c.as}`);return}
+  if(!i.p2p&&!ip.same(H.src,i.a,i.p)){net.log('eigrp',d.id,`${d.name} ignore le Hello EIGRP de ${ip.s(H.src)} sur ${i.n} : pas dans le même sous-réseau`);return}
+  const s=this.st(d),k=H.src+'@'+i.n;let nb=s.nb[k];
+  if(!nb){nb=s.nb[k]={a:H.src,i:i.n,up:net.t,t:net.t,h:Object.keys(s.nb).length};this.ver++;
+   net.con(d.id,`%DUAL-5-NBRCHANGE: EIGRP-IPv4 ${c.as}: Neighbor ${ip.s(H.src)} (${S.portLong(i.n)}) is up: new adjacency`);
+   net.log('eigrp',d.id,`${d.name} : nouveau voisin EIGRP ${ip.s(H.src)} sur ${i.n}`);net.sch.at(20,()=>{if(net.devs[d.id]===d&&this.on(d))this.hello(net,d)})}
+  nb.t=net.t},
+ drop(net,d,k,why){const s=d.eigrp,nb=s&&s.nb[k];if(!nb)return;delete s.nb[k];this.ver++;const c=cfgOf(d);
+  net.con(d.id,`%DUAL-5-NBRCHANGE: EIGRP-IPv4 ${c?c.as:''}: Neighbor ${ip.s(nb.a)} (${S.portLong(nb.i)}) is down: ${why}`);
+  net.log('eigrp',d.id,`${d.name} perd son voisin EIGRP ${ip.s(nb.a)} (${why==='holding time expired'?'plus de Hello depuis 15 s':'interface coupée ou retirée d’EIGRP'})`)},
+ /* tables de tous les routeurs EIGRP (mémorisées tant que rien ne change) */
+ res(net){if(net._eg&&net._eg.v===this.ver&&net._eg.t===net.links.length)return net._eg.r;const r=this.compute(net);net._eg={v:this.ver,t:net.links.length,r};return r},
+ compute(net){const Rs=Object.values(net.devs).filter(d=>this.on(d)&&d.eigrp),own={},edges={};
+  const byAddr=a=>Rs.find(x=>L3.ifs(net,x).some(i=>i.a===a));
+  for(const R of Rs){const O=own[R.id]=new Map();
+   for(const i of this.ifs(net,R)){const n=ip.net(i.a,i.p);O.set(n+'/'+i.p,{n,p:i.p,bw:bw(R,i),dl:dly(R,i),conn:1,ifn:i.n})}
+   if(cfgOf(R).rs){for(const r of t0.call(RT,net,R))if(r.c==='S'&&r.i){const k=r.n+'/'+r.p;if(!O.has(k))O.set(k,{n:r.n,p:r.p,bw:bw(R,r.i),dl:dly(R,r.i),ext:1,ifn:r.i.n,st:1})}}
+   edges[R.id]=[];for(const nb of Object.values(R.eigrp.nb)){const N=byAddr(nb.a);if(!N)continue;const I=L3.ifs(net,R).find(x=>x.n===nb.i);if(!I)continue;
+    const back=Object.values(N.eigrp.nb).find(x=>x.a===I.a);if(!back)continue;edges[R.id].push({N,i:I,nh:nb.a,ni:back.i})}}
+  let T={};for(const R of Rs)T[R.id]=new Map(own[R.id]);let C={};
+  for(let it=0;it<=Rs.length+1;it++){const NT={},NC={};
+   for(const R of Rs){const B=new Map(own[R.id]),cand=new Map();
+    for(const e of edges[R.id]){const N=e.N,auto=!!cfgOf(N).auto,niA=(L3.ifs(net,N).find(x=>x.n===e.ni)||{}).a;
+     const adv=new Map();for(const x of T[N.id].values()){if(!x.conn&&!x.st&&x.ifn===e.ni)continue;/* split horizon */
+      let n=x.n,p=x.p;if(auto&&niA!=null&&!x.ext){const mj=major(x.n);if(major(niA).n!==mj.n&&p>mj.p){n=mj.n;p=mj.p}}
+      const k=n+'/'+p,o=adv.get(k),y={n,p,bw:x.bw,dl:x.dl,ext:x.ext};if(!o||metric(y.bw,y.dl)<metric(o.bw,o.dl))adv.set(k,y)}
+     for(const[k,x]of adv){if(own[R.id].has(k)&&own[R.id].get(k).conn)continue;const b=Math.min(x.bw,bw(R,e.i)),dl=x.dl+dly(R,e.i),fd=metric(b,dl),rd=metric(x.bw,x.dl);
+      const L=cand.get(k)||[];L.push({n:x.n,p:x.p,bw:b,dl,fd,rd,nh:e.nh,ifn:e.i.n,ext:x.ext});cand.set(k,L)}}
+    for(const[k,L]of cand){L.sort((a,b)=>a.fd-b.fd);const o=B.get(k);if(o&&(o.conn||o.st))continue;B.set(k,L[0])}
+    NT[R.id]=B;NC[R.id]=cand}
+   T=NT;C=NC}
+  const out={};for(const R of Rs)out[R.id]={best:T[R.id],cand:C[R.id]||new Map(),own:own[R.id]};return out},
+ routes(net,d){const X=this.res(net)[d.id];if(!X)return[];const s=d.eigrp,R=[];const I=L3.ifs(net,d);const seen=new Set();
+  for(const[k,x]of X.best){if(x.conn||x.st)continue;const i=I.find(y=>y.n===x.ifn);if(!i)continue;seen.add(k);if(s.since[k]==null)s.since[k]=net.t;
+   R.push({c:'D',sub:x.ext?'EX':undefined,n:x.n,p:x.p,ad:x.ext?170:90,m:x.fd,nh:x.nh,i,t:s.since[k],eg:1})}
+  for(const k in s.since)if(!seen.has(k))delete s.since[k];return R}
+};
+S.EIGRP=E;
+/* branchements dans le moteur */
+const t0=RT.table;RT.table=function(net,d){const T=t0.call(this,net,d);if(!E.on(d)||!d.eigrp)return T;
+ const out=T.slice();for(const r of E.routes(net,d)){const j=out.findIndex(x=>x.n===r.n&&x.p===r.p);if(j<0)out.push(r);else if(out[j].ad>r.ad)out[j]=r}return out};
+{const a0=RTR.after;RTR.after=function(net,d){const r=a0.call(this,net,d);E.after(net,d);return r};
+ const r0=RTR.reload;RTR.reload=function(net,d){if(d.eigrp)E.reset(net,d);return r0.call(this,net,d)};
+ const x0=L3.rx;L3.rx=function(net,d,i,f){if(f.type==='eigrp'){if(d.type==='router')E.rx(net,d,i,f);return}return x0.call(this,net,d,i,f)}}
+
+/* ---------- IOS ---------- */
+IOS.MODES.eigrp={p:'(config-router)#',nom:'Configuration EIGRP',fr:'Les réglages d’EIGRP : <code>network<\/code> (les réseaux à annoncer), <code>passive-interface<\/code>, <code>no auto-summary<\/code>, <code>eigrp router-id<\/code>.'};
+if(WAY)WAY.eigrp='Depuis (config)# : <code>router eigrp 100<\/code> (le numéro d’AS)';
+const eg=c=>cfgOf(c.d);
+const netGo=(no)=>(c,a)=>{const C=eg(c);const n=ip.n(a[1]);if(n==null)return;let w=a[2]!=null?ip.n(a[2]):null;
+ if(w!=null&&(ip.maskP(ip.s(w))!=null)&&!(w===0)&&ip.s(w).startsWith('255')){w=(~w)>>>0;c.err='Tu as tapé un masque de sous-réseau : IOS le convertit en masque générique ('+ip.s(w)+'). La bonne habitude est d’écrire le masque générique.'}
+ const nn=w!=null?(n&~w)>>>0:major(n).n;const same=s=>s.n===nn&&((s.w==null&&w==null)||s.w===w);
+ if(no){const L=C.nets.length;C.nets=C.nets.filter(s=>!same(s));if(C.nets.length===L)c.out('%EIGRP: Network '+ip.s(nn)+' not found');changed(c);return}
+ if(!C.nets.some(same))C.nets.push(w!=null?{n:nn,w}:{n:nn,w:null});changed(c)};
+const PIF=go=>RIFSEL(go,true);
+const pas=on=>(c,a)=>{const n=a[a.length-1],C=eg(c);C.pas=(C.pas||[]).filter(x=>x!==n);if(on)C.pas.push(n);changed(c)};
+const EGCMD=[EXITEND[0],EXITEND[1],EXITEND[2],
+ K('network','Enable routing on an IP network','Annonce les réseaux des interfaces couvertes et y cherche des voisins. Sans masque : tout le réseau de classe ; avec un masque générique : seulement ce sous-réseau.',{ch:[A('ip','Network number','Adresse du réseau.',{run:netGo(false),ch:[A('ip','EIGRP wild card bits','Masque générique (ex. 0.0.0.3 pour un /30).',{run:netGo(false)})]})]}),
+ K('auto-summary','Enable automatic network number summarization','Résumé par classe vers un autre réseau principal (désactivé par défaut en IOS 15 : à éviter avec des sous-réseaux découpés).',{run:c=>{eg(c).auto=true;changed(c)}}),
+ K('passive-interface','Suppress routing updates on an interface','Plus de Hello EIGRP sur cette interface (vers des PC) : son réseau reste annoncé. Jamais vers un autre routeur.',{ch:PIF(pas(true))}),
+ K('eigrp','EIGRP specific commands','Réglages propres à EIGRP.',{ch:[K('router-id','router-id for this EIGRP process','Identifiant du routeur (une adresse IP choisie).',{ch:[A('ip','EIGRP Router-ID in IP address format','Ex. 1.1.1.1.',{run:(c,a)=>{eg(c).rid=a[2];changed(c)}})]})]}),
+ K('redistribute','Redistribute information from another routing protocol','Injecte d’autres routes dans EIGRP.',{ch:[K('static','Static routes','Les routes statiques (dont la route par défaut) deviennent des routes EIGRP externes (D EX, D*EX).',{run:c=>{eg(c).rs=true;changed(c)}})]}),
+ K('no','Negate a command or set its defaults','Annule une commande.',{ch:[K('network','Enable routing on an IP network','Retire une ligne network.',{ch:[A('ip','Network number','Adresse.',{run:netGo(true),ch:[A('ip','EIGRP wild card bits','Masque générique.',{run:netGo(true)})]})]}),
+  K('auto-summary','Enable automatic network number summarization','Pas de résumé par classe (recommandé).',{run:c=>{eg(c).auto=false;changed(c)}}),
+  K('passive-interface','Suppress routing updates on an interface','Renvoie les Hello sur cette interface.',{ch:PIF(pas(false))}),
+  K('eigrp','EIGRP specific commands','Réglages.',{ch:[K('router-id','router-id for this EIGRP process','Retire le router-id choisi.',{run:c=>{delete eg(c).rid;changed(c)}})]}),
+  K('redistribute','Redistribute information from another routing protocol','Arrête la redistribution.',{ch:[K('static','Static routes','Retire les routes statiques d’EIGRP.',{run:c=>{eg(c).rs=false;changed(c)}})]})]})];
+TREESET.r.eigrp=srt(EGCMD.slice());
+const ROUTER_EG=K('eigrp','Enhanced Interior Gateway Routing Protocol (EIGRP)','EIGRP (Cisco) : voisins par Hello, métrique calculée avec la bande passante et le délai. Le numéro (AS) doit être le même sur tous les routeurs.',{ch:[A('num','Autonomous System','Numéro d’AS (1 à 65535), identique sur les voisins.',{r:[1,65535],run:(c,a)=>{const R=run(c),as=+a[2];if(R.eigrp&&R.eigrp.as!==as){c.out('% EIGRP: only one EIGRP process is supported in this simulation');c.err='Le simulateur gère un seul processus EIGRP par routeur.';return}if(!R.eigrp)R.eigrp={as,nets:[],pas:[],auto:false,rs:false};enter(c,'eigrp');changed(c)}})]});
+const NOROUTER_EG=K('eigrp','Enhanced Interior Gateway Routing Protocol (EIGRP)','Supprime EIGRP.',{ch:[A('num','Autonomous System','Numéro.',{r:[1,65535],run:c=>{run(c).eigrp=null;changed(c)}})]});
+const DELAY=K('delay','Specify interface throughput delay','Délai indiqué (en dizaines de microsecondes) : sert au calcul de la métrique EIGRP.',{ch:[A('num','Throughput delay (tens of microseconds)','Ex. 10.',{r:[1,16777215],run:(c,a)=>{rset(c,'dly',+a[1]);changed(c)}})]});
+const NODELAY=K('delay','Specify interface throughput delay','Délai par défaut.',{run:c=>{rset(c,'dly',0);changed(c)}});
+/* show */
+const pad=(s,n)=>String(s).padEnd(n),hms=ms=>{const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
+const need=c=>{if(!E.on(c.d)){return false}return true};
+function sNb(c){const d=c.d,C=cfgOf(d);if(!C)return;const s=d.eigrp||{nb:{}};c.out(`EIGRP-IPv4 Neighbors for AS(${C.as})`);
+ c.out('H   Address                 Interface              Hold Uptime   SRTT   RTO  Q  Seq');c.out('                                                   (sec)         (ms)       Cnt Num');
+ Object.values(s.nb).forEach((n,k)=>c.out(pad(k,4)+pad(ip.s(n.a),24)+pad(n.i,21)+String(Math.max(10,15-Math.floor((c.net.t-n.t)/1000))).padStart(6)+' '+pad(hms(c.net.t-n.up),9)+String(n.i.startsWith('Se')?40:1).padStart(4)+String(n.i.startsWith('Se')?240:100).padStart(7)+'  0  '+(3+k)))}
+function sTop(c){const d=c.d,C=cfgOf(d);if(!C)return;const X=E.res(c.net)[d.id];const s=d.eigrp||{};
+ c.out(`EIGRP-IPv4 Topology Table for AS(${C.as})/ID(${s.rid!=null?ip.s(s.rid):'0.0.0.0'})`);c.out('Codes: P - Passive, A - Active, U - Update, Q - Query, R - Reply,');c.out('       r - reply Status, s - sia Status ');c.out('');if(!X)return;
+ const keys=new Set([...X.own.keys(),...X.cand.keys()]);const L=[...keys].map(k=>{const[n,p]=k.split('/').map(Number);return{k,n,p}}).sort((a,b)=>a.n-b.n||a.p-b.p);
+ for(const{k,n,p}of L){const o=X.own.get(k);const cand=(X.cand.get(k)||[]).slice().sort((a,b)=>a.fd-b.fd);
+  if(o&&o.conn){c.out(`P ${ip.s(n)}/${p}, 1 successors, FD is ${metric(o.bw,o.dl)}`);c.out(`        via Connected, ${S.portLong(o.ifn)}`);continue}
+  if(o&&o.st){c.out(`P ${ip.s(n)}/${p}, 1 successors, FD is ${metric(o.bw,o.dl)}`);c.out(`        via Rstatic (${metric(o.bw,o.dl)}/0)`);continue}
+  if(!cand.length)continue;const fd=cand[0].fd,ok=cand.filter(x=>x.fd===fd||x.rd<fd);
+  c.out(`P ${ip.s(n)}/${p}, ${cand.filter(x=>x.fd===fd).length} successors, FD is ${fd}`);ok.forEach(x=>c.out(`        via ${ip.s(x.nh)} (${x.fd}/${x.rd}), ${S.portLong(x.ifn)}`))}}
+function sIfs(c){const d=c.d,C=cfgOf(d);if(!C)return;const s=d.eigrp||{nb:{}};c.out(`EIGRP-IPv4 Interfaces for AS(${C.as})`);
+ c.out('                              Xmit Queue   PeerQ        Mean   Pacing Time   Multicast    Pending');c.out('Interface              Peers  Un/Reliable  Un/Reliable  SRTT   Un/Reliable   Flow Timer   Routes');
+ E.ifs(c.net,d).filter(i=>!E.passive(d,i)).forEach(i=>c.out(pad(i.n,23)+String(Object.values(s.nb).filter(n=>n.i===i.n).length).padStart(5)+'        0/0       0/0           0       0/0            0           0'))}
+IOS.H.proto.push(c=>{const d=c.d,C=cfgOf(d);if(!C||!routingOn(d))return'';const s=d.eigrp||{nb:{}};
+ const L=[`Routing Protocol is "eigrp ${C.as}"`,'  Outgoing update filter list for all interfaces is not set','  Incoming update filter list for all interfaces is not set','  Default networks flagged in outgoing updates','  Default networks accepted from incoming updates',
+  `  EIGRP-IPv4 Protocol for AS(${C.as})`,'    Metric weight K1=1, K2=0, K3=1, K4=0, K5=0',`    Router-ID: ${s.rid!=null?ip.s(s.rid):'0.0.0.0'}`,'    Topology : 0 (base)','      Active Timer: 3 min','      Distance: internal 90 external 170','      Maximum path: 4','      Maximum hopcount 100','      Maximum metric variance 1','',
+  ...(C.rs?['  Redistributing: static']:[]),`  Automatic Summarization: ${C.auto?'enabled':'disabled'}`,'  Maximum path: 4','  Routing for Networks:',...C.nets.map(x=>'    '+ip.s(x.n)+(x.w!=null?'/'+(32-Math.round(Math.log2(x.w+1))):'')),
+  ...((C.pas||[]).length?['  Passive Interface(s):',...C.pas.map(p=>'    '+S.portLong(p))]:[]),'  Routing Information Sources:','    Gateway         Distance      Last Update',...Object.values(s.nb).map(n=>'    '+pad(ip.s(n.a),16)+pad(90,14)+hms(c.net.t-n.up)),'  Distance: internal 90 external 170'];
+ return L.join('\n')});
+IOS.H.rt.push(R=>{const C=R.eigrp;if(!C)return[];const L=['router eigrp '+C.as];if(C.rid)L.push(' eigrp router-id '+C.rid);
+ (C.pas||[]).forEach(p=>L.push(' passive-interface '+S.portLong(p)));C.nets.forEach(x=>L.push(' network '+ip.s(x.n)+(x.w!=null?' '+ip.s(x.w):'')));if(C.rs)L.push(' redistribute static');if(C.auto)L.push(' auto-summary');L.push('!');return L});
+const SHEG=K('eigrp','IP-EIGRP show commands','EIGRP : voisins, table de topologie, interfaces.',{ch:[K('neighbors','IP-EIGRP neighbors','Les voisins EIGRP (adresse, interface, temps restant avant de les déclarer morts).',{run:c=>sNb(c)}),
+ K('topology','IP-EIGRP Topology Table','Pour chaque réseau : la distance (FD), le successeur et les successeurs possibles (FD/RD).',{run:c=>sTop(c)}),K('interfaces','IP-EIGRP interfaces','Les interfaces où EIGRP envoie des Hello, avec leur nombre de voisins.',{run:c=>sIfs(c)})]});
+for(const m of ['priv','user'])TREESET.r[m]=srt(graft(TREESET.r[m],['show','ip'],[SHEG]));
+TREESET.r.config=srt(graft(graft(TREESET.r.config,['router'],[ROUTER_EG]),['no','router'],[NOROUTER_EG]));
+for(const m of ['rif','subif'])TREESET.r[m]=srt(graft(TREESET.r[m].concat([DELAY]),['no'],[NODELAY]));
+IOS.H.rif=IOS.H.rif||[];
+
+/* ---------- diagnostic ---------- */
+if(S.diag){const d0=S.diag;S.diag=function(net){const F=d0(net);const Rs=Object.values(net.devs).filter(d=>E.on(d));
+ for(const d of Rs){const C=cfgOf(d);
+  for(const i of L3.ifs(net,d).filter(i=>i.up&&i.a!=null&&!i.lo)){const peer=Object.values(net.devs).find(x=>x!==d&&x.type==='router'&&L3.ifs(net,x).some(j=>j.a!=null&&ip.same(j.a,i.a,i.p)&&j.p===i.p));if(!peer)continue;
+   const PC=cfgOf(peer);const pi=L3.ifs(net,peer).find(j=>j.a!=null&&ip.same(j.a,i.a,i.p));
+   if(PC&&PC.as!==C.as&&d.id<peer.id)F.push({lvl:'ko',id:d.id,dev:d.name,t:`EIGRP : ${d.name} (AS ${C.as}) et ${peer.name} (AS ${PC.as}) n’ont pas le même numéro d’AS`,w:'Deux routeurs EIGRP ne deviennent voisins que s’ils ont le même numéro après « router eigrp ».',f:`Mets le même numéro des deux côtés (<code>no router eigrp ${PC.as}<\/code> puis <code>router eigrp ${C.as}<\/code> sur ${peer.name}).`});
+   if(PC&&PC.as===C.as&&covers(d,i.a)&&E.passive(d,i))F.push({lvl:'ko',id:d.id,dev:d.name,t:`EIGRP : ${i.n} de ${d.name} est passive alors qu’un routeur (${peer.name}) est en face`,w:'Une interface passive n’envoie plus de Hello : le voisinage ne se forme pas.',f:`${d.name} : <code>router eigrp ${C.as}<\/code> · <code>no passive-interface ${i.n}<\/code>`});
+   if(PC&&PC.as===C.as&&!covers(d,i.a)&&pi&&covers(peer,pi.a))F.push({lvl:'ko',id:d.id,dev:d.name,t:`EIGRP : ${d.name} n’a pas de ligne network pour ${i.n} (${ip.s(i.a)}), vers ${peer.name}`,w:'Sans ligne network qui couvre l’interface, pas de Hello ni de voisin de ce côté.',f:`${d.name} : <code>router eigrp ${C.as}<\/code> · <code>network ${ip.s(ip.net(i.a,i.p))} ${ip.s((~ip.pMask(i.p))>>>0)}<\/code>`})}
+  if(!C.nets.length)F.push({lvl:'warn',id:d.id,dev:d.name,t:`EIGRP : ${d.name} n’a aucune ligne network`,w:'EIGRP est activé mais n’annonce rien et ne cherche aucun voisin.',f:`<code>router eigrp ${C.as}<\/code> · <code>network …<\/code>`});
+  if(C.auto)F.push({lvl:'warn',id:d.id,dev:d.name,t:`EIGRP : auto-summary activé sur ${d.name}`,w:'Les sous-réseaux sont résumés par classe en passant vers un autre réseau principal : avec des réseaux découpés (10.x, 172.16.x), des routes peuvent devenir fausses.',f:`<code>router eigrp ${C.as}<\/code> · <code>no auto-summary<\/code>`})}
+ return F}}
 })(typeof window!=='undefined'?window:globalThis);
 
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
@@ -3644,6 +3829,40 @@ function drawStep(){const P=$('#smStepP');if(!P)return;P.hidden=!step.on;root.cl
 
 /* ---------- étape 6 : Diagnostiquer, pings entre tous les PC, labs guidés ---------- */
 const LV={ko:['✗','Bloquant'],warn:['⚠','À vérifier'],info:['ℹ','Info']};
+/* Étape 14 : vue couche 3 = les réseaux IP (bulles) reliés aux routeurs, et les voisins de routage */
+function l3Model(N){const ip=S.ip,nets=new Map(),rts=[];
+ for(const d of Object.values(N.devs)){let I=[];try{I=d.role&&d.role.l3?S.L3.ifs(N,d):[]}catch(e){I=[]}
+  const isR=d.type==='router'||d.type==='mls';
+  if(!isR){const a=d.role&&d.role.addr?d.role.addr(d):null;if(!a||a.a==null)continue;const k=ip.net(a.a,a.p)+'/'+a.p;const g=nets.get(k)||{n:ip.net(a.a,a.p),p:a.p,m:[],h:[]};g.h.push({d,a:a.a});nets.set(k,g);continue}
+  const R={d,L:[]};rts.push(R);
+  for(const i of I){if(i.a==null||i.lo&&false)continue;const k=ip.net(i.a,i.p)+'/'+i.p;const g=nets.get(k)||{n:ip.net(i.a,i.p),p:i.p,m:[],h:[]};g.m.push({d,i});nets.set(k,g);R.L.push({k,i})}}
+ const nb=[];const name=a=>{for(const d of Object.values(N.devs)){try{if(d.role&&d.role.l3&&S.L3.ifs(N,d).some(i=>i.a===a))return d.name}catch(e){}}return ip.s(a)};
+ for(const R of rts){const d=R.d;
+  if(d.ospf)for(const x of Object.values(d.ospf.nb))if(x.st==='FULL')nb.push({p:'OSPF',a:d.name,b:name(x.a),i:x.i});
+  if(d.eigrp)for(const x of Object.values(d.eigrp.nb))nb.push({p:'EIGRP',a:d.name,b:name(x.a),i:x.i});
+  if(d.rip&&d.rip.db){const src=new Set();for(const r of Object.values(d.rip.db))if(r.nh!=null)src.add(r.nh);src.forEach(a=>nb.push({p:'RIP',a:d.name,b:name(a),i:''}))}}
+ return{nets:[...nets.values()],rts,nb}}
+function openL3(){const box=$('#smDg'),M=l3Model(net),ip=S.ip;
+ const devs=Object.values(net.devs);if(!devs.length){toast('Le réseau est vide.');return}
+ const xs=devs.map(d=>d.x),ys=devs.map(d=>d.y),x0=Math.min(...xs)-90,y0=Math.min(...ys)-70,W=Math.max(...xs)-x0+90,H=Math.max(...ys)-y0+70;
+ const pos=g=>{const P=[...g.m.map(m=>m.d),...g.h.map(h=>h.d)];const cx=P.reduce((s,d)=>s+d.x,0)/P.length,cy=P.reduce((s,d)=>s+d.y,0)/P.length;
+  if(g.m.length===1&&g.h.length){const r=g.m[0].d;return{x:(r.x+cx)/2+(cx-r.x)*.4,y:(r.y+cy)/2+(cy-r.y)*.4}}return{x:cx,y:cy+(g.m.length>=2&&!g.h.length?0:0)}};
+ const G=M.nets.map(g=>Object.assign(g,{xy:pos(g)}));
+ const col=g=>g.p>=30?'var(--sm-ser,#b07a2a)':g.h.length?'var(--sm-lan,#2f7d5b)':'var(--sm-tr,#4a6fa5)';
+ let svg=`<svg class="l3-svg" style="aspect-ratio:${W}/${H};height:auto" viewBox="${x0} ${y0} ${W} ${H}" role="img" aria-label="Vue couche 3 : réseaux IP et routeurs">`;
+ for(const g of G)for(const m of g.m)svg+=`<line x1="${m.d.x}" y1="${m.d.y}" x2="${g.xy.x}" y2="${g.xy.y}" class="l3-ln"/><text x="${(m.d.x*2+g.xy.x)/3}" y="${(m.d.y*2+g.xy.y)/3-4}" class="l3-if">${esc(m.i.n)} .${m.i.a&255}${m.i.up?'':' ✗'}<\/text>`;
+ for(const g of G){const t=`${ip.s(g.n)}/${g.p}`,w=Math.max(96,t.length*7.4+16);svg+=`<g class="l3-net"><rect x="${g.xy.x-w/2}" y="${g.xy.y-17}" width="${w}" height="${g.h.length?44:34}" rx="17" style="stroke:${col(g)}"/><text x="${g.xy.x}" y="${g.xy.y+3}" class="l3-nt">${t}<\/text>${g.h.length?`<text x="${g.xy.x}" y="${g.xy.y+19}" class="l3-hs">${g.h.length} poste${g.h.length>1?'s':''}<\/text>`:''}<\/g>`}
+ for(const R of M.rts)svg+=`<g class="l3-rt"><circle cx="${R.d.x}" cy="${R.d.y}" r="20"/><text x="${R.d.x}" y="${R.d.y+4}">${esc(R.d.name)}<\/text><\/g>`;
+ svg+='<\/svg>';
+ const rows=G.slice().sort((a,b)=>a.n-b.n).map(g=>`<tr><td><b>${ip.s(g.n)}/${g.p}<\/b><\/td><td>${g.m.map(m=>`${esc(m.d.name)} ${esc(m.i.n)} = ${ip.s(m.i.a)}`).join('<br>')||'—'}<\/td><td>${g.h.map(h=>`${esc(h.d.name)} = ${ip.s(h.a)}`).join('<br>')||'—'}<\/td><\/tr>`).join('');
+ const nbs=M.nb.length?`<ul class="l3-nb">${M.nb.map(x=>`<li><b>${x.p}<\/b> : ${esc(x.a)} ↔ ${esc(x.b)}${x.i?` (${esc(x.i)})`:''}<\/li>`).join('')}<\/ul>`:'<p class="sm-mut">Aucun voisin de routage dynamique pour l’instant (pas de RIP, OSPF ou EIGRP, ou pas encore de Hello échangés).<\/p>';
+ const lone=G.filter(g=>g.h.length&&!g.m.length);
+ box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🗺 Vue couche 3 (réseaux IP)<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
+  <p class="sm-mut">La carte normale montre les câbles (couche 1-2). Ici, on voit les <b>réseaux IP<\/b> : chaque bulle est un réseau (adresse/préfixe), chaque rond un routeur ; un trait = une interface du routeur dans ce réseau, avec son nom et le dernier nombre de son adresse. Les switchs disparaissent : ils ne font que relier les appareils d’un même réseau.<\/p>
+  ${svg}${lone.length?`<p class="dg-warn">⚠ ${lone.map(g=>ip.s(g.n)+'/'+g.p).join(', ')} : des postes, mais aucun routeur dans ce réseau. Ils ne peuvent parler qu’entre eux (passerelle absente ou mal configurée).<\/p>`:''}
+  <h4>Plan d’adressage lu sur le réseau<\/h4><table class="l3-tb"><thead><tr><th>Réseau<\/th><th>Routeurs (interface = adresse)<\/th><th>Postes<\/th><\/tr><\/thead><tbody>${rows}<\/tbody><\/table>
+  <h4>Voisins de routage dynamique<\/h4>${nbs}<\/div>`;
+ openOv(box);box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]'))closeOv(box)}}
 function openDiag(pa){const box=$('#smDg'),F=S.diag(net),n={ko:0,warn:0,info:0};F.forEach(f=>n[f.lvl]++);
  const it=f=>`<li class="dg-${f.lvl}"><span class="dg-ic" aria-label="${LV[f.lvl][1]}">${LV[f.lvl][0]}<\/span><div><b>${esc(f.t)}<\/b>${f.w?`<p>${f.w}<\/p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :<\/span> ${f.f}<\/p>`:''}${f.id&&net.devs[f.id]?`<button class="sm-btn dg-open" data-dgo="${f.id}">Ouvrir ${esc(f.dev)}<\/button>`:''}<\/div><\/li>`;
  box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🩺 Diagnostic du réseau<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
@@ -3924,6 +4143,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .l3-svg{width:100%;max-height:52vh;min-height:180px;display:block;margin:8px 0;background:var(--sm-bg2,rgba(127,127,127,.06));border-radius:10px}#simu .l3-ln{stroke:currentColor;stroke-width:2;opacity:.55}#simu .l3-if{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.85}#simu .l3-net rect{fill:var(--bg,#fff);stroke-width:2.5}#simu .l3-nt{font:600 12px ui-monospace,monospace;text-anchor:middle;fill:currentColor}#simu .l3-hs{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.75}#simu .l3-rt circle{fill:var(--accent,#4a6fa5);stroke:#fff;stroke-width:2}#simu .l3-rt text{font:700 11px system-ui;text-anchor:middle;fill:#fff}#simu .l3-tb{width:100%;border-collapse:collapse;font-size:.92em}#simu .l3-tb td,#simu .l3-tb th{border-bottom:1px solid rgba(127,127,127,.3);padding:4px 6px;text-align:left;vertical-align:top}#simu .l3-nb{margin:6px 0;padding-left:18px}
 #simu .wy-l{list-style:none;margin:8px 0;padding:0}#simu .wy-l li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}#simu .wy-l li.wy-h{font-weight:700;border-bottom:1.5px solid var(--line);margin-top:6px}#simu .wy-l .dg-ko{border-left:3px dashed var(--line);padding-left:6px}#simu .dg-mx td.ko[data-whyf]{cursor:pointer;text-decoration:underline dotted}
 #simu .ec-box{margin:10px 0;padding:10px 12px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ec-hist{margin:6px 0 0;padding-left:18px;font-size:.85em}#simu .ec-plan{border-collapse:collapse;font-size:.8em;margin:6px 0;width:100%}#simu .ec-plan td,#simu .ec-plan th{border:1px solid var(--line);padding:3px 5px;text-align:left}#simu .ec-pt{color:var(--muted);white-space:nowrap}#simu .ec-note{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin:6px 0}#simu .ec-note b{font-size:1.8em}#simu .ec-note.ok{border-style:solid}#simu .ec-note.ko{border-style:dashed}#simu .ec-ko .lb-ck{font-weight:700}
 #simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
@@ -4135,7 +4355,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
   root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet<\/span> ▾<\/button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶<\/button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷<\/button>
-   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse<\/span> ×1<\/button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas<\/span><\/button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer<\/span><\/button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs<\/span><\/button><span class="sm-sp"><\/span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−<\/button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+<\/button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran<\/span><\/button><button id="smHelpB" class="sm-help">❓ Aide<\/button><\/div>
+   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse<\/span> ×1<\/button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas<\/span><\/button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer<\/span><\/button><button id="smL3" title="Vue couche 3 : les réseaux IP, les routeurs et leurs voisins">🗺 <span class="lbl">Vue IP<\/span><\/button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs<\/span><\/button><span class="sm-sp"><\/span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−<\/button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+<\/button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran<\/span><\/button><button id="smHelpB" class="sm-help">❓ Aide<\/button><\/div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}<\/button>`).join('')}<span class="sep"><\/span>
    <button data-mode="cable" title="Relier deux appareils"><span class="em">🔌<\/span>Câble<\/button><button data-mode="delete" title="Supprimer"><span class="em">🗑<\/span>Supprimer<\/button><\/div>
   <div class="sm-stage"><svg id="smSvg" aria-label="Carte du réseau"><defs><pattern id="smGrid" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="sm-gd" cx="1.5" cy="1.5" r="1.5"/><\/pattern><\/defs>
@@ -4152,7 +4372,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
   root.addEventListener('click',e=>{const t=e.target;
    const a=t.closest('[data-add]');if(a){setMode('select');addDev(a.dataset.add);return}
    const m=t.closest('.sm-dock [data-mode]');if(m){if(m.dataset.mode==='cable'&&mode!=='cable'){cablePick();return}setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
-   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
+   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smL3')){openL3();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
    {const fk=t.closest('[data-fk]');if(fk){step.f[fk.dataset.fk]=!step.f[fk.dataset.fk];drawStep();return}const sh=t.closest('[data-sh]');if(sh){step.cur=step.list[+sh.dataset.sh];drawStep();return}}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
    if(t.closest('#smTipX'))setMode('select');else if(t.closest('#smUndo'))undo();else if(t.closest('#smRedo'))redo();
    else if(t.closest('#smProj'))openProjects();else if(t.closest('#smHelpB'))openHelp();
@@ -4168,7 +4388,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openL3,l3Model,openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();
 
 /* Tests du moteur du simulateur réseau (outils/simu/engine.js + aide.js).
@@ -4507,7 +4727,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===15&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===16&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -4752,6 +4972,12 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   L=LB('s14');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 14 : seule l’observation est cochée au départ',Object.keys(P).join()==='0',JSON.stringify(P));
   io(N,'r1',['en','conf t','int g0/0','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.10.100 203.0.113.5','end','copy running-config startup-config','']);
   P=gate(L,N);ok('lab 14 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+  if(S.EIGRP){const L=LB('s16'),N=Net.from(L.topo());N.run(3000);let P=gate(L,N);ok('lab 16 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
+   io(N,'r1',['en','conf t','router eigrp 100','network 192.168.1.0 0.0.0.255','network 10.0.12.0 0.0.0.3','passive-interface g0/0','end']);
+   io(N,'r2',['en','conf t','router eigrp 100','network 10.0.12.0 0.0.0.3','network 10.0.23.0 0.0.0.3','end']);
+   io(N,'r3',['en','conf t','router eigrp 100','network 10.0.23.0 0.0.0.3','network 192.168.3.0 0.0.0.255','passive-interface g0/0','end']);N.run(20000);
+   P=gate(L,N,P);ok('lab 16 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+   const U=typeof window!=='undefined'&&window.SIMU_UI&&window.SIMU_UI.l3Model,M=U?U(N):null;ok('vue couche 3 : 4 réseaux, 3 routeurs, voisins EIGRP',!M||(M.nets.length===4&&M.rts.length===3&&M.nb.filter(x=>x.p==='EIGRP').length===4),M&&JSON.stringify({n:M.nets.length,r:M.rts.length,nb:M.nb.length}))}
   L=LB('s15');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 15 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
   io(N,'r1',['en','conf t','hostname R1','ip domain-name tssr.lan','crypto key generate rsa','1024','username admin secret Adm1n!','enable secret cisco','ip ssh version 2','line vty 0 4','login local','transport input ssh','end']);
   {const d=N.devs.pa;for(const l of ['ssh -l admin 192.168.1.1','yes','Adm1n!','exit'])Cmd.run(N,d,l,()=>{},()=>{}),N.run(8000)}
@@ -4805,6 +5031,29 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   o=ios('s1',['en','show port-security']);ok('show port-security : ligne du port',/Fa0\/1\s+1\s+1\s+1\s+Shutdown/.test(o),o);
   ios('s1',['en','conf t','interface fa0/1','shutdown','no shutdown','end']);N.run(2000);ok('shutdown puis no shutdown : le port revient',!sw.errd['Fa0/1']&&N.portUp('s1','Fa0/1'));
  }
+ /* Étape 14 : EIGRP */
+ if(S.EIGRP){const N=new Net();for(const[id,nm]of[['r1','R1'],['r2','R2'],['r3','R3']])N.add('router',{id,name:nm,x:0,y:0});
+  N.add('pc',{id:'pa',name:'PC-A',x:0,y:0,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'pc',name:'PC-C',x:0,y:0,cfg:{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'}});
+  N.link('r1','Se0/0/0','r2','Se0/0/0');N.link('r2','Gi0/1','r3','Gi0/1');N.link('pa','Fa0','r1','Gi0/0');N.link('pc','Fa0','r3','Gi0/0');
+  const ios=(id,lines)=>{const d=N.devs[id],o=[];const c={net:N,d,out:x=>o.push(String(x)),ask:(p,cb)=>{o.push(p);c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);N.run(200);continue}S.IOS.exec(c,l);N.run(200)}return o.join('\n')};
+  ios('r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','int s0/0/0','ip address 10.0.12.1 255.255.255.252','clock rate 64000','no shut','router eigrp 100','network 192.168.1.0','network 10.0.12.0 0.0.0.3','passive-interface g0/0','end']);
+  ios('r2',['en','conf t','int s0/0/0','ip address 10.0.12.2 255.255.255.252','no shut','int g0/1','ip address 10.0.23.1 255.255.255.252','no shut','router eigrp 100','network 10.0.12.0 0.0.0.3','network 10.0.23.0 0.0.0.3','end']);
+  const o3=ios('r3',['en','conf t','int g0/1','ip address 10.0.23.2 255.255.255.252','no shut','int g0/0','ip address 192.168.3.1 255.255.255.0','no shut','router eigrp 100','network 10.0.23.0 0.0.0.3','network 192.168.3.0 255.255.255.0','passive-interface g0/0','end']);
+  ok('EIGRP : masque de sous-réseau converti en masque générique',N.devs.r3.cfg.run.eigrp.nets.some(x=>x.w===255&&ip.s(x.n)==='192.168.3.0'));
+  N.run(30000);
+  const nb=ios('r2',['en','show ip eigrp neighbors']);ok('EIGRP : R2 a 2 voisins',/EIGRP-IPv4 Neighbors for AS\(100\)/.test(nb)&&/10\.0\.12\.1\s+Se0\/0\/0/.test(nb)&&/10\.0\.23\.2\s+Gi0\/1/.test(nb),nb);
+  const rt=ios('r1',['en','show ip route eigrp']);ok('EIGRP : R1 apprend le LAN de R3 en D [90/2170368] par la série',/D\s+192\.168\.3\.0\/24 \[90\/2170368\] via 10\.0\.12\.2, .*Serial0\/0\/0/.test(rt),rt);
+  ok('EIGRP : PC-A ping PC-C (aller et retour)',S.reach(N,'pa','192.168.3.10')&&S.reach(N,'pc','192.168.1.10'));
+  const tp=ios('r1',['en','show ip eigrp topology']);ok('EIGRP : table de topologie (FD, via Connected, via voisin)',/P 192\.168\.1\.0\/24, 1 successors, FD is 2816/.test(tp)&&/via Connected, GigabitEthernet0\/0/.test(tp)&&/P 192\.168\.3\.0\/24, 1 successors, FD is 2170368\n\s+via 10\.0\.12\.2 \(2170368\/3072\), Serial0\/0\/0/.test(tp),tp);
+  const rc=ios('r1',['en','show running-config']);ok('EIGRP : running-config',/router eigrp 100\n passive-interface GigabitEthernet0\/0\n network 192\.168\.1\.0\n network 10\.0\.12\.0 0\.0\.0\.3/.test(rc),rc.slice(rc.indexOf('router eigrp'),rc.indexOf('router eigrp')+160));
+  ok('EIGRP : show ip protocols',/Routing Protocol is "eigrp 100"/.test(ios('r1',['en','show ip protocols'])));
+  ios('r3',['en','conf t','ip route 0.0.0.0 0.0.0.0 Gi0/0','router eigrp 100','redistribute static','end']);N.run(12000);
+  const rd=ios('r1',['en','show ip route']);ok('EIGRP : redistribute static → D*EX 0.0.0.0/0 [170/…]',/D\*EX\s+0\.0\.0\.0\/0 \[170\/\d+\] via 10\.0\.12\.2/.test(rd)&&/Gateway of last resort is 10\.0\.12\.2/.test(rd),rd);
+  const lg=[];const c0=N.con;N.con=(id,m)=>{lg.push(id+':'+m);return c0.call(N,id,m)};
+  ios('r3',['en','conf t','no router eigrp 100','router eigrp 200','network 10.0.0.0','end']);N.run(20000);N.con=c0;
+  ok('EIGRP : AS différent → voisin perdu (holding time expired)',lg.some(x=>/^r2:%DUAL-5-NBRCHANGE: EIGRP-IPv4 100: Neighbor 10\.0\.23\.2 \(GigabitEthernet0\/1\) is down: holding time expired/.test(x)),lg.join(' | '));
+  ok('EIGRP : diagnostic « pas le même numéro d’AS »',S.diag(N).some(f=>/pas le même numéro d’AS/.test(f.t)));
+ }
  /* Casse mon réseau (étape 11) */
  if(S.CASSE&&S.ECF){const seen=new Set();
   for(const[seed,size]of[[12,'complet'],[77,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);const N=Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);const j0=N.toJSON(),N0=Net.from(j0),base=S.CASSE.baseOf(j0);
@@ -4827,7 +5076,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 
