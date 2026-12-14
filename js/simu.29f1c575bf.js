@@ -3302,6 +3302,85 @@ function ecfSol(L){const N=S.Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);ret
 S.CMP={snap,compare,ecfSol,cfgLines,diffDev};
 })(typeof window!=='undefined'?window:globalThis);
 
+/* Simulateur réseau — étape 16 : documentation automatique du réseau (pour le dossier professionnel). Code et dessins originaux.
+   S.DOC.build(net, {titre, pings}) → {html (document autonome, imprimable), fiche (texte des 5 rubriques du dossier professionnel), info} */
+(function(G){
+const S=G.SIMU;if(!S||!S.IOS||!S.IOS._)return;
+const {ip,L3,RT,TYPES}=S;const {buildCfg,sVlanBrief}=S.IOS._;
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isIOS=d=>d.type==='router'||d.type==='switch'||d.type==='mls',isH=d=>d.type==='pc'||d.type==='laptop'||d.type==='server';
+const NOM={pc:'PC',laptop:'Portable',server:'Serveur',switch:'Switch (couche 2)',mls:'Switch couche 3',router:'Routeur'};
+const KIND={straight:'droit',cross:'croisé',serial:'série',console:'console'};
+const model=d=>d.type==='router'?'2911'+(d.cfg.mods?' · cartes : '+Object.entries(d.cfg.mods).map(([s,m])=>m+' (empl. '+s+')').join(', '):''):d.type==='switch'?(d.cfg.model||'2960-24TT'):d.type==='mls'?(d.cfg.model||'3560-24PS'):'—';
+function schema(net){const D=Object.values(net.devs);if(!D.length)return'';const xs=D.map(d=>d.x),ys=D.map(d=>d.y);
+ const x0=Math.min(...xs)-80,y0=Math.min(...ys)-60,W=Math.max(...xs)-x0+80,H=Math.max(...ys)-y0+70;let g='';
+ for(const l of net.links){const A=net.devs[l.a.d],B=net.devs[l.b.d];if(!A||!B)continue;const k=l.kind||l.k||'straight';
+  g+=`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${k==='serial'?'#a0522d':'#555'}" stroke-width="2.2"${k==='cross'?' stroke-dasharray="7 4"':k==='serial'?' stroke-dasharray="2 4"':''}/>`;
+  const lab=(P,Q,p)=>{const x=P.x+(Q.x-P.x)*.24,y=P.y+(Q.y-P.y)*.24;return`<text x="${x}" y="${y-5}" font-size="10" text-anchor="middle" fill="#333">${E(p)}<\/text>`};g+=lab(A,B,l.a.p)+lab(B,A,l.b.p)}
+ for(const d of D){const n=`<text x="${d.x}" y="${d.y+36}" font-size="12" font-weight="700" text-anchor="middle" fill="#111">${E(d.name)}<\/text>`;
+  if(d.type==='router')g+=`<circle cx="${d.x}" cy="${d.y}" r="20" fill="#2f5d8a"/><path d="M${d.x-10} ${d.y}h20M${d.x} ${d.y-10}v20" stroke="#fff" stroke-width="2.5"/>`+n;
+  else if(d.type==='switch'||d.type==='mls')g+=`<rect x="${d.x-26}" y="${d.y-13}" width="52" height="26" rx="4" fill="${d.type==='mls'?'#5b4a8a':'#2f7d5b'}"/><path d="M${d.x-14} ${d.y-4}h28M${d.x+14} ${d.y+4}h-28" stroke="#fff" stroke-width="2"/>`+n;
+  else g+=`<rect x="${d.x-16}" y="${d.y-14}" width="32" height="${d.type==='server'?30:22}" rx="3" fill="${d.type==='server'?'#7a5a2a':'#666'}"/>`+(d.type==='server'?'':`<rect x="${d.x-8}" y="${d.y+9}" width="16" height="4" fill="#666"/>`)+n}
+ return`<svg viewBox="${x0} ${y0} ${W} ${H}" style="width:100%;max-height:520px;border:1px solid #ccc;border-radius:8px;background:#fff" role="img" aria-label="Schéma du réseau">${g}<\/svg>
+ <p class="lg">Légende : trait plein = câble droit · tirets longs = câble croisé · pointillés = liaison série · rond = routeur · rectangle vert = switch · rectangle violet = switch couche 3 · petit écran = PC.<\/p>`}
+function hostAddr(d){const a=d.role&&d.role.addr?d.role.addr(d):null;return a}
+function plan(net){const R=[];for(const d of Object.values(net.devs)){
+  if(isH(d)){const a=hostAddr(d);R.push([d.name,'Fa0',d.cfg.dhcp?(a?ip.s(a.a)+' (DHCP)':'DHCP (pas encore reçue)'):(d.cfg.ip||'—'),a?ip.s(ip.pMask(a.p))+' (/'+a.p+')':(d.cfg.mask||'—'),a&&a.gw!=null?ip.s(a.gw):(d.cfg.gw||'—')]);continue}
+  if(!isIOS(d))continue;let I=[];try{I=L3.ifs(net,d)}catch(e){}
+  for(const i of I)if(i.a!=null)R.push([d.name,i.n,ip.s(i.a),ip.s(ip.pMask(i.p))+' (/'+i.p+')',d.type==='switch'&&d.cfg.run.gw?d.cfg.run.gw:'—'])}
+ return R}
+function vlans(net){const o=[];for(const d of Object.values(net.devs)){if(d.type!=='switch'&&d.type!=='mls')continue;try{const t=sVlanBrief({net,d,out:()=>{}});if(t)o.push([d.name,t.replace(/^\n/,'')])}catch(e){}}return o}
+function routes(net){const o=[];for(const d of Object.values(net.devs)){if(d.type!=='router'&&!(d.type==='mls'&&d.role.routing&&d.role.routing(d)))continue;let T=[];try{T=RT.table(net,d)}catch(e){}
+  o.push([d.name,T.filter(r=>r.c!=='L').sort((a,b)=>a.n-b.n||a.p-b.p).map(r=>[r.c+(r.sub?' '+r.sub:''),ip.s(r.n)+'/'+r.p,r.c==='C'?'branché directement':r.nh!=null?'via '+ip.s(r.nh):'sortie '+(r.ifn||(r.i&&r.i.n)||''),r.i?r.i.n:(r.ifn||'')])])}return o}
+const CODE={C:'réseau branché',S:'route statique',R:'RIP',O:'OSPF',D:'EIGRP'};
+function feats(net){const F=[],cfg=Object.values(net.devs).filter(isIOS).map(d=>buildCfg(d,d.cfg.run)).join('\n');const has=r=>r.test(cfg);
+ const nv=new Set();Object.values(net.devs).forEach(d=>{if(d.cfg.vlans)Object.keys(d.cfg.vlans).forEach(v=>{if(+v>1&&+v<1002)nv.add(v)})});
+ if(nv.size)F.push(`création de ${nv.size} VLAN (${[...nv].sort((a,b)=>a-b).join(', ')}) et affectation des ports`);
+ if(has(/switchport mode trunk/))F.push('liaisons trunk 802.1Q entre équipements');
+ if(has(/encapsulation dot1Q/))F.push('routage inter-VLAN par sous-interfaces (router-on-a-stick)');
+ if(has(/^ip routing/m))F.push('routage inter-VLAN sur un switch de couche 3');
+ if(has(/^ip route /m))F.push('routes statiques');
+ if(has(/^router rip/m))F.push('routage dynamique RIP');if(has(/^router ospf/m))F.push('routage dynamique OSPF');if(has(/^router eigrp/m))F.push('routage dynamique EIGRP');
+ if(has(/^ip dhcp pool/m))F.push('service DHCP');if(has(/ip helper-address/))F.push('relais DHCP (ip helper-address)');
+ if(has(/ip nat inside source/))F.push('NAT / PAT vers Internet');if(has(/^(access-list|ip access-list)/m))F.push('listes d’accès (ACL)');
+ if(has(/standby \d+ ip/))F.push('redondance de passerelle HSRP');if(has(/transport input ssh/))F.push('accès d’administration à distance en SSH');
+ if(has(/port-security/))F.push('sécurisation des ports (port-security)');if(has(/^enable secret/m))F.push('sécurisation des accès (enable secret, mots de passe des lignes)');
+ if(has(/^interface Serial/m)&&has(/clock rate/))F.push('liaison série entre routeurs (horloge côté DCE)');
+ return F}
+function build(net,o){o=o||{};const titre=o.titre||'Mon réseau',date=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+ const D=Object.values(net.devs),eq=D.filter(isIOS),H=D.filter(isH);
+ const cnt=t=>D.filter(d=>d.type===t).length;const parc=[['router','routeur'],['mls','switch de couche 3'],['switch','switch'],['pc','PC'],['laptop','portable'],['server','serveur']].filter(([t])=>cnt(t)).map(([t,n])=>`${cnt(t)} ${n}${cnt(t)>1&&!/(s|PC)$/.test(n)?'s':''}`).join(', ');
+ const F=feats(net);let P=null;if(o.pings&&H.length>=2){try{P=S.pingAll(net)}catch(e){P=null}if(P&&!P.R.length)P=null}
+ const P_ok=P?P.R.filter(r=>r.ok).length:0;
+ const tb=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${E(h)}<\/th>`).join('')}<\/tr><\/thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${E(x)}<\/td>`).join('')}<\/tr>`).join('')}<\/tbody><\/table>`;
+ const cab=net.links.map(l=>{const A=net.devs[l.a.d],B=net.devs[l.b.d];return[A?A.name:'?',l.a.p,B?B.name:'?',l.b.p,KIND[l.kind||l.k]||l.kind||l.k||'droit']});
+ const fiche=[
+  ['1. Décrivez les tâches ou opérations que vous avez effectuées, et dans quelles conditions',`J’ai conçu et configuré le réseau « ${titre} » (${parc}) : ${F.length?F.join(' ; '):'configuration de base des équipements'}. J’ai établi le plan d’adressage, câblé les équipements, puis vérifié le fonctionnement par des tests de connectivité${P?` (${P_ok} pings réussis sur ${P.R.length})`:''}.`],
+  ['2. Précisez les moyens utilisés',`Simulateur réseau de mon appli d’entraînement (ou Cisco Packet Tracer) ; équipements de type Cisco (routeur 2911, switchs 2960 / 3560) ; ligne de commande IOS (configure terminal, interface, show running-config, show ip interface brief, show ip route${F.some(x=>/VLAN/.test(x))?', show vlan brief':''}) ; invite de commandes des postes (ipconfig, ping, tracert).`],
+  ['3. Avec qui avez-vous travaillé ?','À compléter (seul, en binôme, avec le formateur…).'],
+  ['4. Contexte','À compléter : centre de formation, entreprise ou projet, période, objectif du travail.'],
+  ['5. Informations complémentaires (facultatif)',`Documentation produite : schéma du réseau, plan d’adressage, câblage, configurations des ${eq.length} équipements${P?', résultats des tests de connectivité':''}.`]];
+ const ficheTxt=`${titre} — ${date}\n\n`+fiche.map(([t,x])=>t+'\n'+x).join('\n\n')+'\n\n(À relire et adapter : le jury attend la description de ton travail réel.)';
+ const css=`body{font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;color:#111;max-width:1000px;margin:24px auto;padding:0 18px}h1{font-size:24px;margin:0}h2{font-size:18px;border-bottom:2px solid #2f5d8a;padding-bottom:3px;margin-top:28px}h3{font-size:15px;margin:16px 0 4px}
+ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #bbb;padding:4px 7px;text-align:left;vertical-align:top}th{background:#eef2f6}pre{background:#f6f6f6;border:1px solid #ddd;border-radius:6px;padding:8px 10px;font:12px/1.35 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+ .meta{color:#555;margin:4px 0 0}.lg{color:#555;font-size:12px}.ok{font-weight:700}.ko{font-weight:700;text-decoration:underline dotted}.fi p{margin:2px 0 10px}.note{background:#fff8e6;border-left:4px solid #e0a800;padding:6px 10px}
+ @media print{h2{break-after:avoid}pre,table,svg{break-inside:avoid}body{margin:0}}`;
+ const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${E(titre)} — documentation réseau<\/title><style>${css}<\/style><\/head><body>
+<h1>${E(titre)}<\/h1><p class="meta">Documentation technique du réseau · ${E(date)} · ${E(parc)}<\/p>
+<h2>1. Schéma du réseau<\/h2>${schema(net)}
+<h2>2. Matériel<\/h2>${tb(['Nom','Type','Modèle'],D.map(d=>[d.name,NOM[d.type]||d.type,model(d)]))}
+<h2>3. Câblage<\/h2>${cab.length?tb(['Appareil','Port','Appareil','Port','Câble'],cab):'<p>Aucun câble.<\/p>'}
+<h2>4. Plan d’adressage<\/h2>${tb(['Appareil','Interface','Adresse IP','Masque','Passerelle'],plan(net))}
+${vlans(net).map(([n,t],i)=>`${i?'':'<h2>5. VLAN<\/h2>'}<h3>${E(n)} — show vlan brief<\/h3><pre>${E(t)}<\/pre>`).join('')||'<h2>5. VLAN<\/h2><p>Pas de switch.<\/p>'}
+<h2>6. Routage<\/h2>${routes(net).map(([n,T])=>`<h3>${E(n)}<\/h3>${T.length?tb(['Code','Réseau','Chemin','Interface'],T.map(r=>[r[0]+' ('+(CODE[r[0][0]]||'')+')',r[1],r[2],r[3]])):'<p>Table de routage vide.<\/p>'}`).join('')||'<p>Pas de routeur.<\/p>'}
+<h2>7. Tests de connectivité<\/h2>${P?`<p class="${P_ok===P.R.length?'ok':'ko'}">${P_ok===P.R.length?'✓':'✗'} ${P_ok} ping${P_ok>1?'s':''} réussi${P_ok>1?'s':''} sur ${P.R.length} (chaque poste vers chaque autre).<\/p>${P.R.some(r=>!r.ok)?tb(['De','Vers','Résultat'],P.R.filter(r=>!r.ok).map(r=>{const h=id=>(P.hosts.find(x=>x.id===id)||{}).name;return[h(r.a),h(r.b),'✗ échec'+(r.why?' : '+r.why:'')]})):''}`:'<p>Tests non inclus : option décochée, ou moins de 2 postes avec une adresse IP.<\/p>'}
+<h2>8. Configurations des équipements<\/h2>${eq.map(d=>`<h3>${E(d.name)} — show running-config<\/h3><pre>${E(buildCfg(d,d.cfg.run).replace(/^!\n/,''))}<\/pre>`).join('')||'<p>Aucun équipement Cisco.<\/p>'}
+<h2>9. Fiche pour le dossier professionnel<\/h2><p class="note">Texte de départ, généré à partir du réseau : relis-le et complète-le avec ton travail réel (le jury attend tes propres mots).<\/p><div class="fi">${fiche.map(([t,x])=>`<h3>${E(t)}<\/h3><p>${E(x)}<\/p>`).join('')}<\/div>
+<p class="lg">Document produit par le simulateur réseau de l’appli d’entraînement TSSR.<\/p><\/body><\/html>`;
+ return{html,fiche:ficheTxt,info:{dev:D.length,eq:eq.length,feats:F,pings:P?[P_ok,P.R.length]:null}}}
+S.DOC={build,plan,feats};
+})(typeof window!=='undefined'?window:globalThis);
+
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
    Rendu dans <section id="simu"> au premier affichage (tab('simu') → SIMU_RENDER()).
    État : localStorage 'tssr-simu' = {cur: id du projet ouvert, p:{id:{n: nom, t: date, d: topologie (Net.toJSON)}}}. */
@@ -3906,6 +3985,22 @@ function openCmp(D,title,note){const box=$('#smDg');const tot={m:0,x:0};D.forEac
   <p class="sm-mut">✓ = pareil · ✗ = manque chez toi (à ajouter) · ➕ = chez toi mais pas dans la solution · ≈ = bloc (interface, routage…) présent mais incomplet. Les lignes en retrait sont comparées sans tenir compte de l’ordre. ${esc(note||'')}<\/p>
   ${D.map(dev).join('')}<\/div>`;
  openOv(box);box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.matches('[data-cmall]'))t.closest('.cm-dev').classList.toggle('cm-show',t.checked)}}
+/* Étape 16 : documentation automatique */
+function openDoc(){const box=$('#smDg');if(!Object.keys(net.devs).length){toast('Le réseau est vide.');return}const P=ST.p[ST.cur];const nm=(P&&P.n||'Mon réseau').replace(/^💥 Panne — /,'');
+ box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>📄 Documenter mon réseau<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
+  <p class="sm-mut">L’appli écrit la documentation technique de ton réseau : schéma, matériel, câblage, plan d’adressage, VLAN, routage, tests de ping, configurations, et une fiche de départ pour ton dossier professionnel (les 5 rubriques du modèle). Ton réseau n’est pas modifié.<\/p>
+  <div class="sm-row"><label>Titre <input id="dcT" value="${esc(nm)}" style="min-width:220px"><\/label><label><input type="checkbox" id="dcP" checked> Inclure le test des pings (quelques secondes)<\/label><\/div>
+  <div class="sm-row"><button class="sm-btn sm-go" data-dcgo>📝 Générer<\/button><\/div><div id="dcOut"><\/div><\/div>`;
+ openOv(box);let last=null;
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}
+  if(t.closest('[data-dcgo]')){const z=$('#dcOut');z.innerHTML='<p class="sm-mut">⏳ Je prépare le document…<\/p>';setTimeout(()=>{try{last=S.DOC.build(net,{titre:$('#dcT').value.trim()||nm,pings:$('#dcP').checked})}catch(er){z.innerHTML='<p class="dg-ko">✗ Erreur pendant la génération : '+esc(er.message)+'<\/p>';return}
+    z.innerHTML=`<p class="dg-ok">✓ Document prêt : ${last.info.dev} appareils${last.info.pings?`, ${last.info.pings[0]}/${last.info.pings[1]} pings réussis`:''}.<\/p>
+    <div class="sm-row"><button class="sm-btn sm-go" data-dcdl>⬇️ Télécharger (.html)<\/button><button class="sm-btn" data-dcpr>🖨️ Imprimer / PDF<\/button><button class="sm-btn" data-dccp>📋 Copier la fiche du dossier pro<\/button><\/div>
+    <iframe class="dc-fr" title="Aperçu du document" sandbox="allow-same-origin allow-modals"><\/iframe>`;$('.dc-fr').srcdoc=last.html},40);return}
+  if(!last)return;const fn=($('#dcT').value.trim()||'reseau').replace(/[^\w\- ]+/g,'_').slice(0,60);
+  if(t.closest('[data-dcdl]')){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([last.html],{type:'text/html'}));a.download=fn+' - documentation.html';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return}
+  if(t.closest('[data-dcpr]')){const f=$('.dc-fr');try{f.contentWindow.focus();f.contentWindow.print()}catch(er){toast('Impression impossible ici : télécharge le fichier puis imprime-le.')}return}
+  if(t.closest('[data-dccp]')){(navigator.clipboard?navigator.clipboard.writeText(last.fiche):Promise.reject()).then(()=>toast('Fiche copiée : colle-la dans ton dossier professionnel, puis complète-la.'),()=>toast('Copie impossible : télécharge le document, la fiche est à la fin.'));return}}}
 function openDiag(pa){const box=$('#smDg'),F=S.diag(net),n={ko:0,warn:0,info:0};F.forEach(f=>n[f.lvl]++);
  const it=f=>`<li class="dg-${f.lvl}"><span class="dg-ic" aria-label="${LV[f.lvl][1]}">${LV[f.lvl][0]}<\/span><div><b>${esc(f.t)}<\/b>${f.w?`<p>${f.w}<\/p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :<\/span> ${f.f}<\/p>`:''}${f.id&&net.devs[f.id]?`<button class="sm-btn dg-open" data-dgo="${f.id}">Ouvrir ${esc(f.dev)}<\/button>`:''}<\/div><\/li>`;
  box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🩺 Diagnostic du réseau<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
@@ -4189,6 +4284,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
 #simu .l3-svg{width:100%;max-height:52vh;min-height:180px;display:block;margin:8px 0;background:var(--sm-bg2,rgba(127,127,127,.06));border-radius:10px}#simu .l3-ln{stroke:currentColor;stroke-width:2;opacity:.55}#simu .l3-if{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.85}#simu .l3-net rect{fill:var(--bg,#fff);stroke-width:2.5}#simu .l3-nt{font:600 12px ui-monospace,monospace;text-anchor:middle;fill:currentColor}#simu .l3-hs{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.75}#simu .l3-rt circle{fill:var(--accent,#4a6fa5);stroke:#fff;stroke-width:2}#simu .l3-rt text{font:700 11px system-ui;text-anchor:middle;fill:#fff}#simu .l3-tb{width:100%;border-collapse:collapse;font-size:.92em}#simu .l3-tb td,#simu .l3-tb th{border-bottom:1px solid rgba(127,127,127,.3);padding:4px 6px;text-align:left;vertical-align:top}#simu .l3-nb{margin:6px 0;padding-left:18px}
+#simu .dc-fr{width:100%;height:60vh;border:1px solid rgba(127,127,127,.4);border-radius:8px;background:#fff;margin-top:8px}
 #simu .cm-dev{border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:6px 10px;margin:8px 0}#simu .cm-dev summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:center}#simu .cm-all{display:block;font-size:.85em;margin:6px 0;opacity:.85}#simu .cm-r{display:flex;gap:8px;align-items:baseline;padding:1px 4px;border-left:3px solid transparent}#simu .cm-r code{white-space:pre-wrap;word-break:break-word}#simu .cm-r small{opacity:.75;font-size:.8em}#simu .cm-in{padding-left:22px}#simu .cm-e{display:none;opacity:.7}#simu .cm-show .cm-e{display:flex}#simu .cm-m{border-left:3px solid #c0392b;background:rgba(192,57,43,.08)}#simu .cm-x{border-left:3px dashed #b9770e;background:rgba(185,119,14,.08)}#simu .cm-p{font-weight:600}#simu .cm-i{width:1.2em;text-align:center;flex:none}
 #simu .wy-l{list-style:none;margin:8px 0;padding:0}#simu .wy-l li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}#simu .wy-l li.wy-h{font-weight:700;border-bottom:1.5px solid var(--line);margin-top:6px}#simu .wy-l .dg-ko{border-left:3px dashed var(--line);padding-left:6px}#simu .dg-mx td.ko[data-whyf]{cursor:pointer;text-decoration:underline dotted}
 #simu .ec-box{margin:10px 0;padding:10px 12px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ec-hist{margin:6px 0 0;padding-left:18px;font-size:.85em}#simu .ec-plan{border-collapse:collapse;font-size:.8em;margin:6px 0;width:100%}#simu .ec-plan td,#simu .ec-plan th{border:1px solid var(--line);padding:3px 5px;text-align:left}#simu .ec-pt{color:var(--muted);white-space:nowrap}#simu .ec-note{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin:6px 0}#simu .ec-note b{font-size:1.8em}#simu .ec-note.ok{border-style:solid}#simu .ec-note.ko{border-style:dashed}#simu .ec-ko .lb-ck{font-weight:700}
@@ -4401,7 +4497,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
   root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet<\/span> ▾<\/button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶<\/button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷<\/button>
-   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse<\/span> ×1<\/button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas<\/span><\/button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer<\/span><\/button><button id="smL3" title="Vue couche 3 : les réseaux IP, les routeurs et leurs voisins">🗺 <span class="lbl">Vue IP<\/span><\/button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs<\/span><\/button><span class="sm-sp"><\/span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−<\/button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+<\/button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran<\/span><\/button><button id="smHelpB" class="sm-help">❓ Aide<\/button><\/div>
+   <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse<\/span> ×1<\/button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas<\/span><\/button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer<\/span><\/button><button id="smDoc" title="Documenter : schéma, plan d’adressage, configurations et fiche pour le dossier professionnel">📄 <span class="lbl">Documenter<\/span><\/button><button id="smL3" title="Vue couche 3 : les réseaux IP, les routeurs et leurs voisins">🗺 <span class="lbl">Vue IP<\/span><\/button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs<\/span><\/button><span class="sm-sp"><\/span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−<\/button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+<\/button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran<\/span><\/button><button id="smHelpB" class="sm-help">❓ Aide<\/button><\/div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}<\/button>`).join('')}<span class="sep"><\/span>
    <button data-mode="cable" title="Relier deux appareils"><span class="em">🔌<\/span>Câble<\/button><button data-mode="delete" title="Supprimer"><span class="em">🗑<\/span>Supprimer<\/button><\/div>
   <div class="sm-stage"><svg id="smSvg" aria-label="Carte du réseau"><defs><pattern id="smGrid" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="sm-gd" cx="1.5" cy="1.5" r="1.5"/><\/pattern><\/defs>
@@ -4418,7 +4514,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
   root.addEventListener('click',e=>{const t=e.target;
    const a=t.closest('[data-add]');if(a){setMode('select');addDev(a.dataset.add);return}
    const m=t.closest('.sm-dock [data-mode]');if(m){if(m.dataset.mode==='cable'&&mode!=='cable'){cablePick();return}setMode(mode===m.dataset.mode?'select':m.dataset.mode);return}
-   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smL3')){openL3();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
+   if(t.closest('#smDiag')){openDiag();return}if(t.closest('#smL3')){openL3();return}if(t.closest('#smDoc')){openDoc();return}if(t.closest('#smLabs')){openLabs();return}if(labClick(t))return;if(t.closest('#smFull')){fullToggle();return}if(t.closest('#smStep')||t.closest('#smSX')){stepToggle();return}if(t.closest('#smSNext')){stepNext();return}if(t.closest('#smSAuto')){stepAuto();return}
    {const fk=t.closest('[data-fk]');if(fk){step.f[fk.dataset.fk]=!step.f[fk.dataset.fk];drawStep();return}const sh=t.closest('[data-sh]');if(sh){step.cur=step.list[+sh.dataset.sh];drawStep();return}}if(t.closest('#smZm')||t.closest('#smZp')){zoomText(t.closest('#smZp')?1:-1);return}
    if(t.closest('#smTipX'))setMode('select');else if(t.closest('#smUndo'))undo();else if(t.closest('#smRedo'))redo();
    else if(t.closest('#smProj'))openProjects();else if(t.closest('#smHelpB'))openHelp();
@@ -4434,7 +4530,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openCmp,openL3,l3Model,openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openDoc,openCmp,openL3,l3Model,openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();
 
 /* Tests du moteur du simulateur réseau (outils/simu/engine.js + aide.js).
@@ -5083,6 +5179,13 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   const N1=Net.from(L.topo());N1.run(2000);S.ECF.solve(L,N1);const D1=S.CMP.compare(N1,sol);ok('comparaison : solution complète = tout identique',D1.every(d=>!d.miss&&!d.extra),JSON.stringify(D1.filter(d=>d.miss||d.extra).map(d=>[d.name,d.rows.filter(r=>r.t!=='='&&r.t!=='~')])));
   const r1=Object.values(N1.devs).find(d=>d.name==='R1');const c={net:N1,d:r1,out:()=>{},ask:()=>{},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of ['en','cisco','conf t','interface g0/1','no ip nat outside','exit','ip route 9.9.9.0 255.255.255.0 g0/1','end'])S.IOS.exec(c,l);
   const D2=S.CMP.compare(N1,sol),x=D2.find(d=>d.name==='R1');ok('comparaison : ligne retirée = « manque » dans son bloc, ligne ajoutée = « en trop »',x&&x.miss===1&&x.extra===1&&x.rows.some(r=>r.t==='-'&&r.l==='ip nat outside'&&r.in)&&x.rows.some(r=>r.t==='+'&&/^ip route 9\.9\.9\.0/.test(r.l))&&x.rows.some(r=>r.t==='~'&&r.l==='interface GigabitEthernet0/1'),x&&JSON.stringify(x.rows.filter(r=>r.t!=='=')))}
+ /* Étape 16 : documentation automatique */
+ if(S.DOC&&S.ECF){const L=S.ECF.gen(777,'complet'),N=Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);N.run(30000);const r=S.DOC.build(N,{titre:'Test doc',pings:true});
+  ok('documentation : toutes les parties présentes',['1. Schéma','2. Matériel','3. Câblage','4. Plan d’adressage','5. VLAN','6. Routage','7. Tests','8. Configurations','9. Fiche'].every(x=>r.html.includes(x))&&/<svg /.test(r.html)&&(r.html.match(/<line /g)||[]).length===N.links.length&&N.links.length>0&&r.html.includes('show running-config'),'');
+  ok('documentation : plan d’adressage avec les adresses du sujet',r.html.includes(L.P.ga)&&r.html.includes(L.P.srvA),'');
+  ok('documentation : fonctions détectées (VLAN, trunk, sous-interfaces, DHCP, NAT, ACL)',['VLAN','trunk','router-on-a-stick','DHCP','NAT','ACL'].every(k=>r.info.feats.some(f=>f.includes(k))),JSON.stringify(r.info.feats));
+  {const B=S.pingAll(N);ok('documentation : tests de ping = ceux du diagnostic',r.info.pings&&r.info.pings[1]===B.R.length&&r.info.pings[0]===B.R.filter(x=>x.ok).length&&r.info.pings[0]>0,JSON.stringify([r.info.pings,B.R.filter(x=>x.ok).length]))}
+  ok('documentation : fiche du dossier pro en 5 rubriques',[1,2,3,4,5].every(i=>r.fiche.includes(i+'. ')),'')}
  /* Étape 14 : EIGRP */
  if(S.EIGRP){const N=new Net();for(const[id,nm]of[['r1','R1'],['r2','R2'],['r3','R3']])N.add('router',{id,name:nm,x:0,y:0});
   N.add('pc',{id:'pa',name:'PC-A',x:0,y:0,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'pc',name:'PC-C',x:0,y:0,cfg:{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'}});
@@ -5128,7 +5231,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));require(p.join(__dirname,'..','simu','compare.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));require(p.join(__dirname,'..','simu','compare.js'));require(p.join(__dirname,'..','simu','doc.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 
