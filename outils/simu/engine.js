@@ -663,7 +663,9 @@ ROLES.router=RTR;
 const FAILMSG='PING: transmit failed. General failure.';
 const Cmd={
  run(net,d,line,out,end,nm){const t=line.trim().split(/\s+/),c=(t[0]||'').toLowerCase(),H=ROLES.host;const fin=()=>end&&end();
+  if(d.rs&&S.REMOTE){S.REMOTE.line(net,d,line,out,end);return}
   if(!c){fin();return}
+  if((c==='telnet'||c==='ssh')&&S.REMOTE){S.REMOTE.open(net,d,c,t.slice(1),out,end);return}
   if(c==='ipconfig'){const o=(t[1]||'').toLowerCase();
    if((o==='/renew'||o==='/release')&&d.cfg.dhcp){if(o==='/release'){DHCPC.release(net,d);out(this.ipconfig(net,d,''));fin();return}
     DHCPC.start(net,d,ok=>{out(ok?this.ipconfig(net,d,''):'\nAn error occurred while renewing interface Ethernet : unable to contact your DHCP server. Request has timed out.\n'+this.ipconfig(net,d,''));fin()});return}
@@ -703,7 +705,7 @@ const Cmd={
      else if(r&&r.unreach!=null)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
      else out(`curl: (28) Failed to connect to ${host} port ${port} after ${ms} ms: Timed out`);fin()})};
    const a=ip.n(host);if(a!=null){go(a);return}DNSC.resolve(net,d,host,x=>{if(x==null){out(`curl: (6) Could not resolve host: ${host}`);fin()}else go(x)});return}
-  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, curl http://<IP or name>, arp -a, arp -d, cls');fin();return}
+  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, curl http://<IP or name>, telnet <IP>, ssh -l <user> <IP>, arp -a, arp -d, cls');fin();return}
   if(c==='cls'){out('\f');fin();return}
   out(`'${t[0]}' is not recognized as an internal or external command,\noperable program or batch file.`);fin()},
  ipconfig(net,d,opt){const c=d.cfg,A=ROLES.host.addr(d),linked=!!d.ports.Fa0.link,dh=c.dhcp?d.dh:null;

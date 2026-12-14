@@ -348,7 +348,7 @@ function wireTerm(d,own){own=own||d.id;const w=$('#smWin'),T=term(d),ios=isIos(d
   busy:(b,info)=>{T.busy=b;if(!b&&info&&info.ping)T.why=pingWhyIos(d,info.ping);redraw();if(!b)focusIn()},tok:T.tok};
  const focusIn=()=>{const i=$('#smCmd');if(i&&!T.busy)i.focus({preventScroll:true})};
  const redraw=()=>{const o=$('#smWin .sm-out');if(!o||W.id!==own)return;o.innerHTML=renderOut(T);o.scrollTop=o.scrollHeight;const i=$('#smCmd'),pr=$('#smPr');
-  if(pr)pr.textContent=T.ask?T.ask.p:ios?IOS.prompt(d):'C:\\>';if(i){i.disabled=T.busy;i.type=T.ask&&T.ask.pw?'password':'text'}
+  const rp=!ios&&S.REMOTE&&S.REMOTE.on(d)?S.REMOTE.prompt(net,d):null;if(pr)pr.textContent=T.ask?T.ask.p:ios?IOS.prompt(d):rp!=null?rp:'C:\\>';if(i){i.disabled=T.busy;i.type=(T.ask&&T.ask.pw)||(rp!=null&&S.REMOTE.pw(d))?'password':'text'}
   const y=$('#smWhy');if(y){y.hidden=!T.why;y.innerHTML=T.why?`<span class="sm-why-h">💬 En français</span>${T.why}`:'';y.onclick=e=>{const b=e.target.closest('[data-whyp]');if(b)openWhy(d.id,b.dataset.whyp)}}
   if(ios){const st=IOS.state(d),m=$('#smMode');if(m){m.textContent=({off:'⏻ veille',user:'› utilisateur',priv:'# privilégié',config:'⚙ config',if:'⚙ interface',range:'⚙ plage',svi:'⚙ interface VLAN',vlan:'⚙ VLAN',line:'⚙ ligne'})[st.mode];m.title=st.nom+' — touche pour l’explication';m.dataset.m=st.mode}
    const sg=$('#smSugg');if(sg){const L=T.ask?[]:sugg(d,st.mode);sg.innerHTML=L.map(x=>`<button data-s="${esc(x)}">${esc(x.trim())}</button>`).join('')}}};
@@ -358,7 +358,8 @@ function wireTerm(d,own){own=own||d.id;const w=$('#smWin'),T=term(d),ios=isIos(d
   if(T.ask){const a=T.ask;T.ask=null;T.out.push(a.p+(a.pw?'':' '+line).replace(/^ /,a.p.endsWith(' ')?'':' ').replace(/^\s$/,''));a.cb(line.trim());redraw();return}
   if(ios){T.out.push(IOS.prompt(d)+line);if(line.trim()){T.h.push(line);if(T.h.length>50)T.h.shift()}T.hi=T.h.length;
    const r=IOS.exec(ctx,line)||{};if(!T.busy)T.why=r.fr?(r.ok?'<span class="sm-ok">✓</span> ':'<span class="sm-ko">✗</span> ')+r.fr:(r.ok?'':T.why);if(r.ok&&!line.trim())T.why='';flushCon();redraw();return}
-  T.out.push('C:\\>'+line);if(line.trim()){T.h.push(line);if(T.h.length>50)T.h.shift()}T.hi=T.h.length;
+  const rem=S.REMOTE&&S.REMOTE.on(d),rpw=rem&&S.REMOTE.pw(d);T.out.push((rem?S.REMOTE.prompt(net,d):'C:\\>')+(rpw?'':line));if(line.trim()&&!rpw){T.h.push(line);if(T.h.length>50)T.h.shift()}T.hi=T.h.length;
+  if(rem){T.busy=true;const tok=++T.tok;ctx.tok=tok;T.why='';Cmd.run(net,d,line,txt=>{if(T.tok!==tok)return;T.out.push(...String(txt).split('\n'));if(T.out.length>600)T.out.splice(0,T.out.length-600);redraw()},()=>{if(T.tok!==tok)return;T.busy=false;if(!S.REMOTE.on(d))T.why='Session à distance fermée : tu es revenu sur l’invite du PC.';commit();redraw();focusIn()});return}
   if(!line.trim()){redraw();return}T.busy=true;const tok=++T.tok;ctx.tok=tok;T.why='';const buf=[];
   Cmd.run(net,d,line,txt=>{if(T.tok!==tok)return;if(txt==='\f'){T.out=[];return}T.out.push(...String(txt).split('\n'));buf.push(txt);if(T.out.length>600)T.out.splice(0,T.out.length-600);redraw()},
    ()=>{if(T.tok!==tok)return;T.busy=false;T.out.push('');T.why=why(d,line,buf.join('\n'));{const m=/^\s*(ping|tracert)\s+(?:-\S+\s+)*(\S+)/i.exec(line),o=buf.join('\n');if(m&&S.WHY&&!/\(0% loss\)|Trace complete/i.test(o))T.why=(T.why||'')+`<p><button class="sm-btn sm-go" data-whyp="${esc(m[2])}">🤔 Pourquoi ce ping échoue ? (saut par saut)</button></p>`}redraw();focusIn()})};
@@ -1080,5 +1081,5 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();

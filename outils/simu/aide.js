@@ -4,6 +4,9 @@
 (function(G){
 const S=G.SIMU=G.SIMU||{};
 const DEF={
+ 'SSH':'Secure Shell : accès à distance en ligne de commande, chiffré (port TCP 22). Remplace Telnet, qui envoie tout en clair. Hors cours : vérifié sur la documentation Cisco.',
+ 'Telnet':'Accès à distance en ligne de commande (port TCP 23), sans chiffrement : un mot de passe tapé peut être lu par quelqu’un qui écoute le réseau.',
+ 'err-disabled':'État d’un port de switch coupé automatiquement pour se protéger (port-security, BPDU Guard). Il reste coupé jusqu’à shutdown puis no shutdown.',
  'adresse IP':'Numéro qui identifie un appareil dans un réseau, écrit en 4 nombres de 0 à 255 (ex. 192.168.1.10). Deux appareils d’un même réseau ne doivent jamais avoir la même.',
  'masque':'Il indique quelle partie de l’adresse IP désigne le réseau et quelle partie désigne l’appareil. 255.255.255.0 (/24) : les 3 premiers nombres sont le réseau.',
  'passerelle':'L’adresse du routeur de ton réseau. Un PC lui envoie tout ce qui est destiné à un autre réseau ; sans passerelle, il ne sort pas de son réseau.',
@@ -100,6 +103,14 @@ const A=[
   ex:'R1(config)# access-list 110 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq www\nR1(config)# access-list 110 deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.10\nR1(config)# access-list 110 permit ip any any\nR1(config)# interface g0/0\nR1(config-if)# ip access-group 110 in',w:['ACL']},
  {id:'curl',t:'Tester un site web depuis un PC',m:'web site http curl navigateur page port 80 tester serveur',mode:'PC › Invite de commandes (C:\\>)',dispo:9,
   c:[['curl http://192.168.20.10','Demande la page web : la page s’affiche, ou « Couldn’t connect to server ».']],ex:'C:\\> curl http://192.168.20.10',w:['port']},
+ {id:'ssh',t:'Activer SSH sur un routeur ou un switch (hors cours)',m:'ssh distance securise chiffre crypto rsa cle username login local vty transport',mode:'(config)# puis (config-line)#',dispo:13,
+  c:[['hostname R1','Un nom autre que Router / Switch.'],['ip domain-name tssr.lan','Le domaine : il nomme la clé avec le hostname.'],['crypto key generate rsa','Crée la clé (réponds 1024) : SSH démarre.'],['ip ssh version 2','Seulement la version sûre.'],['username admin secret MotDePasse','Un compte local.'],['line vty 0 4','Les lignes d’accès à distance.'],['login local','Vérifie avec les comptes locaux.'],['transport input ssh','Refuse Telnet.']],
+  ex:'R1(config)# ip domain-name tssr.lan\nR1(config)# crypto key generate rsa\nHow many bits in the modulus [512]: 1024\nR1(config)# username admin secret Adm1n!\nR1(config)# line vty 0 4\nR1(config-line)# login local\nR1(config-line)# transport input ssh',w:['SSH']},
+ {id:'telnet',t:'Se connecter à distance depuis un PC (Telnet / SSH)',m:'telnet ssh connexion distance pc administrer session',mode:'PC › Invite de commandes (C:\\>)',dispo:13,
+  c:[['telnet 192.168.1.1','Session Telnet (en clair) : mot de passe de la ligne vty.'],['ssh -l admin 192.168.1.1','Session SSH (chiffrée) avec le compte admin.'],['exit','Ferme la session et revient au PC.']],ex:'C:\\> ssh -l admin 192.168.1.1\nPassword:\nR1>',w:['SSH','Telnet']},
+ {id:'portsec',t:'Limiter les adresses MAC d’un port (port-security, hors cours)',m:'port security securite mac sticky violation shutdown err-disabled switch',mode:'(config-if)#',dispo:13,
+  c:[['switchport mode access','Obligatoire avant port-security.'],['switchport port-security','Active la protection (1 adresse par défaut).'],['switchport port-security maximum 2','Nombre d’adresses autorisées.'],['switchport port-security mac-address sticky','Retient les adresses apprises dans la config.'],['switchport port-security violation restrict','Jette et signale au lieu de couper (shutdown = défaut).'],['show port-security interface fa0/1','État du port, nombre de violations.']],
+  ex:'SW1(config)# interface fa0/1\nSW1(config-if)# switchport mode access\nSW1(config-if)# switchport port-security\nSW1(config-if)# switchport port-security mac-address sticky',w:['err-disabled']},
  {id:'stp',t:'Voir le Spanning Tree (STP)',m:'stp spanning tree boucle pont racine port bloque',mode:'#',dispo:5,c:[['show spanning-tree','Pont racine, rôle et état de chaque port.']],ex:'SW1# show spanning-tree',w:['STP']},
  {id:'mask',t:'Comprendre un masque (/24, /26…)',m:'masque sous reseau cidr calcul /24 /26 /30 255.255.255.0',mode:'Notion',dispo:1,
   c:[['/24 = 255.255.255.0','256 adresses, 254 utilisables.'],['/26 = 255.255.255.192','64 adresses, 62 utilisables.'],['/30 = 255.255.255.252','4 adresses, 2 utilisables (liaison entre 2 routeurs).']],ex:'192.168.1.10/24 : réseau 192.168.1.0, diffusion 192.168.1.255. Deux PC communiquent directement seulement s’ils sont dans le même réseau.',w:['masque','adresse IP']},

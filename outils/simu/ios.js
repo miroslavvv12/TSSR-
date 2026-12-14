@@ -30,6 +30,7 @@ const MODES={
 };
 
 /* ---------- constructeurs de nœuds ---------- */
+const H={glob:[],line0:[],line:[],swif:[]};/* points d'accroche pour les modules ajoutés (acces.js) */
 const K=(k,en,fr,o={})=>Object.assign({t:'kw',k,en,fr},o);
 const A=(t,en,fr,o={})=>Object.assign({t,en,fr},o);
 const LBL=n=>n.t==='kw'?n.k:n.t==='num'?`<${n.r[0]}-${n.r[1]}>`:n.t==='ip'?'A.B.C.D':n.t==='line'?'LINE':n.t==='slot'?'<0-9>':n.t==='range'?'<0-9>':n.t==='vlist'?'WORD':'WORD';
@@ -85,20 +86,20 @@ function modified(d){const c=d.cfg;return canon(c.run)!==canon(Object.assign(d.r
 /* ---------- running-config ---------- */
 function buildCfg(d,R){if(d.type==='router')return buildCfgR(d,R);const L=['!','version 15.0','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
  if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
- if(!R.dl)L.push('no ip domain-lookup','!');
+ H.glob.forEach(f=>L.push(...f(R)));if(!R.dl)L.push('no ip domain-lookup','!');
  if(R.iprt)L.push('ip routing','!');
  {const T=R.stp||{mode:'pvst',prio:{},off:{}};L.push('spanning-tree mode '+(T.mode||'pvst'),'spanning-tree extend system-id');Object.keys(T.prio||{}).sort((a,b)=>a-b).forEach(v=>L.push(`spanning-tree vlan ${v} priority ${T.prio[v]}`));Object.keys(T.off||{}).sort((a,b)=>a-b).forEach(v=>L.push('no spanning-tree vlan '+v));L.push('!')}
  if(d.type==='mls')L.push(...dhcpCfg(R));
  for(const p in d.ports){const c=Object.assign({},S.IFDEF,R.ifs[p]||{});L.push('interface '+S.portLong(p));
   if(c.desc)L.push(' description '+c.desc);if(c.av!==1)L.push(' switchport access vlan '+c.av);if(c.nv!==1)L.push(' switchport trunk native vlan '+c.nv);
   if(c.al!=='all')L.push(' switchport trunk allowed vlan '+c.al);
-  if(c.mode!=='auto')L.push(' switchport mode '+(c.mode==='desirable'?'dynamic desirable':c.mode));if(c.nonego)L.push(' switchport nonegotiate');
+  if(c.mode!=='auto')L.push(' switchport mode '+(c.mode==='desirable'?'dynamic desirable':c.mode));if(c.nonego)L.push(' switchport nonegotiate');H.swif.forEach(f=>L.push(...f(c,p,d)));
   if(c.shut)L.push(' shutdown');if(c.pf)L.push(' spanning-tree portfast');if(c.bg)L.push(' spanning-tree bpduguard enable');if(c.stc)L.push(' spanning-tree cost '+c.stc);if(c.spp!=null)L.push(' spanning-tree port-priority '+c.spp);L.push('!')}
  for(const v of Object.keys(R.svi).sort((a,b)=>a-b)){const s=R.svi[v];L.push('interface Vlan'+v);if(s.desc)L.push(' description '+s.desc);L.push(s.ip?` ip address ${s.ip} ${s.mask}`:' no ip address');(s.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(s.cost)L.push(' ip ospf cost '+s.cost);if(s.pri!=null)L.push(' ip ospf priority '+s.pri);if(s.shut)L.push(' shutdown');L.push('!')}
  if(R.iprt)L.push(...rtCfg(R));
  if(R.dgw)L.push('ip default-gateway '+R.dgw,'!');
  if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
- const ln=(o)=>{const x=[];if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(' login');return x};
+ const ln=(o)=>{const x=[];H.line0.forEach(f=>x.push(...f(o,R)));if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(o.login==='local'?' login local':' login');H.line.forEach(f=>x.push(...f(o,R)));return x};
  L.push('line con 0',...ln(R.con),'!','line vty 0 4',...ln(R.vty),'line vty 5 15',...ln(R.vty),'!','!','end');return L.join('\n')}
 function showRun(d){const b=buildCfg(d,d.cfg.run);return`Building configuration...\n\nCurrent configuration : ${b.length+30} bytes\n${b}`}
 
@@ -204,7 +205,7 @@ const EXITEND=[K('exit','Exit from configuration mode','Remonte d’un niveau (i
  K('end','Exit to privileged EXEC mode','Revient directement au mode privilégié (#).',{run:c=>{enter(c,'priv',{ifs:null,vl:null,ln:null});c.out('%SYS-5-CONFIG_I: Configured from console by console')}}),
  K('do','To run exec commands in config mode','Lance une commande du mode privilégié sans quitter la configuration (ex. do show vlan brief).',{ch:[A('line','Exec Command','La commande à lancer.',{run:(c,a)=>doCmd(c,a[1])})]})];
 
-const mkU=k=>[K('enable','Turn on privileged commands','Passe en mode privilégié (#).',{run:c=>{const R=run(c);if(!R.secret&&!R.enpw){enter(c,'priv');return}let n=0;
+const mkU=k=>[K('enable','Turn on privileged commands','Passe en mode privilégié (#).',{run:c=>{const R=run(c);if(!R.secret&&!R.enpw){if(c.vty){c.out('% No password set');c.err='À distance (Telnet / SSH), IOS refuse <code>enable</code> tant qu’aucun <code>enable secret</code> n’est configuré : c’est une protection.';return}enter(c,'priv');return}let n=0;
   const tryPw=()=>c.ask('Password:',v=>{if(v===(R.secret||R.enpw)){enter(c,'priv');c.changed&&c.changed(1)}else if(++n<3)tryPw();else c.out(R.secret?'% Bad secrets':'% Access denied')},{pw:1});tryPw()}}),
  K('exit','Exit from the EXEC','Ferme la session console.',{run:c=>logout(c)}),K('logout','Exit from the EXEC','Ferme la session console.',{run:c=>logout(c)}),
  PING,k==='r'?SHOWR(false):SHOW(false,k),TRACE];
@@ -340,7 +341,7 @@ function rtCfg(R){const L=[];if(R.ospf){const o=R.ospf;L.push('router ospf '+o.p
  L.push('ip classless',...(S.NAT?S.NAT.cfg(R):[]));(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');if(S.ACL)L.push(...S.ACL.cfg(R));return L}
 function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
  if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
- L.push(...dhcpCfg(R));if(!R.dl)L.push('no ip domain-lookup','!');if(R.noRt)L.push('no ip routing','!');
+ L.push(...dhcpCfg(R));H.glob.forEach(f=>L.push(...f(R)));if(!R.dl)L.push('no ip domain-lookup','!');if(R.noRt)L.push('no ip routing','!');
  for(const n of RTR.names(d)){const c=RTR.ifc(d,n),sub=n.includes('.');L.push('interface '+LG(n));if(c.desc)L.push(' description '+c.desc);
   if(sub&&c.enc)L.push(` encapsulation dot1Q ${c.enc.v}${c.enc.nat?' native':''}`);L.push(c.ip?` ip address ${c.ip} ${c.mask}`:' no ip address');
   if(c.acin)L.push(' ip access-group '+c.acin+' in');if(c.acout)L.push(' ip access-group '+c.acout+' out');
@@ -349,7 +350,7 @@ function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log d
   if(c.bw)L.push(' bandwidth '+c.bw);if(!sub&&n.startsWith('Gi'))L.push(' duplex auto',' speed auto');if(c.clock)L.push(' clock rate '+c.clock);if(c.shut)L.push(' shutdown');L.push('!')}
  L.push(...rtCfg(R),'ip flow-export version 9','!');
  if(R.motd)L.push('banner motd ^C'+R.motd+'^C','!');
- const ln=o=>{const x=[];if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(' login');return x};
+ const ln=o=>{const x=[];H.line0.forEach(f=>x.push(...f(o,R)));if(o.pw)x.push(' password '+(R.spe?'7 '+t7(o.pw):o.pw));if(o.ls)x.push(' logging synchronous');if(o.login)x.push(o.login==='local'?' login local':' login');H.line.forEach(f=>x.push(...f(o,R)));return x};
  L.push('line con 0',...ln(R.con),'!','line aux 0','!','line vty 0 4',...ln(R.vty),'!','!','end');return L.join('\n')}
 function stR(c,n){const d=c.d,x=RTR.ifc(d,n),ph=n.split('.')[0];if(x.shut||RTR.ifc(d,ph).shut)return['administratively down','down'];if(n.startsWith('Lo'))return['up','up'];
  const l1=c.net.portUp(d.id,ph);return[l1?'up':'down',RTR.up(c.net,d,n)?'up':'down']}
@@ -732,7 +733,7 @@ const TREES=TREESET.sw;
 /* ---------- actions ---------- */
 function confT(c){enter(c,'config');c.out('Enter configuration commands, one per line.  End with CNTL/Z.')}
 function save(c){c.out('Building configuration...');c.d.cfg.start=clone(c.d.cfg.run);c.out('[OK]');c.changed&&c.changed()}
-function logout(c){enter(c,'off',{ifs:null});c.out('');c.out(`${c.d.name} con0 is now available`);c.out('');c.out('');c.out('');c.out('');c.out('');c.out('Press RETURN to get started.')}
+function logout(c){if(c.vty){enter(c,'off',{ifs:null});return}enter(c,'off',{ifs:null});c.out('');c.out(`${c.d.name} con0 is now available`);c.out('');c.out('');c.out('');c.out('');c.out('');c.out('Press RETURN to get started.')}
 function reload(c){const go=()=>c.ask('Proceed with reload? [confirm]',v=>{if(v===''||/^y/i.test(v)){c.busy(true);c.net.sch.at(1500,()=>{c.d.role.reload(c.net,c.d);c.d.cli={mode:'off',h:[]};
    [...(KIND(c.d)==='r'?['','System Bootstrap, Version 15.1 (simulation)','Cisco 2911 (simulated) processor','Loading flash0:c2900-simulated.bin...']:['','C'+(KIND(c.d)==='mls'?'3560':'2960')+' Boot Loader (simulation)','Loading flash:/c'+(KIND(c.d)==='mls'?'3560':'2960')+'-simulated.bin...']),'##########################################','','Simulated IOS starting...','',`${c.d.cfg.start?'Configuration loaded from startup-config.':'No startup configuration found : factory defaults.'}`,'','Press RETURN to get started!'].forEach(x=>c.out(x));c.busy(false,{reload:1});c.changed&&c.changed()})}});
  if(modified(c.d)){const q=()=>c.ask('System configuration has been modified. Save? [yes/no]:',v=>{if(/^y(es?)?$/i.test(v)){save(c);go()}else if(/^no?$/i.test(v))go();else{c.out("% Please answer 'yes' or 'no'.");q()}});q()}else go()}
@@ -804,5 +805,6 @@ const IOS={MODES,TREES,tokens,walk,
  state(d){ensure(d);return{mode:d.cli.mode,...MODES[d.cli.mode]}},
  showRun,buildCfg,t7
 };
+IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL};
 S.IOS=IOS;
 })(typeof window!=='undefined'?window:globalThis);

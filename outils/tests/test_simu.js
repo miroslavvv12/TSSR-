@@ -334,7 +334,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===14&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===15&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -579,6 +579,12 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   L=LB('s14');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 14 : seule l’observation est cochée au départ',Object.keys(P).join()==='0',JSON.stringify(P));
   io(N,'r1',['en','conf t','int g0/0','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.10.100 203.0.113.5','end','copy running-config startup-config','']);
   P=gate(L,N);ok('lab 14 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+  L=LB('s15');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 15 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
+  io(N,'r1',['en','conf t','hostname R1','ip domain-name tssr.lan','crypto key generate rsa','1024','username admin secret Adm1n!','enable secret cisco','ip ssh version 2','line vty 0 4','login local','transport input ssh','end']);
+  {const d=N.devs.pa;for(const l of ['ssh -l admin 192.168.1.1','yes','Adm1n!','exit'])Cmd.run(N,d,l,()=>{},()=>{}),N.run(8000)}
+  io(N,'s1',['en','conf t','interface fa0/1','switchport mode access','switchport port-security','switchport port-security maximum 1','switchport port-security mac-address sticky','switchport port-security violation shutdown','end']);
+  Cmd.run(N,N.devs.pa,'ping 192.168.1.1',()=>{},()=>{});N.run(8000);P=gate(L,N,P);ok('lab 15 : tâches 1 à 6',[0,1,2,3,4,5].every(i=>P[i])&&!P[6],JSON.stringify(P));
+  io(N,'r1',['copy running-config startup-config','']);io(N,'s1',['copy running-config startup-config','']);P=gate(L,N,P);ok('lab 15 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
   const m=S.MISSIONS.find(x=>x.id==='m10');N=Net.from(m.topo());N.run(3000);
   io(N,'r1',['en','conf t','int g0/0','ip nat inside','ip access-group 110 in','int g0/2','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.20.10 203.0.113.5','access-list 110 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255','access-list 110 permit ip any any','end','copy running-config startup-config','']);
   const bad=m.tasks.map((t,i)=>{try{return t.ok(N)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);ok('mission 10 réussie',!bad.length,bad.join(','));
@@ -596,6 +602,36 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('ECF : barème court = 20 points',S.ECF.gen(3,'court').tot===20);
  }
 
+ /* Étape 13 : Telnet, SSH, port-security */
+ if(S.REMOTE&&S.PSEC){const SW=S.ROLES.switch;const N=new Net();N.add('router',{id:'r1',name:'Router',x:0,y:0});N.add('switch',{id:'s1',name:'Switch',x:0,y:0});N.add('pc',{id:'p1',name:'PC1',x:0,y:0,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});
+  N.link('p1','Fa0','s1','Fa0/1');N.link('r1','Gi0/0','s1','Gi0/1');
+  const ios=(id,lines)=>{const d=N.devs[id],o=[];const c={net:N,d,out:x=>o.push(String(x)),ask:(p,cb)=>{o.push(p);c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);N.run(200);continue}S.IOS.exec(c,l);N.run(200)}return o.join('\n')};
+  const pc=lines=>{const d=N.devs.p1,o=[];for(const l of lines){if(S.REMOTE.on(d))o.push(S.REMOTE.prompt(N,d)+l);Cmd.run(N,d,l,x=>o.push(String(x)),()=>{});N.run(9000)}return o.join('\n')};
+  ios('r1',['en','conf t','hostname R1','interface g0/0','ip address 192.168.1.1 255.255.255.0','no shutdown','end']);N.run(3000);
+  let o=pc(['telnet 192.168.1.1']);ok('Telnet sans mot de passe vty : refus IOS',/Password required, but none set/.test(o)&&!S.REMOTE.on(N.devs.p1),o);
+  ios('r1',['en','conf t','line vty 0 4','password cisco','login','end']);
+  o=pc(['telnet 192.168.1.1','faux','cisco']);ok('Telnet : mot de passe vty, session R1>',/User Access Verification/.test(o)&&S.REMOTE.prompt(N,N.devs.p1)==='R1>',o);
+  o=pc(['enable']);ok('Telnet : enable sans enable secret → % No password set',/% No password set/.test(o),o);
+  o=pc(['show ip interface brief','exit']);ok('Telnet : commande distante puis exit ferme la session',/GigabitEthernet0\/0\s+192\.168\.1\.1/.test(o)&&/Connection to host lost/.test(o)&&!S.REMOTE.on(N.devs.p1),o);
+  o=ios('r1',['en','conf t','crypto key generate rsa','end']);ok('crypto key sans domaine : message IOS',/% Please define a domain-name first\./.test(o),o);
+  o=ios('r1',['en','conf t','ip domain-name tssr.lan','crypto key generate rsa','1024','ip ssh version 2','username admin secret cisco','line vty 0 4','login local','transport input ssh','end']);
+  ok('crypto key generate rsa : nom, question, SSH activé',/The name for the keys will be: R1\.tssr\.lan/.test(o)&&/How many bits in the modulus \[512\]:/.test(o)&&/%SSH-5-ENABLED: SSH 1\.99 has been enabled/.test(o),o);
+  const rc=ios('r1',['en','show running-config']);ok('running-config : username, ip ssh version 2, domaine, login local, transport input ssh',/username admin secret 5 /.test(rc)&&/ip ssh version 2/.test(rc)&&/ip domain-name tssr\.lan/.test(rc)&&/ login local/.test(rc)&&/ transport input ssh/.test(rc),rc);
+  ok('show ip ssh',/SSH Enabled - version 2\.0/.test(ios('r1',['en','show ip ssh'])));
+  o=pc(['telnet 192.168.1.1']);ok('transport input ssh : Telnet refusé',/Could not open connection to the host, on port 23: Connect failed/.test(o),o);
+  o=pc(['ssh -l admin 192.168.1.1','yes','mauvais','cisco']);ok('SSH : empreinte, mot de passe du compte local, session R1>',/authenticity of host/.test(o)&&/Permanently added/.test(o)&&S.REMOTE.prompt(N,N.devs.p1)==='R1>',o);pc(['exit']);
+  ios('r1',['en','conf t','access-list 10 permit host 192.168.1.20','line vty 0 4','access-class 10 in','end']);
+  o=pc(['ssh -l admin 192.168.1.1']);ok('access-class : le PC non autorisé est refusé',/port 22: Connection refused/.test(o),o);
+  /* port-security */
+  o=ios('s1',['en','conf t','interface fa0/1','switchport port-security','end']);ok('port-security sur un port dynamique : refusé',/Command rejected: FastEthernet0\/1 is a dynamic port\./.test(o),o);
+  ios('s1',['en','conf t','interface fa0/1','switchport mode access','switchport port-security','switchport port-security mac-address sticky','end']);
+  pc(['ping 192.168.1.1']);const mac=N.devs.p1.ports.Fa0.mac;
+  const sc=ios('s1',['en','show running-config']);ok('sticky : l’adresse du PC est retenue dans la configuration',sc.includes(' switchport port-security mac-address sticky '+mac)&&/ switchport port-security\n/.test(sc),sc.split('\n').filter(x=>/port-security/.test(x)).join(' | '));
+  const sw=N.devs.s1;SW.rx(N,sw,'Fa0/1',{src:'0000.1111.2222',dst:S.BC,type:'arp',arp:{op:1,sip:ip.n('192.168.1.99'),smac:'0000.1111.2222',tip:ip.n('192.168.1.1'),tmac:'0000.0000.0000'}});N.run(100);
+  o=ios('s1',['en','show port-security interface fa0/1']);ok('violation : port err-disabled, Secure-shutdown, 1 violation',sw.errd&&sw.errd['Fa0/1']&&/Port Status\s+: Secure-shutdown/.test(o)&&/Security Violation Count\s+: 1/.test(o),o);
+  o=ios('s1',['en','show port-security']);ok('show port-security : ligne du port',/Fa0\/1\s+1\s+1\s+1\s+Shutdown/.test(o),o);
+  ios('s1',['en','conf t','interface fa0/1','shutdown','no shutdown','end']);N.run(2000);ok('shutdown puis no shutdown : le port revient',!sw.errd['Fa0/1']&&N.portUp('s1','Fa0/1'));
+ }
  /* Casse mon réseau (étape 11) */
  if(S.CASSE&&S.ECF){const seen=new Set();
   for(const[seed,size]of[[12,'complet'],[77,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);const N=Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);const j0=N.toJSON(),N0=Net.from(j0),base=S.CASSE.baseOf(j0);
@@ -618,6 +654,6 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
