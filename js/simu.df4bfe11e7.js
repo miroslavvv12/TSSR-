@@ -4229,9 +4229,14 @@ const hm=ms=>{const s=Math.max(0,Math.round(ms/1000));return`${Math.floor(s/3600
 function ecfLeft(C){return C.L.dur*60000-(Date.now()-C.P.ecf.t0)}
 function startEcf(size){if(!S.ECF)return;const seed=(Date.now()%1000000007)>>>0,L=S.ECF.gen(seed,size);const id=newProject(`ECF blanc — ${L.comp}`,L.topo());ST.p[id].ecf={seed,size,t0:Date.now()};ST.p[id].lmin=false;saveST();openProject(id);toast('ECF blanc lancé : lis tout le sujet avant de commencer. Bon courage !')}
 /* 🛣 saisie des routes depuis le panneau (demande du 14/12/2026 : taper ses routes sans ouvrir chaque terminal) */
+/* masques : « 255.255.255.128 » affiché avec son /25 (demande de Dimitri : retenir les /N en les voyant) ; le /N est en CSS (::after) pour ne pas être copié avec la commande */
+function rteCidr(h){return String(h).replace(/\b255\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b(?![^<]*>)/g,(m)=>{const o=m.split('.').map(Number);if(o.some(x=>x>255))return m;const n=((o[0]<<24)|(o[1]<<16)|(o[2]<<8)|o[3])>>>0;const inv=(~n)>>>0;if(inv&(inv+1))return m;let b=0;for(let x=n;x;x=(x<<1)>>>0)b++;return`${m}<span class="rt-cidr" data-c="/${b}"><\/span>`})}
+function rteMemo(){const R=[24,25,26,27,28,29,30].map(p=>{const blk=2**(32-p),last=256-blk;return`<tr><td><b>/${p}<\/b><\/td><td>255.255.255.${last}<\/td><td>${blk}<\/td><td>${blk-2}<\/td><\/tr>`}).join('');
+ return`<details class="rt-bd"><summary>📏 Mémo des masques (/24 à /30)<\/summary><table class="ec-plan"><thead><tr><th>/N<\/th><th>Masque<\/th><th>Adresses<\/th><th>PC possibles<\/th><\/tr><\/thead><tbody>${R}<\/tbody><\/table>
+ <p class="sm-mut">/N = nombre de bits à 1 dans le masque. /24 = 3 octets à 255 (3 × 8 = 24). Chaque bit de plus coupe le réseau en deux : /25 = 128 adresses, /26 = 64, /27 = 32… Taille du bloc = 256 − dernier octet du masque (256 − 192 = 64 pour /26). PC possibles = adresses − 2 (l’adresse du réseau et celle de diffusion). /30 = 2 adresses utiles : juste ce qu’il faut pour relier 2 routeurs.<\/p><\/details>`}
 function rteDv(C){const rs=C.L.rs;let v=C.P.rte.dv;if(!rs.some(r=>r.id===v))v=rs[0].id;return v}
 function rteCmd(r){return`ip route ${S.ip.s(r.n)} ${S.ip.s(S.ip.pMask(r.p))}${r.ifn?' '+r.ifn:''}${r.nh!=null?' '+S.ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`}
-function rteList(C){const d=net.devs[rteDv(C)],R=(d&&d.cfg.run.routes)||[];const CK=R.length?S.ROUTES.check(C.L,net).find(r=>r.nm===d.name):null;return R.length?`<ul class="rt-ls">${R.map((r,i)=>{const x=CK&&CK.rows.find(y=>y.k===i),ok=x&&x.lvl==='ok';return`<li><b class="rt-b ${ok?'ok':'ko'}">${ok?'✓ JUSTE':'✗ FAUX'}<\/b><code>${esc(rteCmd(r))}<\/code><button class="lb-hb" data-rtdel="${i}">✕ retirer<\/button><\/li>`}).join('')}<\/ul>`:'<p class="sm-mut">Aucune route tapée sur ce routeur pour l’instant.<\/p>'}
+function rteList(C){const d=net.devs[rteDv(C)],R=(d&&d.cfg.run.routes)||[];const CK=R.length?S.ROUTES.check(C.L,net).find(r=>r.nm===d.name):null;return R.length?`<ul class="rt-ls">${R.map((r,i)=>{const x=CK&&CK.rows.find(y=>y.k===i),ok=x&&x.lvl==='ok';return`<li><b class="rt-b ${ok?'ok':'ko'}">${ok?'✓ JUSTE':'✗ FAUX'}<\/b><code>${rteCidr(esc(rteCmd(r)))}<\/code><button class="lb-hb" data-rtdel="${i}">✕ retirer<\/button><\/li>`}).join('')}<\/ul>`:'<p class="sm-mut">Aucune route tapée sur ce routeur pour l’instant.<\/p>'}
 function rteTy(C){const L=C.L,dv=rteDv(C),R=L.rs.find(r=>r.id===dv);
  const nets=[['0.0.0.0','0.0.0.0','0.0.0.0 — route par défaut (tout le reste)']].concat(L.lans.map(l=>[S.ip.s(l.n),S.ip.s(S.ip.pMask(l.p)),`${S.ip.s(l.n)} /${l.p} — réseau de ${l.nm}`]),L.links.map(l=>[S.ip.s(l.n),'255.255.255.252',`${S.ip.s(l.n)} /30 — liaison ${L.rs[l.i].nm}–${L.rs[l.i+1].nm}`]));
  const nhs=[];for(const r of L.rs)for(const p of Object.keys(r.ifs).sort())nhs.push([r.ifs[p].ip,`${r.ifs[p].ip} — ${r.nm} ${p}`]);
@@ -4243,7 +4248,7 @@ function rteTy(C){const L=C.L,dv=rteDv(C),R=L.rs.find(r=>r.id===dv);
  <details class="rt-bd"><summary>🧱 M’aider à écrire la commande<\/summary>
   <label>1. Réseau à joindre <select id="rtN">${nets.map(x=>`<option value="${x[0]} ${x[1]}">${esc(x[2])}<\/option>`).join('')}<\/select><\/label>
   <label>2. Prochain saut (adresse du voisin) <select id="rtH">${nhs.map(x=>`<option value="${x[0]}">${esc(x[1])}<\/option>`).join('')}<\/select><\/label>
-  <p class="sm-mut">Le masque est mis tout seul (celui du plan d’adressage). Le prochain saut doit être l’adresse du <b>voisin<\/b>, dans un réseau branché sur ${R.nm}.<\/p>
+  <p class="sm-mut">Le masque est mis tout seul (celui du plan d’adressage, regarde son /N dans la liste). Le prochain saut doit être l’adresse du <b>voisin<\/b>, dans un réseau branché sur ${R.nm}.<\/p>
   <button class="sm-btn" data-rtbuild>➡ Écrire la commande dans la ligne<\/button><\/details>
  <div id="rtOut" aria-live="polite"><\/div><\/div>`}
 function rteRun(id,line){const d=net.devs[id];if(!d)return null;const old=d.cli,out=[];let r={};d.cli={mode:'off',h:[]};
@@ -4259,7 +4264,7 @@ function rteSend(C,line){line=line.trim();if(!line)return;const z=$('#rtOut'),dv
   const x=CK&&CK.rows.find(r=>r.k===k),ok=x&&x.lvl==='ok',left=CK?CK.rows.filter(r=>r.k==null&&r.lvl==='ko').length:0,bad=CK?CK.rows.filter(r=>r.k!=null&&r.lvl!=='ok').length:0;
   h=x?`<div class="rt-v ${ok?'ok':'ko'}"><b class="rt-b ${ok?'ok':'ko'}">${ok?'✓ JUSTE':'✗ FAUX'}<\/b><\/div>${dup?'<p class="sm-mut">(Cette route était déjà tapée.)<\/p>':''}<p>${x.t}<\/p>${x.fix?`<p class="lb-h lb-s">🔧 À taper pour corriger : ${x.fix}<\/p>`:''}`:`<p>${esc(line)}<\/p>`;
   h+=CK?(CK.ok?`<p class="rt-v ok">🎉 ${esc(nm)} est terminé : toutes ses routes sont justes.${C.L.rs.length>1?' Passe au routeur suivant.':''}<\/p>`:`<p class="sm-mut">${esc(nm)} : ${bad?`${bad} route${bad>1?'s':''} fausse${bad>1?'s':''} à retirer (✕ retirer), `:''}${left?`encore ${left} route${left>1?'s':''} à taper`:'plus aucune route à taper'}.<\/p>`):''}
- z.innerHTML=h;$('#rtLs').innerHTML=rteList(C);if(R.ok){const i=$('#rtIn');if(i){i.value='';i.focus()}}}
+ z.innerHTML=rteCidr(h);$('#rtLs').innerHTML=rteList(C);if(R.ok){const i=$('#rtIn');if(i){i.value='';i.focus()}}}
 function ecfPlan(L){return`<table class="ec-plan"><thead><tr><th>Appareil<\/th><th>Interface<\/th><th>Adresse<\/th><th>Masque<\/th><th>Passerelle<\/th><\/tr><\/thead><tbody>${L.plan.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}<\/td>`).join('')}<\/tr>`).join('')}<\/tbody><\/table>`}
 function ecfPanel(C){const L=C.L,E=C.P.ecf,T=L.ticket,done=E.done,left=ecfLeft(C);
  const head=`<div class="hd"><b>🎓 ECF blanc · ${esc(L.comp)}<\/b><span class="lb-pr ec-tm">${done?done.note+'/20':left>0?'⏱ '+hm(left):'⏰ temps écoulé'}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>`;
@@ -4335,8 +4340,8 @@ function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden
   <div class="lb-body">
   ${L.mission?msTicket(C,!n):''}
   <details class="lb-no"${n||innerWidth<=640||L.mission?'':' open'}><summary>📘 La notion<\/summary><p>${esc(L.notion.quoi)}<\/p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><\/details>
-  ${L.rte?`<details class="ms-tk" open><summary>📄 Plan d’adressage (déjà configuré)<\/summary>${ecfPlan(L)}<p class="sm-mut">Liaisons entre routeurs en /30 ; DCE = côté qui donne l’horloge (déjà réglée).<\/p><\/details>`:''}
-  ${L.rte?rteTy(C):''}
+  ${L.rte?`<details class="ms-tk" open><summary>📄 Plan d’adressage (déjà configuré)<\/summary>${rteCidr(ecfPlan(L))}<p class="sm-mut">Liaisons entre routeurs en /30 ; DCE = côté qui donne l’horloge (déjà réglée).<\/p><\/details>`:''}
+  ${L.rte?rteTy(C)+rteMemo():''}
   ${L.mission?'<p class="ms-rc">✅ Critères de recette (se cochent tout seuls) :<\/p>':''}<ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}<\/span><div><p>${esc(t.t)}<\/p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
   ${all&&L.mission?`<div class="lb-win"><b>🎉 Mission réussie ! <span class="ms-st" aria-label="${C.P.lstar||msStars(C)} étoiles sur 3">${'★'.repeat(C.P.lstar||msStars(C))}${'☆'.repeat(3-(C.P.lstar||msStars(C)))}<\/span><\/b><p class="sm-mut">${msTime(C)} · ${Object.values(C.P.lh||{}).filter(Boolean).length} indice(s) utilisé(s)<\/p><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${msFiche(C)}<div class="sm-row"><button class="sm-btn sm-go" data-lnext>Mission suivante ›<\/button><button class="sm-btn" data-lall>Toutes les missions<\/button><\/div><\/div>`:''}
@@ -4353,7 +4358,7 @@ function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
   if(t.closest('[data-rtadd]')){rteSend(C,$('#rtIn').value);return true}
   if(t.closest('[data-rtbuild]')){const i=$('#rtIn');i.value='ip route '+$('#rtN').value+' '+$('#rtH').value;i.focus();return true}
   const rd=t.closest('[data-rtdel]');if(rd){const d=net.devs[rteDv(C)],r=(d.cfg.run.routes||[])[+rd.dataset.rtdel];if(r){const R=rteRun(d.id,'no '+rteCmd(r));$('#rtLs').innerHTML=rteList(C);$('#rtOut').innerHTML=`<p class="${R.ok?'rt-ok':'rt-ko'}">${R.ok?'✓ Route retirée':'✗ Pas retirée'} : <code>no ${esc(rteCmd(r))}<\/code><\/p>`}return true}}
- if(t.closest('[data-rtck]')&&C.P.rte){const z=$('#rtRes');C.P.rte.ck=(C.P.rte.ck||0)+1;saveST();z.innerHTML=rteHtml(S.ROUTES.check(C.L,net));z.scrollIntoView({block:'nearest',behavior:'smooth'});return true}
+ if(t.closest('[data-rtck]')&&C.P.rte){const z=$('#rtRes');C.P.rte.ck=(C.P.rte.ck||0)+1;saveST();z.innerHTML=rteCidr(rteHtml(S.ROUTES.check(C.L,net)));z.scrollIntoView({block:'nearest',behavior:'smooth'});return true}
  const rn=t.closest('[data-rtnew]');if(rn){startRte(+rn.dataset.rtnew);return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
  if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
@@ -4440,6 +4445,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .rt-ls{list-style:none;margin:4px 0;padding:0}#simu .rt-ls li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0}#simu .rt-ls code{white-space:normal}
 #simu .rt-in{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}#simu .rt-pr{font-family:ui-monospace,Consolas,monospace;font-size:.9em}#simu .rt-in input{flex:1;min-width:180px;font:inherit;font-family:ui-monospace,Consolas,monospace;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg)}
 #simu .rt-bd label{display:block;margin:4px 0}#simu .rt-bd select{display:block;width:100%;font:inherit;padding:4px;margin-top:2px}
+#simu .rt-cidr::after{content:attr(data-c);margin-left:3px;padding:0 4px;border-radius:5px;font-weight:700;font-size:.85em;border:1px solid var(--accent,var(--line));color:var(--accent,var(--fg))}
 #simu .rt-b{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:800;letter-spacing:.03em}#simu .rt-b.ok{border:2px solid var(--sm-ok)}#simu .rt-b.ko{border:2px dashed var(--sm-ko)}#simu .rt-v{margin:6px 0;font-size:1.05em}#simu .rt-sol{margin-top:6px;padding:6px 8px;border-radius:9px;background:var(--sunk)}#simu .rt-sol code{display:block;margin-top:3px}
 #simu .rt-ok{border-left:4px solid var(--sm-ok);padding-left:6px}#simu .rt-ko{border-left:4px dashed var(--sm-ko);padding-left:6px}#simu .rt-pre{white-space:pre-wrap;font-size:.85em;margin:4px 0;padding:6px;border-radius:8px;background:var(--bg)}
 #simu .sm-labp.min .lb-body{display:none}#simu .sm-labp.min{max-height:none}
