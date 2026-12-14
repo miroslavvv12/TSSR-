@@ -2202,7 +2202,7 @@ function fatS(){S.fat=S.fat||{cur:null,log:[]};S.fat.log=S.fat.log||[];return S.
 function fatHM(ms){const d=new Date(ms);return d.getHours()*60+d.getMinutes()}
 const fatHh=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')}`;
 const fatPct=(a)=>a.length?a.reduce((x,e)=>x+e[1],0)/a.length:null;
-function fatClose(){const F=fatS(),c=F.cur;if(!c)return;F.cur=null;if(c.ev.length>=5){F.log.unshift(c);F.log=F.log.slice(0,60)}}
+function fatClose(){const F=fatS(),c=F.cur;if(!c)return;F.cur=null;if(c.ev.length>=5||c.a>=10){F.log.unshift(c);F.log=F.log.slice(0,60)}}
 function fatCur(){const F=fatS(),now=Date.now();if(F.cur&&now-F.cur.l>FAT_GAP)fatClose();
   if(!F.cur){const d=new Date(now);F.cur={s:now,l:now,a:0,ev:[],le:0,en:[],ask:0,w:[],dw:d.getDay(),ev17:d.getDay()>0&&d.getDay()<6&&d.getHours()>=17}}
   const c=F.cur;c.a+=Math.min(now-c.l,10*60000)/60000;c.l=now;return c}
@@ -2219,6 +2219,15 @@ function fatAdd(ok){const c=fatCur();c.ev.push([Math.round(c.a*10)/10,ok?1:0,fat
     if(r!=null&&c.a>=30&&r<=b-0.2&&r<0.75&&c.a-lw>=25){c.w.push(Math.round(c.a));fatBox('warn',{b,r})}}
   save();fatCount()}
 window.TSSRFatLab=()=>{try{const c=fatCur();c.le++;save()}catch(e){}};
+/* Présence (14/12/2026, demande de Dimitri : une heure de routes dans le simulateur n'était pas vue) : tout geste dans l'appli
+   (clic, touche, molette, saisie) compte comme du travail, au plus une fois toutes les 20 s ; la soirée démarre dès l'ouverture.
+   Les questions « journée de formation » et « énergie » sont posées aussi sans réponses de quiz. window.TSSRFat(ok) = une réponse
+   juste / fausse venue d'un module (simulateur). */
+window.TSSRFat=ok=>{try{fatAdd(!!ok)}catch(e){}};
+function fatPing(){const now=Date.now();if(fatPing.t&&now-fatPing.t<20000)return;fatPing.t=now;
+  try{const c=fatCur();if(c.ev17&&c.j==null&&c.a>=2&&!c.ev.length)fatBox('day');else if(c.a>=30&&c.a-c.ask>=30)fatBox('en');save();fatCount()}catch(e){}}
+['pointerdown','keydown','wheel','input'].forEach(k=>document.addEventListener(k,fatPing,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)fatPing()});setTimeout(fatPing,1500);
 /* Encadré flottant (en bas à gauche) : journée de formation, énergie, alerte de fatigue. */
 function fatBox(k,o){let e=$('#fatBox');if(!e){e=document.createElement('div');e.id='fatBox';e.setAttribute('role','dialog');e.setAttribute('aria-live','polite');document.body.appendChild(e)}
   const c=fatS().cur;if(!c)return;e.hidden=false;
@@ -2236,7 +2245,7 @@ function fatBox(k,o){let e=$('#fatBox');if(!e){e=document.createElement('div');e
   if(k==='warn2'){e.innerHTML=`<p><strong>🥱 Épuisé :</strong> continuer maintenant te fera surtout faire des erreurs. Le mieux est d'arrêter pour ce soir.</p><div class="actions"><button class="btn primary" data-a="stop">🌙 J'arrête pour ce soir</button><button class="btn" data-a="go">Encore un peu</button></div>`}}
 function fatBox2stop(){let e=$('#fatBox');if(!e){e=document.createElement('div');e.id='fatBox';e.setAttribute('role','dialog');document.body.appendChild(e)}e.onclick=null;e.hidden=false;e.innerHTML=`<p><strong>🌙 Bonne décision.</strong> C'est noté : ça aide l'appli à trouver ta bonne durée. Repose-toi, le sommeil aide à retenir ce que tu as révisé.</p><button class="fatx" aria-label="Fermer">✕</button>`;e.querySelector('.fatx').onclick=()=>e.hidden=true;if(!$('#fat').hidden)fatRender()}
 /* Analyse de toutes les soirées (celles en semaine après 17 h d'abord). */
-function fatAll(){const F=fatS();const A=F.log.slice();if(F.cur&&F.cur.ev.length>=5)A.unshift(F.cur);return A}
+function fatAll(){const F=fatS();const A=F.log.slice();if(F.cur&&(F.cur.ev.length>=5||F.cur.a>=10))A.unshift(F.cur);return A}
 function fatStats(){const A=fatAll(),E=A.filter(c=>c.ev17),U=E.length>=3?E:A;
   const lim=U.map(c=>({c,m:fatLimit(c)})),hit=lim.filter(x=>x.m!=null).map(x=>x.m).sort((a,b)=>a-b),dur=U.map(c=>c.a).sort((a,b)=>a-b);
   const med=a=>a.length?a[Math.floor((a.length-1)/2)]:null;
