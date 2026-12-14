@@ -162,8 +162,10 @@ const L3={
    return}
   if(f.type==='ip'){const P=f.ip;if(P.dst!==i.a&&P.dst!==ip.bcast(i.a,i.p)&&P.dst!==0xFFFFFFFF&&!this.mine(net,d,P.dst)){if(rt)RT.forward(net,d,i,P);return}
    if(P.proto==='udp'){if(d.role.udp)d.role.udp(net,d,i,P);return}
+   if(P.proto==='tcp'){if(S.TCP)S.TCP.rx(net,d,i,P);return}
    if(P.proto==='icmp'){const c=P.icmp;
     if(c.type===8){net.log('icmp',d.id,`${d.name} répond au ping de ${ip.s(P.src)}`);this.sendIp(net,d,{dst:P.src,src:d.role.vip&&d.role.vip(net,d,P.dst)?P.dst:null,proto:'icmp',ttl:d.ios?255:128,icmp:{type:0,id:c.id,seq:c.seq}})}
+    else if(c.orig&&c.orig.tsp!=null){if(S.TCP)S.TCP.err(net,d,P)}
     else{const o=c.orig||c,k=o.id+':'+o.seq,w=d.icmpWait[k];if(w){delete d.icmpWait[k];net.sch.cancel(w.to);w.cb({type:c.type,code:c.code,from:P.src,ttl:P.ttl,rtt:net.t-w.t0})}}}}},
  learn(net,d,ipn,mac,i){const known=d.arp[ipn];if(!known||known.mac!==mac)net.log('arp',d.id,`${d.name} note dans sa table ARP : ${ip.s(ipn)} → ${mac}`);d.arp[ipn]={mac,t:net.t,i:i.n};
   const go=d.wait.filter(w=>w.nh===ipn);d.wait=d.wait.filter(w=>w.nh!==ipn);go.forEach(w=>{net.sch.cancel(w.to);this.emit(i,mac,w.pkt)})},
@@ -171,7 +173,7 @@ const L3={
  arpAge(d){return d.ios?14400000:120000},
  /* envoi d'un paquet IP. Retourne null, ou un motif d'échec : noip, nogw, gwfar, nolink */
  sendIp(net,d,o){const r=this.route(net,d,o.dst);if(r.err)return r.err;const i=r.i;if(!i.up)return'nolink';
-  const pkt={src:o.src||i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp};
+  const pkt={src:o.src||i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp,tcp:o.tcp};
   return this.xmit(net,d,i,r.nh,pkt)},
  /* remet un paquet sur l'interface i vers le prochain saut nh (ARP si besoin ; une liaison série n'a pas d'ARP) */
  xmit(net,d,i,nh,pkt){const o={dst:pkt.dst},r={nh};
@@ -247,7 +249,7 @@ S.DNSC=DNSC;
 /* poste (PC, portable, serveur) */
 ROLES.host={
  init(net,d){l3init(d);const c=d.cfg;c.ip=c.ip||'';c.mask=c.mask||'';c.gw=c.gw||'';c.dns=c.dns||'';c.dhcp=!!c.dhcp;d.dh=null;d.dhc=null;d.leases={};d.dnsWait={};
-  if(d.type==='server'){c.svc=c.svc||{};c.svc.dhcp=Object.assign({on:false,pools:[]},c.svc.dhcp||{});c.svc.dns=Object.assign({on:false,recs:[]},c.svc.dns||{})}},
+  if(d.type==='server'){c.svc=c.svc||{};c.svc.dhcp=Object.assign({on:false,pools:[]},c.svc.dhcp||{});c.svc.dns=Object.assign({on:false,recs:[]},c.svc.dns||{});c.svc.http=Object.assign({on:true},c.svc.http||{})}},
  addr(d){if(d.cfg.dhcp)return d.dh&&d.dh.a!=null?{a:d.dh.a,p:d.dh.p,gw:d.dh.gw,dhcp:1}:null;const a=ip.n(d.cfg.ip),p=ip.maskP(d.cfg.mask);return a!=null&&p!=null?{a,p,gw:ip.n(d.cfg.gw)}:null},
  port(d){return'Fa0'},
  l3(net,d){const A=this.addr(d);if(!A)return[];return[{n:'Fa0',a:A.a,p:A.p,mac:d.ports.Fa0.mac,up:net.portUp(d.id,'Fa0'),send:f=>net.send(d.id,'Fa0',f)}]},
@@ -458,9 +460,10 @@ const RT={
   if(P.ttl<=1){net.log('icmp',d.id,`${d.name} : TTL épuisé pour un paquet vers ${ip.s(P.dst)} → message « TTL expired » à ${ip.s(P.src)}`);this.err(net,d,P,11,0);return}
   const r=this.lookup(net,d,P.dst);
   if(r.err){net.log('route',d.id,`${d.name} n’a aucune route vers ${ip.s(P.dst)} : paquet détruit, message « réseau injoignable » renvoyé`);this.err(net,d,P,3,0);return}
+  if(S.PF&&d.type==='router'){P=S.PF.fout(net,d,inI,r.i,P);if(!P)return}
   net.log('route',d.id,`${d.name} route le paquet vers ${ip.s(P.dst)} par ${r.i.n}${r.nh!==P.dst?' (prochain saut '+ip.s(r.nh)+')':''}`);
   L3.xmit(net,d,r.i,r.nh,Object.assign({},P,{ttl:P.ttl-1}))},
- err(net,d,P,type,code){if(P.proto==='icmp'&&P.icmp.type!==8)return;L3.sendIp(net,d,{dst:P.src,proto:'icmp',icmp:{type,code,orig:{id:P.icmp&&P.icmp.id,seq:P.icmp&&P.icmp.seq}}})}
+ err(net,d,P,type,code){if(P.proto==='icmp'&&P.icmp.type!==8)return;L3.sendIp(net,d,{dst:P.src,proto:'icmp',icmp:{type,code,orig:{id:P.icmp&&P.icmp.id,seq:P.icmp&&P.icmp.seq,tsp:P.tcp?P.tcp.sp:undefined}}})}
 };
 S.RT=RT;
 
@@ -637,6 +640,7 @@ const RTR={
  rx(net,d,port,f){const I=this.l3(net,d).filter(i=>i.n.split('.')[0]===port);
   const i=f.tag!=null?I.find(x=>x.vlan===f.tag&&!x.nat):(I.find(x=>!x.n.includes('.'))||I.find(x=>x.nat));
   if(!i||!i.up)return;
+  if(S.PF){f=S.PF.rin(net,d,i,f);if(!f)return}
   if(f.type==='hsrp'){HSRP.rx(net,d,i,f);return}
   const va=HSRP.active(d,i.n);
   if(va.length){if(f.type==='arp'&&f.arp.op===1){const h=va.find(x=>x.vip===f.arp.tip);if(h){L3.learn(net,d,f.arp.sip,f.arp.smac,i);net.log('arp',d.id,`${d.name} (HSRP actif) répond : ${ip.s(h.vip)} est à ${h.mac}`);i.send({src:h.mac,dst:f.arp.smac,type:'arp',arp:{op:2,sip:h.vip,smac:h.mac,tip:f.arp.sip,tmac:f.arp.smac}});return}}
@@ -678,7 +682,7 @@ const Cmd={
    const one=()=>{L3.echo(net,d,dst,128,r=>{
      if(r&&r.fail)out(FAILMSG);
      else if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));(d.pingOk=d.pingOk||{})[ip.s(dst)]=net.t;out(`Reply from ${ip.s(r.from)}: bytes=32 time${r.rtt<1?'<1':'='+Math.round(r.rtt)}ms TTL=${r.ttl}`)}
-     else if(r&&r.type===3){ok++;out(`Reply from ${ip.s(r.from)}: Destination ${r.code===1?'host':'net'} unreachable.`)}
+     else if(r&&r.type===3){ok++;out(`Reply from ${ip.s(r.from)}: Destination ${r.code===0?'net':'host'} unreachable.`)}
      else if(r&&r.type===11){ok++;out(`Reply from ${ip.s(r.from)}: TTL expired in transit.`)}
      else out('Request timed out.');
      if(++i<4)net.sch.at(r&&!r.fail?1000-Math.min(999,r.rtt):(r&&r.fail?1000:0),one);
@@ -691,7 +695,15 @@ const Cmd={
       const un=res.find(x=>x&&x.type===3);
       out(`  ${String(ttl).padStart(2)}${col.padEnd(27)} ${from!=null?ip.s(from)+(un?` reports: Destination ${un.code===1?'host':'net'} unreachable.`:''):'Request timed out.'}`);
       if(from===dst||un||ttl>=30||res.every(x=>x&&x.fail)){out('\nTrace complete.');fin()}else{ttl++;hop()}}},1000)};probe(0)};hop();return}
-  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, arp -a, arp -d, cls');fin();return}
+  if(c==='curl'){const u=t[1]||'';const m=/^(?:http:\/\/)?([^\/:\s]+)(?::(\d+))?/i.exec(u);if(!u||!m){out('curl: try \'curl --help\' for more information');fin();return}
+   const host=m[1],port=m[2]?+m[2]:80,go=a=>{const t0=net.t;S.TCP.connect(net,d,a,port,r=>{const ms=Math.max(1,Math.round(net.t-t0));
+     if(r&&r.ok){const D={name:r.who||host};out(`<html><head><title>${D.name}</title></head><body><h1>${D.name}</h1><p>Web server (simulated)</p></body></html>`)}
+     else if(r&&r.rst)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
+     else if(r&&r.fail)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
+     else if(r&&r.unreach!=null)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
+     else out(`curl: (28) Failed to connect to ${host} port ${port} after ${ms} ms: Timed out`);fin()})};
+   const a=ip.n(host);if(a!=null){go(a);return}DNSC.resolve(net,d,host,x=>{if(x==null){out(`curl: (6) Could not resolve host: ${host}`);fin()}else go(x)});return}
+  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, curl http://<IP or name>, arp -a, arp -d, cls');fin();return}
   if(c==='cls'){out('\f');fin();return}
   out(`'${t[0]}' is not recognized as an internal or external command,\noperable program or batch file.`);fin()},
  ipconfig(net,d,opt){const c=d.cfg,A=ROLES.host.addr(d),linked=!!d.ports.Fa0.link,dh=c.dhcp?d.dh:null;

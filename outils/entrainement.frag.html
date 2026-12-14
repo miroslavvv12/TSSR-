@@ -28832,8 +28832,10 @@ const L3={
    return}
   if(f.type==='ip'){const P=f.ip;if(P.dst!==i.a&&P.dst!==ip.bcast(i.a,i.p)&&P.dst!==0xFFFFFFFF&&!this.mine(net,d,P.dst)){if(rt)RT.forward(net,d,i,P);return}
    if(P.proto==='udp'){if(d.role.udp)d.role.udp(net,d,i,P);return}
+   if(P.proto==='tcp'){if(S.TCP)S.TCP.rx(net,d,i,P);return}
    if(P.proto==='icmp'){const c=P.icmp;
     if(c.type===8){net.log('icmp',d.id,`${d.name} répond au ping de ${ip.s(P.src)}`);this.sendIp(net,d,{dst:P.src,src:d.role.vip&&d.role.vip(net,d,P.dst)?P.dst:null,proto:'icmp',ttl:d.ios?255:128,icmp:{type:0,id:c.id,seq:c.seq}})}
+    else if(c.orig&&c.orig.tsp!=null){if(S.TCP)S.TCP.err(net,d,P)}
     else{const o=c.orig||c,k=o.id+':'+o.seq,w=d.icmpWait[k];if(w){delete d.icmpWait[k];net.sch.cancel(w.to);w.cb({type:c.type,code:c.code,from:P.src,ttl:P.ttl,rtt:net.t-w.t0})}}}}},
  learn(net,d,ipn,mac,i){const known=d.arp[ipn];if(!known||known.mac!==mac)net.log('arp',d.id,`${d.name} note dans sa table ARP : ${ip.s(ipn)} → ${mac}`);d.arp[ipn]={mac,t:net.t,i:i.n};
   const go=d.wait.filter(w=>w.nh===ipn);d.wait=d.wait.filter(w=>w.nh!==ipn);go.forEach(w=>{net.sch.cancel(w.to);this.emit(i,mac,w.pkt)})},
@@ -28841,7 +28843,7 @@ const L3={
  arpAge(d){return d.ios?14400000:120000},
  /* envoi d'un paquet IP. Retourne null, ou un motif d'échec : noip, nogw, gwfar, nolink */
  sendIp(net,d,o){const r=this.route(net,d,o.dst);if(r.err)return r.err;const i=r.i;if(!i.up)return'nolink';
-  const pkt={src:o.src||i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp};
+  const pkt={src:o.src||i.a,dst:o.dst,ttl:o.ttl||(d.ios?255:128),proto:o.proto,icmp:o.icmp,udp:o.udp,tcp:o.tcp};
   return this.xmit(net,d,i,r.nh,pkt)},
  /* remet un paquet sur l'interface i vers le prochain saut nh (ARP si besoin ; une liaison série n'a pas d'ARP) */
  xmit(net,d,i,nh,pkt){const o={dst:pkt.dst},r={nh};
@@ -28917,7 +28919,7 @@ S.DNSC=DNSC;
 /* poste (PC, portable, serveur) */
 ROLES.host={
  init(net,d){l3init(d);const c=d.cfg;c.ip=c.ip||'';c.mask=c.mask||'';c.gw=c.gw||'';c.dns=c.dns||'';c.dhcp=!!c.dhcp;d.dh=null;d.dhc=null;d.leases={};d.dnsWait={};
-  if(d.type==='server'){c.svc=c.svc||{};c.svc.dhcp=Object.assign({on:false,pools:[]},c.svc.dhcp||{});c.svc.dns=Object.assign({on:false,recs:[]},c.svc.dns||{})}},
+  if(d.type==='server'){c.svc=c.svc||{};c.svc.dhcp=Object.assign({on:false,pools:[]},c.svc.dhcp||{});c.svc.dns=Object.assign({on:false,recs:[]},c.svc.dns||{});c.svc.http=Object.assign({on:true},c.svc.http||{})}},
  addr(d){if(d.cfg.dhcp)return d.dh&&d.dh.a!=null?{a:d.dh.a,p:d.dh.p,gw:d.dh.gw,dhcp:1}:null;const a=ip.n(d.cfg.ip),p=ip.maskP(d.cfg.mask);return a!=null&&p!=null?{a,p,gw:ip.n(d.cfg.gw)}:null},
  port(d){return'Fa0'},
  l3(net,d){const A=this.addr(d);if(!A)return[];return[{n:'Fa0',a:A.a,p:A.p,mac:d.ports.Fa0.mac,up:net.portUp(d.id,'Fa0'),send:f=>net.send(d.id,'Fa0',f)}]},
@@ -29128,9 +29130,10 @@ const RT={
   if(P.ttl<=1){net.log('icmp',d.id,`${d.name} : TTL épuisé pour un paquet vers ${ip.s(P.dst)} → message « TTL expired » à ${ip.s(P.src)}`);this.err(net,d,P,11,0);return}
   const r=this.lookup(net,d,P.dst);
   if(r.err){net.log('route',d.id,`${d.name} n’a aucune route vers ${ip.s(P.dst)} : paquet détruit, message « réseau injoignable » renvoyé`);this.err(net,d,P,3,0);return}
+  if(S.PF&&d.type==='router'){P=S.PF.fout(net,d,inI,r.i,P);if(!P)return}
   net.log('route',d.id,`${d.name} route le paquet vers ${ip.s(P.dst)} par ${r.i.n}${r.nh!==P.dst?' (prochain saut '+ip.s(r.nh)+')':''}`);
   L3.xmit(net,d,r.i,r.nh,Object.assign({},P,{ttl:P.ttl-1}))},
- err(net,d,P,type,code){if(P.proto==='icmp'&&P.icmp.type!==8)return;L3.sendIp(net,d,{dst:P.src,proto:'icmp',icmp:{type,code,orig:{id:P.icmp&&P.icmp.id,seq:P.icmp&&P.icmp.seq}}})}
+ err(net,d,P,type,code){if(P.proto==='icmp'&&P.icmp.type!==8)return;L3.sendIp(net,d,{dst:P.src,proto:'icmp',icmp:{type,code,orig:{id:P.icmp&&P.icmp.id,seq:P.icmp&&P.icmp.seq,tsp:P.tcp?P.tcp.sp:undefined}}})}
 };
 S.RT=RT;
 
@@ -29307,6 +29310,7 @@ const RTR={
  rx(net,d,port,f){const I=this.l3(net,d).filter(i=>i.n.split('.')[0]===port);
   const i=f.tag!=null?I.find(x=>x.vlan===f.tag&&!x.nat):(I.find(x=>!x.n.includes('.'))||I.find(x=>x.nat));
   if(!i||!i.up)return;
+  if(S.PF){f=S.PF.rin(net,d,i,f);if(!f)return}
   if(f.type==='hsrp'){HSRP.rx(net,d,i,f);return}
   const va=HSRP.active(d,i.n);
   if(va.length){if(f.type==='arp'&&f.arp.op===1){const h=va.find(x=>x.vip===f.arp.tip);if(h){L3.learn(net,d,f.arp.sip,f.arp.smac,i);net.log('arp',d.id,`${d.name} (HSRP actif) répond : ${ip.s(h.vip)} est à ${h.mac}`);i.send({src:h.mac,dst:f.arp.smac,type:'arp',arp:{op:2,sip:h.vip,smac:h.mac,tip:f.arp.sip,tmac:f.arp.smac}});return}}
@@ -29348,7 +29352,7 @@ const Cmd={
    const one=()=>{L3.echo(net,d,dst,128,r=>{
      if(r&&r.fail)out(FAILMSG);
      else if(r&&r.type===0){ok++;rt.push(Math.round(r.rtt));(d.pingOk=d.pingOk||{})[ip.s(dst)]=net.t;out(`Reply from ${ip.s(r.from)}: bytes=32 time${r.rtt<1?'<1':'='+Math.round(r.rtt)}ms TTL=${r.ttl}`)}
-     else if(r&&r.type===3){ok++;out(`Reply from ${ip.s(r.from)}: Destination ${r.code===1?'host':'net'} unreachable.`)}
+     else if(r&&r.type===3){ok++;out(`Reply from ${ip.s(r.from)}: Destination ${r.code===0?'net':'host'} unreachable.`)}
      else if(r&&r.type===11){ok++;out(`Reply from ${ip.s(r.from)}: TTL expired in transit.`)}
      else out('Request timed out.');
      if(++i<4)net.sch.at(r&&!r.fail?1000-Math.min(999,r.rtt):(r&&r.fail?1000:0),one);
@@ -29361,7 +29365,15 @@ const Cmd={
       const un=res.find(x=>x&&x.type===3);
       out(`  ${String(ttl).padStart(2)}${col.padEnd(27)} ${from!=null?ip.s(from)+(un?` reports: Destination ${un.code===1?'host':'net'} unreachable.`:''):'Request timed out.'}`);
       if(from===dst||un||ttl>=30||res.every(x=>x&&x.fail)){out('\nTrace complete.');fin()}else{ttl++;hop()}}},1000)};probe(0)};hop();return}
-  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, arp -a, arp -d, cls');fin();return}
+  if(c==='curl'){const u=t[1]||'';const m=/^(?:http:\/\/)?([^\/:\s]+)(?::(\d+))?/i.exec(u);if(!u||!m){out('curl: try \'curl --help\' for more information');fin();return}
+   const host=m[1],port=m[2]?+m[2]:80,go=a=>{const t0=net.t;S.TCP.connect(net,d,a,port,r=>{const ms=Math.max(1,Math.round(net.t-t0));
+     if(r&&r.ok){const D={name:r.who||host};out(`<html><head><title>${D.name}<\/title><\/head><body><h1>${D.name}<\/h1><p>Web server (simulated)<\/p><\/body><\/html>`)}
+     else if(r&&r.rst)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
+     else if(r&&r.fail)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
+     else if(r&&r.unreach!=null)out(`curl: (7) Failed to connect to ${host} port ${port} after ${ms} ms: Couldn't connect to server`);
+     else out(`curl: (28) Failed to connect to ${host} port ${port} after ${ms} ms: Timed out`);fin()})};
+   const a=ip.n(host);if(a!=null){go(a);return}DNSC.resolve(net,d,host,x=>{if(x==null){out(`curl: (6) Could not resolve host: ${host}`);fin()}else go(x)});return}
+  if(c==='help'||c==='?'){out('Commands: ipconfig [/all | /release | /renew], ping <IP or name>, tracert <IP>, nslookup <name>, curl http://<IP or name>, arp -a, arp -d, cls');fin();return}
   if(c==='cls'){out('\f');fin();return}
   out(`'${t[0]}' is not recognized as an internal or external command,\noperable program or batch file.`);fin()},
  ipconfig(net,d,opt){const c=d.cfg,A=ROLES.host.addr(d),linked=!!d.ports.Fa0.link,dh=c.dhcp?d.dh:null;
@@ -29381,6 +29393,197 @@ const Cmd={
 };
 S.Cmd=Cmd;S.ROLES=ROLES;S.RIFDEF=RIFDEF;S.BC=BC;S.clone=clone;S.IFDEF=IFDEF;
 if(typeof module!=='undefined')module.exports=S;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Simulateur réseau — étape 9 : listes de contrôle d'accès (ACL), NAT / PAT et un TCP minimal (code original).
+   Ordre des opérations d'après la documentation Cisco « NAT Order of Operation » :
+   de l'intérieur vers l'extérieur : ACL en entrée → routage → NAT → ACL en sortie ;
+   de l'extérieur vers l'intérieur : ACL en entrée → NAT → routage → ACL en sortie.
+   Un paquet créé par le routeur lui-même n'est pas filtré par une ACL de sortie. Une ACL appliquée mais inexistante laisse tout passer. */
+(function(G){
+const S=G.SIMU;if(!S)return;
+const {ip,L3,RT,ROLES}=S;const RTR=ROLES.router;
+
+/* ---------- ports nommés (comme IOS les affiche) ---------- */
+const PN={tcp:{www:80,telnet:23,ftp:21,'ftp-data':20,smtp:25,pop3:110,domain:53},udp:{domain:53,bootps:67,bootpc:68,tftp:69,snmp:161,ntp:123,rip:520}};
+const pname=(pr,v)=>{const T=PN[pr]||{};for(const k in T)if(T[k]===v)return k;return String(v)};
+const ICMPT={echo:8,'echo-reply':0,unreachable:3,'time-exceeded':11};
+const icname=v=>{for(const k in ICMPT)if(ICMPT[k]===v)return k;return String(v)};
+const ANY={a:0,w:0xFFFFFFFF};
+
+/* ---------- ACL ---------- */
+const ACL={
+ PN,ICMPT,
+ kind(key){const n=/^\d+$/.test(key)?+key:null;if(n==null)return null;return(n>=1&&n<=99)||(n>=1300&&n<=1999)?'std':(n>=100&&n<=199)||(n>=2000&&n<=2699)?'ext':null},
+ all(d){return d.cfg.run.acls||(d.cfg.run.acls={})},
+ get(d,key){return(d.cfg.run.acls||{})[key]||null},
+ /* adresse + masque générique : les bits à 1 du masque générique sont « peu importe » */
+ hit(sp,a){return((a^sp.a)&~sp.w)>>>0===0},
+ port(op,v){if(!op)return true;const[o,a,b]=op;return o==='eq'?v===a:o==='neq'?v!==a:o==='gt'?v>a:o==='lt'?v<a:v>=a&&v<=b},
+ match(r,pk,std){if(r.act==='remark')return false;if(std)return this.hit(r.s,pk.src);
+  if(r.pr!=='ip'&&r.pr!==pk.pr)return false;if(!this.hit(r.s,pk.src)||!this.hit(r.d,pk.dst))return false;
+  if(r.pr==='tcp'||r.pr==='udp'){if(!this.port(r.sp,pk.sp)||!this.port(r.dp,pk.dp))return false;if(r.est&&!pk.ack)return false}
+  if(r.pr==='icmp'&&r.it!=null&&pk.it!==r.it)return false;return true},
+ /* true = autorisé ; compte les correspondances (show access-lists) */
+ ok(d,key,pk,count=true){const L=this.get(d,key);if(!L)return true;const R=L.r.filter(r=>r.act!=='remark');if(!R.length)return true;
+  for(const r of R)if(this.match(r,pk,L.t==='std')){if(count){const h=d.aclHit||(d.aclHit={});h[key+'#'+r.seq]=(h[key+'#'+r.seq]||0)+1}return r.act==='permit'}
+  return false},
+ /* ce que l'ACL voit d'une trame reçue (null = pas filtré : ARP, CDP…) */
+ pk(f){if(f.type==='ip'){const P=f.ip,o={src:P.src,dst:P.dst,pr:P.proto};
+   if(P.proto==='udp'){o.sp=P.udp.sp;o.dp=P.udp.dp}else if(P.proto==='tcp'){o.sp=P.tcp.sp;o.dp=P.tcp.dp;o.ack=/A|R/.test(P.tcp.flg)}else if(P.proto==='icmp')o.it=P.icmp.type;return o}
+  if(f.type==='rip')return{src:f.rip.src,dst:f.rip.v===2?ip.n('224.0.0.9'):0xFFFFFFFF,pr:'udp',sp:520,dp:520};
+  if(f.type==='ospf')return{src:f.ospf.src,dst:ip.n('224.0.0.5'),pr:'ospf'};
+  if(f.type==='hsrp')return{src:f.hsrp.ip,dst:ip.n('224.0.0.2'),pr:'udp',sp:1985,dp:1985};
+  return null},
+ /* texte d'une règle : style « running-config » (cfg) ou « show access-lists » */
+ spec(s,std,show){if(s.w===0xFFFFFFFF)return'any';if(s.w===0)return std?ip.s(s.a):'host '+ip.s(s.a);return std&&show?`${ip.s(s.a)}, wildcard bits ${ip.s(s.w)}`:`${ip.s(s.a)} ${ip.s(s.w)}`},
+ pop(pr,op){if(!op)return'';return op[0]==='range'?` range ${pname(pr,op[1])} ${pname(pr,op[2])}`:` ${op[0]} ${pname(pr,op[1])}`},
+ txt(r,std,show){if(r.act==='remark')return'remark '+r.txt;
+  if(std)return(show?r.act.padEnd(6):r.act)+' '+this.spec(r.s,1,show)+(r.log?' log':'');
+  return`${r.act} ${r.pr} ${this.spec(r.s,0)}${this.pop(r.pr,r.sp)} ${this.spec(r.d,0)}${this.pop(r.pr,r.dp)}${r.it!=null?' '+icname(r.it):''}${r.est?' established':''}${r.log?' log':''}`},
+ /* lit les arguments d'une règle (à partir de permit / deny), tels que l'arbre IOS les a reconnus */
+ parse(a,std){let i=0;const r={act:String(a[i++]).toLowerCase()};const nx=()=>a[i++],pk=()=>a[i];
+  const addr=()=>{const w=String(nx());if(w==='any')return Object.assign({},ANY);if(w==='host')return{a:ip.n(nx()),w:0};const A_=ip.n(w);
+   const W=pk()!=null&&ip.n(pk())!=null&&!(std)?ip.n(nx()):std&&pk()!=null&&ip.n(pk())!=null?ip.n(nx()):0;return{a:(A_&~W)>>>0,w:W,raw:A_}};
+  const port=pr=>{const o=pk();if(!['eq','neq','gt','lt','range'].includes(o))return null;nx();const v=x=>typeof x==='number'?x:(PN[pr]||{})[x];
+   if(o==='range'){const A_=v(nx()),B=v(nx());return['range',A_,B]}return[o,v(nx())]};
+  if(std){r.s=addr();if(pk()==='log')r.log=1;return r}
+  r.pr=String(nx());r.s=addr();if(r.pr==='tcp'||r.pr==='udp')r.sp=port(r.pr);r.d=addr();if(r.pr==='tcp'||r.pr==='udp')r.dp=port(r.pr);
+  while(i<a.length){const w=String(nx());if(w==='log')r.log=1;else if(w==='established')r.est=1;else if(ICMPT[w]!=null)r.it=ICMPT[w]}return r},
+ add(d,key,t,rule,seq){const A_=this.all(d);const L=A_[key]||(A_[key]={t,r:[],named:!/^\d+$/.test(key)});
+  if(seq!=null&&L.r.some(x=>x.seq===seq))return'dup';
+  /* une règle identique déjà présente n'est pas ajoutée une 2e fois (comme IOS) */
+  const same=x=>x.act!=='remark'&&JSON.stringify(Object.assign({},x,{seq:0}))===JSON.stringify(Object.assign({},rule,{seq:0}));if(L.r.some(same))return'same';
+  rule.seq=seq!=null?seq:(L.r.length?Math.max(...L.r.map(x=>x.seq))+10:10);L.r.push(rule);L.r.sort((x,y)=>x.seq-y.seq);return null},
+ del(d,key){const A_=this.all(d);delete A_[key];if(d.aclHit)for(const k in d.aclHit)if(k.startsWith(key+'#'))delete d.aclHit[k]},
+ show(d,only){const A_=d.cfg.run.acls||{},L=[];const keys=Object.keys(A_).sort((x,y)=>{const nx_=/^\d+$/.test(x),ny=/^\d+$/.test(y);return nx_&&ny?x-y:nx_?-1:ny?1:x.localeCompare(y)});
+  for(const k of keys){if(only&&k!==only)continue;const X=A_[k];L.push(`${X.t==='std'?'Standard':'Extended'} IP access list ${k}`);
+   for(const r of X.r){if(r.act==='remark')continue;const h=(d.aclHit||{})[k+'#'+r.seq];L.push(`    ${r.seq} ${this.txt(r,X.t==='std',1)}${h?` (${h} match${h>1?'es':''})`:''}`)}}
+  return L.join('\n')},
+ cfg(R){const A_=R.acls||{},L=[];const keys=Object.keys(A_);
+  for(const k of keys.filter(k=>A_[k].named)){L.push(`ip access-list ${A_[k].t==='std'?'standard':'extended'} ${k}`);A_[k].r.forEach(r=>L.push(' '+this.txt(r,A_[k].t==='std')))}
+  if(keys.some(k=>A_[k].named))L.push('!');
+  for(const k of keys.filter(k=>!A_[k].named).sort((x,y)=>x-y))A_[k].r.forEach(r=>L.push(`access-list ${k} ${this.txt(r,A_[k].t==='std')}`));
+  if(keys.some(k=>!A_[k].named))L.push('!');return L}
+};
+S.ACL=ACL;
+
+/* ---------- NAT / PAT ---------- */
+const TO={icmp:60000,udp:300000,tcp:86400000};
+const NAT={
+ TO,
+ c(d){return d.cfg.run.nat||null},
+ cc(d){return d.cfg.run.nat||(d.cfg.run.nat={pools:{},st:[],dyn:[]})},
+ side(d,n){return RTR.ifc(d,n).nat||null},
+ T(d,net){const T=d.natT||(d.natT=[]);for(let k=T.length-1;k>=0;k--)if(T[k].exp<net.t){T.splice(k,1);(d.natX=d.natX||{exp:0}).exp++}return T},
+ Sm(d,net){const T=d.natS||(d.natS=[]);for(let k=T.length-1;k>=0;k--)if(T[k].exp<net.t)T.splice(k,1);return T},
+ st(d){return d.natStat||(d.natStat={hits:0,miss:0})},
+ sp(P){return P.proto==='icmp'?P.icmp.id:P.proto==='udp'?P.udp.sp:P.proto==='tcp'?P.tcp.sp:null},
+ dp(P){return P.proto==='icmp'?P.icmp.id:P.proto==='udp'?P.udp.dp:P.proto==='tcp'?P.tcp.dp:null},
+ setS(P,a,p){const Q=Object.assign({},P,{src:a});if(p!=null){if(P.proto==='icmp')Q.icmp=Object.assign({},P.icmp,{id:p});else if(P.proto==='udp')Q.udp=Object.assign({},P.udp,{sp:p});else if(P.proto==='tcp')Q.tcp=Object.assign({},P.tcp,{sp:p})}return Q},
+ setD(P,a,p){const Q=Object.assign({},P,{dst:a});if(p!=null){if(P.proto==='icmp')Q.icmp=Object.assign({},P.icmp,{id:p});else if(P.proto==='udp')Q.udp=Object.assign({},P.udp,{dp:p});else if(P.proto==='tcp')Q.tcp=Object.assign({},P.tcp,{dp:p})}return Q},
+ ifIp(net,d,n){const i=L3.ifs(net,d).find(x=>x.n===n);return i?i.a:null},
+ poolAddrs(p){const L=[];for(let a=p.a;a<=p.b&&L.length<1024;a++)L.push(a>>>0);return L},
+ /* adresse globale + port libres pour une nouvelle traduction avec surcharge (PAT) */
+ freePort(d,net,pr,g,want){const T=this.T(d,net),used=p=>T.some(e=>e.pr===pr&&e.ig===g&&e.igp===p);if(!used(want))return want;for(let p=1024;p<65536;p++)if(!used(p))return p;return null},
+ /* intérieur → extérieur : traduit la source. Renvoie le paquet traduit, ou null (abandonné) */
+ out(net,d,P,outI){const C=this.c(d);if(!C||P.proto==='ospf')return P;const pr=P.proto,sp=this.sp(P),dp=this.dp(P),T=this.T(d,net),S_=this.st(d);
+  let e=T.find(x=>x.pr===pr&&x.il===P.src&&x.ilp===sp&&x.ol===P.dst&&x.olp===dp);
+  if(e){e.exp=net.t+(e.simple?86400000:TO[pr]||60000);S_.hits++;return this.setS(P,e.ig,e.igp)}
+  let g=null,gp=sp,how='';
+  const s=C.st.find(x=>ip.n(x.l)===P.src);
+  if(s){g=ip.n(s.g);how='statique'}
+  else for(const r of C.dyn){if(!ACL.ok(d,r.acl,{src:P.src,dst:P.dst,pr,sp,dp}))continue;
+   if(r.ifn){g=this.ifIp(net,d,r.ifn);if(g==null)continue;if(r.ov){gp=this.freePort(d,net,pr,g,sp);how='PAT (surcharge) sur '+r.ifn}else{const u=this.Sm(d,net).find(x=>x.ig===g&&x.il!==P.src);if(u){S_.miss++;net.log('nat',d.id,`${d.name} : NAT impossible pour ${ip.s(P.src)} : l’adresse ${ip.s(g)} est déjà prise (pas de « overload »)`);return null}how='NAT dynamique sur '+r.ifn;this.simple(d,net,P.src,g)}break}
+   const p=C.pools[r.pool];if(!p){net.log('nat',d.id,`${d.name} : la règle NAT utilise le pool « ${r.pool} », qui n’existe pas : paquet non traduit`);continue}
+   if(r.ov){g=p.a;gp=this.freePort(d,net,pr,g,sp);how='PAT (surcharge) avec le pool '+r.pool}
+   else{const Sm=this.Sm(d,net),cur=Sm.find(x=>x.il===P.src);if(cur){g=cur.ig;cur.exp=net.t+86400000}else{const fr=this.poolAddrs(p).find(a=>!Sm.some(x=>x.ig===a));
+     if(fr==null){S_.miss++;net.log('nat',d.id,`${d.name} : pool NAT « ${r.pool} » épuisé : ${ip.s(P.src)} ne peut pas sortir (chaque poste prend une adresse du pool ; « overload » permettrait de la partager)`);(d.natX=d.natX||{exp:0}).full=(d.natX.full||0)+1;return null}
+     g=fr;this.simple(d,net,P.src,g)}how='NAT dynamique (pool '+r.pool+')'}
+   break}
+  if(g==null)return P;/* pas concerné par le NAT : part tel quel (adresse privée) */
+  if(gp==null){S_.miss++;return null}
+  S_.miss++;e={pr,il:P.src,ilp:sp,ig:g,igp:gp,ol:P.dst,olp:dp,exp:net.t+(TO[pr]||60000)};T.push(e);
+  net.log('nat',d.id,`${d.name} traduit (${how}) : ${ip.s(P.src)}${sp!=null?':'+sp:''} → ${ip.s(g)}${gp!=null?':'+gp:''}`);
+  return this.setS(P,g,gp)},
+ simple(d,net,il,ig){const Sm=this.Sm(d,net);if(!Sm.some(x=>x.il===il))Sm.push({il,ig,exp:net.t+86400000})},
+ /* extérieur → intérieur : rend la destination d'origine */
+ in(net,d,P){const C=this.c(d);if(!C)return P;const T=this.T(d,net),S_=this.st(d);
+  if(P.proto==='icmp'&&(P.icmp.type===3||P.icmp.type===11)&&P.icmp.orig){const o=P.icmp.orig,pr=o.tsp!=null?'tcp':'icmp',port=o.tsp!=null?o.tsp:o.id;
+   const e=T.find(x=>x.pr===pr&&x.ig===P.dst&&x.igp===port);if(e){S_.hits++;const Q=Object.assign({},P,{dst:e.il,icmp:Object.assign({},P.icmp,{orig:Object.assign({},o,pr==='tcp'?{tsp:e.ilp}:{id:e.ilp})})});return Q}}
+  const pr=P.proto,dp=this.dp(P);
+  let e=T.find(x=>x.pr===pr&&x.ig===P.dst&&x.igp===dp);
+  if(e){e.exp=net.t+(TO[pr]||60000);S_.hits++;net.log('nat',d.id,`${d.name} retraduit la réponse : ${ip.s(P.dst)}${dp!=null?':'+dp:''} → ${ip.s(e.il)}${e.ilp!=null?':'+e.ilp:''}`);return this.setD(P,e.il,e.ilp)}
+  const s=C.st.find(x=>ip.n(x.g)===P.dst);
+  if(s){const l=ip.n(s.l);S_.miss++;if(dp!=null&&pr!=='ospf')T.push({pr,il:l,ilp:dp,ig:P.dst,igp:dp,ol:P.src,olp:this.sp(P),exp:net.t+(TO[pr]||60000)});
+   net.log('nat',d.id,`${d.name} : NAT statique, ${ip.s(P.dst)} (adresse publique) → ${ip.s(l)} (serveur interne)`);return this.setD(P,l,null)}
+  const m=this.Sm(d,net).find(x=>x.ig===P.dst);if(m){S_.hits++;return this.setD(P,m.il,null)}
+  return P},
+ /* adresses publiques pour lesquelles le routeur répond à l'ARP sur une interface « outside » */
+ globals(net,d){const C=this.c(d);if(!C)return[];const L=C.st.map(x=>ip.n(x.g));for(const r of C.dyn)if(r.pool&&C.pools[r.pool])L.push(...this.poolAddrs(C.pools[r.pool]));return L},
+ clear(d){d.natT=[];d.natS=[]},
+ /* show ip nat translations */
+ show(net,d){const T=this.T(d,net),C=this.c(d)||{st:[]},L=['Pro  Inside global         Inside local          Outside local         Outside global'];const w=(a,p)=>(ip.s(a)+(p!=null?':'+p:'')).padEnd(22);
+  for(const e of T)L.push(e.pr.padEnd(5)+w(e.ig,e.igp)+w(e.il,e.ilp)+w(e.ol,e.olp)+w(e.ol,e.olp).trim());
+  for(const s of C.st)L.push('---  '+String(s.g).padEnd(22)+String(s.l).padEnd(22)+'---'.padEnd(22)+'---');
+  for(const m of this.Sm(d,net))L.push('---  '+ip.s(m.ig).padEnd(22)+ip.s(m.il).padEnd(22)+'---'.padEnd(22)+'---');
+  return L.length>1?L.join('\n'):''},
+ stats(net,d){const T=this.T(d,net),C=this.c(d)||{st:[],dyn:[],pools:{}},S_=this.st(d),I=RTR.names(d),Sm=this.Sm(d,net);
+  const L=[`Total active translations: ${T.length+C.st.length+Sm.length} (${C.st.length} static, ${T.length+Sm.length} dynamic; ${T.length} extended)`,
+   'Outside interfaces:',...I.filter(n=>this.side(d,n)==='out').map(n=>'  '+S.portLong(n)),'Inside interfaces: ',...I.filter(n=>this.side(d,n)==='in').map(n=>'  '+S.portLong(n)),
+   `Hits: ${S_.hits}  Misses: ${S_.miss}`,`Expired translations: ${(d.natX||{}).exp||0}`,'Dynamic mappings:'];
+  if(C.dyn.length)L.push('-- Inside Source');
+  C.dyn.forEach((r,k)=>{if(r.ifn)L.push(`[Id: ${k+1}] access-list ${r.acl} interface ${S.portLong(r.ifn)}${r.ov?' overload':''} refcount ${T.length}`);
+   else{const p=C.pools[r.pool];L.push(`[Id: ${k+1}] access-list ${r.acl} pool ${r.pool}${r.ov?' overload':''} refcount ${T.length}`);
+    if(p){const n=p.b-p.a+1,u=r.ov?(T.length?1:0):Sm.length;L.push(` pool ${r.pool}: netmask ${ip.s(ip.pMask(p.p))}`,`\tstart ${ip.s(p.a)} end ${ip.s(p.b)}`,`\ttype generic, total addresses ${n}, allocated ${u} (${Math.round(u*100/n)}%), misses ${(d.natX||{}).full||0}`)}}});
+  return L.join('\n')},
+ cfg(R){const C=R.nat;if(!C)return[];const L=[];
+  for(const k in C.pools){const p=C.pools[k];L.push(`ip nat pool ${k} ${ip.s(p.a)} ${ip.s(p.b)} netmask ${ip.s(ip.pMask(p.p))}`)}
+  C.dyn.forEach(r=>L.push(`ip nat inside source list ${r.acl} ${r.ifn?'interface '+S.portLong(r.ifn):'pool '+r.pool}${r.ov?' overload':''}`));
+  C.st.forEach(s=>L.push(`ip nat inside source static ${s.l} ${s.g}`));return L}
+};
+S.NAT=NAT;
+
+/* ---------- branchement dans le routeur (appelé par engine.js) ---------- */
+const MCAST=/^0100\.5e|^0000\.0c07\.ac/;
+S.PF={
+ /* trame reçue sur l'interface i : ACL en entrée puis NAT extérieur → intérieur. Renvoie la trame (éventuellement modifiée) ou null */
+ rin(net,d,i,f){const x=RTR.ifc(d,i.n);
+  if(f.type==='arp'){if(x.nat==='out'&&f.arp.op===1&&f.arp.tip!==i.a&&ip.same(f.arp.tip,i.a,i.p)&&NAT.globals(net,d).includes(f.arp.tip)){
+    L3.learn(net,d,f.arp.sip,f.arp.smac,i);net.log('arp',d.id,`${d.name} répond pour l’adresse publique ${ip.s(f.arp.tip)} (NAT)`);
+    i.send({src:i.mac,dst:f.arp.smac,type:'arp',arp:{op:2,sip:f.arp.tip,smac:i.mac,tip:f.arp.sip,tmac:f.arp.smac}});return null}return f}
+  if(!(f.dst===i.mac||f.dst===S.BC||i.p2p||MCAST.test(f.dst)))return f;
+  if(x.acin){const pk=ACL.pk(f);if(pk&&!ACL.ok(d,x.acin,pk)){net.log('acl',d.id,`${d.name} : l’ACL ${x.acin} (en entrée sur ${i.n}) refuse un paquet ${pk.pr} de ${ip.s(pk.src)} vers ${ip.s(pk.dst)}`);
+    if(f.type==='ip')RT.err(net,d,f.ip,3,13);return null}}
+  if(f.type==='ip'&&x.nat==='out'){const Q=NAT.in(net,d,f.ip);if(Q!==f.ip)return Object.assign({},f,{ip:Q})}
+  return f},
+ /* paquet routé de inI vers outI : NAT intérieur → extérieur puis ACL en sortie */
+ fout(net,d,inI,outI,P){let Q=P;
+  if(inI&&RTR.ifc(d,inI.n).nat==='in'&&RTR.ifc(d,outI.n).nat==='out'){Q=NAT.out(net,d,P,outI);if(!Q)return null}
+  const k=RTR.ifc(d,outI.n).acout;
+  if(k){const pk=ACL.pk({type:'ip',ip:Q});if(!ACL.ok(d,k,pk)){net.log('acl',d.id,`${d.name} : l’ACL ${k} (en sortie sur ${outI.n}) refuse un paquet ${pk.pr} de ${ip.s(pk.src)} vers ${ip.s(pk.dst)}`);RT.err(net,d,P,3,13);return null}}
+  return Q}
+};
+
+/* ---------- TCP minimal : ouverture de connexion (SYN → SYN-ACK, ou RST si personne n'écoute) ---------- */
+const TCP={
+ rx(net,d,i,P){const t=P.tcp;
+  if(t.flg==='S'){const ok=d.role.listen&&d.role.listen(net,d,t.dp,P);
+   net.log('tcp',d.id,ok?`${d.name} accepte la connexion TCP sur le port ${t.dp} (SYN-ACK)`:`${d.name} : rien n’écoute sur le port TCP ${t.dp} → refus (RST)`);
+   L3.sendIp(net,d,{dst:P.src,src:P.dst,proto:'tcp',tcp:{sp:t.dp,dp:t.sp,flg:ok?'SA':'R',who:ok?d.name:null}});return}
+  const w=(d.tcpWait||{})[t.dp];if(!w||w.peer!==P.src&&w.peerG!==P.src)return;delete d.tcpWait[t.dp];net.sch.cancel(w.to);w.cb({ok:t.flg==='SA',rst:t.flg==='R',from:P.src,who:t.who,rtt:net.t-w.t0})},
+ err(net,d,P){const o=P.icmp.orig;const w=(d.tcpWait||{})[o.tsp];if(!w)return;delete d.tcpWait[o.tsp];net.sch.cancel(w.to);w.cb({unreach:P.icmp.code,from:P.src})},
+ /* cb({ok}|{rst}|{unreach}|{fail}|null = délai dépassé) */
+ connect(net,d,dst,dp,cb,timeout=7000){const W=d.tcpWait||(d.tcpWait={});let sp=49152+((d._tcp=(d._tcp||0)+1)%16000);
+  /* le SYN est renvoyé après 1 s puis 2 s sans réponse (le 1er peut se perdre pendant une résolution ARP) */
+  const syn=()=>L3.sendIp(net,d,{dst,proto:'tcp',tcp:{sp,dp,flg:'S'}});
+  W[sp]={cb,peer:dst,t0:net.t,to:net.sch.at(timeout,()=>{delete W[sp];cb(null)})};
+  [1000,3000].forEach(t=>net.sch.at(t,()=>{if(W[sp]&&W[sp].t0<=net.t)syn()}));
+  const r=syn();if(r){net.sch.cancel(W[sp].to);delete W[sp];net.sch.at(0,()=>cb({fail:r}))}}
+};
+S.TCP=TCP;
+/* un serveur répond sur le port 80 (service HTTP, actif par défaut) */
+ROLES.host.listen=(net,d,p)=>d.type==='server'&&p===80&&!(d.cfg.svc&&d.cfg.svc.http&&d.cfg.svc.http.on===false);
 })(typeof window!=='undefined'?window:globalThis);
 
 /* Simulateur réseau — terminal style Cisco IOS (moteur original).
@@ -29409,6 +29612,8 @@ const MODES={
  subif:{p:'(config-subif)#',nom:'Sous-interface',fr:'Une « interface virtuelle » dans un port physique, pour un VLAN : d’abord <code>encapsulation dot1Q N<\/code>, puis <code>ip address<\/code>. C’est le « router-on-a-stick ».'},
  ospf:{p:'(config-router)#',nom:'Configuration du routage OSPF',fr:'Réglages d’OSPF : <code>network<\/code> réseau + masque générique + <code>area<\/code> (la zone, 0 = zone principale), <code>router-id<\/code>, <code>passive-interface<\/code> (vers les PC), <code>default-information originate<\/code>.'},
  dhcp:{p:'(dhcp-config)#',nom:'Pool DHCP',fr:'Ce que le serveur DHCP donnera aux PC : <code>network<\/code> (réseau + masque), <code>default-router<\/code> (la passerelle), <code>dns-server<\/code>, <code>domain-name<\/code>. Les adresses à ne pas donner : <code>ip dhcp excluded-address<\/code> en configuration globale.'},
+ nacls:{p:'(config-std-nacl)#',nom:'ACL standard nommée',fr:'Tu tapes les lignes de l’ACL : <code>permit<\/code> ou <code>deny<\/code> + adresse source (et masque générique). Elles sont lues dans l’ordre ; à la fin, tout ce qui n’a pas été autorisé est refusé.'},
+ nacle:{p:'(config-ext-nacl)#',nom:'ACL étendue nommée',fr:'Tu tapes les lignes de l’ACL : <code>permit<\/code> ou <code>deny<\/code> + protocole + source + destination (+ port). Lues dans l’ordre ; à la fin, refus implicite de tout le reste.'},
  router:{p:'(config-router)#',nom:'Configuration du routage RIP',fr:'Réglages du protocole RIP : <code>version 2<\/code>, <code>network<\/code> (les réseaux branchés sur ce routeur), <code>no auto-summary<\/code>, <code>passive-interface<\/code>.'}
 };
 
@@ -29720,13 +29925,14 @@ function sRipProt(c){const R=run(c).rip;if(!R||!routingOn(c.d))return'';const ne
  L.push('Routing Information Sources:','\tGateway         Distance      Last Update',...Object.entries(src).map(([g,t])=>`\t${pad(ip.s(+g),16)}${String(120).padStart(8)}      ${hms(net.t-t)}`),'Distance: (default is 120)');return L.join('\n')}
 function rtCfg(R){const L=[];if(R.ospf){const o=R.ospf;L.push('router ospf '+o.pid);if(o.rid)L.push(' router-id '+o.rid);L.push(' log-adjacency-changes');(o.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));o.nets.forEach(x=>L.push(` network ${ip.s(x.n)} ${ip.s(x.w)} area ${x.area}`));if(o.dio)L.push(' default-information originate'+(o.dio==='always'?' always':''));L.push('!')}if(R.rip){L.push('router rip');if(R.rip.v)L.push(' version '+R.rip.v);(R.rip.pas||[]).forEach(p=>L.push(' passive-interface '+LG(p)));
   R.rip.nets.slice().sort((a,b)=>a-b).forEach(n=>L.push(' network '+ip.s(n)));if(R.rip.dio)L.push(' default-information originate');if(R.rip.auto===false)L.push(' no auto-summary');L.push('!')}
- L.push('ip classless');(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');return L}
+ L.push('ip classless',...(S.NAT?S.NAT.cfg(R):[]));(R.routes||[]).forEach(r=>L.push(`ip route ${ip.s(r.n)} ${ip.s(ip.pMask(r.p))}${r.ifn?' '+LG(r.ifn):''}${r.nh!=null?' '+ip.s(r.nh):''}${r.ad&&r.ad!==1?' '+r.ad:''}`));L.push('!');if(S.ACL)L.push(...S.ACL.cfg(R));return L}
 function buildCfgR(d,R){const L=['!','version 15.1','no service timestamps log datetime msec','no service timestamps debug datetime msec',(R.spe?'':'no ')+'service password-encryption','!','hostname '+R.host,'!'];
  if(R.secret)L.push('enable secret 5 '+md5ish(R.secret));if(R.enpw)L.push('enable password '+(R.spe?'7 '+t7(R.enpw):R.enpw));if(R.secret||R.enpw)L.push('!');
  L.push(...dhcpCfg(R));if(!R.dl)L.push('no ip domain-lookup','!');if(R.noRt)L.push('no ip routing','!');
  for(const n of RTR.names(d)){const c=RTR.ifc(d,n),sub=n.includes('.');L.push('interface '+LG(n));if(c.desc)L.push(' description '+c.desc);
   if(sub&&c.enc)L.push(` encapsulation dot1Q ${c.enc.v}${c.enc.nat?' native':''}`);L.push(c.ip?` ip address ${c.ip} ${c.mask}`:' no ip address');
-  (c.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(c.cost)L.push(' ip ospf cost '+c.cost);if(c.pri!=null)L.push(' ip ospf priority '+c.pri);
+  if(c.acin)L.push(' ip access-group '+c.acin+' in');if(c.acout)L.push(' ip access-group '+c.acout+' out');
+  (c.helper||[]).forEach(h=>L.push(' ip helper-address '+h));if(c.nat)L.push(' ip nat '+(c.nat==='in'?'inside':'outside'));if(c.cost)L.push(' ip ospf cost '+c.cost);if(c.pri!=null)L.push(' ip ospf priority '+c.pri);
   if(c.sb)Object.keys(c.sb).sort((a,b)=>a-b).forEach(g=>{const x=c.sb[g];L.push(' standby '+g+' ip'+(x.ip?' '+x.ip:''));if(x.pri!=null&&x.pri!==100)L.push(` standby ${g} priority ${x.pri}`);if(x.pre)L.push(` standby ${g} preempt`)});
   if(c.bw)L.push(' bandwidth '+c.bw);if(!sub&&n.startsWith('Gi'))L.push(' duplex auto',' speed auto');if(c.clock)L.push(' clock rate '+c.clock);if(c.shut)L.push(' shutdown');L.push('!')}
  L.push(...rtCfg(R),'ip flow-export version 9','!');
@@ -30017,9 +30223,97 @@ function sStandbyB(c){const L=['                     P indicates configured to p
  return L.join('\n')}
 const STANDBYSHOW=K('standby','Hot Standby Router Protocol (HSRP)','HSRP (hors cours) : état du groupe (Active, Standby, Listen…), adresse virtuelle, priorité, preempt.',{run:c=>out(c,sStandby(c)),ch:[K('brief','Brief output','Tableau résumé : groupe, priorité, P = preempt, état, routeur actif et de secours, adresse virtuelle.',{run:c=>out(c,sStandbyB(c))})]});
 const x5h=L=>srt(graft(L,['show'],[STANDBYSHOW]));
+
+/* ---------- étape 9 : ACL et NAT / PAT (routeur) ---------- */
+const AC=S.ACL,NT=S.NAT;
+const LOG=go=>K('log','Log matches against this entry','Note dans le journal chaque paquet qui correspond à cette ligne.',{run:go});
+const SRC_STD=go=>[K('any','Any source host','N’importe quelle adresse source.',{run:go,ch:[LOG(go)]}),
+ K('host','A single host address','Une seule adresse (un poste précis).',{ch:[A('ip','Host address','L’adresse du poste.',{run:go,ch:[LOG(go)]})]}),
+ A('ip','Address to match','Adresse du réseau à reconnaître (ex. 192.168.10.0), suivie de son masque GÉNÉRIQUE.',{run:go,ch:[A('ip','Wildcard bits','Masque générique : 0 = bit vérifié, 1 = peu importe (ex. 0.0.0.255 pour un /24). Ce n’est PAS le masque de sous-réseau.',{run:go,ch:[LOG(go)]}),LOG(go)]})];
+const ICFR={echo:['Echo (ping)','La demande de ping.'],'echo-reply':['Echo reply','La réponse au ping.'],unreachable:['All unreachables','Les messages « injoignable ».'],'time-exceeded':['All time exceededs','Les messages « TTL épuisé » (tracert).']};
+const PORTS=(pr,run_,ch)=>[A('num','Port number','Numéro de port (80 = web, 23 = telnet, 22 = SSH, 53 = DNS, 67/68 = DHCP).',{r:[0,65535],run:run_,ch}),...Object.keys(AC.PN[pr]).map(k=>K(k,`${k} (${AC.PN[pr][k]})`,`Port ${AC.PN[pr][k]}.`,{run:run_,ch}))];
+const PORTOP=(pr,ch,run_)=>[['eq','Match only packets on a given port number','Port égal à…'],['neq','Match only packets not on a given port number','Port différent de…'],['gt','Match only packets with a greater port number','Port plus grand que…'],['lt','Match only packets with a lower port number','Port plus petit que…']].map(([k,en,fr])=>K(k,en,fr,{ch:PORTS(pr,run_,ch)}))
+ .concat([K('range','Match only packets in the range of port numbers','Plage de ports (de… à…).',{ch:PORTS(pr,null,PORTS(pr,run_,ch))})]);
+const TAIL=(pr,go)=>[LOG(go),...(pr==='tcp'?[K('established','Match established connections','Seulement les paquets d’une connexion TCP déjà ouverte (les réponses).',{run:go,ch:[LOG(go)]})]:[]),...(pr==='icmp'?Object.keys(ICFR).map(k=>K(k,ICFR[k][0],ICFR[k][1],{run:go,ch:[LOG(go)]})):[])];
+const DSTX=(pr,go)=>{const tl=TAIL(pr,go),af=(pr==='tcp'||pr==='udp')?[...PORTOP(pr,tl,go),...tl]:tl;
+ return[K('any','Any destination host','N’importe quelle destination.',{run:go,ch:af}),K('host','A single destination host','Une seule adresse de destination.',{ch:[A('ip','Destination address','Adresse.',{run:go,ch:af})]}),
+  A('ip','Destination address','Réseau de destination, suivi de son masque générique.',{ch:[A('ip','Destination wildcard bits','Masque générique de la destination.',{run:go,ch:af})]})]};
+const SRCX=(pr,go)=>{const D=DSTX(pr,go),af=(pr==='tcp'||pr==='udp')?[...PORTOP(pr,D,null),...D]:D;
+ return[K('any','Any source host','N’importe quelle source.',{ch:af}),K('host','A single source host','Une seule adresse source.',{ch:[A('ip','Source address','Adresse.',{ch:af})]}),
+  A('ip','Source address','Réseau source, suivi de son masque générique.',{ch:[A('ip','Source wildcard bits','Masque générique de la source (0.0.0.255 pour un /24).',{ch:af})]})]};
+const PROTOS=go=>[['icmp','Internet Control Message Protocol','ICMP : ping et messages d’erreur.'],['ip','Any Internet Protocol','Tous les paquets IP (ping, web, DNS…).'],['ospf','OSPF routing protocol','Les messages du protocole OSPF.'],['tcp','Transmission Control Protocol','TCP : web (80), telnet (23), SSH (22)…'],['udp','User Datagram Protocol','UDP : DNS (53), DHCP (67/68)…']].map(([k,en,fr])=>K(k,en,fr,{ch:SRCX(k,go)}));
+const RULES=(std,go)=>[K('deny','Specify packets to reject','Refuse les paquets qui correspondent.',{ch:std?SRC_STD(go):PROTOS(go)}),K('permit','Specify packets to forward','Autorise les paquets qui correspondent.',{ch:std?SRC_STD(go):PROTOS(go)}),
+ K('remark','Access list entry comment','Commentaire pour expliquer l’ACL (ne filtre rien).',{ch:[A('line','Comment up to 100 characters','Le texte.',{run:go})]})];
+function aclGo(c,a){a=a.slice();let no=false;if(String(a[0]).toLowerCase()==='no'){no=true;a.shift()}let key,t,seq=null,k=0;
+ if(String(a[0]).toLowerCase()==='access-list'){key=String(a[1]);t=AC.kind(key);k=2}else{key=c.d.cli.acl;t=c.d.cli.aclt;if(typeof a[0]==='number'){seq=a[0];k=1}}
+ const act=String(a[k]).toLowerCase();
+ if(act==='remark'){if(!no)AC.add(c.d,key,t,{act:'remark',txt:String(a.slice(k+1).join(' ')).slice(0,100)},seq);changed(c);return}
+ const r=AC.parse(a.slice(k),t==='std');
+ if(no){const L=AC.get(c.d,key);if(L){const sig=x=>JSON.stringify(Object.assign({},x,{seq:0,raw:0}));L.r=L.r.filter(x=>sig(x)!==sig(r))}changed(c);return}
+ delete r.s.raw;if(r.d)delete r.d.raw;
+ const e=AC.add(c.d,key,t,r,seq);
+ if(e==='dup'){c.out('% Duplicate sequence number');c.err='Ce numéro de ligne existe déjà dans l’ACL : choisis-en un autre, ou supprime l’ancienne ligne avec <code>no '+seq+'<\/code>.';return}
+ changed(c)}
+function naclGo(c,name,t){const kd=AC.kind(name);if(kd&&kd!==t){c.out(`% Access-list type conflicts with prior definition`);c.err=`Le numéro ${name} est réservé aux ACL ${kd==='std'?'standard (1-99)':'étendues (100-199)'}.`;return}
+ const X=AC.get(c.d,name);if(X&&X.t!==t){c.out(`% Access-list type conflicts with prior definition`);c.err='Une ACL de l’autre type porte déjà ce nom : choisis un autre nom, ou supprime-la d’abord.';return}
+ const A_=AC.all(c.d);if(!A_[name])A_[name]={t,r:[],named:!/^\d+$/.test(name)};enter(c,t==='std'?'nacls':'nacle',{acl:name,aclt:t});changed(c)}
+const ACLNUM=go=>[A('num','IP standard access list','1 à 99 : ACL standard (filtre seulement sur l’adresse SOURCE).',{r:[1,99],ch:RULES(true,go)}),A('num','IP extended access list','100 à 199 : ACL étendue (source, destination, protocole et port).',{r:[100,199],ch:RULES(false,go)}),
+ A('num','IP standard access list (expanded range)','1300 à 1999 : ACL standard.',{r:[1300,1999],ch:RULES(true,go)}),A('num','IP extended access list (expanded range)','2000 à 2699 : ACL étendue.',{r:[2000,2699],ch:RULES(false,go)})];
+const ACCESSLIST=K('access-list','Add an access list entry','Ajoute une ligne à une ACL numérotée. Les lignes sont lues dans l’ordre ; la 1re qui correspond décide ; à la fin, tout le reste est REFUSÉ (refus implicite).',{ch:ACLNUM(aclGo)});
+const NOACCESSLIST=K('access-list','Add an access list entry','Supprime TOUTE l’ACL de ce numéro (même si tu tapes une ligne précise après : piège classique).',{ch:[A('num','Access list number','Numéro de l’ACL.',{r:[1,2699],run:(c,a)=>{AC.del(c.d,String(a[2]));changed(c)},ch:[A('line','','La suite est ignorée : toute l’ACL est supprimée.',{run:(c,a)=>{AC.del(c.d,String(a[2]));changed(c)}})]})]});
+const IPACL=K('access-list','Named access list','ACL nommée : on lui donne un nom (ex. WEB), puis on tape ses lignes une par une.',{ch:[K('extended','Extended Access List','ACL étendue nommée.',{ch:[A('word','name','Nom de l’ACL (ex. FILTRE-WEB) ou numéro 100-199.',{run:(c,a)=>naclGo(c,String(a[a.length-1]),'ext')})]}),
+ K('standard','Standard Access List','ACL standard nommée.',{ch:[A('word','name','Nom de l’ACL (ex. GESTION) ou numéro 1-99.',{run:(c,a)=>naclGo(c,String(a[a.length-1]),'std')})]})]});
+const NOIPACL=K('access-list','Named access list','Supprime une ACL nommée.',{ch:['extended','standard'].map(k=>K(k,k==='extended'?'Extended Access List':'Standard Access List','Supprime cette ACL.',{ch:[A('word','name','Nom.',{run:(c,a)=>{AC.del(c.d,String(a[a.length-1]));changed(c)}})]}))});
+const NACLT=t=>{const R=RULES(t==='std',aclGo);return[...R,A('num','Sequence Number','Numéro de ligne (ex. 15 pour l’insérer entre la 10 et la 20).',{r:[1,2147483647],ch:R.filter(n=>n.k!=='remark')}),
+ K('no','Negate a command or set its defaults','Supprime une ligne de l’ACL (par son numéro, ou en la retapant).',{ch:[A('num','Sequence Number','Numéro de la ligne à supprimer (show access-lists les montre).',{r:[1,2147483647],run:(c,a)=>{const L=AC.get(c.d,c.d.cli.acl);if(L)L.r=L.r.filter(x=>x.seq!==a[1]);changed(c)}}),...R]}),
+ Object.assign({},EXITEND[0],{en:'Exit from access-list configuration mode',fr:'Retour en configuration globale.',run:c=>enter(c,'config',{acl:null})}),...EXITEND.slice(1)]};
+/* interface : ACL et côté NAT */
+const agSet=(k,v)=>c=>{rset(c,k,v);changed(c)};
+const IPX9=[K('access-group','Specify access control for packets','Applique une ACL à cette interface. in = paquets qui ENTRENT dans le routeur par ici ; out = paquets qui en SORTENT. Une seule ACL par sens.',{ch:[A('word','IP access list (standard or extended) number or name','Numéro ou nom de l’ACL.',{ch:[K('in','inbound packets','Filtre les paquets qui arrivent sur cette interface.',{run:(c,a)=>agSet('acin',String(a[2]))(c)}),K('out','outbound packets','Filtre les paquets qui sortent par cette interface.',{run:(c,a)=>agSet('acout',String(a[2]))(c)})]})]}),
+ K('nat','NAT interface commands','NAT : de quel côté est cette interface.',{ch:[K('inside','Inside interface for address translation','Côté réseau privé (le LAN).',{run:agSet('nat','in')}),K('outside','Outside interface for address translation','Côté Internet (adresse publique).',{run:agSet('nat','out')})]})];
+const NOIPX9=[K('access-group','Specify access control for packets','Retire l’ACL de cette interface.',{ch:[A('word','IP access list number or name','Numéro ou nom.',{ch:[K('in','inbound packets','Sens entrant.',{run:agSet('acin',null)}),K('out','outbound packets','Sens sortant.',{run:agSet('acout',null)})]}),K('in','inbound packets','Sens entrant.',{run:agSet('acin',null)}),K('out','outbound packets','Sens sortant.',{run:agSet('acout',null)})]}),
+ K('nat','NAT interface commands','Retire le côté NAT.',{ch:[K('inside','Inside interface for address translation','Plus côté intérieur.',{run:agSet('nat',null)}),K('outside','Outside interface for address translation','Plus côté extérieur.',{run:agSet('nat',null)})]})];
+/* NAT : configuration globale */
+function poolGo(c,a){const name=String(a[3]),s=ip.n(a[4]),e=ip.n(a[5]),kw=String(a[6]);const p=kw==='netmask'?ip.maskP(a[7]):a[7];
+ if(p==null){c.out('%Invalid netmask');c.err='Masque invalide (les bits à 1 doivent être à gauche : 255.255.255.248…).';return}
+ if(e<s){c.out('%End address less than starting address');c.err='La dernière adresse du pool doit être plus grande que la première.';return}
+ if(ip.net(s,p)!==ip.net(e,p)){c.out('%Start and end addresses on different subnets');c.err='Les deux adresses du pool doivent être dans le même réseau, d’après le masque donné.';return}
+ NT.cc(c.d).pools[name]={a:s,b:e,p};changed(c)}
+function dynGo(c,a){const acl=String(a[5]),C=NT.cc(c.d),ov=a.includes('overload');let r;
+ if(a[6]==='interface')r={acl,ifn:a[8],ov};else r={acl,pool:String(a[7]),ov};
+ C.dyn=C.dyn.filter(x=>x.acl!==acl);C.dyn.push(r);changed(c)}
+function stGo(c,a){const C=NT.cc(c.d),l=String(a[5]),g=String(a[6]);const o=C.st.find(x=>x.l===l||x.g===g);
+ if(o){c.out(`% similar static entry (${o.l} -> ${o.g}) already exists`);c.err='Une traduction statique utilise déjà cette adresse : supprime-la d’abord (no ip nat inside source static …).';return}C.st.push({l,g});changed(c)}
+function noDyn(c,a){const C=NT.c(c.d);if(!C)return;const acl=String(a[6]);const go=()=>{C.dyn=C.dyn.filter(x=>x.acl!==acl);NT.clear(c.d);changed(c)};
+ if((c.d.natT||[]).length||(c.d.natS||[]).length)c.ask('%Dynamic mapping in use, do you want to delete all entries? [no]: ',v=>{if(/^y/i.test(v))go()});else go()}
+function noPool(c,a){const C=NT.c(c.d);if(!C)return;const name=String(a[4]);if(C.dyn.some(x=>x.pool===name)&&((c.d.natT||[]).length||(c.d.natS||[]).length)){c.out(`%Pool ${name} in use, cannot destroy`);c.err='Des traductions utilisent encore ce pool : <code>clear ip nat translation *<\/code> d’abord.';return}delete C.pools[name];changed(c)}
+const OVL=go=>K('overload','Overload an address translation','Surcharge = PAT : tous les postes partagent la même adresse publique ; le routeur les distingue par le numéro de port.',{run:go});
+const NATKW=K('nat','NAT configuration commands','Traduction d’adresses (NAT) : remplace les adresses privées par une adresse publique pour sortir sur Internet.',{ch:[
+ K('inside','Inside address translation','Traduction des adresses du réseau intérieur (privé).',{ch:[K('source','Source address translation','On traduit l’adresse SOURCE des paquets qui sortent.',{ch:[
+  K('list','Specify access list describing local addresses','ACL qui dit QUELLES adresses privées peuvent être traduites (souvent une ACL standard, ex. 1).',{ch:[A('word','Access list number or name','Numéro ou nom de l’ACL.',{ch:[
+   K('interface','Specify interface for global address','Utilise l’adresse de cette interface (côté Internet).',{ch:RIFSEL(dynGo,false,[OVL(dynGo)])}),
+   K('pool','Name pool of global addresses','Prend les adresses publiques dans un pool.',{ch:[A('word','Pool name for global addresses','Nom du pool.',{run:dynGo,ch:[OVL(dynGo)]})]})]})]}),
+  K('static','Specify static local->global mapping','NAT statique : une adresse privée ↔ une adresse publique, fixe (pour publier un serveur).',{ch:[A('ip','Inside local IP address','Adresse privée (ex. celle du serveur).',{ch:[A('ip','Inside global IP address','Adresse publique qui la représente.',{run:stGo})]})]})]})]}),
+ K('pool','Define pool of addresses','Pool = plage d’adresses publiques que le NAT peut donner.',{ch:[A('word','Pool name','Nom du pool (ex. PUBLIC).',{ch:[A('ip','Start IP address','Première adresse du pool.',{ch:[A('ip','End IP address','Dernière adresse du pool.',{ch:[
+  K('netmask','Specify the network mask','Masque du réseau des adresses publiques.',{ch:[A('ip','Network mask','Ex. 255.255.255.248.',{run:poolGo})]}),K('prefix-length','Specify the prefix length','Longueur du préfixe (ex. 29).',{ch:[A('num','Prefix length','1 à 32.',{r:[1,32],run:poolGo})]})]})]})]})]})]});
+const NONATKW=K('nat','NAT configuration commands','Retire une règle NAT.',{ch:[
+ K('inside','Inside address translation','Intérieur.',{ch:[K('source','Source address translation','Source.',{ch:[
+  K('list','Specify access list describing local addresses','Supprime la règle de NAT dynamique / PAT.',{ch:[A('word','Access list number or name','Numéro ou nom.',{run:noDyn,ch:[A('line','','La suite de la règle.',{run:noDyn})]})]}),
+  K('static','Specify static local->global mapping','Supprime une traduction statique.',{ch:[A('ip','Inside local IP address','Adresse privée.',{ch:[A('ip','Inside global IP address','Adresse publique.',{run:(c,a)=>{const C=NT.c(c.d);if(C)C.st=C.st.filter(x=>!(x.l===String(a[6])&&x.g===String(a[7])));changed(c)}})]})]})]})]}),
+ K('pool','Define pool of addresses','Supprime un pool.',{ch:[A('word','Pool name','Nom.',{run:noPool,ch:[A('line','','La suite.',{run:noPool})]})]})]});
+/* affichage et remise à zéro */
+const SHACL=fr=>K('access-lists','List access lists',fr,{run:c=>out(c,AC.show(c.d)),ch:[A('word','ACL number or name','Une seule ACL.',{run:(c,a)=>out(c,AC.show(c.d,String(a[a.length-1])))})]});
+const SHOWNAT=K('nat','IP NAT information','NAT : traductions en cours et statistiques.',{ch:[K('statistics','Translation statistics','Interfaces inside / outside, nombre de traductions, règles, pool utilisé.',{run:c=>out(c,NT.stats(c.net,c.d))}),
+ K('translations','Translation entries','Table de traduction : adresse privée (Inside local) ↔ adresse publique (Inside global), avec le port en PAT.',{run:c=>out(c,NT.show(c.net,c.d)),ch:[K('verbose','Show extra information','Plus de détails.',{run:c=>out(c,NT.show(c.net,c.d))})]})]});
+const CLEARNAT=K('nat','Clear NAT','NAT.',{ch:[K('translation','Clear dynamic translation','Efface les traductions dynamiques.',{ch:[K('*','Delete all dynamic translations','Efface toutes les traductions dynamiques (les statiques restent).',{run:c=>NT.clear(c.d)})]})]});
+const CLEARACL=K('access-list','Clear access list statistical information','ACL.',{ch:[K('counters','Clear access list counters','Remet à zéro les compteurs « matches » de show access-lists.',{run:c=>{c.d.aclHit={}}})]});
+const x9u=L=>srt(graft(graft(L,['show'],[SHACL('Les ACL et leurs lignes, avec le nombre de paquets qui ont correspondu à chaque ligne (matches).')]),['show','ip'],[SHACL('Les ACL IP (comme show access-lists).'),SHOWNAT]));
+const x9p=L=>srt(graft(graft(x9u(L),['clear'],[CLEARACL]),['clear','ip'],[CLEARNAT]));
+const x9c=L=>srt(graft(graft(graft(graft(L.concat([ACCESSLIST]),['ip'],[IPACL,NATKW]),['no'],[NOACCESSLIST]),['no','ip'],[NOIPACL,NONATKW]),[],[]));
+const x9i=L=>srt(graft(graft(L,['ip'],IPX9),['no','ip'],NOIPX9));
 const TREESET={sw:{user:x5s(mkU('sw')),priv:x5s(mkP('sw')),config:x5c(C),if:x5i([...IFCMD('if'),IFKW()]),range:x5i([...IFCMD('range'),IFKW()]),svi:[...SVICMD,IFKW()],vlan:VLANCMD,line:LINECMD},
  mls:{user:x5s(ext4u(mkU('mls'))),priv:x5s(ext4p(mkP('mls'))),config:x5c(ext4c(mapC('mls'))),if:x5i([...IFCMD('if'),IFKW()]),range:x5i([...IFCMD('range'),IFKW()]),svi:ext4svi([...SVICMD,IFKW()]),vlan:VLANCMD,line:LINECMD,router:[...mkROUTER('mls')],ospf:mkOSPF('mls'),dhcp:DHCPCMD},
- r:{user:x5h(ext4u(mkU('r'))),priv:x5h(ext4p(mkP('r'))),config:ext4c(mapC('r')),rif:x5r(ext4if([...RIFCMD,IFKW_R()])),subif:x5r(ext4if([...SUBCMD,IFKW_R()])),line:LINECMD,router:[...mkROUTER('r')],ospf:mkOSPF('r'),dhcp:DHCPCMD}};
+ r:{user:x9u(x5h(ext4u(mkU('r')))),priv:x9p(x5h(ext4p(mkP('r')))),config:x9c(ext4c(mapC('r'))),rif:x9i(x5r(ext4if([...RIFCMD,IFKW_R()]))),subif:x9i(x5r(ext4if([...SUBCMD,IFKW_R()]))),nacls:NACLT('std'),nacle:NACLT('ext'),line:LINECMD,router:[...mkROUTER('r')],ospf:mkOSPF('r'),dhcp:DHCPCMD}};
 for(const s in TREESET)for(const k in TREESET[s])TREESET[s][k].sort((a,b)=>(a.k||'~').localeCompare(b.k||'~'));
 const TREES=TREESET.sw;
 
@@ -30033,7 +30327,7 @@ function reload(c){const go=()=>c.ask('Proceed with reload? [confirm]',v=>{if(v=
 function doCmd(c,line){const cli=c.d.cli,m=cli.mode;cli.mode='priv';const r=execIn(c,TREESET[KIND(c.d)].priv,line,'do ');if(cli.mode==='priv')cli.mode=m;else if(cli.mode!=='off'&&cli.mode!=='user')cli.mode=m;return r}
 
 /* ---------- explications en français ---------- */
-const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable<\/code>',config:'Depuis le mode # : <code>configure terminal<\/code>',if:'Depuis (config)# : <code>interface fa0/1<\/code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1<\/code>',vlan:'Depuis (config)# : <code>vlan 10<\/code>',line:'Depuis (config)# : <code>line console 0<\/code> ou <code>line vty 0 15<\/code>',rif:'Depuis (config)# : <code>interface g0/0<\/code> (ou s0/0/0)',subif:'Depuis (config)# : <code>interface g0/0.10<\/code> (port + point + numéro)',router:'Depuis (config)# : <code>router rip<\/code>',ospf:'Depuis (config)# : <code>router ospf 1<\/code>',dhcp:'Depuis (config)# : <code>ip dhcp pool NOM<\/code>'};
+const WAY={user:'Ferme la session (exit) puis rouvre-la',priv:'Tape <code>enable<\/code>',config:'Depuis le mode # : <code>configure terminal<\/code>',if:'Depuis (config)# : <code>interface fa0/1<\/code> (le port voulu)',svi:'Depuis (config)# : <code>interface vlan 1<\/code>',vlan:'Depuis (config)# : <code>vlan 10<\/code>',line:'Depuis (config)# : <code>line console 0<\/code> ou <code>line vty 0 15<\/code>',rif:'Depuis (config)# : <code>interface g0/0<\/code> (ou s0/0/0)',subif:'Depuis (config)# : <code>interface g0/0.10<\/code> (port + point + numéro)',router:'Depuis (config)# : <code>router rip<\/code>',ospf:'Depuis (config)# : <code>router ospf 1<\/code>',dhcp:'Depuis (config)# : <code>ip dhcp pool NOM<\/code>',nacls:'Depuis (config)# : <code>ip access-list standard NOM<\/code>',nacle:'Depuis (config)# : <code>ip access-list extended NOM<\/code>'};
 const LATER=[];
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
 function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],esc=s=>String(s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
@@ -30041,7 +30335,7 @@ function explain(c,line,T,r){const cli=c.d.cli,m=cli.mode,TS=TREESET[KIND(c.d)],
  if(r.err==='ambiguous')return`Plusieurs commandes commencent par « <b>${esc(T[r.i].w)}<\/b> » : ${r.cands.map(x=>'<code>'+x+'<\/code>').join(', ')}. Tape une ou deux lettres de plus.`;
  if(r.err==='incomplete'){const ch=(r.node&&r.node.ch||[]).map(LBL).slice(0,8);return`Il manque la suite de la commande. Ajoute un espace et <code>?<\/code> pour voir ce qui est attendu${ch.length?' : '+ch.map(x=>'<code>'+esc(x)+'<\/code>').join(', '):''}.`}
  /* la commande existe-t-elle dans un autre mode ? */
- const order=['priv','config','if','rif','subif','router','vlan','line','svi','user'];
+ const order=['priv','config','if','rif','subif','router','vlan','line','svi','nacls','nacle','user'];
  for(const k of order){if(k===m||!TS[k])continue;const t=walk(c,TS[k],T);if(t.ok){
    if(m!=='user'&&m!=='priv'&&k==='priv')return`<code>${esc(line.trim())}<\/code> se tape en mode privilégié (#). En configuration, ajoute <b>do<\/b> devant : <code>do ${esc(line.trim())}<\/code>.`;
    return`Cette commande existe, mais en <b>${MODES[k].nom}<\/b> (invite <code>${MODES[k].p}<\/code>). Tu es en ${MODES[m].nom} (<code>${MODES[m].p}<\/code>). ${WAY[k]}.`}}
@@ -30063,7 +30357,7 @@ function execIn(c,roots,line,pre=''){const T=tokens(line);c.line=line;if(!T.leng
  if(r.ok){c.err=null;r.node.run(c,r.args,r);if(c.err){const e=c.err;c.err=null;c.out('');return{err:'sem',fr:e}}const fr=r.node.fr;return{ok:1,fr,node:r.node}}
  const cli=c.d.cli;
  /* en sous-mode de configuration, IOS essaie aussi la commande en configuration globale */
- if(['if','range','svi','vlan','line','rif','subif','router'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})<\/i>`}}}
+ if(['if','range','svi','vlan','line','rif','subif','router','nacls','nacle','ospf','dhcp'].includes(cli.mode)&&!pre){const r2=walk(c,TREESET[KIND(c.d)].config,T);if(r2.ok){const keep=cli.mode;enter(c,'config',{ifs:null,vl:null,ln:null});r2.node.run(c,r2.args,r2);return{ok:1,fr:r2.node.fr+` <i>(commande de configuration globale : tu as quitté le mode ${MODES[keep].nom})<\/i>`}}}
  const pl=pre.length+promptOf(c.d).length;
  if(r.err==='ambiguous')c.out(`% Ambiguous command:  "${line.trim()}"`);
  else if(r.err==='incomplete')c.out('% Incomplete command.');
@@ -30112,6 +30406,10 @@ const DEF={
  'passerelle':'L’adresse du routeur de ton réseau. Un PC lui envoie tout ce qui est destiné à un autre réseau ; sans passerelle, il ne sort pas de son réseau.',
  'DNS':'Service qui traduit un nom (www.exemple.fr) en adresse IP. Le PC connaît l’adresse du serveur DNS à interroger.',
  'ping':'Test qui envoie un message ICMP « écho » et attend la réponse. « Reply from » = l’autre répond ; « Request timed out » = pas de réponse dans le temps imparti.',
+ 'NAT':'Traduction d’adresses : le routeur remplace l’adresse privée d’un poste par une adresse publique quand il sort sur Internet, et fait l’inverse pour la réponse.',
+ 'PAT':'NAT avec surcharge (overload) : tous les postes partagent une seule adresse publique ; le routeur les distingue par un numéro de port.',
+ 'ACL':'Liste de contrôle d’accès : des lignes « permit » (autoriser) ou « deny » (refuser) lues dans l’ordre, appliquées sur une interface du routeur, en entrée (in) ou en sortie (out). Tout ce qui ne correspond à aucune ligne est refusé.',
+ 'port':'Numéro qui désigne un service sur une machine : 80 = web (HTTP), 23 = telnet, 22 = SSH, 53 = DNS.',
  'ICMP':'Protocole de messages de contrôle d’IP : écho (ping), réponse, « destination injoignable », « durée de vie dépassée » (utilisé par tracert).',
  'ARP':'Protocole qui trouve l’adresse MAC correspondant à une adresse IP du même réseau : le PC demande à tout le monde « qui a 192.168.1.2 ? », le bon appareil répond.',
  'adresse MAC':'Adresse physique gravée dans la carte réseau (ex. 00e0.f712.3a4b). Elle sert à livrer les trames à l’intérieur d’un même réseau local.',
@@ -30184,6 +30482,21 @@ const A=[
  {id:'relay',t:'Relais DHCP (ip helper-address)',m:'relais dhcp helper address ip helper-address serveur dhcp autre reseau',mode:'(config-if)# sur l’interface côté clients',dispo:4,c:[['ip helper-address 10.0.0.10','Fait suivre les demandes DHCP vers ce serveur.']],ex:'R1(config)# interface g0/1\nR1(config-if)# ip helper-address 10.0.0.10',w:['relais DHCP','DHCP']},
  {id:'hsrp',t:'Passerelle de secours HSRP',m:'hsrp standby passerelle secours virtuelle priority preempt redondance',mode:'(config-if)#',dispo:5,hc:1,
   c:[['standby 1 ip 192.168.1.254','Adresse virtuelle du groupe 1 (passerelle des PC).'],['standby 1 priority 150','Priorité (100 par défaut) : la plus haute devient active.'],['standby 1 preempt','Reprend le rôle actif après une panne.'],['show standby brief','État Active / Standby (en mode #).']],ex:'R1(config)# interface g0/0\nR1(config-if)# standby 1 ip 192.168.1.254\nR1(config-if)# standby 1 priority 150\nR1(config-if)# standby 1 preempt',w:['HSRP']},
+ {id:'pat',t:'Faire sortir le LAN sur Internet (PAT)',m:'nat pat overload internet sortir adresse publique privee traduction inside outside',mode:'(config)# et (config-if)#',dispo:9,
+  c:[['ip nat inside','Sur l’interface côté LAN.'],['ip nat outside','Sur l’interface côté Internet.'],['access-list 1 permit 192.168.10.0 0.0.0.255','Les adresses privées qui ont le droit d’être traduites.'],['ip nat inside source list 1 interface g0/1 overload','PAT : tous les postes sortent avec l’adresse de G0/1.'],['show ip nat translations','Les traductions en cours (en mode #).']],
+  ex:'R1(config)# interface g0/0\nR1(config-if)# ip nat inside\nR1(config-if)# interface g0/1\nR1(config-if)# ip nat outside\nR1(config-if)# exit\nR1(config)# access-list 1 permit 192.168.10.0 0.0.0.255\nR1(config)# ip nat inside source list 1 interface g0/1 overload',w:['NAT','PAT']},
+ {id:'natst',t:'Publier un serveur interne (NAT statique)',m:'nat statique static serveur publier joindre depuis internet adresse publique fixe',mode:'(config)#',dispo:9,
+  c:[['ip nat inside source static 192.168.10.100 203.0.113.5','Le serveur 192.168.10.100 est joignable depuis Internet par 203.0.113.5.']],ex:'R1(config)# ip nat inside source static 192.168.10.100 203.0.113.5',w:['NAT']},
+ {id:'natpool',t:'NAT dynamique avec un pool d’adresses',m:'nat dynamique pool plage adresses publiques netmask',mode:'(config)#',dispo:9,
+  c:[['ip nat pool PUB 203.0.113.20 203.0.113.22 netmask 255.255.255.248','Les adresses publiques disponibles.'],['ip nat inside source list 1 pool PUB','Chaque poste prend une adresse du pool (ajoute overload pour la partager).']],ex:'R1(config)# ip nat pool PUB 203.0.113.20 203.0.113.22 netmask 255.255.255.248\nR1(config)# ip nat inside source list 1 pool PUB',w:['NAT']},
+ {id:'aclstd',t:'Bloquer un poste ou un réseau (ACL standard)',m:'acl access-list standard bloquer interdire refuser autoriser filtrer source deny permit access-group',mode:'(config)# et (config-if)#',dispo:9,hc:1,
+  c:[['access-list 10 deny host 192.168.10.11','Refuse ce poste.'],['access-list 10 permit any','Autorise tous les autres (sinon : refus implicite).'],['ip access-group 10 out','Applique l’ACL sur l’interface (près de la destination).'],['show access-lists','Les lignes et leurs compteurs (en mode #).']],
+  ex:'R1(config)# access-list 10 deny host 192.168.10.11\nR1(config)# access-list 10 permit any\nR1(config)# interface g0/1\nR1(config-if)# ip access-group 10 out',w:['ACL','masque générique']},
+ {id:'aclext',t:'Filtrer un service (ACL étendue : web, ping…)',m:'acl etendue extended tcp udp icmp port 80 www web telnet ping bloquer service eq',mode:'(config)# et (config-if)#',dispo:9,hc:1,
+  c:[['access-list 110 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq www','Le LAN peut ouvrir le site web du serveur.'],['access-list 110 deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.10','… mais pas le pinger.'],['access-list 110 permit ip any any','Tout le reste passe.'],['ip access-group 110 in','Sur l’interface côté PC (près de la source).']],
+  ex:'R1(config)# access-list 110 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq www\nR1(config)# access-list 110 deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.10\nR1(config)# access-list 110 permit ip any any\nR1(config)# interface g0/0\nR1(config-if)# ip access-group 110 in',w:['ACL']},
+ {id:'curl',t:'Tester un site web depuis un PC',m:'web site http curl navigateur page port 80 tester serveur',mode:'PC › Invite de commandes (C:\\>)',dispo:9,
+  c:[['curl http://192.168.20.10','Demande la page web : la page s’affiche, ou « Couldn’t connect to server ».']],ex:'C:\\> curl http://192.168.20.10',w:['port']},
  {id:'stp',t:'Voir le Spanning Tree (STP)',m:'stp spanning tree boucle pont racine port bloque',mode:'#',dispo:5,c:[['show spanning-tree','Pont racine, rôle et état de chaque port.']],ex:'SW1# show spanning-tree',w:['STP']},
  {id:'mask',t:'Comprendre un masque (/24, /26…)',m:'masque sous reseau cidr calcul /24 /26 /30 255.255.255.0',mode:'Notion',dispo:1,
   c:[['/24 = 255.255.255.0','256 adresses, 254 utilisables.'],['/26 = 255.255.255.192','64 adresses, 62 utilisables.'],['/30 = 255.255.255.252','4 adresses, 2 utilisables (liaison entre 2 routeurs).']],ex:'192.168.1.10/24 : réseau 192.168.1.0, diffusion 192.168.1.255. Deux PC communiquent directement seulement s’ils sont dans le même réseau.',w:['masque','adresse IP']},
@@ -30302,6 +30615,22 @@ function diag(net){const F=[],add=(lvl,d,t,w,f)=>F.push({lvl,id:d&&d.id,dev:d&&d
   if(d.type==='switch'&&Object.values(d.cfg.run.svi).some(s=>s.ip&&!s.shut)&&!d.cfg.run.dgw&&rts.length)add('info',d,`${d.name} n’a pas de passerelle par défaut`,'Il répond à son propre réseau, mais pas aux autres réseaux (gestion à distance).',cmd('(config)#','ip default-gateway <adresse du routeur>'))}
  /* 9. STP (information) */
  for(const d of devs)if(isSw(d)&&d.stpS)for(const v in d.stpS)for(const p in d.stpS[v])if(d.stpS[v][p].st==='BLK'){add('info',d,`STP bloque ${d.name} ${p} (VLAN ${v})`,'C’est normal : ce port coupe une boucle entre switchs. Il servira de secours si un autre lien tombe.');break}
+ /* 9 bis. ACL et NAT (étape 9) */
+ if(S.ACL)for(const d of devs){if(!isR(d))continue;const R=d.cfg.run,A=R.acls||{},I=RTR.names(d);
+  const mlike=w=>w!==0&&w!==0xFFFFFFFF&&(w>>>31)===1;
+  for(const k in A){const L=A[k];for(const r of L.r){if(r.act==='remark')continue;for(const sp of [r.s,r.d])if(sp&&mlike(sp.w))add('warn',d,`${d.name} : ACL ${k}, ligne ${r.seq} : « ${ip.s(sp.w)} » ressemble à un masque de sous-réseau`,'Dans une ACL, on met un masque GÉNÉRIQUE (l’inverse du masque) : 0 = bit vérifié, 1 = peu importe. Avec 255.255.255.0, l’ACL ne vérifie presque rien.',`Pour un /24 : ${cmd('','0.0.0.255')}`)}
+   const used=I.filter(n=>{const c=RTR.ifc(d,n);return c.acin===k||c.acout===k});
+   if(used.length&&!L.r.some(r=>r.act==='permit'))add('ko',d,`${d.name} : l’ACL ${k} n’a aucun « permit »`,`Elle est appliquée sur ${used.join(', ')} : avec le refus implicite à la fin, TOUT est bloqué dans ce sens.`,'Ajoute une ligne qui autorise le reste, ex. '+cmd('(config)#',L.t==='std'?`access-list ${k} permit any`:`access-list ${k} permit ip any any`))}
+  for(const n of I){const c=RTR.ifc(d,n);for(const[k,dir]of [[c.acin,'in'],[c.acout,'out']]){if(!k)continue;
+    if(!A[k])add('warn',d,`${d.name} ${n} : l’ACL ${k} (${dir}) n’existe pas`,'Une ACL appliquée mais jamais créée laisse tout passer : le filtrage voulu ne se fait pas.','Crée-la, ex. '+cmd('(config)#',`access-list ${k} …`));
+    else if(dir==='in'&&R.ospf&&A[k].t==='ext'&&!A[k].r.some(r=>r.act==='permit'&&(r.pr==='ospf'||r.pr==='ip')&&r.s.w===0xFFFFFFFF))add('warn',d,`${d.name} ${n} : l’ACL ${k} (in) peut bloquer OSPF`,'Les messages OSPF qui arrivent sur cette interface passent aussi par l’ACL : sans ligne qui les autorise, le voisin tombe au bout de 40 s.',cmd('(config)#',`access-list ${k} permit ospf any any`)+' (avant le refus implicite)')}}
+  const C=R.nat;if(C&&(C.dyn.length||C.st.length)){const ins=I.filter(n=>RTR.ifc(d,n).nat==='in'),outs=I.filter(n=>RTR.ifc(d,n).nat==='out');
+   if(!ins.length)add('ko',d,`${d.name} : NAT configuré, mais aucune interface « ip nat inside »`,'Le routeur ne traduit que les paquets qui viennent d’une interface inside et sortent par une interface outside.',cmd('(config-if)#','ip nat inside')+' sur l’interface côté LAN');
+   if(!outs.length)add('ko',d,`${d.name} : NAT configuré, mais aucune interface « ip nat outside »`,'Sans interface outside, rien n’est traduit : les adresses privées partent telles quelles et les réponses ne reviennent pas.',cmd('(config-if)#','ip nat outside')+' sur l’interface côté Internet');
+   for(const r of C.dyn){if(!A[r.acl])add('ko',d,`${d.name} : la règle NAT utilise l’ACL ${r.acl}, qui n’existe pas`,'C’est l’ACL qui dit quelles adresses privées sont traduites : sans elle, personne ne sort.',cmd('(config)#',`access-list ${r.acl} permit <réseau> <masque générique>`));
+    if(r.pool&&!C.pools[r.pool])add('ko',d,`${d.name} : le pool NAT « ${r.pool} » n’existe pas`,'La règle prend ses adresses publiques dans ce pool.',cmd('(config)#',`ip nat pool ${r.pool} <début> <fin> netmask <masque>`));
+    if(r.ifn&&RTR.ifc(d,r.ifn).nat!=='out')add('warn',d,`${d.name} : la PAT utilise ${r.ifn}, qui n’est pas « ip nat outside »`,'L’interface dont on prend l’adresse est normalement celle qui va vers Internet.',cmd('(config-if)#','ip nat outside')+' sur '+r.ifn);
+    if(r.pool&&C.pools[r.pool]&&!r.ov&&(C.pools[r.pool].b-C.pools[r.pool].a+1)<2)add('info',d,`${d.name} : pool « ${r.pool} » d’une seule adresse, sans overload`,'Un seul poste à la fois pourra sortir ; les autres seront refusés tant que la traduction existe.','Ajoute '+cmd('','overload')+' à la fin de la règle (PAT)')}}}
  /* 10. sauvegarde */
  for(const d of devs)if(d.ios&&cfgChanged(d))add('info',d,`${d.name} : configuration non sauvegardée`,'Au redémarrage (reload), les changements seraient perdus.',cmd('#','copy running-config startup-config'));
  const ord={ko:0,warn:1,info:2};return F.sort((a,b)=>ord[a.lvl]-ord[b.lvl])}
@@ -30643,6 +30972,14 @@ function reach(n,from,dst,mut){if(!n.devs[from])return false;const s=sig(n);if(!
  const d=c.devs[from];let ok=false;for(let i=0;i<3&&!ok;i++){let r;L3.echo(c,d,ip.n(dst),128,x=>{r=x},2000);c.run(2500);ok=!!(r&&r.type===0)}
  return n._rc.r[k]=ok}
 S.reach=reach;
+/* même principe pour une page web (TCP port 80) : true si la connexion s'ouvre */
+function web(n,from,dst){if(!n.devs[from]||!S.TCP)return false;const s=sig(n);if(!n._rc||n._rc.s!==s)n._rc={s,r:{}};const k='web:'+from+'>'+dst;if(k in n._rc.r)return n._rc.r[k];
+ const c=Net.from(n.toJSON());for(const d of Object.values(c.devs))if(d.cfg.dhcp&&!d.cfg.ptdhcp&&c.portUp(d.id,'Fa0')&&!d.dh)S.DHCPC.start(c,d);c.run(60000);
+ let r=null;S.TCP.connect(c,c.devs[from],ip.n(dst),80,x=>{r=x});c.run(8000);return n._rc.r[k]=!!(r&&r.ok)}
+S.web=web;
+const acl=(n,id)=>{const d=n.devs[id];return d&&d.cfg.run.acls||{}};
+const ag=(n,id,i,dir)=>{const d=n.devs[id];return d?RTR.ifc(d,i)[dir==='in'?'acin':'acout']||'':''};
+const natSide=(n,id,i)=>{const d=n.devs[id];return d?RTR.ifc(d,i).nat||'':''};
 const pcVlan=(n,id)=>{const l=n.links.find(l=>l.a.d===id||l.b.d===id);if(!l||!n.cableOk(l))return null;const o=l.a.d===id?l.b:l.a,X=n.devs[o.d];if(!X||X.role!==SW||SW.eff(n,X,o.p)==='trunk')return null;return SW.ifc(X,o.p).av};
 const subOf=(n,id,v)=>{const d=D(n,id);if(!d)return null;const nm=RTR.names(d).find(x=>x.includes('.')&&RTR.ifc(d,x).enc&&RTR.ifc(d,x).enc.v===v);return nm?RTR.ifc(d,nm):null};
 const ipOf=(n,id)=>{const d=D(n,id);if(!d)return null;if(d.cfg.dhcp&&!d.cfg.ptdhcp)return d.dh&&!d.dh.apipa?ip.s(d.dh.a):null;return d.cfg.ip||null};
@@ -30821,6 +31158,79 @@ M.push({id:'m9',niv:'Pro',t:'Mise en service complète d’un petit site',dur:70
   T('Les trois équipements sont sauvegardés.','Dernière étape avant la recette.','<code>copy running-config startup-config<\/code> sur R1, SW1, SW2.',n=>['r1','s1','s2'].every(x=>saved(n,x)),{ptw:'Colle aussi « show startup-config » de R1, SW1 et SW2.'})],
  recap:['Ordre de travail : câblage → VLAN et ports → trunks → routage → services (DHCP) → sécurité → sauvegarde → recette.','Le cahier des charges sert de liste de contrôle pour la recette.','Livrer = documenter (plan d’adressage, configurations sauvegardées, fiche).'],
  modele:['Projet site de Nantes : livraison du réseau.','Fait : câblage ; VLAN 10 USERS / 20 SERVEURS ; trunks SW1 Gi0/1–SW2 Gi0/1 et SW1 Gi0/2–R1 ; R1 G0/0.10 192.168.10.254, G0/0.20 192.168.20.254 ; DHCP USERS (exclusion .250–.254) ; SRV 192.168.20.10 ; enable secret + console sur les 3 équipements ; tout sauvegardé.','Recette : PC-U1 et PC-U2 reçoivent une adresse et joignent SRV.','Livrables : plan d’adressage et configurations remis au chef de projet.']});
+
+/* ===================== labs 13 et 14 : ACL, NAT / PAT ===================== */
+const NETAC=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:350,y:200});n.add('switch',{id:'s1',name:'SW-USERS',x:130,y:360});n.add('switch',{id:'s2',name:'SW-SERV',x:580,y:360});
+ pc(n,'p1','PC-1',40,520,{ip:'192.168.10.10',mask:'255.255.255.0',gw:'192.168.10.1'});pc(n,'p2','PC-2',220,520,{ip:'192.168.10.11',mask:'255.255.255.0',gw:'192.168.10.1'});
+ srv(n,'sw','SRV-WEB',580,520,{ip:'192.168.20.10',mask:'255.255.255.0',gw:'192.168.20.1'});
+ n.link('p1','Fa0','s1','Fa0/1');n.link('p2','Fa0','s1','Fa0/2');n.link('r1','Gi0/0','s1','Gi0/1');n.link('sw','Fa0','s2','Fa0/1');n.link('r1','Gi0/1','s2','Gi0/1');
+ cli(n,'r1',['interface g0/0','ip address 192.168.10.1 255.255.255.0','no shutdown','interface g0/1','ip address 192.168.20.1 255.255.255.0','no shutdown'])});
+const L13={id:'s13',n:13,niv:'Sécurité et Internet',t:'Filtrer avec des ACL',dur:40,lbl:'Lab 13',hc:1,
+ notion:{quoi:'Une ACL est une liste de règles « autoriser / refuser » appliquée sur une interface du routeur. Les lignes sont lues dans l’ordre ; la première qui correspond décide ; à la fin, tout le reste est refusé.',
+  mots:[['ACL standard (1-99)','Ne regarde que l’adresse SOURCE du paquet. On la place près de la DESTINATION, sinon elle bloquerait trop de choses.'],
+   ['ACL étendue (100-199)','Regarde la source, la destination, le protocole (ip, icmp, tcp, udp) et le port (80 = web). On la place près de la SOURCE.'],
+   ['Masque générique','Le « contraire » du masque : 0 = bit vérifié, 1 = peu importe. 0.0.0.255 pour un réseau /24, host = une seule adresse.'],
+   ['Refus implicite','Une ligne invisible « deny any » à la fin de chaque ACL : sans au moins un permit, tout est bloqué.'],
+   ['in / out','in = paquets qui ENTRENT dans le routeur par cette interface ; out = paquets qui en SORTENT.']]},
+ topo:NETAC,
+ tasks:[T('ACL standard 10 : refuse PC-2 (192.168.10.11) et autorise tous les autres.','Une ligne deny pour PC-2, puis une ligne permit pour le reste (sinon le refus implicite bloque tout).','<code>access-list 10 deny host 192.168.10.11<\/code> · <code>access-list 10 permit any<\/code>',
+   n=>{const L=acl(n,'r1')['10'];return!!L&&L.t==='std'&&L.r.some(r=>r.act==='deny'&&r.s.w===0&&ip.s(r.s.a)==='192.168.10.11')&&L.r.some(r=>r.act==='permit'&&r.s.w===0xFFFFFFFF)}),
+  T('Applique l’ACL 10 sur R1, côté serveurs (près de la destination), en sortie.','ACL standard = près de la destination : l’interface G0/1, dans le sens où les paquets sortent vers les serveurs.','<code>interface g0/1<\/code> · <code>ip access-group 10 out<\/code>',n=>ag(n,'r1','Gi0/1','out')==='10'),
+  T('Recette : PC-1 joint SRV-WEB, PC-2 ne le joint plus.','Teste depuis les deux PC. PC-2 reçoit « Destination host unreachable » de la part de R1.','<code>ping 192.168.20.10<\/code> sur PC-1 (réussi) et sur PC-2 (refusé).',n=>S.reach(n,'p1','192.168.20.10')&&!S.reach(n,'p2','192.168.20.10')),
+  T('Nouvelle consigne : retire l’ACL 10 de G0/1 (PC-2 a de nouveau le droit).','« no » devant la commande qui a appliqué l’ACL.','<code>interface g0/1<\/code> · <code>no ip access-group 10 out<\/code>',n=>ag(n,'r1','Gi0/1','out')===''&&ag(n,'r1','Gi0/1','in')!=='10',{after:2}),
+  T('ACL étendue 110 : le LAN 192.168.10.0/24 peut ouvrir le site web (TCP 80) de SRV-WEB, mais ne peut plus le pinger. Tout le reste est autorisé.','Trois lignes : permit tcp … eq www, deny icmp …, permit ip any any. L’ordre compte.','<code>access-list 110 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq www<\/code> · <code>access-list 110 deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.10<\/code> · <code>access-list 110 permit ip any any<\/code>',
+   n=>{const L=acl(n,'r1')['110'];return!!L&&L.t==='ext'&&L.r.some(r=>r.act==='permit'&&r.pr==='tcp'&&r.dp&&r.dp[1]===80)&&L.r.some(r=>r.act==='deny'&&r.pr==='icmp')&&L.r.some(r=>r.act==='permit'&&r.pr==='ip'&&r.s.w===0xFFFFFFFF&&r.d.w===0xFFFFFFFF)},{after:3}),
+  T('Applique l’ACL 110 près de la source : G0/0 de R1, en entrée.','ACL étendue = près de la source : les paquets des PC ENTRENT dans R1 par G0/0.','<code>interface g0/0<\/code> · <code>ip access-group 110 in<\/code>',n=>ag(n,'r1','Gi0/0','in')==='110',{after:4}),
+  T('Recette : PC-1 ouvre le site de SRV-WEB, mais son ping est refusé.','Dans l’invite de commandes de PC-1 : curl pour le web, ping pour ICMP.','<code>curl http://192.168.20.10<\/code> (page reçue) · <code>ping 192.168.20.10<\/code> (Destination host unreachable)',n=>ag(n,'r1','Gi0/0','in')==='110'&&S.web(n,'p1','192.168.20.10')&&!S.reach(n,'p1','192.168.20.10'),{after:5}),
+  T('Sauvegarde la configuration de R1.','Une ACL non sauvegardée disparaît au redémarrage.','<code>copy running-config startup-config<\/code>',n=>saved(n,'r1'),{after:6,ptw:'Colle aussi « show startup-config » de R1.'})],
+ recap:['Standard (1-99) = source seulement, près de la destination ; étendue (100-199) = source, destination, protocole, port, près de la source.','Lecture dans l’ordre, la 1re ligne qui correspond décide, refus implicite à la fin : toujours au moins un permit.','Une seule ACL par interface et par sens ; show access-lists montre les compteurs « matches ».','Masque générique : 0.0.0.255 pour un /24 ; host A = A 0.0.0.0 ; any = 0.0.0.0 255.255.255.255.']};
+const NETNAT=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:350,y:200});n.add('switch',{id:'s1',name:'SW-LAN',x:130,y:360});n.add('switch',{id:'sx',name:'INTERNET',x:590,y:360});
+ pc(n,'p1','PC-1',30,520,{ip:'192.168.10.10',mask:'255.255.255.0',gw:'192.168.10.1'});pc(n,'p2','PC-2',150,520,{ip:'192.168.10.11',mask:'255.255.255.0',gw:'192.168.10.1'});
+ srv(n,'si','SRV-INTRA',270,520,{ip:'192.168.10.100',mask:'255.255.255.0',gw:'192.168.10.1'});
+ srv(n,'sw','WEB-PUBLIC',520,520,{ip:'203.0.113.10',mask:'255.255.255.0',gw:'203.0.113.254'});pc(n,'px','PC-INTERNET',680,520,{ip:'203.0.113.50',mask:'255.255.255.0',gw:'203.0.113.254'});
+ n.link('p1','Fa0','s1','Fa0/1');n.link('p2','Fa0','s1','Fa0/2');n.link('si','Fa0','s1','Fa0/3');n.link('r1','Gi0/0','s1','Gi0/1');n.link('sw','Fa0','sx','Fa0/1');n.link('px','Fa0','sx','Fa0/2');n.link('r1','Gi0/1','sx','Gi0/1');
+ cli(n,'r1',['interface g0/0','ip address 192.168.10.1 255.255.255.0','no shutdown','interface g0/1','ip address 203.0.113.1 255.255.255.0','no shutdown'])});
+const L14={id:'s14',n:14,niv:'Sécurité et Internet',t:'Sortir sur Internet : NAT et PAT',dur:40,lbl:'Lab 14',
+ notion:{quoi:'Les adresses privées (192.168.x.x) ne circulent pas sur Internet : le routeur les remplace par son adresse publique (NAT). Avec la PAT, tous les postes partagent UNE adresse publique, distingués par un numéro de port.',
+  mots:[['NAT','Traduction d’adresse : le routeur remplace l’adresse privée par une adresse publique à la sortie, et fait l’inverse pour la réponse.'],
+   ['PAT (overload)','Plusieurs postes, une seule adresse publique : le routeur note un numéro de port différent pour chaque connexion.'],
+   ['NAT statique','Une adresse privée ↔ une adresse publique, fixe : sert à rendre un serveur interne joignable depuis Internet.'],
+   ['inside / outside','inside = interface côté réseau privé ; outside = interface côté Internet.'],
+   ['Inside local / Inside global','Adresse privée du poste / adresse publique qui le représente sur Internet (show ip nat translations).']]},
+ topo:NETNAT,
+ tasks:[T('Avant le NAT : constate que PC-1 ne joint pas WEB-PUBLIC (203.0.113.10).','Le serveur reçoit le ping, mais il ne sait pas répondre à une adresse privée 192.168.10.10 : elle n’existe pas sur Internet.','<code>ping 203.0.113.10<\/code> depuis PC-1 : « Request timed out ».',n=>true,{info:1}),
+  T('R1 : G0/0 est l’intérieur (inside), G0/1 l’extérieur (outside).','Chaque interface doit dire de quel côté du NAT elle est.','<code>interface g0/0<\/code> · <code>ip nat inside<\/code> · <code>interface g0/1<\/code> · <code>ip nat outside<\/code>',n=>natSide(n,'r1','Gi0/0')==='in'&&natSide(n,'r1','Gi0/1')==='out'),
+  T('ACL 1 : les adresses du LAN 192.168.10.0/24 ont le droit d’être traduites.','Une ACL standard qui décrit les adresses privées concernées.','<code>access-list 1 permit 192.168.10.0 0.0.0.255<\/code>',n=>{const L=acl(n,'r1')['1'];return!!L&&L.r.some(r=>r.act==='permit'&&ip.s(r.s.a)==='192.168.10.0'&&ip.s(r.s.w)==='0.0.0.255')}),
+  T('PAT : tous les postes de l’ACL 1 sortent avec l’adresse de G0/1, en surcharge.','ip nat inside source list … interface … overload.','<code>ip nat inside source list 1 interface g0/1 overload<\/code>',n=>{const C=(D(n,'r1').cfg.run.nat||{dyn:[]});return C.dyn.some(r=>r.acl==='1'&&r.ifn==='Gi0/1'&&r.ov)}),
+  T('Recette : PC-1 et PC-2 joignent WEB-PUBLIC.','Ensuite, sur R1 : show ip nat translations montre une ligne par poste (même adresse publique, ports différents).','<code>ping 203.0.113.10<\/code> sur PC-1 et PC-2 · <code>show ip nat translations<\/code> sur R1',n=>S.reach(n,'p1','203.0.113.10')&&S.reach(n,'p2','203.0.113.10')),
+  T('NAT statique : publie SRV-INTRA (192.168.10.100) sur l’adresse publique 203.0.113.5.','ip nat inside source static adresse-privée adresse-publique.','<code>ip nat inside source static 192.168.10.100 203.0.113.5<\/code>',n=>{const C=(D(n,'r1').cfg.run.nat||{st:[]});return C.st.some(x=>x.l==='192.168.10.100'&&x.g==='203.0.113.5')}),
+  T('Recette : PC-INTERNET ouvre le site de SRV-INTRA par l’adresse publique.','Depuis Internet, on ne connaît que l’adresse publique.','Sur PC-INTERNET : <code>curl http://203.0.113.5<\/code> (page « SRV-INTRA »).',n=>S.web(n,'px','203.0.113.5')),
+  T('Sauvegarde la configuration de R1.','Dernière étape.','<code>copy running-config startup-config<\/code>',n=>saved(n,'r1'),{after:6,ptw:'Colle aussi « show startup-config » de R1.'})],
+ recap:['NAT = ip nat inside / outside sur les interfaces + une règle.','PAT : access-list 1 permit <LAN> <masque générique> puis ip nat inside source list 1 interface <sortie> overload.','NAT statique (serveur publié) : ip nat inside source static <privée> <publique>.','Vérifier : show ip nat translations (Inside local ↔ Inside global) et show ip nat statistics.']};
+S.LABS.push(L13,L14);
+/* mission 10 : ouvrir Internet à l'agence (NAT + ACL) */
+M.push({id:'m10',niv:'Pro',t:'Ouvrir Internet à l’agence, en sécurité',dur:40,after:'s14',hc:1,
+ ticket:{de:'M. Leroy, directeur de l’agence',objet:'Demande #2210 · Accès Internet et intranet de l’agence',prio:'Haute',ctx:'R1 relie le LAN des bureaux (192.168.10.0/24, passerelle .1), le LAN serveurs (192.168.20.0/24, SRV-INTRA en .10, passerelle .1) et la ligne Internet (G0/1, adresse publique 203.0.113.1/24 fournie par l’opérateur).',
+  demande:['Tous les postes des bureaux doivent aller sur Internet (une seule adresse publique : celle de G0/1).','L’intranet (SRV-INTRA) doit être joignable depuis Internet à l’adresse 203.0.113.5.','Le poste invité (PC-INVITE, 192.168.10.50) ne doit PAS accéder au LAN serveurs ; il garde Internet.'],
+  contraintes:['Ne modifier aucun poste.','Configuration de R1 sauvegardée.'],
+  pt:'Routeur 2911 « R1 » : G0/0 vers SW-BUREAUX, G0/2 vers SW-SERV, G0/1 vers SW-INTERNET. PC-1 192.168.10.10, PC-INVITE 192.168.10.50, SRV-INTRA 192.168.20.10, WEB-PUBLIC 203.0.113.10, PC-INTERNET 203.0.113.50.'},
+ notion:{quoi:'Une vraie demande d’entreprise mélange souvent plusieurs notions : ici NAT (sortie Internet et serveur publié) et ACL (isoler un poste).',mots:[['PAT','Tous les postes partagent l’adresse publique de l’interface Internet.'],['NAT statique','Une adresse publique fixe pour un serveur interne.'],['ACL','Liste de règles autoriser / refuser, appliquée sur une interface, dans un sens.']]},
+ topo:()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:350,y:180});n.add('switch',{id:'s1',name:'SW-BUREAUX',x:110,y:350});n.add('switch',{id:'s2',name:'SW-SERV',x:350,y:400});n.add('switch',{id:'sx',name:'SW-INTERNET',x:600,y:350});
+  pc(n,'p1','PC-1',30,520,{ip:'192.168.10.10',mask:'255.255.255.0',gw:'192.168.10.1'});pc(n,'pi','PC-INVITE',190,520,{ip:'192.168.10.50',mask:'255.255.255.0',gw:'192.168.10.1'});
+  srv(n,'si','SRV-INTRA',350,560,{ip:'192.168.20.10',mask:'255.255.255.0',gw:'192.168.20.1'});srv(n,'sw','WEB-PUBLIC',530,520,{ip:'203.0.113.10',mask:'255.255.255.0',gw:'203.0.113.254'});pc(n,'px','PC-INTERNET',690,520,{ip:'203.0.113.50',mask:'255.255.255.0',gw:'203.0.113.254'});
+  n.link('p1','Fa0','s1','Fa0/1');n.link('pi','Fa0','s1','Fa0/2');n.link('r1','Gi0/0','s1','Gi0/1');n.link('si','Fa0','s2','Fa0/1');n.link('r1','Gi0/2','s2','Gi0/1');n.link('sw','Fa0','sx','Fa0/1');n.link('px','Fa0','sx','Fa0/2');n.link('r1','Gi0/1','sx','Gi0/1');
+  cli(n,'r1',['interface g0/0','ip address 192.168.10.1 255.255.255.0','no shutdown','interface g0/2','ip address 192.168.20.1 255.255.255.0','no shutdown','interface g0/1','ip address 203.0.113.1 255.255.255.0','no shutdown'])}),
+ tasks:[T('Recette : PC-1 va sur Internet (WEB-PUBLIC 203.0.113.10).','Il faut la PAT : inside / outside sur les interfaces, une ACL des adresses privées, la règle overload.','<code>ip nat inside<\/code> sur G0/0 et G0/2 · <code>ip nat outside<\/code> sur G0/1 · <code>access-list 1 permit 192.168.10.0 0.0.0.255<\/code> · <code>ip nat inside source list 1 interface g0/1 overload<\/code>',n=>S.reach(n,'p1','203.0.113.10')),
+  T('Recette : PC-INVITE va aussi sur Internet.','Il est dans le même LAN que PC-1.','Rien de plus si la PAT couvre 192.168.10.0/24.',n=>S.reach(n,'pi','203.0.113.10')),
+  T('Recette : depuis Internet, l’intranet répond sur 203.0.113.5.','NAT statique du serveur. Son interface (G0/2) doit être « inside ».','<code>ip nat inside source static 192.168.20.10 203.0.113.5<\/code>',n=>S.web(n,'px','203.0.113.5')),
+  T('Recette : PC-1 ouvre l’intranet.','Le poste interne utilise l’adresse privée du serveur.','<code>curl http://192.168.20.10<\/code>',n=>S.web(n,'p1','192.168.20.10')&&S.web(n,'px','203.0.113.5')),
+  T('Recette : PC-INVITE n’accède plus au LAN serveurs (ni web, ni ping)…','ACL étendue près de la source (G0/0 in) ou standard près de la destination (G0/2 out), avec un permit pour le reste.','<code>access-list 110 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255<\/code> · <code>access-list 110 permit ip any any<\/code> · <code>interface g0/0<\/code> · <code>ip access-group 110 in<\/code>',
+   n=>S.reach(n,'p1','192.168.20.10')!==undefined&&!S.web(n,'pi','192.168.20.10')&&!S.reach(n,'pi','192.168.20.10')&&S.web(n,'p1','192.168.20.10')),
+  T('… et garde Internet.','Ton ACL ne doit bloquer QUE le LAN serveurs.','<code>ping 203.0.113.10<\/code> depuis PC-INVITE.',n=>!S.web(n,'pi','192.168.20.10')&&S.reach(n,'pi','203.0.113.10')),
+  T('Aucun poste n’a été modifié.','Contrainte du ticket.','Adresses et passerelles d’origine.',n=>hip(n,'p1','192.168.10.10',24)&&hip(n,'pi','192.168.10.50',24)&&hgw(n,'p1','192.168.10.1')&&hgw(n,'pi','192.168.10.1')&&S.reach(n,'p1','203.0.113.10')),
+  T('Configuration de R1 sauvegardée.','Contrainte du ticket.','<code>copy running-config startup-config<\/code>',n=>saved(n,'r1')&&S.reach(n,'p1','203.0.113.10'),{ptw:'Colle aussi « show startup-config » de R1.'})],
+ recap:['PAT pour tous les postes, NAT statique pour le serveur publié.','L’ACL ne bloque que ce qui est demandé : toujours finir par permit ip any any (sinon le refus implicite coupe tout le reste, Internet compris).','Recette complète : ce qui doit marcher ET ce qui ne doit plus marcher.'],
+ modele:['Demande #2210 (M. Leroy) : accès Internet de l’agence, intranet publié, poste invité isolé.','Vérifié : R1 G0/0 192.168.10.1, G0/2 192.168.20.1, G0/1 203.0.113.1 ; avant : pas d’accès Internet (adresses privées).','Fait : ip nat inside (G0/0, G0/2) / outside (G0/1) ; access-list 1 permit 192.168.10.0 0.0.0.255 ; ip nat inside source list 1 interface g0/1 overload ; ip nat inside source static 192.168.20.10 203.0.113.5 ; access-list 110 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255 + permit ip any any, appliquée en entrée sur G0/0 ; sauvegarde.','Tests : PC-1 et PC-INVITE pingent 203.0.113.10 ; PC-INTERNET ouvre http://203.0.113.5 ; PC-INVITE refusé vers 192.168.20.10 ; PC-1 ouvre l’intranet.','M. Leroy prévenu ; plan d’adressage et fiche mis à jour.']});
 
 M.forEach((m,i)=>{m.n=i+1;m.lbl='Mission '+(i+1);m.mission=1;m.fiche=FICHE;m.tasks.forEach(t=>{})});
 S.LABS.push(...M);S.MISSIONS=M;S.FICHE=FICHE;
@@ -31468,7 +31878,7 @@ function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 cl
  return h}
 
 function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
-function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';
+function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';openLabs.mh=0;
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🎯 Labs guidés<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer<\/button><\/div>
   <div class="lb-list">${LABS.map(l=>{let h='';if(l.mission&&!openLabs.mh){openLabs.mh=1;h+=`<h3 class="ms-h">💼 Missions en entreprise<\/h3><p class="sm-mut">Un ticket ou un cahier des charges, comme au travail : de stagiaire à professionnel. Moins de guidage, des contraintes à respecter, une recette (les tests de validation) et ta fiche d'intervention à rédiger. ★★★ = sans indice et dans le temps conseillé.<\/p>`}h+=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';const st=(ST.mst||{})[l.id];return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':(l.mission?'M'+l.n:l.n)}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.mission?esc(l.ticket.de)+' · ':''}${l.tasks.length} ${l.mission?'critères':'tâches'} · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}${st?' · '+'★'.repeat(st)+'☆'.repeat(3-st):''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;openLabs.mh=0;
@@ -32173,7 +32583,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===14&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -32315,7 +32725,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* étape 8 : missions en entreprise, chacune résolue comme le ferait l'élève */
  if(S.MISSIONS){const MB=id=>S.MISSIONS.find(m=>m.id===id),mkM=id=>{const n=Net.from(MB(id).topo());n.run(3000);return n},badM=(id,M)=>MB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const hc=(M,id,c)=>Object.assign(M.devs[id].cfg,c),renew=(M,L)=>{for(const p of L){M.devs[p].dh=null;S.DHCPC.start(M,M.devs[p])}M.run(30000)},sec=['enable secret Tssr2026','line console 0','password cisco','login','exit'];
-  ok('missions : 9, aucune tâche juste au départ',S.MISSIONS.length===9&&S.MISSIONS.every(m=>badM(m.id,mkM(m.id)).length===m.tasks.length),S.MISSIONS.map(m=>m.id+':'+badM(m.id,mkM(m.id)).length+'/'+m.tasks.length).join(' '));
+  ok('missions : 10, aucune tâche juste au départ',S.MISSIONS.length===10&&S.MISSIONS.every(m=>badM(m.id,mkM(m.id)).length===m.tasks.length),S.MISSIONS.map(m=>m.id+':'+badM(m.id,mkM(m.id)).length+'/'+m.tasks.length).join(' '));
   let M=mkM('m1');M.link('pn','Fa0','sw','Fa0/3');hc(M,'pn',{ip:'192.168.10.13',mask:'255.255.255.0',gw:'192.168.10.254'});ok('mission 1 réussie',badM('m1',M).length===0,badM('m1',M).join(','));
   M=mkM('m2');ios(M,'sw',['en','conf t','vlan 20','name COMPTA','int range fa0/3 - 4','switchport mode access','switchport access vlan 20','end','write']);ok('mission 2 réussie',badM('m2',M).length===0,badM('m2',M).join(','));
   M=mkM('m3');ok('mission 3 : panne de départ (étage coupé)',!S.reach(M,'pe','172.16.0.10'));ios(M,'s2',['en','conf t','int gi0/1','no shutdown','int fa0/1','switchport access vlan 1','end']);M.run(3000);ok('mission 3 : PC-ETAGE2 encore en panne (passerelle)',!S.reach(M,'pf','172.16.0.10'));hc(M,'pf',{gw:'192.168.10.254'});ok('mission 3 réussie',badM('m3',M).length===0,badM('m3',M).join(','));
@@ -32348,10 +32758,87 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('missions : chacune a ticket, notion, fiche modèle, récap',S.MISSIONS.every(m=>m.ticket&&m.ticket.demande.length&&m.notion&&m.modele.length>=3&&m.recap.length&&m.tasks.every(t=>t.h1&&t.h2)));
  }
 
+ /* ===== étape 9 : NAT / PAT, ACL, TCP (curl) ===== */
+ if(S.IOS&&S.NAT){const IOS=S.IOS;
+  const ios=(N,id,lines,ans=[])=>{const d=N.devs[id];let out='';const c={net:N,d,out:(s,same)=>{out+=(same?'':'\n')+s},ask:(p,cb)=>{out+='\n'+p;c.q=cb},busy:()=>{},changed:()=>{}};
+   if(!d.cli||d.cli.mode==='off'){IOS.exec(c,'');}const res=[];for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}out+='\n'+IOS.prompt(d)+l;res.push(IOS.exec(c,l));N.run(3000)}return{out,res,d}};
+  const nat=()=>{const N=new Net();N.add('router',{id:'r1',name:'R1'});N.add('switch',{id:'sw',name:'SW'});N.add('switch',{id:'sx',name:'SWX'});
+   N.add('pc',{id:'p1',name:'PC1',cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'p2',name:'PC2',cfg:{ip:'192.168.1.11',mask:'255.255.255.0',gw:'192.168.1.1'}});
+   N.add('server',{id:'in',name:'SRV-IN',cfg:{ip:'192.168.1.100',mask:'255.255.255.0',gw:'192.168.1.1'}});
+   N.add('server',{id:'web',name:'WEB',cfg:{ip:'203.0.113.10',mask:'255.255.255.0',gw:'203.0.113.254'}});N.add('pc',{id:'ext',name:'EXT',cfg:{ip:'203.0.113.50',mask:'255.255.255.0',gw:'203.0.113.254'}});
+   N.link('p1','Fa0','sw','Fa0/1');N.link('p2','Fa0','sw','Fa0/2');N.link('in','Fa0','sw','Fa0/3');N.link('r1','Gi0/0','sw','Gi0/1');
+   N.link('web','Fa0','sx','Fa0/1');N.link('ext','Fa0','sx','Fa0/2');N.link('r1','Gi0/1','sx','Gi0/1');
+   ios(N,'r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','int g0/1','ip address 203.0.113.1 255.255.255.0','no shut','end']);N.run(5000);return N};
+  let N=nat(),r=cmd(N,'p1','ping 203.0.113.10');
+  ok('NAT : sans NAT, le serveur public ne sait pas répondre',!/Reply from 203/.test(r.out),r.out);
+  let x=ios(N,'r1',['conf t','access-list 1 permit 192.168.1.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','int g0/0','ip nat inside','int g0/1','ip nat outside','end']);
+  ok('PAT : commandes acceptées',x.res.every(y=>y.ok),x.out);
+  r=cmd(N,'p1','ping 203.0.113.10');let r2=cmd(N,'p2','ping 203.0.113.10');
+  ok('PAT : PC1 et PC2 sortent par la même adresse publique',/Received = 4/.test(r.out)&&/Received = 4/.test(r2.out),r.out+r2.out);
+  x=ios(N,'r1',['show ip nat translations']);
+  ok('show ip nat translations : icmp 203.0.113.1:… ↔ 192.168.1.10:…',/icmp 203\.0\.113\.1:\d+\s+192\.168\.1\.10:\d+\s+203\.0\.113\.10:\d+/.test(x.out)&&/192\.168\.1\.11:/.test(x.out),x.out);
+  x=ios(N,'r1',['show ip nat statistics']);ok('show ip nat statistics : interfaces et règle',/Outside interfaces:\n  GigabitEthernet0\/1/.test(x.out)&&/access-list 1 interface GigabitEthernet0\/1 overload/.test(x.out),x.out);
+  r=cmd(N,'p1','curl http://203.0.113.10');ok('curl : page web du serveur à travers la PAT',/<h1>WEB<\/h1>/.test(r.out),r.out);
+  r=cmd(N,'p1','curl http://203.0.113.50');ok('curl vers un PC : connexion refusée',/Couldn't connect to server/.test(r.out),r.out);
+  x=ios(N,'r1',['conf t','ip nat inside source static 192.168.1.100 203.0.113.5','end']);r=cmd(N,'ext','ping 203.0.113.5');
+  ok('NAT statique : un poste d’Internet joint le serveur interne par son adresse publique',/Reply from 203\.0\.113\.5/.test(r.out),r.out);
+  r=cmd(N,'ext','curl http://203.0.113.5');ok('NAT statique : le site interne est publié',/<h1>SRV-IN<\/h1>/.test(r.out),r.out);
+  x=ios(N,'r1',['show running-config']);
+  ok('running-config : lignes NAT et ACL',/interface GigabitEthernet0\/0\n ip address 192\.168\.1\.1 255\.255\.255\.0\n ip nat inside/.test(x.out)&&/ip nat inside source list 1 interface GigabitEthernet0\/1 overload/.test(x.out)&&/ip nat inside source static 192\.168\.1\.100 203\.0\.113\.5/.test(x.out)&&/access-list 1 permit 192\.168\.1\.0 0\.0\.0\.255/.test(x.out),x.out);
+  /* ACL étendue : PC2 n'a plus le web, mais garde le ping */
+  x=ios(N,'r1',['conf t','access-list 101 deny tcp host 192.168.1.11 any eq 80','access-list 101 permit ip any any','int g0/0','ip access-group 101 in','end']);
+  ok('ACL étendue : commandes acceptées',x.res.every(y=>y.ok),x.out);
+  r=cmd(N,'p2','curl http://203.0.113.10');r2=cmd(N,'p2','ping 203.0.113.10');let r3=cmd(N,'p1','curl http://203.0.113.10');
+  ok('ACL étendue : PC2 bloqué pour le web, ping autorisé, PC1 pas touché',/Couldn't connect/.test(r.out)&&/Received = 4/.test(r2.out)&&/<h1>WEB/.test(r3.out),r.out+r2.out+r3.out);
+  x=ios(N,'r1',['show access-lists']);
+  ok('show access-lists : port affiché « www » et compteur de correspondances',/Extended IP access list 101\n    10 deny tcp host 192\.168\.1\.11 any eq www \(\d+ match/.test(x.out)&&/20 permit ip any any \(\d+ matches\)/.test(x.out)&&/Standard IP access list 1\n    10 permit 192\.168\.1\.0, wildcard bits 0\.0\.0\.255/.test(x.out),x.out);
+  /* ACL standard : PC1 refusé → « Destination host unreachable » renvoyé par le routeur */
+  x=ios(N,'r1',['conf t','access-list 10 deny host 192.168.1.10','access-list 10 permit any','int g0/0','no ip access-group 101 in','ip access-group 10 in','end']);
+  r=cmd(N,'p1','ping 203.0.113.10');r2=cmd(N,'p2','ping 203.0.113.10');
+  ok('ACL standard : PC1 refusé (réponse du routeur), PC2 passe',/Reply from 192\.168\.1\.1: Destination host unreachable/.test(r.out)&&/Received = 4/.test(r2.out),r.out+r2.out);
+  x=ios(N,'r1',['show access-lists 10']);ok('ACL standard : « host » affiché sans le mot host, deny aligné',/10 deny   192\.168\.1\.10 \(\d+ match/.test(x.out)&&/20 permit any/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','access-list 10 permit tcp any any']);ok('ACL standard : un protocole est refusé (% Invalid input)',/% Invalid input/.test(x.out),x.out);
+  x=ios(N,'r1',['ip access-list extended WEB','permit tcp any any eq 80','deny ip any any','15 permit icmp any any echo','do show access-lists WEB','end']);
+  ok('ACL nommée : invite (config-ext-nacl)#, numéros 10/15/20',/R1\(config-ext-nacl\)#permit/.test(x.out)&&/Extended IP access list WEB\n    10 permit tcp any any eq www\n    15 permit icmp any any echo\n    20 deny ip any any/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','no access-list 10 permit any','end','show access-lists 10']);ok('no access-list 10 … supprime toute l’ACL 10',!/Standard IP access list 10/.test(x.out),x.out);
+  /* pool sans overload : 1 adresse = 1 poste à la fois */
+  N=nat();ios(N,'r1',['conf t','access-list 1 permit 192.168.1.0 0.0.0.255','ip nat pool PUB 203.0.113.20 203.0.113.20 netmask 255.255.255.0','ip nat inside source list 1 pool PUB','int g0/0','ip nat inside','int g0/1','ip nat outside','end']);
+  r=cmd(N,'p1','ping 203.0.113.10');r2=cmd(N,'p2','ping 203.0.113.10');
+  ok('NAT dynamique : pool d’1 adresse épuisé pour le 2e poste',/Received = [34]/.test(r.out)&&!/Reply from 203/.test(r2.out),r.out+r2.out);
+  x=ios(N,'r1',['show ip nat translations']);ok('NAT dynamique : ligne --- 203.0.113.20 192.168.1.10',/---  203\.0\.113\.20\s+192\.168\.1\.10/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','no ip nat pool PUB']);ok('pool utilisé : « %Pool PUB in use, cannot destroy »',/%Pool PUB in use, cannot destroy/.test(x.out),x.out);
+  x=ios(N,'r1',['ip nat pool X 203.0.113.30 203.0.113.20 netmask 255.255.255.0']);ok('pool à l’envers refusé',/End address less than starting address/.test(x.out),x.out);
+  /* ACL entrante qui oublie OSPF : le voisin tombe */
+  const o=new Net();o.add('router',{id:'a',name:'RA'});o.add('router',{id:'b',name:'RB'});o.link('a','Gi0/0','b','Gi0/0');
+  ios(o,'a',['en','conf t','int g0/0','ip address 10.0.0.1 255.255.255.252','no shut','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','end']);
+  ios(o,'b',['en','conf t','int g0/0','ip address 10.0.0.2 255.255.255.252','no shut','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','end']);o.run(90000);
+  const up=()=>(o.devs.a.ospf&&Object.values(o.devs.a.ospf.nb||{}).some(n=>n.st==='FULL'));const u0=up();
+  ios(o,'a',['conf t','access-list 120 permit tcp any any','int g0/0','ip access-group 120 in','end']);o.run(60000);
+  ok('ACL entrante sans « permit ospf » : le voisin OSPF tombe (refus implicite)',u0&&!up(),JSON.stringify(o.devs.a.ospf&&o.devs.a.ospf.nb));
+ }
+
+ /* labs 13, 14 et mission 10 : solutions */
+ if(S.web&&S.IOS){const IOS=S.IOS;const LB=id=>S.LABS.find(l=>l.id===id);
+  const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}IOS.exec(c,l);N.run(1000)}};
+  const gate=(L,N,P0)=>{const P=Object.assign({},P0||{});let ch=true;while(ch){ch=false;L.tasks.forEach((t,i)=>{if(P[i])return;if(t.after!=null&&!P[t.after])return;let v=false;try{v=!!t.ok(N)}catch(e){}if(v){P[i]=1;ch=true}})}return P};
+  let L=LB('s13'),N=Net.from(L.topo());N.run(3000);let P=gate(L,N);ok('lab 13 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
+  io(N,'r1',['en','conf t','access-list 10 deny host 192.168.10.11','access-list 10 permit any','int g0/1','ip access-group 10 out','end']);P=gate(L,N);ok('lab 13 : ACL standard → tâches 1 à 3',P[0]&&P[1]&&P[2]&&!P[4],JSON.stringify(P));
+  io(N,'r1',['conf t','int g0/1','no ip access-group 10 out','exit','access-list 110 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq www','access-list 110 deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.10','access-list 110 permit ip any any','int g0/0','ip access-group 110 in','end','copy running-config startup-config','']);
+  const P13=gate(L,N,P);ok('lab 13 : solution complète acceptée',L.tasks.every((t,i)=>P13[i]),JSON.stringify(P13));
+  L=LB('s14');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 14 : seule l’observation est cochée au départ',Object.keys(P).join()==='0',JSON.stringify(P));
+  io(N,'r1',['en','conf t','int g0/0','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.10.100 203.0.113.5','end','copy running-config startup-config','']);
+  P=gate(L,N);ok('lab 14 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+  const m=S.MISSIONS.find(x=>x.id==='m10');N=Net.from(m.topo());N.run(3000);
+  io(N,'r1',['en','conf t','int g0/0','ip nat inside','ip access-group 110 in','int g0/2','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.20.10 203.0.113.5','access-list 110 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255','access-list 110 permit ip any any','end','copy running-config startup-config','']);
+  const bad=m.tasks.map((t,i)=>{try{return t.ok(N)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);ok('mission 10 réussie',!bad.length,bad.join(','));
+  N=Net.from(m.topo());N.run(3000);io(N,'r1',['en','conf t','int g0/0','ip nat inside','ip access-group 111 in','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','access-list 111 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255','end']);
+  ok('mission 10 : ACL sans « permit ip any any » → l’invité perd aussi Internet',!m.tasks[5].ok(N)&&!m.tasks[0].ok(N));
+ }
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 

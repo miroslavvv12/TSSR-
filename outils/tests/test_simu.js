@@ -334,7 +334,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* ---------- étape 6 : diagnostic, pings entre tous les PC, labs ---------- */
  if(S.diag&&S.LABS){const LB=id=>S.LABS.find(l=>l.id===id),mkL=id=>Net.from(LB(id).topo()),bad=(id,M)=>LB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const HS=(M,id,c)=>Object.assign(M.devs[id].cfg,c);
-  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===12&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
+  ok('labs : 12 labs, topologies valides',S.LABS.filter(l=>!l.mission).length===14&&S.LABS.every(l=>{const M=Net.from(l.topo());return Object.keys(M.devs).length>0}));
   ok('labs : au départ, aucun lab n’est déjà réussi',S.LABS.every(l=>bad(l.id,Net.from(l.topo())).length>0));
   /* diagnostic sur le lab de dépannage 11 */
   let M=mkL('s11');M.run(3000);let F=S.diag(M),has=re=>F.some(f=>re.test(f.t));
@@ -476,7 +476,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  /* étape 8 : missions en entreprise, chacune résolue comme le ferait l'élève */
  if(S.MISSIONS){const MB=id=>S.MISSIONS.find(m=>m.id===id),mkM=id=>{const n=Net.from(MB(id).topo());n.run(3000);return n},badM=(id,M)=>MB(id).tasks.map((t,i)=>{try{return t.ok(M)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);
   const hc=(M,id,c)=>Object.assign(M.devs[id].cfg,c),renew=(M,L)=>{for(const p of L){M.devs[p].dh=null;S.DHCPC.start(M,M.devs[p])}M.run(30000)},sec=['enable secret Tssr2026','line console 0','password cisco','login','exit'];
-  ok('missions : 9, aucune tâche juste au départ',S.MISSIONS.length===9&&S.MISSIONS.every(m=>badM(m.id,mkM(m.id)).length===m.tasks.length),S.MISSIONS.map(m=>m.id+':'+badM(m.id,mkM(m.id)).length+'/'+m.tasks.length).join(' '));
+  ok('missions : 10, aucune tâche juste au départ',S.MISSIONS.length===10&&S.MISSIONS.every(m=>badM(m.id,mkM(m.id)).length===m.tasks.length),S.MISSIONS.map(m=>m.id+':'+badM(m.id,mkM(m.id)).length+'/'+m.tasks.length).join(' '));
   let M=mkM('m1');M.link('pn','Fa0','sw','Fa0/3');hc(M,'pn',{ip:'192.168.10.13',mask:'255.255.255.0',gw:'192.168.10.254'});ok('mission 1 réussie',badM('m1',M).length===0,badM('m1',M).join(','));
   M=mkM('m2');ios(M,'sw',['en','conf t','vlan 20','name COMPTA','int range fa0/3 - 4','switchport mode access','switchport access vlan 20','end','write']);ok('mission 2 réussie',badM('m2',M).length===0,badM('m2',M).join(','));
   M=mkM('m3');ok('mission 3 : panne de départ (étage coupé)',!S.reach(M,'pe','172.16.0.10'));ios(M,'s2',['en','conf t','int gi0/1','no shutdown','int fa0/1','switchport access vlan 1','end']);M.run(3000);ok('mission 3 : PC-ETAGE2 encore en panne (passerelle)',!S.reach(M,'pf','172.16.0.10'));hc(M,'pf',{gw:'192.168.10.254'});ok('mission 3 réussie',badM('m3',M).length===0,badM('m3',M).join(','));
@@ -509,9 +509,86 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('missions : chacune a ticket, notion, fiche modèle, récap',S.MISSIONS.every(m=>m.ticket&&m.ticket.demande.length&&m.notion&&m.modele.length>=3&&m.recap.length&&m.tasks.every(t=>t.h1&&t.h2)));
  }
 
+ /* ===== étape 9 : NAT / PAT, ACL, TCP (curl) ===== */
+ if(S.IOS&&S.NAT){const IOS=S.IOS;
+  const ios=(N,id,lines,ans=[])=>{const d=N.devs[id];let out='';const c={net:N,d,out:(s,same)=>{out+=(same?'':'\n')+s},ask:(p,cb)=>{out+='\n'+p;c.q=cb},busy:()=>{},changed:()=>{}};
+   if(!d.cli||d.cli.mode==='off'){IOS.exec(c,'');}const res=[];for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}out+='\n'+IOS.prompt(d)+l;res.push(IOS.exec(c,l));N.run(3000)}return{out,res,d}};
+  const nat=()=>{const N=new Net();N.add('router',{id:'r1',name:'R1'});N.add('switch',{id:'sw',name:'SW'});N.add('switch',{id:'sx',name:'SWX'});
+   N.add('pc',{id:'p1',name:'PC1',cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'p2',name:'PC2',cfg:{ip:'192.168.1.11',mask:'255.255.255.0',gw:'192.168.1.1'}});
+   N.add('server',{id:'in',name:'SRV-IN',cfg:{ip:'192.168.1.100',mask:'255.255.255.0',gw:'192.168.1.1'}});
+   N.add('server',{id:'web',name:'WEB',cfg:{ip:'203.0.113.10',mask:'255.255.255.0',gw:'203.0.113.254'}});N.add('pc',{id:'ext',name:'EXT',cfg:{ip:'203.0.113.50',mask:'255.255.255.0',gw:'203.0.113.254'}});
+   N.link('p1','Fa0','sw','Fa0/1');N.link('p2','Fa0','sw','Fa0/2');N.link('in','Fa0','sw','Fa0/3');N.link('r1','Gi0/0','sw','Gi0/1');
+   N.link('web','Fa0','sx','Fa0/1');N.link('ext','Fa0','sx','Fa0/2');N.link('r1','Gi0/1','sx','Gi0/1');
+   ios(N,'r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','int g0/1','ip address 203.0.113.1 255.255.255.0','no shut','end']);N.run(5000);return N};
+  let N=nat(),r=cmd(N,'p1','ping 203.0.113.10');
+  ok('NAT : sans NAT, le serveur public ne sait pas répondre',!/Reply from 203/.test(r.out),r.out);
+  let x=ios(N,'r1',['conf t','access-list 1 permit 192.168.1.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','int g0/0','ip nat inside','int g0/1','ip nat outside','end']);
+  ok('PAT : commandes acceptées',x.res.every(y=>y.ok),x.out);
+  r=cmd(N,'p1','ping 203.0.113.10');let r2=cmd(N,'p2','ping 203.0.113.10');
+  ok('PAT : PC1 et PC2 sortent par la même adresse publique',/Received = 4/.test(r.out)&&/Received = 4/.test(r2.out),r.out+r2.out);
+  x=ios(N,'r1',['show ip nat translations']);
+  ok('show ip nat translations : icmp 203.0.113.1:… ↔ 192.168.1.10:…',/icmp 203\.0\.113\.1:\d+\s+192\.168\.1\.10:\d+\s+203\.0\.113\.10:\d+/.test(x.out)&&/192\.168\.1\.11:/.test(x.out),x.out);
+  x=ios(N,'r1',['show ip nat statistics']);ok('show ip nat statistics : interfaces et règle',/Outside interfaces:\n  GigabitEthernet0\/1/.test(x.out)&&/access-list 1 interface GigabitEthernet0\/1 overload/.test(x.out),x.out);
+  r=cmd(N,'p1','curl http://203.0.113.10');ok('curl : page web du serveur à travers la PAT',/<h1>WEB<\/h1>/.test(r.out),r.out);
+  r=cmd(N,'p1','curl http://203.0.113.50');ok('curl vers un PC : connexion refusée',/Couldn't connect to server/.test(r.out),r.out);
+  x=ios(N,'r1',['conf t','ip nat inside source static 192.168.1.100 203.0.113.5','end']);r=cmd(N,'ext','ping 203.0.113.5');
+  ok('NAT statique : un poste d’Internet joint le serveur interne par son adresse publique',/Reply from 203\.0\.113\.5/.test(r.out),r.out);
+  r=cmd(N,'ext','curl http://203.0.113.5');ok('NAT statique : le site interne est publié',/<h1>SRV-IN<\/h1>/.test(r.out),r.out);
+  x=ios(N,'r1',['show running-config']);
+  ok('running-config : lignes NAT et ACL',/interface GigabitEthernet0\/0\n ip address 192\.168\.1\.1 255\.255\.255\.0\n ip nat inside/.test(x.out)&&/ip nat inside source list 1 interface GigabitEthernet0\/1 overload/.test(x.out)&&/ip nat inside source static 192\.168\.1\.100 203\.0\.113\.5/.test(x.out)&&/access-list 1 permit 192\.168\.1\.0 0\.0\.0\.255/.test(x.out),x.out);
+  /* ACL étendue : PC2 n'a plus le web, mais garde le ping */
+  x=ios(N,'r1',['conf t','access-list 101 deny tcp host 192.168.1.11 any eq 80','access-list 101 permit ip any any','int g0/0','ip access-group 101 in','end']);
+  ok('ACL étendue : commandes acceptées',x.res.every(y=>y.ok),x.out);
+  r=cmd(N,'p2','curl http://203.0.113.10');r2=cmd(N,'p2','ping 203.0.113.10');let r3=cmd(N,'p1','curl http://203.0.113.10');
+  ok('ACL étendue : PC2 bloqué pour le web, ping autorisé, PC1 pas touché',/Couldn't connect/.test(r.out)&&/Received = 4/.test(r2.out)&&/<h1>WEB/.test(r3.out),r.out+r2.out+r3.out);
+  x=ios(N,'r1',['show access-lists']);
+  ok('show access-lists : port affiché « www » et compteur de correspondances',/Extended IP access list 101\n    10 deny tcp host 192\.168\.1\.11 any eq www \(\d+ match/.test(x.out)&&/20 permit ip any any \(\d+ matches\)/.test(x.out)&&/Standard IP access list 1\n    10 permit 192\.168\.1\.0, wildcard bits 0\.0\.0\.255/.test(x.out),x.out);
+  /* ACL standard : PC1 refusé → « Destination host unreachable » renvoyé par le routeur */
+  x=ios(N,'r1',['conf t','access-list 10 deny host 192.168.1.10','access-list 10 permit any','int g0/0','no ip access-group 101 in','ip access-group 10 in','end']);
+  r=cmd(N,'p1','ping 203.0.113.10');r2=cmd(N,'p2','ping 203.0.113.10');
+  ok('ACL standard : PC1 refusé (réponse du routeur), PC2 passe',/Reply from 192\.168\.1\.1: Destination host unreachable/.test(r.out)&&/Received = 4/.test(r2.out),r.out+r2.out);
+  x=ios(N,'r1',['show access-lists 10']);ok('ACL standard : « host » affiché sans le mot host, deny aligné',/10 deny   192\.168\.1\.10 \(\d+ match/.test(x.out)&&/20 permit any/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','access-list 10 permit tcp any any']);ok('ACL standard : un protocole est refusé (% Invalid input)',/% Invalid input/.test(x.out),x.out);
+  x=ios(N,'r1',['ip access-list extended WEB','permit tcp any any eq 80','deny ip any any','15 permit icmp any any echo','do show access-lists WEB','end']);
+  ok('ACL nommée : invite (config-ext-nacl)#, numéros 10/15/20',/R1\(config-ext-nacl\)#permit/.test(x.out)&&/Extended IP access list WEB\n    10 permit tcp any any eq www\n    15 permit icmp any any echo\n    20 deny ip any any/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','no access-list 10 permit any','end','show access-lists 10']);ok('no access-list 10 … supprime toute l’ACL 10',!/Standard IP access list 10/.test(x.out),x.out);
+  /* pool sans overload : 1 adresse = 1 poste à la fois */
+  N=nat();ios(N,'r1',['conf t','access-list 1 permit 192.168.1.0 0.0.0.255','ip nat pool PUB 203.0.113.20 203.0.113.20 netmask 255.255.255.0','ip nat inside source list 1 pool PUB','int g0/0','ip nat inside','int g0/1','ip nat outside','end']);
+  r=cmd(N,'p1','ping 203.0.113.10');r2=cmd(N,'p2','ping 203.0.113.10');
+  ok('NAT dynamique : pool d’1 adresse épuisé pour le 2e poste',/Received = [34]/.test(r.out)&&!/Reply from 203/.test(r2.out),r.out+r2.out);
+  x=ios(N,'r1',['show ip nat translations']);ok('NAT dynamique : ligne --- 203.0.113.20 192.168.1.10',/---  203\.0\.113\.20\s+192\.168\.1\.10/.test(x.out),x.out);
+  x=ios(N,'r1',['conf t','no ip nat pool PUB']);ok('pool utilisé : « %Pool PUB in use, cannot destroy »',/%Pool PUB in use, cannot destroy/.test(x.out),x.out);
+  x=ios(N,'r1',['ip nat pool X 203.0.113.30 203.0.113.20 netmask 255.255.255.0']);ok('pool à l’envers refusé',/End address less than starting address/.test(x.out),x.out);
+  /* ACL entrante qui oublie OSPF : le voisin tombe */
+  const o=new Net();o.add('router',{id:'a',name:'RA'});o.add('router',{id:'b',name:'RB'});o.link('a','Gi0/0','b','Gi0/0');
+  ios(o,'a',['en','conf t','int g0/0','ip address 10.0.0.1 255.255.255.252','no shut','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','end']);
+  ios(o,'b',['en','conf t','int g0/0','ip address 10.0.0.2 255.255.255.252','no shut','router ospf 1','network 10.0.0.0 0.0.0.3 area 0','end']);o.run(90000);
+  const up=()=>(o.devs.a.ospf&&Object.values(o.devs.a.ospf.nb||{}).some(n=>n.st==='FULL'));const u0=up();
+  ios(o,'a',['conf t','access-list 120 permit tcp any any','int g0/0','ip access-group 120 in','end']);o.run(60000);
+  ok('ACL entrante sans « permit ospf » : le voisin OSPF tombe (refus implicite)',u0&&!up(),JSON.stringify(o.devs.a.ospf&&o.devs.a.ospf.nb));
+ }
+
+ /* labs 13, 14 et mission 10 : solutions */
+ if(S.web&&S.IOS){const IOS=S.IOS;const LB=id=>S.LABS.find(l=>l.id===id);
+  const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}IOS.exec(c,l);N.run(1000)}};
+  const gate=(L,N,P0)=>{const P=Object.assign({},P0||{});let ch=true;while(ch){ch=false;L.tasks.forEach((t,i)=>{if(P[i])return;if(t.after!=null&&!P[t.after])return;let v=false;try{v=!!t.ok(N)}catch(e){}if(v){P[i]=1;ch=true}})}return P};
+  let L=LB('s13'),N=Net.from(L.topo());N.run(3000);let P=gate(L,N);ok('lab 13 : aucune tâche au départ',!Object.keys(P).length,JSON.stringify(P));
+  io(N,'r1',['en','conf t','access-list 10 deny host 192.168.10.11','access-list 10 permit any','int g0/1','ip access-group 10 out','end']);P=gate(L,N);ok('lab 13 : ACL standard → tâches 1 à 3',P[0]&&P[1]&&P[2]&&!P[4],JSON.stringify(P));
+  io(N,'r1',['conf t','int g0/1','no ip access-group 10 out','exit','access-list 110 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq www','access-list 110 deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.10','access-list 110 permit ip any any','int g0/0','ip access-group 110 in','end','copy running-config startup-config','']);
+  const P13=gate(L,N,P);ok('lab 13 : solution complète acceptée',L.tasks.every((t,i)=>P13[i]),JSON.stringify(P13));
+  L=LB('s14');N=Net.from(L.topo());N.run(3000);P=gate(L,N);ok('lab 14 : seule l’observation est cochée au départ',Object.keys(P).join()==='0',JSON.stringify(P));
+  io(N,'r1',['en','conf t','int g0/0','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.10.100 203.0.113.5','end','copy running-config startup-config','']);
+  P=gate(L,N);ok('lab 14 : solution complète acceptée',L.tasks.every((t,i)=>P[i]),JSON.stringify(P));
+  const m=S.MISSIONS.find(x=>x.id==='m10');N=Net.from(m.topo());N.run(3000);
+  io(N,'r1',['en','conf t','int g0/0','ip nat inside','ip access-group 110 in','int g0/2','ip nat inside','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','ip nat inside source static 192.168.20.10 203.0.113.5','access-list 110 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255','access-list 110 permit ip any any','end','copy running-config startup-config','']);
+  const bad=m.tasks.map((t,i)=>{try{return t.ok(N)?null:i+1}catch(e){return i+1+'!'+e.message}}).filter(x=>x!=null);ok('mission 10 réussie',!bad.length,bad.join(','));
+  N=Net.from(m.topo());N.run(3000);io(N,'r1',['en','conf t','int g0/0','ip nat inside','ip access-group 111 in','int g0/1','ip nat outside','exit','access-list 1 permit 192.168.10.0 0.0.0.255','ip nat inside source list 1 interface g0/1 overload','access-list 111 deny ip host 192.168.10.50 192.168.20.0 0.0.0.255','end']);
+  ok('mission 10 : ACL sans « permit ip any any » → l’invité perd aussi Internet',!m.tasks[5].ok(N)&&!m.tasks[0].ok(N));
+ }
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
