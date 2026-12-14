@@ -805,6 +805,6 @@ const IOS={MODES,TREES,tokens,walk,
  state(d){ensure(d);return{mode:d.cli.mode,...MODES[d.cli.mode]}},
  showRun,buildCfg,t7
 };
-IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL,RIFSEL,EXITEND,rset,WAY,routingOn};
+IOS.H=H;IOS._={showRun,buildCfg,sVlanBrief,K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL,RIFSEL,EXITEND,rset,WAY,routingOn};
 S.IOS=IOS;
 })(typeof window!=='undefined'?window:globalThis);

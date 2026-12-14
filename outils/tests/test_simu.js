@@ -638,6 +638,12 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   o=ios('s1',['en','show port-security']);ok('show port-security : ligne du port',/Fa0\/1\s+1\s+1\s+1\s+Shutdown/.test(o),o);
   ios('s1',['en','conf t','interface fa0/1','shutdown','no shutdown','end']);N.run(2000);ok('shutdown puis no shutdown : le port revient',!sw.errd['Fa0/1']&&N.portUp('s1','Fa0/1'));
  }
+ /* Étape 15 : comparer ma config à la solution */
+ if(S.CMP&&S.ECF){const L=S.ECF.gen(4242,'complet'),sol=S.CMP.ecfSol(L);
+  const N0=Net.from(L.topo());const D0=S.CMP.compare(N0,sol);ok('comparaison : sujet de départ = des lignes manquent sur R1, R2 et SW',['R1','R2'].every(n=>{const x=D0.find(d=>d.name===n);return x&&x.miss>3}),JSON.stringify(D0.map(d=>[d.name,d.miss,d.extra])));
+  const N1=Net.from(L.topo());N1.run(2000);S.ECF.solve(L,N1);const D1=S.CMP.compare(N1,sol);ok('comparaison : solution complète = tout identique',D1.every(d=>!d.miss&&!d.extra),JSON.stringify(D1.filter(d=>d.miss||d.extra).map(d=>[d.name,d.rows.filter(r=>r.t!=='='&&r.t!=='~')])));
+  const r1=Object.values(N1.devs).find(d=>d.name==='R1');const c={net:N1,d:r1,out:()=>{},ask:()=>{},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of ['en','cisco','conf t','interface g0/1','no ip nat outside','exit','ip route 9.9.9.0 255.255.255.0 g0/1','end'])S.IOS.exec(c,l);
+  const D2=S.CMP.compare(N1,sol),x=D2.find(d=>d.name==='R1');ok('comparaison : ligne retirée = « manque » dans son bloc, ligne ajoutée = « en trop »',x&&x.miss===1&&x.extra===1&&x.rows.some(r=>r.t==='-'&&r.l==='ip nat outside'&&r.in)&&x.rows.some(r=>r.t==='+'&&/^ip route 9\.9\.9\.0/.test(r.l))&&x.rows.some(r=>r.t==='~'&&r.l==='interface GigabitEthernet0/1'),x&&JSON.stringify(x.rows.filter(r=>r.t!=='=')))}
  /* Étape 14 : EIGRP */
  if(S.EIGRP){const N=new Net();for(const[id,nm]of[['r1','R1'],['r2','R2'],['r3','R3']])N.add('router',{id,name:nm,x:0,y:0});
   N.add('pc',{id:'pa',name:'PC-A',x:0,y:0,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'pc',name:'PC-C',x:0,y:0,cfg:{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'}});
@@ -683,6 +689,6 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));require(p.join(__dirname,'..','simu','compare.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);

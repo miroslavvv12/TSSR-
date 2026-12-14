@@ -30395,7 +30395,7 @@ const IOS={MODES,TREES,tokens,walk,
  state(d){ensure(d);return{mode:d.cli.mode,...MODES[d.cli.mode]}},
  showRun,buildCfg,t7
 };
-IOS.H=H;IOS._={K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL,RIFSEL,EXITEND,rset,WAY,routingOn};
+IOS.H=H;IOS._={showRun,buildCfg,sVlanBrief,K,A,graft,srt,run,enter,changed,lineCfg,eachIf,TREESET,KIND,ensure,execIn,IFSEL,RIFSEL,EXITEND,rset,WAY,routingOn};
 S.IOS=IOS;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -31937,6 +31937,38 @@ if(S.diag){const d0=S.diag;S.diag=function(net){const F=d0(net);const Rs=Object.
  return F}}
 })(typeof window!=='undefined'?window:globalThis);
 
+/* Simulateur réseau — étape 15 : comparer ma configuration à la solution. Code original.
+   Pour chaque équipement Cisco : la running-config de l'élève et celle de la solution sont découpées en blocs
+   (ligne de 1er niveau + ses lignes en retrait) ; les lignes en retrait sont comparées sans tenir compte de l'ordre.
+   Postes : adresse, masque, passerelle (ou DHCP). Résultat : lignes « = » (pareil), « - » (manque), « + » (en trop). */
+(function(G){
+const S=G.SIMU;if(!S||!S.IOS||!S.IOS._)return;
+const {ip}=S;const {buildCfg}=S.IOS._;
+const SKIP=/^(!|end|version |no service timestamps|service timestamps|Building configuration|Current configuration|spanning-tree extend system-id)/;
+const isIOS=d=>d.type==='router'||d.type==='switch'||d.type==='mls';
+function cfgLines(d){if(isIOS(d))return buildCfg(d,d.cfg.run).split('\n').filter(l=>l.trim()&&!SKIP.test(l.trim()));
+ const c=d.cfg;if(c.dhcp)return['Adresse IP : DHCP (automatique)'];return[`Adresse IP : ${c.ip||'—'}`,`Masque : ${c.mask||'—'}`,`Passerelle : ${c.gw||'—'}`].concat(c.dns?[`DNS : ${c.dns}`]:[])}
+function blocks(L){const B=[];let cur=null;for(const l of L){if(/^\s/.test(l)&&cur)cur.ch.push(l.trim());else{cur={h:l.trim(),ch:[]};B.push(cur)}}return B}
+function diffDev(a,b){/* a = élève, b = solution */
+ const A=blocks(a),Bs=blocks(b),rows=[];const used=new Set();
+ for(const x of Bs){const i=A.findIndex((y,k)=>!used.has(k)&&y.h===x.h);
+  if(i<0){rows.push({t:'-',l:x.h});x.ch.forEach(l=>rows.push({t:'-',l,in:1}));continue}
+  used.add(i);const y=A[i],ys=new Set(y.ch),xs=new Set(x.ch);const ch=[];
+  x.ch.forEach(l=>ch.push({t:ys.has(l)?'=':'-',l,in:1}));y.ch.forEach(l=>{if(!xs.has(l))ch.push({t:'+',l,in:1})});
+  rows.push({t:ch.some(r=>r.t!=='=')?'~':'=',l:x.h},...ch)}
+ A.forEach((y,k)=>{if(used.has(k))return;rows.push({t:'+',l:y.h});y.ch.forEach(l=>rows.push({t:'+',l,in:1}))});
+ return{rows,miss:rows.filter(r=>r.t==='-').length,extra:rows.filter(r=>r.t==='+').length}}
+/* snap = {id:{name,type,lines}} : photo de la configuration d'un réseau */
+function snap(net){const o={};for(const d of Object.values(net.devs)){if(d.type==='hub')continue;o[d.id]={name:d.name,type:d.type,lines:cfgLines(d)}}return o}
+function compare(net,sol){const me=snap(net),R=[];
+ for(const id in sol){const s=sol[id],m=me[id];if(!m){R.push({id,name:s.name,type:s.type,gone:1,rows:s.lines.map(l=>({t:'-',l})),miss:s.lines.length,extra:0});continue}
+  R.push(Object.assign({id,name:m.name,type:m.type},diffDev(m.lines,s.lines)))}
+ return R.sort((a,b)=>(isIOS(b)?1:0)-(isIOS(a)?1:0)||a.name.localeCompare(b.name))}
+/* solution d'un sujet d'ECF blanc : le sujet de départ + la solution complète */
+function ecfSol(L){const N=S.Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);return snap(N)}
+S.CMP={snap,compare,ecfSol,cfgLines,diffDev};
+})(typeof window!=='undefined'?window:globalThis);
+
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
    Rendu dans <section id="simu"> au premier affichage (tab('simu') → SIMU_RENDER()).
    État : localStorage 'tssr-simu' = {cur: id du projet ouvert, p:{id:{n: nom, t: date, d: topologie (Net.toJSON)}}}. */
@@ -32530,6 +32562,17 @@ function openL3(){const box=$('#smDg'),M=l3Model(net),ip=S.ip;
   <h4>Plan d’adressage lu sur le réseau<\/h4><table class="l3-tb"><thead><tr><th>Réseau<\/th><th>Routeurs (interface = adresse)<\/th><th>Postes<\/th><\/tr><\/thead><tbody>${rows}<\/tbody><\/table>
   <h4>Voisins de routage dynamique<\/h4>${nbs}<\/div>`;
  openOv(box);box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]'))closeOv(box)}}
+/* Étape 15 : comparer ma config à la solution */
+function openCmp(D,title,note){const box=$('#smDg');const tot={m:0,x:0};D.forEach(d=>{tot.m+=d.miss;tot.x+=d.extra});
+ const ic={'=':['✓','pareil'],'-':['✗','manque'],'+':['➕','en trop'],'~':['≈','bloc à compléter']};
+ const dev=d=>{const bad=d.miss+d.extra;const rows=d.rows.map(r=>`<div class="cm-r cm-${r.t==='-'?'m':r.t==='+'?'x':r.t==='~'?'p':'e'}${r.in?' cm-in':''}"><span class="cm-i" aria-label="${ic[r.t][1]}">${ic[r.t][0]}<\/span><code>${esc(r.l)}<\/code>${r.t==='-'?'<small>à ajouter<\/small>':r.t==='+'?'<small>pas dans la solution<\/small>':''}<\/div>`).join('');
+  return`<details class="cm-dev"${bad?' open':''}><summary><b>${esc(d.name)}<\/b> ${bad?`<span class="dg-ko">✗ ${d.miss} manque${d.miss>1?'nt':''}<\/span> <span class="dg-warn">➕ ${d.extra} en trop<\/span>`:'<span class="dg-ok">✓ identique<\/span>'}${d.gone?' <span class="dg-ko">(appareil absent)<\/span>':''}<\/summary>
+  <label class="cm-all"><input type="checkbox" data-cmall> Voir aussi les lignes identiques<\/label><div class="cm-lines">${rows}<\/div><\/details>`};
+ box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🔍 ${esc(title)}<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
+  <p class="dg-sum">${tot.m+tot.x?`<span class="dg-ko">✗ ${tot.m} ligne${tot.m>1?'s':''} qui manque${tot.m>1?'nt':''}<\/span><span class="dg-warn">➕ ${tot.x} en trop<\/span>`:'<span class="dg-ok">✓ Ta configuration est identique.<\/span>'}<\/p>
+  <p class="sm-mut">✓ = pareil · ✗ = manque chez toi (à ajouter) · ➕ = chez toi mais pas dans la solution · ≈ = bloc (interface, routage…) présent mais incomplet. Les lignes en retrait sont comparées sans tenir compte de l’ordre. ${esc(note||'')}<\/p>
+  ${D.map(dev).join('')}<\/div>`;
+ openOv(box);box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.matches('[data-cmall]'))t.closest('.cm-dev').classList.toggle('cm-show',t.checked)}}
 function openDiag(pa){const box=$('#smDg'),F=S.diag(net),n={ko:0,warn:0,info:0};F.forEach(f=>n[f.lvl]++);
  const it=f=>`<li class="dg-${f.lvl}"><span class="dg-ic" aria-label="${LV[f.lvl][1]}">${LV[f.lvl][0]}<\/span><div><b>${esc(f.t)}<\/b>${f.w?`<p>${f.w}<\/p>`:''}${f.f?`<p class="dg-fix"><span>Pour corriger :<\/span> ${f.f}<\/p>`:''}${f.id&&net.devs[f.id]?`<button class="sm-btn dg-open" data-dgo="${f.id}">Ouvrir ${esc(f.dev)}<\/button>`:''}<\/div><\/li>`;
  box.innerHTML=`<div class="sm-sheet sm-dgs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🩺 Diagnostic du réseau<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
@@ -32648,7 +32691,7 @@ function ecfPanel(C){const L=C.L,E=C.P.ecf,T=L.ticket,done=E.done,left=ecfLeft(C
  return head+`<div class="lb-body"><div class="ec-note ${done.note>=10?'ok':'ko'}"><b>${done.note}/20<\/b><span>${done.note>=10?'✓ Au-dessus de la moyenne':'✗ En dessous de la moyenne'} · ${ok}/${L.tasks.length} critères · ${done.min} min${done.pt?' · corrigé depuis Packet Tracer':''}<\/span><\/div>
   <ol class="lb-tk">${L.tasks.map((t,i)=>`<li class="${done.res[i]?'ok':'ec-ko'}"><span class="lb-ck">${done.res[i]?'✓':'✗'}<\/span><div><p>${esc(t.t)} <small class="ec-pt">${done.res[i]?t.pts:0}/${t.pts}<\/small><\/p>${done.res[i]?'':`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`}<\/div><\/li>`).join('')}<\/ol>
   <p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${sujet(false)}
-  <div class="sm-row lb-ft"><button class="sm-btn sm-go" data-ecfnew="court">Nouveau sujet court (1 h 30)<\/button><button class="sm-btn" data-ecfnew="complet">Nouveau sujet complet (3 h 30)<\/button><\/div><\/div>`}
+  <div class="sm-row lb-ft">${S.CMP?'<button class="sm-btn" data-cmp>🔍 Comparer ma config à la solution<\/button>':''}<button class="sm-btn sm-go" data-ecfnew="court">Nouveau sujet court (1 h 30)<\/button><button class="sm-btn" data-ecfnew="complet">Nouveau sujet complet (3 h 30)<\/button><\/div><\/div>`}
 function ecfFinish(C,res,pt){const L=C.L,E=C.P.ecf,note=S.ECF.note(L,res),min=Math.round((Date.now()-E.t0)/60000);E.done={res,note,min,pt:!!pt,at:Date.now()};
  ST.ecfH=(ST.ecfH||[]).concat([{d:Date.now(),c:L.comp,s:L.size,n:note,min}]).slice(-20);saveST();drawLab();toast(`ECF blanc corrigé : ${note}/20`)}
 /* ---------- Casse mon réseau (étape 11) ---------- */
@@ -32657,7 +32700,7 @@ function startCasse(src,k){if(!S.CASSE)return;toast('⏳ Je cache les pannes et 
   else{const L=S.ECF.gen((Date.now()%1000000007)>>>0,src);const N=S.Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);j0=N.toJSON();lbl=L.comp;pw='Mots de passe des équipements : enable secret « cisco », console « tssr ».'}
   const seed=(Date.now()*7%1000000007)>>>0,r=S.CASSE.make(j0,k,seed);
   if(!r){toast('Ton réseau doit d’abord marcher : au moins un ping réussi entre deux appareils, et une panne possible à cacher.');return}
-  const id=newProject('💥 Panne — '+lbl,r.j);ST.p[id].casse={src:lbl,F:r.F,base:r.base,t0:Date.now(),h:{},pw,k:r.F.length};saveST();openProject(id);
+  const id=newProject('💥 Panne — '+lbl,r.j);ST.p[id].casse={src:lbl,F:r.F,base:r.base,t0:Date.now(),h:{},pw,k:r.F.length,sol:S.CMP?S.CMP.snap(S.Net.from(j0)):null};saveST();openProject(id);
   toast(`💥 ${r.F.length} panne${r.F.length>1?'s':''} cachée${r.F.length>1?'s':''}. À toi de les trouver !`)},60)}
 function casseSig(C){return C.P.casse.F.map(f=>S.CASSE.fixed(net,f)?1:0).join('')}
 function cassePanel(C){const X=C.P.casse,F=X.F,st=F.map(f=>S.CASSE.fixed(net,f)),n=st.filter(Boolean).length,min=Math.round(((X.end||Date.now())-X.t0)/60000);
@@ -32667,7 +32710,7 @@ function cassePanel(C){const X=C.P.casse,F=X.F,st=F.map(f=>S.CASSE.fixed(net,f))
  <details class="lb-no"${X.done?'':' open'}><summary>📘 La méthode<\/summary><p>${F.length} panne${F.length>1?'s':''} ${F.length>1?'ont été cachées':'a été cachée'} dans un réseau qui marchait. Cherche-les comme en entreprise : pars du symptôme (quel ping échoue ?) puis remonte les couches du modèle OSI, du bas vers le haut.<\/p><ol><li>Câbles et voyants (couche 1)<\/li><li>Adresse IP, masque, passerelle des postes (ipconfig)<\/li><li>VLAN et trunks (show vlan brief, show interfaces trunk)<\/li><li>Interfaces et routes des routeurs (show ip interface brief, show ip route)<\/li><li>Services : DHCP, NAT<\/li><\/ol>${X.pw?`<p class="sm-mut">🔑 ${esc(X.pw)}<\/p>`:''}<p class="sm-mut">Le compteur ${n}/${F.length} avance quand une panne est réparée.<\/p><\/details>
  <ol class="lb-tk">${F.map((f,i)=>{const h=X.h[i]||0,ok=st[i];return`<li class="${ok?'ok':''}"><span class="lb-ck">${ok?'✓':'◯'}<\/span><div><p>${ok||h>1||X.done?esc(S.CASSE.txt(f,'t')):'Panne '+(i+1)+' : cachée'}<\/p>${!ok&&!X.done?`${h>0?`<p class="lb-h">💡 ${S.CASSE.txt(f,'h1')}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${S.CASSE.txt(f,'h2')}<\/p>`:''}${h<2?`<button class="lb-hb" data-cah="${i}">${h?'Voir la panne et la correction':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
  <div id="casRes"><\/div>
- <div class="sm-row lb-ft">${X.done?'':'<button class="sm-btn sm-go" data-casv>🔎 Vérifier mon réseau<\/button>'}<button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button>${X.done?'':'<button class="sm-btn" data-casnew>💥 Autres pannes<\/button>'}<\/div><\/div>`}
+ <div class="sm-row lb-ft">${X.done?'':'<button class="sm-btn sm-go" data-casv>🔎 Vérifier mon réseau<\/button>'}<button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button>${X.sol?`<button class="sm-btn" data-cmp>🔍 Comparer à la config d’origine${X.done?'':' (révèle les pannes)'}<\/button>`:''}${X.done?'':'<button class="sm-btn" data-casnew>💥 Autres pannes<\/button>'}<\/div><\/div>`}
 function casseHist(){const H=(ST.casH||[]).slice().reverse();return H.length?`<ul class="ec-hist">${H.slice(0,4).map(h=>`<li>${h.k} panne${h.k>1?'s':''} · ${h.min} min · ${h.h} indice(s) · ${new Date(h.d).toLocaleDateString('fr-FR')}<\/li>`).join('')}<\/ul>`:''}
 function ecfHist(){const H=(ST.ecfH||[]).slice().reverse();return H.length?`<ul class="ec-hist">${H.slice(0,6).map(h=>`<li><b>${h.n}/20<\/b> · ${esc(h.c)} · ${h.s==='complet'?'complet':'court'} · ${h.min} min · ${new Date(h.d).toLocaleDateString('fr-FR')}<\/li>`).join('')}<\/ul>`:''}
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';openLabs.mh=0;
@@ -32716,6 +32759,8 @@ function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden
   ${all&&!L.mission?`<div class="lb-win"><b>🎉 Lab réussi !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
   <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button><button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer<\/button><button class="sm-btn" data-lreset>↺ Recommencer<\/button><\/div><\/div>`}
 function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
+ if(t.closest('[data-cmp]')){if(C.P.casse){const X=C.P.casse;if(!X.done&&!confirm('La comparaison montre directement les lignes changées, donc les pannes. Continuer ?'))return true;openCmp(S.CMP.compare(net,X.sol),'Ta config comparée à la config d’origine (avant les pannes)','Les lignes « manque » ou « en trop » sont les pannes, ou des changements que tu as faits en cherchant.')}
+  else if(C.P.ecf){toast('⏳ Je construis la solution du sujet…');setTimeout(()=>openCmp(S.CMP.compare(net,S.CMP.ecfSol(C.L)),'Ta config comparée à la solution du sujet','Une ligne différente n’est pas forcément fausse : plusieurs solutions sont possibles (nom du pool DHCP, numéro d’ACL, réseau annoncé plus large…). Ce qui compte, c’est que le réseau marche et respecte le sujet : le barème fait foi.'),40)}return true}
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
  if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
@@ -32811,6 +32856,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
 #simu .l3-svg{width:100%;max-height:52vh;min-height:180px;display:block;margin:8px 0;background:var(--sm-bg2,rgba(127,127,127,.06));border-radius:10px}#simu .l3-ln{stroke:currentColor;stroke-width:2;opacity:.55}#simu .l3-if{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.85}#simu .l3-net rect{fill:var(--bg,#fff);stroke-width:2.5}#simu .l3-nt{font:600 12px ui-monospace,monospace;text-anchor:middle;fill:currentColor}#simu .l3-hs{font-size:11px;text-anchor:middle;fill:currentColor;opacity:.75}#simu .l3-rt circle{fill:var(--accent,#4a6fa5);stroke:#fff;stroke-width:2}#simu .l3-rt text{font:700 11px system-ui;text-anchor:middle;fill:#fff}#simu .l3-tb{width:100%;border-collapse:collapse;font-size:.92em}#simu .l3-tb td,#simu .l3-tb th{border-bottom:1px solid rgba(127,127,127,.3);padding:4px 6px;text-align:left;vertical-align:top}#simu .l3-nb{margin:6px 0;padding-left:18px}
+#simu .cm-dev{border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:6px 10px;margin:8px 0}#simu .cm-dev summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:center}#simu .cm-all{display:block;font-size:.85em;margin:6px 0;opacity:.85}#simu .cm-r{display:flex;gap:8px;align-items:baseline;padding:1px 4px;border-left:3px solid transparent}#simu .cm-r code{white-space:pre-wrap;word-break:break-word}#simu .cm-r small{opacity:.75;font-size:.8em}#simu .cm-in{padding-left:22px}#simu .cm-e{display:none;opacity:.7}#simu .cm-show .cm-e{display:flex}#simu .cm-m{border-left:3px solid #c0392b;background:rgba(192,57,43,.08)}#simu .cm-x{border-left:3px dashed #b9770e;background:rgba(185,119,14,.08)}#simu .cm-p{font-weight:600}#simu .cm-i{width:1.2em;text-align:center;flex:none}
 #simu .wy-l{list-style:none;margin:8px 0;padding:0}#simu .wy-l li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}#simu .wy-l li.wy-h{font-weight:700;border-bottom:1.5px solid var(--line);margin-top:6px}#simu .wy-l .dg-ko{border-left:3px dashed var(--line);padding-left:6px}#simu .dg-mx td.ko[data-whyf]{cursor:pointer;text-decoration:underline dotted}
 #simu .ec-box{margin:10px 0;padding:10px 12px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ec-hist{margin:6px 0 0;padding-left:18px;font-size:.85em}#simu .ec-plan{border-collapse:collapse;font-size:.8em;margin:6px 0;width:100%}#simu .ec-plan td,#simu .ec-plan th{border:1px solid var(--line);padding:3px 5px;text-align:left}#simu .ec-pt{color:var(--muted);white-space:nowrap}#simu .ec-note{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin:6px 0}#simu .ec-note b{font-size:1.8em}#simu .ec-note.ok{border-style:solid}#simu .ec-note.ko{border-style:dashed}#simu .ec-ko .lb-ck{font-weight:700}
 #simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
@@ -33055,7 +33101,7 @@ function render(){root=document.getElementById('simu');if(!root)return;
  else{drawAll()}
  startLoop()}
 window.SIMU_RENDER=render;
-window.SIMU_UI={get net(){return net},openL3,l3Model,openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
+window.SIMU_UI={get net(){return net},openCmp,openL3,l3Model,openDev,openWhy,startCasse,startEcf,openPT,openDiag,openLabs,startLab,labTick,drawLab,curLab,openProject,newProject,starter2,starter3,starter4,starter5,starter6,step:()=>step,stepToggle,stepNext,addDev,commit,undo,redo,openHelp,openDev,setMode,fit,ST:()=>ST,term:id=>TERM[id]};
 })();
 
 /* Tests du moteur du simulateur réseau (outils/simu/engine.js + aide.js).
@@ -33698,6 +33744,12 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   o=ios('s1',['en','show port-security']);ok('show port-security : ligne du port',/Fa0\/1\s+1\s+1\s+1\s+Shutdown/.test(o),o);
   ios('s1',['en','conf t','interface fa0/1','shutdown','no shutdown','end']);N.run(2000);ok('shutdown puis no shutdown : le port revient',!sw.errd['Fa0/1']&&N.portUp('s1','Fa0/1'));
  }
+ /* Étape 15 : comparer ma config à la solution */
+ if(S.CMP&&S.ECF){const L=S.ECF.gen(4242,'complet'),sol=S.CMP.ecfSol(L);
+  const N0=Net.from(L.topo());const D0=S.CMP.compare(N0,sol);ok('comparaison : sujet de départ = des lignes manquent sur R1, R2 et SW',['R1','R2'].every(n=>{const x=D0.find(d=>d.name===n);return x&&x.miss>3}),JSON.stringify(D0.map(d=>[d.name,d.miss,d.extra])));
+  const N1=Net.from(L.topo());N1.run(2000);S.ECF.solve(L,N1);const D1=S.CMP.compare(N1,sol);ok('comparaison : solution complète = tout identique',D1.every(d=>!d.miss&&!d.extra),JSON.stringify(D1.filter(d=>d.miss||d.extra).map(d=>[d.name,d.rows.filter(r=>r.t!=='='&&r.t!=='~')])));
+  const r1=Object.values(N1.devs).find(d=>d.name==='R1');const c={net:N1,d:r1,out:()=>{},ask:()=>{},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of ['en','cisco','conf t','interface g0/1','no ip nat outside','exit','ip route 9.9.9.0 255.255.255.0 g0/1','end'])S.IOS.exec(c,l);
+  const D2=S.CMP.compare(N1,sol),x=D2.find(d=>d.name==='R1');ok('comparaison : ligne retirée = « manque » dans son bloc, ligne ajoutée = « en trop »',x&&x.miss===1&&x.extra===1&&x.rows.some(r=>r.t==='-'&&r.l==='ip nat outside'&&r.in)&&x.rows.some(r=>r.t==='+'&&/^ip route 9\.9\.9\.0/.test(r.l))&&x.rows.some(r=>r.t==='~'&&r.l==='interface GigabitEthernet0/1'),x&&JSON.stringify(x.rows.filter(r=>r.t!=='=')))}
  /* Étape 14 : EIGRP */
  if(S.EIGRP){const N=new Net();for(const[id,nm]of[['r1','R1'],['r2','R2'],['r3','R3']])N.add('router',{id,name:nm,x:0,y:0});
   N.add('pc',{id:'pa',name:'PC-A',x:0,y:0,cfg:{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'}});N.add('pc',{id:'pc',name:'PC-C',x:0,y:0,cfg:{ip:'192.168.3.10',mask:'255.255.255.0',gw:'192.168.3.1'}});
@@ -33743,7 +33795,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));require(p.join(__dirname,'..','simu','compare.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 
