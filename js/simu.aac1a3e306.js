@@ -3381,6 +3381,116 @@ ${vlans(net).map(([n,t],i)=>`${i?'':'<h2>5. VLAN<\/h2>'}<h3>${E(n)} — show vla
 S.DOC={build,plan,feats};
 })(typeof window!=='undefined'?window:globalThis);
 
+/* Simulateur réseau — exercices « Routes statiques » (demande de Dimitri du 14/12/2026 : « j'ai du mal avec la mise en place des routes
+   d'un routeur à l'autre »). Topologie en ligne tirée au hasard (2 à 4 routeurs), interfaces et postes déjà configurés : il ne reste que
+   les commandes ip route. « Corriger mes routes » explique chaque ligne (juste, mauvais masque, mauvais côté, prochain saut injoignable,
+   route inutile, route manquante) et donne la solution complète de chaque routeur. Commande ip route : cours « Routeurs ». */
+(function(G){
+const S=G.SIMU;if(!S||!S.LABH||!S.RT)return;
+const {ip,RT}=S;const {T,mk,pc}=S.LABH;
+const rnd=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const M=p=>ip.s(ip.pMask(p)),NP=(n,p)=>ip.s(n)+'/'+p;
+/* niveaux : k routeurs ; lan = 'bouts' (LAN seulement aux extrémités) ou 'tous' ; ty = type de chaque liaison (g = Ethernet, s = série) ;
+   v = masques variés ; def = routes par défaut demandées aux deux bouts */
+const NIV=[null,
+ {k:2,lan:'tous',ty:['g'],d:'Débutant',t:'2 routeurs'},
+ {k:3,lan:'bouts',ty:['s','s'],d:'Facile',t:'3 routeurs en ligne'},
+ {k:3,lan:'tous',ty:['s','g'],v:1,d:'Moyen',t:'3 routeurs, un réseau par routeur, masques variés'},
+ {k:3,lan:'tous',ty:['g','s'],v:1,def:1,d:'Moyen +',t:'Routes par défaut aux deux bouts'},
+ {k:4,lan:'tous',ty:['s','g','s'],v:1,d:'Difficile',t:'4 routeurs en ligne, masques variés'}];
+
+function gen(seed,niv){niv=Math.min(5,Math.max(1,niv|0));const R=rnd(seed),C=NIV[niv],k=C.k,pick=a=>a[Math.floor(R()*a.length)];
+ const b=10+Math.floor(R()*200),pre=pick(['192.168','172.16']),used=new Set();
+ const third=()=>{let z;do z=1+Math.floor(R()*250);while(used.has(z));used.add(z);return z};
+ const rs=[];for(let i=0;i<k;i++)rs.push({i,id:'r'+(i+1),nm:'R'+(i+1),ifs:{}});
+ const lans=[],links=[];
+ for(let i=0;i<k;i++){if(C.lan==='bouts'&&i>0&&i<k-1)continue;
+  const p=C.v?pick([24,25,26,27,28]):24,blk=2**(32-p),z=third(),lo=p===24?0:Math.floor(R()*(256/blk))*blk,n=ip.n(`${pre}.${z}.${lo}`);
+  const hi=R()<.5,gw=hi?ip.bcast(n,p)-1:n+1,pa=hi?n+2:n+(p<=26?10:5);
+  lans.push({r:i,n,p,gw,pa,id:'p'+(i+1),nm:'PC'+(i+1)});rs[i].ifs['Gi0/0']={ip:ip.s(gw),mask:M(p)}}
+ for(let i=0;i<k-1;i++){const s=C.ty[i]==='s',n=ip.n(`10.${b}.${(i+1)*10+i+2}.0`),lp=s?'Se0/0/0':'Gi0/1',rp=s?'Se0/0/1':'Gi0/2';
+  links.push({i,s,n,a:n+1,b:n+2,lp,rp});rs[i].ifs[lp]=Object.assign({ip:ip.s(n+1),mask:M(30)},s?{clock:64000}:{});rs[i+1].ifs[rp]={ip:ip.s(n+2),mask:M(30)}}
+ /* routes attendues sur chaque routeur : vers chaque LAN qui n'est pas le sien, par le voisin du bon côté */
+ const side=(i,left)=>left?{nh:links[i-1].a,ifn:links[i-1].rp,v:rs[i-1].nm}:{nh:links[i].b,ifn:links[i].lp,v:rs[i+1].nm};
+ for(const r of rs){const end=r.i===0||r.i===k-1;r.end=end;
+  r.def=!!(C.def&&end);
+  r.exp=r.def?[Object.assign({n:0,p:0},side(r.i,r.i===k-1))]:lans.filter(l=>l.r!==r.i).map(l=>Object.assign({n:l.n,p:l.p,lan:l},side(r.i,l.r<r.i)));
+  r.sol=r.exp.map(e=>`ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}`)}
+ const W=k===2?[200,520]:k===3?[110,360,610]:[80,280,480,680];
+ const topo=()=>mk(n=>{for(const r of rs)n.add('router',{id:r.id,name:r.nm,x:W[r.i],y:150});
+  for(const l of lans)pc(n,l.id,l.nm,W[l.r],370,{ip:ip.s(l.pa),mask:M(l.p),gw:ip.s(l.gw)});
+  for(const l of links)n.link(rs[l.i].id,l.lp,rs[l.i+1].id,l.rp);for(const l of lans)n.link(l.id,'Fa0',rs[l.r].id,'Gi0/0');
+  for(const r of rs){const run=n.devs[r.id].cfg.run;for(const p in r.ifs)run.ifs[p]=Object.assign({shut:false},r.ifs[p]);n.devs[r.id].cfg.start=JSON.parse(JSON.stringify(run))}});
+ const plan=[];for(const r of rs){for(const p of Object.keys(r.ifs).sort()){const x=r.ifs[p];plan.push([r.nm,p+(x.clock?' (DCE)':''),x.ip,x.mask,'—'])}}
+ for(const l of lans)plan.push([l.nm,'Fa0',ip.s(l.pa),M(l.p),ip.s(l.gw)]);
+ const known=r=>{const c=lans.filter(l=>l.r===r.i).map(l=>NP(l.n,l.p)).concat(links.filter(l=>l.i===r.i||l.i+1===r.i).map(l=>NP(l.n,30)));return c.join(', ')};
+ const tasks=rs.map(r=>T(r.def?`${r.nm} : une seule route par défaut vers ${r.exp[0].v}.`:`${r.nm} sait joindre ${r.exp.length>1?'les '+r.exp.length+' réseaux de PC qui ne sont pas branchés sur lui':'le réseau de PC qui n’est pas branché sur lui'} (${r.exp.length} route${r.exp.length>1?'s':''}).`,
+  r.def?`${r.nm} est au bout de la ligne : tout ce qu’il ne connaît pas est forcément du côté de ${r.exp[0].v}. Une route par défaut s’écrit avec le réseau 0.0.0.0 et le masque 0.0.0.0 ; le prochain saut est l’adresse de ${r.exp[0].v} dans le réseau qui vous relie.`
+   :`${r.nm} connaît déjà ses réseaux branchés (${known(r)}). Il lui manque : ${r.exp.map(e=>NP(e.n,e.p)+' (du côté de '+e.v+')').join(' ; ')}. Pour chacun : adresse du réseau, son masque, puis l’adresse du voisin ${'dans le réseau qui vous relie'}.`,
+  `Sur ${r.nm}, en mode configuration (${r.nm}(config)#) : ${r.sol.map(x=>`<code>${x}<\/code>`).join(' · ')}`,
+  n=>rOk(n,r)));
+ const ends=lans.length>1?lans:[];
+ tasks.push(T(`Recette : chaque PC joint les autres PC (${ends.map(l=>l.nm).join(', ')}).`,'Ouvre un PC → Invite de commandes → ping de l’adresse d’un autre PC. Si ça échoue, « 🔎 Corriger mes routes » dit quel routeur ne sait pas où envoyer le paquet (à l’aller OU au retour).',
+  `Par exemple sur ${ends[0].nm} : <code>ping ${ip.s(ends[ends.length-1].pa)}<\/code>`,n=>rs.every(r=>rOk(n,r))&&ends.every((a,x)=>ends.every((c,y)=>y<=x||S.reach(n,a.id,ip.s(c.pa)))),{stick:1}));
+ const L={id:'rte'+niv,rte:1,seed,niv,lbl:'Routes',t:`${C.d} · ${C.t}`,dur:10+5*niv,rs,lans,links,plan,tasks,topo,
+  notion:{quoi:`Un routeur ne connaît au départ que les réseaux branchés sur ses interfaces (code C dans show ip route). Pour les autres, on lui donne le chemin à la main : « pour aller vers ce réseau, passe par ce voisin ». Toutes les interfaces et les PC sont déjà configurés : tu n’ajoutes que les routes. Méthode, routeur par routeur : 1) liste tous les réseaux de PC du plan ; 2) barre ceux qui sont branchés sur ce routeur ; 3) pour chaque réseau restant, regarde de quel côté il est et prends l’adresse du voisin de ce côté. N’oublie pas le retour : le PC d’en face doit aussi pouvoir répondre.${C.def?' Ici, les routeurs des deux bouts n’ont qu’une sortie : une route par défaut leur suffit. Celui du milieu a deux voisins : il lui faut des routes précises.':''}`,
+   mots:[['Route statique','ip route RÉSEAU MASQUE PROCHAIN-SAUT, tapée en mode configuration. Elle apparaît avec le code S dans show ip route.'],['Prochain saut','L’adresse IP du routeur voisin, dans le réseau qui relie les deux routeurs. Jamais une adresse du routeur lui-même, ni celle d’un routeur plus loin.'],['Adresse du réseau','La 1re adresse du réseau (bits d’hôte à 0) : avec un /26, 192.168.5.64 et pas 192.168.5.70.'],['Route par défaut','ip route 0.0.0.0 0.0.0.0 PROCHAIN-SAUT : « tout ce que je ne connais pas, envoie-le là ». Code S* dans show ip route.'],...(C.v?[['Masque','/25 = 255.255.255.128, /26 = .192, /27 = .224, /28 = .240, /30 = .252.']]:[])]},
+  recap:['Un routeur ne connaît que ses réseaux branchés (C) : il faut une route pour chacun des autres.','ip route RÉSEAU MASQUE PROCHAIN-SAUT : adresse du réseau (pas d’un PC), le bon masque, l’adresse du VOISIN.','Chaque routeur sur le chemin a besoin de la route, à l’aller ET au retour.','Routeur au bout d’une ligne : une route par défaut (0.0.0.0 0.0.0.0) suffit.','Vérifier : show ip route (lignes S), puis ping de PC à PC.']};
+ return L}
+
+/* le routeur envoie-t-il chaque LAN par le bon voisin ? (routes par défaut demandées : présentes) */
+function rOk(n,r){const d=n.devs[r.id];if(!d)return false;
+ if(r.def&&!(d.cfg.run.routes||[]).some(x=>x.p===0&&x.n===0))return false;
+ for(const e of r.exp){if(!e.lan)continue;const L=RT.lookup(n,d,e.lan.pa);if(L.err||!L.r||L.r.c==='C'||!L.i||L.i.n!==e.ifn)return false}
+ if(r.def){const e=r.exp[0],L=RT.lookup(n,d,ip.n('8.8.8.8'));if(L.err||!L.i||L.i.n!==e.ifn)return false}
+ return true}
+
+/* correction ligne par ligne : {nm, rows:[{lvl ok|ko|warn|i, t, fix}], sol} par routeur */
+function check(L,n){const all=L.lans.map(l=>({n:l.n,p:l.p,nm:l.nm}));
+ return L.rs.map(r=>{const d=n.devs[r.id],rows=[];if(!d)return{nm:r.nm,rows:[{lvl:'ko',t:'Routeur absent du projet.'}],sol:r.sol};
+  const own=S.L3.ifs(n,d).filter(i=>i.a!=null).map(i=>({n:ip.net(i.a,i.p),p:i.p,if:i.n,a:i.a}));
+  const nb=[];if(r.i>0){const l=L.links[r.i-1];nb.push({nh:l.a,v:L.rs[r.i-1].nm,ifn:l.rp})}if(r.i<L.rs.length-1){const l=L.links[r.i];nb.push({nh:l.b,v:L.rs[r.i+1].nm,ifn:l.lp})}
+  const who=a=>{for(const x of L.rs){const o=n.devs[x.id];if(o&&S.L3.ifs(n,o).some(i=>i.a===a))return x.nm}const p=L.lans.find(l=>l.pa===a);return p?p.nm:null};
+  const st=(d.cfg.run.routes||[]);const tbl=RT.table(n,d);
+  for(const s of st){const cmd=`ip route ${ip.s(s.n)} ${M(s.p)} ${s.nh!=null?ip.s(s.nh):''}${s.ifn?' '+s.ifn:''}`.replace(/\s+/g,' ').trim();
+   const ex=r.exp.find(e=>e.n===s.n&&e.p===s.p),inTbl=tbl.some(x=>x.c==='S'&&x.s===s);
+   const nbr=s.nh!=null?nb.find(x=>x.nh===s.nh):null,viaIf=s.ifn?nb.find(x=>x.ifn===s.ifn):null;
+   const dirOk=e=>(s.nh!=null&&s.nh===e.nh)||(s.nh==null&&s.ifn===e.ifn);
+   const nhTxt=()=>{if(s.nh==null)return'';if(own.some(o=>o.a===s.nh))return`${ip.s(s.nh)} est une adresse de ${r.nm} lui-même : il faut l’adresse du voisin.`;
+    if(!own.some(o=>ip.net(s.nh,o.p)===o.n)){const w=who(s.nh);return`Le prochain saut ${ip.s(s.nh)}${w?' (une adresse de '+w+')':''} n’est dans aucun réseau branché sur ${r.nm} : ${r.nm} ne peut pas le joindre directement, la route n’entre pas dans sa table (rien dans show ip route). Le prochain saut doit être le voisin direct : ${nb.map(x=>ip.s(x.nh)+' ('+x.v+')').join(' ou ')}.`}
+    return`${ip.s(s.nh)} n’appartient à aucun routeur voisin.`};
+   if(s.p===0&&s.n===0){const e=r.exp.find(e=>e.p===0);
+    if(e&&dirOk(e)){rows.push({lvl:'ok',t:`<code>${cmd}<\/code> : juste, route par défaut vers ${e.v}.`});continue}
+    if(nbr||viaIf){const v=(nbr||viaIf).v;
+     if(r.end){rows.push({lvl:'ok',t:`<code>${cmd}<\/code> : route par défaut vers ${v}. ${r.nm} est au bout de la ligne, donc tout passe par ${v} : c’est valable${L.niv===4?'':' (le sujet attendait des routes précises, mais une route par défaut marche aussi ici)'}.`})}
+     else rows.push({lvl:'warn',t:`<code>${cmd}<\/code> : route par défaut vers ${v}. ${r.nm} a DEUX voisins : la route par défaut envoie tout ce qui est inconnu du côté de ${v}. Il faut une route précise pour chaque réseau de l’autre côté.`,fix:r.sol.filter(x=>!x.endsWith(ip.s((nbr||viaIf).nh))).map(x=>`<code>${x}<\/code>`).join(' · ')});continue}
+    rows.push({lvl:'ko',t:`<code>${cmd}<\/code> : route par défaut fausse. ${nhTxt()}`,fix:`<code>no ${cmd}<\/code>${e?` puis <code>ip route 0.0.0.0 0.0.0.0 ${ip.s(e.nh)}<\/code>`:''}`});continue}
+   if(ex){if(dirOk(ex)){rows.push({lvl:'ok',t:`<code>${cmd}<\/code> : juste. ${NP(ex.n,ex.p)} (réseau de ${ex.lan.nm}) est du côté de ${ex.v}${s.nh==null?' ; route par interface de sortie : elle marche, mais le cours utilise l’adresse du voisin':''}.`});continue}
+    const other=nbr||viaIf;
+    if(other){rows.push({lvl:'ko',t:`<code>${cmd}<\/code> : mauvais côté. ${NP(ex.n,ex.p)} (réseau de ${ex.lan.nm}) est du côté de ${ex.v}, pas de ${other.v}. Le paquet repart en arrière : ${other.v} le renvoie, et il fait des allers-retours jusqu’à ce que son TTL tombe à 0 (« TTL expired in transit »).`,fix:`<code>no ${cmd}<\/code> puis <code>ip route ${ip.s(ex.n)} ${M(ex.p)} ${ip.s(ex.nh)}<\/code>`});continue}
+    rows.push({lvl:'ko',t:`<code>${cmd}<\/code> : ${nhTxt()}`,fix:`<code>no ${cmd}<\/code> puis <code>ip route ${ip.s(ex.n)} ${M(ex.p)} ${ip.s(ex.nh)}<\/code>`});continue}
+   const sameNet=all.find(a=>a.n!==s.n||a.p!==s.p?(ip.net(a.n,Math.min(a.p,s.p))===ip.net(s.n,Math.min(a.p,s.p))):false);
+   const con=own.find(o=>o.n===s.n&&o.p===s.p);
+   if(con){rows.push({lvl:'warn',t:`<code>${cmd}<\/code> : inutile. ${NP(s.n,s.p)} est branché sur ${r.nm} (interface ${con.if}) : il le connaît déjà (code C). Une route statique vers un réseau branché ne sert à rien.`,fix:`<code>no ${cmd}<\/code>`});continue}
+   const lk=L.links.find(l=>l.n===s.n&&s.p===30);
+   if(lk){rows.push({lvl:'i',t:`<code>${cmd}<\/code> : route vers une liaison entre routeurs (${NP(s.n,30)}). Pas demandé (les PC ne sont pas dans ce réseau), mais pas faux${inTbl?'':' — attention, elle n’est pas dans la table : '+nhTxt()}.`});continue}
+   if(sameNet){const e=r.exp.find(e=>e.n===sameNet.n&&e.p===sameNet.p),good=e?`<code>ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}<\/code>`:'';
+    if(sameNet.p!==s.p){rows.push({lvl:'ko',t:`<code>${cmd}<\/code> : mauvais masque. Le réseau de ${sameNet.nm} est ${NP(sameNet.n,sameNet.p)}, donc masque ${M(sameNet.p)} (/${sameNet.p}), pas ${M(s.p)} (/${s.p}). ${s.p>sameNet.p?'Ta route ne couvre qu’une partie du réseau : certains postes seraient injoignables.':'Ta route couvre plus large que le réseau : ça peut marcher, mais ce n’est pas le plan d’adressage.'}`,fix:e?`<code>no ${cmd}<\/code> puis ${good}`:`<code>no ${cmd}<\/code>`});continue}}
+   rows.push({lvl:'ko',t:`<code>${cmd}<\/code> : le réseau ${NP(s.n,s.p)} n’existe pas dans le plan d’adressage (faute de frappe ?). Réseaux des PC : ${all.map(a=>NP(a.n,a.p)).join(', ')}.`,fix:`<code>no ${cmd}<\/code>`})}
+  /* routes qui manquent : le routeur ne sait pas envoyer vers un LAN, ou l'envoie du mauvais côté */
+  for(const e of r.exp){if(!e.lan){if(!st.some(s=>s.n===0&&s.p===0))rows.push({lvl:'ko',t:`Il manque la route par défaut vers ${e.v} (demandée par le sujet).`,fix:`<code>ip route 0.0.0.0 0.0.0.0 ${ip.s(e.nh)}<\/code>`});continue}
+   if(st.some(s=>s.n===e.n&&s.p===e.p))continue;
+   const X=RT.lookup(n,d,e.lan.pa);
+   if(X.err||!X.r)rows.push({lvl:'ko',t:`Il manque une route vers ${NP(e.n,e.p)} (réseau de ${e.lan.nm}, du côté de ${e.v}). Sans elle, ${r.nm} jette les paquets pour ${e.lan.nm} : le ping du PC affiche « Reply from … : Destination net unreachable » (« U » dans un ping lancé depuis un routeur).`,fix:`<code>ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}<\/code>`});
+   else if(X.i&&X.i.n!==e.ifn)rows.push({lvl:'ko',t:`${NP(e.n,e.p)} (réseau de ${e.lan.nm}) part par ${X.i.n} à cause de la route ${X.r.p===0?'par défaut':NP(X.r.n,X.r.p)}, donc du mauvais côté : il faut une route précise vers ${e.v}.`,fix:`<code>ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}<\/code>`})}
+  if(!st.length&&!rows.length)rows.push({lvl:'ko',t:'Aucune route statique.'});
+  return{nm:r.nm,rows,sol:r.sol,ok:rOk(n,r)&&!rows.some(x=>x.lvl==='ko')}})}
+const memo={};
+S.ROUTES={NIV,gen:(seed,niv)=>memo[seed+':'+niv]||(memo[seed+':'+niv]=gen(seed,niv)),check,rOk,
+ /* solution complète (tests) */
+ solve(L,N){for(const r of L.rs){const d=N.devs[r.id];d.cfg.run.routes=r.exp.map(e=>({n:e.n,p:e.p,nh:e.nh}))}N.refresh&&N.refresh();N.run(1000)}};
+})(typeof window!=='undefined'?window:globalThis);
+
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
    Rendu dans <section id="simu"> au premier affichage (tab('simu') → SIMU_RENDER()).
    État : localStorage 'tssr-simu' = {cur: id du projet ouvert, p:{id:{n: nom, t: date, d: topologie (Net.toJSON)}}}. */
@@ -4104,7 +4214,12 @@ function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 cl
  if(r.notes.length||r.bad.length)h+=`<details class="pt-notes"><summary>Détails de la lecture (${r.notes.length+r.bad.length})<\/summary><ul>${r.notes.map(x=>`<li>${esc(x)}<\/li>`).join('')}${r.bad.slice(0,30).map(x=>`<li>Ligne non reprise : <code>${esc(x)}<\/code><\/li>`).join('')}<\/ul><p class="sm-mut">Une ligne non reprise est une commande que le simulateur ne connaît pas encore : elle est ignorée.<\/p><\/details>`;
  return h}
 
-function curLab(){const P=ST.p&&ST.p[ST.cur];if(P&&P.casse&&S.CASSE)return{P,L:{casse:1,id:'casse',lbl:'Dépannage',t:P.casse.src,tasks:[]}};if(P&&P.ecf&&S.ECF)return{P,L:S.ECF.gen(P.ecf.seed,P.ecf.size)};return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
+function curLab(){const P=ST.p&&ST.p[ST.cur];if(P&&P.rte&&S.ROUTES)return{P,L:S.ROUTES.gen(P.rte.seed,P.rte.niv)};if(P&&P.casse&&S.CASSE)return{P,L:{casse:1,id:'casse',lbl:'Dépannage',t:P.casse.src,tasks:[]}};if(P&&P.ecf&&S.ECF)return{P,L:S.ECF.gen(P.ecf.seed,P.ecf.size)};return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
+/* ---------- Exercices de routes statiques ---------- */
+function startRte(niv){if(!S.ROUTES)return;const seed=(Date.now()%1000000007)>>>0,L=S.ROUTES.gen(seed,niv);const id=newProject(`🛣 Routes — ${L.t}`,L.topo());Object.assign(ST.p[id],{rte:{seed,niv,t0:Date.now(),ck:0},ld:{},lsec:0,lmin:false});saveST();openProject(id);toast('Les interfaces sont prêtes : à toi d’ajouter les routes (ip route) sur chaque routeur.')}
+function rteHtml(R){const I={ok:'✓',ko:'✗',warn:'⚠',i:'ℹ'},C={ok:'dg-ok',ko:'dg-ko',warn:'dg-warn',i:'dg-info'};const bad=R.filter(r=>!r.ok).length;
+ return`<p class="dg-sum">${bad?`<span class="dg-ko">✗ ${bad} routeur${bad>1?'s':''} à corriger<\/span>`:'<span class="dg-ok">✓ Tous les routeurs envoient chaque réseau du bon côté<\/span>'}<\/p>${R.map(r=>`<details class="cm-dev"${r.ok?'':' open'}><summary><b>${esc(r.nm)}<\/b> ${r.ok?'<span class="dg-ok">✓ juste<\/span>':'<span class="dg-ko">✗ à corriger<\/span>'}<\/summary><ul class="dg-list">${r.rows.map(x=>`<li class="${C[x.lvl]}"><span class="dg-ic">${I[x.lvl]}<\/span><div><p>${x.t}<\/p>${x.fix?`<p class="lb-h lb-s">🔧 ${x.fix}<\/p>`:''}<\/div><\/li>`).join('')}<\/ul>${r.ok?'':`<p class="lb-h lb-s">🔑 Solution complète de ${esc(r.nm)} : ${r.sol.map(x=>`<code>${x}<\/code>`).join(' · ')}<\/p>`}<\/details>`).join('')}<p class="sm-mut">Pour retirer une route fausse : la même commande précédée de <code>no<\/code>. Vérifie ensuite avec <code>show ip route<\/code> (lignes S).<\/p>`}
+function rteHist(){const H=(ST.rteH||[]).slice().reverse();return H.length?`<ul class="ec-hist">${H.slice(0,4).map(h=>`<li>Niveau ${h.n} · ${h.min} min · ${h.ck} correction${h.ck>1?'s':''} demandée${h.ck>1?'s':''} · ${new Date(h.d).toLocaleDateString('fr-FR')}<\/li>`).join('')}<\/ul>`:''}
 /* ---------- ECF blanc (étape 10) ---------- */
 const hm=ms=>{const s=Math.max(0,Math.round(ms/1000));return`${Math.floor(s/3600)} h ${String(Math.floor(s/60)%60).padStart(2,'0')} min`};
 function ecfLeft(C){return C.L.dur*60000-(Date.now()-C.P.ecf.t0)}
@@ -4144,11 +4259,12 @@ function ecfHist(){const H=(ST.ecfH||[]).slice().reverse();return H.length?`<ul 
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';openLabs.mh=0;
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🎯 Labs guidés<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer<\/button><\/div>
+  ${S.ROUTES?`<div class="ec-box"><b>🛣 Exercices de routes statiques<\/b><p class="sm-mut">Un réseau de routeurs tiré au hasard, déjà adressé : tu ajoutes les <code>ip route<\/code> sur chaque routeur. « Corriger mes routes » explique chaque erreur et donne la solution. Un nouveau réseau à chaque fois.<\/p><div class="sm-row"><label class="pt-lab">Niveau <select id="rteN">${S.ROUTES.NIV.slice(1).map((x,i)=>`<option value="${i+1}"${i+1===(ST.rteN||1)?' selected':''}>${i+1} · ${x.d} — ${x.t}<\/option>`).join('')}<\/select><\/label><button class="sm-btn sm-go" data-rte>Nouvel exercice<\/button><\/div>${rteHist()}<\/div>`:''}
   ${S.CASSE?`<div class="ec-box"><b>💥 Casse mon réseau<\/b><p class="sm-mut">L’appli cache des pannes dans un réseau qui marche ; tu les retrouves avec ping, ipconfig et les commandes show. Indice possible, puis la solution.<\/p><div class="sm-row"><label class="pt-lab">Pannes <select id="casK"><option value="1">1<\/option><option value="2" selected>2<\/option><option value="3">3<\/option><\/select><\/label><button class="sm-btn sm-go" data-casse="court">Réseau d’entreprise simple<\/button><button class="sm-btn" data-casse="complet">Réseau à deux sites<\/button>${ST.p[ST.cur]?'<button class="sm-btn" data-casse="cur">Mon projet ouvert<\/button>':''}<\/div>${casseHist()}<\/div>`:''}
   ${S.ECF?`<div class="ec-box"><b>🎓 ECF blanc<\/b><p class="sm-mut">Un sujet tiré au hasard, chronométré, sans indice : tu configures (ici ou dans Packet Tracer), puis tu obtiens une note sur 20 et la correction de chaque critère.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ecf="court">Sujet court · 1 h 30<\/button><button class="sm-btn" data-ecf="complet">Sujet complet · 3 h 30<\/button><\/div>${ecfHist()}<\/div>`:''}
   <div class="lb-list">${LABS.map(l=>{let h='';if(l.mission&&!openLabs.mh){openLabs.mh=1;h+=`<h3 class="ms-h">💼 Missions en entreprise<\/h3><p class="sm-mut">Un ticket ou un cahier des charges, comme au travail : de stagiaire à professionnel. Moins de guidage, des contraintes à respecter, une recette (les tests de validation) et ta fiche d'intervention à rédiger. ★★★ = sans indice et dans le temps conseillé.<\/p>`}h+=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';const st=(ST.mst||{})[l.id];return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':(l.mission?'M'+l.n:l.n)}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.mission?esc(l.ticket.de)+' · ':''}${l.tasks.length} ${l.mission?'critères':'tâches'} · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}${st?' · '+'★'.repeat(st)+'☆'.repeat(3-st):''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;openLabs.mh=0;
  openOv(box);
- box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const cs=t.closest('[data-casse]');if(cs){const k=+($('#casK',box)||{}).value||2;closeOv(box);startCasse(cs.dataset.casse,k);return}const ef=t.closest('[data-ecf]');if(ef){closeOv(box);startEcf(ef.dataset.ecf);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}if(t.closest('[data-rte]')){const k=+($('#rteN',box)||{}).value||1;ST.rteN=k;closeOv(box);startRte(k);return}const cs=t.closest('[data-casse]');if(cs){const k=+($('#casK',box)||{}).value||2;closeOv(box);startCasse(cs.dataset.casse,k);return}const ef=t.closest('[data-ecf]');if(ef){closeOv(box);startEcf(ef.dataset.ecf);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
 function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`${L.lbl} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lsec=0;ST.p[id].lmin=false;saveST();openProject(id);toast(L.mission?'Mission ouverte : lis le ticket dans le panneau.':'Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
 function labTick(){const C=curLab();if(!C||!C.L)return;
@@ -4159,7 +4275,8 @@ function labTick(){const C=curLab();if(!C||!C.L)return;
  const st=C.L.tasks.map((t,i)=>{const ok=labOk(C,i);if(ok&&t.stick&&!C.P.ld[i]){C.P.ld[i]=1;ch=true}return ok});
  const sig=st.join('');if(sig!==labTick.sig){const prev=labTick.sig;labTick.sig=sig;
   if(prev&&prev.length===sig.length){const k=st.findIndex((x,i)=>x&&prev[i]==='f');if(k>=0)toast('✓ Tâche '+(k+1)+' réussie !')}
-  if(st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;if(C.L.mission){const k=msStars(C);C.P.lstar=k;ST.mst=ST.mst||{};ST.mst[C.L.id]=Math.max(ST.mst[C.L.id]||0,k);toast('🎉 Mission réussie ! '+'★'.repeat(k))}else toast('🎉 Lab réussi !')}
+  if(C.L.rte&&st.every(Boolean)&&!C.P.rte.done){C.P.rte.done=Date.now();ST.rteH=(ST.rteH||[]).concat([{d:Date.now(),n:C.L.niv,min:Math.round((Date.now()-C.P.rte.t0)/60000),ck:C.P.rte.ck||0}]).slice(-20);ch=true;toast('🎉 Routes justes : tous les PC se joignent !')}
+  if(!C.L.rte&&st.every(Boolean)&&!(ST.labs||{})[C.L.id]){ST.labs=ST.labs||{};ST.labs[C.L.id]=1;ch=true;if(C.L.mission){const k=msStars(C);C.P.lstar=k;ST.mst=ST.mst||{};ST.mst[C.L.id]=Math.max(ST.mst[C.L.id]||0,k);toast('🎉 Mission réussie ! '+'★'.repeat(k))}else toast('🎉 Lab réussi !')}
   drawLab(st)}
  if(ch)saveST()}
 const msTime=C=>{const m=Math.floor((C.P.lsec||0)/60);return`⏱ ${m} / ${C.L.dur} min`};
@@ -4181,15 +4298,20 @@ function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden
   <div class="lb-body">
   ${L.mission?msTicket(C,!n):''}
   <details class="lb-no"${n||innerWidth<=640||L.mission?'':' open'}><summary>📘 La notion<\/summary><p>${esc(L.notion.quoi)}<\/p><dl>${L.notion.mots.map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><\/details>
+  ${L.rte?`<details class="ms-tk" open><summary>📄 Plan d’adressage (déjà configuré)<\/summary>${ecfPlan(L)}<p class="sm-mut">Liaisons entre routeurs en /30 ; DCE = côté qui donne l’horloge (déjà réglée).<\/p><\/details>`:''}
   ${L.mission?'<p class="ms-rc">✅ Critères de recette (se cochent tout seuls) :<\/p>':''}<ol class="lb-tk">${L.tasks.map((t,i)=>{const h=H[i]||0;return`<li class="${st[i]?'ok':''}"><span class="lb-ck" aria-label="${st[i]?'fait':'à faire'}">${st[i]?'✓':'◯'}<\/span><div><p>${esc(t.t)}<\/p>
    ${!st[i]?`${h>0?`<p class="lb-h">💡 ${esc(t.h1)}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`:''}${h<2?`<button class="lb-hb" data-lh="${i}">${h?'Voir la solution':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
   ${all&&L.mission?`<div class="lb-win"><b>🎉 Mission réussie ! <span class="ms-st" aria-label="${C.P.lstar||msStars(C)} étoiles sur 3">${'★'.repeat(C.P.lstar||msStars(C))}${'☆'.repeat(3-(C.P.lstar||msStars(C)))}<\/span><\/b><p class="sm-mut">${msTime(C)} · ${Object.values(C.P.lh||{}).filter(Boolean).length} indice(s) utilisé(s)<\/p><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${msFiche(C)}<div class="sm-row"><button class="sm-btn sm-go" data-lnext>Mission suivante ›<\/button><button class="sm-btn" data-lall>Toutes les missions<\/button><\/div><\/div>`:''}
-  ${all&&!L.mission?`<div class="lb-win"><b>🎉 Lab réussi !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
-  <div class="sm-row lb-ft"><button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button><button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer<\/button><button class="sm-btn" data-lreset>↺ Recommencer<\/button><\/div><\/div>`}
+  ${L.rte?`<div id="rtRes"><\/div>`:''}
+  ${all&&L.rte?`<div class="lb-win"><b>🎉 Routes justes : tous les PC se joignent !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-rtnew="${Math.min(5,L.niv+1)}">${L.niv<5?'Niveau suivant ›':'Un autre niveau 5'}<\/button><button class="sm-btn" data-rtnew="${L.niv}">Même niveau, autre réseau<\/button><\/div><\/div>`:''}
+  ${all&&!L.mission&&!L.rte?`<div class="lb-win"><b>🎉 Lab réussi !<\/b><p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-lnext>Lab suivant ›<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
+  <div class="sm-row lb-ft">${L.rte?'<button class="sm-btn sm-go" data-rtck>🔎 Corriger mes routes<\/button><button class="sm-btn" data-rtnew="'+L.niv+'">🛣 Autre réseau<\/button>':''}<button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button>${L.rte?'':'<button class="sm-btn" data-lpt>📋 Corriger dans Packet Tracer<\/button>'}<button class="sm-btn" data-lreset>↺ Recommencer<\/button><\/div><\/div>`}
 function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-cmp]')){if(C.P.casse){const X=C.P.casse;if(!X.done&&!confirm('La comparaison montre directement les lignes changées, donc les pannes. Continuer ?'))return true;openCmp(S.CMP.compare(net,X.sol),'Ta config comparée à la config d’origine (avant les pannes)','Les lignes « manque » ou « en trop » sont les pannes, ou des changements que tu as faits en cherchant.')}
   else if(C.P.ecf){toast('⏳ Je construis la solution du sujet…');setTimeout(()=>openCmp(S.CMP.compare(net,S.CMP.ecfSol(C.L)),'Ta config comparée à la solution du sujet','Une ligne différente n’est pas forcément fausse : plusieurs solutions sont possibles (nom du pool DHCP, numéro d’ACL, réseau annoncé plus large…). Ce qui compte, c’est que le réseau marche et respecte le sujet : le barème fait foi.'),40)}return true}
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
+ if(t.closest('[data-rtck]')&&C.P.rte){const z=$('#rtRes');C.P.rte.ck=(C.P.rte.ck||0)+1;saveST();z.innerHTML=rteHtml(S.ROUTES.check(C.L,net));z.scrollIntoView({block:'nearest',behavior:'smooth'});return true}
+ const rn=t.closest('[data-rtnew]');if(rn){startRte(+rn.dataset.rtnew);return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
  if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
  const ch=t.closest('[data-cah]');if(ch&&C.P.casse){const i=+ch.dataset.cah;C.P.casse.h[i]=(C.P.casse.h[i]||0)+1;saveST();drawLab();return true}
@@ -5229,9 +5351,22 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('Casse : 13 types de panne essayés',seen.size>=12,[...seen].join())}
 
  }
+ if(S.ROUTES){const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of ['en','conf t',...lines,'end']){S.IOS.exec(c,l);if(c.q){c.q('');c.q=null}}N.run(300)};
+  for(let nv=1;nv<=5;nv++)for(const sd of [11,2026,90817]){const L=S.ROUTES.gen(sd*nv,nv),N0=Net.from(L.topo());N0.run(1000);
+   ok(`routes niv ${nv}/${sd} : rien de juste au départ, interfaces up`,L.tasks.every(t=>!t.ok(N0))&&L.rs.every(r=>Object.keys(r.ifs).every(p=>S.ROUTES&&S.L3.ifs(N0,N0.devs[r.id]).some(i=>i.n===p&&i.up))),L.t);
+   const N1=Net.from(L.topo());N1.run(1000);for(const r of L.rs)io(N1,r.id,r.sol);N1.run(3000);
+   ok(`routes niv ${nv}/${sd} : la solution tapée dans l’IOS valide tout (pings compris) et la correction est sans erreur`,L.tasks.every(t=>t.ok(N1))&&S.ROUTES.check(L,N1).every(r=>r.ok&&r.rows.every(x=>x.lvl==='ok')),JSON.stringify(S.ROUTES.check(L,N1).map(r=>r.rows.filter(x=>x.lvl!=='ok').map(x=>x.t))))}
+  const L=S.ROUTES.gen(4242,5),N=Net.from(L.topo());N.run(1000);for(const r of L.rs)io(N,r.id,r.sol);
+  const r2=L.rs[1],e=r2.exp.find(x=>x.lan&&x.lan.r>1),w=r2.exp.find(x=>x.lan&&x.lan.r<1),m=s=>s.split(' ');
+  io(N,'r2',['no '+r2.sol[r2.exp.indexOf(e)],`ip route ${S.ip.s(e.n)} ${S.ip.s(S.ip.pMask(e.p))} ${S.ip.s(w.nh)}`]);
+  let C=S.ROUTES.check(L,N).find(r=>r.nm==='R2');ok('routes : route vers le mauvais voisin = « mauvais côté » + correction',!C.ok&&C.rows.some(x=>x.lvl==='ko'&&/mauvais côté/.test(x.t)&&/ip route/.test(x.fix)),JSON.stringify(C.rows));
+  io(N,'r2',['no ip route '+S.ip.s(e.n)+' '+S.ip.s(S.ip.pMask(e.p))+' '+S.ip.s(w.nh)]);C=S.ROUTES.check(L,N).find(r=>r.nm==='R2');ok('routes : route absente = « il manque une route »',C.rows.some(x=>x.lvl==='ko'&&/Il manque une route/.test(x.t)),JSON.stringify(C.rows));
+  const big=e.p<30?e.p-1:e.p;io(N,'r2',[`ip route ${S.ip.s(S.ip.net(e.n,big))} ${S.ip.s(S.ip.pMask(big))} ${S.ip.s(e.nh)}`]);C=S.ROUTES.check(L,N).find(r=>r.nm==='R2');ok('routes : mauvais masque expliqué',C.rows.some(x=>x.lvl==='ko'&&/mauvais masque/.test(x.t)),JSON.stringify(C.rows));
+  const r1=L.rs[0],far=L.rs[2].ifs['Gi0/0'].ip;const e3=r1.exp.find(x=>x.lan&&x.lan.r===2);io(N,'r1',[`ip route ${S.ip.s(e3.n)} ${S.ip.s(S.ip.pMask(e3.p))} ${far}`]);C=S.ROUTES.check(L,N).find(r=>r.nm==='R1');ok('routes : prochain saut pas voisin = expliqué',C.rows.some(x=>x.lvl==='ko'&&/aucun réseau branché/.test(x.t)),JSON.stringify(C.rows));
+  const L4=S.ROUTES.gen(55,4),N4=Net.from(L4.topo());N4.run(1000);for(const r of L4.rs)io(N4,r.id,r.sol);N4.run(2000);ok('routes niv 4 : la solution contient des routes par défaut aux bouts',L4.rs[0].sol[0].startsWith('ip route 0.0.0.0 0.0.0.0')&&L4.rs[2].sol[0].startsWith('ip route 0.0.0.0 0.0.0.0')&&L4.tasks.every(t=>t.ok(N4)))}
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));require(p.join(__dirname,'..','simu','compare.js'));require(p.join(__dirname,'..','simu','doc.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','acces.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));require(p.join(__dirname,'..','simu','why.js'));require(p.join(__dirname,'..','simu','eigrp.js'));require(p.join(__dirname,'..','simu','compare.js'));require(p.join(__dirname,'..','simu','doc.js'));require(p.join(__dirname,'..','simu','routes.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 
