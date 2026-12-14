@@ -2567,6 +2567,84 @@ M.push({id:'m10',niv:'Pro',t:'Ouvrir Internet à l’agence, en sécurité',dur:
 
 M.forEach((m,i)=>{m.n=i+1;m.lbl='Mission '+(i+1);m.mission=1;m.fiche=FICHE;m.tasks.forEach(t=>{})});
 S.LABS.push(...M);S.MISSIONS=M;S.FICHE=FICHE;
+S.MSH={acl,ag,natSide,pcVlan,subOf,ipOf,inNet,gotDhcp,secure,cli,srv,sig};
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Simulateur réseau — étape 10 : ECF blanc. Un sujet tiré au hasard (entreprise, VLAN, adresses, protocole de routage),
+   chronométré, sans indice ni coche pendant l'épreuve ; correction à la fin avec une note sur 20 et la solution de chaque critère raté.
+   Scénarios écrits pour l'appli (entreprises fictives). Les commandes sont celles des cours (VLAN, Routeurs, DHCP, NAT/PAT) ;
+   l'ACL du sujet complet est hors cours (vérifiée sur la documentation Cisco). */
+(function(G){
+const S=G.SIMU;if(!S||!S.LABH||!S.MSH)return;
+const {ip,Net,ROLES}=S;const SW=ROLES.switch,RTR=ROLES.router;
+const {D,swv,acc,trk,saved,knowsBy,T,mk,pc}=S.LABH;const {acl,natSide,subOf,secure,srv}=S.MSH;
+
+/* tirage reproductible à partir d'une graine */
+const rnd=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const COMP=['Garage Marchand','Cabinet Lefèvre et associés','Boulangerie du Port','Agence immobilière Riviera','Clinique vétérinaire des Tilleuls','Imprimerie Morel','Transports Girard','Librairie des Halles'];
+const VA=['ADMIN','BUREAUX','VENTE','ACCUEIL'],VB=['SERVEURS','TECH','PRODUCTION'];
+const WAN=['203.0.113','198.51.100'];
+
+/* le réseau tourne 60 s sur une COPIE (DHCP, routage) ; on lit ensuite les adresses obtenues */
+function warm(n){const s=S.MSH.sig(n);if(n._ew&&n._ew.s===s)return n._ew.c;const c=Net.from(n.toJSON());
+ for(const d of Object.values(c.devs))if(d.cfg.dhcp&&!d.cfg.ptdhcp&&c.portUp(d.id,'Fa0')&&!d.dh)S.DHCPC.start(c,d);c.run(60000);n._ew={s,c};return c}
+const dhcpIn=(n,id,net)=>{const d=n.devs[id];if(!d)return false;if(d.cfg.ptdhcp){const a=ip.n(d.cfg.ip);return a!=null&&ip.net(a,24)===ip.n(net)}
+ const c=warm(n),x=c.devs[id];return!!(x&&x.cfg.dhcp&&x.dh&&!x.dh.apipa&&ip.net(x.dh.a,24)===ip.n(net))};
+const subOk=(n,id,v,a)=>{const c=subOf(n,id,v);return!!c&&c.ip===a&&ip.maskP(c.mask)===24};
+const routeTo=(n,id,net,how)=>how==='statique'?knowsBy(n,id,net,'S')||knowsBy(n,id,'0.0.0.0/0','S'):knowsBy(n,id,net,how==='OSPF'?'O':'R');
+
+function gen(seed,size){const R=rnd(seed),pick=L=>L[Math.floor(R()*L.length)],big=size==='complet';
+ const comp=pick(COMP),va=pick([10,20,30]),vb=va+pick([10,20,30]),na=pick(VA),nb=pick(VB);
+ const A=`192.168.${va}.0`,B=`192.168.${vb}.0`,ga=`192.168.${va}.${pick([1,254])}`,gb=`192.168.${vb}.${pick([1,254])}`;
+ const exHi=ga.endsWith('.254'),srvA=`192.168.${vb}.${pick([10,20,50])}`;
+ const w=pick(WAN),wr=`${w}.${2+Math.floor(R()*6)}`,web=`${w}.${pick([80,100,200])}`;
+ const s2=`172.16.${pick([1,2,3,5])}.0`,g2=s2.replace(/0$/,'1'),pc2=s2.replace(/0$/,'10');
+ const wanN=`10.${Math.floor(R()*200)+10}.0.0`,w1=wanN.replace(/0$/,'1'),w2=wanN.replace(/0$/,'2');
+ const how=pick(['OSPF','RIPv2','statique']);
+ const plan=[['R1','G0/0.'+va,ga,'255.255.255.0','—'],['R1','G0/0.'+vb,gb,'255.255.255.0','—'],['R1','G0/1 (Internet)',wr,'255.255.255.0','—'],
+  ...(big?[['R1','S0/0/0 (DCE)',w1,'255.255.255.252','—'],['R2','S0/0/0',w2,'255.255.255.252','—'],['R2','G0/0',g2,'255.255.255.0','—'],['PC-S2','Fa0',pc2,'255.255.255.0',g2]]:[]),
+  ['PC-A1, PC-A2','Fa0','DHCP',`(${A}/24)`,ga],['SRV','Fa0',srvA,'255.255.255.0',gb],['WEB (Internet)','Fa0',web,'255.255.255.0','déjà configuré']];
+ const ex=exHi?`${A.replace(/0$/,'250')} à ${ga}`:`${A.replace(/0$/,'1')} à ${A.replace(/0$/,'10')}`;
+ const topo=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:330,y:170});n.add('switch',{id:'s1',name:'SW1',x:150,y:330});n.add('switch',{id:'sx',name:'SW-INTERNET',x:560,y:330});
+  pc(n,'a1','PC-A1',40,500,{dhcp:false});pc(n,'a2','PC-A2',160,500,{dhcp:false});srv(n,'sv','SRV',290,500,{});
+  srv(n,'wb','WEB',560,500,{ip:web,mask:'255.255.255.0',gw:`${w}.254`});
+  n.link('a1','Fa0','s1','Fa0/1');n.link('a2','Fa0','s1','Fa0/2');n.link('sv','Fa0','s1','Fa0/3');n.link('r1','Gi0/0','s1','Gi0/1');n.link('wb','Fa0','sx','Fa0/1');n.link('r1','Gi0/1','sx','Gi0/1');
+  if(big){n.add('router',{id:'r2',name:'R2',x:330,y:20});n.add('switch',{id:'s2',name:'SW2',x:600,y:60});pc(n,'p2','PC-S2',720,170,{});
+   n.link('r1','Se0/0/0','r2','Se0/0/0');n.link('r2','Gi0/0','s2','Gi0/1');n.link('p2','Fa0','s2','Fa0/1')}});
+ const ios=big?['r1','r2','s1']:['r1','s1'];
+ const rcmd=how==='OSPF'?`<code>router ospf 1<\/code> · <code>network ${wanN} 0.0.0.3 area 0<\/code> · <code>network ${A} 0.0.0.255 area 0<\/code> · <code>network ${B} 0.0.0.255 area 0<\/code> (R1) · <code>network ${s2} 0.0.0.255 area 0<\/code> (R2) · sur R1 : <code>default-information originate<\/code> + <code>ip route 0.0.0.0 0.0.0.0 ${w}.254<\/code> (ou une route par défaut statique sur R2)`
+  :how==='RIPv2'?`<code>router rip<\/code> · <code>version 2<\/code> · <code>no auto-summary<\/code> · <code>network<\/code> de chaque réseau branché · sur R2 : <code>ip route 0.0.0.0 0.0.0.0 ${w1}<\/code> (ou default-information originate sur R1)`
+  :`R1 : <code>ip route ${s2} 255.255.255.0 ${w2}<\/code> · R2 : <code>ip route 0.0.0.0 0.0.0.0 ${w1}<\/code>`;
+ const tasks=[
+  T(`SW1 : VLAN ${va} nommé ${na} et VLAN ${vb} nommé ${nb}.`,'','<code>vlan '+va+'<\/code> · <code>name '+na+'<\/code> · <code>vlan '+vb+'<\/code> · <code>name '+nb+'<\/code>',n=>swv(n,'s1',va,na)&&swv(n,'s1',vb,nb),{pts:2}),
+  T(`SW1 : Fa0/1 et Fa0/2 (PC-A1, PC-A2) en access VLAN ${va}, Fa0/3 (SRV) en access VLAN ${vb}.`,'',`<code>interface range fa0/1 - 2<\/code> · <code>switchport mode access<\/code> · <code>switchport access vlan ${va}<\/code> · <code>interface fa0/3<\/code> · <code>switchport mode access<\/code> · <code>switchport access vlan ${vb}<\/code>`,n=>acc(n,'s1','Fa0/1',va)&&acc(n,'s1','Fa0/2',va)&&acc(n,'s1','Fa0/3',vb),{pts:2}),
+  T('SW1 : Gi0/1 (vers R1) en trunk.','','<code>interface gi0/1<\/code> · <code>switchport mode trunk<\/code>',n=>trk(n,'s1','Gi0/1'),{pts:1}),
+  T(`R1 : router-on-a-stick, G0/0.${va} = ${ga}/24 et G0/0.${vb} = ${gb}/24, G0/0 allumée.`,'',`<code>interface g0/0<\/code> · <code>no shutdown<\/code> · <code>interface g0/0.${va}<\/code> · <code>encapsulation dot1Q ${va}<\/code> · <code>ip address ${ga} 255.255.255.0<\/code> (idem .${vb})`,n=>subOk(n,'r1',va,ga)&&subOk(n,'r1',vb,gb)&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{pts:3}),
+  T(`R1 : serveur DHCP pour le VLAN ${va} (passerelle ${ga}, adresses ${ex} exclues) ; PC-A1 et PC-A2 obtiennent une adresse.`,'',`<code>ip dhcp excluded-address ${ex.replace(' à ',' ')}<\/code> · <code>ip dhcp pool ${na}<\/code> · <code>network ${A} 255.255.255.0<\/code> · <code>default-router ${ga}<\/code> · PC en DHCP`,n=>dhcpIn(n,'a1',A)&&dhcpIn(n,'a2',A)&&!!D(n,'r1').cfg.run.dhcp&&D(n,'r1').cfg.run.dhcp.ex.length>0,{pts:3}),
+  T(`SRV : adresse fixe ${srvA}/24, passerelle ${gb}.`,'',`Configuration IP du serveur : ${srvA} · 255.255.255.0 · ${gb}`,n=>{const d=D(n,'sv');return d.cfg.ip===srvA&&ip.maskP(d.cfg.mask)===24&&d.cfg.gw===gb},{pts:1}),
+  T(`Recette : PC-A1 joint SRV (${srvA}).`,'','<code>ping '+srvA+'<\/code> depuis PC-A1 (VLAN, trunk, sous-interfaces, passerelles)',n=>S.reach(n,'a1',srvA),{pts:big?1:2}),
+  ...(big?[
+   T(`Liaison série R1 S0/0/0 (DCE, 64000) – R2 S0/0/0 : ${w1}/30 et ${w2}/30.`,'',`R1 : <code>interface s0/0/0<\/code> · <code>ip address ${w1} 255.255.255.252<\/code> · <code>clock rate 64000<\/code> · <code>no shutdown<\/code> ; R2 : <code>ip address ${w2} 255.255.255.252<\/code> · <code>no shutdown<\/code>`,n=>(RTR.up(n,D(n,'r1'),'Se0/0/0')&&RTR.ifc(D(n,'r1'),'Se0/0/0').ip===w1&&RTR.ifc(D(n,'r2'),'Se0/0/0').ip===w2),{pts:2}),
+   T(`R2 G0/0 = ${g2}/24 ; PC-S2 = ${pc2}/24, passerelle ${g2}.`,'',`R2 : <code>interface g0/0<\/code> · <code>ip address ${g2} 255.255.255.0<\/code> · <code>no shutdown<\/code> ; PC-S2 : ${pc2} · 255.255.255.0 · ${g2}`,n=>{const d=D(n,'p2'),c=RTR.ifc(D(n,'r2'),'Gi0/0');return d.cfg.ip===pc2&&d.cfg.gw===g2&&c.ip===g2&&!c.shut},{pts:1}),
+   T(`Routage ${how==='statique'?'statique':how} entre R1 et R2 : PC-S2 joint la passerelle du VLAN ${va} (${ga}).`,'',rcmd,n=>routeTo(n,'r1',s2+'/24',how)&&S.reach(n,'p2',ga),{pts:2})]:[]),
+  T(`PAT sur R1 : ${big?'tous les réseaux internes sortent':'le VLAN '+va+' sort'} sur Internet avec l’adresse de G0/1 (${wr}) ; PC-A1${big?' et PC-S2':''} ouvrent le site ${web}.`,'',`R1 : <code>interface g0/1<\/code> · <code>ip address ${wr} 255.255.255.0<\/code> · <code>no shutdown<\/code> · <code>ip nat outside<\/code> ; G0/0.${va}, G0/0.${vb}${big?', S0/0/0':''} : <code>ip nat inside<\/code> ; <code>access-list 1 permit ${A} 0.0.0.255<\/code>${big?` · <code>access-list 1 permit ${s2} 0.0.0.255<\/code>`:''} · <code>ip nat inside source list 1 interface g0/1 overload<\/code>`,
+   n=>S.web(n,'a1',web)&&(!big||S.web(n,'p2',web)),{pts:3}),
+  ...(big?[T(`Sécurité (ACL) : PC-S2 n’a pas accès à SRV (ni ping, ni web) mais garde Internet. Hors cours.`,'',`R1 : <code>access-list 110 deny ip ${s2} 0.0.0.255 host ${srvA}<\/code> · <code>access-list 110 permit ip any any<\/code> · <code>interface s0/0/0<\/code> · <code>ip access-group 110 in<\/code>`,n=>!S.reach(n,'p2',srvA)&&!S.web(n,'p2',srvA)&&S.web(n,'p2',web)&&S.web(n,'a1',srvA),{pts:2})]:[]),
+  T(`Sécurité : enable secret et mot de passe console avec login sur ${ios.map(x=>x.toUpperCase()).join(', ')}.`,'','<code>enable secret …<\/code> · <code>line console 0<\/code> · <code>password …<\/code> · <code>login<\/code>',n=>ios.every(x=>secure(n,x)),{pts:2}),
+  T(`Configurations sauvegardées (${ios.map(x=>x.toUpperCase()).join(', ')}).`,'','<code>copy running-config startup-config<\/code> sur chaque équipement',n=>ios.every(x=>saved(n,x))&&ios.every(x=>secure(n,x)),{pts:1,ptw:'Colle aussi « show startup-config » de chaque équipement.'})];
+ const tot=tasks.reduce((a,t)=>a+t.pts,0);
+ return{id:'ecf',exam:1,seed,size,comp,P:{va,vb,na,nb,A,B,ga,gb,exHi,srvA,w,wr,web,s2,g2,pc2,wanN,w1,w2,how},lbl:'ECF blanc',t:`${comp} (${big?'sujet complet':'sujet court'})`,niv:'ECF',dur:big?210:90,tot,plan,how,
+  ticket:{de:'Jury (sujet d’entraînement)',objet:`ECF blanc · ${comp}`,prio:big?'3 h 30':'1 h 30',
+   ctx:`L’entreprise ${comp} ${big?'a deux sites : le siège (R1, SW1) et une agence (R2, SW2), reliés par une liaison série. ':''}Au siège, le VLAN ${va} ${na} (postes en DHCP) et le VLAN ${vb} ${nb} (le serveur SRV) passent par un seul câble vers R1 (router-on-a-stick). R1 a l’accès Internet sur G0/1.`,
+   demande:[`Créer et nommer les VLAN, configurer les ports et le trunk.`,`Router entre les VLAN sur R1 (sous-interfaces).`,`Distribuer les adresses du VLAN ${va} par DHCP depuis R1.`,...(big?[`Relier R1 et R2 en série et router entre les sites (${how==='statique'?'routes statiques':how}).`,'Interdire au poste de l’agence l’accès au serveur (ACL).']:[]),'Donner l’accès Internet (PAT).','Sécuriser l’accès aux équipements et sauvegarder.'],
+   contraintes:['Respecter le plan d’adressage ci-dessous.','Pas d’indice pendant l’épreuve : la correction arrive à la fin.'],
+   pt:`Reproduis la topologie : R1 (2911${big?' + HWIC-2T':''}), SW1 (2960)${big?', R2 (2911 + HWIC-2T), SW2':''}, PC-A1 Fa0/1, PC-A2 Fa0/2, SRV Fa0/3 de SW1, R1 G0/0 – SW1 Gi0/1, R1 G0/1 – SW-INTERNET – WEB (${web}, passerelle ${w}.254)${big?', R1 S0/0/0 (DCE) – R2 S0/0/0, R2 G0/0 – SW2 – PC-S2':''}.`},
+  notion:{quoi:'Épreuve chronométrée comme à l’ECF : lis tout le sujet, fais un plan, avance dans l’ordre (VLAN → routage → services → sécurité → sauvegarde), et teste au fur et à mesure.',mots:[['Barème','Chaque critère rapporte des points ; la note est ramenée sur 20.'],['Recette','Les tests qui prouvent que c’est fait : ping, page web, adresse DHCP reçue.']]},
+  topo,tasks,recap:['Ordre de travail : VLAN et ports → trunk → sous-interfaces → DHCP → routage → NAT → sécurité → sauvegarde.','Tester après chaque étape (ping), pas seulement à la fin.','Lire le plan d’adressage deux fois : une faute de frappe coûte plusieurs critères.']}}
+const memo={};
+S.ECF={gen:(seed,size)=>memo[seed+size]||(memo[seed+size]=gen(seed,size)),
+ /* note sur 20 à partir des résultats (tableau de booléens) */
+ note(L,res){const g=L.tasks.reduce((a,t,i)=>a+(res[i]?t.pts:0),0);return Math.round(g*20/L.tot*2)/2}};
 })(typeof window!=='undefined'?window:globalThis);
 
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
@@ -3174,10 +3252,10 @@ FastEthernet0 Connection:(default port)
    Subnet Mask.....................: 255.255.255.0
    Default Gateway.................: ::
                                      10.20.0.254`;
-function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C.L.id:'');const txt=ST.ptText||'';
+function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C.L.id:'');const txt=ST.ptText||'';const XL=C&&C.L&&C.L.exam?[C.L]:[],ALL=XL.concat(LABS);
  box.innerHTML=`<div class="sm-sheet sm-pts"><div class="sm-grab"><\/div><div class="sm-wh"><strong>📋 Corriger mon travail Packet Tracer<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Tu fais le lab dans Packet Tracer, tu colles ici ce qu’affichent ses terminaux, et l’appli reconstruit ton réseau dans le simulateur pour le corriger. Aucun fichier .pkt n’est lu : seulement le texte.<\/p>
-  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau<\/option>${LABS.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>${l.lbl} · ${esc(l.t)}<\/option>`).join('')}<\/select><\/label>
+  <label class="pt-lab">Lab à corriger <select id="ptLab"><option value="">Aucun : juste diagnostiquer mon réseau<\/option>${ALL.map(l=>`<option value="${l.id}"${l.id===lid?' selected':''}>${l.lbl} · ${esc(l.t)}<\/option>`).join('')}<\/select><\/label>
   <details class="pt-guide"${txt?'':' open'}><summary>📝 Quoi copier dans Packet Tracer<\/summary><ol>
    <li><b>Noms<\/b> : donne aux équipements les noms du lab (<code>hostname R1<\/code> sur un routeur ; nom affiché pour un PC).<\/li>
    <li><b>Un ping depuis chaque PC<\/b> vers sa passerelle (ou un autre PC) : les switchs et routeurs notent alors où chaque PC est branché.<\/li>
@@ -3191,10 +3269,12 @@ function openPT(lid){const box=$('#smDg'),C=curLab();lid=lid!=null?lid:(C&&C.L?C
   <div id="ptRes"><\/div><\/div>`;
  openOv(box);const ta=$('#ptTxt',box);ta.oninput=()=>{ST.ptText=ta.value;clearTimeout(openPT.h);openPT.h=setTimeout(saveST,600)};
  box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}
+  if(t.closest('[data-ptecf]')&&openPT.res){const C2=curLab();if(C2&&C2.L.exam){closeOv(box);ecfFinish(C2,openPT.res,1)}return}
   if(t.closest('[data-ptclr]')){ta.value='';ST.ptText='';saveST();$('#ptRes',box).innerHTML='';return}
   if(t.closest('[data-ptgo]')){const z=$('#ptRes',box);if(!ta.value.trim()){z.innerHTML='<p class="dg-sum"><span class="dg-ko">✗ Rien à corriger : colle d’abord le texte de Packet Tracer.<\/span><\/p>';return}
    z.innerHTML='<p class="sm-mut">⏳ Je reconstruis ton réseau et je le fais tourner 2 minutes (simulées)…<\/p>';
-   setTimeout(()=>{let r;const L=LABS.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).<\/span><\/p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
+   setTimeout(()=>{let r;const L=ALL.find(l=>l.id===$('#ptLab',box).value)||null;try{r=S.PT.correct(ta.value,L)}catch(err){z.innerHTML=`<p class="dg-sum"><span class="dg-ko">✗ Je n’arrive pas à lire ce texte (${esc(err.message)}).<\/span><\/p>`;return}openPT.r=r;z.innerHTML=ptReport(r,L);
+   if(L&&L.exam&&C&&C.L===L&&!C.P.ecf.done&&r.tasks){const res=r.tasks.map(x=>x.st==='ok');z.insertAdjacentHTML('afterbegin',`<p class="ec-note ${S.ECF.note(L,res)>=10?'ok':'ko'}"><b>${S.ECF.note(L,res)}/20<\/b><span>Note de ton travail Packet Tracer (les critères « ? » comptent 0 : colle le texte qui manque).<\/span><\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptecf>Enregistrer cette note et clore l’épreuve<\/button><\/div>`);openPT.res=res}z.scrollIntoView({behavior:'smooth',block:'start'})},40);return}
   const hb=t.closest('[data-pth]');if(hb){const li=hb.closest('li');li.querySelectorAll('.lb-h').forEach((x,i)=>{if(x.hidden&&!li.dataset.n)x.hidden=false});return}
   if(t.closest('[data-ptpa]')){const z=$('#ptPA',box);z.innerHTML='<p class="sm-mut">⏳ Test en cours…<\/p>';setTimeout(()=>{z.innerHTML=pingTable(S.pingAll(openPT.r.net))},30);return}
   const o=t.closest('[data-ptopen]');if(o&&openPT.r){const L=LABS.find(l=>l.id===o.dataset.ptopen);const id=newProject((L?'PT · '+L.lbl+' — '+L.t:'Packet Tracer · ')+(L?'':new Date().toLocaleDateString('fr-FR')),openPT.r.net.toJSON());closeOv(box);openProject(id);toast('Ton réseau Packet Tracer est ouvert dans le simulateur.')}}}
@@ -3210,16 +3290,37 @@ function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 cl
  if(r.notes.length||r.bad.length)h+=`<details class="pt-notes"><summary>Détails de la lecture (${r.notes.length+r.bad.length})<\/summary><ul>${r.notes.map(x=>`<li>${esc(x)}<\/li>`).join('')}${r.bad.slice(0,30).map(x=>`<li>Ligne non reprise : <code>${esc(x)}<\/code><\/li>`).join('')}<\/ul><p class="sm-mut">Une ligne non reprise est une commande que le simulateur ne connaît pas encore : elle est ignorée.<\/p><\/details>`;
  return h}
 
-function curLab(){const P=ST.p&&ST.p[ST.cur];return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
+function curLab(){const P=ST.p&&ST.p[ST.cur];if(P&&P.ecf&&S.ECF)return{P,L:S.ECF.gen(P.ecf.seed,P.ecf.size)};return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
+/* ---------- ECF blanc (étape 10) ---------- */
+const hm=ms=>{const s=Math.max(0,Math.round(ms/1000));return`${Math.floor(s/3600)} h ${String(Math.floor(s/60)%60).padStart(2,'0')} min`};
+function ecfLeft(C){return C.L.dur*60000-(Date.now()-C.P.ecf.t0)}
+function startEcf(size){if(!S.ECF)return;const seed=(Date.now()%1000000007)>>>0,L=S.ECF.gen(seed,size);const id=newProject(`ECF blanc — ${L.comp}`,L.topo());ST.p[id].ecf={seed,size,t0:Date.now()};ST.p[id].lmin=false;saveST();openProject(id);toast('ECF blanc lancé : lis tout le sujet avant de commencer. Bon courage !')}
+function ecfPlan(L){return`<table class="ec-plan"><thead><tr><th>Appareil<\/th><th>Interface<\/th><th>Adresse<\/th><th>Masque<\/th><th>Passerelle<\/th><\/tr><\/thead><tbody>${L.plan.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}<\/td>`).join('')}<\/tr>`).join('')}<\/tbody><\/table>`}
+function ecfPanel(C){const L=C.L,E=C.P.ecf,T=L.ticket,done=E.done,left=ecfLeft(C);
+ const head=`<div class="hd"><b>🎓 ECF blanc · ${esc(L.comp)}<\/b><span class="lb-pr ec-tm">${done?done.note+'/20':left>0?'⏱ '+hm(left):'⏰ temps écoulé'}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>`;
+ const sujet=open=>`<details class="ms-tk"${open?' open':''}><summary>📄 Sujet · ${esc(T.prio)}<\/summary><p>${esc(T.ctx)}<\/p><b>Travail demandé<\/b><ul>${T.demande.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><b>Plan d’adressage<\/b>${ecfPlan(L)}<b>Consignes<\/b><ul>${T.contraintes.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul><p class="ms-pt">🖥️ Dans Packet Tracer : ${esc(T.pt)}<\/p><\/details>`;
+ if(!done)return head+`<div class="lb-body">${sujet(true)}<p class="ms-rc">📋 Barème (${L.tasks.length} critères, note sur 20) — rien ne se coche pendant l’épreuve :<\/p><ol class="lb-tk ec-bar">${L.tasks.map(t=>`<li><span class="lb-ck">◯<\/span><div><p>${esc(t.t)} <small class="ec-pt">${t.pts} pt${t.pts>1?'s':''}<\/small><\/p><\/div><\/li>`).join('')}<\/ol>
+  <div class="sm-row lb-ft"><button class="sm-btn sm-go" data-ecfgo>✅ Terminer et corriger<\/button><button class="sm-btn" data-lpt>📋 Je l’ai fait dans Packet Tracer<\/button><button class="sm-btn" data-ecfnew="${L.size}">↺ Autre sujet<\/button><\/div><\/div>`;
+ const ok=done.res.filter(Boolean).length;
+ return head+`<div class="lb-body"><div class="ec-note ${done.note>=10?'ok':'ko'}"><b>${done.note}/20<\/b><span>${done.note>=10?'✓ Au-dessus de la moyenne':'✗ En dessous de la moyenne'} · ${ok}/${L.tasks.length} critères · ${done.min} min${done.pt?' · corrigé depuis Packet Tracer':''}<\/span><\/div>
+  <ol class="lb-tk">${L.tasks.map((t,i)=>`<li class="${done.res[i]?'ok':'ec-ko'}"><span class="lb-ck">${done.res[i]?'✓':'✗'}<\/span><div><p>${esc(t.t)} <small class="ec-pt">${done.res[i]?t.pts:0}/${t.pts}<\/small><\/p>${done.res[i]?'':`<p class="lb-h lb-s">🔑 ${t.h2}<\/p>`}<\/div><\/li>`).join('')}<\/ol>
+  <p>À retenir :<\/p><ul>${L.recap.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${sujet(false)}
+  <div class="sm-row lb-ft"><button class="sm-btn sm-go" data-ecfnew="court">Nouveau sujet court (1 h 30)<\/button><button class="sm-btn" data-ecfnew="complet">Nouveau sujet complet (3 h 30)<\/button><\/div><\/div>`}
+function ecfFinish(C,res,pt){const L=C.L,E=C.P.ecf,note=S.ECF.note(L,res),min=Math.round((Date.now()-E.t0)/60000);E.done={res,note,min,pt:!!pt,at:Date.now()};
+ ST.ecfH=(ST.ecfH||[]).concat([{d:Date.now(),c:L.comp,s:L.size,n:note,min}]).slice(-20);saveST();drawLab();toast(`ECF blanc corrigé : ${note}/20`)}
+function ecfHist(){const H=(ST.ecfH||[]).slice().reverse();return H.length?`<ul class="ec-hist">${H.slice(0,6).map(h=>`<li><b>${h.n}/20<\/b> · ${esc(h.c)} · ${h.s==='complet'?'complet':'court'} · ${h.min} min · ${new Date(h.d).toLocaleDateString('fr-FR')}<\/li>`).join('')}<\/ul>`:''}
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';openLabs.mh=0;
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🎯 Labs guidés<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer<\/button><\/div>
+  ${S.ECF?`<div class="ec-box"><b>🎓 ECF blanc<\/b><p class="sm-mut">Un sujet tiré au hasard, chronométré, sans indice : tu configures (ici ou dans Packet Tracer), puis tu obtiens une note sur 20 et la correction de chaque critère.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ecf="court">Sujet court · 1 h 30<\/button><button class="sm-btn" data-ecf="complet">Sujet complet · 3 h 30<\/button><\/div>${ecfHist()}<\/div>`:''}
   <div class="lb-list">${LABS.map(l=>{let h='';if(l.mission&&!openLabs.mh){openLabs.mh=1;h+=`<h3 class="ms-h">💼 Missions en entreprise<\/h3><p class="sm-mut">Un ticket ou un cahier des charges, comme au travail : de stagiaire à professionnel. Moins de guidage, des contraintes à respecter, une recette (les tests de validation) et ta fiche d'intervention à rédiger. ★★★ = sans indice et dans le temps conseillé.<\/p>`}h+=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';const st=(ST.mst||{})[l.id];return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':(l.mission?'M'+l.n:l.n)}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.mission?esc(l.ticket.de)+' · ':''}${l.tasks.length} ${l.mission?'critères':'tâches'} · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}${st?' · '+'★'.repeat(st)+'☆'.repeat(3-st):''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;openLabs.mh=0;
  openOv(box);
- box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const ef=t.closest('[data-ecf]');if(ef){closeOv(box);startEcf(ef.dataset.ecf);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
 function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`${L.lbl} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lsec=0;ST.p[id].lmin=false;saveST();openProject(id);toast(L.mission?'Mission ouverte : lis le ticket dans le panneau.':'Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
-function labTick(){const C=curLab();if(!C||!C.L)return;C.P.ld=C.P.ld||{};let ch=false;
+function labTick(){const C=curLab();if(!C||!C.L)return;
+ if(C.L.exam){if(!C.P.ecf.done){const m=$('#smLabP .ec-tm'),l=ecfLeft(C);if(m)m.textContent=l>0?'⏱ '+hm(l):'⏰ temps écoulé';if(l<=0&&!C.P.ecf.over){C.P.ecf.over=1;saveST();toast('⏰ Temps écoulé : clique sur « Terminer et corriger ».')}}return}
+ C.P.ld=C.P.ld||{};let ch=false;
  if(C.L.mission&&!(ST.labs||{})[C.L.id]&&!document.hidden){C.P.lsec=(C.P.lsec||0)+.5;if(C.P.lsec%30===0){ch=true;const m=$('#smLabP .ms-tm');if(m)m.textContent=msTime(C)}}
  const st=C.L.tasks.map((t,i)=>{const ok=labOk(C,i);if(ok&&t.stick&&!C.P.ld[i]){C.P.ld[i]=1;ch=true}return ok});
  const sig=st.join('');if(sig!==labTick.sig){const prev=labTick.sig;labTick.sig=sig;
@@ -3236,6 +3337,7 @@ function msFiche(C){const L=C.L,v=C.P.lfi||'',r=C.P.lfr;return`<div class="ms-fi
   ${r?`<ul class="ms-ck">${L.fiche.map(([lb,kw])=>{const ok=kw.some(k=>nrm(v).includes(k));return`<li class="${ok?'ok':'ko'}">${ok?'✓':'✗'} ${esc(lb)}<\/li>`}).join('')}<\/ul><p class="sm-mut">Repérage par mots-clés : c'est une aide, relis la fiche modèle.<\/p><div class="ms-mod"><b>Fiche modèle<\/b>${L.modele.map(x=>`<p>${esc(x)}<\/p>`).join('')}<\/div>`:''}<\/div>`}
 function msTicket(C,open){const T=C.L.ticket;return`<details class="ms-tk"${open?' open':''}><summary>🎫 ${esc(T.objet)}<\/summary><p class="ms-meta"><span>De : ${esc(T.de)}<\/span><span>Priorité : ${esc(T.prio)}<\/span><span class="ms-tm">${msTime(C)}<\/span><\/p><p>${esc(T.ctx)}<\/p><b>Demande<\/b><ul>${T.demande.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${T.contraintes.length?`<b>Contraintes<\/b><ul>${T.contraintes.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>`:''}<p class="ms-pt">🖥️ Dans Packet Tracer : ${esc(T.pt)}<\/p><\/details>`}
 function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden=!(C&&C.L);if(P.hidden)return;
+ if(C.L.exam){P.classList.toggle('min',!!C.P.lmin);P.oninput=null;P.innerHTML=ecfPanel(C);return}
  const L=C.L;st=st||L.tasks.map((t,i)=>labOk(C,i));labTick.sig=st.join('');const n=st.filter(Boolean).length,all=n===L.tasks.length,H=C.P.lh||{};
  P.classList.toggle('min',!!C.P.lmin);
  P.oninput=e=>{if(e.target.matches('[data-lfi]')){C.P.lfi=e.target.value;clearTimeout(drawLab.sv);drawLab.sv=setTimeout(saveST,600)}};
@@ -3253,6 +3355,9 @@ function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
  if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
+ const en=t.closest('[data-ecfnew]');if(en){if(C.P.ecf&&!C.P.ecf.done&&!confirm('Abandonner ce sujet et en tirer un autre ?'))return true;startEcf(en.dataset.ecfnew);return true}
+ if(t.closest('[data-ecfgo]')){if(!confirm('Terminer l’épreuve et voir la correction ? Tu ne pourras plus modifier ce sujet.'))return true;const b=t.closest('[data-ecfgo]');b.disabled=true;b.textContent='⏳ Correction en cours…';
+  setTimeout(()=>{const res=C.L.tasks.map(x=>{try{return!!x.ok(net)}catch(e){return false}});ecfFinish(C,res)},40);return true}
  if(t.closest('[data-ldiag]')){openDiag();return true}if(t.closest('[data-lpt]')){openPT(C.L.id);return true}if(t.closest('[data-lall]')){openLabs();return true}
  if(t.closest('[data-lnext]')){const k=LABS.indexOf(C.L);if(LABS[k+1])startLab(LABS[k+1].id);else openLabs();return true}
  if(t.closest('[data-lreset]')){if(confirm('Recommencer ce lab depuis le début ? Ta configuration actuelle de ce projet sera remplacée.')){C.P.d=C.L.topo();C.P.ld={};C.P.lh={};C.P.lsec=0;C.P.lstar=0;C.P.lfr=0;C.P.t=Date.now();saveST();openProject(ST.cur)}return true}
@@ -3335,6 +3440,7 @@ const css=document.createElement('style');css.textContent=`
 #simu .lb-tk li.ok .lb-ck{background:var(--sm-ok);border-color:var(--sm-ok);color:#fff}
 #simu .lb-h{margin-top:5px!important;font-size:.92em;padding:5px 8px;border-radius:9px;background:var(--sunk)}#simu .lb-s code,#simu .dg-fix code,#simu .lb-win code{white-space:normal}
 #simu .lb-hb{margin-top:5px;font:inherit;font-size:.85em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#simu .ec-box{margin:10px 0;padding:10px 12px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ec-hist{margin:6px 0 0;padding-left:18px;font-size:.85em}#simu .ec-plan{border-collapse:collapse;font-size:.8em;margin:6px 0;width:100%}#simu .ec-plan td,#simu .ec-plan th{border:1px solid var(--line);padding:3px 5px;text-align:left}#simu .ec-pt{color:var(--muted);white-space:nowrap}#simu .ec-note{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin:6px 0}#simu .ec-note b{font-size:1.8em}#simu .ec-note.ok{border-style:solid}#simu .ec-note.ko{border-style:dashed}#simu .ec-ko .lb-ck{font-weight:700}
 #simu .ms-h{margin:16px 0 0;font-size:15px}#simu .ms-tk{margin:6px 0;padding:7px 10px;border:1.5px solid var(--accent,var(--line));border-radius:12px;background:var(--surface)}#simu .ms-tk summary{cursor:pointer;font-weight:700}
 #simu .ms-tk p,#simu .ms-tk ul{margin:5px 0}#simu .ms-tk ul{padding-left:18px}#simu .ms-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.85em;color:var(--muted)}#simu .ms-pt{font-size:.85em;color:var(--muted)}
 #simu .ms-rc{margin:8px 0 2px;font-weight:600;font-size:.92em}#simu .ms-st{letter-spacing:2px}#simu .ms-fi{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line)}
@@ -4168,10 +4274,31 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('mission 10 : ACL sans « permit ip any any » → l’invité perd aussi Internet',!m.tasks[5].ok(N)&&!m.tasks[0].ok(N));
  }
 
+ /* ECF blanc (étape 10) : sujets court et complet, rien de juste au départ, solution = 20/20 */
+ if(S.ECF){const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}S.IOS.exec(c,l);N.run(500)}};
+  const solve=(L,N)=>{const P=L.P,big=L.size==='complet',sec=['enable secret cisco','line console 0','password tssr','login','exit'];
+   io(N,'s1',['en','conf t','vlan '+P.va,'name '+P.na,'vlan '+P.vb,'name '+P.nb,'interface range fa0/1 - 2','switchport mode access','switchport access vlan '+P.va,'interface fa0/3','switchport mode access','switchport access vlan '+P.vb,'interface gi0/1','switchport mode trunk','exit',...sec,'end','copy running-config startup-config','']);
+   const ex=P.exHi?[P.A.replace(/0$/,'250'),P.ga]:[P.A.replace(/0$/,'1'),P.A.replace(/0$/,'10')];
+   io(N,'r1',['en','conf t','interface g0/0','no shutdown','interface g0/0.'+P.va,'encapsulation dot1Q '+P.va,'ip address '+P.ga+' 255.255.255.0','ip nat inside','interface g0/0.'+P.vb,'encapsulation dot1Q '+P.vb,'ip address '+P.gb+' 255.255.255.0','ip nat inside',
+    'interface g0/1','ip address '+P.wr+' 255.255.255.0','no shutdown','ip nat outside','exit','ip dhcp excluded-address '+ex.join(' '),'ip dhcp pool '+P.na,'network '+P.A+' 255.255.255.0','default-router '+P.ga,'exit',
+    'access-list 1 permit '+P.A+' 0.0.0.255',...(big?['access-list 1 permit '+P.s2+' 0.0.0.255','interface s0/0/0','ip address '+P.w1+' 255.255.255.252','clock rate 64000','no shutdown','ip nat inside','ip access-group 110 in','exit',
+     'access-list 110 deny ip '+P.s2+' 0.0.0.255 host '+P.srvA,'access-list 110 permit ip any any',
+     ...(P.how==='OSPF'?['ip route 0.0.0.0 0.0.0.0 '+P.w+'.254','router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.A+' 0.0.0.255 area 0','network '+P.B+' 0.0.0.255 area 0','default-information originate','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.A,'network '+P.B,'exit']:['ip route '+P.s2+' 255.255.255.0 '+P.w2])]:[]),
+    'ip nat inside source list 1 interface g0/1 overload',...sec,'end','copy running-config startup-config','']);
+   if(big)io(N,'r2',['en','conf t','interface s0/0/0','ip address '+P.w2+' 255.255.255.252','no shutdown','interface g0/0','ip address '+P.g2+' 255.255.255.0','no shutdown','exit',
+    ...(P.how==='OSPF'?['router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.s2+' 0.0.0.255 area 0','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.s2,'exit','ip route 0.0.0.0 0.0.0.0 '+P.w1]:['ip route 0.0.0.0 0.0.0.0 '+P.w1]),...sec,'end','copy running-config startup-config','']);
+   Object.assign(N.devs.a1.cfg,{dhcp:true});Object.assign(N.devs.a2.cfg,{dhcp:true});Object.assign(N.devs.sv.cfg,{ip:P.srvA,mask:'255.255.255.0',gw:P.gb});if(big)Object.assign(N.devs.p2.cfg,{ip:P.pc2,mask:'255.255.255.0',gw:P.g2});N.refresh();N.run(2000)};
+  const hows=new Set();
+  for(const[seed,size]of[[11,'court'],[12,'complet'],[77,'complet'],[123,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);hows.add(L.P.how);const N=Net.from(L.topo());N.run(2000);
+   const r0=L.tasks.map(t=>{try{return!!t.ok(N)}catch(e){return false}});ok(`ECF ${size} (${seed}) : rien de juste au départ`,!r0.some(Boolean),r0.join());
+   solve(L,N);const r1=L.tasks.map(t=>{try{return!!t.ok(N)}catch(e){return'!'+e.message}});ok(`ECF ${size} (${seed}, ${L.P.how}) : la solution vaut 20/20`,S.ECF.note(L,r1.map(x=>x===true))===20,r1.map((x,i)=>x===true?'':i+1+':'+x).filter(Boolean).join(' '))}
+  ok('ECF : barème court = 20 points',S.ECF.gen(3,'court').tot===20);
+ }
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 

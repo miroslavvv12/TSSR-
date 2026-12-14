@@ -586,9 +586,30 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('mission 10 : ACL sans « permit ip any any » → l’invité perd aussi Internet',!m.tasks[5].ok(N)&&!m.tasks[0].ok(N));
  }
 
+ /* ECF blanc (étape 10) : sujets court et complet, rien de juste au départ, solution = 20/20 */
+ if(S.ECF){const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}S.IOS.exec(c,l);N.run(500)}};
+  const solve=(L,N)=>{const P=L.P,big=L.size==='complet',sec=['enable secret cisco','line console 0','password tssr','login','exit'];
+   io(N,'s1',['en','conf t','vlan '+P.va,'name '+P.na,'vlan '+P.vb,'name '+P.nb,'interface range fa0/1 - 2','switchport mode access','switchport access vlan '+P.va,'interface fa0/3','switchport mode access','switchport access vlan '+P.vb,'interface gi0/1','switchport mode trunk','exit',...sec,'end','copy running-config startup-config','']);
+   const ex=P.exHi?[P.A.replace(/0$/,'250'),P.ga]:[P.A.replace(/0$/,'1'),P.A.replace(/0$/,'10')];
+   io(N,'r1',['en','conf t','interface g0/0','no shutdown','interface g0/0.'+P.va,'encapsulation dot1Q '+P.va,'ip address '+P.ga+' 255.255.255.0','ip nat inside','interface g0/0.'+P.vb,'encapsulation dot1Q '+P.vb,'ip address '+P.gb+' 255.255.255.0','ip nat inside',
+    'interface g0/1','ip address '+P.wr+' 255.255.255.0','no shutdown','ip nat outside','exit','ip dhcp excluded-address '+ex.join(' '),'ip dhcp pool '+P.na,'network '+P.A+' 255.255.255.0','default-router '+P.ga,'exit',
+    'access-list 1 permit '+P.A+' 0.0.0.255',...(big?['access-list 1 permit '+P.s2+' 0.0.0.255','interface s0/0/0','ip address '+P.w1+' 255.255.255.252','clock rate 64000','no shutdown','ip nat inside','ip access-group 110 in','exit',
+     'access-list 110 deny ip '+P.s2+' 0.0.0.255 host '+P.srvA,'access-list 110 permit ip any any',
+     ...(P.how==='OSPF'?['ip route 0.0.0.0 0.0.0.0 '+P.w+'.254','router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.A+' 0.0.0.255 area 0','network '+P.B+' 0.0.0.255 area 0','default-information originate','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.A,'network '+P.B,'exit']:['ip route '+P.s2+' 255.255.255.0 '+P.w2])]:[]),
+    'ip nat inside source list 1 interface g0/1 overload',...sec,'end','copy running-config startup-config','']);
+   if(big)io(N,'r2',['en','conf t','interface s0/0/0','ip address '+P.w2+' 255.255.255.252','no shutdown','interface g0/0','ip address '+P.g2+' 255.255.255.0','no shutdown','exit',
+    ...(P.how==='OSPF'?['router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.s2+' 0.0.0.255 area 0','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.s2,'exit','ip route 0.0.0.0 0.0.0.0 '+P.w1]:['ip route 0.0.0.0 0.0.0.0 '+P.w1]),...sec,'end','copy running-config startup-config','']);
+   Object.assign(N.devs.a1.cfg,{dhcp:true});Object.assign(N.devs.a2.cfg,{dhcp:true});Object.assign(N.devs.sv.cfg,{ip:P.srvA,mask:'255.255.255.0',gw:P.gb});if(big)Object.assign(N.devs.p2.cfg,{ip:P.pc2,mask:'255.255.255.0',gw:P.g2});N.refresh();N.run(2000)};
+  const hows=new Set();
+  for(const[seed,size]of[[11,'court'],[12,'complet'],[77,'complet'],[123,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);hows.add(L.P.how);const N=Net.from(L.topo());N.run(2000);
+   const r0=L.tasks.map(t=>{try{return!!t.ok(N)}catch(e){return false}});ok(`ECF ${size} (${seed}) : rien de juste au départ`,!r0.some(Boolean),r0.join());
+   solve(L,N);const r1=L.tasks.map(t=>{try{return!!t.ok(N)}catch(e){return'!'+e.message}});ok(`ECF ${size} (${seed}, ${L.P.how}) : la solution vaut 20/20`,S.ECF.note(L,r1.map(x=>x===true))===20,r1.map((x,i)=>x===true?'':i+1+':'+x).filter(Boolean).join(' '))}
+  ok('ECF : barème court = 20 points',S.ECF.gen(3,'court').tot===20);
+ }
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,76 @@
+/* Simulateur réseau — étape 10 : ECF blanc. Un sujet tiré au hasard (entreprise, VLAN, adresses, protocole de routage),
+   chronométré, sans indice ni coche pendant l'épreuve ; correction à la fin avec une note sur 20 et la solution de chaque critère raté.
+   Scénarios écrits pour l'appli (entreprises fictives). Les commandes sont celles des cours (VLAN, Routeurs, DHCP, NAT/PAT) ;
+   l'ACL du sujet complet est hors cours (vérifiée sur la documentation Cisco). */
+(function(G){
+const S=G.SIMU;if(!S||!S.LABH||!S.MSH)return;
+const {ip,Net,ROLES}=S;const SW=ROLES.switch,RTR=ROLES.router;
+const {D,swv,acc,trk,saved,knowsBy,T,mk,pc}=S.LABH;const {acl,natSide,subOf,secure,srv}=S.MSH;
+
+/* tirage reproductible à partir d'une graine */
+const rnd=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const COMP=['Garage Marchand','Cabinet Lefèvre et associés','Boulangerie du Port','Agence immobilière Riviera','Clinique vétérinaire des Tilleuls','Imprimerie Morel','Transports Girard','Librairie des Halles'];
+const VA=['ADMIN','BUREAUX','VENTE','ACCUEIL'],VB=['SERVEURS','TECH','PRODUCTION'];
+const WAN=['203.0.113','198.51.100'];
+
+/* le réseau tourne 60 s sur une COPIE (DHCP, routage) ; on lit ensuite les adresses obtenues */
+function warm(n){const s=S.MSH.sig(n);if(n._ew&&n._ew.s===s)return n._ew.c;const c=Net.from(n.toJSON());
+ for(const d of Object.values(c.devs))if(d.cfg.dhcp&&!d.cfg.ptdhcp&&c.portUp(d.id,'Fa0')&&!d.dh)S.DHCPC.start(c,d);c.run(60000);n._ew={s,c};return c}
+const dhcpIn=(n,id,net)=>{const d=n.devs[id];if(!d)return false;if(d.cfg.ptdhcp){const a=ip.n(d.cfg.ip);return a!=null&&ip.net(a,24)===ip.n(net)}
+ const c=warm(n),x=c.devs[id];return!!(x&&x.cfg.dhcp&&x.dh&&!x.dh.apipa&&ip.net(x.dh.a,24)===ip.n(net))};
+const subOk=(n,id,v,a)=>{const c=subOf(n,id,v);return!!c&&c.ip===a&&ip.maskP(c.mask)===24};
+const routeTo=(n,id,net,how)=>how==='statique'?knowsBy(n,id,net,'S')||knowsBy(n,id,'0.0.0.0/0','S'):knowsBy(n,id,net,how==='OSPF'?'O':'R');
+
+function gen(seed,size){const R=rnd(seed),pick=L=>L[Math.floor(R()*L.length)],big=size==='complet';
+ const comp=pick(COMP),va=pick([10,20,30]),vb=va+pick([10,20,30]),na=pick(VA),nb=pick(VB);
+ const A=`192.168.${va}.0`,B=`192.168.${vb}.0`,ga=`192.168.${va}.${pick([1,254])}`,gb=`192.168.${vb}.${pick([1,254])}`;
+ const exHi=ga.endsWith('.254'),srvA=`192.168.${vb}.${pick([10,20,50])}`;
+ const w=pick(WAN),wr=`${w}.${2+Math.floor(R()*6)}`,web=`${w}.${pick([80,100,200])}`;
+ const s2=`172.16.${pick([1,2,3,5])}.0`,g2=s2.replace(/0$/,'1'),pc2=s2.replace(/0$/,'10');
+ const wanN=`10.${Math.floor(R()*200)+10}.0.0`,w1=wanN.replace(/0$/,'1'),w2=wanN.replace(/0$/,'2');
+ const how=pick(['OSPF','RIPv2','statique']);
+ const plan=[['R1','G0/0.'+va,ga,'255.255.255.0','—'],['R1','G0/0.'+vb,gb,'255.255.255.0','—'],['R1','G0/1 (Internet)',wr,'255.255.255.0','—'],
+  ...(big?[['R1','S0/0/0 (DCE)',w1,'255.255.255.252','—'],['R2','S0/0/0',w2,'255.255.255.252','—'],['R2','G0/0',g2,'255.255.255.0','—'],['PC-S2','Fa0',pc2,'255.255.255.0',g2]]:[]),
+  ['PC-A1, PC-A2','Fa0','DHCP',`(${A}/24)`,ga],['SRV','Fa0',srvA,'255.255.255.0',gb],['WEB (Internet)','Fa0',web,'255.255.255.0','déjà configuré']];
+ const ex=exHi?`${A.replace(/0$/,'250')} à ${ga}`:`${A.replace(/0$/,'1')} à ${A.replace(/0$/,'10')}`;
+ const topo=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:330,y:170});n.add('switch',{id:'s1',name:'SW1',x:150,y:330});n.add('switch',{id:'sx',name:'SW-INTERNET',x:560,y:330});
+  pc(n,'a1','PC-A1',40,500,{dhcp:false});pc(n,'a2','PC-A2',160,500,{dhcp:false});srv(n,'sv','SRV',290,500,{});
+  srv(n,'wb','WEB',560,500,{ip:web,mask:'255.255.255.0',gw:`${w}.254`});
+  n.link('a1','Fa0','s1','Fa0/1');n.link('a2','Fa0','s1','Fa0/2');n.link('sv','Fa0','s1','Fa0/3');n.link('r1','Gi0/0','s1','Gi0/1');n.link('wb','Fa0','sx','Fa0/1');n.link('r1','Gi0/1','sx','Gi0/1');
+  if(big){n.add('router',{id:'r2',name:'R2',x:330,y:20});n.add('switch',{id:'s2',name:'SW2',x:600,y:60});pc(n,'p2','PC-S2',720,170,{});
+   n.link('r1','Se0/0/0','r2','Se0/0/0');n.link('r2','Gi0/0','s2','Gi0/1');n.link('p2','Fa0','s2','Fa0/1')}});
+ const ios=big?['r1','r2','s1']:['r1','s1'];
+ const rcmd=how==='OSPF'?`<code>router ospf 1</code> · <code>network ${wanN} 0.0.0.3 area 0</code> · <code>network ${A} 0.0.0.255 area 0</code> · <code>network ${B} 0.0.0.255 area 0</code> (R1) · <code>network ${s2} 0.0.0.255 area 0</code> (R2) · sur R1 : <code>default-information originate</code> + <code>ip route 0.0.0.0 0.0.0.0 ${w}.254</code> (ou une route par défaut statique sur R2)`
+  :how==='RIPv2'?`<code>router rip</code> · <code>version 2</code> · <code>no auto-summary</code> · <code>network</code> de chaque réseau branché · sur R2 : <code>ip route 0.0.0.0 0.0.0.0 ${w1}</code> (ou default-information originate sur R1)`
+  :`R1 : <code>ip route ${s2} 255.255.255.0 ${w2}</code> · R2 : <code>ip route 0.0.0.0 0.0.0.0 ${w1}</code>`;
+ const tasks=[
+  T(`SW1 : VLAN ${va} nommé ${na} et VLAN ${vb} nommé ${nb}.`,'','<code>vlan '+va+'</code> · <code>name '+na+'</code> · <code>vlan '+vb+'</code> · <code>name '+nb+'</code>',n=>swv(n,'s1',va,na)&&swv(n,'s1',vb,nb),{pts:2}),
+  T(`SW1 : Fa0/1 et Fa0/2 (PC-A1, PC-A2) en access VLAN ${va}, Fa0/3 (SRV) en access VLAN ${vb}.`,'',`<code>interface range fa0/1 - 2</code> · <code>switchport mode access</code> · <code>switchport access vlan ${va}</code> · <code>interface fa0/3</code> · <code>switchport mode access</code> · <code>switchport access vlan ${vb}</code>`,n=>acc(n,'s1','Fa0/1',va)&&acc(n,'s1','Fa0/2',va)&&acc(n,'s1','Fa0/3',vb),{pts:2}),
+  T('SW1 : Gi0/1 (vers R1) en trunk.','','<code>interface gi0/1</code> · <code>switchport mode trunk</code>',n=>trk(n,'s1','Gi0/1'),{pts:1}),
+  T(`R1 : router-on-a-stick, G0/0.${va} = ${ga}/24 et G0/0.${vb} = ${gb}/24, G0/0 allumée.`,'',`<code>interface g0/0</code> · <code>no shutdown</code> · <code>interface g0/0.${va}</code> · <code>encapsulation dot1Q ${va}</code> · <code>ip address ${ga} 255.255.255.0</code> (idem .${vb})`,n=>subOk(n,'r1',va,ga)&&subOk(n,'r1',vb,gb)&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{pts:3}),
+  T(`R1 : serveur DHCP pour le VLAN ${va} (passerelle ${ga}, adresses ${ex} exclues) ; PC-A1 et PC-A2 obtiennent une adresse.`,'',`<code>ip dhcp excluded-address ${ex.replace(' à ',' ')}</code> · <code>ip dhcp pool ${na}</code> · <code>network ${A} 255.255.255.0</code> · <code>default-router ${ga}</code> · PC en DHCP`,n=>dhcpIn(n,'a1',A)&&dhcpIn(n,'a2',A)&&!!D(n,'r1').cfg.run.dhcp&&D(n,'r1').cfg.run.dhcp.ex.length>0,{pts:3}),
+  T(`SRV : adresse fixe ${srvA}/24, passerelle ${gb}.`,'',`Configuration IP du serveur : ${srvA} · 255.255.255.0 · ${gb}`,n=>{const d=D(n,'sv');return d.cfg.ip===srvA&&ip.maskP(d.cfg.mask)===24&&d.cfg.gw===gb},{pts:1}),
+  T(`Recette : PC-A1 joint SRV (${srvA}).`,'','<code>ping '+srvA+'</code> depuis PC-A1 (VLAN, trunk, sous-interfaces, passerelles)',n=>S.reach(n,'a1',srvA),{pts:big?1:2}),
+  ...(big?[
+   T(`Liaison série R1 S0/0/0 (DCE, 64000) – R2 S0/0/0 : ${w1}/30 et ${w2}/30.`,'',`R1 : <code>interface s0/0/0</code> · <code>ip address ${w1} 255.255.255.252</code> · <code>clock rate 64000</code> · <code>no shutdown</code> ; R2 : <code>ip address ${w2} 255.255.255.252</code> · <code>no shutdown</code>`,n=>(RTR.up(n,D(n,'r1'),'Se0/0/0')&&RTR.ifc(D(n,'r1'),'Se0/0/0').ip===w1&&RTR.ifc(D(n,'r2'),'Se0/0/0').ip===w2),{pts:2}),
+   T(`R2 G0/0 = ${g2}/24 ; PC-S2 = ${pc2}/24, passerelle ${g2}.`,'',`R2 : <code>interface g0/0</code> · <code>ip address ${g2} 255.255.255.0</code> · <code>no shutdown</code> ; PC-S2 : ${pc2} · 255.255.255.0 · ${g2}`,n=>{const d=D(n,'p2'),c=RTR.ifc(D(n,'r2'),'Gi0/0');return d.cfg.ip===pc2&&d.cfg.gw===g2&&c.ip===g2&&!c.shut},{pts:1}),
+   T(`Routage ${how==='statique'?'statique':how} entre R1 et R2 : PC-S2 joint la passerelle du VLAN ${va} (${ga}).`,'',rcmd,n=>routeTo(n,'r1',s2+'/24',how)&&S.reach(n,'p2',ga),{pts:2})]:[]),
+  T(`PAT sur R1 : ${big?'tous les réseaux internes sortent':'le VLAN '+va+' sort'} sur Internet avec l’adresse de G0/1 (${wr}) ; PC-A1${big?' et PC-S2':''} ouvrent le site ${web}.`,'',`R1 : <code>interface g0/1</code> · <code>ip address ${wr} 255.255.255.0</code> · <code>no shutdown</code> · <code>ip nat outside</code> ; G0/0.${va}, G0/0.${vb}${big?', S0/0/0':''} : <code>ip nat inside</code> ; <code>access-list 1 permit ${A} 0.0.0.255</code>${big?` · <code>access-list 1 permit ${s2} 0.0.0.255</code>`:''} · <code>ip nat inside source list 1 interface g0/1 overload</code>`,
+   n=>S.web(n,'a1',web)&&(!big||S.web(n,'p2',web)),{pts:3}),
+  ...(big?[T(`Sécurité (ACL) : PC-S2 n’a pas accès à SRV (ni ping, ni web) mais garde Internet. Hors cours.`,'',`R1 : <code>access-list 110 deny ip ${s2} 0.0.0.255 host ${srvA}</code> · <code>access-list 110 permit ip any any</code> · <code>interface s0/0/0</code> · <code>ip access-group 110 in</code>`,n=>!S.reach(n,'p2',srvA)&&!S.web(n,'p2',srvA)&&S.web(n,'p2',web)&&S.web(n,'a1',srvA),{pts:2})]:[]),
+  T(`Sécurité : enable secret et mot de passe console avec login sur ${ios.map(x=>x.toUpperCase()).join(', ')}.`,'','<code>enable secret …</code> · <code>line console 0</code> · <code>password …</code> · <code>login</code>',n=>ios.every(x=>secure(n,x)),{pts:2}),
+  T(`Configurations sauvegardées (${ios.map(x=>x.toUpperCase()).join(', ')}).`,'','<code>copy running-config startup-config</code> sur chaque équipement',n=>ios.every(x=>saved(n,x))&&ios.every(x=>secure(n,x)),{pts:1,ptw:'Colle aussi « show startup-config » de chaque équipement.'})];
+ const tot=tasks.reduce((a,t)=>a+t.pts,0);
+ return{id:'ecf',exam:1,seed,size,comp,P:{va,vb,na,nb,A,B,ga,gb,exHi,srvA,w,wr,web,s2,g2,pc2,wanN,w1,w2,how},lbl:'ECF blanc',t:`${comp} (${big?'sujet complet':'sujet court'})`,niv:'ECF',dur:big?210:90,tot,plan,how,
+  ticket:{de:'Jury (sujet d’entraînement)',objet:`ECF blanc · ${comp}`,prio:big?'3 h 30':'1 h 30',
+   ctx:`L’entreprise ${comp} ${big?'a deux sites : le siège (R1, SW1) et une agence (R2, SW2), reliés par une liaison série. ':''}Au siège, le VLAN ${va} ${na} (postes en DHCP) et le VLAN ${vb} ${nb} (le serveur SRV) passent par un seul câble vers R1 (router-on-a-stick). R1 a l’accès Internet sur G0/1.`,
+   demande:[`Créer et nommer les VLAN, configurer les ports et le trunk.`,`Router entre les VLAN sur R1 (sous-interfaces).`,`Distribuer les adresses du VLAN ${va} par DHCP depuis R1.`,...(big?[`Relier R1 et R2 en série et router entre les sites (${how==='statique'?'routes statiques':how}).`,'Interdire au poste de l’agence l’accès au serveur (ACL).']:[]),'Donner l’accès Internet (PAT).','Sécuriser l’accès aux équipements et sauvegarder.'],
+   contraintes:['Respecter le plan d’adressage ci-dessous.','Pas d’indice pendant l’épreuve : la correction arrive à la fin.'],
+   pt:`Reproduis la topologie : R1 (2911${big?' + HWIC-2T':''}), SW1 (2960)${big?', R2 (2911 + HWIC-2T), SW2':''}, PC-A1 Fa0/1, PC-A2 Fa0/2, SRV Fa0/3 de SW1, R1 G0/0 – SW1 Gi0/1, R1 G0/1 – SW-INTERNET – WEB (${web}, passerelle ${w}.254)${big?', R1 S0/0/0 (DCE) – R2 S0/0/0, R2 G0/0 – SW2 – PC-S2':''}.`},
+  notion:{quoi:'Épreuve chronométrée comme à l’ECF : lis tout le sujet, fais un plan, avance dans l’ordre (VLAN → routage → services → sécurité → sauvegarde), et teste au fur et à mesure.',mots:[['Barème','Chaque critère rapporte des points ; la note est ramenée sur 20.'],['Recette','Les tests qui prouvent que c’est fait : ping, page web, adresse DHCP reçue.']]},
+  topo,tasks,recap:['Ordre de travail : VLAN et ports → trunk → sous-interfaces → DHCP → routage → NAT → sécurité → sauvegarde.','Tester après chaque étape (ping), pas seulement à la fin.','Lire le plan d’adressage deux fois : une faute de frappe coûte plusieurs critères.']}}
+const memo={};
+S.ECF={gen:(seed,size)=>memo[seed+size]||(memo[seed+size]=gen(seed,size)),
+ /* note sur 20 à partir des résultats (tableau de booléens) */
+ note(L,res){const g=L.tasks.reduce((a,t,i)=>a+(res[i]?t.pts:0),0);return Math.round(g*20/L.tot*2)/2}};
+})(typeof window!=='undefined'?window:globalThis);

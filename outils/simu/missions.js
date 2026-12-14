@@ -276,4 +276,5 @@ M.push({id:'m10',niv:'Pro',t:'Ouvrir Internet à l’agence, en sécurité',dur:
 
 M.forEach((m,i)=>{m.n=i+1;m.lbl='Mission '+(i+1);m.mission=1;m.fiche=FICHE;m.tasks.forEach(t=>{})});
 S.LABS.push(...M);S.MISSIONS=M;S.FICHE=FICHE;
+S.MSH={acl,ag,natSide,pcVlan,subOf,ipOf,inNet,gotDhcp,secure,cli,srv,sig};
 })(typeof window!=='undefined'?window:globalThis);
