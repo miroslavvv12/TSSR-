@@ -31308,10 +31308,105 @@ function gen(seed,size){const R=rnd(seed),pick=L=>L[Math.floor(R()*L.length)],bi
    pt:`Reproduis la topologie : R1 (2911${big?' + HWIC-2T':''}), SW1 (2960)${big?', R2 (2911 + HWIC-2T), SW2':''}, PC-A1 Fa0/1, PC-A2 Fa0/2, SRV Fa0/3 de SW1, R1 G0/0 – SW1 Gi0/1, R1 G0/1 – SW-INTERNET – WEB (${web}, passerelle ${w}.254)${big?', R1 S0/0/0 (DCE) – R2 S0/0/0, R2 G0/0 – SW2 – PC-S2':''}.`},
   notion:{quoi:'Épreuve chronométrée comme à l’ECF : lis tout le sujet, fais un plan, avance dans l’ordre (VLAN → routage → services → sécurité → sauvegarde), et teste au fur et à mesure.',mots:[['Barème','Chaque critère rapporte des points ; la note est ramenée sur 20.'],['Recette','Les tests qui prouvent que c’est fait : ping, page web, adresse DHCP reçue.']]},
   topo,tasks,recap:['Ordre de travail : VLAN et ports → trunk → sous-interfaces → DHCP → routage → NAT → sécurité → sauvegarde.','Tester après chaque étape (ping), pas seulement à la fin.','Lire le plan d’adressage deux fois : une faute de frappe coûte plusieurs critères.']}}
+const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}S.IOS.exec(c,l);N.run(500)}};
+/* solution complète d'un sujet (tests, « Casse mon réseau », comparaison avec la solution) */
+function solve(L,N){const P=L.P,big=L.size==='complet',sec=['enable secret cisco','line console 0','password tssr','login','exit'];
+   io(N,'s1',['en','conf t','vlan '+P.va,'name '+P.na,'vlan '+P.vb,'name '+P.nb,'interface range fa0/1 - 2','switchport mode access','switchport access vlan '+P.va,'interface fa0/3','switchport mode access','switchport access vlan '+P.vb,'interface gi0/1','switchport mode trunk','exit',...sec,'end','copy running-config startup-config','']);
+   const ex=P.exHi?[P.A.replace(/0$/,'250'),P.ga]:[P.A.replace(/0$/,'1'),P.A.replace(/0$/,'10')];
+   io(N,'r1',['en','conf t','interface g0/0','no shutdown','interface g0/0.'+P.va,'encapsulation dot1Q '+P.va,'ip address '+P.ga+' 255.255.255.0','ip nat inside','interface g0/0.'+P.vb,'encapsulation dot1Q '+P.vb,'ip address '+P.gb+' 255.255.255.0','ip nat inside',
+    'interface g0/1','ip address '+P.wr+' 255.255.255.0','no shutdown','ip nat outside','exit','ip dhcp excluded-address '+ex.join(' '),'ip dhcp pool '+P.na,'network '+P.A+' 255.255.255.0','default-router '+P.ga,'exit',
+    'access-list 1 permit '+P.A+' 0.0.0.255',...(big?['access-list 1 permit '+P.s2+' 0.0.0.255','interface s0/0/0','ip address '+P.w1+' 255.255.255.252','clock rate 64000','no shutdown','ip nat inside','ip access-group 110 in','exit',
+     'access-list 110 deny ip '+P.s2+' 0.0.0.255 host '+P.srvA,'access-list 110 permit ip any any',
+     ...(P.how==='OSPF'?['ip route 0.0.0.0 0.0.0.0 '+P.w+'.254','router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.A+' 0.0.0.255 area 0','network '+P.B+' 0.0.0.255 area 0','default-information originate','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.A,'network '+P.B,'exit']:['ip route '+P.s2+' 255.255.255.0 '+P.w2])]:[]),
+    'ip nat inside source list 1 interface g0/1 overload',...sec,'end','copy running-config startup-config','']);
+   if(big)io(N,'r2',['en','conf t','interface s0/0/0','ip address '+P.w2+' 255.255.255.252','no shutdown','interface g0/0','ip address '+P.g2+' 255.255.255.0','no shutdown','exit',
+    ...(P.how==='OSPF'?['router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.s2+' 0.0.0.255 area 0','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.s2,'exit','ip route 0.0.0.0 0.0.0.0 '+P.w1]:['ip route 0.0.0.0 0.0.0.0 '+P.w1]),...sec,'end','copy running-config startup-config','']);
+   Object.assign(N.devs.a1.cfg,{dhcp:true});Object.assign(N.devs.a2.cfg,{dhcp:true});Object.assign(N.devs.sv.cfg,{ip:P.srvA,mask:'255.255.255.0',gw:P.gb});if(big)Object.assign(N.devs.p2.cfg,{ip:P.pc2,mask:'255.255.255.0',gw:P.g2});N.refresh();N.run(2000)}
 const memo={};
 S.ECF={gen:(seed,size)=>memo[seed+size]||(memo[seed+size]=gen(seed,size)),
  /* note sur 20 à partir des résultats (tableau de booléens) */
+ solve,
  note(L,res){const g=L.tasks.reduce((a,t,i)=>a+(res[i]?t.pts:0),0);return Math.round(g*20/L.tot*2)/2}};
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Simulateur réseau — étape 11 : « Casse mon réseau ». On part d'un réseau qui marche (le projet ouvert ou un réseau d'entreprise tout prêt),
+   l'appli y cache 1 à 3 pannes choisies au hasard (chacune vérifiée : elle casse au moins un ping qui marchait), et tu dois les retrouver
+   avec les outils du dépannage (ping, ipconfig, show …). Les pannes sont des erreurs de configuration ou de câblage courantes. */
+(function(G){
+const S=G.SIMU;if(!S||!S.pingAll)return;
+const {ip,Net,ROLES,TYPES}=S;const SW=ROLES.switch,RTR=ROLES.router;
+const rnd=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const host=d=>TYPES[d.type]&&TYPES[d.type].role==='host',isSw=d=>d.type==='switch'||d.type==='mls',isR=d=>d.type==='router';
+const C=o=>JSON.parse(JSON.stringify(o));
+const lastTo=(a,b)=>a.replace(/\d+$/,String(b));
+const wild=(o)=>ip.s(o.n)+' '+ip.s(o.w);
+
+/* Chaque type de panne : liste des endroits possibles dans le JSON, application (sur run ET startup), test « réparée » sur le réseau vivant,
+   texte révélé, indice 1 (où chercher / symptôme), indice 2 (la correction). */
+const K={
+ gw:{find:j=>j.devs.filter(d=>host(d)&&!d.cfg.dhcp&&d.cfg.gw).map(d=>{const g=d.cfg.gw,alt=lastTo(g,+g.split('.')[3]===253?252:253);return{dev:d.id,orig:g,alt}}),
+  app:(j,f)=>{dv(j,f.dev).cfg.gw=f.alt},ok:(n,f)=>n.devs[f.dev]&&n.devs[f.dev].cfg.gw===f.orig,
+  t:f=>`${f.nm} : mauvaise passerelle (${f.alt} au lieu de ${f.orig}).`,h1:f=>`${f.nm} joint son propre réseau mais rien au-delà. Compare sa configuration IP (ipconfig) avec l’adresse de son routeur.`,h2:f=>`Configuration IP de ${f.nm} : passerelle <code>${f.orig}<\/code>.`},
+ hip:{find:j=>j.devs.filter(d=>host(d)&&!d.cfg.dhcp&&d.cfg.ip).map(d=>{const o=d.cfg.ip.split('.');o[2]=String((+o[2]+1)%256);return{dev:d.id,orig:d.cfg.ip,alt:o.join('.')}}),
+  app:(j,f)=>{dv(j,f.dev).cfg.ip=f.alt},ok:(n,f)=>n.devs[f.dev]&&n.devs[f.dev].cfg.ip===f.orig,
+  t:f=>`${f.nm} : faute de frappe dans l’adresse IP (${f.alt} au lieu de ${f.orig}).`,h1:f=>`${f.nm} ne joint même pas sa passerelle. Son adresse est-elle dans le même réseau que la passerelle ?`,h2:f=>`Configuration IP de ${f.nm} : adresse <code>${f.orig}<\/code>.`},
+ shut:{find:j=>j.devs.filter(isR).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([p,c])=>!p.startsWith('Lo')&&c.shut===false&&(c.ip||Object.keys(d.cfg.run.ifs).some(x=>x.startsWith(p+'.')))).map(([p])=>({dev:d.id,p}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].shut=true}),ok:(n,f)=>n.devs[f.dev]&&!RTR.ifc(n.devs[f.dev],f.p).shut,
+  t:f=>`${f.nm} : interface ${f.p} éteinte (shutdown).`,h1:f=>`Un routeur a une interface « administratively down ». Regarde <code>show ip interface brief<\/code> sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}<\/code> · <code>no shutdown<\/code>.`},
+ vlan:{find:j=>j.devs.filter(isSw).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([p,c])=>c.mode==='access'&&c.av>1&&lk(j,d.id,p)&&host(dv(j,lk(j,d.id,p)))).flatMap(([p,c])=>{const o=Object.keys(d.cfg.vlans||{}).map(Number).filter(v=>v>1&&v<1002&&v!==c.av);return o.length?[{dev:d.id,p,orig:c.av,alt:o[0]}]:[]})),
+  app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].av=f.alt}),ok:(n,f)=>n.devs[f.dev]&&SW.ifc(n.devs[f.dev],f.p).av===f.orig,
+  t:f=>`${f.nm} : port ${f.p} dans le VLAN ${f.alt} au lieu du VLAN ${f.orig}.`,h1:f=>`Un poste est branché dans le mauvais VLAN. Regarde <code>show vlan brief<\/code> sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}<\/code> · <code>switchport access vlan ${f.orig}<\/code>.`},
+ trunk:{find:j=>j.devs.filter(isSw).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([p,c])=>c.mode==='trunk'&&lk(j,d.id,p)).map(([p])=>({dev:d.id,p}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].mode='access';r.ifs[f.p].av=1}),ok:(n,f)=>n.devs[f.dev]&&SW.ifc(n.devs[f.dev],f.p).mode==='trunk',
+  t:f=>`${f.nm} : le port ${f.p} n’est plus en trunk (repassé en access VLAN 1).`,h1:f=>`Les VLAN ne passent plus entre deux équipements. Regarde <code>show interfaces trunk<\/code> sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}<\/code> · <code>switchport mode trunk<\/code>.`},
+ clock:{find:j=>j.devs.filter(isR).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([p,c])=>p.startsWith('Se')&&c.clock>0).map(([p,c])=>({dev:d.id,p,orig:c.clock}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].clock=0}),ok:(n,f)=>n.devs[f.dev]&&RTR.ifc(n.devs[f.dev],f.p).clock>0,
+  t:f=>`${f.nm} : plus d’horloge (clock rate) sur ${f.p}, côté DCE.`,h1:f=>`La liaison série est « up / down ». Regarde <code>show controllers ${f.p.replace('Se','serial ')}<\/code> sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}<\/code> · <code>clock rate ${f.orig}<\/code>.`},
+ route:{find:j=>j.devs.filter(isR).flatMap(d=>(d.cfg.run.routes||[]).map((r,i)=>({dev:d.id,i,n:r.n,pfx:r.p,nh:r.nh,ifn:r.ifn}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.routes=r.routes.filter(x=>!(x.n===f.n&&x.p===f.pfx))}),ok:(n,f)=>{const d=n.devs[f.dev];return!!d&&S.RT.table(n,d).some(r=>r.n===f.n&&r.p===f.pfx)},
+  t:f=>`${f.nm} : route ${f.pfx?'statique':'par défaut'} vers ${ip.s(f.n)}/${f.pfx} supprimée.`,h1:f=>`Un routeur ne sait plus où envoyer certains paquets. Compare <code>show ip route<\/code> de ${f.nm} avec le plan.`,h2:f=>`${f.nm} : <code>ip route ${ip.s(f.n)} ${ip.s(ip.pMask(f.pfx))} ${f.nh!=null?ip.s(f.nh):f.ifn}<\/code>.`},
+ rip:{find:j=>j.devs.filter(d=>isR(d)&&d.cfg.run.rip).flatMap(d=>d.cfg.run.rip.nets.map(x=>({dev:d.id,x}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.rip.nets=r.rip.nets.filter(x=>x!==f.x)}),ok:(n,f)=>{const d=n.devs[f.dev];return!!d&&!!d.cfg.run.rip&&d.cfg.run.rip.nets.includes(f.x)},
+  t:f=>`${f.nm} : ligne « network ${ip.s(f.x)} » retirée de RIP.`,h1:f=>`Un réseau n’est plus annoncé par RIP. Regarde <code>show ip protocols<\/code> (Routing for Networks) sur ${f.nm}.`,h2:f=>`${f.nm} : <code>router rip<\/code> · <code>network ${ip.s(f.x)}<\/code>.`},
+ ospf:{find:j=>j.devs.filter(d=>isR(d)&&d.cfg.run.ospf).flatMap(d=>d.cfg.run.ospf.nets.map(x=>({dev:d.id,x,pid:d.cfg.run.ospf.pid}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.ospf.nets=r.ospf.nets.filter(x=>!(x.n===f.x.n&&x.w===f.x.w))}),ok:(n,f)=>{const d=n.devs[f.dev],o=d&&d.cfg.run.ospf;return!!o&&o.nets.some(x=>x.area===f.x.area&&((f.x.n&~x.w)>>>0)===((x.n&~x.w)>>>0))},
+  t:f=>`${f.nm} : ligne « network ${wild(f.x)} area ${f.x.area} » retirée d’OSPF.`,h1:f=>`Un réseau n’est plus annoncé par OSPF (ou un voisin a disparu). Regarde <code>show ip protocols<\/code> et <code>show ip ospf neighbor<\/code> sur ${f.nm}.`,h2:f=>`${f.nm} : <code>router ospf ${f.pid}<\/code> · <code>network ${wild(f.x)} area ${f.x.area}<\/code>.`},
+ dhcp:{find:j=>j.devs.filter(d=>d.cfg.run&&d.cfg.run.dhcp).flatMap(d=>Object.entries(d.cfg.run.dhcp.pools||{}).filter(([,p])=>p.gw).map(([k,p])=>({dev:d.id,k,orig:p.gw,alt:lastTo(p.gw,+p.gw.split('.')[3]===253?252:253)}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.dhcp.pools[f.k].gw=f.alt}),ok:(n,f)=>{const d=n.devs[f.dev],p=d&&d.cfg.run.dhcp&&d.cfg.run.dhcp.pools[f.k];return!!p&&p.gw===f.orig},
+  t:f=>`${f.nm} : le pool DHCP ${f.k} donne la passerelle ${f.alt} au lieu de ${f.orig}.`,h1:f=>`Les postes en DHCP reçoivent une adresse mais ne sortent pas. Regarde la passerelle dans <code>ipconfig /all<\/code>, puis <code>show running-config<\/code> (ip dhcp pool) sur ${f.nm}.`,h2:f=>`${f.nm} : <code>ip dhcp pool ${f.k}<\/code> · <code>default-router ${f.orig}<\/code>, puis <code>ipconfig /renew<\/code> sur les postes.`},
+ enc:{find:j=>j.devs.filter(isR).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([p,c])=>p.includes('.')&&c.enc&&c.enc.v).map(([p,c])=>({dev:d.id,p,orig:c.enc.v,alt:c.enc.v+1}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].enc=Object.assign({},r.ifs[f.p].enc,{v:f.alt})}),ok:(n,f)=>{const d=n.devs[f.dev],c=d&&RTR.ifc(d,f.p);return!!c&&!!c.enc&&c.enc.v===f.orig},
+  t:f=>`${f.nm} : la sous-interface ${f.p} est étiquetée VLAN ${f.alt} au lieu de ${f.orig}.`,h1:f=>`Un VLAN n’arrive plus à sa passerelle. Regarde <code>show running-config<\/code> (encapsulation des sous-interfaces) sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}<\/code> · <code>encapsulation dot1Q ${f.orig}<\/code>.`},
+ natin:{find:j=>j.devs.filter(isR).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([,c])=>c.nat==='in').map(([p])=>({dev:d.id,p}))),
+  app:(j,f)=>run(j,f.dev,r=>{delete r.ifs[f.p].nat}),ok:(n,f)=>{const d=n.devs[f.dev];return!!d&&RTR.ifc(d,f.p).nat==='in'},
+  t:f=>`${f.nm} : « ip nat inside » retiré de ${f.p}.`,h1:f=>`Un réseau interne ne sort plus sur Internet, les autres oui. Regarde <code>show ip nat statistics<\/code> (Inside interfaces) sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}<\/code> · <code>ip nat inside<\/code>.`},
+ cable:{find:j=>j.links.filter(l=>l.k==='straight'||l.k==='cross').map(l=>({lid:l.id,orig:l.k,alt:l.k==='straight'?'cross':'straight',a:l.a,b:l.b})),
+  app:(j,f)=>{j.links.find(l=>l.id===f.lid).k=f.alt},ok:(n,f)=>{const l=n.links.find(l=>l.id===f.lid);return!l||n.cableOk(l)},
+  t:f=>`Câble ${f.an} ${f.a[1]} – ${f.bn} ${f.b[1]} : câble ${f.alt==='cross'?'croisé':'droit'} au lieu d’un câble ${f.orig==='cross'?'croisé':'droit'}.`,h1:f=>`Un lien est éteint des deux côtés alors que les interfaces sont allumées. Regarde les pastilles des câbles sur la carte.`,h2:f=>`Clique sur le câble ${f.an} – ${f.bn} et choisis « Mettre un câble ${f.orig==='cross'?'croisé':'droit'} » (règle du cours : droit entre un switch et autre chose, croisé entre deux appareils du même genre).`}
+};
+const dv=(j,id)=>j.devs.find(d=>d.id===id);
+const lk=(j,id,p)=>{const l=j.links.find(l=>(l.a[0]===id&&l.a[1]===p)||(l.b[0]===id&&l.b[1]===p));return l?(l.a[0]===id?l.b[0]:l.a[0]):null};
+const run=(j,id,fn)=>{const d=dv(j,id);fn(d.cfg.run);if(d.cfg.start)fn(d.cfg.start)};
+const name=(j,id)=>{const d=dv(j,id);return d?d.name:id};
+
+function baseOf(j){const r=S.pingAll(Net.from(j));return r.R.filter(x=>x.ok).map(x=>[x.a,x.b])}
+const broken=(j,base)=>{const r=S.pingAll(Net.from(j)),ok=new Set(r.R.filter(x=>x.ok).map(x=>x.a+'>'+x.b));return base.filter(([a,b])=>!ok.has(a+'>'+b))};
+
+/* casse le réseau j (JSON) : k pannes, graine seed ; renvoie null si le réseau de départ ne marche pas */
+function make(j0,k,seed,base){const R=rnd(seed);base=base||baseOf(j0);if(!base.length)return null;
+ let cand=[];for(const ty in K){try{for(const f of K[ty].find(j0))cand.push(Object.assign({ty},f))}catch(e){}}
+ for(let i=cand.length-1;i>0;i--){const x=Math.floor(R()*(i+1));[cand[i],cand[x]]=[cand[x],cand[i]]}
+ const F=[],usedT=new Set(),usedD=new Set();let j=C(j0),cur=0,tries=0;
+ for(const f of cand){if(F.length>=k||tries++>14)break;if(usedT.has(f.ty)||(f.dev&&usedD.has(f.dev)&&cand.length>k*3))continue;
+  const tj=C(j);K[f.ty].app(tj,f);const nb=broken(tj,base).length;if(nb<=cur)continue;
+  j=tj;cur=nb;F.push(f);usedT.add(f.ty);if(f.dev)usedD.add(f.dev)}
+ if(!F.length)return null;
+ for(const f of F){f.nm=f.dev?name(j,f.dev):'';if(f.a){f.an=name(j,f.a[0]);f.bn=name(j,f.b[0])}}
+ return{j,F,base}}
+const fixed=(n,f)=>{try{return!!K[f.ty].ok(n,f)}catch(e){return false}};
+const txt=(f,w)=>K[f.ty][w](f);
+S.CASSE={make,fixed,txt,baseOf,check:(n,base)=>{const r=S.pingAll(n);const ok=new Set(r.R.filter(x=>x.ok).map(x=>x.a+'>'+x.b));const H=Object.fromEntries(r.hosts.map(h=>[h.id,h]));
+ return base.filter(([a,b])=>!ok.has(a+'>'+b)).map(([a,b])=>{const x=r.R.find(y=>y.a===a&&y.b===b);return{a:H[a]?H[a].name:a,b:H[b]?H[b].name+' ('+H[b].a+')':b,why:x?x.why:'adresse absente'}})},K};
 })(typeof window!=='undefined'?window:globalThis);
 
 /* Simulateur réseau — interface : carte (SVG), appareils, câbles, fenêtres PC/switch (terminal IOS), projets, aide.
@@ -31957,7 +32052,7 @@ function ptReport(r,L){const I={ok:'✓',ko:'✗','?':'?',i:'ℹ'};let h=`<h3 cl
  if(r.notes.length||r.bad.length)h+=`<details class="pt-notes"><summary>Détails de la lecture (${r.notes.length+r.bad.length})<\/summary><ul>${r.notes.map(x=>`<li>${esc(x)}<\/li>`).join('')}${r.bad.slice(0,30).map(x=>`<li>Ligne non reprise : <code>${esc(x)}<\/code><\/li>`).join('')}<\/ul><p class="sm-mut">Une ligne non reprise est une commande que le simulateur ne connaît pas encore : elle est ignorée.<\/p><\/details>`;
  return h}
 
-function curLab(){const P=ST.p&&ST.p[ST.cur];if(P&&P.ecf&&S.ECF)return{P,L:S.ECF.gen(P.ecf.seed,P.ecf.size)};return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
+function curLab(){const P=ST.p&&ST.p[ST.cur];if(P&&P.casse&&S.CASSE)return{P,L:{casse:1,id:'casse',lbl:'Dépannage',t:P.casse.src,tasks:[]}};if(P&&P.ecf&&S.ECF)return{P,L:S.ECF.gen(P.ecf.seed,P.ecf.size)};return P&&P.lab?{P,L:LABS.find(l=>l.id===P.lab)}:null}
 /* ---------- ECF blanc (étape 10) ---------- */
 const hm=ms=>{const s=Math.max(0,Math.round(ms/1000));return`${Math.floor(s/3600)} h ${String(Math.floor(s/60)%60).padStart(2,'0')} min`};
 function ecfLeft(C){return C.L.dur*60000-(Date.now()-C.P.ecf.t0)}
@@ -31975,17 +32070,37 @@ function ecfPanel(C){const L=C.L,E=C.P.ecf,T=L.ticket,done=E.done,left=ecfLeft(C
   <div class="sm-row lb-ft"><button class="sm-btn sm-go" data-ecfnew="court">Nouveau sujet court (1 h 30)<\/button><button class="sm-btn" data-ecfnew="complet">Nouveau sujet complet (3 h 30)<\/button><\/div><\/div>`}
 function ecfFinish(C,res,pt){const L=C.L,E=C.P.ecf,note=S.ECF.note(L,res),min=Math.round((Date.now()-E.t0)/60000);E.done={res,note,min,pt:!!pt,at:Date.now()};
  ST.ecfH=(ST.ecfH||[]).concat([{d:Date.now(),c:L.comp,s:L.size,n:note,min}]).slice(-20);saveST();drawLab();toast(`ECF blanc corrigé : ${note}/20`)}
+/* ---------- Casse mon réseau (étape 11) ---------- */
+function startCasse(src,k){if(!S.CASSE)return;toast('⏳ Je cache les pannes et je vérifie qu’elles cassent bien quelque chose…');
+ setTimeout(()=>{let j0,lbl,pw='';if(src==='cur'){const P=ST.p[ST.cur];if(!P){toast('Ouvre d’abord un projet.');return}j0=net.toJSON();lbl=P.n.replace(/^💥 Panne — /,'')}
+  else{const L=S.ECF.gen((Date.now()%1000000007)>>>0,src);const N=S.Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);j0=N.toJSON();lbl=L.comp;pw='Mots de passe des équipements : enable secret « cisco », console « tssr ».'}
+  const seed=(Date.now()*7%1000000007)>>>0,r=S.CASSE.make(j0,k,seed);
+  if(!r){toast('Ton réseau doit d’abord marcher : au moins un ping réussi entre deux appareils, et une panne possible à cacher.');return}
+  const id=newProject('💥 Panne — '+lbl,r.j);ST.p[id].casse={src:lbl,F:r.F,base:r.base,t0:Date.now(),h:{},pw,k:r.F.length};saveST();openProject(id);
+  toast(`💥 ${r.F.length} panne${r.F.length>1?'s':''} cachée${r.F.length>1?'s':''}. À toi de les trouver !`)},60)}
+function casseSig(C){return C.P.casse.F.map(f=>S.CASSE.fixed(net,f)?1:0).join('')}
+function cassePanel(C){const X=C.P.casse,F=X.F,st=F.map(f=>S.CASSE.fixed(net,f)),n=st.filter(Boolean).length,min=Math.round(((X.end||Date.now())-X.t0)/60000);
+ return`<div class="hd"><b>💥 Dépannage · ${esc(X.src)}<\/b><span class="lb-pr">${n}/${F.length}<\/span><button class="sm-x" data-lmin aria-label="${C.P.lmin?'Agrandir':'Réduire'} le panneau">${C.P.lmin?'▴':'▾'}<\/button><\/div>
+ <div class="lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${F.length}" aria-valuenow="${n}"><i style="width:${100*n/F.length}%"><\/i><\/div><div class="lb-body">
+ ${X.done?`<div class="lb-win"><b>🎉 Réseau réparé !<\/b><p class="sm-mut">${min} min · ${Object.values(X.h).filter(Boolean).length} indice(s)<\/p><ul>${F.map(f=>`<li>${esc(S.CASSE.txt(f,'t'))}<\/li>`).join('')}<\/ul><div class="sm-row"><button class="sm-btn sm-go" data-casnew>💥 Nouvelles pannes<\/button><button class="sm-btn" data-lall>Tous les labs<\/button><\/div><\/div>`:''}
+ <details class="lb-no"${X.done?'':' open'}><summary>📘 La méthode<\/summary><p>${F.length} panne${F.length>1?'s':''} ${F.length>1?'ont été cachées':'a été cachée'} dans un réseau qui marchait. Cherche-les comme en entreprise : pars du symptôme (quel ping échoue ?) puis remonte les couches du modèle OSI, du bas vers le haut.<\/p><ol><li>Câbles et voyants (couche 1)<\/li><li>Adresse IP, masque, passerelle des postes (ipconfig)<\/li><li>VLAN et trunks (show vlan brief, show interfaces trunk)<\/li><li>Interfaces et routes des routeurs (show ip interface brief, show ip route)<\/li><li>Services : DHCP, NAT<\/li><\/ol>${X.pw?`<p class="sm-mut">🔑 ${esc(X.pw)}<\/p>`:''}<p class="sm-mut">Le compteur ${n}/${F.length} avance quand une panne est réparée.<\/p><\/details>
+ <ol class="lb-tk">${F.map((f,i)=>{const h=X.h[i]||0,ok=st[i];return`<li class="${ok?'ok':''}"><span class="lb-ck">${ok?'✓':'◯'}<\/span><div><p>${ok||h>1||X.done?esc(S.CASSE.txt(f,'t')):'Panne '+(i+1)+' : cachée'}<\/p>${!ok&&!X.done?`${h>0?`<p class="lb-h">💡 ${S.CASSE.txt(f,'h1')}<\/p>`:''}${h>1?`<p class="lb-h lb-s">🔑 ${S.CASSE.txt(f,'h2')}<\/p>`:''}${h<2?`<button class="lb-hb" data-cah="${i}">${h?'Voir la panne et la correction':'Indice'}<\/button>`:''}`:''}<\/div><\/li>`}).join('')}<\/ol>
+ <div id="casRes"><\/div>
+ <div class="sm-row lb-ft">${X.done?'':'<button class="sm-btn sm-go" data-casv>🔎 Vérifier mon réseau<\/button>'}<button class="sm-btn" data-ldiag>🩺 Diagnostiquer<\/button>${X.done?'':'<button class="sm-btn" data-casnew>💥 Autres pannes<\/button>'}<\/div><\/div>`}
+function casseHist(){const H=(ST.casH||[]).slice().reverse();return H.length?`<ul class="ec-hist">${H.slice(0,4).map(h=>`<li>${h.k} panne${h.k>1?'s':''} · ${h.min} min · ${h.h} indice(s) · ${new Date(h.d).toLocaleDateString('fr-FR')}<\/li>`).join('')}<\/ul>`:''}
 function ecfHist(){const H=(ST.ecfH||[]).slice().reverse();return H.length?`<ul class="ec-hist">${H.slice(0,6).map(h=>`<li><b>${h.n}/20<\/b> · ${esc(h.c)} · ${h.s==='complet'?'complet':'court'} · ${h.min} min · ${new Date(h.d).toLocaleDateString('fr-FR')}<\/li>`).join('')}<\/ul>`:''}
 function openLabs(){const box=$('#smDg'),done=ST.labs||{};let niv='';openLabs.mh=0;
  box.innerHTML=`<div class="sm-sheet sm-labs"><div class="sm-grab"><\/div><div class="sm-wh"><strong>🎯 Labs guidés<\/strong><button class="sm-x" data-close aria-label="Fermer">✕<\/button><\/div>
   <p class="sm-mut">Chaque lab ouvre un nouveau projet déjà câblé. Tu configures, et chaque tâche se coche toute seule quand elle est juste. Indices et solution si tu bloques.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ptopenbox>📋 Corriger mon travail Packet Tracer<\/button><\/div>
+  ${S.CASSE?`<div class="ec-box"><b>💥 Casse mon réseau<\/b><p class="sm-mut">L’appli cache des pannes dans un réseau qui marche ; tu les retrouves avec ping, ipconfig et les commandes show. Indice possible, puis la solution.<\/p><div class="sm-row"><label class="pt-lab">Pannes <select id="casK"><option value="1">1<\/option><option value="2" selected>2<\/option><option value="3">3<\/option><\/select><\/label><button class="sm-btn sm-go" data-casse="court">Réseau d’entreprise simple<\/button><button class="sm-btn" data-casse="complet">Réseau à deux sites<\/button>${ST.p[ST.cur]?'<button class="sm-btn" data-casse="cur">Mon projet ouvert<\/button>':''}<\/div>${casseHist()}<\/div>`:''}
   ${S.ECF?`<div class="ec-box"><b>🎓 ECF blanc<\/b><p class="sm-mut">Un sujet tiré au hasard, chronométré, sans indice : tu configures (ici ou dans Packet Tracer), puis tu obtiens une note sur 20 et la correction de chaque critère.<\/p><div class="sm-row"><button class="sm-btn sm-go" data-ecf="court">Sujet court · 1 h 30<\/button><button class="sm-btn" data-ecf="complet">Sujet complet · 3 h 30<\/button><\/div>${ecfHist()}<\/div>`:''}
   <div class="lb-list">${LABS.map(l=>{let h='';if(l.mission&&!openLabs.mh){openLabs.mh=1;h+=`<h3 class="ms-h">💼 Missions en entreprise<\/h3><p class="sm-mut">Un ticket ou un cahier des charges, comme au travail : de stagiaire à professionnel. Moins de guidage, des contraintes à respecter, une recette (les tests de validation) et ta fiche d'intervention à rédiger. ★★★ = sans indice et dans le temps conseillé.<\/p>`}h+=l.niv!==niv?`<h4>${(niv=l.niv)}<\/h4>`:'';const st=(ST.mst||{})[l.id];return h+`<button class="lb-it${done[l.id]?' done':''}" data-lab="${l.id}"><span class="lb-n">${done[l.id]?'✓':(l.mission?'M'+l.n:l.n)}<\/span><span class="lb-t"><b>${esc(l.t)}<\/b><small>${l.mission?esc(l.ticket.de)+' · ':''}${l.tasks.length} ${l.mission?'critères':'tâches'} · ~${l.dur} min${l.hc?' · hors cours':''}${done[l.id]?' · réussi':''}${st?' · '+'★'.repeat(st)+'☆'.repeat(3-st):''}<\/small><\/span><span class="lb-go">›<\/span><\/button>`}).join('')}<\/div><\/div>`;openLabs.mh=0;
  openOv(box);
- box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const ef=t.closest('[data-ecf]');if(ef){closeOv(box);startEcf(ef.dataset.ecf);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
+ box.onclick=e=>{const t=e.target;if(t===box||t.closest('[data-close]')){closeOv(box);return}if(t.closest('[data-ptopenbox]')){openPT('');return}const cs=t.closest('[data-casse]');if(cs){const k=+($('#casK',box)||{}).value||2;closeOv(box);startCasse(cs.dataset.casse,k);return}const ef=t.closest('[data-ecf]');if(ef){closeOv(box);startEcf(ef.dataset.ecf);return}const b=t.closest('[data-lab]');if(b){closeOv(box);startLab(b.dataset.lab)}}}
 function startLab(lid){const L=LABS.find(l=>l.id===lid);if(!L)return;const id=newProject(`${L.lbl} — ${L.t}`,L.topo());ST.p[id].lab=L.id;ST.p[id].ld={};ST.p[id].lsec=0;ST.p[id].lmin=false;saveST();openProject(id);toast(L.mission?'Mission ouverte : lis le ticket dans le panneau.':'Lab ouvert : suis les tâches dans le panneau.')}
 function labOk(C,i){const t=C.L.tasks[i];if(C.P.ld[i])return true;if(t.after!=null&&!C.P.ld[t.after])return false;try{return!!t.ok(net)}catch(e){return false}}
 function labTick(){const C=curLab();if(!C||!C.L)return;
+ if(C.L.casse){const g=casseSig(C);if(g!==labTick.cs){const prev=labTick.cs;labTick.cs=g;if(prev&&prev.length===g.length&&g.split('').some((x,i)=>x==='1'&&prev[i]==='0'))toast('✓ Une panne est réparée !');drawLab()}return}
  if(C.L.exam){if(!C.P.ecf.done){const m=$('#smLabP .ec-tm'),l=ecfLeft(C);if(m)m.textContent=l>0?'⏱ '+hm(l):'⏰ temps écoulé';if(l<=0&&!C.P.ecf.over){C.P.ecf.over=1;saveST();toast('⏰ Temps écoulé : clique sur « Terminer et corriger ».')}}return}
  C.P.ld=C.P.ld||{};let ch=false;
  if(C.L.mission&&!(ST.labs||{})[C.L.id]&&!document.hidden){C.P.lsec=(C.P.lsec||0)+.5;if(C.P.lsec%30===0){ch=true;const m=$('#smLabP .ms-tm');if(m)m.textContent=msTime(C)}}
@@ -32005,6 +32120,7 @@ function msFiche(C){const L=C.L,v=C.P.lfi||'',r=C.P.lfr;return`<div class="ms-fi
 function msTicket(C,open){const T=C.L.ticket;return`<details class="ms-tk"${open?' open':''}><summary>🎫 ${esc(T.objet)}<\/summary><p class="ms-meta"><span>De : ${esc(T.de)}<\/span><span>Priorité : ${esc(T.prio)}<\/span><span class="ms-tm">${msTime(C)}<\/span><\/p><p>${esc(T.ctx)}<\/p><b>Demande<\/b><ul>${T.demande.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>${T.contraintes.length?`<b>Contraintes<\/b><ul>${T.contraintes.map(x=>`<li>${esc(x)}<\/li>`).join('')}<\/ul>`:''}<p class="ms-pt">🖥️ Dans Packet Tracer : ${esc(T.pt)}<\/p><\/details>`}
 function drawLab(st){const P=$('#smLabP');if(!P)return;const C=curLab();P.hidden=!(C&&C.L);if(P.hidden)return;
  if(C.L.exam){P.classList.toggle('min',!!C.P.lmin);P.oninput=null;P.innerHTML=ecfPanel(C);return}
+ if(C.L.casse){P.classList.toggle('min',!!C.P.lmin);P.oninput=null;labTick.cs=casseSig(C);P.innerHTML=cassePanel(C);return}
  const L=C.L;st=st||L.tasks.map((t,i)=>labOk(C,i));labTick.sig=st.join('');const n=st.filter(Boolean).length,all=n===L.tasks.length,H=C.P.lh||{};
  P.classList.toggle('min',!!C.P.lmin);
  P.oninput=e=>{if(e.target.matches('[data-lfi]')){C.P.lfi=e.target.value;clearTimeout(drawLab.sv);drawLab.sv=setTimeout(saveST,600)}};
@@ -32022,6 +32138,12 @@ function labClick(t){const C=curLab();if(!t.closest('#smLabP')||!C)return false;
  if(t.closest('[data-lmin]')){C.P.lmin=!C.P.lmin;saveST();drawLab();return true}
  const h=t.closest('[data-lh]');if(h){const i=+h.dataset.lh;C.P.lh=C.P.lh||{};C.P.lh[i]=(C.P.lh[i]||0)+1;saveST();drawLab();return true}
  if(t.closest('[data-lfc]')){C.P.lfr=1;saveST();drawLab();return true}
+ const ch=t.closest('[data-cah]');if(ch&&C.P.casse){const i=+ch.dataset.cah;C.P.casse.h[i]=(C.P.casse.h[i]||0)+1;saveST();drawLab();return true}
+ if(t.closest('[data-casnew]')&&C.P.casse){startCasse('cur',C.P.casse.k||2);return true}
+ if(t.closest('[data-casv]')&&C.P.casse){const z=$('#casRes'),X=C.P.casse;z.innerHTML='<p class="sm-mut">⏳ Je rejoue tous les pings qui marchaient avant les pannes…<\/p>';
+  setTimeout(()=>{const bad=S.CASSE.check(net,X.base),left=X.F.filter(f=>!S.CASSE.fixed(net,f)).length;
+   if(!bad.length&&!left){X.done=1;X.end=Date.now();ST.casH=(ST.casH||[]).concat([{d:Date.now(),k:X.F.length,min:Math.round((X.end-X.t0)/60000),h:Object.values(X.h).filter(Boolean).length}]).slice(-20);saveST();drawLab();toast('🎉 Réseau réparé !');return}
+   z.innerHTML=`<p class="dg-sum">${bad.length?`<span class="dg-ko">✗ ${bad.length} ping${bad.length>1?'s':''} qui marchai${bad.length>1?'ent':'t'} avant échoue${bad.length>1?'nt':''} encore<\/span>`:'<span class="dg-ok">✓ Tous les pings marchent<\/span>'}${left?`<span class="dg-warn">? ${left} panne${left>1?'s':''} pas encore réparée${left>1?'s':''} (contournée${left>1?'s':''} peut-être : remets la configuration prévue)<\/span>`:''}<\/p>${bad.length?`<ul class="dg-list">${bad.slice(0,8).map(b=>`<li class="dg-ko"><span class="dg-ic">✗<\/span><div><b>${esc(b.a)} → ${esc(b.b)}<\/b><p>${esc(b.why||'')}<\/p><\/div><\/li>`).join('')}<\/ul>`:''}`},40);return true}
  const en=t.closest('[data-ecfnew]');if(en){if(C.P.ecf&&!C.P.ecf.done&&!confirm('Abandonner ce sujet et en tirer un autre ?'))return true;startEcf(en.dataset.ecfnew);return true}
  if(t.closest('[data-ecfgo]')){if(!confirm('Terminer l’épreuve et voir la correction ? Tu ne pourras plus modifier ce sujet.'))return true;const b=t.closest('[data-ecfgo]');b.disabled=true;b.textContent='⏳ Correction en cours…';
   setTimeout(()=>{const res=C.L.tasks.map(x=>{try{return!!x.ok(net)}catch(e){return false}});ecfFinish(C,res)},40);return true}
@@ -32943,18 +33065,7 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
 
  /* ECF blanc (étape 10) : sujets court et complet, rien de juste au départ, solution = 20/20 */
  if(S.ECF){const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}S.IOS.exec(c,l);N.run(500)}};
-  const solve=(L,N)=>{const P=L.P,big=L.size==='complet',sec=['enable secret cisco','line console 0','password tssr','login','exit'];
-   io(N,'s1',['en','conf t','vlan '+P.va,'name '+P.na,'vlan '+P.vb,'name '+P.nb,'interface range fa0/1 - 2','switchport mode access','switchport access vlan '+P.va,'interface fa0/3','switchport mode access','switchport access vlan '+P.vb,'interface gi0/1','switchport mode trunk','exit',...sec,'end','copy running-config startup-config','']);
-   const ex=P.exHi?[P.A.replace(/0$/,'250'),P.ga]:[P.A.replace(/0$/,'1'),P.A.replace(/0$/,'10')];
-   io(N,'r1',['en','conf t','interface g0/0','no shutdown','interface g0/0.'+P.va,'encapsulation dot1Q '+P.va,'ip address '+P.ga+' 255.255.255.0','ip nat inside','interface g0/0.'+P.vb,'encapsulation dot1Q '+P.vb,'ip address '+P.gb+' 255.255.255.0','ip nat inside',
-    'interface g0/1','ip address '+P.wr+' 255.255.255.0','no shutdown','ip nat outside','exit','ip dhcp excluded-address '+ex.join(' '),'ip dhcp pool '+P.na,'network '+P.A+' 255.255.255.0','default-router '+P.ga,'exit',
-    'access-list 1 permit '+P.A+' 0.0.0.255',...(big?['access-list 1 permit '+P.s2+' 0.0.0.255','interface s0/0/0','ip address '+P.w1+' 255.255.255.252','clock rate 64000','no shutdown','ip nat inside','ip access-group 110 in','exit',
-     'access-list 110 deny ip '+P.s2+' 0.0.0.255 host '+P.srvA,'access-list 110 permit ip any any',
-     ...(P.how==='OSPF'?['ip route 0.0.0.0 0.0.0.0 '+P.w+'.254','router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.A+' 0.0.0.255 area 0','network '+P.B+' 0.0.0.255 area 0','default-information originate','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.A,'network '+P.B,'exit']:['ip route '+P.s2+' 255.255.255.0 '+P.w2])]:[]),
-    'ip nat inside source list 1 interface g0/1 overload',...sec,'end','copy running-config startup-config','']);
-   if(big)io(N,'r2',['en','conf t','interface s0/0/0','ip address '+P.w2+' 255.255.255.252','no shutdown','interface g0/0','ip address '+P.g2+' 255.255.255.0','no shutdown','exit',
-    ...(P.how==='OSPF'?['router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.s2+' 0.0.0.255 area 0','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.s2,'exit','ip route 0.0.0.0 0.0.0.0 '+P.w1]:['ip route 0.0.0.0 0.0.0.0 '+P.w1]),...sec,'end','copy running-config startup-config','']);
-   Object.assign(N.devs.a1.cfg,{dhcp:true});Object.assign(N.devs.a2.cfg,{dhcp:true});Object.assign(N.devs.sv.cfg,{ip:P.srvA,mask:'255.255.255.0',gw:P.gb});if(big)Object.assign(N.devs.p2.cfg,{ip:P.pc2,mask:'255.255.255.0',gw:P.g2});N.refresh();N.run(2000)};
+  const solve=S.ECF.solve;
   const hows=new Set();
   for(const[seed,size]of[[11,'court'],[12,'complet'],[77,'complet'],[123,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);hows.add(L.P.how);const N=Net.from(L.topo());N.run(2000);
    const r0=L.tasks.map(t=>{try{return!!t.ok(N)}catch(e){return false}});ok(`ECF ${size} (${seed}) : rien de juste au départ`,!r0.some(Boolean),r0.join());
@@ -32962,10 +33073,21 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   ok('ECF : barème court = 20 points',S.ECF.gen(3,'court').tot===20);
  }
 
+ /* Casse mon réseau (étape 11) */
+ if(S.CASSE&&S.ECF){const seen=new Set();
+  for(const[seed,size]of[[12,'complet'],[77,'complet'],[5,'court']]){const L=S.ECF.gen(seed,size);const N=Net.from(L.topo());N.run(2000);S.ECF.solve(L,N);const j0=N.toJSON(),N0=Net.from(j0),base=S.CASSE.baseOf(j0);
+   ok(`Casse (${size} ${seed}) : le réseau de départ marche`,base.length>=6,base.length);
+   for(const ty in S.CASSE.K){const c=S.CASSE.K[ty].find(j0);if(!c.length)continue;seen.add(ty);const f=Object.assign({ty},c[0]),j=JSON.parse(JSON.stringify(j0));S.CASSE.K[ty].app(j,f);const B=Net.from(j);
+    ok(`Casse ${ty} (${size}) : panne vue, réparée sur l'original`,!S.CASSE.fixed(B,f)&&S.CASSE.fixed(N0,f)&&S.CASSE.txt(f,'h2').length>5,ty)}
+   const r=S.CASSE.make(j0,3,seed,base);ok(`Casse (${size} ${seed}) : 3 pannes cachées, chacune casse un ping`,r&&r.F.length===3,r&&r.F.map(f=>f.ty).join());
+   if(r){const B=Net.from(r.j);ok(`Casse (${size} ${seed}) : aucune réparée au départ, pings cassés`,r.F.every(f=>!S.CASSE.fixed(B,f))&&S.CASSE.check(B,base).length>0);
+    ok(`Casse (${size} ${seed}) : réseau d'origine = tout réparé`,r.F.every(f=>S.CASSE.fixed(N0,f))&&S.CASSE.check(N0,base).length===0)}}
+  ok('Casse : 13 types de panne essayés',seen.size>=12,[...seen].join())}
+
  }
  return R}
 G.SIMU_TESTS=()=>{const R=run(G.SIMU);return{pass:R.filter(x=>x.ok).length,fail:R.filter(x=>!x.ok)}};
-if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));
+if(typeof module!=='undefined'&&require.main===module){const p=require('path');require(p.join(__dirname,'..','simu','engine.js'));require(p.join(__dirname,'..','simu','natacl.js'));require(p.join(__dirname,'..','simu','ios.js'));require(p.join(__dirname,'..','simu','aide.js'));require(p.join(__dirname,'..','simu','labs.js'));require(p.join(__dirname,'..','simu','pt.js'));require(p.join(__dirname,'..','simu','missions.js'));require(p.join(__dirname,'..','simu','ecf.js'));require(p.join(__dirname,'..','simu','casse.js'));
  const R=run(G.SIMU);R.forEach(x=>console.log((x.ok?'✓ ':'✗ ')+x.n+(x.ok?'':' → '+x.info)));const f=R.filter(x=>!x.ok).length;console.log(`${R.length-f}/${R.length} OK`);process.exit(f?1:0)}
 })(typeof window!=='undefined'?window:globalThis);
 
