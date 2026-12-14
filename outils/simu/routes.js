@@ -80,7 +80,7 @@ function check(L,n){const all=L.lans.map(l=>({n:l.n,p:l.p,nm:l.nm}));
     if(e&&dirOk(e)){rows.push({lvl:'ok',t:`<code>${cmd}</code> : juste, route par défaut vers ${e.v}.`});continue}
     if(nbr||viaIf){const v=(nbr||viaIf).v;
      if(r.end){rows.push({lvl:'ok',t:`<code>${cmd}</code> : route par défaut vers ${v}. ${r.nm} est au bout de la ligne, donc tout passe par ${v} : c’est valable${L.niv===4?'':' (le sujet attendait des routes précises, mais une route par défaut marche aussi ici)'}.`})}
-     else rows.push({lvl:'warn',t:`<code>${cmd}</code> : route par défaut vers ${v}. ${r.nm} a DEUX voisins : la route par défaut envoie tout ce qui est inconnu du côté de ${v}. Il faut une route précise pour chaque réseau de l’autre côté.`,fix:r.sol.filter(x=>!x.endsWith(ip.s((nbr||viaIf).nh))).map(x=>`<code>${x}</code>`).join(' · ')});continue}
+     else rows.push({lvl:'warn',t:`<code>${cmd}</code> : route par défaut vers ${v}. ${r.nm} a DEUX voisins : la route par défaut envoie tout ce qui est inconnu du côté de ${v}. Il faut une route précise pour chaque réseau de l’autre côté.`,fix:`<code>no ${cmd}</code> puis `+r.sol.map(x=>`<code>${x}</code>`).join(' · ')});continue}
     rows.push({lvl:'ko',t:`<code>${cmd}</code> : route par défaut fausse. ${nhTxt()}`,fix:`<code>no ${cmd}</code>${e?` puis <code>ip route 0.0.0.0 0.0.0.0 ${ip.s(e.nh)}</code>`:''}`});continue}
    if(ex){if(dirOk(ex)){rows.push({lvl:'ok',t:`<code>${cmd}</code> : juste. ${NP(ex.n,ex.p)} (réseau de ${ex.lan.nm}) est du côté de ${ex.v}${s.nh==null?' ; route par interface de sortie : elle marche, mais le cours utilise l’adresse du voisin':''}.`});continue}
     const other=nbr||viaIf;
@@ -90,7 +90,7 @@ function check(L,n){const all=L.lans.map(l=>({n:l.n,p:l.p,nm:l.nm}));
    const con=own.find(o=>o.n===s.n&&o.p===s.p);
    if(con){rows.push({lvl:'warn',t:`<code>${cmd}</code> : inutile. ${NP(s.n,s.p)} est branché sur ${r.nm} (interface ${con.if}) : il le connaît déjà (code C). Une route statique vers un réseau branché ne sert à rien.`,fix:`<code>no ${cmd}</code>`});continue}
    const lk=L.links.find(l=>l.n===s.n&&s.p===30);
-   if(lk){rows.push({lvl:'i',t:`<code>${cmd}</code> : route vers une liaison entre routeurs (${NP(s.n,30)}). Pas demandé (les PC ne sont pas dans ce réseau), mais pas faux${inTbl?'':' — attention, elle n’est pas dans la table : '+nhTxt()}.`});continue}
+   if(lk){rows.push({lvl:'i',t:`<code>${cmd}</code> : route vers une liaison entre routeurs (${NP(s.n,30)}). Inutile : aucun PC n’est dans ce réseau, et les deux routeurs de cette liaison la connaissent déjà (code C). Retire-la${inTbl?'':' — en plus, elle n’est pas dans la table : '+nhTxt()}.`,fix:`<code>no ${cmd}</code>`});continue}
    if(sameNet){const e=r.exp.find(e=>e.n===sameNet.n&&e.p===sameNet.p),good=e?`<code>ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}</code>`:'';
     if(sameNet.p!==s.p){rows.push({lvl:'ko',t:`<code>${cmd}</code> : mauvais masque. Le réseau de ${sameNet.nm} est ${NP(sameNet.n,sameNet.p)}, donc masque ${M(sameNet.p)} (/${sameNet.p}), pas ${M(s.p)} (/${s.p}). ${s.p>sameNet.p?'Ta route ne couvre qu’une partie du réseau : certains postes seraient injoignables.':'Ta route couvre plus large que le réseau : ça peut marcher, mais ce n’est pas le plan d’adressage.'}`,fix:e?`<code>no ${cmd}</code> puis ${good}`:`<code>no ${cmd}</code>`});continue}}
    rows.push({lvl:'ko',t:`<code>${cmd}</code> : le réseau ${NP(s.n,s.p)} n’existe pas dans le plan d’adressage (faute de frappe ?). Réseaux des PC : ${all.map(a=>NP(a.n,a.p)).join(', ')}.`,fix:`<code>no ${cmd}</code>`})}
@@ -100,6 +100,8 @@ function check(L,n){const all=L.lans.map(l=>({n:l.n,p:l.p,nm:l.nm}));
    const X=RT.lookup(n,d,e.lan.pa);
    if(X.err||!X.r)rows.push({lvl:'ko',t:`Il manque une route vers ${NP(e.n,e.p)} (réseau de ${e.lan.nm}, du côté de ${e.v}). Sans elle, ${r.nm} jette les paquets pour ${e.lan.nm} : le ping du PC affiche « Reply from … : Destination net unreachable » (« U » dans un ping lancé depuis un routeur).`,fix:`<code>ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}</code>`});
    else if(X.i&&X.i.n!==e.ifn)rows.push({lvl:'ko',t:`${NP(e.n,e.p)} (réseau de ${e.lan.nm}) part par ${X.i.n} à cause de la route ${X.r.p===0?'par défaut':NP(X.r.n,X.r.p)}, donc du mauvais côté : il faut une route précise vers ${e.v}.`,fix:`<code>ip route ${ip.s(e.n)} ${M(e.p)} ${ip.s(e.nh)}</code>`})}
+  /* juste ou faux, rien entre les deux (demande de Dimitri) : une route inutile ou à moitié bonne est fausse ; k = n° de la route tapée */
+  rows.forEach((x,i)=>{if(i<st.length)x.k=i;if(x.lvl==='warn'||x.lvl==='i')x.lvl='ko'});
   if(!st.length&&!rows.length)rows.push({lvl:'ko',t:'Aucune route statique.'});
   return{nm:r.nm,rows,sol:r.sol,ok:rOk(n,r)&&!rows.some(x=>x.lvl==='ko')}})}
 const memo={};
