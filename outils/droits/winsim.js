@@ -144,7 +144,7 @@ const MISS=[
  {id:'sb',t:'🧪 Bac à sable',ctx:'Poste avec professeur, eleve, leurs groupes, D: et E:. Fais ce que tu veux, rien n’est vérifié. Utilise Accès effectif pour voir le résultat.',start:()=>addDisk(addUsers(base())),open:['cm','ex'],tasks:[],fin:''}];
 
 /* ---------- interface ---------- */
-let CB=null,W=null,M=null,wins=[],zc=10,root=null,flash='';
+const EXT_ACTS=[];let CB=null,W=null,M=null,wins=[],zc=10,root=null,flash='';
 const mis=()=>MISS.find(x=>x.id===ST.m)||MISS[0];
 function load(){M=mis();W=ST.W||M.start();ST.W=W}
 function reset(){M=mis();ST.W=W=M.start();wins=[];for(const k of M.open)openW(k);save()}
@@ -315,6 +315,7 @@ function act0(w,a,el,v,box){const d=w.d;
   if(fs==='FAT32'&&s>32)return msg('Assistant Création d’un volume simple','Gestion des disques ne propose pas FAT32 au-delà de 32 Go. Choisis NTFS (et FAT32 limite chaque fichier à 4 Go).');
   if(dk.st==='MBR'&&dk.parts.length>=4)return msg('Gestion des disques','MBR : 4 partitions principales au maximum (ou 3 + 1 étendue).');
   addVol(W,d.n,l,n,+s.toFixed(1),fs);close(w.id);for(const x of wins)if(x.k==='dk')x.d.s='';flash=`✓ Volume ${l}: créé (${fs}).`;break}
+ default:for(const f of EXT_ACTS)if(f(w,a,el,v,box,d))break;break;
  case 'delvol':{const [dn,i]=d.s.slice(1).split(':').map(Number),x=W.disks[dn].parts[i];W.disks[dn].parts.splice(i,1);for(const k of Object.keys(W.fs))if(k.startsWith(x.l+':'))delete W.fs[k];d.s=null;flash=`Volume ${x.l}: supprimé (toutes ses données sont perdues).`;break}
  }
 }
@@ -323,11 +324,11 @@ function act0(w,a,el,v,box){const d=w.d;
 function missionHtml(){const res=M.tasks.map(t=>t[1](W));const done=M.tasks.length&&res.every(r=>r.ok);
  if(done&&!ST.ok[M.id]){ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',true)}catch(_){}}
  const cur=res.findIndex(r=>!r.ok);
- return`<div class="card ws-mis"><div class="ws-mtop"><select data-mis>${MISS.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}</option>`).join('')}</select> <button class="btn" data-reset>↺ Recommencer</button></div>
+ return`<div class="card ws-mis"><div class="ws-mtop"><select data-mis>${[['Poste MDM-GA (droits, disques)',MISS.filter(m=>!m.srv)],['Serveurs (DHCP, DNS, Active Directory)',MISS.filter(m=>m.srv)]].filter(g=>g[1].length).map(([g,L])=>`<optgroup label="${g}">${L.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}</option>`).join('')}</optgroup>`).join('')}</select> <button class="btn" data-reset>↺ Recommencer</button></div>
  <p>${esc(M.ctx)}</p>${M.tasks.length?`<ol class="ws-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="ws-st">${r.ok?'✓':'○'}</b> ${t[0]}${!r.ok&&r.msg?`<div class="ws-why">✗ ${r.msg}</div>`:''}
   ${!r.ok&&i===cur?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}</p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}</p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}</button>`:''}</div>`:''}</li>`}).join('')}</ol>`:''}
  ${done?`<p class="ws-done">🎉 <b>Mission réussie !</b> ${esc(M.fin)}</p>`:''}${flash?`<p class="ws-flash">${esc(flash)}</p>`:''}
- <div class="ws-open">Ouvrir : <button class="btn" data-o="cm">🖥 Gestion de l’ordinateur</button> <button class="btn" data-o="ex">📁 Explorateur</button> <button class="btn" data-o="dk">💽 Gestion des disques</button></div></div>`}
+ <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}</button>`).join(' ')}</div></div>`}
 function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const top=sc?sc.scrollTop:0;
  const ws=wins.map(w=>{const v=VIEWS[w.k](w);if(!v){close(w.id);return''}return`<div class="ws-win${v.dlg?' dlg':''}" data-w="${w.id}" style="left:${w.x}px;top:${w.y}px;z-index:${w.z};width:${v.w}px"><div class="ws-tb"><span>${esc(v.t)}</span><button class="ws-cl" data-act="x" aria-label="Fermer">✕</button></div><div class="ws-body">${v.b}</div></div>`}).join('');
  root.innerHTML=missionHtml()+`<div class="ws-desk">${ws||'<p class="ws-empty">Ouvre une fenêtre avec les boutons ci-dessus.</p>'}</div>`;
@@ -344,7 +345,7 @@ function wire(){root.onclick=e=>{const t=e.target;
   if(w&&(w.k==='cm'||w.k==='ex')){w.d.s=it.dataset.v;act(w,'open',it,it.dataset.v,winEl)}};
  root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
   const winEl=t.closest('.ws-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};
- root.onkeydown=e=>{if(e.key!=='Enter')return;const winEl=e.target.closest('.ws-win');if(!winEl||e.target.tagName!=='INPUT')return;const b=winEl.querySelector('.ws-acts.r .ws-b');if(b){e.preventDefault();b.click()}};
+ root.onkeydown=e=>{if(e.key!=='Enter')return;const winEl=e.target.closest('.ws-win');if(!winEl||e.target.tagName!=='INPUT')return;const b=winEl.querySelector('[data-enter]')||winEl.querySelector('.ws-acts.r .ws-b');if(b){e.preventDefault();b.click()}};
  root.onpointerdown=e=>{const tb=e.target.closest('.ws-tb');if(!tb||e.target.closest('button'))return;const winEl=tb.parentElement,w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
   w.z=++zc;winEl.style.zIndex=w.z;const sx=e.clientX-w.x,sy=e.clientY-w.y;tb.setPointerCapture(e.pointerId);
   tb.onpointermove=ev=>{w.x=Math.max(0,ev.clientX-sx);w.y=Math.max(0,ev.clientY-sy);winEl.style.left=w.x+'px';winEl.style.top=w.y+'px'};tb.onpointerup=()=>{tb.onpointermove=null;tb.onpointerup=null}}}
@@ -374,5 +375,6 @@ function css(){if(document.getElementById('wsCss'))return;const s=document.creat
 .ws-parts{flex:1;display:flex;gap:2px;min-width:0}.ws-p{background:#fff;border:1px solid #8a8a8a;border-top:8px solid #1f5fa8;padding:4px;font-size:12px;cursor:pointer;min-width:0;overflow:hidden}.ws-p.hid{border-top-color:#777;font-size:11px}.ws-p.un{border-top-color:#222;background:repeating-linear-gradient(45deg,#fff,#fff 6px,#eee 6px,#eee 12px)}
 @media (max-width:700px){.ws-desk{height:auto;min-height:520px}.ws-win{position:relative;left:0!important;top:0!important;width:auto!important;max-width:none;margin:6px}.ws-split{flex-direction:column}.ws-body{max-height:none}}`;document.head.appendChild(s)}
 function mount(el){root=el;css();if(!W){load();if(!wins.length)for(const k of M.open)openW(k)}wire();render()}
+window.WINSIM_EXT={VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val,flash:t=>{flash=t},W:()=>W,wins:()=>wins,M:()=>M,ST:()=>ST,save};
 window.WINSIM={mount,eff,can,canNet,decide,M:MISS,base,addUsers,addDisk,addMatrix,get W(){return W},set W(x){W=x}};
 })();
