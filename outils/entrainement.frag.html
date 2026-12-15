@@ -660,6 +660,16 @@ details summary{cursor:pointer;font-weight:500}
   .labview .term{font-size:calc(16px*var(--labz,1))}
   .labview .term-in,.labview .term-in input[type=text],.labview .term-in input[type=password]{font-size:calc(17px*var(--labz,1))}
 }
+/* PC (15/12/2026) : lab ouvert = la page ne défile plus (sinon le navigateur la fait monter pendant qu'on tape) ;
+   la bulle d'aide sous le terminal a une hauteur fixe pour que la ligne de saisie ne bouge pas. */
+@media (min-width:1024px){
+  .wrap:has(section:not([hidden]) > .labview:not([hidden])) > .foot{display:none!important}
+  main:has(section:not([hidden]) > .labview:not([hidden])){padding-bottom:0!important}
+  html:has(section:not([hidden]) > .labview:not([hidden])){overflow:hidden}
+  .labview .buddy{flex:none;height:3.6em;align-items:center}
+  .labview .bud-bubble{height:3.4em;max-height:3.4em;box-sizing:border-box;overflow:auto;display:flex;align-items:center}
+  .labview .term-keys{flex:none}
+}
 /* Plein écran : seulement quand un lab est ouvert. */
 body.labfull:has(section:not([hidden]) > .labview:not([hidden])){padding-left:0}
 body.labfull:has(section:not([hidden]) > .labview:not([hidden])) :is(.side,.scrim,header,main > .wrap > .foot){display:none!important}
