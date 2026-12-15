@@ -45,7 +45,7 @@ const par=p=>{if(/^[A-Z]:\\$/.test(p))return null;const i=p.lastIndexOf('\\');co
 const nm=p=>/^[A-Z]:\\$/.test(p)?p:p.slice(p.lastIndexOf('\\')+1);
 function aclFull(W,p,dep=0){const f=W.fs[p];if(!f||!f.acl)return[];let r=f.acl.map(a=>({...a,h:0,from:null}));
  if(f.inh&&par(p)){r=r.concat(aclFull(W,par(p),dep+1).map(a=>({...a,h:1,from:a.from||par(p)})))}return r}
-function princ(W,u){const r=[u,'Tout le monde','Utilisateurs authentifiés'];for(const [g,o] of Object.entries(W.groups))if(o.m.includes(u))r.push(g);return r}
+function princ(W,u){const r=[u,'Tout le monde','Utilisateurs authentifiés'];let ch=1;while(ch){ch=0;for(const [g,o] of Object.entries(W.groups))if(!r.includes(g)&&o.m.some(x=>r.includes(x))){r.push(g);ch=1}}return r} /* groupes imbriqués (AGDLP) */
 /* droit effectif d'un compte : pour chaque autorisation, refus explicite > autorisation explicite > refus hérité > autorisation héritée */
 function decide(W,u,p,perm){const pr=princ(W,u),A=aclFull(W,p).filter(a=>pr.includes(a.w));
  for(const [h,k] of [[0,'d'],[0,'a'],[1,'d'],[1,'a']]){const a=A.find(x=>x.h===h&&x[k].includes(perm));if(a)return{ok:k==='a',a}}return{ok:false,a:null}}
@@ -321,12 +321,24 @@ function act0(w,a,el,v,box){const d=w.d;
 }
 
 /* ---------- rendu ---------- */
-function missionHtml(){const res=M.tasks.map(t=>t[1](W));const done=M.tasks.length&&res.every(r=>r.ok);
+const strip=x=>String(x).replace(/<[^>]+>/g,'');
+function errLog(i,why){try{const t=M.tasks[i];window.TSSRErrAdd&&window.TSSRErrAdd({k:'win',lab:M.id,cmd:strip(t[0]),tip:(why?strip(why)+' ':'')+t[2],fix:t[3],lt:M.t})}catch(_){}}
+function exEnd(){const res=M.tasks.map(t=>t[1](W)),ok=res.filter(r=>r.ok).length,min=Math.max(1,Math.round((Date.now()-ST.ex.t0)/60000));
+ ST.exr=ST.exr||{};ST.exr[M.id]={ok,n:res.length,min,fresh:1,d:Date.now()};ST.ex=null;res.forEach((r,i)=>{if(!r.ok)errLog(i,r.msg)});
+ if(ok===res.length)ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',ok===res.length)}catch(_){}
+ flash=`Examen terminé : ${ok}/${res.length} tâches justes en ${min} min.${ok<res.length?' Les tâches fausses sont dans ton Carnet d’erreurs (sur PC), avec la solution ci-dessous.':''}`}
+let exArm=0;
+function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>t[1](W));const done=!ex&&M.tasks.length&&res.every(r=>r.ok);const xr=ST.exr&&ST.exr[M.id];
+ if(ex)return`<div class="card ws-mis"><p class="ws-exb">🎓 <b>Mode examen</b> · ${esc(M.t)} · ⏱ ${Math.round((Date.now()-ST.ex.t0)/60000)} min · ni indice, ni coche : tout est corrigé à la fin.</p>
+ <p>${esc(M.ctx)}</p><ol class="ws-tasks">${M.tasks.map(t=>`<li class="ko"><b class="ws-st">•</b> ${t[0]}</li>`).join('')}</ol>
+ <div class="ws-acts"><button class="btn" data-exend>✅ Terminer et corriger</button></div>${flash?`<p class="ws-flash">${esc(flash)}</p>`:''}
+ <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}</button>`).join(' ')}</div></div>`;
  if(done&&!ST.ok[M.id]){ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',true)}catch(_){}}
  const cur=res.findIndex(r=>!r.ok);
- return`<div class="card ws-mis"><div class="ws-mtop"><select data-mis>${[['Poste MDM-GA (droits, disques)',MISS.filter(m=>!m.srv)],['Serveurs (DHCP, DNS, Active Directory)',MISS.filter(m=>m.srv)]].filter(g=>g[1].length).map(([g,L])=>`<optgroup label="${g}">${L.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}</option>`).join('')}</optgroup>`).join('')}</select> <button class="btn" data-reset>↺ Recommencer</button></div>
+ return`<div class="card ws-mis"><div class="ws-mtop"><select data-mis>${[['Poste MDM-GA (droits, disques)',MISS.filter(m=>!m.srv)],['Serveurs (DHCP, DNS, Active Directory)',MISS.filter(m=>m.srv)]].filter(g=>g[1].length).map(([g,L])=>`<optgroup label="${g}">${L.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}</option>`).join('')}</optgroup>`).join('')}</select> <button class="btn" data-reset>↺ Recommencer</button> <button class="btn" data-exgo>${exArm?'Confirmer : la mission repart de zéro':'🎓 Mode examen'}</button></div>
+ ${xr?`<p class="ws-tip">Dernier examen sur cette mission : <b>${xr.ok}/${xr.n}</b> en ${xr.min} min.</p>`:''}
  <p>${esc(M.ctx)}</p>${M.tasks.length?`<ol class="ws-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="ws-st">${r.ok?'✓':'○'}</b> ${t[0]}${!r.ok&&r.msg?`<div class="ws-why">✗ ${r.msg}</div>`:''}
-  ${!r.ok&&i===cur?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}</p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}</p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}</button>`:''}</div>`:''}</li>`}).join('')}</ol>`:''}
+  ${!r.ok&&xr&&xr.fresh?`<div class="ws-hint"><p>🔑 ${esc(t[3])}</p></div>`:''}${!r.ok&&i===cur&&!(xr&&xr.fresh)?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}</p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}</p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}</button>`:''}</div>`:''}</li>`}).join('')}</ol>`:''}
  ${done?`<p class="ws-done">🎉 <b>Mission réussie !</b> ${esc(M.fin)}</p>`:''}${flash?`<p class="ws-flash">${esc(flash)}</p>`:''}
  <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}</button>`).join(' ')}</div></div>`}
 function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const top=sc?sc.scrollTop:0;
@@ -335,15 +347,17 @@ function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const 
  const d2=root.querySelector('.ws-desk');if(d2)d2.scrollTop=top;flash=''}
 function wire(){root.onclick=e=>{const t=e.target;
   if(t.closest('[data-o]')){const w=openW(t.closest('[data-o]').dataset.o);w.z=++zc;render();return}
-  if(t.closest('[data-reset]')){reset();render();return}
-  const hb=t.closest('[data-hint]');if(hb){const k=M.id+hb.dataset.hint;ST.h[k]=(ST.h[k]||0)+1;save();render();return}
+  if(t.closest('[data-reset]')){reset();if(ST.exr&&ST.exr[M.id])ST.exr[M.id].fresh=0;save();render();return}
+  if(t.closest('[data-exgo]')){if(!exArm){exArm=1;render();return}exArm=0;reset();ST.ex={id:M.id,t0:Date.now()};save();render();return}
+  if(t.closest('[data-exend]')){exEnd();render();return}
+  const hb=t.closest('[data-hint]');if(hb){const k=M.id+hb.dataset.hint;ST.h[k]=(ST.h[k]||0)+1;if(ST.h[k]===2)errLog(+hb.dataset.hint,(M.tasks[+hb.dataset.hint][1](W)||{}).msg);save();render();return}
   const winEl=t.closest('.ws-win');if(!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
   if(w.z!==zc){w.z=++zc;winEl.style.zIndex=w.z}
   const a=t.closest('[data-act]');if(!a||a.tagName==='INPUT'&&a.type!=='checkbox'||a.tagName==='SELECT')return;
   act(w,a.dataset.act,a,a.dataset.v,winEl)};
  root.ondblclick=e=>{const it=e.target.closest('[data-act="sel"]'),winEl=e.target.closest('.ws-win');if(!it||!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);
   if(w&&(w.k==='cm'||w.k==='ex')){w.d.s=it.dataset.v;act(w,'open',it,it.dataset.v,winEl)}};
- root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
+ root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){if(ST.ex&&ST.ex.id!==t.value)ST.ex=null;exArm=0;ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
   const winEl=t.closest('.ws-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};
  root.onkeydown=e=>{if(e.key!=='Enter')return;const winEl=e.target.closest('.ws-win');if(!winEl||e.target.tagName!=='INPUT')return;const b=winEl.querySelector('[data-enter]')||winEl.querySelector('.ws-acts.r .ws-b');if(b){e.preventDefault();b.click()}};
  root.onpointerdown=e=>{const tb=e.target.closest('.ws-tb');if(!tb||e.target.closest('button'))return;const winEl=tb.parentElement,w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
@@ -352,7 +366,7 @@ function wire(){root.onclick=e=>{const t=e.target;
 function css(){if(document.getElementById('wsCss'))return;const s=document.createElement('style');s.id='wsCss';s.textContent=`
 .ws-mis .ws-mtop{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ws-mis select{max-width:100%;font-size:1em;padding:4px}
 .ws-tasks{padding-left:22px}.ws-tasks>li{margin:6px 0;padding:6px 8px;border-radius:8px}.ws-tasks>li.ok{border:2px solid var(--ok)}.ws-tasks>li.ko{border:1.5px dashed var(--line)}
-.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}
+.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}.ws-exb{border:2px dashed var(--accent);border-radius:8px;padding:6px 8px}
 .ws-open{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .ws-desk{position:relative;height:640px;overflow:auto;border-radius:12px;margin-top:10px;background:linear-gradient(135deg,#1f4e79,#3a7cb8 60%,#5aa0d8);color-scheme:light}
 .ws-empty{color:#fff;padding:20px}
@@ -375,6 +389,7 @@ function css(){if(document.getElementById('wsCss'))return;const s=document.creat
 .ws-parts{flex:1;display:flex;gap:2px;min-width:0}.ws-p{background:#fff;border:1px solid #8a8a8a;border-top:8px solid #1f5fa8;padding:4px;font-size:12px;cursor:pointer;min-width:0;overflow:hidden}.ws-p.hid{border-top-color:#777;font-size:11px}.ws-p.un{border-top-color:#222;background:repeating-linear-gradient(45deg,#fff,#fff 6px,#eee 6px,#eee 12px)}
 @media (max-width:700px){.ws-desk{height:auto;min-height:520px}.ws-win{position:relative;left:0!important;top:0!important;width:auto!important;max-width:none;margin:6px}.ws-split{flex-direction:column}.ws-body{max-height:none}}`;document.head.appendChild(s)}
 function mount(el){root=el;css();if(!W){load();if(!wins.length)for(const k of M.open)openW(k)}wire();render()}
-window.WINSIM_EXT={VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val,flash:t=>{flash=t},W:()=>W,wins:()=>wins,M:()=>M,ST:()=>ST,save};
+window.WINSIM_OPEN=id=>{if(ST.m!==id){ST.m=id;ST.W=null;W=null;wins=[];ST.ex=null;save()}try{const b=document.querySelector('#drt [data-ty="win"]');if(b)b.click()}catch(_){}};
+window.WINSIM_EXT={base,addDisk,rootAcl,tick,can,canNet,why,princ,fold,VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val,flash:t=>{flash=t},W:()=>W,wins:()=>wins,M:()=>M,ST:()=>ST,save};
 window.WINSIM={mount,eff,can,canNet,decide,M:MISS,base,addUsers,addDisk,addMatrix,get W(){return W},set W(x){W=x}};
 })();

@@ -2992,7 +2992,7 @@ window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}try{window.TSSRFatLab()}c
 function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
 let errFil='all';
 function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
-  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`],['ecf',`Atelier ECF (${n('ecf')})`],['nat',`NAT / PAT (${n('nat')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
+  $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`],['ecf',`Atelier ECF (${n('ecf')})`],['nat',`NAT / PAT (${n('nat')})`],['win',`Fenêtres Windows (${n('win')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
   chips('errF',errFil,v=>{errFil=v;errRender()});
   const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
   $('#errList').innerHTML=V.length?V.map((e,i)=>{const fois=e.n>1?` · ${e.n} fois`:'';
@@ -3007,6 +3007,9 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
     if(e.k==='nat')return`<div class="card errc"><span class="eyebrow">🔁 NAT / PAT pas à pas · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
       <p class="ko">❌ ${esc(e.cmd)}</p>${e.tip?`<p style="margin:0">${esc(e.tip)}</p>`:''}${e.fix?`<p class="okr">✅ Bonne réponse : <code>${esc(e.fix)}</code></p>`:''}
       <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-en="${i}">Rouvrir la question</button></div></div>`;
+    if(e.k==='win')return`<div class="card errc"><span class="eyebrow">🪟 Fenêtres Windows · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
+      <p class="ko">❌ ${esc(e.cmd)}</p>${e.tip?`<p style="margin:0">${esc(e.tip)}</p>`:''}${e.fix?`<p class="okr">🔑 Comment faire : ${esc(e.fix)}</p>`:''}
+      <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-ew="${i}">Rouvrir la mission</button></div></div>`;
     return`<div class="card errc"><span class="eyebrow">${e.k==='cisco'?'🔌 Lab Cisco':'🐧 Lab Linux'} ${e.ln} · ${esc(e.lt)} · ${when(e.d)}${fois}</span>
       ${e.task?`<div><small class="empty">Tâche :</small> ${esc(e.task)}</div>`:''}<p class="ko">❌ Tu as tapé : <code>${esc(e.cmd)}</code></p><p class="okr">💡 ${esc(e.tip)}</p>
       <div class="actions"><button class="btn" data-eo="${i}">Compris ✓</button><button class="btn" data-ed="${i}">🔎 Décoder la commande</button><button class="btn" data-el="${i}">Rouvrir le lab</button></div></div>`}).join('')
@@ -3016,6 +3019,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   $$('#errList [data-eq]').forEach(b=>b.onclick=()=>goQuiz(V[+b.dataset.eq].x.t,'qcm'));
   $$('#errList [data-ea]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ea],[sid,id]=e.lab.split(':');nav('atelier');if(window.ECF_OPEN)ECF_OPEN(sid,id)});
   $$('#errList [data-en]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.en];nav('natg');if(window.NATG_OPEN)NATG_OPEN(e.lab)});
+  $$('#errList [data-ew]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ew];nav('drt');setTimeout(()=>{if(window.WINSIM_OPEN)WINSIM_OPEN(e.lab)},50)});
   $$('#errList [data-ed]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ed];decOpen(e.cmd,e.k)});
   $$('#errList [data-el]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.el];nav(e.k);const s=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);s&&s.click()});
   try{ecfMark('carnet')}catch(x){}}

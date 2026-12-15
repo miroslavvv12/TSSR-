@@ -98,6 +98,14 @@ const CONT=['Builtin','Computers','Domain Controllers','Users'];
 function promote(W,dom,pw){const S=W.srv;S.ad=adNew(dom,pw);S.ad.o.find(x=>x.t==='c').n=S.name;S.roles.dns=1;S.dns=['127.0.0.1',''];
  if(!S.dnsd.z.find(z=>low(z.n)===low(dom)))S.dnsd.z.push({n:dom,rev:0,ad:1,r:[{n:'',t:'A',v:sIP(S)},{n:low(S.name),t:'A',v:sIP(S)}]})}
 
+/* AD → comptes et groupes vus par les fenêtres de droits (Sélectionnez des utilisateurs ou des groupes) : mission AGDLP */
+function syncAD(W){const A=W.srv.ad;if(!A)return W;for(const k of Object.keys(W.users))if(W.users[k].ad)delete W.users[k];for(const k of Object.keys(W.groups))if(W.groups[k].ad)delete W.groups[k];
+ for(const u of A.o.filter(x=>x.t==='u'&&x.l&&!['Administrateur','Invité'].includes(x.n)))W.users[u.l]={fn:u.n,dis:u.dis||0,ad:1};
+ for(const g of A.o.filter(x=>x.t==='g'&&!W.groups[x.n]))W.groups[g.n]={d:`Groupe de sécurité du domaine – ${g.sc}`,m:g.m.map(n=>{const u=A.o.find(x=>x.t==='u'&&x.n===n);return u&&u.l?u.l:n}),ad:1};return W}
+function solS5(W){W.srv.roles.adds=1;promote(W,'tssr.lan','Azerty123!');W.srv.dhcp.auth=1;const A=W.srv.ad;A.ous.push('Compta');
+ A.o.push({t:'u',n:'Julie Martin',c:'Compta',l:'j.martin'},{t:'u',n:'Paul Durand',c:'Users',l:'p.durand'},{t:'g',n:'GG_Compta',c:'Compta',sc:'Globale',m:['Julie Martin']});
+ A.o.find(x=>x.n==='Utilisateurs du domaine').m.push('Julie Martin','Paul Durand');W.cli.dom='tssr.lan';return W}
+
 /* ---------- vues ---------- */
 const tree=(items,cur)=>`<div class="ws-tree">${items.map(([k,l,ind])=>`<div class="ws-ti${cur===k?' on':''}" style="padding-left:${6+(ind||0)*14}px" data-act="node" data-v="${esc(k)}">${l}</div>`).join('')}</div>`;
 const tab=(head,rows)=>`<table class="ws-tab"><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.join('')||`<tr><td colspan="${head.length}"><i>Aucun élément.</i></td></tr>`}</table>`;
@@ -172,7 +180,7 @@ Object.assign(VIEWS,{
 /* ---------- actions ---------- */
 const bad=(t,x)=>{msg(t,x);return true};
 const ipOk=x=>n(x)!=null;
-EXT_ACTS.push((w,a,el,v,box,d)=>{const W=Wf();if(!W||!W.srv)return false;const S=W.srv,c=W.cli;
+const handler=(w,a,el,v,box,d)=>{const W=Wf();if(!W||!W.srv)return false;const S=W.srv,c=W.cli;
  switch(a){
  case 'tool':openW(v);return true;
  case 'ren':openW('ren');return true;
@@ -258,7 +266,8 @@ EXT_ACTS.push((w,a,el,v,box,d)=>{const W=Wf();if(!W||!W.srv)return false;const S
   close(w.id);openW('cred',{dom});return true}
  case 'credok':{const u=low(val(box,'u').trim()).replace(/^.*\\/,''),p=val(box,'p');if(u!=='administrateur'||p!==S.ad.pw)return bad('Sécurité Windows','Le nom d’utilisateur ou le mot de passe est incorrect. (Ici : Administrateur et le mot de passe choisi à la promotion du serveur.)');
   c.dom=S.ad.dom;if(!S.ad.o.some(x=>x.t==='c'&&x.n===c.name))S.ad.o.push({t:'c',n:c.name,c:'Computers'});close(w.id);msg('Modification du nom ou du domaine de l’ordinateur',`Bienvenue dans le domaine ${esc(c.dom)}.<br><br>Vous devez redémarrer cet ordinateur pour que les modifications prennent effet. (Le poste a redémarré.)`);return true}
- }return false});
+ }return false};
+EXT_ACTS.push((...x)=>{const r=handler(...x);if(r){const W=Wf();if(W&&W.srv&&W.srv.ad&&W.disks.length)syncAD(W)}return r});
 
 /* ---------- missions ---------- */
 const hasZ=(W,z)=>W.srv.dnsd.z.find(x=>low(x.n)===z);
@@ -312,6 +321,25 @@ MISS.push(
   ['Le poste utilise le bon DNS (192.168.10.10)',W=>(W.cli.dns||[])[0]==='192.168.10.10'?R(1):R(0,W.cli.dns&&W.cli.dns[0]?`Le poste interroge ${esc(W.cli.dns[0])}.`:''),'Le serveur DNS du poste vient de l’option 006 du DHCP.','Options d’étendue → 006 = 192.168.10.10, puis ipconfig /renew sur le poste.'],
   ['<code>nslookup intranet.tssr.lan</code> réussit depuis le poste',W=>{const r=lookup(W,(W.cli.dns||[])[0],'intranet.tssr.lan');if(r.err)return R(0,'Le nom ne se résout toujours pas.');return W.cli.ok['ns:intranet.tssr.lan']?R(1):R(0,'Côté serveur c’est réparé : reteste avec nslookup sur le poste.')},'intranet est un alias de srv-lnx : il faut aussi l’enregistrement A de srv-lnx.','Gestionnaire DNS → tssr.lan : srv-lnx (A) → 192.168.10.20 existe-t-il ?']],
   fin:'Méthode : symptôme → tests sur le poste (ipconfig /all, nslookup) → cause sur le serveur → correction → nouveau test. Écris-le dans ta fiche d’intervention.'});
-window.SRVSIM={dhcpFor,lookup,run,promote,W0,solS1,solS2,solS4,lease};
+const X2=X;
+function s7start(){const W=solS5(lease(solS2(solS1(W0()))));const b=X2.base();Object.assign(W,{users:{Administrateur:b.users.Administrateur},groups:b.groups,disks:b.disks,fs:b.fs});
+ W.groups.Administrateurs.m=['Administrateur'];W.groups.Utilisateurs.m=[];X2.addDisk(W);W.fs['D:\\Compta']={acl:[],inh:1};return syncAD(W)}
+const PC='D:\\Compta',adG=(W,n)=>W.srv.ad&&W.srv.ad.o.find(x=>x.t==='g'&&low(x.n)===low(n));
+MISS.push({id:'s7',srv:1,t:'S7 · AGDLP : droits du dossier Compta (hors cours)',ctx:'Le domaine tssr.lan existe (S5 faite). Sur SRV-DC1, le dossier D:\\Compta doit être modifiable par les comptables (groupe GG_Compta) et invisible pour les autres (ex. Paul Durand, p.durand), en local comme par le réseau. Applique la méthode AGDLP : les comptes dans un groupe Global, ce groupe dans un groupe Domaine Local, et les autorisations seulement au groupe Domaine Local. Hors cours (Microsoft Learn), mais les règles NTFS et partage sont celles de ton cours.',
+ start:s7start,open:['aduc','ex'],btns:[['aduc','👥 Utilisateurs et ordinateurs AD'],['ex','📁 Explorateur (SRV-DC1)'],['sm','🗄 Gestionnaire de serveur']],tasks:[
+ ['Groupe <b>DL_Compta_M</b>, étendue <b>Domaine local</b>',W=>{const g=adG(W,'DL_Compta_M');if(!g)return R(0);return g.sc==='Domaine local'?R(1):R(0,`Étendue ${esc(g.sc)} : il faut Domaine local (c’est lui qui reçoit les autorisations).`)},'Le « DL » de AGDLP : un groupe Domaine local par type d’accès (M = Modification).','Utilisateurs et ordinateurs AD → clic sur Compta → Nouveau ▸ Groupe → DL_Compta_M, étendue Domaine local, type Sécurité.'],
+ ['<b>GG_Compta</b> est membre de DL_Compta_M',W=>{const g=adG(W,'DL_Compta_M');return g&&g.m.includes('GG_Compta')?R(1):R(0,g&&g.m.length?'DL_Compta_M doit contenir le groupe GG_Compta (pas les comptes directement).':'')},'A → G → DL : on met le groupe global dans le groupe domaine local, pas les comptes.','Clic sur DL_Compta_M → Propriétés (membres) → GG_Compta → Ajouter.'],
+ ['NTFS de D:\\Compta : DL_Compta_M en <b>Modification</b>, et plus aucun accès pour les autres',W=>{const f=W.fs[PC];if(!f)return R(0,'Le dossier D:\\Compta n’existe plus.');const L=f.acl||[];
+   if(L.some(a=>['j.martin','GG_Compta'].includes(a.w)))return R(0,'Une ligne donne les droits à j.martin ou GG_Compta directement : en AGDLP, seulement au groupe Domaine local.');
+   const a=L.find(x=>x.w==='DL_Compta_M');if(!a||!a.a.includes('M')||a.a.includes('CT'))return R(0,'DL_Compta_M doit avoir Modification (pas Contrôle total).');
+   if(!X2.can(W,'j.martin',PC,'ecrire'))return R(0,'j.martin ne peut pas encore écrire : '+X2.why(W,'j.martin',PC,'ecrire')+'.');
+   if(X2.can(W,'p.durand',PC,'lire'))return R(0,'p.durand peut encore lire : '+X2.why(W,'p.durand',PC,'lire')+'. Désactive l’héritage puis retire les lignes Utilisateurs.');return R(1)},
+  'Le dossier hérite de D:\\ (Utilisateurs authentifiés Modification, Utilisateurs Lecture) : tout le monde y entre. Il faut couper l’héritage.','Explorateur → D: → Compta → Propriétés → Sécurité → Avancé → Désactiver l’héritage → Convertir ; retire Utilisateurs et Utilisateurs authentifiés ; Modifier… → Ajouter DL_Compta_M → coche Modification.'],
+ ['Partage <b>Compta</b> : Tout le monde retiré, DL_Compta_M en Modifier',W=>{const f=W.fs[PC];if(!f||!f.sh)return R(0);if(f.sh.acl.some(a=>a.w==='Tout le monde'))return R(0,'Tout le monde est encore dans les autorisations du partage.');
+   if(!X2.canNet(W,'j.martin',PC,'ecrire'))return R(0,'Par le réseau, j.martin ne peut pas modifier : le partage doit donner Modifier à DL_Compta_M.');if(X2.canNet(W,'p.durand',PC,'lire'))return R(0,'Par le réseau, p.durand entre encore.');return R(1)},'Par le réseau, partage ET NTFS s’appliquent : le plus restrictif gagne (cours).','Propriétés → Partage → Partage avancé → Partager ce dossier → Autorisations → retire Tout le monde → Ajouter DL_Compta_M → Modifier.'],
+ ['Nouvelle comptable <b>Lucie Petit</b> (l.petit) dans Compta, qui a accès <b>sans toucher aux droits du dossier</b>',W=>{const A=W.srv.ad,u=A&&A.o.find(x=>x.t==='u'&&low(x.l)==='l.petit');if(!u)return R(0);if(u.c!=='Compta')return R(0,'l.petit doit être dans l’UO Compta.');
+   if(!X2.canNet(W,'l.petit',PC,'ecrire'))return R(0,'l.petit ne peut pas encore modifier par le réseau : ajoute-la au bon groupe (pas au dossier).');if((W.fs[PC].acl||[]).some(a=>a.w==='l.petit'))return R(0,'Tu as ajouté l.petit dans les droits du dossier : il suffisait de l’ajouter à GG_Compta.');return R(1)},'C’est tout l’intérêt d’AGDLP : un nouveau collègue = une adhésion à un groupe.','Compta → Nouveau ▸ Utilisateur → Lucie / Petit / l.petit ; puis GG_Compta → Propriétés (membres) → l.petit → Ajouter.']],
+ fin:'Chaîne complète : l.petit → GG_Compta (Global) → DL_Compta_M (Domaine local) → Modification sur D:\\Compta. Les droits du dossier n’ont plus jamais à changer.'});
+window.SRVSIM={syncAD,solS5,s7start,dhcpFor,lookup,run,promote,W0,solS1,solS2,solS4,lease};
 const st=document.createElement('style');st.textContent=`.ws-term{background:#0c0c0c;color:#ccc;font:12px/1.35 Consolas,monospace;padding:8px;height:260px;overflow:auto;margin:0;white-space:pre-wrap}.ws-cmd{flex:1;min-width:200px;font:13px Consolas,monospace;padding:4px;color:light-dark(#0b5fc4,#0b5fc4);font-weight:700}.ws-fr{border-left:4px solid #0067c0;padding:4px 8px;background:#fff}.ws-a{color:#0067c0;text-decoration:underline;cursor:pointer}`;document.head.appendChild(st);
 })();
