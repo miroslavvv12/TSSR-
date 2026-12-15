@@ -976,7 +976,7 @@ function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>
  if(ex)return`<div class="card ws-mis"><p class="ws-exb">🎓 <b>Mode examen<\/b> · ${esc(M.t)} · ⏱ ${Math.round((Date.now()-ST.ex.t0)/60000)} min · ni indice, ni coche : tout est corrigé à la fin.<\/p>
  <p>${esc(M.ctx)}<\/p><ol class="ws-tasks">${M.tasks.map(t=>`<li class="ko"><b class="ws-st">•<\/b> ${t[0]}<\/li>`).join('')}<\/ol>
  <div class="ws-acts"><button class="btn" data-exend>✅ Terminer et corriger<\/button><\/div>${flash?`<p class="ws-flash">${esc(flash)}<\/p>`:''}
- <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join(' ')}<\/div><\/div>`;
+ <\/div>`;
  if(done&&!ST.ok[M.id]){ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',true)}catch(_){}}
  const cur=res.findIndex(r=>!r.ok);
  return`<div class="card ws-mis"><div class="ws-mtop"><select data-mis>${[['Poste MDM-GA (droits, disques)',MISS.filter(m=>!m.srv)],['Serveurs (DHCP, DNS)',MISS.filter(m=>m.srv&&!m.later)],['Plus tard : Active Directory (pas encore vu en cours)',MISS.filter(m=>m.later)]].filter(g=>g[1].length).map(([g,L])=>`<optgroup label="${g}">${L.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}<\/option>`).join('')}<\/optgroup>`).join('')}<\/select> <button class="btn" data-reset>↺ Recommencer<\/button> <button class="btn" data-exgo>${exArm?'Confirmer : la mission repart de zéro':'🎓 Mode examen'}<\/button><\/div>
@@ -984,7 +984,7 @@ function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>
  <p>${esc(M.ctx)}<\/p>${M.tasks.length?`<ol class="ws-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="ws-st">${r.ok?'✓':'○'}<\/b> ${t[0]}${!r.ok&&r.msg?`<div class="ws-why">✗ ${r.msg}<\/div>`:''}
   ${!r.ok&&xr&&xr.fresh?`<div class="ws-hint"><p>🔑 ${esc(t[3])}<\/p><\/div>`:''}${!r.ok&&i===cur&&!(xr&&xr.fresh)?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}<\/p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}<\/p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}<\/button>`:''}<\/div>`:''}<\/li>`}).join('')}<\/ol>`:''}
  ${done?`<p class="ws-done">🎉 <b>Mission réussie !<\/b> ${esc(M.fin)}<\/p>`:''}${flash?`<p class="ws-flash">${esc(flash)}<\/p>`:''}
- <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join(' ')}<\/div>${vmHtml()}<\/div>`}
+ ${vmHtml()}<\/div>`}
 /* « Fais-le en vrai » : mission → lab sur VM (VMLABS, onglet 🖥️ Labs sur VM) */
 const VMMAP={s1:['srv'],s2:['dhcp'],s3:['dhcp'],s6:['dhcp'],s5:['ad','client'],s7:['ou','share']};
 function vmHtml(){const L=(VMMAP[M.id]||[]).map(id=>{const V=window.VM_LABS?VM_LABS():[],i=V.findIndex(x=>x.id===id);return i<0?null:[id,`Lab ${i+1} : ${V[i].titre}`]}).filter(Boolean);if(!L.length||!window.VM_OPEN)return'';
@@ -993,11 +993,15 @@ function vmHtml(){const L=(VMMAP[M.id]||[]).map(id=>{const V=window.VM_LABS?VM_L
  <p class="ws-tip">Pas encore de VM ? Commence par <a href="#" data-vmgo="prep">Lab 1 : préparer ton labo<\/a>.<\/p><\/div>`}
 function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const top=sc?sc.scrollTop:0;
  const ws=wins.map(w=>{const v=VIEWS[w.k](w);if(!v){close(w.id);return''}return`<div class="ws-win${v.dlg?' dlg':''}" data-w="${w.id}" style="left:${w.x}px;top:${w.y}px;z-index:${w.z};width:${v.w}px"><div class="ws-tb"><span>${esc(v.t)}<\/span><button class="ws-cl" data-act="x" aria-label="Fermer">✕<\/button><\/div><div class="ws-body">${v.b}<\/div><\/div>`}).join('');
- root.innerHTML=missionHtml()+`<div class="ws-desk">${ws||'<p class="ws-empty">Ouvre une fenêtre avec les boutons ci-dessus.<\/p>'}<\/div>`;
+ const res=M.tasks.map(t=>t[1](W)),ci=res.findIndex(r=>!r.ok),exm=ST.ex&&ST.ex.id===M.id,full=document.body.classList.contains('wsfull');
+ const bar=`<div class="ws-bar">${exm||ci<0?'':`<div class="ws-cur">▶ <b>Tâche ${ci+1}/${M.tasks.length}<\/b> : ${M.tasks[ci][0]}<\/div>`}<div class="ws-open">${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join('')}<span class="ws-sp"><\/span><button class="btn" data-arr title="Remettre les fenêtres en cascade">🗗 Ranger<\/button><button class="btn" data-full>${full?'✕ Quitter le plein écran':'⛶ Plein écran'}<\/button><\/div><\/div>`;
+ root.innerHTML=`<div class="ws-lay"><aside class="ws-side">${missionHtml()}<\/aside><div class="ws-main2">${bar}<div class="ws-desk">${ws||'<p class="ws-empty">Ouvre une fenêtre avec les boutons au-dessus.<\/p>'}<\/div><\/div><\/div>`;
  const d2=root.querySelector('.ws-desk');if(d2)d2.scrollTop=top;flash=''}
 function wire(){root.onclick=e=>{const t=e.target;
   if(t.closest('[data-o]')){const w=openW(t.closest('[data-o]').dataset.o);w.z=++zc;render();return}
   const vg=t.closest('[data-vmgo]');if(vg){e.preventDefault();window.VM_OPEN&&VM_OPEN(vg.dataset.vmgo);return}
+  if(t.closest('[data-full]')){wsFull(!document.body.classList.contains('wsfull'));return}
+  if(t.closest('[data-arr]')){wins.sort((a,b)=>a.z-b.z).forEach((w,i)=>{w.x=12+i*26;w.y=10+i*24});render();return}
   if(t.closest('[data-reset]')){reset();if(ST.exr&&ST.exr[M.id])ST.exr[M.id].fresh=0;save();render();return}
   if(t.closest('[data-exgo]')){if(!exArm){exArm=1;render();return}exArm=0;reset();ST.ex={id:M.id,t0:Date.now()};save();render();return}
   if(t.closest('[data-exend]')){exEnd();render();return}
@@ -1014,12 +1018,24 @@ function wire(){root.onclick=e=>{const t=e.target;
  root.onpointerdown=e=>{const tb=e.target.closest('.ws-tb');if(!tb||e.target.closest('button'))return;const winEl=tb.parentElement,w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
   w.z=++zc;winEl.style.zIndex=w.z;const sx=e.clientX-w.x,sy=e.clientY-w.y;tb.setPointerCapture(e.pointerId);
   tb.onpointermove=ev=>{w.x=Math.max(0,ev.clientX-sx);w.y=Math.max(0,ev.clientY-sy);winEl.style.left=w.x+'px';winEl.style.top=w.y+'px'};tb.onpointerup=()=>{tb.onpointermove=null;tb.onpointerup=null}}}
+function wsFull(on){document.body.classList.toggle('wsfull',on);render();if(on)window.scrollTo({top:0})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('wsfull')&&!e.target.closest('.ws-win'))wsFull(false)});
 function css(){if(document.getElementById('wsCss'))return;const s=document.createElement('style');s.id='wsCss';s.textContent=`
 .ws-mis .ws-mtop{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ws-mis select{max-width:100%;font-size:1em;padding:4px}
 .ws-tasks{padding-left:22px}.ws-tasks>li{margin:6px 0;padding:6px 8px;border-radius:8px}.ws-tasks>li.ok{border:2px solid var(--ok)}.ws-tasks>li.ko{border:1.5px dashed var(--line)}
 .ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}.ws-vm{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:8px}.ws-vm .btn{margin:3px 0}.ws-exb{border:2px dashed var(--accent);border-radius:8px;padding:6px 8px}
-.ws-open{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
-.ws-desk{position:relative;height:640px;overflow:auto;border-radius:12px;margin-top:10px;background:linear-gradient(135deg,#1f4e79,#3a7cb8 60%,#5aa0d8);color-scheme:light}
+.ws-open{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws-sp{flex:1}
+#drtWin{container-type:inline-size}#drtWin .btn{padding:4px 10px;font-size:.88em;min-height:0}.ws-mtop select{flex:1 1 220px}.ws-tasks{margin:8px 0}.ws-tasks>li{font-size:.95em}
+.ws-mis{margin-bottom:0}.ws-mis>p{font-size:.95em}
+.ws-desk{isolation:isolate}.ws-bar{position:sticky;top:0;z-index:20;background:var(--bg,#fff);padding:6px 0;display:flex;flex-direction:column;gap:6px}
+.ws-cur{font-size:.92em;border-left:4px solid var(--accent);padding:4px 8px;background:var(--surface)}
+@container (max-width:859px){.ws-open{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.ws-open .btn{flex:none;white-space:nowrap}.ws-sp{display:none}}
+@container (min-width:860px){.ws-lay{display:grid;grid-template-columns:minmax(300px,34%) 1fr;gap:12px;align-items:start}
+ .ws-side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.ws-side .card{margin:0}
+ .ws-cur{display:none}.ws-desk{height:calc(100vh - 90px);min-height:520px;margin-top:0}}
+body.wsfull{padding-left:0!important}body.wsfull :is(.side,.scrim,header,main > .wrap > .foot){display:none!important}
+body.wsfull .wrap{max-width:none!important}body.wsfull main{padding-top:8px}body.wsfull #drt>.card:first-child{display:none}
+.ws-desk{position:relative;height:620px;overflow:auto;border-radius:12px;margin-top:10px;background:linear-gradient(135deg,#1f4e79,#3a7cb8 60%,#5aa0d8);color-scheme:light}
 .ws-empty{color:#fff;padding:20px}
 .ws-win{position:absolute;background:#f3f3f3;color:#1b1b1b;border:1px solid #8a8a8a;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:13px/1.35 "Segoe UI",system-ui,sans-serif;max-width:calc(100% - 8px)}
 .ws-tb{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 12px;background:#fff;border-radius:8px 8px 0 0;cursor:move;touch-action:none;user-select:none;font-weight:600}
@@ -1551,7 +1567,7 @@ function next(){const ty=ST.ty||'eff';if(ty==='win'){cur=null;draw();return}cons
  ans={};done=false;draw()}
 function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.ty||'eff',tt=cur?cur.ty:ty;
  const tot=Object.values(ST.s).reduce((a,s)=>[a[0]+s.ok,a[1]+s.n],[0,0]);
- const HEAD=`<div class="card"><h2>🔐 Utilisateurs, groupes, droits et disques<\/h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}<\/p>
+ const HEAD=ty==='win'?`<div class="card dr-slim"><div class="dr-ty"><b>🔐<\/b> ${TY.map(([k,l,s])=>`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}<\/button>`).join('')}<\/div><\/div>`:`<div class="card"><h2>🔐 Utilisateurs, groupes, droits et disques<\/h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}<\/p>
   <div class="dr-ty">${TY.map(([k,l,s])=>{const st=ST.s[k];return`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}${st&&st.n?` <small>${st.ok}/${st.n}<\/small>`:''}<\/button>`}).join('')}<\/div><\/div>`;
  if(ty==='win'){E.innerHTML=HEAD+'<div id="drtWin"><\/div>';if(window.WINSIM)WINSIM.mount(document.getElementById('drtWin'))}else E.innerHTML=HEAD+`
  <details class="card dr-not"><summary>📘 Les mots et les règles<\/summary><dl>${(NOT[tt]||[]).map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><p><b>Règle :<\/b> ${cur?esc(cur.rule):''}<\/p><\/details>
@@ -1567,7 +1583,7 @@ function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.
    try{if(typeof tally==='function')tally('drt',ok)}catch(_){}draw();return}
   if(b.hasAttribute('data-nx')){next();window.scrollTo({top:E.offsetTop-10,behavior:'smooth'})}}}
 function css(){if(document.getElementById('drtCss'))return;const s=document.createElement('style');s.id='drtCss';s.textContent=`
-#drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#drt .chip.on{outline:2px solid var(--accent);font-weight:700}
+#drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}#drt .dr-slim{padding:8px 10px}#drt .dr-slim .dr-ty{margin:0}#drt .dr-slim .chip{padding:3px 9px;font-size:.88em}#drt .chip.on{outline:2px solid var(--accent);font-weight:700}
 #drt .dr-acl{margin:6px 0 10px;padding-left:20px;font-family:var(--f-mono,monospace);font-size:.95em}#drt .dr-acl li{margin:3px 0}#drt .dr-no{text-decoration:underline}
 #drt .dr-qs{padding-left:20px}#drt .dr-qs>li{margin:12px 0;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line)}#drt .dr-qs>li.ok{border:2px solid var(--ok)}#drt .dr-qs>li.ko{border:2px dashed var(--ko)}
 #drt .dr-o{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#drt .chip.good{outline:2px solid var(--ok)}

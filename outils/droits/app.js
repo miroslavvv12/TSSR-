@@ -158,7 +158,7 @@ function next(){const ty=ST.ty||'eff';if(ty==='win'){cur=null;draw();return}cons
  ans={};done=false;draw()}
 function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.ty||'eff',tt=cur?cur.ty:ty;
  const tot=Object.values(ST.s).reduce((a,s)=>[a[0]+s.ok,a[1]+s.n],[0,0]);
- const HEAD=`<div class="card"><h2>🔐 Utilisateurs, groupes, droits et disques</h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}</p>
+ const HEAD=ty==='win'?`<div class="card dr-slim"><div class="dr-ty"><b>🔐</b> ${TY.map(([k,l,s])=>`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}</button>`).join('')}</div></div>`:`<div class="card"><h2>🔐 Utilisateurs, groupes, droits et disques</h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}</p>
   <div class="dr-ty">${TY.map(([k,l,s])=>{const st=ST.s[k];return`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}${st&&st.n?` <small>${st.ok}/${st.n}</small>`:''}</button>`}).join('')}</div></div>`;
  if(ty==='win'){E.innerHTML=HEAD+'<div id="drtWin"></div>';if(window.WINSIM)WINSIM.mount(document.getElementById('drtWin'))}else E.innerHTML=HEAD+`
  <details class="card dr-not"><summary>📘 Les mots et les règles</summary><dl>${(NOT[tt]||[]).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p><b>Règle :</b> ${cur?esc(cur.rule):''}</p></details>
@@ -174,7 +174,7 @@ function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.
    try{if(typeof tally==='function')tally('drt',ok)}catch(_){}draw();return}
   if(b.hasAttribute('data-nx')){next();window.scrollTo({top:E.offsetTop-10,behavior:'smooth'})}}}
 function css(){if(document.getElementById('drtCss'))return;const s=document.createElement('style');s.id='drtCss';s.textContent=`
-#drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#drt .chip.on{outline:2px solid var(--accent);font-weight:700}
+#drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}#drt .dr-slim{padding:8px 10px}#drt .dr-slim .dr-ty{margin:0}#drt .dr-slim .chip{padding:3px 9px;font-size:.88em}#drt .chip.on{outline:2px solid var(--accent);font-weight:700}
 #drt .dr-acl{margin:6px 0 10px;padding-left:20px;font-family:var(--f-mono,monospace);font-size:.95em}#drt .dr-acl li{margin:3px 0}#drt .dr-no{text-decoration:underline}
 #drt .dr-qs{padding-left:20px}#drt .dr-qs>li{margin:12px 0;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line)}#drt .dr-qs>li.ok{border:2px solid var(--ok)}#drt .dr-qs>li.ko{border:2px dashed var(--ko)}
 #drt .dr-o{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#drt .chip.good{outline:2px solid var(--ok)}
