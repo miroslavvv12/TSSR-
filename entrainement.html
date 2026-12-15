@@ -743,10 +743,36 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   .k{font:600 12.5px/18px var(--f-mono)}
 }
 @media (min-width:1500px){
-  .wrap{max-width:1180px}
+  .wrap{max-width:1560px}
   body{font-size:18px}
   .q{font-size:25px}
   .opt{font-size:19px}
+}
+/* PC : affichage optimisé (15/12/2026, demande de Dimitri : « que je n'aie pas à défiler partout pour voir les choses »).
+   Moins d'espace perdu, et les longues listes en colonnes. Rien ne change sous 1024 px. */
+@media (min-width:1024px){
+  main{padding-block:18px 36px}
+  section{gap:14px}
+  .card{padding:20px 24px;gap:12px}
+  .hgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start}
+  #homeCards{grid-auto-flow:row dense}
+  #homeCards.brick{grid-auto-rows:4px;row-gap:0}
+  #homeCards>.card:first-child:has(.ecfL){grid-column:span 2}
+  /* listes longues en colonnes (lecture de haut en bas, puis colonne suivante) */
+  .gllist{display:block;columns:3 300px;column-gap:14px}
+  .gllist>*{break-inside:avoid;margin:0 0 10px}
+  .gllist>.segrp{break-after:avoid;margin-top:6px}
+  #clib #clList{columns:3 280px;column-gap:14px}
+  #clib #clList>*{break-inside:avoid}
+  #clib #clList>.cl-gh{break-after:avoid}
+  .ti-bloc{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px 18px;align-items:start}
+  .ti-bloc>:not(.ti-c){grid-column:1/-1}
+  .ti-bloc>.ti-c{height:100%}
+  div:has(>.plstep){columns:2 440px;column-gap:22px}
+  div:has(>.plstep)>.plstep{break-inside:avoid}
+  div:has(>.plstep)>.plpart{break-after:avoid}
+  .fiche ul{display:block;columns:2 400px;column-gap:28px}
+  .fiche ul>li{break-inside:avoid;margin-bottom:5px}
 }
 @media (prefers-reduced-motion:no-preference){.fb{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}}
 
@@ -1551,6 +1577,21 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   }
   function fitSoon(){ if(!fitQ) fitQ=setTimeout(fit,30); }
   addEventListener('resize',fitSoon);
+  /* PC : cartes de l'accueil en « briques » (chaque carte remonte sous la précédente, pas de trou). */
+  (function(){
+    var ROW=4, mq=matchMedia('(min-width:1024px)');
+    function brick(){ var g=document.getElementById('homeCards'); if(!g) return;
+      if(!g.offsetParent) return;
+      if(!mq.matches){ g.classList.remove('brick'); [].forEach.call(g.children,function(c){ c.style.gridRowEnd=''; }); return; }
+      g.classList.remove('brick'); [].forEach.call(g.children,function(c){ c.style.gridRowEnd=''; });
+      var H=[].map.call(g.children,function(c){ return c.offsetParent ? c.getBoundingClientRect().height : 0; });
+      [].forEach.call(g.children,function(c,i){ if(H[i]) c.style.gridRowEnd='span '+Math.ceil((H[i]+12)/ROW); });
+      g.classList.add('brick'); }
+    var q=0; function soon(){ if(!q) q=requestAnimationFrame(function(){ q=0; brick(); }); }
+    if(window.ResizeObserver){ var ro=new ResizeObserver(soon), mo=new MutationObserver(function(){ var g=document.getElementById('homeCards'); if(g) [].forEach.call(g.children,function(c){ ro.observe(c); }); soon(); });
+      document.addEventListener('DOMContentLoaded',function(){ var g=document.getElementById('homeCards'); if(!g) return; mo.observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']}); ro.observe(g); [].forEach.call(g.children,function(c){ ro.observe(c); }); soon(); }); }
+    addEventListener('resize',soon);
+  })();
   document.addEventListener('fullscreenchange',fitSoon);
   document.addEventListener('toggle',fitSoon,true);
   new MutationObserver(fitSoon).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['hidden','open']});
