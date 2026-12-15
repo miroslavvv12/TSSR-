@@ -972,6 +972,28 @@ function exEnd(){const res=M.tasks.map(t=>t[1](W)),ok=res.filter(r=>r.ok).length
  if(ok===res.length)ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',ok===res.length)}catch(_){}
  flash=`Examen terminé : ${ok}/${res.length} tâches justes en ${min} min.${ok<res.length?' Les tâches fausses sont dans ton Carnet d’erreurs (sur PC), avec la solution ci-dessous.':''}`}
 let exArm=0;
+/* 📝 Fiche d'intervention (15/12/2026, demande de Dimitri) : rédigée après la mission (traçabilité de l'ECF), comparée à une fiche modèle.
+   ST.fi[mission] = texte, ST.fic[mission] = 1 quand comparée. Points cherchés par mots-clés (minuscules, sans accents). */
+const fold2=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const FIP=[['La demande (qui demande quoi)',['demande','ticket','besoin','service','utilisateur','souhait']],
+ ['Ce que tu as fait (les actions)',['install','configur','cree','ajout','modifi','attribu','renomm','active','retire','desactiv','partag','donne']],
+ ['Les tests réalisés',['ping','ipconfig','nslookup','test','verifi','acces effectif','icacls','connect']],
+ ['Le résultat des tests',['reussi','ok','fonctionne','repond','recu','obtenu','succes','conforme','marche']],
+ ['La clôture (utilisateur prévenu, ticket fermé)',['inform','prevenu','clotur','clos','ferme','resolu','valide']]];
+const FIC=['La cause trouvée',['cause','origine','parce que','car ','du a','venait','probleme','panne']];
+const isDep=()=>/panne|D[ée]pannage|ticket de CLI/i.test(M.t+M.ctx);
+function fiKeys(){const k=new Set();for(const t of M.tasks)for(const m of String(t[0]).matchAll(/<b>([^<]+)<\/b>/g))k.add(m[1].trim());return[...k].slice(0,8)}
+function fiModel(){const L=M.tasks.map((t,i)=>`${i+1}. ${strip(t[0])}`);
+ return`Demande : ${strip(M.ctx).split(/(?<=\.)\s/)[0]}\n${isDep()?'Cause : (ce que tu as trouvé sur le serveur ou le poste, ex. « étendue DHCP désactivée »).\n':''}Actions réalisées :\n${L.join('\n')}\nTests : vérification après chaque étape (ex. ipconfig /all, nslookup, Accès effectif ou icacls), puis test final depuis le poste de l’utilisateur.\nRésultat : tous les tests sont réussis, le besoin est couvert.\nClôture : utilisateur informé, ticket clos.\n${M.fin?'À retenir : '+strip(M.fin):''}`}
+function fiHtml(){ST.fi=ST.fi||{};ST.fic=ST.fic||{};const txt=ST.fi[M.id]||'',cmp=ST.fic[M.id];let res='';
+ if(cmp){const f=fold2(txt),P=isDep()?[FIP[0],FIC,...FIP.slice(1)]:FIP,K=fiKeys(),kok=K.filter(k=>f.includes(fold2(k)));
+  const rows=P.map(([l,ws])=>{const ok=ws.some(w=>f.includes(w));return`<li class="${ok?'ok':'ko'}"><b class="ws-st">${ok?'✓':'✗'}<\/b> ${esc(l)}${ok?'':' : manque'}<\/li>`}).join('');
+  res=`<ol class="ws-tasks">${rows}<\/ol>${K.length?`<p class="ws-tip">Mots de la mission que tu as cités : <b>${kok.length}/${K.length}<\/b>${K.length>kok.length?` (il manque : ${K.filter(k=>!kok.includes(k)).map(esc).join(', ')})`:''}<\/p>`:''}
+  <details><summary>📄 Fiche modèle<\/summary><pre class="ws-fim">${esc(fiModel())}<\/pre><\/details>`}
+ return`<div class="ws-fi"><b>📝 Ta fiche d’intervention<\/b> <span class="ws-tip">(la traçabilité demandée à l’ECF)<\/span>
+ <p class="ws-tip">Écris comme pour clôturer le ticket : la demande${isDep()?', la cause':''}, ce que tu as fait, les tests et leurs résultats, la clôture.<\/p>
+ <textarea data-fi rows="7" placeholder="Demande : …&#10;Actions : …&#10;Tests : …&#10;Résultat : …&#10;Clôture : …">${esc(txt)}<\/textarea>
+ <div class="ws-acts"><button class="btn" data-fic>${cmp?'Recomparer':'Comparer avec la fiche modèle'}<\/button><\/div>${res}<\/div>`}
 function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>t[1](W));const done=!ex&&M.tasks.length&&res.every(r=>r.ok);const xr=ST.exr&&ST.exr[M.id];
  if(ex)return`<div class="card ws-mis"><p class="ws-exb">🎓 <b>Mode examen<\/b> · ${esc(M.t)} · ⏱ ${Math.round((Date.now()-ST.ex.t0)/60000)} min · ni indice, ni coche : tout est corrigé à la fin.<\/p>
  <p>${esc(M.ctx)}<\/p><ol class="ws-tasks">${M.tasks.map(t=>`<li class="ko"><b class="ws-st">•<\/b> ${t[0]}<\/li>`).join('')}<\/ol>
@@ -983,7 +1005,7 @@ function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>
  ${xr?`<p class="ws-tip">Dernier examen sur cette mission : <b>${xr.ok}/${xr.n}<\/b> en ${xr.min} min.<\/p>`:''}
  <p>${esc(M.ctx)}<\/p>${M.tasks.length?`<ol class="ws-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="ws-st">${r.ok?'✓':'○'}<\/b> ${t[0]}${!r.ok&&r.msg?`<div class="ws-why">✗ ${r.msg}<\/div>`:''}
   ${!r.ok&&xr&&xr.fresh?`<div class="ws-hint"><p>🔑 ${esc(t[3])}<\/p><\/div>`:''}${!r.ok&&i===cur&&!(xr&&xr.fresh)?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}<\/p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}<\/p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}<\/button>`:''}<\/div>`:''}<\/li>`}).join('')}<\/ol>`:''}
- ${done?`<p class="ws-done">🎉 <b>Mission réussie !<\/b> ${esc(M.fin)}<\/p>`:''}${flash?`<p class="ws-flash">${esc(flash)}<\/p>`:''}
+ ${done?`<p class="ws-done">🎉 <b>Mission réussie !<\/b> ${esc(M.fin)}<\/p>`:''}${M.tasks.length&&(done||xr&&xr.fresh)?fiHtml():''}${flash?`<p class="ws-flash">${esc(flash)}<\/p>`:''}
  ${vmHtml()}<\/div>`}
 /* « Fais-le en vrai » : mission → lab sur VM (VMLABS, onglet 🖥️ Labs sur VM) */
 const VMMAP={s1:['srv'],s2:['dhcp'],s3:['dhcp'],s6:['dhcp'],s5:['ad','client'],s7:['ou','share']};
@@ -994,12 +1016,13 @@ function vmHtml(){const L=(VMMAP[M.id]||[]).map(id=>{const V=window.VM_LABS?VM_L
 function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const top=sc?sc.scrollTop:0;
  const ws=wins.map(w=>{const v=VIEWS[w.k](w);if(!v){close(w.id);return''}return`<div class="ws-win${v.dlg?' dlg':''}" data-w="${w.id}" style="left:${w.x}px;top:${w.y}px;z-index:${w.z};width:${v.w}px"><div class="ws-tb"><span>${esc(v.t)}<\/span><button class="ws-cl" data-act="x" aria-label="Fermer">✕<\/button><\/div><div class="ws-body">${v.b}<\/div><\/div>`}).join('');
  const res=M.tasks.map(t=>t[1](W)),ci=res.findIndex(r=>!r.ok),exm=ST.ex&&ST.ex.id===M.id,full=document.body.classList.contains('wsfull');
- const bar=`<div class="ws-bar">${exm||ci<0?'':`<div class="ws-cur">▶ <b>Tâche ${ci+1}/${M.tasks.length}<\/b> : ${M.tasks[ci][0]}<\/div>`}<div class="ws-open">${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join('')}<span class="ws-sp"><\/span><button class="btn" data-arr title="Remettre les fenêtres en cascade">🗗 Ranger<\/button><button class="btn" data-full>${full?'✕ Quitter le plein écran':'⛶ Plein écran'}<\/button><\/div><\/div>`;
+ const bar=`<div class="ws-bar">${exm||ci<0?'':`<div class="ws-cur">▶ <b>Tâche ${ci+1}/${M.tasks.length}<\/b> : ${M.tasks[ci][0]}<\/div>`}<div class="ws-open">${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques'],['acmd','⌨ Invite de commandes (admin)']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join('')}<span class="ws-sp"><\/span><button class="btn" data-arr title="Remettre les fenêtres en cascade">🗗 Ranger<\/button><button class="btn" data-full>${full?'✕ Quitter le plein écran':'⛶ Plein écran'}<\/button><\/div><\/div>`;
  root.innerHTML=`<div class="ws-lay"><aside class="ws-side">${missionHtml()}<\/aside><div class="ws-main2">${bar}<div class="ws-desk">${ws||'<p class="ws-empty">Ouvre une fenêtre avec les boutons au-dessus.<\/p>'}<\/div><\/div><\/div>`;
  const d2=root.querySelector('.ws-desk');if(d2)d2.scrollTop=top;flash=''}
 function wire(){root.onclick=e=>{const t=e.target;
   if(t.closest('[data-o]')){const w=openW(t.closest('[data-o]').dataset.o);w.z=++zc;render();return}
   const vg=t.closest('[data-vmgo]');if(vg){e.preventDefault();window.VM_OPEN&&VM_OPEN(vg.dataset.vmgo);return}
+  if(t.closest('[data-fic]')){ST.fic=ST.fic||{};ST.fic[M.id]=1;save();render();return}
   if(t.closest('[data-full]')){wsFull(!document.body.classList.contains('wsfull'));return}
   if(t.closest('[data-arr]')){wins.sort((a,b)=>a.z-b.z).forEach((w,i)=>{w.x=12+i*26;w.y=10+i*24});render();return}
   if(t.closest('[data-reset]')){reset();if(ST.exr&&ST.exr[M.id])ST.exr[M.id].fresh=0;save();render();return}
@@ -1012,6 +1035,7 @@ function wire(){root.onclick=e=>{const t=e.target;
   act(w,a.dataset.act,a,a.dataset.v,winEl)};
  root.ondblclick=e=>{const it=e.target.closest('[data-act="sel"]'),winEl=e.target.closest('.ws-win');if(!it||!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);
   if(w&&(w.k==='cm'||w.k==='ex')){w.d.s=it.dataset.v;act(w,'open',it,it.dataset.v,winEl)}};
+ root.oninput=e=>{if(e.target.matches('[data-fi]')){ST.fi=ST.fi||{};ST.fi[M.id]=e.target.value;save()}};
  root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){if(ST.ex&&ST.ex.id!==t.value)ST.ex=null;exArm=0;ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
   const winEl=t.closest('.ws-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};
  root.onkeydown=e=>{if(e.key!=='Enter')return;const winEl=e.target.closest('.ws-win');if(!winEl||e.target.tagName!=='INPUT')return;const b=winEl.querySelector('[data-enter]')||winEl.querySelector('.ws-acts.r .ws-b');if(b){e.preventDefault();b.click()}};
@@ -1023,7 +1047,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.class
 function css(){if(document.getElementById('wsCss'))return;const s=document.createElement('style');s.id='wsCss';s.textContent=`
 .ws-mis .ws-mtop{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ws-mis select{max-width:100%;font-size:1em;padding:4px}
 .ws-tasks{padding-left:22px}.ws-tasks>li{margin:6px 0;padding:6px 8px;border-radius:8px}.ws-tasks>li.ok{border:2px solid var(--ok)}.ws-tasks>li.ko{border:1.5px dashed var(--line)}
-.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}.ws-vm{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:8px}.ws-vm .btn{margin:3px 0}.ws-exb{border:2px dashed var(--accent);border-radius:8px;padding:6px 8px}
+.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}.ws-vm{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:8px}.ws-vm .btn{margin:3px 0}.ws-fi{border:1.5px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.ws-fi textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px;border-radius:6px}.ws-fim{white-space:pre-wrap;font:12px/1.4 Consolas,monospace;margin:4px 0}.ws-exb{border:2px dashed var(--accent);border-radius:8px;padding:6px 8px}
 .ws-open{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws-sp{flex:1}
 #drtWin{container-type:inline-size}#drtWin .btn{padding:4px 10px;font-size:.88em;min-height:0}.ws-mtop select{flex:1 1 220px}.ws-tasks{margin:8px 0}.ws-tasks>li{font-size:.95em}
 .ws-mis{margin-bottom:0}.ws-mis>p{font-size:.95em}
@@ -1057,7 +1081,7 @@ body.wsfull .wrap{max-width:none!important}body.wsfull main{padding-top:8px}body
 @media (max-width:700px){.ws-desk{height:auto;min-height:520px}.ws-win{position:relative;left:0!important;top:0!important;width:auto!important;max-width:none;margin:6px}.ws-split{flex-direction:column}.ws-body{max-height:none}}`;document.head.appendChild(s)}
 function mount(el){root=el;css();if(!W){load();if(!wins.length)for(const k of M.open)openW(k)}wire();render()}
 window.WINSIM_OPEN=id=>{if(ST.m!==id){ST.m=id;ST.W=null;W=null;wins=[];ST.ex=null;save()}try{const b=document.querySelector('#drt [data-ty="win"]');if(b)b.click()}catch(_){}};
-window.WINSIM_EXT={base,addDisk,rootAcl,tick,can,canNet,why,princ,fold,VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val,flash:t=>{flash=t},W:()=>W,wins:()=>wins,M:()=>M,ST:()=>ST,save};
+window.WINSIM_EXT={aclFull,par,nm,tick,IMP,base,addDisk,rootAcl,tick,can,canNet,why,princ,fold,VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val,flash:t=>{flash=t},W:()=>W,wins:()=>wins,M:()=>M,ST:()=>ST,save};
 window.WINSIM={mount,eff,can,canNet,decide,M:MISS,base,addUsers,addDisk,addMatrix,get W(){return W},set W(x){W=x}};
 })();
 
@@ -1071,6 +1095,7 @@ window.WINSIM={mount,eff,can,canNet,decide,M:MISS,base,addUsers,addDisk,addMatri
 (function(){
 const X=window.WINSIM_EXT;if(!X)return;
 const {VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val}=X;
+const Wany=()=>X.W();
 const Wf=()=>X.W();
 
 /* ---------- adresses IP ---------- */
@@ -1332,6 +1357,60 @@ const handler=(w,a,el,v,box,d)=>{const W=Wf();if(!W||!W.srv)return false;const S
  }return false};
 EXT_ACTS.push((...x)=>{const r=handler(...x);if(r){const W=Wf();if(W&&W.srv&&W.srv.ad&&W.disks.length)syncAD(W)}return r});
 
+
+/* ---------- ⌨ Invite de commandes (admin) + icacls (15/12/2026, demande de Dimitri : « les droits avec icacls ») ----------
+   Sorties en anglais (comme un Windows en anglais : BUILTIN\Administrators…), explication en français dessous.
+   Modèle : ACL de winsim (CT M LE AC L E). Codes icacls : F = CT, M = M, RX = LE, R = L, W = E. (OI)(CI) = s'applique aux fichiers et sous-dossiers ;
+   sans eux sur un dossier, la ligne est marquée nf (« ce dossier seulement ») : affichée comme telle, mais le calcul des droits du simulateur l'ignore (simplification). */
+const ENB={'Administrateurs':'BUILTIN\\Administrators','Utilisateurs':'BUILTIN\\Users','Invités':'BUILTIN\\Guests','Système':'NT AUTHORITY\\SYSTEM','Utilisateurs authentifiés':'NT AUTHORITY\\Authenticated Users','Tout le monde':'Everyone'};
+const ENR={administrators:'Administrateurs',users:'Utilisateurs',guests:'Invités',system:'Système','authenticated users':'Utilisateurs authentifiés',everyone:'Tout le monde'};
+const host=W=>W.srv?W.srv.name:'PC-MDM';
+function who(W,n){const x=W.users[n]||W.groups[n];if(ENB[n])return ENB[n];return(x&&x.ad&&W.srv&&W.srv.ad?W.srv.ad.nb:host(W))+'\\'+n}
+function pname(W,raw){let n=raw.replace(/^"|"$/g,'').trim();n=n.replace(/^(builtin|nt authority|autorite nt|[a-z0-9-]+)\\/i,'');const l=low(n);
+ if(ENR[l])return ENR[l];for(const k of [...Object.keys(W.users),...Object.keys(W.groups),'Système','Utilisateurs authentifiés','Tout le monde'])if(low(k)===l)return k;return null}
+function rc(a){if(a.includes('CT'))return'F';if(a.includes('M'))return'M';const p=[];if(a.includes('LE'))p.push('RX');else if(a.includes('L'))p.push('R');else if(a.includes('AC'))p.push('RX');if(a.includes('E'))p.push('W');return p.join(',')}
+function normP(W,raw){let p=raw.replace(/^"|"$/g,'').replace(/\//g,'\\').trim();if(/^[a-z]:$/i.test(p))p+='\\';if(!/^[a-z]:\\$/i.test(p))p=p.replace(/\\+$/,'');p=p[0].toUpperCase()+p.slice(1);return X.fold(W,p)||null}
+function aclLines(W,p){const f=W.fs[p],dir=!f.file,L=[];
+ for(const x of X.aclFull(W,p)){const fl=dir&&!x.nf?'(OI)(CI)':'',pre=(x.h?'(I)':'')+fl,nmx=who(W,x.w);
+  if(x.d&&x.d.length)L.push(`${nmx}:${pre}(DENY)(${rc(x.d)})`);if(x.a&&x.a.length)L.push(`${nmx}:${pre}(${rc(x.a)})`)}return L}
+function perm(spec){let fl=[],m;const re=/\((OI|CI|IO|NP|I)\)/gi;while((m=re.exec(spec)))fl.push(m[1].toUpperCase());let r=spec.replace(re,'').replace(/[()]/g,'').toUpperCase();if(!r)return null;
+ const K={F:'CT',M:'M',RX:'LE',R:'L',W:'E'};let a=[];for(const t of r.split(',')){const k=K[t.trim()];if(!k)return null;a=X.tick(a,k)}return{a,oi:fl.includes('OI')&&fl.includes('CI')}}
+function icacls(W,args,o){const ok1='Successfully processed 1 files; Failed processing 0 files',ko1='Successfully processed 0 files; Failed processing 1 files';
+ if(!args.length){o.push('ICACLS name /save aclfile [/T] [/C] [/L] [/Q]','ICACLS name [/grant[:r] Sid:perm[...]] [/deny Sid:perm [...]] [/remove[:g|:d]] Sid[...]] [/inheritance:e|d|r] [/reset]','','    perm is a permission mask: F (full access), M (modify access), RX (read and execute access), R (read-only access), W (write-only access)','    (OI) object inherit, (CI) container inherit');return'Tape icacls suivi d’un dossier, par exemple : icacls D:\\Compta'}
+ const p=normP(W,args[0]);if(!p){o.push(`${args[0]}: The system cannot find the file specified.`,ko1);return'Ce dossier n’existe pas. Vérifie le chemin (ex. D:\\Compta). Tu peux le créer avec mkdir D:\\Compta.'}
+ const f=W.fs[p];if(!f.acl){o.push(`${p}: The request is not supported.`,ko1);return'Ce volume est en FAT32 : il n’a pas de droits NTFS, icacls ne peut rien y faire. (Message simplifié dans le simulateur.)'}
+ if(args.length===1){const L=aclLines(W,p),pad=' '.repeat(p.length+1);o.push(...(L.length?L.map((l,i)=>(i?pad:p+' ')+l):[p+' ']),'',ok1);
+  return(L.length?'Chaque ligne = un compte et ses droits. (I) = hérité du dossier parent ; (OI)(CI) = s’applique aussi aux fichiers et sous-dossiers ; F = Contrôle total, M = Modification, RX = Lecture et exécution, R = Lecture, W = Écriture ; (DENY) = Refuser. BUILTIN\\Administrators = Administrateurs, BUILTIN\\Users = Utilisateurs, NT AUTHORITY\\Authenticated Users = Utilisateurs authentifiés, Everyone = Tout le monde.':'Aucune ligne : plus personne n’a accès à ce dossier (même pas les administrateurs).')}
+ let i=1,fr=[];const bad=x=>{o.push(`Invalid parameter "${x}"`);return'Paramètre non reconnu. Formes : /grant nom:(OI)(CI)M, /grant:r, /deny, /remove nom, /inheritance:d|r|e, /reset.'};
+ while(i<args.length){const sw=low(args[i]);
+  if(sw==='/grant'||sw==='/grant:r'||sw==='/deny'){const sp=args[i+1];if(!sp)return bad(args[i]);const c=sp.lastIndexOf(':');if(c<1)return bad(sp);const nm0=sp.slice(0,c),pm=perm(sp.slice(c+1));
+    if(!pm){o.push(`Invalid parameter "${sp}"`);return`Droit « ${sp.slice(c+1)} » non reconnu : F, M, RX, R ou W, par exemple ${nm0}:(OI)(CI)M.`}
+    const k=pname(W,nm0);if(!k){o.push(`${nm0.replace(/"/g,'')}: No mapping between account names and security IDs was done.`,ko1);return`Le compte ou groupe « ${esc(nm0.replace(/"/g,''))} » n’existe pas. Vérifie l’orthographe (crée-le d’abord dans Gestion de l’ordinateur).`}
+    let e=f.acl.find(x=>x.w===k);if(!e){e={w:k,a:[],d:[]};f.acl.push(e)}
+    if(sw==='/deny'){for(const x of pm.a)e.d=X.tick(e.d,x);fr.push(`Refuser ${rc(pm.a)} pour ${k}`)}else{e.a=sw==='/grant:r'?pm.a.slice():[...new Set([...e.a,...pm.a])];fr.push(`${sw==='/grant:r'?'Remplacé par':'Ajouté'} ${rc(e.a)} pour ${k}`)}
+    if(!f.file){if(pm.oi)delete e.nf;else{e.nf=1;fr.push('⚠ sans (OI)(CI), le droit ne vaut que pour le dossier lui-même, pas pour ce qu’il contient : mets toujours (OI)(CI) sur un dossier')}}
+    i+=2;continue}
+  if(sw.startsWith('/remove')){const nm0=args[i+1];if(!nm0)return bad(args[i]);const k=pname(W,nm0);if(!k){o.push(`${nm0.replace(/"/g,'')}: No mapping between account names and security IDs was done.`,ko1);return'Compte ou groupe introuvable.'}
+    const e=f.acl.find(x=>x.w===k);if(e){if(sw==='/remove:g')e.a=[];else if(sw==='/remove:d')e.d=[];else{e.a=[];e.d=[]}if(!e.a.length&&!e.d.length)f.acl=f.acl.filter(x=>x!==e)}
+    fr.push(e?`Lignes explicites de ${k} retirées`:`${k} n’avait pas de ligne explicite (une ligne héritée ne se retire pas : coupe d’abord l’héritage)`);i+=2;continue}
+  if(sw==='/inheritance:d'){if(f.inh){for(const x of X.aclFull(W,p).filter(x=>x.h)){let e=f.acl.find(y=>y.w===x.w);if(!e){e={w:x.w,a:[],d:[]};f.acl.push(e)}for(const q of x.a)e.a=X.tick(e.a,q);for(const q of x.d)e.d=X.tick(e.d,q)}}f.inh=0;fr.push('Héritage désactivé : les droits hérités ont été copiés en droits explicites (comme « Convertir »)');i++;continue}
+  if(sw==='/inheritance:r'){f.inh=0;fr.push('Héritage désactivé et droits hérités supprimés (comme « Supprimer »)');i++;continue}
+  if(sw==='/inheritance:e'){f.inh=1;fr.push('Héritage réactivé');i++;continue}
+  if(sw==='/reset'){f.acl=[];f.inh=1;fr.push('Droits remis par défaut : plus de droits explicites, héritage réactivé');i++;continue}
+  if(sw==='/t'||sw==='/c'||sw==='/q'){i++;continue}
+  return bad(args[i])}
+ o.push(`processed file: ${p}`,ok1);return fr.join(' · ')+'. Vérifie avec : icacls '+p}
+function arun(W,line){const A=W.acmd=W.acmd||{out:[],fr:''},o=[`C:\\Windows\\system32>${line}`];const t=line.trim(),tok=(t.match(/(?:"[^"]*"|\S)+/g)||[]),cmd=low(tok[0]||''),args=tok.slice(1);let fr='';
+ if(!t){}else if(cmd==='cls'){A.out=[];A.fr='';return}
+ else if(cmd==='hostname')o.push(host(W));
+ else if(cmd==='icacls')fr=icacls(W,args,o);
+ else if(cmd==='mkdir'||cmd==='md'){const raw=(args[0]||'').replace(/"/g,'').replace(/\//g,'\\').replace(/\\+$/,''),i=raw.lastIndexOf('\\'),par=X.fold(W,i===2?raw.slice(0,3):raw.slice(0,i)),nm=raw.slice(i+1);
+  if(!raw||!par||!nm){o.push('The system cannot find the path specified.');fr='Le dossier parent n’existe pas (ex. mkdir D:\\Compta).'}else{const q=(par.endsWith('\\')?par:par+'\\')+nm;if(X.fold(W,q)){o.push(`A subdirectory or file ${raw} already exists.`);fr='Ce dossier existe déjà.'}else{W.fs[q]={acl:W.fs[par].acl?[]:null,inh:1,file:0};fr=`Dossier ${q} créé : il hérite des droits de ${par}. Regarde-les avec icacls ${q}.`}}}
+ else{o.push(`'${tok[0]}' is not recognized as an internal or external command,`,'operable program or batch file.');fr='Ici : icacls, mkdir, hostname, cls.'}
+ A.out=[...A.out,...o,''].slice(-300);A.fr=fr}
+VIEWS.acmd=()=>{const W=Wany(),A=W.acmd||{out:[],fr:''};return{t:`Administrateur : Invite de commandes — ${host(W)}`,w:620,b:`<pre class="ws-term">${esc(A.out.join('\n'))}C:\\Windows\\system32&gt;<\/pre><div class="ws-acts"><input data-f="c" class="ws-cmd" placeholder="ex. icacls D:\\Compta" autocomplete="off" spellcheck="false"> ${btn('Entrée','acmdrun',' data-enter')}<\/div>${A.fr?`<p class="ws-fr">🇫🇷 ${esc(A.fr)}<\/p>`:''}<p class="ws-tip">icacls D:\\Dossier · /grant nom:(OI)(CI)M · /grant:r · /deny nom:(OI)(CI)W · /remove nom · /inheritance:d · /inheritance:r · /reset · mkdir · cls<\/p>`}};
+EXT_ACTS.push((w,a,el,v,box)=>{if(a!=='acmdrun')return false;const W=Wany();arun(W,val(box,'c'));setTimeout(()=>{const i=document.querySelector(`.ws-win[data-w="${w.id}"] [data-f="c"]`);if(i){i.focus();const t=document.querySelector(`.ws-win[data-w="${w.id}"] .ws-term`);if(t)t.scrollTop=t.scrollHeight}},0);return true});
+
 /* ---------- missions ---------- */
 const hasZ=(W,z)=>W.srv.dnsd.z.find(x=>low(x.n)===z);
 const rec=(W,z,nm,t,v)=>{const Z=hasZ(W,z);return Z&&Z.r.some(r=>low(r.n)===nm&&r.t===t&&(!v||low(r.v).replace(/\.$/,'')===v))};
@@ -1389,7 +1468,7 @@ function s7start(){const W=solS5(lease(solS2(solS1(W0()))));const b=X2.base();Ob
  W.groups.Administrateurs.m=['Administrateur'];W.groups.Utilisateurs.m=[];X2.addDisk(W);W.fs['D:\\Compta']={acl:[],inh:1};return syncAD(W)}
 const PC='D:\\Compta',adG=(W,n)=>W.srv.ad&&W.srv.ad.o.find(x=>x.t==='g'&&low(x.n)===low(n));
 MISS.push({id:'s7',srv:1,later:1,t:'S7 · AGDLP : droits du dossier Compta (hors cours)',ctx:'Le domaine tssr.lan existe (S5 faite). Sur SRV-DC1, le dossier D:\\Compta doit être modifiable par les comptables (groupe GG_Compta) et invisible pour les autres (ex. Paul Durand, p.durand), en local comme par le réseau. Applique la méthode AGDLP : les comptes dans un groupe Global, ce groupe dans un groupe Domaine Local, et les autorisations seulement au groupe Domaine Local. Hors cours (Microsoft Learn), mais les règles NTFS et partage sont celles de ton cours.',
- start:s7start,open:['aduc','ex'],btns:[['aduc','👥 Utilisateurs et ordinateurs AD'],['ex','📁 Explorateur (SRV-DC1)'],['sm','🗄 Gestionnaire de serveur']],tasks:[
+ start:s7start,open:['aduc','ex'],btns:[['aduc','👥 Utilisateurs et ordinateurs AD'],['ex','📁 Explorateur (SRV-DC1)'],['acmd','⌨ Invite de commandes (admin)'],['sm','🗄 Gestionnaire de serveur']],tasks:[
  ['Groupe <b>DL_Compta_M<\/b>, étendue <b>Domaine local<\/b>',W=>{const g=adG(W,'DL_Compta_M');if(!g)return R(0);return g.sc==='Domaine local'?R(1):R(0,`Étendue ${esc(g.sc)} : il faut Domaine local (c’est lui qui reçoit les autorisations).`)},'Le « DL » de AGDLP : un groupe Domaine local par type d’accès (M = Modification).','Utilisateurs et ordinateurs AD → clic sur Compta → Nouveau ▸ Groupe → DL_Compta_M, étendue Domaine local, type Sécurité.'],
  ['<b>GG_Compta<\/b> est membre de DL_Compta_M',W=>{const g=adG(W,'DL_Compta_M');return g&&g.m.includes('GG_Compta')?R(1):R(0,g&&g.m.length?'DL_Compta_M doit contenir le groupe GG_Compta (pas les comptes directement).':'')},'A → G → DL : on met le groupe global dans le groupe domaine local, pas les comptes.','Clic sur DL_Compta_M → Propriétés (membres) → GG_Compta → Ajouter.'],
  ['NTFS de D:\\Compta : DL_Compta_M en <b>Modification<\/b>, et plus aucun accès pour les autres',W=>{const f=W.fs[PC];if(!f)return R(0,'Le dossier D:\\Compta n’existe plus.');const L=f.acl||[];
@@ -1409,7 +1488,7 @@ function s8start(){const W=W0(),b=X2.base();Object.assign(W,{users:b.users,group
  W.users.stagiaire={fn:'Stagiaire',dis:0};W.groups.Utilisateurs.m.push('stagiaire');return W}
 const P8='D:\\Compta',fd8=W=>X2.fold(W,P8),G8=W=>W.groups[Object.keys(W.groups).find(k=>low(k)==='g_compta')],U8=W=>Object.keys(W.users).find(k=>low(k)==='compta1');
 MISS.push({id:'s8',srv:1,t:'S8 · Journée de technicien (tout enchaîné)',ctx:'Ticket : « Le service Compta arrive lundi. Prépare le serveur : nom SRV-DC1, adresse 192.168.10.10/24, passerelle .254, DNS lui-même. DHCP : étendue « Compta » de 192.168.10.100 à 192.168.10.199, bail 4 jours, options routeur .254, DNS .10, domaine tssr.lan. DNS : zone tssr.lan avec srv-dc1 (.10) et l’alias fichiers → srv-dc1. Crée le compte compta1 et le groupe G_Compta. Dossier D:\Compta modifiable par G_Compta seulement (stagiaire ne doit rien voir), partagé sous le nom Compta. Vérifie depuis CLI-W11. » Conseil : fais-la en 🎓 mode examen (45 min), comme à l’ECF.',
- start:s8start,open:['sm'],btns:[['sm','🗄 Gestionnaire de serveur'],['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['cmd','💻 Invite de commandes (CLI-W11)']],tasks:[
+ start:s8start,open:['sm'],btns:[['sm','🗄 Gestionnaire de serveur'],['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['acmd','⌨ Invite de commandes (admin, SRV-DC1)'],['cmd','💻 Invite de commandes (CLI-W11)']],tasks:[
  ...T_S1,
  ['DHCP : étendue 192.168.10.100 → .199 /24, bail 4 jours, active',W=>{if(!W.srv.roles.dhcp)return R(0,'Le rôle Serveur DHCP n’est pas installé.');const sc=scOf(W);if(!sc)return R(0);if(sc.s!=='192.168.10.100'||sc.e!=='192.168.10.199')return R(0,`Plage ${esc(sc.s)} → ${esc(sc.e)} au lieu de .100 → .199.`);if(mlen(sc.mask)!==24)return R(0,'Longueur 24 attendue.');if(sc.lease!==4)return R(0,`Bail de ${sc.lease} jour(s) au lieu de 4.`);return sc.on?R(1):R(0,'L’étendue est inactive.')},'Rôle DHCP, puis une étendue = la plage distribuée.','Gérer ▸ Ajouter des rôles → Serveur DHCP ; Outils ▸ DHCP → IPv4 → Nouvelle étendue… → .100, .199, 24, bail 4, active.'],
  ['DHCP : options 003 routeur, 006 DNS, 015 domaine',W=>{const sc=scOf(W);if(!sc)return R(0);const o=sc.opt;if(o[3]!=='192.168.10.254')return R(0,'003 = 192.168.10.254.');if(!(o[6]||[]).includes('192.168.10.10'))return R(0,'006 = 192.168.10.10.');return low(o[15])==='tssr.lan'?R(1):R(0,'015 = tssr.lan.')},'Les options donnent aux postes la passerelle, le DNS et le domaine.','Dans l’assistant, ou Options d’étendue → Configurer les options.'],
@@ -1418,12 +1497,12 @@ MISS.push({id:'s8',srv:1,t:'S8 · Journée de technicien (tout enchaîné)',ctx:
  ['NTFS de D:\\Compta : G_Compta en Modification, stagiaire sans accès',W=>{const p=fd8(W);if(!p)return R(0,'Le dossier D:\\Compta n’existe pas encore.');const u=U8(W);if(!u||!G8(W))return R(0,'Crée d’abord compta1 et G_Compta.');
    const a=(W.fs[p].acl||[]).find(x=>low(x.w)==='g_compta');if(!a||!a.a.includes('M')||a.a.includes('CT'))return R(0,'G_Compta doit avoir Modification (pas Contrôle total).');
    if(!X2.can(W,u,p,'ecrire'))return R(0,'compta1 ne peut pas écrire : '+X2.why(W,u,p,'ecrire')+'.');if(X2.can(W,'stagiaire',p,'lire'))return R(0,'stagiaire peut encore lire : '+X2.why(W,'stagiaire',p,'lire')+'.');return R(1)},
-  'Le dossier hérite de D:\\ (Utilisateurs authentifiés, Utilisateurs) : il faut couper l’héritage et retirer ces lignes.','Explorateur → D: → Nouveau dossier Compta → Propriétés → Sécurité → Avancé → Désactiver l’héritage → Convertir ; retire Utilisateurs et Utilisateurs authentifiés ; Modifier… → Ajouter G_Compta → Modification.'],
+  'Le dossier hérite de D:\\ (Utilisateurs authentifiés, Utilisateurs) : il faut couper l’héritage et retirer ces lignes.','Explorateur → D: → Nouveau dossier Compta → Propriétés → Sécurité → Avancé → Désactiver l’héritage → Convertir ; retire Utilisateurs et Utilisateurs authentifiés ; Modifier… → Ajouter G_Compta → Modification. En ligne de commande (invite admin) : icacls D:\\Compta /inheritance:d, puis /remove Users, /remove "Authenticated Users", puis /grant G_Compta:(OI)(CI)M.'],
  ['Partage <b>Compta<\/b> : Tout le monde retiré, G_Compta en Modifier',W=>{const p=fd8(W),u=U8(W);if(!p||!W.fs[p].sh)return R(0);const sh=W.fs[p].sh;if(low(sh.name)!=='compta')return R(0,`Le partage s’appelle « ${esc(sh.name)} » au lieu de Compta.`);if(sh.acl.some(a=>a.w==='Tout le monde'))return R(0,'Tout le monde est encore dans les autorisations du partage.');
    if(!u||!X2.canNet(W,u,p,'ecrire'))return R(0,'Par le réseau, compta1 ne peut pas modifier : G_Compta doit avoir Modifier sur le partage.');return R(1)},'Par le réseau : partage ET NTFS, le plus restrictif gagne.','Propriétés → Partage → Partage avancé → Partager ce dossier → Autorisations → retire Tout le monde → Ajouter G_Compta → Modifier.'],
  ['Sur CLI-W11 : <code>ipconfig /renew<\/code> donne une adresse .100 à .199, puis <code>nslookup fichiers.tssr.lan<\/code> réussit',W=>{const c=W.cli,x=n(c.ip);if(!c.ok.renew||x==null||c.ip.startsWith('169.254')||x<n('192.168.10.100')||x>n('192.168.10.199'))return R(0,c.ip&&c.ip.startsWith('169.254')?'Le poste a une adresse APIPA (169.254) : aucun serveur DHCP n’a répondu.':'');return c.ok['ns:fichiers.tssr.lan']?R(1):R(0,'Adresse reçue : reste nslookup fichiers.tssr.lan.')},'On termine toujours par un test côté utilisateur.','Invite de commandes de CLI-W11 → ipconfig /renew → ipconfig /all (regarde DHCP Server et DNS Servers) → nslookup fichiers.tssr.lan.']],
  fin:'Tout le ticket est fait. Note dans ta fiche d’intervention : demande, actions (rôles, étendue, zone, comptes, droits, partage), tests réalisés et leurs résultats.'});
-window.SRVSIM={s8start,syncAD,solS5,s7start,dhcpFor,lookup,run,promote,W0,solS1,solS2,solS4,lease};
+window.SRVSIM={arun,icacls,s8start,syncAD,solS5,s7start,dhcpFor,lookup,run,promote,W0,solS1,solS2,solS4,lease};
 const st=document.createElement('style');st.textContent=`.ws-term{background:#0c0c0c;color:#ccc;font:12px/1.35 Consolas,monospace;padding:8px;height:260px;overflow:auto;margin:0;white-space:pre-wrap}.ws-cmd{flex:1;min-width:200px;font:13px Consolas,monospace;padding:4px;color:light-dark(#0b5fc4,#0b5fc4);font-weight:700}.ws-fr{border-left:4px solid #0067c0;padding:4px 8px;background:#fff}.ws-a{color:#0067c0;text-decoration:underline;cursor:pointer}`;document.head.appendChild(st);
 })();
 
