@@ -159,9 +159,9 @@ const sideInit=()=>{document.body.classList.remove('side-open');$('#scrim').hidd
 wide.addEventListener?wide.addEventListener('change',sideInit):wide.addListener(sideInit);sideInit();
 // Glisser vers la gauche ferme le tiroir.
 {let x0=null;$('#side').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#side').addEventListener('touchend',e=>{if(x0!=null&&x0-e.changedTouches[0].clientX>60&&!wide.matches)sideSet(false);x0=null},{passive:true})}
-function lookApply(){const R=document.documentElement,L=S.pref.look||'warm',T=S.pref.theme||'auto';R.dataset.look=L;if(T==='auto')delete R.dataset.theme;else R.dataset.theme=T;
+function lookApply(){if(S.pref.lookV!==2){S.pref.look='pro';S.pref.lookV=2;save()}const R=document.documentElement,L=S.pref.look||'pro',T=S.pref.theme||'auto';R.dataset.look=L==='pro'?'warm':L;if(L==='pro')R.dataset.pro='';else delete R.dataset.pro;if(T==='auto')delete R.dataset.theme;else R.dataset.theme=T;
   $$('#lookSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===L));$$('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===T))}
-$$('#lookSeg button').forEach(b=>b.onclick=()=>{S.pref.look=b.dataset.v;save();lookApply()});
+$$('#lookSeg button').forEach(b=>b.onclick=()=>{S.pref.look=b.dataset.v;save();lookApply();try{homeRender()}catch(e){}});
 $$('#themeSeg button').forEach(b=>b.onclick=()=>{S.pref.theme=b.dataset.v;save();lookApply()});
 lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
@@ -3324,7 +3324,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
     <div class="serbar"><span class="track" aria-hidden="true"><i style="width:${Math.min(100,Math.round(100*d/g))}%"></i></span></div>
     <p>${ok?'🎯 Bravo, objectif atteint aujourd\'hui !':`Encore ${g-d} réponse${g-d>1?'s':''} : QCM, questions ouvertes, commandes, exercices… tout compte.`}</p>
     <p>${st?`🔥 ${st} jour${st>1?'s':''} d'affilée`:'Atteins ton objectif pour lancer ta série de jours 🔥'}</p>
-    <div class="chips" id="goalSet"><span class="nivlab">Mon objectif</span>${[10,20,30,50].map(v=>`<button class="chip" data-v="${v}">${v}</button>`).join('')}</div>`,ok?'':'Continuer']);}$('#homeHi').textContent=h<5||h>=18?'Bonsoir 🌙':h<12?'Bonjour ☀️':'Bon après-midi 🌤️';
+    <div class="chips" id="goalSet"><span class="nivlab">Mon objectif</span>${[10,20,30,50].map(v=>`<button class="chip" data-v="${v}">${v}</button>`).join('')}</div>`,ok?'':'Continuer']);}{const pro=document.documentElement.dataset.pro!=null;$('#homeHi').textContent=h<5||h>=18?(pro?'Bonsoir':'Bonsoir 🌙'):h<12?(pro?'Bonjour':'Bonjour ☀️'):(pro?'Bon après-midi':'Bon après-midi 🌤️');}
   // 1. Reprendre là où on s'était arrêté
   const lt=S.pref.lastTab,rb=lt&&$(`#sideNav button[data-tab="${lt}"]`+(lt==='quiz'?`[data-qm="${qMode}"]`:''));
   if(rb)C.push(['go','Reprendre',`<p>Tu t'étais arrêté sur <strong>${esc(rb.querySelector('.lb').textContent.trim())}</strong>.</p>`,'Continuer →']);
@@ -3341,7 +3341,10 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.L?`<ol class="ecfL">${T.L.map((x,i)=>`<li class="${x.ok?'ok':''}"><button class="ecfT" data-et="${i}" aria-label="${x.ok?'Décocher':'Cocher'} cette étape">${x.ok?'✓':'○'}</button><span><b>${x.m} min</b> · ${esc(x.l)}</span><button class="btn" data-eg="${x.g}">Ouvrir</button></li>`).join('')}</ol>`:''}${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}`,T.btn])}
   {const Lb=window.ECF_LAB&&ECF_LAB();if(Lb)C.splice(C[0]&&C[0][0]==='atel'?1:0,0,['lab',Lb.h,`<p><strong>${esc(Lb.t)}</strong></p><p class="empty" style="margin:0">${esc(Lb.niv)}${Lb.prog?' · '+esc(Lb.prog):''} · Packet Tracer, ${esc(Lb.dur||'1 h')}, avec indices et « Vérifier ma réponse ».</p>`,Lb.btn])}
   const HC={lab:['🧪','--c-prat'],atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
-  $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
+  const card=([k,h,body,btn],x)=>`<div class="card hcard${x||''}" data-k="${k}" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`;
+  if(document.documentElement.dataset.pro!=null){const ST=['goal','go','rev','weak','prog'],hero=C.find(c=>c[0]==='atel')||C.find(c=>!ST.includes(c[0])),todo=C.filter(c=>c!==hero&&!ST.includes(c[0])),stat=C.filter(c=>ST.includes(c[0]));
+    $('#homeCards').className='';$('#homeCards').innerHTML=(hero?card(hero,' hm-hero'):'')+(todo.length?`<h2 class="hm-h">À faire ce soir</h2><div class="hm-row">${todo.map(c=>card(c)).join('')}</div>`:'')+`<h2 class="hm-h">Ton suivi</h2><div class="hm-row hm-stats">${stat.map(c=>card(c)).join('')}</div>`}
+  else{$('#homeCards').className='hgrid';$('#homeCards').innerHTML=C.map(c=>card(c)).join('')}
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   hoBipRender();

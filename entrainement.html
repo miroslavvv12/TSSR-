@@ -755,9 +755,6 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   section{gap:14px}
   .card{padding:20px 24px;gap:12px}
   .hgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start}
-  #homeCards{grid-auto-flow:row dense}
-  #homeCards.brick{grid-auto-rows:4px;row-gap:0}
-  #homeCards>.card:first-child:has(.ecfL){grid-column:span 2}
   /* listes longues en colonnes (lecture de haut en bas, puis colonne suivante) */
   .gllist{display:block;columns:3 300px;column-gap:14px}
   .gllist>*{break-inside:avoid;margin:0 0 10px}
@@ -777,8 +774,110 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 @media (prefers-reduced-motion:no-preference){.fb{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}}
 
 .ecfL{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}.ecfL li{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1.5px dashed var(--line);border-radius:10px}.ecfL li.ok{border:2px solid var(--ok)}.ecfL li.ok span{opacity:.7}.ecfL li span{flex:1;min-width:0}.ecfT{width:30px;height:30px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font-size:16px;cursor:pointer}.ecfL li.ok .ecfT{border-color:var(--ok);color:var(--ok);font-weight:700}
+
+/* ===== Apparence « Élégant » (par défaut depuis le 15/12/2026 ; demande de Dimitri : « plus adulte, plus mature, du style Apple ») =====
+   Police du système, une seule couleur d'accent, surfaces claires, ombres douces, coins arrondis, pas d'icônes-emojis dans le menu.
+   Juste / faux gardent leur forme (✓ ✗, trait plein / pointillé). */
+:root[data-pro]{
+  --f-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
+  --f-head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --r-card:18px; --r-ctl:12px;
+}
+:root[data-pro],:root[data-pro][data-theme="dark"]{
+  --bg:#0b0b0d; --surface:#1c1c1e; --sunk:#141416; --line:#2e2e32; --fg:#f5f5f7; --muted:#98989f; --hair:rgba(255,255,255,.07);
+  --c-titre:#0a84ff; --c-cours:#0a84ff; --c-prat:#0a84ff; --c-memo:#0a84ff;
+  --accent:#0a84ff; --accent-ink:#fff; --tint:rgba(10,132,255,.16);
+  --ok:#30d158; --ko:#ff6961; --okbg:rgba(48,209,88,.10); --kobg:rgba(255,105,97,.08);
+  --shadow:0 0 0 1px rgba(255,255,255,.06); color-scheme:dark}
+@media (prefers-color-scheme: light){:root[data-pro]:not([data-theme="dark"]){
+  --bg:#f5f5f7; --surface:#ffffff; --sunk:#f2f2f5; --line:#dedee3; --fg:#1d1d1f; --muted:#6e6e73; --hair:rgba(0,0,0,.06);
+  --c-titre:#0071e3; --c-cours:#0071e3; --c-prat:#0071e3; --c-memo:#0071e3;
+  --accent:#0071e3; --accent-ink:#fff; --tint:rgba(0,113,227,.10);
+  --ok:#248a3d; --ko:#d70015; --okbg:rgba(36,138,61,.08); --kobg:rgba(215,0,21,.05);
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 6px 24px rgba(0,0,0,.06); color-scheme:light}}
+:root[data-pro][data-theme="light"]{
+  --bg:#f5f5f7; --surface:#ffffff; --sunk:#f2f2f5; --line:#dedee3; --fg:#1d1d1f; --muted:#6e6e73; --hair:rgba(0,0,0,.06);
+  --c-titre:#0071e3; --c-cours:#0071e3; --c-prat:#0071e3; --c-memo:#0071e3;
+  --accent:#0071e3; --accent-ink:#fff; --tint:rgba(0,113,227,.10);
+  --ok:#248a3d; --ko:#d70015; --okbg:rgba(36,138,61,.08); --kobg:rgba(215,0,21,.05);
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 6px 24px rgba(0,0,0,.06); color-scheme:light}
+[data-pro] body{font-family:var(--f-ui);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.003em;font-feature-settings:"kern"}
+[data-pro] h1,[data-pro] h2,[data-pro] h3,[data-pro] .q,[data-pro] .hello2 .hi{font-family:var(--f-head);letter-spacing:-.018em}
+[data-pro] h2{font-weight:650}
+/* en-tête : verre dépoli, trait fin */
+[data-pro] header{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--hair)}
+[data-pro] body::before{background:color-mix(in srgb,var(--bg) 78%,transparent)}
+[data-pro] h1{font-weight:650;letter-spacing:-.02em}
+[data-pro] .menubtn,[data-pro] .backapp{border-color:var(--hair);background:var(--surface);border-radius:10px}
+[data-pro] .bipVBtn,[data-pro] #bipVBtn{filter:grayscale(1);opacity:.8}
+/* menu latéral façon barre latérale macOS : texte seul, sélection teintée */
+[data-pro] .side{background:var(--bg);border-right:1px solid var(--hair);padding-inline:12px}
+[data-pro] .side .ic{display:none}
+[data-pro] .side nav{gap:1px}
+[data-pro] .side nav button{font:500 14px/1.25 var(--f-ui);padding:8px 10px;border-radius:8px;color:var(--fg);border:0}
+[data-pro] .side nav button:hover{background:var(--hair)}
+[data-pro] .side nav button[aria-current="page"]{background:var(--tint);color:var(--accent);font-weight:600}
+[data-pro] .side .grp{color:var(--muted)!important;font:600 11px var(--f-ui);letter-spacing:.06em;padding:18px 10px 6px}
+[data-pro] .side .cnt{border:0;background:var(--hair);color:var(--muted);font:600 11px/18px var(--f-ui);min-width:22px;padding:0 7px}
+[data-pro] .side nav button[aria-current="page"] .cnt{background:var(--accent);color:var(--accent-ink)}
+[data-pro] .sidetop{font:650 15px var(--f-head);letter-spacing:-.01em}
+/* cartes */
+[data-pro] .card,[data-pro] .sc,[data-pro] .htile{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-card);box-shadow:var(--shadow)}
+[data-pro] .sc:hover{border-color:var(--line)}
+[data-pro] .hcard{border-top:1px solid var(--hair)!important}
+[data-pro] .hcard .hic{display:none}
+[data-pro] .eyebrow{color:var(--muted)!important;font:600 11.5px var(--f-ui);letter-spacing:.05em}
+/* boutons et pastilles : forme « pilule », bouton principal plein, secondaire teinté */
+[data-pro] .btn{border-radius:980px;border:0;background:var(--hair);color:var(--fg);font-weight:500;transition:background .15s,transform .1s}
+[data-pro] .btn:hover{background:color-mix(in srgb,var(--fg) 12%,transparent)}
+[data-pro] .btn:active{transform:scale(.98)}
+[data-pro] .btn.primary{background:var(--accent);color:var(--accent-ink)}
+[data-pro] .btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000)}
+[data-pro] .chip,[data-pro] .seg button{border-radius:980px;border:1px solid var(--hair);background:var(--surface);color:var(--fg)}
+[data-pro] .chip[aria-pressed="true"],[data-pro] .seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+[data-pro] input[type=text],[data-pro] input[type=password],[data-pro] input[type=search],[data-pro] textarea,[data-pro] select{border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface)}
+[data-pro] input[type=text]:focus,[data-pro] textarea:focus,[data-pro] select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint);outline:none}
+[data-pro] .opt{border-radius:var(--r-ctl);background:var(--sunk);border:1px solid var(--hair)}
+[data-pro] .opt:hover{border-color:var(--line)}
+[data-pro] .fb{border-radius:var(--r-ctl)}
+/* barres de progression fines */
+[data-pro] .serbar .track,[data-pro] .ti-meter .track{height:6px;border:0!important;border-radius:99px;background:var(--hair)!important}
+[data-pro] .serbar .track i,[data-pro] .ti-meter .track i{background:var(--accent)!important;border-radius:99px}
+/* Bip reste dans les labs et les QCM, mais plus sobre */
+[data-pro] .bud-face{filter:grayscale(.85)}
+[data-pro] .cheer{display:none}
+[data-pro] .bud-bubble{border:1px solid var(--line);border-radius:6px 14px 14px 14px;background:var(--sunk)}
+[data-pro] .lvl{font-family:var(--f-ui);border-radius:980px;border-color:var(--line)}
+
+/* ---------- Accueil « Élégant » : une vraie hiérarchie ---------- */
+[data-pro] #home .bud-card{display:none}
+[data-pro] #home .hello2 .hi{font-size:34px;font-weight:700;letter-spacing:-.025em}
+[data-pro] #home .hello2 .sub{font-size:16px}
+[data-pro] .hm-h{font:650 19px var(--f-head);letter-spacing:-.015em;margin:14px 0 -2px}
+[data-pro] .hm-row{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-items:stretch}
+[data-pro] .hm-row{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+[data-pro] .hm-stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+[data-pro] .hm-row .btn.primary{background:var(--tint);color:var(--accent)}
+[data-pro] .hm-row .btn.primary:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+[data-pro] .hm-row .hcard .actions .btn{width:100%}
+[data-pro] #fatBox{border:1px solid var(--hair);border-radius:16px;background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+[data-pro] .ecfL li{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
+[data-pro] .ecfT{border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
+[data-pro] .hm-hero{padding:26px 30px}
+[data-pro] .hm-hero .bar .eyebrow{color:var(--accent)!important}
+[data-pro] .hm-hero>p strong{font:650 22px/1.25 var(--f-head);letter-spacing:-.015em}
+[data-pro] .hm-stats .hcard p{font-size:14px;color:var(--muted)}
+[data-pro] .hm-stats .hcard p strong{color:var(--fg)}
+[data-pro] #homeCards .big{font:700 34px/1 var(--f-head);letter-spacing:-.02em}
+[data-pro] .ecfL li{border:0;border-radius:12px;background:var(--sunk);padding:10px 12px}
+[data-pro] .ecfL li.ok{background:var(--okbg)}
+@media (min-width:1024px){
+  [data-pro] .hm-hero .ecfL{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  [data-pro] .hm-hero .ecfL li{flex-wrap:wrap}
+  [data-pro] .card{padding:22px 24px}
+}
 </style>
-<script>try{const P=(JSON.parse(localStorage.getItem('tssr-entrainement')||'{}')||{}).pref||{};document.documentElement.dataset.look=P.look||'warm';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
+<script>try{const P=(JSON.parse(localStorage.getItem('tssr-entrainement')||'{}')||{}).pref||{};const LK=P.lookV===2?(P.look||'pro'):'pro';document.documentElement.dataset.look=LK==='pro'?'warm':LK;if(LK==='pro')document.documentElement.dataset.pro='';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
 
 <header><div class="hbar">
   <button id="menuBtn" class="menubtn" aria-label="Ouvrir ou fermer le menu" aria-controls="side" aria-expanded="false">☰</button>
@@ -827,8 +926,8 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   </nav>
   <div class="looks">
     <div class="grp">Apparence</div>
-    <div class="seg" id="lookSeg"><button data-v="warm">🎨 Couleurs</button><button data-v="nb">◐ Noir et blanc</button></div>
-    <div class="seg" id="themeSeg"><button data-v="auto">Auto</button><button data-v="light">☀️ Clair</button><button data-v="dark">🌙 Sombre</button></div>
+    <div class="seg" id="lookSeg"><button data-v="pro">Élégant</button><button data-v="warm">Couleurs</button><button data-v="nb">Noir et blanc</button></div>
+    <div class="seg" id="themeSeg"><button data-v="auto">Auto</button><button data-v="light">Clair</button><button data-v="dark">Sombre</button></div>
   </div>
 </aside>
 <div id="scrim" class="scrim" hidden></div>
@@ -1577,21 +1676,6 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   }
   function fitSoon(){ if(!fitQ) fitQ=setTimeout(fit,30); }
   addEventListener('resize',fitSoon);
-  /* PC : cartes de l'accueil en « briques » (chaque carte remonte sous la précédente, pas de trou). */
-  (function(){
-    var ROW=4, mq=matchMedia('(min-width:1024px)');
-    function brick(){ var g=document.getElementById('homeCards'); if(!g) return;
-      if(!g.offsetParent) return;
-      if(!mq.matches){ g.classList.remove('brick'); [].forEach.call(g.children,function(c){ c.style.gridRowEnd=''; }); return; }
-      g.classList.remove('brick'); [].forEach.call(g.children,function(c){ c.style.gridRowEnd=''; });
-      var H=[].map.call(g.children,function(c){ return c.offsetParent ? c.getBoundingClientRect().height : 0; });
-      [].forEach.call(g.children,function(c,i){ if(H[i]) c.style.gridRowEnd='span '+Math.ceil((H[i]+12)/ROW); });
-      g.classList.add('brick'); }
-    var q=0; function soon(){ if(!q) q=requestAnimationFrame(function(){ q=0; brick(); }); }
-    if(window.ResizeObserver){ var ro=new ResizeObserver(soon), mo=new MutationObserver(function(){ var g=document.getElementById('homeCards'); if(g) [].forEach.call(g.children,function(c){ ro.observe(c); }); soon(); });
-      document.addEventListener('DOMContentLoaded',function(){ var g=document.getElementById('homeCards'); if(!g) return; mo.observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']}); ro.observe(g); [].forEach.call(g.children,function(c){ ro.observe(c); }); soon(); }); }
-    addEventListener('resize',soon);
-  })();
   document.addEventListener('fullscreenchange',fitSoon);
   document.addEventListener('toggle',fitSoon,true);
   new MutationObserver(fitSoon).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['hidden','open']});
@@ -1692,7 +1776,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.4d96a8004b.js"></script>
+<script src="js/appli.8cad315e5e.js"></script>
 <script src="js/cisco.c1d28c00e7.js"></script>
 <script src="js/atelier.6271d45575.js"></script>
 <script src="js/natpat.d47a7165dd.js"></script>
