@@ -419,14 +419,24 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ci-sch .ip{font-size:11.5px;fill:#0b5fc4;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px}
 .ci-sch .nm{font-size:14px;font-weight:700;fill:#1d2733;text-anchor:middle}.ci-sch .md{font-size:10.5px;fill:#5b6672;text-anchor:middle}
 .ci-sch .dv{cursor:pointer}.ci-sch .hit{fill:transparent;stroke:transparent;stroke-width:2}.ci-sch .dv:hover .hit,.ci-sch .dv:focus .hit{fill:#eef4fb}.ci-sch .dv.on .hit{fill:#e3eefc;stroke:#0b5fc4;stroke-dasharray:4 3}.ci-sch .dv:focus{outline:none}
+.ci-sch .dv.task .hit{fill:#fff4d6;stroke:#e08a00;stroke-width:3;stroke-dasharray:none}
 .ci-sch .router .bd,.ci-sch .router .sh{fill:#1f6fb2;stroke:#0d3f6b;stroke-width:1.2}.ci-sch .router .tp{fill:#4b98d6;stroke:#0d3f6b;stroke-width:1.2}
 .ci-sch .switch .bd{fill:#2f86c9;stroke:#0d3f6b;stroke-width:1.2}.ci-sch .switch .tp{fill:#6aaee3;stroke:#0d3f6b;stroke-width:1.2}.ci-sch .switch .sh{fill:#1a5e93;stroke:#0d3f6b;stroke-width:1.2}
 .ci-sch .ar{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ci-sch .mon{fill:#cfd6de;stroke:#59636e;stroke-width:1.3}.ci-sch .scr{fill:#2b6cb0}.ci-sch .ln{stroke:#59636e;stroke-width:1.6}.ci-sch .led{fill:#18a33a}
 .ci-leg{font-size:13px;color:inherit;opacity:.85;margin:6px 0 2px}.ci-leg .lg-up{color:#18a33a}.ci-leg .lg-dn{color:#d32f2f}.ci-leg .lg-ser{color:#c62828;font-weight:600}
 .ci-plan summary{cursor:pointer;font-size:13px;font-weight:600;margin-bottom:4px}
-@media (max-width:999.98px){.ci-schc{display:none}}
-.ci-schc{padding:10px 12px;margin-bottom:12px}.ci-schc .ci-sch{margin-top:0}.ci-sch svg{max-height:62vh}
+@media (max-width:1023.98px){.ci-schc{display:none}}
+.ci-schc{position:relative;margin:4px 0 2px}.ci-schc .ci-sch{margin-top:0}.ci-sch svg{max-height:40vh}
+.ci-big{position:absolute;right:6px;top:6px;z-index:2;padding:4px 10px;font-size:12.5px}
+.ci-schc.big{position:fixed;inset:4vh 3vw;z-index:80;background:var(--bg,#fff);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;box-shadow:0 12px 48px rgba(0,0,0,.45)}
+.ci-schc.big .ci-sch svg{max-height:none}.ci-schc.big .ci-leg{font-size:14px}
+.ci-tmeta{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-right:8px;vertical-align:middle}
+.ci-devb{font:600 12.5px/1 var(--f-sans,system-ui);padding:4px 8px;border-radius:999px;border:1.5px solid var(--accent,#2f6fb2);background:transparent;color:inherit;cursor:pointer}
+.ci-devb:hover{background:var(--sunk)}
+.ci-mode{font-size:12.5px;opacity:.85}.ci-mode code{font:600 12.5px var(--f-mono);background:var(--sunk);padding:1px 5px;border-radius:5px}
+.ci-tasks li.cur{outline:2px solid var(--accent,#2f6fb2);outline-offset:3px;border-radius:8px;background:color-mix(in srgb,var(--accent,#2f6fb2) 8%,transparent)}
+.ci-tasks li.cur .mk::before{content:'▶ '}
 .ci-brief .topo{margin:0;font:12.5px/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
 .ci-tasks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
 .ci-tasks li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:4px 8px;align-items:start;font-size:15px}
@@ -640,7 +650,7 @@ details summary{cursor:pointer;font-weight:500}
 }
 @media (min-width:1024px){
   .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width:1760px}
-  .labview .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:18px}
+  .labview .ci-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
   /* Le lab tient dans la hauteur de l'écran : --labh est calculé en JS (place sous la barre des boutons). */
   .labview .ci-grid > .card{height:var(--labh,auto)}
   .labview .ci-brief{overflow:auto}
@@ -654,11 +664,12 @@ details summary{cursor:pointer;font-weight:500}
   .labview .bud-bubble{max-height:5.4em;overflow:auto;padding:6px 10px}
   .labview .ci-notion{padding:12px 20px}
   .labview .term-keys .btn{padding:6px 10px}
-  .labview .ci-brief .q{font-size:calc(26px*var(--labz,1))}
-  .labview .ci-brief p{font-size:calc(18px*var(--labz,1));line-height:1.55}
+  .labview .ci-brief .q{font-size:calc(21px*var(--labz,1))}
+  .labview .ci-brief p{font-size:calc(15.5px*var(--labz,1));line-height:1.5}
+  .labview .ci-brief .q{margin:0}
   .labview .ci-brief .topo{font-size:calc(15px*var(--labz,1))}
   .labview .ci-tasks{gap:12px}
-  .labview .ci-tasks li{font-size:calc(18px*var(--labz,1));line-height:1.5;grid-template-columns:24px minmax(0,1fr) auto}
+  .labview .ci-tasks li{font-size:calc(16px*var(--labz,1));line-height:1.5;grid-template-columns:24px minmax(0,1fr) auto}
   .labview .ci-tasks .hint{font-size:calc(15px*var(--labz,1))}
   .labview .term{font-size:calc(16px*var(--labz,1))}
   .labview .term-in,.labview .term-in input[type=text],.labview .term-in input[type=password]{font-size:calc(17px*var(--labz,1))}
@@ -1417,13 +1428,13 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
       <pre class="hint" id="ciCurP" hidden></pre>
     </div>
     <div class="card ci-recap" id="ciRecap" hidden></div>
-    <div class="card ci-schc"><div class="ci-sch" id="ciSch"></div>
-      <p class="ci-leg">Touche un appareil pour ouvrir sa console. <span class="lg-up">▲</span> port allumé · <span class="lg-dn">■</span> port éteint · trait plein = câble droit · tirets = câble croisé · <span class="lg-ser">zigzag rouge</span> = câble série</p></div>
   <div class="ci-grid">
     <div class="card ci-brief">
       <div class="bar"><span class="eyebrow" id="ciProg"></span><span class="lvl" id="ciLvl"></span></div>
       <div class="q" id="ciTitle"></div>
       <p style="margin:0" id="ciIntro"></p>
+      <div class="ci-schc"><button class="btn ci-big" id="ciBig" title="Agrandir le schéma (Échap pour revenir)">⛶ Agrandir</button><div class="ci-sch" id="ciSch"></div>
+      <p class="ci-leg">Touche un appareil pour ouvrir sa console. <span class="lg-up">▲</span> port allumé · <span class="lg-dn">■</span> port éteint · trait plein = câble droit · tirets = câble croisé · <span class="lg-ser">zigzag rouge</span> = câble série</p></div>
 
       <details class="ci-plan" open><summary>📋 Plan du lab (adresses à configurer)</summary><pre class="topo" id="ciTopo"></pre></details>
       <ol class="ci-tasks" id="ciTasks"></ol>
@@ -1641,7 +1652,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 
 <script src="js/qr.1612bb2cf1.js" async></script>
 <script src="js/appli.4d96a8004b.js"></script>
-<script src="js/cisco.6fc4095c83.js"></script>
+<script src="js/cisco.ae44cdd71d.js"></script>
 <script src="js/atelier.6271d45575.js"></script>
 <script src="js/natpat.d47a7165dd.js"></script>
 <script src="js/simu.9685e1a972.js"></script>

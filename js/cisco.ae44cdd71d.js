@@ -725,7 +725,7 @@ function blankIf(router) { return { ip: null, mask: null, shut: router, desc: ''
 const ifSort = (a, b) => { const k = s => s.replace(/\d+/g, d => d.padStart(4, '0')); return k(a) < k(b) ? -1 : 1; };
 
 /* ---------- Appareils ---------- */
-const CFG = ['hostname', 'secret', 'enpw', 'dl', 'pwenc', 'banner', 'con', 'vty', 'ifs', 'routes', 'rip', 'vlans', 'gw', 'ospf', 'acls', 'nat', 'users', 'dom', 'rsa', 'ssh', 'dhcp', 'stp', 'eigrp'];
+const CFG = ['hostname', 'secret', 'enpw', 'dl', 'pwenc', 'banner', 'con', 'vty', 'ifs', 'routes', 'rip', 'vlans', 'gw', 'ospf', 'acls', 'nat', 'users', 'dom', 'rsa', 'ssh', 'dhcp', 'stp', 'eigrp', 'minlen', 'blockfor'];
 function newDev(kind, id) {
   const d = { id, kind, mode: 'user', cur: null, pend: null, seen: {}, startup: null };
   Object.assign(d, defaults(kind));
@@ -1160,6 +1160,15 @@ function exec(N, devId, raw) {
   if (d.pend) { const p = d.pend; d.pend = null; return p.fn(raw); }
   if (d.kind === 'pc') return pcExec(N, d, raw);
   if (/^\s*\^z\s*$/i.test(raw)) raw = 'end';
+  { const pm = /^(.*?\S)\s*\|\s*(\S+)\s+(.+)$/.exec(raw); if (pm && !/\?\s*$/.test(raw) && /^\s*(do\s+)?(sh|sho|show|more)\b/i.test(pm[1])) {
+    const fk = ['include', 'exclude', 'begin', 'section'].find(k => k.startsWith(pm[2].toLowerCase()));
+    if (!fk) return { out: `${' '.repeat(raw.indexOf('|') + 2 + prompt(d, N).length)}^\n% Invalid input detected at '^' marker.` };
+    let re; try { re = new RegExp(pm[3].trim()); } catch (e) { re = { test: x => x.includes(pm[3].trim()) }; }
+    const r = exec(N, devId, pm[1]); const L = String(r.out || '').split('\n'); let O;
+    if (fk === 'include') O = L.filter(x => re.test(x)); else if (fk === 'exclude') O = L.filter(x => !re.test(x));
+    else if (fk === 'begin') { const k = L.findIndex(x => re.test(x)); O = k < 0 ? [] : L.slice(k); }
+    else { O = []; for (let k = 0; k < L.length; k++) if (!/^\s/.test(L[k]) && re.test(L[k])) { O.push(L[k]); while (k + 1 < L.length && /^\s/.test(L[k + 1])) O.push(L[++k]); } }
+    d.seen['pipe ' + fk] = true; return Object.assign({}, r, { out: O.join('\n') }); } }
   if (/\?\s*$/.test(raw)) return { out: helpFor(d, raw.replace(/\?\s*$/, '')), keep: raw.replace(/\?\s*$/, '') };
   let m = match(d, raw);
   // Comme sur un vrai IOS : une commande de configuration globale tapée dans un sous-mode est acceptée et ramène en (config)
@@ -1167,7 +1176,7 @@ function exec(N, devId, raw) {
   if (m.empty) return { out: '' };
   if (m.err === 'ambig') return { out: `% Ambiguous command:  "${raw.trim()}"` };
   if (m.err === 'incomplete') return { out: '% Incomplete command.' };
-  if (m.err === 'invalid') { const first = (raw.trim().split(/\s+/)[0] || '').toLowerCase(); const tip = d.mode !== 'priv' && d.mode !== 'user' && first.length >= 2 && ('show'.startsWith(first) || 'ping'.startsWith(first) || 'copy'.startsWith(first) || 'write'.startsWith(first)) ? '\n(Astuce : en mode configuration, ajoute « do » devant : do ' + raw.trim() + ')' : ''; return { out: ' '.repeat(prompt(d).length + m.pos) + '^\n% Invalid input detected at \'^\' marker.' + tip, caret: true }; }
+  if (m.err === 'invalid') { const first = (raw.trim().split(/\s+/)[0] || '').toLowerCase(); const tip = d.mode !== 'priv' && d.mode !== 'user' && first.length >= 2 && ('show'.startsWith(first) || 'ping'.startsWith(first) || 'copy'.startsWith(first) || 'write'.startsWith(first)) ? '\n(Astuce : en mode configuration, ajoute « do » devant : do ' + raw.trim() + ')' : ''; const real = /^(no\s+)?(ipv6|vtp|channel-group|etherchannel|ntp|lldp|cdp|snmp-server|aaa|logging\s+\d|show\s+(ipv6|vtp|etherchannel|lldp|ntp|cdp\s+neighbors\s+detail|processes|memory|logging|ip\s+cache|tech)|debug|undebug|archive|crypto\s+pki|radius|tacacs|license|boot|config-register|monitor\s+session|errdisable|udld|storm-control|power)\b/i.test(raw.trim()) && !tip ? '\n(Simulateur : cette commande existe sur un vrai Cisco, mais elle n’est pas simulée ici. Ce n’est pas une faute de frappe.)' : ''; return { out: ' '.repeat(prompt(d).length + m.pos) + '^\n% Invalid input detected at \'^\' marker.' + tip + real, caret: true }; }
   const r = m.c.fn(N, d, m.args, raw); d.seen['cmd:' + m.c.p.filter(p => !isParam(p) && p !== 'LINE').join(' ')] = true;
   return typeof r === 'string' ? { out: r } : (r || { out: '' });
 }
@@ -1234,6 +1243,58 @@ add('priv', 'show controllers IF', (N, d, [n]) => { const pf = parseIf(n); const
 add('priv', 'show port-security interface IF', (N, d, [n]) => { const pf = parseIf(n); const nm = pf && pf.base; const i = nm && d.ifs[nm]; if (!i) return '% Invalid input detected at \'^\' marker.'; d.seen['show port-security interface'] = true; const p = i.ps; if (!p || !p.on) return 'Port Security              : Disabled\nPort Status                : Secure-down'; return `Port Security              : Enabled\nPort Status                : ${physUp(N, d.id, nm) ? 'Secure-up' : 'Secure-down'}\nViolation Mode             : ${p.viol[0].toUpperCase() + p.viol.slice(1)}\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : ${p.max}\nTotal MAC Addresses        : ${p.macs.length}\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : ${p.sticky ? p.macs.length : 0}\nLast Source Address:Vlan   : ${p.macs[0] || '0000.0000.0000'}:${i.vlan}\nSecurity Violation Count   : ${p.count}`; }, 'switch');
 add('priv', 'show spanning-tree vlan N', (N, d, [v]) => { d.seen['show spanning-tree'] = true; return sStp(N, d, +v); }, 'switch');
 for (const [p, f, k] of SHOWS.filter(s => /ip interface brief|version|history/.test(s[0]))) add('user', p, (N, d) => { d.seen[p] = true; return f(N, d); }, k);
+/* --- Ajouts du 15/12/2026 (Dimitri : « le terminal n'est pas terrible ») : commandes IOS courantes qui étaient refusées.
+   Formats repris de la sortie IOS 15 ; valeurs de compteurs simplifiées (pas de trafic simulé). --- */
+const ifLong = n => n;
+function sIf1(N, d, n) { const i = d.ifs[n]; if (!i) return null; const [a, l] = ifStatus(N, d.id, n); const mac = macOf(d.id + ':' + n), ser = n.startsWith('Serial'), lo = n.startsWith('Loopback'), vl = n.startsWith('Vlan');
+  const [bw0, dly0] = ifBwDly(n); const bw = i.bw || bw0;
+  const L = [`${n} is ${a}, line protocol is ${l}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo ? '' : `, address is ${mac} (bia ${mac})`}`];
+  if (i.desc) L.push(`  Description: ${i.desc}`); if (i.ip != null) L.push(`  Internet address is ${n2ip(i.ip)}/${plen(i.mask)}`);
+  L.push(`  MTU 1500 bytes, BW ${bw} Kbit/sec, DLY ${dly0} usec,`, '     reliability 255/255, txload 1/255, rxload 1/255', `  Encapsulation ${ser ? 'HDLC' : i.encap != null ? '802.1Q Virtual LAN, Vlan ID  ' + i.encap : 'ARPA'}, loopback not set`);
+  if (!ser && !lo && !vl) L.push(`  ${i.duplex === 'half' ? 'Half' : i.duplex === 'full' || l === 'up' ? 'Full' : 'Auto'}-duplex, ${i.speed ? i.speed + 'Mb/s' : l === 'up' ? (n.startsWith('Fast') ? '100Mb/s' : '1Gbps') : 'Auto-speed'}, media type is RJ45`);
+  L.push('  Last input never, output never, output hang never', '  5 minute input rate 0 bits/sec, 0 packets/sec', '  5 minute output rate 0 bits/sec, 0 packets/sec'); return L.join('\n'); }
+const physIfs = d => Object.keys(d.ifs).sort(ifSort);
+add('priv', 'show interfaces', (N, d) => { d.seen['show interfaces'] = true; return physIfs(d).map(n => sIf1(N, d, n)).join('\n'); });
+add('priv', 'show interfaces IF', (N, d, [x]) => { const p = parseIf(x); const n = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!n || !d.ifs[n]) return '                    ^\n% Invalid input detected at \'^\' marker.'; d.seen['show interfaces ' + n] = true; return sIf1(N, d, n); });
+add('priv', 'show interfaces description', (N, d) => { d.seen['show interfaces description'] = true; return ['Interface                      Status         Protocol Description', ...physIfs(d).map(n => { const [a, l] = ifStatus(N, d.id, n); return shortIf(n).padEnd(31) + (a === 'administratively down' ? 'admin down' : a).padEnd(15) + l.padEnd(9) + (d.ifs[n].desc || ''); })].join('\n'); });
+add('priv', 'show interfaces IF switchport', (N, d, [x]) => { const p = parseIf(x); const n = p && p.base, i = n && d.ifs[n]; if (!i || !isSwPort(d, n)) return '% Invalid input detected at \'^\' marker.'; d.seen['show interfaces switchport'] = true;
+  const tr = i.mode === 'trunk', up = ifStatus(N, d.id, n)[1] === 'up', vn = v => `${v} (${d.vlans[v] || (v === 1 ? 'default' : 'Inactive')})`;
+  return [`Name: ${shortIf(n)}`, 'Switchport: Enabled', `Administrative Mode: ${tr ? 'trunk' : i.mset || i.vlan !== 1 ? 'static access' : 'dynamic auto'}`, `Operational Mode: ${!up ? 'down' : tr ? 'trunk' : 'static access'}`, 'Administrative Trunking Encapsulation: dot1q', `Operational Trunking Encapsulation: ${tr && up ? 'dot1q' : 'native'}`, `Negotiation of Trunking: ${i.nonego ? 'Off' : tr ? 'On' : 'Off'}`, `Access Mode VLAN: ${vn(i.vlan)}`, `Trunking Native Mode VLAN: ${vn(i.native)}`, `Voice VLAN: ${i.voice || 'none'}`, `Trunking VLANs Enabled: ${i.allowed ? fmtVlist(i.allowed) : 'ALL'}`, 'Pruning VLANs Enabled: 2-1001', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled'].join('\n'); }, 'switch');
+add('priv', 'show vlan id N', (N, d, [v]) => { v = +v; if (!d.vlans[v]) return `VLAN id ${v} not found in current VLAN database`; d.seen['show vlan brief'] = true; const L = svb(N, d).split('\n'); const k = L.findIndex(x => new RegExp('^' + v + '\\s').test(x)); const O = L.slice(0, 2); if (k >= 0) { O.push(L[k]); for (let j = k + 1; j < L.length && /^\s/.test(L[j]); j++) O.push(L[j]); } return O.join('\n'); }, 'switch');
+add('priv', 'show mac address-table dynamic', (N, d) => { d.seen['show mac address-table'] = true; return sMac(N, d).split('\n').filter(x => !/STATIC/.test(x)).join('\n'); }, 'switch');
+add('priv', 'show running-config interface IF', (N, d, [x]) => { const p = parseIf(x); const n = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!n || !d.ifs[n]) return '% Invalid input detected at \'^\' marker.'; d.seen['show running-config'] = true;
+  const L = runCfg(N, d).split('\n'), k = L.indexOf('interface ' + n); const B = []; if (k >= 0) { B.push(L[k]); for (let j = k + 1; j < L.length && L[j] !== '!'; j++) B.push(L[j]); }
+  return ['Building configuration...', '', `Current configuration : ${B.join('\n').length + 6} bytes`, '!', ...B, 'end'].join('\n'); });
+const clockNow = d => new Date(Date.now() + (d.clkOff || 0));
+add('user priv', 'show clock', (N, d) => { const t = clockNow(d), z = x => String(x).padStart(2, '0'), D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getDay()], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()];
+  return `${d.clkOff != null ? '' : '*'}${z(t.getHours())}:${z(t.getMinutes())}:${z(t.getSeconds())}.${String(t.getMilliseconds()).padStart(3, '0')} UTC ${D} ${M} ${t.getDate()} ${t.getFullYear()}`; });
+add('priv', 'clock set LINE', (N, d, [l]) => { const m = /^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\s+([a-z]{3})\w*\s+(\d{4})$/i.exec(l.trim()) || /^(\d{1,2}):(\d{2}):(\d{2})\s+([a-z]{3})\w*\s+(\d{1,2})\s+(\d{4})$/i.exec(l.trim());
+  if (!m) return '% Incomplete command.'; const mi = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], a = /^\d/.test(m[4]) ? [m[4], m[5]] : [m[5], m[4]], mo = mi.indexOf(a[1].toLowerCase()); if (mo < 0) return '% Invalid input detected at \'^\' marker.';
+  d.clkOff = new Date(+m[6], mo, +a[0], +m[1], +m[2], +m[3]).getTime() - Date.now(); return ''; });
+add('priv', 'show flash', (N, d) => d.kind === 'router' ? '-#- --length-- -----date/time------ path\n1     68831808 Dec 15 2026 08:00:00 +00:00 c1900-universalk9-mz.SPA.151-4.M4.bin\n\n187527168 bytes available (68836352 bytes used)' : 'Directory of flash:/\n\n    2  -rwx     4414921   Mar 1 1993 00:00:00 +00:00  c2960-lanbasek9-mz.150-2.SE4.bin\n    3  -rwx         736   Mar 1 1993 00:00:00 +00:00  vlan.dat\n\n64016384 bytes total (59601463 bytes free)');
+function sArp(N, d) { const L = ['Protocol  Address          Age (min)  Hardware Addr   Type   Interface'];
+  for (const n of physIfs(d)) { const i = d.ifs[n]; if (i.ip == null || ifStatus(N, d.id, n)[1] !== 'up') continue; L.push(`Internet  ${n2ip(i.ip).padEnd(17)}-          ${macOf(d.id + ':' + n)}  ARPA   ${n}`);
+    for (const o of Object.values(N.devs)) { if (o.id === d.id) continue; const ips = o.kind === 'pc' ? (o.ip != null ? [[o.ip, macOf(o.id + ':nic')]] : []) : Object.entries(o.ifs).filter(([, j]) => j.ip != null).map(([m, j]) => [j.ip, macOf(o.id + ':' + m)]);
+      for (const [ip, mac] of ips) if (netOf(ip, i.mask) === netOf(i.ip, i.mask) && (o.kind !== 'pc' || ifStatus(N, d.id, n)[1] === 'up')) L.push(`Internet  ${n2ip(ip).padEnd(17)}0          ${mac}  ARPA   ${n}`); } }
+  return L.join('\n'); }
+add('user priv', 'show ip arp', (N, d) => { d.seen['show ip arp'] = true; return sArp(N, d); }, 'router'); add('user priv', 'show arp', (N, d) => { d.seen['show ip arp'] = true; return sArp(N, d); });
+add('priv', 'traceroute A.B.C.D', (N, d, [ip]) => { const r = ping(N, d.id, ip); d.seen['traceroute ' + ip] = r.ok; d.arpSeen = d.arpSeen || {}; const hops = (r.path || []).map(x => typeof x === 'number' ? n2ip(x) : x); if (r.ok && hops[hops.length - 1] !== ip) hops.push(ip);
+  for (const h of hops.slice(0, 1)) d.arpSeen[h] = 1;
+  const L = hops.map((h, k) => `  ${k + 1} ${h} ${k ? '1 msec 0 msec 1 msec' : '0 msec 0 msec 0 msec'}`); if (!r.ok) for (let k = hops.length; k < hops.length + 3; k++) L.push(`  ${k + 1}  *  *  *`);
+  return `Type escape sequence to abort.\nTracing the route to ${ip}\nVRF info: (vrf in name/id, vrf out name/id)\n${L.join('\n')}`; });
+add('user priv', 'terminal length N', () => ''); add('user priv', 'terminal no monitor', () => ''); add('priv', 'terminal monitor', () => '');
+/* interface : vitesse, duplex, bande passante (gardés et affichés dans show running-config) */
+add('if swport ifr', 'speed WORD', (N, d, [v]) => { if (!/^(10|100|1000|auto)$/.test(v)) return '% Invalid input detected at \'^\' marker.'; return forIfs(N, d, i => { i.speed = v === 'auto' ? null : v; }); });
+add('if swport ifr', 'duplex WORD', (N, d, [v]) => { if (!/^(full|half|auto)$/.test(v)) return '% Invalid input detected at \'^\' marker.'; return forIfs(N, d, i => { i.duplex = v === 'auto' ? null : v; }); });
+add('if subif', 'bandwidth N', (N, d, [v]) => { if (+v < 1 || +v > 10000000) return '% Invalid input detected at \'^\' marker.'; d.ifs[d.cur].bw = +v; return ''; }, 'router');
+add('if subif', 'no bandwidth', (N, d) => { d.ifs[d.cur].bw = null; return ''; }, 'router');
+/* VLAN en liste : vlan 20,30 ou vlan 10-12 */
+add('conf vlan', 'vlan VLIST', (N, d, [x]) => { const L = parseVlist(x); if (!L || L.some(v => v < 1 || v > 4094)) return '% Invalid input detected at \'^\' marker.'; for (const v of L) if (!d.vlans[v]) d.vlans[v] = 'VLAN' + String(v).padStart(4, '0'); d.cur = L[0]; d.vrange = L; setMode(d, 'vlan'); return ''; }, 'switch');
+/* lignes de sécurité courantes du cours (gardées dans la running-config) */
+add('conf', 'security passwords min-length N', (N, d, [v]) => { if (+v < 0 || +v > 16) return '% Invalid input detected at \'^\' marker.'; d.minlen = +v; return ''; });
+add('conf', 'login block-for N attempts N within N', (N, d, [a, b, c]) => { d.blockfor = [a, b, c].join(' '); return ''; });
+add('line', 'history size N', () => '');
+
 add('priv', 'copy running-config startup-config', (N, d) => { d.pend = { prompt: 'Destination filename [startup-config]? ', fn: () => ({ out: doSave(d) }) }; return { out: '' }; });
 add('priv', 'write memory', (N, d) => doSave(d)); add('priv', 'write', (N, d) => doSave(d));
 add('priv', 'erase startup-config', (N, d) => { d.pend = { prompt: 'Erasing the nvram filesystem will remove all configuration files! Continue? [confirm]', fn: a => (/^\s*(y|yes)?\s*$/i.test(a) ? (d.startup = null, { out: '[OK]\nErase of nvram: complete' }) : { out: '%Aborted' }) }; return { out: '' }; });
@@ -1516,7 +1577,9 @@ function runCfg(N, d, startup) {
   p(d.pwenc ? 'service password-encryption' : 'no service password-encryption'); p('!'); p('hostname ' + d.hostname); p('!');
   if (d.secret) p('enable secret 5 ' + secretHash(d.secret));
   if (d.enpw) p('enable password ' + (d.pwenc ? '7 ' + encPw(d.enpw) : d.enpw));
+  if (d.minlen != null) p('security passwords min-length ' + d.minlen);
   p('!'); if (!d.dl) { p('no ip domain-lookup'); p('!'); }
+  if (d.blockfor) { p('login block-for ' + d.blockfor.replace(/^(\S+) (\S+) (\S+)$/, '$1 attempts $2 within $3')); p('!'); }
   if (d.dom) { p('ip domain-name ' + d.dom); p('!'); }
   if (d.dhcp && (d.dhcp.excl.length || Object.keys(d.dhcp.pools).length)) { for (const [a, b] of d.dhcp.excl) p('ip dhcp excluded-address ' + n2ip(a) + (b !== a ? ' ' + n2ip(b) : '')); p('!'); for (const [n, pl] of Object.entries(d.dhcp.pools)) { p('ip dhcp pool ' + n); if (pl.net != null) p(' network ' + n2ip(pl.net) + ' ' + n2ip(pl.mask)); if (pl.gw != null) p(' default-router ' + n2ip(pl.gw)); if (pl.dns != null) p(' dns-server ' + n2ip(pl.dns)); if (pl.domain) p(' domain-name ' + pl.domain); p('!'); } }
   for (const [u, x] of Object.entries(d.users || {})) p('username ' + u + (x.secret ? ' secret 5 ' + secretHash(x.pw) : ' password ' + (d.pwenc ? '7 ' + encPw(x.pw) : x.pw)));
@@ -1532,6 +1595,7 @@ function runCfg(N, d, startup) {
       if (i.mode === 'trunk') p(' switchport mode trunk'); else if (i.vlan !== 1 || i.voice || i.mset) p(' switchport mode access');
       if (i.voice) p(' switchport voice vlan ' + i.voice); if (i.nonego) p(' switchport nonegotiate');
       if (i.ps && i.ps.on) { p(' switchport port-security'); if (i.ps.max !== 1) p(' switchport port-security maximum ' + i.ps.max); if (i.ps.viol !== 'shutdown') p(' switchport port-security violation ' + i.ps.viol); if (i.ps.sticky) { p(' switchport port-security mac-address sticky'); for (const m of i.ps.macs) p(' switchport port-security mac-address sticky ' + m); } }
+      if (i.duplex) p(' duplex ' + i.duplex); if (i.speed) p(' speed ' + i.speed);
       if (i.portfast) p(' spanning-tree portfast'); if (i.bpdug) p(' spanning-tree bpduguard enable');
     } else {
       if (i.encap != null) p(' encapsulation dot1Q ' + i.encap);
@@ -1541,7 +1605,8 @@ function runCfg(N, d, startup) {
       if (i.nat) p(' ip nat ' + i.nat); if (i.cost) p(' ip ospf cost ' + i.cost);
       for (const [g, c] of Object.entries(i.hsrp || {})) { if (c.ip != null) p(' standby ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' standby ' + g + ' priority ' + c.prio); if (c.pre) p(' standby ' + g + ' preempt'); }
       for (const [g, c] of Object.entries(i.glbp || {})) { if (c.ip != null) p(' glbp ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' glbp ' + g + ' priority ' + c.prio); if (c.pre) p(' glbp ' + g + ' preempt'); if (c.lb) p(' glbp ' + g + ' load-balancing ' + c.lb); }
-      if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && d.kind === 'router') p(' duplex auto\n speed auto');
+      if (i.bw) p(' bandwidth ' + i.bw);
+      if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && !n.startsWith('Serial') && d.kind === 'router') p(' duplex ' + (i.duplex || 'auto') + '\n speed ' + (i.speed || 'auto'));
       if (i.clock) p(' clock rate ' + i.clock);
     }
     if (i.shut) p(' shutdown'); p('!');
@@ -3153,7 +3218,7 @@ if (typeof document !== 'undefined') (function () {
     const gained = curN != null && n > curN; curN = n;
     q('#ciCurE').textContent = `Lab ${lab.n} · ` + (f < 0 ? 'terminé' : `tâche ${f + 1}/${res.length}`) + (gained ? ' · ✓ tâche validée' : '');
     if (f === curF) return; curF = f;
-    q('#ciCurT').textContent = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : lab.tasks[f][0];
+    q('#ciCurT').innerHTML = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : metaHtml(lab.tasks[f]) + esc(lab.tasks[f][0]); qa('#ciCurT .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
     q('#ciCurH').hidden = f < 0; curH = 0; hintPaint(q('#ciCurH'), q('#ciCurP'), f < 0 ? null : lab.tasks[f], 0);
   }
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.
@@ -3175,9 +3240,10 @@ if (typeof document !== 'undefined') (function () {
     q('#ciLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
     q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo; drawSch();
     const tasks = lab.tasks; TK = tasks;
-    q('#ciTasks').innerHTML = tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
+    q('#ciTasks').innerHTML = tasks.map((T0, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${metaHtml(T0)}${esc(T0[0])}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
-    renderNotion(); q('#ciRecap').hidden = true; budReset();
+    renderNotion(); placeNot(); q('#ciRecap').hidden = true; budReset();
+    qa('#ciTasks .ci-devb').forEach(b => b.onclick = e => { e.stopPropagation(); showDev(b.dataset.v); });
     q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
   }
@@ -3214,6 +3280,33 @@ if (typeof document !== 'undefined') (function () {
   q('#ciBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#ciBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
   qa('#ciBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
   // La notion du lab (en tête) : ce que c'est, à quoi ça sert, un exemple, les mots à connaître
+  /* Consigne plus claire (15/12/2026) : sur quel appareil et dans quel mode commencer, sans donner la commande. */
+  function taskMeta(t) {
+    const inTxt = x => lab.devs.filter(id => new RegExp('(^|[^\\w-])' + id.replace(/[-]/g, '\\-') + '(?![\\w-])').test(x));
+    const lead = /^\s*(?:Sur|Depuis|Dans|De)\s+([^,:]+)[,:]/.exec(t[0]);
+    let devs = lead && inTxt(lead[1]).length ? inTxt(lead[1]) : inTxt(t[0]);
+    const net = lab.devs.filter(id => N.devs[id] && N.devs[id].kind !== 'pc');
+    if (!devs.length && net.length === 1) devs = net;
+    else if (!devs.length && !/panne|tous les|chaque/i.test(t[0])) { const k = lab.tasks.indexOf(t); if (k > 0) devs = taskMeta(lab.tasks[k - 1]).devs; }
+    const skip = /^(enable|en|conf t|configure terminal|end|exit|)$/i, first = String(t[1] || '').split('\n').map(x => x.trim()).find(x => !skip.test(x)) || '';
+    const doc = L.CMD_DOC.find(([re]) => re.test(first)); let mode = doc ? doc[1] : null;
+    const d0 = devs[0] && N.devs[devs[0]]; if (d0 && d0.kind === 'pc') mode = 'pc';
+    if (mode === 'any' || mode === 'user') mode = null;
+    const M = mode && L.MODES[mode], name = d0 ? (d0.kind === 'pc' ? d0.id : d0.id) : null;
+    const inv = M ? (mode === 'pc' ? 'C:\\>' : M[0].replace(/^(R1|S1)/, name || '$1')) : null;
+    return { devs, mode, inv, lib: M ? M[1] : null, how: M ? M[2].replace(/\b(R1|S1)\b/g, name || '$1') : null };
+  }
+  function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
+    return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${N.devs[id].kind === 'pc' ? '🖥' : N.devs[id].kind === 'switch' ? '🔀' : '🛜'} ${esc(id)}<\/button>`).join('')}${m.inv ? `<span class="ci-mode" title="${esc(m.lib + ' — ' + m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
+  function placeNot() { const box = q('#ciNot'), pc = matchMedia('(min-width:1024px)').matches, brief = q('.ci-brief');
+    const plan = q('.ci-plan'), tl = q('#ciTasks');
+    if (pc) { if (box.parentElement !== brief || box.previousElementSibling !== q('#ciDone').nextElementSibling) { brief.appendChild(box); brief.appendChild(plan); } }
+    else { if (box.parentElement === brief) q('#ciView').insertBefore(box, q('#ciCur')); if (plan.nextElementSibling !== tl) brief.insertBefore(plan, tl); } }
+  addEventListener('resize', () => { if (lab) placeNot(); });
+  { const big = () => { const c = q('.ci-schc'); if (!c) return; const on = c.classList.toggle('big'); q('#ciBig').textContent = on ? '✕ Fermer' : '⛶ Agrandir'; };
+    document.addEventListener('click', e => { if (e.target && e.target.id === 'ciBig') big(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = q('.ci-schc.big'); if (c) { e.stopPropagation(); big(); } } }, true); }
+  function schTask() { const li = q('#ciTasks li.cur'), td = li && lab.tasks[+li.dataset.i] ? taskMeta(lab.tasks[+li.dataset.i]).devs : []; qa('#ciSch .dv').forEach(g => g.classList.toggle('task', td.includes(g.dataset.v))); }
   function renderNotion() {
     const n = L.NOTIONS[lab.id], box = q('#ciNot'); if (!n) { box.hidden = true; return; } box.hidden = false;
     const s = ST.labs[lab.id] || {}; box.open = !s.n && !s.done;
@@ -3231,7 +3324,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciDevs .chip').forEach(b => b.onclick = () => showDev(b.dataset.v));
   }
   function showDev(id) {
-    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); drawSch();
+    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); drawSch(); schTask();
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
     paint(); if (matchMedia('(pointer:fine)').matches) inp.focus();
   }
@@ -3249,6 +3342,7 @@ if (typeof document !== 'undefined') (function () {
     drawSch();
     if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return 0; }
     let n = 0;
+    let firstKo = -1; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (!r && firstKo < 0) firstKo = i; }); qa('#ciTasks li[data-i]').forEach(li => li.classList.toggle('cur', +li.dataset.i === firstKo)); schTask();
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     const all = n === lab.tasks.length;
     q('#ciProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : '');
