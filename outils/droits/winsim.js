@@ -43,12 +43,18 @@ function addMatrix(W){for(const [f,r] of Object.entries(MXE)){const acl=[{w:'Adm
 
 const par=p=>{if(/^[A-Z]:\\$/.test(p))return null;const i=p.lastIndexOf('\\');const q=p.slice(0,i);return /^[A-Z]:$/.test(q)?q+'\\':q};
 const nm=p=>/^[A-Z]:\\$/.test(p)?p:p.slice(p.lastIndexOf('\\')+1);
-function aclFull(W,p,dep=0){const f=W.fs[p];if(!f||!f.acl)return[];let r=f.acl.map(a=>({...a,h:0,from:null}));
- if(f.inh&&par(p)){r=r.concat(aclFull(W,par(p),dep+1).map(a=>({...a,h:1,from:a.from||par(p)})))}return r}
+/* ACL complète d'un objet : lignes explicites (g = 0) puis lignes héritées, génération par génération (g = 1 parent, 2 grand-parent…).
+   fl = drapeaux d'héritage (icacls) : absent = (OI)(CI) ; un dossier hérite d'une ligne qui a (CI), un fichier d'une ligne qui a (OI) ;
+   '' = « ce dossier seulement » (pas transmis). Les dossiers intermédiaires transmettent toujours (pas de NP dans le simulateur). */
+function chainAcl(W,p,g){const f=W.fs[p];if(!f||!f.acl)return[];let r=f.acl.map(a=>({...a,g,from:g?p:null}));
+ if(f.inh&&par(p))r=r.concat(chainAcl(W,par(p),g+1));return r}
+const flOk=(fl,file)=>fl==null||(file?/\(OI\)/.test(fl):/\(CI\)/.test(fl));
+function aclFull(W,p){const f=W.fs[p];if(!f||!f.acl)return[];return chainAcl(W,p,0).filter(a=>a.g===0||flOk(a.fl,f.file)).map(a=>({...a,h:a.g?1:0}))}
 function princ(W,u){const r=[u,'Tout le monde','Utilisateurs authentifiés'];let ch=1;while(ch){ch=0;for(const [g,o] of Object.entries(W.groups))if(!r.includes(g)&&o.m.some(x=>r.includes(x))){r.push(g);ch=1}}return r} /* groupes imbriqués (AGDLP) */
 /* droit effectif d'un compte : pour chaque autorisation, refus explicite > autorisation explicite > refus hérité > autorisation héritée */
-function decide(W,u,p,perm){const pr=princ(W,u),A=aclFull(W,p).filter(a=>pr.includes(a.w));
- for(const [h,k] of [[0,'d'],[0,'a'],[1,'d'],[1,'a']]){const a=A.find(x=>x.h===h&&x[k].includes(perm));if(a)return{ok:k==='a',a}}return{ok:false,a:null}}
+/* ordre de Windows : lignes explicites (refus puis autorisation), puis héritées du parent (refus puis autorisation), puis du grand-parent… */
+function decide(W,u,p,perm){const pr=princ(W,u),A=aclFull(W,p).filter(a=>pr.includes(a.w)),G=[...new Set(A.map(a=>a.g))].sort((x,y)=>x-y);
+ for(const g of G)for(const k of ['d','a']){const a=A.find(x=>x.g===g&&x[k].includes(perm));if(a)return{ok:k==='a',a}}return{ok:false,a:null}}
 function eff(W,u,p){const o={};for(const x of P)o[x]=decide(W,u,p,x).ok;return o}
 function effSh(W,u,p){const s=W.fs[p]&&W.fs[p].sh;if(!s)return null;const pr=princ(W,u),A=s.acl.filter(a=>pr.includes(a.w)),o={};
  for(const x of SP){o[x]=!A.some(a=>a.d.includes(x))&&A.some(a=>a.a.includes(x))}return o}

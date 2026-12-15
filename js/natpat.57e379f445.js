@@ -687,12 +687,18 @@ function addMatrix(W){for(const [f,r] of Object.entries(MXE)){const acl=[{w:'Adm
 
 const par=p=>{if(/^[A-Z]:\\$/.test(p))return null;const i=p.lastIndexOf('\\');const q=p.slice(0,i);return /^[A-Z]:$/.test(q)?q+'\\':q};
 const nm=p=>/^[A-Z]:\\$/.test(p)?p:p.slice(p.lastIndexOf('\\')+1);
-function aclFull(W,p,dep=0){const f=W.fs[p];if(!f||!f.acl)return[];let r=f.acl.map(a=>({...a,h:0,from:null}));
- if(f.inh&&par(p)){r=r.concat(aclFull(W,par(p),dep+1).map(a=>({...a,h:1,from:a.from||par(p)})))}return r}
+/* ACL complète d'un objet : lignes explicites (g = 0) puis lignes héritées, génération par génération (g = 1 parent, 2 grand-parent…).
+   fl = drapeaux d'héritage (icacls) : absent = (OI)(CI) ; un dossier hérite d'une ligne qui a (CI), un fichier d'une ligne qui a (OI) ;
+   '' = « ce dossier seulement » (pas transmis). Les dossiers intermédiaires transmettent toujours (pas de NP dans le simulateur). */
+function chainAcl(W,p,g){const f=W.fs[p];if(!f||!f.acl)return[];let r=f.acl.map(a=>({...a,g,from:g?p:null}));
+ if(f.inh&&par(p))r=r.concat(chainAcl(W,par(p),g+1));return r}
+const flOk=(fl,file)=>fl==null||(file?/\(OI\)/.test(fl):/\(CI\)/.test(fl));
+function aclFull(W,p){const f=W.fs[p];if(!f||!f.acl)return[];return chainAcl(W,p,0).filter(a=>a.g===0||flOk(a.fl,f.file)).map(a=>({...a,h:a.g?1:0}))}
 function princ(W,u){const r=[u,'Tout le monde','Utilisateurs authentifiés'];let ch=1;while(ch){ch=0;for(const [g,o] of Object.entries(W.groups))if(!r.includes(g)&&o.m.some(x=>r.includes(x))){r.push(g);ch=1}}return r} /* groupes imbriqués (AGDLP) */
 /* droit effectif d'un compte : pour chaque autorisation, refus explicite > autorisation explicite > refus hérité > autorisation héritée */
-function decide(W,u,p,perm){const pr=princ(W,u),A=aclFull(W,p).filter(a=>pr.includes(a.w));
- for(const [h,k] of [[0,'d'],[0,'a'],[1,'d'],[1,'a']]){const a=A.find(x=>x.h===h&&x[k].includes(perm));if(a)return{ok:k==='a',a}}return{ok:false,a:null}}
+/* ordre de Windows : lignes explicites (refus puis autorisation), puis héritées du parent (refus puis autorisation), puis du grand-parent… */
+function decide(W,u,p,perm){const pr=princ(W,u),A=aclFull(W,p).filter(a=>pr.includes(a.w)),G=[...new Set(A.map(a=>a.g))].sort((x,y)=>x-y);
+ for(const g of G)for(const k of ['d','a']){const a=A.find(x=>x.g===g&&x[k].includes(perm));if(a)return{ok:k==='a',a}}return{ok:false,a:null}}
 function eff(W,u,p){const o={};for(const x of P)o[x]=decide(W,u,p,x).ok;return o}
 function effSh(W,u,p){const s=W.fs[p]&&W.fs[p].sh;if(!s)return null;const pr=princ(W,u),A=s.acl.filter(a=>pr.includes(a.w)),o={};
  for(const x of SP){o[x]=!A.some(a=>a.d.includes(x))&&A.some(a=>a.a.includes(x))}return o}
@@ -1361,7 +1367,7 @@ EXT_ACTS.push((...x)=>{const r=handler(...x);if(r){const W=Wf();if(W&&W.srv&&W.s
 /* ---------- ⌨ Invite de commandes (admin) + icacls (15/12/2026, demande de Dimitri : « les droits avec icacls ») ----------
    Sorties en anglais (comme un Windows en anglais : BUILTIN\Administrators…), explication en français dessous.
    Modèle : ACL de winsim (CT M LE AC L E). Codes icacls : F = CT, M = M, RX = LE, R = L, W = E. (OI)(CI) = s'applique aux fichiers et sous-dossiers ;
-   sans eux sur un dossier, la ligne est marquée nf (« ce dossier seulement ») : affichée comme telle, mais le calcul des droits du simulateur l'ignore (simplification). */
+   drapeaux gardés dans la ligne (fl) : sans (CI) les sous-dossiers n'en héritent pas, sans (OI) les fichiers n'en héritent pas (calculé par aclFull de winsim ; NP et IO non gérés). */
 const ENB={'Administrateurs':'BUILTIN\\Administrators','Utilisateurs':'BUILTIN\\Users','Invités':'BUILTIN\\Guests','Système':'NT AUTHORITY\\SYSTEM','Utilisateurs authentifiés':'NT AUTHORITY\\Authenticated Users','Tout le monde':'Everyone'};
 const ENR={administrators:'Administrateurs',users:'Utilisateurs',guests:'Invités',system:'Système','authenticated users':'Utilisateurs authentifiés',everyone:'Tout le monde'};
 const host=W=>W.srv?W.srv.name:'PC-MDM';
@@ -1371,10 +1377,10 @@ function pname(W,raw){let n=raw.replace(/^"|"$/g,'').trim();n=n.replace(/^(built
 function rc(a){if(a.includes('CT'))return'F';if(a.includes('M'))return'M';const p=[];if(a.includes('LE'))p.push('RX');else if(a.includes('L'))p.push('R');else if(a.includes('AC'))p.push('RX');if(a.includes('E'))p.push('W');return p.join(',')}
 function normP(W,raw){let p=raw.replace(/^"|"$/g,'').replace(/\//g,'\\').trim();if(/^[a-z]:$/i.test(p))p+='\\';if(!/^[a-z]:\\$/i.test(p))p=p.replace(/\\+$/,'');p=p[0].toUpperCase()+p.slice(1);return X.fold(W,p)||null}
 function aclLines(W,p){const f=W.fs[p],dir=!f.file,L=[];
- for(const x of X.aclFull(W,p)){const fl=dir&&!x.nf?'(OI)(CI)':'',pre=(x.h?'(I)':'')+fl,nmx=who(W,x.w);
+ for(const x of X.aclFull(W,p)){const fl=dir?(x.fl==null?'(OI)(CI)':x.fl):'',pre=(x.h?'(I)':'')+fl,nmx=who(W,x.w);
   if(x.d&&x.d.length)L.push(`${nmx}:${pre}(DENY)(${rc(x.d)})`);if(x.a&&x.a.length)L.push(`${nmx}:${pre}(${rc(x.a)})`)}return L}
 function perm(spec){let fl=[],m;const re=/\((OI|CI|IO|NP|I)\)/gi;while((m=re.exec(spec)))fl.push(m[1].toUpperCase());let r=spec.replace(re,'').replace(/[()]/g,'').toUpperCase();if(!r)return null;
- const K={F:'CT',M:'M',RX:'LE',R:'L',W:'E'};let a=[];for(const t of r.split(',')){const k=K[t.trim()];if(!k)return null;a=X.tick(a,k)}return{a,oi:fl.includes('OI')&&fl.includes('CI')}}
+ const K={F:'CT',M:'M',RX:'LE',R:'L',W:'E'};let a=[];for(const t of r.split(',')){const k=K[t.trim()];if(!k)return null;a=X.tick(a,k)}return{a,fl:(fl.includes('OI')?'(OI)':'')+(fl.includes('CI')?'(CI)':''),np:fl.includes('NP')||fl.includes('IO')}}
 function icacls(W,args,o){const ok1='Successfully processed 1 files; Failed processing 0 files',ko1='Successfully processed 0 files; Failed processing 1 files';
  if(!args.length){o.push('ICACLS name /save aclfile [/T] [/C] [/L] [/Q]','ICACLS name [/grant[:r] Sid:perm[...]] [/deny Sid:perm [...]] [/remove[:g|:d]] Sid[...]] [/inheritance:e|d|r] [/reset]','','    perm is a permission mask: F (full access), M (modify access), RX (read and execute access), R (read-only access), W (write-only access)','    (OI) object inherit, (CI) container inherit');return'Tape icacls suivi d’un dossier, par exemple : icacls D:\\Compta'}
  const p=normP(W,args[0]);if(!p){o.push(`${args[0]}: The system cannot find the file specified.`,ko1);return'Ce dossier n’existe pas. Vérifie le chemin (ex. D:\\Compta). Tu peux le créer avec mkdir D:\\Compta.'}
@@ -1388,7 +1394,7 @@ function icacls(W,args,o){const ok1='Successfully processed 1 files; Failed proc
     const k=pname(W,nm0);if(!k){o.push(`${nm0.replace(/"/g,'')}: No mapping between account names and security IDs was done.`,ko1);return`Le compte ou groupe « ${esc(nm0.replace(/"/g,''))} » n’existe pas. Vérifie l’orthographe (crée-le d’abord dans Gestion de l’ordinateur).`}
     let e=f.acl.find(x=>x.w===k);if(!e){e={w:k,a:[],d:[]};f.acl.push(e)}
     if(sw==='/deny'){for(const x of pm.a)e.d=X.tick(e.d,x);fr.push(`Refuser ${rc(pm.a)} pour ${k}`)}else{e.a=sw==='/grant:r'?pm.a.slice():[...new Set([...e.a,...pm.a])];fr.push(`${sw==='/grant:r'?'Remplacé par':'Ajouté'} ${rc(e.a)} pour ${k}`)}
-    if(!f.file){if(pm.oi)delete e.nf;else{e.nf=1;fr.push('⚠ sans (OI)(CI), le droit ne vaut que pour le dossier lui-même, pas pour ce qu’il contient : mets toujours (OI)(CI) sur un dossier')}}
+    if(!f.file){if(pm.fl==='(OI)(CI)')delete e.fl;else{e.fl=pm.fl;fr.push(pm.fl?`⚠ avec seulement ${pm.fl}, le droit passe ${pm.fl==='(CI)'?'aux sous-dossiers mais pas aux fichiers':'aux fichiers mais pas aux sous-dossiers'} : en général, mets (OI)(CI) sur un dossier`:'⚠ sans (OI)(CI), le droit ne vaut que pour le dossier lui-même, pas pour ce qu’il contient : mets toujours (OI)(CI) sur un dossier')}if(pm.np)fr.push('(NP) et (IO) ne sont pas gérés par le simulateur : ignorés')}
     i+=2;continue}
   if(sw.startsWith('/remove')){const nm0=args[i+1];if(!nm0)return bad(args[i]);const k=pname(W,nm0);if(!k){o.push(`${nm0.replace(/"/g,'')}: No mapping between account names and security IDs was done.`,ko1);return'Compte ou groupe introuvable.'}
     const e=f.acl.find(x=>x.w===k);if(e){if(sw==='/remove:g')e.a=[];else if(sw==='/remove:d')e.d=[];else{e.a=[];e.d=[]}if(!e.a.length&&!e.d.length)f.acl=f.acl.filter(x=>x!==e)}
