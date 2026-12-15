@@ -2622,7 +2622,7 @@ const DEFIS = [
     ['R3 (G0/1) : même groupe, même adresse virtuelle.', `interface g0/1\nstandby 1 ip ${VIP}`, N => fh(N, 'R3', 'hsrp').ip === ip(VIP) && fhAct(N, 'hsrp') === 'R1'],
     ['Teste : éteins S1 F0/5, PC-A joint 209.165.200.225 par R3 ; rallume F0/5 : R1 redevient actif.', `Sur S1 : interface f0/5, shutdown\nSur PC-A : ping ${TPN}\nSur S1 : no shutdown`, N => stick(N, 'dfh', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-A').seen['ping ' + TPN] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
    ] },
- { id: 'dhcp', titre: 'Serveur DHCP pour un LAN', min: 8,
+ { id: 'dhcp', off: 1, titre: 'Serveur DHCP pour un LAN', min: 8,
    intro: "R1 est neuf. Les deux PC attendent une adresse automatique. Fais de R1 leur passerelle et leur serveur DHCP.",
    topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ]  192.168.1.254/24\n   PC2 (DHCP) ─ Fa0/2 ┘          DNS à distribuer : 8.8.8.8',
    devs: ['R1', 'PC1', 'PC2'],
@@ -2634,12 +2634,14 @@ const DEFIS = [
     ['Vérifie : PC1 obtient une adresse et pingue sa passerelle.', 'Sur PC1 : ipconfig /renew puis ping 192.168.1.254', N => dv(N, 'PC1').dhcpSrv === 'R1' && dv(N, 'PC1').seen['ping 192.168.1.254'] === true],
    ] },
 ];
+/* défis réellement tirés : sans le DHCP tapé dans un routeur (pas vu en cours, 15/12/2026) */
+const DEFON = DEFIS.filter(x => !x.off);
 const DEFI = { id: 'defi', niv: 3, chrono: true, p: null,
-  cur() { return DEFIS.find(x => x.id === this.p) || DEFIS[dayIdx() % DEFIS.length]; },
+  cur() { return DEFIS.find(x => x.id === this.p) || DEFON[dayIdx() % DEFON.length]; },
   get titre() { const d = this.cur(); return `Défi du jour : ${d.titre} (${d.min} min)`; },
   get intro() { const d = this.cur(); return `${d.intro}\nObjectif : ${d.min} minutes. Le chrono part quand tu ouvres le défi. Pas d'indice pendant les ${d.min / 2} premières minutes : cherche avec ? et les commandes show. Un nouveau défi chaque jour.`; },
   get topo() { return this.cur().topo; }, get devs() { return this.cur().devs; }, get tasks() { return this.cur().tasks; },
-  make() { const d = DEFIS[dayIdx() % DEFIS.length]; this.p = d.id; const N = d.make(); N.params = d.id; N.day = dayIdx(); return N; },
+  make() { const d = DEFON[dayIdx() % DEFON.length]; this.p = d.id; const N = d.make(); N.params = d.id; N.day = dayIdx(); return N; },
   stale(N) { return N.day !== dayIdx(); } };
 
 const eiLab = (id, niv, titre, fix, dep) => ({ id, niv, titre, p: null, eigrp: true, rand: !fix, dep: !!dep || !!(fix && fix.faults),
@@ -2890,8 +2892,8 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
  ],
 },
 {
- id: 'dhcp', n: 11, niv: 4, titre: 'Serveur DHCP et relais',
- intro: "Les PC n'ont pas d'adresse : ils attendent un serveur DHCP. R1 sera le serveur pour les deux réseaux. R2 relaiera les demandes de son réseau vers R1 (un broadcast DHCP ne traverse pas un routeur).",
+ id: 'dhcp', n: 11, niv: 4, titre: 'Hors cours : DHCP et relais tapés dans un routeur',
+ intro: "Hors cours : en cours, le DHCP se règle dans la fenêtre d’un serveur (simulateur réseau, onglet Services). Ce lab montre la version Cisco, à faire seulement par curiosité. Les PC n'ont pas d'adresse : ils attendent un serveur DHCP. R1 sera le serveur pour les deux réseaux. R2 relaiera les demandes de son réseau vers R1 (un broadcast DHCP ne traverse pas un routeur).",
  topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ] G0/1 ── 10.0.0.0/30 ── G0/1 [ R2 ] G0/0 ── PC3 (DHCP)\n   PC2 (DHCP) ─ Fa0/2 ┘          192.168.10.254   .1                .2   192.168.20.254\n   Les routes statiques entre R1 et R2 sont déjà en place. DNS à distribuer : 8.8.8.8',
  devs: ['R1', 'R2', 'PC1', 'PC2', 'PC3'],
  make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.SW('SW1'), S.newPC('PC1'), S.newPC('PC2'), S.newPC('PC3')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC3', '', 'R2', 'g0/0']]);
@@ -2968,8 +2970,8 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
  ],
 },
 {
- id: 'dep3', n: 15, niv: 5, titre: 'Dépannage : pas d\'adresse DHCP',
- intro: "Panne signalée : « PC3 n'a pas d'adresse, et quand il en avait une, il ne sortait pas de son réseau. » R1 est le serveur DHCP des deux réseaux ; R2 relaie. Trouve les 2 erreurs.",
+ id: 'dep3', n: 15, niv: 5, titre: 'Hors cours : dépannage DHCP sur routeur',
+ intro: "Hors cours : DHCP et relais tapés dans un routeur (pas vu en cours). Panne signalée : « PC3 n'a pas d'adresse, et quand il en avait une, il ne sortait pas de son réseau. » R1 est le serveur DHCP des deux réseaux ; R2 relaie. Trouve les 2 erreurs.",
  topo: '   PC1 192.168.10.10 (fixe) ─ G0/0 [ R1 ] G0/1 ── 10.0.0.0/30 ── G0/1 [ R2 ] G0/0 ── PC3 (DHCP)\n                       192.168.10.254   .1                .2   192.168.20.254\n   R1 : pools DHCP LAN10 et LAN20. R2 : relais DHCP sur G0/0.',
  devs: ['R1', 'R2', 'PC3', 'PC1'],
  make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.10.10', '255.255.255.0', '192.168.10.254'), S.newPC('PC3')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC3', '', 'R2', 'g0/0']]);

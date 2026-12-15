@@ -56,7 +56,7 @@ for (const L of LABS) runLab(L);
 console.log(`${LABS.length} labs testés`);
 { // les 6 défis du jour : on avance la date d'un jour à chaque tirage
   const now = Date.now, D = LABS.find(l => l.id === 'defi'), vus = new Set();
-  if (D) { for (let k = 0; k < 6; k++) { Date.now = () => now() + k * 864e5; runLab(D); vus.add(D.p); } Date.now = now; if (vus.size !== 6) say('défi du jour : seulement', vus.size, 'défis tirés'); console.log(`${vus.size} défis du jour testés`); } }
+  if (D) { for (let k = 0; k < 5; k++) { Date.now = () => now() + k * 864e5; runLab(D); vus.add(D.p); } Date.now = now; if (vus.size !== 5) say('défi du jour : seulement', vus.size, 'défis tirés'); console.log(`${vus.size} défis du jour testés`); } }
 if (S.Labs) {
   for (let k = 0; k < 300; k++) for (const id of ['eialea', 'eidepa']) runLab(LABS.find(l => l.id === id));
   console.log('600 labs EIGRP aléatoires testés');

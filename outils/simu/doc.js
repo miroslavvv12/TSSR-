@@ -37,7 +37,8 @@ function feats(net){const F=[],cfg=Object.values(net.devs).filter(isIOS).map(d=>
  if(has(/^ip routing/m))F.push('routage inter-VLAN sur un switch de couche 3');
  if(has(/^ip route /m))F.push('routes statiques');
  if(has(/^router rip/m))F.push('routage dynamique RIP');if(has(/^router ospf/m))F.push('routage dynamique OSPF');if(has(/^router eigrp/m))F.push('routage dynamique EIGRP');
- if(has(/^ip dhcp pool/m))F.push('service DHCP');if(has(/ip helper-address/))F.push('relais DHCP (ip helper-address)');
+ const srvD=Object.values(net.devs).filter(d=>d.type==='server'&&d.cfg.svc&&d.cfg.svc.dhcp&&d.cfg.svc.dhcp.on&&(d.cfg.svc.dhcp.pools||[]).length);
+ if(srvD.length)F.push('service DHCP sur '+srvD.map(d=>d.name).join(', ')+' (pools du serveur)');else if(has(/^ip dhcp pool/m))F.push('service DHCP');if(has(/ip helper-address/))F.push('relais DHCP (ip helper-address)');
  if(has(/ip nat inside source/))F.push('NAT / PAT vers Internet');if(has(/^(access-list|ip access-list)/m))F.push('listes d’accès (ACL)');
  if(has(/standby \d+ ip/))F.push('redondance de passerelle HSRP');if(has(/transport input ssh/))F.push('accès d’administration à distance en SSH');
  if(has(/port-security/))F.push('sécurisation des ports (port-security)');if(has(/^enable secret/m))F.push('sécurisation des accès (enable secret, mots de passe des lignes)');

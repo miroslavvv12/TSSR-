@@ -378,12 +378,9 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   M=mkL('s7');base3(M);ios(M,'r1',['conf t','router ospf 1','router-id 1.1.1.1','network 192.168.1.0 0.0.0.255 area 0','network 10.0.0.0 0.0.0.3 area 0','end']);ios(M,'r2',['conf t','router ospf 1','router-id 2.2.2.2','network 10.0.0.0 0.0.0.3 area 0','network 10.0.0.4 0.0.0.3 area 0','end']);
   ios(M,'r3',['conf t','router ospf 1','router-id 3.3.3.3','network 10.0.0.4 0.0.0.3 area 0','network 192.168.3.0 0.0.0.255 area 0','end']);for(const r of['r1','r2','r3'])ios(M,r,['clear ip ospf process'],['yes']);M.run(90000);cmd(M,'pa','ping 192.168.3.10');ok('lab 7 réussi',bad('s7',M).length===0,bad('s7',M).join(','));
   /* lab 8 */
-  M=mkL('s8');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','int g0/1','ip address 10.0.0.1 255.255.255.252','no shut','exit','ip route 172.16.0.0 255.255.255.0 10.0.0.2','end']);
-  ios(M,'r2',['en','conf t','int g0/0','ip address 172.16.0.1 255.255.255.0','no shut','int g0/1','ip address 10.0.0.2 255.255.255.252','no shut','exit','ip route 192.168.1.0 255.255.255.0 10.0.0.1','end']);
-  M.devs.srv.cfg.svc.dhcp={on:true,pools:[{name:'LAN',start:'192.168.1.100',mask:'255.255.255.0',gw:'192.168.1.1',dns:'172.16.0.10',max:50}]};M.devs.srv.cfg.svc.dns={on:true,recs:[{n:'www.tssr.lan',a:'172.16.0.10'}]};
-  M.devs.pa.dh=null;S.DHCPC.start(M,M.devs.pa);M.run(70000);
-  ok('diag : relais DHCP manquant expliqué',S.diag(M).some(f=>/PC1 n’a pas reçu/.test(f.t)&&/helper-address/.test(f.w)),S.diag(M).map(f=>f.t+' : '+f.w).join(' | '));
-  ios(M,'r1',['conf t','int g0/0','ip helper-address 172.16.0.10','end']);M.devs.pa.dh=null;S.DHCPC.start(M,M.devs.pa);M.run(20000);cmd(M,'pa','ping www.tssr.lan');
+  M=mkL('s8');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.1 255.255.255.0','no shut','end']);
+  Object.assign(M.devs.srv.cfg,{ip:'192.168.1.10',mask:'255.255.255.0',gw:'192.168.1.1'});M.devs.srv.cfg.svc.dhcp={on:true,pools:[{name:'LAN',start:'192.168.1.100',mask:'255.255.255.0',gw:'192.168.1.1',dns:'192.168.1.10',max:50}]};M.devs.srv.cfg.svc.dns={on:true,recs:[{n:'www.tssr.lan',a:'192.168.1.10'}]};M.refresh();
+  M.devs.pa.dh=null;S.DHCPC.start(M,M.devs.pa);M.run(20000);cmd(M,'pa','ping www.tssr.lan');
   ok('lab 8 réussi',bad('s8',M).length===0,bad('s8',M).join(','));
   /* lab 9 */
   M=mkL('s9');ios(M,'s3',['en','conf t','spanning-tree vlan 1 root primary','spanning-tree mode rapid-pvst','int range fa0/1 - 2','spanning-tree portfast','spanning-tree bpduguard enable','end']);
@@ -500,10 +497,10 @@ function run(S){const R=[];const ok=(n,c,info)=>R.push({n,ok:!!c,info:c?'':info|
   M=mkM('m8');ios(M,'r1',['en','conf t','int g0/0','ip address 192.168.1.2 255.255.255.0','standby 1 ip 192.168.1.1','standby 1 priority 110','standby 1 preempt','end']);ios(M,'r2',['en','conf t','int g0/0','ip address 192.168.1.3 255.255.255.0','no shut','standby 1 ip 192.168.1.1','end']);M.run(30000);
   ok('mission 8 réussie (dont test de panne sur copie)',badM('m8',M).length===0,badM('m8',M).join(','));ok('mission 8 : le réseau de l’élève n’est pas touché par le test de panne',!S.ROLES.router.ifc(M.devs.r1,'Gi0/0').shut);
   M=mkM('m8');ios(M,'r1',['en','conf t','int g0/0','standby 1 ip 192.168.1.1','end']);ok('mission 8 : garder .1 sur R1 = refusé',badM('m8',M).includes(2));
-  M=mkM('m9');M.link('s1','Gi0/1','s2','Gi0/1');M.link('r1','Gi0/0','s1','Gi0/2');M.link('u1','Fa0','s1','Fa0/1');M.link('u2','Fa0','s2','Fa0/1');M.link('srv','Fa0','s2','Fa0/2');
+  M=mkM('m9');M.link('s1','Gi0/1','s2','Gi0/1');M.link('r1','Gi0/0','s1','Gi0/2');M.link('u1','Fa0','s1','Fa0/1');M.link('u2','Fa0','s2','Fa0/1');M.link('srv','Fa0','s2','Fa0/2');M.link('dh','Fa0','s1','Fa0/3');
   for(const s of['s1','s2'])ios(M,s,['en','conf t','vlan 10','name USERS','vlan 20','name SERVEURS','int fa0/1','switchport mode access','switchport access vlan 10','int gi0/1','switchport mode trunk','exit',...sec,'end','write']);
-  ios(M,'s1',['conf t','int gi0/2','switchport mode trunk','end','write']);ios(M,'s2',['conf t','int fa0/2','switchport mode access','switchport access vlan 20','end','write']);
-  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 192.168.10.254 255.255.255.0','int g0/0.20','encapsulation dot1Q 20','ip address 192.168.20.254 255.255.255.0','int g0/0.10','ip helper-address 192.168.20.10','exit',...sec,'end','write']);M.devs.srv.cfg.svc.dhcp={on:true,pools:[{name:'USERS',start:'192.168.10.1',mask:'255.255.255.0',gw:'192.168.10.254',dns:'',max:249}]};
+  ios(M,'s1',['conf t','int gi0/2','switchport mode trunk','int fa0/3','switchport mode access','switchport access vlan 10','end','write']);ios(M,'s2',['conf t','int fa0/2','switchport mode access','switchport access vlan 20','end','write']);
+  ios(M,'r1',['en','conf t','int g0/0','no shut','int g0/0.10','encapsulation dot1Q 10','ip address 192.168.10.254 255.255.255.0','int g0/0.20','encapsulation dot1Q 20','ip address 192.168.20.254 255.255.255.0','exit',...sec,'end','write']);hc(M,'dh',{ip:'192.168.10.250',mask:'255.255.255.0',gw:'192.168.10.254'});M.devs.dh.cfg.svc.dhcp={on:true,pools:[{name:'USERS',start:'192.168.10.1',mask:'255.255.255.0',gw:'192.168.10.254',dns:'',max:249}]};
   hc(M,'srv',{ip:'192.168.20.10',mask:'255.255.255.0',gw:'192.168.20.254'});M.run(3000);renew(M,['u1','u2']);
   ok('mission 9 réussie',badM('m9',M).length===0,badM('m9',M).join(','));
   ok('missions : chacune a ticket, notion, fiche modèle, récap',S.MISSIONS.every(m=>m.ticket&&m.ticket.demande.length&&m.notion&&m.modele.length>=3&&m.recap.length&&m.tasks.every(t=>t.h1&&t.h2)));
