@@ -167,7 +167,7 @@ lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
   $$('#sideNav button').forEach(b=>{const on=b.dataset.tab===t&&(!b.dataset.qm||b.dataset.qm===qm);if(on)cur=b;on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
   $('#curTitle').textContent=cur?'· '+cur.querySelector('.lb').textContent.trim():''}
-function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',atelier:'prat',natg:'prat',drt:'prat',simu:'prat',vm:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='natg'&&window.NATG_RENDER)NATG_RENDER();if(t==='drt'&&window.DROITS_RENDER)DROITS_RENDER();if(t==='simu'&&window.SIMU_RENDER)SIMU_RENDER();if(t==='fat')fatRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
+function tab(t){$$('main section').forEach(s=>s.hidden=s.id!==t);document.body.dataset.sec=({glo:'memo',quiz:'cours',cmd:'prat',atelier:'prat',natg:'prat',drt:'prat',simu:'prat',vm:'prat',cisco:'prat',clib:'prat',linux:'prat',sr:'prat',ports:'memo',ordre:'memo',dep:'memo'})[t]||'titre';const pk=$(`#${t} .labpick`);if(pk){pk.hidden=false;$(`#${t} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}S.pref.tab=t;if(t!=='home')S.pref.lastTab=t;else homeRender();if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='ecf')ecfRender();if(t==='carnet')errRender();if(t==='j1'){j1Ans={};j1Render()}if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='natg'&&window.NATG_RENDER)NATG_RENDER();if(t==='drt'&&window.DROITS_RENDER)DROITS_RENDER();if(t==='simu'&&window.SIMU_RENDER)SIMU_RENDER();if(t==='fat')fatRender();if(t==='glo')gloRender();if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${t} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus()}
 $$('#sideNav button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);if(!wide.matches)sideSet(false);window.scrollTo({top:0})});
 
@@ -2991,7 +2991,7 @@ function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.
   S.errs=S.errs.slice(0,150);save();errCount()}
 window.TSSRErrAdd=e=>errAdd(e);
 window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}try{window.TSSRFatLab()}catch(x){}};
-function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
+function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||'';try{j1Count()}catch(x){}}
 let errFil='all';
 function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
   $('#errF').innerHTML=[['all',`Tout (${L.length})`],['q',`QCM (${n('q')})`],['cisco',`Labs Cisco (${n('cisco')})`],['linux',`Labs Linux (${n('linux')})`],['ecf',`Atelier ECF (${n('ecf')})`],['nat',`NAT / PAT (${n('nat')})`],['win',`Fenêtres Windows (${n('win')})`]].map(([v,t])=>`<button class="chip" data-v="${v}">${t}</button>`).join('');
@@ -3025,6 +3025,42 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   $$('#errList [data-ed]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ed];decOpen(e.cmd,e.k)});
   $$('#errList [data-el]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.el];nav(e.k);const s=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);s&&s.click()});
   try{ecfMark('carnet')}catch(x){}}
+/* ---------- 🎯 Fiche J-1 (15/12/2026, demande de Dimitri) : 15 points faibles = S.errs (plus fréquents d'abord) complétés par les QCM
+   ratés (S.miss, pas réussis depuis : boîte S.srs à 0) ; QCM = refaire sur place ; autres = rouvrir l'exercice ; juste ou « Acquis » = sort de la fiche. */
+const J1K={q:'📝 QCM',cisco:'🔌 Lab Cisco',linux:'🐧 Lab Linux',ecf:'🧩 Atelier ECF',nat:'🔁 NAT / PAT',win:'🪟 Fenêtres Windows'};
+let j1Ans={};
+function j1Items(){const E=(S.errs||[]).filter(e=>e.k!=='q'||QUIZ.some(x=>qKey(x)===e.id)).slice().sort((a,b)=>(b.n||1)-(a.n||1)||b.d-a.d);
+  const ids=new Set(E.filter(e=>e.k==='q').map(e=>e.id));
+  const M=Object.entries(S.miss||{}).filter(([k,n])=>n>0&&!ids.has(k)&&!(S.srs[k]&&S.srs[k][0]>0)&&QUIZ.some(x=>qKey(x)===k)).sort((a,b)=>b[1]-a[1]).map(([k,n])=>({k:'q',id:k,n,miss:1}));
+  return[...E,...M].slice(0,15)}
+function j1Count(){const e=$('#j1Cnt');if(e)e.textContent=j1Items().length||''}
+function j1Done(e){if(e.k==='q'){S.errs=(S.errs||[]).filter(x=>!(x.k==='q'&&x.id===e.id));if(S.miss)S.miss[e.id]=0}else S.errs=(S.errs||[]).filter(x=>!(x.k===e.k&&x.d===e.d&&x.cmd===e.cmd));save();errCount();j1Count()}
+function j1Render(){const L=j1Items(),W=ecfWeakList('titre');j1Count();
+  $('#j1Sum').innerHTML=L.length?`<b>${L.length} point${L.length>1?'s':''} à reprendre.</b> Compte environ ${Math.max(10,L.length*2)} min.`:'';
+  $('#j1Th').innerHTML=`<b>📉 Tes thèmes les plus faibles</b><div class="actions">${W.map(w=>`<button class="btn" data-jt="${esc(w.t)}">${esc(w.t)}${w.p!=null?` · ${w.p} %`:' · peu travaillé'} → 10 QCM</button>`).join('')}</div>`;
+  $$('#j1Th [data-jt]').forEach(b=>b.onclick=()=>goQuiz(b.dataset.jt,'qcm'));
+  $('#j1List').innerHTML=L.length?L.map((e,i)=>{const fois=(e.n||1)>1?` · ${e.miss?'ratée':'vue'} ${e.n} fois`:'';
+    if(e.k==='q'){const x=QUIZ.find(y=>qKey(y)===e.id),a=j1Ans[e.id];if(!a||!a.o)j1Ans[e.id]={o:x.o.map((t,j)=>[t,j]).sort(()=>Math.random()-.5)};const A=j1Ans[e.id];
+      return`<div class="card errc"><span class="eyebrow">${J1K.q} · ${esc(x.t)}${fois}</span><div class="q">${esc(x.q)}</div>
+      <div class="actions" style="flex-direction:column;align-items:stretch">${A.o.map(([t,j])=>`<button class="btn${A.c!=null&&j===0?' good':''}" data-jq="${i}" data-jo="${j}"${A.c!=null?' disabled':''} style="text-align:left">${A.c===j?(j===0?'✓ ':'✗ '):''}${esc(t)}</button>`).join('')}</div>
+      ${A.c!=null?`<p class="${A.c===0?'okr':'ko'}"><b>${A.c===0?'✓ JUSTE : acquis, ce point sort de la fiche.':'✗ FAUX'}</b>${A.c===0?'':` Bonne réponse : <strong>${esc(x.o[0])}</strong>`}</p>${x.e?`<p style="margin:0">${esc(x.e)}</p>`:''}${A.c!==0&&x.x&&x.x[A.c-1]?`<p style="margin:4px 0 0"><small>Pourquoi pas ta réponse : ${esc(x.x[A.c-1])}</small></p>`:''}`:'<p class="empty" style="margin:0;font-size:13px">Réponds d’abord, la correction s’affiche ensuite.</p>'}</div>`}
+    return`<div class="card errc"><span class="eyebrow">${J1K[e.k]||e.k} · ${esc(e.lt||'')}${fois}</span>${e.task?`<div><small class="empty">Tâche :</small> ${esc(e.task)}</div>`:''}
+      <p class="ko">❌ ${e.k==='cisco'||e.k==='linux'?'Tu as tapé : <code>'+esc(e.cmd)+'</code>':esc(e.cmd)}</p>${e.tip?`<p style="margin:0">💡 ${esc(e.tip)}</p>`:''}${e.fix?`<p class="okr">✅ ${e.k==='win'?'Comment faire : '+esc(e.fix):'Bonne réponse : <code>'+esc(e.fix)+'</code>'}</p>`:''}
+      <div class="actions"><button class="btn primary" data-jr="${i}">⏱ Je refais l’exercice (2 min)</button><button class="btn" data-ja="${i}">Acquis ✓</button></div></div>`}).join('')
+    :`<div class="card"><p class="empty" style="margin:0">Rien à reprendre : aucune erreur enregistrée pour l’instant. Fais un examen blanc ou une mission en mode examen, tes erreurs apparaîtront ici.</p></div>`;
+  const nav=t=>$(`#sideNav button[data-tab="${t}"]`).click();
+  $$('#j1List [data-jo]').forEach(b=>b.onclick=()=>{const e=L[+b.dataset.jq],j=+b.dataset.jo,A=j1Ans[e.id];A.c=j;const ok=j===0;try{srsMark(e.id,ok)}catch(x){}
+    if(ok)j1Done(e);else{S.miss=S.miss||{};S.miss[e.id]=(S.miss[e.id]||0)+1;save()}const keep=L.slice();j1RenderKeep(keep)});
+  $$('#j1List [data-ja]').forEach(b=>b.onclick=()=>{j1Done(L[+b.dataset.ja]);j1Render()});
+  $$('#j1List [data-jr]').forEach(b=>b.onclick=()=>{const e=L[+b.dataset.jr];
+    if(e.k==='ecf'){const [sid,id]=e.lab.split(':');nav('atelier');if(window.ECF_OPEN)ECF_OPEN(sid,id)}
+    else if(e.k==='nat'){nav('natg');if(window.NATG_OPEN)NATG_OPEN(e.lab)}
+    else if(e.k==='win'){nav('drt');setTimeout(()=>{if(window.WINSIM_OPEN)WINSIM_OPEN(e.lab)},50)}
+    else{nav(e.k);const sc=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);sc&&sc.click()}})}
+/* après une réponse : on garde la même liste affichée (le point juste reste visible avec sa correction) */
+function j1RenderKeep(L){const sv=j1Items;j1Items=()=>L;try{j1Render()}finally{j1Items=sv;j1Count()}}
+j1Count();
+
 /* ---------- Minuteur de soirée (PC) : S.tm = {s: début (ms), dur: minutes, pz: début de pause ou null, off: ms en pause, br: nb de pauses proposées, end: fini}.
    Une pause de 5 min est proposée toutes les 45 min de travail ; pastille #ecfTimer en bas à droite sur toutes les pages. */
 function tmEl(){const t=S.tm;if(!t)return 0;const now=Date.now();return now-t.s-(t.off||0)-(t.pz?now-t.pz:0)}

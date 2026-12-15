@@ -738,6 +738,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
     <button data-tab="soirs" data-sec="titre"><span class="ic" aria-hidden="true">🌙</span><span class="lb">Mes 15 soirs</span> <span class="cnt" id="soCnt"></span></button>
     <button data-tab="fat" data-sec="titre"><span class="ic" aria-hidden="true">🔋</span><span class="lb">Mon rythme du soir</span> <span class="cnt" id="fatCnt"></span></button>
     <button data-tab="ecf" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">🎯</span><span class="lb">Plan de révision</span> <span class="cnt" id="ecfCnt"></span></button>
+    <button data-tab="j1" data-sec="titre"><span class="ic" aria-hidden="true">🎯</span><span class="lb">Fiche J-1</span> <span class="cnt" id="j1Cnt"></span></button>
     <button data-tab="carnet" data-sec="titre" class="pconly"><span class="ic" aria-hidden="true">📕</span><span class="lb">Carnet d'erreurs</span> <span class="cnt" id="errCnt"></span></button>
     <button data-tab="titre" data-sec="titre"><span class="ic" aria-hidden="true">🎓</span><span class="lb">Mon titre TSSR</span></button>
     <button data-tab="search" data-sec="titre"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Rechercher</span></button>
@@ -799,6 +800,14 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 
 <section id="ecf" hidden>
   <div id="ecfBody" style="display:flex;flex-direction:column;gap:14px"></div>
+</section>
+
+<section id="j1" hidden>
+  <div class="card"><span class="eyebrow">🎯 Fiche J-1</span><h2 style="margin:0;font-size:22px">Tes points faibles, à reprendre avant l'ECF</h2>
+    <p class="empty" style="margin:0">Tirée de tes erreurs dans toute l'appli : QCM, cartes, labs Cisco et Linux, Atelier ECF, NAT / PAT, fenêtres Windows. Les plus fréquentes d'abord. Pour chacune : la bonne réponse, puis un exercice de 2 minutes. Juste = acquis, le point sort de la fiche.</p>
+    <p id="j1Sum" style="margin:6px 0 0"></p></div>
+  <div class="card" id="j1Th"></div>
+  <div id="j1List" style="display:flex;flex-direction:column;gap:10px"></div>
 </section>
 
 <section id="carnet" hidden>
@@ -1610,10 +1619,10 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.024ac3e872.js"></script>
+<script src="js/appli.2bda632caa.js"></script>
 <script src="js/cisco.a96cbf35e3.js"></script>
 <script src="js/atelier.3c27149c91.js"></script>
-<script src="js/natpat.47abb8242d.js"></script>
+<script src="js/natpat.026f902794.js"></script>
 <script src="js/simu.9685e1a972.js"></script>
 
 <div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);white-space:nowrap">Nouvelle version disponible · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
