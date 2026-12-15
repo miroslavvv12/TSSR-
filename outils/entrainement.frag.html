@@ -412,7 +412,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ci-sch .mon{fill:#cfd6de;stroke:#59636e;stroke-width:1.3}.ci-sch .scr{fill:#2b6cb0}.ci-sch .ln{stroke:#59636e;stroke-width:1.6}.ci-sch .led{fill:#18a33a}
 .ci-leg{font-size:13px;color:inherit;opacity:.85;margin:6px 0 2px}.ci-leg .lg-up{color:#18a33a}.ci-leg .lg-dn{color:#d32f2f}.ci-leg .lg-ser{color:#c62828;font-weight:600}
 .ci-plan summary{cursor:pointer;font-size:13px;font-weight:600;margin-bottom:4px}
-@media (max-width:1023.98px){.ci-schc{display:none}}
+@media (max-width:1023.98px){.ci-schc,.ci-tmeta{display:none!important}.ci-tasks li.cur{outline:none;background:none}.ci-tasks li.cur .mk::before{content:none}}
 .ci-schc{position:relative;margin:4px 0 2px}.ci-schc .ci-sch{margin-top:0}.ci-sch svg{max-height:40vh}
 .ci-big{position:absolute;right:6px;top:6px;z-index:2;padding:4px 10px;font-size:12.5px}
 .ci-schc.big{position:fixed;inset:4vh 3vw;z-index:80;background:var(--bg,#fff);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;box-shadow:0 12px 48px rgba(0,0,0,.45)}
@@ -23801,7 +23801,7 @@ if (typeof document !== 'undefined') (function () {
     const gained = curN != null && n > curN; curN = n;
     q('#ciCurE').textContent = `Lab ${lab.n} · ` + (f < 0 ? 'terminé' : `tâche ${f + 1}/${res.length}`) + (gained ? ' · ✓ tâche validée' : '');
     if (f === curF) return; curF = f;
-    q('#ciCurT').innerHTML = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : metaHtml(lab.tasks[f]) + esc(lab.tasks[f][0]); qa('#ciCurT .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
+    q('#ciCurT').textContent = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : lab.tasks[f][0];
     q('#ciCurH').hidden = f < 0; curH = 0; hintPaint(q('#ciCurH'), q('#ciCurP'), f < 0 ? null : lab.tasks[f], 0);
   }
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.

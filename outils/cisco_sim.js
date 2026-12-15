@@ -2520,7 +2520,7 @@ if (typeof document !== 'undefined') (function () {
     const gained = curN != null && n > curN; curN = n;
     q('#ciCurE').textContent = `Lab ${lab.n} · ` + (f < 0 ? 'terminé' : `tâche ${f + 1}/${res.length}`) + (gained ? ' · ✓ tâche validée' : '');
     if (f === curF) return; curF = f;
-    q('#ciCurT').innerHTML = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : metaHtml(lab.tasks[f]) + esc(lab.tasks[f][0]); qa('#ciCurT .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
+    q('#ciCurT').textContent = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : lab.tasks[f][0];
     q('#ciCurH').hidden = f < 0; curH = 0; hintPaint(q('#ciCurH'), q('#ciCurP'), f < 0 ? null : lab.tasks[f], 0);
   }
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.
