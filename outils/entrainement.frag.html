@@ -28680,6 +28680,343 @@ if(!root.hidden)render();
 window.NATG_OPEN=id=>{const c=id==='pt'?D.chap.find(x=>x.id==='pt'):D.chap.find(x=>x.qs.some(q=>q.id===id));if(!c)return;ST.open=c.id;save();render();setTimeout(()=>{const e=document.getElementById('ngq-'+id)||root.querySelector('[data-pv]');e&&e.scrollIntoView({block:'center'})},30)};
 })();
 
+/* 🪟 Windows simulé pour s'entraîner « en vrai » (demande de Dimitri du 15/12/2026 : « des fenêtres qui s'ouvrent pour créer des
+   utilisateurs, leur donner ou enlever les droits »). Dessiné pour l'appli (aucune image Microsoft) ; textes proches de Windows 11 en français.
+   Fenêtres : Gestion de l'ordinateur (Utilisateurs et groupes locaux), Explorateur (Propriétés > Sécurité, Modifier, Avancé : héritage et
+   Accès effectif ; Partage avancé), Gestion des disques (initialiser MBR / GPT, nouveau volume simple, supprimer).
+   Règles NTFS du cours : cumul, refus prioritaire, explicite avant hérité, aucune ACE = refus ; réseau = le plus restrictif.
+   Simplifications : les modifications s'appliquent tout de suite (pas de bouton Appliquer), pas de CRÉATEUR PROPRIÉTAIRE, pas de fichiers.
+   Missions (TP MDM-GA) vérifiées en direct. État : localStorage 'tssr-drt-win' = {m: mission, W: poste, ok:{mission:1}, h:{tâche:niveau}}.
+   window.WINSIM = {mount, eff, M (missions), base} */
+(function(){
+const KEY='tssr-drt-win';
+let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}ST.ok=ST.ok||{};ST.h=ST.h||{};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const low=s=>String(s||'').trim().toLowerCase();
+
+/* ---------- autorisations NTFS ---------- */
+const P=['CT','M','LE','AC','L','E'];
+const PN={CT:'Contrôle total',M:'Modification',LE:'Lecture et exécution',AC:'Affichage du contenu du dossier',L:'Lecture',E:'Écriture'};
+const IMP={CT:['M','LE','AC','L','E'],M:['LE','AC','L','E'],LE:['AC','L'],AC:[],L:[],E:[]};
+const tick=(s,p)=>[...new Set([...s,p,...IMP[p]])];
+const untick=(s,p)=>s.filter(x=>x!==p&&!IMP[x].includes(p));
+const lvl=s=>!s||!s.length?'':s.includes('CT')?'Contrôle total':s.includes('M')?'Modification':s.includes('LE')&&s.includes('E')?'Lecture et exécution, Écriture':s.includes('LE')?'Lecture et exécution':s.includes('L')&&s.includes('E')?'Lecture, Écriture':s.includes('E')?'Écriture':s.includes('L')?'Lecture':'Spéciales';
+const SP=['CT','M','L'],SPN={CT:'Contrôle total',M:'Modifier',L:'Lecture'},SIMP={CT:['M','L'],M:['L'],L:[]};
+const SPEC=['Système','Utilisateurs authentifiés','Tout le monde'];
+const ACT={lire:'L',ecrire:'E',suppr:'M',perm:'CT'},ACTN={lire:'lire',ecrire:'écrire',suppr:'supprimer',perm:'changer les autorisations'};
+
+/* ---------- le poste ---------- */
+function base(){return{
+ users:{technicien:{fn:'Technicien',dis:0},Administrateur:{fn:'',dis:1,b:1},'Invité':{fn:'',dis:1,b:1}},
+ groups:{Administrateurs:{d:'Les membres du groupe Administrateurs disposent d’un accès complet',m:['Administrateur','technicien'],b:1},Utilisateurs:{d:'Les utilisateurs ne peuvent pas effectuer de modifications à l’échelle du système',m:['technicien'],b:1},'Invités':{d:'Accès limité, comme les utilisateurs',m:['Invité'],b:1}},
+ disks:[{n:0,size:60,st:'GPT',parts:[{hid:'Partition du système EFI',size:0.1},{l:'C',name:'system',fs:'NTFS',size:59,sys:1},{hid:'Partition de récupération',size:0.9}]},{n:1,size:200,st:null,parts:[]}],
+ fs:{'C:\\':{vol:1,sys:1,acl:[],inh:0}}}}
+const rootAcl=()=>[{w:'Administrateurs',a:tick([],'CT'),d:[]},{w:'Système',a:tick([],'CT'),d:[]},{w:'Utilisateurs authentifiés',a:tick([],'M'),d:[]},{w:'Utilisateurs',a:tick([],'LE'),d:[]}];
+function addUsers(W){for(const u of ['professeur','eleve'])W.users[u]={fn:'',dis:0};W.groups.Utilisateurs.m.push('professeur','eleve');
+ W.groups.GRP_Professeurs={d:'',m:['professeur']};W.groups.GRP_Eleves={d:'',m:['eleve']};return W}
+function addVol(W,dn,l,name,size,fs){const d=W.disks[dn];d.parts.push({l,name,fs,size});W.fs[l+':\\']={vol:1,fs,acl:fs==='NTFS'?rootAcl():null,inh:0};return W}
+function addDisk(W){W.disks[1].st='GPT';addVol(W,1,'D','data',100,'NTFS');addVol(W,1,'E','sauvegarde',100,'NTFS');return W}
+const MXE={Commun:{P:'M',E:'L'},Professeurs:{P:'M',E:null},Eleves:{P:'M',E:'M'}};
+function addMatrix(W){for(const [f,r] of Object.entries(MXE)){const acl=[{w:'Administrateurs',a:tick([],'CT'),d:[]},{w:'Système',a:tick([],'CT'),d:[]},{w:'GRP_Professeurs',a:tick([],r.P),d:[]}];
+  if(r.E)acl.push({w:'GRP_Eleves',a:tick([],r.E==='L'?'LE':r.E),d:[]});W.fs['D:\\'+f]={acl,inh:0}}
+ W.fs['E:\\'].acl=[{w:'Administrateurs',a:tick([],'CT'),d:[]},{w:'Système',a:tick([],'CT'),d:[]}];return W}
+
+const par=p=>{if(/^[A-Z]:\\$/.test(p))return null;const i=p.lastIndexOf('\\');const q=p.slice(0,i);return /^[A-Z]:$/.test(q)?q+'\\':q};
+const nm=p=>/^[A-Z]:\\$/.test(p)?p:p.slice(p.lastIndexOf('\\')+1);
+function aclFull(W,p,dep=0){const f=W.fs[p];if(!f||!f.acl)return[];let r=f.acl.map(a=>({...a,h:0,from:null}));
+ if(f.inh&&par(p)){r=r.concat(aclFull(W,par(p),dep+1).map(a=>({...a,h:1,from:a.from||par(p)})))}return r}
+function princ(W,u){const r=[u,'Tout le monde','Utilisateurs authentifiés'];for(const [g,o] of Object.entries(W.groups))if(o.m.includes(u))r.push(g);return r}
+/* droit effectif d'un compte : pour chaque autorisation, refus explicite > autorisation explicite > refus hérité > autorisation héritée */
+function decide(W,u,p,perm){const pr=princ(W,u),A=aclFull(W,p).filter(a=>pr.includes(a.w));
+ for(const [h,k] of [[0,'d'],[0,'a'],[1,'d'],[1,'a']]){const a=A.find(x=>x.h===h&&x[k].includes(perm));if(a)return{ok:k==='a',a}}return{ok:false,a:null}}
+function eff(W,u,p){const o={};for(const x of P)o[x]=decide(W,u,p,x).ok;return o}
+function effSh(W,u,p){const s=W.fs[p]&&W.fs[p].sh;if(!s)return null;const pr=princ(W,u),A=s.acl.filter(a=>pr.includes(a.w)),o={};
+ for(const x of SP){o[x]=!A.some(a=>a.d.includes(x))&&A.some(a=>a.a.includes(x))}return o}
+const can=(W,u,p,act)=>{const f=W.fs[p];if(!f)return false;if(!f.acl)return act!=='perm';return decide(W,u,p,ACT[act]).ok};
+const canNet=(W,u,p,act)=>{const s=effSh(W,u,p);if(!s)return false;const need={lire:'L',ecrire:'M',suppr:'M',perm:'CT'}[act];return s[need]&&can(W,u,p,act)};
+const aceTxt=a=>`${a.k==='d'?'Refuser':'Autoriser'} pour <b>${esc(a.w)}<\/b> ${a.h?`(hérité de ${esc(a.from)})`:'(explicite)'}`;
+function why(W,u,p,act){const r=decide(W,u,p,ACT[act]);if(!r.a)return'aucune ligne ne lui donne ce droit';
+ return`la ligne qui décide : ${r.ok?'Autoriser':'Refuser'} ${esc(lvl(r.ok?r.a.a:r.a.d))} pour <b>${esc(r.a.w)}<\/b> ${r.a.h?`(héritée de ${esc(r.a.from)})`:'(explicite)'}`}
+
+/* ---------- missions ---------- */
+const U=(W,n)=>W.users[Object.keys(W.users).find(k=>low(k)===low(n))];
+const Un=(W,n)=>Object.keys(W.users).find(k=>low(k)===low(n));
+const G=(W,n)=>W.groups[Object.keys(W.groups).find(k=>low(k)===low(n))];
+const inG=(W,u,g)=>{const x=G(W,g),k=Un(W,u);return !!(x&&k&&x.m.includes(k))};
+const vol=(W,l)=>{for(const d of W.disks)for(const p of d.parts)if(p.l===l)return{...p,disk:d.n};return null};
+const fold=(W,p)=>Object.keys(W.fs).find(k=>low(k)===low(p));
+const R=(ok,msg)=>({ok,msg});
+function chkFolder(W,f){const p=fold(W,'D:\\'+f);if(!p)return R(0,`Le dossier D:\\${f} n’existe pas encore.`);const r=MXE[f];
+ const direct=W.fs[p].acl.find(a=>['professeur','eleve'].includes(low(a.w)));if(direct)return R(0,`Tu as donné un droit directement au compte <b>${esc(direct.w)}<\/b> : donne-le à son groupe.`);
+ if(!can(W,'technicien',p,'perm'))return R(0,'Administrateurs doit garder le contrôle total.');
+ const exp={professeur:r.P,eleve:r.E};
+ for(const u of ['professeur','eleve'])for(const act of ['lire','ecrire','suppr']){const want=exp[u]==='M'||(exp[u]==='L'&&act==='lire');const got=can(W,u,p,act);
+  if(want!==got)return R(0,`<b>${u}<\/b> ${got?'peut':'ne peut pas'} ${ACTN[act]} dans ${esc(p)} alors qu’il ${want?'devrait':'ne devrait pas'} : ${why(W,u,p,act)}.`)}
+ return R(1,'')}
+const MISS=[
+ {id:'m1',t:'1 · Les comptes et les groupes',ctx:'Le poste MDM-GA vient d’être installé. Seul le compte technicien existe. Crée les comptes des professeurs et des élèves, puis range-les dans des groupes.',
+  start:()=>base(),open:['cm'],
+  tasks:[
+   ['Crée le compte <b>professeur<\/b> (compte actif)',W=>U(W,'professeur')&&!U(W,'professeur').dis?R(1):R(0,U(W,'professeur')?'Le compte est désactivé : décoche « Le compte est désactivé » dans ses propriétés.':''),'Les comptes se créent dans Gestion de l’ordinateur > Utilisateurs et groupes locaux > Utilisateurs.','Clique « Nouvel utilisateur… », tape professeur dans « Nom d’utilisateur », un mot de passe deux fois, puis Créer.'],
+   ['Crée le compte <b>eleve<\/b> (compte actif)',W=>U(W,'eleve')&&!U(W,'eleve').dis?R(1):R(0,U(W,'eleve')?'Le compte est désactivé.':''),'Même méthode que pour professeur.','Nouvel utilisateur… → eleve → mot de passe → Créer.'],
+   ['Crée les groupes <b>GRP_Professeurs<\/b> et <b>GRP_Eleves<\/b>',W=>G(W,'GRP_Professeurs')&&G(W,'GRP_Eleves')?R(1):R(0),'Les groupes se créent dans le dossier Groupes, à gauche.','Groupes → « Nouveau groupe… » → nom du groupe → Créer (deux fois).'],
+   ['Mets professeur dans GRP_Professeurs et eleve dans GRP_Eleves',W=>{if(!inG(W,'professeur','GRP_Professeurs'))return R(0,'professeur n’est pas encore membre de GRP_Professeurs.');if(!inG(W,'eleve','GRP_Eleves'))return R(0,'eleve n’est pas encore membre de GRP_Eleves.');if(inG(W,'eleve','GRP_Professeurs')||inG(W,'professeur','GRP_Eleves'))return R(0,'Un compte est dans le groupe de l’autre : retire-le (moindre privilège).');return R(1)},'Un groupe a une liste de membres. On peut l’ouvrir (double-clic) ou passer par l’onglet « Membre de » du compte.','Double-clic sur GRP_Professeurs → Ajouter… → tape professeur → Vérifier les noms → OK. Pareil pour eleve et GRP_Eleves.'],
+   ['Aucun des deux n’est administrateur',W=>inG(W,'professeur','Administrateurs')||inG(W,'eleve','Administrateurs')?R(0,'Retire-le du groupe Administrateurs : ce sont des comptes standard.'):(U(W,'professeur')&&U(W,'eleve')?R(1):R(0)),'Un compte standard est seulement dans Utilisateurs.','Ouvre le groupe Administrateurs : il ne doit contenir que Administrateur et technicien.']],
+  fin:'Les droits se donneront aux groupes : pour un nouveau professeur, il suffira de l’ajouter à GRP_Professeurs.'},
+ {id:'m2',t:'2 · Le disque de données',ctx:'Un 2e disque de 200 Go a été ajouté au poste. Prépare-le comme dans le TP : une partition « data » (D:) pour les données et une partition « sauvegarde » (E:).',
+  start:()=>addUsers(base()),open:['dk'],
+  tasks:[
+   ['Initialise le disque 1 en <b>GPT<\/b>',W=>W.disks[1].st==='GPT'?R(1):R(0,W.disks[1].st==='MBR'?'Il est en MBR. Le poste démarre en UEFI : on choisit GPT (supprime les volumes, puis clic sur le disque → Convertir en disque GPT).':''),'Un disque neuf doit d’abord être initialisé : on choisit le schéma de partition.','Gestion des disques → clic sur « Disque 1 » → Initialiser le disque → GPT → OK.'],
+   ['Crée <b>D:<\/b> nommé « data », NTFS, 100 Go',W=>{const v=vol(W,'D');if(!v)return R(0);if(v.disk!==1)return R(0,'D: doit être sur le disque 1.');if(v.fs!=='NTFS')return R(0,`D: est en ${v.fs} : il faut NTFS pour les droits.`);if(low(v.name)!=='data')return R(0,'Le nom de volume doit être « data ».');if(Math.abs(v.size-100)>1)return R(0,`D: fait ${v.size} Go au lieu de 100.`);return R(1)},'L’espace « Non alloué » du disque sert à créer des volumes.','Clic sur « Non alloué » → Nouveau volume simple… → 100 Go, lettre D, NTFS, nom data → Terminer.'],
+   ['Crée <b>E:<\/b> nommé « sauvegarde », NTFS, 100 Go',W=>{const v=vol(W,'E');if(!v)return R(0);if(v.disk!==1)return R(0,'E: doit être sur le disque 1.');if(v.fs!=='NTFS')return R(0,`E: est en ${v.fs}.`);if(low(v.name)!=='sauvegarde')return R(0,'Le nom de volume doit être « sauvegarde ».');if(Math.abs(v.size-100)>1)return R(0,`E: fait ${v.size} Go au lieu de 100.`);return R(1)},'Même méthode avec le reste de l’espace.','Non alloué → Nouveau volume simple… → 100 Go, lettre E, NTFS, sauvegarde.']],
+  fin:'Attention : D: et E: sont sur le même disque. Si le disque 1 tombe en panne, tu perds les données ET les sauvegardes (règle 3-2-1).'},
+ {id:'m3',t:'3 · Les droits NTFS (matrice du TP)',ctx:'Sur D:, crée les dossiers Commun, Professeurs et Eleves, puis règle les droits : Commun (profs Modification, élèves Lecture), Professeurs (profs Modification, élèves aucun accès), Eleves (profs et élèves Modification). Administrateurs garde le contrôle total.',
+  start:()=>addDisk(addUsers(base())),open:['ex'],
+  tasks:[
+   ['D:\\Commun : profs Modification, élèves Lecture',W=>chkFolder(W,'Commun'),'Un nouveau dossier hérite des droits de D:\\ : Utilisateurs authentifiés y a Modification, donc les élèves pourraient écrire partout.','Propriétés de Commun → Sécurité → Avancé → Désactiver l’héritage → Convertir. Puis Modifier… : supprime Utilisateurs et Utilisateurs authentifiés, ajoute GRP_Professeurs (coche Modification) et GRP_Eleves (Lecture et exécution).'],
+   ['D:\\Professeurs : profs Modification, élèves aucun accès',W=>chkFolder(W,'Professeurs'),'« Aucun accès » = aucune ligne pour les élèves (pas de Refuser).','Comme Commun, mais sans ajouter GRP_Eleves.'],
+   ['D:\\Eleves : profs et élèves Modification',W=>chkFolder(W,'Eleves'),'Les deux groupes ont besoin de créer et de supprimer.','Comme Commun, avec Modification pour GRP_Professeurs et pour GRP_Eleves.']],
+  fin:'Vérifie avec Avancé > Accès effectif : c’est ce que le jury demande pour prouver que les droits sont bons.'},
+ {id:'m4',t:'4 · Protéger E: (sauvegardes)',ctx:'Seuls les administrateurs et le Système doivent accéder aux sauvegardes. professeur et eleve ne doivent même pas pouvoir lire E:\\.',
+  start:()=>{const W=addMatrix(addDisk(addUsers(base())));W.fs['E:\\'].acl=rootAcl();return W},open:['ex'],
+  tasks:[
+   ['professeur et eleve n’ont aucun accès à E:\\',W=>{for(const u of ['professeur','eleve'])if(can(W,u,'E:\\','lire'))return R(0,`<b>${u}<\/b> peut encore lire E:\\ : ${why(W,u,'E:\\','lire')}.`);return R(1)},'Sur la racine d’un volume, les droits sont explicites (pas d’héritage). Quels groupes contiennent professeur et eleve ?','E: → Propriétés → Sécurité → Modifier… → supprime Utilisateurs et Utilisateurs authentifiés.'],
+   ['Administrateurs et Système gardent le contrôle total',W=>{const a=(W.fs['E:\\'].acl||[]);return a.some(x=>x.w==='Administrateurs'&&x.a.includes('CT')&&!x.d.length)&&a.some(x=>x.w==='Système'&&x.a.includes('CT')&&!x.d.length)?R(1):R(0,'Il manque Administrateurs ou Système en Contrôle total (Système fait les sauvegardes).')},'Ne supprime pas les lignes des administrateurs.','Les lignes Administrateurs et Système doivent rester en Contrôle total.'],
+   ['Sans aucun Refuser',W=>(W.fs['E:\\'].acl||[]).some(x=>x.d.length)?R(0,'Retire les Refuser : sans ligne, l’accès est déjà refusé. Un Refuser sur Utilisateurs bloquerait aussi technicien (il est dans Utilisateurs).'):R(1),'Aucune ligne = accès refusé.','Décoche toutes les cases de la colonne Refuser.']],
+  fin:'Masquer E: dans l’Explorateur ne protège rien : ce sont ces droits NTFS qui protègent.'},
+ {id:'m5',t:'5 · Dépannage : « les élèves ne peuvent pas enregistrer »',ctx:'Ticket : « Depuis ce matin, les élèves ne peuvent plus enregistrer leurs fichiers dans D:\\Eleves. » Trouve la cause avec Accès effectif et répare, sans donner plus de droits que la matrice.',
+  start:()=>{const W=addMatrix(addDisk(addUsers(base())));const f=Math.floor(Math.random()*3);ST.fault=f;
+   if(f===0)W.fs['D:\\Eleves'].acl.push({w:'Utilisateurs',a:[],d:['E']});
+   else if(f===1)W.groups.GRP_Eleves.m=[];
+   else W.fs['D:\\Eleves'].acl.find(a=>a.w==='GRP_Eleves').a=tick([],'LE');return W},open:['ex'],
+  tasks:[['eleve peut lire, écrire et supprimer dans D:\\Eleves',W=>{for(const act of ['lire','ecrire','suppr'])if(!can(W,'eleve','D:\\Eleves',act))return R(0,`eleve ne peut toujours pas ${ACTN[act]} : ${why(W,'eleve','D:\\Eleves',act)}.`);return R(1)},'Commence par Avancé > Accès effectif pour eleve : quelle case manque ? Puis regarde les lignes de l’ACL et les groupes du compte.','Cause possible : un Refuser Écriture sur Utilisateurs, eleve sorti de GRP_Eleves, ou GRP_Eleves en lecture seule.'],
+   ['La matrice reste respectée partout',W=>{for(const f of Object.keys(MXE)){const r=chkFolder(W,f);if(!r.ok)return r}return R(1)},'Ne répare pas en donnant Contrôle total ou des droits à Tout le monde.','Les 3 dossiers doivent rester comme dans la matrice.']],
+  fin:'Méthode : symptôme → Accès effectif → ligne qui décide → correction → nouveau test. Note-le dans ta fiche d’intervention.'},
+ {id:'m6',t:'6 · Partager Commun sur le réseau',ctx:'Partage D:\\Commun sous le nom « Commun ». Sur le partage : Tout le monde retiré, GRP_Professeurs et GRP_Eleves en Modifier. Par le réseau, c’est le plus restrictif entre partage et NTFS qui s’applique.',
+  start:()=>addMatrix(addDisk(addUsers(base()))),open:['ex'],
+  tasks:[
+   ['D:\\Commun est partagé sous le nom « Commun »',W=>{const s=W.fs['D:\\Commun'].sh;return s&&s.name==='Commun'?R(1):R(0,s?'Le nom du partage doit être « Commun ».':'')},'Le partage se règle dans Propriétés > onglet Partage.','Propriétés de Commun → Partage → Partage avancé… → coche « Partager ce dossier », nom Commun.'],
+   ['Partage : Tout le monde retiré, les deux groupes en Modifier',W=>{const s=W.fs['D:\\Commun'].sh;if(!s)return R(0);if(s.acl.some(a=>a.w==='Tout le monde'))return R(0,'Tout le monde est encore dans les autorisations du partage.');for(const g of ['GRP_Professeurs','GRP_Eleves']){const a=s.acl.find(x=>x.w===g);if(!a||!a.a.includes('M')||a.d.length)return R(0,`${g} doit avoir Modifier (Autoriser) sur le partage.`)}return R(1)},'Partage avancé… → Autorisations.','Supprime Tout le monde, Ajouter… GRP_Professeurs et GRP_Eleves, coche Modifier.'],
+   ['Résultat réseau : professeur écrit, eleve lit seulement',W=>{if(!W.fs['D:\\Commun'].sh)return R(0);if(!canNet(W,'professeur','D:\\Commun','ecrire'))return R(0,'professeur ne peut pas écrire par le réseau.');if(!canNet(W,'eleve','D:\\Commun','lire'))return R(0,'eleve ne peut pas lire par le réseau.');if(canNet(W,'eleve','D:\\Commun','ecrire'))return R(0,'eleve peut écrire par le réseau : vérifie ses droits NTFS (Lecture).');return R(1)},'Partage Modifier + NTFS Lecture = Lecture pour les élèves.','Rien à faire de plus si les droits NTFS de la mission 3 sont en place.']],
+  fin:'Les élèves ont Modifier sur le partage mais Lecture en NTFS : par le réseau, ils n’ont que Lecture (le plus restrictif).'},
+ {id:'sb',t:'🧪 Bac à sable',ctx:'Poste avec professeur, eleve, leurs groupes, D: et E:. Fais ce que tu veux, rien n’est vérifié. Utilise Accès effectif pour voir le résultat.',start:()=>addDisk(addUsers(base())),open:['cm','ex'],tasks:[],fin:''}];
+
+/* ---------- interface ---------- */
+let W=null,M=null,wins=[],zc=10,root=null,flash='';
+const mis=()=>MISS.find(x=>x.id===ST.m)||MISS[0];
+function load(){M=mis();W=ST.W||M.start();ST.W=W}
+function reset(){M=mis();ST.W=W=M.start();wins=[];for(const k of M.open)openW(k);save()}
+function openW(k,data={}){const ex=wins.find(w=>w.k===k&&JSON.stringify(w.d)===JSON.stringify(data));if(ex){ex.z=++zc;return ex}
+ const n=wins.length,w={id:'w'+Date.now()+Math.random().toString(36).slice(2,6),k,d:data,x:20+n*26,y:16+n*22,z:++zc};wins.push(w);return w}
+const close=id=>{wins=wins.filter(w=>w.id!==id)};
+function msg(t,x){openW('msg',{t,x})}
+function changed(){save();render()}
+
+const chk=(on,dis,act,extra='')=>`<input type="checkbox"${on?' checked':''}${dis?' disabled':''}${act?` data-act="${act}"`:''}${extra}>`;
+const btn=(l,act,extra='')=>`<button class="ws-b" data-act="${act}"${extra}>${l}<\/button>`;
+function merged(p){const m={};for(const a of aclFull(W,p)){const o=m[a.w]||(m[a.w]={ea:[],ed:[],ia:[],id:[],h:0,ex:0});if(a.h){o.ia.push(...a.a);o.id.push(...a.d);o.h=1}else{o.ea.push(...a.a);o.ed.push(...a.d);o.ex=1}}return m}
+const icon=w=>W.users[w]?'👤':SPEC.includes(w)?'👥':'👥';
+
+const VIEWS={
+ cm(w){const node=w.d.n||'u',sel=w.d.s;const rows=node==='u'?Object.entries(W.users).map(([k,o])=>`<tr class="${sel===k?'sel':''}" data-act="sel" data-v="${esc(k)}"><td>${o.dis?'⛔':'👤'} ${esc(k)}<\/td><td>${esc(o.fn)}<\/td><td>${o.b?(k==='Administrateur'?'Compte d’utilisateur d’administration':'Compte d’utilisateur invité'):''}<\/td><\/tr>`).join('')
+  :Object.entries(W.groups).map(([k,o])=>`<tr class="${sel===k?'sel':''}" data-act="sel" data-v="${esc(k)}"><td>👥 ${esc(k)}<\/td><td>${esc(o.d)}<\/td><td><\/td><\/tr>`).join('');
+  return{t:'Gestion de l’ordinateur',w:600,b:`<div class="ws-path">Gestion de l’ordinateur (local) › Outils système › Utilisateurs et groupes locaux › <b>${node==='u'?'Utilisateurs':'Groupes'}<\/b><\/div>
+  <div class="ws-split"><div class="ws-tree"><div>🖥 Utilisateurs et groupes locaux<\/div><div class="ws-ti${node==='u'?' on':''}" data-act="node" data-v="u">📁 Utilisateurs<\/div><div class="ws-ti${node==='g'?' on':''}" data-act="node" data-v="g">📁 Groupes<\/div><\/div>
+  <div class="ws-main"><table class="ws-tab"><tr><th>Nom<\/th><th>${node==='u'?'Nom complet':'Description'}<\/th><th>${node==='u'?'Description':''}<\/th><\/tr>${rows}<\/table>
+  <div class="ws-acts">${node==='u'?btn('Nouvel utilisateur…','newu'):btn('Nouveau groupe…','newg')} ${sel?btn('Propriétés','prop')+' '+btn('Supprimer','del'):''}<\/div><p class="ws-tip">Double-clic sur une ligne = Propriétés.<\/p><\/div><\/div>`}},
+ newu(){return{t:'Nouvel utilisateur',w:380,dlg:1,b:`<label>Nom d’utilisateur :<input data-f="n"><\/label><label>Nom complet :<input data-f="fn"><\/label><label>Description :<input data-f="ds"><\/label><label>Mot de passe :<input type="password" data-f="p1"><\/label><label>Confirmer le mot de passe :<input type="password" data-f="p2"><\/label>
+  <label class="ws-c">${chk(1,0,'','data-f="chg"')} L’utilisateur doit changer le mot de passe à la prochaine ouverture de session<\/label><label class="ws-c">${chk(0,0,'','data-f="dis"')} Le compte est désactivé<\/label><div class="ws-acts r">${btn('Créer','mku')} ${btn('Fermer','x')}<\/div>`}},
+ newg(w){const m=w.d.m||[];return{t:'Nouveau groupe',w:380,dlg:1,b:`<label>Nom du groupe :<input data-f="n" value="${esc(w.d.n||'')}"><\/label><label>Description :<input data-f="ds" value="${esc(w.d.ds||'')}"><\/label><div>Membres :<\/div><div class="ws-list">${m.map(x=>`<div class="${w.d.s===x?'sel':''}" data-act="sel" data-v="${esc(x)}">👤 ${esc(x)}<\/div>`).join('')}<\/div>
+  <div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmm')}<\/div><div class="ws-acts r">${btn('Créer','mkg')} ${btn('Fermer','x')}<\/div>`}},
+ uprop(w){const u=w.d.u,o=W.users[u];if(!o)return null;const tab=w.d.tab||'gen';const gs=Object.keys(W.groups).filter(g=>W.groups[g].m.includes(u));
+  return{t:`Propriétés de : ${u}`,w:400,dlg:1,b:`<div class="ws-tabs"><span class="${tab==='gen'?'on':''}" data-act="tab" data-v="gen">Général<\/span><span class="${tab==='mem'?'on':''}" data-act="tab" data-v="mem">Membre de<\/span><\/div>
+  ${tab==='gen'?`<p><b>👤 ${esc(u)}<\/b><\/p><label>Nom complet :<input data-f="fn" value="${esc(o.fn)}" data-act="fn"><\/label><label class="ws-c">${chk(o.dis,0,'dis')} Le compte est désactivé<\/label>`
+   :`<div>Membre de :<\/div><div class="ws-list">${gs.map(g=>`<div class="${w.d.s===g?'sel':''}" data-act="sel" data-v="${esc(g)}">👥 ${esc(g)}<\/div>`).join('')}<\/div><div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmg')}<\/div>`}
+  <div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ gprop(w){const g=w.d.g,o=W.groups[g];if(!o)return null;return{t:`Propriétés de : ${g}`,w:400,dlg:1,b:`<p><b>👥 ${esc(g)}<\/b><\/p><label>Description :<input value="${esc(o.d)}" data-act="gd"><\/label><div>Membres :<\/div>
+  <div class="ws-list">${o.m.map(x=>`<div class="${w.d.s===x?'sel':''}" data-act="sel" data-v="${esc(x)}">👤 ${esc(x)}<\/div>`).join('')}<\/div><div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmm')}<\/div><div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ pick(w){return{t:w.d.g?'Sélectionnez des groupes':'Sélectionnez des utilisateurs ou des groupes',w:420,dlg:1,b:`<div>Sélectionnez le type de cet objet :<\/div><div class="ws-ro">${w.d.g?'Groupes':w.d.u?'Utilisateurs':'Utilisateurs, Groupes ou Principaux de sécurité intégrés'}<\/div><div>À partir de cet emplacement :<\/div><div class="ws-ro">MDM-GA<\/div>
+  <label>Entrez les noms des objets à sélectionner :<input data-f="n" value="${esc(w.d.v||'')}"${w.d.okn?' class="ok"':''}><\/label><div class="ws-acts r">${btn('Vérifier les noms','chkn')} ${btn('OK','pickok')} ${btn('Annuler','x')}<\/div>`}},
+ ex(w){const p=w.d.p||'';const sel=w.d.s;let items;
+  if(!p)items=W.disks.flatMap(d=>d.parts.filter(x=>x.l)).map(v=>({k:v.l+':\\',l:`💽 ${v.name||'Disque local'} (${v.l}:)`,s:`${v.size} Go · ${v.fs}`}));
+  else items=Object.keys(W.fs).filter(k=>par(k)===p).sort().map(k=>({k,l:'📁 '+nm(k),s:'Dossier de fichiers'}));
+  return{t:p?nm(p)==p?p:nm(p):'Ce PC',w:520,b:`<div class="ws-path">${p?btn('↑','up')+' ':''}${esc(p?'Ce PC › '+p:'Ce PC')}<\/div>
+  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf'):''} ${sel?btn('Propriétés','fprop'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}<\/div>
+  <div class="ws-grid">${items.map(i=>`<div class="ws-it${sel===i.k?' sel':''}" data-act="sel" data-v="${esc(i.k)}"><div>${esc(i.l)}<\/div><small>${esc(i.s)}<\/small><\/div>`).join('')||'<p class="ws-tip">Ce dossier est vide.<\/p>'}<\/div><p class="ws-tip">Clic = sélectionner · double-clic = ouvrir.<\/p>`}},
+ newf(w){return{t:'Nouveau dossier',w:320,dlg:1,b:`<label>Nom du dossier :<input data-f="n" value="Nouveau dossier"><\/label><div class="ws-acts r">${btn('OK','mkf')} ${btn('Annuler','x')}<\/div>`}},
+ fprop(w){const p=w.d.p,f=W.fs[p];if(!f)return null;const tab=w.d.tab||'sec';const m=merged(p),sel=w.d.s&&m[w.d.s]?w.d.s:Object.keys(m)[0];
+  const sec=!f.acl?`<p>Ce volume est en <b>${esc(f.fs)}<\/b> : il n’y a pas d’onglet Sécurité (pas de droits NTFS).<\/p>`:f.sys?`<p>Disque système : non modifiable dans cet exercice.<\/p>`
+   :`<div>Nom de l’objet : ${esc(p)}<\/div><div>Noms de groupes ou d’utilisateurs :<\/div><div class="ws-list">${Object.keys(m).map(x=>`<div class="${sel===x?'sel':''}" data-act="sel" data-v="${esc(x)}">${icon(x)} ${esc(x)}<\/div>`).join('')}<\/div>
+   <div class="ws-acts">Pour modifier les autorisations, cliquez sur Modifier. ${btn('Modifier…','fedit')}<\/div>${sel?permTab(m[sel],sel,true):''}
+   <div class="ws-acts">Pour les autorisations spéciales et les paramètres avancés, cliquez sur Avancé. ${btn('Avancé','adv')}<\/div>`;
+  const sh=f.sh;const part=`<p><b>Partage de fichiers et de dossiers en réseau<\/b><\/p><p>📁 ${esc(nm(p))} — ${sh?`Partagé · Chemin réseau : \\\\MDM-GA\\${esc(sh.name)}`:'Non partagé'}<\/p><div class="ws-acts">${btn('Partage avancé…','share')}<\/div>`;
+  return{t:`Propriétés de : ${nm(p)}`,w:420,dlg:1,b:`<div class="ws-tabs"><span>Général<\/span><span class="${tab==='part'?'on':''}" data-act="tab" data-v="part">Partage<\/span><span class="${tab==='sec'?'on':''}" data-act="tab" data-v="sec">Sécurité<\/span><\/div>${tab==='sec'?sec:part}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ fedit(w){const p=w.d.p,m=merged(p),sel=w.d.s&&m[w.d.s]?w.d.s:Object.keys(m)[0];
+  return{t:`Autorisations pour ${nm(p)}`,w:420,dlg:1,b:`<div>Nom de l’objet : ${esc(p)}<\/div><div>Noms de groupes ou d’utilisateurs :<\/div><div class="ws-list">${Object.keys(m).map(x=>`<div class="${sel===x?'sel':''}" data-act="sel" data-v="${esc(x)}">${icon(x)} ${esc(x)}<\/div>`).join('')}<\/div>
+  <div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmace')}<\/div>${sel?permTab(m[sel],sel,false):''}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ adv(w){const p=w.d.p,f=W.fs[p],tab=w.d.tab||'perm';const A=aclFull(W,p);const rows=[];for(const a of A){if(a.d.length)rows.push(['Refuser',a,a.d]);if(a.a.length)rows.push(['Autoriser',a,a.a])}
+  let body;if(tab==='perm')body=`<div>Propriétaire : Administrateurs (MDM-GA\\Administrateurs)<\/div><table class="ws-tab"><tr><th>Type<\/th><th>Principal<\/th><th>Accès<\/th><th>Hérité de<\/th><th>S’applique à<\/th><\/tr>${rows.map(([t,a,s])=>`<tr><td>${t}<\/td><td>${icon(a.w)} ${esc(a.w)}<\/td><td>${esc(lvl(s))}<\/td><td>${a.h?esc(a.from):'Aucun'}<\/td><td>Ce dossier, les sous-dossiers et les fichiers<\/td><\/tr>`).join('')}<\/table>
+   <div class="ws-acts">${par(p)?(f.inh?btn('Désactiver l’héritage','noinh'):btn('Activer l’héritage','inh')):'<span class="ws-tip">Racine d’un volume : pas de dossier parent, donc pas d’héritage.<\/span>'}<\/div>`;
+  else{const u=w.d.u;const e=u?eff(W,u,p):null;body=`<p>L’accès effectif indique ce qu’un compte peut réellement faire, en additionnant ses droits et ceux de ses groupes.<\/p><label>Utilisateur/groupe : <select data-f="u"><option value="">— choisir —<\/option>${Object.keys(W.users).map(x=>`<option${x===u?' selected':''}>${esc(x)}<\/option>`).join('')}<\/select><\/label> ${btn('Afficher l’accès effectif','showeff')}
+   ${e?`<table class="ws-tab"><tr><th>Accès effectif<\/th><th>Autorisation<\/th><th>Accès limité par<\/th><\/tr>${P.map(x=>{const r=decide(W,u,p,x);return`<tr><td class="${e[x]?'y':'n'}">${e[x]?'✔':'✖'}<\/td><td>${PN[x]}<\/td><td>${e[x]?'':r.a?`Refuser pour ${esc(r.a.w)}`:'Aucune autorisation'}<\/td><\/tr>`}).join('')}<\/table>`:''}`}
+  return{t:`Paramètres de sécurité avancés pour ${nm(p)}`,w:600,dlg:1,b:`<div>Nom : ${esc(p)}<\/div><div class="ws-tabs"><span class="${tab==='perm'?'on':''}" data-act="tab" data-v="perm">Autorisations<\/span><span class="${tab==='eff'?'on':''}" data-act="tab" data-v="eff">Accès effectif<\/span><\/div>${body}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ noinh(w){return{t:'Bloquer l’héritage',w:440,dlg:1,b:`<p>Que voulez-vous faire des autorisations héritées actuelles ?<\/p><p>Vous êtes sur le point de bloquer les autorisations pouvant être héritées sur cet objet, ce qui signifie que les autorisations pouvant être héritées d’un objet parent ne seront plus appliquées à cet objet.<\/p>
+  <div class="ws-acts col">${btn('→ Convertir les autorisations héritées en autorisations explicites sur cet objet.','inhconv')}${btn('→ Supprimer toutes les autorisations héritées de cet objet.','inhdel')}<\/div><div class="ws-acts r">${btn('Annuler','x')}<\/div>`}},
+ share(w){const p=w.d.p,f=W.fs[p];return{t:'Partage avancé',w:380,dlg:1,b:`<label class="ws-c">${chk(!!f.sh,0,'shon')} Partager ce dossier<\/label>${f.sh?`<label>Nom du partage :<input value="${esc(f.sh.name)}" data-act="shname"><\/label><div class="ws-acts">${btn('Autorisations','shperm')}<\/div>`:''}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ shperm(w){const p=w.d.p,s=W.fs[p].sh;if(!s)return null;const sel=w.d.s&&s.acl.find(a=>a.w===w.d.s)?w.d.s:(s.acl[0]||{}).w;const a=s.acl.find(x=>x.w===sel);
+  return{t:`Autorisations pour ${s.name}`,w:380,dlg:1,b:`<div>Autorisations du partage<\/div><div>Noms de groupes ou d’utilisateurs :<\/div><div class="ws-list">${s.acl.map(x=>`<div class="${sel===x.w?'sel':''}" data-act="sel" data-v="${esc(x.w)}">${icon(x.w)} ${esc(x.w)}<\/div>`).join('')}<\/div><div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmsh')}<\/div>
+  ${a?`<table class="ws-tab"><tr><th>Autorisations pour ${esc(sel)}<\/th><th>Autoriser<\/th><th>Refuser<\/th><\/tr>${SP.map(x=>`<tr><td>${SPN[x]}<\/td><td>${chk(a.a.includes(x),0,'shck',` data-p="${x}" data-k="a"`)}<\/td><td>${chk(a.d.includes(x),0,'shck',` data-p="${x}" data-k="d"`)}<\/td><\/tr>`).join('')}<\/table>`:''}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
+ dk(w){const sel=w.d.s||'';const used=d=>d.parts.reduce((a,x)=>a+x.size,0);
+  const rows=W.disks.map(d=>{const free=+(d.size-used(d)).toFixed(1);return`<div class="ws-disk"><div class="ws-dl${sel==='d'+d.n?' sel':''}" data-act="sel" data-v="d${d.n}"><b>Disque ${d.n}<\/b><br>${d.st?'De base':'Inconnu'}<br>${d.size} Go<br>${d.st?'En ligne':'Non initialisé'}${d.st?'<br>'+d.st:''}<\/div>
+   <div class="ws-parts">${d.parts.map((x,i)=>`<div class="ws-p${x.hid?' hid':''}${sel===`p${d.n}:${i}`?' sel':''}" style="flex:${Math.max(x.size,18)}" data-act="sel" data-v="p${d.n}:${i}">${x.hid?esc(x.hid):`<b>${esc(x.name||'')} (${x.l}:)<\/b><br>${x.size} Go ${esc(x.fs)}<br>Sain${x.sys?' (Démarrer)':''}`}<\/div>`).join('')}${d.st&&free>0.05?`<div class="ws-p un${sel==='u'+d.n?' sel':''}" style="flex:${Math.max(free,18)}" data-act="sel" data-v="u${d.n}">${free} Go<br>Non alloué<\/div>`:''}${!d.st?`<div class="ws-p un" style="flex:1">${d.size} Go<br>Non alloué<\/div>`:''}<\/div><\/div>`}).join('');
+  let acts='';if(sel[0]==='d'){const d=W.disks[+sel.slice(1)];acts=!d.st?btn('Initialiser le disque','init'):(!d.parts.length?btn(d.st==='GPT'?'Convertir en disque MBR':'Convertir en disque GPT','conv'):'<span class="ws-tip">Pour convertir le disque, supprime d’abord ses volumes.<\/span>')}
+  else if(sel[0]==='u')acts=btn('Nouveau volume simple…','vol');else if(sel[0]==='p'){const [dn,i]=sel.slice(1).split(':').map(Number),x=W.disks[dn].parts[i];acts=x.sys||x.hid?'<span class="ws-tip">Partition du système : on n’y touche pas.<\/span>':btn('Supprimer le volume…','delvol')}
+  return{t:'Gestion des disques',w:640,b:`<div class="ws-acts">${acts||'<span class="ws-tip">Clique sur un disque (à gauche) ou sur une zone.<\/span>'}<\/div>${rows}`}},
+ init(w){return{t:'Initialiser le disque',w:380,dlg:1,b:`<p>Vous devez initialiser un disque avant que le Gestionnaire de disques logiques puisse y accéder.<\/p><p>Sélectionner des disques : ☑ Disque ${w.d.n}<\/p><p>Utiliser le style de partition suivant pour les disques sélectionnés :<\/p><label class="ws-c"><input type="radio" name="st" value="MBR" data-f="st"> MBR (Master Boot Record)<\/label><label class="ws-c"><input type="radio" name="st" value="GPT" data-f="st" checked> GPT (GUID Partition Table)<\/label><div class="ws-acts r">${btn('OK','initok')} ${btn('Annuler','x')}<\/div>`}},
+ vol(w){const d=W.disks[w.d.n],free=+(d.size-d.parts.reduce((a,x)=>a+x.size,0)).toFixed(1);const used=Object.keys(W.fs).filter(k=>/^[A-Z]:\\$/.test(k)).map(k=>k[0]);const L='DEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(x=>!used.includes(x));
+  return{t:'Assistant Création d’un volume simple',w:420,dlg:1,b:`<label>Taille du volume simple (Go) : <small>max ${free}<\/small><input type="number" data-f="s" value="${free}" min="1" max="${free}" step="1"><\/label><label>Attribuer la lettre de lecteur suivante :<select data-f="l">${L.map(x=>`<option>${x}<\/option>`).join('')}<\/select><\/label>
+  <label>Système de fichiers :<select data-f="fs"><option>NTFS<\/option><option>FAT32<\/option><option>exFAT<\/option><\/select><\/label><label>Nom de volume :<input data-f="n" value="Nouveau nom"><\/label><label class="ws-c">${chk(1,0,'','data-f="q"')} Effectuer un formatage rapide<\/label><div class="ws-acts r">${btn('Terminer','volok')} ${btn('Annuler','x')}<\/div>`}},
+ msg(w){return{t:w.d.t,w:380,dlg:1,b:`<p>${w.d.x}<\/p><div class="ws-acts r">${btn('OK','x')}<\/div>`}}};
+function permTab(o,who,ro){const row=x=>{const ia=o.ia.includes(x),id=o.id.includes(x),ea=o.ea.includes(x),ed=o.ed.includes(x);
+  return`<tr><td>${PN[x]}<\/td><td>${chk(ea||ia,ro||(ia&&!ea),ro?'':'ace',` data-p="${x}" data-k="a"`)}<\/td><td>${chk(ed||id,ro||(id&&!ed),ro?'':'ace',` data-p="${x}" data-k="d"`)}<\/td><\/tr>`};
+ return`<table class="ws-tab"><tr><th>Autorisations pour ${esc(who)}<\/th><th>Autoriser<\/th><th>Refuser<\/th><\/tr>${P.map(row).join('')}<\/table>${o.h&&!ro?'<p class="ws-tip">Cases grisées = héritées du dossier parent.<\/p>':''}`}
+
+/* ---------- actions ---------- */
+const val=(el,f)=>{const i=el.querySelector(`[data-f="${f}"]`);return !i?'':i.type==='checkbox'?i.checked:i.type==='radio'?(el.querySelector(`[data-f="${f}"]:checked`)||{}).value:i.value};
+const nameOk=n=>/^[^"\/\\\[\]:;|=,+*?<>@]+$/.test(n);
+function resolve(n){n=low(n);for(const k of [...Object.keys(W.users),...Object.keys(W.groups),...SPEC])if(low(k)===n)return k;return null}
+function pickDone(w,name){const t=wins.find(x=>x.id===w.d.t);if(!t)return;const k=t.k,d=t.d;
+ if(k==='newg'){if(!W.users[name])return msg('Groupes locaux','Seuls des comptes d’utilisateurs peuvent être ajoutés ici.'),0;d.m=[...new Set([...(d.m||[]),name])]}
+ else if(k==='gprop'){if(!W.users[name])return msg('Groupes locaux','Un groupe local ne peut contenir ici que des comptes d’utilisateurs.'),0;const g=W.groups[d.g];if(g.m.includes(name))return msg('Groupes locaux',`${esc(name)} est déjà membre de ${esc(d.g)}.`),0;g.m.push(name)}
+ else if(k==='uprop'){if(!W.groups[name])return msg('Sélectionnez des groupes','Choisis un groupe.'),0;const g=W.groups[name];if(!g.m.includes(d.u))g.m.push(d.u)}
+ else if(k==='fedit'){const f=W.fs[d.p];if(!f.acl.find(a=>a.w===name))f.acl.push({w:name,a:tick([],'LE'),d:[]});d.s=name}
+ else if(k==='shperm'){const s=W.fs[d.p].sh;if(!s.acl.find(a=>a.w===name))s.acl.push({w:name,a:['L'],d:[]});d.s=name}
+ return 1}
+function act(w,a,el,v,box){act0(w,a,el,v,box);changed()}
+function act0(w,a,el,v,box){const d=w.d;
+ switch(a){
+ case 'x':close(w.id);break;
+ case 'node':d.n=v;d.s=null;break;
+ case 'tab':d.tab=v;break;
+ case 'sel':d.s=v;break;
+ case 'open':if(w.k==='cm'&&d.s){if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s})}
+  else if(w.k==='ex'&&d.s){if(W.fs[d.s]&&!W.fs[d.s].sys){d.p=d.s;d.s=null}}break;
+ case 'prop':if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s});break;
+ case 'del':{const k=d.s;if(d.n!=='g'){if(W.users[k].b||k==='technicien')return msg('Utilisateurs et groupes locaux','Dans cet exercice, on ne supprime pas ce compte.');delete W.users[k];for(const g of Object.values(W.groups))g.m=g.m.filter(x=>x!==k)}else{if(W.groups[k].b)return msg('Utilisateurs et groupes locaux','On ne supprime pas un groupe intégré.');delete W.groups[k]}d.s=null;break}
+ case 'newu':openW('newu');break;case 'newg':openW('newg',{m:[]});break;
+ case 'mku':{const n=val(box,'n').trim(),p1=val(box,'p1'),p2=val(box,'p2');
+  if(!n)return msg('Nouvel utilisateur','Entre un nom d’utilisateur.');if(!nameOk(n))return msg('Nouvel utilisateur',`Le nom ${esc(n)} contient des caractères interdits.`);
+  if(resolve(n))return msg('Utilisateurs et groupes locaux',`Le compte ${esc(n)} existe déjà.`);if(p1!==p2)return msg('Utilisateurs et groupes locaux','Les mots de passe ne correspondent pas.');
+  W.users[n]={fn:val(box,'fn'),dis:val(box,'dis')?1:0};W.groups.Utilisateurs.m.push(n);flash=`✓ Compte ${n} créé. Il est automatiquement membre de Utilisateurs.`;box.querySelectorAll('input:not([type=checkbox])').forEach(i=>i.value='');break}
+ case 'mkg':{const n=val(box,'n').trim();if(!n)return msg('Nouveau groupe','Entre un nom de groupe.');if(!nameOk(n))return msg('Nouveau groupe','Le nom contient des caractères interdits.');if(resolve(n))return msg('Utilisateurs et groupes locaux',`Le groupe ${esc(n)} existe déjà.`);
+  W.groups[n]={d:val(box,'ds'),m:d.m||[]};close(w.id);flash=`✓ Groupe ${n} créé.`;break}
+ case 'pick':openW('pick',{t:w.id,g:w.k==='uprop',u:w.k==='gprop'||w.k==='newg'});break;
+ case 'chkn':case 'pickok':{const n=val(box,'n').trim(),k=resolve(n);d.v=k||n;if(!k){d.okn=0;return msg('Nom introuvable',`Un objet (Utilisateur, Groupe ou Principal de sécurité intégré) nommé « ${esc(n)} » est introuvable. Vérifie l’orthographe.`)}
+  d.okn=1;if(a==='pickok'){if(pickDone(w,k))close(w.id)}break}
+ case 'rmm':{if(!d.s)break;if(w.k==='newg')d.m=d.m.filter(x=>x!==d.s);else W.groups[d.g].m=W.groups[d.g].m.filter(x=>x!==d.s);d.s=null;break}
+ case 'rmg':{if(!d.s)break;W.groups[d.s].m=W.groups[d.s].m.filter(x=>x!==d.u);d.s=null;break}
+ case 'dis':W.users[d.u].dis=el.checked?1:0;break;
+ case 'fn':W.users[d.u].fn=el.value;break;case 'gd':W.groups[d.g].d=el.value;break;
+ case 'up':d.p=par(d.p)||'';d.s=null;break;
+ case 'newf':openW('newf',{p:d.p});break;
+ case 'mkf':{const n=val(box,'n').trim();if(!n||/[\\/:*?"<>|]/.test(n))return msg('Nouveau dossier','Un nom de fichier ne peut pas contenir les caractères suivants : \\ / : * ? " < > |');
+  const p=(/\\$/.test(d.p)?d.p:d.p+'\\')+n;if(fold(W,p))return msg('Nouveau dossier','Ce dossier existe déjà.');W.fs[p]={acl:W.fs[d.p].acl?[]:null,inh:1,fs:W.fs[d.p].fs};close(w.id);break}
+ case 'fprop':openW('fprop',{p:d.s});break;case 'fpropcur':openW('fprop',{p:d.p});break;
+ case 'fedit':openW('fedit',{p:d.p,s:d.s});break;case 'adv':openW('adv',{p:d.p});break;
+ case 'ace':{const f=W.fs[d.p],m=merged(d.p),who=d.s&&m[d.s]?d.s:Object.keys(m)[0],p=el.dataset.p,k=el.dataset.k,o=k==='a'?'d':'a';
+  let e=f.acl.find(x=>x.w===who);if(!e){e={w:who,a:[],d:[]};f.acl.push(e)}
+  if(el.checked){e[k]=tick(e[k],p);e[o]=e[o].filter(x=>!e[k].includes(x))}else e[k]=untick(e[k],p);
+  if(!e.a.length&&!e.d.length)f.acl=f.acl.filter(x=>x!==e);
+  if(k==='d'&&el.checked&&who==='Tout le monde')flash='⚠ Refuser pour Tout le monde bloque aussi les administrateurs : à éviter (cours).';
+  else if(k==='d'&&el.checked)flash='ℹ Un Refuser l’emporte sur toutes les autorisations. Souvent, il suffit de ne pas donner le droit.';break}
+ case 'rmace':{const f=W.fs[d.p],m=merged(d.p),who=d.s&&m[d.s]?d.s:Object.keys(m)[0];if(!who)break;
+  if(m[who].h)return msg('Sécurité de Windows',`Vous ne pouvez pas supprimer ${esc(who)}, car cet objet hérite des autorisations de son parent. Pour supprimer ${esc(who)}, vous devez empêcher cet objet d’hériter des autorisations. Désactivez l’option d’héritage des autorisations, puis réessayez de supprimer ${esc(who)}.`);
+  f.acl=f.acl.filter(x=>x.w!==who);d.s=null;break}
+ case 'noinh':openW('noinh',{p:d.p});break;
+ case 'inh':W.fs[d.p].inh=1;break;
+ case 'inhconv':case 'inhdel':{const f=W.fs[d.p];if(a==='inhconv'){const inh=aclFull(W,d.p).filter(x=>x.h);for(const i of inh){let e=f.acl.find(x=>x.w===i.w);if(!e){e={w:i.w,a:[],d:[]};f.acl.push(e)}for(const p of i.a)e.a=tick(e.a,p);for(const p of i.d)e.d=tick(e.d,p)}}
+  f.inh=0;close(w.id);flash=a==='inhconv'?'✓ Héritage désactivé : les droits hérités sont devenus explicites, tu peux maintenant les modifier ou les supprimer.':'✓ Héritage désactivé et droits hérités supprimés. Attention : s’il ne reste aucune ligne, plus personne n’a accès.';break}
+ case 'showeff':d.u=val(box,'u');break;
+ case 'share':openW('share',{p:d.p});break;
+ case 'shon':{const f=W.fs[d.p];f.sh=el.checked?{name:nm(d.p),acl:[{w:'Tout le monde',a:['L'],d:[]}]}:null;break}
+ case 'shname':W.fs[d.p].sh.name=el.value.trim();break;
+ case 'shperm':openW('shperm',{p:d.p});break;
+ case 'shck':{const s=W.fs[d.p].sh,a2=s.acl.find(x=>x.w===(d.s||s.acl[0].w)),p=el.dataset.p,k=el.dataset.k,o=k==='a'?'d':'a';
+  if(el.checked){a2[k]=[...new Set([...a2[k],p,...SIMP[p]])];a2[o]=a2[o].filter(x=>!a2[k].includes(x))}else a2[k]=a2[k].filter(x=>x!==p&&!SIMP[x].includes(p));break}
+ case 'rmsh':{const s=W.fs[d.p].sh;s.acl=s.acl.filter(x=>x.w!==(d.s||(s.acl[0]||{}).w));d.s=null;break}
+ case 'init':openW('init',{n:+d.s.slice(1)});break;
+ case 'initok':W.disks[d.n].st=val(box,'st')||'GPT';close(w.id);break;
+ case 'conv':{const x=W.disks[+d.s.slice(1)];x.st=x.st==='GPT'?'MBR':'GPT';break}
+ case 'vol':openW('vol',{n:+d.s.slice(1)});break;
+ case 'volok':{const dk=W.disks[d.n],free=dk.size-dk.parts.reduce((s,x)=>s+x.size,0),s=+val(box,'s'),l=val(box,'l'),fs=val(box,'fs'),n=val(box,'n').trim();
+  if(!(s>0)||s>free+0.05)return msg('Assistant Création d’un volume simple',`La taille doit être comprise entre 1 et ${+free.toFixed(1)} Go.`);
+  if(fs==='FAT32'&&s>32)return msg('Assistant Création d’un volume simple','Gestion des disques ne propose pas FAT32 au-delà de 32 Go. Choisis NTFS (et FAT32 limite chaque fichier à 4 Go).');
+  if(dk.st==='MBR'&&dk.parts.length>=4)return msg('Gestion des disques','MBR : 4 partitions principales au maximum (ou 3 + 1 étendue).');
+  addVol(W,d.n,l,n,+s.toFixed(1),fs);close(w.id);for(const x of wins)if(x.k==='dk')x.d.s='';flash=`✓ Volume ${l}: créé (${fs}).`;break}
+ case 'delvol':{const [dn,i]=d.s.slice(1).split(':').map(Number),x=W.disks[dn].parts[i];W.disks[dn].parts.splice(i,1);for(const k of Object.keys(W.fs))if(k.startsWith(x.l+':'))delete W.fs[k];d.s=null;flash=`Volume ${x.l}: supprimé (toutes ses données sont perdues).`;break}
+ }
+}
+
+/* ---------- rendu ---------- */
+function missionHtml(){const res=M.tasks.map(t=>t[1](W));const done=M.tasks.length&&res.every(r=>r.ok);
+ if(done&&!ST.ok[M.id]){ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',true)}catch(_){}}
+ const cur=res.findIndex(r=>!r.ok);
+ return`<div class="card ws-mis"><div class="ws-mtop"><select data-mis>${MISS.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}<\/option>`).join('')}<\/select> <button class="btn" data-reset>↺ Recommencer<\/button><\/div>
+ <p>${esc(M.ctx)}<\/p>${M.tasks.length?`<ol class="ws-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="ws-st">${r.ok?'✓':'○'}<\/b> ${t[0]}${!r.ok&&r.msg?`<div class="ws-why">✗ ${r.msg}<\/div>`:''}
+  ${!r.ok&&i===cur?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}<\/p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}<\/p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}<\/button>`:''}<\/div>`:''}<\/li>`}).join('')}<\/ol>`:''}
+ ${done?`<p class="ws-done">🎉 <b>Mission réussie !<\/b> ${esc(M.fin)}<\/p>`:''}${flash?`<p class="ws-flash">${esc(flash)}<\/p>`:''}
+ <div class="ws-open">Ouvrir : <button class="btn" data-o="cm">🖥 Gestion de l’ordinateur<\/button> <button class="btn" data-o="ex">📁 Explorateur<\/button> <button class="btn" data-o="dk">💽 Gestion des disques<\/button><\/div><\/div>`}
+function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const top=sc?sc.scrollTop:0;
+ const ws=wins.map(w=>{const v=VIEWS[w.k](w);if(!v){close(w.id);return''}return`<div class="ws-win${v.dlg?' dlg':''}" data-w="${w.id}" style="left:${w.x}px;top:${w.y}px;z-index:${w.z};width:${v.w}px"><div class="ws-tb"><span>${esc(v.t)}<\/span><button class="ws-cl" data-act="x" aria-label="Fermer">✕<\/button><\/div><div class="ws-body">${v.b}<\/div><\/div>`}).join('');
+ root.innerHTML=missionHtml()+`<div class="ws-desk">${ws||'<p class="ws-empty">Ouvre une fenêtre avec les boutons ci-dessus.<\/p>'}<\/div>`;
+ const d2=root.querySelector('.ws-desk');if(d2)d2.scrollTop=top;flash=''}
+function wire(){root.onclick=e=>{const t=e.target;
+  if(t.closest('[data-o]')){const w=openW(t.closest('[data-o]').dataset.o);w.z=++zc;render();return}
+  if(t.closest('[data-reset]')){reset();render();return}
+  const hb=t.closest('[data-hint]');if(hb){const k=M.id+hb.dataset.hint;ST.h[k]=(ST.h[k]||0)+1;save();render();return}
+  const winEl=t.closest('.ws-win');if(!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
+  if(w.z!==zc){w.z=++zc;winEl.style.zIndex=w.z}
+  const a=t.closest('[data-act]');if(!a||a.tagName==='INPUT'&&a.type!=='checkbox'||a.tagName==='SELECT')return;
+  act(w,a.dataset.act,a,a.dataset.v,winEl)};
+ root.ondblclick=e=>{const it=e.target.closest('[data-act="sel"]'),winEl=e.target.closest('.ws-win');if(!it||!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);
+  if(w&&(w.k==='cm'||w.k==='ex')){w.d.s=it.dataset.v;act(w,'open',it,it.dataset.v,winEl)}};
+ root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
+  const winEl=t.closest('.ws-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};
+ root.onkeydown=e=>{if(e.key!=='Enter')return;const winEl=e.target.closest('.ws-win');if(!winEl||e.target.tagName!=='INPUT')return;const b=winEl.querySelector('.ws-acts.r .ws-b');if(b){e.preventDefault();b.click()}};
+ root.onpointerdown=e=>{const tb=e.target.closest('.ws-tb');if(!tb||e.target.closest('button'))return;const winEl=tb.parentElement,w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
+  w.z=++zc;winEl.style.zIndex=w.z;const sx=e.clientX-w.x,sy=e.clientY-w.y;tb.setPointerCapture(e.pointerId);
+  tb.onpointermove=ev=>{w.x=Math.max(0,ev.clientX-sx);w.y=Math.max(0,ev.clientY-sy);winEl.style.left=w.x+'px';winEl.style.top=w.y+'px'};tb.onpointerup=()=>{tb.onpointermove=null;tb.onpointerup=null}}}
+function css(){if(document.getElementById('wsCss'))return;const s=document.createElement('style');s.id='wsCss';s.textContent=`
+.ws-mis .ws-mtop{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ws-mis select{max-width:100%;font-size:1em;padding:4px}
+.ws-tasks{padding-left:22px}.ws-tasks>li{margin:6px 0;padding:6px 8px;border-radius:8px}.ws-tasks>li.ok{border:2px solid var(--ok)}.ws-tasks>li.ko{border:1.5px dashed var(--line)}
+.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}
+.ws-open{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.ws-desk{position:relative;height:640px;overflow:auto;border-radius:12px;margin-top:10px;background:linear-gradient(135deg,#1f4e79,#3a7cb8 60%,#5aa0d8);color-scheme:light}
+.ws-empty{color:#fff;padding:20px}
+.ws-win{position:absolute;background:#f3f3f3;color:#1b1b1b;border:1px solid #8a8a8a;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:13px/1.35 "Segoe UI",system-ui,sans-serif;max-width:calc(100% - 8px)}
+.ws-tb{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 12px;background:#fff;border-radius:8px 8px 0 0;cursor:move;touch-action:none;user-select:none;font-weight:600}
+.ws-cl{border:0;background:none;font-size:14px;cursor:pointer;padding:2px 8px;color:#1b1b1b}.ws-cl:hover{background:#c42b1c;color:#fff}
+.ws-body{padding:10px 12px;max-height:520px;overflow:auto}.ws-body label{display:block;margin:6px 0}.ws-body label input:not([type=checkbox]):not([type=radio]),.ws-body label select{display:block;width:100%;box-sizing:border-box;padding:4px;border:1px solid #8a8a8a;border-radius:4px;background:#fff;color:#1b1b1b;font:inherit}
+.ws-body input.ok{text-decoration:underline}.ws-c{display:flex!important;gap:6px;align-items:flex-start}
+.ws-b{background:#fdfdfd;color:#1b1b1b;border:1px solid #8a8a8a;border-radius:4px;padding:4px 12px;font:inherit;cursor:pointer;margin:2px 0}.ws-b:hover{background:#e5f1fb;border-color:#0067c0}
+.ws-acts{margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws-acts.r{justify-content:flex-end}.ws-acts.col{flex-direction:column;align-items:stretch}.ws-acts.col .ws-b{text-align:left}
+.ws-tab{border-collapse:collapse;width:100%;margin:6px 0;background:#fff}.ws-tab th,.ws-tab td{border:1px solid #d0d0d0;padding:3px 6px;text-align:left}.ws-tab tr.sel td,.ws-list .sel,.ws-it.sel,.ws-ti.on,.ws-dl.sel,.ws-p.sel{background:#cce4f7;outline:1px solid #0067c0}
+.ws-tab tr[data-act]{cursor:pointer}.ws-tab td.y{font-weight:700}.ws-tab td.n{opacity:.7}
+.ws-list{background:#fff;border:1px solid #8a8a8a;min-height:70px;max-height:140px;overflow:auto;margin:4px 0}.ws-list>div{padding:3px 6px;cursor:pointer}
+.ws-path{background:#fff;border:1px solid #d0d0d0;padding:4px 6px;border-radius:4px;margin-bottom:6px}
+.ws-split{display:flex;gap:8px}.ws-tree{min-width:150px;background:#fff;border:1px solid #d0d0d0;padding:4px}.ws-ti{padding:3px 6px 3px 16px;cursor:pointer}.ws-main{flex:1;min-width:0}
+.ws-grid{display:flex;flex-wrap:wrap;gap:6px}.ws-it{background:#fff;border:1px solid #d0d0d0;border-radius:4px;padding:6px 10px;cursor:pointer;min-width:130px}.ws-it small{opacity:.7}
+.ws-tabs{display:flex;gap:2px;border-bottom:1px solid #8a8a8a;margin:6px 0}.ws-tabs span{padding:4px 10px;border:1px solid transparent;cursor:pointer}.ws-tabs span.on{border-color:#8a8a8a #8a8a8a #f3f3f3;background:#f3f3f3;margin-bottom:-1px;font-weight:600}
+.ws-ro{background:#fff;border:1px solid #d0d0d0;padding:3px 6px;margin:2px 0 6px}.ws-tip{font-size:.9em;opacity:.75}
+.ws-disk{display:flex;gap:4px;margin:6px 0}.ws-dl{width:110px;flex:none;background:#e6e6e6;border:1px solid #8a8a8a;padding:4px 6px;cursor:pointer;font-size:12px}
+.ws-parts{flex:1;display:flex;gap:2px;min-width:0}.ws-p{background:#fff;border:1px solid #8a8a8a;border-top:8px solid #1f5fa8;padding:4px;font-size:12px;cursor:pointer;min-width:0;overflow:hidden}.ws-p.hid{border-top-color:#777;font-size:11px}.ws-p.un{border-top-color:#222;background:repeating-linear-gradient(45deg,#fff,#fff 6px,#eee 6px,#eee 12px)}
+@media (max-width:700px){.ws-desk{height:auto;min-height:520px}.ws-win{position:relative;left:0!important;top:0!important;width:auto!important;max-width:none;margin:6px}.ws-split{flex-direction:column}.ws-body{max-height:none}}`;document.head.appendChild(s)}
+function mount(el){root=el;css();if(!W){load();if(!wins.length)for(const k of M.open)openW(k)}wire();render()}
+window.WINSIM={mount,eff,can,canNet,decide,M:MISS,base,addUsers,addDisk,addMatrix,get W(){return W},set W(x){W=x}};
+})();
+
 /* 🔐 Utilisateurs, groupes, droits NTFS, partages et disques — exercices générés (demande de Dimitri du 15/12/2026).
    Règles tirées uniquement des cours « Droits NTFS et partage » (fiche et fiches de révision) et « Le partitionnement ».
    5 types : droit effectif NTFS (cumul, refus, explicite/hérité, aucune ACE), partage + NTFS (réseau / local), copier / déplacer,
@@ -28823,7 +29160,7 @@ function gMdm(){const qs=shuf(MDMQ).slice(0,4).map(f=>f());
  return{ty:'mdm',t:'Ton TP MDM-GA',ctx:`<p>Poste <b>MDM-GA<\/b> (Windows 11 Pro, comptes locaux).<\/p><ul class="dr-acl"><li><b>technicien<\/b> : Administrateurs<\/li><li><b>professeur<\/b> : Utilisateurs + GRP_Professeurs (standard)<\/li><li><b>eleve<\/b> : Utilisateurs + GRP_Eleves (standard, compte partagé)<\/li><li>Disque 0 : C: système · Disque 1 : D: data + E: sauvegarde (masqué)<\/li><\/ul>${MXC}`,qs,
   rule:'Droits aux groupes, moindre privilège, aucun accès = pas de ligne. Masquer n’est pas protéger : c’est NTFS qui protège. Copier ou changer de partition = droits de la destination. Panne d’un disque = toutes ses partitions perdues.'}}
 const GEN={eff:gEff,share:gShare,move:gMove,build:gBuild,disk:gDisk,mdm:gMdm};
-const TY=[['eff','👤 Droit effectif NTFS','Utilisateur, groupes, refus, hérité'],['share','🌐 Partage + NTFS','Réseau ou local'],['move','📦 Copier / déplacer','Que deviennent les droits ?'],['build','🧱 Construire les droits','Groupes et moindre privilège'],['disk','💽 Disques','MBR, GPT, FAT32'],['mdm','🏫 Ton TP MDM-GA','Les comptes, groupes et disques de ton poste'],['mix','🎲 Mélange','Un peu de tout']];
+const TY=[['win','🪟 En vrai : fenêtres Windows','Créer des comptes, des groupes, donner ou retirer des droits, créer des volumes'],['eff','👤 Droit effectif NTFS','Utilisateur, groupes, refus, hérité'],['share','🌐 Partage + NTFS','Réseau ou local'],['move','📦 Copier / déplacer','Que deviennent les droits ?'],['build','🧱 Construire les droits','Groupes et moindre privilège'],['disk','💽 Disques','MBR, GPT, FAT32'],['mdm','🏫 Ton TP MDM-GA','Les comptes, groupes et disques de ton poste'],['mix','🎲 Mélange','Un peu de tout']];
 const NOT={
  eff:[['ACL','La liste des accès d’un dossier ou d’un fichier (onglet Sécurité).'],['ACE','Une ligne de l’ACL : un utilisateur, un groupe ou un ordinateur, avec Autoriser ou Refuser.'],['Hérité','Un droit qui vient du dossier parent. Par défaut, sous-dossiers et fichiers héritent du parent.'],['Droit effectif','Ce que l’utilisateur peut vraiment faire, une fois tout additionné (onglet Accès effectif dans Sécurité > Avancé).']],
  share:[['Partage','Rend un dossier accessible par le réseau, avec 3 niveaux : Lecture, Modification, Contrôle total.'],['UNC','Le chemin réseau : \\\\SERVEUR\\PARTAGE.'],['NTFS','Le système de fichiers de Windows, qui porte les droits fins sur chaque dossier et fichier.']],
@@ -28834,14 +29171,15 @@ const NOT={
 
 let cur=null,ans={},done=false;
 function stat(ty){return ST.s[ty]||(ST.s[ty]={ok:0,n:0})}
-function next(){const ty=ST.ty||'eff';const t=ty==='mix'?R(Object.keys(GEN)):ty;cur=GEN[t]();
+function next(){const ty=ST.ty||'eff';if(ty==='win'){cur=null;draw();return}const t=ty==='mix'?R(Object.keys(GEN)):ty;cur=GEN[t]();
  /* réponses mélangées pour les QCM en phrases (sinon la bonne serait toujours en 1er) */
  cur.qs.forEach(q=>{if((cur.ty==='disk'||cur.ty==='mdm')&&q.o.length>=2&&q.o[0]!==ON&&!/^Créer une partition primaire/.test(q.o[0])){const good=q.o[q.a];q.o=shuf(q.o);q.a=q.o.indexOf(good)}});
  ans={};done=false;draw()}
 function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.ty||'eff',tt=cur?cur.ty:ty;
  const tot=Object.values(ST.s).reduce((a,s)=>[a[0]+s.ok,a[1]+s.n],[0,0]);
- E.innerHTML=`<div class="card"><h2>🔐 Utilisateurs, groupes, droits et disques<\/h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}<\/p>
-  <div class="dr-ty">${TY.map(([k,l,s])=>{const st=ST.s[k];return`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}${st&&st.n?` <small>${st.ok}/${st.n}<\/small>`:''}<\/button>`}).join('')}<\/div><\/div>
+ const HEAD=`<div class="card"><h2>🔐 Utilisateurs, groupes, droits et disques<\/h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}<\/p>
+  <div class="dr-ty">${TY.map(([k,l,s])=>{const st=ST.s[k];return`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}${st&&st.n?` <small>${st.ok}/${st.n}<\/small>`:''}<\/button>`}).join('')}<\/div><\/div>`;
+ if(ty==='win'){E.innerHTML=HEAD+'<div id="drtWin"><\/div>';if(window.WINSIM)WINSIM.mount(document.getElementById('drtWin'))}else E.innerHTML=HEAD+`
  <details class="card dr-not"><summary>📘 Les mots et les règles<\/summary><dl>${(NOT[tt]||[]).map(([a,b])=>`<dt>${esc(a)}<\/dt><dd>${esc(b)}<\/dd>`).join('')}<\/dl><p><b>Règle :<\/b> ${cur?esc(cur.rule):''}<\/p><\/details>
  <div class="card dr-ex"><span class="eyebrow">${esc(cur.t)}<\/span>${cur.ctx}
   <ol class="dr-qs">${cur.qs.map((q,i)=>{const g=ans[i],ok=g===q.a;return`<li class="${done?(ok?'ok':'ko'):''}"><p>${q.q}<\/p><div class="dr-o">${q.o.map((o,j)=>`<button class="chip${g===j?' on':''}${done&&j===q.a?' good':''}" data-q="${i}" data-o="${j}"${done?' disabled':''}>${esc(o)}<\/button>`).join('')}<\/div>
