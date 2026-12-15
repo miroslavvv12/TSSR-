@@ -984,13 +984,20 @@ function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>
  <p>${esc(M.ctx)}<\/p>${M.tasks.length?`<ol class="ws-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="ws-st">${r.ok?'✓':'○'}<\/b> ${t[0]}${!r.ok&&r.msg?`<div class="ws-why">✗ ${r.msg}<\/div>`:''}
   ${!r.ok&&xr&&xr.fresh?`<div class="ws-hint"><p>🔑 ${esc(t[3])}<\/p><\/div>`:''}${!r.ok&&i===cur&&!(xr&&xr.fresh)?`<div class="ws-hint">${h>=1?`<p>💡 ${esc(t[2])}<\/p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}<\/p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}<\/button>`:''}<\/div>`:''}<\/li>`}).join('')}<\/ol>`:''}
  ${done?`<p class="ws-done">🎉 <b>Mission réussie !<\/b> ${esc(M.fin)}<\/p>`:''}${flash?`<p class="ws-flash">${esc(flash)}<\/p>`:''}
- <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join(' ')}<\/div><\/div>`}
+ <div class="ws-open">Ouvrir : ${(M.btns||[['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['dk','💽 Gestion des disques']]).map(([k,l])=>`<button class="btn" data-o="${k}">${l}<\/button>`).join(' ')}<\/div>${vmHtml()}<\/div>`}
+/* « Fais-le en vrai » : mission → lab sur VM (VMLABS, onglet 🖥️ Labs sur VM) */
+const VMMAP={s1:['srv'],s2:['dhcp'],s3:['dhcp'],s6:['dhcp'],s5:['ad','client'],s7:['ou','share']};
+function vmHtml(){const L=(VMMAP[M.id]||[]).map(id=>{const V=window.VM_LABS?VM_LABS():[],i=V.findIndex(x=>x.id===id);return i<0?null:[id,`Lab ${i+1} : ${V[i].titre}`]}).filter(Boolean);if(!L.length||!window.VM_OPEN)return'';
+ return`<div class="ws-vm"><b>🖥️ Fais-le en vrai<\/b> sur tes machines virtuelles (VirtualBox), même plan d’adresses : ${L.map(([id,t])=>`<button class="btn" data-vmgo="${id}">${esc(t)}<\/button>`).join(' ')}
+ ${(VMMAP[M.id]||[]).includes('dhcp')?'<p class="ws-tip">Ce lab est écrit pour un serveur déjà dans un domaine : tant que tu n’as pas vu Active Directory, saute l’étape « Autoriser le serveur DHCP dans Active Directory » (sans domaine, un serveur DHCP n’a pas besoin d’être autorisé) avec « je confirme que c’est fait ».<\/p>':''}
+ <p class="ws-tip">Pas encore de VM ? Commence par <a href="#" data-vmgo="prep">Lab 1 : préparer ton labo<\/a>.<\/p><\/div>`}
 function render(){if(!root)return;const sc=root.querySelector('.ws-desk');const top=sc?sc.scrollTop:0;
  const ws=wins.map(w=>{const v=VIEWS[w.k](w);if(!v){close(w.id);return''}return`<div class="ws-win${v.dlg?' dlg':''}" data-w="${w.id}" style="left:${w.x}px;top:${w.y}px;z-index:${w.z};width:${v.w}px"><div class="ws-tb"><span>${esc(v.t)}<\/span><button class="ws-cl" data-act="x" aria-label="Fermer">✕<\/button><\/div><div class="ws-body">${v.b}<\/div><\/div>`}).join('');
  root.innerHTML=missionHtml()+`<div class="ws-desk">${ws||'<p class="ws-empty">Ouvre une fenêtre avec les boutons ci-dessus.<\/p>'}<\/div>`;
  const d2=root.querySelector('.ws-desk');if(d2)d2.scrollTop=top;flash=''}
 function wire(){root.onclick=e=>{const t=e.target;
   if(t.closest('[data-o]')){const w=openW(t.closest('[data-o]').dataset.o);w.z=++zc;render();return}
+  const vg=t.closest('[data-vmgo]');if(vg){e.preventDefault();window.VM_OPEN&&VM_OPEN(vg.dataset.vmgo);return}
   if(t.closest('[data-reset]')){reset();if(ST.exr&&ST.exr[M.id])ST.exr[M.id].fresh=0;save();render();return}
   if(t.closest('[data-exgo]')){if(!exArm){exArm=1;render();return}exArm=0;reset();ST.ex={id:M.id,t0:Date.now()};save();render();return}
   if(t.closest('[data-exend]')){exEnd();render();return}
@@ -1010,7 +1017,7 @@ function wire(){root.onclick=e=>{const t=e.target;
 function css(){if(document.getElementById('wsCss'))return;const s=document.createElement('style');s.id='wsCss';s.textContent=`
 .ws-mis .ws-mtop{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ws-mis select{max-width:100%;font-size:1em;padding:4px}
 .ws-tasks{padding-left:22px}.ws-tasks>li{margin:6px 0;padding:6px 8px;border-radius:8px}.ws-tasks>li.ok{border:2px solid var(--ok)}.ws-tasks>li.ko{border:1.5px dashed var(--line)}
-.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}.ws-exb{border:2px dashed var(--accent);border-radius:8px;padding:6px 8px}
+.ws-st{display:inline-block;width:1.2em}.ws-why{margin:4px 0 0;font-size:.93em}.ws-hint p{margin:4px 0}.ws-done{border:2px solid var(--ok);border-radius:8px;padding:8px}.ws-flash{border-left:4px solid var(--accent);padding:4px 8px}.ws-vm{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:8px}.ws-vm .btn{margin:3px 0}.ws-exb{border:2px dashed var(--accent);border-radius:8px;padding:6px 8px}
 .ws-open{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .ws-desk{position:relative;height:640px;overflow:auto;border-radius:12px;margin-top:10px;background:linear-gradient(135deg,#1f4e79,#3a7cb8 60%,#5aa0d8);color-scheme:light}
 .ws-empty{color:#fff;padding:20px}

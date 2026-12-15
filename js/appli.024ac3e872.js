@@ -2683,6 +2683,8 @@ if (typeof module !== 'undefined') module.exports = { VMLABS: VMLABS, VM_PLAN: V
 
 /*VMLABS_FIN*/
 S.vm=S.vm||{};let vmCur=null;
+window.VM_LABS=()=>typeof VMLABS!=='undefined'?VMLABS:[];
+window.VM_OPEN=id=>{const b=$('#sideNav button[data-tab="vm"]');if(b)b.click();vmCur=id;vmRender();window.scrollTo({top:0})};
 const vmSt=id=>S.vm[id]||(S.vm[id]={ok:{}});
 const vmN=l=>{const o=(S.vm[l.id]||{}).ok||{};return l.etapes.filter((_,i)=>o[i]).length};
 function vmCheck(st,txt){const res=st.v.chk.map(([r,m])=>[r.test(txt),m]);const pass=!!txt.trim()&&res.every(x=>x[0]);
