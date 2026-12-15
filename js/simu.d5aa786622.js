@@ -4536,6 +4536,26 @@ body.simfull #smFull{background:var(--sunk)}
  body.simfull #simu #smWin .sm-sheet{pointer-events:auto;max-width:none;height:100%;max-height:none;border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.22)}
  body.simfull #simu .sm-out{font-size:15px}
 }
+/* PC (15/12/2026) : la console d'un appareil s'ouvre en panneau à droite, sans flou, avec ou sans plein écran ;
+   les consignes du lab (à gauche) restent visibles et la zone de saisie ne bouge plus. */
+@media (min-width:1100px){
+ #simu.simwin{padding-right:calc(min(42vw,680px) + 20px)}
+ body:not(.simfull) #simu #smWin{left:auto;right:12px;top:72px;bottom:12px;width:min(42vw,680px);background:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;align-items:stretch;animation:none;z-index:60}
+ body:not(.simfull) #simu #smWin .sm-sheet{pointer-events:auto;max-width:none;height:100%;max-height:none;border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
+ body.simfull #simu.simwin{padding-right:calc(min(42vw,680px) + 24px)}
+ body.simfull #simu #smWin{width:min(42vw,680px)}
+ #simu #smWin .sm-sheet{padding-top:10px;gap:8px}
+ #simu #smWin .sm-sheet:has(.sm-term){overflow:hidden}
+ #simu #smWin .sm-body:has(>.sm-term){overflow:hidden}
+ #simu #smWin .sm-term{flex:1 1 auto;min-height:0}
+ #simu #smWin .sm-out{flex:1;min-height:0}
+ #simu #smWin .sm-keys,#simu #smWin .sm-tnote{display:none}
+ #simu #smWin .sm-why{flex:none;height:96px;max-height:96px;overflow:auto;font-size:13.5px}
+ #simu #smWin .sm-why[hidden],#simu #smWin .sm-why:empty{display:block!important;visibility:hidden}
+ #simu #smWin .sm-sugg{min-height:31px}
+ #simu #smWin .sm-sugg{flex:none;flex-wrap:nowrap;overflow-x:auto}
+ #simu.simwin .sm-labp,#simu.simwin .sm-labp.big{width:min(400px,calc(100% - 70px))}
+}
 #simu .sm-dock{-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
 #simu .sm-dock button{flex:1 0 auto;min-width:62px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 6px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:500 12px var(--f-ui);cursor:pointer;touch-action:manipulation;transition:transform .12s,border-color .15s,background .15s}
 #simu .sm-dock button:hover{border-color:var(--muted)}#simu .sm-dock button:active{transform:scale(.96)}
