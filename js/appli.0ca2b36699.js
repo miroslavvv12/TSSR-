@@ -3342,11 +3342,22 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   {const Lb=window.ECF_LAB&&ECF_LAB();if(Lb)C.splice(C[0]&&C[0][0]==='atel'?1:0,0,['lab',Lb.h,`<p><strong>${esc(Lb.t)}</strong></p><p class="empty" style="margin:0">${esc(Lb.niv)}${Lb.prog?' · '+esc(Lb.prog):''} · Packet Tracer, ${esc(Lb.dur||'1 h')}, avec indices et « Vérifier ma réponse ».</p>`,Lb.btn])}
   const HC={lab:['🧪','--c-prat'],atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
   const card=([k,h,body,btn],x)=>`<div class="card hcard${x||''}" data-k="${k}" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`;
-  if(document.documentElement.dataset.pro!=null){const ST=['goal','go','rev','weak','prog'],hero=C.find(c=>c[0]==='atel')||C.find(c=>!ST.includes(c[0])),todo=C.filter(c=>c!==hero&&!ST.includes(c[0])),stat=C.filter(c=>ST.includes(c[0]));
-    $('#homeCards').className='';$('#homeCards').innerHTML=(hero?card(hero,' hm-hero'):'')+(todo.length?`<h2 class="hm-h">À faire ce soir</h2><div class="hm-row">${todo.map(c=>card(c)).join('')}</div>`:'')+`<h2 class="hm-h">Ton suivi</h2><div class="hm-row hm-stats">${stat.map(c=>card(c)).join('')}</div>`}
-  else{$('#homeCards').className='hgrid';$('#homeCards').innerHTML=C.map(c=>card(c)).join('')}
+  if(document.documentElement.dataset.pro!=null){
+    /* Accueil épuré (15/12/2026, demande de Dimitri : « beaucoup trop chargé ») : 1 carte « Ce soir », 4 chiffres, une liste de raccourcis. */
+    const noEm=x=>typeof x==='string'?x.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}]\uFE0F?\s?/gu,'').replace(/^[▶►]\s*/,''):x;C.forEach(c=>{c[1]=noEm(c[1]);c[2]=noEm(c[2]);c[3]=noEm(c[3])});
+    const hero=C.find(c=>c[0]==='atel')||C.find(c=>['lab','soirs','ecf','plan'].includes(c[0])),txt=x=>{const e=document.createElement('div');e.innerHTML=x;const st=e.querySelector('strong');return (st?st.textContent:e.textContent).replace(/\s+/g,' ').trim()};
+    const d=dayN(),g=goal(),stk=dstreak(),sq=S.score.quiz,pc=sq&&sq.n?Math.round(100*sq.ok/sq.n)+' %':'—';
+    const M=[['goal','Objectif du jour',`${Math.min(d,g)}<small>/${g}</small>`],['rev','À revoir',String(n)],['prog','Réussite',pc],['goal','Jours d’affilée',String(stk)]];
+    const rows=C.filter(c=>c!==hero&&c[0]!=='goal'&&c[0]!=='rev'&&c[0]!=='prog');
+    const T=window.ECF_TODAY&&ECF_TODAY(),dt=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+    $('#homeSub').textContent=(T?(T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · `:'ECF aujourd’hui · '):'')+dt.charAt(0).toUpperCase()+dt.slice(1);
+    $('#homeCards').className='hm';
+    $('#homeCards').innerHTML=(hero?card(hero,' hm-hero'):'')
+      +`<div class="hm-kpi">${M.map(([k,l,v])=>`<button class="hm-k" data-h="${k}"><span class="v">${v}</span><span class="l">${l}</span></button>`).join('')}</div>`
+      +(rows.length?`<div class="hm-list"><div class="hm-lh">Raccourcis</div>${rows.map(([k,h,body,btn])=>`<button class="hm-li" data-h="${k}"><span class="t">${esc(({lab:'Lab du soir',soirs:'Mes 15 soirs',ecf:'Plan de révision',plan:'Séance du jour',go:'Reprendre',weak:'Point faible',fat:'Mon rythme du soir',bk:'Sauvegarde'})[k]||h.replace(/<[^>]+>/g,''))}</span><span class="s">${esc(txt(body)).slice(0,90)}</span><span class="c" aria-hidden="true">›</span></button>`).join('')}</div>`:'')}
+  else{$('#homeSub').textContent='Voici ce que je te propose aujourd\'hui.';$('#homeCards').className='hgrid';$('#homeCards').innerHTML=C.map(c=>card(c)).join('')}
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
-  chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
+  if($('#goalSet'))chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   hoBipRender();
   $$('#homeCards [data-et]').forEach(b=>b.onclick=()=>{ECF_TICK(+b.dataset.et);homeRender()});
   $$('#homeCards [data-eg]').forEach(b=>b.onclick=()=>{window.scrollTo({top:0});ECF_STEP(b.dataset.eg)});

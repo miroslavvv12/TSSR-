@@ -849,33 +849,58 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 [data-pro] .bud-bubble{border:1px solid var(--line);border-radius:6px 14px 14px 14px;background:var(--sunk)}
 [data-pro] .lvl{font-family:var(--f-ui);border-radius:980px;border-color:var(--line)}
 
-/* ---------- Accueil « Élégant » : une vraie hiérarchie ---------- */
+/* ---------- Accueil « Élégant » épuré : 1 carte « Ce soir », 4 chiffres, une liste ---------- */
+[data-pro] #home{max-width:960px;margin-inline:auto;width:100%;gap:22px}
 [data-pro] #home .bud-card{display:none}
-[data-pro] #home .hello2 .hi{font-size:34px;font-weight:700;letter-spacing:-.025em}
-[data-pro] #home .hello2 .sub{font-size:16px}
-[data-pro] .hm-h{font:650 19px var(--f-head);letter-spacing:-.015em;margin:14px 0 -2px}
-[data-pro] .hm-row{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-items:stretch}
-[data-pro] .hm-row{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
-[data-pro] .hm-stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
-[data-pro] .hm-row .btn.primary{background:var(--tint);color:var(--accent)}
-[data-pro] .hm-row .btn.primary:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
-[data-pro] .hm-row .hcard .actions .btn{width:100%}
-[data-pro] #fatBox{border:1px solid var(--hair);border-radius:16px;background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
-[data-pro] .ecfL li{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
-[data-pro] .ecfT{border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
-[data-pro] .hm-hero{padding:26px 30px}
+[data-pro] #home .hello2{gap:6px;padding-top:6px}
+[data-pro] #home .hello2 .hi{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+[data-pro] #home .hello2 .sub{font-size:15px;color:var(--muted)}
+[data-pro] #homeCards.hm{display:flex;flex-direction:column;gap:22px}
+[data-pro] .hm-hero{padding:28px 30px;gap:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 55%)}
 [data-pro] .hm-hero .bar .eyebrow{color:var(--accent)!important}
-[data-pro] .hm-hero>p strong{font:650 22px/1.25 var(--f-head);letter-spacing:-.015em}
-[data-pro] .hm-stats .hcard p{font-size:14px;color:var(--muted)}
-[data-pro] .hm-stats .hcard p strong{color:var(--fg)}
-[data-pro] #homeCards .big{font:700 34px/1 var(--f-head);letter-spacing:-.02em}
-[data-pro] .ecfL li{border:0;border-radius:12px;background:var(--sunk);padding:10px 12px}
-[data-pro] .ecfL li.ok{background:var(--okbg)}
-@media (min-width:1024px){
-  [data-pro] .hm-hero .ecfL{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-  [data-pro] .hm-hero .ecfL li{flex-wrap:wrap}
-  [data-pro] .card{padding:22px 24px}
-}
+[data-pro] .hm-hero>p:first-of-type strong{font:650 24px/1.25 var(--f-head);letter-spacing:-.02em}
+[data-pro] .hm-hero>p{color:var(--muted);margin:0}
+[data-pro] .hm-hero>p strong{color:var(--fg)}
+[data-pro] .hm-hero .ecfL{gap:0;margin:2px 0 0;border-top:1px solid var(--hair)}
+[data-pro] .hm-hero .ecfL li{display:grid!important;grid-template-columns:22px 1fr auto;align-items:center;gap:12px;background:none!important;border:0;border-bottom:1px solid var(--hair);border-radius:0;padding:12px 2px}
+[data-pro] .hm-hero .ecfL li.ok span{color:var(--muted);text-decoration:line-through}
+[data-pro] .hm-hero .ecfL .btn{padding:6px 14px;font-size:13.5px}
+[data-pro] .hm-hero .ecfL b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
+[data-pro] .ecfT{border:0;background:none;color:var(--muted);font-size:17px;cursor:pointer;padding:0}
+[data-pro] .hm-hero .actions{margin-top:4px}
+[data-pro] .hm-kpi{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden}
+[data-pro] .hm-k{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:18px 22px;border-left:1px solid var(--hair)}
+[data-pro] .hm-k:first-child{border-left:0}
+[data-pro] .hm-k:hover{background:var(--hair)}
+[data-pro] .hm-k:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-pro] .hm-k .v{font:650 30px/1.05 var(--f-head);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--fg)}
+[data-pro] .hm-k .v small{font-size:16px;color:var(--muted);font-weight:500;margin-left:2px}
+[data-pro] .hm-k .l{font:500 12.5px var(--f-ui);color:var(--muted)}
+[data-pro] .hm-list{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden}
+[data-pro] .hm-lh{font:600 11.5px var(--f-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:14px 22px 8px}
+[data-pro] .hm-li{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(150px,230px) 1fr auto;align-items:center;gap:16px;padding:13px 22px;border-top:1px solid var(--hair)}
+[data-pro] .hm-li:hover{background:var(--hair)}
+[data-pro] .hm-li:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-pro] .hm-li .t{font:550 14.5px var(--f-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-pro] .hm-li .s{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-pro] .hm-li .c{color:var(--muted);font-size:20px;line-height:1}
+@media (max-width:700px){[data-pro] .hm-kpi{grid-template-columns:repeat(2,1fr)}[data-pro] .hm-k:nth-child(3){border-left:0}[data-pro] .hm-k:nth-child(n+3){border-top:1px solid var(--hair)}[data-pro] .hm-li{grid-template-columns:1fr auto}[data-pro] .hm-li .s{grid-row:2;grid-column:1}}
+/* ---------- Finitions « logiciel pro » ---------- */
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;font:700 15px var(--f-ui);font-style:normal;background:var(--accent);color:var(--accent-ink)}
+.brand>span{display:flex;flex-direction:column;line-height:1.1}
+.brand b{font-size:14.5px}.brand small{font-size:11.5px;color:var(--muted);font-weight:500}
+[data-pro] .brand .logo{background:linear-gradient(135deg,#2a8cff,#0059c7);color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25)}
+[data-pro] .sidetop{padding:6px 8px 14px;margin-bottom:6px;border-bottom:1px solid var(--hair)}
+[data-pro] header .hbar{padding-bottom:10px}
+[data-pro] h1{font:600 15px var(--f-ui);letter-spacing:-.01em;color:var(--muted)}
+[data-pro] h1 small{font:600 15px var(--f-ui);color:var(--fg);margin-left:4px}
+[data-pro] ::selection{background:var(--tint)}
+[data-pro] .card h2{font-size:21px}
+[data-pro] .empty{color:var(--muted)}
+[data-pro] .side{scrollbar-width:thin}
+[data-pro] *{scrollbar-color:color-mix(in srgb,var(--fg) 22%,transparent) transparent}
+[data-pro] .foot{color:var(--muted);opacity:.85}
 </style>
 <script>try{const P=(JSON.parse(localStorage.getItem('tssr-entrainement')||'{}')||{}).pref||{};const LK=P.lookV===2?(P.look||'pro'):'pro';document.documentElement.dataset.look=LK==='pro'?'warm':LK;if(LK==='pro')document.documentElement.dataset.pro='';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
 
@@ -885,7 +910,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   <a id="backApp" class="backapp" href="./" hidden>← Mes cours</a>
 </div></header>
 <aside id="side" class="side" aria-label="Menu">
-  <div class="sidetop"><span>Menu</span><button id="sideClose" class="sideclose" aria-label="Fermer le menu">✕</button></div>
+  <div class="sidetop"><span class="brand"><i class="logo" aria-hidden="true">T</i><span><b>TSSR</b><small>Entraînement</small></span></span><button id="sideClose" class="sideclose" aria-label="Fermer le menu">✕</button></div>
   <nav id="sideNav">
     <button data-tab="home" data-sec="titre"><span class="ic" aria-hidden="true">🏠</span><span class="lb">Accueil</span> <span class="cnt" id="goalCnt"></span></button>
     <button data-tab="plan" data-sec="titre"><span class="ic" aria-hidden="true">📅</span><span class="lb">Séance du jour</span> <span class="cnt" id="planCnt"></span></button>
@@ -935,7 +960,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 <main><div class="wrap">
 
 <section id="home" hidden>
-  <div class="hello2"><h2 class="hi" id="homeHi">Bonjour</h2><span class="sub">Voici ce que je te propose aujourd'hui.</span></div>
+  <div class="hello2"><h2 class="hi" id="homeHi">Bonjour</h2><span class="sub" id="homeSub">Voici ce que je te propose aujourd'hui.</span></div>
   <div class="card bud-card"><div class="buddy" id="hoBuddy" data-mood="neutral">
         <button class="bud-face" id="hoBudFace" aria-label="Parler à Bip, ton coach" aria-expanded="false" aria-controls="hoBudActs"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="bud-ant"><path d="M22 15 L17 5 M42 15 L47 5"/><circle cx="17" cy="5" r="3"/><circle cx="47" cy="5" r="3"/></g><rect class="bud-body" x="7" y="14" width="50" height="38" rx="11"/><g class="bud-led"><circle cx="20" cy="46" r="1.8"/><circle cx="26" cy="46" r="1.8"/><circle cx="32" cy="46" r="1.8"/></g><g class="m m-neutral"><g class="eyes"><circle cx="24" cy="29" r="3.6"/><circle cx="40" cy="29" r="3.6"/></g><path class="ln" d="M25 37 Q32 42 39 37"/></g><g class="m m-happy"><path class="ln" d="M19.5 30 Q24 24 28.5 30 M35.5 30 Q40 24 44.5 30"/><path class="fl" d="M23 36 Q32 46 41 36 Z"/></g><g class="m m-oops"><circle cx="24" cy="30" r="3"/><circle cx="40" cy="30" r="3"/><path class="ln" d="M19 25 L28 22 M45 25 L36 22 M26 40 Q32 36 38 40"/><path class="drop" d="M52 18 Q55 23 52 25 Q49 23 52 18 Z"/></g><g class="m m-think"><circle cx="27" cy="26" r="3.4"/><circle cx="43" cy="26" r="3.4"/><path class="ln" d="M27 39 L38 37"/><text x="50" y="13" class="q">?</text></g></svg></button>
         <div class="bud-say">
@@ -1776,7 +1801,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.8cad315e5e.js"></script>
+<script src="js/appli.0ca2b36699.js"></script>
 <script src="js/cisco.c1d28c00e7.js"></script>
 <script src="js/atelier.6271d45575.js"></script>
 <script src="js/natpat.d47a7165dd.js"></script>
