@@ -292,7 +292,7 @@ function cPC2(C,pl,o){o=o||{};const it=[];const pcs=C.pc.filter(p=>p.ip);
  if(!pcs.length)return[NC('Configuration IP','Je ne trouve aucune adresse : colle la sortie de ipconfig (ou une ligne « IP / masque / passerelle » par PC).',true)];
  const sites={};
  pcs.forEach(p=>{const lab=`${o.name||'PC'} ${ipS(p.ip)}`;
-  if(ipS(p.ip).startsWith('169.254.')){it.push(KO(lab,'Adresse 169.254.x.x (APIPA) : le PC n’a reçu aucune réponse DHCP. Vérifie le pool du routeur de son site (network = réseau de G0/0), que G0/0 est active, puis ipconfig /renew.'));return}
+  if(ipS(p.ip).startsWith('169.254.')){it.push(KO(lab,'Adresse 169.254.x.x (APIPA) : le PC n’a reçu aucune réponse DHCP. Vérifie le serveur DHCP de son site (Services > DHCP : Service On, Start IP et masque dans le LAN du site), puis ipconfig /renew.'));return}
   const k=Object.keys(pl.L).find(k=>inS(p.ip,pl.L[k]));if(!k){it.push(KO(lab,'Cette adresse n’est dans aucun LAN de ton plan.'));return}
   const S=pl.L[k],sub=[];sites[k]=1;
   if(o.only&&o.only!==k)return;
@@ -508,14 +508,14 @@ const SPEC={
 'eigrp':{intro:'R-AGENCE est la partie « à toi de jouer » ; colle aussi R-SIEGE et R-ENTREPOT pour vérifier la partie guidée.',boxes:[cfg('rS','R-SIEGE'),cfg('rE','R-ENTREPOT'),cfg('rA','R-AGENCE')],run:(X,box)=>{
   const as=['S','E','A'].map(k=>{const C=X.B['r'+k];const kk=C&&Object.keys(C.rtr).find(x=>x.startsWith('eigrp'));return kk?kk.split(' ')[1]:null});
   ['S','E','A'].forEach(k=>box('r'+k,RT[k].h,C=>needC(C)||cEigrp(C,RT[k],X.pl,as)))}},
-'dhcp':{boxes:[cfg('rS','R-SIEGE'),cfg('rE','R-ENTREPOT'),cfg('rA','R-AGENCE')],run:(X,box)=>['S','E','A'].forEach(k=>box('r'+k,RT[k].h,C=>needC(C)||cDhcp(C,RT[k],X.pl)))},
+'dhcp':{intro:'Le réglage du serveur ne se voit pas dans un show : on vérifie ce que les PC ont reçu.',boxes:[pcb('pcs','Un PC par site en DHCP : ipconfig /all')],run:(X,box)=>box('pcs','PC',C=>cPC2(C,X.pl,{dhcp:true,dns:true,all:true}))},
 'client':{boxes:[pcb('pcs','Un PC par site : ipconfig /all, puis ping')],run:(X,box)=>box('pcs','PC',C=>{const a=cPC2(C,X.pl,{dhcp:true,dns:true,all:true});const p=cPing2(C,'Vérifie la passerelle reçue (ipconfig /all) et les routes EIGRP des routeurs.');return a.concat(p.length?p:[NC('Pings','Ajoute un ping vers un PC d’un autre site et vers le serveur DNS.',true)])})},
 'q1':{boxes:[cfg('rs','R-SIEGE : show ip route','la sortie de show ip route','Sur R-SIEGE : <code>show ip route</code>, copie et colle ici.',),cfg('rx','Le routeur du site touché : show running-config')],run:(X,box,G)=>{const k=X.vi===1?'E':'A',D=X.pl.L[k];
   if(!X.B.rs&&!X.B.rx){G.push({h:'',items:[NC('Rien à vérifier','Colle au moins show ip route de R-SIEGE, ou la configuration du routeur du site touché.',true)]});return}
   if(X.B.rs)G.push({h:'R-SIEGE',items:[X.B.rs.rt.some(x=>x.code[0]==='D'&&x.net===D.net)?OK(`Route D vers le LAN ${SITE[k]} (${cidr(D)})`):KO(`Route vers le LAN ${SITE[k]}`,`Pas de ligne D pour ${cidr(D)} : ce LAN n’est toujours pas annoncé par ${RT[k].h}.`,`${RT[k].h} : router eigrp 1 · network ${ipS(D.net)} ${wS(D.p)}`)]});
   if(X.B.rx)G.push({h:RT[k].h,items:needC(X.B.rx)||cEigrp(X.B.rx,RT[k],X.pl,[])})}},
-'q2':{boxes:[cfg('r','Le routeur du site touché'),pcb('pc','Le PC du site : ipconfig /all (après /renew)',true)],run:(X,box)=>{const k=X.vi===1?'E':'A';
-  box('r',RT[k].h,C=>needC(C)||cDhcp(C,RT[k],X.pl));box('pc','PC',C=>cPC2(C,X.pl,{dhcp:true,only:k}))}},
+'q2':{boxes:[pcb('pc','Le PC du site : ipconfig /all (après /renew)')],run:(X,box)=>{const k=X.vi===1?'E':'A';
+  box('pc','PC',C=>cPC2(C,X.pl,{dhcp:true,only:k}))}},
 'q3':{boxes:[pcb('pc','Le PC touché : ipconfig (après ta correction), puis ping')],run:(X,box)=>{const k=X.vi===1?'E':'A';box('pc','PC',C=>[...cPC2(C,X.pl,{only:k}),...cPing2(C)])}},
 'nat':{boxes:[cfg('r','R-SIEGE'),{id:'tr',lab:'PC : ping 198.51.100.1, puis R-SIEGE : show ip nat translations',what:'',opt:true,help:'Depuis un PC de l’Entrepôt et un PC de l’Agence : <code>ping 198.51.100.1</code>. Juste après, sur R-SIEGE : <code>show ip nat translations</code>. Colle le tout ici.'}],run:(X,box)=>{
   box('r','R-SIEGE',C=>needC(C)||[cHost(C,'R-SIEGE'),...cNat(C,X.pl)]);

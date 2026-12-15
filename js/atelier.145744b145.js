@@ -322,9 +322,9 @@ window.ECF_DATA = [
    ===================================================================== */
 {
  id:'s2', court:'Séance 2 · dimanche', titre:'Séance 2 : 3 sites, routage et DHCP', jour:'Dimanche 13 décembre', debut:'09:00',
- contexte:`<p><strong>Transports Morel<\/strong> (entreprise fictive) a trois sites : le <strong>Siège<\/strong> (100 postes prévus), l’<strong>Entrepôt<\/strong> (50 postes) et l’<strong>Agence<\/strong> (20 postes). Chaque site a un routeur Cisco 1941 et un switch 2960. Le routeur du Siège est relié aux deux autres par des liaisons série. Un serveur DNS est installé au Siège.<\/p>
+ contexte:`<p><strong>Transports Morel<\/strong> (entreprise fictive) a trois sites : le <strong>Siège<\/strong> (100 postes prévus), l’<strong>Entrepôt<\/strong> (50 postes) et l’<strong>Agence<\/strong> (20 postes). Chaque site a un routeur Cisco 1941 et un switch 2960. Le routeur du Siège est relié aux deux autres par des liaisons série. Un serveur DNS est installé au Siège, et chaque site a un serveur pour le DHCP.<\/p>
 <p>Adresses disponibles : le seul bloc <code>192.168.40.0/24<\/code>, pour les 3 LAN et les 2 liaisons. Mot de passe enable : <code>class<\/code>.<\/p>`,
- topo:`   PC-S1  PC-S2  SRV-DNS          PC-E1  PC-E2
+ topo:`   PC-S1  PC-S2  SRV-DNS          PC-E1  PC-E2  SRV-E
        \\   |   /                    \\   /
        [SW-SIEGE]                   [SW-ENTREPOT]
            | G0/0                        | G0/0
@@ -332,7 +332,7 @@ window.ECF_DATA = [
            | S0/0/1
            |
            | S0/0/0
-       [R-AGENCE] G0/0 --- [SW-AGENCE] --- PC-A1  PC-A2
+       [R-AGENCE] G0/0 --- [SW-AGENCE] --- PC-A1  PC-A2  SRV-A
 
   Étape 13 (NAT) : R-SIEGE G0/1 --- G0/0 [R-FAI]  Loopback0 = « Internet »`,
  steps:[
@@ -347,8 +347,8 @@ window.ECF_DATA = [
   ],
   exemple:`<table class="ecf-t"><tr><th>Réseau<\/th><th>Adresse / masque<\/th><th>Utilisables<\/th><th>Broadcast<\/th><th>Attribution<\/th><\/tr>
 <tr><td>LAN Siège (100)<\/td><td>192.168.40.0/25 · 255.255.255.128<\/td><td>.1 à .126<\/td><td>.127<\/td><td>R-SIEGE G0/0 = .126 · SRV-DNS = .10<\/td><\/tr>
-<tr><td>LAN Entrepôt (50)<\/td><td>192.168.40.128/26 · 255.255.255.192<\/td><td>.129 à .190<\/td><td>.191<\/td><td>R-ENTREPOT G0/0 = .190<\/td><\/tr>
-<tr><td>LAN Agence (20)<\/td><td>192.168.40.192/27 · 255.255.255.224<\/td><td>.193 à .222<\/td><td>.223<\/td><td>R-AGENCE G0/0 = .222<\/td><\/tr>
+<tr><td>LAN Entrepôt (50)<\/td><td>192.168.40.128/26 · 255.255.255.192<\/td><td>.129 à .190<\/td><td>.191<\/td><td>R-ENTREPOT G0/0 = .190 · SRV-E = .130<\/td><\/tr>
+<tr><td>LAN Agence (20)<\/td><td>192.168.40.192/27 · 255.255.255.224<\/td><td>.193 à .222<\/td><td>.223<\/td><td>R-AGENCE G0/0 = .222 · SRV-A = .194<\/td><\/tr>
 <tr><td>Siège–Entrepôt<\/td><td>192.168.40.224/30 · 255.255.255.252<\/td><td>.225 à .226<\/td><td>.227<\/td><td>R-SIEGE S0/0/0 = .225 · R-ENTREPOT S0/0/0 = .226<\/td><\/tr>
 <tr><td>Siège–Agence<\/td><td>192.168.40.228/30 · 255.255.255.252<\/td><td>.229 à .230<\/td><td>.231<\/td><td>R-SIEGE S0/0/1 = .229 · R-AGENCE S0/0/0 = .230<\/td><\/tr><\/table>
 <p>Il reste 192.168.40.232 à .255 pour de futures liaisons. Passerelles : dernière adresse utilisable de chaque LAN.<\/p>`,
@@ -358,7 +358,7 @@ window.ECF_DATA = [
  {id:'topo', titre:'Construction de la topologie', min:15,
   notion:'Module série HWIC-2T, câbles série DCE/DTE, câble droit',
   obj:'Construire les 3 sites dans Packet Tracer avec les liaisons série.',
-  consigne:`<p>Place 3 routeurs 1941, 3 switchs 2960, 2 PC par site et un serveur au Siège. Ajoute ce qu’il faut aux routeurs pour avoir des ports série, puis câble les LAN et les deux liaisons série comme sur le schéma. Le Siège doit être côté <strong>DCE<\/strong> sur les deux liaisons. Donne une IP fixe au serveur (192.168.40.10/25, passerelle .126) et active son service DNS.<\/p>`,
+  consigne:`<p>Place 3 routeurs 1941, 3 switchs 2960, 2 PC et un serveur par site (SRV-DNS au Siège, SRV-E à l’Entrepôt, SRV-A à l’Agence). Ajoute ce qu’il faut aux routeurs pour avoir des ports série, puis câble les LAN et les deux liaisons série comme sur le schéma. Le Siège doit être côté <strong>DCE<\/strong> sur les deux liaisons. Donne une IP fixe au serveur (192.168.40.10/25, passerelle .126) et active son service DNS.<\/p>`,
   ind:[
    `Un 1941 n’a que deux ports Gigabit : il lui faut une carte pour les liaisons série. Et une liaison série a un côté qui fournit l’horloge.`,
    `Onglet Physical du routeur : éteins-le, glisse le module HWIC-2T dans un emplacement, rallume-le. Pour les liaisons, le câble « Serial DCE » : le premier routeur cliqué devient le côté DCE.`,
@@ -370,7 +370,9 @@ window.ECF_DATA = [
    ['Câble Serial DCE : clic sur R-SIEGE S0/0/1 puis R-AGENCE S0/0/0','R-SIEGE est côté DCE sur la 2e liaison.'],
    ['Copper Straight-Through : routeur G0/0 → switch G0/1 ; PC et serveur → switch Fa0/x','LAN de chaque site.'],
    ['SRV-DNS > Desktop > IP Configuration : 192.168.40.10 / 255.255.255.128 / passerelle 192.168.40.126','IP fixe du serveur.'],
-   ['SRV-DNS > Services > DNS : On, ajouter un enregistrement A (ex. intranet → 192.168.40.10)','Le serveur répondra aux requêtes DNS.']]}],
+   ['SRV-DNS > Services > DNS : On, ajouter un enregistrement A (ex. intranet → 192.168.40.10)','Le serveur répondra aux requêtes DNS.'],
+   ['SRV-E > Desktop > IP Configuration : 192.168.40.130 / 255.255.255.192 / passerelle 192.168.40.190','IP fixe du serveur DHCP de l’Entrepôt.'],
+   ['SRV-A > Desktop > IP Configuration : 192.168.40.194 / 255.255.255.224 / passerelle 192.168.40.222','IP fixe du serveur DHCP de l’Agence.']]}],
   test:`Survole un câble série : le côté R-SIEGE porte l’icône d’horloge (DCE). <code>show controllers s0/0/0<\/code> sur R-SIEGE indique « DCE ». Les PC et le serveur ont un lien vert vers leur switch.`},
 
  {id:'intf', titre:'Configuration des interfaces des routeurs', min:15,
@@ -509,39 +511,35 @@ window.ECF_DATA = [
    ['Même chemin','Les deux protocoles choisissent la même route : il n’y a qu’un chemin possible.']]}],
   test:`<code>show ip eigrp neighbors<\/code> sur R-SIEGE : <strong>2 voisins<\/strong> (192.168.40.226 et 192.168.40.230). <code>show ip route<\/code> sur R-ENTREPOT : des lignes <code>D<\/code> pour le LAN Siège, le LAN Agence et la liaison 192.168.40.228/30. Un PC de l’Entrepôt joint un PC de l’Agence.`},
 
- {id:'dhcp', titre:'DHCP : un pool par site', min:15,
-  bonus:'Variante bonus : un seul serveur DHCP au Siège et ip helper-address sur les autres routeurs (la notion d’agent de relais est dans ton cours, la commande Cisco non).',
-  notion:'DHCP sur routeur Cisco : exclusions, pool, passerelle (option 3), DNS (option 6) ; agent de relais (fiches DHCP)',
-  obj:'Faire distribuer automatiquement les adresses de chaque site.',
-  consigne:`<p>Chaque routeur distribue les adresses de son LAN. Réserve les 20 premières adresses de chaque LAN et l’adresse de la passerelle pour les équipements à IP fixe. Les clients doivent recevoir leur passerelle et le serveur DNS du Siège (192.168.40.10).<\/p><p><em>Bonus :<\/em> refais-le avec un seul serveur DHCP, SRV-DNS, qui sert les trois sites.<\/p>`,
+ {id:'dhcp', titre:'DHCP : un serveur par site', min:15,
+  notion:'Serveur DHCP réglé dans sa fenêtre Services : nom du pool, passerelle (option 3), DNS (option 6), première adresse, masque, nombre d’adresses. Le serveur est dans le même réseau que ses PC (fiches DHCP).',
+  obj:'Faire distribuer automatiquement les adresses de chaque site, depuis un serveur.',
+  consigne:`<p>Chaque site a son serveur DHCP, branché dans son LAN : <strong>SRV-DNS<\/strong> au Siège, <strong>SRV-E<\/strong> à l’Entrepôt, <strong>SRV-A<\/strong> à l’Agence. Sur chacun : onglet Services, DHCP, active le service et règle un pool pour le LAN du site.<\/p><p>Garde les 20 premières adresses de chaque LAN pour les équipements à IP fixe : la première adresse distribuée est la 21e. Les clients reçoivent la passerelle de leur site et le DNS du Siège (192.168.40.10). <strong>Rien à taper sur les routeurs.<\/strong><\/p><p>Pourquoi un serveur par site : un PC qui cherche une adresse envoie un broadcast (un message à tout le réseau local). Un routeur ne laisse pas passer les broadcasts, donc le serveur doit être dans le même LAN que les PC.<\/p>`,
   ind:[
-   `Trois choses par site : ce qu’on ne distribue pas, le réseau à distribuer, et les options (passerelle, DNS). Les exclusions se déclarent avant le pool.`,
-   `En configuration globale : les plages exclues. Puis un pool nommé par site, avec son réseau, son routeur par défaut et son serveur DNS (sous-mode dhcp-config).`,
-   `<code>ip dhcp excluded-address 192.168.40.___ 192.168.40.___<\/code> · <code>ip dhcp pool ______<\/code> → <code>network 192.168.40.___ 255.255.255.___<\/code> → <code>default-______ 192.168.40.___<\/code> → <code>dns-______ 192.168.40.10<\/code>`
+   `Pour chaque site, il te faut 5 valeurs : la passerelle, le DNS, la première adresse à distribuer, le masque et le nombre d’adresses. Le serveur lui-même a une IP fixe dans ce LAN (étape 2).`,
+   `Clique sur le serveur, onglet Services, puis DHCP dans la liste de gauche. Service : On. Modifie le pool « serverPool » : Default Gateway, DNS Server, Start IP Address, Subnet Mask, Maximum Number of Users, puis Save.`,
+   `Siège : Start IP 192.168.40.___, masque 255.255.255.___, ___ adresses (jusqu’à .125). Entrepôt : Start IP 192.168.40.___, ___ adresses (jusqu’à .189). Agence : Start IP 192.168.40.___, ___ adresses (jusqu’à .221).`
   ],
-  sol:[{h:'R-SIEGE',c:[
-   ['ip dhcp excluded-address 192.168.40.1 192.168.40.20','Ne distribue pas .1 à .20 (serveur, imprimantes…).'],
-   ['ip dhcp excluded-address 192.168.40.126','Ne distribue pas la passerelle.'],
-   ['ip dhcp pool SIEGE','Crée le pool (invite dhcp-config).'],
-   ['network 192.168.40.0 255.255.255.128','Le réseau distribué.'],
-   ['default-router 192.168.40.126','Passerelle donnée aux clients (option 3).'],
-   ['dns-server 192.168.40.10','Serveur DNS donné aux clients (option 6).']]},
-   {h:'R-ENTREPOT',c:[
-   ['ip dhcp excluded-address 192.168.40.129 192.168.40.148','20 premières adresses.'],
-   ['ip dhcp excluded-address 192.168.40.190','La passerelle.'],
-   ['ip dhcp pool ENTREPOT · network 192.168.40.128 255.255.255.192',''],
-   ['default-router 192.168.40.190 · dns-server 192.168.40.10','']]},
-   {h:'R-AGENCE',c:[
-   ['ip dhcp excluded-address 192.168.40.193 192.168.40.212','20 premières adresses.'],
-   ['ip dhcp excluded-address 192.168.40.222','La passerelle.'],
-   ['ip dhcp pool AGENCE · network 192.168.40.192 255.255.255.224',''],
-   ['default-router 192.168.40.222 · dns-server 192.168.40.10','']]},
-   {h:'Bonus : serveur DHCP unique au Siège',c:[
-   ['SRV-DNS > Services > DHCP : un pool par site (Default Gateway, DNS Server, Start IP, Subnet Mask)','Le serveur porte les trois étendues.'],
-   ['R-ENTREPOT et R-AGENCE : interface g0/0 · ip helper-address 192.168.40.10','Agent de relais : le routeur transmet les broadcasts DHCP du LAN au serveur.'],
-   ['no ip dhcp pool ENTREPOT (et AGENCE) sur les routeurs','Sinon deux serveurs répondent au même client.']]},
-   {h:'Sur chaque routeur, à la fin',c:[['copy running-config startup-config','']]}],
-  test:`Sur chaque routeur, <code>show running-config<\/code> montre les exclusions et le pool. Après l’étape 9, <code>show ip dhcp binding<\/code> liste les adresses distribuées.`},
+  sol:[{h:'SRV-DNS (Siège) > Services > DHCP',c:[
+   ['Service : On','Le serveur répond aux demandes DHCP.'],
+   ['Pool Name : SIEGE (en modifiant serverPool)','Un seul pool par serveur : c’est le plus simple.'],
+   ['Default Gateway : 192.168.40.126','Passerelle donnée aux PC (option 3).'],
+   ['DNS Server : 192.168.40.10','Serveur DNS donné aux PC (option 6).'],
+   ['Start IP Address : 192.168.40.21','.1 à .20 restent pour les IP fixes (le serveur est en .10).'],
+   ['Subnet Mask : 255.255.255.128','Le masque du LAN Siège (/25).'],
+   ['Maximum Number of Users : 105','De .21 à .125 : la .126 est la passerelle.'],
+   ['Save','Enregistre le pool.']]},
+   {h:'SRV-E (Entrepôt) > Services > DHCP',c:[
+   ['Service : On · Pool Name : ENTREPOT',''],
+   ['Default Gateway : 192.168.40.190 · DNS Server : 192.168.40.10',''],
+   ['Start IP Address : 192.168.40.149 · Subnet Mask : 255.255.255.192','.129 à .148 = les 20 premières, gardées.'],
+   ['Maximum Number of Users : 41 · Save','De .149 à .189.']]},
+   {h:'SRV-A (Agence) > Services > DHCP',c:[
+   ['Service : On · Pool Name : AGENCE',''],
+   ['Default Gateway : 192.168.40.222 · DNS Server : 192.168.40.10',''],
+   ['Start IP Address : 192.168.40.213 · Subnet Mask : 255.255.255.224','.193 à .212 = les 20 premières, gardées.'],
+   ['Maximum Number of Users : 9 · Save','De .213 à .221.']]}],
+  test:`Passe un PC de chaque site en DHCP (Desktop > IP Configuration > DHCP) : il reçoit la 1re adresse de son pool (.21, .149 ou .213), sa passerelle et le DNS 192.168.40.10. Colle son <code>ipconfig /all<\/code> ci-dessous.`},
 
  {id:'client', titre:'Vérification sur les PC', min:5,
   notion:'ipconfig, /all, /release, /renew ; échange DHCP (fiche DHCP débutants)',
@@ -550,7 +548,7 @@ window.ECF_DATA = [
   ind:[
    `Une adresse en 169.254.x.x veut dire que le PC n’a reçu aucune réponse DHCP.`,
    `Desktop > IP Configuration > DHCP. Puis Desktop > Command Prompt : la commande qui affiche tout, puis celle qui rend le bail, puis celle qui en demande un nouveau.`,
-   `<code>ipconfig /___<\/code> · <code>ipconfig /_______<\/code> · <code>ipconfig /_____<\/code> · sur le routeur : <code>show ip dhcp _______<\/code>`
+   `<code>ipconfig /___<\/code> · <code>ipconfig /_______<\/code> · <code>ipconfig /_____<\/code>`
   ],
   sol:[{h:'Sur un PC par site',c:[
    ['IP Configuration > DHCP','Le PC demande une adresse (« DHCP request successful »).'],
@@ -558,7 +556,7 @@ window.ECF_DATA = [
    ['ipconfig /release','Le PC rend son adresse (0.0.0.0).'],
    ['ipconfig /renew','Nouveau bail : Discover, Offer, Request, Ack.'],
    ['ping 192.168.40.10','Le serveur DNS du Siège répond.']]},
-   {h:'Sur les routeurs',c:[['show ip dhcp binding','Liste des adresses distribuées et des adresses MAC des clients.']]}],
+   {h:'Si un PC reste en 169.254.x.x',c:[['Serveur de son site > Services > DHCP','Service sur On ? Start IP et masque dans le LAN du site ? Puis Save et ipconfig /renew.']]}],
   test:`Exemple attendu à l’Agence : adresse ≥ 192.168.40.213, masque 255.255.255.224, passerelle 192.168.40.222, DNS 192.168.40.10. Après <code>/release<\/code> puis <code>/renew<\/code>, le PC retrouve une adresse du pool, et le ping vers un autre site répond.`},
 
  {id:'q1', titre:'Dépannage 1 : une route manquante', min:6, panne:true,
@@ -576,19 +574,19 @@ window.ECF_DATA = [
   solIntro:'Méthode : ping vers la passerelle (OK) puis vers un autre site (échec) → show ip route sur R-SIEGE : le LAN du site n’y est plus → show ip protocols sur le routeur du site → la ligne network manque → on la rajoute.',
   test:`La ligne <code>D<\/code> du LAN réapparaît dans <code>show ip route<\/code> de R-SIEGE, et les PC du site rejoignent les autres sites.`},
 
- {id:'q2', titre:'Dépannage 2 : un pool DHCP mal configuré', min:6, panne:true, skip:'dépannage 2',
-  notion:'Diagnostic DHCP : APIPA 169.254, option routeur, show ip dhcp binding',
-  obj:'Trouver l’erreur dans un pool DHCP et la corriger.',
+ {id:'q2', titre:'Dépannage 2 : un serveur DHCP mal réglé', min:6, panne:true, skip:'dépannage 2',
+  notion:'Diagnostic DHCP : adresse 169.254 (APIPA = aucune réponse), passerelle reçue fausse, fenêtre DHCP du serveur',
+  obj:'Trouver l’erreur sur le serveur DHCP d’un site et la corriger.',
   pannes:[
-   {inj:'Sur R-AGENCE : <code>ip dhcp pool AGENCE<\/code> puis <code>default-router 192.168.40.1<\/code>. Ensuite, <code>ipconfig /release<\/code> et <code>/renew<\/code> sur PC-A1.', fix:[['ip dhcp pool AGENCE',''],['default-router 192.168.40.222','Remet la bonne passerelle.'],['PC-A1 : ipconfig /release puis ipconfig /renew','Le client reprend un bail avec la bonne option.']]},
-   {inj:'Sur R-ENTREPOT : <code>ip dhcp pool ENTREPOT<\/code> puis <code>network 192.168.40.0 255.255.255.192<\/code>. Ensuite, <code>ipconfig /release<\/code> et <code>/renew<\/code> sur PC-E1.', fix:[['ip dhcp pool ENTREPOT',''],['network 192.168.40.128 255.255.255.192','Le pool doit correspondre au réseau de G0/0, sinon le routeur ne répond pas aux clients de ce LAN.'],['PC-E1 : ipconfig /renew','Le client obtient une adresse.']]}],
-  consigne:`<p>Introduis la panne, referme le cadre. Un utilisateur du site signale qu’il n’a « plus Internet » après un redémarrage. Diagnostique depuis son PC, puis sur le routeur du site.<\/p>`,
+   {inj:'Sur SRV-A : Services > DHCP, Default Gateway = <code>192.168.40.1<\/code>, puis Save. Ensuite, <code>ipconfig /release<\/code> et <code>/renew<\/code> sur PC-A1.', fix:[['SRV-A > Services > DHCP : Default Gateway 192.168.40.222, Save','Remet la bonne passerelle dans le pool.'],['PC-A1 : ipconfig /release puis ipconfig /renew','Le PC reprend une adresse avec la bonne passerelle.']]},
+   {inj:'Sur SRV-E : Services > DHCP, Service = <code>Off<\/code>. Ensuite, <code>ipconfig /release<\/code> et <code>/renew<\/code> sur PC-E1.', fix:[['SRV-E > Services > DHCP : Service On','Le serveur répond de nouveau.'],['PC-E1 : ipconfig /renew','Le PC obtient une adresse du pool (.149 ou plus).']]}],
+  consigne:`<p>Introduis la panne, referme le cadre. Un utilisateur du site signale qu’il n’a « plus Internet » après un redémarrage. Diagnostique depuis son PC, puis sur le serveur DHCP de son site.<\/p>`,
   ind:[
-   `Regarde ce que le PC a reçu : a-t-il une adresse du pool, une 169.254.x.x, une bonne passerelle ?`,
-   `Compare les valeurs du pool sur le routeur avec ton plan d’adressage : réseau, masque, passerelle. Le pool doit correspondre au réseau de l’interface G0/0.`,
-   `<code>ipconfig /all<\/code> (PC) → <code>show running-config<\/code> (routeur, partie ip dhcp pool) → <code>ip dhcp pool ______<\/code> → corriger <code>network<\/code> ou <code>default-router<\/code> → <code>ipconfig /renew<\/code>`
+   `Regarde ce que le PC a reçu : une adresse du pool, une 169.254.x.x (aucune réponse du serveur), une bonne passerelle ?`,
+   `Ouvre le serveur DHCP du site (Services > DHCP) et compare avec ton plan : service actif, passerelle, première adresse, masque.`,
+   `<code>ipconfig /all<\/code> (PC) → serveur du site > Services > DHCP → corriger (Service On, ou Default Gateway) → Save → <code>ipconfig /renew<\/code>`
   ],
-  solIntro:'Méthode : ipconfig /all sur le PC (169.254 = pas de réponse DHCP ; adresse OK mais passerelle fausse = option routeur erronée) → show running-config sur le routeur → corriger le pool → ipconfig /renew.',
+  solIntro:'Méthode : ipconfig /all sur le PC (169.254 = le serveur ne répond pas ; adresse OK mais passerelle fausse = pool mal réglé) → fenêtre DHCP du serveur du site → corriger, Save → ipconfig /renew.',
   test:`Après <code>ipconfig /renew<\/code>, le PC a une adresse du bon réseau et la bonne passerelle ; il joint un autre site.`},
 
  {id:'q3', titre:'Dépannage 3 : une erreur de masque', min:6, panne:true, skip:'dépannage 3',
@@ -673,7 +671,7 @@ window.ECF_DATA = [
   {h:'OSPF (complément)',c:[['router ospf 1 · network RÉSEAU WILDCARD area 0','Wildcard = 255.255.255.255 − masque ; O, DA 110, métrique = coût.'],['show ip ospf neighbor','Voisins en FULL.']]},
   {h:'EIGRP (guidé)',c:[['router eigrp 1 · network RÉSEAU WILDCARD · no auto-summary','Même numéro partout ; D, DA 90.'],['redistribute static','Sur le routeur de sortie : annonce la route par défaut (D*EX).'],['show ip eigrp neighbors','Voisins EIGRP.']]},
   {h:'NAT / PAT (guidé)',c:[['access-list 1 permit RÉSEAU WILDCARD','Adresses à traduire.'],['ip nat inside / ip nat outside','Sur les interfaces côté privé / côté Internet.'],['ip nat inside source list 1 interface g0/1 overload','PAT vers l’adresse de G0/1.'],['show ip nat translations','Inside local → Inside global.']]},
-  {h:'DHCP',c:[['ip dhcp excluded-address DÉBUT FIN','Adresses non distribuées (avant le pool).'],['ip dhcp pool NOM · network · default-router · dns-server','Pool d’un site.'],['ip helper-address IP_SERVEUR','Bonus : agent de relais sur l’interface LAN.'],['show ip dhcp binding','Baux distribués.']]},
+  {h:'DHCP (serveur)',c:[['Serveur > Services > DHCP : Service On','Active le service.'],['Default Gateway · DNS Server · Start IP Address · Subnet Mask · Maximum Number of Users','Le pool du site, puis Save.'],['Un serveur dans le LAN de ses PC','Une demande DHCP est un broadcast : elle ne traverse pas le routeur.']]},
   {h:'Vérifier et dépanner',c:[['show ip route / show ip protocols','Routes et protocole actif.'],['show ip interface brief','État des interfaces.'],['ipconfig /all · /release · /renew','Côté PC.'],['169.254.x.x','Aucune réponse DHCP reçue.']]}
  ]
 }
@@ -1022,17 +1020,17 @@ L.push({id:'l6',lab:true,num:6,niveau:'3 routeurs',court:'Lab 6 · OSPF',titre:'
 });
 
 /* ============================== LAB 7 : DHCP pour deux VLAN ============================== */
-L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DHCP',titre:'Lab 7 : un serveur DHCP pour deux VLAN',jour:'Lab d’1 heure',debut:'18:30',
- contexte:`<p><strong>Clinique des Tilleuls<\/strong> (fictive) : les <strong>soignants<\/strong> (VLAN 10) et l’<strong>accueil<\/strong> (VLAN 20). Les PC ne doivent plus être configurés à la main : le routeur leur distribue leur adresse par <strong>DHCP<\/strong>. Un serveur DNS (IP fixe) est dans le VLAN 10.<\/p>
+L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DHCP',titre:'Lab 7 : un serveur DHCP dans chaque VLAN',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Clinique des Tilleuls<\/strong> (fictive) : les <strong>soignants<\/strong> (VLAN 10) et l’<strong>accueil<\/strong> (VLAN 20). Les PC ne doivent plus être configurés à la main : ils reçoivent leur adresse par <strong>DHCP<\/strong>, d’un serveur placé dans leur VLAN. Un serveur DNS (IP fixe) est dans le VLAN 10.<\/p>
 <p>VLAN 10 SOIGNANTS <code>192.168.10.0/24<\/code>, VLAN 20 ACCUEIL <code>192.168.20.0/24<\/code> ; passerelles .254 ; SRV-DNS <code>192.168.10.10<\/code> ; adresses .1 à .10 de chaque réseau réservées (jamais distribuées).<\/p>`,
- topo:`        [R-CLINIQUE] 1941   (serveur DHCP)
+ topo:`        [R-CLINIQUE] 1941
              | G0/0 (.10 et .20)
              | G0/1 trunk
         [SW-CLINIQUE] 2960
-   Fa0/1   Fa0/2   Fa0/3     |  Fa0/11   Fa0/12
-   PC-S1   PC-S2   SRV-DNS   |  PC-A1    PC-A2
+   Fa0/1   Fa0/2   Fa0/3     |  Fa0/11   Fa0/12   Fa0/13
+   PC-S1   PC-S2   SRV-DNS   |  PC-A1    PC-A2    SRV-ACC
    VLAN 10 SOIGNANTS (DHCP)  |  VLAN 20 ACCUEIL (DHCP)
-                  192.168.10.10 (fixe)`,
+   SRV-DNS 192.168.10.10 et SRV-ACC 192.168.20.10 (fixes, serveurs DHCP)`,
  steps:[
  {id:'sw',titre:'Le switch : VLAN, ports et trunk',min:15,notion:'VLAN, ports access, trunk (fiche VLAN)',
   obj:'Préparer le switch.',
@@ -1048,23 +1046,25 @@ L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DH
   sol:[{h:'Sur R-CLINIQUE',c:[['hostname R-CLINIQUE',''],['interface g0/0',''],['no shutdown',''],['interface g0/0.10',''],['encapsulation dot1Q 10',''],['ip address 192.168.10.254 255.255.255.0',''],['interface g0/0.20',''],['encapsulation dot1Q 20',''],['ip address 192.168.20.254 255.255.255.0',''],['end · copy running-config startup-config','']]}],
   test:`G0/0.10 et G0/0.20 up / up.`,
   chk:{dev:[{h:'R-CLINIQUE',subs:{par:'g0/0',l:[[10,'192.168.10.254',24],[20,'192.168.20.254',24]]},save:true}]}},
- {id:'dhcp',titre:'Les deux pools DHCP',min:20,notion:'DHCP sur routeur Cisco : excluded-address, pool, network, default-router, dns-server (cours DHCP)',
-  obj:'Faire distribuer par le routeur une adresse, une passerelle et un DNS à chaque VLAN.',
-  consigne:`<p>Sur R-CLINIQUE : exclus <code>.1<\/code> à <code>.10<\/code> de chaque réseau ; crée le pool <code>SOIGNANTS<\/code> (réseau du VLAN 10, passerelle .254, DNS 192.168.10.10) et le pool <code>ACCUEIL<\/code> (réseau du VLAN 20, passerelle .254, même DNS). Donne au serveur SRV-DNS son IP fixe <code>192.168.10.10/24<\/code>, passerelle .254.<\/p>`,
-  ind:[`Un pool par réseau. Chaque pool dit : quel réseau distribuer, quelle passerelle donner (option 3), quel DNS (option 6). Les adresses réservées (serveur…) sont exclues avant, en configuration globale.`,`Les exclusions se tapent en mode (config)#. Puis « ip dhcp pool NOM » ouvre le mode du pool (dhcp-config) où l’on met network, default-router, dns-server.`,`<code>ip dhcp excluded-address 192.168.10.1 192.168.10.10<\/code> · <code>ip dhcp pool SOIGNANTS<\/code> → <code>network 192.168.10.0 255.255.255.0<\/code> → <code>default-router 192.168.10.254<\/code> → <code>dns-server 192.168.10.10<\/code>`],
-  sol:[{h:'Sur R-CLINIQUE (configure terminal)',c:[['ip dhcp excluded-address 192.168.10.1 192.168.10.10','Réservées (serveur, imprimantes…).'],['ip dhcp excluded-address 192.168.20.1 192.168.20.10',''],['ip dhcp pool SOIGNANTS',''],['network 192.168.10.0 255.255.255.0','Réseau distribué.'],['default-router 192.168.10.254','Passerelle donnée aux clients.'],['dns-server 192.168.10.10','DNS donné aux clients.'],['ip dhcp pool ACCUEIL',''],['network 192.168.20.0 255.255.255.0',''],['default-router 192.168.20.254',''],['dns-server 192.168.10.10',''],['end · copy running-config startup-config','']]},{h:'Sur SRV-DNS',c:[['Desktop › IP Configuration','192.168.10.10 / 255.255.255.0 / passerelle 192.168.10.254']]}],
-  test:`Un PC passé en DHCP reçoit une adresse à partir de .11 ; <code>show ip dhcp binding<\/code> liste les baux.`,
-  chk:{dev:[{h:'R-CLINIQUE',dhcp:[{name:'SOIGNANTS',net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{name:'ACCUEIL',net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],save:true}]}},
+ {id:'dhcp',titre:'Un serveur DHCP par VLAN',min:20,notion:'Serveur DHCP réglé dans sa fenêtre Services : pool, passerelle (option 3), DNS (option 6), première adresse, masque, nombre d’adresses (cours DHCP)',
+  obj:'Faire distribuer une adresse, une passerelle et un DNS à chaque VLAN, depuis un serveur placé dans ce VLAN.',
+  consigne:`<p>Donne au serveur SRV-DNS son IP fixe <code>192.168.10.10/24<\/code> (passerelle .254). Il sera aussi le serveur DHCP du VLAN 10. Ajoute <strong>SRV-ACC<\/strong> sur Fa0/13 du switch (port en access VLAN 20), IP fixe <code>192.168.20.10/24<\/code>, passerelle .254 : c’est le serveur DHCP du VLAN 20.<\/p><p>Sur chaque serveur : Services > DHCP, Service On, un pool pour son VLAN : passerelle .254, DNS 192.168.10.10, adresses à partir de .11 (les .1 à .10 restent pour les IP fixes). <strong>Rien à taper sur le routeur.<\/strong><\/p><p>Pourquoi un serveur par réseau : un PC qui cherche une adresse envoie un broadcast (un message à tout son réseau local). Le routeur ne le laisse pas passer : le serveur doit donc être dans le même réseau (le même VLAN) que les PC.<\/p>`,
+  ind:[`Un serveur par VLAN, chacun dans le VLAN qu’il sert. Pour chaque pool : passerelle, DNS, première adresse, masque, nombre d’adresses.`,`Serveur › Services › DHCP (à gauche) › Service On. Modifie « serverPool » : Default Gateway, DNS Server, Start IP Address, Subnet Mask, Maximum Number of Users, puis Save.`,`SRV-DNS : Start IP 192.168.10.___, masque 255.255.255.___, ___ adresses (jusqu’à .253). SRV-ACC : Start IP 192.168.20.___. Switch : <code>interface fa0/13<\/code> → <code>switchport access vlan __<\/code>`],
+  sol:[{h:'Sur SW-CLINIQUE',c:[['interface fa0/13',''],['switchport mode access',''],['switchport access vlan 20','Le port de SRV-ACC dans le VLAN 20.'],['end · copy running-config startup-config','']]},
+   {h:'SRV-DNS (VLAN 10)',c:[['Desktop › IP Configuration : 192.168.10.10 / 255.255.255.0 / 192.168.10.254','IP fixe.'],['SRV-DNS > Services > DHCP : Service On',''],['Pool Name : SOIGNANTS (en modifiant serverPool), puis Default Gateway : 192.168.10.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 192.168.10.10','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.10.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.10.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.10.11 à 192.168.10.253.']]},
+   {h:'SRV-ACC (VLAN 20)',c:[['Desktop › IP Configuration : 192.168.20.10 / 255.255.255.0 / 192.168.20.254','IP fixe.'],['SRV-ACC > Services > DHCP : Service On',''],['Pool Name : ACCUEIL (en modifiant serverPool), puis Default Gateway : 192.168.20.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 192.168.10.10','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.20.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.20.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.20.11 à 192.168.20.253.']]}],
+  test:`Un PC de chaque VLAN passé en DHCP reçoit .11, la passerelle .254 de son VLAN et le DNS 192.168.10.10. Le réglage des serveurs ne se voit pas dans un show : colle l’<code>ipconfig /all<\/code> des PC.`,
+  chk:{dhcp:[{net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],pcsLab:'Un PC de chaque VLAN en DHCP : ipconfig /all'}},
  {id:'pc',titre:'Les PC en DHCP',min:15,notion:'Client DHCP : ipconfig /all, /renew, APIPA 169.254 (cours DHCP)',
   obj:'Passer les PC en DHCP et vérifier ce qu’ils reçoivent.',
   consigne:`<p>Passe les 4 PC en DHCP. Sur un PC de chaque VLAN : <code>ipconfig /all<\/code>, puis ping du serveur DNS (192.168.10.10) et d’un PC de l’autre VLAN.<\/p>`,
-  ind:[`Un PC en DHCP demande tout seul : adresse, masque, passerelle, DNS.`,`Desktop › IP Configuration › DHCP. Si l’adresse commence par 169.254, aucun serveur n’a répondu : vérifie le pool du réseau de ce PC (et le trunk / la sous-interface).`,`<code>ipconfig /all<\/code> → IPv4 192.168.__.11 et plus, passerelle .254, DNS 192.168.10.10 · <code>ping 192.168.10.10<\/code>`],
+  ind:[`Un PC en DHCP demande tout seul : adresse, masque, passerelle, DNS.`,`Desktop › IP Configuration › DHCP. Si l’adresse commence par 169.254, aucun serveur n’a répondu : vérifie le serveur DHCP de son VLAN (Service On, pool) et le port du serveur.`,`<code>ipconfig /all<\/code> → IPv4 192.168.__.11 et plus, passerelle .254, DNS 192.168.10.10 · <code>ping 192.168.10.10<\/code>`],
   sol:[{h:'Sur les PC',c:[['Desktop › IP Configuration › DHCP','« DHCP request successful ».'],['Command Prompt : ipconfig /all','Adresse à partir de .11, passerelle .254 de son VLAN, DNS 192.168.10.10.'],['ping 192.168.10.10','Le serveur répond (depuis les deux VLAN).']]}],
   test:`Les PC ont une adresse à partir de .11, la bonne passerelle et le DNS ; les pings répondent.`,
   chk:{dhcp:[{net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],pcsLab:'PC : ipconfig /all, puis ping',ping:'un ping vers le serveur DNS'}}
  ],
  pauses:[],
- memo:[{h:'DHCP (routeur)',c:[['ip dhcp excluded-address DÉBUT FIN','Avant les pools.'],['ip dhcp pool NOM · network · default-router · dns-server','Un pool par réseau.'],['show ip dhcp binding','Baux distribués.']]},{h:'Client',c:[['ipconfig /all · /release · /renew','Voir, rendre, redemander.'],['169.254.x.x','Aucun serveur DHCP n’a répondu.']]}]
+ memo:[{h:'DHCP (serveur)',c:[['Serveur › Services › DHCP : Service On','Active le service.'],['Default Gateway · DNS Server · Start IP Address · Subnet Mask · Maximum Number of Users · Save','Un pool par réseau.'],['Un serveur dans chaque VLAN','Le broadcast DHCP ne traverse pas le routeur.']]},{h:'Client',c:[['ipconfig /all · /release · /renew','Voir, rendre, redemander.'],['169.254.x.x','Aucun serveur DHCP n’a répondu.']]}]
 });
 
 /* ============================== LAB 8 : NAT statique et PAT (guidé) ============================== */
@@ -1857,8 +1857,8 @@ const X=[
 (()=>{const DH=[['PC du siège','192.168.10.0',M24,'192.168.10.254','192.168.10.5'],['PC de la cave','192.168.20.0',M24,'192.168.20.254','192.168.10.5']];
  const PS={k:'pool',name:'SIEGE',net:'192.168.10.0',m:M24,gw:'192.168.10.254',dns:'192.168.10.5'},PC={k:'pool',name:'CAVE',net:'192.168.20.0',m:M24,gw:'192.168.20.254',dns:'192.168.10.5'};
  const HLP=ln('if:g0/0',['ip helper-address 10.0.0.1','ip helper-address 192.168.10.254'],{lab:'Agent de relais sur G0/0 (ip helper-address)',w:'Sans relais, les demandes DHCP (diffusées) des PC de la cave s’arrêtent au routeur et n’atteignent jamais R-SIEGE.',fix:'interface g0/0 · ip helper-address 10.0.0.1'});
- return{titre:'Exo 7 : DHCP sur routeur et agent de relais',
- contexte:`<p><strong>Fromagerie Bastide<\/strong> (fictive) : le siège et la cave d’affinage sont reliés par une liaison série. Un seul serveur DHCP, <strong>R-SIEGE<\/strong>, distribue les adresses des deux sites. Le serveur DNS de l’entreprise est <code>SRV-DNS<\/code>, 192.168.10.5 (adresse fixe).<\/p>
+ return{titre:'Exo 7 : hors cours, DHCP sur routeur et agent de relais',hc:1,
+ contexte:`<p><strong>Hors cours, facultatif<\/strong> : en cours, le DHCP se règle dans la fenêtre Services d’un serveur placé dans le réseau des PC (labs 7, 14 et 17). Ce lab montre la version Cisco tapée dans un routeur, seulement par curiosité.<\/p><p><strong>Fromagerie Bastide<\/strong> (fictive) : le siège et la cave d’affinage sont reliés par une liaison série. Un seul serveur DHCP, <strong>R-SIEGE<\/strong>, distribue les adresses des deux sites. Le serveur DNS de l’entreprise est <code>SRV-DNS<\/code>, 192.168.10.5 (adresse fixe).<\/p>
 <div class="ecf-wrapt"><table class="ecf-t"><tr><th>Réseau<\/th><th>Adresses<\/th><th>Réservé (non distribué)<\/th><\/tr>
 <tr><td>LAN Siège 192.168.10.0/24<\/td><td>R-SIEGE G0/0 .254 · SRV-DNS .5<\/td><td>.1 à .20 et .254<\/td><\/tr>
 <tr><td>LAN Cave 192.168.20.0/24<\/td><td>R-CAVE G0/0 .254<\/td><td>.1 à .20 et .254<\/td><\/tr>
@@ -2105,7 +2105,7 @@ const X=[
    ===================================================================== */
 (()=>{const DH=[['PC du VLAN 10','192.168.10.0',M24,'192.168.10.254','198.51.100.20'],['PC du VLAN 20','192.168.20.0',M24,'192.168.20.254','198.51.100.20']];
  return{titre:'Exo 10 : mini-ECF, tout en une heure',
- contexte:`<p><strong>Brasserie Kerlann<\/strong> (fictive). Mise en situation complète, comme à l’ECF : switch, VLAN, routage inter-VLAN, DHCP et sortie Internet en PAT. Fais d’abord sans indice, en surveillant l’heure.<\/p>
+ contexte:`<p><strong>Brasserie Kerlann<\/strong> (fictive). Mise en situation complète, comme à l’ECF : switch, VLAN, routage inter-VLAN, DHCP par serveurs (SRV-BUR dans le VLAN 10, SRV-PROD dans le VLAN 20) et sortie Internet en PAT. Fais d’abord sans indice, en surveillant l’heure.<\/p>
 <div class="ecf-wrapt"><table class="ecf-t"><tr><th>VLAN<\/th><th>Ports<\/th><th>Réseau<\/th><th>Passerelle<\/th><th>DHCP<\/th><\/tr>
 <tr><td>10 BUREAUX<\/td><td>Fa0/1, Fa0/2<\/td><td>192.168.10.0/24<\/td><td>192.168.10.254<\/td><td>sauf .1 à .9 et .254<\/td><\/tr>
 <tr><td>20 PRODUCTION<\/td><td>Fa0/11, Fa0/12<\/td><td>192.168.20.0/24<\/td><td>192.168.20.254<\/td><td>sauf .1 à .9 et .254<\/td><\/tr><\/table><\/div>
@@ -2119,7 +2119,8 @@ const X=[
                      [SW-KERLANN]
         Fa0/1   Fa0/2     |     Fa0/11    Fa0/12
        PC-BUR1 PC-BUR2         PC-PROD1  PC-PROD2
-        VLAN 10 BUREAUX         VLAN 20 PRODUCTION`,
+        VLAN 10 BUREAUX         VLAN 20 PRODUCTION
+        + SRV-BUR (Fa0/3, .5)    + SRV-PROD (Fa0/13, .5) : serveurs DHCP`,
  steps:[
  {id:'sw',titre:'Switch : base, VLAN et trunk',min:14,
   notion:'Configuration de base, VLAN, trunk (fiche VLAN, doc « Configuration de base »)',
@@ -2143,16 +2144,19 @@ const X=[
    {h:'Sur R-KERLANN',d:'R-KERLANN',c:[['hostname R-KERLANN',''],['interface g0/0 · no shutdown',''],['interface g0/0.10 · encapsulation dot1Q 10 · ip address 192.168.10.254 255.255.255.0',''],['interface g0/0.20 · encapsulation dot1Q 20 · ip address 192.168.20.254 255.255.255.0',''],['interface g0/1 · ip address 203.0.113.10 255.255.255.252 · no shutdown',''],['exit · ip route 0.0.0.0 0.0.0.0 203.0.113.9','Vers le fournisseur.']]}],
   test:`<code>show ip interface brief<\/code> : G0/0, G0/0.10, G0/0.20, G0/1 up / up. R-KERLANN : <code>ping 198.51.100.20<\/code> répond.`,
   v:{b:[cB('r','R-KERLANN',[HOST,up('g0/0'),sub('g0/0',10,'192.168.10.254',M24),sub('g0/0',20,'192.168.20.254',M24),ip('g0/1','203.0.113.10',M30,'Internet'),up('g0/1'),rte('0.0.0.0','0.0.0.0','203.0.113.9',{lab:'Route par défaut'})])]}},
- {id:'dhcp',titre:'DHCP : un pool par VLAN',min:14,
-  notion:'DHCP sur routeur Cisco : exclusions, pool, options 3 et 6 (fiches DHCP)',
-  obj:'Les PC des deux VLAN reçoivent leur adresse automatiquement.',
-  consigne:`<p>Sur R-KERLANN : exclusions (.1 à .9 et .254 de chaque VLAN), pools <code>BUREAUX<\/code> et <code>PRODUCTION<\/code> avec passerelle et DNS 198.51.100.20. Passe les 4 PC en DHCP.<\/p>`,
-  ind:[`Le routeur reçoit les demandes de chaque VLAN sur la sous-interface correspondante, et choisit le pool dont le réseau correspond : pas besoin de relais.`,
-   `Exclusions d’abord, puis deux pools.`,
-   `<code>ip dhcp excluded-address 192.168.20.1 192.168.20.9<\/code> · <code>ip dhcp pool PRODUCTION<\/code> → <code>network 192.168.20.0 255.255.255.0<\/code> → <code>default-router 192.168.20.254<\/code> → <code>dns-server 198.51.100.20<\/code>`],
-  sol:[{h:'Sur R-KERLANN',d:'R-KERLANN',c:[['ip dhcp excluded-address 192.168.10.1 192.168.10.9 · ip dhcp excluded-address 192.168.10.254',''],['ip dhcp excluded-address 192.168.20.1 192.168.20.9 · ip dhcp excluded-address 192.168.20.254',''],['ip dhcp pool BUREAUX · network 192.168.10.0 255.255.255.0 · default-router 192.168.10.254 · dns-server 198.51.100.20',''],['ip dhcp pool PRODUCTION · network 192.168.20.0 255.255.255.0 · default-router 192.168.20.254 · dns-server 198.51.100.20','']]}],
-  test:`Chaque PC reçoit une adresse .10 ou plus de son VLAN, la bonne passerelle et le DNS.`,
-  v:{b:[cB('r','R-KERLANN',[{k:'excl',a:'192.168.10.1',b:'192.168.10.9'},{k:'excl',a:'192.168.10.254'},{k:'excl',a:'192.168.20.1',b:'192.168.20.9'},{k:'excl',a:'192.168.20.254'},{k:'pool',name:'BUREAUX',net:'192.168.10.0',m:M24,gw:'192.168.10.254',dns:'198.51.100.20'},{k:'pool',name:'PRODUCTION',net:'192.168.20.0',m:M24,gw:'192.168.20.254',dns:'198.51.100.20'}]),pB('Les PC : ipconfig /all',[{k:'pcs',dh:DH,all:false}],{opt:true})]}},
+ {id:'dhcp',titre:'DHCP : un serveur par VLAN',min:14,
+  notion:'Serveur DHCP réglé dans sa fenêtre Services : pool, passerelle (option 3), DNS (option 6), première adresse, masque, nombre d’adresses (fiches DHCP)',
+  obj:'Les PC des deux VLAN reçoivent leur adresse automatiquement, d’un serveur placé dans leur VLAN.',
+  consigne:`<p>Ajoute <strong>SRV-BUR<\/strong> sur Fa0/3 (VLAN 10, IP fixe <code>192.168.10.5/24<\/code>) et <strong>SRV-PROD<\/strong> sur Fa0/13 (VLAN 20, IP fixe <code>192.168.20.5/24<\/code>), passerelle .254 de leur VLAN. Mets ces deux ports dans le bon VLAN.<\/p><p>Sur chaque serveur : Services > DHCP, Service On, un pool : passerelle .254, DNS 198.51.100.20, adresses à partir de .10 (les .1 à .9 restent pour les IP fixes). Passe les 4 PC en DHCP. <strong>Rien à taper sur le routeur.<\/strong><\/p><p>Pourquoi un serveur par réseau : un PC qui cherche une adresse envoie un broadcast (un message à tout son réseau local). Le routeur ne le laisse pas passer : le serveur doit donc être dans le même réseau (le même VLAN) que les PC.<\/p>`,
+  ind:[`Un serveur par VLAN, branché sur un port de ce VLAN. Pour chaque pool : passerelle, DNS, première adresse, masque, nombre d’adresses.`,
+   `Switch : le port d’un serveur se règle comme celui d’un PC. Serveur › Services › DHCP › Service On, modifie « serverPool » puis Save.`,
+   `<code>interface fa0/13<\/code> → <code>switchport access vlan __<\/code> · SRV-PROD : Start IP 192.168.20.___, masque 255.255.255.___, ___ adresses (jusqu’à .253)`],
+  sol:[{h:'Sur SW-KERLANN',d:'SW-KERLANN',c:[['interface fa0/3 · switchport mode access · switchport access vlan 10','Port de SRV-BUR.'],['interface fa0/13 · switchport mode access · switchport access vlan 20','Port de SRV-PROD.'],['end · copy running-config startup-config','']]},
+   {h:'SRV-BUR (VLAN 10)',c:[['IP fixe 192.168.10.5 / 255.255.255.0 / 192.168.10.254',''],['SRV-BUR > Services > DHCP : Service On',''],['Pool Name : BUREAUX (en modifiant serverPool), puis Default Gateway : 192.168.10.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 198.51.100.20','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.10.10 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.10.10 restent pour les IP fixes.'],['Maximum Number of Users : 244 · Save','De 192.168.10.10 à 192.168.10.253.']]},
+   {h:'SRV-PROD (VLAN 20)',c:[['IP fixe 192.168.20.5 / 255.255.255.0 / 192.168.20.254',''],['SRV-PROD > Services > DHCP : Service On',''],['Pool Name : PRODUCTION (en modifiant serverPool), puis Default Gateway : 192.168.20.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 198.51.100.20','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.20.10 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.20.10 restent pour les IP fixes.'],['Maximum Number of Users : 244 · Save','De 192.168.20.10 à 192.168.20.253.']]},
+   {h:'Sur les PC',c:[['Desktop › IP Configuration › DHCP','Chaque PC demande son adresse.']]}],
+  test:`Chaque PC reçoit une adresse .10 ou plus de son VLAN, la bonne passerelle et le DNS. Le réglage des serveurs ne se voit pas dans un show : colle l’<code>ipconfig /all<\/code> des PC.`,
+  v:{b:[pB('Un PC par VLAN en DHCP : ipconfig /all',[{k:'pcs',dh:DH}])]}},
  {id:'pat',titre:'PAT vers Internet',min:12,
   notion:'NAT/PAT : inside, outside, liste d’accès, overload (cours NAT/PAT)',
   obj:'Les deux VLAN sortent sur Internet avec l’adresse 203.0.113.10.',
@@ -2173,9 +2177,9 @@ const X=[
   sol:[{h:'Résultat attendu',c:[['PC-BUR1 : 192.168.10.10 / passerelle .254 / DNS 198.51.100.20 · ping OK',''],['PC-PROD1 : 192.168.20.10 / passerelle .254 / DNS 198.51.100.20 · ping OK','']]}],
   test:`Les deux PC ont une configuration complète et joignent SRV-INTERNET.`,
   v:{b:[pB('Un PC par VLAN : ipconfig /all, puis ping 198.51.100.20',[{k:'pcs',dh:DH},png('198.51.100.20',{need:1})])]}}],
- memo:[{h:'Ordre de travail ECF',c:[['1. Switch : base, VLAN, ports, trunk','Vérifie : show vlan brief.'],['2. Routeur : sous-interfaces, WAN, route par défaut','Vérifie : show ip interface brief, ping.'],['3. DHCP : exclusions puis pools','Vérifie : ipconfig /all.'],['4. PAT : inside (sous-interfaces), outside, ACL, overload','Vérifie : show ip nat translations.'],['5. copy running-config startup-config partout','']]}]}})()
+ memo:[{h:'Ordre de travail ECF',c:[['1. Switch : base, VLAN, ports, trunk','Vérifie : show vlan brief.'],['2. Routeur : sous-interfaces, WAN, route par défaut','Vérifie : show ip interface brief, ping.'],['3. DHCP : un serveur par VLAN (Services > DHCP)','Vérifie : ipconfig /all.'],['4. PAT : inside (sous-interfaces), outside, ACL, overload','Vérifie : show ip nat translations.'],['5. copy running-config startup-config partout','']]}]}})()
 ];
-const KEEP=[[3,'VLSM et routage statique','VLSM + statique'],[5,'EIGRP et route par défaut','EIGRP'],[6,'DHCP et agent de relais','DHCP + relais'],[9,'Mini-ECF','Mini-ECF']];
+const KEEP=[[3,'VLSM et routage statique','VLSM + statique'],[5,'EIGRP et route par défaut','EIGRP'],[6,'Hors cours : DHCP tapé dans un routeur + relais','Hors cours · DHCP routeur'],[9,'Mini-ECF','Mini-ECF']];
 KEEP.forEach(([i,niveau,c],k)=>{const x=X[i],num=11+k;Object.assign(x,{id:'l'+num,lab:true,num,niveau,court:`Lab ${num} · ${c}`,titre:x.titre.replace(/^Exo \d+ : /,`Lab ${num} : `),jour:'Lab d’1 heure',debut:'18:30',pauses:[]});D.push(x)});
 })();
 
@@ -2300,8 +2304,8 @@ const R17H=[['s0/0/0','10.40.0.1',30,{lab:'vers le spa',dce:true}]],R17S=[['g0/0
 const P17=[{name:'ACCUEIL',net:'192.168.10.0',p:24,gw:'192.168.10.254',ex:['192.168.10.1','192.168.10.10']},{name:'PERSONNEL',net:'192.168.20.0',p:24,gw:'192.168.20.254',ex:['192.168.20.1','192.168.20.10']}],
  P17S=[{name:'SPA',net:'192.168.30.0',p:24,gw:'192.168.30.254',ex:['192.168.30.1','192.168.30.10']}];
 const poolSol=d=>[[`ip dhcp excluded-address ${d.ex[0]} ${d.ex[1]}`,''],[`ip dhcp pool ${d.name}`,''],[`network ${d.net} 255.255.255.0`,''],[`default-router ${d.gw}`,'']];
-L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court:'Lab 17 · 2 h VLAN+OSPF+DHCP',titre:'Lab 17 (2 h) : un hôtel, son spa, VLAN, OSPF et DHCP',jour:'Lab de 2 heures',debut:'18:30',
- contexte:`<p><strong>Hôtel Bellevue<\/strong> (fictif) : à l’hôtel, l’<strong>accueil<\/strong> (VLAN 10) et le <strong>personnel<\/strong> (VLAN 20) partagent un switch, routés par R-HOTEL en router-on-a-stick. Le <strong>spa<\/strong>, dans un bâtiment voisin, a son routeur R-SPA relié par une liaison série. Les deux routeurs s’échangent leurs réseaux par <strong>OSPF<\/strong>, et chaque routeur distribue les adresses de ses réseaux par <strong>DHCP<\/strong>.<\/p>
+L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP par serveurs',court:'Lab 17 · 2 h VLAN+OSPF+DHCP',titre:'Lab 17 (2 h) : un hôtel, son spa, VLAN, OSPF et DHCP',jour:'Lab de 2 heures',debut:'18:30',
+ contexte:`<p><strong>Hôtel Bellevue<\/strong> (fictif) : à l’hôtel, l’<strong>accueil<\/strong> (VLAN 10) et le <strong>personnel<\/strong> (VLAN 20) partagent un switch, routés par R-HOTEL en router-on-a-stick. Le <strong>spa<\/strong>, dans un bâtiment voisin, a son routeur R-SPA relié par une liaison série. Les deux routeurs s’échangent leurs réseaux par <strong>OSPF<\/strong>, et chaque réseau a son serveur <strong>DHCP<\/strong> (SRV-AC, SRV-PERS, SRV-SPA), branché dans ce réseau.<\/p>
 <p>VLAN 10 ACCUEIL <code>192.168.10.0/24<\/code>, VLAN 20 PERSONNEL <code>192.168.20.0/24<\/code>, spa <code>192.168.30.0/24<\/code> (passerelles .254 ; adresses .1 à .10 exclues du DHCP) ; liaison <code>10.40.0.0/30<\/code> (hôtel .1, DCE ; spa .2).<\/p>`,
  topo:`                     [R-HOTEL] S0/0/0 (DCE) .1 ===10.40.0.0/30=== .2 S0/0/0 [R-SPA] G0/0 .254
                         | G0/0 (.10 / .20)                                  |
@@ -2309,7 +2313,8 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
                      [SW-HOTEL]                                       PC-SPA1  PC-SPA2
           Fa0/1  Fa0/2   |   Fa0/11  Fa0/12                           192.168.30.0/24 (DHCP)
           PC-AC1 PC-AC2  |   PC-PE1  PC-PE2
-          VLAN 10 ACCUEIL|   VLAN 20 PERSONNEL   (tous en DHCP)`,
+          VLAN 10 ACCUEIL|   VLAN 20 PERSONNEL   (tous en DHCP)
+          + SRV-AC (Fa0/3, VLAN 10), SRV-PERS (Fa0/13, VLAN 20), SRV-SPA (switch du spa) : serveurs DHCP`,
  steps:[
  {id:'plan',titre:'Lire le cahier des charges',min:10,notion:'Méthode ECF : plan avant la configuration',
   obj:'Vérifier que tu as compris le travail avant de câbler.',
@@ -2321,7 +2326,7 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
    {q:'Quel port doit être en trunk ?',o:['Fa0/1 du switch','G0/1 du switch','S0/0/0 de R-HOTEL','G0/0 de R-SPA'],a:1,w:'le lien switch–routeur porte les deux VLAN.'},
    {q:'Masque générique d’un /30 dans OSPF ?',o:['0.0.0.255','255.255.255.252','0.0.0.3','0.0.0.4'],a:2,w:'255.255.255.255 − 255.255.255.252 = 0.0.0.3.'},
    {q:'Combien de lignes network OSPF sur R-HOTEL ?',o:['1','2','3','4'],a:2,w:'les deux VLAN et la liaison série.'},
-   {q:'Qui distribue les adresses du spa ?',o:['R-HOTEL','R-SPA','SW-SPA','Personne'],a:1,w:'le DHCP du spa est sur son routeur, R-SPA (le DHCP ne traverse pas un routeur sans relais).'}]}},
+   {q:'Qui distribue les adresses du spa ?',o:['R-HOTEL','SRV-SPA, un serveur branché dans le LAN du spa','SW-SPA','Personne'],a:1,w:'un serveur DHCP doit être dans le même réseau que ses PC : la demande DHCP (broadcast) ne traverse pas un routeur.'}]}},
  {id:'sw',titre:'Le switch de l’hôtel',min:20,notion:'VLAN, ports access, trunk (fiche VLAN)',
   obj:'Créer les VLAN, ranger les ports, faire le trunk.',
   consigne:`<p>SW-HOTEL : VLAN 10 <code>ACCUEIL<\/code> (Fa0/1-2), VLAN 20 <code>PERSONNEL<\/code> (Fa0/11-12) en access, G0/1 en trunk, sauvegarde.<\/p>`,
@@ -2350,17 +2355,20 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
   sol:[{h:'Sur R-HOTEL',c:[['router ospf 1',''],['network 192.168.10.0 0.0.0.255 area 0',''],['network 192.168.20.0 0.0.0.255 area 0',''],['network 10.40.0.0 0.0.0.3 area 0',''],['end · copy running-config startup-config','']]},{h:'Sur R-SPA',c:[['router ospf 1',''],['network 192.168.30.0 0.0.0.255 area 0',''],['network 10.40.0.0 0.0.0.3 area 0',''],['end · copy running-config startup-config','']]}],
   test:`Message « from LOADING to FULL » ; <code>show ip ospf neighbor<\/code> : FULL.`,
   chk:{dev:[{h:'R-HOTEL',ospf:[['192.168.10.0',24],['192.168.20.0',24],['10.40.0.0',30]],save:true},{h:'R-SPA',ospf:[['192.168.30.0',24],['10.40.0.0',30]],save:true}]}},
- {id:'dhcp',titre:'Les trois pools DHCP',min:20,notion:'DHCP sur routeur : excluded-address, pool, network, default-router (cours DHCP)',
-  obj:'Distribuer les adresses dans les trois réseaux.',
-  consigne:`<p>Sur R-HOTEL : pools <code>ACCUEIL<\/code> et <code>PERSONNEL<\/code>. Sur R-SPA : pool <code>SPA<\/code>. Chaque pool : réseau, passerelle .254 ; adresses .1 à .10 exclues dans chaque réseau.<\/p>`,
-  ind:[`Les exclusions d’abord, puis un pool par réseau, sur le routeur qui est la passerelle de ce réseau.`,`Exclusions en (config)# ; dans le pool : network et default-router.`,`<code>ip dhcp excluded-address 192.168.30.1 192.168.30.10<\/code> · <code>ip dhcp pool SPA<\/code> → <code>network 192.168.30.0 255.255.255.0<\/code> → <code>default-router 192.168.30.254<\/code>`],
-  sol:[{h:'Sur R-HOTEL',c:[...P17.flatMap(poolSol),['end · copy running-config startup-config','']]},{h:'Sur R-SPA',c:[...P17S.flatMap(poolSol),['end · copy running-config startup-config','']]}],
-  test:`Un PC passé en DHCP reçoit .11 ou plus ; <code>show ip dhcp binding<\/code>.`,
-  chk:{dev:[{h:'R-HOTEL',dhcp:P17,save:true},{h:'R-SPA',dhcp:P17S,save:true}]}},
+ {id:'dhcp',titre:'Un serveur DHCP par réseau',min:20,notion:'Serveur DHCP réglé dans sa fenêtre Services : pool, passerelle, première adresse, masque, nombre d’adresses (cours DHCP)',
+  obj:'Distribuer les adresses dans les trois réseaux, depuis trois serveurs.',
+  consigne:`<p>Ajoute trois serveurs, chacun dans le réseau qu’il sert : <strong>SRV-AC<\/strong> sur Fa0/3 de SW-HOTEL (VLAN 10, IP fixe <code>192.168.10.10<\/code>), <strong>SRV-PERS<\/strong> sur Fa0/13 (VLAN 20, IP fixe <code>192.168.20.10<\/code>), <strong>SRV-SPA<\/strong> sur le switch du spa (IP fixe <code>192.168.30.10<\/code>). Masque /24, passerelle .254 de leur réseau. Mets Fa0/3 et Fa0/13 dans le bon VLAN.<\/p><p>Sur chaque serveur : Services > DHCP, Service On, un pool : passerelle .254, adresses à partir de .11. <strong>Rien à taper sur les routeurs.<\/strong><\/p><p>Pourquoi un serveur par réseau : un PC qui cherche une adresse envoie un broadcast (un message à tout son réseau local). Le routeur ne le laisse pas passer : le serveur doit donc être dans le même réseau (le même VLAN) que les PC.<\/p>`,
+  ind:[`Un serveur par réseau, branché dans ce réseau. Pour chaque pool : passerelle, première adresse, masque, nombre d’adresses.`,`Serveur › Services › DHCP › Service On, modifie « serverPool » puis Save. Sur SW-HOTEL, le port d’un serveur se règle comme celui d’un PC.`,`SW-HOTEL : <code>interface fa0/3<\/code> → <code>switchport access vlan __<\/code> · <code>interface fa0/13<\/code> → <code>switchport access vlan __<\/code> · pools : Start IP 192.168.__.___, ___ adresses`],
+  sol:[{h:'Sur SW-HOTEL',c:[['interface fa0/3',''],['switchport mode access',''],['switchport access vlan 10','Port de SRV-AC.'],['interface fa0/13',''],['switchport mode access',''],['switchport access vlan 20','Port de SRV-PERS.'],['end · copy running-config startup-config','']]},
+   {h:'SRV-AC (VLAN 10)',c:[['IP fixe 192.168.10.10 / 255.255.255.0 / 192.168.10.254',''],['SRV-AC > Services > DHCP : Service On',''],['Pool Name : ACCUEIL (en modifiant serverPool), puis Default Gateway : 192.168.10.254','Passerelle donnée aux PC (option 3).'],['Start IP Address : 192.168.10.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.10.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.10.11 à 192.168.10.253.']]},
+   {h:'SRV-PERS (VLAN 20)',c:[['IP fixe 192.168.20.10 / 255.255.255.0 / 192.168.20.254',''],['SRV-PERS > Services > DHCP : Service On',''],['Pool Name : PERSONNEL (en modifiant serverPool), puis Default Gateway : 192.168.20.254','Passerelle donnée aux PC (option 3).'],['Start IP Address : 192.168.20.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.20.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.20.11 à 192.168.20.253.']]},
+   {h:'SRV-SPA',c:[['IP fixe 192.168.30.10 / 255.255.255.0 / 192.168.30.254',''],['SRV-SPA > Services > DHCP : Service On',''],['Pool Name : SPA (en modifiant serverPool), puis Default Gateway : 192.168.30.254','Passerelle donnée aux PC (option 3).'],['Start IP Address : 192.168.30.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.30.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.30.11 à 192.168.30.253.']]}],
+  test:`Un PC passé en DHCP reçoit .11 et la passerelle .254 de son réseau. Colle l’<code>ipconfig<\/code> d’un PC par réseau.`,
+  chk:{dhcp:[...P17,...P17S],pcsLab:'Un PC par réseau en DHCP : ipconfig'}},
  {id:'pc',titre:'Les PC en DHCP',min:10,notion:'Client DHCP : ipconfig, 169.254',
   obj:'Passer tous les PC en DHCP et tester.',
   consigne:`<p>Passe tous les PC en DHCP. Sur un PC de chaque réseau : <code>ipconfig<\/code>, puis ping d’un PC d’un autre réseau (par exemple PC-SPA1 → PC-AC1).<\/p>`,
-  ind:[`Desktop › IP Configuration › DHCP.`,`169.254.x.x = pas de réponse DHCP : pool, trunk, sous-interface.`,`<code>ipconfig<\/code> → 192.168.__.11 · passerelle .254 · <code>ping<\/code> vers l’autre bâtiment`],
+  ind:[`Desktop › IP Configuration › DHCP.`,`169.254.x.x = pas de réponse DHCP : serveur de ce réseau (Service On, pool), port du serveur dans le bon VLAN.`,`<code>ipconfig<\/code> → 192.168.__.11 · passerelle .254 · <code>ping<\/code> vers l’autre bâtiment`],
   sol:[{h:'Sur les PC',c:[['DHCP sur chaque PC','Adresses à partir de .11.'],['ping entre l’hôtel et le spa','Répond grâce à OSPF.']]}],
   test:`Chaque PC a une adresse à partir de .11 et joint l’autre bâtiment.`,
   chk:{dhcp:[...P17,...P17S],pcsLab:'PC : ipconfig de quelques PC, puis un ping',ping:'un ping entre l’hôtel et le spa'}},
@@ -2373,7 +2381,7 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
   chk:{dev:[{h:'R-SPA',what:'la sortie de show ip route',help:'Sur R-SPA : <code>show ip route<\/code>.',rtNeed:[['O','192.168.10.0',24],['O','192.168.20.0',24],['C','192.168.30.0',24]]}]}}
  ],
  pauses:['wan'],
- memo:[{h:'Ordre de travail',c:[['1. Switch : VLAN, ports, trunk','show vlan brief.'],['2. Routeur : sous-interfaces, liaison série','show ip interface brief.'],['3. OSPF','show ip ospf neighbor, show ip route.'],['4. DHCP : exclusions puis pools','ipconfig, show ip dhcp binding.'],['5. copy running-config startup-config','Partout.']]}]
+ memo:[{h:'Ordre de travail',c:[['1. Switch : VLAN, ports, trunk','show vlan brief.'],['2. Routeur : sous-interfaces, liaison série','show ip interface brief.'],['3. OSPF','show ip ospf neighbor, show ip route.'],['4. DHCP : un serveur par réseau (Services > DHCP)','ipconfig sur les PC.'],['5. copy running-config startup-config','Partout.']]}]
 });
 
 /* ============================== LAB 18 (2 h) : deux sites en RIP v2, NAT/PAT vers Internet ============================== */
@@ -2739,8 +2747,8 @@ access-list 1 permit 192.168.1.0 0.0.0.255`,
    IPv4 Address....................: 169.254.26.44
    Subnet Mask.....................: 255.255.0.0
    Default Gateway.................: 0.0.0.0`,
-  o:['Aucun serveur DHCP n’a répondu (adresse APIPA 169.254) : vérifier le pool, le relais ou le lien','Le DHCP fonctionne, l’adresse est normale','Le masque est trop petit','La passerelle est en panne'],
-  e:'169.254.x.x (APIPA) : le PC s’est donné une adresse lui-même faute de réponse DHCP. Causes : pas de pool pour ce réseau, pas d’ip helper-address si le serveur est ailleurs, port dans le mauvais VLAN, lien coupé.'},
+  o:['Aucun serveur DHCP n’a répondu (adresse APIPA 169.254) : vérifier le serveur DHCP de son réseau ou le lien','Le DHCP fonctionne, l’adresse est normale','Le masque est trop petit','La passerelle est en panne'],
+  e:'169.254.x.x (APIPA) : le PC s’est donné une adresse lui-même faute de réponse DHCP. Causes : serveur DHCP éteint ou sans pool pour ce réseau, serveur dans un autre réseau, port dans le mauvais VLAN, lien coupé.'},
  {id:'pc2',dev:'PC-B2',cmd:'ipconfig',q:'Le PC joint ses voisins mais aucun autre réseau. La passerelle du LAN est 192.168.5.254/24. Pourquoi ?',
   out:`FastEthernet0 Connection:(default port)
 
@@ -2996,6 +3004,10 @@ const css2=document.createElement('style');css2.textContent=`
 document.head.appendChild(css2);
 D.m=D.m||{};D.e=D.e||{};
 
+/* DHCP tapé dans un routeur (ip dhcp pool, ip helper-address) : pas vu en cours, Dimitri le fait dans la fenêtre d'un serveur (15/12/2026) → retiré des tirages */
+{const rtrDhcp=x=>/ip dhcp|helper|dhcp-config|show ip dhcp|"dhcp"/.test(JSON.stringify(x));
+ const drop=a=>{for(let i=a.length-1;i>=0;i--)if(rtrDhcp(a[i]))a.splice(i,1)};
+ drop(T);drop(SH);drop(MQ);drop(ER);const mi=MODES.findIndex(m=>m[0]==='dhcp');if(mi>=0)MODES.splice(mi,1);}
 window.ECF_DRILLS={modes:{blocs:'Blocs de config',show:'Lire un show',mode:'Dans quel mode ?',err:'Trouve l’erreur',calc:'Calcul rapide'},render(el,m){({blocs:renderBlocs,show:renderShow,mode:renderMode,err:renderErr,calc:renderCalc})[m](el)},_mk:mkCalc,_ER:ER,_check:check,_T:T,_sol:solution};
 })();
 
@@ -3293,7 +3305,7 @@ function cPC2(C,pl,o){o=o||{};const it=[];const pcs=C.pc.filter(p=>p.ip);
  if(!pcs.length)return[NC('Configuration IP','Je ne trouve aucune adresse : colle la sortie de ipconfig (ou une ligne « IP / masque / passerelle » par PC).',true)];
  const sites={};
  pcs.forEach(p=>{const lab=`${o.name||'PC'} ${ipS(p.ip)}`;
-  if(ipS(p.ip).startsWith('169.254.')){it.push(KO(lab,'Adresse 169.254.x.x (APIPA) : le PC n’a reçu aucune réponse DHCP. Vérifie le pool du routeur de son site (network = réseau de G0/0), que G0/0 est active, puis ipconfig /renew.'));return}
+  if(ipS(p.ip).startsWith('169.254.')){it.push(KO(lab,'Adresse 169.254.x.x (APIPA) : le PC n’a reçu aucune réponse DHCP. Vérifie le serveur DHCP de son site (Services > DHCP : Service On, Start IP et masque dans le LAN du site), puis ipconfig /renew.'));return}
   const k=Object.keys(pl.L).find(k=>inS(p.ip,pl.L[k]));if(!k){it.push(KO(lab,'Cette adresse n’est dans aucun LAN de ton plan.'));return}
   const S=pl.L[k],sub=[];sites[k]=1;
   if(o.only&&o.only!==k)return;
@@ -3509,14 +3521,14 @@ const SPEC={
 'eigrp':{intro:'R-AGENCE est la partie « à toi de jouer » ; colle aussi R-SIEGE et R-ENTREPOT pour vérifier la partie guidée.',boxes:[cfg('rS','R-SIEGE'),cfg('rE','R-ENTREPOT'),cfg('rA','R-AGENCE')],run:(X,box)=>{
   const as=['S','E','A'].map(k=>{const C=X.B['r'+k];const kk=C&&Object.keys(C.rtr).find(x=>x.startsWith('eigrp'));return kk?kk.split(' ')[1]:null});
   ['S','E','A'].forEach(k=>box('r'+k,RT[k].h,C=>needC(C)||cEigrp(C,RT[k],X.pl,as)))}},
-'dhcp':{boxes:[cfg('rS','R-SIEGE'),cfg('rE','R-ENTREPOT'),cfg('rA','R-AGENCE')],run:(X,box)=>['S','E','A'].forEach(k=>box('r'+k,RT[k].h,C=>needC(C)||cDhcp(C,RT[k],X.pl)))},
+'dhcp':{intro:'Le réglage du serveur ne se voit pas dans un show : on vérifie ce que les PC ont reçu.',boxes:[pcb('pcs','Un PC par site en DHCP : ipconfig /all')],run:(X,box)=>box('pcs','PC',C=>cPC2(C,X.pl,{dhcp:true,dns:true,all:true}))},
 'client':{boxes:[pcb('pcs','Un PC par site : ipconfig /all, puis ping')],run:(X,box)=>box('pcs','PC',C=>{const a=cPC2(C,X.pl,{dhcp:true,dns:true,all:true});const p=cPing2(C,'Vérifie la passerelle reçue (ipconfig /all) et les routes EIGRP des routeurs.');return a.concat(p.length?p:[NC('Pings','Ajoute un ping vers un PC d’un autre site et vers le serveur DNS.',true)])})},
 'q1':{boxes:[cfg('rs','R-SIEGE : show ip route','la sortie de show ip route','Sur R-SIEGE : <code>show ip route<\/code>, copie et colle ici.',),cfg('rx','Le routeur du site touché : show running-config')],run:(X,box,G)=>{const k=X.vi===1?'E':'A',D=X.pl.L[k];
   if(!X.B.rs&&!X.B.rx){G.push({h:'',items:[NC('Rien à vérifier','Colle au moins show ip route de R-SIEGE, ou la configuration du routeur du site touché.',true)]});return}
   if(X.B.rs)G.push({h:'R-SIEGE',items:[X.B.rs.rt.some(x=>x.code[0]==='D'&&x.net===D.net)?OK(`Route D vers le LAN ${SITE[k]} (${cidr(D)})`):KO(`Route vers le LAN ${SITE[k]}`,`Pas de ligne D pour ${cidr(D)} : ce LAN n’est toujours pas annoncé par ${RT[k].h}.`,`${RT[k].h} : router eigrp 1 · network ${ipS(D.net)} ${wS(D.p)}`)]});
   if(X.B.rx)G.push({h:RT[k].h,items:needC(X.B.rx)||cEigrp(X.B.rx,RT[k],X.pl,[])})}},
-'q2':{boxes:[cfg('r','Le routeur du site touché'),pcb('pc','Le PC du site : ipconfig /all (après /renew)',true)],run:(X,box)=>{const k=X.vi===1?'E':'A';
-  box('r',RT[k].h,C=>needC(C)||cDhcp(C,RT[k],X.pl));box('pc','PC',C=>cPC2(C,X.pl,{dhcp:true,only:k}))}},
+'q2':{boxes:[pcb('pc','Le PC du site : ipconfig /all (après /renew)')],run:(X,box)=>{const k=X.vi===1?'E':'A';
+  box('pc','PC',C=>cPC2(C,X.pl,{dhcp:true,only:k}))}},
 'q3':{boxes:[pcb('pc','Le PC touché : ipconfig (après ta correction), puis ping')],run:(X,box)=>{const k=X.vi===1?'E':'A';box('pc','PC',C=>[...cPC2(C,X.pl,{only:k}),...cPing2(C)])}},
 'nat':{boxes:[cfg('r','R-SIEGE'),{id:'tr',lab:'PC : ping 198.51.100.1, puis R-SIEGE : show ip nat translations',what:'',opt:true,help:'Depuis un PC de l’Entrepôt et un PC de l’Agence : <code>ping 198.51.100.1<\/code>. Juste après, sur R-SIEGE : <code>show ip nat translations<\/code>. Colle le tout ici.'}],run:(X,box)=>{
   box('r','R-SIEGE',C=>needC(C)||[cHost(C,'R-SIEGE'),...cNat(C,X.pl)]);
@@ -4194,7 +4206,7 @@ function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(
   const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>exMin(s)*60000);if(t>exMin(s)*60000)el.textContent+=' · temps dépassé'}
 const DR=window.ECF_DRILLS;
 /* liste des labs d'1 heure : un par soir, dans l'ordre, chacun avec sa topologie */
-const nextLab=()=>LABS.find(l=>!labDone(l))||LABS[0];
+const nextLab=()=>LABS.find(l=>!l.hc&&!labDone(l))||LABS[0];
 function labsHTML(){const nx=nextLab(),nd=LABS.filter(labDone).length;
   return `<div class="card ecf-head"><span class="eyebrow">Packet Tracer · 1 h à 2 h par soir<\/span><h2>Labs Packet Tracer (1 h à 2 h)<\/h2><p>${LABS.length} labs, un par soir, chacun sur une topologie différente : un routeur, un switch et un routeur, des VLAN, deux sites, OSPF, DHCP, NAT et PAT guidés, HSRP, un dépannage complet, puis VLSM et routes statiques, EIGRP, DHCP avec agent de relais, un mini-ECF, RIP v2, toutes les routes statiques à la main, et deux grands labs de 2 h (VLAN + OSPF + DHCP ; RIP v2 + NAT/PAT). Même méthode que les séances : indices en 3 temps, solution, « Vérifier ma réponse », bilan. Le mode examen dure le temps du lab (1 h ou 2 h).<\/p><div class="ecf-prog"><span>${nd}/${LABS.length} labs terminés<\/span><span class="ecf-pbar"><i style="width:${100*nd/LABS.length}%"><\/i><\/span><\/div><\/div>
   <div class="ecf-labs">${LABS.map(l=>{const o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length,d=labDone(l);

@@ -282,8 +282,8 @@ access-list 1 permit 192.168.1.0 0.0.0.255`,
    IPv4 Address....................: 169.254.26.44
    Subnet Mask.....................: 255.255.0.0
    Default Gateway.................: 0.0.0.0`,
-  o:['Aucun serveur DHCP n’a répondu (adresse APIPA 169.254) : vérifier le pool, le relais ou le lien','Le DHCP fonctionne, l’adresse est normale','Le masque est trop petit','La passerelle est en panne'],
-  e:'169.254.x.x (APIPA) : le PC s’est donné une adresse lui-même faute de réponse DHCP. Causes : pas de pool pour ce réseau, pas d’ip helper-address si le serveur est ailleurs, port dans le mauvais VLAN, lien coupé.'},
+  o:['Aucun serveur DHCP n’a répondu (adresse APIPA 169.254) : vérifier le serveur DHCP de son réseau ou le lien','Le DHCP fonctionne, l’adresse est normale','Le masque est trop petit','La passerelle est en panne'],
+  e:'169.254.x.x (APIPA) : le PC s’est donné une adresse lui-même faute de réponse DHCP. Causes : serveur DHCP éteint ou sans pool pour ce réseau, serveur dans un autre réseau, port dans le mauvais VLAN, lien coupé.'},
  {id:'pc2',dev:'PC-B2',cmd:'ipconfig',q:'Le PC joint ses voisins mais aucun autre réseau. La passerelle du LAN est 192.168.5.254/24. Pourquoi ?',
   out:`FastEthernet0 Connection:(default port)
 
@@ -539,5 +539,9 @@ const css2=document.createElement('style');css2.textContent=`
 document.head.appendChild(css2);
 D.m=D.m||{};D.e=D.e||{};
 
+/* DHCP tapé dans un routeur (ip dhcp pool, ip helper-address) : pas vu en cours, Dimitri le fait dans la fenêtre d'un serveur (15/12/2026) → retiré des tirages */
+{const rtrDhcp=x=>/ip dhcp|helper|dhcp-config|show ip dhcp|"dhcp"/.test(JSON.stringify(x));
+ const drop=a=>{for(let i=a.length-1;i>=0;i--)if(rtrDhcp(a[i]))a.splice(i,1)};
+ drop(T);drop(SH);drop(MQ);drop(ER);const mi=MODES.findIndex(m=>m[0]==='dhcp');if(mi>=0)MODES.splice(mi,1);}
 window.ECF_DRILLS={modes:{blocs:'Blocs de config',show:'Lire un show',mode:'Dans quel mode ?',err:'Trouve l’erreur',calc:'Calcul rapide'},render(el,m){({blocs:renderBlocs,show:renderShow,mode:renderMode,err:renderErr,calc:renderCalc})[m](el)},_mk:mkCalc,_ER:ER,_check:check,_T:T,_sol:solution};
 })();

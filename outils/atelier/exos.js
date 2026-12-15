@@ -546,8 +546,8 @@ const X=[
 (()=>{const DH=[['PC du siège','192.168.10.0',M24,'192.168.10.254','192.168.10.5'],['PC de la cave','192.168.20.0',M24,'192.168.20.254','192.168.10.5']];
  const PS={k:'pool',name:'SIEGE',net:'192.168.10.0',m:M24,gw:'192.168.10.254',dns:'192.168.10.5'},PC={k:'pool',name:'CAVE',net:'192.168.20.0',m:M24,gw:'192.168.20.254',dns:'192.168.10.5'};
  const HLP=ln('if:g0/0',['ip helper-address 10.0.0.1','ip helper-address 192.168.10.254'],{lab:'Agent de relais sur G0/0 (ip helper-address)',w:'Sans relais, les demandes DHCP (diffusées) des PC de la cave s’arrêtent au routeur et n’atteignent jamais R-SIEGE.',fix:'interface g0/0 · ip helper-address 10.0.0.1'});
- return{titre:'Exo 7 : DHCP sur routeur et agent de relais',
- contexte:`<p><strong>Fromagerie Bastide</strong> (fictive) : le siège et la cave d’affinage sont reliés par une liaison série. Un seul serveur DHCP, <strong>R-SIEGE</strong>, distribue les adresses des deux sites. Le serveur DNS de l’entreprise est <code>SRV-DNS</code>, 192.168.10.5 (adresse fixe).</p>
+ return{titre:'Exo 7 : hors cours, DHCP sur routeur et agent de relais',hc:1,
+ contexte:`<p><strong>Hors cours, facultatif</strong> : en cours, le DHCP se règle dans la fenêtre Services d’un serveur placé dans le réseau des PC (labs 7, 14 et 17). Ce lab montre la version Cisco tapée dans un routeur, seulement par curiosité.</p><p><strong>Fromagerie Bastide</strong> (fictive) : le siège et la cave d’affinage sont reliés par une liaison série. Un seul serveur DHCP, <strong>R-SIEGE</strong>, distribue les adresses des deux sites. Le serveur DNS de l’entreprise est <code>SRV-DNS</code>, 192.168.10.5 (adresse fixe).</p>
 <div class="ecf-wrapt"><table class="ecf-t"><tr><th>Réseau</th><th>Adresses</th><th>Réservé (non distribué)</th></tr>
 <tr><td>LAN Siège 192.168.10.0/24</td><td>R-SIEGE G0/0 .254 · SRV-DNS .5</td><td>.1 à .20 et .254</td></tr>
 <tr><td>LAN Cave 192.168.20.0/24</td><td>R-CAVE G0/0 .254</td><td>.1 à .20 et .254</td></tr>
@@ -794,7 +794,7 @@ const X=[
    ===================================================================== */
 (()=>{const DH=[['PC du VLAN 10','192.168.10.0',M24,'192.168.10.254','198.51.100.20'],['PC du VLAN 20','192.168.20.0',M24,'192.168.20.254','198.51.100.20']];
  return{titre:'Exo 10 : mini-ECF, tout en une heure',
- contexte:`<p><strong>Brasserie Kerlann</strong> (fictive). Mise en situation complète, comme à l’ECF : switch, VLAN, routage inter-VLAN, DHCP et sortie Internet en PAT. Fais d’abord sans indice, en surveillant l’heure.</p>
+ contexte:`<p><strong>Brasserie Kerlann</strong> (fictive). Mise en situation complète, comme à l’ECF : switch, VLAN, routage inter-VLAN, DHCP par serveurs (SRV-BUR dans le VLAN 10, SRV-PROD dans le VLAN 20) et sortie Internet en PAT. Fais d’abord sans indice, en surveillant l’heure.</p>
 <div class="ecf-wrapt"><table class="ecf-t"><tr><th>VLAN</th><th>Ports</th><th>Réseau</th><th>Passerelle</th><th>DHCP</th></tr>
 <tr><td>10 BUREAUX</td><td>Fa0/1, Fa0/2</td><td>192.168.10.0/24</td><td>192.168.10.254</td><td>sauf .1 à .9 et .254</td></tr>
 <tr><td>20 PRODUCTION</td><td>Fa0/11, Fa0/12</td><td>192.168.20.0/24</td><td>192.168.20.254</td><td>sauf .1 à .9 et .254</td></tr></table></div>
@@ -808,7 +808,8 @@ const X=[
                      [SW-KERLANN]
         Fa0/1   Fa0/2     |     Fa0/11    Fa0/12
        PC-BUR1 PC-BUR2         PC-PROD1  PC-PROD2
-        VLAN 10 BUREAUX         VLAN 20 PRODUCTION`,
+        VLAN 10 BUREAUX         VLAN 20 PRODUCTION
+        + SRV-BUR (Fa0/3, .5)    + SRV-PROD (Fa0/13, .5) : serveurs DHCP`,
  steps:[
  {id:'sw',titre:'Switch : base, VLAN et trunk',min:14,
   notion:'Configuration de base, VLAN, trunk (fiche VLAN, doc « Configuration de base »)',
@@ -832,16 +833,19 @@ const X=[
    {h:'Sur R-KERLANN',d:'R-KERLANN',c:[['hostname R-KERLANN',''],['interface g0/0 · no shutdown',''],['interface g0/0.10 · encapsulation dot1Q 10 · ip address 192.168.10.254 255.255.255.0',''],['interface g0/0.20 · encapsulation dot1Q 20 · ip address 192.168.20.254 255.255.255.0',''],['interface g0/1 · ip address 203.0.113.10 255.255.255.252 · no shutdown',''],['exit · ip route 0.0.0.0 0.0.0.0 203.0.113.9','Vers le fournisseur.']]}],
   test:`<code>show ip interface brief</code> : G0/0, G0/0.10, G0/0.20, G0/1 up / up. R-KERLANN : <code>ping 198.51.100.20</code> répond.`,
   v:{b:[cB('r','R-KERLANN',[HOST,up('g0/0'),sub('g0/0',10,'192.168.10.254',M24),sub('g0/0',20,'192.168.20.254',M24),ip('g0/1','203.0.113.10',M30,'Internet'),up('g0/1'),rte('0.0.0.0','0.0.0.0','203.0.113.9',{lab:'Route par défaut'})])]}},
- {id:'dhcp',titre:'DHCP : un pool par VLAN',min:14,
-  notion:'DHCP sur routeur Cisco : exclusions, pool, options 3 et 6 (fiches DHCP)',
-  obj:'Les PC des deux VLAN reçoivent leur adresse automatiquement.',
-  consigne:`<p>Sur R-KERLANN : exclusions (.1 à .9 et .254 de chaque VLAN), pools <code>BUREAUX</code> et <code>PRODUCTION</code> avec passerelle et DNS 198.51.100.20. Passe les 4 PC en DHCP.</p>`,
-  ind:[`Le routeur reçoit les demandes de chaque VLAN sur la sous-interface correspondante, et choisit le pool dont le réseau correspond : pas besoin de relais.`,
-   `Exclusions d’abord, puis deux pools.`,
-   `<code>ip dhcp excluded-address 192.168.20.1 192.168.20.9</code> · <code>ip dhcp pool PRODUCTION</code> → <code>network 192.168.20.0 255.255.255.0</code> → <code>default-router 192.168.20.254</code> → <code>dns-server 198.51.100.20</code>`],
-  sol:[{h:'Sur R-KERLANN',d:'R-KERLANN',c:[['ip dhcp excluded-address 192.168.10.1 192.168.10.9 · ip dhcp excluded-address 192.168.10.254',''],['ip dhcp excluded-address 192.168.20.1 192.168.20.9 · ip dhcp excluded-address 192.168.20.254',''],['ip dhcp pool BUREAUX · network 192.168.10.0 255.255.255.0 · default-router 192.168.10.254 · dns-server 198.51.100.20',''],['ip dhcp pool PRODUCTION · network 192.168.20.0 255.255.255.0 · default-router 192.168.20.254 · dns-server 198.51.100.20','']]}],
-  test:`Chaque PC reçoit une adresse .10 ou plus de son VLAN, la bonne passerelle et le DNS.`,
-  v:{b:[cB('r','R-KERLANN',[{k:'excl',a:'192.168.10.1',b:'192.168.10.9'},{k:'excl',a:'192.168.10.254'},{k:'excl',a:'192.168.20.1',b:'192.168.20.9'},{k:'excl',a:'192.168.20.254'},{k:'pool',name:'BUREAUX',net:'192.168.10.0',m:M24,gw:'192.168.10.254',dns:'198.51.100.20'},{k:'pool',name:'PRODUCTION',net:'192.168.20.0',m:M24,gw:'192.168.20.254',dns:'198.51.100.20'}]),pB('Les PC : ipconfig /all',[{k:'pcs',dh:DH,all:false}],{opt:true})]}},
+ {id:'dhcp',titre:'DHCP : un serveur par VLAN',min:14,
+  notion:'Serveur DHCP réglé dans sa fenêtre Services : pool, passerelle (option 3), DNS (option 6), première adresse, masque, nombre d’adresses (fiches DHCP)',
+  obj:'Les PC des deux VLAN reçoivent leur adresse automatiquement, d’un serveur placé dans leur VLAN.',
+  consigne:`<p>Ajoute <strong>SRV-BUR</strong> sur Fa0/3 (VLAN 10, IP fixe <code>192.168.10.5/24</code>) et <strong>SRV-PROD</strong> sur Fa0/13 (VLAN 20, IP fixe <code>192.168.20.5/24</code>), passerelle .254 de leur VLAN. Mets ces deux ports dans le bon VLAN.</p><p>Sur chaque serveur : Services > DHCP, Service On, un pool : passerelle .254, DNS 198.51.100.20, adresses à partir de .10 (les .1 à .9 restent pour les IP fixes). Passe les 4 PC en DHCP. <strong>Rien à taper sur le routeur.</strong></p><p>Pourquoi un serveur par réseau : un PC qui cherche une adresse envoie un broadcast (un message à tout son réseau local). Le routeur ne le laisse pas passer : le serveur doit donc être dans le même réseau (le même VLAN) que les PC.</p>`,
+  ind:[`Un serveur par VLAN, branché sur un port de ce VLAN. Pour chaque pool : passerelle, DNS, première adresse, masque, nombre d’adresses.`,
+   `Switch : le port d’un serveur se règle comme celui d’un PC. Serveur › Services › DHCP › Service On, modifie « serverPool » puis Save.`,
+   `<code>interface fa0/13</code> → <code>switchport access vlan __</code> · SRV-PROD : Start IP 192.168.20.___, masque 255.255.255.___, ___ adresses (jusqu’à .253)`],
+  sol:[{h:'Sur SW-KERLANN',d:'SW-KERLANN',c:[['interface fa0/3 · switchport mode access · switchport access vlan 10','Port de SRV-BUR.'],['interface fa0/13 · switchport mode access · switchport access vlan 20','Port de SRV-PROD.'],['end · copy running-config startup-config','']]},
+   {h:'SRV-BUR (VLAN 10)',c:[['IP fixe 192.168.10.5 / 255.255.255.0 / 192.168.10.254',''],['SRV-BUR > Services > DHCP : Service On',''],['Pool Name : BUREAUX (en modifiant serverPool), puis Default Gateway : 192.168.10.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 198.51.100.20','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.10.10 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.10.10 restent pour les IP fixes.'],['Maximum Number of Users : 244 · Save','De 192.168.10.10 à 192.168.10.253.']]},
+   {h:'SRV-PROD (VLAN 20)',c:[['IP fixe 192.168.20.5 / 255.255.255.0 / 192.168.20.254',''],['SRV-PROD > Services > DHCP : Service On',''],['Pool Name : PRODUCTION (en modifiant serverPool), puis Default Gateway : 192.168.20.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 198.51.100.20','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.20.10 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.20.10 restent pour les IP fixes.'],['Maximum Number of Users : 244 · Save','De 192.168.20.10 à 192.168.20.253.']]},
+   {h:'Sur les PC',c:[['Desktop › IP Configuration › DHCP','Chaque PC demande son adresse.']]}],
+  test:`Chaque PC reçoit une adresse .10 ou plus de son VLAN, la bonne passerelle et le DNS. Le réglage des serveurs ne se voit pas dans un show : colle l’<code>ipconfig /all</code> des PC.`,
+  v:{b:[pB('Un PC par VLAN en DHCP : ipconfig /all',[{k:'pcs',dh:DH}])]}},
  {id:'pat',titre:'PAT vers Internet',min:12,
   notion:'NAT/PAT : inside, outside, liste d’accès, overload (cours NAT/PAT)',
   obj:'Les deux VLAN sortent sur Internet avec l’adresse 203.0.113.10.',
@@ -862,8 +866,8 @@ const X=[
   sol:[{h:'Résultat attendu',c:[['PC-BUR1 : 192.168.10.10 / passerelle .254 / DNS 198.51.100.20 · ping OK',''],['PC-PROD1 : 192.168.20.10 / passerelle .254 / DNS 198.51.100.20 · ping OK','']]}],
   test:`Les deux PC ont une configuration complète et joignent SRV-INTERNET.`,
   v:{b:[pB('Un PC par VLAN : ipconfig /all, puis ping 198.51.100.20',[{k:'pcs',dh:DH},png('198.51.100.20',{need:1})])]}}],
- memo:[{h:'Ordre de travail ECF',c:[['1. Switch : base, VLAN, ports, trunk','Vérifie : show vlan brief.'],['2. Routeur : sous-interfaces, WAN, route par défaut','Vérifie : show ip interface brief, ping.'],['3. DHCP : exclusions puis pools','Vérifie : ipconfig /all.'],['4. PAT : inside (sous-interfaces), outside, ACL, overload','Vérifie : show ip nat translations.'],['5. copy running-config startup-config partout','']]}]}})()
+ memo:[{h:'Ordre de travail ECF',c:[['1. Switch : base, VLAN, ports, trunk','Vérifie : show vlan brief.'],['2. Routeur : sous-interfaces, WAN, route par défaut','Vérifie : show ip interface brief, ping.'],['3. DHCP : un serveur par VLAN (Services > DHCP)','Vérifie : ipconfig /all.'],['4. PAT : inside (sous-interfaces), outside, ACL, overload','Vérifie : show ip nat translations.'],['5. copy running-config startup-config partout','']]}]}})()
 ];
-const KEEP=[[3,'VLSM et routage statique','VLSM + statique'],[5,'EIGRP et route par défaut','EIGRP'],[6,'DHCP et agent de relais','DHCP + relais'],[9,'Mini-ECF','Mini-ECF']];
+const KEEP=[[3,'VLSM et routage statique','VLSM + statique'],[5,'EIGRP et route par défaut','EIGRP'],[6,'Hors cours : DHCP tapé dans un routeur + relais','Hors cours · DHCP routeur'],[9,'Mini-ECF','Mini-ECF']];
 KEEP.forEach(([i,niveau,c],k)=>{const x=X[i],num=11+k;Object.assign(x,{id:'l'+num,lab:true,num,niveau,court:`Lab ${num} · ${c}`,titre:x.titre.replace(/^Exo \d+ : /,`Lab ${num} : `),jour:'Lab d’1 heure',debut:'18:30',pauses:[]});D.push(x)});
 })();

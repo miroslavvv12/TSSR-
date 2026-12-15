@@ -27,7 +27,7 @@ const FIX = {
   l11: { test: [['PC-SIEGE', '10.50.0.1', '10.50.0.126', '255.255.255.128'], ['PC-DEPOT', '10.50.0.129', '10.50.0.190', '255.255.255.192']] },
   l12: { intf: [['PC-DIR', '192.168.1.1', '192.168.1.254'], ['PC-SILO', '192.168.2.1', '192.168.2.254'], ['PC-MAG', '192.168.3.1', '192.168.3.254']] },
   l13: { intf: [['SRV-DNS', '192.168.10.5', '192.168.10.254']], dyn: ['PC-SIEGE1', 'PC-SIEGE2', 'PC-CAVE1', 'PC-CAVE2'] },
-  l14: { ros: [['SRV-INTERNET', '198.51.100.20', '198.51.100.254']], dyn: ['PC-BUR1', 'PC-BUR2', 'PC-PROD1', 'PC-PROD2'] },
+  l14: { ros: [['SRV-INTERNET', '198.51.100.20', '198.51.100.254']], srv: { dhcp: [['PC-BUR1', '192.168.10.10', '192.168.10.254'], ['PC-BUR2', '192.168.10.11', '192.168.10.254'], ['PC-PROD1', '192.168.20.10', '192.168.20.254'], ['PC-PROD2', '192.168.20.11', '192.168.20.254']] }, dns: '198.51.100.20' },
 };
 const PRIV = /^(copy|show|ping|write|wr)\b/;
 function play(N, dev, cmds, tag) {
@@ -92,6 +92,8 @@ for (const ex of DATA.filter(x => x.lab && x.num >= 11)) {
     if (step.panne && !(step.pannes || []).every(p => p.fix && p.inj)) say(ex.id, step.id, 'panne sans correction');
     for (const [id, ip, gw, m] of F[step.id] || []) if (!N.devs[id]) say(ex.id, 'PC inconnu', id); else S.exec(N, id, `netsh interface ip set address "Ethernet" static ${ip} ${m || '255.255.255.0'} ${gw}`);
     for (const blk of step.sol || []) if (blk.d) play(N, blk.d, blk.c.flatMap(x => x[0].split(' · ').map(s => s.trim())), `${ex.id}/${step.id}`);
+    // DHCP fait par un serveur (Packet Tracer) : on donne aux PC le bail qu'il aurait donné
+    for (const [id, ip, gw] of (F.srv || {})[step.id] || []) Object.assign(N.devs[id], { dhcp: true, ip: S.ip2n(ip), mask: S.ip2n('255.255.255.0'), gw: S.ip2n(gw), dns: S.ip2n(F.dns) });
     if (F.dyn && (step.id === 'client' || step.id === 'dhcp' || step.id === 'pool1' || step.id === 'relais')) for (const p of F.dyn) S.exec(N, p, 'ipconfig /renew');
     if (step.panne) step.pannes.forEach((p, vi) => { const lab = `${ex.id}/${step.id} (variante ${vi + 1})`;
       verify(ex, step, vi, N, lab);

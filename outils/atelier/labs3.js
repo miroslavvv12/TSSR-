@@ -119,8 +119,8 @@ const R17H=[['s0/0/0','10.40.0.1',30,{lab:'vers le spa',dce:true}]],R17S=[['g0/0
 const P17=[{name:'ACCUEIL',net:'192.168.10.0',p:24,gw:'192.168.10.254',ex:['192.168.10.1','192.168.10.10']},{name:'PERSONNEL',net:'192.168.20.0',p:24,gw:'192.168.20.254',ex:['192.168.20.1','192.168.20.10']}],
  P17S=[{name:'SPA',net:'192.168.30.0',p:24,gw:'192.168.30.254',ex:['192.168.30.1','192.168.30.10']}];
 const poolSol=d=>[[`ip dhcp excluded-address ${d.ex[0]} ${d.ex[1]}`,''],[`ip dhcp pool ${d.name}`,''],[`network ${d.net} 255.255.255.0`,''],[`default-router ${d.gw}`,'']];
-L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court:'Lab 17 · 2 h VLAN+OSPF+DHCP',titre:'Lab 17 (2 h) : un hôtel, son spa, VLAN, OSPF et DHCP',jour:'Lab de 2 heures',debut:'18:30',
- contexte:`<p><strong>Hôtel Bellevue</strong> (fictif) : à l’hôtel, l’<strong>accueil</strong> (VLAN 10) et le <strong>personnel</strong> (VLAN 20) partagent un switch, routés par R-HOTEL en router-on-a-stick. Le <strong>spa</strong>, dans un bâtiment voisin, a son routeur R-SPA relié par une liaison série. Les deux routeurs s’échangent leurs réseaux par <strong>OSPF</strong>, et chaque routeur distribue les adresses de ses réseaux par <strong>DHCP</strong>.</p>
+L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP par serveurs',court:'Lab 17 · 2 h VLAN+OSPF+DHCP',titre:'Lab 17 (2 h) : un hôtel, son spa, VLAN, OSPF et DHCP',jour:'Lab de 2 heures',debut:'18:30',
+ contexte:`<p><strong>Hôtel Bellevue</strong> (fictif) : à l’hôtel, l’<strong>accueil</strong> (VLAN 10) et le <strong>personnel</strong> (VLAN 20) partagent un switch, routés par R-HOTEL en router-on-a-stick. Le <strong>spa</strong>, dans un bâtiment voisin, a son routeur R-SPA relié par une liaison série. Les deux routeurs s’échangent leurs réseaux par <strong>OSPF</strong>, et chaque réseau a son serveur <strong>DHCP</strong> (SRV-AC, SRV-PERS, SRV-SPA), branché dans ce réseau.</p>
 <p>VLAN 10 ACCUEIL <code>192.168.10.0/24</code>, VLAN 20 PERSONNEL <code>192.168.20.0/24</code>, spa <code>192.168.30.0/24</code> (passerelles .254 ; adresses .1 à .10 exclues du DHCP) ; liaison <code>10.40.0.0/30</code> (hôtel .1, DCE ; spa .2).</p>`,
  topo:`                     [R-HOTEL] S0/0/0 (DCE) .1 ===10.40.0.0/30=== .2 S0/0/0 [R-SPA] G0/0 .254
                         | G0/0 (.10 / .20)                                  |
@@ -128,7 +128,8 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
                      [SW-HOTEL]                                       PC-SPA1  PC-SPA2
           Fa0/1  Fa0/2   |   Fa0/11  Fa0/12                           192.168.30.0/24 (DHCP)
           PC-AC1 PC-AC2  |   PC-PE1  PC-PE2
-          VLAN 10 ACCUEIL|   VLAN 20 PERSONNEL   (tous en DHCP)`,
+          VLAN 10 ACCUEIL|   VLAN 20 PERSONNEL   (tous en DHCP)
+          + SRV-AC (Fa0/3, VLAN 10), SRV-PERS (Fa0/13, VLAN 20), SRV-SPA (switch du spa) : serveurs DHCP`,
  steps:[
  {id:'plan',titre:'Lire le cahier des charges',min:10,notion:'Méthode ECF : plan avant la configuration',
   obj:'Vérifier que tu as compris le travail avant de câbler.',
@@ -140,7 +141,7 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
    {q:'Quel port doit être en trunk ?',o:['Fa0/1 du switch','G0/1 du switch','S0/0/0 de R-HOTEL','G0/0 de R-SPA'],a:1,w:'le lien switch–routeur porte les deux VLAN.'},
    {q:'Masque générique d’un /30 dans OSPF ?',o:['0.0.0.255','255.255.255.252','0.0.0.3','0.0.0.4'],a:2,w:'255.255.255.255 − 255.255.255.252 = 0.0.0.3.'},
    {q:'Combien de lignes network OSPF sur R-HOTEL ?',o:['1','2','3','4'],a:2,w:'les deux VLAN et la liaison série.'},
-   {q:'Qui distribue les adresses du spa ?',o:['R-HOTEL','R-SPA','SW-SPA','Personne'],a:1,w:'le DHCP du spa est sur son routeur, R-SPA (le DHCP ne traverse pas un routeur sans relais).'}]}},
+   {q:'Qui distribue les adresses du spa ?',o:['R-HOTEL','SRV-SPA, un serveur branché dans le LAN du spa','SW-SPA','Personne'],a:1,w:'un serveur DHCP doit être dans le même réseau que ses PC : la demande DHCP (broadcast) ne traverse pas un routeur.'}]}},
  {id:'sw',titre:'Le switch de l’hôtel',min:20,notion:'VLAN, ports access, trunk (fiche VLAN)',
   obj:'Créer les VLAN, ranger les ports, faire le trunk.',
   consigne:`<p>SW-HOTEL : VLAN 10 <code>ACCUEIL</code> (Fa0/1-2), VLAN 20 <code>PERSONNEL</code> (Fa0/11-12) en access, G0/1 en trunk, sauvegarde.</p>`,
@@ -169,17 +170,20 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
   sol:[{h:'Sur R-HOTEL',c:[['router ospf 1',''],['network 192.168.10.0 0.0.0.255 area 0',''],['network 192.168.20.0 0.0.0.255 area 0',''],['network 10.40.0.0 0.0.0.3 area 0',''],['end · copy running-config startup-config','']]},{h:'Sur R-SPA',c:[['router ospf 1',''],['network 192.168.30.0 0.0.0.255 area 0',''],['network 10.40.0.0 0.0.0.3 area 0',''],['end · copy running-config startup-config','']]}],
   test:`Message « from LOADING to FULL » ; <code>show ip ospf neighbor</code> : FULL.`,
   chk:{dev:[{h:'R-HOTEL',ospf:[['192.168.10.0',24],['192.168.20.0',24],['10.40.0.0',30]],save:true},{h:'R-SPA',ospf:[['192.168.30.0',24],['10.40.0.0',30]],save:true}]}},
- {id:'dhcp',titre:'Les trois pools DHCP',min:20,notion:'DHCP sur routeur : excluded-address, pool, network, default-router (cours DHCP)',
-  obj:'Distribuer les adresses dans les trois réseaux.',
-  consigne:`<p>Sur R-HOTEL : pools <code>ACCUEIL</code> et <code>PERSONNEL</code>. Sur R-SPA : pool <code>SPA</code>. Chaque pool : réseau, passerelle .254 ; adresses .1 à .10 exclues dans chaque réseau.</p>`,
-  ind:[`Les exclusions d’abord, puis un pool par réseau, sur le routeur qui est la passerelle de ce réseau.`,`Exclusions en (config)# ; dans le pool : network et default-router.`,`<code>ip dhcp excluded-address 192.168.30.1 192.168.30.10</code> · <code>ip dhcp pool SPA</code> → <code>network 192.168.30.0 255.255.255.0</code> → <code>default-router 192.168.30.254</code>`],
-  sol:[{h:'Sur R-HOTEL',c:[...P17.flatMap(poolSol),['end · copy running-config startup-config','']]},{h:'Sur R-SPA',c:[...P17S.flatMap(poolSol),['end · copy running-config startup-config','']]}],
-  test:`Un PC passé en DHCP reçoit .11 ou plus ; <code>show ip dhcp binding</code>.`,
-  chk:{dev:[{h:'R-HOTEL',dhcp:P17,save:true},{h:'R-SPA',dhcp:P17S,save:true}]}},
+ {id:'dhcp',titre:'Un serveur DHCP par réseau',min:20,notion:'Serveur DHCP réglé dans sa fenêtre Services : pool, passerelle, première adresse, masque, nombre d’adresses (cours DHCP)',
+  obj:'Distribuer les adresses dans les trois réseaux, depuis trois serveurs.',
+  consigne:`<p>Ajoute trois serveurs, chacun dans le réseau qu’il sert : <strong>SRV-AC</strong> sur Fa0/3 de SW-HOTEL (VLAN 10, IP fixe <code>192.168.10.10</code>), <strong>SRV-PERS</strong> sur Fa0/13 (VLAN 20, IP fixe <code>192.168.20.10</code>), <strong>SRV-SPA</strong> sur le switch du spa (IP fixe <code>192.168.30.10</code>). Masque /24, passerelle .254 de leur réseau. Mets Fa0/3 et Fa0/13 dans le bon VLAN.</p><p>Sur chaque serveur : Services > DHCP, Service On, un pool : passerelle .254, adresses à partir de .11. <strong>Rien à taper sur les routeurs.</strong></p><p>Pourquoi un serveur par réseau : un PC qui cherche une adresse envoie un broadcast (un message à tout son réseau local). Le routeur ne le laisse pas passer : le serveur doit donc être dans le même réseau (le même VLAN) que les PC.</p>`,
+  ind:[`Un serveur par réseau, branché dans ce réseau. Pour chaque pool : passerelle, première adresse, masque, nombre d’adresses.`,`Serveur › Services › DHCP › Service On, modifie « serverPool » puis Save. Sur SW-HOTEL, le port d’un serveur se règle comme celui d’un PC.`,`SW-HOTEL : <code>interface fa0/3</code> → <code>switchport access vlan __</code> · <code>interface fa0/13</code> → <code>switchport access vlan __</code> · pools : Start IP 192.168.__.___, ___ adresses`],
+  sol:[{h:'Sur SW-HOTEL',c:[['interface fa0/3',''],['switchport mode access',''],['switchport access vlan 10','Port de SRV-AC.'],['interface fa0/13',''],['switchport mode access',''],['switchport access vlan 20','Port de SRV-PERS.'],['end · copy running-config startup-config','']]},
+   {h:'SRV-AC (VLAN 10)',c:[['IP fixe 192.168.10.10 / 255.255.255.0 / 192.168.10.254',''],['SRV-AC > Services > DHCP : Service On',''],['Pool Name : ACCUEIL (en modifiant serverPool), puis Default Gateway : 192.168.10.254','Passerelle donnée aux PC (option 3).'],['Start IP Address : 192.168.10.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.10.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.10.11 à 192.168.10.253.']]},
+   {h:'SRV-PERS (VLAN 20)',c:[['IP fixe 192.168.20.10 / 255.255.255.0 / 192.168.20.254',''],['SRV-PERS > Services > DHCP : Service On',''],['Pool Name : PERSONNEL (en modifiant serverPool), puis Default Gateway : 192.168.20.254','Passerelle donnée aux PC (option 3).'],['Start IP Address : 192.168.20.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.20.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.20.11 à 192.168.20.253.']]},
+   {h:'SRV-SPA',c:[['IP fixe 192.168.30.10 / 255.255.255.0 / 192.168.30.254',''],['SRV-SPA > Services > DHCP : Service On',''],['Pool Name : SPA (en modifiant serverPool), puis Default Gateway : 192.168.30.254','Passerelle donnée aux PC (option 3).'],['Start IP Address : 192.168.30.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.30.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.30.11 à 192.168.30.253.']]}],
+  test:`Un PC passé en DHCP reçoit .11 et la passerelle .254 de son réseau. Colle l’<code>ipconfig</code> d’un PC par réseau.`,
+  chk:{dhcp:[...P17,...P17S],pcsLab:'Un PC par réseau en DHCP : ipconfig'}},
  {id:'pc',titre:'Les PC en DHCP',min:10,notion:'Client DHCP : ipconfig, 169.254',
   obj:'Passer tous les PC en DHCP et tester.',
   consigne:`<p>Passe tous les PC en DHCP. Sur un PC de chaque réseau : <code>ipconfig</code>, puis ping d’un PC d’un autre réseau (par exemple PC-SPA1 → PC-AC1).</p>`,
-  ind:[`Desktop › IP Configuration › DHCP.`,`169.254.x.x = pas de réponse DHCP : pool, trunk, sous-interface.`,`<code>ipconfig</code> → 192.168.__.11 · passerelle .254 · <code>ping</code> vers l’autre bâtiment`],
+  ind:[`Desktop › IP Configuration › DHCP.`,`169.254.x.x = pas de réponse DHCP : serveur de ce réseau (Service On, pool), port du serveur dans le bon VLAN.`,`<code>ipconfig</code> → 192.168.__.11 · passerelle .254 · <code>ping</code> vers l’autre bâtiment`],
   sol:[{h:'Sur les PC',c:[['DHCP sur chaque PC','Adresses à partir de .11.'],['ping entre l’hôtel et le spa','Répond grâce à OSPF.']]}],
   test:`Chaque PC a une adresse à partir de .11 et joint l’autre bâtiment.`,
   chk:{dhcp:[...P17,...P17S],pcsLab:'PC : ipconfig de quelques PC, puis un ping',ping:'un ping entre l’hôtel et le spa'}},
@@ -192,7 +196,7 @@ L.push({id:'l17',lab:true,num:17,niveau:'Grand lab 2 h : VLAN, OSPF, DHCP',court
   chk:{dev:[{h:'R-SPA',what:'la sortie de show ip route',help:'Sur R-SPA : <code>show ip route</code>.',rtNeed:[['O','192.168.10.0',24],['O','192.168.20.0',24],['C','192.168.30.0',24]]}]}}
  ],
  pauses:['wan'],
- memo:[{h:'Ordre de travail',c:[['1. Switch : VLAN, ports, trunk','show vlan brief.'],['2. Routeur : sous-interfaces, liaison série','show ip interface brief.'],['3. OSPF','show ip ospf neighbor, show ip route.'],['4. DHCP : exclusions puis pools','ipconfig, show ip dhcp binding.'],['5. copy running-config startup-config','Partout.']]}]
+ memo:[{h:'Ordre de travail',c:[['1. Switch : VLAN, ports, trunk','show vlan brief.'],['2. Routeur : sous-interfaces, liaison série','show ip interface brief.'],['3. OSPF','show ip ospf neighbor, show ip route.'],['4. DHCP : un serveur par réseau (Services > DHCP)','ipconfig sur les PC.'],['5. copy running-config startup-config','Partout.']]}]
 });
 
 /* ============================== LAB 18 (2 h) : deux sites en RIP v2, NAT/PAT vers Internet ============================== */

@@ -54,17 +54,17 @@ L.push({id:'l6',lab:true,num:6,niveau:'3 routeurs',court:'Lab 6 · OSPF',titre:'
 });
 
 /* ============================== LAB 7 : DHCP pour deux VLAN ============================== */
-L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DHCP',titre:'Lab 7 : un serveur DHCP pour deux VLAN',jour:'Lab d’1 heure',debut:'18:30',
- contexte:`<p><strong>Clinique des Tilleuls</strong> (fictive) : les <strong>soignants</strong> (VLAN 10) et l’<strong>accueil</strong> (VLAN 20). Les PC ne doivent plus être configurés à la main : le routeur leur distribue leur adresse par <strong>DHCP</strong>. Un serveur DNS (IP fixe) est dans le VLAN 10.</p>
+L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DHCP',titre:'Lab 7 : un serveur DHCP dans chaque VLAN',jour:'Lab d’1 heure',debut:'18:30',
+ contexte:`<p><strong>Clinique des Tilleuls</strong> (fictive) : les <strong>soignants</strong> (VLAN 10) et l’<strong>accueil</strong> (VLAN 20). Les PC ne doivent plus être configurés à la main : ils reçoivent leur adresse par <strong>DHCP</strong>, d’un serveur placé dans leur VLAN. Un serveur DNS (IP fixe) est dans le VLAN 10.</p>
 <p>VLAN 10 SOIGNANTS <code>192.168.10.0/24</code>, VLAN 20 ACCUEIL <code>192.168.20.0/24</code> ; passerelles .254 ; SRV-DNS <code>192.168.10.10</code> ; adresses .1 à .10 de chaque réseau réservées (jamais distribuées).</p>`,
- topo:`        [R-CLINIQUE] 1941   (serveur DHCP)
+ topo:`        [R-CLINIQUE] 1941
              | G0/0 (.10 et .20)
              | G0/1 trunk
         [SW-CLINIQUE] 2960
-   Fa0/1   Fa0/2   Fa0/3     |  Fa0/11   Fa0/12
-   PC-S1   PC-S2   SRV-DNS   |  PC-A1    PC-A2
+   Fa0/1   Fa0/2   Fa0/3     |  Fa0/11   Fa0/12   Fa0/13
+   PC-S1   PC-S2   SRV-DNS   |  PC-A1    PC-A2    SRV-ACC
    VLAN 10 SOIGNANTS (DHCP)  |  VLAN 20 ACCUEIL (DHCP)
-                  192.168.10.10 (fixe)`,
+   SRV-DNS 192.168.10.10 et SRV-ACC 192.168.20.10 (fixes, serveurs DHCP)`,
  steps:[
  {id:'sw',titre:'Le switch : VLAN, ports et trunk',min:15,notion:'VLAN, ports access, trunk (fiche VLAN)',
   obj:'Préparer le switch.',
@@ -80,23 +80,25 @@ L.push({id:'l7',lab:true,num:7,niveau:'VLAN, routeur et DHCP',court:'Lab 7 · DH
   sol:[{h:'Sur R-CLINIQUE',c:[['hostname R-CLINIQUE',''],['interface g0/0',''],['no shutdown',''],['interface g0/0.10',''],['encapsulation dot1Q 10',''],['ip address 192.168.10.254 255.255.255.0',''],['interface g0/0.20',''],['encapsulation dot1Q 20',''],['ip address 192.168.20.254 255.255.255.0',''],['end · copy running-config startup-config','']]}],
   test:`G0/0.10 et G0/0.20 up / up.`,
   chk:{dev:[{h:'R-CLINIQUE',subs:{par:'g0/0',l:[[10,'192.168.10.254',24],[20,'192.168.20.254',24]]},save:true}]}},
- {id:'dhcp',titre:'Les deux pools DHCP',min:20,notion:'DHCP sur routeur Cisco : excluded-address, pool, network, default-router, dns-server (cours DHCP)',
-  obj:'Faire distribuer par le routeur une adresse, une passerelle et un DNS à chaque VLAN.',
-  consigne:`<p>Sur R-CLINIQUE : exclus <code>.1</code> à <code>.10</code> de chaque réseau ; crée le pool <code>SOIGNANTS</code> (réseau du VLAN 10, passerelle .254, DNS 192.168.10.10) et le pool <code>ACCUEIL</code> (réseau du VLAN 20, passerelle .254, même DNS). Donne au serveur SRV-DNS son IP fixe <code>192.168.10.10/24</code>, passerelle .254.</p>`,
-  ind:[`Un pool par réseau. Chaque pool dit : quel réseau distribuer, quelle passerelle donner (option 3), quel DNS (option 6). Les adresses réservées (serveur…) sont exclues avant, en configuration globale.`,`Les exclusions se tapent en mode (config)#. Puis « ip dhcp pool NOM » ouvre le mode du pool (dhcp-config) où l’on met network, default-router, dns-server.`,`<code>ip dhcp excluded-address 192.168.10.1 192.168.10.10</code> · <code>ip dhcp pool SOIGNANTS</code> → <code>network 192.168.10.0 255.255.255.0</code> → <code>default-router 192.168.10.254</code> → <code>dns-server 192.168.10.10</code>`],
-  sol:[{h:'Sur R-CLINIQUE (configure terminal)',c:[['ip dhcp excluded-address 192.168.10.1 192.168.10.10','Réservées (serveur, imprimantes…).'],['ip dhcp excluded-address 192.168.20.1 192.168.20.10',''],['ip dhcp pool SOIGNANTS',''],['network 192.168.10.0 255.255.255.0','Réseau distribué.'],['default-router 192.168.10.254','Passerelle donnée aux clients.'],['dns-server 192.168.10.10','DNS donné aux clients.'],['ip dhcp pool ACCUEIL',''],['network 192.168.20.0 255.255.255.0',''],['default-router 192.168.20.254',''],['dns-server 192.168.10.10',''],['end · copy running-config startup-config','']]},{h:'Sur SRV-DNS',c:[['Desktop › IP Configuration','192.168.10.10 / 255.255.255.0 / passerelle 192.168.10.254']]}],
-  test:`Un PC passé en DHCP reçoit une adresse à partir de .11 ; <code>show ip dhcp binding</code> liste les baux.`,
-  chk:{dev:[{h:'R-CLINIQUE',dhcp:[{name:'SOIGNANTS',net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{name:'ACCUEIL',net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],save:true}]}},
+ {id:'dhcp',titre:'Un serveur DHCP par VLAN',min:20,notion:'Serveur DHCP réglé dans sa fenêtre Services : pool, passerelle (option 3), DNS (option 6), première adresse, masque, nombre d’adresses (cours DHCP)',
+  obj:'Faire distribuer une adresse, une passerelle et un DNS à chaque VLAN, depuis un serveur placé dans ce VLAN.',
+  consigne:`<p>Donne au serveur SRV-DNS son IP fixe <code>192.168.10.10/24</code> (passerelle .254). Il sera aussi le serveur DHCP du VLAN 10. Ajoute <strong>SRV-ACC</strong> sur Fa0/13 du switch (port en access VLAN 20), IP fixe <code>192.168.20.10/24</code>, passerelle .254 : c’est le serveur DHCP du VLAN 20.</p><p>Sur chaque serveur : Services > DHCP, Service On, un pool pour son VLAN : passerelle .254, DNS 192.168.10.10, adresses à partir de .11 (les .1 à .10 restent pour les IP fixes). <strong>Rien à taper sur le routeur.</strong></p><p>Pourquoi un serveur par réseau : un PC qui cherche une adresse envoie un broadcast (un message à tout son réseau local). Le routeur ne le laisse pas passer : le serveur doit donc être dans le même réseau (le même VLAN) que les PC.</p>`,
+  ind:[`Un serveur par VLAN, chacun dans le VLAN qu’il sert. Pour chaque pool : passerelle, DNS, première adresse, masque, nombre d’adresses.`,`Serveur › Services › DHCP (à gauche) › Service On. Modifie « serverPool » : Default Gateway, DNS Server, Start IP Address, Subnet Mask, Maximum Number of Users, puis Save.`,`SRV-DNS : Start IP 192.168.10.___, masque 255.255.255.___, ___ adresses (jusqu’à .253). SRV-ACC : Start IP 192.168.20.___. Switch : <code>interface fa0/13</code> → <code>switchport access vlan __</code>`],
+  sol:[{h:'Sur SW-CLINIQUE',c:[['interface fa0/13',''],['switchport mode access',''],['switchport access vlan 20','Le port de SRV-ACC dans le VLAN 20.'],['end · copy running-config startup-config','']]},
+   {h:'SRV-DNS (VLAN 10)',c:[['Desktop › IP Configuration : 192.168.10.10 / 255.255.255.0 / 192.168.10.254','IP fixe.'],['SRV-DNS > Services > DHCP : Service On',''],['Pool Name : SOIGNANTS (en modifiant serverPool), puis Default Gateway : 192.168.10.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 192.168.10.10','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.10.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.10.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.10.11 à 192.168.10.253.']]},
+   {h:'SRV-ACC (VLAN 20)',c:[['Desktop › IP Configuration : 192.168.20.10 / 255.255.255.0 / 192.168.20.254','IP fixe.'],['SRV-ACC > Services > DHCP : Service On',''],['Pool Name : ACCUEIL (en modifiant serverPool), puis Default Gateway : 192.168.20.254','Passerelle donnée aux PC (option 3).'],['DNS Server : 192.168.10.10','Serveur DNS donné aux PC (option 6).'],['Start IP Address : 192.168.20.11 · Subnet Mask : 255.255.255.0','Les adresses avant 192.168.20.11 restent pour les IP fixes.'],['Maximum Number of Users : 243 · Save','De 192.168.20.11 à 192.168.20.253.']]}],
+  test:`Un PC de chaque VLAN passé en DHCP reçoit .11, la passerelle .254 de son VLAN et le DNS 192.168.10.10. Le réglage des serveurs ne se voit pas dans un show : colle l’<code>ipconfig /all</code> des PC.`,
+  chk:{dhcp:[{net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],pcsLab:'Un PC de chaque VLAN en DHCP : ipconfig /all'}},
  {id:'pc',titre:'Les PC en DHCP',min:15,notion:'Client DHCP : ipconfig /all, /renew, APIPA 169.254 (cours DHCP)',
   obj:'Passer les PC en DHCP et vérifier ce qu’ils reçoivent.',
   consigne:`<p>Passe les 4 PC en DHCP. Sur un PC de chaque VLAN : <code>ipconfig /all</code>, puis ping du serveur DNS (192.168.10.10) et d’un PC de l’autre VLAN.</p>`,
-  ind:[`Un PC en DHCP demande tout seul : adresse, masque, passerelle, DNS.`,`Desktop › IP Configuration › DHCP. Si l’adresse commence par 169.254, aucun serveur n’a répondu : vérifie le pool du réseau de ce PC (et le trunk / la sous-interface).`,`<code>ipconfig /all</code> → IPv4 192.168.__.11 et plus, passerelle .254, DNS 192.168.10.10 · <code>ping 192.168.10.10</code>`],
+  ind:[`Un PC en DHCP demande tout seul : adresse, masque, passerelle, DNS.`,`Desktop › IP Configuration › DHCP. Si l’adresse commence par 169.254, aucun serveur n’a répondu : vérifie le serveur DHCP de son VLAN (Service On, pool) et le port du serveur.`,`<code>ipconfig /all</code> → IPv4 192.168.__.11 et plus, passerelle .254, DNS 192.168.10.10 · <code>ping 192.168.10.10</code>`],
   sol:[{h:'Sur les PC',c:[['Desktop › IP Configuration › DHCP','« DHCP request successful ».'],['Command Prompt : ipconfig /all','Adresse à partir de .11, passerelle .254 de son VLAN, DNS 192.168.10.10.'],['ping 192.168.10.10','Le serveur répond (depuis les deux VLAN).']]}],
   test:`Les PC ont une adresse à partir de .11, la bonne passerelle et le DNS ; les pings répondent.`,
   chk:{dhcp:[{net:'192.168.10.0',p:24,gw:'192.168.10.254',dns:'192.168.10.10',ex:['192.168.10.1','192.168.10.10']},{net:'192.168.20.0',p:24,gw:'192.168.20.254',dns:'192.168.10.10',ex:['192.168.20.1','192.168.20.10']}],pcsLab:'PC : ipconfig /all, puis ping',ping:'un ping vers le serveur DNS'}}
  ],
  pauses:[],
- memo:[{h:'DHCP (routeur)',c:[['ip dhcp excluded-address DÉBUT FIN','Avant les pools.'],['ip dhcp pool NOM · network · default-router · dns-server','Un pool par réseau.'],['show ip dhcp binding','Baux distribués.']]},{h:'Client',c:[['ipconfig /all · /release · /renew','Voir, rendre, redemander.'],['169.254.x.x','Aucun serveur DHCP n’a répondu.']]}]
+ memo:[{h:'DHCP (serveur)',c:[['Serveur › Services › DHCP : Service On','Active le service.'],['Default Gateway · DNS Server · Start IP Address · Subnet Mask · Maximum Number of Users · Save','Un pool par réseau.'],['Un serveur dans chaque VLAN','Le broadcast DHCP ne traverse pas le routeur.']]},{h:'Client',c:[['ipconfig /all · /release · /renew','Voir, rendre, redemander.'],['169.254.x.x','Aucun serveur DHCP n’a répondu.']]}]
 });
 
 /* ============================== LAB 8 : NAT statique et PAT (guidé) ============================== */

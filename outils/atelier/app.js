@@ -195,7 +195,7 @@ function exTick(){const s=sess(),e=ss(s).ex,el=root.querySelector('#ecfExT');if(
   const t=Date.now()-e.t0;el.textContent=dur(t);root.querySelector('#ecfEx').classList.toggle('over',t>exMin(s)*60000);if(t>exMin(s)*60000)el.textContent+=' · temps dépassé'}
 const DR=window.ECF_DRILLS;
 /* liste des labs d'1 heure : un par soir, dans l'ordre, chacun avec sa topologie */
-const nextLab=()=>LABS.find(l=>!labDone(l))||LABS[0];
+const nextLab=()=>LABS.find(l=>!l.hc&&!labDone(l))||LABS[0];
 function labsHTML(){const nx=nextLab(),nd=LABS.filter(labDone).length;
   return `<div class="card ecf-head"><span class="eyebrow">Packet Tracer · 1 h à 2 h par soir</span><h2>Labs Packet Tracer (1 h à 2 h)</h2><p>${LABS.length} labs, un par soir, chacun sur une topologie différente : un routeur, un switch et un routeur, des VLAN, deux sites, OSPF, DHCP, NAT et PAT guidés, HSRP, un dépannage complet, puis VLSM et routes statiques, EIGRP, DHCP avec agent de relais, un mini-ECF, RIP v2, toutes les routes statiques à la main, et deux grands labs de 2 h (VLAN + OSPF + DHCP ; RIP v2 + NAT/PAT). Même méthode que les séances : indices en 3 temps, solution, « Vérifier ma réponse », bilan. Le mode examen dure le temps du lab (1 h ou 2 h).</p><div class="ecf-prog"><span>${nd}/${LABS.length} labs terminés</span><span class="ecf-pbar"><i style="width:${100*nd/LABS.length}%"></i></span></div></div>
   <div class="ecf-labs">${LABS.map(l=>{const o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length,d=labDone(l);

@@ -319,9 +319,9 @@ window.ECF_DATA = [
    ===================================================================== */
 {
  id:'s2', court:'Séance 2 · dimanche', titre:'Séance 2 : 3 sites, routage et DHCP', jour:'Dimanche 13 décembre', debut:'09:00',
- contexte:`<p><strong>Transports Morel</strong> (entreprise fictive) a trois sites : le <strong>Siège</strong> (100 postes prévus), l’<strong>Entrepôt</strong> (50 postes) et l’<strong>Agence</strong> (20 postes). Chaque site a un routeur Cisco 1941 et un switch 2960. Le routeur du Siège est relié aux deux autres par des liaisons série. Un serveur DNS est installé au Siège.</p>
+ contexte:`<p><strong>Transports Morel</strong> (entreprise fictive) a trois sites : le <strong>Siège</strong> (100 postes prévus), l’<strong>Entrepôt</strong> (50 postes) et l’<strong>Agence</strong> (20 postes). Chaque site a un routeur Cisco 1941 et un switch 2960. Le routeur du Siège est relié aux deux autres par des liaisons série. Un serveur DNS est installé au Siège, et chaque site a un serveur pour le DHCP.</p>
 <p>Adresses disponibles : le seul bloc <code>192.168.40.0/24</code>, pour les 3 LAN et les 2 liaisons. Mot de passe enable : <code>class</code>.</p>`,
- topo:`   PC-S1  PC-S2  SRV-DNS          PC-E1  PC-E2
+ topo:`   PC-S1  PC-S2  SRV-DNS          PC-E1  PC-E2  SRV-E
        \\   |   /                    \\   /
        [SW-SIEGE]                   [SW-ENTREPOT]
            | G0/0                        | G0/0
@@ -329,7 +329,7 @@ window.ECF_DATA = [
            | S0/0/1
            |
            | S0/0/0
-       [R-AGENCE] G0/0 --- [SW-AGENCE] --- PC-A1  PC-A2
+       [R-AGENCE] G0/0 --- [SW-AGENCE] --- PC-A1  PC-A2  SRV-A
 
   Étape 13 (NAT) : R-SIEGE G0/1 --- G0/0 [R-FAI]  Loopback0 = « Internet »`,
  steps:[
@@ -344,8 +344,8 @@ window.ECF_DATA = [
   ],
   exemple:`<table class="ecf-t"><tr><th>Réseau</th><th>Adresse / masque</th><th>Utilisables</th><th>Broadcast</th><th>Attribution</th></tr>
 <tr><td>LAN Siège (100)</td><td>192.168.40.0/25 · 255.255.255.128</td><td>.1 à .126</td><td>.127</td><td>R-SIEGE G0/0 = .126 · SRV-DNS = .10</td></tr>
-<tr><td>LAN Entrepôt (50)</td><td>192.168.40.128/26 · 255.255.255.192</td><td>.129 à .190</td><td>.191</td><td>R-ENTREPOT G0/0 = .190</td></tr>
-<tr><td>LAN Agence (20)</td><td>192.168.40.192/27 · 255.255.255.224</td><td>.193 à .222</td><td>.223</td><td>R-AGENCE G0/0 = .222</td></tr>
+<tr><td>LAN Entrepôt (50)</td><td>192.168.40.128/26 · 255.255.255.192</td><td>.129 à .190</td><td>.191</td><td>R-ENTREPOT G0/0 = .190 · SRV-E = .130</td></tr>
+<tr><td>LAN Agence (20)</td><td>192.168.40.192/27 · 255.255.255.224</td><td>.193 à .222</td><td>.223</td><td>R-AGENCE G0/0 = .222 · SRV-A = .194</td></tr>
 <tr><td>Siège–Entrepôt</td><td>192.168.40.224/30 · 255.255.255.252</td><td>.225 à .226</td><td>.227</td><td>R-SIEGE S0/0/0 = .225 · R-ENTREPOT S0/0/0 = .226</td></tr>
 <tr><td>Siège–Agence</td><td>192.168.40.228/30 · 255.255.255.252</td><td>.229 à .230</td><td>.231</td><td>R-SIEGE S0/0/1 = .229 · R-AGENCE S0/0/0 = .230</td></tr></table>
 <p>Il reste 192.168.40.232 à .255 pour de futures liaisons. Passerelles : dernière adresse utilisable de chaque LAN.</p>`,
@@ -355,7 +355,7 @@ window.ECF_DATA = [
  {id:'topo', titre:'Construction de la topologie', min:15,
   notion:'Module série HWIC-2T, câbles série DCE/DTE, câble droit',
   obj:'Construire les 3 sites dans Packet Tracer avec les liaisons série.',
-  consigne:`<p>Place 3 routeurs 1941, 3 switchs 2960, 2 PC par site et un serveur au Siège. Ajoute ce qu’il faut aux routeurs pour avoir des ports série, puis câble les LAN et les deux liaisons série comme sur le schéma. Le Siège doit être côté <strong>DCE</strong> sur les deux liaisons. Donne une IP fixe au serveur (192.168.40.10/25, passerelle .126) et active son service DNS.</p>`,
+  consigne:`<p>Place 3 routeurs 1941, 3 switchs 2960, 2 PC et un serveur par site (SRV-DNS au Siège, SRV-E à l’Entrepôt, SRV-A à l’Agence). Ajoute ce qu’il faut aux routeurs pour avoir des ports série, puis câble les LAN et les deux liaisons série comme sur le schéma. Le Siège doit être côté <strong>DCE</strong> sur les deux liaisons. Donne une IP fixe au serveur (192.168.40.10/25, passerelle .126) et active son service DNS.</p>`,
   ind:[
    `Un 1941 n’a que deux ports Gigabit : il lui faut une carte pour les liaisons série. Et une liaison série a un côté qui fournit l’horloge.`,
    `Onglet Physical du routeur : éteins-le, glisse le module HWIC-2T dans un emplacement, rallume-le. Pour les liaisons, le câble « Serial DCE » : le premier routeur cliqué devient le côté DCE.`,
@@ -367,7 +367,9 @@ window.ECF_DATA = [
    ['Câble Serial DCE : clic sur R-SIEGE S0/0/1 puis R-AGENCE S0/0/0','R-SIEGE est côté DCE sur la 2e liaison.'],
    ['Copper Straight-Through : routeur G0/0 → switch G0/1 ; PC et serveur → switch Fa0/x','LAN de chaque site.'],
    ['SRV-DNS > Desktop > IP Configuration : 192.168.40.10 / 255.255.255.128 / passerelle 192.168.40.126','IP fixe du serveur.'],
-   ['SRV-DNS > Services > DNS : On, ajouter un enregistrement A (ex. intranet → 192.168.40.10)','Le serveur répondra aux requêtes DNS.']]}],
+   ['SRV-DNS > Services > DNS : On, ajouter un enregistrement A (ex. intranet → 192.168.40.10)','Le serveur répondra aux requêtes DNS.'],
+   ['SRV-E > Desktop > IP Configuration : 192.168.40.130 / 255.255.255.192 / passerelle 192.168.40.190','IP fixe du serveur DHCP de l’Entrepôt.'],
+   ['SRV-A > Desktop > IP Configuration : 192.168.40.194 / 255.255.255.224 / passerelle 192.168.40.222','IP fixe du serveur DHCP de l’Agence.']]}],
   test:`Survole un câble série : le côté R-SIEGE porte l’icône d’horloge (DCE). <code>show controllers s0/0/0</code> sur R-SIEGE indique « DCE ». Les PC et le serveur ont un lien vert vers leur switch.`},
 
  {id:'intf', titre:'Configuration des interfaces des routeurs', min:15,
@@ -506,39 +508,35 @@ window.ECF_DATA = [
    ['Même chemin','Les deux protocoles choisissent la même route : il n’y a qu’un chemin possible.']]}],
   test:`<code>show ip eigrp neighbors</code> sur R-SIEGE : <strong>2 voisins</strong> (192.168.40.226 et 192.168.40.230). <code>show ip route</code> sur R-ENTREPOT : des lignes <code>D</code> pour le LAN Siège, le LAN Agence et la liaison 192.168.40.228/30. Un PC de l’Entrepôt joint un PC de l’Agence.`},
 
- {id:'dhcp', titre:'DHCP : un pool par site', min:15,
-  bonus:'Variante bonus : un seul serveur DHCP au Siège et ip helper-address sur les autres routeurs (la notion d’agent de relais est dans ton cours, la commande Cisco non).',
-  notion:'DHCP sur routeur Cisco : exclusions, pool, passerelle (option 3), DNS (option 6) ; agent de relais (fiches DHCP)',
-  obj:'Faire distribuer automatiquement les adresses de chaque site.',
-  consigne:`<p>Chaque routeur distribue les adresses de son LAN. Réserve les 20 premières adresses de chaque LAN et l’adresse de la passerelle pour les équipements à IP fixe. Les clients doivent recevoir leur passerelle et le serveur DNS du Siège (192.168.40.10).</p><p><em>Bonus :</em> refais-le avec un seul serveur DHCP, SRV-DNS, qui sert les trois sites.</p>`,
+ {id:'dhcp', titre:'DHCP : un serveur par site', min:15,
+  notion:'Serveur DHCP réglé dans sa fenêtre Services : nom du pool, passerelle (option 3), DNS (option 6), première adresse, masque, nombre d’adresses. Le serveur est dans le même réseau que ses PC (fiches DHCP).',
+  obj:'Faire distribuer automatiquement les adresses de chaque site, depuis un serveur.',
+  consigne:`<p>Chaque site a son serveur DHCP, branché dans son LAN : <strong>SRV-DNS</strong> au Siège, <strong>SRV-E</strong> à l’Entrepôt, <strong>SRV-A</strong> à l’Agence. Sur chacun : onglet Services, DHCP, active le service et règle un pool pour le LAN du site.</p><p>Garde les 20 premières adresses de chaque LAN pour les équipements à IP fixe : la première adresse distribuée est la 21e. Les clients reçoivent la passerelle de leur site et le DNS du Siège (192.168.40.10). <strong>Rien à taper sur les routeurs.</strong></p><p>Pourquoi un serveur par site : un PC qui cherche une adresse envoie un broadcast (un message à tout le réseau local). Un routeur ne laisse pas passer les broadcasts, donc le serveur doit être dans le même LAN que les PC.</p>`,
   ind:[
-   `Trois choses par site : ce qu’on ne distribue pas, le réseau à distribuer, et les options (passerelle, DNS). Les exclusions se déclarent avant le pool.`,
-   `En configuration globale : les plages exclues. Puis un pool nommé par site, avec son réseau, son routeur par défaut et son serveur DNS (sous-mode dhcp-config).`,
-   `<code>ip dhcp excluded-address 192.168.40.___ 192.168.40.___</code> · <code>ip dhcp pool ______</code> → <code>network 192.168.40.___ 255.255.255.___</code> → <code>default-______ 192.168.40.___</code> → <code>dns-______ 192.168.40.10</code>`
+   `Pour chaque site, il te faut 5 valeurs : la passerelle, le DNS, la première adresse à distribuer, le masque et le nombre d’adresses. Le serveur lui-même a une IP fixe dans ce LAN (étape 2).`,
+   `Clique sur le serveur, onglet Services, puis DHCP dans la liste de gauche. Service : On. Modifie le pool « serverPool » : Default Gateway, DNS Server, Start IP Address, Subnet Mask, Maximum Number of Users, puis Save.`,
+   `Siège : Start IP 192.168.40.___, masque 255.255.255.___, ___ adresses (jusqu’à .125). Entrepôt : Start IP 192.168.40.___, ___ adresses (jusqu’à .189). Agence : Start IP 192.168.40.___, ___ adresses (jusqu’à .221).`
   ],
-  sol:[{h:'R-SIEGE',c:[
-   ['ip dhcp excluded-address 192.168.40.1 192.168.40.20','Ne distribue pas .1 à .20 (serveur, imprimantes…).'],
-   ['ip dhcp excluded-address 192.168.40.126','Ne distribue pas la passerelle.'],
-   ['ip dhcp pool SIEGE','Crée le pool (invite dhcp-config).'],
-   ['network 192.168.40.0 255.255.255.128','Le réseau distribué.'],
-   ['default-router 192.168.40.126','Passerelle donnée aux clients (option 3).'],
-   ['dns-server 192.168.40.10','Serveur DNS donné aux clients (option 6).']]},
-   {h:'R-ENTREPOT',c:[
-   ['ip dhcp excluded-address 192.168.40.129 192.168.40.148','20 premières adresses.'],
-   ['ip dhcp excluded-address 192.168.40.190','La passerelle.'],
-   ['ip dhcp pool ENTREPOT · network 192.168.40.128 255.255.255.192',''],
-   ['default-router 192.168.40.190 · dns-server 192.168.40.10','']]},
-   {h:'R-AGENCE',c:[
-   ['ip dhcp excluded-address 192.168.40.193 192.168.40.212','20 premières adresses.'],
-   ['ip dhcp excluded-address 192.168.40.222','La passerelle.'],
-   ['ip dhcp pool AGENCE · network 192.168.40.192 255.255.255.224',''],
-   ['default-router 192.168.40.222 · dns-server 192.168.40.10','']]},
-   {h:'Bonus : serveur DHCP unique au Siège',c:[
-   ['SRV-DNS > Services > DHCP : un pool par site (Default Gateway, DNS Server, Start IP, Subnet Mask)','Le serveur porte les trois étendues.'],
-   ['R-ENTREPOT et R-AGENCE : interface g0/0 · ip helper-address 192.168.40.10','Agent de relais : le routeur transmet les broadcasts DHCP du LAN au serveur.'],
-   ['no ip dhcp pool ENTREPOT (et AGENCE) sur les routeurs','Sinon deux serveurs répondent au même client.']]},
-   {h:'Sur chaque routeur, à la fin',c:[['copy running-config startup-config','']]}],
-  test:`Sur chaque routeur, <code>show running-config</code> montre les exclusions et le pool. Après l’étape 9, <code>show ip dhcp binding</code> liste les adresses distribuées.`},
+  sol:[{h:'SRV-DNS (Siège) > Services > DHCP',c:[
+   ['Service : On','Le serveur répond aux demandes DHCP.'],
+   ['Pool Name : SIEGE (en modifiant serverPool)','Un seul pool par serveur : c’est le plus simple.'],
+   ['Default Gateway : 192.168.40.126','Passerelle donnée aux PC (option 3).'],
+   ['DNS Server : 192.168.40.10','Serveur DNS donné aux PC (option 6).'],
+   ['Start IP Address : 192.168.40.21','.1 à .20 restent pour les IP fixes (le serveur est en .10).'],
+   ['Subnet Mask : 255.255.255.128','Le masque du LAN Siège (/25).'],
+   ['Maximum Number of Users : 105','De .21 à .125 : la .126 est la passerelle.'],
+   ['Save','Enregistre le pool.']]},
+   {h:'SRV-E (Entrepôt) > Services > DHCP',c:[
+   ['Service : On · Pool Name : ENTREPOT',''],
+   ['Default Gateway : 192.168.40.190 · DNS Server : 192.168.40.10',''],
+   ['Start IP Address : 192.168.40.149 · Subnet Mask : 255.255.255.192','.129 à .148 = les 20 premières, gardées.'],
+   ['Maximum Number of Users : 41 · Save','De .149 à .189.']]},
+   {h:'SRV-A (Agence) > Services > DHCP',c:[
+   ['Service : On · Pool Name : AGENCE',''],
+   ['Default Gateway : 192.168.40.222 · DNS Server : 192.168.40.10',''],
+   ['Start IP Address : 192.168.40.213 · Subnet Mask : 255.255.255.224','.193 à .212 = les 20 premières, gardées.'],
+   ['Maximum Number of Users : 9 · Save','De .213 à .221.']]}],
+  test:`Passe un PC de chaque site en DHCP (Desktop > IP Configuration > DHCP) : il reçoit la 1re adresse de son pool (.21, .149 ou .213), sa passerelle et le DNS 192.168.40.10. Colle son <code>ipconfig /all</code> ci-dessous.`},
 
  {id:'client', titre:'Vérification sur les PC', min:5,
   notion:'ipconfig, /all, /release, /renew ; échange DHCP (fiche DHCP débutants)',
@@ -547,7 +545,7 @@ window.ECF_DATA = [
   ind:[
    `Une adresse en 169.254.x.x veut dire que le PC n’a reçu aucune réponse DHCP.`,
    `Desktop > IP Configuration > DHCP. Puis Desktop > Command Prompt : la commande qui affiche tout, puis celle qui rend le bail, puis celle qui en demande un nouveau.`,
-   `<code>ipconfig /___</code> · <code>ipconfig /_______</code> · <code>ipconfig /_____</code> · sur le routeur : <code>show ip dhcp _______</code>`
+   `<code>ipconfig /___</code> · <code>ipconfig /_______</code> · <code>ipconfig /_____</code>`
   ],
   sol:[{h:'Sur un PC par site',c:[
    ['IP Configuration > DHCP','Le PC demande une adresse (« DHCP request successful »).'],
@@ -555,7 +553,7 @@ window.ECF_DATA = [
    ['ipconfig /release','Le PC rend son adresse (0.0.0.0).'],
    ['ipconfig /renew','Nouveau bail : Discover, Offer, Request, Ack.'],
    ['ping 192.168.40.10','Le serveur DNS du Siège répond.']]},
-   {h:'Sur les routeurs',c:[['show ip dhcp binding','Liste des adresses distribuées et des adresses MAC des clients.']]}],
+   {h:'Si un PC reste en 169.254.x.x',c:[['Serveur de son site > Services > DHCP','Service sur On ? Start IP et masque dans le LAN du site ? Puis Save et ipconfig /renew.']]}],
   test:`Exemple attendu à l’Agence : adresse ≥ 192.168.40.213, masque 255.255.255.224, passerelle 192.168.40.222, DNS 192.168.40.10. Après <code>/release</code> puis <code>/renew</code>, le PC retrouve une adresse du pool, et le ping vers un autre site répond.`},
 
  {id:'q1', titre:'Dépannage 1 : une route manquante', min:6, panne:true,
@@ -573,19 +571,19 @@ window.ECF_DATA = [
   solIntro:'Méthode : ping vers la passerelle (OK) puis vers un autre site (échec) → show ip route sur R-SIEGE : le LAN du site n’y est plus → show ip protocols sur le routeur du site → la ligne network manque → on la rajoute.',
   test:`La ligne <code>D</code> du LAN réapparaît dans <code>show ip route</code> de R-SIEGE, et les PC du site rejoignent les autres sites.`},
 
- {id:'q2', titre:'Dépannage 2 : un pool DHCP mal configuré', min:6, panne:true, skip:'dépannage 2',
-  notion:'Diagnostic DHCP : APIPA 169.254, option routeur, show ip dhcp binding',
-  obj:'Trouver l’erreur dans un pool DHCP et la corriger.',
+ {id:'q2', titre:'Dépannage 2 : un serveur DHCP mal réglé', min:6, panne:true, skip:'dépannage 2',
+  notion:'Diagnostic DHCP : adresse 169.254 (APIPA = aucune réponse), passerelle reçue fausse, fenêtre DHCP du serveur',
+  obj:'Trouver l’erreur sur le serveur DHCP d’un site et la corriger.',
   pannes:[
-   {inj:'Sur R-AGENCE : <code>ip dhcp pool AGENCE</code> puis <code>default-router 192.168.40.1</code>. Ensuite, <code>ipconfig /release</code> et <code>/renew</code> sur PC-A1.', fix:[['ip dhcp pool AGENCE',''],['default-router 192.168.40.222','Remet la bonne passerelle.'],['PC-A1 : ipconfig /release puis ipconfig /renew','Le client reprend un bail avec la bonne option.']]},
-   {inj:'Sur R-ENTREPOT : <code>ip dhcp pool ENTREPOT</code> puis <code>network 192.168.40.0 255.255.255.192</code>. Ensuite, <code>ipconfig /release</code> et <code>/renew</code> sur PC-E1.', fix:[['ip dhcp pool ENTREPOT',''],['network 192.168.40.128 255.255.255.192','Le pool doit correspondre au réseau de G0/0, sinon le routeur ne répond pas aux clients de ce LAN.'],['PC-E1 : ipconfig /renew','Le client obtient une adresse.']]}],
-  consigne:`<p>Introduis la panne, referme le cadre. Un utilisateur du site signale qu’il n’a « plus Internet » après un redémarrage. Diagnostique depuis son PC, puis sur le routeur du site.</p>`,
+   {inj:'Sur SRV-A : Services > DHCP, Default Gateway = <code>192.168.40.1</code>, puis Save. Ensuite, <code>ipconfig /release</code> et <code>/renew</code> sur PC-A1.', fix:[['SRV-A > Services > DHCP : Default Gateway 192.168.40.222, Save','Remet la bonne passerelle dans le pool.'],['PC-A1 : ipconfig /release puis ipconfig /renew','Le PC reprend une adresse avec la bonne passerelle.']]},
+   {inj:'Sur SRV-E : Services > DHCP, Service = <code>Off</code>. Ensuite, <code>ipconfig /release</code> et <code>/renew</code> sur PC-E1.', fix:[['SRV-E > Services > DHCP : Service On','Le serveur répond de nouveau.'],['PC-E1 : ipconfig /renew','Le PC obtient une adresse du pool (.149 ou plus).']]}],
+  consigne:`<p>Introduis la panne, referme le cadre. Un utilisateur du site signale qu’il n’a « plus Internet » après un redémarrage. Diagnostique depuis son PC, puis sur le serveur DHCP de son site.</p>`,
   ind:[
-   `Regarde ce que le PC a reçu : a-t-il une adresse du pool, une 169.254.x.x, une bonne passerelle ?`,
-   `Compare les valeurs du pool sur le routeur avec ton plan d’adressage : réseau, masque, passerelle. Le pool doit correspondre au réseau de l’interface G0/0.`,
-   `<code>ipconfig /all</code> (PC) → <code>show running-config</code> (routeur, partie ip dhcp pool) → <code>ip dhcp pool ______</code> → corriger <code>network</code> ou <code>default-router</code> → <code>ipconfig /renew</code>`
+   `Regarde ce que le PC a reçu : une adresse du pool, une 169.254.x.x (aucune réponse du serveur), une bonne passerelle ?`,
+   `Ouvre le serveur DHCP du site (Services > DHCP) et compare avec ton plan : service actif, passerelle, première adresse, masque.`,
+   `<code>ipconfig /all</code> (PC) → serveur du site > Services > DHCP → corriger (Service On, ou Default Gateway) → Save → <code>ipconfig /renew</code>`
   ],
-  solIntro:'Méthode : ipconfig /all sur le PC (169.254 = pas de réponse DHCP ; adresse OK mais passerelle fausse = option routeur erronée) → show running-config sur le routeur → corriger le pool → ipconfig /renew.',
+  solIntro:'Méthode : ipconfig /all sur le PC (169.254 = le serveur ne répond pas ; adresse OK mais passerelle fausse = pool mal réglé) → fenêtre DHCP du serveur du site → corriger, Save → ipconfig /renew.',
   test:`Après <code>ipconfig /renew</code>, le PC a une adresse du bon réseau et la bonne passerelle ; il joint un autre site.`},
 
  {id:'q3', titre:'Dépannage 3 : une erreur de masque', min:6, panne:true, skip:'dépannage 3',
@@ -670,7 +668,7 @@ window.ECF_DATA = [
   {h:'OSPF (complément)',c:[['router ospf 1 · network RÉSEAU WILDCARD area 0','Wildcard = 255.255.255.255 − masque ; O, DA 110, métrique = coût.'],['show ip ospf neighbor','Voisins en FULL.']]},
   {h:'EIGRP (guidé)',c:[['router eigrp 1 · network RÉSEAU WILDCARD · no auto-summary','Même numéro partout ; D, DA 90.'],['redistribute static','Sur le routeur de sortie : annonce la route par défaut (D*EX).'],['show ip eigrp neighbors','Voisins EIGRP.']]},
   {h:'NAT / PAT (guidé)',c:[['access-list 1 permit RÉSEAU WILDCARD','Adresses à traduire.'],['ip nat inside / ip nat outside','Sur les interfaces côté privé / côté Internet.'],['ip nat inside source list 1 interface g0/1 overload','PAT vers l’adresse de G0/1.'],['show ip nat translations','Inside local → Inside global.']]},
-  {h:'DHCP',c:[['ip dhcp excluded-address DÉBUT FIN','Adresses non distribuées (avant le pool).'],['ip dhcp pool NOM · network · default-router · dns-server','Pool d’un site.'],['ip helper-address IP_SERVEUR','Bonus : agent de relais sur l’interface LAN.'],['show ip dhcp binding','Baux distribués.']]},
+  {h:'DHCP (serveur)',c:[['Serveur > Services > DHCP : Service On','Active le service.'],['Default Gateway · DNS Server · Start IP Address · Subnet Mask · Maximum Number of Users','Le pool du site, puis Save.'],['Un serveur dans le LAN de ses PC','Une demande DHCP est un broadcast : elle ne traverse pas le routeur.']]},
   {h:'Vérifier et dépanner',c:[['show ip route / show ip protocols','Routes et protocole actif.'],['show ip interface brief','État des interfaces.'],['ipconfig /all · /release · /renew','Côté PC.'],['169.254.x.x','Aucune réponse DHCP reçue.']]}
  ]
 }
