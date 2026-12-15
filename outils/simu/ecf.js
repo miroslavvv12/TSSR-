@@ -5,7 +5,7 @@
 (function(G){
 const S=G.SIMU;if(!S||!S.LABH||!S.MSH)return;
 const {ip,Net,ROLES}=S;const SW=ROLES.switch,RTR=ROLES.router;
-const {D,swv,acc,trk,saved,knowsBy,T,mk,pc}=S.LABH;const {acl,natSide,subOf,secure,srv}=S.MSH;
+const {D,swv,acc,trk,saved,knowsBy,T,mk,pc}=S.LABH;const {acl,natSide,subOf,secure,srv,srvPool}=S.MSH;
 
 /* tirage reproductible à partir d'une graine */
 const rnd=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
@@ -31,8 +31,10 @@ function gen(seed,size){const R=rnd(seed),pick=L=>L[Math.floor(R()*L.length)],bi
  const how=pick(['OSPF','RIPv2','statique']);
  const plan=[['R1','G0/0.'+va,ga,'255.255.255.0','—'],['R1','G0/0.'+vb,gb,'255.255.255.0','—'],['R1','G0/1 (Internet)',wr,'255.255.255.0','—'],
   ...(big?[['R1','S0/0/0 (DCE)',w1,'255.255.255.252','—'],['R2','S0/0/0',w2,'255.255.255.252','—'],['R2','G0/0',g2,'255.255.255.0','—'],['PC-S2','Fa0',pc2,'255.255.255.0',g2]]:[]),
-  ['PC-A1, PC-A2','Fa0','DHCP',`(${A}/24)`,ga],['SRV','Fa0',srvA,'255.255.255.0',gb],['WEB (Internet)','Fa0',web,'255.255.255.0','déjà configuré']];
+  ['PC-A1, PC-A2','Fa0','DHCP (donné par SRV)',`(${A}/24)`,ga],['SRV','Fa0',srvA,'255.255.255.0',gb],['WEB (Internet)','Fa0',web,'255.255.255.0','déjà configuré']];
  const ex=exHi?`${A.replace(/0$/,'250')} à ${ga}`:`${A.replace(/0$/,'1')} à ${A.replace(/0$/,'10')}`;
+ /* pool du serveur : de lo à hi (dernier octet), sans les adresses réservées */
+ const lo=exHi?1:11,hi=exHi?249:254,first=A.replace(/0$/,String(lo)),cnt=hi-lo+1;
  const topo=()=>mk(n=>{n.add('router',{id:'r1',name:'R1',x:330,y:170});n.add('switch',{id:'s1',name:'SW1',x:150,y:330});n.add('switch',{id:'sx',name:'SW-INTERNET',x:560,y:330});
   pc(n,'a1','PC-A1',40,500,{dhcp:false});pc(n,'a2','PC-A2',160,500,{dhcp:false});srv(n,'sv','SRV',290,500,{});
   srv(n,'wb','WEB',560,500,{ip:web,mask:'255.255.255.0',gw:`${w}.254`});
@@ -48,8 +50,8 @@ function gen(seed,size){const R=rnd(seed),pick=L=>L[Math.floor(R()*L.length)],bi
   T(`SW1 : Fa0/1 et Fa0/2 (PC-A1, PC-A2) en access VLAN ${va}, Fa0/3 (SRV) en access VLAN ${vb}.`,'',`<code>interface range fa0/1 - 2</code> · <code>switchport mode access</code> · <code>switchport access vlan ${va}</code> · <code>interface fa0/3</code> · <code>switchport mode access</code> · <code>switchport access vlan ${vb}</code>`,n=>acc(n,'s1','Fa0/1',va)&&acc(n,'s1','Fa0/2',va)&&acc(n,'s1','Fa0/3',vb),{pts:2}),
   T('SW1 : Gi0/1 (vers R1) en trunk.','','<code>interface gi0/1</code> · <code>switchport mode trunk</code>',n=>trk(n,'s1','Gi0/1'),{pts:1}),
   T(`R1 : router-on-a-stick, G0/0.${va} = ${ga}/24 et G0/0.${vb} = ${gb}/24, G0/0 allumée.`,'',`<code>interface g0/0</code> · <code>no shutdown</code> · <code>interface g0/0.${va}</code> · <code>encapsulation dot1Q ${va}</code> · <code>ip address ${ga} 255.255.255.0</code> (idem .${vb})`,n=>subOk(n,'r1',va,ga)&&subOk(n,'r1',vb,gb)&&!RTR.ifc(D(n,'r1'),'Gi0/0').shut,{pts:3}),
-  T(`R1 : serveur DHCP pour le VLAN ${va} (passerelle ${ga}, adresses ${ex} exclues) ; PC-A1 et PC-A2 obtiennent une adresse.`,'',`<code>ip dhcp excluded-address ${ex.replace(' à ',' ')}</code> · <code>ip dhcp pool ${na}</code> · <code>network ${A} 255.255.255.0</code> · <code>default-router ${ga}</code> · PC en DHCP`,n=>dhcpIn(n,'a1',A)&&dhcpIn(n,'a2',A)&&!!D(n,'r1').cfg.run.dhcp&&D(n,'r1').cfg.run.dhcp.ex.length>0,{pts:3}),
-  T(`SRV : adresse fixe ${srvA}/24, passerelle ${gb}.`,'',`Configuration IP du serveur : ${srvA} · 255.255.255.0 · ${gb}`,n=>{const d=D(n,'sv');return d.cfg.ip===srvA&&ip.maskP(d.cfg.mask)===24&&d.cfg.gw===gb},{pts:1}),
+  T(`SRV : adresse fixe ${srvA} / 255.255.255.0, passerelle ${gb}.`,'',`SRV → Configuration IP : ${srvA} · 255.255.255.0 · ${gb}`,n=>{const d=D(n,'sv');return d.cfg.ip===srvA&&ip.maskP(d.cfg.mask)===24&&d.cfg.gw===gb},{pts:1}),
+  T(`DHCP pour le VLAN ${va} : sur SRV (onglet Services), service DHCP activé avec un pool ${na} (passerelle ${ga}, adresses ${ex} jamais données) ; sur R1, relais DHCP sur G0/0.${va} vers SRV ; PC-A1 et PC-A2 en DHCP obtiennent une adresse.`,'',`SRV → Services → DHCP : Activé · Nom <code>${na}</code> · Première adresse <code>${first}</code> · Masque <code>255.255.255.0</code> · Passerelle <code>${ga}</code> · Nombre <code>${cnt}</code> ; R1 : <code>interface g0/0.${va}</code> · <code>ip helper-address ${srvA}</code> ; PC-A1, PC-A2 : Configuration IP → DHCP`,n=>srvPool(n,'sv',A,ga,lo,hi)&&((subOf(n,'r1',va)||{}).helper||[]).includes(srvA)&&dhcpIn(n,'a1',A)&&dhcpIn(n,'a2',A),{pts:3,pt:'manual',ptw:'Le service DHCP du serveur ne se voit pas dans le texte Packet Tracer : vérifie que PC-A1 et PC-A2 reçoivent une adresse.'}),
   T(`Recette : PC-A1 joint SRV (${srvA}).`,'','<code>ping '+srvA+'</code> depuis PC-A1 (VLAN, trunk, sous-interfaces, passerelles)',n=>S.reach(n,'a1',srvA),{pts:big?1:2}),
   ...(big?[
    T(`Liaison série R1 S0/0/0 (DCE, 64000) – R2 S0/0/0 : ${w1}/30 et ${w2}/30.`,'',`R1 : <code>interface s0/0/0</code> · <code>ip address ${w1} 255.255.255.252</code> · <code>clock rate 64000</code> · <code>no shutdown</code> ; R2 : <code>ip address ${w2} 255.255.255.252</code> · <code>no shutdown</code>`,n=>(RTR.up(n,D(n,'r1'),'Se0/0/0')&&RTR.ifc(D(n,'r1'),'Se0/0/0').ip===w1&&RTR.ifc(D(n,'r2'),'Se0/0/0').ip===w2),{pts:2}),
@@ -64,25 +66,24 @@ function gen(seed,size){const R=rnd(seed),pick=L=>L[Math.floor(R()*L.length)],bi
  return{id:'ecf',exam:1,seed,size,comp,P:{va,vb,na,nb,A,B,ga,gb,exHi,srvA,w,wr,web,s2,g2,pc2,wanN,w1,w2,how},lbl:'ECF blanc',t:`${comp} (${big?'sujet complet':'sujet court'})`,niv:'ECF',dur:big?210:90,tot,plan,how,
   ticket:{de:'Jury (sujet d’entraînement)',objet:`ECF blanc · ${comp}`,prio:big?'3 h 30':'1 h 30',
    ctx:`L’entreprise ${comp} ${big?'a deux sites : le siège (R1, SW1) et une agence (R2, SW2), reliés par une liaison série. ':''}Au siège, le VLAN ${va} ${na} (postes en DHCP) et le VLAN ${vb} ${nb} (le serveur SRV) passent par un seul câble vers R1 (router-on-a-stick). R1 a l’accès Internet sur G0/1.`,
-   demande:[`Créer et nommer les VLAN, configurer les ports et le trunk.`,`Router entre les VLAN sur R1 (sous-interfaces).`,`Distribuer les adresses du VLAN ${va} par DHCP depuis R1.`,...(big?[`Relier R1 et R2 en série et router entre les sites (${how==='statique'?'routes statiques':how}).`,'Interdire au poste de l’agence l’accès au serveur (ACL).']:[]),'Donner l’accès Internet (PAT).','Sécuriser l’accès aux équipements et sauvegarder.'],
+   demande:[`Créer et nommer les VLAN, configurer les ports et le trunk.`,`Router entre les VLAN sur R1 (sous-interfaces).`,`Distribuer les adresses du VLAN ${va} par DHCP depuis le serveur SRV (R1 relaie les demandes).`,...(big?[`Relier R1 et R2 en série et router entre les sites (${how==='statique'?'routes statiques':how}).`,'Interdire au poste de l’agence l’accès au serveur (ACL).']:[]),'Donner l’accès Internet (PAT).','Sécuriser l’accès aux équipements et sauvegarder.'],
    contraintes:['Respecter le plan d’adressage ci-dessous.','Pas d’indice pendant l’épreuve : la correction arrive à la fin.'],
    pt:`Reproduis la topologie : R1 (2911${big?' + HWIC-2T':''}), SW1 (2960)${big?', R2 (2911 + HWIC-2T), SW2':''}, PC-A1 Fa0/1, PC-A2 Fa0/2, SRV Fa0/3 de SW1, R1 G0/0 – SW1 Gi0/1, R1 G0/1 – SW-INTERNET – WEB (${web}, passerelle ${w}.254)${big?', R1 S0/0/0 (DCE) – R2 S0/0/0, R2 G0/0 – SW2 – PC-S2':''}.`},
   notion:{quoi:'Épreuve chronométrée comme à l’ECF : lis tout le sujet, fais un plan, avance dans l’ordre (VLAN → routage → services → sécurité → sauvegarde), et teste au fur et à mesure.',mots:[['Barème','Chaque critère rapporte des points ; la note est ramenée sur 20.'],['Recette','Les tests qui prouvent que c’est fait : ping, page web, adresse DHCP reçue.']]},
-  topo,tasks,recap:['Ordre de travail : VLAN et ports → trunk → sous-interfaces → DHCP → routage → NAT → sécurité → sauvegarde.','Tester après chaque étape (ping), pas seulement à la fin.','Lire le plan d’adressage deux fois : une faute de frappe coûte plusieurs critères.']}}
+  topo,tasks,recap:['Ordre de travail : VLAN et ports → trunk → sous-interfaces → serveur (adresse fixe, puis DHCP + relais) → routage → NAT → sécurité → sauvegarde.','Tester après chaque étape (ping), pas seulement à la fin.','Lire le plan d’adressage deux fois : une faute de frappe coûte plusieurs critères.']}}
 const io=(N,id,lines)=>{const d=N.devs[id];const c={net:N,d,out:()=>{},ask:(p,cb)=>{c.q=cb},busy:()=>{},changed:()=>{}};S.IOS.exec(c,'');for(const l of lines){if(c.q){const q=c.q;c.q=null;q(l);continue}S.IOS.exec(c,l);N.run(500)}};
 /* solution complète d'un sujet (tests, « Casse mon réseau », comparaison avec la solution) */
 function solve(L,N){const P=L.P,big=L.size==='complet',sec=['enable secret cisco','line console 0','password tssr','login','exit'];
    io(N,'s1',['en','conf t','vlan '+P.va,'name '+P.na,'vlan '+P.vb,'name '+P.nb,'interface range fa0/1 - 2','switchport mode access','switchport access vlan '+P.va,'interface fa0/3','switchport mode access','switchport access vlan '+P.vb,'interface gi0/1','switchport mode trunk','exit',...sec,'end','copy running-config startup-config','']);
-   const ex=P.exHi?[P.A.replace(/0$/,'250'),P.ga]:[P.A.replace(/0$/,'1'),P.A.replace(/0$/,'10')];
-   io(N,'r1',['en','conf t','interface g0/0','no shutdown','interface g0/0.'+P.va,'encapsulation dot1Q '+P.va,'ip address '+P.ga+' 255.255.255.0','ip nat inside','interface g0/0.'+P.vb,'encapsulation dot1Q '+P.vb,'ip address '+P.gb+' 255.255.255.0','ip nat inside',
-    'interface g0/1','ip address '+P.wr+' 255.255.255.0','no shutdown','ip nat outside','exit','ip dhcp excluded-address '+ex.join(' '),'ip dhcp pool '+P.na,'network '+P.A+' 255.255.255.0','default-router '+P.ga,'exit',
+      io(N,'r1',['en','conf t','interface g0/0','no shutdown','interface g0/0.'+P.va,'encapsulation dot1Q '+P.va,'ip address '+P.ga+' 255.255.255.0','ip nat inside','interface g0/0.'+P.vb,'encapsulation dot1Q '+P.vb,'ip address '+P.gb+' 255.255.255.0','ip nat inside',
+    'interface g0/1','ip address '+P.wr+' 255.255.255.0','no shutdown','ip nat outside','exit','interface g0/0.'+P.va,'ip helper-address '+P.srvA,'exit',
     'access-list 1 permit '+P.A+' 0.0.0.255',...(big?['access-list 1 permit '+P.s2+' 0.0.0.255','interface s0/0/0','ip address '+P.w1+' 255.255.255.252','clock rate 64000','no shutdown','ip nat inside','ip access-group 110 in','exit',
      'access-list 110 deny ip '+P.s2+' 0.0.0.255 host '+P.srvA,'access-list 110 permit ip any any',
      ...(P.how==='OSPF'?['ip route 0.0.0.0 0.0.0.0 '+P.w+'.254','router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.A+' 0.0.0.255 area 0','network '+P.B+' 0.0.0.255 area 0','default-information originate','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.A,'network '+P.B,'exit']:['ip route '+P.s2+' 255.255.255.0 '+P.w2])]:[]),
     'ip nat inside source list 1 interface g0/1 overload',...sec,'end','copy running-config startup-config','']);
    if(big)io(N,'r2',['en','conf t','interface s0/0/0','ip address '+P.w2+' 255.255.255.252','no shutdown','interface g0/0','ip address '+P.g2+' 255.255.255.0','no shutdown','exit',
     ...(P.how==='OSPF'?['router ospf 1','network '+P.wanN+' 0.0.0.3 area 0','network '+P.s2+' 0.0.0.255 area 0','exit']:P.how==='RIPv2'?['router rip','version 2','no auto-summary','network '+P.wanN,'network '+P.s2,'exit','ip route 0.0.0.0 0.0.0.0 '+P.w1]:['ip route 0.0.0.0 0.0.0.0 '+P.w1]),...sec,'end','copy running-config startup-config','']);
-   Object.assign(N.devs.a1.cfg,{dhcp:true});Object.assign(N.devs.a2.cfg,{dhcp:true});Object.assign(N.devs.sv.cfg,{ip:P.srvA,mask:'255.255.255.0',gw:P.gb});if(big)Object.assign(N.devs.p2.cfg,{ip:P.pc2,mask:'255.255.255.0',gw:P.g2});N.refresh();N.run(2000)}
+   Object.assign(N.devs.sv.cfg,{ip:P.srvA,mask:'255.255.255.0',gw:P.gb});N.devs.sv.cfg.svc.dhcp={on:true,pools:[{name:P.na,start:P.A.replace(/0$/,P.exHi?'1':'11'),mask:'255.255.255.0',gw:P.ga,dns:'',max:P.exHi?249:244}]};Object.assign(N.devs.a1.cfg,{dhcp:true});Object.assign(N.devs.a2.cfg,{dhcp:true});if(big)Object.assign(N.devs.p2.cfg,{ip:P.pc2,mask:'255.255.255.0',gw:P.g2});N.refresh();N.run(2000)}
 const memo={};
 S.ECF={gen:(seed,size)=>memo[seed+size]||(memo[seed+size]=gen(seed,size)),
  /* note sur 20 à partir des résultats (tableau de booléens) */

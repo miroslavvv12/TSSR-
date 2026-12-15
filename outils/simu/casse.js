@@ -43,6 +43,12 @@ const K={
  dhcp:{find:j=>j.devs.filter(d=>d.cfg.run&&d.cfg.run.dhcp).flatMap(d=>Object.entries(d.cfg.run.dhcp.pools||{}).filter(([,p])=>p.gw).map(([k,p])=>({dev:d.id,k,orig:p.gw,alt:lastTo(p.gw,+p.gw.split('.')[3]===253?252:253)}))),
   app:(j,f)=>run(j,f.dev,r=>{r.dhcp.pools[f.k].gw=f.alt}),ok:(n,f)=>{const d=n.devs[f.dev],p=d&&d.cfg.run.dhcp&&d.cfg.run.dhcp.pools[f.k];return!!p&&p.gw===f.orig},
   t:f=>`${f.nm} : le pool DHCP ${f.k} donne la passerelle ${f.alt} au lieu de ${f.orig}.`,h1:f=>`Les postes en DHCP reçoivent une adresse mais ne sortent pas. Regarde la passerelle dans <code>ipconfig /all</code>, puis <code>show running-config</code> (ip dhcp pool) sur ${f.nm}.`,h2:f=>`${f.nm} : <code>ip dhcp pool ${f.k}</code> · <code>default-router ${f.orig}</code>, puis <code>ipconfig /renew</code> sur les postes.`},
+ dsrv:{find:j=>j.devs.filter(d=>d.type==='server'&&d.cfg.svc&&d.cfg.svc.dhcp&&d.cfg.svc.dhcp.on).flatMap(d=>(d.cfg.svc.dhcp.pools||[]).map((p,i)=>({p,i})).filter(x=>x.p.gw).map(({p,i})=>({dev:d.id,i,k:p.name,orig:p.gw,alt:lastTo(p.gw,+p.gw.split('.')[3]===253?252:253)}))),
+  app:(j,f)=>{dv(j,f.dev).cfg.svc.dhcp.pools[f.i].gw=f.alt},ok:(n,f)=>{const d=n.devs[f.dev],P=d&&d.cfg.svc&&d.cfg.svc.dhcp.pools||[];return P.some(p=>p.name===f.k&&p.gw===f.orig)},
+  t:f=>`${f.nm} : le pool DHCP ${f.k} (onglet Services) donne la passerelle ${f.alt} au lieu de ${f.orig}.`,h1:f=>`Les postes en DHCP reçoivent une adresse mais ne sortent pas de leur réseau. Regarde la passerelle reçue (<code>ipconfig /all</code>), puis le pool dans la fenêtre Services de ${f.nm}.`,h2:f=>`${f.nm} → Services → DHCP : supprime le pool ${f.k} (🗑) et recrée-le avec la passerelle ${f.orig} ; puis « Renouveler » sur les postes.`},
+ relay:{find:j=>j.devs.filter(isR).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([,c])=>(c.helper||[]).length).map(([p,c])=>({dev:d.id,p,h:c.helper[0]}))),
+  app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].helper=(r.ifs[f.p].helper||[]).filter(x=>x!==f.h)}),ok:(n,f)=>{const d=n.devs[f.dev];return!!d&&(RTR.ifc(d,f.p).helper||[]).includes(f.h)},
+  t:f=>`${f.nm} : le relais DHCP (ip helper-address ${f.h}) a été retiré de ${f.p}.`,h1:f=>`Les postes d’un réseau restent en 169.254.x.x (aucune réponse DHCP), alors que le serveur DHCP est allumé. Regarde l’interface de ${f.nm} côté postes (<code>show running-config</code>).`,h2:f=>`${f.nm} : <code>interface ${f.p}</code> · <code>ip helper-address ${f.h}</code>, puis « Renouveler » sur les postes.`},
  enc:{find:j=>j.devs.filter(isR).flatMap(d=>Object.entries(d.cfg.run.ifs).filter(([p,c])=>p.includes('.')&&c.enc&&c.enc.v).map(([p,c])=>({dev:d.id,p,orig:c.enc.v,alt:c.enc.v+1}))),
   app:(j,f)=>run(j,f.dev,r=>{r.ifs[f.p].enc=Object.assign({},r.ifs[f.p].enc,{v:f.alt})}),ok:(n,f)=>{const d=n.devs[f.dev],c=d&&RTR.ifc(d,f.p);return!!c&&!!c.enc&&c.enc.v===f.orig},
   t:f=>`${f.nm} : la sous-interface ${f.p} est étiquetée VLAN ${f.alt} au lieu de ${f.orig}.`,h1:f=>`Un VLAN n’arrive plus à sa passerelle. Regarde <code>show running-config</code> (encapsulation des sous-interfaces) sur ${f.nm}.`,h2:f=>`${f.nm} : <code>interface ${f.p}</code> · <code>encapsulation dot1Q ${f.orig}</code>.`},
@@ -66,8 +72,10 @@ function make(j0,k,seed,base){const R=rnd(seed);base=base||baseOf(j0);if(!base.l
  let cand=[];for(const ty in K){try{for(const f of K[ty].find(j0))cand.push(Object.assign({ty},f))}catch(e){}}
  for(let i=cand.length-1;i>0;i--){const x=Math.floor(R()*(i+1));[cand[i],cand[x]]=[cand[x],cand[i]]}
  const F=[],usedT=new Set(),usedD=new Set();let j=C(j0),cur=0,tries=0;
- for(const f of cand){if(F.length>=k||tries++>14)break;if(usedT.has(f.ty)||(f.dev&&usedD.has(f.dev)&&cand.length>k*3))continue;
+ for(const f of cand){if(F.length>=k||tries++>24)break;if(usedT.has(f.ty)||(f.dev&&usedD.has(f.dev)&&cand.length>k*3))continue;
   const tj=C(j);K[f.ty].app(tj,f);const nb=broken(tj,base).length;if(nb<=cur)continue;
+  /* une panne qui casse presque tout ne laisse pas de place aux suivantes : on la garde pour la dernière */
+  if(F.length<k-1&&nb>base.length-(k-F.length-1))continue;
   j=tj;cur=nb;F.push(f);usedT.add(f.ty);if(f.dev)usedD.add(f.dev)}
  if(!F.length)return null;
  for(const f of F){f.nm=f.dev?name(j,f.dev):'';if(f.a){f.an=name(j,f.a[0]);f.bn=name(j,f.b[0])}}

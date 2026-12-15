@@ -1043,7 +1043,7 @@ body.simfull #smFull{background:var(--sunk)}
    les consignes du lab (à gauche) restent visibles et la zone de saisie ne bouge plus. */
 @media (min-width:1100px){
  #simu.simwin{padding-right:calc(min(42vw,680px) + 20px)}
- body:not(.simfull) #simu #smWin{left:auto;right:12px;top:72px;bottom:12px;width:min(42vw,680px);background:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;align-items:stretch;animation:none;z-index:60}
+ body:not(.simfull) #simu #smWin{left:auto;right:12px;top:72px;bottom:12px;width:min(42vw,680px);background:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;align-items:stretch;animation:none;z-index:80}
  body:not(.simfull) #simu #smWin .sm-sheet{pointer-events:auto;max-width:none;height:100%;max-height:none;border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
  body.simfull #simu.simwin{padding-right:calc(min(42vw,680px) + 24px)}
  body.simfull #simu #smWin{width:min(42vw,680px)}
