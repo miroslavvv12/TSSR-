@@ -2330,6 +2330,94 @@ if (typeof document !== 'undefined') (function () {
   let lab = null, N = null, dev = null, outs = {}, hpos = {}, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
   const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
+  /* ---------- Schéma du lab, façon logiciel de simulation (15/12/2026, demande de Dimitri : « que ce soit clair à lire ») ----------
+     Dessin original (aucune image de Packet Tracer) calculé à partir du réseau du lab N et redessiné après chaque commande :
+     icônes routeur / switch / PC / serveur, nom et modèle, câbles (plein = droit, tirets = croisé, rouge en zigzag = série,
+     règle du cours Le câblage réseau p. 11), nom des ports aux deux bouts, voyant par port (▲ vert = up, ■ rouge = down),
+     adresses IP configurées, DCE. Mise en page en arbre à partir de la plus longue chaîne de routeurs / switchs. Clic = ouvrir l'appareil. */
+  const SHN = n => n.replace(/^GigabitEthernet/, 'Gi').replace(/^FastEthernet/, 'Fa').replace(/^Serial/, 'Se').replace(/^Loopback/, 'Lo').replace(/^Vlan/, 'Vlan');
+  const ipTxt = i => i && i.ip != null ? `${S.n2ip(i.ip)}/${S.plen(i.mask)}` : '';
+  function schLayout(ids, links) {
+    const inf = id => N.devs[id] && N.devs[id].kind !== 'pc', adj = {}; for (const id of ids) adj[id] = [];
+    for (const [a, , b] of links) { if (adj[a] && adj[b]) { adj[a].push(b); adj[b].push(a); } }
+    const bfs = (s, ok) => { const d = { [s]: 0 }, p = {}, Q = [s]; while (Q.length) { const u = Q.shift(); for (const v of adj[u]) if (ok(v) && !(v in d)) { d[v] = d[u] + 1; p[v] = u; Q.push(v); } } return { d, p }; };
+    const pos = {}; let x0 = 0; const UW = 230, RH = 190;
+    const comps = []; const seen = new Set();
+    for (const id of ids) if (!seen.has(id)) { const c = Object.keys(bfs(id, () => true).d); c.forEach(x => seen.add(x)); comps.push(c); }
+    for (const comp of comps) {
+      const infs = comp.filter(inf); let path = [comp[0]];
+      if (infs.length) { const far = (s) => { const r = bfs(s, inf); let m = s; for (const k in r.d) if (r.d[k] > r.d[m]) m = k; return [m, r]; };
+        const [a] = far(infs[0]), [b, r] = far(a); path = [b]; while (path[0] !== a) path.unshift(r.p[path[0]]); }
+      /* un PC seul au bout de la chaîne reste sur la même ligne (PC1 — R1 — R2 — PC2) */
+      const lone = e => { if (path.length > 1 && !inf(e)) return null; const pc = adj[e].filter(v => !inf(v) && !path.includes(v)); return pc.length === 1 && adj[e].filter(v => !path.includes(v)).length === 1 ? pc[0] : null; };
+      { const s = lone(path[0]); if (s) path.unshift(s); const e = path.length > 1 && lone(path[path.length - 1]); if (e) path.push(e); }
+      const ord = id => { const k = lab.devs.indexOf(id); return k < 0 ? 99 : k; };
+      const fi = path.find(inf), la = [...path].reverse().find(inf); if (fi && la && ord(la) < ord(fi)) path.reverse();
+      /* arbre : chaque appareil hors chaîne est rattaché au premier voisin qui le trouve (routeurs / switchs d'abord) */
+      const kids = {}, par = {}; path.forEach(p => { kids[p] = []; par[p] = null; });
+      let Q = [...path]; const inT = new Set(path);
+      for (const pass of [inf, () => true]) { let i = 0; Q = [...inT]; while (i < Q.length) { const u = Q[i++]; for (const v of adj[u].slice().sort()) if (!inT.has(v) && pass(v)) { inT.add(v); kids[u].push(v); kids[v] = []; par[v] = u; Q.push(v); } } }
+      const W = id => Math.max(UW, kids[id].reduce((s, k) => s + W(k), 0));
+      const put = (id, x, depth) => { const w = W(id); pos[id] = { x: x + w / 2, y: depth }; let cx = x; for (const k of kids[id]) { put(k, cx, depth + 1); cx += W(k); } };
+      /* triangle : un routeur relié à deux appareils voisins de la chaîne se dessine entre eux, une ligne plus bas */
+      const bridge = {}; path.forEach((p, i) => { const nx = path[i + 1]; if (!nx) return; for (const v of kids[p].slice()) if (inf(v) && adj[v].includes(nx)) { kids[p] = kids[p].filter(x => x !== v); (bridge[p] = bridge[p] || []).push(v); } });
+      for (const p of path) { put(p, x0, 0); x0 += W(p); for (const v of bridge[p] || []) { put(v, x0 - 40, 1); x0 += W(v) - 80; } }
+      x0 += 30;
+    }
+    const maxD = Math.max(0, ...Object.values(pos).map(p => p.y));
+    for (const id in pos) pos[id].y = 70 + pos[id].y * RH;
+    return { pos, w: Math.max(x0, 300), h: 70 + maxD * RH + 110 };
+  }
+  const ICON = {
+    router: `<ellipse cx="0" cy="8" rx="26" ry="9" class="sh"/><rect x="-26" y="-8" width="52" height="16" class="bd"/><ellipse cx="0" cy="-8" rx="26" ry="9" class="tp"/><path d="M-14-8h-7m0 0l3-2.5m-3 2.5l3 2.5M14-8h7m0 0l-3-2.5m3 2.5l-3 2.5M0-12v-3.5m0 0l-2.5 2.5m2.5-2.5l2.5 2.5M0-4v3.5m0 0l-2.5-2.5m2.5 2.5l2.5-2.5" class="ar"/>`,
+    switch: `<rect x="-30" y="-12" width="60" height="24" rx="3" class="bd"/><path d="M-30-12l6-6h60l-6 6z" class="tp"/><path d="M24-12l6-6v24l-6 6z" class="sh"/><path d="M-18-4h14m0 0l-3-3m3 3l-3 3M4 4h-14m0 0l3-3m-3 3l3 3M6-4h14m0 0l-3-3m3 3l-3 3M22 4h-14m0 0l3-3m-3 3l3 3" class="ar"/>`,
+    pc: `<rect x="-20" y="-18" width="40" height="27" rx="2" class="mon"/><rect x="-16" y="-14.5" width="32" height="20" class="scr"/><path d="M-5 9h10l3 7h-16z" class="mon"/><rect x="-13" y="16" width="26" height="3" rx="1" class="mon"/>`,
+    srv: `<rect x="-14" y="-22" width="28" height="42" rx="2" class="mon"/><path d="M-9-15h18M-9-9h18M-9-3h18" class="ln"/><circle cx="6" cy="11" r="2.2" class="led"/>`,
+  };
+  function drawSch() {
+    const box = q('#ciSch'); if (!box || !N) return;
+    const ids = [...new Set([...lab.devs, ...N.links.flatMap(l => [l[0], l[2]])])].filter(id => N.devs[id]);
+    const links = N.links.filter(([a, , b]) => N.devs[a] && N.devs[b]);
+    if (!ids.length) { box.innerHTML = ''; return; }
+    const { pos, w, h } = schLayout(ids, links);
+    const st = (id, n) => { const d = N.devs[id]; if (!d || d.kind === 'pc' || !d.ifs[n]) return null; try { return S.ifStatus(N, id, n)[1] === 'up'; } catch (e) { return null; } };
+    const TB = {}; for (const id of ids) { const d = N.devs[id]; let n = 0; if (d.kind === 'pc') n = 1 + (d.gw != null ? 1 : 0); else for (const [k2, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(k2) || k2.includes('.'))) n++; TB[id] = (d.kind === 'pc' && (d.web || /^(SRV|NET|WEB)/i.test(id)) ? 53 : 51) + 14 * Math.min(n, 4); }
+    let L = '', P = '', D = '';
+    for (const [a, ia, b, ib] of links) {
+      const A = pos[a], B = pos[b]; if (!A || !B) continue;
+      const ser = /^Serial/.test(ia) || /^Serial/.test(ib), ka = N.devs[a].kind, kb = N.devs[b].kind;
+      const cross = !ser && (ka === 'switch') === (kb === 'switch');
+      const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+      let path = `M${A.x} ${A.y}L${B.x} ${B.y}`;
+      if (ser) { const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, z = 9; path = `M${A.x} ${A.y}L${mx - ux * 14} ${my - uy * 14}L${mx + nx * z - ux * 4} ${my + ny * z - uy * 4}L${mx - nx * z + ux * 4} ${my - ny * z + uy * 4}L${mx + ux * 14} ${my + uy * 14}L${B.x} ${B.y}`; }
+      L += `<path d="${path}" class="cb ${ser ? 'ser' : cross ? 'cross' : 'str'}"><title>${esc(a)} ${SHN(ia)} ↔ ${esc(b)} ${SHN(ib)} : ${ser ? 'câble série' : cross ? 'câble croisé' : 'câble droit'}</title></path>`;
+      const sa = st(a, ia), sb = st(b, ib), pcUp = sa == null ? sb : sb == null ? sa : null;
+      for (const [id, n, S0, s, o] of [[a, ia, A, sa == null ? pcUp : sa, 1], [b, ib, B, sb == null ? pcUp : sb, -1]]) {
+        const d = N.devs[id], r = d.kind === 'pc' ? 30 : d.kind === 'switch' ? 36 : 34, k = o;
+        const dy0 = uy * k, dx0 = ux * k, md = dy0 > .3 ? ((TB[id] || 50) + 6) / dy0 : dy0 < -.3 ? (r + 10) / -dy0 : r + 16, lx = S0.x + dx0 * md, ly = S0.y + dy0 * md;
+        if (s != null) D += s ? `<path d="M${lx} ${ly - 5}l5 8.5h-10z" class="up"><title>${esc(id)} ${SHN(n)} : allumé (up)</title></path>` : `<rect x="${lx - 4}" y="${ly - 4}" width="8" height="8" class="dn"><title>${esc(id)} ${SHN(n)} : éteint (down)</title></rect>`;
+        if (d.kind === 'pc') continue;
+        let tx, ty, iy, anc;
+        if (Math.abs(dy0) > .3) { const st0 = dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -20); iy = ty + 14; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
+        else { const right = dx0 > 0; tx = S0.x + dx0 * (r + 8); const by = S0.y + dy0 * (r + 8); ty = k > 0 ? by - 24 : by + 19; iy = ty + 13; anc = ` style="text-anchor:${right ? 'start' : 'end'}"`; }
+        const i = d.ifs[n], ip = ipTxt(i), dce = ser && S.isDce && (() => { try { return S.isDce(N, id, n); } catch (e) { return false; } })();
+        P += `<text x="${tx}" y="${ty}" class="pt"${anc}>${SHN(n)}${dce ? ' · DCE' : ''}</text>` + (ip ? `<text x="${tx}" y="${iy}" class="ip"${anc}>${ip}</text>` : '');
+      }
+    }
+    let G = '';
+    for (const id of ids) {
+      const d = N.devs[id], p = pos[id]; if (!p) continue;
+      const k = d.kind === 'pc' ? (d.web || /^(SRV|NET|WEB)/i.test(id) ? 'srv' : 'pc') : d.kind;
+      const model = d.kind === 'router' ? 'Routeur 1941' : d.kind === 'switch' ? 'Switch 2960' : k === 'srv' ? 'Serveur' : 'PC';
+      const extra = [];
+      if (d.kind === 'pc') extra.push(d.ip != null ? `${S.n2ip(d.ip)}/${S.plen(d.mask)}` : 'pas d’adresse IP', ...(d.gw != null ? ['passerelle ' + S.n2ip(d.gw)] : []));
+      else for (const [n, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(n) || n.includes('.'))) extra.push(`${SHN(n)} ${ipTxt(i)}`);
+      G += `<g class="dv ${k}${id === dev ? ' on' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console</title><rect x="-44" y="-34" width="88" height="68" rx="10" class="hit"/>${ICON[k]}
+       <text y="${k === 'srv' ? 38 : 36}" class="nm">${esc(id)}</text><text y="${k === 'srv' ? 51 : 49}" class="md">${model}</text>${extra.slice(0, 4).map((t, j) => `<text y="${(k === 'srv' ? 65 : 63) + j * 14}" class="ip">${esc(t)}</text>`).join('')}</g>`;
+    }
+    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.15)}px;margin:0 auto" role="img" aria-label="Schéma du réseau du lab">${L}${D}${P}${G}</svg>`;
+    box.querySelectorAll('.dv').forEach(g => { g.onclick = () => showDev(g.dataset.v); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showDev(g.dataset.v); } }; });
+  }
 
   function welcome(d) {
     if (d.kind === 'pc') return `${d.id} : invite de commandes Windows.\nCommandes : ipconfig, ipconfig /renew, ping <IP>, curl http://<IP>, ssh -l <utilisateur> <IP>, telnet <IP>. Tape help pour la liste.\n`;
@@ -2387,7 +2475,7 @@ if (typeof document !== 'undefined') (function () {
     curReset();
     q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
     q('#ciLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}</span>`;
-    q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo;
+    q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo; drawSch();
     const tasks = lab.tasks; TK = tasks;
     q('#ciTasks').innerHTML = tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○</span><span class="tx">${esc(t)}</span><button class="link hb" data-i="${i}">Indice</button><pre class="hint" hidden></pre></li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.</li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
@@ -2445,7 +2533,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciDevs .chip').forEach(b => b.onclick = () => showDev(b.dataset.v));
   }
   function showDev(id) {
-    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id));
+    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); drawSch();
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
     paint(); if (matchMedia('(pointer:fine)').matches) inp.focus();
   }
@@ -2460,6 +2548,7 @@ if (typeof document !== 'undefined') (function () {
   const tFmt = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\u0001([^\u0002\n]*)\u0002([^\n]*)/g, (m, p, c) => p + (c ? '<span class="tcmd">' + c + '</span>' : '')); 
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
+    drawSch();
     if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return 0; }
     let n = 0;
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
