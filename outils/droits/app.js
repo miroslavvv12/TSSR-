@@ -41,7 +41,7 @@ function gEff(){const u=R(USERS),G=shuf(GRPS),g1=G[0],g2=G[1],other=G[2],mem=[u,
  else if(mode==='aucune'){acl.push({w:other,l:R(lvA)},{w:G[3],l:'Contrôle total'})}
  else{acl.push({w:g1,d:1,l:'Écriture',h:1},{w:u,l:'Modification'},{w:g2,l:'Lecture',h:1})}
  const acts=['lire','ecrire','suppr'];
- const qs=acts.map(a=>{const r=eff(acl,mem,a);return{q:`${u} peut-il ${ACT[a]} dans ${d} ?`,o:[ON,NO],a:r.ok?0:1,
+ const qs=acts.map(a=>{const r=eff(acl,mem,a);return{q:`Est-ce que ${u} peut ${ACT[a]} dans ${d} ?`,o:[ON,NO],a:r.ok?0:1,
   why:r.by?`Pour « ${ACT[a]} », la ligne qui décide est : ${aceTxt(r.by)}. ${r.by.d?'Un refus l’emporte sur les autorisations.':''}${!r.by.d&&acl.some(e=>e.d&&e.h&&mem.includes(e.w)&&LV[e.l].includes(a))?' Le refus hérité ne compte pas : l’explicite l’emporte sur l’hérité.':''}`
    :`Aucune ligne de l’ACL ne donne ce droit à ${u} ni à ses groupes${acl.some(e=>!mem.includes(e.w))?' (les autres lignes concernent des groupes dont il n’est pas membre)':''}. Sans ACE, Windows refuse l’accès : absence de droit = interdiction.`}});
  return{ty:'eff',t:'Droit effectif NTFS',ctx:`<p><b>${u}</b> est membre de <b>${g1}</b> et de <b>${g2}</b>.</p><p>Onglet Sécurité du dossier <b>D:\\${d}</b> (ACL) :</p><ul class="dr-acl">${shuf(acl).map(e=>`<li>${aceTxt(e)}</li>`).join('')}</ul>`,qs,
@@ -52,11 +52,11 @@ function gShare(){const u=R(USERS),g=R(GRPS),d=R(DOSS),srv=R(['SRV-FIC','SRV01',
  const nt=R(['Lecture','Modification','Contrôle total','Lecture et exécution']),sh=R(['Lecture','Modification','Contrôle total']);
  const qs=[];
  for(const a of shuf(['lire','ecrire','suppr']).slice(0,2)){const okN=LV[nt].includes(a),okS=SH[sh].includes(a),ok=okN&&okS;
-  qs.push({q:`Par le réseau (<code>\\\\${srv}\\${d}</code>) : ${u} peut-il ${ACT[a]} ?`,o:[ON,NO],a:ok?0:1,why:`Par le réseau, il faut les DEUX : partage ${sh} → ${okS?'oui':'non'} ; NTFS ${nt} → ${okN?'oui':'non'}. C’est le plus restrictif qui s’applique, donc ${ok?'oui':'non'}.`})}
+  qs.push({q:`Par le réseau (<code>\\\\${srv}\\${d}</code>) : est-ce que ${u} peut ${ACT[a]} ?`,o:[ON,NO],a:ok?0:1,why:`Par le réseau, il faut les DEUX : partage ${sh} → ${okS?'oui':'non'} ; NTFS ${nt} → ${okN?'oui':'non'}. C’est le plus restrictif qui s’applique, donc ${ok?'oui':'non'}.`})}
  const a='ecrire',okN=LV[nt].includes(a);
- qs.push({q:`Connecté directement sur ${srv} (en local), ${u} peut-il ${ACT[a]} dans D:\\${d} ?`,o:[ON,NO],a:okN?0:1,why:`En local, le partage ne compte pas : seules les permissions NTFS s’appliquent. NTFS ${nt} → ${okN?'oui':'non'}.`});
+ qs.push({q:`Connecté directement sur ${srv} (en local), est-ce que ${u} peut ${ACT[a]} dans D:\\${d} ?`,o:[ON,NO],a:okN?0:1,why:`En local, le partage ne compte pas : seules les permissions NTFS s’appliquent. NTFS ${nt} → ${okN?'oui':'non'}.`});
  const lvs=['Lecture','Modification','Contrôle total'],rank=l=>l==='Lecture'||l==='Lecture et exécution'?0:l==='Modification'?1:2,m=Math.min(rank(nt),rank(sh));
- qs.push({q:'Quel droit effectif a-t-il par le réseau ?',o:lvs,a:m,why:`Le plus restrictif entre partage (${sh}) et NTFS (${nt}) : <b>${lvs[m]}</b>.`});
+ qs.push({q:`Quel droit effectif ${u} a-t-il par le réseau ?`,o:lvs,a:m,why:`Le plus restrictif entre partage (${sh}) et NTFS (${nt}) : <b>${lvs[m]}</b>.`});
  return{ty:'share',t:'Partage + NTFS',ctx:`<p><b>${u}</b> est membre de <b>${g}</b>. Le dossier <b>D:\\${d}</b> de ${srv} est partagé.</p><ul class="dr-acl"><li>Partage : <b>${g}</b> → ${sh}</li><li>NTFS : <b>${g}</b> → ${nt}</li></ul>`,qs,
   rule:'Par le réseau : le droit le plus restrictif entre le partage et NTFS. En local : seulement NTFS. Partage : 3 niveaux (Lecture, Modification, Contrôle total).'}}
 
@@ -67,8 +67,8 @@ function gMove(){const u=R(USERS),[d1,d2]=shuf(DOSS),f=R(['Rapport.docx','Budget
  const O=['Il garde ses droits d’origine','Il prend les droits du dossier de destination','Il perd ses droits NTFS (FAT32 n’en a pas)'],k={keep:0,dest:1,none:2}[op[3]];
  const qs=[{q:`Que deviennent les droits NTFS de ${f} ?`,o:O,a:k,why:{keep:'Seul un déplacement dans la même partition NTFS conserve les droits.',dest:'Toute copie, et tout déplacement vers une autre partition NTFS, fait hériter le fichier des droits du dossier de destination.',none:'Vers une partition non NTFS (FAT32), les autorisations NTFS sont supprimées.'}[op[3]]}];
  if(op[3]!=='none'){const lv=op[3]==='keep'?lv1:lv2,ok=LV[lv].includes('ecrire');
-  qs.push({q:`Ensuite, ${u} peut-il modifier ${f} ?`,o:[ON,NO],a:ok?0:1,why:`Le fichier a maintenant les droits ${op[3]==='keep'?'d’origine':'de la destination'} : ${u} y a ${lv}, ${ok?'qui permet de modifier':'qui ne permet pas de modifier'}.`})}
- return{ty:'move',t:'Copier / déplacer',ctx:`<p><b>${f}</b> est dans <b>D:\\${d1}</b> (NTFS), où <b>${u}</b> a <b>${lv1}</b> (droit explicite sur le fichier, venu de ${d1}).</p><p>Dans <b>${op[1]}</b>, ${u} a <b>${lv2}</b>.</p><p>On ${op[0]} le fichier vers <b>${op[1]}</b> (${op[2]}).</p>`,qs,
+  qs.push({q:`Ensuite, est-ce que ${u} peut modifier ${f} ?`,o:[ON,NO],a:ok?0:1,why:`Le fichier a maintenant les droits ${op[3]==='keep'?'d’origine':'de la destination'} : ${u} y a ${lv}, ${ok?'qui permet de modifier':'qui ne permet pas de modifier'}.`})}
+ return{ty:'move',t:'Copier / déplacer',ctx:`<p><b>${f}</b> est dans <b>D:\\${d1}</b> (NTFS), où <b>${u}</b> a <b>${lv1}</b> (droit explicite sur le fichier, venu de ${d1}).</p>${op[3]==='none'?`<p><b>${op[1]}</b> : FAT32 n’a pas d’onglet Sécurité.</p>`:`<p>Dans <b>${op[1]}</b>, ${u} a <b>${lv2}</b>.</p>`}<p>On ${op[0]} le fichier vers <b>${op[1]}</b> (${op[2]}).</p>`,qs,
   rule:'Déplacer dans la même partition NTFS : droits conservés. Copier, ou déplacer vers une autre partition NTFS : droits du dossier de destination. Vers FAT32 : droits NTFS supprimés.'}}
 
 /* ---------- 4. Construire les droits d'un dossier (groupes, moindre privilège) ---------- */

@@ -189,8 +189,8 @@ const VIEWS={
   if(!p)items=W.disks.flatMap(d=>d.parts.filter(x=>x.l)).map(v=>({k:v.l+':\\',l:`💽 ${v.name||'Disque local'} (${v.l}:)`,s:`${v.size} Go · ${v.fs}`}));
   else items=Object.keys(W.fs).filter(k=>par(k)===p).sort().map(k=>({k,l:(W.fs[k].file?'📄 ':'📁 ')+nm(k),s:W.fs[k].file?'Document texte':'Dossier de fichiers'}));
   return{t:p?nm(p)==p?p:nm(p):'Ce PC',w:520,b:`<div class="ws-path">${p?btn('↑','up')+' ':''}${esc(p?'Ce PC › '+p:'Ce PC')}</div>
-  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf')+' '+btn('📄 Nouveau fichier texte','newfile'):''} ${sel?btn('Propriétés','fprop'):''} ${sel&&p?btn('📋 Copier','copy')+' '+btn('✂ Couper','cut')+' '+btn('🗑 Supprimer','delf'):''} ${CB&&p&&!(W.fs[p]&&W.fs[p].sys)?btn(`📌 Coller (${esc(nm(CB.p))})`,'paste'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}</div>
-  <div class="ws-grid">${items.map(i=>`<div class="ws-it${sel===i.k?' sel':''}" data-act="sel" data-v="${esc(i.k)}"><div>${esc(i.l)}</div><small>${esc(i.s)}</small></div>`).join('')||'<p class="ws-tip">Ce dossier est vide.</p>'}</div><p class="ws-tip">Clic = sélectionner · double-clic = ouvrir.</p>`}},
+  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf')+' '+btn('📄 Nouveau fichier texte','newfile'):''} ${sel&&W.fs[sel]&&!W.fs[sel].file&&!W.fs[sel].sys?btn('📂 Ouvrir','open')+' ':''}${sel?btn('Propriétés','fprop'):''} ${sel&&p?btn('📋 Copier','copy')+' '+btn('✂ Couper','cut')+' '+btn('🗑 Supprimer','delf'):''} ${CB&&p&&!(W.fs[p]&&W.fs[p].sys)?btn(`📌 Coller (${esc(nm(CB.p))})`,'paste'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}</div>
+  <div class="ws-grid">${items.map(i=>`<div class="ws-it${sel===i.k?' sel':''}" data-act="sel" data-v="${esc(i.k)}"><div>${esc(i.l)}</div><small>${esc(i.s)}</small></div>`).join('')||'<p class="ws-tip">Ce dossier est vide.</p>'}</div><p class="ws-tip">Clic = sélectionner · double-clic (ou 📂 Ouvrir) = ouvrir.</p>`}},
  newf(w){return{t:w.d.f?'Nouveau document texte':'Nouveau dossier',w:320,dlg:1,b:`<label>Nom ${w.d.f?'du fichier':'du dossier'} :<input data-f="n" value="${w.d.f?'Nouveau document texte.txt':'Nouveau dossier'}"></label><div class="ws-acts r">${btn('OK','mkf')} ${btn('Annuler','x')}</div>`}},
  fprop(w){const p=w.d.p,f=W.fs[p];if(!f)return null;const tab=w.d.tab||'sec';const m=merged(p),sel=w.d.s&&m[w.d.s]?w.d.s:Object.keys(m)[0];
   const sec=!f.acl?`<p>Ce volume est en <b>${esc(f.fs)}</b> : il n’y a pas d’onglet Sécurité (pas de droits NTFS).</p>`:f.sys?`<p>Disque système : non modifiable dans cet exercice.</p>`
@@ -203,7 +203,7 @@ const VIEWS={
   return{t:`Autorisations pour ${nm(p)}`,w:420,dlg:1,b:`<div>Nom de l’objet : ${esc(p)}</div><div>Noms de groupes ou d’utilisateurs :</div><div class="ws-list">${Object.keys(m).map(x=>`<div class="${sel===x?'sel':''}" data-act="sel" data-v="${esc(x)}">${icon(x)} ${esc(x)}</div>`).join('')}</div>
   <div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmace')}</div>${sel?permTab(m[sel],sel,false):''}<div class="ws-acts r">${btn('OK','x')}</div>`}},
  adv(w){const p=w.d.p,f=W.fs[p],tab=w.d.tab||'perm';const A=aclFull(W,p);const rows=[];for(const a of A){if(a.d.length)rows.push(['Refuser',a,a.d]);if(a.a.length)rows.push(['Autoriser',a,a.a])}
-  let body;if(tab==='perm')body=`<div class="ws-acts">Propriétaire : <b>${esc(f.own||'Administrateurs')}</b> ${btn('Modifier','own')}</div><p class="ws-tip">Le propriétaire peut toujours changer les autorisations. « Contrôle total » permet de prendre possession.</p><table class="ws-tab"><tr><th>Type</th><th>Principal</th><th>Accès</th><th>Hérité de</th><th>S’applique à</th></tr>${rows.map(([t,a,s])=>`<tr><td>${t}</td><td>${icon(a.w)} ${esc(a.w)}</td><td>${esc(lvl(s))}</td><td>${a.h?esc(a.from):'Aucun'}</td><td>Ce dossier, les sous-dossiers et les fichiers</td></tr>`).join('')}</table>
+  let body;if(tab==='perm')body=`<div class="ws-acts">Propriétaire : <b>${esc(f.own||'Administrateurs')}</b> ${btn('Modifier','own')}</div><p class="ws-tip">Le propriétaire peut toujours changer les autorisations. « Contrôle total » permet de prendre possession.</p><table class="ws-tab"><tr><th>Type</th><th>Principal</th><th>Accès</th><th>Hérité de</th><th>S’applique à</th></tr>${rows.map(([t,a,s])=>`<tr><td>${t}</td><td>${icon(a.w)} ${esc(a.w)}</td><td>${esc(lvl(s))}</td><td>${a.h?esc(a.from):'Aucun'}</td><td>${f.file?'Ce fichier seulement':a.fl==null?'Ce dossier, les sous-dossiers et les fichiers':a.fl==='(CI)'?'Ce dossier et les sous-dossiers':a.fl==='(OI)'?'Ce dossier et les fichiers':'Ce dossier seulement'}</td></tr>`).join('')}</table>
    <div class="ws-acts">${par(p)?(f.inh?btn('Désactiver l’héritage','noinh'):btn('Activer l’héritage','inh')):'<span class="ws-tip">Racine d’un volume : pas de dossier parent, donc pas d’héritage.</span>'}</div>${f.file?'':`<div class="ws-acts">${btn('☐ Remplacer toutes les entrées d’autorisation des objets enfants par des entrées d’autorisation pouvant être héritées de cet objet','repl')}</div>`}`;
   else{const u=w.d.u;const e=u?eff(W,u,p):null;body=`<p>L’accès effectif indique ce qu’un compte peut réellement faire, en additionnant ses droits et ceux de ses groupes.</p><label>Utilisateur/groupe : <select data-f="u"><option value="">— choisir —</option>${Object.keys(W.users).map(x=>`<option${x===u?' selected':''}>${esc(x)}</option>`).join('')}</select></label> ${btn('Afficher l’accès effectif','showeff')}
    ${e?`<table class="ws-tab"><tr><th>Accès effectif</th><th>Autorisation</th><th>Accès limité par</th></tr>${P.map(x=>{const r=decide(W,u,p,x);return`<tr><td class="${e[x]?'y':'n'}">${e[x]?'✔':'✖'}</td><td>${PN[x]}</td><td>${e[x]?'':r.a?`Refuser pour ${esc(r.a.w)}`:'Aucune autorisation'}</td></tr>`}).join('')}</table>`:''}`}
@@ -260,7 +260,7 @@ function act0(w,a,el,v,box){const d=w.d;
  case 'x':close(w.id);break;
  case 'node':d.n=v;d.s=null;break;
  case 'tab':d.tab=v;break;
- case 'sel':d.s=v;break;
+ case 'sel':{const now=Date.now(),dbl=d.s===v&&w.lastSel&&now-w.lastSel<500&&(w.k==='cm'||w.k==='ex');d.s=v;w.lastSel=dbl?0:now;if(dbl)return act(w,'open',el,v,box);break}
  case 'open':if(w.k==='cm'&&d.s){if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s})}
   else if(w.k==='ex'&&d.s){if(W.fs[d.s]&&!W.fs[d.s].sys&&!W.fs[d.s].file){d.p=d.s;d.s=null}}break;
  case 'prop':if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s});break;
@@ -395,8 +395,7 @@ function wire(){root.onclick=e=>{const t=e.target;
   if(w.z!==zc){w.z=++zc;winEl.style.zIndex=w.z}
   const a=t.closest('[data-act]');if(!a||a.tagName==='INPUT'&&a.type!=='checkbox'||a.tagName==='SELECT')return;
   act(w,a.dataset.act,a,a.dataset.v,winEl)};
- root.ondblclick=e=>{const it=e.target.closest('[data-act="sel"]'),winEl=e.target.closest('.ws-win');if(!it||!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);
-  if(w&&(w.k==='cm'||w.k==='ex')){w.d.s=it.dataset.v;act(w,'open',it,it.dataset.v,winEl)}};
+ /* double-clic : géré dans case 'sel' (2 appuis en moins de 0,5 s), pour que ça marche aussi au doigt sur iPhone */
  root.oninput=e=>{if(e.target.matches('[data-fi]')){ST.fi=ST.fi||{};ST.fi[M.id]=e.target.value;save()}};
  root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){if(ST.ex&&ST.ex.id!==t.value)ST.ex=null;exArm=0;ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
   const winEl=t.closest('.ws-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};

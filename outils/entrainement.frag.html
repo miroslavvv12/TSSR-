@@ -29047,8 +29047,8 @@ const VIEWS={
   if(!p)items=W.disks.flatMap(d=>d.parts.filter(x=>x.l)).map(v=>({k:v.l+':\\',l:`💽 ${v.name||'Disque local'} (${v.l}:)`,s:`${v.size} Go · ${v.fs}`}));
   else items=Object.keys(W.fs).filter(k=>par(k)===p).sort().map(k=>({k,l:(W.fs[k].file?'📄 ':'📁 ')+nm(k),s:W.fs[k].file?'Document texte':'Dossier de fichiers'}));
   return{t:p?nm(p)==p?p:nm(p):'Ce PC',w:520,b:`<div class="ws-path">${p?btn('↑','up')+' ':''}${esc(p?'Ce PC › '+p:'Ce PC')}<\/div>
-  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf')+' '+btn('📄 Nouveau fichier texte','newfile'):''} ${sel?btn('Propriétés','fprop'):''} ${sel&&p?btn('📋 Copier','copy')+' '+btn('✂ Couper','cut')+' '+btn('🗑 Supprimer','delf'):''} ${CB&&p&&!(W.fs[p]&&W.fs[p].sys)?btn(`📌 Coller (${esc(nm(CB.p))})`,'paste'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}<\/div>
-  <div class="ws-grid">${items.map(i=>`<div class="ws-it${sel===i.k?' sel':''}" data-act="sel" data-v="${esc(i.k)}"><div>${esc(i.l)}<\/div><small>${esc(i.s)}<\/small><\/div>`).join('')||'<p class="ws-tip">Ce dossier est vide.<\/p>'}<\/div><p class="ws-tip">Clic = sélectionner · double-clic = ouvrir.<\/p>`}},
+  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf')+' '+btn('📄 Nouveau fichier texte','newfile'):''} ${sel&&W.fs[sel]&&!W.fs[sel].file&&!W.fs[sel].sys?btn('📂 Ouvrir','open')+' ':''}${sel?btn('Propriétés','fprop'):''} ${sel&&p?btn('📋 Copier','copy')+' '+btn('✂ Couper','cut')+' '+btn('🗑 Supprimer','delf'):''} ${CB&&p&&!(W.fs[p]&&W.fs[p].sys)?btn(`📌 Coller (${esc(nm(CB.p))})`,'paste'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}<\/div>
+  <div class="ws-grid">${items.map(i=>`<div class="ws-it${sel===i.k?' sel':''}" data-act="sel" data-v="${esc(i.k)}"><div>${esc(i.l)}<\/div><small>${esc(i.s)}<\/small><\/div>`).join('')||'<p class="ws-tip">Ce dossier est vide.<\/p>'}<\/div><p class="ws-tip">Clic = sélectionner · double-clic (ou 📂 Ouvrir) = ouvrir.<\/p>`}},
  newf(w){return{t:w.d.f?'Nouveau document texte':'Nouveau dossier',w:320,dlg:1,b:`<label>Nom ${w.d.f?'du fichier':'du dossier'} :<input data-f="n" value="${w.d.f?'Nouveau document texte.txt':'Nouveau dossier'}"><\/label><div class="ws-acts r">${btn('OK','mkf')} ${btn('Annuler','x')}<\/div>`}},
  fprop(w){const p=w.d.p,f=W.fs[p];if(!f)return null;const tab=w.d.tab||'sec';const m=merged(p),sel=w.d.s&&m[w.d.s]?w.d.s:Object.keys(m)[0];
   const sec=!f.acl?`<p>Ce volume est en <b>${esc(f.fs)}<\/b> : il n’y a pas d’onglet Sécurité (pas de droits NTFS).<\/p>`:f.sys?`<p>Disque système : non modifiable dans cet exercice.<\/p>`
@@ -29061,7 +29061,7 @@ const VIEWS={
   return{t:`Autorisations pour ${nm(p)}`,w:420,dlg:1,b:`<div>Nom de l’objet : ${esc(p)}<\/div><div>Noms de groupes ou d’utilisateurs :<\/div><div class="ws-list">${Object.keys(m).map(x=>`<div class="${sel===x?'sel':''}" data-act="sel" data-v="${esc(x)}">${icon(x)} ${esc(x)}<\/div>`).join('')}<\/div>
   <div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmace')}<\/div>${sel?permTab(m[sel],sel,false):''}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
  adv(w){const p=w.d.p,f=W.fs[p],tab=w.d.tab||'perm';const A=aclFull(W,p);const rows=[];for(const a of A){if(a.d.length)rows.push(['Refuser',a,a.d]);if(a.a.length)rows.push(['Autoriser',a,a.a])}
-  let body;if(tab==='perm')body=`<div class="ws-acts">Propriétaire : <b>${esc(f.own||'Administrateurs')}<\/b> ${btn('Modifier','own')}<\/div><p class="ws-tip">Le propriétaire peut toujours changer les autorisations. « Contrôle total » permet de prendre possession.<\/p><table class="ws-tab"><tr><th>Type<\/th><th>Principal<\/th><th>Accès<\/th><th>Hérité de<\/th><th>S’applique à<\/th><\/tr>${rows.map(([t,a,s])=>`<tr><td>${t}<\/td><td>${icon(a.w)} ${esc(a.w)}<\/td><td>${esc(lvl(s))}<\/td><td>${a.h?esc(a.from):'Aucun'}<\/td><td>Ce dossier, les sous-dossiers et les fichiers<\/td><\/tr>`).join('')}<\/table>
+  let body;if(tab==='perm')body=`<div class="ws-acts">Propriétaire : <b>${esc(f.own||'Administrateurs')}<\/b> ${btn('Modifier','own')}<\/div><p class="ws-tip">Le propriétaire peut toujours changer les autorisations. « Contrôle total » permet de prendre possession.<\/p><table class="ws-tab"><tr><th>Type<\/th><th>Principal<\/th><th>Accès<\/th><th>Hérité de<\/th><th>S’applique à<\/th><\/tr>${rows.map(([t,a,s])=>`<tr><td>${t}<\/td><td>${icon(a.w)} ${esc(a.w)}<\/td><td>${esc(lvl(s))}<\/td><td>${a.h?esc(a.from):'Aucun'}<\/td><td>${f.file?'Ce fichier seulement':a.fl==null?'Ce dossier, les sous-dossiers et les fichiers':a.fl==='(CI)'?'Ce dossier et les sous-dossiers':a.fl==='(OI)'?'Ce dossier et les fichiers':'Ce dossier seulement'}<\/td><\/tr>`).join('')}<\/table>
    <div class="ws-acts">${par(p)?(f.inh?btn('Désactiver l’héritage','noinh'):btn('Activer l’héritage','inh')):'<span class="ws-tip">Racine d’un volume : pas de dossier parent, donc pas d’héritage.<\/span>'}<\/div>${f.file?'':`<div class="ws-acts">${btn('☐ Remplacer toutes les entrées d’autorisation des objets enfants par des entrées d’autorisation pouvant être héritées de cet objet','repl')}<\/div>`}`;
   else{const u=w.d.u;const e=u?eff(W,u,p):null;body=`<p>L’accès effectif indique ce qu’un compte peut réellement faire, en additionnant ses droits et ceux de ses groupes.<\/p><label>Utilisateur/groupe : <select data-f="u"><option value="">— choisir —<\/option>${Object.keys(W.users).map(x=>`<option${x===u?' selected':''}>${esc(x)}<\/option>`).join('')}<\/select><\/label> ${btn('Afficher l’accès effectif','showeff')}
    ${e?`<table class="ws-tab"><tr><th>Accès effectif<\/th><th>Autorisation<\/th><th>Accès limité par<\/th><\/tr>${P.map(x=>{const r=decide(W,u,p,x);return`<tr><td class="${e[x]?'y':'n'}">${e[x]?'✔':'✖'}<\/td><td>${PN[x]}<\/td><td>${e[x]?'':r.a?`Refuser pour ${esc(r.a.w)}`:'Aucune autorisation'}<\/td><\/tr>`}).join('')}<\/table>`:''}`}
@@ -29118,7 +29118,7 @@ function act0(w,a,el,v,box){const d=w.d;
  case 'x':close(w.id);break;
  case 'node':d.n=v;d.s=null;break;
  case 'tab':d.tab=v;break;
- case 'sel':d.s=v;break;
+ case 'sel':{const now=Date.now(),dbl=d.s===v&&w.lastSel&&now-w.lastSel<500&&(w.k==='cm'||w.k==='ex');d.s=v;w.lastSel=dbl?0:now;if(dbl)return act(w,'open',el,v,box);break}
  case 'open':if(w.k==='cm'&&d.s){if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s})}
   else if(w.k==='ex'&&d.s){if(W.fs[d.s]&&!W.fs[d.s].sys&&!W.fs[d.s].file){d.p=d.s;d.s=null}}break;
  case 'prop':if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s});break;
@@ -29253,8 +29253,7 @@ function wire(){root.onclick=e=>{const t=e.target;
   if(w.z!==zc){w.z=++zc;winEl.style.zIndex=w.z}
   const a=t.closest('[data-act]');if(!a||a.tagName==='INPUT'&&a.type!=='checkbox'||a.tagName==='SELECT')return;
   act(w,a.dataset.act,a,a.dataset.v,winEl)};
- root.ondblclick=e=>{const it=e.target.closest('[data-act="sel"]'),winEl=e.target.closest('.ws-win');if(!it||!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);
-  if(w&&(w.k==='cm'||w.k==='ex')){w.d.s=it.dataset.v;act(w,'open',it,it.dataset.v,winEl)}};
+ /* double-clic : géré dans case 'sel' (2 appuis en moins de 0,5 s), pour que ça marche aussi au doigt sur iPhone */
  root.oninput=e=>{if(e.target.matches('[data-fi]')){ST.fi=ST.fi||{};ST.fi[M.id]=e.target.value;save()}};
  root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){if(ST.ex&&ST.ex.id!==t.value)ST.ex=null;exArm=0;ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
   const winEl=t.closest('.ws-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};
@@ -29707,7 +29706,7 @@ MISS.push({id:'s7',srv:1,later:1,t:'S7 · AGDLP : droits du dossier Compta (hors
 function s8start(){const W=W0(),b=X2.base();Object.assign(W,{users:b.users,groups:b.groups,disks:b.disks,fs:b.fs});X2.addDisk(W);
  W.users.stagiaire={fn:'Stagiaire',dis:0};W.groups.Utilisateurs.m.push('stagiaire');return W}
 const P8='D:\\Compta',fd8=W=>X2.fold(W,P8),G8=W=>W.groups[Object.keys(W.groups).find(k=>low(k)==='g_compta')],U8=W=>Object.keys(W.users).find(k=>low(k)==='compta1');
-MISS.push({id:'s8',srv:1,t:'S8 · Journée de technicien (tout enchaîné)',ctx:'Ticket : « Le service Compta arrive lundi. Prépare le serveur : nom SRV-DC1, adresse 192.168.10.10/24, passerelle .254, DNS lui-même. DHCP : étendue « Compta » de 192.168.10.100 à 192.168.10.199, bail 4 jours, options routeur .254, DNS .10, domaine tssr.lan. DNS : zone tssr.lan avec srv-dc1 (.10) et l’alias fichiers → srv-dc1. Crée le compte compta1 et le groupe G_Compta. Dossier D:\Compta modifiable par G_Compta seulement (stagiaire ne doit rien voir), partagé sous le nom Compta. Vérifie depuis CLI-W11. » Conseil : fais-la en 🎓 mode examen (45 min), comme à l’ECF.',
+MISS.push({id:'s8',srv:1,t:'S8 · Journée de technicien (tout enchaîné)',ctx:'Ticket : « Le service Compta arrive lundi. Prépare le serveur : nom SRV-DC1, adresse 192.168.10.10/24, passerelle .254, DNS lui-même. DHCP : étendue « Compta » de 192.168.10.100 à 192.168.10.199, bail 4 jours, options routeur .254, DNS .10, domaine tssr.lan. DNS : zone tssr.lan avec srv-dc1 (.10) et l’alias fichiers → srv-dc1. Crée le compte compta1 et le groupe G_Compta. Dossier D:\\Compta modifiable par G_Compta seulement (stagiaire ne doit rien voir), partagé sous le nom Compta. Vérifie depuis CLI-W11. » Conseil : fais-la en 🎓 mode examen (45 min), comme à l’ECF.',
  start:s8start,open:['sm'],btns:[['sm','🗄 Gestionnaire de serveur'],['cm','🖥 Gestion de l’ordinateur'],['ex','📁 Explorateur'],['acmd','⌨ Invite de commandes (admin, SRV-DC1)'],['cmd','💻 Invite de commandes (CLI-W11)']],tasks:[
  ...T_S1,
  ['DHCP : étendue 192.168.10.100 → .199 /24, bail 4 jours, active',W=>{if(!W.srv.roles.dhcp)return R(0,'Le rôle Serveur DHCP n’est pas installé.');const sc=scOf(W);if(!sc)return R(0);if(sc.s!=='192.168.10.100'||sc.e!=='192.168.10.199')return R(0,`Plage ${esc(sc.s)} → ${esc(sc.e)} au lieu de .100 → .199.`);if(mlen(sc.mask)!==24)return R(0,'Longueur 24 attendue.');if(sc.lease!==4)return R(0,`Bail de ${sc.lease} jour(s) au lieu de 4.`);return sc.on?R(1):R(0,'L’étendue est inactive.')},'Rôle DHCP, puis une étendue = la plage distribuée.','Gérer ▸ Ajouter des rôles → Serveur DHCP ; Outils ▸ DHCP → IPv4 → Nouvelle étendue… → .100, .199, 24, bail 4, active.'],
@@ -29769,7 +29768,7 @@ function gEff(){const u=R(USERS),G=shuf(GRPS),g1=G[0],g2=G[1],other=G[2],mem=[u,
  else if(mode==='aucune'){acl.push({w:other,l:R(lvA)},{w:G[3],l:'Contrôle total'})}
  else{acl.push({w:g1,d:1,l:'Écriture',h:1},{w:u,l:'Modification'},{w:g2,l:'Lecture',h:1})}
  const acts=['lire','ecrire','suppr'];
- const qs=acts.map(a=>{const r=eff(acl,mem,a);return{q:`${u} peut-il ${ACT[a]} dans ${d} ?`,o:[ON,NO],a:r.ok?0:1,
+ const qs=acts.map(a=>{const r=eff(acl,mem,a);return{q:`Est-ce que ${u} peut ${ACT[a]} dans ${d} ?`,o:[ON,NO],a:r.ok?0:1,
   why:r.by?`Pour « ${ACT[a]} », la ligne qui décide est : ${aceTxt(r.by)}. ${r.by.d?'Un refus l’emporte sur les autorisations.':''}${!r.by.d&&acl.some(e=>e.d&&e.h&&mem.includes(e.w)&&LV[e.l].includes(a))?' Le refus hérité ne compte pas : l’explicite l’emporte sur l’hérité.':''}`
    :`Aucune ligne de l’ACL ne donne ce droit à ${u} ni à ses groupes${acl.some(e=>!mem.includes(e.w))?' (les autres lignes concernent des groupes dont il n’est pas membre)':''}. Sans ACE, Windows refuse l’accès : absence de droit = interdiction.`}});
  return{ty:'eff',t:'Droit effectif NTFS',ctx:`<p><b>${u}<\/b> est membre de <b>${g1}<\/b> et de <b>${g2}<\/b>.<\/p><p>Onglet Sécurité du dossier <b>D:\\${d}<\/b> (ACL) :<\/p><ul class="dr-acl">${shuf(acl).map(e=>`<li>${aceTxt(e)}<\/li>`).join('')}<\/ul>`,qs,
@@ -29780,11 +29779,11 @@ function gShare(){const u=R(USERS),g=R(GRPS),d=R(DOSS),srv=R(['SRV-FIC','SRV01',
  const nt=R(['Lecture','Modification','Contrôle total','Lecture et exécution']),sh=R(['Lecture','Modification','Contrôle total']);
  const qs=[];
  for(const a of shuf(['lire','ecrire','suppr']).slice(0,2)){const okN=LV[nt].includes(a),okS=SH[sh].includes(a),ok=okN&&okS;
-  qs.push({q:`Par le réseau (<code>\\\\${srv}\\${d}<\/code>) : ${u} peut-il ${ACT[a]} ?`,o:[ON,NO],a:ok?0:1,why:`Par le réseau, il faut les DEUX : partage ${sh} → ${okS?'oui':'non'} ; NTFS ${nt} → ${okN?'oui':'non'}. C’est le plus restrictif qui s’applique, donc ${ok?'oui':'non'}.`})}
+  qs.push({q:`Par le réseau (<code>\\\\${srv}\\${d}<\/code>) : est-ce que ${u} peut ${ACT[a]} ?`,o:[ON,NO],a:ok?0:1,why:`Par le réseau, il faut les DEUX : partage ${sh} → ${okS?'oui':'non'} ; NTFS ${nt} → ${okN?'oui':'non'}. C’est le plus restrictif qui s’applique, donc ${ok?'oui':'non'}.`})}
  const a='ecrire',okN=LV[nt].includes(a);
- qs.push({q:`Connecté directement sur ${srv} (en local), ${u} peut-il ${ACT[a]} dans D:\\${d} ?`,o:[ON,NO],a:okN?0:1,why:`En local, le partage ne compte pas : seules les permissions NTFS s’appliquent. NTFS ${nt} → ${okN?'oui':'non'}.`});
+ qs.push({q:`Connecté directement sur ${srv} (en local), est-ce que ${u} peut ${ACT[a]} dans D:\\${d} ?`,o:[ON,NO],a:okN?0:1,why:`En local, le partage ne compte pas : seules les permissions NTFS s’appliquent. NTFS ${nt} → ${okN?'oui':'non'}.`});
  const lvs=['Lecture','Modification','Contrôle total'],rank=l=>l==='Lecture'||l==='Lecture et exécution'?0:l==='Modification'?1:2,m=Math.min(rank(nt),rank(sh));
- qs.push({q:'Quel droit effectif a-t-il par le réseau ?',o:lvs,a:m,why:`Le plus restrictif entre partage (${sh}) et NTFS (${nt}) : <b>${lvs[m]}<\/b>.`});
+ qs.push({q:`Quel droit effectif ${u} a-t-il par le réseau ?`,o:lvs,a:m,why:`Le plus restrictif entre partage (${sh}) et NTFS (${nt}) : <b>${lvs[m]}<\/b>.`});
  return{ty:'share',t:'Partage + NTFS',ctx:`<p><b>${u}<\/b> est membre de <b>${g}<\/b>. Le dossier <b>D:\\${d}<\/b> de ${srv} est partagé.<\/p><ul class="dr-acl"><li>Partage : <b>${g}<\/b> → ${sh}<\/li><li>NTFS : <b>${g}<\/b> → ${nt}<\/li><\/ul>`,qs,
   rule:'Par le réseau : le droit le plus restrictif entre le partage et NTFS. En local : seulement NTFS. Partage : 3 niveaux (Lecture, Modification, Contrôle total).'}}
 
@@ -29795,8 +29794,8 @@ function gMove(){const u=R(USERS),[d1,d2]=shuf(DOSS),f=R(['Rapport.docx','Budget
  const O=['Il garde ses droits d’origine','Il prend les droits du dossier de destination','Il perd ses droits NTFS (FAT32 n’en a pas)'],k={keep:0,dest:1,none:2}[op[3]];
  const qs=[{q:`Que deviennent les droits NTFS de ${f} ?`,o:O,a:k,why:{keep:'Seul un déplacement dans la même partition NTFS conserve les droits.',dest:'Toute copie, et tout déplacement vers une autre partition NTFS, fait hériter le fichier des droits du dossier de destination.',none:'Vers une partition non NTFS (FAT32), les autorisations NTFS sont supprimées.'}[op[3]]}];
  if(op[3]!=='none'){const lv=op[3]==='keep'?lv1:lv2,ok=LV[lv].includes('ecrire');
-  qs.push({q:`Ensuite, ${u} peut-il modifier ${f} ?`,o:[ON,NO],a:ok?0:1,why:`Le fichier a maintenant les droits ${op[3]==='keep'?'d’origine':'de la destination'} : ${u} y a ${lv}, ${ok?'qui permet de modifier':'qui ne permet pas de modifier'}.`})}
- return{ty:'move',t:'Copier / déplacer',ctx:`<p><b>${f}<\/b> est dans <b>D:\\${d1}<\/b> (NTFS), où <b>${u}<\/b> a <b>${lv1}<\/b> (droit explicite sur le fichier, venu de ${d1}).<\/p><p>Dans <b>${op[1]}<\/b>, ${u} a <b>${lv2}<\/b>.<\/p><p>On ${op[0]} le fichier vers <b>${op[1]}<\/b> (${op[2]}).<\/p>`,qs,
+  qs.push({q:`Ensuite, est-ce que ${u} peut modifier ${f} ?`,o:[ON,NO],a:ok?0:1,why:`Le fichier a maintenant les droits ${op[3]==='keep'?'d’origine':'de la destination'} : ${u} y a ${lv}, ${ok?'qui permet de modifier':'qui ne permet pas de modifier'}.`})}
+ return{ty:'move',t:'Copier / déplacer',ctx:`<p><b>${f}<\/b> est dans <b>D:\\${d1}<\/b> (NTFS), où <b>${u}<\/b> a <b>${lv1}<\/b> (droit explicite sur le fichier, venu de ${d1}).<\/p>${op[3]==='none'?`<p><b>${op[1]}<\/b> : FAT32 n’a pas d’onglet Sécurité.<\/p>`:`<p>Dans <b>${op[1]}<\/b>, ${u} a <b>${lv2}<\/b>.<\/p>`}<p>On ${op[0]} le fichier vers <b>${op[1]}<\/b> (${op[2]}).<\/p>`,qs,
   rule:'Déplacer dans la même partition NTFS : droits conservés. Copier, ou déplacer vers une autre partition NTFS : droits du dossier de destination. Vers FAT32 : droits NTFS supprimés.'}}
 
 /* ---------- 4. Construire les droits d'un dossier (groupes, moindre privilège) ---------- */
