@@ -708,6 +708,8 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   .opt{font-size:19px}
 }
 @media (prefers-reduced-motion:no-preference){.fb{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}}
+
+.ecfL{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}.ecfL li{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1.5px dashed var(--line);border-radius:10px}.ecfL li.ok{border:2px solid var(--ok)}.ecfL li.ok span{opacity:.7}.ecfL li span{flex:1;min-width:0}.ecfT{width:30px;height:30px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font-size:16px;cursor:pointer}.ecfL li.ok .ecfT{border-color:var(--ok);color:var(--ok);font-weight:700}
 </style>
 <script>try{const P=(JSON.parse(localStorage.getItem('tssr-entrainement')||'{}')||{}).pref||{};document.documentElement.dataset.look=P.look||'warm';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
 
@@ -20522,15 +20524,17 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   // 4. Progression
   const sc=S.score.quiz,seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,ex=S.exams&&S.exams[0];
   C.push(['prog','Ma progression',`<p>${seen} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${QUIZ.length}${sc&&sc.n?` · ${Math.round(100*sc.ok/sc.n)} % de bonnes réponses`:''}.</p>${ex?`<p>Dernier examen blanc : <strong>${String(ex.note).replace('.',',')}/20</strong> (${ex.d}).</p>`:'<p>Pas encore d\'examen blanc.</p>'}`,'Voir mon bilan']);
-  {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}`,T.btn])}
+  {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.L?`<ol class="ecfL">${T.L.map((x,i)=>`<li class="${x.ok?'ok':''}"><button class="ecfT" data-et="${i}" aria-label="${x.ok?'Décocher':'Cocher'} cette étape">${x.ok?'✓':'○'}</button><span><b>${x.m} min</b> · ${esc(x.l)}</span><button class="btn" data-eg="${x.g}">Ouvrir</button></li>`).join('')}</ol>`:''}${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}`,T.btn])}
   {const Lb=window.ECF_LAB&&ECF_LAB();if(Lb)C.splice(C[0]&&C[0][0]==='atel'?1:0,0,['lab',Lb.h,`<p><strong>${esc(Lb.t)}</strong></p><p class="empty" style="margin:0">${esc(Lb.niv)}${Lb.prog?' · '+esc(Lb.prog):''} · Packet Tracer, ${esc(Lb.dur||'1 h')}, avec indices et « Vérifier ma réponse ».</p>`,Lb.btn])}
   const HC={lab:['🧪','--c-prat'],atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
   $('#homeCards').innerHTML=C.map(([k,h,body,btn])=>`<div class="card hcard" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`).join('');
   const nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   hoBipRender();
+  $$('#homeCards [data-et]').forEach(b=>b.onclick=()=>{ECF_TICK(+b.dataset.et);homeRender()});
+  $$('#homeCards [data-eg]').forEach(b=>b.onclick=()=>{window.scrollTo({top:0});ECF_STEP(b.dataset.eg)});
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
-    if(k==='atel'){const T=ECF_TODAY();return ECF_GO(T?T.go:'s1')}
+    if(k==='atel'){const T=ECF_TODAY();return ECF_GO(T&&T.go?T.go:'s1')}
     if(k==='lab'){const L=ECF_LAB();return ECF_GO(L?L.id:'labs')}
     if(k==='fat')return $('#sideNav button[data-tab="fat"]').click();
     if(k==='soirs'){S.so.cur=soNext();save();return $('#sideNav button[data-tab="soirs"]').click()}
@@ -28068,16 +28072,29 @@ const PROG={
  '2026-12-12':{h:'Aujourd’hui : séance 1 (3 h 30)',t:'Switch, VLAN, routeur, HSRP guidé, dans Packet Tracer. Vérifie chaque étape avec « Vérifier ma réponse ».',go:'s1'},
  '2026-12-13':{h:'Aujourd’hui : séance 2 (3 h 30)',t:'Sous-réseaux, routage statique, RIP, OSPF, EIGRP guidé, DHCP, NAT guidé.',go:'s2'},
  '2026-12-14':{h:'Ce soir : séance 1 en mode examen',t:'Refais la séance 1 de zéro, en mode examen : chrono, sans indice, corrigé à la fin.',go:'s1',ex:1},
- '2026-12-15':{h:'Ce soir : séance 2 en mode examen',t:'Refais la séance 2 de zéro, en mode examen.',go:'s2',ex:1},
- '2026-12-16':{h:'Ce soir : tes points faibles',t:'Relis ton Carnet d’erreurs (sur PC), refais les étapes qui n’étaient pas justes du premier coup (bilan des séances), puis une série de « Calcul rapide ». Couche-toi tôt.',go:'carnet'},
- '2026-12-17':{h:'C’est aujourd’hui !',t:'Relis seulement la fiche mémo des commandes (en bas de chaque séance). Pendant l’épreuve : lis toute la consigne, fais le plan d’adressage d’abord, vérifie après chaque étape (ping, show), sauvegarde.',go:'s1'}};
+ '2026-12-15':{h:'Ce soir (mardi) : en conditions d’examen, environ 1 h 45',t:'L’ECF porte sur toute la formation : on se teste au lieu de relire, puis on corrige ses erreurs.',go:'next',
+   L:[[45,'Examen blanc sur toute la formation','exam'],[40,'Mission S8 « Journée de technicien » en 🎓 mode examen','s8'],[20,'Vider ta 🎯 Fiche J-1','j1']]},
+ '2026-12-16':{h:'Demain c’est l’ECF : soirée plus légère, environ 1 h 30',t:'Rien de nouveau : on consolide. Arrête-toi avant 22 h, le sommeil fixe ce que tu as appris.',go:'next',
+   L:[[15,'Révisions du jour : À revoir','rev'],[15,'Réflexes : « Calcul rapide » puis « Dans quel mode ? »','calc'],[45,'Un lab Packet Tracer d’1 h','labs'],[15,'Entretien technique : 5 questions à voix haute','oral'],[5,'Dernier passage sur la 🎯 Fiche J-1, puis tu arrêtes','j1']]},
+ '2026-12-17':{h:'C’est aujourd’hui !',t:'Pendant l’épreuve : lis tout le sujet avant de commencer, fais d’abord ce que tu sais faire, teste après chaque étape (ping, ipconfig /all, nslookup, show), note ce que tu fais au fur et à mesure (traçabilité), sauvegarde.',go:'next',
+   L:[[10,'10 min maximum : relire ta 🎯 Fiche J-1, rien de nouveau','j1']]}};
+/* Plan des derniers jours (15/12/2026, demande de Dimitri : « mets ce plan dans l'appli ») : étapes cochées à la main, clé tssr-ecf-plan {date:{i:1}}. */
+const PK='tssr-ecf-plan';const pGet=()=>{try{return JSON.parse(localStorage.getItem(PK)||'{}')||{}}catch(e){return{}}};
+window.ECF_TICK=i=>{const o=pGet(),t=ymd(new Date());o[t]=o[t]||{};o[t][i]=o[t][i]?0:1;try{localStorage.setItem(PK,JSON.stringify(o))}catch(e){}};
+window.ECF_STEP=go=>{const nav=(t,qm)=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''));b&&b.click()};
+  if(go==='exam'||go==='rev'||go==='oral')return nav('quiz',go);
+  if(go==='j1')return nav('j1');
+  if(go==='s8'){nav('drt');return setTimeout(()=>{window.WINSIM_OPEN&&WINSIM_OPEN('s8')},50)}
+  return ECF_GO(go)};
 window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY+'T12:00')-new Date(t+'T12:00'))/86400000);if(n<0||n>14)return null;
   const p=PROG[t]||{h:'Avant l’ECF',t:'Fais les 2 séances de l’Atelier ECF, puis refais-les en mode examen.',go:'s1'};let prog='';
   const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
+  if(p.L){const d=pGet()[t]||{},L=p.L.map(([m,l,g],i)=>({m,l,g,ok:!!d[i]})),nx=L.find(x=>!x.ok);
+   return{n,h:p.h,t:p.t,prog:`${L.filter(x=>x.ok).length}/${L.length} étapes faites`,L,go:nx?nx.g:null,btn:nx?'▶ Étape suivante : '+nx.l:''}}
   return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
 window.ECF_LAB=()=>{if(!LABS.length)return null;const l=nextLab(),nd=LABS.filter(labDone).length,o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length;
   return{id:l.id,h:`Lab du soir · ${nd}/${LABS.length} terminés`,dur:exLbl(l),t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
-window.ECF_GO=go=>{const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
+window.ECF_GO=go=>{if(['exam','rev','oral','j1','s8'].includes(go))return ECF_STEP(go);const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
   if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
   ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
 if(window.homeRender){const h=document.getElementById('home');if(h&&!h.hidden)try{homeRender()}catch(e){}}

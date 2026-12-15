@@ -286,16 +286,29 @@ const PROG={
  '2026-12-12':{h:'Aujourd’hui : séance 1 (3 h 30)',t:'Switch, VLAN, routeur, HSRP guidé, dans Packet Tracer. Vérifie chaque étape avec « Vérifier ma réponse ».',go:'s1'},
  '2026-12-13':{h:'Aujourd’hui : séance 2 (3 h 30)',t:'Sous-réseaux, routage statique, RIP, OSPF, EIGRP guidé, DHCP, NAT guidé.',go:'s2'},
  '2026-12-14':{h:'Ce soir : séance 1 en mode examen',t:'Refais la séance 1 de zéro, en mode examen : chrono, sans indice, corrigé à la fin.',go:'s1',ex:1},
- '2026-12-15':{h:'Ce soir : séance 2 en mode examen',t:'Refais la séance 2 de zéro, en mode examen.',go:'s2',ex:1},
- '2026-12-16':{h:'Ce soir : tes points faibles',t:'Relis ton Carnet d’erreurs (sur PC), refais les étapes qui n’étaient pas justes du premier coup (bilan des séances), puis une série de « Calcul rapide ». Couche-toi tôt.',go:'carnet'},
- '2026-12-17':{h:'C’est aujourd’hui !',t:'Relis seulement la fiche mémo des commandes (en bas de chaque séance). Pendant l’épreuve : lis toute la consigne, fais le plan d’adressage d’abord, vérifie après chaque étape (ping, show), sauvegarde.',go:'s1'}};
+ '2026-12-15':{h:'Ce soir (mardi) : en conditions d’examen, environ 1 h 45',t:'L’ECF porte sur toute la formation : on se teste au lieu de relire, puis on corrige ses erreurs.',go:'next',
+   L:[[45,'Examen blanc sur toute la formation','exam'],[40,'Mission S8 « Journée de technicien » en 🎓 mode examen','s8'],[20,'Vider ta 🎯 Fiche J-1','j1']]},
+ '2026-12-16':{h:'Demain c’est l’ECF : soirée plus légère, environ 1 h 30',t:'Rien de nouveau : on consolide. Arrête-toi avant 22 h, le sommeil fixe ce que tu as appris.',go:'next',
+   L:[[15,'Révisions du jour : À revoir','rev'],[15,'Réflexes : « Calcul rapide » puis « Dans quel mode ? »','calc'],[45,'Un lab Packet Tracer d’1 h','labs'],[15,'Entretien technique : 5 questions à voix haute','oral'],[5,'Dernier passage sur la 🎯 Fiche J-1, puis tu arrêtes','j1']]},
+ '2026-12-17':{h:'C’est aujourd’hui !',t:'Pendant l’épreuve : lis tout le sujet avant de commencer, fais d’abord ce que tu sais faire, teste après chaque étape (ping, ipconfig /all, nslookup, show), note ce que tu fais au fur et à mesure (traçabilité), sauvegarde.',go:'next',
+   L:[[10,'10 min maximum : relire ta 🎯 Fiche J-1, rien de nouveau','j1']]}};
+/* Plan des derniers jours (15/12/2026, demande de Dimitri : « mets ce plan dans l'appli ») : étapes cochées à la main, clé tssr-ecf-plan {date:{i:1}}. */
+const PK='tssr-ecf-plan';const pGet=()=>{try{return JSON.parse(localStorage.getItem(PK)||'{}')||{}}catch(e){return{}}};
+window.ECF_TICK=i=>{const o=pGet(),t=ymd(new Date());o[t]=o[t]||{};o[t][i]=o[t][i]?0:1;try{localStorage.setItem(PK,JSON.stringify(o))}catch(e){}};
+window.ECF_STEP=go=>{const nav=(t,qm)=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''));b&&b.click()};
+  if(go==='exam'||go==='rev'||go==='oral')return nav('quiz',go);
+  if(go==='j1')return nav('j1');
+  if(go==='s8'){nav('drt');return setTimeout(()=>{window.WINSIM_OPEN&&WINSIM_OPEN('s8')},50)}
+  return ECF_GO(go)};
 window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY+'T12:00')-new Date(t+'T12:00'))/86400000);if(n<0||n>14)return null;
   const p=PROG[t]||{h:'Avant l’ECF',t:'Fais les 2 séances de l’Atelier ECF, puis refais-les en mode examen.',go:'s1'};let prog='';
   const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
+  if(p.L){const d=pGet()[t]||{},L=p.L.map(([m,l,g],i)=>({m,l,g,ok:!!d[i]})),nx=L.find(x=>!x.ok);
+   return{n,h:p.h,t:p.t,prog:`${L.filter(x=>x.ok).length}/${L.length} étapes faites`,L,go:nx?nx.g:null,btn:nx?'▶ Étape suivante : '+nx.l:''}}
   return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
 window.ECF_LAB=()=>{if(!LABS.length)return null;const l=nextLab(),nd=LABS.filter(labDone).length,o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length;
   return{id:l.id,h:`Lab du soir · ${nd}/${LABS.length} terminés`,dur:exLbl(l),t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
-window.ECF_GO=go=>{const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
+window.ECF_GO=go=>{if(['exam','rev','oral','j1','s8'].includes(go))return ECF_STEP(go);const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
   if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
   ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
 if(window.homeRender){const h=document.getElementById('home');if(h&&!h.hidden)try{homeRender()}catch(e){}}
