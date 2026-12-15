@@ -717,6 +717,7 @@ function chkFolder(W,f){const p=fold(W,'D:\\'+f);if(!p)return R(0,`Le dossier D:
  for(const u of ['professeur','eleve'])for(const act of ['lire','ecrire','suppr']){const want=exp[u]==='M'||(exp[u]==='L'&&act==='lire');const got=can(W,u,p,act);
   if(want!==got)return R(0,`<b>${u}<\/b> ${got?'peut':'ne peut pas'} ${ACTN[act]} dans ${esc(p)} alors qu’il ${want?'devrait':'ne devrait pas'} : ${why(W,u,p,act)}.`)}
  return R(1,'')}
+const fullW=()=>addMatrix(addDisk(addUsers(base())));
 const MISS=[
  {id:'m1',t:'1 · Les comptes et les groupes',ctx:'Le poste MDM-GA vient d’être installé. Seul le compte technicien existe. Crée les comptes des professeurs et des élèves, puis range-les dans des groupes.',
   start:()=>base(),open:['cm'],
@@ -763,10 +764,31 @@ const MISS=[
    ['Partage : Tout le monde retiré, les deux groupes en Modifier',W=>{const s=W.fs['D:\\Commun'].sh;if(!s)return R(0);if(s.acl.some(a=>a.w==='Tout le monde'))return R(0,'Tout le monde est encore dans les autorisations du partage.');for(const g of ['GRP_Professeurs','GRP_Eleves']){const a=s.acl.find(x=>x.w===g);if(!a||!a.a.includes('M')||a.d.length)return R(0,`${g} doit avoir Modifier (Autoriser) sur le partage.`)}return R(1)},'Partage avancé… → Autorisations.','Supprime Tout le monde, Ajouter… GRP_Professeurs et GRP_Eleves, coche Modifier.'],
    ['Résultat réseau : professeur écrit, eleve lit seulement',W=>{if(!W.fs['D:\\Commun'].sh)return R(0);if(!canNet(W,'professeur','D:\\Commun','ecrire'))return R(0,'professeur ne peut pas écrire par le réseau.');if(!canNet(W,'eleve','D:\\Commun','lire'))return R(0,'eleve ne peut pas lire par le réseau.');if(canNet(W,'eleve','D:\\Commun','ecrire'))return R(0,'eleve peut écrire par le réseau : vérifie ses droits NTFS (Lecture).');return R(1)},'Partage Modifier + NTFS Lecture = Lecture pour les élèves.','Rien à faire de plus si les droits NTFS de la mission 3 sont en place.']],
   fin:'Les élèves ont Modifier sur le partage mais Lecture en NTFS : par le réseau, ils n’ont que Lecture (le plus restrictif).'},
+ {id:'m7',t:'7 · Copier ou déplacer : que deviennent les droits ?',ctx:'Fais les manipulations dans l’Explorateur (Copier / Couper puis Coller) et observe les droits avec Avancé > Accès effectif. Règle du cours : déplacer dans la même partition = droits gardés ; copier, ou changer de partition = droits du dossier de destination.',
+  start:()=>{const W=fullW();W.fs['D:\\Professeurs\\Sujet_controle.txt']={file:1,acl:[],inh:1};W.fs['D:\\Eleves\\Expose.txt']={file:1,acl:[],inh:1};return W},open:['ex'],
+  tasks:[
+   ['<b>Copie<\/b> D:\\Professeurs\\Sujet_controle.txt dans D:\\Eleves',W=>{const c=fold(W,'D:\\Eleves\\Sujet_controle.txt');if(!c)return R(0);if(!fold(W,'D:\\Professeurs\\Sujet_controle.txt'))return R(0,'L’original a disparu : il fallait Copier, pas Couper.');return can(W,'eleve',c,'ecrire')?R(1):R(0,'La copie devrait hériter de D:\\Eleves (élèves en Modification).')},'Copier = un nouveau fichier est créé dans la destination.','Sélectionne Sujet_controle.txt → 📋 Copier → ouvre D:\\Eleves → 📌 Coller. Puis Accès effectif de eleve sur la copie : il peut la modifier (droits de D:\\Eleves).'],
+   ['<b>Déplace<\/b> D:\\Eleves\\Expose.txt dans D:\\Commun (même partition)',W=>{const c=fold(W,'D:\\Commun\\Expose.txt');if(!c)return R(0);if(fold(W,'D:\\Eleves\\Expose.txt'))return R(0,'Il est encore dans D:\\Eleves : il fallait Couper.');return can(W,'eleve',c,'ecrire')||W.ok7?(W.ok7=1,R(1)):R(0,'Après un déplacement dans la même partition, eleve devait garder Modification.')},'Déplacer dans la même partition : le fichier garde ses droits d’origine.','Sélectionne Expose.txt → ✂ Couper → ouvre D:\\Commun → 📌 Coller. Accès effectif de eleve : il peut encore le modifier, alors que Commun ne donne que Lecture aux élèves !'],
+   ['Copie D:\\Commun\\Expose.txt sur <b>E:\\<\/b> (autre partition)',W=>{const c=fold(W,'E:\\Expose.txt');if(!c)return R(0);return can(W,'eleve',c,'lire')?R(0,'eleve ne devrait rien pouvoir faire sur E:.'):R(1)},'Autre partition : le fichier prend les droits de la destination.','Copier → ouvre E:\\ → Coller. Sur E:, seuls Administrateurs et Système ont accès.'],
+   ['Remets D:\\Commun\\Expose.txt aux droits de Commun (eleve : lecture seule)',W=>{const c=fold(W,'D:\\Commun\\Expose.txt');if(!c)return R(0);if(can(W,'eleve',c,'ecrire'))return R(0,`eleve peut encore le modifier : ${why(W,'eleve',c,'ecrire')}.`);if(!can(W,'eleve',c,'lire'))return R(0,'eleve doit pouvoir le lire.');if(!can(W,'professeur',c,'ecrire'))return R(0,'professeur doit pouvoir le modifier.');return R(1)},'Le fichier déplacé a gardé ses anciens droits. Il faut qu’il hérite de nouveau de Commun.','Propriétés du fichier → Sécurité → Avancé → Activer l’héritage, puis Modifier… et supprime ses lignes explicites. Ou, sur Commun : Avancé → « Remplacer toutes les entrées d’autorisation des objets enfants… ».']],
+  fin:'Copier ou changer de partition = droits de la destination. Déplacer dans la même partition = droits gardés : c’est un piège classique.'},
+ {id:'m8',t:'8 · Un droit sur un fichier',ctx:'Dans D:\\Eleves, le fichier Consignes.txt doit être en lecture seule pour les élèves (les profs le modifient). Le reste de D:\\Eleves ne change pas.',
+  start:()=>{const W=fullW();W.fs['D:\\Eleves\\Consignes.txt']={file:1,acl:[],inh:1};W.fs['D:\\Eleves\\Travail.txt']={file:1,acl:[],inh:1};return W},open:['ex'],
+  tasks:[
+   ['eleve peut lire Consignes.txt mais pas le modifier',W=>{const c='D:\\Eleves\\Consignes.txt';if(!W.fs[c])return R(0,'Consignes.txt a été supprimé.');if(!can(W,'eleve',c,'lire'))return R(0,'eleve doit pouvoir le lire.');if(can(W,'eleve',c,'ecrire'))return R(0,`eleve peut encore le modifier : ${why(W,'eleve',c,'ecrire')}.`);return R(1)},'Un droit explicite sur le fichier l’emporte sur le droit hérité du dossier.','Propriétés de Consignes.txt → Sécurité → Modifier… → GRP_Eleves → coche Refuser Écriture (explicite, sur ce seul fichier). Autre solution : Avancé → Désactiver l’héritage → Convertir, puis GRP_Eleves en Lecture et exécution.'],
+   ['professeur peut toujours le modifier',W=>can(W,'professeur','D:\\Eleves\\Consignes.txt','ecrire')?R(1):R(0,`professeur ne peut plus le modifier : ${why(W,'professeur','D:\\Eleves\\Consignes.txt','ecrire')}.`),'Ne touche pas à GRP_Professeurs.','Si tu as mis Refuser sur un groupe dont professeur fait partie (Utilisateurs…), il est bloqué aussi.'],
+   ['Le dossier D:\\Eleves et Travail.txt ne changent pas',W=>{const r=chkFolder(W,'Eleves');if(!r.ok)return r;return can(W,'eleve','D:\\Eleves\\Travail.txt','ecrire')?R(1):R(0,'eleve doit pouvoir modifier Travail.txt.')},'Agis seulement sur le fichier, pas sur le dossier.','Les droits du dossier restent Modification pour les deux groupes.']],
+  fin:'Le droit explicite sur le fichier l’emporte sur celui hérité du dossier. Ici, un Refuser ciblé sur un seul fichier est acceptable.'},
+ {id:'m9',t:'9 · Sous-dossier et propriétaire',ctx:'Un stagiaire a « bricolé » D:\\Commun\\Archives : héritage coupé, GRP_Eleves en Contrôle total, et eleve est devenu propriétaire. Remets Archives comme Commun.',
+  start:()=>{const W=fullW();W.fs['D:\\Commun\\Archives']={acl:[{w:'Administrateurs',a:tick([],'CT'),d:[]},{w:'GRP_Eleves',a:tick([],'CT'),d:[]}],inh:0,own:'eleve'};W.fs['D:\\Commun\\Archives\\2025.txt']={file:1,acl:[],inh:1};return W},open:['ex'],
+  tasks:[
+   ['Archives hérite de nouveau de Commun : eleve en lecture seule',W=>{const c='D:\\Commun\\Archives';if(!W.fs[c])return R(0,'Archives a été supprimé.');if(can(W,'eleve',c,'ecrire'))return R(0,`eleve peut encore écrire : ${why(W,'eleve',c,'ecrire')}.`);if(!can(W,'eleve',c,'lire'))return R(0,'eleve doit pouvoir lire.');if(!W.fs[c].inh)return R(0,'L’héritage est encore désactivé sur Archives.');return can(W,'professeur',c,'ecrire')?R(1):R(0,'professeur doit pouvoir écrire.')},'Deux choses : réactiver l’héritage et retirer les droits explicites.','Archives → Propriétés → Sécurité → Avancé → Activer l’héritage ; puis Modifier… → supprime GRP_Eleves. Ou sur Commun → Avancé → « Remplacer toutes les entrées… des objets enfants ».'],
+   ['Le propriétaire d’Archives est Administrateurs',W=>{const o=W.fs['D:\\Commun\\Archives'];return o&&(o.own||'Administrateurs')==='Administrateurs'?R(1):R(0,o?`Le propriétaire est ${esc(o.own)} : il pourrait toujours changer les autorisations.`:'')},'Le propriétaire d’un objet peut toujours modifier ses autorisations.','Archives → Propriétés → Sécurité → Avancé → Propriétaire : Modifier → Administrateurs → OK.']],
+  fin:'Héritage réactivé, droits explicites retirés, propriétaire remis : Archives suit de nouveau Commun.'},
  {id:'sb',t:'🧪 Bac à sable',ctx:'Poste avec professeur, eleve, leurs groupes, D: et E:. Fais ce que tu veux, rien n’est vérifié. Utilise Accès effectif pour voir le résultat.',start:()=>addDisk(addUsers(base())),open:['cm','ex'],tasks:[],fin:''}];
 
 /* ---------- interface ---------- */
-let W=null,M=null,wins=[],zc=10,root=null,flash='';
+let CB=null,W=null,M=null,wins=[],zc=10,root=null,flash='';
 const mis=()=>MISS.find(x=>x.id===ST.m)||MISS[0];
 function load(){M=mis();W=ST.W||M.start();ST.W=W}
 function reset(){M=mis();ST.W=W=M.start();wins=[];for(const k of M.open)openW(k);save()}
@@ -803,11 +825,11 @@ const VIEWS={
   <label>Entrez les noms des objets à sélectionner :<input data-f="n" value="${esc(w.d.v||'')}"${w.d.okn?' class="ok"':''}><\/label><div class="ws-acts r">${btn('Vérifier les noms','chkn')} ${btn('OK','pickok')} ${btn('Annuler','x')}<\/div>`}},
  ex(w){const p=w.d.p||'';const sel=w.d.s;let items;
   if(!p)items=W.disks.flatMap(d=>d.parts.filter(x=>x.l)).map(v=>({k:v.l+':\\',l:`💽 ${v.name||'Disque local'} (${v.l}:)`,s:`${v.size} Go · ${v.fs}`}));
-  else items=Object.keys(W.fs).filter(k=>par(k)===p).sort().map(k=>({k,l:'📁 '+nm(k),s:'Dossier de fichiers'}));
+  else items=Object.keys(W.fs).filter(k=>par(k)===p).sort().map(k=>({k,l:(W.fs[k].file?'📄 ':'📁 ')+nm(k),s:W.fs[k].file?'Document texte':'Dossier de fichiers'}));
   return{t:p?nm(p)==p?p:nm(p):'Ce PC',w:520,b:`<div class="ws-path">${p?btn('↑','up')+' ':''}${esc(p?'Ce PC › '+p:'Ce PC')}<\/div>
-  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf'):''} ${sel?btn('Propriétés','fprop'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}<\/div>
+  <div class="ws-acts">${p&&!(W.fs[p]&&W.fs[p].sys)?btn('📁 Nouveau dossier','newf')+' '+btn('📄 Nouveau fichier texte','newfile'):''} ${sel?btn('Propriétés','fprop'):''} ${sel&&p?btn('📋 Copier','copy')+' '+btn('✂ Couper','cut')+' '+btn('🗑 Supprimer','delf'):''} ${CB&&p&&!(W.fs[p]&&W.fs[p].sys)?btn(`📌 Coller (${esc(nm(CB.p))})`,'paste'):''} ${p?btn('Propriétés de ce dossier','fpropcur'):''}<\/div>
   <div class="ws-grid">${items.map(i=>`<div class="ws-it${sel===i.k?' sel':''}" data-act="sel" data-v="${esc(i.k)}"><div>${esc(i.l)}<\/div><small>${esc(i.s)}<\/small><\/div>`).join('')||'<p class="ws-tip">Ce dossier est vide.<\/p>'}<\/div><p class="ws-tip">Clic = sélectionner · double-clic = ouvrir.<\/p>`}},
- newf(w){return{t:'Nouveau dossier',w:320,dlg:1,b:`<label>Nom du dossier :<input data-f="n" value="Nouveau dossier"><\/label><div class="ws-acts r">${btn('OK','mkf')} ${btn('Annuler','x')}<\/div>`}},
+ newf(w){return{t:w.d.f?'Nouveau document texte':'Nouveau dossier',w:320,dlg:1,b:`<label>Nom ${w.d.f?'du fichier':'du dossier'} :<input data-f="n" value="${w.d.f?'Nouveau document texte.txt':'Nouveau dossier'}"><\/label><div class="ws-acts r">${btn('OK','mkf')} ${btn('Annuler','x')}<\/div>`}},
  fprop(w){const p=w.d.p,f=W.fs[p];if(!f)return null;const tab=w.d.tab||'sec';const m=merged(p),sel=w.d.s&&m[w.d.s]?w.d.s:Object.keys(m)[0];
   const sec=!f.acl?`<p>Ce volume est en <b>${esc(f.fs)}<\/b> : il n’y a pas d’onglet Sécurité (pas de droits NTFS).<\/p>`:f.sys?`<p>Disque système : non modifiable dans cet exercice.<\/p>`
    :`<div>Nom de l’objet : ${esc(p)}<\/div><div>Noms de groupes ou d’utilisateurs :<\/div><div class="ws-list">${Object.keys(m).map(x=>`<div class="${sel===x?'sel':''}" data-act="sel" data-v="${esc(x)}">${icon(x)} ${esc(x)}<\/div>`).join('')}<\/div>
@@ -819,8 +841,8 @@ const VIEWS={
   return{t:`Autorisations pour ${nm(p)}`,w:420,dlg:1,b:`<div>Nom de l’objet : ${esc(p)}<\/div><div>Noms de groupes ou d’utilisateurs :<\/div><div class="ws-list">${Object.keys(m).map(x=>`<div class="${sel===x?'sel':''}" data-act="sel" data-v="${esc(x)}">${icon(x)} ${esc(x)}<\/div>`).join('')}<\/div>
   <div class="ws-acts">${btn('Ajouter…','pick')} ${btn('Supprimer','rmace')}<\/div>${sel?permTab(m[sel],sel,false):''}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
  adv(w){const p=w.d.p,f=W.fs[p],tab=w.d.tab||'perm';const A=aclFull(W,p);const rows=[];for(const a of A){if(a.d.length)rows.push(['Refuser',a,a.d]);if(a.a.length)rows.push(['Autoriser',a,a.a])}
-  let body;if(tab==='perm')body=`<div>Propriétaire : Administrateurs (MDM-GA\\Administrateurs)<\/div><table class="ws-tab"><tr><th>Type<\/th><th>Principal<\/th><th>Accès<\/th><th>Hérité de<\/th><th>S’applique à<\/th><\/tr>${rows.map(([t,a,s])=>`<tr><td>${t}<\/td><td>${icon(a.w)} ${esc(a.w)}<\/td><td>${esc(lvl(s))}<\/td><td>${a.h?esc(a.from):'Aucun'}<\/td><td>Ce dossier, les sous-dossiers et les fichiers<\/td><\/tr>`).join('')}<\/table>
-   <div class="ws-acts">${par(p)?(f.inh?btn('Désactiver l’héritage','noinh'):btn('Activer l’héritage','inh')):'<span class="ws-tip">Racine d’un volume : pas de dossier parent, donc pas d’héritage.<\/span>'}<\/div>`;
+  let body;if(tab==='perm')body=`<div class="ws-acts">Propriétaire : <b>${esc(f.own||'Administrateurs')}<\/b> ${btn('Modifier','own')}<\/div><p class="ws-tip">Le propriétaire peut toujours changer les autorisations. « Contrôle total » permet de prendre possession.<\/p><table class="ws-tab"><tr><th>Type<\/th><th>Principal<\/th><th>Accès<\/th><th>Hérité de<\/th><th>S’applique à<\/th><\/tr>${rows.map(([t,a,s])=>`<tr><td>${t}<\/td><td>${icon(a.w)} ${esc(a.w)}<\/td><td>${esc(lvl(s))}<\/td><td>${a.h?esc(a.from):'Aucun'}<\/td><td>Ce dossier, les sous-dossiers et les fichiers<\/td><\/tr>`).join('')}<\/table>
+   <div class="ws-acts">${par(p)?(f.inh?btn('Désactiver l’héritage','noinh'):btn('Activer l’héritage','inh')):'<span class="ws-tip">Racine d’un volume : pas de dossier parent, donc pas d’héritage.<\/span>'}<\/div>${f.file?'':`<div class="ws-acts">${btn('☐ Remplacer toutes les entrées d’autorisation des objets enfants par des entrées d’autorisation pouvant être héritées de cet objet','repl')}<\/div>`}`;
   else{const u=w.d.u;const e=u?eff(W,u,p):null;body=`<p>L’accès effectif indique ce qu’un compte peut réellement faire, en additionnant ses droits et ceux de ses groupes.<\/p><label>Utilisateur/groupe : <select data-f="u"><option value="">— choisir —<\/option>${Object.keys(W.users).map(x=>`<option${x===u?' selected':''}>${esc(x)}<\/option>`).join('')}<\/select><\/label> ${btn('Afficher l’accès effectif','showeff')}
    ${e?`<table class="ws-tab"><tr><th>Accès effectif<\/th><th>Autorisation<\/th><th>Accès limité par<\/th><\/tr>${P.map(x=>{const r=decide(W,u,p,x);return`<tr><td class="${e[x]?'y':'n'}">${e[x]?'✔':'✖'}<\/td><td>${PN[x]}<\/td><td>${e[x]?'':r.a?`Refuser pour ${esc(r.a.w)}`:'Aucune autorisation'}<\/td><\/tr>`}).join('')}<\/table>`:''}`}
   return{t:`Paramètres de sécurité avancés pour ${nm(p)}`,w:600,dlg:1,b:`<div>Nom : ${esc(p)}<\/div><div class="ws-tabs"><span class="${tab==='perm'?'on':''}" data-act="tab" data-v="perm">Autorisations<\/span><span class="${tab==='eff'?'on':''}" data-act="tab" data-v="eff">Accès effectif<\/span><\/div>${body}<div class="ws-acts r">${btn('OK','x')}<\/div>`}},
@@ -845,6 +867,19 @@ function permTab(o,who,ro){const row=x=>{const ia=o.ia.includes(x),id=o.id.inclu
   return`<tr><td>${PN[x]}<\/td><td>${chk(ea||ia,ro||(ia&&!ea),ro?'':'ace',` data-p="${x}" data-k="a"`)}<\/td><td>${chk(ed||id,ro||(id&&!ed),ro?'':'ace',` data-p="${x}" data-k="d"`)}<\/td><\/tr>`};
  return`<table class="ws-tab"><tr><th>Autorisations pour ${esc(who)}<\/th><th>Autoriser<\/th><th>Refuser<\/th><\/tr>${P.map(row).join('')}<\/table>${o.h&&!ro?'<p class="ws-tip">Cases grisées = héritées du dossier parent.<\/p>':''}`}
 
+/* ---------- copier / déplacer (cours : même partition = droits gardés ; copie ou autre partition = droits de la destination ; FAT32 = plus de droits) ---------- */
+function paste(dst){if(!CB)return;const src=CB.p;if(!W.fs[src]){CB=null;return msg('Coller','L’élément n’existe plus.')}
+ const base=/\\$/.test(dst)?dst:dst+'\\',top=base+nm(src);
+ if(dst===src||dst.startsWith(src+'\\'))return msg('Interrompre l’action','Le dossier de destination est un sous-dossier du dossier source.');
+ if(fold(W,top))return msg('Remplacer ou ignorer les fichiers',`La destination contient déjà un élément nommé « ${esc(nm(src))} ».`);
+ const keys=Object.keys(W.fs).filter(x=>x===src||x.startsWith(src+'\\')),same=src[0]===dst[0],ntfs=!!W.fs[dst[0]+':\\'].acl,move=CB.cut&&same;
+ const snap=move&&ntfs?(()=>{const m={};for(const a of aclFull(W,src)){const e=m[a.w]||(m[a.w]={w:a.w,a:[],d:[]});for(const x of a.a)e.a=tick(e.a,x);for(const x of a.d)e.d=tick(e.d,x)}return Object.values(m)})():null;
+ const add={};for(const k of keys){const o=W.fs[k],nk=top+k.slice(src.length);
+  add[nk]=move?{...clone(o)}:{file:o.file,acl:ntfs?[]:null,inh:1};if(move&&k===src){add[nk].acl=snap;add[nk].inh=0}}
+ if(CB.cut)for(const k of keys)delete W.fs[k];Object.assign(W.fs,add);
+ flash=!ntfs?`${CB.cut?'Déplacé':'Copié'} vers un volume FAT32 : il n’a plus aucun droit NTFS.`:move?'Déplacé dans le même volume : il garde ses autorisations d’origine (ici elles apparaissent comme explicites).':`${CB.cut?'Déplacé vers un autre volume (= copie puis suppression)':'Copié'} : il prend les autorisations du dossier de destination (héritage).`;
+ if(CB.cut)CB=null}
+
 /* ---------- actions ---------- */
 const val=(el,f)=>{const i=el.querySelector(`[data-f="${f}"]`);return !i?'':i.type==='checkbox'?i.checked:i.type==='radio'?(el.querySelector(`[data-f="${f}"]:checked`)||{}).value:i.value};
 const nameOk=n=>/^[^"\/\\\[\]:;|=,+*?<>@]+$/.test(n);
@@ -854,6 +889,7 @@ function pickDone(w,name){const t=wins.find(x=>x.id===w.d.t);if(!t)return;const 
  else if(k==='gprop'){if(!W.users[name])return msg('Groupes locaux','Un groupe local ne peut contenir ici que des comptes d’utilisateurs.'),0;const g=W.groups[d.g];if(g.m.includes(name))return msg('Groupes locaux',`${esc(name)} est déjà membre de ${esc(d.g)}.`),0;g.m.push(name)}
  else if(k==='uprop'){if(!W.groups[name])return msg('Sélectionnez des groupes','Choisis un groupe.'),0;const g=W.groups[name];if(!g.m.includes(d.u))g.m.push(d.u)}
  else if(k==='fedit'){const f=W.fs[d.p];if(!f.acl.find(a=>a.w===name))f.acl.push({w:name,a:tick([],'LE'),d:[]});d.s=name}
+ else if(k==='adv'){W.fs[d.p].own=name;flash=`Propriétaire de ${nm(d.p)} : ${name}.`}
  else if(k==='shperm'){const s=W.fs[d.p].sh;if(!s.acl.find(a=>a.w===name))s.acl.push({w:name,a:['L'],d:[]});d.s=name}
  return 1}
 function act(w,a,el,v,box){act0(w,a,el,v,box);changed()}
@@ -864,7 +900,7 @@ function act0(w,a,el,v,box){const d=w.d;
  case 'tab':d.tab=v;break;
  case 'sel':d.s=v;break;
  case 'open':if(w.k==='cm'&&d.s){if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s})}
-  else if(w.k==='ex'&&d.s){if(W.fs[d.s]&&!W.fs[d.s].sys){d.p=d.s;d.s=null}}break;
+  else if(w.k==='ex'&&d.s){if(W.fs[d.s]&&!W.fs[d.s].sys&&!W.fs[d.s].file){d.p=d.s;d.s=null}}break;
  case 'prop':if(d.n==='g')openW('gprop',{g:d.s});else openW('uprop',{u:d.s});break;
  case 'del':{const k=d.s;if(d.n!=='g'){if(W.users[k].b||k==='technicien')return msg('Utilisateurs et groupes locaux','Dans cet exercice, on ne supprime pas ce compte.');delete W.users[k];for(const g of Object.values(W.groups))g.m=g.m.filter(x=>x!==k)}else{if(W.groups[k].b)return msg('Utilisateurs et groupes locaux','On ne supprime pas un groupe intégré.');delete W.groups[k]}d.s=null;break}
  case 'newu':openW('newu');break;case 'newg':openW('newg',{m:[]});break;
@@ -884,7 +920,13 @@ function act0(w,a,el,v,box){const d=w.d;
  case 'up':d.p=par(d.p)||'';d.s=null;break;
  case 'newf':openW('newf',{p:d.p});break;
  case 'mkf':{const n=val(box,'n').trim();if(!n||/[\\/:*?"<>|]/.test(n))return msg('Nouveau dossier','Un nom de fichier ne peut pas contenir les caractères suivants : \\ / : * ? " < > |');
-  const p=(/\\$/.test(d.p)?d.p:d.p+'\\')+n;if(fold(W,p))return msg('Nouveau dossier','Ce dossier existe déjà.');W.fs[p]={acl:W.fs[d.p].acl?[]:null,inh:1,fs:W.fs[d.p].fs};close(w.id);break}
+  const p=(/\\$/.test(d.p)?d.p:d.p+'\\')+n;if(fold(W,p))return msg('Nouveau dossier','Ce dossier existe déjà.');W.fs[p]={acl:W.fs[d.p].acl?[]:null,inh:1,file:d.f?1:0};close(w.id);break}
+ case 'newfile':openW('newf',{p:d.p,f:1});break;
+ case 'copy':case 'cut':CB={p:d.s,cut:a==='cut'};flash=`${a==='cut'?'✂ Coupé':'📋 Copié'} : ${nm(d.s)}. Ouvre le dossier de destination puis « Coller ».`;break;
+ case 'paste':paste(d.p);break;
+ case 'delf':{const k=d.s;for(const x of Object.keys(W.fs))if(x===k||x.startsWith(k+'\\'))delete W.fs[x];d.s=null;break}
+ case 'own':openW('pick',{t:w.id});break;
+ case 'repl':{const kids=Object.keys(W.fs).filter(x=>x.startsWith(/\\$/.test(d.p)?d.p:d.p+'\\')&&x!==d.p);for(const x of kids){W.fs[x].acl=W.fs[x].acl?[]:null;W.fs[x].inh=1}flash=`✓ ${kids.length} sous-dossier(s) ou fichier(s) : droits explicites retirés, ils héritent de nouveau de ${d.p}.`;break}
  case 'fprop':openW('fprop',{p:d.s});break;case 'fpropcur':openW('fprop',{p:d.p});break;
  case 'fedit':openW('fedit',{p:d.p,s:d.s});break;case 'adv':openW('adv',{p:d.p});break;
  case 'ace':{const f=W.fs[d.p],m=merged(d.p),who=d.s&&m[d.s]?d.s:Object.keys(m)[0],p=el.dataset.p,k=el.dataset.k,o=k==='a'?'d':'a';
