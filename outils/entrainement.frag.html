@@ -832,6 +832,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 /* Bip reste dans les labs et les QCM, mais plus sobre */
 [data-pro] .bud-face{filter:grayscale(.85)}
 [data-pro] .cheer{display:none}
+[data-pro] #qBuddy{display:none!important}
 [data-pro] .bud-bubble{border:1px solid var(--line);border-radius:6px 14px 14px 14px;background:var(--sunk)}
 [data-pro] .lvl{font-family:var(--f-ui);border-radius:980px;border-color:var(--line)}
 
@@ -871,6 +872,38 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 [data-pro] .hm-li .s{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-pro] .hm-li .c{color:var(--muted);font-size:20px;line-height:1}
 @media (max-width:700px){[data-pro] .hm-kpi{grid-template-columns:repeat(2,1fr)}[data-pro] .hm-k:nth-child(3){border-left:0}[data-pro] .hm-k:nth-child(n+3){border-top:1px solid var(--hair)}[data-pro] .hm-li{grid-template-columns:1fr auto}[data-pro] .hm-li .s{grid-row:2;grid-column:1}}
+/* ---------- Pages épurées (15/12/2026, « fais pareil pour les autres pages, elles sont trop chargées ») ---------- */
+/* onglets et filtres = contrôle segmenté (une seule bande grise, l'élément choisi en relief) */
+[data-pro] .chips{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--sunk);border:1px solid var(--hair);border-radius:12px;align-self:flex-start;max-width:100%}
+[data-pro] .chips .chip{border:0;background:transparent;color:var(--muted);border-radius:9px;padding:6px 12px;font-weight:500}
+[data-pro] .chips .chip:hover{color:var(--fg)}
+[data-pro] .chips .chip[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12),0 0 0 1px var(--hair)}
+[data-pro] #drt .dr-ty,[data-pro] #natg .ng-pills{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--sunk);border:1px solid var(--hair);border-radius:12px;align-self:flex-start;max-width:100%}
+[data-pro] #drt .dr-ty>button,[data-pro] #natg .ng-pills>button{border:0!important;background:transparent!important;color:var(--muted)!important;border-radius:9px!important;padding:6px 12px;font-weight:500;box-shadow:none}
+[data-pro] .chips .chip.on,[data-pro] #drt .dr-ty>button.on,[data-pro] #drt .dr-ty>button[aria-pressed="true"],[data-pro] #natg .ng-pills>button.on,[data-pro] #natg .ng-pills>button[aria-pressed="true"]{background:var(--surface)!important;color:var(--fg)!important;box-shadow:0 1px 2px rgba(0,0,0,.12),0 0 0 1px var(--hair)!important}
+[data-pro] .plstep .btn:not(.primary){background:transparent;color:var(--accent);padding-inline:10px}
+[data-pro] .plstep .btn:not(.primary):hover{background:var(--tint)}
+[data-pro] .chips .nivlab{align-self:center;padding:0 8px;color:var(--muted);font-size:12.5px}
+/* listes de labs / scénarios = tableau sobre (lignes séparées par un trait fin) */
+[data-pro] .sclist{gap:0;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+[data-pro] .sclist>.sc{border:0;border-radius:0;box-shadow:none;background:transparent;border-bottom:1px solid var(--hair);border-right:1px solid var(--hair);padding:12px 16px;gap:2px}
+[data-pro] .sclist>.sc:hover{background:var(--hair)}
+[data-pro] .sc .tag{font:600 11px var(--f-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+[data-pro] .sc b{font-weight:600;font-size:14.5px}
+[data-pro] .sc small{color:var(--muted);font-size:12.5px}
+/* étapes (Séance du jour, Plan de révision) : rond sobre au lieu de l'emoji */
+[data-pro] .plstep{gap:14px}
+[data-pro] .plstep .mk{font-size:0;flex:none;width:18px;height:18px;border:1.5px solid var(--line);border-radius:50%;display:grid;place-items:center;margin-top:2px}
+[data-pro] .plstep.ok .mk{background:var(--ok);border-color:var(--ok)}
+[data-pro] .plstep.ok .mk::after{content:"✓";font:700 11px/1 var(--f-ui);color:#fff}
+[data-pro] .plstep .tx span{color:var(--muted);font-size:13.5px}
+[data-pro] .plpart{font:600 11.5px var(--f-ui)!important;letter-spacing:.05em;color:var(--muted)!important;border:0!important;padding-top:10px}
+/* textes d'aide : plus discrets */
+[data-pro] section>.card>p.empty,[data-pro] section>.card>.empty,[data-pro] .labpick>p.empty{font-size:13.5px;line-height:1.5}
+[data-pro] details>summary{cursor:pointer;font-weight:600;list-style-position:outside}
+[data-pro] details.card>summary,[data-pro] .card>details>summary{color:var(--fg)}
+[data-pro] .foot{font-size:12.5px}
+[data-pro] .sein,[data-pro] input[type=search]{border-radius:var(--r-ctl)}
 /* ---------- Finitions « logiciel pro » ---------- */
 .brand{display:flex;align-items:center;gap:10px}
 .brand .logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;font:700 15px var(--f-ui);font-style:normal;background:var(--accent);color:var(--accent-ink)}
@@ -4860,6 +4893,17 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   }
   function fitSoon(){ if(!fitQ) fitQ=setTimeout(fit,30); }
   addEventListener('resize',fitSoon);
+  /* Apparence « Élégant » : retire les emojis décoratifs des titres, boutons, onglets et étiquettes (pas du contenu : terminaux, questions, corrections). */
+  (function(){
+    var RE=/[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{2B50}\u{2B55}\u{23E9}-\u{23FA}\u{231A}\u{231B}\u{2328}\u{2702}\u{2705}\u{270D}\u{270F}\u{2728}\u{2753}-\u{2757}\u{2795}-\u{2797}\u{27A1}\u{2934}\u{2935}\u{2B05}-\u{2B07}]️?\s?/gu;
+    var SEL='h2,h3,h4,.eyebrow,.btn,.chip,summary,.sc .tag,.sc b,.seg button,.dr-ty button,.hm-li .t,.tabs button,.ecf-tabs button,.ws-bar button,.plstep b,.lh,.ti-links a,.card>.bar>span:first-child';
+    var SKIP='.term,pre,code,.opt,.fb,.q,.ci-tasks,.lx-tasks,.sm-out,.bud-bubble,input,textarea,[contenteditable]';
+    function clean(root){ if(document.documentElement.dataset.pro==null) return; var els=(root.matches&&root.matches(SEL)?[root]:[]).concat([].slice.call((root.querySelectorAll?root:document).querySelectorAll(SEL)));
+      els.forEach(function(el){ if(el.closest(SKIP)) return; var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n; while((n=w.nextNode())){ var t=n.nodeValue; if(RE.test(t)){ RE.lastIndex=0; var u=t.replace(RE,''); if(u!==t) n.nodeValue=u; } RE.lastIndex=0; } }); }
+    var q=0,pend=[]; function soon(r){ pend.push(r); if(!q) q=requestAnimationFrame(function(){ q=0; var L=pend; pend=[]; L.forEach(clean); }); }
+    window.TSSR_PROCLEAN=function(){ clean(document.body); };
+    document.addEventListener('DOMContentLoaded',function(){ clean(document.body); new MutationObserver(function(M){ M.forEach(function(m){ [].forEach.call(m.addedNodes,function(x){ if(x.nodeType===1) soon(x); else if(x.nodeType===3&&x.parentElement) soon(x.parentElement); }); }); }).observe(document.body,{childList:true,subtree:true}); });
+  })();
   document.addEventListener('fullscreenchange',fitSoon);
   document.addEventListener('toggle',fitSoon,true);
   new MutationObserver(fitSoon).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['hidden','open']});
@@ -17527,7 +17571,7 @@ wide.addEventListener?wide.addEventListener('change',sideInit):wide.addListener(
 {let x0=null;$('#side').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#side').addEventListener('touchend',e=>{if(x0!=null&&x0-e.changedTouches[0].clientX>60&&!wide.matches)sideSet(false);x0=null},{passive:true})}
 function lookApply(){if(S.pref.lookV!==2){S.pref.look='pro';S.pref.lookV=2;save()}const R=document.documentElement,L=S.pref.look||'pro',T=S.pref.theme||'auto';R.dataset.look=L==='pro'?'warm':L;if(L==='pro')R.dataset.pro='';else delete R.dataset.pro;if(T==='auto')delete R.dataset.theme;else R.dataset.theme=T;
   $$('#lookSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===L));$$('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===T))}
-$$('#lookSeg button').forEach(b=>b.onclick=()=>{S.pref.look=b.dataset.v;save();lookApply();try{homeRender()}catch(e){}});
+$$('#lookSeg button').forEach(b=>b.onclick=()=>{S.pref.look=b.dataset.v;save();lookApply();try{homeRender()}catch(e){}try{window.TSSR_PROCLEAN&&TSSR_PROCLEAN()}catch(e){}});
 $$('#themeSeg button').forEach(b=>b.onclick=()=>{S.pref.theme=b.dataset.v;save();lookApply()});
 lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;

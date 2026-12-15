@@ -161,7 +161,7 @@ wide.addEventListener?wide.addEventListener('change',sideInit):wide.addListener(
 {let x0=null;$('#side').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#side').addEventListener('touchend',e=>{if(x0!=null&&x0-e.changedTouches[0].clientX>60&&!wide.matches)sideSet(false);x0=null},{passive:true})}
 function lookApply(){if(S.pref.lookV!==2){S.pref.look='pro';S.pref.lookV=2;save()}const R=document.documentElement,L=S.pref.look||'pro',T=S.pref.theme||'auto';R.dataset.look=L==='pro'?'warm':L;if(L==='pro')R.dataset.pro='';else delete R.dataset.pro;if(T==='auto')delete R.dataset.theme;else R.dataset.theme=T;
   $$('#lookSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===L));$$('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===T))}
-$$('#lookSeg button').forEach(b=>b.onclick=()=>{S.pref.look=b.dataset.v;save();lookApply();try{homeRender()}catch(e){}});
+$$('#lookSeg button').forEach(b=>b.onclick=()=>{S.pref.look=b.dataset.v;save();lookApply();try{homeRender()}catch(e){}try{window.TSSR_PROCLEAN&&TSSR_PROCLEAN()}catch(e){}});
 $$('#themeSeg button').forEach(b=>b.onclick=()=>{S.pref.theme=b.dataset.v;save();lookApply()});
 lookApply();
 function navMark(){const t=S.pref.tab,qm=S.pref.qMode||'qcm';let cur=null;
