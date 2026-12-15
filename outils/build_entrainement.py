@@ -85,7 +85,9 @@ at = '\n'.join(open(p('outils', 'atelier', f), encoding='utf-8').read() for f in
 assert '/*ATELIER_DEBUT*/' in frag and '/*ATELIER_FIN*/' in frag
 frag = re.sub(r'/\*ATELIER_DEBUT\*/.*?/\*ATELIER_FIN\*/', lambda m: '/*ATELIER_DEBUT*/\n' + at + '\n/*ATELIER_FIN*/', frag, count=1, flags=re.S)
 # NAT / PAT pas à pas (outils/natguide/data.js, app.js), injecté entre /*NATG_DEBUT*/ et /*NATG_FIN*/.
-ng = '\n'.join(open(p('outils', 'natguide', f), encoding='utf-8').read() for f in ('data.js', 'app.js')).replace('</', '<\\/')
+ng = '\n'.join(open(p('outils', 'natguide', f), encoding='utf-8').read() for f in ('data.js', 'app.js'))
+# 🔐 Utilisateurs, groupes, droits et disques (outils/droits/app.js), dans le même bloc
+ng = (ng + '\n' + open(p('outils', 'droits', 'app.js'), encoding='utf-8').read()).replace('</', '<\\/')
 assert '/*NATG_DEBUT*/' in frag and '/*NATG_FIN*/' in frag
 frag = re.sub(r'/\*NATG_DEBUT\*/.*?/\*NATG_FIN\*/', lambda m: '/*NATG_DEBUT*/\n' + ng + '\n/*NATG_FIN*/', frag, count=1, flags=re.S)
 # Simulateur réseau (outils/simu/engine.js, aide.js, ui.js + tests/test_simu.js pour SIMU_TESTS()), injecté entre /*SIMU_DEBUT*/ et /*SIMU_FIN*/.

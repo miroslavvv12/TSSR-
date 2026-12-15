@@ -762,6 +762,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
     <button data-tab="vm" data-sec="prat"><span class="ic" aria-hidden="true">🖥️</span><span class="lb">Labs sur VM</span></button>
     <button data-tab="dec" data-sec="prat" class="pconly"><span class="ic" aria-hidden="true">🔎</span><span class="lb">Décodeur de commande</span></button>
     <button data-tab="sr" data-sec="prat"><span class="ic" aria-hidden="true">🧮</span><span class="lb">Sous-réseaux</span></button>
+    <button data-tab="drt" data-sec="prat"><span class="ic" aria-hidden="true">🔐</span><span class="lb">Droits, groupes, disques</span></button>
     <div class="grp" data-sec="memo">Mémo</div>
     <button data-tab="ports" data-sec="memo"><span class="ic" aria-hidden="true">🔢</span><span class="lb">Ports</span></button>
     <button data-tab="ordre" data-sec="memo"><span class="ic" aria-hidden="true">🧱</span><span class="lb">OSI</span></button>
@@ -845,6 +846,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 
 <section id="atelier" hidden></section>
 <section id="natg" hidden></section>
+<section id="drt" hidden></section>
 <section id="simu" hidden></section>
 
 <section id="vm" hidden>
@@ -1608,10 +1610,10 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.c962448c7a.js"></script>
+<script src="js/appli.84c8411bdd.js"></script>
 <script src="js/cisco.a96cbf35e3.js"></script>
 <script src="js/atelier.3c27149c91.js"></script>
-<script src="js/natpat.9f2c9dad7f.js"></script>
+<script src="js/natpat.3d9557ebc9.js"></script>
 <script src="js/simu.9685e1a972.js"></script>
 
 <div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);white-space:nowrap">Nouvelle version disponible · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
