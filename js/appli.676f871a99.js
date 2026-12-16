@@ -1626,6 +1626,9 @@ function runStart(){const L=runL();if(!L)return;const o=runToday();let i=o&&o.i<
 function runNext(done){const r=runOn(),L=runL();if(!r||!L)return;runCut(r);const s=runSt(r,r.i);if(done){s.done=1;delete s.skip;window.ECF_SET&&ECF_SET(r.i,1)}else s.skip=1;
   if(r.i+1>=L.length){r.end=Date.now();runLogUp();save();runBar();if(!$('#home').hidden)homeRender();runBilan(true);return}
   r.i++;save();runOpen();if(!$('#home').hidden)homeRender()}
+/* Recommencer (16/12/2026, demande de Dimitri : la mise à jour de l'appli l'avait coupé) : remet la journée d'aujourd'hui à zéro (étapes, chrono, réponses, coches) et relance l'étape 1. Les autres jours et le carnet d'erreurs sont gardés. */
+function runRestart(){if(!runL())return;if(!confirm('Recommencer la journée depuis le début ? Les étapes cochées, le chrono et le pourcentage d’aujourd’hui repartent à zéro (le carnet d’erreurs est gardé).'))return;
+  S.runLog=(S.runLog||[]).filter(x=>x.d!==rYmd());S.run=null;try{window.ECF_RESET&&ECF_RESET()}catch(e){}save();const sh=$('#runSheet');if(sh)sh.hidden=true;runStart();if(!$('#home').hidden)homeRender()}
 function runStop(){const r=runOn();if(!r)return;runCut(r);r.end=Date.now();runLogUp();save();runBar();if(!$('#home').hidden)homeRender();runBilan(false)}
 const runMmss=t=>Math.floor(t/60000)+':'+String(Math.floor(t/1000)%60).padStart(2,'0');
 function runEl(r,i){const s=runSt(r,i);return s.ms+(i===r.i&&r.t0&&!r.end?Date.now()-r.t0:0)}
@@ -1658,7 +1661,7 @@ const runMark=p=>p==null?['—','rs-na','pas de réponse comptée']:p>=80?['✓'
 function runBilan(fin){const z=runStats();let e=$('#runSheet');
   if(!e){e=document.createElement('div');e.id='runSheet';e.className='runsheet';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-label','Bilan de la journée');document.body.appendChild(e);
     e.addEventListener('click',ev=>{if(ev.target===e){e.hidden=true;return}const b=ev.target.closest('[data-rs]');if(!b)return;const a=b.dataset.rs;e.hidden=true;
-      if(a==='j1')ECF_STEP('j1');else if(a==='go')runStart();else if(a==='q')goQuiz(b.dataset.t,'qcm')});
+      if(a==='j1')ECF_STEP('j1');else if(a==='go')runStart();else if(a==='again')runRestart();else if(a==='q')goQuiz(b.dataset.t,'qcm')});
     document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!e.hidden)e.hidden=true})}
   if(!z){e.innerHTML=`<div class="card"><p>Lance d’abord la journée guidée depuis l’accueil : le bilan se remplit au fur et à mesure.</p><div class="actions"><button class="btn" data-rs="x">Fermer</button></div></div>`;e.hidden=false;return}
   const min=t=>Math.round(t/60000),G={};z.errs.forEach(x=>{const g=runErrGroup(x);if(g)G[g]=(G[g]||0)+(x.n||1)});
@@ -1689,10 +1692,10 @@ function runBilan(fin){const z=runStats();let e=$('#runSheet');
    ${(S.runLog||[]).filter(x=>x.n).length>1?`<p class="empty">Tes journées : ${(S.runLog||[]).filter(x=>x.n).slice(-5).map(x=>`${x.d.slice(8)}/${x.d.slice(5,7)} ${Math.round(100*x.ok/x.n)} %${x.note!=null?' ('+String(x.note).replace('.',',')+'/20)':''}`).join(' → ')}</p>`:''}
    <h3>Étape par étape</h3><ol class="rs-l">${z.rows.map(o=>{const[m,c,t]=runMark(o.p);return`<li class="${c}"><span class="rs-m" aria-label="${t}">${m}</span><span><b>${esc(o.x.l)}</b><br><small>${o.done?'faite':o.s.skip?'passée':'pas encore faite'} · ${min(o.ms)} / ${o.x.m} min${o.p!=null?` · ${o.p} % (${o.s.ok}/${o.s.n})`:''}</small></span></li>`}).join('')}</ol>
    <p class="empty" style="font-size:13px">Le pourcentage compte les réponses des QCM, de l’examen blanc, des exercices de l’Atelier, des missions Windows et chaque « Vérifier ma réponse » des labs (juste ou faux).</p>
-   <div class="actions">${runOn()?'':'<button class="btn" data-rs="go">▶ Reprendre la journée</button>'}<button class="btn" data-rs="x">Fermer</button></div></div>`;
+   <div class="actions">${runOn()?'':'<button class="btn" data-rs="go">▶ Reprendre la journée</button>'}<button class="btn" data-rs="again">↺ Recommencer depuis le début</button><button class="btn" data-rs="x">Fermer</button></div></div>`;
   e.hidden=false;e.scrollTop=0}
 function runBtns(){const r=runToday(),L=runL();if(!L)return'';const on=runOn();
-  return`<div class="actions">${on?`<button class="btn primary" data-run="go">▶ Reprendre la journée guidée (étape ${on.i+1}/${L.length})</button>`:`<button class="btn primary" data-run="go">▶ ${r?'Reprendre':'Lancer'} toute la journée d’un coup</button>`}${r?'<button class="btn" data-run="bilan">📊 Mon bilan</button>':''}</div>`}
+  return`<div class="actions">${on?`<button class="btn primary" data-run="go">▶ Reprendre la journée guidée (étape ${on.i+1}/${L.length})</button>`:`<button class="btn primary" data-run="go">▶ ${r?'Reprendre':'Lancer'} toute la journée d’un coup</button>`}${r?'<button class="btn" data-run="bilan">📊 Mon bilan</button><button class="btn" data-run="again">↺ Recommencer depuis le début</button>':''}</div>`}
 setTimeout(()=>{try{runBar()}catch(e){}},1500);
 function tiRender(){
   const ep=[['Bloc 1 · Support','2 h 15','30 min','30 min','3 h 15'],['Bloc 2 · Infrastructure','2 h 15','30 min','45 min','3 h 30'],['Bloc 3 · Maintien','1 h 45','30 min','45 min','3 h 00']];
@@ -1788,11 +1791,11 @@ function qNew(){
   if(qMode==='qcm'&&serDone('qcm')){serEnd('qcm','#qcmCard','#qEnd',k=>{const x=QUIZ.find(y=>qKey(y)===k);return x&&[x.q,x.o[0]]},qNew);return}
   $('#qEnd').hidden=true;$('#qcmCard').hidden=false;serBar('qcm','#qSer',qMode==='qcm');
   const rev=qMode==='rev', all=rev?QUIZ.filter(isDue):QUIZ.filter(x=>tOk(x)&&nivOk(x)), pool=all.length>1?all.filter(x=>x!==qLast):all;
-  if(!pool.length){$('#qHint').hidden=true;$('#qHintBox').hidden=true;$('#qQ').textContent=rev?'Rien à revoir aujourd\'hui. Reviens demain, ou continue en mode QCM pour voir de nouvelles questions.':'Aucune question pour ce cours à ce niveau.';$('#qEyebrow').textContent='';$('#qCount').textContent='';$('#qGive').hidden=true;$('#qFb').hidden=true;$('#qOpts').innerHTML='';$('#qLvlB').hidden=true;return}
+  if(!pool.length){$('#qSch').innerHTML='';$('#qHint').hidden=true;$('#qHintBox').hidden=true;$('#qQ').textContent=rev?'Rien à revoir aujourd\'hui. Reviens demain, ou continue en mode QCM pour voir de nouvelles questions.':'Aucune question pour ce cours à ce niveau.';$('#qEyebrow').textContent='';$('#qCount').textContent='';$('#qGive').hidden=true;$('#qFb').hidden=true;$('#qOpts').innerHTML='';$('#qLvlB').hidden=true;return}
   qCur=(qMode==='qcm'&&serPop('qcm',k=>QUIZ.find(y=>qKey(y)===k)))||qPick(pool);S.qn++;S.qlast[qKey(qCur)]=S.qn;save();qLast=qCur;qDone=false;$('#qFb').hidden=true;$('#qGive').hidden=false;
   qHintLvl=0;$('#qHintBox').hidden=true;$('#qHint').hidden=false;$('#qHint').textContent='Indice';qBipNew();
   $('#qEyebrow').textContent=qCur.t+(isHC(qCur)?' · hors cours':'')+((S.miss[qKey(qCur)]||0)>0?' · à retravailler':'');
-  $('#qQ').textContent=qCur.q;$('#qLvlB').hidden=false;$('#qLvlB').innerHTML=lvlHTML(qCur.n);
+  $('#qQ').textContent=qCur.q;try{$('#qSch').innerHTML=window.ECF_QSCH?ECF_QSCH(qCur.q):''}catch(e){$('#qSch').innerHTML=''}$('#qLvlB').hidden=false;$('#qLvlB').innerHTML=lvlHTML(qCur.n);
   $('#qOpts').innerHTML=shuffle(qCur.o.map((o,i)=>[o,i])).map(([o,i],k)=>`<button class="opt" data-i="${i}"><kbd class="k">${k+1}</kbd>${esc(o)}</button>`).join('');
   $$('#qOpts .opt').forEach(b=>b.onclick=()=>qAnswer(b));
   const n=all.length, vues=all.filter(x=>S.qlast[qKey(x)]!=null).length, todo=all.filter(x=>(S.miss[qKey(x)]||0)>0).length;
@@ -1909,7 +1912,7 @@ function exRender(){
   if(!E.done){const it=E.items[E.cur],x=KQ.get(it.k),n=E.items.length,rep=E.items.filter(answered).length,nf=E.items.filter(i=>i.f).length;
     B.innerHTML=`<div class="exhead"><div><div class="exnum">Question ${E.cur+1}<span> / ${n}</span></div><div class="exprog"><i style="width:${Math.round(100*rep/n)}%"></i></div><div class="exsub">${rep} répondue${rep>1?'s':''}${nf?` · ${nf} marquée${nf>1?'s':''}`:''}</div></div><span class="time" id="exTime">⏱ ${exMmss(exLeft())}</span></div>
     <div class="exsec"><div class="bar"><span class="eyebrow">${esc(x.t)}${isHC(x)?' · hors cours':''}${it.t==='o'?' · question ouverte':''}</span><span class="lvl">${lvlHTML(x.n)}</span></div>
-    <div class="q">${esc(x.q)}</div>
+    <div class="q">${esc(x.q)}</div>${window.ECF_QSCH?ECF_QSCH(x.q):''}
     ${it.t==='q'?`<div class="opts" id="exOpts">${it.ord.map((i,j)=>`<button class="opt" data-i="${i}" aria-pressed="${it.a===i}"><kbd class="k">${j+1}</kbd>${esc(x.o[i])}</button>`).join('')}</div>`
       :`<textarea class="oqin" id="exTxt" placeholder="Rédige ta réponse : définis, explique, donne un exemple…" aria-label="Ta réponse">${esc(it.a||'')}</textarea>`}</div>
     <div class="exnav"><button class="btn" id="exPrev" ${E.cur?'':'disabled'}>← Précédente</button><button class="link" id="exFlag">${it.f?'✓ Marquée pour revoir':'Marquer pour revoir'}</button><button class="btn ${E.cur<n-1?'primary':''}" id="exNext" ${E.cur<n-1?'':'disabled'}>Suivante →</button></div>
@@ -3447,7 +3450,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   hoBipRender();
   $$('#homeCards [data-et]').forEach(b=>b.onclick=()=>{ECF_TICK(+b.dataset.et);homeRender()});
   $$('#homeCards [data-eg]').forEach(b=>b.onclick=()=>{window.scrollTo({top:0});ECF_STEP(b.dataset.eg)});
-  $$('#homeCards [data-run]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();b.dataset.run==='go'?runStart():runBilan(false)});
+  $$('#homeCards [data-run]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();b.dataset.run==='go'?runStart():b.dataset.run==='again'?runRestart():runBilan(false)});
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
     if(k==='atel'){const T=ECF_TODAY();return ECF_GO(T&&T.go?T.go:'s1')}
     if(k==='lab'){const L=ECF_LAB();return ECF_GO(L?L.id:'labs')}

@@ -612,6 +612,23 @@ const LSCH={
   l:[['p','sw'],['sw','rs',{b:'G0/0 .254'}],['rs','f',{a:'G0/1 .9',b:'G0/0 .14',m:'203.0.113.8/29'}],['f','i'],['rs','rb',{a:'S0/0/0 (DCE) .1',b:'S0/0/0 .2',m:'10.50.0.0/30',k:'ser'}],['rb','pb',{a:'G0/0 .254'}]],cap:'Schéma du réseau · RIP v2 · NAT/PAT'}
 };
 Object.values(LSCH).forEach(s=>{s.w=s.w||LW.w;s.h=s.h||LW.h});
+/* Schémas des QCM qui décrivent un réseau (16/12/2026, « ajoute aussi des schémas dans les QCM sur les routeurs ») : clé = début exact de la question. Le schéma ne donne jamais la bonne réponse. */
+const QS_STAT={n:[['p1',0,0,'p',['PC1','192.168.1.0/24']],['r1',1,0,'r',['R1']],['r2',2,0,'r',['R2']],['p2',3,0,'p',['PC2','192.168.2.0/24']]],l:[['p1','r1'],['r1','r2'],['r2','p2']]};
+/* TP Cisco 2.4.3.4 (HSRP et GLBP) : seuls les éléments cités dans les questions (PC-A, S1, R1 192.168.1.1, R3, G0/1, adresse virtuelle) */
+const QS_HSRP={n:[['pc',0,0,'p',['PC-A']],['s1',1,0,'s',['S1']],['r1',2,0,'r',['R1','192.168.1.1']],['s3',1,1,'s',['S3']],['r3',2,1,'r',['R3']],['i',3,0,'i',['Internet']]],
+  l:[['pc','s1'],['s1','r1',{b:'G0/1'}],['s1','s3'],['s3','r3',{b:'G0/1'}],['r1','i'],['r3','i']],cap:'Schéma simplifié du TP · LAN 192.168.1.0/24 · passerelle virtuelle 192.168.1.254'};
+const QS_EIG={n:[['r1',0,0,'r',['R1']],['r2',1,0,'r',['Voisin','10.1.1.2']]],l:[['r1','r2',{a:'Serial0/0/0',m:'liaison série',k:'ser'}]],w:220};
+const QSCH=[
+ ['Exemple du cours : PC1 (192.168.1.0/24) derrière R1',QS_STAT],['Pourquoi R1 connaît-il déjà 192.168.1.0/24',QS_STAT],
+ ['Dans le TP, avant HSRP, PC-A',QS_HSRP],['Que fait la commande standby 1 ip 192.168.1.254',QS_HSRP],['Dans le TP, pourquoi R1 devient-il',QS_HSRP],['À quoi sert standby 1 preempt',QS_HSRP],['Avec GLBP en round-robin',QS_HSRP],
+ ['Deux routeurs EIGRP reliés directement',{n:[['r1',0,0,'r',['R1','EIGRP']],['r2',1,0,'r',['R2','EIGRP']]],l:[['r1','r2',{m:'reliés directement'}]]}],
+ ['Que signifie la ligne « D*EX',{n:[['r1',0,0,'r',['Ce routeur']],['r2',1,0,'r',['Voisin EIGRP','10.1.1.2']],['i',2,0,'i',['Internet']]],l:[['r1','r2'],['r2','i']]}],
+ ['Que signifie le message « %DUAL-5-NBRCHANGE',QS_EIG],
+ ['Exemple Cisco : le PC 10.1.1.1',{n:[['pc',0,0,'p',['PC','10.1.1.1']],['r',1,0,'r',['Routeur NAT']],['i',2,0,'i',['Internet']],['sv',3,0,'v',['Serveur','170.1.1.1']]],l:[['pc','r',{m:'inside'}],['r','i',{m:'outside'}],['i','sv']]}],
+  ['Deux PC sont branchés sur le même switch, l\'un dans le VLAN 10',{n:[['a',0,0,'p',['PC','VLAN 10']],['sw',1,0,'s',['Switch']],['b',2,0,'p',['PC','VLAN 20']]],l:[['a','sw'],['sw','b']]}],
+ ['Quelle différence entre un port d\'accès et un port de liaison',{n:[['a',0,1,'p',['PC VLAN 10']],['s1',0,0,'s',['Switch 1']],['s2',1,0,'s',['Switch 2']],['b',1,1,'p',['PC VLAN 10']]],l:[['a','s1',{b:'port d’accès'}],['s1','s2',{m:'trunk',k:'trunk'}],['s2','b',{a:'port d’accès'}]],w:200}]
+];
+window.ECF_QSCH=q=>{if(!q)return'';const f=QSCH.find(([k])=>q.startsWith(k));return f?NSVG(f[1]):''};
 window.ECF_LABSCH=id=>LSCH[id]?NSVG(LSCH[id]):'';
 const SCH={
  iib1:{n:[['la',0,0,'p',['PC du LAN','G0/0']],['r1',1,0,'r',['R1']],['vo',2,0,'r',['Routeur voisin']],['lb',1,1,'p',['PC du LAN','branché sur G0/1']]],
@@ -692,6 +709,7 @@ function blocSch(ex,tpl){const id=tpl.id;if(['rbase','vty'].includes(id))return'
   const minC=Math.min(...n.map(x=>x[1]));if(minC<0)n.forEach(x=>x[1]-=minC);
   blocSch.last={n,l};return NSVG({n,l})}
 const css3=document.createElement('style');css3.textContent=`
+.ns-fig{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;background:var(--surface)}.ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}.ns-leg{margin:2px 0 0;font-size:12px;color:var(--muted)}@media(min-width:700px){.ns-sw{display:none}}
 #atelier .ns-fig{margin:4px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto}
 #atelier .ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}
 #atelier svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}@media(min-width:700px){#atelier .ns-sw{display:none}}#atelier svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}#atelier .ns-fig{background:var(--surface)}

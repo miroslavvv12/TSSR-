@@ -313,6 +313,7 @@ const PROG={
 /* Plan des derniers jours (15/12/2026, demande de Dimitri : « mets ce plan dans l'appli ») : étapes cochées à la main, clé tssr-ecf-plan {date:{i:1}}. */
 const PK='tssr-ecf-plan';const pGet=()=>{try{return JSON.parse(localStorage.getItem(PK)||'{}')||{}}catch(e){return{}}};
 window.ECF_TICK=i=>{const o=pGet(),t=ymd(new Date());o[t]=o[t]||{};o[t][i]=o[t][i]?0:1;try{localStorage.setItem(PK,JSON.stringify(o))}catch(e){}};
+window.ECF_RESET=()=>{const o=pGet();delete o[ymd(new Date())];try{localStorage.setItem(PK,JSON.stringify(o))}catch(e){}};
 window.ECF_SET=(i,v)=>{const o=pGet(),t=ymd(new Date());o[t]=o[t]||{};o[t][i]=v?1:0;try{localStorage.setItem(PK,JSON.stringify(o))}catch(e){}};
 window.ECF_STEP=go=>{const nav=(t,qm)=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''));b&&b.click()};
   if(go==='exam'||go==='rev'||go==='oral')return nav('quiz',go);
