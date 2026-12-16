@@ -932,6 +932,8 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 [data-pro] .foot{color:var(--muted);opacity:.85}
 #j1Meth summary{cursor:pointer;list-style-position:inside}#j1Meth h3{font-size:15px;margin:14px 0 4px}#j1Meth ol,#j1Meth ul{margin:4px 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.45}#j1Meth code{font-family:var(--f-mono);font-size:.9em;overflow-wrap:anywhere}.j1m-v{color:var(--muted);font-size:13.5px}#j1Meth .j1m-trap{list-style:none;padding-left:0}#j1Meth .j1m-trap li{border-left:3px dashed currentColor;padding-left:8px}#j1Meth .j1m-trap li::before{content:"⚠ ";}
 .runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:950;width:min(760px,96vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+body.solo #side,body.solo #menuBtn,body.solo #runBar,body.solo .foot{display:none!important}body.solo.has-runbar{padding-bottom:0}body.solo{padding-left:0!important}
+.solo-ban{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .has-runbar{padding-bottom:170px}@media(min-width:1000px){.has-runbar{padding-bottom:100px}}
 .runbar.min{width:auto;padding:4px;border-radius:999px}.runbar .rb-t{display:flex;flex-direction:column;min-width:0;flex:1 1 240px}.runbar .rb-t b{font-size:15px;line-height:1.3}.runbar .rb-t small{color:var(--muted)}
 .runbar .rb-a{display:flex;gap:6px;flex-wrap:wrap}.runbar .btn{padding:6px 10px;font-size:14px}
@@ -17478,7 +17480,11 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const KEY='tssr-entrainement';
 let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 S.score=S.score||{};S.miss=S.miss||{};S.pref=S.pref||{};S.chrono=S.chrono||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* Page « simulateur seul » (#simulateur, 16/12/2026) : ouverte à côté de l'appli pour construire son réseau en suivant un lab.
+   Elle n'enregistre jamais la progression principale (sinon les deux pages s'écraseraient) ; le simulateur garde ses projets dans 'tssr-simu'. */
+const SOLO=location.hash==='#simulateur';
+window.SIMU_POPOUT=()=>{const w=window.open(location.pathname+'#simulateur','tssr-simulateur');if(!w)toast('Ton navigateur a bloqué la nouvelle page : autorise les fenêtres pour ce site.');};
+const save=()=>{if(SOLO)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function renderScore(m){const s=S.score[m];$$(`[data-score="${m}"]`).forEach(e=>e.textContent=s&&s.n?`${s.ok}/${s.n} justes · ${Math.round(100*s.ok/s.n)} %`:'')}
 function tally(m,ok){const s=S.score[m]||(S.score[m]={ok:0,n:0});s.n++;if(ok)s.ok++;dayCount();try{fatAdd(ok)}catch(e){}try{planCount(m)}catch(e){}try{ecfTally(m)}catch(e){}try{runRes(ok,m)}catch(e){}save();renderScore(m)}
 /* ---------- Objectif du jour et jours d'affilée ----------
@@ -19165,7 +19171,7 @@ function runBilan(fin){const z=runStats();let e=$('#runSheet');
 function runBtns(){const r=runToday(),L=runL();if(!L)return'';const on=runOn();
   return`<div class="actions">${on?`<button class="btn primary" data-run="go">▶ Reprendre la journée guidée (étape ${on.i+1}/${L.length})</button>`:`<button class="btn primary" data-run="go">▶ ${r?'Reprendre':'Lancer'} toute la journée d’un coup</button>`}${r?'<button class="btn" data-run="bilan">📊 Mon bilan</button><button class="btn" data-run="again">↺ Recommencer depuis le début</button>':''}</div>`}
 /* Au redémarrage de l'appli (mise à jour, fermeture) pendant la journée guidée : on rouvre l'étape en cours au lieu de rester sur l'accueil (16/12/2026, Dimitri était « coupé »). */
-setTimeout(()=>{try{runBar();const r=runOn(),L=runL();if(r&&L&&L[r.i]&&L[r.i].g&&!$('#home').hidden){const t0=r.t0;runOpen();if(t0)r.t0=t0}}catch(e){}},1500);
+setTimeout(()=>{if(SOLO)return;try{runBar();const r=runOn(),L=runL();if(r&&L&&L[r.i]&&L[r.i].g&&!$('#home').hidden){const t0=r.t0;runOpen();if(t0)r.t0=t0}}catch(e){}},1500);
 function tiRender(){
   const ep=[['Bloc 1 · Support','2 h 15','30 min','30 min','3 h 15'],['Bloc 2 · Infrastructure','2 h 15','30 min','45 min','3 h 30'],['Bloc 3 · Maintien','1 h 45','30 min','45 min','3 h 00']];
   $('#tiBody').innerHTML=`<div class="card"><span class="eyebrow">Mon titre</span><h2>Technicien supérieur systèmes et réseaux</h2>
@@ -20933,7 +20939,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
     else{if(w&&w.p<100){qTheme=S.pref.qTheme=w.t;qNiv=S.pref.qNiv='all';chips('qTheme',qTheme,v=>{qTheme=S.pref.qTheme=v;save();qRefresh()});chips('qNiv',qNiv,v=>{qNiv=S.pref.qNiv=v;save();qRefresh()});save();if(qMode==='qcm')qRefresh()}nav('quiz','qcm')}})}
 // À chaque ouverture : la page d'accueil (« Reprendre » ramène à la dernière rubrique).
 if(S.pref.tab&&S.pref.tab!=='home')S.pref.lastTab=S.pref.tab;
-goalMark();tab('home');
+goalMark();if(SOLO){document.body.classList.add('solo');document.title='Simulateur réseau · TSSR';tab('simu');window.addEventListener('load',()=>{if(!$('#simu').dataset.ok)tab('simu')})}else tab('home');
 // Les labs Cisco et Linux sont chargés par les scripts suivants : la pratique du jour est choisie une fois tout chargé.
 document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount();errCount();tmTick();fatCount()}catch(e){}});
 })();
@@ -28799,6 +28805,7 @@ function render(keepOpen){
   <div class="card ecf-head">
    <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · ${exLbl(s)}`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}<\/span>
    <h2>${esc(s.titre)}<\/h2>${s.contexte}
+   <div class="actions" style="margin:0"><button type="button" class="btn" data-a="pop">↗ Construire ce réseau dans le simulateur (autre page)<\/button><\/div>
    ${(window.ECF_LABSCH&&ECF_LABSCH(s.id))?ECF_LABSCH(s.id)+`<details><summary>Le même schéma en texte<\/summary><pre class="ecf-topo">${esc(s.topo)}<\/pre><\/details>`:`<pre class="ecf-topo">${esc(s.topo)}<\/pre>`}
    <details open><summary>Planning ${s.lab?'de la soirée':'de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})<\/summary>${pl.html}<\/details>
    ${exHead(s)}
@@ -28842,6 +28849,7 @@ function bind(){
       const ex=exOn(s),r=V.check(s.id,step,ss(s).pv[id]||0,card,ex);if(!ex&&r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
       render(id);focusIn(id,'.ecf-res')};return}
     el.onclick=()=>{
+      if(a==='pop'){window.SIMU_POPOUT&&SIMU_POPOUT();return}
       if(a==='sch'){window.NS_ZOOM&&NS_ZOOM(root.querySelector('.ecf-head svg.ns'));return}
       if(a==='nextstep'||a==='prevstep'){const k=s.steps.findIndex(x=>x.id===card.dataset.id)+(a==='nextstep'?1:-1),nx=s.steps[k];
         if(!nx){render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start',behavior:'smooth'});return}
@@ -34155,6 +34163,10 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 ST.p=ST.p||{};
+/* Deux pages ouvertes (appli + « simulateur dans une autre page ») : quand l'autre page enregistre, on recharge le projet ici avant de continuer, pour ne pas écraser son travail. */
+let stale=false;window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{ST=JSON.parse(e.newValue||'{}')||{};ST.p=ST.p||{}}catch(_){}stale=true;if(!document.hidden)refresh()});
+function refresh(){if(!stale||!net||!root)return;stale=false;if(ST.cur&&ST.p[ST.cur])openProject(ST.cur)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});window.addEventListener('focus',refresh);
 const saveST=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){toast('Stockage plein : exporte tes projets en .json puis supprimes-en.')}};
 const warm=()=>document.documentElement.dataset.look==='warm';
 const vlanHue=v=>`hsl(${(v*67)%360} 70% 62%)`;
@@ -35349,7 +35361,8 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('simfull')&&!W.id&&root&&!root.querySelector('.sm-ov:not([hidden])'))fullToggle(false)});
 function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
-  root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet<\/span> ▾<\/button>
+  const solo=document.body.classList.contains('solo');
+  root.innerHTML=`${solo?'<div class="solo-ban"><span><b>Simulateur réseau<\/b> · page à part : garde l’appli ouverte dans l’autre page pour suivre le lab. Tes projets sont enregistrés.<\/span><button type="button" class="btn" onclick="window.close()">Fermer cette page<\/button><\/div>':'<div class="solo-ban"><span>Envie de suivre un lab de l’appli en même temps ?<\/span><button type="button" class="btn" onclick="SIMU_POPOUT()">↗ Ouvrir le simulateur dans une autre page<\/button><\/div>'}<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet<\/span> ▾<\/button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶<\/button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷<\/button>
    <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse<\/span> ×1<\/button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas<\/span><\/button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer<\/span><\/button><button id="smDoc" title="Documenter : schéma, plan d’adressage, configurations et fiche pour le dossier professionnel">📄 <span class="lbl">Documenter<\/span><\/button><button id="smL3" title="Vue couche 3 : les réseaux IP, les routeurs et leurs voisins">🗺 <span class="lbl">Vue IP<\/span><\/button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs<\/span><\/button><span class="sm-sp"><\/span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−<\/button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+<\/button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran<\/span><\/button><button id="smHelpB" class="sm-help">❓ Aide<\/button><\/div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}<\/button>`).join('')}<span class="sep"><\/span>

@@ -946,6 +946,8 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 [data-pro] .foot{color:var(--muted);opacity:.85}
 #j1Meth summary{cursor:pointer;list-style-position:inside}#j1Meth h3{font-size:15px;margin:14px 0 4px}#j1Meth ol,#j1Meth ul{margin:4px 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.45}#j1Meth code{font-family:var(--f-mono);font-size:.9em;overflow-wrap:anywhere}.j1m-v{color:var(--muted);font-size:13.5px}#j1Meth .j1m-trap{list-style:none;padding-left:0}#j1Meth .j1m-trap li{border-left:3px dashed currentColor;padding-left:8px}#j1Meth .j1m-trap li::before{content:"⚠ ";}
 .runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:950;width:min(760px,96vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+body.solo #side,body.solo #menuBtn,body.solo #runBar,body.solo .foot{display:none!important}body.solo.has-runbar{padding-bottom:0}body.solo{padding-left:0!important}
+.solo-ban{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .has-runbar{padding-bottom:170px}@media(min-width:1000px){.has-runbar{padding-bottom:100px}}
 .runbar.min{width:auto;padding:4px;border-radius:999px}.runbar .rb-t{display:flex;flex-direction:column;min-width:0;flex:1 1 240px}.runbar .rb-t b{font-size:15px;line-height:1.3}.runbar .rb-t small{color:var(--muted)}
 .runbar .rb-a{display:flex;gap:6px;flex-wrap:wrap}.runbar .btn{padding:6px 10px;font-size:14px}
@@ -1899,11 +1901,11 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.2b3bf99562.js"></script>
+<script src="js/appli.8845100cc7.js"></script>
 <script src="js/cisco.bd356c4c4a.js"></script>
-<script src="js/atelier.4f5a218f8d.js"></script>
+<script src="js/atelier.68526f7171.js"></script>
 <script src="js/natpat.d47a7165dd.js"></script>
-<script src="js/simu.a7cb129e60.js"></script>
+<script src="js/simu.0e4a21a153.js"></script>
 
 <div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);white-space:nowrap">Nouvelle version disponible · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
 <script>

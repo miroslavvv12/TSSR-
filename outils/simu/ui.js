@@ -11,6 +11,10 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 ST.p=ST.p||{};
+/* Deux pages ouvertes (appli + « simulateur dans une autre page ») : quand l'autre page enregistre, on recharge le projet ici avant de continuer, pour ne pas écraser son travail. */
+let stale=false;window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{ST=JSON.parse(e.newValue||'{}')||{};ST.p=ST.p||{}}catch(_){}stale=true;if(!document.hidden)refresh()});
+function refresh(){if(!stale||!net||!root)return;stale=false;if(ST.cur&&ST.p[ST.cur])openProject(ST.cur)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});window.addEventListener('focus',refresh);
 const saveST=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){toast('Stockage plein : exporte tes projets en .json puis supprimes-en.')}};
 const warm=()=>document.documentElement.dataset.look==='warm';
 const vlanHue=v=>`hsl(${(v*67)%360} 70% 62%)`;
@@ -1205,7 +1209,8 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('simfull')&&!W.id&&root&&!root.querySelector('.sm-ov:not([hidden])'))fullToggle(false)});
 function render(){root=document.getElementById('simu');if(!root)return;
  if(!root.dataset.ok){root.dataset.ok=1;document.head.appendChild(css);
-  root.innerHTML=`<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet</span> ▾</button>
+  const solo=document.body.classList.contains('solo');
+  root.innerHTML=`${solo?'<div class="solo-ban"><span><b>Simulateur réseau</b> · page à part : garde l’appli ouverte dans l’autre page pour suivre le lab. Tes projets sont enregistrés.</span><button type="button" class="btn" onclick="window.close()">Fermer cette page</button></div>':'<div class="solo-ban"><span>Envie de suivre un lab de l’appli en même temps ?</span><button type="button" class="btn" onclick="SIMU_POPOUT()">↗ Ouvrir le simulateur dans une autre page</button></div>'}<div class="sm-top"><button class="sm-proj" id="smProj" title="Mes projets">📁 <span id="smPname">Projet</span> ▾</button>
    <button id="smUndo" class="sm-ibtn" title="Annuler" aria-label="Annuler">↶</button><button id="smRedo" class="sm-ibtn" title="Rétablir" aria-label="Rétablir">↷</button>
    <button id="smSpeed" title="Vitesse du temps simulé">⏩ <span class="lbl">Vitesse</span> ×1</button><button id="smStep" title="Mode pas à pas : le temps s’arrête, une trame à la fois avec son contenu" aria-pressed="false">⏯ <span class="lbl">Pas à pas</span></button><button id="smDiag" title="Diagnostiquer : trouve les erreurs de configuration et explique comment les corriger">🩺 <span class="lbl">Diagnostiquer</span></button><button id="smDoc" title="Documenter : schéma, plan d’adressage, configurations et fiche pour le dossier professionnel">📄 <span class="lbl">Documenter</span></button><button id="smL3" title="Vue couche 3 : les réseaux IP, les routeurs et leurs voisins">🗺 <span class="lbl">Vue IP</span></button><button id="smLabs" title="Labs guidés, corrigés automatiquement">🎯 <span class="lbl">Labs</span></button><span class="sm-sp"></span><button id="smZm" class="sm-ibtn sm-az" title="Texte plus petit" aria-label="Texte plus petit">A−</button><button id="smZp" class="sm-ibtn sm-az" title="Texte plus grand" aria-label="Texte plus grand">A+</button><button id="smFull" title="Plein écran (Échap pour sortir)" aria-pressed="false">⛶ <span class="lbl">Plein écran</span></button><button id="smHelpB" class="sm-help">❓ Aide</button></div>
   <div class="sm-dock">${['pc','laptop','server','switch','mls','router'].map(t=>`<button data-add="${t}" title="Ajouter : ${TYPES[t].nom}">${svgIcon(t,28)}${TYPES[t].nom}</button>`).join('')}<span class="sep"></span>

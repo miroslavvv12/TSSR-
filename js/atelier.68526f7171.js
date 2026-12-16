@@ -4440,6 +4440,7 @@ function render(keepOpen){
   <div class="card ecf-head">
    <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · ${exLbl(s)}`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}<\/span>
    <h2>${esc(s.titre)}<\/h2>${s.contexte}
+   <div class="actions" style="margin:0"><button type="button" class="btn" data-a="pop">↗ Construire ce réseau dans le simulateur (autre page)<\/button><\/div>
    ${(window.ECF_LABSCH&&ECF_LABSCH(s.id))?ECF_LABSCH(s.id)+`<details><summary>Le même schéma en texte<\/summary><pre class="ecf-topo">${esc(s.topo)}<\/pre><\/details>`:`<pre class="ecf-topo">${esc(s.topo)}<\/pre>`}
    <details open><summary>Planning ${s.lab?'de la soirée':'de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})<\/summary>${pl.html}<\/details>
    ${exHead(s)}
@@ -4483,6 +4484,7 @@ function bind(){
       const ex=exOn(s),r=V.check(s.id,step,ss(s).pv[id]||0,card,ex);if(!ex&&r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
       render(id);focusIn(id,'.ecf-res')};return}
     el.onclick=()=>{
+      if(a==='pop'){window.SIMU_POPOUT&&SIMU_POPOUT();return}
       if(a==='sch'){window.NS_ZOOM&&NS_ZOOM(root.querySelector('.ecf-head svg.ns'));return}
       if(a==='nextstep'||a==='prevstep'){const k=s.steps.findIndex(x=>x.id===card.dataset.id)+(a==='nextstep'?1:-1),nx=s.steps[k];
         if(!nx){render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start',behavior:'smooth'});return}

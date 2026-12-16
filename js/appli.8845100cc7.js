@@ -14,7 +14,11 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const KEY='tssr-entrainement';
 let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 S.score=S.score||{};S.miss=S.miss||{};S.pref=S.pref||{};S.chrono=S.chrono||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* Page « simulateur seul » (#simulateur, 16/12/2026) : ouverte à côté de l'appli pour construire son réseau en suivant un lab.
+   Elle n'enregistre jamais la progression principale (sinon les deux pages s'écraseraient) ; le simulateur garde ses projets dans 'tssr-simu'. */
+const SOLO=location.hash==='#simulateur';
+window.SIMU_POPOUT=()=>{const w=window.open(location.pathname+'#simulateur','tssr-simulateur');if(!w)toast('Ton navigateur a bloqué la nouvelle page : autorise les fenêtres pour ce site.');};
+const save=()=>{if(SOLO)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function renderScore(m){const s=S.score[m];$$(`[data-score="${m}"]`).forEach(e=>e.textContent=s&&s.n?`${s.ok}/${s.n} justes · ${Math.round(100*s.ok/s.n)} %`:'')}
 function tally(m,ok){const s=S.score[m]||(S.score[m]={ok:0,n:0});s.n++;if(ok)s.ok++;dayCount();try{fatAdd(ok)}catch(e){}try{planCount(m)}catch(e){}try{ecfTally(m)}catch(e){}try{runRes(ok,m)}catch(e){}save();renderScore(m)}
 /* ---------- Objectif du jour et jours d'affilée ----------
@@ -1701,7 +1705,7 @@ function runBilan(fin){const z=runStats();let e=$('#runSheet');
 function runBtns(){const r=runToday(),L=runL();if(!L)return'';const on=runOn();
   return`<div class="actions">${on?`<button class="btn primary" data-run="go">▶ Reprendre la journée guidée (étape ${on.i+1}/${L.length})</button>`:`<button class="btn primary" data-run="go">▶ ${r?'Reprendre':'Lancer'} toute la journée d’un coup</button>`}${r?'<button class="btn" data-run="bilan">📊 Mon bilan</button><button class="btn" data-run="again">↺ Recommencer depuis le début</button>':''}</div>`}
 /* Au redémarrage de l'appli (mise à jour, fermeture) pendant la journée guidée : on rouvre l'étape en cours au lieu de rester sur l'accueil (16/12/2026, Dimitri était « coupé »). */
-setTimeout(()=>{try{runBar();const r=runOn(),L=runL();if(r&&L&&L[r.i]&&L[r.i].g&&!$('#home').hidden){const t0=r.t0;runOpen();if(t0)r.t0=t0}}catch(e){}},1500);
+setTimeout(()=>{if(SOLO)return;try{runBar();const r=runOn(),L=runL();if(r&&L&&L[r.i]&&L[r.i].g&&!$('#home').hidden){const t0=r.t0;runOpen();if(t0)r.t0=t0}}catch(e){}},1500);
 function tiRender(){
   const ep=[['Bloc 1 · Support','2 h 15','30 min','30 min','3 h 15'],['Bloc 2 · Infrastructure','2 h 15','30 min','45 min','3 h 30'],['Bloc 3 · Maintien','1 h 45','30 min','45 min','3 h 00']];
   $('#tiBody').innerHTML=`<div class="card"><span class="eyebrow">Mon titre</span><h2>Technicien supérieur systèmes et réseaux</h2>
@@ -3469,7 +3473,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
     else{if(w&&w.p<100){qTheme=S.pref.qTheme=w.t;qNiv=S.pref.qNiv='all';chips('qTheme',qTheme,v=>{qTheme=S.pref.qTheme=v;save();qRefresh()});chips('qNiv',qNiv,v=>{qNiv=S.pref.qNiv=v;save();qRefresh()});save();if(qMode==='qcm')qRefresh()}nav('quiz','qcm')}})}
 // À chaque ouverture : la page d'accueil (« Reprendre » ramène à la dernière rubrique).
 if(S.pref.tab&&S.pref.tab!=='home')S.pref.lastTab=S.pref.tab;
-goalMark();tab('home');
+goalMark();if(SOLO){document.body.classList.add('solo');document.title='Simulateur réseau · TSSR';tab('simu');window.addEventListener('load',()=>{if(!$('#simu').dataset.ok)tab('simu')})}else tab('home');
 // Les labs Cisco et Linux sont chargés par les scripts suivants : la pratique du jour est choisie une fois tout chargé.
 document.addEventListener('DOMContentLoaded',()=>{try{planCheck();if(S.pref.tab==='home')homeRender();if(S.pref.tab==='plan')planRender();if(S.pref.tab==='ecf')ecfRender();ecfCount();errCount();tmTick();fatCount()}catch(e){}});
 })();
