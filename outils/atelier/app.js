@@ -288,8 +288,26 @@ const PROG={
  '2026-12-14':{h:'Ce soir : séance 1 en mode examen',t:'Refais la séance 1 de zéro, en mode examen : chrono, sans indice, corrigé à la fin.',go:'s1',ex:1},
  '2026-12-15':{h:'Ce soir (mardi) : en conditions d’examen, environ 1 h 45',t:'L’ECF porte sur toute la formation : on se teste au lieu de relire, puis on corrige ses erreurs.',go:'next',
    L:[[45,'Examen blanc sur toute la formation','exam'],[40,'Mission S8 « Journée de technicien » en 🎓 mode examen','s8'],[20,'Vider ta 🎯 Fiche J-1','j1']]},
- '2026-12-16':{h:'Demain c’est l’ECF : soirée plus légère, environ 1 h 30',t:'Rien de nouveau : on consolide. Arrête-toi avant 22 h, le sommeil fixe ce que tu as appris.',go:'next',
-   L:[[15,'Révisions du jour : À revoir','rev'],[15,'Réflexes : « Calcul rapide » puis « Dans quel mode ? »','calc'],[45,'Un lab Packet Tracer d’1 h','labs'],[15,'Entretien technique : 5 questions à voix haute','oral'],[5,'Dernier passage sur la 🎯 Fiche J-1, puis tu arrêtes','j1']]},
+ '2026-12-16':{h:'Aujourd’hui : une journée complète pour tout revoir (8 h 30 → 17 h 20)',t:'Fais les étapes dans l’ordre. Chaque lab et chaque exercice a ses indices (en 3 temps) puis sa solution : essaie d’abord seul, ouvre un indice si tu bloques plus de 5 minutes, regarde la solution si tu bloques encore, puis refais l’étape sans aide. Coche ○ quand c’est fait. Ce soir : repos, pas de révision.',go:'next',
+   L:[[15,'Révisions du jour : À revoir','rev','Les questions que l’appli te repose aujourd’hui. Lis bien l’explication de chaque erreur.','8 h 30'],
+    [10,'Lire la 🧭 Méthode ECF (en haut de la Fiche J-1)','j1','L’ordre de configuration, les vérifications et les 10 pièges : tu vas les appliquer toute la journée.','8 h 45'],
+    [15,'Calcul rapide (sous-réseaux)','calc','Séries de 10 calculs : réseau, masque, nombre d’adresses. La correction montre le calcul étape par étape.','8 h 55'],
+    [10,'Dans quel mode ?','mode','Pour chaque commande, trouve l’invite où on la tape (Switch>, Switch#, Switch(config)#…).','9 h 10'],
+    [60,'Lab 3 : deux VLAN et un routeur (router-on-a-stick)','l3','Dans Packet Tracer : VLAN, trunk, sous-interfaces, PC. Après chaque étape, colle ton show dans « Vérifier ma réponse ».','9 h 20'],
+    [10,'Pause : lève-toi, bois de l’eau','','','10 h 20'],
+    [60,'Lab 5 : deux sites, une liaison série, des routes statiques','l5','Clock rate côté DCE, puis une route sur CHAQUE routeur (aller et retour). Teste avec ping et show ip route.','10 h 30'],
+    [45,'Lab 7 : un serveur DHCP dans chaque VLAN','l7','Serveur > Services > DHCP : Service On, passerelle, DNS, première adresse, masque, nombre, Save. Vérifie avec ipconfig /all sur les PC.','11 h 30'],
+    [60,'Pause déjeuner (sans écran si possible)','','','12 h 15'],
+    [60,'Lab 8 : NAT statique et PAT, pas à pas','l8','ip nat inside côté LAN, ip nat outside côté Internet, access-list, overload. Vérifie avec show ip nat translations après un ping.','13 h 15'],
+    [20,'Trouve l’erreur','err','Des configurations fausses : trouve la ligne qui coince. C’est l’entraînement au dépannage de l’ECF.','14 h 15'],
+    [15,'Lire un show','show','Lis une sortie (show ip route, show vlan brief…) et réponds. C’est ce que tu feras pour vérifier ton travail.','14 h 35'],
+    [10,'Pause','','','14 h 50'],
+    [30,'Mission Windows S8 « Journée de technicien »','s8','Serveur : IP fixe, DHCP, DNS, compte, droits NTFS, partage. Chaque tâche a un indice en 2 temps et « Montre-moi comment ».','15 h 00'],
+    [30,'Examen blanc sur toute la formation','exam','Hardware, OSI, câblage, Windows, Linux, réseaux… Après la note, lis la correction de chaque erreur.','15 h 30'],
+    [15,'QCM ITIL (ton nouveau cours)','quiz:ITIL et support','Définition, roue PDCA, 4 dimensions. Bouton Indice si tu hésites.','16 h 00'],
+    [15,'QCM Linux','quiz:Linux','Commandes, droits rwx, arborescence. Bouton Indice si tu hésites.','16 h 15'],
+    [15,'Entretien technique : 5 questions à voix haute','oral','Réponds à voix haute : contexte → action → vérification. Puis compare avec la réponse modèle.','16 h 30'],
+    [20,'🎯 Fiche J-1 : tes erreurs de la journée','j1','Refais chaque point raté aujourd’hui. Juste = acquis. Ensuite tu as fini : pas de révision ce soir.','16 h 50']]},
  '2026-12-17':{h:'C’est aujourd’hui !',t:'Pendant l’épreuve : lis tout le sujet avant de commencer, fais d’abord ce que tu sais faire, teste après chaque étape (ping, ipconfig /all, nslookup, show), note ce que tu fais au fur et à mesure (traçabilité), sauvegarde.',go:'next',
    L:[[10,'10 min maximum : relire ta 🎯 Fiche J-1, rien de nouveau','j1']]}};
 /* Plan des derniers jours (15/12/2026, demande de Dimitri : « mets ce plan dans l'appli ») : étapes cochées à la main, clé tssr-ecf-plan {date:{i:1}}. */
@@ -298,17 +316,19 @@ window.ECF_TICK=i=>{const o=pGet(),t=ymd(new Date());o[t]=o[t]||{};o[t][i]=o[t][
 window.ECF_STEP=go=>{const nav=(t,qm)=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''));b&&b.click()};
   if(go==='exam'||go==='rev'||go==='oral')return nav('quiz',go);
   if(go==='j1')return nav('j1');
+  if(go.startsWith('quiz:'))return window.goQuiz&&goQuiz(go.slice(5),'qcm');
+  if(go.startsWith('win:')){nav('drt');return setTimeout(()=>{window.WINSIM_OPEN&&WINSIM_OPEN(go.slice(4))},50)}
   if(go==='s8'){nav('drt');return setTimeout(()=>{window.WINSIM_OPEN&&WINSIM_OPEN('s8')},50)}
   return ECF_GO(go)};
 window.ECF_TODAY=()=>{const d=new Date(),t=ymd(d),n=Math.round((new Date(ECF_DAY+'T12:00')-new Date(t+'T12:00'))/86400000);if(n<0||n>14)return null;
   const p=PROG[t]||{h:'Avant l’ECF',t:'Fais les 2 séances de l’Atelier ECF, puis refais-les en mode examen.',go:'s1'};let prog='';
   const sid=p.go==='s1'||p.go==='s2'?p.go:null;if(sid){const s=DATA.find(x=>x.id===sid),ok=s.steps.filter(x=>sst(s,x.id).ok).length,e=ss(s).ex;prog=`${s.court} : ${ok}/${s.steps.length} étapes réussies${e&&!e.end?' · examen en cours':e&&e.end?' · examen terminé':''}`}
-  if(p.L){const d=pGet()[t]||{},L=p.L.map(([m,l,g],i)=>({m,l,g,ok:!!d[i]})),nx=L.find(x=>!x.ok);
+  if(p.L){const d=pGet()[t]||{},L=p.L.map(([m,l,g,dt,hr],i)=>({m,l,g,d:dt,hr,ok:!!d[i]})),nx=L.find(x=>!x.ok&&x.g);
    return{n,h:p.h,t:p.t,prog:`${L.filter(x=>x.ok).length}/${L.length} étapes faites`,L,go:nx?nx.g:null,btn:nx?'▶ Étape suivante : '+nx.l:''}}
   return{n,h:p.h,t:p.t,prog,go:p.go,ex:!!p.ex,btn:p.go==='carnet'?'Ouvrir le carnet d’erreurs':sid?(p.ex?`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'} (mode examen)`:`Ouvrir la ${sid==='s1'?'séance 1':'séance 2'}`):'Ouvrir l’exercice'}};
 window.ECF_LAB=()=>{if(!LABS.length)return null;const l=nextLab(),nd=LABS.filter(labDone).length,o=ST[l.id],ok=l.steps.filter(x=>o&&o.st[x.id]&&o.st[x.id].ok).length;
   return{id:l.id,h:`Lab du soir · ${nd}/${LABS.length} terminés`,dur:exLbl(l),t:l.titre,niv:l.niveau,prog:ok?`${ok}/${l.steps.length} étapes réussies`:'',btn:ok?'Reprendre ce lab':'Lancer le lab'}};
-window.ECF_GO=go=>{if(['exam','rev','oral','j1','s8'].includes(go))return ECF_STEP(go);const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
+window.ECF_GO=go=>{if(['exam','rev','oral','j1','s8'].includes(go)||/:/.test(go))return ECF_STEP(go);const nav=t=>{const b=document.querySelector(`#sideNav button[data-tab="${t}"]`);b&&b.click()};
   if(go==='carnet'&&matchMedia('(min-width:1000px)').matches)return nav('carnet');
   ST.cur=go==='carnet'?'s1':go;save();nav('atelier');render();root.scrollIntoView({block:'start'})};
 if(window.homeRender){const h=document.getElementById('home');if(h&&!h.hidden)try{homeRender()}catch(e){}}
