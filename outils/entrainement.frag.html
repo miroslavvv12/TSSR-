@@ -930,6 +930,7 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 [data-pro] .side{scrollbar-width:thin}
 [data-pro] *{scrollbar-color:color-mix(in srgb,var(--fg) 22%,transparent) transparent}
 [data-pro] .foot{color:var(--muted);opacity:.85}
+#j1Meth summary{cursor:pointer;list-style-position:inside}#j1Meth h3{font-size:15px;margin:14px 0 4px}#j1Meth ol,#j1Meth ul{margin:4px 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.45}#j1Meth code{font-family:var(--f-mono);font-size:.9em;overflow-wrap:anywhere}.j1m-v{color:var(--muted);font-size:13.5px}#j1Meth .j1m-trap{list-style:none;padding-left:0}#j1Meth .j1m-trap li{border-left:3px dashed currentColor;padding-left:8px}#j1Meth .j1m-trap li::before{content:"⚠ ";}
 </style>
 <script>try{const P=(JSON.parse(localStorage.getItem('tssr-entrainement')||'{}')||{}).pref||{};const LK=P.lookV===2?(P.look||'pro'):'pro';document.documentElement.dataset.look=LK==='pro'?'warm':LK;if(LK==='pro')document.documentElement.dataset.pro='';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
 
@@ -1014,6 +1015,37 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
   <div class="card"><span class="eyebrow">🎯 Fiche J-1</span><h2 style="margin:0;font-size:22px">Tes points faibles, à reprendre avant l'ECF</h2>
     <p class="empty" style="margin:0">Tirée de tes erreurs dans toute l'appli : QCM, cartes, labs Cisco et Linux, Atelier ECF, NAT / PAT, fenêtres Windows. Les plus fréquentes d'abord. Pour chacune : la bonne réponse, puis un exercice de 2 minutes. Juste = acquis, le point sort de la fiche.</p>
     <p id="j1Sum" style="margin:6px 0 0"></p></div>
+  <details class="card j1m" id="j1Meth" open><summary><b>🧭 Méthode ECF : l'ordre, les vérifications, les pièges</b> <small class="empty">(à relire en 5 min)</small></summary>
+    <h3>Avant de toucher Packet Tracer (5 min)</h3>
+    <ol><li>Lis <b>tout</b> le sujet une fois, jusqu'au bout.</li><li>Écris le plan d'adressage sur papier : pour chaque réseau, l'adresse du réseau, le masque, la passerelle, les adresses des serveurs et des PC.</li><li>Repère qui est <b>DCE</b> sur chaque liaison série (c'est lui qui aura le <code>clock rate</code> ; <code>show controllers s0/0/0</code> le dit).</li></ol>
+    <h3>L'ordre de configuration (teste après chaque étape)</h3>
+    <ol class="j1m-steps">
+      <li><b>Câbler</b> : PC, serveur ou routeur vers switch = câble droit ; switch vers switch = croisé ; routeur vers routeur = série.<br><span class="j1m-v">✔ Vérifier : voyants verts aux deux bouts.</span></li>
+      <li><b>Base de chaque switch et routeur</b> : <code>hostname</code>, <code>enable secret</code>, <code>line console 0</code> + <code>password</code> + <code>login</code>, <code>line vty</code> + <code>password</code> + <code>login</code>, <code>no ip domain-lookup</code>, <code>service password-encryption</code>.<br><span class="j1m-v">✔ Vérifier : <code>show running-config</code>.</span></li>
+      <li><b>VLAN sur les switchs</b> : <code>vlan 10</code> + <code>name</code> ; ports des PC en <code>switchport mode access</code> + <code>switchport access vlan 10</code> ; lien vers l'autre switch ou le routeur en <code>switchport mode trunk</code>.<br><span class="j1m-v">✔ Vérifier : <code>show vlan brief</code>, <code>show interfaces trunk</code>.</span></li>
+      <li><b>Interfaces des routeurs</b> : <code>ip address</code> + <code>no shutdown</code> ; une sous-interface par VLAN (<code>interface g0/0.10</code>, <code>encapsulation dot1Q 10</code>, <code>ip address</code>) ; en série, <code>clock rate</code> côté DCE seulement.<br><span class="j1m-v">✔ Vérifier : <code>show ip interface brief</code> → tout en up / up.</span></li>
+      <li><b>Routage</b> : statique (<code>ip route réseau masque prochain-saut</code>), RIP v2 ou OSPF selon le sujet.<br><span class="j1m-v">✔ Vérifier : <code>show ip route</code> (chaque réseau du plan apparaît), ping d'un routeur à l'autre.</span></li>
+      <li><b>Serveurs et PC</b> : adresse fixe pour les serveurs ; DHCP sur un serveur du même réseau / VLAN que les PC (Services &gt; DHCP : Service On, passerelle, DNS, première adresse, masque, nombre d'adresses, Save) ; PC en DHCP.<br><span class="j1m-v">✔ Vérifier : <code>ipconfig /all</code> sur un PC (bonne adresse, bonne passerelle, bon DNS).</span></li>
+      <li><b>NAT / PAT</b> (si demandé) : <code>access-list 1 permit réseau wildcard</code>, <code>ip nat inside</code> côté LAN, <code>ip nat outside</code> côté Internet, <code>ip nat inside source list 1 interface … overload</code>.<br><span class="j1m-v">✔ Vérifier : ping vers « Internet », puis <code>show ip nat translations</code>.</span></li>
+      <li><b>Tests finaux et sauvegarde</b> : ping PC → sa passerelle → un PC d'un autre réseau → Internet ; puis <code>copy running-config startup-config</code> sur <b>chaque</b> switch et routeur.</li>
+    </ol>
+    <h3>Les 10 pièges classiques</h3>
+    <ul class="j1m-trap">
+      <li><code>no shutdown</code> oublié : l'interface reste « administratively down ».</li>
+      <li><code>clock rate</code> tapé côté DTE (refusé) ou oublié côté DCE : la liaison série reste down.</li>
+      <li>Passerelle d'un PC fausse ou dans un autre réseau : le PC ne joint que son propre réseau.</li>
+      <li>Masque différent entre le PC et le routeur.</li>
+      <li>Port du PC dans le mauvais VLAN, ou trunk oublié entre switch et routeur.</li>
+      <li>Numéro de VLAN de <code>encapsulation dot1Q</code> différent de celui du switch.</li>
+      <li>Serveur DHCP pas dans le réseau / VLAN des PC, ou « Service On » oublié : le PC prend une adresse 169.254.x.x.</li>
+      <li>Route de retour oubliée : l'aller passe, la réponse ne revient pas (une route sur <b>chaque</b> routeur).</li>
+      <li>NAT : <code>ip nat inside</code> et <code>ip nat outside</code> inversés ou oubliés.</li>
+      <li><code>copy running-config startup-config</code> oublié : tout est perdu au redémarrage.</li>
+    </ul>
+    <h3>Si un ping échoue : du bas vers le haut</h3>
+    <ol><li>Câble et voyants.</li><li><code>show ip interface brief</code> : interface up / up ?</li><li><code>ipconfig</code> du PC : adresse, masque, passerelle ?</li><li><code>show vlan brief</code> : port dans le bon VLAN ?</li><li><code>show ip route</code> : le réseau de destination est-il connu, à l'aller <b>et</b> au retour ?</li></ol>
+    <p style="margin:8px 0 0"><b>Traçabilité :</b> note au fur et à mesure ce que tu fais et le résultat de chaque test (commande, ce que tu as vu, juste ou faux).</p>
+  </details>
   <div class="card" id="j1Th"></div>
   <div id="j1List" style="display:flex;flex-direction:column;gap:10px"></div>
 </section>
