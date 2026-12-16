@@ -98,14 +98,22 @@ open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
 # et propose « Mettre à jour » quand une nouvelle version est arrivée.
-SWJS = """<div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);white-space:nowrap">Nouvelle version disponible · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
+SWJS = """<div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);max-width:92vw;text-align:center"><span id="updEt">Nouvelle version disponible</span> · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
 <script>
+/* Mise à jour (16/12/2026, « l'appli se met pas à jour ») : le bandeau s'affiche dès que le téléchargement commence (avec l'avancement),
+   puis « Mettre à jour » quand c'est prêt, ou « Réessayer » si le téléchargement a échoué. On revérifie aussi quand l'appli revient au premier plan (iPhone). */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').then(reg=>{
- const show=()=>{document.getElementById('updE').hidden=false};
- if(reg.waiting&&navigator.serviceWorker.controller)show();
- reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)show()})});
- document.getElementById('updEgo').onclick=e=>{e.preventDefault();if(reg.waiting)reg.waiting.postMessage('skip');else location.reload()};
- reg.update();setInterval(()=>reg.update(),3600000);
+ const E=document.getElementById('updE'),T=document.getElementById('updEt'),G=document.getElementById('updEgo');
+ const st=(t,g)=>{E.hidden=false;T.textContent=t;G.hidden=!g;if(g)G.textContent=g};
+ const ready=()=>st('Nouvelle version disponible','Mettre à jour');
+ const watch=w=>{if(!w)return;if(navigator.serviceWorker.controller)st('⏳ Nouvelle version en téléchargement… garde l’appli ouverte');w.addEventListener('statechange',()=>{if(!navigator.serviceWorker.controller)return;if(w.state==='installed')ready();else if(w.state==='redundant'&&!reg.waiting)st('La nouvelle version n’a pas pu se télécharger','Réessayer')})};
+ if(reg.waiting&&navigator.serviceWorker.controller)ready();else if(reg.installing)watch(reg.installing);
+ reg.addEventListener('updatefound',()=>watch(reg.installing));
+ navigator.serviceWorker.addEventListener('message',e=>{const d=e.data;if(d&&d.upd&&navigator.serviceWorker.controller&&!reg.waiting)st('⏳ Nouvelle version en téléchargement : '+d.upd+' / '+d.tot+' · garde l’appli ouverte')});
+ G.onclick=e=>{e.preventDefault();if(reg.waiting){st('Mise à jour…');reg.waiting.postMessage('skip');setTimeout(()=>location.reload(),4000)}else if(G.textContent==='Réessayer'){st('⏳ Recherche de la nouvelle version…');reg.update().catch(()=>st('Pas de connexion Internet','Réessayer'))}else location.reload()};
+ let last=Date.now();const chk=()=>{if(Date.now()-last>60000){last=Date.now();reg.update().catch(()=>{})}};
+ reg.update().catch(()=>{});setInterval(()=>reg.update().catch(()=>{}),3600000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);window.addEventListener('online',()=>{last=0;chk()});
 }).catch(()=>{});
  let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r&&!document.getElementById('updE').hidden){r=true;location.reload()}});}
 </script>"""
@@ -139,6 +147,11 @@ if '"entrainement.html"' not in sw:
 if '"manifest-entrainement.webmanifest"' not in sw:
     sw = sw.replace('"manifest.webmanifest", ', '"manifest.webmanifest", "manifest-entrainement.webmanifest", ', 1)
 h = hashlib.sha1(b''.join(open(p(f), 'rb').read() for f in ['entrainement.html', 'index.html', 'content.enc'] + JS)).hexdigest()[:10]
+# Empreinte de chaque fichier (16/12/2026) : à la mise à jour, sw.js reprend de l'ancien cache les fichiers qui n'ont pas changé
+# (content.enc fait 13 Mo) au lieu de tout retélécharger, et indique l'avancement à la page.
+ver = {f: hashlib.sha1(open(p('index.html' if f == './' else f), 'rb').read()).hexdigest()[:12] for f in files}
+sw = re.sub(r"const VER=\{.*?\};\n", '', sw)
+sw = sw.replace('\nself.addEventListener(', '\nconst VER=' + json.dumps(ver) + ';\nself.addEventListener(', 1)
 sw = re.sub(r"tssr-[0-9a-f]+", "tssr-" + h, sw, count=1)
 open(p('sw.js'), 'w', encoding='utf-8').write(sw)
 print('entrainement.html construit, cache', 'tssr-' + h)
