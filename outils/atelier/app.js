@@ -216,7 +216,7 @@ function render(keepOpen){
   <div class="card ecf-head">
    <span class="eyebrow">${s.lab?`Lab ${s.num}/${LABS.length} · Packet Tracer · ${esc(s.niveau)} · ${exLbl(s)}`:`Entraînement ECF · Packet Tracer · ${esc(s.jour)}`}</span>
    <h2>${esc(s.titre)}</h2>${s.contexte}
-   <pre class="ecf-topo">${esc(s.topo)}</pre>
+   ${(window.ECF_LABSCH&&ECF_LABSCH(s.id))?ECF_LABSCH(s.id)+`<details><summary>Le même schéma en texte</summary><pre class="ecf-topo">${esc(s.topo)}</pre></details>`:`<pre class="ecf-topo">${esc(s.topo)}</pre>`}
    <details open><summary>Planning ${s.lab?'de la soirée':'de la matinée'} (${hhmm(toMin(s.debut))} – ${pl.fin})</summary>${pl.html}</details>
    ${exHead(s)}
    <div class="ecf-prog"><span>${nOk}/${s.steps.length} étapes réussies · ${nH} indice${nH>1?'s':''} ouvert${nH>1?'s':''}</span><span class="ecf-pbar"><i style="width:${100*nOk/s.steps.length}%"></i></span></div>
