@@ -19091,7 +19091,11 @@ function runNext(done){const r=runOn(),L=runL();if(!r||!L)return;runCut(r);const
   if(r.i+1>=L.length){r.end=Date.now();runLogUp();save();runBar();if(!$('#home').hidden)homeRender();runBilan(true);return}
   r.i++;save();runOpen();if(!$('#home').hidden)homeRender()}
 /* Recommencer (16/12/2026, demande de Dimitri : la mise à jour de l'appli l'avait coupé) : remet la journée d'aujourd'hui à zéro (étapes, chrono, réponses, coches) et relance l'étape 1. Les autres jours et le carnet d'erreurs sont gardés. */
-function runRestart(){if(!runL())return;if(!confirm('Recommencer la journée depuis le début ? Les étapes cochées, le chrono et le pourcentage d’aujourd’hui repartent à zéro (le carnet d’erreurs est gardé).'))return;
+/* Sans confirm() (certaines applis l'ignorent : le bouton ne faisait rien) : 1er appui = demande de confirmation sur le bouton lui-même, 2e appui = remise à zéro. */
+function runAgain(b){if(!b.dataset.arm){b.dataset.arm='1';b.classList.add('primary');b.textContent='Touche encore pour confirmer : tout remettre à zéro';setTimeout(()=>{if(b.isConnected&&b.dataset.arm){delete b.dataset.arm;b.classList.remove('primary');b.textContent='↺ Recommencer depuis le début'}},8000);return}runRestart()}
+/* Aller directement à une étape (bouton « Ouvrir » de l'accueil, ◀ de la barre) : la journée guidée suit. */
+function runGoto(i){const L=runL();if(!L||!L[i])return;let r=runToday();if(r){if(runOn())runCut(r);Object.assign(r,{i,end:0,t0:0})}else S.run={d:rYmd(),i,t0:0,s0:Date.now(),st:{}};save();runOpen();if(!$('#home').hidden)homeRender()}
+function runRestart(){if(!runL())return;
   S.runLog=(S.runLog||[]).filter(x=>x.d!==rYmd());S.run=null;try{window.ECF_RESET&&ECF_RESET()}catch(e){}save();const sh=$('#runSheet');if(sh)sh.hidden=true;runStart();if(!$('#home').hidden)homeRender()}
 function runStop(){const r=runOn();if(!r)return;runCut(r);r.end=Date.now();runLogUp();save();runBar();if(!$('#home').hidden)homeRender();runBilan(false)}
 const runMmss=t=>Math.floor(t/60000)+':'+String(Math.floor(t/1000)%60).padStart(2,'0');
@@ -19100,12 +19104,12 @@ function runBar(){let e=$('#runBar');const r=runOn(),L=runL();
   if(!r||!L||!L[r.i]){if(e)e.hidden=true;document.body.classList.remove('has-runbar');clearInterval(runBar.iv);runBar.iv=0;return}
   if(!e){e=document.createElement('div');e.id='runBar';e.className='runbar';e.setAttribute('role','region');e.setAttribute('aria-label','Journée de révision');document.body.appendChild(e);
     e.addEventListener('click',ev=>{const b=ev.target.closest('[data-rb]');if(!b)return;const a=b.dataset.rb,q=runOn();
-      if(a==='next')runNext(true);else if(a==='skip')runNext(false);else if(a==='open')runOpen();else if(a==='bilan')runBilan(false);else if(a==='stop')runStop();
+      if(a==='next')runNext(true);else if(a==='skip')runNext(false);else if(a==='prev'&&q&&q.i>0)runGoto(q.i-1);else if(a==='open')runOpen();else if(a==='bilan')runBilan(false);else if(a==='stop')runStop();
       else if(a==='min'&&q){q.min=!q.min;save();runBar()}})}
   const x=L[r.i],pause=!x.g;e.hidden=false;e.classList.toggle('min',!!r.min);document.body.classList.toggle('has-runbar',!r.min);
   e.innerHTML=r.min?`<button class="btn" data-rb="min" aria-label="Agrandir la barre de la journée">▲ Étape ${r.i+1}/${L.length} · <span data-rt></span></button>`
    :`<div class="rb-t"><span class="eyebrow">Journée guidée · étape ${r.i+1}/${L.length}${x.hr?' · prévue à '+esc(x.hr):''}</span><b>${esc(x.l)}</b><small data-rt></small></div>
-   <div class="rb-a">${pause?'':'<button class="btn" data-rb="open">Rouvrir</button>'}<button class="btn primary" data-rb="next">${pause?'Reprendre →':(r.i+1>=L.length?'✓ Terminé · voir mon bilan':'✓ Terminé · Suivant →')}</button><button class="btn" data-rb="skip">Passer</button><button class="btn" data-rb="bilan" aria-label="Mon bilan de la journée">📊 Bilan</button><button class="btn" data-rb="stop" aria-label="Arrêter la journée guidée">■</button><button class="btn" data-rb="min" aria-label="Réduire la barre">▼</button></div>`;
+   <div class="rb-a">${r.i>0?'<button class="btn" data-rb="prev" aria-label="Revenir à l’étape précédente">◀</button>':''}${pause?'':'<button class="btn" data-rb="open">Rouvrir</button>'}<button class="btn primary" data-rb="next">${pause?'Reprendre →':(r.i+1>=L.length?'✓ Terminé · voir mon bilan':'✓ Terminé · Suivant →')}</button><button class="btn" data-rb="skip" aria-label="Passer à l’étape suivante sans la finir">Passer ▶</button><button class="btn" data-rb="bilan" aria-label="Mon bilan de la journée">📊 Bilan</button><button class="btn" data-rb="stop" aria-label="Arrêter la journée guidée">■</button><button class="btn" data-rb="min" aria-label="Réduire la barre">▼</button></div>`;
   runTick();if(!runBar.iv)runBar.iv=setInterval(runTick,1000)}
 function runTick(){const e=$('#runBar'),r=runOn(),L=runL();if(!e||e.hidden||!r||!L||!L[r.i])return;const x=L[r.i],s=runSt(r,r.i),el=runEl(r,r.i);
   const t=!x.g?`Pause : encore ${runMmss(Math.max(0,x.m*60000-el))}${el>=x.m*60000?' · c’est l’heure de reprendre':''}`
@@ -19124,7 +19128,7 @@ function runErrGroup(e){if(e.k==='q'){const x=QUIZ.find(y=>qKey(y)===e.id);retur
 const runMark=p=>p==null?['—','rs-na','pas de réponse comptée']:p>=80?['✓','rs-ok','juste']:p>=50?['≈','rs-mid','en partie']:['✗','rs-ko','à retravailler'];
 function runBilan(fin){const z=runStats();let e=$('#runSheet');
   if(!e){e=document.createElement('div');e.id='runSheet';e.className='runsheet';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-label','Bilan de la journée');document.body.appendChild(e);
-    e.addEventListener('click',ev=>{if(ev.target===e){e.hidden=true;return}const b=ev.target.closest('[data-rs]');if(!b)return;const a=b.dataset.rs;e.hidden=true;
+    e.addEventListener('click',ev=>{if(ev.target===e){e.hidden=true;return}const b=ev.target.closest('[data-rs]');if(!b)return;const a=b.dataset.rs;if(a==='again'&&!b.dataset.arm){runAgain(b);return}e.hidden=true;
       if(a==='j1')ECF_STEP('j1');else if(a==='go')runStart();else if(a==='again')runRestart();else if(a==='q')goQuiz(b.dataset.t,'qcm')});
     document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!e.hidden)e.hidden=true})}
   if(!z){e.innerHTML=`<div class="card"><p>Lance d’abord la journée guidée depuis l’accueil : le bilan se remplit au fur et à mesure.</p><div class="actions"><button class="btn" data-rs="x">Fermer</button></div></div>`;e.hidden=false;return}
@@ -20892,7 +20896,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   // 4. Progression
   const sc=S.score.quiz,seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,ex=S.exams&&S.exams[0];
   C.push(['prog','Ma progression',`<p>${seen} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${QUIZ.length}${sc&&sc.n?` · ${Math.round(100*sc.ok/sc.n)} % de bonnes réponses`:''}.</p>${ex?`<p>Dernier examen blanc : <strong>${String(ex.note).replace('.',',')}/20</strong> (${ex.d}).</p>`:'<p>Pas encore d\'examen blanc.</p>'}`,'Voir mon bilan']);
-  {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.L?`<ol class="ecfL">${T.L.map((x,i)=>`<li class="${x.ok?'ok':''}"><button class="ecfT" data-et="${i}" aria-label="${x.ok?'Décocher':'Cocher'} cette étape">${x.ok?'✓':'○'}</button><span>${x.hr?`<b>${esc(x.hr)}</b> · `:''}<b>${x.m} min</b> · ${esc(x.l)}${x.d?`<br><small class="empty">${esc(x.d)}</small>`:''}</span>${x.g?`<button class="btn" data-eg="${x.g}">Ouvrir</button>`:''}</li>`).join('')}</ol>`:''}${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}${T.L?runBtns():''}`,T.btn])}
+  {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.L?`<ol class="ecfL">${T.L.map((x,i)=>`<li class="${x.ok?'ok':''}"><button class="ecfT" data-et="${i}" aria-label="${x.ok?'Décocher':'Cocher'} cette étape">${x.ok?'✓':'○'}</button><span>${x.hr?`<b>${esc(x.hr)}</b> · `:''}<b>${x.m} min</b> · ${esc(x.l)}${x.d?`<br><small class="empty">${esc(x.d)}</small>`:''}</span>${x.g?`<button class="btn" data-eg="${x.g}" data-ei="${i}">Ouvrir</button>`:''}</li>`).join('')}</ol>`:''}${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}${T.L?runBtns():''}`,T.btn])}
   {const Lb=window.ECF_LAB&&ECF_LAB();if(Lb)C.splice(C[0]&&C[0][0]==='atel'?1:0,0,['lab',Lb.h,`<p><strong>${esc(Lb.t)}</strong></p><p class="empty" style="margin:0">${esc(Lb.niv)}${Lb.prog?' · '+esc(Lb.prog):''} · Packet Tracer, ${esc(Lb.dur||'1 h')}, avec indices et « Vérifier ma réponse ».</p>`,Lb.btn])}
   const HC={lab:['🧪','--c-prat'],atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
   const card=([k,h,body,btn],x)=>`<div class="card hcard${x||''}" data-k="${k}" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`;
@@ -20914,8 +20918,8 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   if($('#goalSet'))chips('goalSet',String(goal()),v=>{S.goal=+v;save();homeRender();goalMark()});
   hoBipRender();
   $$('#homeCards [data-et]').forEach(b=>b.onclick=()=>{ECF_TICK(+b.dataset.et);homeRender()});
-  $$('#homeCards [data-eg]').forEach(b=>b.onclick=()=>{window.scrollTo({top:0});ECF_STEP(b.dataset.eg)});
-  $$('#homeCards [data-run]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();b.dataset.run==='go'?runStart():b.dataset.run==='again'?runRestart():runBilan(false)});
+  $$('#homeCards [data-eg]').forEach(b=>b.onclick=()=>{window.scrollTo({top:0});const i=+b.dataset.ei;if(!isNaN(i)&&runL()){runGoto(i);return}ECF_STEP(b.dataset.eg)});
+  $$('#homeCards [data-run]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();b.dataset.run==='go'?runStart():b.dataset.run==='again'?runAgain(b):runBilan(false)});
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
     if(k==='atel'){const T=ECF_TODAY();return ECF_GO(T&&T.go?T.go:'s1')}
     if(k==='lab'){const L=ECF_LAB();return ECF_GO(L?L.id:'labs')}
@@ -27384,8 +27388,8 @@ function NSVG(sp){if(!sp||!sp.n||!sp.n.length)return'';const CW=sp.w||NSW,RH=sp.
     lab(o.a,A,a,ux,uy);lab(o.b,B,b,-ux,-uy);
     if(o.m){const w=o.m.length*6.6+10,vt=Math.abs(uy)>.7,x=A[0]+dx/2-(vt?w/2+10:0),y=A[1]+dy/2+(vt?0:16);T+=`<rect x="${x-w/2}" y="${y-11}" width="${w}" height="15" rx="4" fill="var(--surface)" stroke="var(--line)"/>`+nsText(x,y,o.m)}});
   sp.n.forEach(([id,c,r,t,lines])=>{const[x,y]=P[id];L+=nsIcon(t,x,y);(lines||[]).forEach((s,i)=>{T+=nsText(x,y+33+i*14,s,i===0)})});
-  return`<figure class="ns-fig"><figcaption>${sp.cap||'Schéma du réseau'}<\/figcaption><svg class="ns" viewBox="0 0 ${W} ${H}" role="img" aria-label="Schéma du réseau" style="width:${Math.round(W*.86)}px;max-width:none;height:auto">${L}${T}<\/svg>
-   <p class="ns-leg">${W*.86>330?'<span class="ns-sw">Fais glisser le schéma sur le côté pour tout voir. <\/span>':''}Trait simple = câble Ethernet · trait épais = trunk · zigzag = liaison série<\/p><\/figure>`}
+  return`<figure class="ns-fig"><figcaption>${sp.cap||'Schéma du réseau'}<\/figcaption><svg class="ns" viewBox="0 0 ${W} ${H}" role="img" aria-label="Schéma du réseau" data-w="${W}" style="width:${Math.round(W*(sp.z||.86))}px;max-width:none;height:auto">${L}${T}<\/svg>
+   <div class="ns-bar"><button type="button" class="btn ns-zoom" data-nszoom>🔍 Voir en grand<\/button><\/div><p class="ns-leg">${W*(sp.z||.86)>330?'<span class="ns-sw">Fais glisser le schéma sur le côté pour tout voir. <\/span>':''}Trait simple = câble Ethernet · trait épais = trunk · zigzag = liaison série<\/p><\/figure>`}
 /* Schémas des labs et séances (16/12/2026, « ajoute aussi des schémas dans les labs ») : mêmes données que la topologie texte et le contexte, aucune adresse à calculer n'est donnée */
 const LW={w:224,h:130};
 const LSCH={
@@ -27431,7 +27435,7 @@ const LSCH={
  l18:{n:[['p',0,0,'p',['PC-S1 .1','SRV-WEB .10 (public .10)']],['sw',0,1,'s',['SW-SIEGE','192.168.60.0/24']],['rs',1,1,'r',['R-SIEGE']],['f',2,1,'r',['R-FAI']],['i',2,0,'i',['« Internet »','Lo0 198.51.100.1']],['rb',1,2,'r',['R-BOUTIQUE']],['pb',0,2,'p',['PC-B1 .1','192.168.70.0/24']]],
   l:[['p','sw'],['sw','rs',{b:'G0/0 .254'}],['rs','f',{a:'G0/1 .9',b:'G0/0 .14',m:'203.0.113.8/29'}],['f','i'],['rs','rb',{a:'S0/0/0 (DCE) .1',b:'S0/0/0 .2',m:'10.50.0.0/30',k:'ser'}],['rb','pb',{a:'G0/0 .254'}]],cap:'Schéma du réseau · RIP v2 · NAT/PAT'}
 };
-Object.values(LSCH).forEach(s=>{s.w=s.w||LW.w;s.h=s.h||LW.h});
+Object.values(LSCH).forEach(s=>{s.w=s.w||LW.w;s.h=s.h||LW.h;s.z=1});
 /* Schémas des QCM qui décrivent un réseau (16/12/2026, « ajoute aussi des schémas dans les QCM sur les routeurs ») : clé = début exact de la question. Le schéma ne donne jamais la bonne réponse. */
 const QS_STAT={n:[['p1',0,0,'p',['PC1','192.168.1.0/24']],['r1',1,0,'r',['R1']],['r2',2,0,'r',['R2']],['p2',3,0,'p',['PC2','192.168.2.0/24']]],l:[['p1','r1'],['r1','r2'],['r2','p2']]};
 /* TP Cisco 2.4.3.4 (HSRP et GLBP) : seuls les éléments cités dans les questions (PC-A, S1, R1 192.168.1.1, R3, G0/1, adresse virtuelle) */
@@ -27449,6 +27453,19 @@ const QSCH=[
  ['Quelle différence entre un port d\'accès et un port de liaison',{n:[['a',0,1,'p',['PC VLAN 10']],['s1',0,0,'s',['Switch 1']],['s2',1,0,'s',['Switch 2']],['b',1,1,'p',['PC VLAN 10']]],l:[['a','s1',{b:'port d’accès'}],['s1','s2',{m:'trunk',k:'trunk'}],['s2','b',{a:'port d’accès'}]],w:200}]
 ];
 window.ECF_QSCH=q=>{if(!q)return'';const f=QSCH.find(([k])=>q.startsWith(k));return f?NSVG(f[1]):''};
+/* Plein écran d'un schéma (16/12/2026, « je dois mieux voir les schémas ») : copie du SVG dans un calque, boutons − / +, défilement dans les deux sens. */
+window.NS_ZOOM=svg=>{if(!svg)return;let o=document.getElementById('nsZoom');
+  if(!o){o=document.createElement('div');o.id='nsZoom';o.className='ns-zl';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Schéma en grand');
+    o.innerHTML='<div class="ns-zh"><b>Schéma du réseau<\/b><span><button type="button" class="btn" data-z="-" aria-label="Réduire">−<\/button><button type="button" class="btn" data-z="+" aria-label="Agrandir">+<\/button><button type="button" class="btn primary" data-z="x">Fermer ✕<\/button><\/span><\/div><div class="ns-zb"><\/div><p class="ns-zt">Fais glisser pour te déplacer. Tourne ton téléphone pour voir plus large.<\/p>';
+    document.body.appendChild(o);
+    o.addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;if(z==='x'){o.hidden=true;document.body.classList.remove('ns-open');return}
+      o._k=Math.max(.5,Math.min(3,(o._k||1)+(z==='+'?.25:-.25)));o.querySelector('svg').style.width=Math.round(o._w*o._k)+'px'});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!o.hidden){o.hidden=true;document.body.classList.remove('ns-open')}})}
+  const c=svg.cloneNode(true),W=+svg.dataset.w||svg.viewBox.baseVal.width;o._w=W;o._k=Math.max(1,Math.min(1.6,(innerWidth-24)/W));
+  c.style.width=Math.round(W*o._k)+'px';c.style.maxWidth='none';const b=o.querySelector('.ns-zb');b.innerHTML='';b.appendChild(c);
+  const fg=svg.closest('figure'),cap=fg&&fg.querySelector('figcaption');o.querySelector('.ns-zh b').textContent=cap?cap.textContent:'Schéma du réseau';
+  o.hidden=false;document.body.classList.add('ns-open');b.scrollLeft=0;b.scrollTop=0;o.querySelector('[data-z="x"]').focus({preventScroll:true})};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nszoom]');if(!b)return;const f=b.closest('figure');NS_ZOOM(f&&f.querySelector('svg.ns'))});
 window.ECF_LABSCH=id=>LSCH[id]?NSVG(LSCH[id]):'';
 const SCH={
  iib1:{n:[['la',0,0,'p',['PC du LAN','G0/0']],['r1',1,0,'r',['R1']],['vo',2,0,'r',['Routeur voisin']],['lb',1,1,'p',['PC du LAN','branché sur G0/1']]],
@@ -27529,7 +27546,7 @@ function blocSch(ex,tpl){const id=tpl.id;if(['rbase','vty'].includes(id))return'
   const minC=Math.min(...n.map(x=>x[1]));if(minC<0)n.forEach(x=>x[1]-=minC);
   blocSch.last={n,l};return NSVG({n,l})}
 const css3=document.createElement('style');css3.textContent=`
-.ns-fig{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;background:var(--surface)}.ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}.ns-leg{margin:2px 0 0;font-size:12px;color:var(--muted)}@media(min-width:700px){.ns-sw{display:none}}
+.ns-fig{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;background:var(--surface)}.ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}.ns-leg{margin:2px 0 0;font-size:12px;color:var(--muted)}.ns-bar{display:flex;justify-content:flex-end;margin-top:4px}.ns-zoom{font-size:14px;padding:6px 12px}.ns-zl{position:fixed;inset:0;z-index:2000;background:var(--bg);display:flex;flex-direction:column}.ns-zl[hidden]{display:none}.ns-zh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.ns-zh b{font-size:14px}.ns-zh span{display:flex;gap:6px}.ns-zh .btn{min-width:44px}.ns-zb{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch;background:var(--surface)}.ns-zb svg{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}.ns-zt{margin:0;padding:8px 12px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}body.ns-open{overflow:hidden}body.ns-open #runBar{display:none}@media(min-width:700px){.ns-sw{display:none}}
 #atelier .ns-fig{margin:4px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto}
 #atelier .ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}
 #atelier svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}@media(min-width:700px){#atelier .ns-sw{display:none}}#atelier svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}#atelier .ns-fig{background:var(--surface)}
@@ -28618,6 +28635,7 @@ css.textContent=`
 #atelier label.ecf-done{flex-direction:row;align-items:center;gap:10px;font-size:16px;color:var(--fg);font-weight:600;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:10px 12px;align-self:flex-start}
 #atelier label.ecf-done input{width:22px;height:22px;accent-color:var(--accent);margin:0}
 #atelier .ecf-end h3{margin:0;font-size:18px}
+#atelier .ecf-nav{justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}#atelier .ecf-schb{display:flex;justify-content:flex-end}
 #atelier .ecf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 #atelier .ecf-stats div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #atelier .ecf-stats b{display:block;font:600 24px var(--f-mono)}
@@ -28682,6 +28700,7 @@ function stepHTML(s,step,i,openId){
   return `<details class="card ecf-step" data-id="${step.id}" ${step.id===openId?'open':''}>
   <summary><span class="ecf-num">Étape ${i+1}<\/span><span class="ecf-tt">${esc(step.titre)}<\/span>${badges.join('')}<\/summary>
   <div class="ecf-body">
+   ${window.ECF_LABSCH&&ECF_LABSCH(s.id)?'<div class="ecf-schb"><button type="button" class="btn" data-a="sch">🗺 Revoir le schéma du réseau<\/button><\/div>':''}
    <div><p class="ecf-lab">Objectif<\/p><p class="ecf-obj">${esc(step.obj)} <span class="ecf-msg">(temps conseillé : ${step.min} min)<\/span><\/p><\/div>
    ${step.bonus?`<div class="ecf-bonus">${esc(step.bonus)}<\/div>`:''}
    ${step.guide?guideHTML(step.guide):''}
@@ -28693,6 +28712,7 @@ function stepHTML(s,step,i,openId){
    <div><p class="ecf-lab">Test de validation<\/p><div class="ecf-test">${step.test}<\/div><\/div>
    ${window.ECF_VERIF&&ECF_VERIF.has(s.id,step.id)?ECF_VERIF.html(s.id,step,ss(s).pv[step.id]||0,ex):''}
    ${ex?'':`<label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}> Étape réussie<\/label>`}
+   <div class="actions ecf-nav">${i>0?'<button type="button" class="btn" data-a="prevstep">← Étape précédente<\/button>':''}<button type="button" class="btn primary" data-a="nextstep">${i+1<s.steps.length?`Étape suivante (${i+2}/${s.steps.length}) →`:(s.lab?'Fin du lab ↓':'Fin de séance ↓')}<\/button><\/div>
   <\/div><\/details>`;
 }
 
@@ -28769,7 +28789,7 @@ function render(keepOpen){
    <h3>${s.lab?'Fin du lab':'Fin de séance'}<\/h3>
    ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des ${exLbl(s)}), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.<\/p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé<\/button><\/div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.<\/p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}<\/button><\/div>`}
    ${st.fin?`<h3>Fiche mémo des commandes<\/h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${esc(b.h)}<\/h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}<\/code><br><span>${esc(e)}<\/span><\/li>`).join('')}<\/ul><\/section>`).join('')}<\/div>`:''}
-   <div class="actions"><button class="btn" data-a="reset">${s.lab?'Recommencer ce lab':'Recommencer la séance'}<\/button><\/div>
+   <div class="actions">${s.lab&&LABS[LABS.findIndex(x=>x.id===s.id)+1]?`<button class="btn primary" data-a="nextlab">Lab suivant (${esc(LABS[LABS.findIndex(x=>x.id===s.id)+1].court||'')}) →<\/button>`:''}<button class="btn" data-a="reset">${s.lab?'Recommencer ce lab':'Recommencer la séance'}<\/button><\/div>
    <p class="ecf-msg" id="ecfMsg"><\/p>
   <\/div>
   <p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.<\/p>`;
@@ -28802,6 +28822,11 @@ function bind(){
       const ex=exOn(s),r=V.check(s.id,step,ss(s).pv[id]||0,card,ex);if(!ex&&r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
       render(id);focusIn(id,'.ecf-res')};return}
     el.onclick=()=>{
+      if(a==='sch'){window.NS_ZOOM&&NS_ZOOM(root.querySelector('.ecf-head svg.ns'));return}
+      if(a==='nextstep'||a==='prevstep'){const k=s.steps.findIndex(x=>x.id===card.dataset.id)+(a==='nextstep'?1:-1),nx=s.steps[k];
+        if(!nx){render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start',behavior:'smooth'});return}
+        render(nx.id);const c=root.querySelector(`.ecf-step[data-id="${nx.id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'});return}
+      if(a==='nextlab'){const k=LABS.findIndex(x=>x.id===s.id),nx=LABS[k+1];if(nx){ST.cur=nx.id;save();render();root.scrollIntoView({block:'start'})}return}
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}

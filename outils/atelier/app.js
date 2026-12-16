@@ -75,6 +75,7 @@ css.textContent=`
 #atelier label.ecf-done{flex-direction:row;align-items:center;gap:10px;font-size:16px;color:var(--fg);font-weight:600;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:10px 12px;align-self:flex-start}
 #atelier label.ecf-done input{width:22px;height:22px;accent-color:var(--accent);margin:0}
 #atelier .ecf-end h3{margin:0;font-size:18px}
+#atelier .ecf-nav{justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}#atelier .ecf-schb{display:flex;justify-content:flex-end}
 #atelier .ecf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 #atelier .ecf-stats div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #atelier .ecf-stats b{display:block;font:600 24px var(--f-mono)}
@@ -139,6 +140,7 @@ function stepHTML(s,step,i,openId){
   return `<details class="card ecf-step" data-id="${step.id}" ${step.id===openId?'open':''}>
   <summary><span class="ecf-num">Étape ${i+1}</span><span class="ecf-tt">${esc(step.titre)}</span>${badges.join('')}</summary>
   <div class="ecf-body">
+   ${window.ECF_LABSCH&&ECF_LABSCH(s.id)?'<div class="ecf-schb"><button type="button" class="btn" data-a="sch">🗺 Revoir le schéma du réseau</button></div>':''}
    <div><p class="ecf-lab">Objectif</p><p class="ecf-obj">${esc(step.obj)} <span class="ecf-msg">(temps conseillé : ${step.min} min)</span></p></div>
    ${step.bonus?`<div class="ecf-bonus">${esc(step.bonus)}</div>`:''}
    ${step.guide?guideHTML(step.guide):''}
@@ -150,6 +152,7 @@ function stepHTML(s,step,i,openId){
    <div><p class="ecf-lab">Test de validation</p><div class="ecf-test">${step.test}</div></div>
    ${window.ECF_VERIF&&ECF_VERIF.has(s.id,step.id)?ECF_VERIF.html(s.id,step,ss(s).pv[step.id]||0,ex):''}
    ${ex?'':`<label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}> Étape réussie</label>`}
+   <div class="actions ecf-nav">${i>0?'<button type="button" class="btn" data-a="prevstep">← Étape précédente</button>':''}<button type="button" class="btn primary" data-a="nextstep">${i+1<s.steps.length?`Étape suivante (${i+2}/${s.steps.length}) →`:(s.lab?'Fin du lab ↓':'Fin de séance ↓')}</button></div>
   </div></details>`;
 }
 
@@ -226,7 +229,7 @@ function render(keepOpen){
    <h3>${s.lab?'Fin du lab':'Fin de séance'}</h3>
    ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini (ou au bout des ${exLbl(s)}), termine l’examen : chaque étape sera corrigée et tes erreurs iront dans le Carnet d’erreurs.</p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé</button></div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent en fin de séance : quand toutes les étapes sont cochées « réussie », ou si tu termines la séance toi-même.</p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer la séance maintenant'}</button></div>`}
    ${st.fin?`<h3>Fiche mémo des commandes</h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${esc(b.h)}</h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}</code><br><span>${esc(e)}</span></li>`).join('')}</ul></section>`).join('')}</div>`:''}
-   <div class="actions"><button class="btn" data-a="reset">${s.lab?'Recommencer ce lab':'Recommencer la séance'}</button></div>
+   <div class="actions">${s.lab&&LABS[LABS.findIndex(x=>x.id===s.id)+1]?`<button class="btn primary" data-a="nextlab">Lab suivant (${esc(LABS[LABS.findIndex(x=>x.id===s.id)+1].court||'')}) →</button>`:''}<button class="btn" data-a="reset">${s.lab?'Recommencer ce lab':'Recommencer la séance'}</button></div>
    <p class="ecf-msg" id="ecfMsg"></p>
   </div>
   <p class="foot">Progression enregistrée sur cet appareil (et dans le code « Transférer ma progression »). Les entreprises et les scénarios sont fictifs.</p>`;
@@ -259,6 +262,11 @@ function bind(){
       const ex=exOn(s),r=V.check(s.id,step,ss(s).pv[id]||0,card,ex);if(!ex&&r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
       render(id);focusIn(id,'.ecf-res')};return}
     el.onclick=()=>{
+      if(a==='sch'){window.NS_ZOOM&&NS_ZOOM(root.querySelector('.ecf-head svg.ns'));return}
+      if(a==='nextstep'||a==='prevstep'){const k=s.steps.findIndex(x=>x.id===card.dataset.id)+(a==='nextstep'?1:-1),nx=s.steps[k];
+        if(!nx){render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start',behavior:'smooth'});return}
+        render(nx.id);const c=root.querySelector(`.ecf-step[data-id="${nx.id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'});return}
+      if(a==='nextlab'){const k=LABS.findIndex(x=>x.id===s.id),nx=LABS[k+1];if(nx){ST.cur=nx.id;save();render();root.scrollIntoView({block:'start'})}return}
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='exam'){if(!armReset){armReset=true;el.textContent='Confirmer : effacer cette séance et lancer le chrono';return}

@@ -564,8 +564,8 @@ function NSVG(sp){if(!sp||!sp.n||!sp.n.length)return'';const CW=sp.w||NSW,RH=sp.
     lab(o.a,A,a,ux,uy);lab(o.b,B,b,-ux,-uy);
     if(o.m){const w=o.m.length*6.6+10,vt=Math.abs(uy)>.7,x=A[0]+dx/2-(vt?w/2+10:0),y=A[1]+dy/2+(vt?0:16);T+=`<rect x="${x-w/2}" y="${y-11}" width="${w}" height="15" rx="4" fill="var(--surface)" stroke="var(--line)"/>`+nsText(x,y,o.m)}});
   sp.n.forEach(([id,c,r,t,lines])=>{const[x,y]=P[id];L+=nsIcon(t,x,y);(lines||[]).forEach((s,i)=>{T+=nsText(x,y+33+i*14,s,i===0)})});
-  return`<figure class="ns-fig"><figcaption>${sp.cap||'Schéma du réseau'}</figcaption><svg class="ns" viewBox="0 0 ${W} ${H}" role="img" aria-label="Schéma du réseau" style="width:${Math.round(W*.86)}px;max-width:none;height:auto">${L}${T}</svg>
-   <p class="ns-leg">${W*.86>330?'<span class="ns-sw">Fais glisser le schéma sur le côté pour tout voir. </span>':''}Trait simple = câble Ethernet · trait épais = trunk · zigzag = liaison série</p></figure>`}
+  return`<figure class="ns-fig"><figcaption>${sp.cap||'Schéma du réseau'}</figcaption><svg class="ns" viewBox="0 0 ${W} ${H}" role="img" aria-label="Schéma du réseau" data-w="${W}" style="width:${Math.round(W*(sp.z||.86))}px;max-width:none;height:auto">${L}${T}</svg>
+   <div class="ns-bar"><button type="button" class="btn ns-zoom" data-nszoom>🔍 Voir en grand</button></div><p class="ns-leg">${W*(sp.z||.86)>330?'<span class="ns-sw">Fais glisser le schéma sur le côté pour tout voir. </span>':''}Trait simple = câble Ethernet · trait épais = trunk · zigzag = liaison série</p></figure>`}
 /* Schémas des labs et séances (16/12/2026, « ajoute aussi des schémas dans les labs ») : mêmes données que la topologie texte et le contexte, aucune adresse à calculer n'est donnée */
 const LW={w:224,h:130};
 const LSCH={
@@ -611,7 +611,7 @@ const LSCH={
  l18:{n:[['p',0,0,'p',['PC-S1 .1','SRV-WEB .10 (public .10)']],['sw',0,1,'s',['SW-SIEGE','192.168.60.0/24']],['rs',1,1,'r',['R-SIEGE']],['f',2,1,'r',['R-FAI']],['i',2,0,'i',['« Internet »','Lo0 198.51.100.1']],['rb',1,2,'r',['R-BOUTIQUE']],['pb',0,2,'p',['PC-B1 .1','192.168.70.0/24']]],
   l:[['p','sw'],['sw','rs',{b:'G0/0 .254'}],['rs','f',{a:'G0/1 .9',b:'G0/0 .14',m:'203.0.113.8/29'}],['f','i'],['rs','rb',{a:'S0/0/0 (DCE) .1',b:'S0/0/0 .2',m:'10.50.0.0/30',k:'ser'}],['rb','pb',{a:'G0/0 .254'}]],cap:'Schéma du réseau · RIP v2 · NAT/PAT'}
 };
-Object.values(LSCH).forEach(s=>{s.w=s.w||LW.w;s.h=s.h||LW.h});
+Object.values(LSCH).forEach(s=>{s.w=s.w||LW.w;s.h=s.h||LW.h;s.z=1});
 /* Schémas des QCM qui décrivent un réseau (16/12/2026, « ajoute aussi des schémas dans les QCM sur les routeurs ») : clé = début exact de la question. Le schéma ne donne jamais la bonne réponse. */
 const QS_STAT={n:[['p1',0,0,'p',['PC1','192.168.1.0/24']],['r1',1,0,'r',['R1']],['r2',2,0,'r',['R2']],['p2',3,0,'p',['PC2','192.168.2.0/24']]],l:[['p1','r1'],['r1','r2'],['r2','p2']]};
 /* TP Cisco 2.4.3.4 (HSRP et GLBP) : seuls les éléments cités dans les questions (PC-A, S1, R1 192.168.1.1, R3, G0/1, adresse virtuelle) */
@@ -629,6 +629,19 @@ const QSCH=[
  ['Quelle différence entre un port d\'accès et un port de liaison',{n:[['a',0,1,'p',['PC VLAN 10']],['s1',0,0,'s',['Switch 1']],['s2',1,0,'s',['Switch 2']],['b',1,1,'p',['PC VLAN 10']]],l:[['a','s1',{b:'port d’accès'}],['s1','s2',{m:'trunk',k:'trunk'}],['s2','b',{a:'port d’accès'}]],w:200}]
 ];
 window.ECF_QSCH=q=>{if(!q)return'';const f=QSCH.find(([k])=>q.startsWith(k));return f?NSVG(f[1]):''};
+/* Plein écran d'un schéma (16/12/2026, « je dois mieux voir les schémas ») : copie du SVG dans un calque, boutons − / +, défilement dans les deux sens. */
+window.NS_ZOOM=svg=>{if(!svg)return;let o=document.getElementById('nsZoom');
+  if(!o){o=document.createElement('div');o.id='nsZoom';o.className='ns-zl';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Schéma en grand');
+    o.innerHTML='<div class="ns-zh"><b>Schéma du réseau</b><span><button type="button" class="btn" data-z="-" aria-label="Réduire">−</button><button type="button" class="btn" data-z="+" aria-label="Agrandir">+</button><button type="button" class="btn primary" data-z="x">Fermer ✕</button></span></div><div class="ns-zb"></div><p class="ns-zt">Fais glisser pour te déplacer. Tourne ton téléphone pour voir plus large.</p>';
+    document.body.appendChild(o);
+    o.addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;if(z==='x'){o.hidden=true;document.body.classList.remove('ns-open');return}
+      o._k=Math.max(.5,Math.min(3,(o._k||1)+(z==='+'?.25:-.25)));o.querySelector('svg').style.width=Math.round(o._w*o._k)+'px'});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!o.hidden){o.hidden=true;document.body.classList.remove('ns-open')}})}
+  const c=svg.cloneNode(true),W=+svg.dataset.w||svg.viewBox.baseVal.width;o._w=W;o._k=Math.max(1,Math.min(1.6,(innerWidth-24)/W));
+  c.style.width=Math.round(W*o._k)+'px';c.style.maxWidth='none';const b=o.querySelector('.ns-zb');b.innerHTML='';b.appendChild(c);
+  const fg=svg.closest('figure'),cap=fg&&fg.querySelector('figcaption');o.querySelector('.ns-zh b').textContent=cap?cap.textContent:'Schéma du réseau';
+  o.hidden=false;document.body.classList.add('ns-open');b.scrollLeft=0;b.scrollTop=0;o.querySelector('[data-z="x"]').focus({preventScroll:true})};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nszoom]');if(!b)return;const f=b.closest('figure');NS_ZOOM(f&&f.querySelector('svg.ns'))});
 window.ECF_LABSCH=id=>LSCH[id]?NSVG(LSCH[id]):'';
 const SCH={
  iib1:{n:[['la',0,0,'p',['PC du LAN','G0/0']],['r1',1,0,'r',['R1']],['vo',2,0,'r',['Routeur voisin']],['lb',1,1,'p',['PC du LAN','branché sur G0/1']]],
@@ -709,7 +722,7 @@ function blocSch(ex,tpl){const id=tpl.id;if(['rbase','vty'].includes(id))return'
   const minC=Math.min(...n.map(x=>x[1]));if(minC<0)n.forEach(x=>x[1]-=minC);
   blocSch.last={n,l};return NSVG({n,l})}
 const css3=document.createElement('style');css3.textContent=`
-.ns-fig{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;background:var(--surface)}.ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}.ns-leg{margin:2px 0 0;font-size:12px;color:var(--muted)}@media(min-width:700px){.ns-sw{display:none}}
+.ns-fig{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;background:var(--surface)}.ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}.ns-leg{margin:2px 0 0;font-size:12px;color:var(--muted)}.ns-bar{display:flex;justify-content:flex-end;margin-top:4px}.ns-zoom{font-size:14px;padding:6px 12px}.ns-zl{position:fixed;inset:0;z-index:2000;background:var(--bg);display:flex;flex-direction:column}.ns-zl[hidden]{display:none}.ns-zh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.ns-zh b{font-size:14px}.ns-zh span{display:flex;gap:6px}.ns-zh .btn{min-width:44px}.ns-zb{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch;background:var(--surface)}.ns-zb svg{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}.ns-zt{margin:0;padding:8px 12px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}body.ns-open{overflow:hidden}body.ns-open #runBar{display:none}@media(min-width:700px){.ns-sw{display:none}}
 #atelier .ns-fig{margin:4px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto}
 #atelier .ns-fig figcaption{font-size:12.5px;color:var(--muted);margin-bottom:2px}
 #atelier svg.ns{display:block;margin:0 auto;color:var(--fg);font:12.5px var(--f-ui)}@media(min-width:700px){#atelier .ns-sw{display:none}}#atelier svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}#atelier .ns-fig{background:var(--surface)}
