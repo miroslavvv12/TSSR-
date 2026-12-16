@@ -607,9 +607,9 @@ function render(){const cur=ST.open||'base',c=D.chap.find(x=>x.id===cur);
   root.innerHTML=header()+(c?chapHtml(c):ficheHtml());wire()}
 
 /* ---------- Réponses ---------- */
-function record(q,ok,why,given){const s=qst(q.id),first=!s.n&&!s.ok;s.n++;
+function record(q,ok,why,given){const s=qst(q.id),first=!s.n&&!s.ok,was=!!s.ok;s.n++;
   if(ok&&!s.ok){s.ok=1;if(first&&!s.h)s.f=1}
-  if(first){try{if(typeof tally==='function')tally('natg',ok)}catch(e){}}
+  if(first){try{if(typeof tally==='function')tally('natg',ok,q.id)}catch(e){}}else if(ok&&!was){try{window.TSSRRes&&TSSRRes(true,'natg:'+q.id)}catch(e){}}
   if(!ok){try{window.TSSRErrAdd&&window.TSSRErrAdd({k:'nat',lab:q.id,cmd:q.q,tip:(given?'Ta réponse : '+given+'. ':'')+(why||q.e),fix:q.k==='q'?q.o[0]:q.k==='b'?q.sol.join(' ⏎ '):q.a[0],ln:'NAT / PAT pas à pas',lt:q.c.titre})}catch(e){}}
   save()}
 function answer(q,val){const L=live[q.id]=live[q.id]||{};
@@ -631,7 +631,7 @@ function wire(){const Q=Object.fromEntries(qs().map(q=>[q.id,q]));
   root.querySelectorAll('[data-st]').forEach(c=>c.onchange=()=>{if(c.checked)ST.st[c.dataset.st]=1;else delete ST.st[c.dataset.st];save();c.closest('.ng-step').classList.toggle('done',c.checked)});
   root.querySelectorAll('[data-pv]').forEach(t=>t.oninput=()=>{ST[t.dataset.pv]=t.value;save()});
   root.querySelectorAll('[data-pvc]').forEach(b=>b.onclick=()=>{const k=b.dataset.pvc;ST[k]=root.querySelector(`[data-pv="${k}"]`).value;save();live['pv:'+k]=1;const r=k==='run'?checkRun(ST[k]):checkTr(ST[k]);
-    try{if(typeof tally==='function'&&!r.unk)tally('natg',r.ok)}catch(e){}
+    try{if(typeof tally==='function'&&!r.unk)tally('natg',r.ok,'pv:'+k)}catch(e){}
     if(!r.unk)r.I.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd&&window.TSSRErrAdd({k:'nat',lab:'pt',cmd:x.t,tip:x.w,fix:x.fix,ln:'NAT / PAT pas à pas',lt:'Dans Packet Tracer'})}catch(e){}});
     render();const e=root.querySelector(`[data-pv="${k}"]`);e&&e.closest('.ng-q').querySelector('.ng-cor')&&e.closest('.ng-q').querySelector('.ng-cor').scrollIntoView({block:'nearest'})});
   root.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>{const m=document.querySelector('#sideNav button[data-tab="cisco"]');if(!m)return;m.click();setTimeout(()=>{const s=document.querySelector(`#ciLabs .sc[data-v="${b.dataset.lab}"]`);s&&s.click()},60)});

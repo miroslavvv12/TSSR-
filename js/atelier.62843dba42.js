@@ -2763,7 +2763,7 @@ access-list 1 permit 192.168.1.0 0.0.0.255`,
 /* ---------- Choix de l'exercice : les ratés reviennent 3 exercices plus tard ---------- */
 function choose(pool,st){D.n=D.n||0;const due=pool.filter(x=>st[x.id]&&st[x.id].due!=null&&st[x.id].due<=D.n);if(due.length)return pick(due);
   const seen=x=>st[x.id]?st[x.id].ok+st[x.id].ko:0,m=Math.min(...pool.map(seen));return pick(pool.filter(x=>seen(x)===m))}
-function record(st,id,ok){D.n++;try{window.TSSRRes&&TSSRRes(ok)}catch(e){}const o=st[id]||(st[id]={ok:0,ko:0});if(ok){o.ok++;delete o.due}else{o.ko++;o.due=D.n+3}save()}
+function record(st,id,ok){D.n++;try{window.TSSRRes&&TSSRRes(ok,'ex:'+id)}catch(e){}const o=st[id]||(st[id]={ok:0,ko:0});if(ok){o.ok++;delete o.due}else{o.ko++;o.due=D.n+3}save()}
 const stat=st=>{const v=Object.values(st);return{ok:v.reduce((a,o)=>a+o.ok,0),n:v.reduce((a,o)=>a+o.ok+o.ko,0)}};
 
 const css=document.createElement('style');css.textContent=`
@@ -2805,7 +2805,7 @@ function renderBlocs(el){
   el.querySelectorAll('#drTh .chip').forEach(b=>b.onclick=()=>{D.th=b.dataset.v;save();cur.b=null;renderBlocs(el)});
   const ta=el.querySelector('#drIn');ta.oninput=()=>{c.text=ta.value};
   el.querySelector('[data-d="check"]').onclick=()=>{c.text=ta.value;if(!c.text.trim())return;c.res=check(ex,c.text);
-    if(!c.tried&&!c.sol){c.tried=true;record(D.b,c.tpl.id,c.res.ok)}renderBlocs(el);el.querySelector('#drRes').scrollIntoView({block:'nearest',behavior:'smooth'})};
+    if(!c.tried&&!c.sol){c.tried=true;record(D.b,c.tpl.id,c.res.ok)}else if(c.res.ok&&!c.sol){try{window.TSSRRes&&TSSRRes(true,'ex:'+c.tpl.id)}catch(e){}}renderBlocs(el);el.querySelector('#drRes').scrollIntoView({block:'nearest',behavior:'smooth'})};
   el.querySelector('[data-d="sol"]').onclick=()=>{if(!c.tried){c.tried=true;record(D.b,c.tpl.id,false)}c.sol=true;renderBlocs(el);el.querySelector('#drRes').scrollIntoView({block:'nearest',behavior:'smooth'})};
   el.querySelector('[data-d="next"]').onclick=()=>{cur.b=null;renderBlocs(el);el.scrollIntoView({block:'start'})};
 }
@@ -2985,7 +2985,7 @@ function renderCalc(el){
      :`<form id="drCf" class="actions" style="margin:0"><input id="drCi" class="dr-ta" style="min-height:0;width:auto;flex:1;min-width:180px" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="decimal" value="${done?esc(c.ans):''}" ${done?'disabled':''}><button class="btn primary" ${done?'disabled':''}>Valider<\/button><\/form>`}
    ${done?`<div class="ecf-test"><strong>${c.good?'✓ Exact.':'✗ Non : '+esc(q.show)+'.'}<\/strong> ${esc(q.e)}<\/div><div class="actions"><button class="btn primary" data-d="next">${c.i===9?'Voir le résultat':'Suivante'}<\/button><\/div>`:''}
    <p class="ecf-msg">${c.ok} bonne${c.ok>1?'s':''} réponse${c.ok>1?'s':''} · le chrono ne compte que le temps de réflexion, pas la lecture des explications.<\/p><\/div>`;
-  const answer=u=>{if(c.ans!=null||!u.trim())return;c.ms+=Date.now()-c.t0;c.ans=u;c.good=q.a.some(a=>normA(a)===normA(u));if(c.good)c.ok++;try{window.TSSRRes&&TSSRRes(c.good)}catch(e){}
+  const answer=u=>{if(c.ans!=null||!u.trim())return;c.ms+=Date.now()-c.t0;c.ans=u;c.good=q.a.some(a=>normA(a)===normA(u));if(c.good)c.ok++;try{window.TSSRRes&&TSSRRes(c.good,'calc:'+q.q)}catch(e){}
     const t=D.c.ty[q.ty]||(D.c.ty[q.ty]={ok:0,ko:0});c.good?t.ok++:t.ko++;c.log.push({q:q.q,show:q.show,u,ok:c.good});save();renderCalc(el);el.querySelector('[data-d="next"]').focus({preventScroll:true})};
   if(!done){c.t0=Date.now();const f=el.querySelector('#drCf');if(f){f.onsubmit=ev=>{ev.preventDefault();answer(el.querySelector('#drCi').value)};el.querySelector('#drCi').focus({preventScroll:true})}
     el.querySelectorAll('[data-yn]').forEach(b=>b.onclick=()=>answer(b.dataset.yn))}
@@ -4208,7 +4208,7 @@ function html(sid,step,vi,ex){const sp=specOf(sid,step.id,vi);if(!sp)return'';co
 function collect(card){const A={b:{},f:{},q:{}};card.querySelectorAll('.ecf-vf [data-box]').forEach(t=>A.b[t.dataset.box]=t.value);card.querySelectorAll('.ecf-vf [data-f]').forEach(t=>A.f[t.dataset.f]=t.value);card.querySelectorAll('.ecf-vf input[data-q]:checked').forEach(x=>A.q[x.dataset.q]=+x.value);return A}
 const meta=o=>({n:o.n||0,okAt:o.okAt||0});
 function keep(sid,id,card){const k=sid+':'+id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=0;R.a[k]=A;save()}
-function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(!ex)try{window.TSSRRes&&TSSRRes(!!r.ok)}catch(e){}if(r.plan&&r.ok)R.p[sid]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
+function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(!ex)try{window.TSSRRes&&TSSRRes(!!r.ok,'lab:'+k)}catch(e){}if(r.plan&&r.ok)R.p[sid]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
 /* Erreurs vers le Carnet d'erreurs (errAdd du fragment) : une entrée par ✗, regroupée si elle revient. */
 function toCarnet(sid,step,r){if(typeof window.TSSRErrAdd!=='function')return;const D=(window.ECF_DATA||[]).find(x=>x.id===sid);if(!D)return;const i=D.steps.findIndex(x=>x.id===step.id);
  r.groups.forEach(g=>g.items.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd({k:'ecf',lab:sid+':'+step.id,cmd:(g.h&&!x.t.startsWith(g.h)&&!(g.h==='PC'&&/^PC /.test(x.t))?g.h+' · ':'')+x.t,tip:x.w||'',fix:x.fix||'',ln:D.court,lt:`Étape ${i+1} · ${step.titre}`})}catch(e){}}))}
