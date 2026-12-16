@@ -1,0 +1,380 @@
+[
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 2",
+  "q": "Que veut dire ITIL ?",
+  "o": [
+   "Information Technology Infrastructure Library",
+   "Internet Technology for Integrated Logistics",
+   "IT Incident Tracking and Logging",
+   "International Telecommunication Infrastructure Link"
+  ],
+  "e": "ITIL = Information Technology Infrastructure Library, en français « Bibliothèque pour l'infrastructure des technologies de l'information ».",
+  "x": [
+   "Ce n'est pas un sigle lié à la logistique.",
+   "ITIL ne se limite pas au suivi des incidents : c'est un ensemble de bonnes pratiques.",
+   "Ce n'est pas une norme de télécommunication."
+  ],
+  "n": 0
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 2",
+  "q": "Qu'est-ce qu'ITIL ?",
+  "o": [
+   "Un catalogue de bonnes pratiques pour le management du système d'information",
+   "Un logiciel de gestion des tickets",
+   "Une norme de câblage réseau",
+   "Un système d'exploitation pour serveurs"
+  ],
+  "e": "ITIL est un ensemble d'ouvrages qui recense les bonnes pratiques (« best practices ») du management du système d'information : en d'autres termes, un catalogue de bonnes pratiques.",
+  "x": [
+   "Un outil de ticketing peut appliquer ITIL, mais ITIL n'est pas un logiciel.",
+   "ITIL ne parle pas de câblage.",
+   "ITIL n'est pas un système d'exploitation."
+  ],
+  "n": 0
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 3",
+  "q": "Selon le cours, à quoi peut-on comparer ITIL dans une entreprise ?",
+  "o": [
+   "À un « règlement intérieur » du département informatique",
+   "À un contrat de maintenance avec un fournisseur",
+   "À l'organigramme de l'entreprise",
+   "Au plan d'adressage du réseau"
+  ],
+  "e": "Le cours dit qu'ITIL est finalement une sorte de « règlement intérieur » du département informatique des entreprises qui l'adoptent.",
+  "x": [
+   "Un contrat de maintenance lie à un fournisseur ; ITIL organise le service informatique lui-même.",
+   "L'organigramme montre qui dirige qui, pas les bonnes pratiques.",
+   "Le plan d'adressage concerne le réseau IP, pas l'organisation du service."
+  ],
+  "n": 1
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 3",
+  "q": "Quelle fonction ITIL crée-t-il pour centraliser la gestion du système d'information et l'assistance aux utilisateurs ?",
+  "o": [
+   "Le Centre de services",
+   "Le pare-feu",
+   "Le contrôleur de domaine",
+   "La salle serveur"
+  ],
+  "e": "Grâce à une approche par processus, ITIL améliore la qualité des SI et de l'assistance aux utilisateurs en créant notamment la fonction de Centre de services, qui centralise et administre la gestion des systèmes d'information.",
+  "x": [
+   "Un pare-feu filtre le trafic réseau, ce n'est pas une fonction d'organisation.",
+   "Un contrôleur de domaine est un serveur Active Directory, pas une fonction ITIL.",
+   "La salle serveur est un local technique."
+  ],
+  "n": 1
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 3",
+  "q": "Pour quels clients ITIL permet-il d'assurer un service de qualité ?",
+  "o": [
+   "Les clients internes comme externes",
+   "Seulement les clients externes qui paient",
+   "Seulement la direction",
+   "Seulement les fournisseurs"
+  ],
+  "e": "L'adoption d'ITIL permet d'assurer à ses clients, internes comme externes, un service qui répond à des normes de qualité préétablies au niveau international.",
+  "x": [
+   "Les utilisateurs de l'entreprise (clients internes) comptent aussi.",
+   "La direction n'est qu'une partie des clients internes.",
+   "Les fournisseurs sont des partenaires, pas les clients du service."
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 3",
+  "q": "Sur quelle approche ITIL s'appuie-t-il pour améliorer la qualité des SI ?",
+  "o": [
+   "Une approche par processus clairement définie et contrôlée",
+   "Une approche au cas par cas, sans règle écrite",
+   "L'achat de matériel plus récent",
+   "La suppression du support aux utilisateurs"
+  ],
+  "e": "Le cours parle d'une approche par processus clairement définie et contrôlée. Un processus est un ensemble d'activités avec des entrées et des sorties.",
+  "x": [
+   "Le cas par cas sans règle est justement ce qu'ITIL veut éviter.",
+   "ITIL organise le travail ; il ne s'agit pas d'acheter du matériel.",
+   "ITIL améliore l'assistance aux utilisateurs, il ne la supprime pas."
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 4",
+  "q": "Quel est le premier bénéfice d'ITIL pour l'entreprise selon le cours ?",
+  "o": [
+   "Une meilleure traçabilité de toutes les actions du département informatique",
+   "Des ordinateurs plus rapides",
+   "Moins de mots de passe à retenir",
+   "Un réseau sans panne"
+  ],
+  "e": "Les bénéfices sont une meilleure traçabilité de l'ensemble des actions du département informatique. Ce suivi permet d'optimiser les processus en permanence pour atteindre un niveau de qualité maximum.",
+  "x": [
+   "ITIL n'agit pas sur la vitesse du matériel.",
+   "ITIL ne concerne pas les mots de passe.",
+   "Aucune méthode ne garantit un réseau sans panne ; ITIL aide à mieux les gérer."
+  ],
+  "n": 1
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 4-5",
+  "q": "Dans quel ordre se déroulent les 4 étapes de la roue de la qualité (PDCA) ?",
+  "o": [
+   "Planifier, Faire, Vérifier, Agir",
+   "Faire, Planifier, Agir, Vérifier",
+   "Vérifier, Agir, Planifier, Faire",
+   "Agir, Vérifier, Faire, Planifier"
+  ],
+  "e": "PDCA = Plan (Planifier), Do (Faire / Développer), Check (Vérifier / Contrôler), Act (Agir / Ajuster). Puis on recommence : c'est l'amélioration continue.",
+  "x": [
+   "On ne fait rien avant d'avoir planifié.",
+   "On commence par planifier, pas par vérifier.",
+   "Agir vient en dernier, après la vérification."
+  ],
+  "n": 1
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 4-5",
+  "q": "Que signifie le « C » de PDCA ?",
+  "o": [
+   "Check : vérifier, contrôler",
+   "Change : changer",
+   "Client : le client",
+   "Close : clôturer"
+  ],
+  "e": "C = Check, Vérifier ou Contrôler : surveiller et recueillir les données, puis les comparer avec les résultats attendus.",
+  "x": [
+   "Changer correspond plutôt à l'étape Agir (Act).",
+   "Le client est au centre d'ITIL, mais ce n'est pas le C de PDCA.",
+   "Clôturer un ticket n'est pas une étape de la roue."
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 5",
+  "q": "Dans la roue PDCA, que fait-on à l'étape « Vérifier » ?",
+  "o": [
+   "On surveille et on recueille les données pour les comparer aux résultats attendus",
+   "On planifie le changement et on prévoit les résultats",
+   "On exécute le plan par petites étapes",
+   "On prend des mesures pour normaliser ou améliorer le processus"
+  ],
+  "e": "Vérifier = surveiller et recueillir les données, en les comparant avec les résultats attendus.",
+  "x": [
+   "Planifier le changement, c'est l'étape Planifier.",
+   "Exécuter le plan par petites étapes, c'est l'étape Faire.",
+   "Prendre des mesures pour normaliser ou améliorer, c'est l'étape Agir."
+  ],
+  "n": 3
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 5",
+  "q": "Dans la roue PDCA, comment exécute-t-on le plan à l'étape « Faire » ?",
+  "o": [
+   "Par petites étapes, dans un environnement contrôlé",
+   "D'un seul coup, directement en production",
+   "Sans prévenir personne",
+   "Seulement après une panne"
+  ],
+  "e": "Faire = exécuter le plan en procédant par petites étapes dans un environnement contrôlé.",
+  "x": [
+   "Tout faire d'un coup en production augmente les risques.",
+   "La communication fait partie des bonnes pratiques d'ITIL.",
+   "La roue PDCA est une démarche planifiée, pas une réaction à une panne."
+  ],
+  "n": 3
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 6",
+  "q": "Lequel de ces objectifs fait partie des fonctions d'ITIL citées dans le cours ?",
+  "o": [
+   "Placer les clients et les utilisateurs au centre de l'action",
+   "Remplacer tous les techniciens par des logiciels",
+   "Supprimer les fournisseurs",
+   "Éviter toute documentation"
+  ],
+  "e": "Le cours cite : organiser les SI, optimiser la gestion des services, gagner du temps, placer clients et utilisateurs au centre, mieux communiquer, gérer les risques, tracer les actions, s'inscrire dans l'amélioration continue.",
+  "x": [
+   "ITIL organise le travail des équipes, il ne les remplace pas.",
+   "ITIL veut améliorer la communication avec les fournisseurs, pas les supprimer.",
+   "La traçabilité suppose au contraire de documenter."
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 6",
+  "q": "Pourquoi ITIL fait-il gagner du temps aux équipes ?",
+  "o": [
+   "Parce qu'il fournit un cadre de travail déjà éprouvé",
+   "Parce qu'il supprime les tests",
+   "Parce qu'il remplace les sauvegardes",
+   "Parce qu'il interdit les changements"
+  ],
+  "e": "ITIL fait gagner du temps aux équipes grâce à un cadre de travail déjà éprouvé : on n'invente pas l'organisation, on reprend des pratiques qui ont fait leurs preuves.",
+  "x": [
+   "Les tests restent nécessaires (étape Vérifier).",
+   "ITIL ne remplace aucune mesure technique comme les sauvegardes.",
+   "ITIL encadre les changements, il ne les interdit pas."
+  ],
+  "n": 3
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7",
+  "q": "Que veut dire SVS dans ITIL V4 ?",
+  "o": [
+   "Système de valeur des services",
+   "Serveur virtuel sécurisé",
+   "Service de vérification des sauvegardes",
+   "Support de niveau supérieur"
+  ],
+  "e": "SVS = système de valeur des services. Chacune de ses composantes tient compte des quatre dimensions d'ITIL V4.",
+  "x": [
+   "Ce n'est pas un type de serveur.",
+   "Ce n'est pas un service de sauvegarde.",
+   "Les niveaux de support ne s'appellent pas SVS."
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7-8",
+  "q": "Quels sont les 4 P d'ITIL V4 ?",
+  "o": [
+   "Personnes, Produits, Partenaires, Processus",
+   "Planifier, Produire, Publier, Payer",
+   "Ports, Protocoles, Paquets, Passerelles",
+   "Postes, Pilotes, Périphériques, Partitions"
+  ],
+  "e": "Les quatre dimensions d'ITIL V4 reflètent les 4 P : Personnes, Produits, Partenaires, Processus.",
+  "x": [
+   "Ce ne sont pas les étapes de la roue PDCA (Planifier, Faire, Vérifier, Agir).",
+   "Ce sont des termes de réseau, pas d'ITIL.",
+   "Ce sont des termes de poste de travail, pas d'ITIL."
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7",
+  "q": "Quelle dimension d'ITIL V4 regroupe les informations gérées dans le service, leur protection et leur archivage (IA, cloud, outils de collaboration…) ?",
+  "o": [
+   "Information et technologie",
+   "Organisations et collaborateurs",
+   "Partenaires et fournisseurs",
+   "Chaînes de valeur et processus"
+  ],
+  "e": "La dimension « Information et technologie » couvre les informations et connaissances du service, leur protection, leur gestion et leur archivage, et les technologies (IA, cloud, outils de collaboration, tests et opérations automatisés).",
+  "x": [
+   "Organisations et collaborateurs = la part humaine : structure, culture, compétences.",
+   "Partenaires et fournisseurs = le recours à d'autres organisations.",
+   "Chaînes de valeur et processus = les activités qui produisent la valeur."
+  ],
+  "n": 3
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7",
+  "q": "Quelle dimension d'ITIL V4 concerne la structure, la culture et les compétences des personnes ?",
+  "o": [
+   "Organisations et collaborateurs",
+   "Information et technologie",
+   "Partenaires et fournisseurs",
+   "Chaînes de valeur et processus"
+  ],
+  "e": "« Organisations et collaborateurs » : chacun doit comprendre clairement la contribution de l'humain dans le SVS (structure formelle, culture, niveau de capacité et de compétence).",
+  "x": [
+   "Information et technologie = données et outils.",
+   "Partenaires et fournisseurs = les autres organisations.",
+   "Chaînes de valeur et processus = les activités."
+  ],
+  "n": 3
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7",
+  "q": "Dans ITIL V4, qu'est-ce qui influence la décision de faire appel à des partenaires et fournisseurs ?",
+  "o": [
+   "La stratégie, la culture, la rareté des ressources, les coûts, l'expertise, les contraintes externes",
+   "Uniquement la couleur du logo du fournisseur",
+   "Uniquement l'avis d'un seul utilisateur",
+   "Rien : on externalise toujours tout"
+  ],
+  "e": "Le cours cite l'orientation stratégique, la culture d'entreprise, la rareté des ressources, les coûts, l'expertise et les contraintes externes.",
+  "x": [
+   "L'apparence d'un fournisseur n'est pas un critère.",
+   "Un seul avis ne suffit pas : c'est une décision stratégique.",
+   "Externaliser n'est pas automatique, cela se décide."
+  ],
+  "n": 4
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7",
+  "q": "Selon le cours, qu'est-ce qu'un processus dans ITIL V4 ?",
+  "o": [
+   "Un ensemble d'activités avec des entrées et des sorties, qui soutient une chaîne de valeur",
+   "Un programme qui tourne en mémoire sur un serveur",
+   "Un câble qui relie deux bâtiments",
+   "Un compte utilisateur dans l'annuaire"
+  ],
+  "e": "Les processus sont un ensemble d'activités d'entrée et de sortie qui sous-tendent les flux de valeur. Chaque produit ou service doit permettre de définir une chaîne de valeur.",
+  "x": [
+   "Au sens ITIL, un processus est une façon d'organiser le travail, pas un programme informatique.",
+   "Un câble est du matériel.",
+   "Un compte utilisateur n'est pas un processus."
+  ],
+  "n": 4
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 8",
+  "q": "Dans les 4 P du design des services, que regarde le P « Partenaires » ?",
+  "o": [
+   "L'intégration des fournisseurs et des prestataires extérieurs",
+   "L'impact d'un nouveau service sur les ressources humaines",
+   "Les solutions fonctionnelles et les infrastructures techniques",
+   "L'impact d'un nouveau service sur l'organisation"
+  ],
+  "e": "Partenaires = intégration de fournisseurs et de prestataires extérieurs.",
+  "x": [
+   "L'impact sur les ressources humaines, c'est le P Personnes.",
+   "Les solutions et infrastructures techniques, c'est le P Produits.",
+   "L'impact sur l'organisation, c'est le P Processus."
+  ],
+  "n": 4
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 3, 7",
+  "q": "Ton entreprise met en place un nouveau service : il faut former les techniciens et revoir qui fait quoi. Quelles dimensions d'ITIL V4 sont surtout concernées ?",
+  "o": [
+   "Organisations et collaborateurs, puis Chaînes de valeur et processus",
+   "Seulement Information et technologie",
+   "Seulement Partenaires et fournisseurs",
+   "Aucune : ITIL ne parle pas des personnes"
+  ],
+  "e": "Former les techniciens touche la part humaine (Organisations et collaborateurs : compétences). Revoir qui fait quoi touche l'organisation des activités (Chaînes de valeur et processus).",
+  "x": [
+   "Les outils ne suffisent pas : il s'agit de personnes et d'organisation.",
+   "Aucun fournisseur n'est cité dans la situation.",
+   "Les Personnes sont l'un des 4 P d'ITIL."
+  ],
+  "n": 5
+ }
+]

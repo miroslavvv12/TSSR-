@@ -20,7 +20,7 @@ Rendre l'outil de révision TSSR de Dimitri optimal pour sa formation, et utilis
 - Lancer `python3 outils/build_entrainement.py` **après chaque modification**.
 
 ## Cours déjà exploités (à ne pas refaire)
-VLAN, NAT/PAT, DHCP, DNS, Routeurs, Droits NTFS, Systèmes Windows (cours avancé), Partitionnement, Machines virtuelles, Veille technologique, Câblage réseau, Hardware + Poste de travail Hardware, Introduction à Linux, Initiation aux réseaux, Modèle OSI, Prise en main Windows 11. Les TP sont ignorés (consigne de Dimitri), sauf ceux qu'il demande explicitement : TP 2.4.3.4 « Configuration des protocoles HSRP et GLBP » (labs eigrptp, hsrp, glbp, QCM hsrp_glbp.json).
+VLAN, NAT/PAT, DHCP, DNS, Routeurs, Droits NTFS, Systèmes Windows (cours avancé), Partitionnement, Machines virtuelles, Veille technologique, Câblage réseau, Hardware + Poste de travail Hardware, Introduction à Linux, Initiation aux réseaux, Modèle OSI, Prise en main Windows 11, ITIL V4 (16/12/2026 : `outils/quiz/itil.json` 21 QCM, `outils/ouvertes/itil.json` 3 questions, `outils/fiches/itil.json` ; thème « ITIL et support », `s` = « Cours ITIL V4, p. N » ; le cours couvre définition, avantages, PDCA, fonctions, 4 dimensions / 4 P, SVS ; les 11 QCM et la question ouverte hors cours du thème (tickets, SLA, CMDB…) sont gardés car le cours n'en parle pas). Les TP sont ignorés (consigne de Dimitri), sauf ceux qu'il demande explicitement : TP 2.4.3.4 « Configuration des protocoles HSRP et GLBP » (labs eigrptp, hsrp, glbp, QCM hsrp_glbp.json).
 Ces cours sont dans `outils/quiz/*.json` et `outils/ouvertes/*.json`. Avant d'ajouter un fichier, comparer son thème au champ `t` et sa source au champ `s` des JSON.
 
 ## Fichiers du projet
@@ -106,11 +106,11 @@ Ces cours sont dans `outils/quiz/*.json` et `outils/ouvertes/*.json`. Avant d'aj
   - met à jour le nom du cache de `sw.js` (PWA hors ligne).
 
 ## Contenu actuel
-- **644 QCM** :
-  - 436 tirés des cours et TP (dont 10 « Redondance de passerelle (HSRP, GLBP) » tirés du TP 2.4.3.4, `outils/quiz/hsrp_glbp.json`, page citée) ;
+- **665 QCM** :
+  - 457 tirés des cours et TP (dont 10 « Redondance de passerelle (HSRP, GLBP) » tirés du TP 2.4.3.4, `outils/quiz/hsrp_glbp.json`, page citée) ;
   - 202 hors cours (dont 14 « Routage dynamique (EIGRP) » ajoutés le 01/12/2026, sources Cisco : IP Configuration Guide EIGRP, technote 118974, Networking Academy CCNA 3) ; les 188 autres (AD et GPO, Windows Server et PowerShell, Linux, scripts, sauvegarde/RAID/PRA, supervision, sécurité, ITIL, virtualisation et cloud, Wi-Fi/VoIP/IPv6, messagerie et web ; et, ajoutés le 27/11/2026 pour couvrir le titre RNCP 42463 : Intelligence artificielle 12, Environnement hybride (Entra ID) 9, Déploiement et outils collaboratifs 9, Mises à jour 10, Anglais technique 9 — le champ `s` de ces 49 questions commence par « Notion générale… » puis cite les sources vérifiées : ANSSI, ANSSI/BSI, règlement UE 2024/1689, OQLF, Microsoft Learn, Debian) ;
   - 6 notions générales réparties dans les thèmes des cours.
-- **68 questions ouvertes** (dont 1 HSRP/GLBP tirée du TP 2.4.3.4, `outils/ouvertes/hsrp_glbp.json`) (dont hors cours : IA, identité hybride, déploiement, mises à jour le 27/11/2026, EIGRP le 01/12/2026).
+- **71 questions ouvertes** (dont 1 HSRP/GLBP tirée du TP 2.4.3.4, `outils/ouvertes/hsrp_glbp.json`) (dont hors cours : IA, identité hybride, déploiement, mises à jour le 27/11/2026, EIGRP le 01/12/2026).
 - **Tirage des questions** :
   - une question ratée revient 8 questions plus tard ;
   - sinon, une question jamais vue, en commençant par le niveau le plus bas ;

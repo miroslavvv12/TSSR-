@@ -1,0 +1,152 @@
+[
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 2-4, 6",
+  "q": "Qu'est-ce qu'ITIL et qu'apporte-t-il à une entreprise ?",
+  "r": "ITIL (Information Technology Infrastructure Library) est un catalogue de bonnes pratiques pour le management du système d'information. Il s'appuie sur une approche par processus clairement définie et contrôlée, et crée notamment un Centre de services qui centralise la gestion des SI et l'assistance aux utilisateurs. Il apporte une meilleure traçabilité des actions du service informatique, un service de qualité pour les clients internes et externes, et une démarche d'amélioration continue.",
+  "p": [
+   [
+    "Catalogue de bonnes pratiques",
+    [
+     "bonnes pratiques",
+     "best practice",
+     "catalogue"
+    ]
+   ],
+   [
+    "Approche par processus",
+    [
+     "processus"
+    ]
+   ],
+   [
+    "Centre de services",
+    [
+     "centre de services",
+     "centre de service",
+     "service desk"
+    ]
+   ],
+   [
+    "Traçabilité des actions",
+    [
+     "tracabilite",
+     "suivi"
+    ]
+   ],
+   [
+    "Qualité / satisfaction des clients",
+    [
+     "qualite",
+     "satisfaction",
+     "client"
+    ]
+   ],
+   [
+    "Amélioration continue",
+    [
+     "amelioration continue",
+     "pdca",
+     "roue"
+    ]
+   ]
+  ],
+  "n": 2
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 4-5",
+  "q": "Explique la roue de la qualité PDCA et donne ce qu'on fait à chaque étape.",
+  "r": "PDCA, c'est 4 étapes qui tournent en boucle pour l'amélioration continue. Planifier (Plan) : préparer le changement et prévoir les résultats. Faire (Do) : exécuter le plan par petites étapes, dans un environnement contrôlé. Vérifier (Check) : surveiller, recueillir les données et les comparer aux résultats attendus. Agir (Act) : prendre des mesures pour normaliser ou améliorer le processus, puis on recommence.",
+  "p": [
+   [
+    "Planifier : préparer, prévoir les résultats",
+    [
+     "planifier",
+     "plan"
+    ]
+   ],
+   [
+    "Faire : petites étapes, environnement contrôlé",
+    [
+     "faire",
+     "petites etapes",
+     "executer"
+    ]
+   ],
+   [
+    "Vérifier : comparer aux résultats attendus",
+    [
+     "verifier",
+     "check",
+     "controler",
+     "comparer"
+    ]
+   ],
+   [
+    "Agir : normaliser ou améliorer",
+    [
+     "agir",
+     "act",
+     "ajuster",
+     "normaliser"
+    ]
+   ],
+   [
+    "Boucle / amélioration continue",
+    [
+     "amelioration continue",
+     "boucle",
+     "recommence"
+    ]
+   ]
+  ],
+  "n": 3
+ },
+ {
+  "t": "ITIL et support",
+  "s": "Cours ITIL V4, p. 7-8",
+  "q": "Cite et explique les quatre dimensions (les 4 P) d'ITIL V4.",
+  "r": "Les quatre dimensions d'ITIL V4, les 4 P (Personnes, Produits, Partenaires, Processus), s'appliquent à chaque composante du système de valeur des services (SVS). Organisations et collaborateurs : la part humaine (structure, culture, compétences). Information et technologie : les informations du service, leur protection et leur archivage, et les outils (IA, cloud, collaboration). Partenaires et fournisseurs : le recours à d'autres organisations, décidé selon la stratégie, les coûts, l'expertise… Chaînes de valeur et processus : les activités avec entrées et sorties qui produisent la valeur.",
+  "p": [
+   [
+    "Organisations et collaborateurs (Personnes)",
+    [
+     "collaborateur",
+     "personnes",
+     "organisations"
+    ]
+   ],
+   [
+    "Information et technologie (Produits)",
+    [
+     "information",
+     "technologie",
+     "produits"
+    ]
+   ],
+   [
+    "Partenaires et fournisseurs",
+    [
+     "partenaires",
+     "fournisseur"
+    ]
+   ],
+   [
+    "Chaînes de valeur et processus",
+    [
+     "processus",
+     "chaine de valeur"
+    ]
+   ],
+   [
+    "SVS = système de valeur des services",
+    [
+     "svs",
+     "systeme de valeur"
+    ]
+   ]
+  ],
+  "n": 3
+ }
+]
