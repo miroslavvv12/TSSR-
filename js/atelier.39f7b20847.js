@@ -4479,7 +4479,7 @@ const PROG={
  '2026-12-16':{h:'Aujourd’hui : une journée complète pour tout revoir (8 h 30 → 17 h 20)',t:'Fais les étapes dans l’ordre. Chaque lab et chaque exercice a ses indices (en 3 temps) puis sa solution : essaie d’abord seul, ouvre un indice si tu bloques plus de 5 minutes, regarde la solution si tu bloques encore, puis refais l’étape sans aide. Coche ○ quand c’est fait. Ce soir : repos, pas de révision.',go:'next',
    L:[[15,'Révisions du jour : À revoir','rev','Les questions que l’appli te repose aujourd’hui. Lis bien l’explication de chaque erreur.','8 h 30'],
     [10,'Lire la 🧭 Méthode ECF (en haut de la Fiche J-1)','j1','L’ordre de configuration, les vérifications et les 10 pièges : tu vas les appliquer toute la journée.','8 h 45'],
-    [15,'Calcul rapide (sous-réseaux)','calc','Séries de 10 calculs : réseau, masque, nombre d’adresses. La correction montre le calcul étape par étape.','8 h 55'],
+    [15,'QCM Routeurs (avec schémas)','quiz:Routeurs','Pas de découpage réseau à l’ECF (16/12/2026) : à la place, les routeurs. Routes statiques, table de routage, interfaces. Bouton Indice si tu hésites.','8 h 55'],
     [10,'Dans quel mode ?','mode','Pour chaque commande, trouve l’invite où on la tape (Switch>, Switch#, Switch(config)#…).','9 h 10'],
     [60,'Lab 3 : deux VLAN et un routeur (router-on-a-stick)','l3','Dans Packet Tracer : VLAN, trunk, sous-interfaces, PC. Après chaque étape, colle ton show dans « Vérifier ma réponse ».','9 h 20'],
     [10,'Pause : lève-toi, bois de l’eau','','','10 h 20'],
