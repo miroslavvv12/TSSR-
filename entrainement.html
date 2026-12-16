@@ -945,6 +945,17 @@ body.labfull .wrap:has(section:not([hidden]) > .labview:not([hidden])){max-width
 [data-pro] *{scrollbar-color:color-mix(in srgb,var(--fg) 22%,transparent) transparent}
 [data-pro] .foot{color:var(--muted);opacity:.85}
 #j1Meth summary{cursor:pointer;list-style-position:inside}#j1Meth h3{font-size:15px;margin:14px 0 4px}#j1Meth ol,#j1Meth ul{margin:4px 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.45}#j1Meth code{font-family:var(--f-mono);font-size:.9em;overflow-wrap:anywhere}.j1m-v{color:var(--muted);font-size:13.5px}#j1Meth .j1m-trap{list-style:none;padding-left:0}#j1Meth .j1m-trap li{border-left:3px dashed currentColor;padding-left:8px}#j1Meth .j1m-trap li::before{content:"⚠ ";}
+.runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:950;width:min(760px,96vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.has-runbar{padding-bottom:170px}@media(min-width:1000px){.has-runbar{padding-bottom:100px}}
+.runbar.min{width:auto;padding:4px;border-radius:999px}.runbar .rb-t{display:flex;flex-direction:column;min-width:0;flex:1 1 240px}.runbar .rb-t b{font-size:15px;line-height:1.3}.runbar .rb-t small{color:var(--muted)}
+.runbar .rb-a{display:flex;gap:6px;flex-wrap:wrap}.runbar .btn{padding:6px 10px;font-size:14px}
+.runsheet{position:fixed;inset:0;z-index:960;background:rgba(0,0,0,.45);overflow:auto;padding:4vh 10px}.runsheet>.card{max-width:720px;margin:0 auto}
+.runsheet h3{font-size:16px;margin:16px 0 6px}.runsheet p{margin:6px 0;line-height:1.5}.rs-h{display:flex;justify-content:space-between;align-items:center}
+.rs-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.rs-kpi div{border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;display:flex;flex-direction:column}.rs-kpi b{font-size:22px}.rs-kpi span{font-size:12.5px;color:var(--muted)}
+.rs-w{margin:4px 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px}.rs-w li{border-left:3px dashed currentColor;padding-left:8px}
+.rs-l{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}.rs-l li{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:10px;border:1px solid var(--line)}
+.rs-l .rs-m{font-weight:700;width:1.6em;text-align:center;flex:none}.rs-l li.rs-ok{border-style:solid;border-width:2px}.rs-l li.rs-ko{border-style:dashed;border-width:2px}.rs-l li.rs-mid{border-style:dotted;border-width:2px}.rs-l small{color:var(--muted)}
+@media print{.runbar,.runsheet{display:none!important}}
 </style>
 <script>try{const P=(JSON.parse(localStorage.getItem('tssr-entrainement')||'{}')||{}).pref||{};const LK=P.lookV===2?(P.look||'pro'):'pro';document.documentElement.dataset.look=LK==='pro'?'warm':LK;if(LK==='pro')document.documentElement.dataset.pro='';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
 
@@ -1887,9 +1898,9 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.e32e5540c4.js"></script>
+<script src="js/appli.5f1c7f4fea.js"></script>
 <script src="js/cisco.bd356c4c4a.js"></script>
-<script src="js/atelier.cf0d7dae5b.js"></script>
+<script src="js/atelier.a6a4398160.js"></script>
 <script src="js/natpat.d47a7165dd.js"></script>
 <script src="js/simu.a7cb129e60.js"></script>
 

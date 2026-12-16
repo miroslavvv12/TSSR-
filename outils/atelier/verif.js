@@ -985,7 +985,7 @@ function html(sid,step,vi,ex){const sp=specOf(sid,step.id,vi);if(!sp)return'';co
 function collect(card){const A={b:{},f:{},q:{}};card.querySelectorAll('.ecf-vf [data-box]').forEach(t=>A.b[t.dataset.box]=t.value);card.querySelectorAll('.ecf-vf [data-f]').forEach(t=>A.f[t.dataset.f]=t.value);card.querySelectorAll('.ecf-vf input[data-q]:checked').forEach(x=>A.q[x.dataset.q]=+x.value);return A}
 const meta=o=>({n:o.n||0,okAt:o.okAt||0});
 function keep(sid,id,card){const k=sid+':'+id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=0;R.a[k]=A;save()}
-function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(r.plan&&r.ok)R.p[sid]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
+function check(sid,step,vi,card,ex){const k=sid+':'+step.id,A=Object.assign(collect(card),meta(R.a[k]||{}));A.done=1;A.n++;R.a[k]=A;const r=run(sid,step,vi);if(r.ok&&!A.okAt)A.okAt=A.n;if(!ex)try{window.TSSRRes&&TSSRRes(!!r.ok)}catch(e){}if(r.plan&&r.ok)R.p[sid]=r.plan;save();if(!ex)toCarnet(sid,step,r);return r}
 /* Erreurs vers le Carnet d'erreurs (errAdd du fragment) : une entrée par ✗, regroupée si elle revient. */
 function toCarnet(sid,step,r){if(typeof window.TSSRErrAdd!=='function')return;const D=(window.ECF_DATA||[]).find(x=>x.id===sid);if(!D)return;const i=D.steps.findIndex(x=>x.id===step.id);
  r.groups.forEach(g=>g.items.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd({k:'ecf',lab:sid+':'+step.id,cmd:(g.h&&!x.t.startsWith(g.h)&&!(g.h==='PC'&&/^PC /.test(x.t))?g.h+' · ':'')+x.t,tip:x.w||'',fix:x.fix||'',ln:D.court,lt:`Étape ${i+1} · ${step.titre}`})}catch(e){}}))}

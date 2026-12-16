@@ -16,7 +16,7 @@ let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 S.score=S.score||{};S.miss=S.miss||{};S.pref=S.pref||{};S.chrono=S.chrono||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function renderScore(m){const s=S.score[m];$$(`[data-score="${m}"]`).forEach(e=>e.textContent=s&&s.n?`${s.ok}/${s.n} justes · ${Math.round(100*s.ok/s.n)} %`:'')}
-function tally(m,ok){const s=S.score[m]||(S.score[m]={ok:0,n:0});s.n++;if(ok)s.ok++;dayCount();try{fatAdd(ok)}catch(e){}try{planCount(m)}catch(e){}try{ecfTally(m)}catch(e){}save();renderScore(m)}
+function tally(m,ok){const s=S.score[m]||(S.score[m]={ok:0,n:0});s.n++;if(ok)s.ok++;dayCount();try{fatAdd(ok)}catch(e){}try{planCount(m)}catch(e){}try{ecfTally(m)}catch(e){}try{runRes(ok,m)}catch(e){}save();renderScore(m)}
 /* ---------- Objectif du jour et jours d'affilée ----------
    S.day = {d: jour, n: réponses du jour} ; S.goal = objectif (20 par défaut) ; S.dstreak = {last: dernier jour où l'objectif a été atteint, n: jours d'affilée}. */
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5)};
@@ -1609,6 +1609,84 @@ function goQuiz(sel,mode){if(mode==='exam'){exPref.scope=sel;if(qMode==='exam')e
   qTheme=S.pref.qTheme=sel;qNiv=S.pref.qNiv='all';chips('qTheme',qTheme,v=>{qTheme=S.pref.qTheme=v;save();qRefresh()});chips('qNiv',qNiv,v=>{qNiv=S.pref.qNiv=v;save();qRefresh()});save();
   if(qMode===mode)qRefresh();$(`#sideNav button[data-tab="quiz"][data-qm="${mode}"]`).click()}
 window.goQuiz=goQuiz;
+/* ---------- Journée guidée (16/12/2026, demande de Dimitri : « lancer tout le bloc d'un seul coup, Suivant après avoir terminé, points faibles, pourcentage de réussite, analyse utile et encourageante ») ----------
+   S.run = {d: 'AAAA-MM-JJ', i: étape en cours, t0: début du chrono de l'étape, s0: début de la journée, st: {i: {ok, n, ms, done, skip}}, end, min}
+   S.runLog = [{d, ok, n, ms, done, tot}] (30 derniers jours). Réponses comptées par tally() et window.TSSRRes (Atelier : exercices, « Vérifier ma réponse »). */
+const rYmd=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function runToday(){return S.run&&S.run.d===rYmd()?S.run:null}
+function runOn(){const r=runToday();return r&&!r.end?r:null}
+function runL(){const T=window.ECF_TODAY&&ECF_TODAY();return T&&T.L?T.L:null}
+function runSt(r,i){return r.st[i]||(r.st[i]={ok:0,n:0,ms:0})}
+function runRes(ok){const r=runOn();if(!r)return;const s=runSt(r,r.i);s.n++;if(ok)s.ok++;save();runTick()}
+window.TSSRRes=ok=>{try{runRes(!!ok)}catch(e){}};
+function runCut(r){const L=runL(),s=runSt(r,r.i);if(r.t0){const m=L&&L[r.i]?L[r.i].m:60;s.ms+=Math.min(Date.now()-r.t0,m*3*60000);r.t0=0}}
+function runOpen(){const r=runOn(),L=runL();if(!r||!L||!L[r.i])return;r.t0=r.t0||Date.now();save();const x=L[r.i];if(x.g){window.scrollTo({top:0});ECF_STEP(x.g)}runBar()}
+function runStart(){const L=runL();if(!L)return;const o=runToday();let i=o&&o.i<L.length&&!(o.st[o.i]||{}).done?o.i:L.findIndex(x=>!x.ok&&x.g);if(i<0)i=0;
+  S.run=o?Object.assign(o,{i,end:0,t0:0}):{d:rYmd(),i,t0:0,s0:Date.now(),st:{}};save();runOpen()}
+function runNext(done){const r=runOn(),L=runL();if(!r||!L)return;runCut(r);const s=runSt(r,r.i);if(done){s.done=1;delete s.skip;window.ECF_SET&&ECF_SET(r.i,1)}else s.skip=1;
+  if(r.i+1>=L.length){r.end=Date.now();runLogUp();save();runBar();if(!$('#home').hidden)homeRender();runBilan(true);return}
+  r.i++;save();runOpen();if(!$('#home').hidden)homeRender()}
+function runStop(){const r=runOn();if(!r)return;runCut(r);r.end=Date.now();runLogUp();save();runBar();if(!$('#home').hidden)homeRender();runBilan(false)}
+const runMmss=t=>Math.floor(t/60000)+':'+String(Math.floor(t/1000)%60).padStart(2,'0');
+function runEl(r,i){const s=runSt(r,i);return s.ms+(i===r.i&&r.t0&&!r.end?Date.now()-r.t0:0)}
+function runBar(){let e=$('#runBar');const r=runOn(),L=runL();
+  if(!r||!L||!L[r.i]){if(e)e.hidden=true;document.body.classList.remove('has-runbar');clearInterval(runBar.iv);runBar.iv=0;return}
+  if(!e){e=document.createElement('div');e.id='runBar';e.className='runbar';e.setAttribute('role','region');e.setAttribute('aria-label','Journée de révision');document.body.appendChild(e);
+    e.addEventListener('click',ev=>{const b=ev.target.closest('[data-rb]');if(!b)return;const a=b.dataset.rb,q=runOn();
+      if(a==='next')runNext(true);else if(a==='skip')runNext(false);else if(a==='open')runOpen();else if(a==='bilan')runBilan(false);else if(a==='stop')runStop();
+      else if(a==='min'&&q){q.min=!q.min;save();runBar()}})}
+  const x=L[r.i],pause=!x.g;e.hidden=false;e.classList.toggle('min',!!r.min);document.body.classList.toggle('has-runbar',!r.min);
+  e.innerHTML=r.min?`<button class="btn" data-rb="min" aria-label="Agrandir la barre de la journée">▲ Étape ${r.i+1}/${L.length} · <span data-rt></span></button>`
+   :`<div class="rb-t"><span class="eyebrow">Journée guidée · étape ${r.i+1}/${L.length}${x.hr?' · prévue à '+esc(x.hr):''}</span><b>${esc(x.l)}</b><small data-rt></small></div>
+   <div class="rb-a">${pause?'':'<button class="btn" data-rb="open">Rouvrir</button>'}<button class="btn primary" data-rb="next">${pause?'Reprendre →':(r.i+1>=L.length?'✓ Terminé · voir mon bilan':'✓ Terminé · Suivant →')}</button><button class="btn" data-rb="skip">Passer</button><button class="btn" data-rb="bilan" aria-label="Mon bilan de la journée">📊 Bilan</button><button class="btn" data-rb="stop" aria-label="Arrêter la journée guidée">■</button><button class="btn" data-rb="min" aria-label="Réduire la barre">▼</button></div>`;
+  runTick();if(!runBar.iv)runBar.iv=setInterval(runTick,1000)}
+function runTick(){const e=$('#runBar'),r=runOn(),L=runL();if(!e||e.hidden||!r||!L||!L[r.i])return;const x=L[r.i],s=runSt(r,r.i),el=runEl(r,r.i);
+  const t=!x.g?`Pause : encore ${runMmss(Math.max(0,x.m*60000-el))}${el>=x.m*60000?' · c’est l’heure de reprendre':''}`
+   :`⏱ ${Math.floor(el/60000)} / ${x.m} min${s.n?` · ${Math.round(100*s.ok/s.n)} % juste (${s.ok}/${s.n})`:''}${el>x.m*60000*1.5?' · tu dépasses : termine ce que tu fais, puis passe à la suite':''}`;
+  e.querySelectorAll('[data-rt]').forEach(n=>{if(n.textContent!==t)n.textContent=t})}
+function runStats(){const r=runToday(),L=runL()||[];if(!r)return null;
+  const rows=L.map((x,i)=>{const s=runSt(r,i);return{x,i,s,ms:runEl(r,i),p:s.n?Math.round(100*s.ok/s.n):null,done:!!(x.ok||s.done)}}).filter(o=>o.x.g);
+  const ok=rows.reduce((a,o)=>a+o.s.ok,0),n=rows.reduce((a,o)=>a+o.s.n,0);
+  return{r,rows,ok,n,p:n?Math.round(100*ok/n):null,ms:rows.reduce((a,o)=>a+o.ms,0),done:rows.filter(o=>o.done).length,errs:(S.errs||[]).filter(e=>e.d>=(r.s0||0))}}
+function runLogUp(){const z=runStats();if(!z)return;S.runLog=(S.runLog||[]).filter(x=>x.d!==z.r.d);S.runLog.push({d:z.r.d,ok:z.ok,n:z.n,ms:z.ms,done:z.done,tot:z.rows.length});S.runLog=S.runLog.slice(-30)}
+function runErrGroup(e){if(e.k==='q'){const x=QUIZ.find(y=>qKey(y)===e.id);return x?'QCM · '+x.t:null}
+  if(e.k==='ecf')return'Atelier ECF · '+(e.ln||'lab');if(e.k==='nat')return'NAT / PAT';if(e.k==='win')return'Fenêtres Windows · '+(e.lt||'mission');return(J1K[e.k]||e.k).replace(/^\S+ /,'')+(e.lt?' · '+e.lt:'')}
+const runMark=p=>p==null?['—','rs-na','pas de réponse comptée']:p>=80?['✓','rs-ok','juste']:p>=50?['≈','rs-mid','en partie']:['✗','rs-ko','à retravailler'];
+function runBilan(fin){const z=runStats();let e=$('#runSheet');
+  if(!e){e=document.createElement('div');e.id='runSheet';e.className='runsheet';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-label','Bilan de la journée');document.body.appendChild(e);
+    e.addEventListener('click',ev=>{if(ev.target===e){e.hidden=true;return}const b=ev.target.closest('[data-rs]');if(!b)return;const a=b.dataset.rs;e.hidden=true;
+      if(a==='j1')ECF_STEP('j1');else if(a==='go')runStart();else if(a==='q')goQuiz(b.dataset.t,'qcm')});
+    document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!e.hidden)e.hidden=true})}
+  if(!z){e.innerHTML=`<div class="card"><p>Lance d’abord la journée guidée depuis l’accueil : le bilan se remplit au fur et à mesure.</p><div class="actions"><button class="btn" data-rs="x">Fermer</button></div></div>`;e.hidden=false;return}
+  const min=t=>Math.round(t/60000),G={};z.errs.forEach(x=>{const g=runErrGroup(x);if(g)G[g]=(G[g]||0)+(x.n||1)});
+  const weakE=Object.entries(G).sort((a,b)=>b[1]-a[1]).slice(0,4),weakS=z.rows.filter(o=>o.p!=null&&o.p<70).sort((a,b)=>a.p-b.p).slice(0,3);
+  const best=z.rows.filter(o=>o.p!=null&&o.p>=80&&o.s.n>=3).sort((a,b)=>b.p-a.p)[0],slow=z.rows.filter(o=>o.ms>o.x.m*60000*1.5);
+  const prev=(S.runLog||[]).filter(x=>x.d<z.r.d&&x.n).slice(-1)[0],pp=prev?Math.round(100*prev.ok/prev.n):null;
+  let LT=[];try{LT=ecfWeakList('titre')}catch(x){}
+  const A=[];
+  if(z.p==null)A.push('Tu n’as pas encore de réponse comptée aujourd’hui : lance une étape, chaque réponse et chaque « Vérifier ma réponse » remplissent ce bilan.');
+  else if(z.p>=80)A.push(`<b>${z.p} % de réussite : c’est excellent.</b> Tu maîtrises l’essentiel ; demain, fais confiance à ta méthode et vérifie après chaque étape.`);
+  else if(z.p>=60)A.push(`<b>${z.p} % de réussite : c’est une base solide.</b> La plupart des réflexes sont là ; il reste quelques points précis à fixer, listés ci-dessous.`);
+  else A.push(`<b>${z.p} % de réussite aujourd’hui.</b> C’est normal de se tromper la veille : chaque erreur corrigée aujourd’hui est une erreur que tu ne feras pas demain. Les points faibles ci-dessous sont exactement ceux à relire.`);
+  if(pp!=null&&z.p!=null)A.push(z.p>pp?`Tu progresses : ${pp} % la dernière fois (${prev.d.slice(8)}/${prev.d.slice(5,7)}), ${z.p} % aujourd’hui (+${z.p-pp} points).`:z.p===pp?`Même niveau que la dernière fois (${pp} %) : tu es régulier.`:`Un peu moins que la dernière fois (${pp} %) : les exercices d’aujourd’hui étaient plus difficiles ou la fatigue joue. Fais une vraie pause.`);
+  if(best)A.push(`Ta meilleure étape : <b>${esc(best.x.l)}</b> (${best.p} %). Ça, c’est acquis.`);
+  if(slow.length)A.push(`Tu as passé plus de temps que prévu sur ${slow.slice(0,2).map(o=>'<b>'+esc(o.x.l)+'</b>').join(' et ')} : c’est là que tu as le plus appris. À l’ECF, si tu bloques plus de 10 minutes, passe à la suite et reviens-y à la fin.`);
+  if(z.errs.length)A.push(`Les ${z.errs.length} erreur${z.errs.length>1?'s':''} de la journée sont déjà dans ta 🎯 Fiche J-1 : demain matin, 10 minutes dessus suffisent.`);
+  if(z.done<z.rows.length&&!fin)A.push(`Étapes faites : ${z.done}/${z.rows.length}. Pas besoin de tout finir : les labs et la Fiche J-1 comptent le plus.`);
+  if(fin)A.push('<b>Journée terminée, bravo !</b> Ce soir, repos : le sommeil fixe ce que tu as appris.');
+  e.innerHTML=`<div class="card"><div class="rs-h"><span class="eyebrow">📊 Bilan de ta journée</span><button class="btn" data-rs="x" aria-label="Fermer le bilan">✕</button></div>
+   <div class="rs-kpi"><div><b>${z.p==null?'—':z.p+' %'}</b><span>de réussite (${z.ok}/${z.n})</span></div><div><b>${z.done}/${z.rows.length}</b><span>étapes faites</span></div><div><b>${Math.floor(min(z.ms)/60)} h ${String(min(z.ms)%60).padStart(2,'0')}</b><span>de travail</span></div></div>
+   <h3>Mon analyse</h3>${A.map(t=>`<p>${t}</p>`).join('')}
+   <h3>Tes points faibles d’aujourd’hui</h3>${weakE.length||weakS.length?`<ul class="rs-w">${weakE.map(([g,n])=>`<li>✗ <b>${esc(g)}</b> · ${n} erreur${n>1?'s':''}</li>`).join('')}${weakS.map(o=>`<li>✗ <b>${esc(o.x.l)}</b> · ${o.p} % juste</li>`).join('')}</ul><div class="actions"><button class="btn primary" data-rs="j1">Les reprendre dans la Fiche J-1</button></div>`:'<p class="empty">Aucune erreur enregistrée aujourd’hui pour l’instant.</p>'}
+   <h3>Sur le long terme : thèmes à surveiller</h3>${LT.length?`<div class="actions">${LT.map(w=>`<button class="btn" data-rs="q" data-t="${esc(w.t)}">${esc(w.t)}${w.p!=null?' · '+w.p+' %':' · peu travaillé'} → 10 QCM</button>`).join('')}</div>`:'<p class="empty">Pas encore assez de réponses.</p>'}
+   ${(S.runLog||[]).filter(x=>x.n).length>1?`<p class="empty">Tes journées : ${(S.runLog||[]).filter(x=>x.n).slice(-5).map(x=>`${x.d.slice(8)}/${x.d.slice(5,7)} ${Math.round(100*x.ok/x.n)} %`).join(' → ')}</p>`:''}
+   <h3>Étape par étape</h3><ol class="rs-l">${z.rows.map(o=>{const[m,c,t]=runMark(o.p);return`<li class="${c}"><span class="rs-m" aria-label="${t}">${m}</span><span><b>${esc(o.x.l)}</b><br><small>${o.done?'faite':o.s.skip?'passée':'pas encore faite'} · ${min(o.ms)} / ${o.x.m} min${o.p!=null?` · ${o.p} % (${o.s.ok}/${o.s.n})`:''}</small></span></li>`}).join('')}</ol>
+   <p class="empty" style="font-size:13px">Le pourcentage compte les réponses des QCM, de l’examen blanc, des exercices de l’Atelier, des missions Windows et chaque « Vérifier ma réponse » des labs (juste ou faux).</p>
+   <div class="actions">${runOn()?'':'<button class="btn" data-rs="go">▶ Reprendre la journée</button>'}<button class="btn" data-rs="x">Fermer</button></div></div>`;
+  e.hidden=false;e.scrollTop=0}
+function runBtns(){const r=runToday(),L=runL();if(!L)return'';const on=runOn();
+  return`<div class="actions">${on?`<button class="btn primary" data-run="go">▶ Reprendre la journée guidée (étape ${on.i+1}/${L.length})</button>`:`<button class="btn primary" data-run="go">▶ ${r?'Reprendre':'Lancer'} toute la journée d’un coup</button>`}${r?'<button class="btn" data-run="bilan">📊 Mon bilan</button>':''}</div>`}
+setTimeout(()=>{try{runBar()}catch(e){}},1500);
 function tiRender(){
   const ep=[['Bloc 1 · Support','2 h 15','30 min','30 min','3 h 15'],['Bloc 2 · Infrastructure','2 h 15','30 min','45 min','3 h 30'],['Bloc 3 · Maintien','1 h 45','30 min','45 min','3 h 00']];
   $('#tiBody').innerHTML=`<div class="card"><span class="eyebrow">Mon titre</span><h2>Technicien supérieur systèmes et réseaux</h2>
@@ -3339,7 +3417,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   // 4. Progression
   const sc=S.score.quiz,seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,ex=S.exams&&S.exams[0];
   C.push(['prog','Ma progression',`<p>${seen} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${QUIZ.length}${sc&&sc.n?` · ${Math.round(100*sc.ok/sc.n)} % de bonnes réponses`:''}.</p>${ex?`<p>Dernier examen blanc : <strong>${String(ex.note).replace('.',',')}/20</strong> (${ex.d}).</p>`:'<p>Pas encore d\'examen blanc.</p>'}`,'Voir mon bilan']);
-  {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.L?`<ol class="ecfL">${T.L.map((x,i)=>`<li class="${x.ok?'ok':''}"><button class="ecfT" data-et="${i}" aria-label="${x.ok?'Décocher':'Cocher'} cette étape">${x.ok?'✓':'○'}</button><span>${x.hr?`<b>${esc(x.hr)}</b> · `:''}<b>${x.m} min</b> · ${esc(x.l)}${x.d?`<br><small class="empty">${esc(x.d)}</small>`:''}</span>${x.g?`<button class="btn" data-eg="${x.g}">Ouvrir</button>`:''}</li>`).join('')}</ol>`:''}${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}`,T.btn])}
+  {const T=window.ECF_TODAY&&ECF_TODAY();if(T)C.unshift(['atel',T.n?`ECF dans ${T.n} jour${T.n>1?'s':''} · jeudi 17/12`:'ECF aujourd’hui · jeudi 17/12',`<p><strong>${esc(T.h)}</strong></p><p>${esc(T.t)}</p>${T.L?`<ol class="ecfL">${T.L.map((x,i)=>`<li class="${x.ok?'ok':''}"><button class="ecfT" data-et="${i}" aria-label="${x.ok?'Décocher':'Cocher'} cette étape">${x.ok?'✓':'○'}</button><span>${x.hr?`<b>${esc(x.hr)}</b> · `:''}<b>${x.m} min</b> · ${esc(x.l)}${x.d?`<br><small class="empty">${esc(x.d)}</small>`:''}</span>${x.g?`<button class="btn" data-eg="${x.g}">Ouvrir</button>`:''}</li>`).join('')}</ol>`:''}${T.prog?`<p class="empty" style="margin:0">${esc(T.prog)}</p>`:''}${T.L?runBtns():''}`,T.btn])}
   {const Lb=window.ECF_LAB&&ECF_LAB();if(Lb)C.splice(C[0]&&C[0][0]==='atel'?1:0,0,['lab',Lb.h,`<p><strong>${esc(Lb.t)}</strong></p><p class="empty" style="margin:0">${esc(Lb.niv)}${Lb.prog?' · '+esc(Lb.prog):''} · Packet Tracer, ${esc(Lb.dur||'1 h')}, avec indices et « Vérifier ma réponse ».</p>`,Lb.btn])}
   const HC={lab:['🧪','--c-prat'],atel:['🧩','--c-prat'],fat:['🔋','--c-memo'],soirs:['🌙','--c-titre'],ecf:['🎯','--c-titre'],bk:['💾','--c-memo'],plan:['📅','--c-titre'],goal:['🎯','--c-titre'],go:['▶️','--c-titre'],rev:['🔁','--c-cours'],weak:['🎯','--c-memo'],prog:['📈','--c-prat']};
   const card=([k,h,body,btn],x)=>`<div class="card hcard${x||''}" data-k="${k}" style="--hc:var(${HC[k][1]})"><div class="bar"><span class="eyebrow" style="color:var(${HC[k][1]})">${h}</span><span class="hic" aria-hidden="true">${HC[k][0]}</span></div>${body}${btn?`<div class="actions"><button class="btn${(k==='plan'&&!EH)||k==='ecf'||k==='atel'||k==='lab'||k==='soirs'||k==='go'||k==='rev'&&n?' primary':''}" data-h="${k}">${btn}</button></div>`:''}</div>`;
@@ -3362,6 +3440,7 @@ function homeRender(){const n=revCount(),C=[],h=new Date().getHours(),EH=ecfHome
   hoBipRender();
   $$('#homeCards [data-et]').forEach(b=>b.onclick=()=>{ECF_TICK(+b.dataset.et);homeRender()});
   $$('#homeCards [data-eg]').forEach(b=>b.onclick=()=>{window.scrollTo({top:0});ECF_STEP(b.dataset.eg)});
+  $$('#homeCards [data-run]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();b.dataset.run==='go'?runStart():runBilan(false)});
   $$('#homeCards [data-h]').forEach(b=>b.onclick=()=>{const k=b.dataset.h;
     if(k==='atel'){const T=ECF_TODAY();return ECF_GO(T&&T.go?T.go:'s1')}
     if(k==='lab'){const L=ECF_LAB();return ECF_GO(L?L.id:'labs')}

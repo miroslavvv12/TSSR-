@@ -298,7 +298,7 @@ access-list 1 permit 192.168.1.0 0.0.0.255`,
 /* ---------- Choix de l'exercice : les ratés reviennent 3 exercices plus tard ---------- */
 function choose(pool,st){D.n=D.n||0;const due=pool.filter(x=>st[x.id]&&st[x.id].due!=null&&st[x.id].due<=D.n);if(due.length)return pick(due);
   const seen=x=>st[x.id]?st[x.id].ok+st[x.id].ko:0,m=Math.min(...pool.map(seen));return pick(pool.filter(x=>seen(x)===m))}
-function record(st,id,ok){D.n++;const o=st[id]||(st[id]={ok:0,ko:0});if(ok){o.ok++;delete o.due}else{o.ko++;o.due=D.n+3}save()}
+function record(st,id,ok){D.n++;try{window.TSSRRes&&TSSRRes(ok)}catch(e){}const o=st[id]||(st[id]={ok:0,ko:0});if(ok){o.ok++;delete o.due}else{o.ko++;o.due=D.n+3}save()}
 const stat=st=>{const v=Object.values(st);return{ok:v.reduce((a,o)=>a+o.ok,0),n:v.reduce((a,o)=>a+o.ok+o.ko,0)}};
 
 const css=document.createElement('style');css.textContent=`
@@ -520,7 +520,7 @@ function renderCalc(el){
      :`<form id="drCf" class="actions" style="margin:0"><input id="drCi" class="dr-ta" style="min-height:0;width:auto;flex:1;min-width:180px" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="decimal" value="${done?esc(c.ans):''}" ${done?'disabled':''}><button class="btn primary" ${done?'disabled':''}>Valider</button></form>`}
    ${done?`<div class="ecf-test"><strong>${c.good?'✓ Exact.':'✗ Non : '+esc(q.show)+'.'}</strong> ${esc(q.e)}</div><div class="actions"><button class="btn primary" data-d="next">${c.i===9?'Voir le résultat':'Suivante'}</button></div>`:''}
    <p class="ecf-msg">${c.ok} bonne${c.ok>1?'s':''} réponse${c.ok>1?'s':''} · le chrono ne compte que le temps de réflexion, pas la lecture des explications.</p></div>`;
-  const answer=u=>{if(c.ans!=null||!u.trim())return;c.ms+=Date.now()-c.t0;c.ans=u;c.good=q.a.some(a=>normA(a)===normA(u));if(c.good)c.ok++;
+  const answer=u=>{if(c.ans!=null||!u.trim())return;c.ms+=Date.now()-c.t0;c.ans=u;c.good=q.a.some(a=>normA(a)===normA(u));if(c.good)c.ok++;try{window.TSSRRes&&TSSRRes(c.good)}catch(e){}
     const t=D.c.ty[q.ty]||(D.c.ty[q.ty]={ok:0,ko:0});c.good?t.ok++:t.ko++;c.log.push({q:q.q,show:q.show,u,ok:c.good});save();renderCalc(el);el.querySelector('[data-d="next"]').focus({preventScroll:true})};
   if(!done){c.t0=Date.now();const f=el.querySelector('#drCf');if(f){f.onsubmit=ev=>{ev.preventDefault();answer(el.querySelector('#drCi').value)};el.querySelector('#drCi').focus({preventScroll:true})}
     el.querySelectorAll('[data-yn]').forEach(b=>b.onclick=()=>answer(b.dataset.yn))}
