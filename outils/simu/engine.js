@@ -81,13 +81,13 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- le réseau ---------- */
 class Net{
- constructor(){this.sch=new Sched();this.devs={};this.links=[];this.cons=[];this.trace=[];this.ev=[];this.lid=0;this.tn=0}
+ constructor(){this.sch=new Sched();this.zones=[];this.devs={};this.links=[];this.cons=[];this.trace=[];this.ev=[];this.lid=0;this.tn=0}
  get t(){return this.sch.t}
  log(proto,dev,msg){this.ev.push({t:this.t,proto,dev,msg});if(this.ev.length>3000)this.ev.splice(0,1000)}
  /* message affiché sur la console d'un équipement (comme les %LINK-5-CHANGED d'IOS) */
  con(id,msg){const d=this.devs[id];if(d&&d.con){d.con.push(msg);if(d.con.length>200)d.con.splice(0,100)}}
  add(type,o={}){const T=TYPES[type];if(!T)throw new Error('type inconnu '+type);const id=o.id||(type+'-'+Math.random().toString(36).slice(2,8));
-  const d={id,type,name:o.name||id,x:o.x||0,y:o.y||0,cfg:o.cfg?clone(o.cfg):{},ports:{},con:[]};
+  const d={id,type,name:o.name||id,note:o.note||'',x:o.x||0,y:o.y||0,cfg:o.cfg?clone(o.cfg):{},ports:{},con:[]};
   portsOf(type,d.cfg).forEach(p=>{d.ports[p]={name:p,mac:pmac(type,id,p),link:null,st:false,rx:0,tx:0}});
   this.devs[id]=d;d.role=ROLES[T.role];d.role.init(this,d);return d}
  remove(id){this.links.filter(l=>l.a.d===id||l.b.d===id).forEach(l=>this.unlink(l.id,true));this.cons=this.cons.filter(c=>c.pc!==id&&c.dev!==id);delete this.devs[id];this.refresh()}
@@ -132,8 +132,8 @@ class Net{
   this.trace.push({n:++this.tn,t:this.t,from:{d,p},to:o,f});if(this.trace.length>4000)this.trace.splice(0,2000);
   this.sch.at(0.05,()=>{const D=this.devs[o.d];if(D&&this.adminUp(o.d,o.p)&&D.ports[o.p].link===l.id){D.ports[o.p].rx++;D.role.rx(this,D,o.p,f)}});return true}
  run(ms){return this.sch.run(ms)}
- toJSON(){return{v:1,devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p],k:l.kind})),cons:this.cons.map(c=>({id:c.id,pc:c.pc,dev:c.dev}))}}
- static from(j){const n=new Net();(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1,kind:l.k});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
+ toJSON(){return{v:1,...(this.zones&&this.zones.length?{zones:this.zones.map(z=>({...z}))}:{}),devs:Object.values(this.devs).map(d=>({id:d.id,type:d.type,name:d.name,...(d.note?{note:d.note}:{}),x:Math.round(d.x),y:Math.round(d.y),cfg:d.cfg})),links:this.links.map(l=>({id:l.id,a:[l.a.d,l.a.p],b:[l.b.d,l.b.p],k:l.kind})),cons:this.cons.map(c=>({id:c.id,pc:c.pc,dev:c.dev}))}}
+ static from(j){const n=new Net();n.zones=(j&&j.zones||[]).map(z=>({...z}));(j&&j.devs||[]).forEach(d=>{if(TYPES[d.type])n.add(d.type,d)});(j&&j.links||[]).forEach(l=>{const r=n.link(l.a[0],l.a[1],l.b[0],l.b[1],{id:l.id,quiet:1,kind:l.k});if(r){const k=+String(l.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
   STP.settle(n);
   (j&&j.cons||[]).forEach(c=>{const r=n.conLink(c.pc,c.dev,{id:c.id});if(r){const k=+String(c.id).replace(/\D/g,'');if(k>n.lid)n.lid=k}});
   for(const id in n.devs)for(const p in n.devs[id].ports)n.devs[id].ports[p].st=n.portUp(id,p);
