@@ -19160,7 +19160,8 @@ function runBilan(fin){const z=runStats();let e=$('#runSheet');
   e.hidden=false;e.scrollTop=0}
 function runBtns(){const r=runToday(),L=runL();if(!L)return'';const on=runOn();
   return`<div class="actions">${on?`<button class="btn primary" data-run="go">▶ Reprendre la journée guidée (étape ${on.i+1}/${L.length})</button>`:`<button class="btn primary" data-run="go">▶ ${r?'Reprendre':'Lancer'} toute la journée d’un coup</button>`}${r?'<button class="btn" data-run="bilan">📊 Mon bilan</button><button class="btn" data-run="again">↺ Recommencer depuis le début</button>':''}</div>`}
-setTimeout(()=>{try{runBar()}catch(e){}},1500);
+/* Au redémarrage de l'appli (mise à jour, fermeture) pendant la journée guidée : on rouvre l'étape en cours au lieu de rester sur l'accueil (16/12/2026, Dimitri était « coupé »). */
+setTimeout(()=>{try{runBar();const r=runOn(),L=runL();if(r&&L&&L[r.i]&&L[r.i].g&&!$('#home').hidden){const t0=r.t0;runOpen();if(t0)r.t0=t0}}catch(e){}},1500);
 function tiRender(){
   const ep=[['Bloc 1 · Support','2 h 15','30 min','30 min','3 h 15'],['Bloc 2 · Infrastructure','2 h 15','30 min','45 min','3 h 30'],['Bloc 3 · Maintien','1 h 45','30 min','45 min','3 h 00']];
   $('#tiBody').innerHTML=`<div class="card"><span class="eyebrow">Mon titre</span><h2>Technicien supérieur systèmes et réseaux</h2>
