@@ -306,7 +306,7 @@ const PROG={
     [30,'Examen blanc sur toute la formation','exam','Hardware, OSI, câblage, Windows, Linux, réseaux… Après la note, lis la correction de chaque erreur.','15 h 30'],
     [15,'QCM ITIL (ton nouveau cours)','quiz:ITIL et support','Définition, roue PDCA, 4 dimensions. Bouton Indice si tu hésites.','16 h 00'],
     [15,'QCM Linux','quiz:Linux','Commandes, droits rwx, arborescence. Bouton Indice si tu hésites.','16 h 15'],
-    [15,'Entretien technique : 5 questions à voix haute','oral','Réponds à voix haute : contexte → action → vérification. Puis compare avec la réponse modèle.','16 h 30'],
+    [15,'Blocs de config','blocs','Écris de mémoire la configuration demandée (switch, VLAN, routeur…). Le correcteur suit le mode IOS ligne par ligne et explique chaque erreur.','16 h 30'],
     [20,'🎯 Fiche J-1 : tes erreurs de la journée','j1','Refais chaque point raté aujourd’hui. Juste = acquis. Ensuite tu as fini : pas de révision ce soir.','16 h 50']]},
  '2026-12-17':{h:'C’est aujourd’hui !',t:'Pendant l’épreuve : lis tout le sujet avant de commencer, fais d’abord ce que tu sais faire, teste après chaque étape (ping, ipconfig /all, nslookup, show), note ce que tu fais au fur et à mesure (traçabilité), sauvegarde.',go:'next',
    L:[[10,'10 min maximum : relire ta 🎯 Fiche J-1, rien de nouveau','j1']]}};
