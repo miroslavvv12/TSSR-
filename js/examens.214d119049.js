@@ -1720,6 +1720,7 @@ css.textContent=`
 #exb .exb-sch svg{display:block;margin:0 auto;color:#111;font-family:Calibri,"Segoe UI",Arial,sans-serif}
 #exb .exb-leg{font-size:13px;color:var(--muted)}
 #exb .exb-pta{width:100%;min-height:110px;font:12.5px var(--f-mono);box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+#exb .exb-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}#exb .exb-kpi div{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column}#exb .exb-kpi b{font-size:22px}#exb .exb-kpi span{font-size:13px;opacity:.8}#exb .exb-hn{width:80px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit}
 #exb .exb-chk{display:flex;flex-direction:column;gap:4px;font-size:14px}
 #exb .exb-chk .c{padding:3px 8px;border-radius:5px;line-height:1.5}
 #exb .exb-chk .c.ok{border-left:3px solid var(--fg)}#exb .exb-chk .c.ok::before{content:"✓ "}
@@ -1769,6 +1770,40 @@ function autoPT(s,e){
  return {rows,got,auto,max};
 }
 
+
+/* Tableau « Où j'en suis » : résumé de chaque épreuve rendue, erreurs qui reviennent. */
+const ORD={faible:0,moyen:1,fort:2,basse:0,moyenne:1,haute:2};
+function tkErr(s,e){const r={q:0,p:0,esc:0,imp:[0,0],urg:[0,0],clo:0,t:[]};
+ s.tickets.forEach(t=>{const a=e.ans[t.id]||{},x=autoT(t,a);if(!x.q)r.q++;if(!x.p)r.p++;if(!x.esc)r.esc++;
+  if(a.i&&!x.i)r.imp[ORD[a.i]<ORD[t.ans.i]?0:1]++;if(a.u&&!x.u)r.urg[ORD[a.u]<ORD[t.ans.u]?0:1]++;if(!String(a.clo||'').trim())r.clo++;
+  if(!x.q||!x.p||!x.esc)r.t.push(t.id)});return r}
+const PTCAT=[['Tests',/^tests?\b/i],['Panne cachée',/panne/i],['NAT / PAT',/NAT|PAT/],['DNS',/DNS/],['Liaison série',/série/i],['Sous-interfaces (router-on-a-stick)',/sous-interface/i],['SVI et passerelle du switch',/SVI/i],['Trunk',/trunk/i],['VLAN et ports',/VLAN|ports? access/i],['Routage (statique, RIP, OSPF, route par défaut)',/route|RIP|OSPF|voisin/i],['DHCP et serveurs',/DHCP|serveur|postes/i],['Configuration de base et mots de passe',/base|vty|distance/i]];
+const ptCat=l=>{const c=PTCAT.find(c=>c[1].test(l));return c?c[0]:'Autre'};
+function ptHist(s,e){const R=autoPT(s,e);if(!R)return;const h=ST.h.find(x=>x.id===s.id);if(!h)return;h.pg=R.got;h.pm=R.auto;h.pc={};
+ R.rows.forEach(r=>{if(r.man)return;const c=ptCat(r.b[1]),o=h.pc[c]||(h.pc[c]=[0,0]);o[0]+=r.b[0]-r.pts;o[1]+=r.b[0]})}
+function dash(){const H=ST.h.filter(h=>h.id);if(!H.length)return '';
+ const n=H.length,nt=H.reduce((a,h)=>a+(h.nt||0),0),sum=k=>H.reduce((a,h)=>a+(h.er?h.er[k]:0),0),sum2=(k,i)=>H.reduce((a,h)=>a+(h.er?h.er[k][i]:0),0);
+ const avgMin=Math.round(H.reduce((a,h)=>a+h.min,0)/n),tout=H.filter(h=>h.min>=DUR).length;
+ const pct=(x,m)=>m?Math.round(100*x/m):0;
+ const tk=[['Qualification (incident / demande)',sum('q')],['Priorité',sum('p')],['Escalade',sum('esc')],['Clôture pas écrite',sum('clo')]].sort((a,b)=>b[1]-a[1]);
+ const pc={};H.forEach(h=>{if(h.pc)for(const k in h.pc){const o=pc[k]||(pc[k]=[0,0]);o[0]+=h.pc[k][0];o[1]+=h.pc[k][1]}});
+ const pcs=Object.entries(pc).filter(x=>x[1][0]>0).sort((a,b)=>b[1][0]/b[1][1]-a[1][0]/a[1][1]);
+ const adv=[];
+ if(sum2('urg',0)>=2)adv.push('Tu <b>sous-estimes souvent l\'urgence<\/b> ('+sum2('urg',0)+' fois) : cherche dans le message l\'échéance (« demain matin », « avant midi », « les camions attendent »).');
+ if(sum2('urg',1)>=2)adv.push('Tu <b>surestimes souvent l\'urgence<\/b> ('+sum2('urg',1)+' fois) : « c\'est embêtant » n\'est pas « c\'est bloquant maintenant ».');
+ if(sum2('imp',0)>=2)adv.push('Tu <b>sous-estimes souvent l\'impact<\/b> ('+sum2('imp',0)+' fois) : compte toutes les personnes bloquées, pas seulement celle qui écrit.');
+ if(sum2('imp',1)>=2)adv.push('Tu <b>surestimes souvent l\'impact<\/b> ('+sum2('imp',1)+' fois) : une seule personne touchée = impact faible.');
+ if(sum('esc')>=2)adv.push('L\'<b>escalade<\/b> revient ('+sum('esc')+' erreurs) : niveau 1 = comptes, groupes, droits, disques ; fonctionnelle = matériel, serveurs, sauvegardes ; hiérarchique = une décision ou une autorisation.');
+ if(tout)adv.push('Tu as utilisé <b>tout le temps<\/b> sur '+tout+' épreuve'+(tout>1?'s':'')+' : traite d\'abord les tickets rapides, puis la partie Packet Tracer, et garde 10 minutes pour les captures.');
+ if(pcs.length)adv.push('En Packet Tracer, ton point le plus faible : <b>'+esc(pcs[0][0])+'<\/b> ('+pct(pcs[0][1][0],pcs[0][1][1])+' % des points perdus).');
+ return `<div class="card"><p class="eyebrow">Où j'en suis<\/p><h3>Mon tableau de bord des examens blancs<\/h3>
+ <div class="exb-kpi"><div><b>${n}<\/b><span>épreuve${n>1?'s':''} rendue${n>1?'s':''}<\/span><\/div><div><b>${avgMin} min<\/b><span>temps moyen sur 150<\/span><\/div><div><b>${pct(H.reduce((a,h)=>a+h.a,0),H.reduce((a,h)=>a+h.m,0))} %<\/b><span>points automatiques des tickets<\/span><\/div>${H.some(h=>h.pm)?`<div><b>${pct(H.reduce((a,h)=>a+(h.pg||0),0),H.reduce((a,h)=>a+(h.pm||0),0))} %<\/b><span>points automatiques Packet Tracer<\/span><\/div>`:''}<\/div>
+ <h4>Mes notes<\/h4><table class="exb-t"><tr><th>Date<\/th><th>Sujet<\/th><th>Temps<\/th><th>Tickets (auto)<\/th><th>Packet Tracer (auto)<\/th><th>Note de Claude /20<\/th><\/tr>${H.slice(0,15).map(h=>`<tr><td>${esc(h.d)}<\/td><td>${esc(h.t)}<\/td><td>${h.min} min${h.min>=DUR?' (tout)':''}<\/td><td>${h.a} / ${h.m}<\/td><td>${h.pm?h.pg+' / '+h.pm:'pas corrigé'}<\/td><td><input class="exb-hn" data-f="hnote" data-ts="${h.ts}" value="${esc(h.n||'')}" placeholder="ex. 13,5" inputmode="decimal"><\/td><\/tr>`).join('')}<\/table>
+ <h4>Mes erreurs qui reviennent<\/h4>
+ <table class="exb-t"><tr><th>Tickets (${nt} traités)<\/th><th>Erreurs<\/th><\/tr>${tk.map(x=>`<tr><td>${x[0]}<\/td><td>${x[1]} (${pct(x[1],nt)} %)<\/td><\/tr>`).join('')}<\/table>
+ ${pcs.length?`<table class="exb-t"><tr><th>Packet Tracer<\/th><th>Points perdus<\/th><\/tr>${pcs.map(x=>`<tr><td>${esc(x[0])}<\/td><td>${Math.round(x[1][0]*2)/2} / ${x[1][1]} (${pct(x[1][0],x[1][1])} %)<\/td><\/tr>`).join('')}<\/table>`:'<p class="exb-meta">Les points perdus en Packet Tracer apparaîtront ici dès que tu utiliseras « Corriger ma partie Packet Tracer automatiquement ».<\/p>'}
+ ${adv.length?`<h4>Ce qu'il faut travailler<\/h4><ul>${adv.map(x=>`<li>${x}<\/li>`).join('')}<\/ul>`:'<p class="exb-why">Aucune erreur ne revient pour l\'instant. Continue avec le sujet suivant.<\/p>'}
+ <p class="exb-meta">Les notes de Claude se notent à la main : recopie la note sur 20 que je te donne après la correction complète.<\/p><\/div>`}
 function render(){
  stopTimer();
  const cur=ST.cur&&subj(ST.cur);
@@ -1785,7 +1820,7 @@ function viewList(){
  <div class="exb-grid">${DATA.map(s=>{const e=ST.e[s.id]||{};const st=e.end?'done':e.t0?'run':'';return `<button class="card exb-card ${st}" data-a="open" data-id="${s.id}">
   <span class="exb-meta">Sujet ${s.num} · ${esc(s.niveau)}<\/span><h3>${esc(s.titre)}<\/h3><span class="exb-meta">${esc(s.resume)}<\/span>
   <span><span class="exb-tag">${e.end?'Rendu · '+autoS(s)+' / '+s.tickets.length*4+' pts automatiques':e.t0?'En cours':'Pas commencé'}<\/span><\/span><\/button>`}).join('')}<\/div>
- ${hist.length?`<div class="card"><h4>Historique<\/h4><table class="exb-t"><tr><th>Date<\/th><th>Sujet<\/th><th>Temps utilisé<\/th><th>Points automatiques (tickets)<\/th><\/tr>${hist.map(h=>`<tr><td>${esc(h.d)}<\/td><td>${esc(h.t)}<\/td><td>${h.min} min<\/td><td>${h.a} / ${h.m}<\/td><\/tr>`).join('')}<\/table><\/div>`:''}`;
+ ${dash()}`;
 }
 
 function viewSubj(s){
@@ -1857,6 +1892,26 @@ function grille(i,u){
  return `<table class="exb-grille"><tr><th>Impact \\ Urgence<\/th>${C.map(c=>`<th>${c[1]}<\/th>`).join('')}<\/tr>${R.map(r=>`<tr><th>${r[1]}<\/th>${C.map(c=>`<td class="${r[0]===i&&c[0]===u?'on':''}">P${GRID[r[0]][c[0]]}<\/td>`).join('')}<\/tr>`).join('')}<\/table>`;
 }
 
+
+/* Comparer une clôture de ticket à la clôture modèle (indicatif, ne donne pas de points). */
+const nrm=x=>String(x||'').replace(/<[^>]+>/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const CLO_R=[
+ ['Nature du ticket (incident ou demande)',/\b(incident|demande)\b/],
+ ['Action réalisée (ce que tu as fait)',/\b(cree|ajoute|retire|supprime|desactive|reactive|active|initialise|reinitialise|modifie|corrige|remis|coupe|transfere|escalade|restaure|partage|refuse|change)/],
+ ['Cause trouvée',/\b(cause|parce|car |a cause|origine|du a|venait)/,t=>t.ans.q==='I'&&/cause/i.test(t.clo)],
+ ['Vérification (comment tu as prouvé que ça marche)',/(verifi|teste|test |controle|acces effectif|net user|net localgroup|ping|gestion des disques)/],
+ ['Utilisateur informé',/(inform|prevenu|averti|avec l.utilisat|avec m\.|avec mme)/],
+ ['Statut final (clôturé, transféré, en attente)',/(clotur|ferme|resolu|transfer|en attente|escalad)/]];
+function cloKeys(t){const out=[],seen={},cl=nrm(t.clo);
+ const add=w=>{const k=nrm(w).trim();if(k.length<2||seen[k]||!cl.includes(k))return;seen[k]=1;out.push([w.replace(/<[^>]+>/g,'').trim(),k])};
+ t.sol.forEach(x=>{(String(x[1]).match(/<b>(.*?)<\/b>/g)||[]).forEach(m=>add(m.slice(3,-4)))});
+ return out.slice(0,8)}
+function cloCmp(t,txt){const y=nrm(txt);if(!y.trim())return '<p class="exb-why">Tu n\'as pas écrit de clôture : à l\'examen, un ticket sans clôture perd ses points de traçabilité.<\/p>';
+ const R=CLO_R.filter(r=>!r[2]||r[2](t)).map(r=>[r[0],r[1].test(y)]),K=cloKeys(t).map(k=>[k[0],y.includes(k[1])]);
+ const n=R.filter(r=>r[1]).length+K.filter(k=>k[1]).length,m=R.length+K.length;
+ return `<div class="exb-chk"><p class="exb-meta" style="margin:0">Les rubriques d'une clôture complète :<\/p>${R.map(r=>`<span class="c ${r[1]?'ok':'ko'}">${esc(r[0])}${r[1]?'':' <span class="fx">absent de ta clôture<\/span>'}<\/span>`).join('')}
+  ${K.length?`<p class="exb-meta" style="margin:6px 0 0">Les éléments précis du modèle (noms, groupes, réglages) :<\/p>${K.map(k=>`<span class="c ${k[1]?'ok':'ko'}">${esc(k[0])}${k[1]?'':' <span class="fx">pas cité<\/span>'}<\/span>`).join('')}`:''}
+  <p class="exb-why" style="margin:6px 0 0"><b>${n} / ${m}<\/b> éléments retrouvés. C'est une aide : elle cherche des mots, elle ne juge pas le sens. La note de la clôture reste donnée par Claude.<\/p><\/div>`}
 function correction(s,e){
  const auto=autoS(s), autoMax=s.tickets.length*4, rest=p1Max(s)+p2Max(s)-autoMax;
  const yours=(a,k,map)=>a[k]?(map?map[a[k]]:a[k]):'(pas de réponse)';
@@ -1878,6 +1933,8 @@ ${s.auto?ptCard(s,e):''}
    <h4>Exemple de clôture<\/h4><p class="exb-why">${t.clo}<\/p>
    <h4>Barème du traitement (corrigé par Claude avec tes captures)<\/h4><table class="exb-t">${t.bareme.map(b=>`<tr><td>${esc(b[1])}<\/td><td>${b[0]} pt${b[0]>1?'s':''}<\/td><\/tr>`).join('')}<\/table>
    <h4>Ce que tu as écrit<\/h4><div class="exb-yours"><b>Actions :<\/b> ${esc(a.act||'—')}\n<b>Vérification :<\/b> ${esc(a.ver||'—')}\n<b>Clôture :<\/b> ${esc(a.clo||'—')}<\/div>
+   <h4>Ta clôture comparée à la clôture modèle<\/h4>${cloCmp(t,(e.clo2&&e.clo2[t.id]!=null)?e.clo2[t.id]:a.clo)}
+   <details class="exb-d"><summary>Réécrire ma clôture pour m'entraîner<\/summary><div><textarea class="exb-pta" style="min-height:90px" data-f="clo2" data-t="${t.id}" data-id="${s.id}" placeholder="Réécris ta clôture ici, puis compare.">${esc((e.clo2&&e.clo2[t.id]!=null)?e.clo2[t.id]:(a.clo||''))}<\/textarea><div class="actions"><button class="btn" data-a="clocmp" data-id="${s.id}">Comparer à nouveau<\/button><\/div><\/div><\/details>
   <\/div><\/details>`}).join('')}
  <\/div>
  <div class="card exb-part"><span class="exb-ph">Correction — Partie 2 · Packet Tracer<\/span>
@@ -1918,7 +1975,7 @@ const copy=(txt,done)=>{const fb=()=>{const t=document.createElement('textarea')
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,fb);else fb()};
 
 function finish(s,tout){const e=ex(s.id);if(e.end)return;e.end=Math.min(Date.now(),e.t0+DUR*60000);e.tout=!!tout;delete e.arm2;
- ST.h.unshift({d:new Date().toLocaleDateString('fr-FR'),t:'Sujet '+s.num+' · '+s.titre,min:minUsed(e),a:autoS(s),m:s.tickets.length*4});ST.h=ST.h.slice(0,30);save();render();window.scrollTo(0,0)}
+ ST.h.unshift({id:s.id,ts:Date.now(),d:new Date().toLocaleDateString('fr-FR'),t:'Sujet '+s.num+' · '+s.titre,min:minUsed(e),a:autoS(s),m:s.tickets.length*4,er:tkErr(s,e),nt:s.tickets.length});ST.h=ST.h.slice(0,30);save();render();window.scrollTo(0,0)}
 
 function startTimer(s){const e=ex(s.id);timer=setInterval(()=>{if(!root.isConnected||root.hidden&&false)return;const l=left(e);if(l<=0){stopTimer();finish(s,true);return}const c=document.getElementById('exbClk');if(c&&!e.hide)c.textContent=hm(l)},1000)}
 
@@ -1933,11 +1990,14 @@ root.addEventListener('click',ev=>{
  else if(a==='unarm2'){delete e.arm2;save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='redo'){if(!e.arm3){e.arm3=1;save();render();return}ST.e[s.id]={ans:{},cap:{},notes:''};save();render();window.scrollTo(0,0)}
  else if(a==='unarm3'){delete e.arm3;save();render()}
- else if(a==='ptgo'){e.ptDone=1;save();const y=window.scrollY;render();window.scrollTo(0,y)}
+ else if(a==='clocmp'){const y=window.scrollY;render();window.scrollTo(0,y)}
+ else if(a==='ptgo'){e.ptDone=1;ptHist(s,e);save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='copyans'){copy(answersText(s),()=>{const p=document.getElementById('exbCopied');if(p)p.textContent='✓ Copié. Colle-le dans la conversation avec Claude, puis ajoute tes sorties de commandes et tes captures.'})}
  else if(a==='cpscript'){const x=s.pt.scripts[+b.dataset.i];copy(x[1],()=>{b.textContent='✓ Copié';setTimeout(()=>b.textContent='Copier',1500)})}
 });
 const onField=ev=>{const el=ev.target;const f=el.dataset&&el.dataset.f;if(!f)return;
+ if(f==='hnote'){const h=ST.h.find(x=>String(x.ts)===el.dataset.ts);if(h){h.n=el.value.trim();save()}return}
+ if(f==='clo2'){const e=ex(el.dataset.id);if(!e.end)return;(e.clo2||(e.clo2={}))[el.dataset.t]=el.value;save();return}
  if(f==='pt'){const e=ex(el.dataset.id);if(!e.end)return;(e.pt||(e.pt={}))[el.dataset.dev]=el.value;save();return}
  if(f==='notes'||f==='cap'){const e=ex(el.dataset.id);if(!running(e))return;if(f==='notes')e.notes=el.value;else e.cap[el.dataset.i]=el.checked;save();return}
  const cur=ST.cur&&subj(ST.cur);if(!cur)return;const e=ex(cur.id);if(!running(e))return;const t=el.dataset.t;const A=e.ans[t]||(e.ans[t]={});A[f]=el.value;save()};
