@@ -251,3 +251,21 @@ Address: 192.168.10.10`,
   lire:'TTL=127 (et non 128) : le paquet a traversé un routeur, preuve que le routage entre VLAN fonctionne. Si PC-ADM1 a une adresse en 169.254.x.x, il n\'a reçu aucune réponse DHCP : vérifie le port du serveur (VLAN 10), le service DHCP sur On et le pool.'}
 ]
 });
+
+/* Schéma du réseau (sans la réponse) et correction automatique de la partie Packet Tracer. */
+(()=>{const s=window.EXB_DATA.find(x=>x.id==='e1'),K=window.EXB_K;
+s.sch={w:620,h:320,n:[['R-MAIRIE','r',310,45],['SW-MAIRIE','s',310,150],['SRV-MAIRIE','srv',90,265],['PC-ADM1','pc',230,265],['PC-ADM2','pc',380,265],['PC-ACCUEIL','pc',530,265]],
+ l:[['R-MAIRIE','Gi0/0','SW-MAIRIE','Gi0/1','eth'],['SW-MAIRIE','Fa0/1','SRV-MAIRIE','','eth'],['SW-MAIRIE','Fa0/2','PC-ADM1','','eth'],['SW-MAIRIE','Fa0/3','PC-ADM2','','eth'],['SW-MAIRIE','Fa0/11','PC-ACCUEIL','','eth']]};
+const SW='SW-MAIRIE',R='R-MAIRIE',A='PC-ADM1',C='PC-ACCUEIL',RG='192\\.168\\.10\\.1[0-4]\\d';
+s.auto={devs:[[SW,'ios','show running-config (Espace à chaque --More--) puis show vlan brief'],[R,'ios','show running-config'],[A,'pc','ipconfig /all'],[C,'pc','ipconfig /all, ping vers l\'adresse de PC-ADM1, ping 192.168.10.10, nslookup intranet.mairie.local, nslookup srv-mairie.mairie.local']],
+items:{
+ 0:[...K.base(SW,SW,'MairieAdm','Console26'),...K.base(R,R,'MairieAdm','Console26')],
+ 1:[K.vlan(SW,10,'ADMINISTRATION'),K.vlan(SW,20,'ACCUEIL')],
+ 2:[...K.acc(SW,1,10,10),...K.acc(SW,11,20,20)],
+ 3:[K.trunk(SW,'GigabitEthernet0/1')],
+ 4:[K.up(R,'GigabitEthernet0/0'),...K.sub(R,'GigabitEthernet0/0.10',10,'192.168.10.254','255.255.255.0'),...K.sub(R,'GigabitEthernet0/0.20',20,'192.168.20.254','255.255.255.0')],
+ 5:[...K.pc(A,RG,'entre 192.168.10.100 et .149 (pool du serveur)','192.168.10.254','192.168.10.10','192.168.10.10'),K.ping(C,'192\\.168\\.10\\.10','PC-ACCUEIL → SRV-MAIRIE (adresse fixe du serveur)')],
+ 6:[K.ns(C,'intranet.mairie.local','192.168.10.10'),K.ns(C,'srv-mairie.mairie.local','192.168.10.10')],
+ 7:[...K.pc(C,'192\\.168\\.20\\.10','fixe 192.168.20.10','192.168.20.254','192.168.10.10'),{d:A,re:'DHCP Servers?[ .]*:\\s*\\d',lbl:'PC-ADM1 en DHCP (un serveur DHCP apparaît)',fix:'PC-ADM1 → Desktop → IP Configuration → DHCP'}],
+ 8:[K.ping(C,RG,'PC-ACCUEIL → PC-ADM1 (entre les deux VLAN)'),K.ns(C,'intranet.mairie.local','192.168.10.10')]
+}}})();

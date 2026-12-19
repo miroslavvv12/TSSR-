@@ -284,3 +284,25 @@ Reply from 192.168.99.2: bytes=32 time&lt;1ms TTL=254`,
   lire:'TTL=126 : deux routeurs traversés (128 − 2). Si le ping de l\'antenne vers les soins échoue mais que chaque site marche seul : regarde d\'abord show ip route des deux routeurs (route manquante, mauvais saut suivant), puis la liaison série (clock rate).'}
 ]
 });
+
+/* Schéma du réseau (sans la réponse) et correction automatique de la partie Packet Tracer. */
+(()=>{const s=window.EXB_DATA.find(x=>x.id==='e2'),K=window.EXB_K;
+s.sch={w:940,h:330,z:[[20,10,500,310,'Site principal'],[560,10,360,310,'Antenne']],
+ n:[['R-CLINIQUE','r',270,65],['SW-CLINIQUE','s',270,165],['SRV-CLINIQUE','srv',80,270],['PC-SOIN1','pc',200,270],['PC-SOIN2','pc',320,270],['PC-ACCUEIL','pc',440,270],['R-ANTENNE','r',740,65],['SW-ANTENNE','s',740,165],['SRV-ANTENNE','srv',620,270],['PC-ANT1','pc',740,270],['PC-ANT2','pc',860,270]],
+ l:[['R-CLINIQUE','Se0/0/0 (DCE)','R-ANTENNE','Se0/0/0','ser'],['R-CLINIQUE','Gi0/0','SW-CLINIQUE','Gi0/1','eth'],['SW-CLINIQUE','Fa0/1','SRV-CLINIQUE','','eth'],['SW-CLINIQUE','Fa0/2','PC-SOIN1','','eth'],['SW-CLINIQUE','Fa0/3','PC-SOIN2','','eth'],['SW-CLINIQUE','Fa0/9','PC-ACCUEIL','','eth'],['R-ANTENNE','Gi0/0','SW-ANTENNE','Gi0/1','eth'],['SW-ANTENNE','Fa0/1','SRV-ANTENNE','','eth'],['SW-ANTENNE','Fa0/2','PC-ANT1','','eth'],['SW-ANTENNE','Fa0/3','PC-ANT2','','eth']]};
+const SW='SW-CLINIQUE',R='R-CLINIQUE',RA='R-ANTENNE',S1='PC-SOIN1',A1='PC-ANT1',RS='192\\.168\\.10\\.(?:[5-9]\\d|1[0-4]\\d)',RAn='192\\.168\\.30\\.[5-9]\\d';
+const io='show running-config (Espace à chaque --More--) puis show ip interface brief';
+s.auto={devs:[[SW,'ios','show running-config puis show vlan brief'],[R,'ios',io+' puis show ip route'],[RA,'ios',io+' puis show ip route'],[S1,'pc','ipconfig /all puis ping 192.168.99.2'],[A1,'pc','ipconfig /all, ping vers l\'adresse de PC-SOIN1, ping 192.168.20.10, nslookup dossiers.clinique.lan, nslookup antenne.clinique.lan']],
+items:{
+ 0:[...K.base(SW,SW,'Vet2026','ConsVet'),...K.base(R,R,'Vet2026','ConsVet'),...K.base(RA,RA,'Vet2026','ConsVet')],
+ 1:[K.vlan(SW,10,'SOINS'),K.vlan(SW,20,'ACCUEIL'),K.vlan(SW,99,'GESTION')],
+ 2:[...K.acc(SW,1,8,10),...K.acc(SW,9,16,20)],
+ 3:[K.trunk(SW,'GigabitEthernet0/1')],
+ 4:[K.up(R,'GigabitEthernet0/0'),...K.sub(R,'GigabitEthernet0/0.10',10,'192.168.10.254','255.255.255.0'),...K.sub(R,'GigabitEthernet0/0.20',20,'192.168.20.254','255.255.255.0'),...K.sub(R,'GigabitEthernet0/0.99',99,'192.168.99.254','255.255.255.0')],
+ 5:[K.ip(SW,'Vlan99','192.168.99.2','255.255.255.0'),K.up(SW,'Vlan99'),K.lit(SW,'ip default-gateway 192.168.99.254','Passerelle du switch 192.168.99.254')],
+ 6:[K.ip(R,'Serial0/0/0','10.0.0.1','255.255.255.252'),K.sl(R,'interface Serial0/0/0','clock rate 64000','Horloge 64000 côté DCE (R-CLINIQUE Se0/0/0)'),K.ip(RA,'Serial0/0/0','10.0.0.2','255.255.255.252'),{d:R,re:'^Serial0/0/0\\s+10\\.0\\.0\\.1\\s+\\S+\\s+\\S+\\s+up\\s+up',lbl:'Liaison série up / up (show ip interface brief de R-CLINIQUE)',fix:'no shutdown des deux côtés + clock rate 64000 côté DCE'}],
+ 7:[{d:R,re:'^ip route 192\\.168\\.30\\.0 255\\.255\\.255\\.0 (?:10\\.0\\.0\\.2|Serial0/0/0)\\s*$',lbl:'R-CLINIQUE : route statique vers 192.168.30.0 /24',fix:'ip route 192.168.30.0 255.255.255.0 10.0.0.2'},{d:RA,re:'^ip route 0\\.0\\.0\\.0 0\\.0\\.0\\.0 (?:10\\.0\\.0\\.1|Serial0/0/0)\\s*$',lbl:'R-ANTENNE : route par défaut vers le site principal',fix:'ip route 0.0.0.0 0.0.0.0 10.0.0.1'}],
+ 8:[...K.pc(S1,RS,'entre 192.168.10.50 et .149','192.168.10.254','192.168.10.10','192.168.10.10'),...K.pc(A1,RAn,'entre 192.168.30.50 et .99','192.168.30.254','192.168.10.10','192.168.30.10')],
+ 9:[K.ns(A1,'dossiers.clinique.lan','192.168.10.10'),K.ns(A1,'antenne.clinique.lan','192.168.30.10')],
+ 10:[K.ping(A1,RS,'PC-ANT1 → PC-SOIN1'),K.ping(A1,'192\\.168\\.20\\.10','PC-ANT1 → PC-ACCUEIL'),K.ping(S1,'192\\.168\\.99\\.2','PC-SOIN1 → SW-CLINIQUE (192.168.99.2)')]
+}}})();

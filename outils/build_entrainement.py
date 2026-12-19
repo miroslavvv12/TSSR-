@@ -95,7 +95,7 @@ sm = '\n'.join(open(p('outils', *f), encoding='utf-8').read() for f in (('simu',
 assert '/*SIMU_DEBUT*/' in frag and '/*SIMU_FIN*/' in frag
 frag = re.sub(r'/\*SIMU_DEBUT\*/.*?/\*SIMU_FIN\*/', lambda m: '/*SIMU_DEBUT*/\n' + sm + '\n/*SIMU_FIN*/', frag, count=1, flags=re.S)
 # 🎓 Examens blancs ECF (outils/examens/e*.js = sujets, app.js = rendu ; PC seulement), injectés entre /*EXB_DEBUT*/ et /*EXB_FIN*/.
-xb = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(p('outils', 'examens', 'e[0-9]*.js'))) + [p('outils', 'examens', 'app.js')]).replace('</', '<\\/')
+xb = '\n'.join(open(f, encoding='utf-8').read() for f in [p('outils', 'examens', 'k.js')] + sorted(glob.glob(p('outils', 'examens', 'e[0-9]*.js')), key=lambda f: int(re.search(r'e(\d+)\.js$', f).group(1))) + [p('outils', 'examens', 'app.js')]).replace('</', '<\\/')
 assert '/*EXB_DEBUT*/' in frag and '/*EXB_FIN*/' in frag
 frag = re.sub(r'/\*EXB_DEBUT\*/.*?/\*EXB_FIN\*/', lambda m: '/*EXB_DEBUT*/\n' + xb + '\n/*EXB_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)

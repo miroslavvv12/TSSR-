@@ -93,11 +93,58 @@ css.textContent=`
 #exb details.exb-d>summary::before{content:"▸ "}#exb details.exb-d[open]>summary::before{content:"▾ "}
 #exb details.exb-d>div{padding:0 14px 14px;display:flex;flex-direction:column;gap:12px}
 #exb .exb-copy{font:500 12px var(--f-ui);margin-left:8px}
+#exb .exb-sch{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px}
+#exb .exb-sch svg{display:block;margin:0 auto;color:#111;font-family:Calibri,"Segoe UI",Arial,sans-serif}
+#exb .exb-leg{font-size:13px;color:var(--muted)}
+#exb .exb-pta{width:100%;min-height:110px;font:12.5px var(--f-mono);box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+#exb .exb-chk{display:flex;flex-direction:column;gap:4px;font-size:14px}
+#exb .exb-chk .c{padding:3px 8px;border-radius:5px;line-height:1.5}
+#exb .exb-chk .c.ok{border-left:3px solid var(--fg)}#exb .exb-chk .c.ok::before{content:"✓ "}
+#exb .exb-chk .c.ko{border-left:3px dashed var(--fg)}#exb .exb-chk .c.ko::before{content:"✗ "}
+#exb .exb-chk .c.na{border-left:3px dotted var(--fg);color:var(--muted)}#exb .exb-chk .c.na::before{content:"? "}
+#exb .exb-chk .fx{display:block;font:12.5px var(--f-mono);color:var(--muted)}
 `;
 document.head.appendChild(css);
 
 let timer=null;
 const stopTimer=()=>{if(timer){clearInterval(timer);timer=null}};
+
+/* Schéma du réseau (dessiné pour l'appli, noir et blanc) : sch = {w, h, n:[[id, type r|s|pc|srv, x, y]], l:[[a, portA, b, portB, kind eth|ser]], z:[[x, y, w, h, nom]]}.
+   Il décrit le réseau donné par le sujet, jamais la réponse (pas de trunk dessiné, pas d'adresse à calculer). */
+function drawSch(S){
+ const N={};S.n.forEach(n=>N[n[0]]={id:n[0],t:n[1],x:n[2],y:n[3],b:n[4]==='b'});
+ const T=(x,y,t,o)=>`<text x="${x}" y="${y}" text-anchor="${(o&&o.a)||'middle'}" font-size="${(o&&o.s)||12}"${o&&o.b?' font-weight="700"':''} fill="currentColor">${esc(t)}</text>`;
+ let z=(S.z||[]).map(q=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="10" fill="none" stroke="currentColor" stroke-dasharray="6 5"/>${T(q[0]+10,q[5]==='b'?q[1]+q[3]-9:q[1]+17,q[4],{a:'start',s:13,b:1})}`).join('');
+ let L='',P='';
+ S.l.forEach(l=>{const A=N[l[0]],B=N[l[2]];if(!A||!B)return;const dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,px=-uy,py=ux;
+  if(l[4]==='ser'){const m1=[A.x+dx*.44+px*9,A.y+dy*.44+py*9],m2=[A.x+dx*.56-px*9,A.y+dy*.56-py*9];L+=`<polyline points="${A.x},${A.y} ${m1} ${m2} ${B.x},${B.y}" fill="none" stroke="currentColor" stroke-width="1.6"/>`}
+  else L+=`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="currentColor" stroke-width="1.6"/>`;
+  const lab=(n,t,txt)=>{if(!txt)return;const d=Math.min(n.t==='s'?70:58,len*.38),x=n.x+ux*d*t+px*11*(Math.abs(uy)>.7?1:-1)*(Math.abs(uy)>.7?1:1),y=n.y+uy*d*t+(Math.abs(uy)>.7?0:-8);P+=`<text x="${x}" y="${y+4}" text-anchor="${Math.abs(uy)>.7?'start':'middle'}" font-size="10.5" fill="currentColor" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(txt)}</text>`};
+  lab(A,1,l[1]);lab(B,-1,l[3])});
+ const ic=n=>{const{x,y}=n;if(n.t==='r')return `<circle cx="${x}" cy="${y}" r="20" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M${x-10} ${y-5}h20m-5-4l5 4-5 4M${x+10} ${y+5}h-20m5-4l-5 4 5 4" fill="none" stroke="currentColor" stroke-width="1.6"/>`;
+  if(n.t==='s')return `<rect x="${x-30}" y="${y-13}" width="60" height="26" rx="3" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M${x-18} ${y-4}h36m-5-4l5 4-5 4M${x+18} ${y+5}h-36m5-4l-5 4 5 4" fill="none" stroke="currentColor" stroke-width="1.4"/>`;
+  if(n.t==='srv')return `<rect x="${x-13}" y="${y-20}" width="26" height="40" rx="2" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M${x-8} ${y-11}h16M${x-8} ${y-4}h16M${x-8} ${y+3}h16" stroke="currentColor" stroke-width="1.4"/>`;
+  return `<rect x="${x-17}" y="${y-15}" width="34" height="23" rx="2" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M${x} ${y+8}v5M${x-9} ${y+14}h18" stroke="currentColor" stroke-width="2"/>`};
+ const nd=Object.values(N).map(n=>ic(n)+(n.t==='r'?T(n.x,n.y-27,n.id,{b:1,s:12}):n.t==='s'&&!n.b?T(n.x-36,n.y+4,n.id,{b:1,s:12,a:'end'}):n.t==='s'?T(n.x,n.y+29,n.id,{b:1,s:12}):T(n.x,n.y+(n.t==='srv'?35:31),n.id,{b:1,s:12}))).join('');
+ return `<div class="exb-sch"><svg viewBox="0 0 ${S.w} ${S.h}" width="${S.w}" height="${S.h}" role="img" aria-label="Schéma du réseau">${z}${L}${nd}${P}</svg></div>
+ <p class="exb-leg">Légende : rond = routeur · rectangle à flèches = switch · écran = PC · tour = serveur · trait droit = câble Ethernet · trait en zigzag = liaison série · cadre en pointillés = site. Les noms de ports sont écrits au bout de chaque câble.</p>`;
+}
+
+/* Correction automatique de la partie Packet Tracer : s.auto = {devs:[[nom, 'ios'|'pc', ce qu'il faut coller]], items:{n° de ligne du barème: [contrôles]}}. */
+function runChk(c,txt){
+ const t=String(txt||'').replace(/\r/g,'');if(!t.trim())return null;
+ let src=t;
+ if(c.h){const L=t.split('\n'),h=c.h.toLowerCase();const i=L.findIndex(x=>x.trim().toLowerCase()===h);if(i<0)return c.neg?false:false;const out=[];for(let j=i+1;j<L.length&&/^\s+\S/.test(L[j]);j++)out.push(L[j]);src=out.join('\n');}
+ const f=new RegExp(c.re,'im').test(src);return c.neg?!f:f;
+}
+function autoPT(s,e){
+ const A=s.auto;if(!A)return null;const P=e.pt||{};let got=0,max=0,auto=0;
+ const rows=s.ptBareme.map((b,i)=>{const C=A.items[i];if(!C||!C.length)return {b,man:1};
+  const R=C.map(c=>({c,r:runChk(c,P[c.d])}));const ok=R.filter(x=>x.r===true).length;const pts=Math.round(b[0]*ok/C.length*2)/2;
+  got+=pts;auto+=b[0];return {b,R,pts}});
+ rows.forEach(r=>{max+=r.b[0]});
+ return {rows,got,auto,max};
+}
 
 function render(){
  stopTimer();
@@ -145,6 +192,7 @@ function sujet(s,e,ro){
  </div>
  <div class="card exb-part"><span class="exb-ph">Partie 2 — Réseau sous Cisco Packet Tracer · ${p2Max(s)} points</span>
   ${P.intro}
+  ${s.sch?`<h4>Schéma</h4>${drawSch(s.sch)}`:''}
   <h4>Matériel</h4><ul>${P.materiel.map(x=>`<li>${x}</li>`).join('')}</ul>
   <h4>Câblage</h4><table class="exb-t"><tr><th>De</th><th>Vers</th></tr>${P.cablage.map(c=>`<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td></tr>`).join('')}</table>
   <h4>Plan d'adressage</h4><table class="exb-t"><tr>${P.plan.tete.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${P.plan.lignes.map(l=>`<tr>${l.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>
@@ -190,9 +238,10 @@ function correction(s,e){
  const auto=autoS(s), autoMax=s.tickets.length*4, rest=p1Max(s)+p2Max(s)-autoMax;
  const yours=(a,k,map)=>a[k]?(map?map[a[k]]:a[k]):'(pas de réponse)';
  return `<div class="card"><p class="eyebrow">Résultat automatique</p><div class="exb-score">${auto} / ${autoMax}</div>
-  <p>Ce sont les points de <b>qualification, priorité et escalade</b> de tes tickets, comptés tout seuls. Les <b>${rest} autres points</b> (traitement des tickets, clôtures, Packet Tracer) se corrigent avec tes preuves : clique sur « Copier mes réponses pour Claude », colle le texte dans la conversation avec Claude, puis ajoute tes sorties de commandes (Packet Tracer et Windows) et tes captures. Claude corrige ticket par ticket et question par question, et te donne ta note sur 20.</p>
+  <p>Ce sont les points de <b>qualification, priorité et escalade</b> de tes tickets, comptés tout seuls. Les <b>${rest} autres points</b> (traitement des tickets, clôtures, Packet Tracer) se corrigent avec tes preuves${s.auto?' : la partie Packet Tracer d\'abord, dans la carte « Corriger ma partie Packet Tracer automatiquement » ci-dessous ; pour le reste':''} : clique sur « Copier mes réponses pour Claude », colle le texte dans la conversation avec Claude, puis ajoute tes sorties de commandes (Packet Tracer et Windows) et tes captures. Claude corrige ticket par ticket et question par question, et te donne ta note sur 20.</p>
   <div class="actions"><button class="btn primary" data-a="copyans" data-id="${s.id}">Copier mes réponses pour Claude</button><button class="btn" data-a="redo" data-id="${s.id}">${e.arm3?'Je confirme : tout effacer et recommencer':'Recommencer ce sujet'}</button>${e.arm3?'<button class="btn" data-a="unarm3" data-id="'+s.id+'">Annuler</button>':''}</div>
   <p id="exbCopied" class="exb-meta"></p></div>
+${s.auto?ptCard(s,e):''}
  <div class="card exb-part"><span class="exb-ph">Correction — Partie 1 · Tickets</span>
   <p>Rappel de la grille de priorité de ton cours ITIL : impact (l'étendue des dégâts) × urgence (le délai avant que ça compte). Chaque organisation définit la sienne ; c'est celle de ton cours qui s'applique ici.</p>
   ${s.tickets.map(t=>{const a=e.ans[t.id]||{}, r=autoT(t,a);return `<details class="exb-d" open><summary>Ticket ${t.id} — ${esc(t.objet)} · automatique ${r.pts} / 4 · total du ticket ${ticketMax(t)} pts</summary><div>
@@ -219,10 +268,24 @@ function correction(s,e){
  <details class="exb-d"><summary>Revoir le sujet tel que tu l'as eu</summary><div>${sujet(s,e,true)}</div></details>`;
 }
 
+function ptCard(s,e){
+ const P=e.pt||{},R=e.ptDone?autoPT(s,e):null;
+ return `<div class="card exb-part"><span class="exb-ph">Corriger ma partie Packet Tracer automatiquement</span>
+ <p>Dans Packet Tracer, tape les commandes indiquées sur chaque appareil, sélectionne à la souris le texte du terminal, de la commande jusqu'à la fin, copie-le (Ctrl + C) et colle-le dans la case de l'appareil. Pour un PC : onglet Desktop → Command Prompt. Appuie sur Espace à chaque « --More-- » pour avoir la configuration complète.</p>
+ ${s.auto.devs.map(d=>`<div><h4>${esc(d[0])}</h4><p class="exb-meta">À coller : ${esc(d[2])}</p><textarea class="exb-pta" data-f="pt" data-dev="${esc(d[0])}" data-id="${s.id}" placeholder="Colle ici ce que tu as obtenu sur ${esc(d[0])}…">${esc(P[d[0]]||'')}</textarea></div>`).join('')}
+ <div class="actions"><button class="btn primary" data-a="ptgo" data-id="${s.id}">Corriger ma partie Packet Tracer</button></div>
+ ${R?`<div class="card" style="gap:10px"><p class="eyebrow">Résultat Packet Tracer (vérifiable dans ce que tu as collé)</p><div class="exb-score">${R.got} / ${R.auto}</div>
+  <p>Note provisoire de l'épreuve : tickets ${autoS(s)} / ${s.tickets.length*4} (qualification, priorité, escalade) + Packet Tracer ${R.got} / ${R.auto} = <b>${autoS(s)+R.got} / ${s.tickets.length*4+R.auto}</b>. Les ${p1Max(s)+p2Max(s)-s.tickets.length*4-R.auto} autres points (traitement des tickets, éléments qu'on ne voit qu'à l'écran) sont corrigés par Claude avec tes captures.</p>
+  ${R.rows.map(r=>`<details class="exb-d"${r.R&&r.pts<r.b[0]?' open':''}><summary>${esc(r.b[1])} · ${r.man?'vérifié par Claude sur capture':r.pts+' / '+r.b[0]}</summary><div class="exb-chk">${r.man?'<span class="c na">Ce point ne se voit pas dans les sorties de commandes : envoie la capture demandée à Claude.</span>':r.R.map(x=>`<span class="c ${x.r===true?'ok':x.r===null?'na':'ko'}">${esc(x.c.lbl)}${x.r===null?` — rien de collé pour ${esc(x.c.d)}`:x.r?'':`<span class="fx">Attendu : ${esc(x.c.fix)}</span>`}</span>`).join('')}</div></details>`).join('')}
+ </div>`:''}
+ </div>`;
+}
+
 function answersText(s){
  const e=ex(s.id);
  const L=[`EXAMEN BLANC ECF n° ${s.num} — ${s.titre}`,`Temps utilisé : ${minUsed(e)} min sur 150${e.tout?' (temps écoulé)':''}`,`Points automatiques (qualification, priorité, escalade) : ${autoS(s)} / ${s.tickets.length*4}`,'','=== PARTIE 1 — TICKETS ==='];
  s.tickets.forEach(t=>{const a=e.ans[t.id]||{};L.push('',`--- Ticket ${t.id} — ${t.objet}`,`Qualification : ${a.q==='I'?'Incident':a.q==='D'?'Demande':'—'} · Impact : ${IMP[a.i]||'—'} · Urgence : ${URG[a.u]||'—'} · Priorité : ${a.p?PLBL[a.p]:'—'} · Escalade : ${ESC[a.esc]||'—'}`,`Actions : ${a.act||'—'}`,`Vérification : ${a.ver||'—'}`,`Clôture : ${a.clo||'—'}`)});
+ {const R=autoPT(s,e);if(R&&e.ptDone){L.push('','=== PACKET TRACER (correction automatique de l\'appli) : '+R.got+' / '+R.auto+' ===');R.rows.forEach(r=>{if(r.man)return;L.push(`${r.b[1]} : ${r.pts} / ${r.b[0]}`);r.R.filter(x=>x.r!==true).forEach(x=>L.push(`   ✗ ${x.c.lbl}`))})}}
  L.push('','=== RENDU — captures cochées ===');s.captures.forEach((c,i)=>L.push(`${e.cap[i]?'[x]':'[ ]'} ${c}`));
  if(e.notes)L.push('','=== MES NOTES ===',e.notes);
  L.push('','(Je colle ensuite mes sorties de commandes Packet Tracer et Windows, et mes captures.)');
@@ -247,10 +310,12 @@ root.addEventListener('click',ev=>{
  else if(a==='unarm2'){delete e.arm2;save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='redo'){if(!e.arm3){e.arm3=1;save();render();return}ST.e[s.id]={ans:{},cap:{},notes:''};save();render();window.scrollTo(0,0)}
  else if(a==='unarm3'){delete e.arm3;save();render()}
+ else if(a==='ptgo'){e.ptDone=1;save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='copyans'){copy(answersText(s),()=>{const p=document.getElementById('exbCopied');if(p)p.textContent='✓ Copié. Colle-le dans la conversation avec Claude, puis ajoute tes sorties de commandes et tes captures.'})}
  else if(a==='cpscript'){const x=s.pt.scripts[+b.dataset.i];copy(x[1],()=>{b.textContent='✓ Copié';setTimeout(()=>b.textContent='Copier',1500)})}
 });
 const onField=ev=>{const el=ev.target;const f=el.dataset&&el.dataset.f;if(!f)return;
+ if(f==='pt'){const e=ex(el.dataset.id);if(!e.end)return;(e.pt||(e.pt={}))[el.dataset.dev]=el.value;save();return}
  if(f==='notes'||f==='cap'){const e=ex(el.dataset.id);if(!running(e))return;if(f==='notes')e.notes=el.value;else e.cap[el.dataset.i]=el.checked;save();return}
  const cur=ST.cur&&subj(ST.cur);if(!cur)return;const e=ex(cur.id);if(!running(e))return;const t=el.dataset.t;const A=e.ans[t]||(e.ans[t]={});A[f]=el.value;save()};
 root.addEventListener('input',onField);root.addEventListener('change',onField);

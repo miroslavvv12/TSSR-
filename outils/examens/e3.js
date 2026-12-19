@@ -318,3 +318,29 @@ PC-ELEVE1 → Desktop → Web Browser → http://www.fai.test → page d'accueil
   lire:'TTL=125 vers Internet : trois routeurs traversés (R-ATELIERS, R-LYCEE, R-FAI). Ping inter-sites OK mais Internet KO depuis les ateliers : regarde ip nat inside sur Se0/0/0 et la route O*E2 sur R-ATELIERS.'}
 ]
 });
+
+/* Schéma du réseau (sans la réponse) et correction automatique de la partie Packet Tracer. */
+(()=>{const s=window.EXB_DATA.find(x=>x.id==='e3'),K=window.EXB_K;
+s.sch={w:980,h:440,z:[[400,8,400,100,'Fournisseur d\'accès (Internet)','b'],[20,110,600,320,'Bâtiment principal'],[640,150,320,280,'Ateliers']],
+ n:[['R-FAI','r',490,50],['SRV-WEB','srv',700,50],['R-LYCEE','r',310,150],['SW-LYCEE','s',310,250],['SRV-ADMIN','srv',80,360],['PC-ADM1','pc',190,360],['SRV-PEDA','srv',310,360],['PC-PROF1','pc',420,360],['PC-ELEVE1','pc',530,360],['R-ATELIERS','r',800,200],['SW-ATELIERS','s',800,290],['SRV-ATELIERS','srv',690,380],['PC-ATEL1','pc',800,380],['PC-ATEL2','pc',905,380]],
+ l:[['R-LYCEE','Gi0/1','R-FAI','Gi0/0','eth'],['R-FAI','Gi0/1','SRV-WEB','','eth'],['R-LYCEE','Se0/0/0 (DCE)','R-ATELIERS','Se0/0/0','ser'],['R-LYCEE','Gi0/0','SW-LYCEE','Gi0/1','eth'],['SW-LYCEE','Fa0/1','SRV-ADMIN','','eth'],['SW-LYCEE','Fa0/2','PC-ADM1','','eth'],['SW-LYCEE','Fa0/11','SRV-PEDA','','eth'],['SW-LYCEE','Fa0/12','PC-PROF1','','eth'],['SW-LYCEE','Fa0/13','PC-ELEVE1','','eth'],['R-ATELIERS','Gi0/0','SW-ATELIERS','Gi0/1','eth'],['SW-ATELIERS','Fa0/1','SRV-ATELIERS','','eth'],['SW-ATELIERS','Fa0/2','PC-ATEL1','','eth'],['SW-ATELIERS','Fa0/3','PC-ATEL2','','eth']]};
+const SW='SW-LYCEE',R='R-LYCEE',RA='R-ATELIERS',AD='PC-ADM1',EL='PC-ELEVE1',AT='PC-ATEL1',OS='router ospf 1',RAD='172\\.16\\.10\\.1[0-4]\\d';
+const io='show running-config (Espace à chaque --More--), show ip interface brief, show ip ospf neighbor, show ip route';
+s.auto={devs:[[SW,'ios','show running-config puis show vlan brief'],[R,'ios',io],[RA,'ios',io],[AD,'pc','ipconfig /all'],[EL,'pc','ipconfig /all puis ping 198.51.100.10'],[AT,'pc','ipconfig /all, ping vers l\'adresse de PC-ADM1, ping 198.51.100.10, nslookup intranet.lycee.lan, nslookup www.fai.test']],
+items:{
+ 0:[...K.base(SW,SW,'Lycee2026','ConsLycee'),...K.base(R,R,'Lycee2026','ConsLycee')],
+ 1:[K.vlan(SW,10,'ADMINISTRATION'),K.vlan(SW,20,'PEDAGOGIE'),K.vlan(SW,99,'GESTION')],
+ 2:[...K.acc(SW,1,10,10),...K.acc(SW,11,20,20)],
+ 3:[K.trunk(SW,'GigabitEthernet0/1')],
+ 4:[K.up(R,'GigabitEthernet0/0'),...K.sub(R,'GigabitEthernet0/0.10',10,'172.16.10.254','255.255.255.0'),...K.sub(R,'GigabitEthernet0/0.20',20,'172.16.20.254','255.255.255.0'),...K.sub(R,'GigabitEthernet0/0.99',99,'172.16.99.254','255.255.255.0')],
+ 5:[K.ip(SW,'Vlan99','172.16.99.2','255.255.255.0'),K.lit(SW,'ip default-gateway 172.16.99.254','Passerelle du switch 172.16.99.254')],
+ 6:[K.ip(R,'Serial0/0/0','10.10.10.1','255.255.255.252'),K.sl(R,'interface Serial0/0/0','clock rate 64000','Horloge 64000 côté DCE (R-LYCEE Se0/0/0)'),{d:R,re:'^Serial0/0/0\\s+10\\.10\\.10\\.1\\s+\\S+\\s+\\S+\\s+up\\s+up',lbl:'Liaison série up / up (show ip interface brief de R-LYCEE)',fix:'no shutdown + clock rate 64000 côté DCE'}],
+ 7:[K.sl(R,OS,'network 172.16.10.0 0.0.0.255 area 0'),K.sl(R,OS,'network 172.16.20.0 0.0.0.255 area 0'),K.sl(R,OS,'network 172.16.99.0 0.0.0.255 area 0'),K.sl(R,OS,'network 10.10.10.0 0.0.0.3 area 0'),K.sn(R,OS,'^\\s*network 203\\.0\\.113\\.','Le lien vers le FAI n\'est pas annoncé dans OSPF','retirer : no network 203.0.113.0 0.0.0.3 area 0')],
+ 8:[K.sl(RA,OS,'network 10.10.10.0 0.0.0.3 area 0','R-ATELIERS : liaison série annoncée en zone 0'),K.sn(RA,OS,'^\\s*network 10\\.10\\.10\\.0 0\\.0\\.0\\.3 area 1\\s*$','La ligne fausse en zone 1 a été retirée','router ospf 1  puis  no network 10.10.10.0 0.0.0.3 area 1')],
+ 9:[{d:R,re:'\\sFULL/',lbl:'R-LYCEE : voisin OSPF en FULL (show ip ospf neighbor)',fix:'même zone (area 0) des deux côtés de la liaison série'},{d:RA,re:'\\sFULL/',lbl:'R-ATELIERS : voisin OSPF en FULL',fix:'même zone des deux côtés'},{d:R,re:'^O\\s+172\\.16\\.30\\.0',lbl:'R-LYCEE apprend 172.16.30.0 par OSPF (ligne O)',fix:'voisinage OSPF + network 172.16.30.0 sur R-ATELIERS'},{d:RA,re:'^O\\s+172\\.16\\.10\\.0',lbl:'R-ATELIERS apprend 172.16.10.0 par OSPF (ligne O)',fix:'voisinage OSPF + network des VLAN sur R-LYCEE'}],
+ 10:[{d:R,re:'^ip route 0\\.0\\.0\\.0 0\\.0\\.0\\.0 (?:203\\.0\\.113\\.1|GigabitEthernet0/1)\\s*$',lbl:'R-LYCEE : route par défaut vers R-FAI',fix:'ip route 0.0.0.0 0.0.0.0 203.0.113.1'},K.sl(R,OS,'default-information originate'),{d:RA,re:'^O\\*E2\\s+0\\.0\\.0\\.0',lbl:'R-ATELIERS reçoit la route par défaut par OSPF (O*E2)',fix:'default-information originate sur R-LYCEE'}],
+ 11:[{d:R,re:'^access-list \\d+ permit 172\\.16\\.0\\.0 0\\.0\\.255\\.255\\s*$',lbl:'Liste d\'accès : 172.16.0.0 0.0.255.255 (les deux sites)',fix:'access-list 1 permit 172.16.0.0 0.0.255.255'},K.sl(R,'interface GigabitEthernet0/0.10','ip nat inside'),K.sl(R,'interface GigabitEthernet0/0.20','ip nat inside'),K.sl(R,'interface GigabitEthernet0/0.99','ip nat inside'),K.sl(R,'interface Serial0/0/0','ip nat inside','Se0/0/0 en ip nat inside (sinon les ateliers ne sortent pas)'),K.sl(R,'interface GigabitEthernet0/1','ip nat outside'),{d:R,re:'^ip nat inside source list \\S+ interface GigabitEthernet0/1 overload\\s*$',lbl:'Règle PAT : … interface GigabitEthernet0/1 overload',fix:'ip nat inside source list 1 interface GigabitEthernet0/1 overload'}],
+ 12:[...K.pc(AD,RAD,'entre 172.16.10.100 et .149',0,0,'172.16.10.10'),...K.pc(EL,'172\\.16\\.20\\.1\\d\\d','entre 172.16.20.100 et .199',0,0,'172.16.20.10'),...K.pc(AT,'172\\.16\\.30\\.1[0-4]\\d','entre 172.16.30.100 et .149','172.16.30.254','172.16.10.10','172.16.30.10')],
+ 13:[K.ns(AT,'intranet.lycee.lan','172.16.10.10'),K.ns(AT,'www.fai.test','198.51.100.10')],
+ 14:[K.ping(AT,RAD,'PC-ATEL1 → PC-ADM1'),K.ping(AT,'198\\.51\\.100\\.10','PC-ATEL1 → SRV-WEB'),K.ping(EL,'198\\.51\\.100\\.10','PC-ELEVE1 → SRV-WEB')]
+}}})();
