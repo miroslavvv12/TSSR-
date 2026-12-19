@@ -1,0 +1,380 @@
+[
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 2",
+"q": "Qu'est-ce que le centre d'assistance ?",
+"o": [
+"Le service chargé de répondre aux demandes d'assistance des utilisateurs",
+"Le local où sont rangés les serveurs",
+"Le logiciel qui installe les mises à jour",
+"L'équipe qui achète le matériel"
+],
+"e": "Le centre d'assistance (help desk) est le service qui répond aux demandes d'assistance des utilisateurs de produits ou de services. C'est le point de contact principal entre la DSI et les utilisateurs.",
+"x": [
+"Le local des serveurs est une salle serveur, pas un service d'assistance.",
+"Installer des mises à jour peut être une de ses tâches, mais ce n'est pas sa définition.",
+"Les achats relèvent de la gestion de parc."
+],
+"n": 0
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 2",
+"q": "Comment dit-on « centre d'assistance » en anglais ?",
+"o": [
+"Help desk",
+"Data center",
+"Back office",
+"Service pack"
+],
+"e": "Le cours donne l'équivalent anglais : help desk.",
+"x": [
+"Un data center est un centre de données (salle de serveurs).",
+"Le back office désigne les fonctions internes d'une entreprise, pas l'assistance aux utilisateurs.",
+"Un service pack est un ensemble de mises à jour d'un logiciel."
+],
+"n": 0
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 3",
+"q": "Comment ITIL appelle-t-il le centre d'assistance ?",
+"o": [
+"Le centre de services",
+"Le centre de calcul",
+"Le bureau des méthodes",
+"La cellule de crise"
+],
+"e": "Dans le langage ITIL, on parle de centre de services (Service Desk).",
+"x": [
+"Un centre de calcul héberge des machines, il n'assiste pas les utilisateurs.",
+"Le bureau des méthodes n'est pas un terme ITIL.",
+"Une cellule de crise est montée ponctuellement, pour un incident majeur."
+],
+"n": 0
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 2",
+"q": "Sur quoi le centre d'assistance est-il surtout axé ?",
+"o": [
+"La gestion des incidents dans un domaine donné",
+"La conception des nouveaux logiciels",
+"La comptabilité du service informatique",
+"Le recrutement des techniciens"
+],
+"e": "Le cours précise que le centre d'assistance est axé sur la gestion des incidents dans un domaine donné.",
+"x": [
+"Concevoir des logiciels est le travail des développeurs.",
+"La comptabilité n'est pas son rôle.",
+"Le recrutement relève des ressources humaines."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 4",
+"q": "Lequel de ces moyens n'est PAS cité par le cours pour apporter le support ?",
+"o": [
+"Le courrier postal",
+"La télémaintenance",
+"Le téléphone via un centre d'appel",
+"Le déplacement sur site"
+],
+"e": "Le cours cite : sur site, par téléphone via un centre d'appel, par courrier électronique, par Internet, via une télémaintenance. Le courrier postal n'en fait pas partie.",
+"x": [
+"La télémaintenance (prise en main à distance) est citée.",
+"Le téléphone via un centre d'appel est cité.",
+"Le déplacement sur site est cité."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 4",
+"q": "En plus de résoudre les problèmes, de quoi le centre d'assistance doit-il s'assurer ?",
+"o": [
+"Qu'aucune demande ne soit perdue ni laissée sans réponse",
+"Que chaque utilisateur ait un ordinateur neuf",
+"Que les utilisateurs appellent directement les experts",
+"Que les tickets soient effacés après une semaine"
+],
+"e": "Le cours : il doit s'assurer qu'aucune demande ne soit perdue ni laissée sans réponse. C'est le rôle du suivi des tickets.",
+"x": [
+"Renouveler le matériel n'est pas une obligation du centre d'assistance.",
+"C'est l'inverse : le centre d'assistance est le point d'entrée unique.",
+"Effacer les tickets ferait perdre l'historique."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 5",
+"q": "Sans centre d'assistance, quel symptôme le cours décrit-il ?",
+"o": [
+"Des points d'entrée multiples : les utilisateurs appellent directement les personnes qu'ils connaissent",
+"Un seul numéro à appeler pour tout",
+"Des tickets bien suivis",
+"Une communication claire vers les utilisateurs"
+],
+"e": "Sans point d'entrée unique, les utilisateurs apprennent les numéros des personnes qui peuvent les aider : il y a des points d'entrée multiples, des échanges non formalisés et une communication désordonnée.",
+"x": [
+"Un numéro unique, c'est justement ce qu'apporte un centre d'assistance.",
+"Sans centre d'assistance, il n'y a pas de suivi des demandes.",
+"Le cours dit que la communication est désordonnée."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 6",
+"q": "Quelle conséquence d'un fonctionnement sans centre d'assistance le cours cite-t-il ?",
+"o": [
+"Un mode « pompier » permanent",
+"Une baisse du nombre d'incidents",
+"Des budgets très clairs",
+"Un suivi parfait des demandes"
+],
+"e": "Parmi les conséquences : mode « pompier » permanent, incidents similaires qui se répètent, travail haché, pas de suivi des demandes, budgets peu clairs.",
+"x": [
+"Le cours parle au contraire de répétition des incidents similaires.",
+"Le cours cite des besoins en ressources et budgets peu clairs.",
+"Le cours cite « pas de suivi des demandes de service »."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 7",
+"q": "Combien de niveaux d'intervention le cours décrit-il ?",
+"o": [
+"3",
+"2",
+"4",
+"5"
+],
+"e": "Le cours décrit 3 niveaux : niveau 1 (télé-assistant), niveau 2 (expert technique), niveau 3 (prestataire spécialisé).",
+"x": [
+"Il y en a un de plus : le niveau 3, le prestataire spécialisé.",
+"Le cours en décrit 3, pas 4.",
+"Le cours en décrit 3, pas 5."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 7",
+"q": "Que fait le niveau 1 ?",
+"o": [
+"Il enregistre la demande, donne un numéro d'intervention et tente de résoudre avec une base de connaissance",
+"Il répare le matériel en atelier",
+"Il développe un correctif du logiciel",
+"Il signe les contrats avec les fournisseurs"
+],
+"e": "Niveau 1 : le télé-assistant enregistre la demande, donne un numéro d'intervention et tente de résoudre le problème avec une base de connaissance.",
+"x": [
+"La réparation complexe relève plutôt du niveau 2.",
+"Un correctif de logiciel vient du niveau 3 (éditeur, tierce maintenance applicative).",
+"Les contrats relèvent de la gestion de parc."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 7",
+"q": "Vers qui un utilisateur au problème complexe est-il dirigé au niveau 2 ?",
+"o": [
+"Un expert technique qui diagnostique et peut réparer à distance",
+"Le directeur de l'entreprise",
+"Un prestataire extérieur spécialisé",
+"Un autre utilisateur"
+],
+"e": "Niveau 2 : un expert technique diagnostique la panne et trouve la solution ; il peut réparer à distance.",
+"x": [
+"Le directeur n'intervient pas dans les niveaux techniques.",
+"Le prestataire spécialisé, c'est le niveau 3.",
+"Un autre utilisateur n'est pas un niveau d'intervention."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 7",
+"q": "Comment appelle-t-on le niveau 3 quand il s'agit d'assistance sur un logiciel ?",
+"o": [
+"La tierce maintenance applicative",
+"La télémaintenance",
+"La maintenance préventive",
+"Le help desk"
+],
+"e": "Au niveau 3, l'utilisateur est routé vers un prestataire spécialisé ; pour un logiciel, on parle de tierce maintenance applicative (TMA).",
+"x": [
+"La télémaintenance est un moyen (à distance), pas un niveau.",
+"La maintenance préventive évite les pannes, ce n'est pas un niveau d'assistance.",
+"Le help desk est le centre d'assistance lui-même."
+],
+"n": 3
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 7",
+"q": "À quoi servent aussi les niveaux d'intervention ?",
+"o": [
+"De filtres qui conduisent l'utilisateur vers le bon interlocuteur",
+"À ranger les utilisateurs par ancienneté",
+"À fixer le prix des ordinateurs",
+"À choisir la couleur des tickets"
+],
+"e": "Le cours : ces niveaux sont aussi des filtres qui conduisent l'utilisateur vers le bon interlocuteur technique.",
+"x": [
+"L'ancienneté n'a rien à voir.",
+"Le prix du matériel n'a rien à voir.",
+"Ce n'est pas une question de couleur."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 8",
+"q": "Quel est un avantage d'un centre d'assistance selon le cours ?",
+"o": [
+"Un point de contact unique pour les utilisateurs",
+"Un traitement toujours très personnalisé des pannes complexes",
+"Aucun filtrage des litiges",
+"La suppression des techniciens"
+],
+"e": "Avantages : meilleure interaction avec les utilisateurs, traitement facilité des litiges, point de contact unique, meilleure image de marque.",
+"x": [
+"Le manque de personnalisation pour une panne complexe est cité comme un inconvénient.",
+"Le cours cite au contraire un traitement parfois très filtré (inconvénient).",
+"Il faut toujours des techniciens."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 8",
+"q": "Quel inconvénient d'un centre d'assistance le cours cite-t-il ?",
+"o": [
+"Un manque de personnalisation quand la panne est complexe",
+"Une mauvaise image de marque",
+"Plusieurs points d'entrée",
+"Des demandes perdues"
+],
+"e": "Inconvénients : un traitement des litiges parfois très filtré et un manque de personnalisation lorsque la panne est complexe.",
+"x": [
+"Le cours cite au contraire une meilleure image de marque.",
+"Le point de contact est unique.",
+"Le centre d'assistance doit justement éviter les demandes perdues."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 9",
+"q": "Selon quoi un logiciel de gestion de tickets classe-t-il les tickets ?",
+"o": [
+"Degré d'urgence, catégorie, origine, niveau d'intervention requis",
+"Taille de l'écran de l'utilisateur",
+"Ordre alphabétique du nom du technicien",
+"Couleur du poste"
+],
+"e": "Le cours : l'outil enregistre et classe les tickets suivant leur degré d'urgence, leurs catégories, leurs origines et les niveaux d'intervention requis.",
+"x": [
+"La taille de l'écran n'est pas un critère de classement.",
+"Le nom du technicien n'est pas un critère cité.",
+"La couleur du poste n'a aucun sens ici."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 10",
+"q": "Quelle règle simple le cours donne-t-il pour les tickets ?",
+"o": [
+"1 ticket = 1 demande",
+"1 ticket par semaine et par utilisateur",
+"1 ticket = tous les problèmes d'un service",
+"1 ticket = 1 technicien pour la journée"
+],
+"e": "1 ticket = 1 demande : chaque demande a son propre suivi, sa priorité et sa clôture.",
+"x": [
+"Le nombre de tickets n'est pas limité dans le temps.",
+"Mélanger plusieurs problèmes empêche de suivre et clôturer chacun.",
+"Un ticket concerne une demande, pas l'emploi du temps d'un technicien."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 10",
+"q": "Que peut contenir la réponse à un ticket, d'après le cours ?",
+"o": [
+"Un correctif, une fin de non-recevoir ou une date probable de correction",
+"Uniquement un remboursement",
+"Le mot de passe administrateur",
+"La facture du technicien"
+],
+"e": "Le ticket permet de suivre le traitement : un correctif si le défaut est urgent, une fin de non-recevoir si ce n'est pas un défaut, une date probable de correction si elle est différée.",
+"x": [
+"Le remboursement n'est pas cité.",
+"On ne transmet jamais le mot de passe administrateur dans un ticket.",
+"La facture n'est pas citée dans le principe des tickets."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 10",
+"q": "Qui fournit l'indicateur d'urgence d'un ticket, et qui peut le modifier ?",
+"o": [
+"L'utilisateur le fournit, l'administrateur du suivi peut le modifier",
+"Seul le directeur le fixe",
+"Il est tiré au hasard",
+"Le fabricant du matériel le fixe"
+],
+"e": "Le cours : l'indicateur (critique, urgent, normal, non urgent) est fourni par l'utilisateur qui rapporte le défaut et peut être modifié par l'administrateur du suivi.",
+"x": [
+"Le directeur n'est pas cité.",
+"Ce n'est pas aléatoire.",
+"Le fabricant n'intervient pas."
+],
+"n": 2
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 11",
+"q": "Qu'est-ce que GLPI ?",
+"o": [
+"Un logiciel libre de gestion des services informatiques et d'assistance (tickets, parc)",
+"Un système d'exploitation pour serveurs",
+"Un protocole de routage",
+"Un antivirus payant"
+],
+"e": "GLPI (Gestionnaire Libre de Parc Informatique) est une application web libre de gestion des services informatiques et d'assistance : tickets, base des ressources, historique de maintenance.",
+"x": [
+"GLPI s'installe sur un serveur, mais ce n'est pas un système d'exploitation.",
+"Les protocoles de routage sont RIP, OSPF…",
+"GLPI est libre et ce n'est pas un antivirus."
+],
+"n": 1
+},
+{
+"t": "Centre d'assistance",
+"s": "Cours Centre d'assistance, p. 11",
+"q": "Que veut dire « logiciel libre » pour GLPI ?",
+"o": [
+"Toute personne peut exécuter, modifier ou développer son code",
+"Il est gratuit mais son code est secret",
+"Il fonctionne sans ordinateur",
+"Il est réservé aux administrations"
+],
+"e": "Le cours : en tant que technologie libre, toute personne peut exécuter, modifier ou développer le code.",
+"x": [
+"Libre ne veut pas dire code secret : le code est ouvert.",
+"Il faut un serveur et un navigateur.",
+"Il n'est pas réservé à un type d'organisation."
+],
+"n": 2
+}
+]

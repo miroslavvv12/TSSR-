@@ -1,0 +1,308 @@
+[
+ {
+  "t": "Centre d'assistance",
+  "src": "Cours Centre d'assistance (11 pages)",
+  "intro": "Le centre d'assistance (help desk) est le service qui répond aux demandes des utilisateurs : c'est le point de contact principal entre la DSI et les utilisateurs. En langage ITIL, on parle de centre de services (Service Desk).",
+  "blocs": [
+   [
+    "Rôle (p. 2-4)",
+    [
+     "Axé sur la gestion des incidents dans un domaine donné.",
+     "Canaux : sur site, téléphone (centre d'appel), courrier électronique, Internet, télémaintenance.",
+     "Mission clé : aucune demande perdue ni laissée sans réponse (suivi des tickets)."
+    ]
+   ],
+   [
+    "Sans centre d'assistance (p. 5-6)",
+    [
+     "Points d'entrée multiples : les utilisateurs appellent « la personne qui sait ».",
+     "Échanges non formalisés, communication désordonnée.",
+     "Conséquences : mode « pompier » permanent, incidents qui se répètent, travail haché, pas de suivi, budgets peu clairs."
+    ]
+   ],
+   [
+    "Les 3 niveaux (p. 7)",
+    [
+     "Niveau 1 : télé-assistant. Enregistre la demande, donne un numéro d'intervention, tente de résoudre avec la base de connaissance.",
+     "Niveau 2 : expert technique. Diagnostique et trouve la solution, peut réparer à distance.",
+     "Niveau 3 : prestataire spécialisé (pour un logiciel : TMA, tierce maintenance applicative).",
+     "Les niveaux sont des filtres qui mènent l'utilisateur vers le bon interlocuteur."
+    ]
+   ],
+   [
+    "Avantages et limites (p. 8)",
+    [
+     "Avantages : point de contact unique, meilleure interaction avec les utilisateurs, litiges mieux traités, meilleure image.",
+     "Limites : traitement parfois très filtré, manque de personnalisation pour une panne complexe."
+    ]
+   ],
+   [
+    "Les tickets et l'outil (p. 9-11)",
+    [
+     "1 ticket = 1 demande, avec son suivi, sa priorité et sa clôture.",
+     "L'outil classe les tickets par urgence, catégorie, origine et niveau d'intervention.",
+     "Urgence (critique, urgent, normal, non urgent) donnée par l'utilisateur, modifiable par l'administrateur du suivi.",
+     "Issue d'un ticket : correctif, fin de non-recevoir (pas un défaut) ou date de correction prévue.",
+     "GLPI : application web libre de gestion des services et d'assistance (tickets, ressources, historique)."
+    ]
+   ]
+  ],
+  "pieges": [
+   "Plusieurs demandes dans un seul ticket : faux, c'est 1 ticket par demande.",
+   "Le niveau 3 n'est pas « le chef » : c'est un prestataire spécialisé.",
+   "Le courrier postal ne fait pas partie des canaux cités."
+  ]
+ },
+ {
+  "t": "Gestion de parc",
+  "src": "Cours Gestion de parc informatique (14 pages)",
+  "intro": "Gérer un parc, c'est connaître et suivre tout le matériel et les logiciels de l'entreprise pour en maîtriser les coûts et l'organisation.",
+  "blocs": [
+   [
+    "Pourquoi (p. 2)",
+    [
+     "Enjeu économique : optimiser les ressources et les coûts.",
+     "Enjeu organisationnel : un référentiel commun en interne et avec les partenaires."
+    ]
+   ],
+   [
+    "Les étapes (p. 3-6)",
+    [
+     "1. État des lieux / inventaire : matériel, utilisateurs, organisation (postes, serveurs, topologie, réseau externe, stratégies).",
+     "2. Gestion et analyse des données : base de données, classeurs d'inventaire, licences, besoins.",
+     "3. Maintenance préventive : harmoniser le parc, installation structurée, sauvegardes, maintenance régulière, inventaires à jour.",
+     "Gestion du matériel : stockage, étiquetage.",
+     "Suivre les demandes et l'évolution technique pour être proactif."
+    ]
+   ],
+   [
+    "Cycle de vie d'un actif (p. 8)",
+    [
+     "Planification et préparation → acquisition → utilisation et gestion → mise au rebut."
+    ]
+   ],
+   [
+    "Les licences (p. 9-13)",
+    [
+     "Maîtriser les licences évite les pénalités et optimise les dépenses (environ 19 % du budget des DSI selon le cours).",
+     "Risques si on n'est pas en règle : techniques (l'éditeur refuse d'intervenir, failles), financiers (régularisation après audit), juridiques.",
+     "Responsables : responsable moral, financier, informatique, équipe informatique et tous les membres.",
+     "SAM (Software Asset Management) : gestion des actifs logiciels sur tout leur cycle de vie.",
+     "Objectifs : conformité, optimisation (ni trop ni trop peu), économies."
+    ]
+   ],
+   [
+    "GLPI (p. 14)",
+    [
+     "Inventaire, mais aussi statistiques, entreprises et contacts, contrats, documents, réservations du parc de prêt."
+    ]
+   ]
+  ],
+  "pieges": [
+   "SAM a deux sens : Software Asset Management ici, Security Account Manager dans le cours Base de registre.",
+   "L'inventaire vient en premier : on ne gère pas ce qu'on ne connaît pas."
+  ]
+ },
+ {
+  "t": "Base de registre",
+  "src": "Cours La base de registre Windows (10 pages)",
+  "intro": "La base de registre est une base de données hiérarchique où Windows stocke sa configuration. Elle est chargée en mémoire au démarrage et indispensable au fonctionnement du système.",
+  "blocs": [
+   [
+    "Organisation (p. 3)",
+    [
+     "Ruches (hives) → clés → sous-clés → valeurs.",
+     "HKLM : configuration de la machine (matériel, pilotes, services, sécurité).",
+     "HKCU : paramètres de l'utilisateur connecté.",
+     "HKU : paramètres de tous les profils.",
+     "HKCR : associations de fichiers (quel programme ouvre un .txt)."
+    ]
+   ],
+   [
+    "Types de valeurs (p. 5)",
+    [
+     "REG_SZ : texte.",
+     "REG_MULTI_SZ : liste de textes.",
+     "REG_EXPAND_SZ : texte avec variables (%PATH%, %SystemRoot%).",
+     "REG_DWORD : nombre sur 32 bits, le plus fréquent (0 = désactivé, 1 = activé)."
+    ]
+   ],
+   [
+    "regedit (p. 6)",
+    [
+     "Ouverture : Win + R → regedit.",
+     "Consulter, modifier, rechercher, exporter / importer des .reg, sécuriser des clés (permissions)."
+    ]
+   ],
+   [
+    "La SAM (p. 7-9)",
+    [
+     "Security Account Manager : comptes et groupes locaux, hashs des mots de passe, politiques (verrouillage) ; sert à l'authentification locale.",
+     "Équivalent local de la base Active Directory.",
+     "Fichier C:\\Windows\\System32\\config\\SAM, chargé sous HKLM\\SAM ; verrouillé pendant que Windows tourne.",
+     "Chaque compte a un SID unique : les droits NTFS suivent le SID, pas le nom."
+    ]
+   ],
+   [
+    "Bonnes pratiques (p. 10)",
+    [
+     "Sauvegarder (export) avant de modifier, documenter, tester hors production, préférer les GPO."
+    ]
+   ]
+  ],
+  "pieges": [
+   "Un compte supprimé puis recréé avec le même nom a un NOUVEAU SID : il perd ses droits.",
+   "HKCU ≠ HKU : HKCU = l'utilisateur connecté, HKU = tous les profils."
+  ]
+ },
+ {
+  "t": "Serveurs",
+  "src": "Cours Les serveurs informatiques (15 pages)",
+  "intro": "Un serveur est un ordinateur plus puissant qu'un poste de bureau, conçu pour fournir des informations et des services aux ordinateurs du réseau. Le mot désigne aussi le programme qui rend ce service.",
+  "blocs": [
+   [
+    "Matériel (p. 2-3)",
+    [
+     "Formats : tour, rack (dans une baie), lame (blade).",
+     "Outils d'administration à distance : surveiller, diagnostiquer, faire la maintenance depuis un autre site."
+    ]
+   ],
+   [
+    "Client-serveur (p. 5-7)",
+    [
+     "Serveur : attend une connexion, l'accepte, échange, ferme.",
+     "Client : se connecte, échange, ferme.",
+     "Pour joindre un service : adresse IP (ou nom d'hôte) + port (ex. 80 pour le web) = socket."
+    ]
+   ],
+   [
+    "Rôles et services (p. 8-11)",
+    [
+     "Un serveur Windows a des rôles ; chaque rôle s'appuie sur des services (daemons sous Linux) et parfois des fonctionnalités (ex. .NET).",
+     "Rôles : DHCP, DNS, fichiers et stockage, stratégie et accès réseau, web (IIS), Hyper-V, AD DS.",
+     "Serveur web : HTTP / HTTPS. Serveur de fichiers : stockage central partagé."
+    ]
+   ],
+   [
+    "Où héberger (p. 12-13)",
+    [
+     "On-premise : serveur de l'entreprise, maintenu par la DSI.",
+     "Cloud : on passe du CAPEX (investissement) à l'OPEX (fonctionnement) ; peut coûter plus cher à long terme.",
+     "ITSM : gérer le SI comme des services qui apportent de la valeur (base d'ITIL)."
+    ]
+   ],
+   [
+    "Bonnes pratiques (p. 15)",
+    [
+     "1 rôle = 1 serveur, machine bien dimensionnée.",
+     "IP statique et nom définitif AVANT de déployer un service.",
+     "Désactiver Administrateur / root, comptes à pouvoirs limités, délégation.",
+     "Accès distants sécurisés."
+    ]
+   ]
+  ],
+  "pieges": [
+   "Renommer un serveur après avoir installé ses rôles peut casser des services.",
+   "Un serveur en DHCP peut changer d'adresse : les clients ne le trouvent plus."
+  ]
+ },
+ {
+  "t": "Routage dynamique (RIP, OSPF)",
+  "src": "Cours Le routage dynamique (19 pages)",
+  "intro": "Avec le routage dynamique, les routeurs s'échangent eux-mêmes leurs routes grâce à un protocole de routage, au lieu qu'on les tape à la main.",
+  "blocs": [
+   [
+    "Deux familles (p. 2-4, 13-14)",
+    [
+     "Vecteur de distance (RIP, IGRP) : nombre de sauts, algorithme de Bellman-Ford, envoie toute sa table, convergence lente, boucles possibles, réseau « à plat ».",
+     "État de liens (OSPF, IS-IS) : chaque routeur connaît la topologie, algorithme de Dijkstra (SPF), convergence rapide, hiérarchique (zones), relations de voisinage.",
+     "Hybride : EIGRP."
+    ]
+   ],
+   [
+    "RIP (p. 5-9)",
+    [
+     "RIPv1 (1988) : broadcast 255.255.255.255, classful (pas de masque). RIPv2 : multicast 224.0.0.9, classless, authentification. RIPng (IPv6) : FF02::9, UDP 521.",
+     "UDP 520, table complète toutes les 30 s.",
+     "Distance administrative 120 ; métrique = sauts, 15 au maximum, 16 = infini.",
+     "Limites : 15 sauts, pas de VLSM en v1, consomme de la bande passante, lent, ignore débit et délai. Atout : simple et léger.",
+     "Configuration v2 : router rip, version 2, network de chaque réseau, passive-interface vers le LAN (facultatif)."
+    ]
+   ],
+   [
+    "Boucles de routage (p. 11-12)",
+    [
+     "Un paquet tourne entre routeurs sans arriver.",
+     "Solutions : nombre de sauts maximum, empoisonnement de route (métrique 16), split horizon, mise à jour déclenchée, split horizon avec poison reverse."
+    ]
+   ],
+   [
+    "OSPF (p. 15-16)",
+    [
+     "IGP normalisé par l'IETF, envoie seulement les changements, en multicast.",
+     "Sur RIP : pas de limite de sauts, zones, VLSM, résumé de routes, meilleure convergence, répartition de charge, coût = inverse de la bande passante, authentification."
+    ]
+   ],
+   [
+    "Distance administrative (p. 17-18)",
+    [
+     "Plus petite = plus fiable, elle départage deux sources pour le même réseau.",
+     "Connecté 0, statique 1, EIGRP interne 90, OSPF 110, RIP 120, EIGRP externe 170, inconnu 255."
+    ]
+   ],
+   [
+    "Vérifier (p. 19)",
+    [
+     "show ip protocols, show ip route, debug ip rip, ping, traceroute."
+    ]
+   ]
+  ],
+  "pieges": [
+   "16 sauts n'est pas un réseau lointain : c'est « inaccessible ».",
+   "Distance administrative (quelle source croire) ≠ métrique (quel chemin dans un même protocole).",
+   "passive-interface n'éteint pas l'interface et le réseau reste annoncé."
+  ]
+ },
+ {
+  "t": "Numération",
+  "src": "Cours La numération (18 pages)",
+  "intro": "Un même nombre peut s'écrire dans plusieurs bases : base 10 (décimal), base 2 (binaire, pour la machine) et base 16 (hexadécimal, pour écrire le binaire en plus court).",
+  "blocs": [
+   [
+    "Base 10 (p. 2)",
+    [
+     "Chaque position est une puissance de 10 : 56 = 5 × 10¹ + 6 × 10⁰."
+    ]
+   ],
+   [
+    "Binaire (p. 4-9)",
+    [
+     "Bit = binary digit, vaut 0 ou 1. 10011 = 5 bits.",
+     "Décimal → binaire : somme des puissances de 2 (26 = 16 + 8 + 2 = 11010) ou divisions successives par 2.",
+     "Binaire → décimal : on additionne les puissances de 2 des bits à 1 (101 0110 = 64 + 16 + 4 + 2 = 86)."
+    ]
+   ],
+   [
+    "Hexadécimal (p. 10-14)",
+    [
+     "16 symboles : 0-9 puis A=10, B=11, C=12, D=13, E=14, F=15.",
+     "F + 1 = 10 ; F + B = 1A.",
+     "Décimal → hexa : divisions par 16 (2009 = 7D9, 1680 = 690).",
+     "Hexa → décimal : 4F2C = 4×4096 + 15×256 + 2×16 + 12 = 20268."
+    ]
+   ],
+   [
+    "Binaire ↔ hexadécimal (p. 16-17)",
+    [
+     "Paquets de 4 bits en partant de la droite : 0101 0011 1011 = 53B.",
+     "Chaque chiffre hexa = 4 bits : BE57 = 1011 1110 0101 0111."
+    ]
+   ]
+  ],
+  "pieges": [
+   "« 10 » en hexadécimal vaut 16, pas dix.",
+   "Les paquets de 4 bits se font en partant de la droite.",
+   "Il n'y a pas de G en hexadécimal."
+  ]
+ }
+]
