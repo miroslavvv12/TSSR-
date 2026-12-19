@@ -991,6 +991,7 @@ body.solo #side,body.solo #menuBtn,body.solo #runBar,body.solo .foot{display:non
     <button data-tab="quiz" data-qm="bilan" data-sec="cours"><span class="ic" aria-hidden="true">📊</span><span class="lb">Mon bilan</span></button>
     <div class="grp" data-sec="prat">Pratique</div>
     <button data-tab="atelier" data-sec="prat"><span class="ic" aria-hidden="true">🧩</span><span class="lb">Atelier ECF</span></button>
+    <button data-tab="exb" data-sec="prat" class="pconly"><span class="ic" aria-hidden="true">🎓</span><span class="lb">Examens blancs ECF</span></button>
     <button data-tab="natg" data-sec="prat"><span class="ic" aria-hidden="true">🔁</span><span class="lb">NAT / PAT pas à pas</span></button>
     <button data-tab="simu" data-sec="prat"><span class="ic" aria-hidden="true">🖧</span><span class="lb">Simulateur réseau</span></button>
     <button data-tab="cmd" data-sec="prat"><span class="ic" aria-hidden="true">⌨️</span><span class="lb">Commandes</span></button>
@@ -1122,6 +1123,7 @@ body.solo #side,body.solo #menuBtn,body.solo #runBar,body.solo .foot{display:non
 </section>
 
 <section id="atelier" hidden></section>
+<section id="exb" hidden></section>
 <section id="natg" hidden></section>
 <section id="drt" hidden></section>
 <section id="simu" hidden></section>
@@ -1901,11 +1903,12 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 </div></main>
 
 <script src="js/qr.1612bb2cf1.js" async></script>
-<script src="js/appli.3c458c0182.js"></script>
+<script src="js/appli.372c5e2523.js"></script>
 <script src="js/cisco.bd356c4c4a.js"></script>
 <script src="js/atelier.62843dba42.js"></script>
 <script src="js/natpat.4d8fc279a3.js"></script>
 <script src="js/simu.e569dc9d22.js"></script>
+<script src="js/examens.7e3c743ae3.js"></script>
 
 <div id="updE" hidden style="position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:10px;font:15px var(--f-ui);max-width:92vw;text-align:center"><span id="updEt">Nouvelle version disponible</span> · <a href="#" id="updEgo" style="color:inherit;font-weight:600">Mettre à jour</a></div>
 <script>

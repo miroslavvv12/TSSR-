@@ -94,6 +94,10 @@ frag = re.sub(r'/\*NATG_DEBUT\*/.*?/\*NATG_FIN\*/', lambda m: '/*NATG_DEBUT*/\n'
 sm = '\n'.join(open(p('outils', *f), encoding='utf-8').read() for f in (('simu', 'engine.js'), ('simu', 'natacl.js'), ('simu', 'ios.js'), ('simu', 'acces.js'), ('simu', 'aide.js'), ('simu', 'labs.js'), ('simu', 'pt.js'), ('simu', 'missions.js'), ('simu', 'ecf.js'), ('simu', 'casse.js'), ('simu', 'why.js'), ('simu', 'eigrp.js'), ('simu', 'compare.js'), ('simu', 'doc.js'), ('simu', 'routes.js'), ('simu', 'ui.js'), ('tests', 'test_simu.js'))).replace('</', '<\\/')
 assert '/*SIMU_DEBUT*/' in frag and '/*SIMU_FIN*/' in frag
 frag = re.sub(r'/\*SIMU_DEBUT\*/.*?/\*SIMU_FIN\*/', lambda m: '/*SIMU_DEBUT*/\n' + sm + '\n/*SIMU_FIN*/', frag, count=1, flags=re.S)
+# 🎓 Examens blancs ECF (outils/examens/e*.js = sujets, app.js = rendu ; PC seulement), injectés entre /*EXB_DEBUT*/ et /*EXB_FIN*/.
+xb = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(p('outils', 'examens', 'e[0-9]*.js'))) + [p('outils', 'examens', 'app.js')]).replace('</', '<\\/')
+assert '/*EXB_DEBUT*/' in frag and '/*EXB_FIN*/' in frag
+frag = re.sub(r'/\*EXB_DEBUT\*/.*?/\*EXB_FIN\*/', lambda m: '/*EXB_DEBUT*/\n' + xb + '\n/*EXB_FIN*/', frag, count=1, flags=re.S)
 open(fp, 'w', encoding='utf-8').write(frag)
 print(len(quiz), 'questions de cours,', len(ouv), 'questions ouvertes')
 # Appli installable seule (PC : Edge / Chrome → « Installer ») et hors ligne : la page enregistre elle-même le service worker,
@@ -128,7 +132,7 @@ def ext(m):
     code = m.group(1)
     if len(code) < 30000:
         return m.group(0)
-    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*NATG_DEBUT*/', 'natpat'), ('/*SIMU_DEBUT*/', 'simu'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli')) if k in code), 'bloc%d' % len(JS))
+    nom = next((n for k, n in (('/*QRLIB_DEBUT*/', 'qr'), ('/*ATELIER_DEBUT*/', 'atelier'), ('/*NATG_DEBUT*/', 'natpat'), ('/*SIMU_DEBUT*/', 'simu'), ('/*CISCO_DEBUT*/', 'cisco'), ('/*CISCOLIB_DEBUT*/', 'bibliotheque'), ('/*SOIRS_DEBUT*/', 'appli'), ('/*EXB_DEBUT*/', 'examens')) if k in code), 'bloc%d' % len(JS))
     f = 'js/%s.%s.js' % (nom, hashlib.sha1(code.encode('utf-8')).hexdigest()[:10])
     open(p(f), 'w', encoding='utf-8', newline='\n').write(code)
     JS.append(f)
