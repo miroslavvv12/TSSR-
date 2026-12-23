@@ -35,7 +35,7 @@ function exRender(){
   if(!E.done){const it=E.items[E.cur],x=KQ.get(it.k),n=E.items.length,rep=E.items.filter(answered).length,nf=E.items.filter(i=>i.f).length;
     B.innerHTML=`<div class="exrun"><div class="card exclk"><div class="bar"><span class="time" id="exTime">${exMmss(exLeft())}</span><span class="empty">${rep} sur ${n} répondue${rep>1?'s':''}${nf?` · ${nf} marquée${nf>1?'s':''}`:''}</span></div><span class="track"><i style="width:${Math.round(100*rep/n)}%"></i></span></div>
     <div class="card exqz"><div class="bar"><span class="eyebrow">Question ${E.cur+1} sur ${n} · ${esc(x.t)}${isHC(x)?' · hors cours':''}${it.t==='o'?' · question ouverte':''}</span><span class="lvl">${lvlHTML(x.n)}</span></div>
-    <div class="q">${typo(esc(x.q))}</div>
+    <div class="q">${typo(esc(x.q))}</div>${NS.pourQ(x.q)}
     ${it.t==='q'?`<div class="opts" id="exOpts">${it.ord.map((i,j)=>`<button class="opt" data-i="${i}" aria-pressed="${it.a===i}"><kbd class="k">${j+1}</kbd>${esc(x.o[i])}</button>`).join('')}</div>`
       :`<textarea class="oqin" id="exTxt" placeholder="Rédige ta réponse : définis, explique, donne un exemple…" aria-label="Ta réponse">${esc(it.a||'')}</textarea>`}
     <div class="exnav"><button class="btn" id="exPrev" ${E.cur?'':'disabled'}>${svgI('left')}Précédente</button><button class="btn" id="exFlag" aria-pressed="${!!it.f}">${svgI('flag')}${it.f?'Marquée pour revoir':'Marquer pour revoir'}</button><button class="btn ${E.cur<n-1?'primary':''}" id="exNext" ${E.cur<n-1?'':'disabled'}>Suivante${svgI('right')}</button></div></div>

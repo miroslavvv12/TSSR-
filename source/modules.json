@@ -26,7 +26,15 @@
   "js/modules/labs/8-reseau-simulateur.js"
  ],
  "atelier": [
-  "js/modules/atelier/atelier.js"
+  "js/modules/atelier/1-seances.js",
+  "js/modules/atelier/2-labs-1-a-5.js",
+  "js/modules/atelier/3-labs-6-a-10.js",
+  "js/modules/atelier/4-labs-11-a-14.js",
+  "js/modules/atelier/5-labs-15-a-18.js",
+  "js/modules/atelier/6-exercices.js",
+  "js/modules/atelier/7-verification.js",
+  "js/modules/atelier/8-schemas.js",
+  "js/modules/atelier/9-page.js"
  ],
  "soirs": [
   "js/modules/soirs/soirs.js"

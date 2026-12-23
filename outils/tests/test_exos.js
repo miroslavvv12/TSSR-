@@ -1,17 +1,10 @@
-/* Labs d'1 h n° 11 à 14 de l'Atelier ECF (outils/atelier/exos.js) : node outils/tests/test_exos.js
+/* Labs 11 à 14 de l'Atelier (lancé par jouer.py simulateurs)
    Pour chaque exercice : construit le réseau dans le simulateur Cisco, rejoue les commandes de la solution
    (blocs « d »), refuse toute erreur IOS (%), puis colle les vraies sorties du simulateur
    (show running-config, show vlan brief, ipconfig, ping…) dans « Vérifier ma réponse » : chaque étape
    doit être « tout juste » ; vide, elle ne doit pas l'être. Les variantes de dépannage sont vérifiées
    sur la configuration corrigée. */
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const S = require(path.join(__dirname, '..', 'cisco_sim.js'));
-const store = {};
-const el = () => ({ appendChild() {}, style: {}, set textContent(v) {} });
-const ctx = { window: {}, localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } }, document: { createElement: el, head: el(), getElementById: () => null }, console };
-ctx.window = ctx; vm.createContext(ctx);
-for (const f of ['data.js', 'exos.js', 'verif.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'atelier', f), 'utf8'), ctx, { filename: f });
-const DATA = ctx.ECF_DATA, V = ctx.ECF_VERIF;
+const S = require('cisco_sim.js'), DATA = ECF_DATA, V = ECF_VERIF;
 let fails = 0; const say = (...a) => { fails++; console.log('ÉCHEC', ...a); };
 
 // Topologies du simulateur (mêmes noms que les équipements des exercices)
@@ -72,16 +65,16 @@ function boxText(N, b, step, ex) {
 function verify(ex, step, vi, N, label, quiet) {
   const k = ex.id + ':' + step.id, v = (step.pannes && step.pannes[vi] && step.pannes[vi].v) || step.v; if (!v) return;
   // vide : jamais « tout juste »
-  if (!quiet) { ctx.ECF_VERIF._set(k, { b: {}, f: {}, q: {}, done: 1 }); if (V._run(ex.id, step, vi).ok) say(label, 'tout juste alors que rien n\'est collé'); }
+  if (!quiet) { V._set(k, { b: {}, f: {}, q: {}, done: 1 }); if (V._run(ex.id, step, vi).ok) say(label, 'tout juste alors que rien n\'est collé'); }
   const A = { b: {}, f: {}, q: {}, done: 1 };
   (v.quiz || []).forEach((q, i) => { A.q[i] = q.a; });
   (v.b || []).forEach(b => { A.b[b.id] = boxText(N, b, step, ex); });
-  ctx.ECF_VERIF._set(k, A); const r = V._run(ex.id, step, vi);
+  V._set(k, A); const r = V._run(ex.id, step, vi);
   if (quiet) return r.ok;
   if (!r.ok) { say(label, 'pas « tout juste » avec la bonne configuration :'); r.groups.forEach(g => g.items.filter(x => x.s === 0 || (x.s === 2 && x.req)).forEach(x => console.log('    ', g.h, '·', x.t, '·', x.w))); }
 }
 let nEx = 0, nSt = 0, nInj = 0;
-for (const ex of DATA.filter(x => x.lab && x.num >= 11)) {
+for (const ex of DATA.filter(x => x.num >= 11 && x.num <= 14)) {
   nEx++; const mk = T[ex.id]; if (!mk) { say(ex.id, 'pas de topologie de test'); continue; }
   const N = mk(), F = FIX[ex.id] || {};
   if (ex.steps.reduce((a, s) => a + s.min, 0) !== 60) say(ex.id, 'durée totale', ex.steps.reduce((a, s) => a + s.min, 0), 'min au lieu de 60');

@@ -304,6 +304,31 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
 .ecf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px}.ecf-stats div{background:var(--sunk);border-radius:var(--r);padding:12px 15px}.ecf-stats b{display:block;font:600 24px var(--f-ui)}.ecf-stats span{font-size:14px;color:var(--muted)}
 .ecf-memo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 26px}.ecf-memo section{gap:8px!important}.ecf-memo ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:15px}.ecf-memo li span{color:var(--muted);font-size:14.5px}
 .ecf-lock{color:var(--muted)}
+.ecf-back{align-self:flex-start}
+.ecf-nav{justify-content:space-between;border-top:1px solid var(--line);padding-top:16px;margin-top:4px}
+.ecf-labs{gap:16px}
+.ecf-exo>summary{font-size:15px}.ecf-exo>.btn{margin-top:9px}.ecf-exo>.ecf-msg{margin-top:7px}
+.ecf-exam{display:flex;flex-direction:column;gap:3px;padding:13px 16px;border:1px solid var(--accent);border-radius:var(--r);font-size:14.5px;color:var(--muted)}.ecf-exam b{font:600 24px var(--f-ui);color:var(--fg);font-variant-numeric:tabular-nums}.ecf-exam .btn{align-self:flex-start;margin-top:7px}.ecf-exam.over{border-color:var(--ko)}
+.ecf-vf{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:1px solid var(--line2);border-radius:var(--r)}.ecf-vf>*{margin:0}
+.ecf-vbox{display:flex;flex-direction:column;gap:7px}.ecf-vbox .dr-ta{min-height:120px;font-size:14px;line-height:1.5}
+.ecf-vf code{background:var(--sunk);border-radius:5px;padding:1px 6px;font:.9em var(--f-mono);overflow-wrap:anywhere}
+.ecf-fs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px 14px;min-width:0;margin:0;padding:0;border:0}.ecf-fs legend,.ecf-quiz legend{font-weight:600;margin-bottom:7px;padding:0}
+.ecf-quiz{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0;padding:0;border:0}.ecf-quiz label{flex-direction:row;align-items:center;gap:9px;padding:4px 0;font-size:15.5px;color:var(--fg);cursor:pointer}
+.ecf-exm>summary{font-size:14.5px;color:var(--muted)}.ecf-exm pre{margin:8px 0;padding:12px 14px;border-radius:var(--r);background:var(--sunk);font:13px/1.5 var(--f-mono);overflow-x:auto;white-space:pre}
+.ecf-res{display:flex;flex-direction:column;gap:9px}.ecf-res>*{margin:0}.ecf-res .verdict span{font-weight:500;font-size:15px;color:var(--muted)}.ecf-res h5{margin-top:7px;font-size:15px}
+.ecf-res ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.ecf-res li{display:flex;gap:11px;margin:0!important;padding:9px 13px;border:1px solid var(--line);border-radius:10px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}.ecf-res li .i{flex:none;width:18px;height:18px;margin-top:2px;color:var(--muted)}.ecf-res li b{font-weight:600}.ecf-res li p{margin:3px 0 0}
+.ecf-res li.ok .i{color:var(--ok)}.ecf-res li.ko{border:1px dashed var(--ko)}.ecf-res li.ko .i{color:var(--ko)}
+
+/* schémas de réseau (atelier, QCM, examen blanc) */
+.ns-fig{margin:0;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.ns-fig figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14.5px}.ns-fig figcaption b{font-weight:600}
+svg.ns{display:block;max-width:100%;height:auto;margin:6px auto 0;color:var(--fg);font:13px var(--f-ui)}
+svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.ns-leg{margin:6px 0 0;font-size:13.5px;color:var(--muted)}
+.ns-zl{padding:0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface);color:var(--fg);max-width:94vw;max-height:94vh}.ns-zl::backdrop{background:rgb(0 0 0/.5)}
+.ns-zh{position:sticky;top:0;left:0;display:flex;align-items:center;gap:9px;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--surface)}.ns-zh b{flex:1}
+.ns-zb{padding:14px 18px 20px;overflow:auto;max-height:calc(94vh - 70px)}.ns-zb svg.ns{max-width:none}
 .ecf-head .exnv{margin-top:2px}
 .dr-ta{width:100%;min-height:210px;padding:14px 16px;border:1px solid var(--term-line);border-radius:var(--r);background:var(--term);color:var(--term-fg);font:15px/1.6 var(--f-mono);outline:none;resize:vertical}
 .dr-ta:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}

@@ -32,11 +32,11 @@ function qNew(){
   if(qMode==='qcm'&&serDone('qcm')){serEnd('qcm','#qcmCard','#qEnd',k=>{const x=QUIZ.find(y=>qKey(y)===k);return x&&[x.q,x.o[0]]},qNew);return}
   $('#qEnd').hidden=true;$('#qcmCard').hidden=false;serBar('qcm','#qSer',qMode==='qcm');
   const rev=qMode==='rev', all=rev?QUIZ.filter(isDue):QUIZ.filter(x=>tOk(x)&&nivOk(x)), pool=all.length>1?all.filter(x=>x!==qLast):all;
-  $('#qcmCard').classList.toggle('vide',!pool.length);if(!pool.length){$('#qHint').hidden=true;$('#qHintBox').hidden=true;$('#qQ').textContent=rev?'Rien à revoir aujourd\'hui. Pour découvrir de nouvelles questions, ouvre l\'onglet QCM.':'Aucune question pour ce cours à ce niveau.';$('#qEyebrow').textContent='';$('#qCount').textContent='';$('#qGive').hidden=true;$('#qFb').hidden=true;$('#qOpts').innerHTML='';$('#qLvlB').hidden=true;return}
+  $('#qcmCard').classList.toggle('vide',!pool.length);if(!pool.length){$('#qSch').innerHTML='';$('#qHint').hidden=true;$('#qHintBox').hidden=true;$('#qQ').textContent=rev?'Rien à revoir aujourd\'hui. Pour découvrir de nouvelles questions, ouvre l\'onglet QCM.':'Aucune question pour ce cours à ce niveau.';$('#qEyebrow').textContent='';$('#qCount').textContent='';$('#qGive').hidden=true;$('#qFb').hidden=true;$('#qOpts').innerHTML='';$('#qLvlB').hidden=true;return}
   qCur=(qMode==='qcm'&&serPop('qcm',k=>QUIZ.find(y=>qKey(y)===k)))||qPick(pool);S.qn++;S.qlast[qKey(qCur)]=S.qn;save();qLast=qCur;qDone=false;$('#qFb').hidden=true;$('#qGive').hidden=false;
   qHintLvl=0;$('#qHintBox').hidden=true;$('#qHint').hidden=false;$('#qHint').textContent='Indice';qBipNew();
   $('#qEyebrow').textContent=qCur.t+(isHC(qCur)?' · hors cours':'')+((S.miss[qKey(qCur)]||0)>0?' · à retravailler':'');
-  $('#qQ').textContent=qCur.q;$('#qLvlB').hidden=false;$('#qLvlB').innerHTML=lvlHTML(qCur.n);
+  $('#qQ').textContent=qCur.q;$('#qSch').innerHTML=NS.pourQ(qCur.q);$('#qLvlB').hidden=false;$('#qLvlB').innerHTML=lvlHTML(qCur.n);
   $('#qOpts').innerHTML=shuffle(qCur.o.map((o,i)=>[o,i])).map(([o,i],k)=>`<button class="opt" data-i="${i}"><kbd class="k">${k+1}</kbd>${esc(o)}</button>`).join('');
   $$('#qOpts .opt').forEach(b=>b.onclick=()=>qAnswer(b));
   const n=all.length, vues=all.filter(x=>S.qlast[qKey(x)]!=null).length, todo=all.filter(x=>(S.miss[qKey(x)]||0)>0).length;
@@ -59,4 +59,3 @@ function qAnswer(btn){
 $('#qNext').onclick=qNew;
 document.addEventListener('pointerdown',e=>{const f=$('#qFiltres');if(f.open&&wide.matches&&!f.contains(e.target))f.open=false});
 $('#qFiltres').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.currentTarget.open){e.currentTarget.open=false;e.currentTarget.firstElementChild.focus()}});
-

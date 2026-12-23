@@ -22,7 +22,7 @@ Outils sans équivalent, à refaire sur le nouveau moteur au chantier 6 :
 1. Routes statiques au hasard, 5 niveaux, chaque route corrigée (`routes.js`), demande du 14/12/2026.
 2. « Casse mon réseau » : 1 à 3 pannes cachées au hasard (`casse.js`).
 3. « Pourquoi ce ping échoue ? » : le trajet suivi saut par saut (`why.js`).
-4. Correction d'un travail Packet Tracer à partir du texte collé (`pt.js`). Les examens blancs ne le font que pour leurs propres sujets ; la vérification de l'Atelier manque encore (voir plus bas).
+4. Correction d'un travail Packet Tracer à partir du texte collé (`pt.js`). Les examens blancs ne le font que pour leurs propres sujets ; l'Atelier le fait pour ses labs et ses séances.
 
 Non repris : guides (la Bibliothèque Cisco couvre les commandes Cisco ; commandes du PC à compléter, `arp -a` et `curl`), documentation automatique (`doc.js`), comparaison de configurations (`compare.js`), ECF au hasard (`ecf.js`, remplacé par les 5 examens blancs).
 
@@ -35,13 +35,11 @@ Non repris : guides (la Bibliothèque Cisco couvre les commandes Cisco ; command
 
 Décision : garder S5 et S7 jusqu'au chantier 5, qui doit intégrer la jonction au domaine, le DHCP, le DNS et les droits NTFS à la page Windows Server. Ne les retirer qu'une fois leur partie unique reprise.
 
-## Oublié lors de la fusion de `main` : à reprendre avant de publier
+## Oublié lors de la fusion de `main` : repris le 23/12/2026
 
-Trouvé en comparant l'ancien code avec `source/` avant de le supprimer.
-
-1. **Atelier** (`outils/atelier/`) : 18 labs Packet Tracer (`labs1.js`, `labs2.js`, `labs3.js`, `exos.js`), « Vérifier ma réponse » (`verif.js`), mode examen, schémas des exercices.
-2. **Atelier, séance 2** : la version de `main` fait le DHCP avec un serveur par site. `source/` a encore l'ancienne, avec `ip dhcp pool` sur les routeurs, contraire à la règle de Dimitri du 15/12.
-3. **Terminal Cisco** : 24 formes de commandes de `outils/cisco_sim.js` ne sont pas déclarées sous le même nom dans `source/`, dont `traceroute`, `show clock`, `show flash`, `show interfaces description`, `show vlan id`, `speed`, `duplex`. À vérifier une par une.
+1. **Atelier** : 18 labs Packet Tracer, « Vérifier ma réponse », mode examen, bilan, schémas (exercices, labs, séances, QCM). Code dans `source/js/modules/atelier/`, un fichier par rôle. Six exercices que l'ancienne appli n'affichait jamais n'ont pas été repris.
+2. **Atelier, séance 2** : le DHCP se fait avec un serveur par site.
+3. **Terminal Cisco** : les 24 formes manquantes sont là, avec les filtres `| include`, `exclude`, `begin`, `section`.
 
 Pages en ligne et absentes de la version du 22/12 : Fiche J-1, Plan de révision, Mon rythme du soir. À trancher par Dimitri.
 

@@ -25,3 +25,9 @@
 **23/12/2026, petits écrans.** Un téléphone affiche « Conçue pour PC ». Une fenêtre étroite ou un zoom à 200 % sur PC restent utilisables (accessibilité).
 
 **23/12/2026, polices (choix de Dimitri).** On garde celles de Windows : Segoe UI pour le texte, Consolas pour les terminaux. Aucune police à télécharger ni à intégrer.
+
+**23/12/2026, Atelier et terminal Cisco.** Chaque solution est rejouée dans le terminal simulé, puis soumise à « Vérifier ma réponse » : `test_atelier.js` (labs 1 à 10 et 15 à 18, séances), `test_exos.js` (labs 11 à 14), `test_cisco_commandes.js` (commandes hors labs).
+- Corrigé grâce à ces tests : lab 8 sur un routeur 2911 (un 1941 n'a pas de G0/2), nom des routeurs ajouté à sa solution, solutions RIP et OSPF de la séance 2 écrites routeur par routeur.
+- Terminal : `show arp` ne montre un voisin qu'après un échange ; `bandwidth` change la métrique OSPF et EIGRP ; `security passwords min-length` refuse un mot de passe trop court.
+- Non simulé : compteurs de trafic (toujours 0), âge des entrées ARP, blocage de `login block-for` (la ligne est seulement gardée dans la configuration), effet d'une vitesse ou d'un duplex différents aux deux bouts.
+- Réponses aux exercices : `tssr2-ecf-rep`. Textes collés, plus lourds : `tssr2-ecf-colle`, hors sauvegarde exportée.

@@ -62,7 +62,7 @@ try:
         r = p.js('document.body.innerText.trim()')
         echecs += r.split('\n')[0] != 'Conçue pour PC' or len(r) > 80
         print('téléphone :', r.replace('\n', ' / ')[:120])
-    for f in ('test_cisco.js', 'test_natguide.js', 'test_vmlabs.js') if quoi == 'simulateurs' else ():
+    for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_atelier.js', 'test_exos.js', 'test_natguide.js', 'test_vmlabs.js') if quoi == 'simulateurs' else ():
         t = open(os.path.join(ICI, f), encoding='utf-8').read()
         r = p.js("(()=>{const o=[];try{(()=>{" + FAUX + "\n" + t + "\n})()}catch(e){o.push('ÉCHEC '+e.stack)}return o.join('\\n')})()")
         n = len(re.findall('^ÉCHEC', r, re.M))

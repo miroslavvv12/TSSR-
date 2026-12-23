@@ -97,6 +97,7 @@ js/app/23-titre-professionnel-tssr-rncp.js
 js/app/24-mises-en-situation-type.js
 js/app/25-mon-bilan.js
 js/app/26-mon-parcours.js
+js/app/26a-schemas-reseau.js
 js/app/27-indices-automatiques.js
 js/app/28-questions-ouvertes.js
 js/app/29-examen-blanc.js
