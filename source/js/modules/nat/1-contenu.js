@@ -25,7 +25,7 @@ window.NATG_DATA={
 src:`Notions : ton <b>cours NAT/PAT</b> (types de translation p. 5-7, PAT et redirection de port p. 8-10, table Inside Local / Inside Global). Les commandes Cisco ne sont pas dans le cours : ce sont des notions générales, vérifiées dans la documentation officielle Cisco, <a href="https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-addressing/b-ip-addressing/m_iadnat-addr-consv-xe.html" target="_blank" rel="noopener">guide NAT de Cisco</a>. Les étapes Packet Tracer utilisent les menus du logiciel (Desktop, mode Simulation).`,
 chap:[
 /* ------------------------------------------------------------------ */
-{id:'base',ic:'💡',titre:'Comprendre la NAT',min:15,
+{id:'base',titre:'Comprendre la NAT',min:15,
  notion:`<p>Chez toi ou en entreprise, les postes ont des <b>adresses privées</b> (par exemple 192.168.1.10). Internet ne transporte que des <b>adresses publiques</b>. Le routeur qui relie le réseau privé à Internet remplace donc l'adresse privée du poste par une adresse publique quand le paquet sort, et fait l'inverse quand la réponse revient. C'est la <b>NAT</b>.</p>
 <p>Ton cours cite 3 types de translation, et chacun correspond à une façon de configurer un routeur Cisco. Ce module les fait <b>un par un</b> :</p>
 <table class="ng-t"><tr><th>Cours</th><th>Nom sur Cisco</th><th>À quoi ça sert</th></tr>
@@ -73,7 +73,7 @@ chap:[
    h1:"Au départ, que contient la table de translation dynamique ?"}],
  learn:["Une adresse privée ne passe pas sur Internet : le routeur la remplace par une adresse publique.","Inside local = adresse privée du poste ; Inside global = adresse publique qui le représente.","3 types : 1 → 1 (statique), n → m (pool), n → 1 (PAT / overload)."]},
 /* ------------------------------------------------------------------ */
-{id:'stat',ic:'📌',titre:'NAT statique (1 → 1)',min:20,
+{id:'stat',titre:'NAT statique (1 → 1)',min:20,
  notion:`<p>La <b>NAT statique</b> associe <b>une</b> adresse privée à <b>une</b> adresse publique, de façon permanente. On l'écrit à l'avance : la traduction est dans la table même si personne n'a encore rien envoyé. Elle sert à <b>publier un serveur</b> : depuis Internet, on joint 203.0.113.10 et le routeur transmet au serveur 192.168.1.100.</p>
 <p>Configuration en 2 temps : 1) dire au routeur quelle interface est côté réseau privé (<code>inside</code>) et laquelle est côté Internet (<code>outside</code>) ; 2) écrire la correspondance.</p>`,
  schema:`   SRV 192.168.1.100 ─┐
@@ -125,7 +125,7 @@ Pro  Inside global      Inside local       Outside local      Outside global
  lab:{id:'nat',t:"Lab Cisco « NAT et PAT » : tâches 7 et 8 (NAT statique du serveur, puis curl depuis Internet)"},
  learn:["ip nat inside sur l'interface du réseau local, ip nat outside sur celle d'Internet (mode interface).","ip nat inside source static PRIVÉE PUBLIQUE en configuration globale : privée d'abord.","Redirection de port : ip nat inside source static tcp PRIVÉE 80 PUBLIQUE 80."]},
 /* ------------------------------------------------------------------ */
-{id:'dyn',ic:'🔄',titre:'NAT dynamique avec un pool (n → m)',min:25,
+{id:'dyn',titre:'NAT dynamique avec un pool (n → m)',min:25,
  notion:`<p>La <b>NAT dynamique</b> prête une adresse publique, prise dans une liste appelée <b>pool</b>, à chaque poste qui sort. Rien n'est écrit à l'avance : la table est <b>vide au départ</b> et se remplit quand les postes sortent (exemple Cisco de ton cours : pool 200.1.1.1 à 200.1.1.5).</p>
 <p>Il faut dire au routeur <b>qui</b> a le droit d'être traduit : c'est le rôle d'une <b>ACL</b>. Puis on crée le pool et on relie les deux. S'il y a plus de postes que d'adresses dans le pool, les derniers <b>ne sortent pas</b> tant qu'une adresse n'est pas libérée.</p>
 <p>Ordre : 1) inside / outside (comme avant) ; 2) <code>access-list</code> ; 3) <code>ip nat pool</code> ; 4) <code>ip nat inside source list … pool …</code>.</p>`,
@@ -186,7 +186,7 @@ Pro  Inside global      Inside local       Outside local      Outside global
  lab:{id:'natdyn',t:"Lab Cisco « NAT dynamique avec un pool » : pool de 2 adresses pour 3 PC, puis overload"},
  learn:["L'ACL désigne qui est traduit (masque générique : 0.0.0.255 pour un /24).","ip nat pool NOM PREMIÈRE DERNIÈRE netmask MASQUE, puis ip nat inside source list 1 pool NOM.","Pool épuisé = les postes en trop ne sortent pas ; show ip nat statistics montre ce qui est prêté."]},
 /* ------------------------------------------------------------------ */
-{id:'pat',ic:'🔀',titre:'PAT : overload (n → 1)',min:20,
+{id:'pat',titre:'PAT : overload (n → 1)',min:20,
  notion:`<p>La <b>PAT</b> fait sortir <b>tous</b> les postes avec <b>une seule</b> adresse publique, souvent celle de l'interface du routeur côté Internet. Pour ne pas mélanger les réponses, le routeur change aussi le <b>port source</b> et note dans sa table quel port correspond à quel poste (ton cours : « changer le port source externe »).</p>
 <p>Sur Cisco, c'est le mot <code>overload</code> (« surcharger » : plusieurs postes sur la même adresse). C'est ce que fait une box chez toi, et ce qu'on te demandera le plus souvent.</p>`,
  schema:`   PC1 192.168.1.10:49152 ─┐                                    sur Internet :
@@ -239,7 +239,7 @@ tcp  203.0.113.2:1025     192.168.1.20:49152    198.51.100.10:80     198.51.100.
  lab:{id:'nat',t:"Lab Cisco « NAT et PAT » : PAT pour les postes, puis NAT statique du serveur"},
  learn:["overload = PAT : tous les postes partagent une adresse, le port fait la différence.","ip nat inside source list 1 interface g0/1 overload (le plus courant).","Sans overload : une adresse = un poste à la fois."]},
 /* ------------------------------------------------------------------ */
-{id:'pt',ic:'🖥️',titre:'Dans Packet Tracer, pas à pas',min:60,
+{id:'pt',titre:'Dans Packet Tracer, pas à pas',min:60,
  notion:`<p>Tu vas construire la petite entreprise dans <b>Packet Tracer</b>, puis faire les 3 types de NAT l'un après l'autre et <b>voir</b> l'adresse changer en mode Simulation. Coche chaque étape quand elle est faite. À la fin, colle ta configuration : l'appli la vérifie.</p>`,
  schema:`   PC0 192.168.10.10 ─┐
    PC1 192.168.10.11 ─┼ [Switch0 2960] ── G0/0 [ R1 ] G0/1 ────── G0/1 [ FAI ] G0/0 ── Server-Internet
@@ -280,7 +280,7 @@ tcp  203.0.113.2:1025     192.168.1.20:49152    198.51.100.10:80     198.51.100.
  verif:true,
  learn:["Sans NAT, l'aller passe mais le retour se perd chez le FAI.","Statique pour le serveur, pool ou PAT pour les postes ; show ip nat translations pour voir.","En mode Simulation, Inbound / Outbound PDU Details montrent l'adresse avant et après la traduction."]},
 /* ------------------------------------------------------------------ */
-{id:'dep',ic:'🔧',titre:'Dépannage : trouve l’erreur',min:20,
+{id:'dep',titre:'Dépannage : trouve l’erreur',min:20,
  notion:`<p>Quand la NAT ne marche pas, vérifie toujours dans cet ordre : <b>1)</b> les côtés (<code>ip nat inside</code> / <code>ip nat outside</code> sur les bonnes interfaces) ; <b>2)</b> l'ACL (bon réseau, <b>masque générique</b>) ; <b>3)</b> la règle (même numéro d'ACL, bon pool ou bonne interface, <code>overload</code>) ; <b>4)</b> la route par défaut. Outils : <code>show running-config</code>, <code>show ip nat translations</code>, <code>show ip nat statistics</code>.</p>`,
  mots:[['Symptôme',"Ce que l'utilisateur constate (« Internet ne marche pas »). On part du symptôme, on teste, on trouve la cause, on corrige, puis on vérifie que le symptôme a disparu."]],
  qs:[

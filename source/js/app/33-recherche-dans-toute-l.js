@@ -1,5 +1,5 @@
 /* ---------- Recherche dans toute l'appli ---------- */
-const SEMOD=['clib','labs','winsrv'];let SIDX=null,SIDn=-1;
+const SEMOD=['clib','labs','winsrv','droits','nat'];let SIDX=null,SIDn=-1;
 function seIndex(){const k=SEMOD.filter(Mod.pret).length;if(SIDX&&SIDn===k)return SIDX;SIDn=k;const I=[];
   for(const g of gloBuild())I.push({ty:'Glossaire',ti:g.t,tx:g.t+' '+g.d,body:g.d,meta:g.th+(g.hc?' · hors cours':'')});
   for(const f of FICHES)I.push({ty:'Fiche',ti:'Fiche · '+f.t,tx:f.t+' '+f.intro+' '+f.blocs.map(([h,L])=>h+' '+L.join(' ')).join(' '),body:f.intro,go:()=>{fiTheme=S.pref.fiTheme=f.t;save();$('#sideNav button[data-qm="fiche"]').click();setTimeout(fiRender,0)},gl:'Ouvrir la fiche'});
@@ -14,8 +14,10 @@ function seIndex(){const k=SEMOD.filter(Mod.pret).length;if(SIDX&&SIDn===k)retur
   if(window.CLIB)CLIB.F.forEach(f=>I.push({ty:'Bibliothèque Cisco',ti:f.t,tx:f.t+' '+f.k+' '+f.b+' '+(f.s||[]).map(x=>x[1]).join(' '),body:f.b+(f.s&&f.s[0]?' — '+f.s[0][1]:''),meta:CLIB.CN[f.c]||'',go:()=>{$('#sideNav button[data-tab="clib"]').click();CLIB.open(f.id)},gl:'Ouvrir la fiche'}));
   for(const f of VERIF)I.push({ty:'Cours ou réalité',ti:f.th,tx:f.th+' '+(f.c||'')+' '+f.v,body:(f.c?'Ton cours : '+f.c+' ':'')+'En vrai : '+f.v,go:()=>{$('#navPages button[data-tab="verif"]').click()},gl:'Voir les sources'});
   if(typeof WsMis!=='undefined')WsMis.L.forEach(m=>I.push({ty:'Windows Server',ti:m.t,tx:'Windows Server Active Directory '+m.t+' '+m.ctx+' '+m.T.map(t=>t.t).join(' '),body:m.ctx,go:()=>{$('#navPages button[data-tab="winsrv"]').click();WinSrv.open(m.id)},gl:'Ouvrir la mission'}));
+  if(window.WINSIM_EXT)WINSIM_EXT.MISS.forEach(m=>I.push({ty:'Droits et serveurs',ti:m.t,tx:'Windows droits NTFS DHCP DNS '+m.t+' '+m.ctx,body:m.ctx,go:()=>{$('#navPages button[data-tab="drt"]').click();WINSIM_OPEN(m.id)},gl:'Ouvrir la mission'}));
+  if(window.NATG_DATA)NATG_DATA.chap.forEach(c=>I.push({ty:'NAT / PAT',ti:c.titre,tx:'NAT PAT '+c.titre+' '+c.mots.map(x=>x.join(' ')).join(' '),body:c.mots.map(x=>x[0]).join(' · '),go:()=>{$('#navPages button[data-tab="natg"]').click();NATG_OPEN(c.qs[0]?c.qs[0].id:'pt')},gl:'Ouvrir cette partie'}));
   I.forEach(e=>e.n=nk(e.tx));return SIDX=I}
-const ORD=['Leçon','Cours ou réalité','Mise en situation','Glossaire','Fiche','Commande','Bibliothèque Cisco','Lab Cisco','Lab Linux','Windows Server','Dépannage','QCM','Question ouverte'];
+const ORD=['Leçon','Cours ou réalité','Mise en situation','Glossaire','Fiche','Commande','Bibliothèque Cisco','Lab Cisco','Lab Linux','Windows Server','Droits et serveurs','NAT / PAT','Dépannage','QCM','Question ouverte'];
 function seRun(){if(!Mod.pret(SEMOD))Mod.quand(SEMOD,()=>{if($('#seIn').value.trim())seRun()},()=>{});const raw=$('#seIn').value.trim(),q=nk(raw),W=q.split(/\s+/).filter(w=>w.length>1);
   if(!W.length){$('#seRes').innerHTML='';$('#seInfo').hidden=false;return}$('#seInfo').hidden=true;
   const H=seIndex().filter(e=>W.every(w=>e.n.includes(w))),by={};H.forEach(e=>(by[e.ty]=by[e.ty]||[]).push(e));

@@ -801,6 +801,20 @@ function natSource(d, line, del) {
 add('conf', 'ip nat inside source LINE', (N, d, [l]) => natSource(d, l, false), 'router');
 add('conf', 'no ip nat inside source LINE', (N, d, [l]) => natSource(d, l, true), 'router');
 add('conf', 'ip nat pool WORD A.B.C.D A.B.C.D netmask MASK', (N, d, [n, a, b, m]) => { d.nat.pools[n] = { start: ip2n(a), end: ip2n(b), mask: ip2n(m) }; return ''; }, 'router');
+add('priv', 'clear ip nat translation *', (N, d) => { d.natx = []; d.seen['clear ip nat translation'] = true; return ''; }, 'router');
+/* Les compteurs (extended, Hits, Misses) d'un vrai routeur ne sont pas simulés : ils ne sont pas affichés plutôt qu'inventée. */
+add('priv', 'show ip nat statistics', (N, d) => {
+  d.seen['show ip nat statistics'] = true;
+  const cote = c => { const l = Object.keys(d.ifs).filter(n => d.ifs[n].nat === c); return '  ' + l.join(', '); };
+  const dyn = [...new Set((d.natx || []).map(x => x.ig + ' ' + x.il))], nst = d.nat.statics.length;
+  const L = ['Total active translations: ' + (nst + dyn.length) + ' (' + nst + ' static, ' + dyn.length + ' dynamic)', 'Outside interfaces:', cote('outside'), 'Inside interfaces:', cote('inside'), 'Dynamic mappings:'];
+  d.nat.dyn.forEach((r, k) => {
+    L.push('-- Inside Source', '[Id: ' + (k + 1) + '] access-list ' + r.acl + (r.ifn ? ' interface ' + r.ifn : ' pool ' + r.pool) + ' refcount ' + dyn.length);
+    const p = r.pool && d.nat.pools[r.pool]; if (!p) return;
+    const n = p.end - p.start + 1, u = new Set((d.natx || []).map(x => ip2n(x.ig.split(':')[0])).filter(g => g >= p.start && g <= p.end)).size;
+    L.push(' pool ' + r.pool + ': netmask ' + n2ip(p.mask), '\tstart ' + n2ip(p.start) + ' end ' + n2ip(p.end), '\ttype generic, total addresses ' + n + ', allocated ' + u + ' (' + Math.floor(100 * u / n) + '%)');
+  });
+  return L.join('\n'); }, 'router');
 add('conf', 'no ip nat pool WORD', (N, d, [n]) => { delete d.nat.pools[n]; return ''; }, 'router');
 
 /* --- Serveur DHCP du routeur --- */

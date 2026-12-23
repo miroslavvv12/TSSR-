@@ -5,11 +5,11 @@ const TITRE={blocs:[
  {code:'RNCP42463BC01',n:'Assurer le support aux utilisateurs',court:'Support',c:[
   {n:'Exploiter l\'intelligence artificielle et encadrer son usage',t:['Intelligence artificielle'],go:[],gap:'Aucun de tes cours ne traite encore de l\'IA.'+' En attendant ton cours : questions « hors cours » vérifiées sur des sources officielles (ANSSI, Microsoft…).'},
   {n:'Assurer le déploiement des équipements numériques et accompagner à l\'utilisation des outils collaboratifs',t:['Hardware','Câblage réseau','Prise en main Windows 11','Systèmes Windows','Partitionnement','Déploiement et outils collaboratifs','Messagerie et web'],go:[['cmd','Commandes']],gap:'Déploiement de postes en série et outils collaboratifs : pas encore dans tes cours.'+' En attendant ton cours : questions « hors cours » vérifiées sur des sources officielles (ANSSI, Microsoft…).'},
-  {n:'Apporter une assistance technique',t:['ITIL et support','Veille technologique'],go:[['dep','Dépannage'],['cmd','Commandes']]},
+  {n:'Apporter une assistance technique',t:['ITIL et support','Centre d\'assistance','Gestion de parc','Veille technologique'],go:[['dep','Dépannage'],['cmd','Commandes']]},
  ]},
  {code:'RNCP42463BC02',n:'Exploiter les éléments de l\'infrastructure',court:'Infrastructure',c:[
-  {n:'Exploiter un réseau IP',t:['Initiation aux réseaux','Modèle OSI','VLAN','Routeurs','Routage dynamique (EIGRP)','Redondance de passerelle (HSRP, GLBP)','NAT / PAT','DHCP','DNS','Wi-Fi, VoIP et IPv6'],go:[['cisco','Labs Cisco'],['sr','Sous-réseaux'],['ports','Ports'],['ordre','OSI']]},
-  {n:'Installer et assurer l\'exploitation de serveurs Windows et Linux',t:['Windows Server et PowerShell','Active Directory et GPO','Droits NTFS et partage','Linux'],go:[['linux','Labs Linux'],['cmd','Commandes']]},
+  {n:'Exploiter un réseau IP',t:['Initiation aux réseaux','Modèle OSI','VLAN','Numération','Routeurs','Routage dynamique (RIP, OSPF)','Routage dynamique (EIGRP)','Redondance de passerelle (HSRP, GLBP)','NAT / PAT','DHCP','DNS','Wi-Fi, VoIP et IPv6'],go:[['cisco','Labs Cisco'],['sr','Sous-réseaux'],['ports','Ports'],['ordre','OSI']]},
+  {n:'Installer et assurer l\'exploitation de serveurs Windows et Linux',t:['Serveurs','Windows Server et PowerShell','Base de registre','Active Directory et GPO','Droits NTFS et partage','Linux'],go:[['linux','Labs Linux'],['cmd','Commandes']]},
   {n:'Exploiter des serveurs dans une infrastructure virtualisée',t:['Machines virtuelles','Virtualisation, stockage et cloud'],go:[]},
   {n:'Gérer les accès et la sécurité dans un environnement hybride',t:['Sécurité','Environnement hybride (Entra ID)','Active Directory et GPO','Droits NTFS et partage'],go:[['cisco','Labs Cisco (ACL, SSH)']],gap:'Environnement hybride : pas encore dans tes cours.'+' En attendant ton cours : questions « hors cours » vérifiées sur des sources officielles (ANSSI, Microsoft…).'},
  ]},

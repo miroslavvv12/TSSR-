@@ -31,6 +31,9 @@ page/glo.html
 page/cas.html
 page/soirs.html
 page/atelier.html
+page/drt.html
+page/natg.html
+page/exb.html
 page/vm.html
 page/dp.html
 page/titre.html

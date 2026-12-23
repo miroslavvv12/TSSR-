@@ -170,11 +170,11 @@ const chapDone=c=>c.qs.every(q=>qst(q.id).ok);
 const live={};/* état d'affichage des questions : {id:{res, hint, out:[]}} */
 function header(){const all=qs(),ok=all.filter(q=>qst(q.id).ok).length,f=all.filter(q=>qst(q.id).f).length,tried=all.filter(q=>qst(q.id).n&&!qst(q.id).ok).length;
   const cur=ST.open||'base';
-  return`<div class="card ng-head"><h2>🔁 NAT / PAT pas à pas</h2>
+  return`<div class="card ng-head"><h2>NAT / PAT pas à pas</h2>
   <p>Les 3 types de NAT de ton cours, un par un : d'abord la notion, puis les commandes Cisco, puis des questions corrigées tout de suite. On finit dans Packet Tracer et par un dépannage.</p>
   <div class="ng-bar"><span>${ok}/${all.length} questions justes</span><span class="ng-track" aria-hidden="true"><i style="width:${Math.round(100*ok/all.length)}%"></i></span></div>
   <p class="empty" style="margin:0;font-size:13.5px">Juste du 1er coup : ${f} · après plusieurs essais : ${ok-f} · pas encore juste : ${tried}</p>
-  <div class="ng-pills" role="tablist">${D.chap.map((c,i)=>`<button class="ng-pill${c.id===cur?' on':''}${chapDone(c)?' ok':''}" data-ch="${c.id}">${c.ic} ${i+1}. ${esc(c.titre)}</button>`).join('')}<button class="ng-pill${cur==='fiche'?' on':''}" data-ch="fiche">📋 À retenir</button></div></div>`}
+  <div class="ng-pills" role="tablist">${D.chap.map((c,i)=>`<button class="ng-pill${c.id===cur?' on':''}${chapDone(c)?' ok':''}" data-ch="${c.id}">${i+1}. ${esc(c.titre)}</button>`).join('')}<button class="ng-pill${cur==='fiche'?' on':''}" data-ch="fiche">📋 À retenir</button></div></div>`}
 function qHtml(q,i){const s=qst(q.id),L=live[q.id]||{},badge=s.ok?(s.f?'<span class="ng-badge ok">✓ juste du 1er coup</span>':'<span class="ng-badge ok">✓ juste</span>'):s.n?'<span class="ng-badge ko">✗ à refaire</span>':'';
   let body='';
   if(q.pre)body+=`<pre class="ng-pre">${esc(q.pre)}</pre>`;
@@ -197,7 +197,7 @@ function corr(q,L){const r=L.res,ok=r.ok;let h=`<div class="ng-cor ${ok?'ok':'ko
       h+=`<p><b>Ta réponse :</b> <code>${esc(L.v)}</code></p><p>Pourquoi : ${esc(pg?pg[1]:q.k==='c'&&r.c?cmdWhy(r.c):"Ce n'est pas la valeur attendue.")}</p>`}
     h+=`<p><b>Bonne réponse :</b> <code>${esc(q.a[0])}</code>${q.mode?` <span class="empty">(à l'invite ${esc(q.mode)})</span>`:''}</p>${q.a.length>1?`<p class="empty" style="font-size:13px">Accepté aussi : ${q.a.slice(1).map(x=>`<code>${esc(x)}</code>`).join(' · ')}</p>`:''}<p>${esc(q.e)}</p>${q.k==='c'?'<p class="empty" style="font-size:13px">Les abréviations sont acceptées (int, g0/1, sh…), comme sur un vrai routeur.</p>':''}`}
   return h+'</div>'}
-function chapHtml(c){const i=D.chap.indexOf(c);let h=`<div class="card"><span class="eyebrow">Partie ${i+1} · environ ${c.min} min</span><h3 style="margin:0">${c.ic} ${esc(c.titre)}</h3>${c.notion}
+function chapHtml(c){const i=D.chap.indexOf(c);let h=`<div class="card"><span class="eyebrow">Partie ${i+1} · environ ${c.min} min</span><h3 style="margin:0">${esc(c.titre)}</h3>${c.notion}
   ${c.schema?`<pre class="ng-pre">${esc(c.schema)}</pre>`:''}
   <details open><summary>Les mots à connaître</summary><ul class="ng-mots">${c.mots.map(([t,d])=>`<li><b>${esc(t)}</b> : ${esc(d)}</li>`).join('')}</ul></details>
   ${c.cmds?`<details open><summary>Les commandes</summary><div class="ng-wrap"><table class="ng-t"><tr><th>Commande</th><th>Invite (mode)</th><th>Ce qu'elle fait</th></tr>${c.cmds.map(([k,m,d])=>`<tr><td><code>${esc(k)}</code></td><td><code>${esc(m)}</code></td><td>${esc(d)}</td></tr>`).join('')}</table></div></details>`:''}</div>`;
@@ -205,7 +205,7 @@ function chapHtml(c){const i=D.chap.indexOf(c);let h=`<div class="card"><span cl
     return`<li class="ng-step${dn?' done':''}"><label><input type="checkbox" data-st="${c.id}:${k}"${dn?' checked':''}> ${k+1}. ${esc(s.t)}</label><p>${esc(s.d)}</p>${s.c?`<div class="ng-wrap"><table class="ng-t">${s.c.map(([k2,d2])=>`<tr><td><code>${esc(k2)}</code></td><td>${esc(d2)}</td></tr>`).join('')}</table></div>`:''}</li>`}).join('')}</ol></div>`;
   h+=`<h3 style="margin:4px 0 0">Questions (${c.qs.length})</h3>`+c.qs.map((q,k)=>qHtml(q,k)).join('');
   if(c.verif)h+=verifHtml();
-  h+=`<div class="card"><h3 style="margin:0">✅ Ce que tu as appris</h3><ul class="ng-learn">${c.learn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  h+=`<div class="card"><h3 style="margin:0">Ce que tu as appris</h3><ul class="ng-learn">${c.learn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
    <div class="ng-acts">${c.lab?`<button class="btn" data-lab="${c.lab.id}">🔌 Pratiquer dans le simulateur</button>`:''}${D.chap[i+1]?`<button class="btn primary" data-ch="${D.chap[i+1].id}">Partie suivante : ${esc(D.chap[i+1].titre)} →</button>`:`<button class="btn primary" data-ch="fiche">📋 Voir la fiche à retenir →</button>`}</div>
    ${c.lab?`<p class="empty" style="margin:0;font-size:13px">${esc(c.lab.t)}</p>`:''}</div>`;
   return h}
@@ -237,7 +237,7 @@ function ficheHtml(){return`<div class="card"><h3 style="margin:0">📋 NAT / PA
   <div class="ng-acts"><button class="btn" data-goq="1">📝 QCM du cours sur NAT / PAT</button><button class="btn" data-lab="nat">🔌 Lab « NAT et PAT »</button><button class="btn" data-lab="natdyn">🔌 Lab « NAT dynamique avec un pool »</button><button class="btn" data-print="1">🖨️ Imprimer</button></div></div>
   <div class="card"><p class="empty" style="margin:0;font-size:13px;line-height:1.5">${D.src}</p></div>`}
 function render(){const cur=ST.open||'base',c=D.chap.find(x=>x.id===cur);
-  root.innerHTML=header()+(c?chapHtml(c):ficheHtml());wire()}
+  root.innerHTML=header()+(c?chapHtml(c):ficheHtml());Traits(root);wire()}
 
 /* ---------- Réponses ---------- */
 function record(q,ok,why,given){const s=qst(q.id),first=!s.n&&!s.ok,was=!!s.ok;s.n++;
@@ -267,7 +267,7 @@ function wire(){const Q=Object.fromEntries(qs().map(q=>[q.id,q]));
     try{if(typeof tally==='function'&&!r.unk)tally('natg',r.ok,'pv:'+k)}catch(e){}
     if(!r.unk)r.I.filter(x=>x.s===0).forEach(x=>{try{window.TSSRErrAdd&&window.TSSRErrAdd({k:'nat',lab:'pt',cmd:x.t,tip:x.w,fix:x.fix,ln:'NAT / PAT pas à pas',lt:'Dans Packet Tracer'})}catch(e){}});
     render();const e=root.querySelector(`[data-pv="${k}"]`);e&&e.closest('.ng-q').querySelector('.ng-cor')&&e.closest('.ng-q').querySelector('.ng-cor').scrollIntoView({block:'nearest'})});
-  root.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>{const m=document.querySelector('#sideNav button[data-tab="cisco"]');if(!m)return;m.click();setTimeout(()=>{const s=document.querySelector(`#ciLabs .sc[data-v="${b.dataset.lab}"]`);s&&s.click()},60)});
+  root.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>{const m=document.querySelector('#navPages button[data-tab="cisco"]');if(!m)return;m.click();Mod.quand('labs',()=>{const s=document.querySelector(`#ciLabs .sc[data-v="${b.dataset.lab}"]`);s&&s.click()})});
   root.querySelectorAll('[data-goq]').forEach(b=>b.onclick=()=>{try{goQuiz('NAT / PAT','qcm')}catch(e){}});
   root.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>window.print())}
 window.NATG_RENDER=render;

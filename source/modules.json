@@ -33,5 +33,23 @@
  ],
  "soirs": [
   "js/modules/soirs/soirs.js"
+ ],
+ "examens": [
+  "js/modules/examens/1-commun.js",
+  "js/modules/examens/2-sujet-1.js",
+  "js/modules/examens/3-sujet-2.js",
+  "js/modules/examens/4-sujet-3.js",
+  "js/modules/examens/5-sujet-4.js",
+  "js/modules/examens/6-sujet-5.js",
+  "js/modules/examens/7-page.js"
+ ],
+ "nat": [
+  "js/modules/nat/1-contenu.js",
+  "js/modules/nat/2-page.js"
+ ],
+ "droits": [
+  "js/modules/droits/1-fenetres.js",
+  "js/modules/droits/2-serveurs.js",
+  "js/modules/droits/3-page.js"
  ]
 }

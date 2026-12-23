@@ -33,10 +33,10 @@ const NAVG=[
  {g:'plan',s:'titre',p:['parc','plan']},
  {g:'exo',s:'prat',p:['cas','soirs','atelier']},
  {g:'quest',s:'cours',p:['quiz:qcm','quiz:cartes','quiz:ouv','quiz:rev','carnet']},
- {g:'res',s:'prat',p:['netlab','reseau','cisco','dep','sr','ports','ordre']},
- {g:'sys',s:'prat',p:['winsrv','linux','vm','cmd']},
+ {g:'res',s:'prat',p:['netlab','reseau','cisco','natg','dep','sr','ports','ordre']},
+ {g:'sys',s:'prat',p:['winsrv','drt','linux','vm','cmd']},
  {g:'memo',s:'memo',p:['quiz:fiche','verif','glo','clib','dec']},
- {g:'exam',s:'cours',p:['quiz:exam','quiz:oral','titre','dp']},
+ {g:'exam',s:'cours',p:['quiz:exam','exb','quiz:oral','titre','dp']},
  {g:'bilan',s:'titre',p:['quiz:bilan']},
  {g:'search',s:'titre',p:['search']}];
 const navBtn=k=>{const [t,qm]=k.split(':');return $(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''))};

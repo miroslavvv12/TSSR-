@@ -383,6 +383,8 @@ const vmN=l=>{const o=(S.vm[l.id]||{}).ok||{};return l.etapes.filter((_,i)=>o[i]
 function vmCheck(st,txt){const res=st.v.chk.map(([r,m])=>[r.test(txt),m]);const pass=!!txt.trim()&&res.every(x=>x[0]);
   return {pass,res,glob:pass?[]:VM_ERR.filter(([r])=>r.test(txt)).map(x=>x[1])}}
 function vmMark(l,i){const st=vmSt(l.id);if(st.ok[i])return;st.ok[i]=1;st.d=today();if(vmN(l)===l.etapes.length&&!st.done)st.done=today();tally('vm',true);save()}
+/* Pour les missions Windows : « Fais-le en vrai » ouvre le lab sur VM correspondant */
+window.VM_LABS=()=>VMLABS;window.VM_OPEN=id=>{vmCur=id;$('#navPages button[data-tab="vm"]').click()};
 function vmRender(){const B=$('#vmBody');if(!B||typeof VMLABS==='undefined')return;
   if(vmCur){const l=VMLABS.find(x=>x.id===vmCur);if(l)return vmLab(B,l);vmCur=null}
   const started=VMLABS.some(l=>vmN(l));

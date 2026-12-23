@@ -32,8 +32,6 @@ const autoS=s=>{const e=ex(s.id);return s.tickets.reduce((n,t)=>n+autoT(t,e.ans[
 const css=document.createElement('style');
 css.textContent=`
 #exb{display:flex;flex-direction:column;gap:14px}
-#exb .exb-pc{display:none}
-@media (max-width:999.98px){#exb .exb-pc{display:block}#exb .exb-main{display:none}}
 #exb h2{font-size:22px;margin:0}#exb h3{font-size:18px;margin:0}#exb h4{font-size:15.5px;margin:0}
 #exb p{margin:0;line-height:1.6}#exb ul{margin:0;padding-left:20px;line-height:1.6}
 #exb .exb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
@@ -184,7 +182,7 @@ function dash(){const H=ST.h.filter(h=>h.id);if(!H.length)return '';
 function render(){
  stopTimer();
  const cur=ST.cur&&subj(ST.cur);
- root.innerHTML=`<div class="card exb-pc"><b>Les examens blancs ECF se font sur le PC.</b><p>Ouvre l'appli sur ton ordinateur (grand écran), là où tu as ta VM Windows et Packet Tracer.</p></div><div class="exb-main" style="display:flex;flex-direction:column;gap:14px">${cur?viewSubj(cur):viewList()}</div>`;
+ root.innerHTML=`<div class="exb-main" style="display:flex;flex-direction:column;gap:14px">${cur?viewSubj(cur):viewList()}</div>`;
  if(cur&&running(ex(cur.id)))startTimer(cur);
  const h=document.querySelector('header');if(h)root.style.setProperty('--exbTop',(h.offsetHeight+6)+'px');
 }

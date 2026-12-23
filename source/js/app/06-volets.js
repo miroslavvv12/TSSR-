@@ -134,18 +134,20 @@ function navMark(){const k=navKey(),G=navGrp(k),o=Volet.on&&navGrp(Volet.cle(Vol
   $$('#sideNav .gb').forEach(b=>{G&&b.dataset.grp===G.g?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');b.classList.toggle('aussi',!!o&&o!==G&&b.dataset.grp===o.g)});
   const gb=G&&$(`#sideNav .gb[data-grp="${G.g}"] .lb`);$('#curTitle').textContent=gb?gb.textContent:'';Volet.maj();parcBack();Ecr&&Ecr.maj()}
 /* Pages dont le contenu est dans un fichier à part */
-const PMOD={cisco:['labs'],linux:['labs'],netlab:['labs'],clib:['clib'],dec:['clib','labs'],winsrv:['winsrv'],atelier:['atelier'],soirs:['soirs']};
+const PMOD={cisco:['labs'],linux:['labs'],netlab:['labs'],clib:['clib'],dec:['clib','labs'],winsrv:['winsrv'],atelier:['atelier'],soirs:['soirs'],exb:['examens'],natg:['nat'],drt:['droits']};
+/* Pages qui se dessinent elles-mêmes à chaque ouverture */
+const PREND={exb:()=>EXB_RENDER(),natg:()=>NATG_RENDER(),drt:()=>DROITS_RENDER()};
 function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.querySelector('button'))return;
   if(!b){b=document.createElement('div');b.className='modw';E.append(b)}
   b.innerHTML='<p role="status">Chargement…</p>';E.classList.add('charge');
-  Mod.quand(PMOD[t],()=>{b.remove();E.classList.remove('charge');if(t==='atelier')ECF_RENDER();if(t==='soirs')soRender();if(t==='dec')decRender()},
+  Mod.quand(PMOD[t],()=>{b.remove();E.classList.remove('charge');if(t==='atelier')ECF_RENDER();if(t==='soirs')soRender();if(t==='dec')decRender();if(PREND[t])PREND[t]()},
     ()=>{b.innerHTML=`<p>Cette page n'a pas pu se charger. Vérifie ta connexion.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
 function tab(t){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
   const pk=$(`#${s} .labpick`);if(pk){pk.hidden=false;$(`#${s} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
   if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
   if(t==='quiz'&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
-  if(PMOD[t]&&!Mod.pret(PMOD[t]))attend(t,s);
+  if(PMOD[t]&&!Mod.pret(PMOD[t]))attend(t,s);else if(PREND[t])PREND[t]();
   if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${s} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus({preventScroll:true});
   else if(wide.matches){const a=document.activeElement;if(!a||a===document.body||a.closest('.side,.top,.phead'))Volet.corps().focus({preventScroll:true})}}

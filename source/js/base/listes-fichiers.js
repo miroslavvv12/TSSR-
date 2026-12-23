@@ -1,5 +1,15 @@
 /* Commun à toutes les pages : icônes au trait (le sprite est en haut du corps de la page) et listes de labs. */
 window.svgI=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+/* Remplace, dans une page déjà dessinée, les symboles écrits dans les textes des modules par les icônes de l'appli. */
+window.Traits=(()=>{
+  const T={'📁':'folder','📂':'folder','🗂':'folder','👤':'user','👥':'users','🖥':'pc','💻':'term','⌨':'term','📋':'copy','📌':'clip','📄':'doc','🔑':'key','💽':'server','🗄':'server','🌐':'globe','⚙':'gear','🔤':'abc','🗑':'trash','📝':'pen','⛔':'lock','⚠':'alert','💡':'bulb','🎓':'grad','⏱':'timer','📘':'book','🔌':'cable','🖨':'dl','✂':'swap','🗗':'layers','⛶':'full','🔻':'alert'};
+  const re=new RegExp('('+Object.keys(T).join('|')+')\\ufe0f?\\s?','gu'),vide=/(🎉|✅|🇫🇷)\ufe0f?\s?/gu;
+  return el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),L=[];while(w.nextNode())L.push(w.currentNode);
+    for(const n of L){if(n.parentNode.closest('textarea,option,pre'))continue;
+      const t=n.data.replace(vide,'');re.lastIndex=0;
+      if(!re.test(t)){if(t!==n.data)n.data=t;continue}
+      re.lastIndex=0;const s=document.createElement('span');
+      s.innerHTML=t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(re,(m,k)=>svgI(T[k])+' ');n.replaceWith(...s.childNodes)}}})();
 /* Typographie : pas de « : », « ? » ou guillemet seul en début de ligne. S'applique à du texte déjà échappé. */
 window.typo=h=>h.replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 window.LabUI=(()=>{
@@ -62,5 +72,5 @@ window.Mod=(()=>{
     charge(L).then(()=>f(),()=>rate?rate():toast('Cette partie n\'a pas pu se charger. Vérifie ta connexion, puis réessaie.'))};
   const repos=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:3000}):setTimeout(f,200);
   const suite=(L,att)=>{const n=L[0];if(!n)document.body.classList.add('pret');else un(n).then(()=>repos(()=>suite(L.slice(1),att)),()=>setTimeout(()=>suite(L,Math.min(att*2,3e5)),att))};
-  addEventListener('load',()=>setTimeout(()=>repos(()=>suite(['labs','clib','winsrv','soirs','atelier'],1e4)),300));
+  addEventListener('load',()=>setTimeout(()=>repos(()=>suite(['labs','clib','winsrv','soirs','atelier','droits','nat','examens'],1e4)),300));
   return{charge,pret,quand}})();
