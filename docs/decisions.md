@@ -106,3 +106,14 @@
 - Annoncés comme non simulés : MariaDB, Samba, serveurs DNS et DHCP, PHP, iptables, tunnels SSH, ensembles nommés de nft, réduction d'un volume LVM, partages réseau, formats autres qu'ext4, `vim`, `logrotate`.
 - Les messages sont écrits d'après le comportement connu de Debian 12. Ils n'ont pas été comparés ligne à ligne à une vraie machine, sauf pour bash (`bash_vrai.py`).
 - Vitesse, mesurée en alternance avec la 2.3.0 : ouverture identique, moins de 1 ms de plus par commande.
+
+## Chantier 4, lot 3 : les labs complets (23/12/2026)
+
+- Trois niveaux d'aide dans ces labs (question, méthode, commande), comme le demande le cahier des charges. L'ancienne règle de `CLAUDE.md` en prévoyait deux : elle reste vraie pour les labs plus anciens.
+- Aide notée par passage : la question ou la méthode compte comme aide, la commande et « Voir toutes les solutions » aussi. Un passage avec aide donne Guidé, sans aide Autonome. Un lab réussi avant cette version : aide inconnue, donc Guidé.
+- Une variante est le même travail avec d'autres valeurs. Elle compte comme un cas différent : réussie sans aide au moins 7 jours après, elle donne Confirmé. Ni indice, ni explication des erreurs ; demander les solutions la fait compter comme aidée.
+- La vérification regarde l'état de la machine (port ouvert, droit réel d'un compte, montage après redémarrage), jamais la commande tapée. Pour « après un redémarrage », le contrôle redémarre une copie.
+- Site du lab 7 dans `/var/www` : la configuration Debian d'Apache interdit les autres dossiers.
+- Durées des labs : estimées, pas mesurées.
+- Sources : pages de manuel Debian 12 et documentation d'Apache, lues le 23/12/2026. nginx.org et wiki.debian.org n'ont pas pu être consultés.
+- `seq` au-delà de 2 millions de lignes s'arrête en l'annonçant, sans rien afficher. Avant, il donnait un faux résultat.
