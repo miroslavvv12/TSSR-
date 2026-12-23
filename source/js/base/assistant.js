@@ -1,5 +1,5 @@
-/* ---------- Bip vocal : poser une question à voix haute (ou au clavier) ----------
-   Bip répond à partir du contenu de l'appli (glossaire, notions des labs, Bibliothèque Cisco, « Pourquoi ? »,
+/* ---------- Assistant : poser une question à voix haute (ou au clavier) ----------
+   Il répond à partir du contenu de l'appli (glossaire, notions des labs, Bibliothèque Cisco, « Pourquoi ? »,
    tâche en cours du lab via CiscoUI.ctx()), sans Internet ni IA. Voix : reconnaissance et synthèse vocales du navigateur. */
 (function(){
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,TTS='speechSynthesis' in window;
@@ -42,10 +42,10 @@ function bestWhy(W,q){const w=nz(q).split(' ').filter(x=>x.length>3);let b=W[0],
 function answer(q){const n=nz(q),C=window.CiscoUI&&CiscoUI.ctx?CiscoUI.ctx():{open:false},def=/ (c est quoi|c quoi|qu est ce|que veut dire|que signifie|veut dire quoi|definition|definis|explique) /.test(n);
  if(C.open&&!def){
   if(/ (bloque|aide|quoi faire|fais quoi|que dois|prochaine etape|par ou|comment je fais|consigne|je suis perdu) /.test(n)){
-   if(C.locked)return{t:"Défi chronométré : pas d'indice pendant la première moitié du temps. Tape ? pour voir les commandes possibles, et observe avec les commandes show. Tu peux le faire !"};
+   if(C.locked)return{t:"Défi chronométré : pas d'indice pendant la première moitié du temps. Tape ? pour voir les commandes possibles, et observe avec les commandes show."};
    if(!C.task)return{t:"Pas de tâche en cours ici. Commence par enable puis configure terminal, et tape ? pour voir les commandes possibles."};
    return{t:`Tâche en cours : ${C.task}\n\n${C.rappel}`,sp:`Tâche en cours : ${C.task}. ${String(C.rappel).replace(/^Méthode \(sans la réponse\) :\n/,'').split('\n').slice(0,3).join('. ')}`,more:C.sol&&{label:'Je bloque encore : voir la commande',t:'Commande attendue :\n'+C.sol}}}
-  if(/ (solution|la reponse|commande attendue|donne moi la commande|quelle commande) /.test(n)&&C.task){if(C.locked)return{t:"Pas de solution pendant la première moitié du défi. Encore un effort !"};return{t:'Commande attendue :\n'+C.sol}}
+  if(/ (solution|la reponse|commande attendue|donne moi la commande|quelle commande) /.test(n)&&C.task){if(C.locked)return{t:"Pas de solution pendant la première moitié du défi."};return{t:'Commande attendue :\n'+C.sol}}
   if(/ (marche pas|fonctionne pas|erreur|refuse|invalid|echoue|probleme|pourquoi ca|ca bloque|passe pas) /.test(n)){
    if(C.tip)return{t:'Ta dernière erreur :\n'+C.tip};
    return{t:"Je n'ai pas vu d'erreur dans tes dernières commandes. Méthode : show ip interface brief (interfaces up/up ?), show running-config (ce qui est vraiment configuré), puis ping étape par étape. Si une commande est refusée, retape-la : je t'explique pourquoi.",sp:"Je n'ai pas vu d'erreur. Vérifie les interfaces avec show ip interface brief, la configuration avec show running-config, puis teste avec ping étape par étape."}}}
@@ -168,7 +168,7 @@ function reply(a){const d=add('bv-bip',esc(a.t));const L=document.createElement(
  for(const f of a.links||[]){const b=document.createElement('button');b.type='button';b.className='chip';b.innerHTML=svgI('lib')+'<span>Ouvrir la fiche : '+esc(f.t)+'</span>';b.onclick=()=>{close();const t=document.querySelector('#sideNav button[data-tab="clib"]');if(t)t.click();CLIB.open(f.id)};L.appendChild(b)}
  if(a.more){const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=a.more.label;b.onclick=()=>{b.remove();reply({t:a.more.t})};L.appendChild(b)}
  if(L.children.length)d.appendChild(L);say(a.sp||a.t)}
-function ask(q){q=String(q||'').trim();if(!q)return;add('bv-me',esc(q));inp.value='';const rep=()=>{let a;try{a=answer(q)}catch(e){a={t:"Oups, je n'ai pas réussi à chercher. Reformule ta question."}}reply(a)};Mod.quand(['clib','labs'],rep,rep)}
+function ask(q){q=String(q||'').trim();if(!q)return;add('bv-me',esc(q));inp.value='';const rep=()=>{let a;try{a=answer(q)}catch(e){a={t:"La recherche a échoué. Reformule ta question."}}reply(a)};Mod.quand(['clib','labs'],rep,rep)}
 $b('bvF').onsubmit=e=>{e.preventDefault();ask(inp.value)};
 /* ----- Micro ----- */
 let rec=null,heard='';

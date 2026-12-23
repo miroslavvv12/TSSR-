@@ -26,11 +26,11 @@ function crHud(){
   c.classList.toggle('low',cr.left<10000);c.classList.toggle('paused',!cr.running&&!cr.over);
   $('#crBar').style.width=Math.max(0,100*cr.left/cr.total)+'%';
   $('#crPts').textContent=cr.pts+(cr.pts>1?' pts':' pt');
-  $('#crStreak').textContent=cr.over?'':!cr.running?'chrono en pause':cr.streak>1?`série de ${cr.streak}`:'';
+  $('#crStreak').textContent=cr.over?'':!cr.running?'chrono en pause':'';
 }
 function crStart(){
   const t=+crDur*1000;
-  cr={total:t,left:t,last:0,running:false,over:false,pts:0,streak:0,bestStreak:0,n:0,perfect:0,fOk:0,fN:0,missed:[]};
+  cr={total:t,left:t,last:0,running:false,over:false,pts:0,n:0,perfect:0,fOk:0,fN:0,missed:[]};
   $('#crStart').hidden=true;$('#crEnd').hidden=true;$('#crPlay').hidden=false;$('#crFb').hidden=true;
   crQuestion();crResume();crStopTimer();crTimer=setInterval(crTick,200);
 }
@@ -62,12 +62,11 @@ function crCheck(skip){
   const all=good===cr.fields.length;tally('sr',all);
   const fb=$('#crFb');
   if(all){
-    cr.streak++;cr.bestStreak=Math.max(cr.bestStreak,cr.streak);cr.perfect++;
-    const gain=10+2*Math.min(cr.streak-1,5);cr.pts+=gain;
-    fb.className='fb ok';fb.innerHTML=`<span class="verdict ok">Parfait, +${gain} pts</span><div class="empty">${esc(cr.label)} → réseau <code>${cr.fields[0].answer}</code>, broadcast <code>${cr.fields[1].answer}</code></div>`;fb.hidden=false;
+    cr.perfect++;cr.pts+=10;
+    fb.className='fb ok';fb.innerHTML=`<span class="verdict ok">Tout est juste : +10 pts</span><div class="empty">${esc(cr.label)} → réseau <code>${cr.fields[0].answer}</code>, broadcast <code>${cr.fields[1].answer}</code></div>`;fb.hidden=false;
     crQuestion();crHud();return;
   }
-  cr.streak=0;const gain=2*good;cr.pts+=gain;
+  const gain=2*good;cr.pts+=gain;
   const a=Object.fromEntries(cr.fields.map(f=>[f.id,f.answer]));
   cr.missed.push({q:cr.label,...a});
   crPause();
@@ -88,16 +87,15 @@ function crEnd(stopped){
   if(rec){S.chrono[k]=cr.pts;save()}
   const acc=cr.fN?Math.round(100*cr.fOk/cr.fN):0;
   $('#crPlay').hidden=true;const end=$('#crEnd');end.hidden=false;
-  end.innerHTML=`<div class="q">${stopped?'Défi arrêté.':'Temps écoulé !'}</div>
+  end.innerHTML=`<div class="q">${stopped?'Défi arrêté.':'Temps écoulé.'}</div>
     <div class="stats">
       <div class="stat"><b>${cr.pts}</b><span>points</span></div>
-      <div class="stat"><b>${cr.perfect}/${cr.n}</b><span>adresses parfaites</span></div>
+      <div class="stat"><b>${cr.perfect}/${cr.n}</b><span>adresses justes</span></div>
       <div class="stat"><b>${acc} %</b><span>cases justes</span></div>
-      <div class="stat"><b>${cr.bestStreak}</b><span>meilleure série</span></div>
     </div>
-    <div>${rec?`<span class="record">Nouveau record en ${LVL[srLvl]}, ${CR_DUR.find(d=>d[0]===crDur)[1]} !</span>${prev!=null?` <span class="empty">(ancien : ${prev} pts)</span>`:''}`:stopped?'<span class="empty">Un défi arrêté avant la fin ne compte pas pour le record.</span>':`<span class="empty">Record : ${prev??0} pts</span>`}</div>
+    <div>${rec?`<span class="record">Nouveau record en ${LVL[srLvl]}, ${CR_DUR.find(d=>d[0]===crDur)[1]}</span>${prev!=null?` <span class="empty">(ancien : ${prev} pts)</span>`:''}`:stopped?'<span class="empty">Un défi arrêté avant la fin ne compte pas pour le record.</span>':`<span class="empty">Record : ${prev??0} pts</span>`}</div>
     ${cr.missed.length?`<details${cr.missed.length<=3?' open':''}><summary>À revoir (${cr.missed.length})</summary><ul class="missed">${cr.missed.map(m=>`<li><code>${esc(m.q)}</code><br>réseau <code>${m.net}</code> · broadcast <code>${m.bc}</code> · hôtes <code>${m.first}</code> à <code>${m.last}</code> · <code>${m.hosts}</code> hôtes</li>`).join('')}</ul></details>`:cr.n?'<div class="empty">Aucune erreur. Essaie le niveau au-dessus.</div>':''}
-    <div class="actions"><button class="btn primary" id="crAgain">Rejouer</button><button class="btn" id="crBack">Changer de durée</button></div>`;
+    <div class="actions"><button class="btn primary" id="crAgain">Recommencer</button><button class="btn" id="crBack">Changer de durée</button></div>`;
   $('#crBest').textContent=`Record : ${S.chrono[k]??0} pts`;
   $('#crAgain').onclick=crStart;$('#crBack').onclick=crReset;
 }

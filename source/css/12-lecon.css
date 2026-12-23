@@ -18,7 +18,7 @@
 .plec>h3:first-child{margin-top:0}
 .pimg{background:none;border-left:3px solid var(--accent);border-radius:0;padding:2px 0 2px var(--e-4)}
 .pimg b:first-child{color:var(--fg);font-size:var(--t-3)}
-.pimg p{font-size:17px}.pimg p strong{font-weight:600}
+.pimg p{font-size:var(--t-4)}.pimg p strong{font-weight:600}
 .plec .actions{border-top:1px solid var(--line);padding-top:var(--e-4)}
 .plec .actions:empty{display:none}
 .ptab th{border-bottom:1px solid var(--line2);font-size:var(--t-3)}

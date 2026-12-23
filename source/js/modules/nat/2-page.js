@@ -113,16 +113,17 @@ const root=document.getElementById('natg');if(!root)return;
 const css=document.createElement('style');
 css.textContent=`
 #natg{display:flex;flex-direction:column;gap:14px}
-#natg .ng-head h2{margin:0;font-size:21px}#natg .ng-head p{margin:0;line-height:1.55}
+#natg .ng-head h2{margin:0;font-size:var(--t-6)}#natg .ng-head p{margin:0;line-height:1.55}
 #natg .ng-pills{display:flex;gap:6px;flex-wrap:wrap}
-#natg .ng-pill{font:500 14px var(--f-ui);padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
-#natg .ng-pill.on{border:2px solid var(--accent,var(--fg));font-weight:700}
-#natg .ng-pill.ok::after{content:" ✓";font-weight:700}
-#natg .ng-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted)}
-#natg .ng-track{flex:1;min-width:120px;height:8px;border:1px solid var(--fg);border-radius:4px}#natg .ng-track i{display:block;height:100%;background:var(--accent,var(--fg))}
-#natg .ng-pre{margin:0;font:12.5px/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+#natg .ng-pill{font:500 var(--t-3) var(--f-ui);padding:7px 12px;border-radius:var(--r);border:1px solid var(--line2);background:var(--surface);color:var(--fg);cursor:pointer}
+#natg .ng-pill:hover{background:var(--hov)}
+#natg .ng-pill.on{border-color:var(--accent);background:var(--sel);color:var(--selfg);font-weight:600}
+#natg .ng-pill.ok::after{content:" ✓";font-weight:700;color:var(--ok)}
+#natg .ng-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:var(--t-2);color:var(--muted)}
+#natg .ng-track{flex:1;min-width:120px;height:7px;border-radius:var(--r-l);background:var(--trk);overflow:hidden}#natg .ng-track i{display:block;height:100%;background:var(--accent)}
+#natg .ng-pre{margin:0;font:var(--t-1)/1.45 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;overflow-x:auto;white-space:pre}
 #natg .ng-wrap{overflow-x:auto}
-#natg .ng-t{border-collapse:collapse;width:100%;font-size:14px}
+#natg .ng-t{border-collapse:collapse;width:100%;font-size:var(--t-2)}
 #natg .ng-t th,#natg .ng-t td{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 #natg .ng-t th{color:var(--muted);font-weight:500}
 #natg .ng-t code,#natg .ng-cor code,#natg .ng-step code{font-family:var(--f-mono);font-size:.92em;overflow-wrap:anywhere}
@@ -130,34 +131,35 @@ css.textContent=`
 #natg details>summary{cursor:pointer;font-weight:600}
 #natg .ng-q{display:flex;flex-direction:column;gap:10px}
 #natg .ng-qh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-#natg .ng-num{font:600 13px var(--f-mono);color:var(--muted)}
-#natg .ng-qt{font-weight:600;font-size:16px;line-height:1.45;flex:1;min-width:200px}
-#natg .ng-badge{font:500 12px var(--f-mono);border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--muted);white-space:nowrap}
-#natg .ng-badge.ok{border:2px solid var(--fg);color:var(--fg);font-weight:700}
-#natg .ng-badge.ko{border:2px dashed var(--fg);color:var(--fg)}
+#natg .ng-num{font:600 var(--t-2) var(--f-mono);color:var(--muted)}
+#natg .ng-qt{font-weight:600;font-size:var(--t-4);line-height:1.45;flex:1;min-width:200px}
+#natg .ng-badge{font:500 var(--t-2) var(--f-ui);color:var(--muted);white-space:nowrap}
+#natg .ng-badge.ok{color:var(--ok);font-weight:600}
+#natg .ng-badge.ko{color:var(--ko);font-weight:600}
 #natg .ng-opts{display:flex;flex-direction:column;gap:8px}
-#natg .ng-opt{text-align:left;font:15px/1.45 var(--f-ui);padding:11px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+#natg .ng-opt{text-align:left;font:500 var(--t-4)/1.45 var(--f-ui);padding:11px 14px;border-radius:var(--r);border:1px solid var(--line2);background:var(--surface);color:var(--fg);cursor:pointer}
+#natg .ng-opt:not(:disabled):hover{border-color:var(--accent);background:var(--sel)}
 #natg .ng-opt:disabled{cursor:default}
-#natg .ng-opt.good{border:2px solid var(--fg);font-weight:600}#natg .ng-opt.good::after{content:"  ✓"}
-#natg .ng-opt.bad{border:2px dashed var(--fg)}#natg .ng-opt.bad::after{content:"  ✗"}
+#natg .ng-opt.good{border:2px solid var(--ok);background:var(--okbg);font-weight:600}#natg .ng-opt.good::after{content:"  ✓"}
+#natg .ng-opt.bad{border:2px dashed var(--ko);background:var(--kobg)}#natg .ng-opt.bad::after{content:"  ✗"}
 #natg .ng-opt.out{opacity:.45;text-decoration:line-through}
 #natg .ng-in{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#natg .ng-in .p{font:600 14px var(--f-mono);color:var(--muted)}
-#natg .ng-in input{flex:1;min-width:180px;font:15px var(--f-mono);padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--fg)}
-#natg textarea{width:100%;box-sizing:border-box;min-height:140px;font:14px/1.5 var(--f-mono);background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;resize:vertical}
+#natg .ng-in .p{font:600 var(--t-2) var(--f-mono);color:var(--muted)}
+#natg .ng-in input{flex:1;min-width:180px;font:var(--t-3) var(--f-mono);padding:9px 10px;border-radius:var(--r-l);border:1px solid var(--line);background:var(--sunk);color:var(--fg)}
+#natg textarea{width:100%;box-sizing:border-box;min-height:140px;font:var(--t-2)/1.5 var(--f-mono);background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;resize:vertical}
 #natg .ng-acts{display:flex;gap:8px;flex-wrap:wrap}
-#natg .ng-hint{margin:0;padding:8px 12px;border-left:3px solid var(--accent,var(--fg));background:var(--sunk);border-radius:0 8px 8px 0;line-height:1.5}
-#natg .ng-cor{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:8px;line-height:1.5}
-#natg .ng-cor.ok{border:2px solid var(--fg)}#natg .ng-cor.ko{border:2px dashed var(--fg)}
+#natg .ng-hint{margin:0;padding:8px 12px;border:1px dashed var(--line2);background:var(--sunk);border-radius:var(--r);line-height:1.5}
+#natg .ng-cor{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r-l);line-height:1.5}
+#natg .ng-cor.ok{border:2px solid var(--ok);background:var(--okbg)}#natg .ng-cor.ko{border:2px dashed var(--ko);background:var(--kobg)}
 #natg .ng-cor p{margin:0}#natg .ng-cor ul{margin:0;padding-left:18px}
-#natg .ng-v{font-weight:700;font-size:16px}
-#natg .ng-lines{display:flex;flex-direction:column;gap:3px;font:13.5px/1.45 var(--f-mono)}
-#natg .ng-l{padding:3px 8px;border-radius:6px;border:1px solid transparent;overflow-wrap:anywhere}
-#natg .ng-l.ok::before{content:"✓ ";font-weight:700}#natg .ng-l.ko{border:1px dashed var(--fg)}#natg .ng-l.ko::before{content:"✗ ";font-weight:700}#natg .ng-l.un::before{content:"? ";font-weight:700}
-#natg .ng-l .m{display:block;font:13px/1.45 var(--f-ui);color:var(--muted)}
+#natg .ng-v{font-weight:700;font-size:var(--t-5)}#natg .ok>.ng-v{color:var(--ok)}#natg .ko>.ng-v{color:var(--ko)}
+#natg .ng-lines{display:flex;flex-direction:column;gap:3px;font:var(--t-2)/1.45 var(--f-mono)}
+#natg .ng-l{padding:3px 8px;border-radius:var(--r);border:1px solid transparent;overflow-wrap:anywhere}
+#natg .ng-l.ok::before{content:"✓ ";font-weight:700}#natg .ng-l.ko{border:1px dashed var(--ko)}#natg .ng-l.ko::before{content:"✗ ";font-weight:700}#natg .ng-l.un::before{content:"? ";font-weight:700}
+#natg .ng-l .m{display:block;font:var(--t-2)/1.45 var(--f-ui);color:var(--muted)}
 #natg .ng-steps{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:10px}
-#natg .ng-step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-#natg .ng-step.done{border:2px solid var(--fg)}
+#natg .ng-step{border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+#natg .ng-step.done{border-color:var(--ok)}
 #natg .ng-step label{display:flex;gap:8px;align-items:baseline;font-weight:600;cursor:pointer}
 #natg .ng-step p{margin:0;line-height:1.5}
 #natg .ng-learn{margin:0;padding-left:18px;line-height:1.55}`;
@@ -172,7 +174,7 @@ function header(){const all=qs(),ok=all.filter(q=>qst(q.id).ok).length,f=all.fil
   return`<div class="card ng-head"><h2>NAT / PAT pas à pas</h2>
   <p>Les 3 types de NAT de ton cours, un par un : d'abord la notion, puis les commandes Cisco, puis des questions corrigées tout de suite. On finit dans Packet Tracer et par un dépannage.</p>
   <div class="ng-bar"><span>${ok}/${all.length} questions justes</span><span class="ng-track" aria-hidden="true"><i style="width:${Math.round(100*ok/all.length)}%"></i></span></div>
-  <p class="empty" style="margin:0;font-size:13.5px">Juste du 1er coup : ${f} · après plusieurs essais : ${ok-f} · pas encore juste : ${tried}</p>
+  <p class="empty" style="margin:0;font-size:var(--t-2)">Juste du 1er coup : ${f} · après plusieurs essais : ${ok-f} · pas encore juste : ${tried}</p>
   <div class="ng-pills" role="tablist">${D.chap.map((c,i)=>`<button class="ng-pill${c.id===cur?' on':''}${chapDone(c)?' ok':''}" data-ch="${c.id}">${i+1}. ${esc(c.titre)}</button>`).join('')}<button class="ng-pill${cur==='fiche'?' on':''}" data-ch="fiche">📋 À retenir</button></div></div>`}
 function qHtml(q,i){const s=qst(q.id),L=live[q.id]||{},badge=s.ok?(s.f?'<span class="ng-badge ok">✓ juste du 1er coup</span>':'<span class="ng-badge ok">✓ juste</span>'):s.n?'<span class="ng-badge ko">✗ à refaire</span>':'';
   let body='';
@@ -185,8 +187,8 @@ function qHtml(q,i){const s=qst(q.id),L=live[q.id]||{},badge=s.ok?(s.f?'<span cl
   const hint=L.hint?`<p class="ng-hint">💡 ${esc(q.h1)}</p>${L.hint>1&&q.k!=='q'?`<p class="ng-hint">🔑 ${q.k==='b'?'À taper :':'Réponse :'} <code>${esc(q.k==='b'?q.sol.join(' ⏎ '):q.a[0])}</code><br>${esc(q.e)}</p>`:''}${L.hint>1&&q.k==='q'?'<p class="ng-hint">🔑 Deux mauvaises réponses sont barrées.</p>':''}`:'';
   const acts=L.res?`<div class="ng-acts">${L.res.ok?'':`<button class="btn" data-retry="${q.id}">Réessayer</button>`}</div>`
     :`<div class="ng-acts">${q.k!=='q'?`<button class="btn primary" data-ok="${q.id}">Vérifier</button>`:''}<button class="btn" data-hint="${q.id}">${L.hint?(L.hint>1?'Indice 2 vu':'Indice 2'):'Indice'}</button><button class="btn" data-idk="${q.id}">Je ne sais pas</button></div>`;
-  return`<div class="card ng-q" id="ngq-${q.id}"><div class="ng-qh"><span class="ng-num">Q${i+1}</span><span class="ng-qt">${esc(q.q)}</span>${badge}</div>${body}${hint}${acts}${L.res?corr(q,L):''}<p class="empty" style="margin:0;font-size:12.5px">Source : ${esc(q.s)}</p></div>`}
-function corr(q,L){const r=L.res,ok=r.ok;let h=`<div class="ng-cor ${ok?'ok':'ko'}" role="status"><span class="ng-v">${ok?'✓ Juste !':r.idk?'✗ Pas grave, voici la réponse':'✗ Pas tout à fait'}</span>`;
+  return`<div class="card ng-q" id="ngq-${q.id}"><div class="ng-qh"><span class="ng-num">Q${i+1}</span><span class="ng-qt">${esc(q.q)}</span>${badge}</div>${body}${hint}${acts}${L.res?corr(q,L):''}<p class="empty" style="margin:0;font-size:var(--t-1)">Source : ${esc(q.s)}</p></div>`}
+function corr(q,L){const r=L.res,ok=r.ok;let h=`<div class="ng-cor ${ok?'ok':'ko'}" role="status"><span class="ng-v">${ok?'✓ Juste':r.idk?'Réponse donnée':'✗ Faux'}</span>`;
   if(q.k==='q'){if(!ok&&L.pick!=null)h+=`<p><b>Ta réponse :</b> ${esc(q.o[L.pick])}<br>Pourquoi c'est faux : ${esc(q.x[L.pick-1])}</p>`;
     h+=`<p><b>Bonne réponse :</b> ${esc(q.o[0])}</p><p>${esc(q.e)}</p><details><summary>Pourquoi les autres réponses sont fausses</summary><ul>${q.x.map((x,k)=>`<li><i>${esc(q.o[k+1])}</i> : ${esc(x)}</li>`).join('')}</ul></details>`}
   else if(q.k==='b'){if(r.L&&r.L.length)h+=`<div class="ng-lines">${r.L.map(x=>`<div class="ng-l ${x.bad?'ko':'ok'}"><span style="color:var(--muted)">${esc(x.p)}</span>${esc(x.l)}${x.bad?`<span class="m">Le routeur refuse : ${esc(x.o.replace(/\.$/,''))}. Vérifie l'orthographe et le mode (l'invite à gauche).</span>`:''}</div>`).join('')}</div>`;
@@ -194,7 +196,7 @@ function corr(q,L){const r=L.res,ok=r.ok;let h=`<div class="ng-cor ${ok?'ok':'ko
     h+=`<p><b>Une solution :</b></p><pre class="ng-pre">${esc(q.sol.map(l=>(/^interface|^exit/.test(l)?'':' ')+l).join('\n'))}</pre><p>${esc(q.e)}</p>`}
   else{if(!ok&&!r.idk){const pg=(q.pg||[]).find(([re])=>re.test(String(L.v||'').trim().replace(/\s+/g,' ')));
       h+=`<p><b>Ta réponse :</b> <code>${esc(L.v)}</code></p><p>Pourquoi : ${esc(pg?pg[1]:q.k==='c'&&r.c?cmdWhy(r.c):"Ce n'est pas la valeur attendue.")}</p>`}
-    h+=`<p><b>Bonne réponse :</b> <code>${esc(q.a[0])}</code>${q.mode?` <span class="empty">(à l'invite ${esc(q.mode)})</span>`:''}</p>${q.a.length>1?`<p class="empty" style="font-size:13px">Accepté aussi : ${q.a.slice(1).map(x=>`<code>${esc(x)}</code>`).join(' · ')}</p>`:''}<p>${esc(q.e)}</p>${q.k==='c'?'<p class="empty" style="font-size:13px">Les abréviations sont acceptées (int, g0/1, sh…), comme sur un vrai routeur.</p>':''}`}
+    h+=`<p><b>Bonne réponse :</b> <code>${esc(q.a[0])}</code>${q.mode?` <span class="empty">(à l'invite ${esc(q.mode)})</span>`:''}</p>${q.a.length>1?`<p class="empty" style="font-size:var(--t-2)">Accepté aussi : ${q.a.slice(1).map(x=>`<code>${esc(x)}</code>`).join(' · ')}</p>`:''}<p>${esc(q.e)}</p>${q.k==='c'?'<p class="empty" style="font-size:var(--t-2)">Les abréviations sont acceptées (int, g0/1, sh…), comme sur un vrai routeur.</p>':''}`}
   return h+'</div>'}
 function chapHtml(c){const i=D.chap.indexOf(c);let h=`<div class="card"><span class="eyebrow">Partie ${i+1} · environ ${c.min} min</span><h3 style="margin:0">${esc(c.titre)}</h3>${c.notion}
   ${c.schema?`<pre class="ng-pre">${esc(c.schema)}</pre>`:''}
@@ -206,7 +208,7 @@ function chapHtml(c){const i=D.chap.indexOf(c);let h=`<div class="card"><span cl
   if(c.verif)h+=verifHtml();
   h+=`<div class="card"><h3 style="margin:0">Ce que tu as appris</h3><ul class="ng-learn">${c.learn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
    <div class="ng-acts">${c.lab?`<button class="btn" data-lab="${c.lab.id}">🔌 Pratiquer dans le simulateur</button>`:''}${D.chap[i+1]?`<button class="btn primary" data-ch="${D.chap[i+1].id}">Partie suivante : ${esc(D.chap[i+1].titre)} →</button>`:`<button class="btn primary" data-ch="fiche">📋 Voir la fiche à retenir →</button>`}</div>
-   ${c.lab?`<p class="empty" style="margin:0;font-size:13px">${esc(c.lab.t)}</p>`:''}</div>`;
+   ${c.lab?`<p class="empty" style="margin:0;font-size:var(--t-2)">${esc(c.lab.t)}</p>`:''}</div>`;
   return h}
 const EX_RUN=`interface GigabitEthernet0/0
  ip address 10.20.0.254 255.255.255.0
@@ -226,15 +228,15 @@ icmp 198.18.0.2:3       10.20.0.11:3       192.0.2.10:3       192.0.2.10:3
 ---  198.18.0.50        10.20.0.50         ---                ---`;
 function verifHtml(){const box=(k,t,ex,res)=>`<div class="card ng-q"><h3 style="margin:0">${t}</h3><textarea data-pv="${k}" spellcheck="false" autocapitalize="off" placeholder="Colle ici">${esc(ST[k]||'')}</textarea>
   <div class="ng-acts"><button class="btn primary" data-pvc="${k}">Vérifier ma réponse</button></div>
-  <details><summary>Voir un exemple de ce qu'il faut coller</summary><p class="empty" style="margin:4px 0;font-size:13px">Sur un autre réseau (10.20.0.x), pour ne pas te donner la réponse : c'est la forme qui compte.</p><pre class="ng-pre">${esc(ex)}</pre></details>${res||''}</div>`;
+  <details><summary>Voir un exemple de ce qu'il faut coller</summary><p class="empty" style="margin:4px 0;font-size:var(--t-2)">Sur un autre réseau (10.20.0.x), pour ne pas te donner la réponse : c'est la forme qui compte.</p><pre class="ng-pre">${esc(ex)}</pre></details>${res||''}</div>`;
   const rv=k=>{const t=ST[k];if(!t||!live['pv:'+k])return'';const r=k==='run'?checkRun(t):checkTr(t);
-    return`<div class="ng-cor ${r.ok?'ok':'ko'}"><span class="ng-v">${r.ok?'✓ Tout est juste !':r.unk?'? Je ne peux pas lire ce texte':'Voici ce que j’ai trouvé'}</span><div class="ng-lines">${r.I.map(x=>`<div class="ng-l ${x.s===1?'ok':x.s===0?'ko':'un'}">${esc(x.t)}${x.w?`<span class="m">${esc(x.w)}${x.fix?`<br>À taper : <code>${esc(x.fix)}</code>`:''}</span>`:''}</div>`).join('')}</div></div>`};
+    return`<div class="ng-cor ${r.ok?'ok':'ko'}"><span class="ng-v">${r.ok?'✓ Tout est juste':r.unk?'? Je ne peux pas lire ce texte':'Voici ce que j’ai trouvé'}</span><div class="ng-lines">${r.I.map(x=>`<div class="ng-l ${x.s===1?'ok':x.s===0?'ko':'un'}">${esc(x.t)}${x.w?`<span class="m">${esc(x.w)}${x.fix?`<br>À taper : <code>${esc(x.fix)}</code>`:''}</span>`:''}</div>`).join('')}</div></div>`};
   return`<h3 style="margin:4px 0 0">Vérifier ce que tu as fait</h3>`+box('run','1. Colle le show running-config de R1',EX_RUN,rv('run'))+box('tr','2. Colle le show ip nat translations de R1 (juste après un ping de PC0)',EX_TR,rv('tr'))}
 function ficheHtml(){return`<div class="card"><h3 style="margin:0">📋 NAT / PAT : à retenir</h3><div class="ng-wrap"><table class="ng-t">${D.fiche.map(([t,c])=>`<tr><th>${esc(t)}</th><td>${c.split(' · ').map(x=>`<code>${esc(x)}</code>`).join('<br>')}</td></tr>`).join('')}</table></div>
   <p style="margin:0;line-height:1.55">Vocabulaire du cours : <b>Inside local</b> = adresse privée du poste ; <b>Inside global</b> = adresse publique qui le représente. 1 → 1 = statique ; n → m = pool ; n → 1 = PAT (overload).</p>
   <p style="margin:0;line-height:1.55">Dépannage : côtés inside / outside → ACL (masque générique) → règle (même numéro, même nom de pool, overload) → route par défaut.</p>
   <div class="ng-acts"><button class="btn" data-goq="1">📝 QCM du cours sur NAT / PAT</button><button class="btn" data-lab="nat">🔌 Lab « NAT et PAT »</button><button class="btn" data-lab="natdyn">🔌 Lab « NAT dynamique avec un pool »</button><button class="btn" data-print="1">🖨️ Imprimer</button></div></div>
-  <div class="card"><p class="empty" style="margin:0;font-size:13px;line-height:1.5">${D.src}</p></div>`}
+  <div class="card"><p class="empty" style="margin:0;font-size:var(--t-2);line-height:1.5">${D.src}</p></div>`}
 function render(){const cur=ST.open||'base',c=D.chap.find(x=>x.id===cur);
   root.innerHTML=header()+(c?chapHtml(c):ficheHtml());Traits(root);wire()}
 

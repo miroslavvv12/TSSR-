@@ -18,7 +18,7 @@ function fcDraw(){const x=fcCur,F=$('#fcFace');F.classList.toggle('back',fcBack)
   if(fcBack){$('#fcNo').onclick=()=>fcAns(false);$('#fcYes').onclick=()=>fcAns(true)}else $('#fcFlip').onclick=fcFlip}
 function fcFlip(){if(!fcCur||fcBack)return;fcBack=true;fcDraw()}
 function fcAns(ok){if(!fcCur||!fcBack)return;const k=qKey(fcCur);S.miss[k]=ok?Math.max(0,(S.miss[k]||0)-1):(S.miss[k]||0)+1;srsMark(k,ok);
-  if(!ok)S.qdue[k]=S.qn+Q_DELAI;else delete S.qdue[k];if(!ok&&fcCur)errAdd({k:'q',id:qKey(fcCur),r:null});tally('cartes',ok);serRec('cartes',ok,k);revCount();toastLite(ok?cheer(true):'On la reverra bientôt.');fcNew()}
+  if(!ok)S.qdue[k]=S.qn+Q_DELAI;else delete S.qdue[k];if(!ok&&fcCur)errAdd({k:'q',id:qKey(fcCur),r:null});tally('cartes',ok);serRec('cartes',ok,k);revCount();toastLite(ok?'Notée comme sue.':'Notée à revoir.');fcNew()}
 function toastLite(t){if(typeof toast==='function')toast(t)}
 $('#fcFace').onclick=()=>{fcBack?null:fcFlip()};
 

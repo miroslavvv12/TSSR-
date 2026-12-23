@@ -431,7 +431,7 @@ function vmLab(B,l){const idx=VMLABS.indexOf(l),st=vmSt(l.id),n=vmN(l),T=l.etape
     q('[data-h1]').onclick=()=>{q('[data-b1]').hidden=false};
     if(q('[data-h2]'))q('[data-h2]').onclick=()=>{q('[data-b1]').hidden=false;q('[data-b2]').hidden=false};
     D.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const t=b.dataset.cp==='ps'?e.ps:e.v.cmd;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(x){}if(ok)b.innerHTML=svgI('check')+'Copié';else toast('Copie impossible ici : sélectionne le texte à la main.')});
-    const done=()=>{vmMark(l,i);const sc=vY();vmRender();vHaut(sc);toast(vmSt(l.id).done&&vmN(l)===l.etapes.length?'Lab réussi, bravo !':'Étape validée')};
+    const done=()=>{vmMark(l,i);const sc=vY();vmRender();vHaut(sc);toast(vmSt(l.id).done&&vmN(l)===l.etapes.length?'Lab terminé : toutes les étapes sont validées.':'Étape validée')};
     const ta=q('[data-out]');
     if(ta){ta.oninput=()=>{const o=st.o||(st.o={});o[i]=ta.value.slice(0,4000);save()};
       q('[data-chk]').onclick=()=>{const r=vmCheck(e,ta.value),R=q('.vmres');

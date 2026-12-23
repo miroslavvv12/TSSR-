@@ -59,7 +59,7 @@ function soSoir(B,s){const st=soSt(s.n),P=soParts(s),T=soTot(s),k=soN(s);
   if($('#soNx'))$('#soNx').onclick=()=>{S.so.cur=s.n+1;save();soRender();vHaut()};
   $$('#soBody [data-go]').forEach(b=>b.onclick=()=>{const d=B.querySelector(`.pas[data-p="${b.dataset.go}"]`);d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})});
   const rer=()=>{const sc=vY(),op=[...$$('#soBody .pas')].map(d=>d.open);soSoir(B,s);const N=[...$$('#soBody .pas')];if(N.length===op.length)N.forEach((d,i)=>d.open=op[i]);vHaut(sc)};
-  const fin=()=>{if(!st.done&&soN(s)===T){st.done=today();save();soCount();toast('Soir '+s.n+' terminé, bravo !')}};
+  const fin=()=>{if(!st.done&&soN(s)===T){st.done=today();save();soCount();toast('Soir '+s.n+' terminé.')}};
   $$('#soBody .soit').forEach(E=>{const i=+E.dataset.i,it=s.A[i],q=x=>E.querySelector(x);
     const w=q('[data-w]');if(w)w.oninput=()=>{st.w[i]=w.value.slice(0,6000);save()};
     E.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{if(st.a[i]!=null)return;const j=+b.dataset.o;st.a[i]=j;const ok=soOk(it,i,st);

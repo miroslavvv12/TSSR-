@@ -178,7 +178,7 @@ function cBase(C,host,o){o=o||{};const it=[cHost(C,host)];
   else it.push(KO('login sur la console','Sans login, le mot de passe n’est jamais demandé à la connexion.','login'))}
  it.push(fnd(C.g,'no ip domain-lookup').length?OK('no ip domain-lookup'):KO('Pas de recherche DNS','Il manque no ip domain-lookup : chaque faute de frappe bloque la console quelques secondes (« Translating… »).','no ip domain-lookup'));
  it.push(fnd(C.g,'service password-encryption').length?OK('service password-encryption'):KO('Mots de passe chiffrés','Il manque service password-encryption : le mot de passe console reste lisible dans la configuration.','service password-encryption'));
- if(o.banner)it.push(C.banner?OK('Bannière (bonus)'):NC('Bannière (bonus)','Pas de banner motd : pas grave, c’est un bonus.'));
+ if(o.banner)it.push(C.banner?OK('Bannière (bonus)'):NC('Bannière (bonus)','Pas de banner motd : c’est un bonus, facultatif.'));
  it.push(saveItem(C));return it}
 
 /* ---------- séance 1 : VLAN, PC, router-on-a-stick, HSRP ---------- */

@@ -60,5 +60,17 @@ perso += g('grep', '-lIiE', r'[a-z]:[\\/]+users[\\/]+dimit').stdout.splitlines()
 ok = len(suivis) > 50 and not perso
 mal += not ok
 print('ok    aucun fichier personnel suivi par Git' if ok else 'ÉCHEC fichiers personnels suivis par Git : %d suivis, %s' % (len(suivis), perso[:5]))
+# Design : couleurs, tailles de texte et arrondis viennent de 0-jetons.css. Les masques et images intégrées (url, mask) sont à part.
+durs = []
+for f in sorted(os.listdir(os.path.join(RACINE, 'source', 'css'))):
+    if f.startswith('0-'):
+        continue
+    with open(os.path.join(RACINE, 'source', 'css', f), encoding='utf-8') as h:
+        for i, l in enumerate(h, 1):
+            l = re.sub(r'url\([^)]*\)|mask[^;}]*', '', l)
+            for m in re.finditer(r':[^;{}]*?(#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\()[^;{}]*[;}]|font-size:\d[\d.]*px|border-radius:[^;}]*\b(?:[4-9]|\d\d+)px', l):
+                durs.append('%s:%d %s' % (f, i, m.group(0)[:50]))
+mal += bool(durs)
+print('ok    styles : aucune couleur, taille ou arrondi en dur' if not durs else 'ÉCHEC %d valeurs en dur : %s' % (len(durs), durs[:12]))
 print('TOUT EST BON' if not mal else '%d ÉCHEC(S)' % mal)
 sys.exit(1 if mal else 0)

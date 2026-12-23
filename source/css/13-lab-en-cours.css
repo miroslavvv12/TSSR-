@@ -9,11 +9,11 @@
 .labview .ci-brief>p{font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5}
 .labview .ci-notion{border-radius:var(--r)}
 .labview .ci-notion>summary{min-height:36px;padding:6px var(--e-3);font-size:calc(var(--t-3)*var(--labz,1))}
-.labview .lb-txt .topo{border-radius:0;font-size:calc(12px*var(--labz,1));padding:var(--e-2) var(--e-3)}
+.labview .lb-txt .topo{border-radius:0;font-size:calc(var(--t-1)*var(--labz,1));padding:var(--e-2) var(--e-3)}
 .labview .ci-tasks{gap:0;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.45;border-top:1px solid var(--line)}
 .labview .ci-tasks li{grid-template-columns:18px minmax(0,1fr) auto;gap:4px 10px;padding:7px var(--e-2);border-radius:0;border-bottom:1px solid var(--line)}
 .labview .ci-tasks .mk{width:16px;height:16px;margin-top:.15em}
-.labview .ci-tasks li.ok .mk{background:none;border:0;color:var(--ok);font-size:15px}
+.labview .ci-tasks li.ok .mk{background:none;border:0;color:var(--ok);font-size:var(--t-3)}
 .labview .ci-tasks li:nth-child(1 of :not(.ok)):not(.free){background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
 .labview .ci-tasks li:nth-child(1 of :not(.ok)) .tx{font-weight:600}
 .labview .ci-tasks li:nth-child(1 of :not(.ok)) .mk{border:5px solid var(--accent);box-shadow:none}

@@ -30,7 +30,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 - Juste et faux se distinguent aussi par la forme (✓ ✗, trait plein ou pointillé), pas seulement par la couleur.
 
 **Design et ton** (chantier 2)
-- Une seule couleur d'accent. Vert, ambre, rouge et ardoise disent réussi, attention, erreur, information, toujours avec un mot ou une icône. Toute valeur vient de `0-jetons.css`.
+- Une seule couleur d'accent. Vert, ambre, rouge et ardoise disent réussi, attention, erreur, information, toujours avec un mot ou une icône. Couleurs, tailles de texte et arrondis viennent de `0-jetons.css` : la série `construction` refuse une valeur en dur.
 - Pas de personnage, pas d'encouragement (« Bravo », « Oups »), pas de série à ne pas casser. Un message dit ce qui s'est passé, puis quoi faire.
 - Une **étape** = un des 8 blocs du parcours. Une **leçon** = une des 50. Un lab a des **objectifs**.
 - Labs : consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur (`js/base/trois-colonnes.js`). La CLI ne passe **jamais** sous le schéma, et la ligne de saisie est toujours visible.
@@ -75,7 +75,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Tout texte tapé, collé ou importé passe par `esc()` avant `innerHTML` ; un nombre enregistré s'affiche avec `+x`.
 - La construction pose une politique de sécurité : pas de script en ligne ajouté après coup, pas d'`eval`, pas de `onclick="…"` dans le HTML, pas de fichier venu d'un autre site.
 
-**Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()` et `LabUI.saut()`. Pas de règle CSS `:has()` sur `body` ou `.pane` : elle ralentit chaque changement de page (`Volet.labo()` pose une classe).
+**Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()`. Pas de règle CSS `:has()` sur `body` ou `.pane` : elle ralentit chaque changement de page (`Volet.labo()` pose une classe).
 
 ## Formats
 - QCM : `{t: thème, s: source, q, o: [bonne réponse, 3 fausses], e: explication, x: [pourquoi chaque fausse], n: niveau 0 à 5}`. Les leçons désignent les questions par leur numéro : ajouter **à la fin** d'un thème.

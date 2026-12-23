@@ -248,7 +248,7 @@ Success rate is 0 percent (0/5)`,true,"Le prochain saut de la route par défaut 
   ["Il manque une route statique sur R1.",false,"Le problème est sur R4 : son prochain saut n'existe pas."],
   ["Le masque /25 du LAN de R4 est faux.",false,"Le /25 limite le LAN à 126 hôtes, mais n'empêche pas d'en sortir."]],
  fix:[["Sur R4 : S0/3/0 en 14.0.0.2 255.255.255.252, et route par défaut vers 14.0.0.1 (R1). Puis sauvegarder.",true,"Chaque bout du /30 a sa propre adresse, et R4 envoie son trafic vers R1, qui existe."],
-  ["Sur R4 : seulement changer S0/3/0 en 14.0.0.2.",false,"Presque ! Mais la route par défaut « via 14.0.0.2 » viserait alors R4 lui-même. Il faut aussi la refaire vers 14.0.0.1."],
+  ["Sur R4 : seulement changer S0/3/0 en 14.0.0.2.",false,"Incomplet : la route par défaut « via 14.0.0.2 » viserait alors R4 lui-même. Il faut aussi la refaire vers 14.0.0.1."],
   ["Sur R1 : ajouter ip route 192.168.4.0 255.255.255.128 14.0.0.2.",false,"14.0.0.2 n'existe pas, et le problème de sortie est sur R4."],
   ["Changer la liaison en /24.",false,"Un /30 suffit pour une liaison point à point ; le problème est l'adresse en double."]],
  lesson:"Sur une liaison /30, il n'y a que 2 adresses utilisables : une pour chaque routeur. Une route par défaut doit viser l'adresse du routeur d'en face. Bonus dans ton fichier : R3 porte le nom « R2 » (ligne HOSTNAME).",

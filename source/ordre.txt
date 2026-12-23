@@ -10,7 +10,7 @@ css/6-cadre-lab.css
 css/7-simulateur.css
 css/8-exercices.css
 css/9-memo.css
-css/10-bip.css
+css/10-assistant.css
 css/11-accueil.css
 css/12-lecon.css
 css/13-lab-en-cours.css
@@ -48,7 +48,7 @@ page/sr.html
 page/cmd.html
 page/clib.html
 <script>
-js/base/bip-voix.js
+js/base/assistant.js
 </script>
 page/avant-cisco.html
 page/cisco.html
@@ -122,7 +122,6 @@ js/app/40-minuteur-de-soiree.js
 js/app/41-decodeur-de-commande.js
 js/app/42-sauvegardes.js
 js/app/43-rappel-quotidien.js
-js/app/44-bip-le-coach.js
 js/app/44a-hors-ligne.js
 js/app/45-accueil.js
 </script>

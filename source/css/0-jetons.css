@@ -10,11 +10,11 @@
   --f-ui:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --f-mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
   /* tailles de texte */
-  --t-1:12.5px;--t-2:13.5px;--t-3:14.5px;--t-4:16px;--t-5:18px;--t-6:22px;--t-7:28px;
+  --t-1:12.5px;--t-2:13.5px;--t-3:14.5px;--t-4:16px;--t-5:18px;--t-6:22px;--t-7:28px;--t-8:40px;
   /* espacements : multiples de 4 */
   --e-1:4px;--e-2:8px;--e-3:12px;--e-4:16px;--e-5:20px;--e-6:24px;--e-8:32px;
   /* rayons */
-  --r-s:4px;--r:6px;--r-l:8px;
+  --r-s:4px;--r:6px;--r-l:8px;--r-p:999px;
   /* mouvements */
   --d-1:.15s;--d-2:.2s;--ease:cubic-bezier(.2,0,.2,1);
   /* mesures du cadre */
@@ -43,15 +43,18 @@
   /* ombre des éléments posés au-dessus de la page */
   --pop:0 12px 32px light-dark(rgba(20,28,40,.18),rgba(0,0,0,.6)),0 0 0 1px light-dark(rgba(20,28,40,.06),rgba(255,255,255,.05));
   /* terminal : sombre dans les deux thèmes, comme une vraie console */
-  --term:light-dark(#14181d,#0b0d10);--term-fg:#e3e7ec;--term-line:light-dark(#2a313a,#252b33);--term-ps:#8fd0ae;--term-mut:#98a2ae;
+  --term:light-dark(#14181d,#0b0d10);--term-fg:#e3e7ec;--term-line:light-dark(#2a313a,#252b33);--term-ps:#8fd0ae;--term-mut:#98a2ae;--term-fort:#fff;--term-er:#ff9f8c;--term-att:#f3c56e;
   /* menu */
   --side:light-dark(#eaedf1,#0d1013);
   --side-fg:var(--fg);--side-mut:light-dark(#515c69,#9ba5b1);
   --side-line:light-dark(#d4d9e0,#262c34);--side-hov:light-dark(#dfe3e9,#1a1f25);
   --side-on:light-dark(#ffffff,#222932);--side-onfg:var(--fg);--side-acc:var(--accent);
-  /* anciens noms, le temps de reprendre toutes les pages : ils renvoient tous à l'accent */
-  --c-titre:var(--accent);--c-cours:var(--accent);--c-prat:var(--accent);--c-memo:var(--accent);
-  --s-titre:var(--accent);--s-cours:var(--accent);--s-prat:var(--ok);--s-memo:var(--accent);
+  /* bouton choisi dans un groupe */
+  --pose:0 1px 3px rgba(0,0,0,.16);
+  /* document imprimé (tickets d'examen) : clair dans les deux thèmes, comme une feuille */
+  --papier:#fff;--papier-fg:#16191d;--papier-line:#a3a9b1;--papier-bg:#eef0f3;
+  /* voile derrière un panneau */
+  --voile:rgba(12,16,22,.5);
 }
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}

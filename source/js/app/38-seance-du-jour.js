@@ -67,7 +67,7 @@ function planSteps(){const P=plan();if(P.les&&P.B&&P.B.length)return planParc(P)
   if(long)add(5,P.fin==='oral'?{k:'oral',ic:'mic',t:'Entretien technique : 5 questions',sub:'À voix haute, comme devant le jury.',min:12,ok:c.oral>=5,cnt:`${Math.min(c.oral,5)}/5`}:P.fin==='cas'?{k:'cas',ic:'case',t:'Une mise en situation type TSSR',sub:'Jusqu\'à ta note sur 20.',min:20,ok:c.cas>=1}:{k:'dep',ic:'sos',t:'Un ticket de dépannage',sub:'Diagnostic, cause, correction, puis clôture du ticket.',min:12,ok:c.dep>=1});
   return L}
 function planCheck(){const P=plan(),L=planSteps(),n=L.filter(x=>x.ok).length,e=$('#planCnt');if(e)e.textContent=n===L.length?'✓':`${n}/${L.length}`;
-  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('Séance du soir terminée, bravo ! Repose-toi.')}
+  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('Séance terminée.')}
   return{L,n}}
 function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c,cur=m==='quiz'?qCur:m==='ouv'?oqCur:m==='cartes'?fcCur:null,inc=k=>{c[k]=(c[k]||0)+1};
   if(m==='quiz'&&qMode==='rev')inc('rev');else if(m==='quiz'&&cur&&cur.t===P.theme)inc('qcm');else if((m==='quiz'||m==='cartes')&&cur&&cur.t===P.theme2)inc('qcm2');

@@ -62,3 +62,7 @@
 - Linux n'a pas de réseau à dessiner : au centre, l'arborescence des dossiers. Elle ne montre que ce qui a été listé (`ls`, `tree`), créé ou copié, pour ne donner aucune réponse.
 - Windows Server : Active Directory et le poste client au centre, PowerShell à droite. Une commande PowerShell met la fenêtre à jour aussitôt. PowerShell s'ouvre seul pour les missions qui le demandent.
 - Largeurs communes à « Monter un réseau » et aux labs Cisco ; Linux et Windows Server ont les leurs. Le menu de l'appli se range dans tous les labs (« Afficher le menu » le remet).
+- QCM : pas d'Assistant sous la question. « Indice », « Je ne sais pas » et la correction faisaient déjà la même chose. Celui de la barre du haut reste.
+- Défi chrono : 10 points par adresse juste, sans bonus de série. Les anciens records restent affichés.
+- Fiche proposée après une commande refusée : jamais celle d'un switch sur un routeur, ni l'inverse (`CLIB.match(commande, 'r' ou 'sw')`).
+- « Idée à retenir » : le vrai mécanisme, avec au plus une image courte.

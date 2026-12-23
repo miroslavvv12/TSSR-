@@ -64,6 +64,32 @@ try:
         m = INFANTILE.search(t)
         ok('ton : ' + n, not m, m and m.group(0))
     ok('plus de tête de robot sur ces écrans', p.js("!document.querySelector('#home .bud-face,#parc .bud-face,#cisco .bud-face,#linux .bud-face,#i-bot')"))
+    # Toutes les rubriques, puis une réponse juste et une fausse au QCM
+    PG = json.loads(p.js("JSON.stringify([...document.querySelectorAll('#navPages [data-tab],#sideNav [data-tab]')].map(b=>b.dataset.tab).filter((x,i,a)=>a.indexOf(x)===i))"))
+    mauvais = []
+    for k in PG:
+        p.js("go('%s');1" % k)
+        t = p.js("new Promise(f=>setTimeout(()=>f(document.querySelector('.pane.act').innerText),120))")
+        m = INFANTILE.search(re.sub(r'Super(?=-)', '', t))
+        if m:
+            mauvais.append((k, m.group(0)))
+    ok('ton : les %d rubriques' % len(PG), not mauvais and len(PG) > 25, mauvais)
+    p.js("go('quiz');1")
+    for i, mot in ((0, 'Juste.'), (1, 'Faux.')):
+        p.js("document.querySelector('#qNext').click();document.querySelector('#qOpts .opt[data-i=\"%d\"]').click();1" % i)
+        t = p.js("document.querySelector('#qFb').innerText")
+        ok('QCM : la correction dit « %s », sans encouragement' % mot, mot in t and 'Source' in t and not INFANTILE.search(t), t)
+    ok('plus aucun personnage dans la page', p.js("!document.querySelector('.bud-face,.buddy')"))
+    p.js("go('parc');{const b=document.querySelector('#pcBack');if(b)b.click()}1")
+    t = p.js("document.querySelector('#parcBody .pcht').innerText")
+    ok('parcours : les 8 étapes par leur nom, sans niveau inventé', 'Étape 1 sur 8' in t and '8. ' in t and 'Débutant' not in t, t)
+    L = json.loads(p.js("__T(%s)" % json.dumps("JSON.stringify(PARC.flatMap(E=>E.L.map(x=>[x.id,x.img])))")))
+    court = [i for i, t in L if not 120 < len(t) < 480]
+    ok('les %d idées à retenir : courtes, avec le vrai mécanisme' % len(L), len(L) == 42 and not court, court)
+    p.js("go('cisco');document.querySelector('#ciLabs .sc[data-v=ospf]').click();1")
+    tape('enable', 'conf t', 'ip address 10.0.0.1 255.255.255.0')
+    ok('sur un routeur, la fiche proposée est celle du routeur', 'interface de routeur' in p.js("document.querySelector('#ciLib').textContent"), p.js("document.querySelector('#ciLib').textContent"))
+    p.js("document.querySelector('#ciLabs .sc[data-v=vlan]').click();1")
     # Lab : place, messages, preuves
     for w, h in ((1366, 768), (1920, 1080), (1093, 614)):
         p.size(w, h)
