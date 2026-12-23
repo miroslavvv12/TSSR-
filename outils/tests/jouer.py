@@ -31,6 +31,9 @@ if not quoi:
     for s, code, txt, t in R:
         print('====== %s (%d s)' % (s, t))
         print(txt)
+        if code and os.environ.get('GITHUB_ACTIONS'):   # la cause s'affiche sur la page du test, sans ouvrir le journal
+            utile = '\n'.join(x for x in txt.splitlines() if not x.startswith('ok '))[-3000:]
+            print('::error title=%s::%s' % (s, utile.replace('%', '%25').replace('\n', '%0A')))
     mal = [s for s, code, _, _ in R if code]
     print('ÉCHEC : ' + ', '.join(mal) if mal else 'TOUT EST BON')
     sys.exit(1 if mal else 0)
