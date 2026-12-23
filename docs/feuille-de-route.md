@@ -67,7 +67,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 2, publié en 2.4.0 le 23/12/2026 : services, journaux, paquets, Apache et Nginx, réseau, pare-feu, SSH vers une deuxième machine, disques, LVM, tâches planifiées, ACL, reliés entre eux : une faute dans un fichier de configuration empêche le service de démarrer, le journal donne la ligne, le port disparaît de `ss`.
 - [x] Lot 3, publié en 2.5.0 le 23/12/2026 : cinq labs complets (site Apache, dossier partagé, clé SSH, disque, service en panne), chacun avec notion, trois niveaux d'aide comptés dans la maîtrise, retour précis, bilan et deux variantes sans aide.
 - [x] Lot 4, publié en 2.6.0 le 23/12/2026 : `vim` dans le terminal, et six labs complets (vim, script, tâches planifiées, sauvegarde, LVM, pare-feu). 17 labs sur les 30 prévus.
-- [ ] Lot 5, prêt, pas encore publié : serveurs DNS, DHCP, Samba et MariaDB simulés, et cinq labs complets (serveur de noms, distribution des adresses, partage pour PC Windows, base d'une application, récupération d'une table effacée). 22 labs sur les 30 prévus.
+- [x] Lot 5, publié en 2.7.0 le 23/12/2026 : serveurs DNS, DHCP, Samba et MariaDB simulés, et cinq labs complets (serveur de noms, distribution des adresses, partage pour PC Windows, base d'une application, récupération d'une table effacée). 22 labs sur les 30 prévus.
 - [ ] Lots suivants : au moins 30 labs, GLPI, durcissement, dépannage.
 
 ## À trancher avec Dimitri
