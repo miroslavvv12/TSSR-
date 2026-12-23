@@ -182,5 +182,5 @@ N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 
 /* Un lab dans une de ses versions : 0 = guidée, 1 et plus = variante */
 LinuxLabs.version = (l, k) => l.vals ? Object.assign({}, l, l.fait(l.vals[k] || l.vals[0]), { k: l.vals[k] ? k : 0 }) : l;
 const T = LinuxLabs.LABS, libre = T.pop(); for (const l of T) { l.g = 'Les bases'; l.comp = [4]; } for (const l of N.sort((a, b) => a.n - b.n)) T.push(LinuxLabs.version(l, 0)); libre.n = T.length + 1; libre.g = 'Sans consigne'; libre.comp = []; T.push(libre);
-Object.assign(LinuxLabs, { essai, copie });
+Object.assign(LinuxLabs, { essai, copie, outils: { M, nd, lis, O, root, DOC, actif } });
 })();

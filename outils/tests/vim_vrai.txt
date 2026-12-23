@@ -1,0 +1,70 @@
+# texte ⇒ touches. \n sépare les lignes. Joués dans le vrai vim et dans le vim simulé.
+un deux trois ⇒ dw
+un deux trois ⇒ wdw
+un deux trois ⇒ wwdw
+un deux\ntrois ⇒ wdw
+un deux trois ⇒ wcwDEUX<Esc>
+un deux trois ⇒ wcwDEUX<Esc>w.
+un\ndeux\ntrois ⇒ dd
+un\ndeux\ntrois ⇒ ddp
+un\ndeux\ntrois ⇒ Gdd
+un\ndeux\ntrois ⇒ 2ddu
+un\ndeux\ntrois ⇒ jddu
+un\ndeux\ntrois ⇒ yyGp
+un\ndeux\ntrois ⇒ yyjP
+un\ndeux\ntrois ⇒ dG
+un\ndeux\ntrois ⇒ jdgg
+un\ndeux\ntrois ⇒ ddddddu<C-r>
+Listen 80 ⇒ A80<Esc>
+Listen 80 ⇒ $rXu
+Listen 80 ⇒ $x.u
+#PasswordAuthentication yes ⇒ x$bcwno<Esc>
+a = "b c" ⇒ fbci"x y<Esc>
+a = "b c" ⇒ fbda"
+f(a, (b), c) ⇒ fbdi(
+f(a, (b), c) ⇒ fada(
+f(a, (b), c) ⇒ f(%x
+tssr.local et tssr.local\ntssr.local ⇒ :%s/tssr\.local/tssr.lan/g<CR>
+tssr.local et tssr.local\ntssr.local ⇒ :s/local/lan/<CR>
+a1 b22 ⇒ :s/\([a-z]\)\(\d\+\)/\2-\1/g<CR>
+/etc/ssh ⇒ :s#/etc#/srv#<CR>
+/etc/ssh ⇒ :s/\/etc/\/srv/<CR>
+un\ndeux\ntrois\nquatre ⇒ :2,3d<CR>
+un\ndeux\ntrois\nquatre ⇒ :2,$s/^/# /<CR>
+un\ndeux\ntrois\nquatre ⇒ :3<CR>x
+un\ndeux\ntrois\nquatre ⇒ jVjd
+un\ndeux\ntrois\nquatre ⇒ jVj:s/e/E/<CR>
+un\ndeux\ntrois\nquatre ⇒ /tr<CR>x
+un\ndeux\ntrois\nquatre ⇒ /u<CR>nx
+un\ndeux\ntrois\nquatre ⇒ G?e<CR>x
+un\ndeux\ntrois\nquatre ⇒ jd/quatre<CR>
+un\ndeux ⇒ ox<CR>y<Esc>u
+un\ndeux ⇒ 3ix<Esc>
+un\ndeux ⇒ J
+un\n  deux\n) ⇒ 3J
+\tun\n\t\tdeux ⇒ >>j<lt><lt>
+un\n\ndeux trois\nquatre\n\ncinq ⇒ jjdap
+un\n\ndeux trois\nquatre\n\ncinq ⇒ jjwyiwGp
+un deux ⇒ wiab<BS><BS><BS><BS>c<Esc>
+un\ndeux ⇒ ji<BS> <Esc>
+un deux trois ⇒ 2dwu.
+un deux trois ⇒ d2wu
+un deux trois ⇒ ylvwd
+un deux trois ⇒ wD0P
+un deux trois ⇒ "ayw"byyw"aP"bp
+Un Deux ⇒ g~w w~
+un deux trois ⇒ Rxyz<BS><BS>q<Esc>
+un.deux-trois ⇒ dw.dW
+un deux trois quatre ⇒ fud;
+un deux ⇒ $vbd
+un\n\n\ndeux ⇒ d}
+if (a[1] == {b}) { c(d); } ⇒ f1di[
+if (a[1] == {b}) { c(d); } ⇒ fbdi}
+if (a[1] == {b}) { c(d); } ⇒ fdda{
+if (a[1] == {b}) { c(d); } ⇒ fbci)x<Esc>
+f {\n  un\n  deux\n} ⇒ jdi{
+f {\n  un\n  deux\n} ⇒ jda{
+f {\n  un\n  deux\n} ⇒ jci{x<Esc>
+f(un,\n deux) ⇒ fudi(
+un deux trois ⇒ wviwd
+un deux trois ⇒ wvawcx<Esc>

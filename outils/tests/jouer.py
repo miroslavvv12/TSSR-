@@ -11,14 +11,14 @@ sys.path.insert(0, ICI)
 sys.stdout.reconfigure(encoding='utf-8')
 import cdp
 
-SERIES = ['pages', 'simulateurs', 'moteurs', 'construction', 'securite', 'accessibilite', 'sauvegarde', 'dossier', 'hors_ligne', 'ecrans', 'colonnes', 'colonnes_labs', 'clavier', 'deux_fenetres', 'linux_page', 'linux_complets', 'bash_vrai']
-SEULS = ('moteurs', 'construction', 'hors_ligne', 'bash_vrai')  # n'ont pas besoin de la page de test
+SERIES = ['pages', 'simulateurs', 'moteurs', 'construction', 'securite', 'accessibilite', 'sauvegarde', 'dossier', 'hors_ligne', 'ecrans', 'colonnes', 'colonnes_labs', 'clavier', 'deux_fenetres', 'linux_page', 'linux_complets', 'bash_vrai', 'vim_vrai']
+SEULS = ('moteurs', 'construction', 'hors_ligne', 'bash_vrai', 'vim_vrai')  # n'ont pas besoin de la page de test
 quoi = sys.argv[1] if len(sys.argv) > 1 else None
 base = os.path.join(tempfile.gettempdir(), 'tssr-essai')
 if not quoi:
     # Quelques séries à la fois, pour ne pas surcharger le PC ; les plus longues d'abord. « moteurs » calcule beaucoup.
     A_LA_FOIS = int(os.environ.get('TSSR_A_LA_FOIS') or max(2, min(4, (os.cpu_count() or 4) // 2)))
-    ORDRE = ['hors_ligne', 'securite', 'accessibilite', 'pages', 'moteurs', 'simulateurs', 'sauvegarde', 'dossier', 'ecrans', 'colonnes', 'colonnes_labs', 'clavier', 'deux_fenetres', 'linux_page', 'linux_complets', 'bash_vrai', 'construction']
+    ORDRE = ['hors_ligne', 'securite', 'accessibilite', 'pages', 'moteurs', 'simulateurs', 'sauvegarde', 'dossier', 'ecrans', 'colonnes', 'colonnes_labs', 'clavier', 'deux_fenetres', 'linux_page', 'linux_complets', 'bash_vrai', 'vim_vrai', 'construction']
     assert sorted(ORDRE) == sorted(SERIES)
 
     def lance(s):

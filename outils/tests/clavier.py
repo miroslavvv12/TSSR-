@@ -242,7 +242,7 @@ try:
     # ---------- Partout
     p.js("document.activeElement.blur();1")
     p.key('F1')
-    ok('F1 ouvre la liste des raccourcis', vu('.rac') and p.js("document.querySelectorAll('.rac section').length") == 9)
+    ok('F1 ouvre la liste des raccourcis', vu('.rac') and p.js("document.querySelectorAll('.rac section').length") == 10)
     m = p.js("(d=>[d.getBoundingClientRect().bottom<=innerHeight,d.querySelector('.rac-c').scrollWidth<=d.querySelector('.rac-c').clientWidth])(document.querySelector('.rac'))")
     ok('La liste tient dans la fenêtre', m == [True, True], m)
     p.key('F1')
