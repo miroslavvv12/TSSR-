@@ -1,5 +1,5 @@
 /* ---------- Cadre des labs sur PC : tâche en cours, consignes réglables, plan et appareil réglables ---------- */
-.lsep,.nsep{display:none}
+.lsep{display:none}
 .labnav{flex-wrap:nowrap;gap:10px}
 .labnav>.btn{flex:none}
 .labtools{flex:none;margin-left:auto}
@@ -12,16 +12,12 @@
 .lcons{color:var(--muted)}
 .vise{animation:vise 1.4s ease-out}
 @keyframes vise{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
-body.sansb .labview :is(.ci-brief,.nl-brief),body.sansb .labview .lsep{display:none!important}
-body.sansb .labview :is(.ci-grid,.nl-grid){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
-.lsep,.nsep{position:relative;touch-action:none;border-radius:4px;outline:none}
-.lsep::after,.nsep::after{content:"";position:absolute;inset:0;margin:auto;width:4px;height:46px;border-radius:3px;background:var(--line2);transition:background .12s,height .12s,width .12s}
-.nsep::after{width:46px;height:4px}
-:is(.lsep,.nsep):is(:hover,:focus-visible,.on)::after{background:var(--accent)}
+body.sansb .labview .ci-brief,body.sansb .labview .lsep{display:none!important}
+body.sansb .labview .ci-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+.lsep{position:relative;touch-action:none;border-radius:4px;outline:none}
+.lsep::after{content:"";position:absolute;inset:0;margin:auto;width:4px;height:46px;border-radius:3px;background:var(--line2);transition:background .12s,height .12s,width .12s}
+.lsep:is(:hover,:focus-visible,.on)::after{background:var(--accent)}
 .lsep:is(:hover,:focus-visible,.on)::after{height:90px}
-/* appareil ouvert : sous le plan, ou à côté si la place le permet */
-.nl-main:has(>.nl-win:not([hidden])){gap:0}
-.nl-main:has(>.nl-win:not([hidden]))>.nsep{display:block;flex:none;height:14px;cursor:row-resize}
 @container page (min-width:788px){
   :is(#ciView,#lxView) .ci-grid{grid-template-columns:minmax(270px,var(--lb,34.5%)) 14px minmax(0,1fr);column-gap:0}
   :is(#ciView,#lxView) .lsep{display:block;cursor:col-resize}
@@ -29,12 +25,6 @@ body.sansb .labview :is(.ci-grid,.nl-grid){grid-template-columns:minmax(0,1fr)!i
 @container page (min-width:900px){
   #wsView .ci-grid{grid-template-columns:minmax(270px,var(--lb,33%)) 14px minmax(0,1fr);column-gap:0}
   #wsView .lsep{display:block;cursor:col-resize}
-}
-@container page (min-width:1000px){
-  .nl-grid{grid-template-columns:minmax(290px,var(--lb,30%)) 14px minmax(0,1fr);column-gap:0}
-  #nlView .lsep{display:block;cursor:col-resize}
-  .nl-main>.nl-win:has(.term){flex:0 0 var(--lw,max(46%,300px))}
-  .nl-main>.nl-win{max-height:var(--lw,52%)}
 }
 /* la tâche passe sous les boutons quand la page est étroite ; Cisco et Linux l'affichent déjà dans leur propre cadre */
 @container page (max-width:899.98px){
@@ -57,7 +47,4 @@ body.sansb .labview :is(.ci-grid,.nl-grid){grid-template-columns:minmax(0,1fr)!i
 .toast{pointer-events:none}
 .nl-tools{gap:6px 14px}
 .nl-tools .chip{min-height:33px;padding:4px 9px;font-size:14.5px;gap:6px}
-.nl-main .nl-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.nl-main:has(>.nl-win:not([hidden]))>.nl-plan{min-height:280px;padding-block:12px;gap:8px}
-.nl-main>.nl-win{padding-block:12px}
 

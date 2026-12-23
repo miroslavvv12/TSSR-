@@ -34,7 +34,6 @@
 .nl-mi:is(:hover,:focus-visible){background:var(--sunk)}
 .nl-nm{display:flex;flex-direction:column;gap:8px}.nl-nm label{display:flex;flex-direction:column;gap:5px;font-size:14.5px}
 .nl-act{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
-.nl-win>.bar{flex-wrap:wrap;gap:6px 14px;justify-content:flex-start}
 .nl-dem{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:calc(16px*var(--labz,1));line-height:1.5}
 .nl-wf{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .nl-wf li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -46,11 +45,8 @@
 .nl-form select{min-height:38px;border:1px solid var(--line2);border-radius:9px;background:var(--surface);color:var(--fg);font:inherit;padding:0 8px}
 #nlList[data-fam="app"] .lgrp:not([data-fam="app"]),#nlList[data-fam="lab"] .lgrp:not([data-fam="lab"]),#nlList[data-fam="mont"] .lgrp:not([data-fam="mont"]),#nlList[data-fam="exist"] .lgrp:not([data-fam="exist"]){display:none}
 .lbar:has(.nl-fam){display:flex;flex-wrap:wrap;gap:8px 14px}
-@container page (max-width:700px){#nlSvg{width:calc(.68px*var(--sw,1000))}.nl-zoom{display:none}.nl-pal{flex-wrap:nowrap;overflow-x:auto}.nl-pg{flex-wrap:nowrap}}
-@container page (max-width:999.98px){.nl-zoom{display:none}}
 #nlSvg .bk{fill:#d98a00;stroke:var(--bg)}
-.nl-win>.bar{position:sticky;top:-12px;z-index:2;background:var(--surface);margin-top:-6px;padding-block:6px}
-@container page (min-width:1000px){
+@container plan (min-width:470px){
   .nl-pal{flex-wrap:nowrap;gap:0;justify-content:space-between}
   .nl-pg{flex-wrap:nowrap;gap:0}
   .nl-pal .add{min-width:0;padding:4px 5px 3px;letter-spacing:-.01em}.nl-pal .add svg{width:34px;height:25px}
@@ -59,9 +55,6 @@
   .nl-pal .add span{white-space:nowrap}
   .nl-plan:has(#nlMsg){gap:8px}
 }
-/* appareil ouvert sous le plan : la palette se réduit aux icônes */
-@container page (min-width:1000px){.nl-main:has(>.nl-win:not([hidden])) .nl-pal .add>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.nl-main:has(>.nl-win:not([hidden]))>.nl-plan{flex:1 1 0;min-height:280px}.nl-main>.nl-win{flex-shrink:1;min-height:0}}
 #nlSvg.loin :is(text.pt:not(.s),.dv:not(:is(.sel,:hover)) text.ad){display:none}
 .nl-main .nl-form .actions{align-self:end}
 /* la barre s'adapte à la largeur du plan lui-même : il rétrécit quand un appareil est ouvert à côté */
@@ -77,11 +70,6 @@
 /* consignes d'un côté, simulateur de l'autre : le menu et la barre du haut laissent la place */
 body.nlouvert:not(.duo,.sanspp) :is(.side,.top){display:none!important}
 body.nlouvert:not(.duo,.sanspp) .app{grid-template-columns:minmax(0,1fr)}
-@container page (min-width:1000px){
-  .nl-main.gd:has(>.nl-win:not([hidden]))>:is(.nl-plan,.nsep){display:none!important}
-  .nl-main.gd>.nl-win{flex:1 1 0!important;max-height:none!important}
-}
-@container page (max-width:999.98px){#nlGd{display:none}}
 
 #nlSvg text.sans{visibility:hidden}
 

@@ -127,7 +127,6 @@
 .nl-brief table,.nl-tb{border-collapse:collapse;width:100%;font-size:calc(15px*var(--labz,1));font-variant-numeric:tabular-nums}
 .nl-brief :is(th,td),.nl-tb :is(th,td){border-bottom:1px solid var(--line);padding:6px 8px 6px 0;text-align:left;vertical-align:top}
 .nl-brief th,.nl-tb th{font-weight:500;color:var(--muted);font-size:14px}
-.nl-win{gap:10px;scroll-margin-bottom:8px}
 .nl-tip{padding:9px 13px;margin-top:8px;border-radius:10px;background:var(--sunk);white-space:pre-wrap;font-size:15px;line-height:1.5}
 .nl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.nl-form input:disabled{opacity:.6}
 .nl-rad{display:flex;gap:18px;flex-wrap:wrap}.nl-rad label,.nl-ck{flex-direction:row!important;gap:8px;align-items:center;color:var(--fg);font-size:15.5px}
@@ -244,7 +243,7 @@
   .term{height:min(50vh,420px)}
   .labview .bud-name{display:none}
 }
-@container page (max-width:700px){.nl-cv{overflow-x:auto}#nlSvg{width:680px;max-height:none}}
+@container page (max-width:700px){}
 @container page (min-width:500px) and (max-width:899.98px){.ws-body{grid-template-columns:200px minmax(0,1fr)}.ws-list :is(th,td){padding-left:11px;padding-right:8px}}
 @container page (max-width:499.98px){
   .ws-body{grid-template-columns:1fr;grid-template-rows:minmax(110px,2fr) 3fr}
@@ -262,7 +261,6 @@
 }
 @container page (min-width:900px){#wsView .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
 @container page (min-width:1000px) and (max-width:1250px){.nl-brief table{font-size:calc(13.5px*var(--labz,1))}.nl-brief :is(th,td){padding-right:6px}}
-@container page (min-width:1000px){.nl-grid{grid-template-columns:minmax(310px,1fr) minmax(0,2.4fr)}}
 /* sur PC, un lab occupe exactement la hauteur de la fenêtre : rien à faire défiler sauf les consignes et le terminal */
 .labview{height:calc(100cqh - 26px);min-height:500px}
 .labview .card{padding:16px 18px}
@@ -275,13 +273,6 @@
 .labview .buddy{flex:none}
 .labview .bud-name{display:none}
 .labview .bud-bubble{max-height:7.6em;overflow:auto}
-.nl-plan{flex:1 1 0;min-height:230px}
-.nl-cv{flex:1 1 0;min-height:0}
-#nlSvg{height:100%;max-height:none}
-.nl-win{flex:0 1 auto;max-height:52%;overflow:auto}
-.nl-win:has(.term){flex:0 0 max(46%,340px);overflow:visible}
-.nl-win:has(.term) #nlBody{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
-.nl-win .termw{flex:1 1 0;min-height:0}
 /* demi-écran : les consignes au-dessus (elles défilent), le terminal ou le simulateur dessous */
 @container page (max-width:787.98px){
   .labview.full{height:auto}
@@ -299,12 +290,5 @@
   #wsView .ci-grid{flex:none;grid-template-rows:auto auto}
   #wsView .ci-brief{max-height:30cqh;overflow:auto}
   .ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:none;height:max(440px,calc(70cqh - 146px))}
-}
-@container page (max-width:999.98px){
-  #nlView,#nlView:has(.nl-win .term){height:auto}
-  .nl-grid{flex:none;grid-template-rows:auto auto}
-  .nl-brief{max-height:36cqh}
-  .nl-plan,.nl-cv{flex:none}#nlSvg{height:auto}
-  .nl-win{max-height:none}.nl-win:has(.term){flex:none;height:380px}
 }
 

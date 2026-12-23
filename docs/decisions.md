@@ -51,3 +51,10 @@
 **23/12/2026, maîtrise.** Règle du cahier : avec indice = Guidé ; sans aide = Autonome ; sans aide, sur un autre cas, à 7 jours d'écart = Confirmé. Une preuve est gardée à chaque lab Cisco terminé (`pr` : jour et aide utilisée). Linux et Windows Server ne notent pas encore l'aide : ils comptent pour Guidé. Limite : une compétence du titre est large (« Réseau IP » couvre 12 thèmes), deux labs faciles suffisent à la confirmer. À affiner par notion au chantier 3.
 
 **23/12/2026, profil Chrome publié par erreur.** `outils/tests/chr9352` (profil vide d'un Chrome de test : ni mot de passe, ni cookie, seulement des chemins de ce PC) est en ligne depuis la 2.1.0. Cause : `cdp.py` rangeait par défaut ce profil à côté des tests. Il va maintenant dans le dossier temporaire, `.gitignore` l'exclut et la série `construction` refuse tout fichier de ce genre. Le retirer de `main` ne l'efface pas de l'historique.
+
+**23/12/2026, labs en trois colonnes (demande de Dimitri).** `js/base/trois-colonnes.js` et `css/14-trois-colonnes.css`, faits pour servir à tous les labs. Remplace l'ancienne règle « appareil ouvert sous le plan ».
+- Largeurs de départ : 22 % et 36 %. Minimums : 240, 300 et 320 pixels. En dessous de 884 pixels, les consignes deviennent une bande à gauche ; on peut les rouvrir par-dessus le schéma, jamais sur la CLI. Réglages dans `tssr2-lab-vue`, clé `c`.
+- « Détacher » déplace le vrai panneau dans une autre fenêtre (`window.open`), au lieu d'en afficher une copie : rien à synchroniser. Fermer la fenêtre le remet à sa place. Le code du simulateur cherche donc ses éléments dans toutes les fenêtres (`q`, `qa`).
+- Avec un second écran, le navigateur demande une fois l'autorisation de le voir ; la fenêtre s'y ouvre ensuite toute seule. Testé avec un second écran simulé seulement.
+- Poser un appareil ne l'ouvre plus : sinon dix appareils posés feraient dix onglets.
+- Un tableau du terminal (`show ip interface brief`) reste sur une ligne et défile, au lieu d'être coupé en deux.

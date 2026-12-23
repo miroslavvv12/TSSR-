@@ -43,9 +43,13 @@ Repris du chantier 0 : application installée, hors ligne, page « Hors ligne »
 ## Chantier 2 : refonte visuelle (branche `chantier-2/design`)
 Version 2.1.1 publiée, contrôles GitHub réussis (23/12/2026).
 - [x] Lot 1 : jetons du design, accueil, une leçon (« Ce qu'il y a dans un PC »), un lab (« Switch et VLAN »), Assistant à la place de Bip sur ces écrans. **À valider par Dimitri avant de généraliser.**
-- [ ] Lot 2 : généraliser à toutes les pages : labs Linux, Windows Server et réseau, QCM, examens, mémo. Réécrire « L'idée à retenir » des 49 autres leçons, retirer les derniers « Bip », « Bravo » et les niveaux « Curieux », « Initié ».
-- [ ] Lot 3 : bureau et clavier : plusieurs terminaux, Ctrl+R, copier-coller, annuler et rétablir, clic droit, raccourcis affichés.
-- [ ] Lot 4 : second écran, avec `consignes-autre-ecran.patch` (branche `version-22-12`).
+- [ ] Lot 2, prioritaire (demande de Dimitri, 23/12/2026) : disposition des labs en trois colonnes, consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur, jamais sous le schéma.
+  - [x] « Monter un réseau ». **À valider par Dimitri avant de continuer.**
+  - [ ] Ensuite la même chose pour les labs Cisco, Linux et Windows Server, avec `trois-colonnes.js`.
+- [ ] Lot 3 : généraliser à toutes les pages : labs Linux, Windows Server et réseau, QCM, examens, mémo. Réécrire « L'idée à retenir » des 49 autres leçons, retirer les derniers « Bip », « Bravo » et les niveaux « Curieux », « Initié ».
+- [ ] Lot 4 : bureau et clavier : Ctrl+R, copier-coller, annuler et rétablir, clic droit, raccourcis affichés.
+- [ ] Lot 5 : second écran pour les autres pages. `consignes-autre-ecran.patch` (branche `version-22-12`) n'est plus utile : « Détacher » le remplace.
+- Le chantier 4 ne commence pas avant que Dimitri ait validé toute la refonte.
 
 ## À trancher avec Dimitri
 

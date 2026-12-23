@@ -39,14 +39,16 @@ window.LabUI=(()=>{
   /* Terminal : l'invite, la commande tapée et les refus se distinguent du reste. Le texte reste identique (Bip le relit).
      Seule la fin est ajoutée quand l'écran ne fait que s'allonger. */
   const INV=/^([\w.-]+(?:\([\w-]+\))?[>#]|\S+@[^\s:]+:[^$#]*[$#]|[A-Z]:\\[^>]*>)(.*)$/,KO=/^% |commande introuvable|Permission non accordée|Aucun fichier ou dossier de ce type|n'est pas un dossier|opérande manquant|option invalide/,JOURNAL=/^(?:\*\S.*: )?%[A-Z][A-Z0-9_]*-\d/;
-  const lig=l=>{let m;return JOURNAL.test(l)?`<span class="tl">${esc(l)}</span>`:KO.test(l)?`<span class="te">${esc(l)}</span>`:(m=INV.exec(l))?`<span class="tp">${esc(m[1])}</span>`+(m[2]?`<span class="tc">${esc(m[2])}</span>`:''):esc(l)};
+  /* Une ligne de tableau (au moins deux grands espaces) : une colonne étroite ne doit pas la couper en deux. */
+  const TAB=/\S {2,}\S.* {2,}\S/;
+  const lig=l=>{let m;return JOURNAL.test(l)?`<span class="tl">${esc(l)}</span>`:KO.test(l)?`<span class="te">${esc(l)}</span>`:(m=INV.exec(l))?`<span class="tp">${esc(m[1])}</span>`+(m[2]?`<span class="tc">${esc(m[2])}</span>`:''):TAB.test(l)?`<span class="tt">${esc(l)}</span>`:esc(l)};
   /* Le terminal reste calé sur la dernière ligne quand sa hauteur change (Bip qui parle, fenêtre redimensionnée). */
   function cale(p){let bas=true;p.addEventListener('scroll',()=>{bas=p.scrollTop+p.clientHeight>p.scrollHeight-6},{passive:true});if(window.ResizeObserver)new ResizeObserver(()=>{if(bas)p.scrollTop=p.scrollHeight}).observe(p)}
   function term(p,t){t=t||'';const v=p._t;if(v===t)return;if(v===undefined)cale(p);p._t=t;
     if(v&&v.endsWith('\n')&&t.length>v.length&&t.startsWith(v))p.insertAdjacentHTML('beforeend',t.slice(v.length).split('\n').map(lig).join('\n'));
     else p.innerHTML=t.split('\n').map(lig).join('\n')}
   /* Descendre en bas du terminal : une seule fois par image, pour ne pas faire recalculer la page plusieurs fois par commande. */
-  function bas(p){if(p._bas)return;p._bas=1;requestAnimationFrame(()=>{p._bas=0;p.scrollTop=p.scrollHeight})}
+  function bas(p){if(p._bas)return;p._bas=1;(p.ownerDocument.defaultView||window).requestAnimationFrame(()=>{p._bas=0;p.scrollTop=p.scrollHeight})}
   /* Petit saut de Bip (rien si Windows demande de réduire les animations) */
   const calme=matchMedia('(prefers-reduced-motion:reduce)');
   function saut(b){const s=b.querySelector('.bud-face svg');if(!s||calme.matches||!s.animate)return;
