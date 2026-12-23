@@ -22,7 +22,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 
 **Contenu**
 - Ne rien inventer. Chaque question cite sa source (`s` : « Cours <titre>, p. N », sans nom de personne). Hors des cours : source officielle, date, et mention « hors cours ».
-- Chaque lab commence par la notion ; chaque tâche a un indice en 2 temps (rappel, puis commande expliquée), ou en 3 temps dans un lab Linux complet (question, méthode, commande expliquée) ; chaque erreur dit pourquoi et comment corriger ; chaque lab finit par un récapitulatif.
+- Chaque lab commence par la notion ; chaque tâche a un indice en 2 temps (rappel, puis commande expliquée), ou en 3 temps dans un lab Linux ou PowerShell complet (question, méthode, commande expliquée) ; chaque erreur dit pourquoi et comment corriger ; chaque lab finit par un récapitulatif.
 - QCM : expliquer la bonne réponse et chaque mauvaise. Un schéma ne donne jamais la réponse.
 - Dire dans l'appli ce qui n'est pas simulé. Une vraie commande non simulée est annoncée comme telle.
 - **DHCP** : un exercice ne demande jamais `ip dhcp pool` ni `ip helper-address`. Le DHCP se règle dans la fenêtre Services d'un serveur placé dans le même réseau (ou VLAN) que les PC. Les labs qui les utilisent (`dhcp`, `dep3`, lab 13 de l'Atelier) sont « hors cours » et jamais proposés comme lab suivant.
@@ -42,7 +42,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
-python outils/tests/jouer.py                   tous les tests, environ une minute
+python outils/tests/jouer.py                   tous les tests, environ cinq minutes (20 séries)
 python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
@@ -62,6 +62,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/modules.json` | parties chargées à la demande : labs, bibliothèque, Windows Server… |
 | `source/moteurs.json` | moteurs des simulateurs : **jamais** `document`, `window` ni `localStorage` |
 | `source/js/modules/labs/1*-linux-*.js` | machine Debian 12 simulée (`LinuxSim`) : système, bash, fichiers, texte, comptes, services, paquets, réseau, disques, puis un fichier par serveur : DNS (`1j`), DHCP (`1k`), Samba (`1l`), MariaDB (`1m`), PHP et GLPI (`1n`), certificats (`1o`), fail2ban (`1p`), logrotate et journaux (`1q`). Un serveur = `DEMONS['nom.service']`, qui lit ses réglages dans `verif` et garde le résultat dans `eff` (enregistré en JSON). Nouvelle commande : `X.cmd.nom = io => code`, son nom dans `BIN`, `SBIN` ou `X.PROGS` (ou dans son paquet, `X.PAQUETS`), son aide dans `X.HELP`. Nouveau comportement du shell : un script de plus dans `outils/tests/bash_vrai.txt`. vim : `1i-linux-vim.js`, comparé au vrai par `outils/tests/vim_vrai.py` (un cas de plus dans `vim_vrai.txt`) |
+| `source/js/modules/winsrv/` | serveur Windows simulé : annuaire (`1-`, `WsAD`), analyseur PowerShell 5.1 (`2-`), valeurs et types (`2a-`), affichage (`2b-`), fichiers du disque C: (`2c-`, `WsFs`), interpréteur (`3-`, `WsSh.Shell`), commandes (`3a-` générales, `3b-` annuaire), missions (`4-`), labs complets (`4a-`), éditeur de script (`4b-`), page (`5-`). Nouvelle commande : `def('Verbe-Nom', paramètres, function* …)`. Nouveau comportement : un script de plus dans `outils/tests/ps_vrai.txt`, joué aussi par le **vrai** Windows PowerShell du PC (série `ps_vrai`, en français seulement ; rien n'est vérifié ailleurs) |
 | `source/donnees/` | QCM, questions ouvertes, fiches, contrôlés à la construction |
 | `source/page/`, `source/css/` | une page HTML par rubrique, les styles. `0-jetons.css` : toutes les couleurs, tailles et espacements |
 | `source/js/base/` | progression, téléchargements, chargement à la demande, composants communs |
@@ -86,7 +87,8 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Fiche : `{t, src, intro, blocs: [[titre, [points]]], pieges}`.
 - Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel, commandes par appareil, constat]` (les trois derniers sont facultatifs ; constat = la phrase affichée quand l'objectif est validé). Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
 - Lab Linux complet (`js/modules/labs/2a-…` à `2e-…`, modèle des prochains labs) : contexte, notion, schéma de 33 caractères de large au plus, objectifs en résultat attendu, bilan, sources, et `vals` : trois jeux de valeurs, la version guidée puis deux variantes sans aide. Chaque objectif a en plus `.q` (question qui oriente) et `.d(st)` (ce qui est faux dans l'état de la machine, '' sinon). `outils/tests/test_labs_linux.js` joue dans les trois versions le modèle, une autre solution valable, le lab vide et chaque erreur classique : un nouveau lab y ajoute les siens.
-- Preuve de maîtrise d'un lab Linux : `pr: [{d: jour, h: aide 0, 1, 2 ou null, v: variante}]`. Les compétences prouvées sont dans `c` (`LABT.linux`) et `comp` (le lab).
+- Lab PowerShell complet (`winsrv/4a-powershell-labs.js`) : même contenu qu'un lab Linux complet. Objectif = `{t: résultat attendu, qu: question, m: méthode, s: [fichier, texte] ou p: commande, x: explication, ck(A): atteint ?, d(A): ce qui est faux, c: constat}`. `essai(A, code)` joue le script de l'élève sur une **copie** du serveur : on juge le résultat, jamais le texte. Tests : `outils/tests/test_labs_ps.js` et `ps_page.py`.
+- Preuve de maîtrise d'un lab Linux ou PowerShell : `pr: [{d: jour, h: aide 0, 1, 2 ou null, v: variante}]`. Les compétences prouvées sont dans `c` (`LABT.linux`, `LABT.ws`) et `comp` (le lab).
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`).
 
 ## À lire au besoin

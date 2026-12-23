@@ -25,10 +25,10 @@ async function testeMoteurs() {
     d.goals.forEach((g, i) => { try { if (!g[1](N)) tapeReseau(N, g); } catch (y) { } if (!k) n['objectifs réseau']++; let ok = false, x = ''; try { ok = g[1](N); } catch (y) { x = ' (' + y.message + ')'; } if (!ok) mal.push(`${nom} ${i + 1} : la solution ne valide pas « ${g[0]} »${x} ${JSON.stringify(v)}`); });
   }
   /* Windows Server : la commande PowerShell donnée pour chaque tâche */
-  for (const m of WsMis.L) {
-    const A = WsAD.vide(); m.init(A); const R = { A, q: {}, h: {}, files: { ...(m.files || {}) } };
+  for (const m of WsMis.L.filter(m => !m.vals)) { /* les labs complets : test_labs_ps.js */
+    const A = WsAD.vide(); m.init(A); WsFs.pose(A, m.files); const R = { A, q: {}, h: {} };
     const err = [], sh = new WsSh.Shell(() => A, { out: (t, c) => { if (c === 'er') err.push(t); }, clear() { }, gui() { }, bug: e => err.push('erreur du simulateur : ' + e.message), ask: async () => (m.T.find(t => t.log) || { log: ['', 'Bienvenue2026!'] }).log[1] });
-    sh.files = R.files; sh.cwd = 'C:\\Scripts';
+    sh.cwd = 'C:\\Scripts';
     const ck = t => { try { return !!t.ck(A, R); } catch (e) { return false; } };
     m.T.forEach((t, i) => { if (!t.q && ck(t)) mal.push(`Windows ${m.id} ${i + 1} : validée avant d'avoir commencé`); });
     for (const [i, t] of m.T.entries()) {

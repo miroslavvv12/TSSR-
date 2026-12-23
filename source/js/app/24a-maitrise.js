@@ -17,7 +17,8 @@ function mPreuves(i){const R=[],lab=(k,garde)=>{const L=parcJson(k).labs||{};for
   if(i===3)lab('tssr2-cisco',id=>!MACCES.includes(id)&&!MHORS.includes(id));
   if(i===6)lab('tssr2-cisco',id=>MACCES.includes(id));
   lab('tssr2-linux',id=>((LABT.linux.find(l=>l.id===id)||{}).c||[]).includes(i));   // chaque lab Linux dit quelles compétences il prouve
-  if(i===4){const W=parcJson('tssr2-winsrv').done||{};Object.keys(W).forEach(id=>R.push({id:'ws'+id,d:null,h:null}))}
+  /* Windows Server : les labs complets ont leurs preuves (pr), les missions comptent pour la compétence 5 du titre */
+  const W=parcJson('tssr2-winsrv'),WP=W.pr||{};Object.keys(W.done||{}).forEach(id=>{const l=LABT.ws.find(x=>x.id===id);if(!l||!(l.c||[4]).includes(i))return;if((WP[id]||[]).length)WP[id].forEach(p=>R.push({id:'ws'+id+(p.v?'#'+p.v:''),d:p.d,h:p.h}));else R.push({id:'ws'+id,d:null,h:null})})
   return R}
 function mNiveau(P,st){const A=P.filter(p=>p.h===0),loin=A.some(a=>A.some(b=>a.id!==b.id&&a.d!=null&&b.d!=null&&Math.abs(a.d-b.d)>=7));
   return loin?4:A.length?3:P.length?2:st.v>=5&&st.p>=50?1:0}

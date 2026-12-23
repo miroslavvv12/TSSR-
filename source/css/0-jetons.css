@@ -43,7 +43,7 @@
   /* ombre des éléments posés au-dessus de la page */
   --pop:0 12px 32px light-dark(rgba(20,28,40,.18),rgba(0,0,0,.6)),0 0 0 1px light-dark(rgba(20,28,40,.06),rgba(255,255,255,.05));
   /* terminal : sombre dans les deux thèmes, comme une vraie console */
-  --term:light-dark(#14181d,#0b0d10);--term-fg:#e3e7ec;--term-line:light-dark(#2a313a,#252b33);--term-ps:#8fd0ae;--term-mut:#98a2ae;--term-fort:#fff;--term-er:#ff9f8c;--term-att:#f3c56e;
+  --term:light-dark(#14181d,#0b0d10);--term-fg:#e3e7ec;--term-line:light-dark(#2a313a,#252b33);--term-ps:#8fd0ae;--term-mut:#98a2ae;--term-fort:#fff;--term-er:#ff9f8c;--term-att:#f3c56e;--term-inf:#8cc5f0;
   /* menu */
   --side:light-dark(#eaedf1,#0d1013);
   --side-fg:var(--fg);--side-mut:light-dark(#515c69,#9ba5b1);

@@ -70,6 +70,15 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 5, publié en 2.7.0 le 23/12/2026 : serveurs DNS, DHCP, Samba et MariaDB simulés, et cinq labs complets (serveur de noms, distribution des adresses, partage pour PC Windows, base d'une application, récupération d'une table effacée). 22 labs sur les 30 prévus.
 - [x] Lot 6, publié en 2.8.0 le 23/12/2026 : GLPI, HTTPS, fail2ban et rotation des journaux simulés, et huit labs complets (installer GLPI, site en HTTPS, bloquer les essais de mots de passe, serveur négligé à remettre au propre, puis quatre pannes : disque plein, réseau coupé, compte bloqué, GLPI en panne). 30 labs sur les 30 prévus.
 
+## Chantier 5 : Windows Server (branche `chantier-5/windows-server`)
+
+- [ ] Lot 1 : PowerShell 5.1 complet (objets, pipeline, CSV, fonctions, erreurs, journal), comparé au vrai PowerShell du PC ; éditeur de script, onglet Fichiers, six labs complets. Terminé et testé le 23/12/2026, pas encore publié.
+- [ ] Lot 2 : DNS, DHCP et jonction au domaine, avec le poste client.
+- [ ] Lot 3 : partages et droits NTFS, accès effectif, lecteurs réseau.
+- [ ] Lot 4 : GPO (liens, héritage, filtrage, ordre d'application, `gpupdate`, `gpresult`).
+- [ ] Lot 5 : sauvegarde et restauration, WSUS, observateur d'événements, planificateur, Hyper-V.
+- [ ] Lot 6 : pannes, et rangement des doublons avec les anciennes fenêtres (missions S5 et S7 : retrait seulement avec l'accord de Dimitri).
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : le garder, étiqueté « hors cours » ?

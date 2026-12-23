@@ -157,3 +157,15 @@
 - Les pannes ne disent pas la cause : l'énoncé donne le symptôme, comme un utilisateur au téléphone.
 - Non simulés : `.htaccess`, ECDSA, commande `iptables`, `lsof`, `truncate` pour agrandir un fichier.
 - Durées des labs : estimées, pas mesurées.
+
+## Chantier 5, lot 1 : PowerShell (23/12/2026)
+
+- La référence est le vrai Windows PowerShell 5.1 en français du PC : `ps_vrai.py` joue les mêmes scripts des deux côtés et compare l'écran, mot pour mot. La version anglaise n'est pas imitée.
+- Les commandes Active Directory n'ont **pas** pu être comparées : ce PC n'a pas de domaine. Elles suivent la documentation Microsoft Learn. Points supposés : leurs erreurs sont attrapées par `try/catch` sans `-ErrorAction Stop`, et `-ErrorAction SilentlyContinue` ne cache pas « identité introuvable ».
+- Le serveur simulé est en stratégie d'exécution Restricted dans le lab `psscript`, pour faire rencontrer le refus. Le réglage d'origine de Windows Server est RemoteSigned : c'est dit dans le lab.
+- Un script d'élève est jugé sur son résultat : il est joué sur une copie du serveur, avec des valeurs qu'il n'a pas vues. Toute solution correcte passe, un nom écrit en dur échoue.
+- Une boucle sans fin est coupée : la correction prend alors moins d'une seconde dans les cas essayés, et l'objectif est refusé.
+- `powershell -File` et `-Command` sont simulés (utiles pour les tâches planifiées). Une console ouverte dans la console ne l'est pas.
+- L'éditeur enregistre en UTF-8 avec BOM : sans cette marque, PowerShell 5.1 abîme les accents. Il est propre à l'appli : ce n'est ni le Bloc-notes ni PowerShell ISE.
+- Les trois moteurs Windows (`WsAD`, `WINSIM`, `WINSIM_EXT`) existent encore séparément : la fusion se fait dans les lots 2 à 6.
+- Durées des labs : estimées, pas mesurées.

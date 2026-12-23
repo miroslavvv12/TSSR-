@@ -7,12 +7,13 @@ const q=(s,r)=>{if(r)return r.querySelector(s);for(const d of ici()){const e=d.q
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST={done:{},run:{}};
 const js=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
-function load(){ST={done:js(KEY).done||{},run:js(RUN)}}
+function load(){const k=js(KEY);ST={done:k.done||{},pr:k.pr||{},run:js(RUN)}}
 function save(){if(R){R.at=Date.now();ST.run=js(RUN);ST.run[M.id]=R;const K=Object.keys(ST.run).sort((a,b)=>ST.run[b].at-ST.run[a].at);K.slice(4).forEach(k=>delete ST.run[k])}try{localStorage.setItem(RUN,JSON.stringify(ST.run))}catch(e){}if(R&&RET)RET.note(etat(),fait||'action dans la fenêtre')}
-const etat=()=>JSON.stringify({A:R.A,files:R.files||{}});
-function remet(t){const x=JSON.parse(t);stopAsk();A=R.A=x.A;R.files=x.files;sh.files=R.files;closeMenu();dlgs=[];W.sel=[];W.find=null;if(!A.o[W.at])W.at=1;gui();cli();ps1();check()}
-function saveDone(){try{localStorage.setItem(KEY,JSON.stringify({done:Object.assign({},js(KEY).done,ST.done)}))}catch(e){}}
-let M=null,R=null,A=null,sh=null,view='gui';      /* mission, son état enregistré {A,q,h,files,at}, annuaire, console */
+const etat=()=>JSON.stringify({A:R.A});
+function remet(t){const x=JSON.parse(t);stopAsk();A=R.A=x.A;closeMenu();dlgs=[];W.sel=[];W.find=null;if(!A.o[W.at])W.at=1;gui();cli();fic();ps1();ED.relit();check()}
+/* pr : les preuves des labs complets, une par passage réussi (jour, aide utilisée, variante) */
+function saveDone(neuf){const k=js(KEY),pr=k.pr||{};if(neuf)pr[M.id]=(pr[M.id]||[]).concat(neuf).slice(-10);ST.pr=pr;const o={done:Object.assign({},k.done,ST.done)};if(Object.keys(pr).length)o.pr=pr;try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+let M=null,R=null,A=null,sh=null,view='gui';      /* mission, son état enregistré {A,q,h,at}, annuaire, console */
 let RET=null,fait='';                               /* annuler, rétablir (terminal.js) */
 let W=null;                                        /* fenêtre : dossier ouvert, sélection, arbre déplié, options */
 const isLab=()=>M&&M.id!=='libre';
@@ -20,17 +21,18 @@ const isLab=()=>M&&M.id!=='libre';
 /* ===== Liste des missions ===== */
 function pick(){load();const L=WsMis.L,n=L.filter(m=>m.T.length&&ST.done[m.id]).length,N=L.filter(m=>m.T.length).length;
   LabUI.prog('wsCount',n,N);let k0=0;
-  LabUI.liste(q('#wsList'),'winsrv',[1,2,3,4,0].flatMap(v=>L.filter(m=>m.n===v).map(m=>{const k=ST.run[m.id],c=+(k&&k.ok)||0,T=m.T.length;return{at:`data-id="${m.id}"`,n:++k0,ic:T?'':'win',t:m.t,l:0,g:v?WsMis.NV[v]:'Sans consigne',libre:!T,st:ST.done[m.id]?'ok':c?'run':'',p:c/T,
-    m:!T?'Société déjà en place':(ST.done[m.id]?'Réussie · ':c?`${c} tâche${c>1?'s':''} sur ${T} · `:'')+m.min+' min · '+(m.mode==='ps'?'PowerShell':'souris ou PowerShell')}})));
+  LabUI.liste(q('#wsList'),'winsrv',[1,2,3,5,4,0].flatMap(v=>L.filter(m=>m.n===v).map(m=>{const k=ST.run[m.id],c=+(k&&k.ok)||0,T=m.T.length;return{at:`data-id="${m.id}"`,n:++k0,ic:T?'':'win',t:m.t,l:0,g:v?WsMis.NV[v]:'Sans consigne',libre:!T,st:ST.done[m.id]?'ok':c?'run':'',p:c/T,
+    m:!T?'Société déjà en place':(ST.done[m.id]?m.vals?(ST.pr[m.id]||[]).some(p=>p.v&&p.h===0)?'Réussi, variante comprise · ':'Réussi · ':'Réussie · ':c?`${c} ${m.vals?'objectif':'tâche'}${c>1?'s':''} sur ${T} · `:'')+m.min+' min · '+(m.mode==='ps'?'PowerShell':'souris ou PowerShell')}})));
   qa('#wsList .sc').forEach(b=>b.onclick=()=>open(b.dataset.id))}
-function fresh(){A=D.vide();M.init(A);R={A,q:{},h:{},files:Object.assign({},M.files||{}),ok:0,at:Date.now()}}
-function open(id){load();M=WsMis.get(id);if(!M)return;q('#wsView').dataset.lab=id;const k=ST.run[id];if(k&&k.A&&!(ST.done[id]&&M.T.length&&k.ok===M.T.length)){R=k;A=R.A;R.files=R.files||{}}else fresh();
+/* R.k : version du lab (0 guidée, 1 et plus : variante sans aide). R.am : aide utilisée (0 aucune, 1 question ou méthode, 2 commande). R.vu : passage déjà compté. */
+function fresh(k){if(M.vals)M=WsMis.version(WsMis.get(M.id),k||0);A=D.vide();M.init(A);WsFs.pose(A,M.files);WsFs.M(A);R={A,q:{},h:{},ok:0,at:Date.now()};if(M.vals)Object.assign(R,{k:M.k,am:0,vu:0})}
+function open(id){load();M=WsMis.get(id);if(!M)return;q('#wsView').dataset.lab=id;const k=ST.run[id];if(k&&k.A&&!(ST.done[id]&&M.T.length&&k.ok===M.T.length&&(!M.vals||k.vu))){R=k;if(M.vals)M=WsMis.version(M,+R.k||0);A=R.A;if(!A.m)WsFs.pose(A,R.files||M.files);delete R.files;WsFs.M(A)}else fresh();
   start();q('#wsPick').hidden=true;q('#wsView').hidden=false;Volet.labo();vHaut()}
-function start(){stopAsk();W={at:1,sel:[],open:{1:1},adv:0,ps:''};CL={s:'login'};newShell();view='gui';if(M.mode==='ps')COL.ouvre();else COL.ferme();dlgs=[];say='';brief();gui();cli();tabs();check(1);RET.debut(etat())}
+function start(){stopAsk();W={at:1,sel:[],open:{1:1},adv:0,ps:''};CL={s:'login'};newShell();ED.ferme0();FI={d:'C:\\Scripts',s:''};view=M.vals&&!/^psjournal$/.test(M.id)?'fic':'gui';if(M.mode==='ps')COL.ouvre();else COL.ferme();dlgs=[];say='';brief();gui();cli();tabs();check(1);RET.debut(etat());if(R.ed)ouvreEd(R.ed.p,R.ed.t)}
 function back(){stopAsk();save();M=R=null;closeMenu();q('#wsView').hidden=true;q('#wsPick').hidden=false;pick()}
 
 /* ===== Consignes et correction ===== */
-function brief(){const m=M,B=q('#wsBrief');
+function brief(){const m=M,B=q('#wsBrief');if(m.vals)return briefL(B);
   B.innerHTML=`<header class="lb-h"><h2 class="q">${typo(esc(m.t))}</h2><p class="lb-m"><span>${m.n?'Niveau '+m.n:'Libre'}</span><span id="wsProg"></span></p></header><p>${typo(esc(m.ctx))}</p>`+
    (m.fiche?`<dl class="ws-fiche">${m.fiche.map(([a,b])=>`<div><dt>${typo(esc(a))}</dt><dd>${typo(esc(b))}</dd></div>`).join('')}</dl>`:'')+
    (m.T.length?`<ol class="ci-tasks" id="wsTasks">${m.T.map((t,i)=>`<li data-i="${i}"><span class="mk" aria-hidden="true">○</span><div class="tx">${esc(t.t)}${t.q?rep(t,i):''}</div><button class="link hb">Indice</button><div class="ws-hint" hidden></div></li>`).join('')}</ol>`:'<p class="empty" style="margin:0">Comptes de la société : prénom + nom, par exemple pgirard. Mot de passe de tout le monde : Bienvenue2026!</p>')+
@@ -45,7 +47,32 @@ function ans(li,i,ok){q('.ws-r',li).textContent=ok?'':'Ce n\'est pas ça. Regard
 function hint(li,t,n){const b=q('.ws-hint',li),sol=t.g||t.p||t.log||t.q;b.hidden=false;
   b.innerHTML=`<p>${typo(esc(t.h))}</p>`+(n>1?(t.g&&M.mode!=='ps'?`<p><b>À la souris.</b> ${esc(t.g)}</p>`:'')+(t.p?`<p><b>${M.mode==='ps'||!t.g?'Commande.':'En PowerShell.'}</b></p><pre>${esc(t.p)}</pre>`:'')+(t.c&&!t.p&&!t.g?`<p><b>Réponse.</b> ${esc(t.c[t.a])}</p>`:''):'');
   const h=q('.hb',li);h.textContent='Voir la solution';h.hidden=n>1||!sol}
-function check(first){if(!M)return;const res=M.T.map((t,i)=>{try{return t.q?!!R.q[i]:!!t.ck(A,R)}catch(e){return false}}),n=res.filter(Boolean).length,av=R.ok;R.ok=n;
+/* ===== Labs complets : notion, trois niveaux d'aide, retour précis, bilan, variantes ===== */
+const sansAide=()=>!!M.k&&!R.am,nbO=n=>`${n} objectif${n>1?'s':''}`;
+const cmdT=t=>(t.s?`<p><b>Contenu de ${esc(t.s[0])}</b></p><pre>${esc(t.s[1].trim())}</pre>`:'')+(t.p?`<p><b>${t.s?'Puis, dans la console':'Dans la console'}</b></p><pre>${esc(t.p)}</pre>`:'')+`<p>${typo(esc(t.x))}</p>`;
+const AIDES=[['Question pour t\'orienter',t=>`<p>${typo(esc(t.qu))}</p>`,'Indice'],['Méthode',t=>`<p>${typo(esc(t.m))}</p>`,'Voir la méthode'],['Commande expliquée',cmdT,'Voir la commande']];
+function aide(k){const h=k>=3?2:1;if((R.am||0)<h){R.am=h;save();q('#wsView').classList.toggle('seul',sansAide())}}
+function briefL(B){const m=M,n=m.notion,pre=m.pre.map(p=>WsMis.get(p)).filter(Boolean).map(x=>`« ${x.t} »`);q('#wsView').classList.toggle('seul',sansAide());
+  B.innerHTML=`<header class="lb-h"><h2 class="q">${typo(esc(m.t))}</h2><p class="lb-m"><span>Environ ${+m.min} min</span><span id="wsProg"></span></p></header>${m.k?`<p class="lx-var">${svgI('timer')}Variante sans aide : le même travail, avec d'autres valeurs.</p>`:''}<p>${typo(esc(m.ctx))}</p>
+   <details class="ci-notion" id="wsNot"${R.ok||m.k||ST.done[m.id]?'':' open'}><summary>${svgI('book')}<span>La notion de ce lab</span></summary>${n.p.map(x=>`<p>${typo(esc(x))}</p>`).join('')}<pre class="topo">${esc(n.schema)}</pre><h4 aria-level="3">Les mots à connaître</h4><dl>${n.mots.map(([t,d])=>`<dt>${typo(esc(t))}</dt><dd>${typo(esc(d))}</dd>`).join('')}</dl><p class="empty">Hors cours. Sources lues le 23/12/2026 : ${m.sources.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${typo(esc(t))}</a>`).join(' · ')}</p></details>
+   <ol class="ci-tasks" id="wsTasks">${m.T.map((t,i)=>`<li data-i="${i}"><span class="mk" aria-hidden="true">○</span><div class="tx">${typo(esc(t.t))}<div class="ws-ct"></div><div class="ws-dv" role="status"></div></div><button class="link hb">Indice</button><div class="hint texte" hidden></div></li>`).join('')}</ol>
+   <div class="ci-recap" id="wsFin"></div><p class="empty" style="margin:0">${typo(esc(m.but))} Compétence${m.comp.length>1?'s':''} du titre : ${m.comp.map(i=>esc(window.COMPETENCES[i])).join(', ')}. À faire avant : ${esc(pre.join(', '))}.</p>
+   <div class="actions"><button class="btn" id="wsVar">${m.k?'Autre variante':'Faire la variante sans aide'}</button>${m.k?'<button class="btn" id="wsGuide">Version guidée</button>':''}<button class="btn" id="wsSol">Voir toutes les solutions</button><button class="btn" id="wsReset">Recommencer ce lab</button></div>`;
+  let tout=false;const L=qa('#wsTasks li'),montre=(li,k)=>{const b=q('.hint',li),h=q('.hb',li),t=m.T[+li.dataset.i];b.hidden=!k;if(k)b.innerHTML=`<b>${AIDES[k-1][0]}</b>${AIDES[k-1][1](t)}`;h.textContent=k&&k<3?AIDES[k][2]:k?'Cacher':'Indice';li.dataset.k=k};
+  L.forEach(li=>q('.hb',li).onclick=()=>{const k=((+li.dataset.k||0)+1)%4;if(k)aide(k);montre(li,k)});
+  let arme=false;q('#wsSol').onclick=e=>{const b=e.currentTarget;if(sansAide()&&!arme){arme=true;b.textContent='Confirmer : la variante comptera comme aidée';return}tout=!tout;if(tout)aide(3);L.forEach(li=>montre(li,tout?3:0));b.textContent=tout?'Cacher les solutions':'Voir toutes les solutions'};
+  const refait=(k,mot)=>{const go=()=>{delete ST.run[m.id];fresh(k);start();q('#wsBrief').scrollTop=0};R.ok&&!R.vu?confirmBox(mot,go):go()};
+  q('#wsVar').onclick=()=>refait((+m.k||0)%(m.vals.length-1)+1,'Passer à une autre version ? Ce passage sera effacé.');if(m.k)q('#wsGuide').onclick=()=>refait(0,'Revenir à la version guidée ? Ce passage sera effacé.');
+  q('#wsReset').onclick=()=>confirmBox('Recommencer ce lab ? Le serveur revient à son état de départ, et tes scripts sont effacés.',()=>{delete ST.run[m.id];fresh(m.k);start()})}
+function checkL(first){const T=M.T,res=T.map(t=>{try{return !!t.ck(A)}catch(e){return false}}),n=res.filter(Boolean).length,av=R.ok,sa=sansAide();R.ok=n;
+  qa('#wsTasks li').forEach((li,i)=>{const o=res[i];if(o&&!li.classList.contains('ok')&&!first)li.classList.add('ws-new');li.classList.toggle('ok',o);q('.mk',li).textContent=o?'✓':'○';let d='';if(!o&&!sa)try{d=T[i].d(A)||''}catch(e){}q('.ws-ct',li).textContent=o&&!sa?T[i].c:'';q('.ws-dv',li).textContent=d?'À corriger : '+d:''});
+  const all=n===T.length,F=q('#wsFin');q('#wsProg').textContent=all?'Lab réussi':`${nbO(n)} sur ${T.length}`;
+  if(all&&!R.vu){R.vu=1;const j=new Date();if(!ST.done[M.id])ST.done[M.id]=j.toLocaleDateString('sv');saveDone(Object.assign({d:Math.floor((j-j.getTimezoneOffset()*60000)/864e5),h:R.am||0},M.k?{v:M.k}:{}));if(!first&&typeof toast==='function')toast('✓ Lab réussi')}
+  if(!all)F.innerHTML='';else if(!F.innerHTML){const b=M.bilan,L=WsMis.L.filter(x=>x.vals),nx=L.slice(L.findIndex(x=>x.id===M.id)+1).find(x=>!ST.done[x.id]);
+    F.innerHTML=`<h4 aria-level="3">À retenir</h4><ul>${b.retenir.map(x=>`<li>${typo(esc(x))}</li>`).join('')}</ul><h4 aria-level="3">Le piège classique</h4><p>${typo(esc(b.piege))}</p><h4 aria-level="3">Sur un vrai serveur</h4><p>${typo(esc(b.vrai))}</p><p class="empty">${R.am?M.k?'Variante réussie avec de l\'aide : niveau Guidé.':'Réussi avec de l\'aide : niveau Guidé. La variante sans aide te fera passer Autonome.':'Réussi sans aide : niveau Autonome. Une variante réussie sans aide au moins 7 jours plus tard donne Confirmé.'}</p>${nx?`<div class="actions"><button class="btn primary" id="wsNext">Lab suivant : ${esc(nx.t)}</button></div>`:''}`;
+    if(nx)q('#wsNext').onclick=()=>{save();open(nx.id)};if(!first)F.scrollIntoView({block:'nearest'})}
+  save();if(n!==av||first)try{document.dispatchEvent(new Event('winsrv'))}catch(e){}}
+function check(first){if(!M)return;if(M.vals)return checkL(first);const res=M.T.map((t,i)=>{try{return t.q?!!R.q[i]:!!t.ck(A,R)}catch(e){return false}}),n=res.filter(Boolean).length,av=R.ok;R.ok=n;
   qa('#wsTasks li').forEach((li,i)=>{const o=res[i];if(o&&!li.classList.contains('ok')&&!first)li.classList.add('ws-new');li.classList.toggle('ok',o);q('.mk',li).textContent=o?'✓':'○';if(o&&M.T[i].q){const f=q('form',li);if(f){q('input',f).readOnly=true;q('button',f).hidden=true}if(M.T[i].c)qa('.ws-ch',li).forEach((b,k)=>{b.classList.toggle('good',k===M.T[i].a);b.disabled=true});const r=q('.ws-r',li);if(r)r.textContent=''}});
   if(isLab()){q('#wsProg').textContent=n===M.T.length?'Mission réussie':`${n} sur ${M.T.length} validée${n>1?'s':''}`;
     const F=q('#wsFin');if(n===M.T.length){if(!F.innerHTML){const f=M.fin,L=WsMis.L.filter(m=>m.T.length),nx=L.slice(L.indexOf(M)+1).find(m=>!ST.done[m.id])||L.find(m=>m!==M&&!ST.done[m.id]);
@@ -56,9 +83,18 @@ function check(first){if(!M)return;const res=M.T.map((t,i)=>{try{return t.q?!!R.
   save();if(n!==av||first)try{document.dispatchEvent(new Event('winsrv'))}catch(e){}}
 
 /* ===== Onglets ===== */
-const TABS=[['gui','Active Directory'],['cli','Poste CLI-W11']];
+const TABS=[['gui','Active Directory'],['cli','Poste CLI-W11'],['fic','Fichiers']];
 function tabs(){q('#wsTabs').innerHTML=TABS.map(([k,t])=>`<button role="tab" data-v="${k}" aria-selected="${k===view}">${t}</button>`).join('');qa('#wsTabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;tabs()});
-  q('#wsGui').hidden=view!=='gui';q('#wsCli').hidden=view!=='cli';if(view==='gui')gui();if(view==='cli')cli()}
+  q('#wsGui').hidden=view!=='gui';q('#wsCli').hidden=view!=='cli';q('#wsFic').hidden=view!=='fic';if(view==='gui')gui();if(view==='cli')cli();if(view==='fic')fic()}
+
+/* ===== Fichiers du serveur : les mêmes que ceux de PowerShell ===== */
+let FI={d:'C:\\Scripts',s:''},FIh='';
+function fic(){const c=q('#wsFic');if(!M||view!=='fic')return;const F=WsFs,S0=/^c:\\(windows|program files|users)(\\|$)/i;while(!F.est(A,FI.d))FI.d=F.parent(FI.d);const f=FI.s&&F.trouve(A,FI.s);if(!f||f.d)FI.s='';
+  const dos=(p,k)=>`<li role="treeitem" aria-selected="${lc(p)===lc(FI.d)}"><div class="ws-n${lc(p)===lc(FI.d)?' on':''}" style="padding-left:${k*14+6}px"><button class="ws-nn" data-d="${esc(p)}"><span class="ws-ic" data-c="ou" aria-hidden="true">${svgI('folder')}</span>${esc(k?F.base(p):'Disque local (C:)')}</button></div>${(L=>L.length?`<ul role="group">${L.map(x=>dos(x.n,k+1)).join('')}</ul>`:'')(F.dans(A,p).filter(x=>x.d&&!S0.test(x.n)))}</li>`;
+  const L=F.dans(A,FI.d),dt=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),tl=x=>x.d?'':`${Math.max(1,Math.ceil(F.taille(x)/1024))} Ko`,s=FI.s&&F.trouve(A,FI.s);
+  const h=`<div class="ws-ttl">Fichiers du serveur<span>SRV-DC1.tssr.lan</span></div><div class="ws-body"><ul class="ws-tree" role="tree" aria-label="Dossiers">${dos('C:\\',0)}</ul><div class="ws-fd"><div class="ws-list" tabindex="0" aria-label="Contenu du dossier"><div class="ws-path">${esc(FI.d)}</div><table><thead><tr><th>Nom</th><th>Modifié le</th><th>Taille</th></tr></thead><tbody>${L.map(x=>`<tr data-i="${esc(x.n)}" class="${x.n===FI.s?'on':''}"><td><button class="ws-nn"><span class="ws-ic" data-c="${x.d?'ou':'computer'}" aria-hidden="true">${svgI(x.d?'folder':'doc')}</span>${esc(F.base(x.n))}</button></td><td>${dt(x.t)}</td><td>${tl(x)}</td></tr>`).join('')||'<tr class="nil"><td colspan="3">Ce dossier est vide.</td></tr>'}</tbody></table></div>${s?`<div class="ws-ap"><div class="ws-path"><span>Aperçu de ${esc(F.base(s.n))}</span><button class="btn mini" data-e="1">Ouvrir dans l'éditeur</button></div><pre tabindex="0" aria-label="Aperçu du fichier">${esc((F.lis(A,s.n)||'').split('\n').slice(0,300).join('\n'))||'(fichier vide)'}</pre></div>`:''}</div></div><div class="ws-eq">Ce que PowerShell écrit apparaît ici tout de suite. C:\\Windows et C:\\Users ne sont pas affichés.</div>`;
+  if(h===FIh&&c.firstChild)return;FIh=h;c.innerHTML=h;qa('[data-d]',c).forEach(b=>b.onclick=()=>{FI={d:b.dataset.d,s:''};fic()});
+  qa('tr[data-i]',c).forEach(r=>{const x=F.trouve(A,r.dataset.i);r.onclick=()=>{FI=x.d?{d:x.n,s:''}:{d:FI.d,s:x.n};fic()};r.ondblclick=()=>{if(!x.d)ouvreEd(x.n)}});const e=q('[data-e]',c);if(e)e.onclick=()=>ouvreEd(FI.s)}
 
 /* ===== Fenêtre « Utilisateurs et ordinateurs Active Directory » ===== */
 const IC={dom:'globe',ou:'folder',cont:'folder',user:'user',group:'users',computer:'pc'};
@@ -194,29 +230,35 @@ function props(o,tab0){const ps=M.mode==='ps';let T=0;const S={m:o.m?[...o.m]:nu
    ok(f){const C=apply(f);dlgs=[];did(C.join('; '))},app(f){const C=apply(f);dlgs.pop();const n=Ts[T];did(C.join('; '));props(o,n)}})}
 
 /* ===== Console PowerShell ===== */
-let buf='',hi=-1,ask=null,busy=false;
+let buf='',hi=-1,ask=null,busy=false,edF=false; /* edF : le curseur va dans l'éditeur à la fin de la commande */
 const O=()=>q('#wsOut'),I=()=>q('#wsIn'),X=()=>q('#wsSec');
 function put(t,c){const s=document.createElement('span');if(c)s.className='ws-'+c;s.textContent=t+'\n';O().appendChild(s);while(O().childNodes.length>1500)O().firstChild.remove();O().scrollTop=O().scrollHeight}
 const prompt=()=>ask?'':buf?'>>':`PS ${sh.cwd}>`;
 function ps1(){q('#wsPs').textContent=prompt();const s=!!(ask&&ask.secret);X().hidden=!s;I().hidden=s;I().placeholder=ask?'Ta réponse, puis Entrée':''}
 function focusIn(){ps1();if(matchMedia('(pointer:fine)').matches)(ask&&ask.secret?X():I()).focus({preventScroll:true});O().scrollTop=O().scrollHeight}
 function stopAsk(){if(ask){const a=ask;ask=null;a.rej({stop:1})}buf='';busy=false}
-function newShell(){O().textContent='';buf='';hi=-1;const me=sh=new WsSh.Shell(()=>A,{out:(t,c)=>{if(sh===me)put(t,c)},clear:()=>{O().textContent=''},gui:()=>{view='gui';tabs()},bug:e=>{window.__wsbug=e},
-   ask:x=>new Promise((res,rej)=>{if(x.p)put(x.p.replace(/\n$/,''),'pr');ask={res,rej,secret:x.secret};ps1();focusIn()})});sh.files=R.files;sh.cwd='C:\\Scripts';
+function newShell(){O().textContent='';buf='';hi=-1;const me=sh=new WsSh.Shell(()=>A,{out:(t,c)=>{if(sh===me)put(t,c)},clear:()=>{O().textContent=''},gui:()=>{view='gui';tabs()},edit:p=>ouvreEd(p),bug:e=>{window.__wsbug=e},
+   ask:x=>new Promise((res,rej)=>{if(x.p)put(x.p.replace(/\n$/,''),'pr');ask={res,rej,secret:x.secret};ps1();focusIn()})});sh.cwd='C:\\Scripts';
   put('Windows PowerShell simulé sur SRV-DC1 (administrateur du domaine TSSR)\nTab complète une commande · Get-Command *-AD* donne la liste · Get-Help suivi d\'un nom donne un exemple','ti');ps1()}
 function size(){const e=I();e.style.height='auto';e.style.height=Math.min(200,e.scrollHeight)+'px'}
+/* Éditeur de script */
+let ED=null;
+function ouvreEd(p,brouillon){if(!COL.ouvert)COL.ouvre();ED.ouvre(p,WsFs.lis(A,p)??'',brouillon);ED.focus();if(busy)edF=true}
+function monteEd(){ED=EdPs.monte(q('#wsCon'),{lit:p=>WsFs.lis(A,p),ecrit:(p,t)=>{const x=WsFs.trouve(A,p),e=x&&!/\.ps1$/i.test(p)?x.e:'utf8bom';if(x&&!x.d&&x.c===t&&x.e===e)return true;try{WsFs.ecris(A,p,t,e)}catch(z){put(z.message,'er');return false}fait='enregistrement de '+WsFs.base(p);check();fait='';fic();return true},
+   lance:p=>{if(busy||ask){put('Une commande est déjà en cours : termine-la, ou Ctrl+C.','ti');return}edF=true;I().value=`& ${/\s/.test(p)?`'${p}'`:p}`;enter()},change:b=>{if(!R)return;if(b)R.ed=b;else delete R.ed;clearTimeout(monteEd.t);monteEd.t=setTimeout(()=>{if(R&&M)save()},400)},sortie:focusIn});
+  ED.ferme0=()=>{if(ED.ouvert){const b=R.ed;ED.ferme();if(b)R.ed=b}}}
 async function enter(){const s=!!(ask&&ask.secret),e=s?X():I(),t=e.value;e.value='';size();
   if(ask){const a=ask;ask=null;put(s?'*'.repeat(t.length):t);ps1();a.res(t);return}
   if(busy)return;put((buf?'>> ':`PS ${sh.cwd}> `)+t.replace(/\n/g,'\n>> '),'cm');const all=buf?buf+'\n'+t:t;if(!all.trim()){buf='';ps1();return}
   busy=true;const me=sh,force=buf&&!t.trim();let ok=false;try{ok=await sh.run(all)}catch(x){ok=true}if(sh!==me||!M)return;busy=false;
   if(!ok&&!force){buf=all;ps1();focusIn();return}if(!ok)put('Il manque une fin à cette commande : une accolade, une parenthèse ou un guillemet n\'est pas fermé.','er');
-  buf='';hi=-1;if(sh.hist[sh.hist.length-1]!==all)sh.hist.push(all);ps1();fait='PowerShell, '+all.split('\n')[0];check();fait='';if(view==='gui'&&!dlgs.length)gui();focusIn()}
-function tabKey(){const e=I();if(ask)return;const L=WsSh.complete(e.value.slice(0,e.selectionStart)),v=e.value.slice(0,e.selectionStart),w=(/[^\s|;({]*$/.exec(v)||[''])[0],rest=e.value.slice(e.selectionStart);if(!L.length)return;
+  buf='';hi=-1;if(sh.hist[sh.hist.length-1]!==all)sh.hist.push(all);ps1();fait='PowerShell, '+all.split('\n')[0];check();fait='';if(view==='gui'&&!dlgs.length)gui();fic();ED.relit();if(edF){edF=false;ps1();O().scrollTop=O().scrollHeight;ED.focus();return}focusIn()}
+function tabKey(){const e=I();if(ask)return;const L=WsSh.complete(e.value.slice(0,e.selectionStart),sh),v=e.value.slice(0,e.selectionStart),w=(/[^\s|;({]*$/.exec(v)||[''])[0],rest=e.value.slice(e.selectionStart);if(!L.length)return;
   let c=L[0];if(L.length>1){while(!L.every(x=>lc(x).startsWith(lc(c))))c=c.slice(0,-1);if(c.length<=w.length&&L.length>1){put(prompt()+' '+e.value,'cm');put(L.join('   '));return}}
   const n=v.slice(0,v.length-w.length)+c+(L.length===1?' ':'');e.value=n+rest;e.selectionStart=e.selectionEnd=n.length;size()}
 function hist(d){const H=sh.hist;if(!H.length||ask)return;hi=hi<0?(d<0?H.length-1:-1):hi+d;if(hi<0)hi=0;if(hi>=H.length){hi=-1;I().value=''}else I().value=H[hi];size();const e=I();e.selectionStart=e.selectionEnd=e.value.length}
 function ctrlC(){if(ask){const a=ask;ask=null;put('^C');a.rej({stop:1});setTimeout(ps1,0)}else{put(prompt()+' '+I().value+'^C','cm');I().value='';buf='';size()}ps1()}
-const MEMO=[['Lire un compte','Get-ADUser pgirard -Properties *'],['Chercher','Get-ADUser -Filter "Name -like \'*Martin*\'"'],['Compter','(Get-ADUser -Filter *).Count'],['Créer une OU','New-ADOrganizationalUnit -Name "Test" -Path "DC=tssr,DC=lan"'],['Créer un groupe','New-ADGroup -Name GG_Test -GroupScope Global -Path "OU=Test,DC=tssr,DC=lan"'],['Ajouter un membre','Add-ADGroupMember -Identity GG_Test -Members pgirard'],['Modifier un compte','Set-ADUser pgirard -Title "Comptable"'],['Déplacer','Get-ADUser pgirard | Move-ADObject -TargetPath "OU=Test,DC=tssr,DC=lan"'],['Déverrouiller','Unlock-ADAccount pgirard'],['Mot de passe','Set-ADAccountPassword pgirard -Reset -NewPassword (Read-Host -AsSecureString "Mot de passe")'],['Voir avant de faire','Remove-ADUser pgirard -WhatIf']];
+const MEMO=[['Lire un compte','Get-ADUser pgirard -Properties *'],['Chercher','Get-ADUser -Filter "Name -like \'*Martin*\'"'],['Compter','(Get-ADUser -Filter *).Count'],['Créer une OU','New-ADOrganizationalUnit -Name "Test" -Path "DC=tssr,DC=lan"'],['Créer un groupe','New-ADGroup -Name GG_Test -GroupScope Global -Path "OU=Test,DC=tssr,DC=lan"'],['Ajouter un membre','Add-ADGroupMember -Identity GG_Test -Members pgirard'],['Modifier un compte','Set-ADUser pgirard -Title "Comptable"'],['Déplacer','Get-ADUser pgirard | Move-ADObject -TargetPath "OU=Test,DC=tssr,DC=lan"'],['Déverrouiller','Unlock-ADAccount pgirard'],['Mot de passe','Set-ADAccountPassword pgirard -Reset -NewPassword (Read-Host -AsSecureString "Mot de passe")'],['Voir avant de faire','Remove-ADUser pgirard -WhatIf'],['Voir les propriétés d\'un objet','Get-Service | Get-Member'],['Filtrer','Get-Service | Where-Object { $_.Status -eq \'Stopped\' }'],['Lire un CSV','Import-Csv C:\\Scripts\\fichier.csv -Delimiter ";"'],['Écrire un CSV','… | Export-Csv C:\\Scripts\\fichier.csv -Delimiter ";" -Encoding UTF8 -NoTypeInformation'],['Écrire un script','notepad C:\\Scripts\\nom.ps1'],['Lancer un script','& C:\\Scripts\\nom.ps1']];
 function memo(){const b=q('#wsMemoB'),on=b.hidden;b.hidden=!on;q('#wsMemo').setAttribute('aria-expanded',on);if(on){b.innerHTML=MEMO.map(([t,c],i)=>`<div><span>${esc(t)}</span><button data-i="${i}" title="Mettre dans la console">${esc(c)}</button></div>`).join('');qa('button',b).forEach(x=>x.onclick=()=>{if(ask)return;I().value=MEMO[x.dataset.i][1];size();focusIn()})}}
 
 /* ===== Poste CLI-W11 ===== */
@@ -237,7 +279,7 @@ function boot(){q('#wsBack').onclick=()=>{back();document.body.classList.remove(
   RET=Retour.monte(q('#wsView'),{bar:q('#wsTete'),hors:Retour.annuaire,remet,dit:t=>{say=esc(t)+'. L\'annuaire est revenu à cet état. Un vrai Active Directory n\'a pas de bouton « Annuler ».';gui()}});
   Terminal.monte(I(),{out:O,hist:()=>sh?sh.hist:[],sys:()=>'ps',secret:()=>!!ask,run:enter,stop:ctrlC,efface,pose:t=>{I().value=t;size()},retour:RET});
   I().oninput=size;X().onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enter()}else if(e.key==='c'&&e.ctrlKey){e.preventDefault();X().value='';ctrlC()}};O().onclick=()=>{if(!String(O().ownerDocument.getSelection()))focusIn()};
-  q('#wsCls').onclick=()=>{O().textContent='';focusIn()};q('#wsMemo').onclick=memo;
+  q('#wsCls').onclick=()=>{O().textContent='';focusIn()};q('#wsMemo').onclick=memo;q('#wsEdit').onclick=()=>{if(ED.ouvert)return ED.focus();const x=WsFs.dans(A,'C:\\Scripts').filter(f=>/\.ps1$/i.test(f.n)).sort((a,b)=>b.t-a.t)[0];ouvreEd(x?x.n:'C:\\Scripts\\script.ps1')};monteEd();
   COL=Colonnes.monte(q('#wsView'),{cle:'ws',nom:'PowerShell',quand:n=>{if(n==='cli'&&COL&&COL.ouvert&&M&&sh)focusIn()}});load();pick()}
 boot();
 return{open,get cols(){return COL},done:id=>{load();return !!ST.done[id]},count:()=>{load();return WsMis.L.filter(m=>m.T.length&&ST.done[m.id]).length},total:WsMis.L.filter(m=>m.T.length).length,
