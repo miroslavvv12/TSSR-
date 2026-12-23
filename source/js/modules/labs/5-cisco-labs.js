@@ -1,0 +1,1211 @@
+/* =====================================================================
+   Labs : tâches vérifiées automatiquement sur l'état du réseau simulé
+   ===================================================================== */
+const CiscoLabs = (() => {
+const S = CiscoSim; const ip = S.ip2n;
+const dv = (N, id) => N.devs[id];
+const I = (N, id, n) => dv(N, id).ifs[n] || {};
+const hasIp = (N, id, n, a, m) => I(N, id, n).ip === ip(a) && I(N, id, n).mask === ip(m);
+const up = (N, id, n) => !!dv(N, id).ifs[n] && S.ifStatus(N, id, n)[1] === 'up';
+const route = (N, id, net, mask, nh) => dv(N, id).routes.some(r => r.net === ip(net) && r.mask === ip(mask) && (nh == null || r.nh === ip(nh)));
+const pingOk = (N, from, to) => S.ping(N, from, to).ok;
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const ripOn = (N, id, ...nets) => { const r = dv(N, id).rip; return !!r && r.v === 2 && nets.every(n => r.nets.includes(ip(n))); };
+const vlanName = (N, id, v, name) => norm(dv(N, id).vlans && dv(N, id).vlans[v]) === norm(name);
+const access = (N, id, n, v) => I(N, id, n).mode === 'access' && I(N, id, n).vlan === v;
+const trunk = (N, id, n) => I(N, id, n).mode === 'trunk';
+const allSaved = (N, ids) => ids.every(id => S.saved(dv(N, id)));
+const ospfNet = (N, id, a, w, area) => { const o = dv(N, id).ospf; return !!o && o.nets.some(n => n.a === ip(a) && n.w === ip(w) && n.area === area); };
+const rid = (N, id, r) => !!dv(N, id).ospf && dv(N, id).ospf.rid === ip(r);
+const rules = (N, id, n) => (dv(N, id).acls[n] || { rules: [] }).rules.filter(r => r.remark == null);
+const isHost = (a, x) => a && !a.any && a.w === 0 && a.ip === ip(x);
+const curlOk = (N, from, to) => S.ping(N, from, to, { proto: 'tcp', dport: 80 }).ok;
+
+/* ---------- Configuration de base d'un switch et d'un routeur (fiches de Dimitri) ---------- */
+const SW_FICHE = { name: 'S1', ip: '192.168.1.11', mask: '255.255.255.0', gw: '192.168.1.1', pc: '192.168.1.10', en: 'class', con: 'cisco', vty: 'cisco' };
+const RT_FICHE = { name: 'R1', lan: '192.168.1.1', lmask: '255.255.255.0', ser: '10.1.1.1', smask: '255.255.255.252', peer: '10.1.1.2', clock: 128000, pc: '192.168.1.10', en: 'class', con: 'cisco', vty: 'cisco' };
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pk = a => a[rnd(0, a.length - 1)];
+const PWS = ['class', 'cisco', 'tssr', 'admin', 'secret', 'reseau', 'Cisco123', 'Tssr2026', 'console', 'distant'];
+const pws = () => { const a = [...PWS].sort(() => Math.random() - .5); return { en: a[0], con: a[1], vty: a[2] }; };
+function swRandom() { const x = rnd(2, 250), g = pk([1, 254]); let h = rnd(2, 200); if (h === g) h++; let pc = rnd(2, 200); if (pc === h || pc === g) pc = h + 1 === g ? h + 2 : h + 1;
+  return Object.assign({ name: pk(['S2', 'S3', 'SW1', 'SW2', 'SW-COMPTA', 'SW-RH', 'SW-ETAGE1']), ip: `192.168.${x}.${h}`, mask: '255.255.255.0', gw: `192.168.${x}.${g}`, pc: `192.168.${x}.${pc}` }, pws()); }
+function rtRandom() { const x = rnd(2, 250), g = pk([1, 254]), a = rnd(1, 254), b = 4 * rnd(0, 63);
+  return Object.assign({ name: pk(['R2', 'R3', 'RT1', 'RT-SIEGE', 'RT-AGENCE', 'R-PARIS']), lan: `192.168.${x}.${g}`, lmask: '255.255.255.0', ser: `10.${a}.${b}.${b + 1}`, smask: '255.255.255.252', peer: `10.${a}.${b}.${b + 2}`, clock: pk([64000, 128000, 56000]), pc: `192.168.${x}.${g === 1 ? 10 : 20}` }, pws()); }
+const swTopo = p => `   PC1 ${p.pc} ── Fa0/1 [ switch ] G0/1 ── G0/1 [ routeur ${p.gw} ]\n   Adresse de gestion du switch : ${p.ip} / ${p.mask} (interface vlan 1)`;
+const rtTopo = p => `   PC1 ${p.pc} ── G0/1 [ ${p.name} ] S0/0/0 (DCE) ═══ S0/0/0 [ voisin ${p.peer} ]\n   LAN : ${p.lan} / ${p.lmask}   ·   WAN : ${p.ser} / ${p.smask}`;
+function swNet(p) { const N = S.mkNet([S.SW('S1'), S.R('GW'), S.newPC('PC1', p.pc, p.mask, p.gw)], [['PC1', '', 'S1', 'f0/1'], ['S1', 'g0/1', 'GW', 'g0/1']]);
+  S.preset(N, 'GW', ['conf t', 'hostname GW', 'int g0/1', 'ip address ' + p.gw + ' ' + p.mask, 'no shut', 'end']); N.params = p; return N; }
+function rtNet(p) { const N = S.mkNet([S.R('R1'), S.R('VOISIN'), S.newPC('PC1', p.pc, p.lmask, p.lan)], [['PC1', '', 'R1', 'g0/1'], ['R1', 's0/0/0', 'VOISIN', 's0/0/0']]);
+  S.preset(N, 'VOISIN', ['conf t', 'hostname VOISIN', 'int s0/0/0', 'ip address ' + p.peer + ' ' + p.smask, 'no shut', 'end']); N.params = p; return N; }
+const lineOk = (l, pw, last) => l.pw === pw && l.login === true && !!l.sync && (last == null || l.last === last);
+// Tâches communes : nom, DNS, mots de passe, chiffrement, sauvegarde, vérification
+function baseTasks(id, p, kind, middle, vtyLast) { const D = N => dv(N, id), T = [
+  ['Passe en mode privilégié, puis en mode de configuration globale.', 'enable\nconfigure terminal  (abrégé : conf t)', N => !!D(N).seen.conf],
+  [`Nomme ${kind === 'switch' ? 'le switch' : 'le routeur'} ${p.name}.`, `hostname ${p.name}`, N => D(N).hostname === p.name],
+  ['Désactive la recherche DNS (sinon, une faute de frappe bloque le terminal quelques secondes).', 'no ip domain-lookup', N => !D(N).dl],
+  ...middle,
+  [`Mot de passe chiffré du mode privilégié : « ${p.en} ».`, `enable secret ${p.en}`, N => D(N).secret === p.en],
+  [`Console : mot de passe « ${p.con} », demande du mot de passe, et messages du système qui ne coupent plus ta saisie.`, `line console 0\npassword ${p.con}\nlogin\nlogging synchronous\nexit`, N => lineOk(D(N).con, p.con)],
+  [`Accès à distance (lignes vty 0 à ${vtyLast}) : mot de passe « ${p.vty} », login, logging synchronous.`, `line vty 0 ${vtyLast}\npassword ${p.vty}\nlogin\nlogging synchronous\nexit`, N => lineOk(D(N).vty, p.vty, vtyLast)],
+  ['Chiffre les mots de passe console et vty dans la configuration, puis reviens en mode privilégié.', 'service password-encryption\nend', N => D(N).pwenc],
+ ];
+ const cfg = T.slice(1);
+ T.push(['Sauvegarde la configuration.', 'copy running-config startup-config\n(puis Entrée à « Destination filename [startup-config]? »)', N => S.saved(D(N)) && cfg.every(t => { try { return t[2](N); } catch (e) { return false; } })]);
+ T.push(['Vérifie : show ip interface brief, puis show running-config.', 'show ip interface brief\nshow running-config', N => !!D(N).seen['show ip interface brief'] && !!D(N).seen['show running-config']]);
+ return T; }
+function swTasks(p) { return [...baseTasks('S1', p, 'switch', [
+  [`Adresse de gestion : ${p.ip} / ${p.mask} sur l'interface VLAN 1, puis active-la.`, `interface vlan 1\nip address ${p.ip} ${p.mask}\nno shutdown\nexit`, N => hasIp(N, 'S1', 'Vlan1', p.ip, p.mask) && !I(N, 'S1', 'Vlan1').shut],
+  [`Passerelle par défaut : l'adresse du routeur, ${p.gw}.`, `ip default-gateway ${p.gw}`, N => dv(N, 'S1').gw === ip(p.gw)],
+ ], 15),
+  [`Teste : depuis le switch, pingue le routeur (${p.gw}).`, `ping ${p.gw}  (en mode privilégié)`, N => !!dv(N, 'S1').seen['ping ' + p.gw] && pingOk(N, 'S1', p.gw)],
+  [`Depuis PC1, connecte-toi au switch à distance : telnet ${p.ip}, mot de passe « ${p.vty} ».`, `Clique sur PC1 : telnet ${p.ip}\nmot de passe : ${p.vty}\n(exit pour te déconnecter)`, N => dv(N, 'PC1').seen['telnet ' + p.ip] === true],
+ ]; }
+function rtTasks(p) { return [...baseTasks('R1', p, 'routeur', [
+  [`Interface LAN G0/1 : ${p.lan} / ${p.lmask}, puis active-la.`, `interface g0/1\nip address ${p.lan} ${p.lmask}\nno shutdown\nexit`, N => hasIp(N, 'R1', 'GigabitEthernet0/1', p.lan, p.lmask) && !I(N, 'R1', 'GigabitEthernet0/1').shut],
+  [`Interface série S0/0/0 (WAN, côté DCE) : ${p.ser} / ${p.smask}, horloge à ${p.clock}, puis active-la.`, `interface s0/0/0\nip address ${p.ser} ${p.smask}\nclock rate ${p.clock}\nno shutdown\nexit`, N => hasIp(N, 'R1', 'Serial0/0/0', p.ser, p.smask) && I(N, 'R1', 'Serial0/0/0').clock === p.clock && !I(N, 'R1', 'Serial0/0/0').shut],
+ ], 4),
+  ['Vérifie que R1 est bien du côté DCE du câble série (c\'est lui qui donne l\'horloge).', 'show controllers s0/0/0\n(la ligne « DCE V.35, clock rate … » le confirme)', N => !!dv(N, 'R1').seen['show controllers']],
+  [`Teste le lien série : depuis le routeur, pingue le voisin (${p.peer}).`, `ping ${p.peer}`, N => !!dv(N, 'R1').seen['ping ' + p.peer] && pingOk(N, 'R1', p.peer)],
+  [`Depuis PC1, connecte-toi au routeur à distance : telnet ${p.lan}, mot de passe « ${p.vty} ».`, `Clique sur PC1 : telnet ${p.lan}\nmot de passe : ${p.vty}\n(exit pour te déconnecter)`, N => dv(N, 'PC1').seen['telnet ' + p.lan] === true],
+ ]; }
+
+/* ---------- EIGRP : labs construits à partir d'un plan ----------
+   Un plan (sp) décrit les routeurs, les liaisons, les réseaux locaux, le numéro d'AS et l'éventuel « Internet » (loopback).
+   eiNet(sp) fabrique le réseau simulé ; eiTasks(sp) les tâches (texte, solution détaillée, vérification, rappel, script de test). */
+const SH = n => String(n).replace('GigabitEthernet', 'G').replace('FastEthernet', 'Fa').replace('Serial', 'S').replace('Loopback', 'Lo');
+const m2s = p => S.n2ip(S.pmask(p)), w2s = p => S.n2ip((~S.pmask(p)) >>> 0), net2s = (a, p) => S.n2ip(S.netOf(ip(a), S.pmask(p)));
+function wildTxt(p) { const m = m2s(p).split('.').map(Number); return `masque /${p} = ${m2s(p)} ; masque générique = 255 − chaque octet : ${m.map(o => `255−${o}=${255 - o}`).join(', ')} → ${w2s(p)}`; }
+function netTxt(a, p) {
+  const o = a.split('.').map(Number), m = m2s(p).split('.').map(Number), n = net2s(a, p);
+  if (p % 8 === 0) return `${a}/${p} : le masque garde les ${p / 8} premiers octets tels quels et met le reste à 0 → réseau ${n}`;
+  const k = Math.floor(p / 8), size = 256 - m[k], st = Math.floor(o[k] / size) * size;
+  return `${a}/${p} : octet intéressant = le ${k + 1}e (${o[k]}) ; taille du bloc = 256 − ${m[k]} = ${size} ; ${o[k]} est dans le bloc ${st}–${st + size - 1} → réseau ${n}`;
+}
+// Interfaces de chaque routeur d'après le plan
+function eiIfs(sp, r) {
+  const L = [];
+  for (const l of sp.links) { if (l.a === r) L.push({ ifn: l.ia, ip: l.ipa, p: l.p, role: 'link', dce: l.ia.startsWith('Serial') ? true : null, peer: l.b, pif: l.ib }); if (l.b === r) L.push({ ifn: l.ib, ip: l.ipb, p: l.p, role: 'link', dce: l.ib.startsWith('Serial') ? false : null, peer: l.a, pif: l.ia }); }
+  for (const n of sp.lans) for (const [rr, ifn, a] of n.rs) if (rr === r) L.push({ ifn, ip: a, p: n.p, role: 'lan', shared: n.rs.length > 1, pcs: n.pcs.map(x => x[0]) });
+  if (sp.inet && sp.inet.r === r) L.push({ ifn: 'Loopback1', ip: sp.inet.ip, p: sp.inet.p, role: 'inet' });
+  return L;
+}
+const eiAnn = (sp, r) => eiIfs(sp, r).filter(i => i.role !== 'inet'); // réseaux annoncés par EIGRP
+const eiPassive = (sp, r) => sp.passive ? eiIfs(sp, r).filter(i => i.role === 'lan' && !i.shared) : [];
+function eiNbCount(sp, r) { let k = sp.links.filter(l => l.a === r || l.b === r).length; for (const n of sp.lans) if (n.rs.length > 1 && n.rs.some(x => x[0] === r)) k += n.rs.length - 1; return k; }
+const eiAdj = sp => sp.links.length + sp.lans.reduce((s, n) => s + (n.rs.length * (n.rs.length - 1)) / 2, 0);
+function eiNet(sp) {
+  const pcs = []; for (const n of sp.lans) for (const [id, a, g] of n.pcs) pcs.push(S.newPC(id, a, m2s(n.p), g || n.rs[0][2]));
+  const links = sp.links.map(l => [l.a, l.ia, l.b, l.ib]);
+  for (const n of sp.lans) { if (n.wire) { links.push(...n.wire.links); } else if (n.sw) { n.rs.forEach(([r, ifn], k) => links.push([r, ifn, n.sw, 'g0/' + (k + 1)])); n.pcs.forEach(([id], k) => links.push([id, '', n.sw, 'f0/' + (k + 1)])); } else links.push([n.pcs[0][0], '', n.rs[0][0], n.rs[0][1]]); }
+  const N = S.mkNet([...sp.routers.map(r => S.R(r)), ...eiSws(sp).map(w => S.SW(w)), ...pcs], links);
+  for (const n of sp.lans) { if (n.wire) for (const [w, a, g] of n.wire.sws) S.preset(N, w, ['conf t', 'hostname ' + w, 'interface vlan 1', 'ip address ' + a + ' ' + m2s(n.p), 'no shutdown', 'exit', 'ip default-gateway ' + g, 'end']); else if (n.sw) S.preset(N, n.sw, ['conf t', 'hostname ' + n.sw, 'end']); }
+  const cfg = eiCfg(sp); if (sp.faults) for (const f of sp.faults) FAULTS[f.t].apply(cfg, f, sp);
+  for (const r of sp.routers) S.preset(N, r, eiLines(cfg[r], sp));
+  N.params = sp; return N;
+}
+// Configuration « structurée » de chaque routeur (modifiée par les pannes des labs de dépannage)
+function eiCfg(sp) {
+  const C = {};
+  for (const r of sp.routers) {
+    const ifs = sp.pre ? eiIfs(sp, r).map(i => ({ ifn: i.ifn, ip: i.ip, mask: m2s(i.p), clock: i.dce ? sp.clock : null, shut: false })) : [];
+    const e = sp.full ? { as: sp.as, nets: eiAnn(sp, r).map(i => [net2s(i.ip, i.p), w2s(i.p)]), passive: eiPassive(sp, r).map(i => i.ifn), redist: !!(sp.inet && sp.inet.r === r) } : null;
+    C[r] = { name: r, ifs, e, defr: !!(sp.full && sp.inet && sp.inet.r === r) };
+  }
+  return C;
+}
+function eiLines(c, sp) {
+  const L = ['conf t', 'hostname ' + c.name];
+  for (const i of c.ifs) { L.push('interface ' + i.ifn, 'ip address ' + i.ip + ' ' + i.mask); if (i.clock) L.push('clock rate ' + i.clock); if (!i.ifn.startsWith('Loopback')) L.push(i.shut ? 'shutdown' : 'no shutdown'); L.push('exit'); }
+  if (c.defr) L.push('ip route 0.0.0.0 0.0.0.0 Loopback1');
+  if (c.e) { L.push('router eigrp ' + c.e.as); for (const [a, w] of c.e.nets) L.push('network ' + a + ' ' + w); L.push('no auto-summary'); for (const p of c.e.passive) L.push('passive-interface ' + p); if (c.e.redist) L.push('redistribute static'); L.push('exit'); }
+  L.push('end'); return L;
+}
+// Vérifications
+const eiHasNet = (N, r, i) => { const e = dv(N, r).eigrp; const a = ip(net2s(i.ip, i.p)), w = (~S.pmask(i.p)) >>> 0; return !!e && e.nets.some(n => n.a === a && n.w === w); };
+const eiEigrpOk = (N, sp, r) => { const e = dv(N, r).eigrp; return !!e && e.as === sp.as && e.auto === false && eiAnn(sp, r).every(i => eiHasNet(N, r, i)); };
+const eiIfOk = (N, r, i) => { const x = I(N, r, i.ifn); return x.ip === ip(i.ip) && x.mask === S.pmask(i.p) && !x.shut && (!i.dce || !!x.clock); };
+const eiNbs = (N, r) => (S.build(N).eigrp.nb[r] || []).length;
+const eiAllNb = (N, sp) => sp.routers.every(r => eiNbs(N, r) === eiNbCount(sp, r));
+const eiRemote = sp => { const own = r => eiIfs(sp, r).map(i => net2s(i.ip, i.p)); const all = []; for (const r of sp.routers) for (const i of eiAnn(sp, r)) all.push(net2s(i.ip, i.p)); return r => [...new Set(all)].filter(n => !own(r).includes(n)); };
+const pcsOf = sp => sp.lans.flatMap(n => n.pcs.map(([id, a, g]) => ({ id, ip: a, gw: g || n.rs[0][2] })));
+// Script de test (commandes tapées sur chaque appareil)
+const eiIfCmds = (sp, r) => eiIfs(sp, r).flatMap(i => ['interface ' + SH(i.ifn).toLowerCase(), 'ip address ' + i.ip + ' ' + m2s(i.p), ...(i.dce ? ['clock rate ' + sp.clock] : []), ...(i.role === 'inet' ? [] : ['no shutdown']), 'exit']);
+const eiEigrpCmds = (sp, r) => ['router eigrp ' + sp.as, ...eiAnn(sp, r).map(i => 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p)), 'no auto-summary', 'exit'];
+const wrap = c => ['enable', 'conf t', ...c, 'end'];
+
+function eiTasks(sp) {
+  const T = [], R1 = sp.routers[0], pcs = pcsOf(sp), pc1 = pcs[0], pcz = pcs[pcs.length - 1];
+  const ser = sp.links.some(l => l.ia.startsWith('Serial'));
+  const ifDesc = i => `${SH(i.ifn)} ${i.ip}/${i.p}${i.role === 'inet' ? ' (loopback « Internet »)' : ''}`;
+  if (!sp.pre && !sp.full) for (const r of sp.routers) {
+    const L = eiIfs(sp, r), hasSer = L.some(i => i.dce != null);
+    T.push([`${r} : configure ses interfaces et allume-les — ${L.map(ifDesc).join(' ; ')}.` + (hasSer ? ' Liaison série : règle l\'horloge à ' + sp.clock + ' seulement du côté DCE (à toi de le trouver).' : ''),
+      L.map(i => `interface ${SH(i.ifn).toLowerCase()}\nip address ${i.ip} ${m2s(i.p)}` + (i.dce ? `\nclock rate ${sp.clock}     ← ${SH(i.ifn)} est le bout DCE du câble` : i.dce === false ? `\n(pas de clock rate : ${SH(i.ifn)} est le bout DTE ; l'horloge vient de ${i.peer})` : '') + (i.role === 'inet' ? '\n(une loopback est toujours allumée : pas besoin de no shutdown)' : '\nno shutdown') + '\nexit').join('\n') +
+      '\n\nPourquoi :\n• ip address = adresse + masque en décimal (Cisco refuse la notation /' + L[0].p + ').\n' + [...new Set(L.map(i => i.p))].map(p => '• /' + p + ' = ' + m2s(p)).join('\n') + '\n• no shutdown : une interface de routeur est éteinte au départ.' + (hasSer ? '\n• clock rate : sur une liaison série, un seul bout donne le rythme (l\'horloge) : le bout DCE. show controllers ' + SH(L.find(i => i.dce != null).ifn).toLowerCase() + ' affiche « DCE » ou « DTE ».' : ''),
+      N => L.every(i => eiIfOk(N, r, i)),
+      `Méthode, pour chaque interface : 1) entre dans l'interface (l'invite devient ${r}(config-if)#) ; 2) donne l'adresse IP et le masque écrit en décimal (Cisco n'accepte pas /${L[0].p}) ; 3) allume l'interface : sur un routeur, elle est éteinte au départ.` + (hasSer ? `\nLiaison série : le câble a un bout DCE et un bout DTE. Seul le bout DCE donne l'horloge (clock rate). Pour savoir de quel côté tu es, regarde en mode privilégié l'état du « contrôleur » de l'interface série : la ligne affiche DCE ou DTE.` : '') + (L.some(i => i.role === 'inet') ? '\nUne loopback est une interface virtuelle : on la crée en entrant dedans (interface loopback 1), elle est toujours allumée.' : ''),
+      [[r, wrap(eiIfCmds(sp, r))]]]);
+  }
+  if (!sp.full) for (const r of sp.routers) {
+    const L = eiAnn(sp, r);
+    T.push([`${r} : active EIGRP dans l'AS ${sp.as}, annonce chacun de ses réseaux avec le masque générique exact, et désactive le résumé automatique.`,
+      `router eigrp ${sp.as}\n` + L.map(i => `network ${net2s(i.ip, i.p)} ${w2s(i.p)}`).join('\n') + '\nno auto-summary\n\nDétail, réseau par réseau :\n' + L.map(i => `• ${SH(i.ifn)} — ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}\n  → network ${net2s(i.ip, i.p)} ${w2s(i.p)}`).join('\n') + `\n• router eigrp ${sp.as} : ouvre EIGRP ; ${sp.as} est le numéro d'AS, identique sur tous les routeurs.\n• no auto-summary : sans lui, EIGRP résumerait les réseaux par classe (A, B, C), ce qui casse le routage quand un réseau est découpé en morceaux.`,
+      N => eiEigrpOk(N, sp, r),
+      `EIGRP se configure en mode routeur (invite ${r}(config-router)#). On l'ouvre avec le numéro d'AS (« système autonome ») : ${sp.as}, le même sur tous les routeurs, sinon ils ne deviennent jamais voisins.\nPour chaque réseau de ${r} (${L.map(i => i.ip + '/' + i.p).join(', ')}) : 1) calcule l'adresse du réseau ; 2) calcule le masque générique = 255 moins chaque octet du masque. Exemple : /30 = 255.255.255.252 → 0.0.0.3.\nEnfin, désactive le résumé automatique par classe.`,
+      [[r, wrap(eiEigrpCmds(sp, r))]]]);
+  }
+  if (sp.faults) {
+    T.push(['Constate la panne : depuis ' + pc1.id + ', pingue ' + pcz.id + ' (' + pcz.ip + '), puis sur chaque routeur regarde ses voisins EIGRP.', `Clique sur ${pc1.id} : ping ${pcz.ip}\nPuis sur chaque routeur : show ip eigrp neighbors\nIl faudrait ${eiAdj(sp)} relations de voisinage en tout : ${sp.routers.map(r => r + ' ' + eiNbCount(sp, r)).join(', ')}.`,
+      N => dv(N, pc1.id).seen['ping ' + pcz.ip] !== undefined && sp.routers.filter(r => dv(N, r).seen['show ip eigrp neighbors']).length >= 2,
+      'Méthode de dépannage : 1) constater (ping) ; 2) observer sans rien changer (voisins, interfaces, configuration) ; 3) comparer avec le plan ; 4) corriger une chose à la fois ; 5) vérifier.\nUn voisin EIGRP manque quand : les deux routeurs n\'ont pas le même numéro d\'AS, ou l\'interface n\'est pas annoncée (network), ou elle est passive, ou éteinte, ou la liaison série n\'a pas d\'horloge.',
+      [[pc1.id, ['ping ' + pcz.ip]], ...sp.routers.map(r => [r, ['enable', 'show ip eigrp neighbors']])]]);
+    sp.faults.forEach((f, k) => { const F = FAULTS[f.t]; T.push([`Panne n° ${k + 1} : trouve-la et corrige-la.`, F.sol(f, sp), N => F.ok(N, f, sp), F.clue(f, sp), [[f.r, wrap(F.fix(f, sp))]]]); });
+  }
+  const mid = sp.routers.slice().sort((a, b) => eiNbCount(sp, b) - eiNbCount(sp, a))[0], k = eiNbCount(sp, mid);
+  T.push([`Sur ${mid}, affiche ses voisins EIGRP : il doit en avoir ${k}.`, `show ip eigrp neighbors   (en mode privilégié ; en configuration : do show ip eigrp neighbors)\nChaque ligne = un voisin : son adresse et l'interface par laquelle on le joint. Il doit y en avoir ${k}. Quand un voisin apparaît, le message %DUAL-5-NBRCHANGE … is up: new adjacency s'affiche.`,
+    N => !!dv(N, mid).seen['show ip eigrp neighbors'] && eiNbs(N, mid) === k,
+    `Un voisin EIGRP est un routeur relié directement, avec le même numéro d'AS, dont l'interface est annoncée. La commande se tape en mode privilégié : show ip, puis le nom du protocole, puis le mot anglais pour « voisins ». S'il en manque, vérifie le numéro d'AS et les lignes network des deux routeurs.`,
+    [[mid, ['enable', 'show ip eigrp neighbors']]]]);
+  const rem = eiRemote(sp)(R1);
+  T.push([`Sur ${R1}, regarde la table de routage : les réseaux des autres routeurs (${rem.join(', ')}) doivent apparaître avec la lettre D.`, `show ip route   (ou seulement EIGRP : show ip route eigrp)\nD = route apprise par EIGRP ; [90/…] = distance administrative 90 (confiance donnée à EIGRP) / métrique (calculée avec la bande passante et le délai). C = réseau directement connecté, L = adresse de l'interface elle-même.`,
+    N => (!!dv(N, R1).seen['show ip route'] || !!dv(N, R1).seen['show ip route eigrp']) && rem.every(n => S.build(N).rt[R1].some(x => x.code === 'D' && x.net === ip(n))),
+    `La table de routage dit au routeur par où envoyer chaque paquet. Chaque ligne commence par une lettre qui dit d'où vient la route : C connecté, S statique, D EIGRP, O OSPF, R RIP. Commande en mode privilégié : show ip …`,
+    [[R1, ['enable', 'show ip route']]]]);
+  if (sp.passive && !sp.full) { const P = sp.routers.flatMap(r => eiPassive(sp, r).map(i => [r, i])); T.push([`Rends passives les interfaces LAN (côté PC) : ${P.map(([r, i]) => r + ' ' + SH(i.ifn)).join(', ')}.`, P.map(([r, i]) => `Sur ${r} : router eigrp ${sp.as}\npassive-interface ${SH(i.ifn).toLowerCase()}`).join('\n') + '\n\nUne interface passive : EIGRP n\'y envoie plus de Hello (inutile : il n\'y a que des PC), mais son réseau reste annoncé aux autres routeurs. Jamais sur une interface qui mène à un autre routeur : le voisin disparaîtrait.',
+    N => P.every(([r, i]) => !!dv(N, r).eigrp && dv(N, r).eigrp.passive.includes(i.ifn)),
+    `Côté LAN il n'y a que des PC : inutile d'y envoyer les messages Hello d'EIGRP (sécurité et trafic en moins). Cela se règle dans le mode routeur EIGRP, avec une commande qui rend l'interface « passive ».`,
+    P.map(([r, i]) => [r, wrap(['router eigrp ' + sp.as, 'passive-interface ' + SH(i.ifn).toLowerCase()])])]); }
+  if (sp.inet && !sp.full) { const r = sp.inet.r, ok2 = sp.routers.filter(x => x !== r); T.push([`Sur ${r}, Lo1 (${sp.inet.ip}/${sp.inet.p}) simule Internet. Crée une route par défaut qui sort par Lo1, puis fais-la annoncer par EIGRP aux autres routeurs. Vérifie sur ${ok2[0]} : elle apparaît en D*EX.`,
+    `Sur ${r} :\nip route 0.0.0.0 0.0.0.0 loopback1\nrouter eigrp ${sp.as}\nredistribute static\nend\nPuis sur ${ok2[0]} : show ip route\n\nPourquoi :\n• 0.0.0.0 0.0.0.0 = « toutes les destinations » : c'est la route par défaut (S* sur ${r}).\n• redistribute static : EIGRP annonce les routes statiques de ${r} aux autres routeurs.\n• Sur ${ok2[0]}, la route arrive en D*EX : D = EIGRP, * = route par défaut, EX = externe (venue d'ailleurs que d'EIGRP), distance administrative 170.`,
+    N => dv(N, r).routes.some(x => x.net === 0 && x.mask === 0) && !!dv(N, r).eigrp && dv(N, r).eigrp.redist && ok2.every(x => S.build(N).rt[x].some(y => y.code === 'D*EX')) && !!dv(N, ok2[0]).seen['show ip route'],
+    `Une route par défaut sert quand aucune autre route ne correspond (« tout le reste », vers Internet) : réseau 0.0.0.0, masque 0.0.0.0. Ici elle sort par l'interface loopback 1. Les autres routeurs ne la connaissent pas : il faut demander à EIGRP de « redistribuer » les routes statiques (mode routeur EIGRP).`,
+    [[r, wrap(['ip route 0.0.0.0 0.0.0.0 loopback1', 'router eigrp ' + sp.as, 'redistribute static'])], [ok2[0], ['enable', 'show ip route']]]]); }
+  const tg = sp.ping || [pcz !== pc1 ? pcz.ip : sp.links[sp.links.length - 1].ipb, ...(sp.inet ? [sp.inet.ip] : [])];
+  T.push([`Depuis ${pc1.id}, pingue ${tg.join(' puis ')}.`, tg.map(a => `Clique sur ${pc1.id} : ping ${a}`).join('\n') + '\n\nSi ça échoue : sur chaque routeur, show ip route (la destination est-elle connue ?) et show ip eigrp neighbors.',
+    N => tg.every(a => dv(N, pc1.id).seen['ping ' + a] === true) && (!sp.faults || eiAllNb(N, sp)),
+    `Le PC envoie tout ce qui n'est pas dans son réseau à sa passerelle (${pc1.gw}), qui suit sa table de routage. Le ping doit aller ET revenir : chaque routeur du chemin doit connaître les deux réseaux.`,
+    [[pc1.id, tg.map(a => 'ping ' + a)]]]);
+  T.push([`Sauvegarde ${sp.routers.length > 1 ? 'tous les routeurs' : 'le routeur'}.`, 'copy run start  (sur chaque routeur, en mode privilégié, puis Entrée)\ncopy running-config startup-config : copie la configuration en cours (RAM, perdue à l\'extinction) dans la configuration de démarrage (NVRAM, gardée).',
+    N => allSaved(N, sp.routers), 'La configuration tapée est en mémoire vive : elle disparaît au redémarrage. Il faut la copier dans la configuration de démarrage, sur chaque routeur.',
+    sp.routers.map(r => [r, ['enable', 'copy running-config startup-config', '']])]);
+  const last = T[T.length - 1], ok0 = last[2], prev = T.slice(0, -1); last[2] = N => ok0(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } });
+  return T;
+}
+// Pannes des labs de dépannage : apply (modifie la config de départ), ok (corrigée ?), clue (rappel), sol (correction détaillée), fix (script de test)
+const ifOf = (sp, f) => eiIfs(sp, f.r).find(i => i.ifn === f.ifn);
+const FAULTS = {
+  as: { apply: (c, f) => { c[f.r].e.as = f.bad; }, ok: (N, f, sp) => eiEigrpOk(N, sp, f.r) && (!sp.passive || eiPassive(sp, f.r).every(i => dv(N, f.r).eigrp.passive.includes(i.ifn))) && (!(sp.inet && sp.inet.r === f.r) || dv(N, f.r).eigrp.redist),
+    clue: (f, sp) => `Un routeur n'a aucun voisin. Compare sur chaque routeur la 1re ligne de show ip protocols : Routing Protocol is "eigrp …". Deux routeurs EIGRP ne deviennent voisins que si ce numéro (l'AS) est identique.`,
+    sol: (f, sp) => `Cause : ${f.r} est dans l'AS ${f.bad} ; les autres routeurs sont dans l'AS ${sp.as}. Avec des AS différents, aucune relation de voisinage.\nÉtapes, sur ${f.r} :\n1) conf t\n2) no router eigrp ${f.bad}      ← supprime le mauvais processus (et ses lignes network)\n3) router eigrp ${sp.as}\n` + eiAnn(sp, f.r).map(i => `   network ${net2s(i.ip, i.p)} ${w2s(i.p)}      (${i.ip}/${i.p})`).join('\n') + `\n   no auto-summary` + eiPassive(sp, f.r).map(i => `\n   passive-interface ${SH(i.ifn).toLowerCase()}`).join('') + (sp.inet && sp.inet.r === f.r ? '\n   redistribute static' : '') + `\n4) Vérifie : le message %DUAL-5-NBRCHANGE … is up s'affiche, et show ip eigrp neighbors liste les voisins.`,
+    fix: (f, sp) => ['no router eigrp ' + f.bad, ...eiEigrpCmds(sp, f.r).slice(0, -1), ...eiPassive(sp, f.r).map(i => 'passive-interface ' + SH(i.ifn).toLowerCase()), ...(sp.inet && sp.inet.r === f.r ? ['redistribute static'] : []), 'exit'] },
+  net: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); const k = e.nets.findIndex(x => x[0] === a); const sz = 2 ** (32 - i.p); e.nets[k] = [S.n2ip((ip(a) + sz) >>> 0), w2s(i.p)]; }, ok: (N, f, sp) => eiHasNet(N, f.r, ifOf(sp, f)),
+    clue: (f, sp) => `Un réseau n'est pas annoncé. Sur chaque routeur, compare les lignes « network » de show running-config (ou de show ip protocols) avec les adresses de show ip interface brief. Recalcule l'adresse du réseau de chaque interface.`,
+    sol: (f, sp) => { const i = ifOf(sp, f), sz = 2 ** (32 - i.p), bad = S.n2ip((ip(net2s(i.ip, i.p)) + sz) >>> 0); return `Cause : sur ${f.r}, la ligne « network ${bad} ${w2s(i.p)} » ne correspond pas à ${SH(i.ifn)} (${i.ip}/${i.p}) : ce n'est pas le bon réseau, donc l'interface n'est pas annoncée.\nCalcul : ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}.\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) no network ${bad} ${w2s(i.p)}      ← retire la ligne fausse\n4) network ${net2s(i.ip, i.p)} ${w2s(i.p)}\n5) Vérifie : show ip protocols (Routing for Networks) puis show ip route sur un autre routeur.`; },
+    fix: (f, sp) => { const i = ifOf(sp, f); return ['router eigrp ' + sp.as, 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p), 'exit']; } },
+  miss: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); e.nets = e.nets.filter(x => x[0] !== a); }, ok: (N, f, sp) => eiHasNet(N, f.r, ifOf(sp, f)),
+    clue: (f, sp) => `Il manque une ligne « network » quelque part. Pour chaque routeur, liste ses interfaces (show ip interface brief) et vérifie que chaque réseau est dans show ip protocols, partie « Routing for Networks ».`,
+    sol: (f, sp) => { const i = ifOf(sp, f); return `Cause : sur ${f.r}, le réseau de ${SH(i.ifn)} (${i.ip}/${i.p}) n'est pas annoncé : aucune ligne network ne le couvre.${i.role === 'link' ? ' Pas d\'annonce = pas de Hello sur ce lien = pas de voisin ' + i.peer + '.' : ' Les autres routeurs ne connaissent donc pas ce réseau.'}\nCalcul : ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}.\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) network ${net2s(i.ip, i.p)} ${w2s(i.p)}\n4) Vérifie avec show ip protocols et show ip eigrp neighbors.`; },
+    fix: (f, sp) => { const i = ifOf(sp, f); return ['router eigrp ' + sp.as, 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p), 'exit']; } },
+  passive: { apply: (c, f) => { c[f.r].e.passive.push(f.ifn); }, ok: (N, f) => !!dv(N, f.r).eigrp && !dv(N, f.r).eigrp.passive.includes(f.ifn),
+    clue: (f, sp) => `Les deux routeurs d'un lien ont le même AS et annoncent bien le réseau, mais ne sont pas voisins. Regarde la partie « Passive Interface(s) » de show ip protocols : une interface passive n'envoie plus de Hello.`,
+    sol: (f, sp) => { const i = ifOf(sp, f); return `Cause : sur ${f.r}, ${SH(i.ifn)} (vers ${i.peer}) est passive. Une interface passive n'envoie plus de messages Hello : le voisin ${i.peer} ne peut pas se former. passive-interface se met seulement côté LAN (vers les PC).\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) no passive-interface ${SH(i.ifn).toLowerCase()}\n4) Vérifie : %DUAL-5-NBRCHANGE … is up, puis show ip eigrp neighbors.`; },
+    fix: (f, sp) => ['router eigrp ' + sp.as, 'no passive-interface ' + SH(f.ifn).toLowerCase(), 'exit'] },
+  shut: { apply: (c, f) => { c[f.r].ifs.find(i => i.ifn === f.ifn).shut = true; }, ok: (N, f) => !I(N, f.r, f.ifn).shut,
+    clue: (f, sp) => `Commence par la couche physique : show ip interface brief sur chaque routeur. Une interface « administratively down » a été éteinte par une commande.`,
+    sol: (f, sp) => { const i = ifOf(sp, f); return `Cause : sur ${f.r}, ${SH(i.ifn)} (vers ${i.peer}) est éteinte : show ip interface brief affiche « administratively down ». Sans interface allumée, pas de voisin.\nÉtapes, sur ${f.r} :\n1) conf t\n2) interface ${SH(i.ifn).toLowerCase()}\n3) no shutdown\n4) Vérifie : show ip interface brief → up / up, puis le message %DUAL-5-NBRCHANGE … is up.`; },
+    fix: f => ['interface ' + SH(f.ifn).toLowerCase(), 'no shutdown', 'exit'] },
+  clock: { apply: (c, f) => { c[f.r].ifs.find(i => i.ifn === f.ifn).clock = null; }, ok: (N, f) => !!I(N, f.r, f.ifn).clock,
+    clue: (f, sp) => `Une liaison série affiche « up / down » dans show ip interface brief : le câble est là, mais la ligne ne fonctionne pas. Sur une liaison série, qui doit donner l'horloge ? Regarde show controllers sur les deux bouts.`,
+    sol: (f, sp) => { const i = ifOf(sp, f); return `Cause : ${SH(i.ifn)} de ${f.r} est le bout DCE du câble série, mais aucune horloge n'est réglée : la ligne reste « up / down » (protocole down).\nVérification : show controllers ${SH(i.ifn).toLowerCase()} sur ${f.r} → « DCE V.35, no clock ».\nÉtapes, sur ${f.r} :\n1) conf t\n2) interface ${SH(i.ifn).toLowerCase()}\n3) clock rate ${sp.clock}\n4) Vérifie : show ip interface brief → up / up.\n(Sur ${i.peer}, bout DTE, clock rate serait refusé : « This command applies only to DCE interfaces ».)`; },
+    fix: (f, sp) => ['interface ' + SH(f.ifn).toLowerCase(), 'clock rate ' + sp.clock, 'exit'] },
+};
+// Texte du schéma
+function eiTopo(sp) {
+  const shape = { line: 'en ligne', tri: 'en triangle', ring: 'en carré (boucle)' }[sp.shape] || '';
+  const L = [`   ${sp.routers.length} routeurs ${shape} · EIGRP AS ${sp.as}`, '   Liaisons entre routeurs :'];
+  for (const l of sp.links) { const s = l.ia.startsWith('Serial'); L.push(`     ${l.a} ${SH(l.ia)} ${s ? '═══ série ═══' : '─── Ethernet ───'} ${SH(l.ib)} ${l.b}   réseau ${net2s(l.ipa, l.p)}/${l.p} (${l.a} .${l.ipa.split('.')[3]}, ${l.b} .${l.ipb.split('.')[3]})`); }
+  L.push('   Réseaux locaux :');
+  for (const n of sp.lans) if (n.wire) { L.push(`     Réseau ${net2s(n.rs[0][2], n.p)}/${n.p} :`); for (const [a, ia, b, ib] of n.wire.links) L.push(`       ${a}${ia ? ' ' + ia.toUpperCase() : ''} ── ${b} ${ib.toUpperCase()}`); for (const [r, , a] of n.rs) L.push(`       ${r} G0/1 = ${a}`); for (const [w, a, g] of n.wire.sws) L.push(`       ${w} (VLAN 1) = ${a}, passerelle ${g}`); for (const [id, a, g] of n.pcs) L.push(`       ${id} = ${a}, passerelle ${g || n.rs[0][2]}`); } else L.push(`     ${n.rs.map(([r, ifn, a]) => `${r} ${SH(ifn)} ${a}/${n.p}`).join(' + ')} ── ${n.sw ? '[switch ' + n.sw + '] ── ' : ''}${n.pcs.map(([id, a]) => id + ' ' + a).join(', ')} (passerelle ${n.rs[0][2]})`);
+  if (sp.inet) L.push(`   ${sp.inet.r} Lo1 ${sp.inet.ip}/${sp.inet.p} : simule Internet`);
+  return L.join('\n');
+}
+// Plan tiré au hasard : 2 à 4 routeurs, en ligne / triangle / carré, série ou Ethernet, DCE d'un côté ou de l'autre,
+// adresses en 10.x, 172.16.x ou 192.168.x, réseaux locaux en /24 à /27, liaisons en /30, numéro d'AS, « Internet » ou non.
+function eiRandom(dep) {
+  for (let essai = 0; essai < 50; essai++) {
+    const n = rnd(2, 4), shape = n === 2 ? 'line' : n === 3 ? pk(['line', 'tri']) : pk(['line', 'ring']);
+    const routers = Array.from({ length: n }, (_, k) => 'R' + (k + 1));
+    const pairs = []; for (let k = 0; k < n - 1; k++) pairs.push([k, k + 1]); if (shape !== 'line') pairs.push([n - 1, 0]);
+    const free = routers.map(() => ({ g: true, s: ['Serial0/0/0', 'Serial0/0/1'] }));
+    const fam = pk(['10', '172', '192']), used = [];
+    const over = (a, p) => used.some(([b, q]) => { const m = S.pmask(Math.min(p, q)); return S.netOf(ip(a), m) === S.netOf(ip(b), m); });
+    const take = (gen, p) => { for (let t = 0; t < 200; t++) { const a = gen(); if (!over(a, p)) { used.push([a, p]); return a; } } return null; };
+    const blk = p => 2 ** (32 - p), al = p => blk(p) * rnd(0, 256 / blk(p) - 1);
+    const lanGen = p => () => fam === '10' ? `10.${rnd(1, 254)}.${rnd(0, 255)}.${al(p)}` : fam === '172' ? `172.16.${rnd(0, 255)}.${al(p)}` : `192.168.${rnd(1, 254)}.${al(p)}`;
+    const X = rnd(0, 255), Y = rnd(1, 254);
+    const linkGen = () => fam === '10' ? `10.${Y}.${X}.${4 * rnd(0, 63)}` : fam === '172' ? `172.16.${X}.${4 * rnd(0, 63)}` : `192.168.${Y}.${4 * rnd(0, 63)}`;
+    const links = []; let bad = false;
+    for (const [i, j] of pairs) {
+      let ia, ib; const eth = free[i].g && free[j].g && (Math.random() < 0.45 || !free[i].s.length || !free[j].s.length);
+      if (eth) { ia = ib = 'GigabitEthernet0/0'; free[i].g = free[j].g = false; } else if (free[i].s.length && free[j].s.length) { ia = free[i].s.shift(); ib = free[j].s.shift(); } else { bad = true; break; }
+      const net = take(linkGen, 30); if (!net) { bad = true; break; } const b = ip(net), sw = Math.random() < 0.5;
+      let A = routers[i], B = routers[j], IA = ia, IB = ib; if (Math.random() < 0.5) { [A, B, IA, IB] = [B, A, IB, IA]; } // côté DCE au hasard
+      links.push({ a: A, ia: IA, b: B, ib: IB, p: 30, ipa: S.n2ip(b + (sw ? 2 : 1)), ipb: S.n2ip(b + (sw ? 1 : 2)) });
+    }
+    if (bad) continue;
+    const lans = []; const swOn = Math.random() < 0.5 ? 0 : -1;
+    routers.forEach((r, k) => { const p = pk([24, 25, 26, 27]), net = take(lanGen(p), p); if (!net) { bad = true; return; } const b = ip(net), last = b + blk(p) - 2, rip = Math.random() < 0.6 ? b + 1 : last;
+      let pc = rnd(b + 1, last); if (pc === rip) pc = rip === b + 1 ? b + 2 : last - 1;
+      lans.push({ p, rs: [[r, 'GigabitEthernet0/1', S.n2ip(rip)]], pcs: [['PC' + (k + 1), S.n2ip(pc)]], sw: k === swOn ? 'S1' : null }); });
+    if (bad) continue;
+    let inet = null; if (Math.random() < 0.6) { const p = pk([27, 28, 29]), base = pk(['209.165.200.0', '203.0.113.0', '198.51.100.0']), a = ip(base) + blk(p) * rnd(0, 256 / blk(p) - 1) + 1; inet = { r: routers[rnd(1, n - 1)], ip: S.n2ip(a), p }; }
+    const sp = { shape, routers, links, lans, inet, as: pk([rnd(1, 99), rnd(100, 999), rnd(1000, 65000)]), clock: pk([64000, 128000, 56000, 250000]), pre: n === 4, passive: Math.random() < 0.5, rand: true };
+    if (dep) { sp.pre = sp.full = true; sp.faults = eiPickFaults(sp); }
+    return sp;
+  }
+  return EI_FIX[0];
+}
+function eiPickFaults(sp) {
+  const out = [], usedR = new Set(), k = rnd(2, 3);
+  const cands = [];
+  for (const r of sp.routers.slice(1)) cands.push({ t: 'as', r, bad: sp.as + pk([1, 2, 10, 100]) });
+  for (const l of sp.links) { cands.push({ t: 'passive', r: l.a, ifn: l.ia }, { t: 'shut', r: l.b, ifn: l.ib }, { t: 'miss', r: pk([l.a, l.b]), ifn: null, l }); if (l.ia.startsWith('Serial')) cands.push({ t: 'clock', r: l.a, ifn: l.ia }); }
+  for (const n of sp.lans) cands.push({ t: 'net', r: n.rs[0][0], ifn: n.rs[0][1] });
+  cands.sort(() => Math.random() - 0.5);
+  for (const c of cands) { if (out.length >= k || usedR.has(c.r) || (c.t === 'as' && out.some(x => x.t === 'as'))) continue; if (c.t === 'miss') { c.ifn = c.r === c.l.a ? c.l.ia : c.l.ib; delete c.l; } out.push(c); usedR.add(c.r); }
+  return out;
+}
+// Plans des labs guidés (topologies différentes)
+const EI_FIX = [
+  // 1. Deux routeurs reliés en Ethernet, sans switch, 172.16.x, /25 /26 /30, AS 50
+  { shape: 'line', routers: ['R1', 'R2'], as: 50, clock: 128000, pre: true, passive: true,
+    links: [{ a: 'R1', ia: 'GigabitEthernet0/0', b: 'R2', ib: 'GigabitEthernet0/0', p: 30, ipa: '172.16.0.1', ipb: '172.16.0.2' }],
+    lans: [{ p: 25, rs: [['R1', 'GigabitEthernet0/1', '172.16.10.1']], pcs: [['PC1', '172.16.10.10']] }, { p: 26, rs: [['R2', 'GigabitEthernet0/1', '172.16.20.1']], pcs: [['PC2', '172.16.20.20']] }] },
+  // 2. Topologie du TP 2.4.3.4 (Cisco Networking Academy, « Configuration des protocoles HSRP et GLBP », partie 1, étape 7) :
+  //    3 routeurs, liaisons série (DCE sur R1 S0/0/0 et R2 S0/0/1), Lo1 sur R2, R1 et R3 sur le LAN 192.168.1.0/24
+  //    par deux switchs reliés entre eux (R1 G0/1 – S1 F0/5, S1 F0/3 – S3 F0/3, R3 G0/1 – S3 F0/5), EIGRP AS 1.
+  { shape: 'tri', routers: ['R1', 'R2', 'R3'], as: 1, clock: 128000, pre: false, passive: false,
+    links: [{ a: 'R1', ia: 'Serial0/0/0', b: 'R2', ib: 'Serial0/0/0', p: 30, ipa: '10.1.1.1', ipb: '10.1.1.2' }, { a: 'R2', ia: 'Serial0/0/1', b: 'R3', ib: 'Serial0/0/1', p: 30, ipa: '10.2.2.2', ipb: '10.2.2.1' }],
+    lans: [{ p: 24, rs: [['R1', 'GigabitEthernet0/1', '192.168.1.1'], ['R3', 'GigabitEthernet0/1', '192.168.1.3']], pcs: [['PC-A', '192.168.1.31', '192.168.1.1'], ['PC-C', '192.168.1.33', '192.168.1.3']],
+      wire: { sws: [['S1', '192.168.1.11', '192.168.1.1'], ['S3', '192.168.1.13', '192.168.1.3']], links: [['R1', 'g0/1', 'S1', 'f0/5'], ['S1', 'f0/3', 'S3', 'f0/3'], ['R3', 'g0/1', 'S3', 'f0/5'], ['PC-A', '', 'S1', 'f0/6'], ['PC-C', '', 'S3', 'f0/18']] } }],
+    inet: { r: 'R2', ip: '209.165.200.225', p: 27 }, ping: ['10.1.1.2', '10.2.2.2', '10.2.2.1', '209.165.200.225'] },
+  // 3. Quatre routeurs en ligne, 10.x, /26 /27 /30, série et Ethernet, DCE côté R3, switch sur le LAN de R4, AS 200
+  { shape: 'line', routers: ['R1', 'R2', 'R3', 'R4'], as: 200, clock: 64000, pre: true, passive: true,
+    links: [{ a: 'R1', ia: 'GigabitEthernet0/0', b: 'R2', ib: 'GigabitEthernet0/0', p: 30, ipa: '10.0.12.1', ipb: '10.0.12.2' }, { a: 'R3', ia: 'Serial0/0/0', b: 'R2', ib: 'Serial0/0/1', p: 30, ipa: '10.0.23.2', ipb: '10.0.23.1' }, { a: 'R3', ia: 'GigabitEthernet0/0', b: 'R4', ib: 'GigabitEthernet0/0', p: 30, ipa: '10.0.34.1', ipb: '10.0.34.2' }],
+    lans: [{ p: 26, rs: [['R1', 'GigabitEthernet0/1', '10.10.1.1']], pcs: [['PC1', '10.10.1.10']] }, { p: 27, rs: [['R2', 'GigabitEthernet0/1', '10.10.2.30']], pcs: [['PC2', '10.10.2.20']] }, { p: 26, rs: [['R3', 'GigabitEthernet0/1', '10.10.3.65']], pcs: [['PC3', '10.10.3.100']] }, { p: 27, rs: [['R4', 'GigabitEthernet0/1', '10.10.4.33']], pcs: [['PC4', '10.10.4.40']], sw: 'S1' }],
+    inet: { r: 'R4', ip: '198.51.100.65', p: 26 } },
+  // 4. Dépannage : triangle sans switch, 192.168.x, /24 /25 /27 /30, série et Ethernet, AS 77, 3 pannes
+  { shape: 'tri', routers: ['R1', 'R2', 'R3'], as: 77, clock: 128000, pre: true, full: true, passive: true,
+    links: [{ a: 'R1', ia: 'Serial0/0/0', b: 'R2', ib: 'Serial0/0/0', p: 30, ipa: '192.168.100.1', ipb: '192.168.100.2' }, { a: 'R2', ia: 'GigabitEthernet0/0', b: 'R3', ib: 'GigabitEthernet0/0', p: 30, ipa: '192.168.100.5', ipb: '192.168.100.6' }, { a: 'R3', ia: 'Serial0/0/0', b: 'R1', ib: 'Serial0/0/1', p: 30, ipa: '192.168.100.9', ipb: '192.168.100.10' }],
+    lans: [{ p: 24, rs: [['R1', 'GigabitEthernet0/1', '192.168.10.1']], pcs: [['PC1', '192.168.10.10']] }, { p: 25, rs: [['R2', 'GigabitEthernet0/1', '192.168.20.1']], pcs: [['PC2', '192.168.20.50']] }, { p: 27, rs: [['R3', 'GigabitEthernet0/1', '192.168.30.30']], pcs: [['PC3', '192.168.30.2']] }],
+    faults: [{ t: 'as', r: 'R3', bad: 78 }, { t: 'net', r: 'R2', ifn: 'GigabitEthernet0/1' }, { t: 'clock', r: 'R1', ifn: 'Serial0/0/0' }] },
+];
+const eiSws = sp => sp.lans.flatMap(n => n.wire ? n.wire.sws.map(x => x[0]) : n.sw ? [n.sw] : []);
+const eiDevs = sp => [...sp.routers, ...eiSws(sp), ...pcsOf(sp).map(x => x.id)];
+
+/* ---------- Pédagogie : modes, dictionnaire des commandes, notions, récapitulatifs ---------- */
+// Modes : [invite type, nom, comment y arriver]
+const MODES = {
+  user: ['R1>', 'mode utilisateur', "c'est le mode de départ (après « Press RETURN »)"],
+  priv: ['R1#', 'mode privilégié', 'depuis R1> : enable ; depuis la configuration : end'],
+  conf: ['R1(config)#', 'mode de configuration globale', 'depuis R1# : configure terminal (conf t) ; depuis un sous-mode : exit'],
+  if: ['R1(config-if)#', "mode de configuration d'une interface", 'depuis R1(config)# : interface <nom>, ex. interface g0/1'],
+  swport: ['S1(config-if)#', "mode de configuration d'un port de switch", 'depuis S1(config)# : interface f0/1'],
+  svi: ['S1(config-if)#', "mode de configuration de l'interface VLAN du switch", 'depuis S1(config)# : interface vlan 1'],
+  ifr: ['S1(config-if-range)#', 'mode de configuration de plusieurs ports à la fois', 'depuis S1(config)# : interface range f0/1 - 5'],
+  subif: ['R1(config-subif)#', "mode de configuration d'une sous-interface", 'depuis R1(config)# : interface g0/0.10'],
+  line: ['R1(config-line)#', "mode de configuration d'une ligne (console ou accès à distance)", 'depuis R1(config)# : line console 0 ou line vty 0 4'],
+  router: ['R1(config-router)#', 'mode de configuration de RIP', 'depuis R1(config)# : router rip'],
+  ospf: ['R1(config-router)#', "mode de configuration d'OSPF", 'depuis R1(config)# : router ospf 1'],
+  eigrp: ['R1(config-router)#', "mode de configuration d'EIGRP", 'depuis R1(config)# : router eigrp <numéro d\'AS>'],
+  vlan: ['S1(config-vlan)#', "mode de configuration d'un VLAN", 'depuis S1(config)# : vlan 10'],
+  dhcp: ['R1(dhcp-config)#', "mode de configuration d'un pool DHCP", 'depuis R1(config)# : ip dhcp pool <nom>'],
+  acl: ['R1(config-std-nacl)#', "mode de configuration d'une ACL nommée", 'depuis R1(config)# : ip access-list standard <nom>'],
+  pc: ['C:\\>', "invite de commandes Windows d'un PC", 'clique sur le PC dans la liste des appareils'],
+  rt: ['R1(config-router)#', 'mode de configuration du protocole de routage (RIP, OSPF ou EIGRP)', 'depuis R1(config)# : router rip, router ospf 1 ou router eigrp <AS>'],
+  any: ['R1(config-…)#', 'un mode de configuration', 'depuis R1# : configure terminal'],
+};
+// [motif, mode, ce que fait la commande (sans la recopier : sert aussi d'indice)]
+const CMD_DOC = [
+  [/^enable$/, 'user', 'Passe du mode utilisateur (>) au mode privilégié (#) : celui des commandes show, ping, copy et de l\'accès à la configuration.'],
+  [/^(conf t|configure terminal)$/, 'priv', 'Entre dans la configuration globale : à partir de là, chaque commande modifie la configuration en cours.'],
+  [/^end$/, 'any', 'Quitte toute la configuration d\'un coup et revient au mode privilégié (comme Ctrl+Z).'],
+  [/^exit$/, 'any', 'Remonte d\'un seul niveau (ex. de config-if à config) ; en mode privilégié, ferme la session.'],
+  [/^hostname /, 'conf', 'Donne un nom à l\'appareil : il apparaît aussitôt dans l\'invite et permet de savoir sur quel appareil on travaille.'],
+  [/^no ip domain-lookup$/, 'conf', 'Empêche l\'appareil de prendre une faute de frappe pour un nom à chercher sur un DNS (sinon le terminal se bloque quelques secondes).'],
+  [/^enable secret /, 'conf', 'Protège le mode privilégié par un mot de passe stocké haché (illisible) dans la configuration.'],
+  [/^enable password /, 'conf', 'Protège le mode privilégié par un mot de passe stocké en clair (moins sûr que enable secret).'],
+  [/^banner motd /, 'conf', 'Affiche un message d\'avertissement (bannière) à chaque connexion. Le caractère au début et à la fin délimite le texte.'],
+  [/^line console 0$/, 'conf', 'Entre dans la configuration de la ligne console (le câble bleu branché directement sur l\'appareil).'],
+  [/^line vty \d+ \d+$/, 'conf', 'Entre dans la configuration des lignes d\'accès à distance (telnet, SSH) : 0 4 = 5 connexions simultanées (routeur), 0 15 = 16 (switch 2960).'],
+  [/^password /, 'line', 'Définit le mot de passe de la ligne. Il ne sera demandé que si la commande login est aussi présente.'],
+  [/^login$/, 'line', 'Oblige à taper le mot de passe de la ligne pour se connecter. Sans elle, le mot de passe n\'est jamais demandé.'],
+  [/^login local$/, 'line', 'Demande un nom d\'utilisateur et son mot de passe, pris dans les comptes locaux (username) : obligatoire pour SSH.'],
+  [/^logging synchronous$/, 'line', 'Empêche les messages du système (%LINK…, %DUAL…) de couper ce que tu es en train de taper.'],
+  [/^service password-encryption$/, 'conf', 'Chiffre (type 7, chiffrement faible) les mots de passe affichés en clair dans la configuration : console, vty, enable password.'],
+  [/^(copy run start|copy running-config startup-config|write( memory)?|wr)$/, 'priv', 'Copie la configuration en cours (RAM, perdue à l\'extinction) dans la configuration de démarrage (NVRAM, gardée).'],
+  [/^(do )?(sh|show) (run|running-config)$/, 'priv', 'Affiche la configuration en cours, ligne par ligne, pour vérifier son travail.'],
+  [/^(do )?(sh|show) ip (int|interface) (br|brief)$/, 'priv', 'Résume toutes les interfaces : adresse IP et état. up / up = elle fonctionne ; administratively down = éteinte par shutdown ; up / down = câble branché mais ligne inactive (ex. pas d\'horloge en série).'],
+  [/^(do )?show ip route( eigrp)?$/, 'priv', 'Affiche la table de routage : chaque réseau connu et par où l\'envoyer. Lettres : C connecté, L adresse locale, S statique, R RIP, O OSPF, D EIGRP, D EX EIGRP externe, * route par défaut.'],
+  [/^(do )?show ip eigrp neighbors$/, 'priv', 'Liste les voisins EIGRP : adresse du voisin et interface par laquelle on le joint.'],
+  [/^(do )?show ip protocols$/, 'priv', 'Résume les protocoles de routage : numéro d\'AS, réseaux annoncés (network), interfaces passives, redistribution.'],
+  [/^(do )?show controllers /, 'priv', 'Affiche l\'état matériel d\'une interface série, dont le bout du câble : DCE (donne l\'horloge) ou DTE (la reçoit).'],
+  [/^(do )?show vlan brief$/, 'priv', 'Liste les VLAN du switch et les ports placés dans chacun.'],
+  [/^(do )?show interfaces trunk$/, 'priv', 'Liste les ports en trunk, leur VLAN natif et les VLAN autorisés à passer.'],
+  [/^(do )?show access-lists$/, 'priv', 'Affiche les ACL et leurs règles, dans l\'ordre où elles sont testées.'],
+  [/^(do )?show ip ospf neighbor$/, 'priv', 'Liste les voisins OSPF et l\'état de la relation (FULL = complète).'],
+  [/^(do )?show ip nat translations$/, 'priv', 'Affiche les traductions NAT en cours : adresse privée (inside local) ↔ adresse publique (inside global).'],
+  [/^(do )?show ip dhcp binding$/, 'priv', 'Liste les adresses distribuées par le serveur DHCP du routeur, avec l\'adresse MAC du client.'],
+  [/^(do )?show port-security$/, 'priv', 'Résume la sécurité des ports du switch : nombre d\'adresses MAC permises et violations.'],
+  [/^(do )?show mac address-table$/, 'priv', 'Affiche la table des adresses MAC du switch : quelle adresse MAC est derrière quel port.'],
+  [/^(do )?show users$/, 'priv', 'Liste les personnes connectées à l\'appareil (console et accès à distance).'],
+  [/^ping /, 'priv', 'Envoie 5 paquets de test (ICMP) : ! = réponse reçue, . = pas de réponse. Teste l\'aller ET le retour.'],
+  [/^(int|interface) (range )?(f|fa)/, 'conf', 'Entre dans la configuration d\'un port (ou d\'une plage de ports avec range) du switch.'],
+  [/^(int|interface) (vlan) ?\d+$/, 'conf', 'Entre dans l\'interface virtuelle d\'un VLAN : c\'est là qu\'on donne au switch son adresse de gestion.'],
+  [/^(int|interface) (lo|loopback) ?\d+$/, 'conf', 'Crée (ou ouvre) une interface loopback : virtuelle, toujours allumée, utile pour tester ou simuler un réseau.'],
+  [/^(int|interface) g\S*\.\d+$/, 'conf', 'Crée une sous-interface : une interface logique par VLAN sur un même câble physique.'],
+  [/^(int|interface) /, 'conf', 'Entre dans la configuration d\'une interface du routeur (G = GigabitEthernet, S = série).'],
+  [/^ip address /, 'if', 'Donne une adresse IP et son masque (écrit en décimal) à l\'interface.'],
+  [/^no (shut|shutdown)$/, 'if', 'Allume l\'interface. Sur un routeur, les interfaces sont éteintes au départ.'],
+  [/^shutdown$/, 'if', 'Éteint l\'interface (état « administratively down »).'],
+  [/^description /, 'if', 'Ajoute une description à l\'interface, pour s\'y retrouver (visible dans show running-config).'],
+  [/^clock rate /, 'if', 'Règle l\'horloge (vitesse en bits/s) d\'une liaison série. Seulement sur le bout DCE du câble.'],
+  [/^ip default-gateway /, 'conf', 'Donne au switch l\'adresse de sa passerelle (le routeur), pour être joignable depuis d\'autres réseaux.'],
+  [/^vlan \d+$/, 'conf', 'Crée un VLAN (ou l\'ouvre) sur le switch.'],
+  [/^name /, 'vlan', 'Donne un nom au VLAN.'],
+  [/^switchport mode access$/, 'swport', 'Met le port en mode accès : il appartient à un seul VLAN (port de PC).'],
+  [/^switchport access vlan /, 'swport', 'Place le port dans un VLAN.'],
+  [/^switchport mode trunk$/, 'swport', 'Met le port en trunk : il transporte plusieurs VLAN, chaque trame étant étiquetée (802.1Q).'],
+  [/^switchport trunk native vlan /, 'swport', 'Choisit le VLAN natif du trunk : celui dont les trames passent sans étiquette.'],
+  [/^switchport trunk allowed vlan /, 'swport', 'Choisit les VLAN autorisés à passer sur le trunk (add = en ajouter sans retirer les autres).'],
+  [/^switchport port-security/, 'swport', 'Sécurité des ports : limite et retient les adresses MAC autorisées sur le port.'],
+  [/^channel-group \d+ mode /, 'swport', 'Met le port dans un agrégat (EtherChannel) : plusieurs câbles comptent comme un seul. active et passive = LACP, desirable et auto = PAgP, on = sans négociation.'],
+  [/^interface port-channel/, 'conf', 'Ouvre l\'interface logique de l\'agrégat : ce que tu y règles s\'applique à tous ses câbles.'],
+  [/^(do )?show etherchannel summary$/, 'priv', 'Résume les agrégats. SU = en service ; (P) = câble bien dans le groupe ; (I) ou (s) = les deux côtés ne s\'entendent pas ; (D) = câble débranché.'],
+  [/^spanning-tree portfast$/, 'swport', 'Le port passe tout de suite en transmission (pas d\'attente STP) : seulement pour un port de PC.'],
+  [/^spanning-tree bpduguard enable$/, 'swport', 'Coupe le port s\'il reçoit des messages de switch (BPDU) : protège contre un switch branché à la place d\'un PC.'],
+  [/^encapsulation dot1q /, 'subif', 'Associe la sous-interface à un VLAN : ses trames portent l\'étiquette 802.1Q de ce VLAN.'],
+  [/^ip route 0\.0\.0\.0 0\.0\.0\.0 /, 'conf', 'Crée la route par défaut : « tout ce qui n\'est pas connu, envoie-le là ». Notée S* dans la table.'],
+  [/^ip route /, 'conf', 'Crée une route statique : réseau de destination, masque, puis adresse du routeur suivant (ou interface de sortie).'],
+  [/^no ip route /, 'conf', 'Supprime une route statique (il faut retaper la route exactement).'],
+  [/^router rip$/, 'conf', 'Active RIP et entre dans sa configuration.'],
+  [/^version 2$/, 'router', 'Passe RIP en version 2 : elle transmet les masques (CIDR) et utilise le multicast.'],
+  [/^router ospf /, 'conf', 'Active OSPF (le nombre est un numéro de processus local) et entre dans sa configuration.'],
+  [/^router-id /, 'ospf', 'Fixe l\'identifiant OSPF du routeur (écrit comme une adresse IP), qui le distingue des autres.'],
+  [/^network \S+ \S+ area /, 'ospf', 'Active OSPF sur les interfaces de ce réseau (adresse + masque générique) et les place dans une zone.'],
+  [/^router eigrp /, 'conf', 'Active EIGRP pour un numéro d\'AS (le même sur tous les routeurs) et entre dans sa configuration.'],
+  [/^no router eigrp /, 'conf', 'Supprime le processus EIGRP de ce numéro d\'AS, avec toutes ses lignes.'],
+  [/^network \S+ \S+$/, 'eigrp', 'EIGRP : active EIGRP sur les interfaces dont l\'adresse est dans ce réseau (adresse du réseau + masque générique) et annonce ce réseau.'],
+  [/^no network /, 'eigrp', 'Retire une ligne network (il faut la retaper exactement).'],
+  [/^network \S+$/, 'router', 'RIP (ou EIGRP sans masque) : annonce le réseau « par classe » (A, B ou C) et toutes les interfaces qui en font partie.'],
+  [/^no auto-summary$/, 'rt', 'Désactive le résumé automatique par classe : chaque sous-réseau est annoncé avec son vrai masque.'],
+  [/^redistribute static$/, 'eigrp', 'Fait annoncer par EIGRP les routes statiques du routeur (dont la route par défaut). Elles arrivent en D EX / D*EX.'],
+  [/^passive-interface /, 'rt', 'Le protocole n\'envoie plus de messages sur cette interface (pas de voisin possible), mais son réseau reste annoncé. Pour les interfaces côté PC.'],
+  [/^no passive-interface /, 'rt', 'Rend l\'interface active à nouveau : les messages Hello repartent et le voisin peut se former.'],
+  [/^default-information originate$/, 'ospf', 'Fait annoncer par OSPF la route par défaut du routeur aux autres (O*E2).'],
+  [/^access-list \d+ (permit|deny) (tcp|udp|ip|icmp) /, 'conf', 'ACL étendue (100-199) : filtre selon le protocole, la source, la destination et le port.'],
+  [/^access-list /, 'conf', 'ACL standard (1-99) : une règle permit (autoriser) ou deny (refuser) selon l\'adresse source. Les règles sont lues dans l\'ordre ; à la fin, un deny any invisible.'],
+  [/^ip access-group /, 'if', 'Applique une ACL à l\'interface, en entrée (in) ou en sortie (out).'],
+  [/^access-class /, 'line', 'Applique une ACL standard aux lignes vty : seules les adresses permises peuvent se connecter à distance.'],
+  [/^ip nat (inside|outside)$/, 'if', 'Indique à la NAT si l\'interface est côté réseau privé (inside) ou côté Internet (outside).'],
+  [/^ip nat inside source list /, 'conf', 'Traduit les adresses permises par l\'ACL ; avec interface … overload = PAT : tous sortent avec l\'adresse de l\'interface.'],
+  [/^ip nat inside source static /, 'conf', 'NAT statique : une adresse privée est toujours traduite par la même adresse publique (pour publier un serveur).'],
+  [/^ip dhcp excluded-address /, 'conf', 'Réserve des adresses : le serveur DHCP ne les distribuera pas (serveurs, imprimantes, passerelle).'],
+  [/^ip dhcp pool /, 'conf', 'Crée un pool DHCP (une plage d\'adresses à distribuer) et entre dans sa configuration.'],
+  [/^network \S+ \S+$/, 'dhcp', 'Pool DHCP : réseau et masque (en décimal) dont les adresses seront distribuées.'],
+  [/^default-router /, 'dhcp', 'Passerelle donnée aux clients DHCP.'],
+  [/^dns-server /, 'dhcp', 'Serveur DNS donné aux clients DHCP.'],
+  [/^ip helper-address /, 'if', 'Relais DHCP : transforme le broadcast DHCP des clients en message direct (unicast) vers le serveur, situé dans un autre réseau.'],
+  [/^no ip helper-address$/, 'if', 'Supprime le relais DHCP de l\'interface.'],
+  [/^ip domain-name /, 'conf', 'Donne un nom de domaine au routeur : nécessaire pour générer les clés SSH.'],
+  [/^username /, 'conf', 'Crée un compte local (nom + mot de passe) utilisé par login local.'],
+  [/^crypto key generate rsa/, 'conf', 'Génère la paire de clés RSA qui chiffre les sessions SSH (1024 bits ou plus pour SSH version 2).'],
+  [/^ip ssh version 2$/, 'conf', 'N\'accepte que la version 2 de SSH, plus sûre.'],
+  [/^transport input /, 'line', 'Choisit les protocoles d\'accès à distance acceptés sur les lignes vty (ssh, telnet ou les deux).'],
+  [/^standby \d+ ip /, 'if', 'HSRP : crée le groupe et son adresse IP virtuelle (la passerelle à donner aux PC), sur l\'interface côté LAN.'],
+  [/^standby \d+ priority /, 'if', 'HSRP : priorité du routeur dans le groupe (100 par défaut) ; la plus haute devient active.'],
+  [/^standby \d+ preempt$/, 'if', 'HSRP : le routeur reprend la place d\'actif quand il revient, s\'il a la plus haute priorité.'],
+  [/^no standby \d+$/, 'if', 'Supprime le groupe HSRP de l\'interface.'],
+  [/^glbp \d+ ip /, 'if', 'GLBP : crée le groupe et son adresse IP virtuelle, sur l\'interface côté LAN.'],
+  [/^glbp \d+ priority /, 'if', 'GLBP : priorité du routeur ; la plus haute devient l\'AVG (celui qui répond aux demandes ARP).'],
+  [/^glbp \d+ preempt$/, 'if', 'GLBP : le routeur de plus haute priorité reprend le rôle d\'AVG quand il revient.'],
+  [/^glbp \d+ load-balancing /, 'if', 'GLBP : méthode de partage de charge ; round-robin = les MAC des routeurs sont données à tour de rôle.'],
+  [/^(do )?show standby( brief)?$/, 'priv', 'Affiche l\'état HSRP : Active / Standby, adresse virtuelle, MAC virtuelle, priorité, preempt.'],
+  [/^(do )?show glbp( brief)?$/, 'priv', 'Affiche l\'état GLBP : l\'AVG, et pour chaque forwarder sa MAC virtuelle et le routeur qui la tient.'],
+  [/^tracert /, 'pc', 'Affiche les routeurs traversés jusqu\'à la destination (le 1er = la passerelle du PC).'],
+  [/^arp -a$/, 'pc', 'Affiche la table ARP du PC : adresse IP → adresse MAC.'],
+  [/^netsh interface /, 'pc', 'Change l\'adresse IP, le masque et la passerelle de la carte réseau (commande Windows).'],
+  [/^ip default-gateway /, 'conf', 'Donne au switch l\'adresse de sa passerelle.'],
+  [/^ipconfig \/renew$/, 'pc', 'Demande (ou renouvelle) une adresse IP au serveur DHCP.'],
+  [/^ipconfig$/, 'pc', 'Affiche l\'adresse IP, le masque, la passerelle et le DNS du PC.'],
+  [/^curl /, 'pc', 'Demande une page web (HTTP, port TCP 80) : teste un serveur web.'],
+  [/^telnet /, 'pc', 'Se connecte à distance à l\'appareil en Telnet (non chiffré).'],
+  [/^ssh /, 'pc', 'Se connecte à distance à l\'appareil en SSH (chiffré), avec un compte local.'],
+];
+const CLEAN = l => l.replace(/^\s*\d+\)\s*/, '').replace(/^(Clique sur|Sur|Puis sur) [A-Za-z0-9-]+( et [A-Za-z0-9-]+)?\s*(, puis)?\s*:\s*/, '').replace(/^(Solution|Puis)\s*:?\s*/, '').replace(/\s*(\(|←|→| sur [A-Z]+\d*$).*$/, '').replace(/^\s+|\s+$/g, '');
+function docOf(c, mode) { const l = c.toLowerCase(); for (const d of CMD_DOC) if (d[0].test(l) && (!mode || d[1] === mode || d[1] === 'router' || d[1] === 'rt')) return d; for (const d of CMD_DOC) if (d[0].test(l)) return d; return null; }
+// Commandes d'une solution (texte de la tâche) → [[commande, doc]] sans doublon
+function cmdsOf(sol) {
+  const out = [], seen = new Set(); let mode = null, onPc = false;
+  for (const raw of String(sol).split('\n')) { if (/^\s*(Clique sur|Sur|Puis sur) [A-Za-z0-9-]+/.test(raw)) { mode = null; onPc = /^\s*(Clique sur|Sur|Puis sur) (PC|NET|SRV)/.test(raw); } for (const part of raw.split(/\s+\/\s+|\s+et\s+(?=[a-z])|^ou\s*:\s*|\s+ou\s*:\s*/)) {
+    const c = CLEAN(part); if (!c || /[A-ZÉÈ]/.test(c[0]) && !/^(R|S)\d/.test(c)) continue;
+    let d = docOf(c, mode); if (!d) continue; if (onPc && d[1] !== 'pc') d = [d[0], 'pc', d[2]]; if (/^router (eigrp|ospf|rip)/.test(c)) mode = c.split(' ')[1] === 'rip' ? 'router' : c.split(' ')[1]; else if (/^ip dhcp pool/.test(c)) mode = 'dhcp'; else if (d[1] === 'conf') mode = null;
+    const k = CMD_DOC.findIndex(x => x[0] === d[0]) + d[1] + '|' + (/^(hostname|password|enable secret|ip address|ping|name|network|ip route|access-list|interface|int|router eigrp|default-router|clock rate)/.test(c) ? '' : c);
+    if (seen.has(k)) continue; seen.add(k); out.push([c, d]);
+  } }
+  return out;
+}
+// Indice 1 automatique : la méthode, sans les commandes
+function autoRappel(t) {
+  const L = cmdsOf(t[1]); if (!L.length) return 'Relis la consigne et le schéma : quels appareils sont concernés ? Puis demande-toi dans quel mode il faut être. En cas de doute, tape ? pour voir les commandes possibles.';
+  const steps = []; let prev = null;
+  for (const [, d] of L) { const m = MODES[d[1]] || MODES.conf; const txt = (d[1] !== prev ? `en ${m[1]} (invite ${m[0]}) : ` : '') + d[2]; prev = d[1]; steps.push(txt); }
+  return 'Méthode (sans la réponse) :\n' + steps.map((s, i) => `${i + 1}) ${s}`).join('\n') + '\nAstuce : tape le début d\'un mot puis ? pour voir ce qui est possible.';
+}
+// Indice 2 : la solution + ce que fait chaque commande
+function solExplain(t) { const L = cmdsOf(t[1]); return t[1] + (L.length && !/Pourquoi|Détail|Cause/.test(t[1]) ? '\n\nCe que fait chaque commande :\n' + L.map(([c, d]) => `• ${c} — ${d[2]}`).join('\n') : ''); }
+// Récapitulatif de fin de lab
+function recap(lab) { const all = [], seen = new Set(); for (const t of lab.tasks) for (const [c, d] of cmdsOf(t[1])) { const k = CMD_DOC.findIndex(x => x[0] === d[0]) + d[1]; if (seen.has(k)) continue; seen.add(k); all.push({ c, mode: MODES[d[1]] || MODES.conf, quoi: d[2] }); } return all; }
+// Définitions réutilisées (2-3 phrases chacune)
+const DEF = {
+  modes: ['Modes Cisco', "L'invite indique où tu es : R1> (utilisateur, on regarde peu de choses), R1# (privilégié, toutes les commandes show), R1(config)# (configuration globale) et ses sous-modes comme R1(config-if)#. Une commande ne marche que dans son mode."],
+  running: ['running-config / startup-config', "La running-config est la configuration en cours, en mémoire vive (RAM) : elle est perdue si l'appareil s'éteint. La startup-config est en mémoire permanente (NVRAM) et est chargée au démarrage. copy run start copie la première dans la seconde."],
+  secret: ['enable secret', "Mot de passe qui protège le mode privilégié. Il est stocké haché (transformé de façon irréversible), donc illisible dans la configuration, contrairement à enable password."],
+  ligne: ['Ligne console / vty', "La ligne console est l'accès par le câble console branché sur l'appareil. Les lignes vty (virtual terminal) sont les accès à distance par le réseau (telnet ou SSH) : 0 4 sur un routeur, 0 15 sur un switch 2960."],
+  login: ['login', "Commande de ligne qui oblige à taper le mot de passe de la ligne. Sans login, le mot de passe existe mais n'est jamais demandé : n'importe qui entre."],
+  logsync: ['logging synchronous', "Les messages du système (%LINK…, %DUAL…) s'affichent quand ils arrivent, au milieu de ce que tu tapes. Avec logging synchronous, ta ligne est réaffichée proprement après le message."],
+  pwenc: ['service password-encryption', "Chiffre les mots de passe en clair de la configuration (console, vty, enable password) avec un chiffrement faible (type 7). Il évite qu'on les lise par-dessus ton épaule, sans être une vraie protection."],
+  interface: ['Interface', "Prise réseau d'un appareil : GigabitEthernet (G0/0), FastEthernet (Fa0/1) ou série (S0/0/0). Sur un routeur, chaque interface est dans un réseau différent et elle est éteinte au départ (shutdown)."],
+  masque: ['Masque de sous-réseau', "Il indique quelle partie de l'adresse IP désigne le réseau : /24 = 255.255.255.0, /30 = 255.255.255.252. Cisco l'attend écrit en décimal, jamais avec /."],
+  passerelle: ['Passerelle par défaut', "Adresse du routeur à qui un PC (ou un switch) envoie tout ce qui n'est pas dans son propre réseau. Sans passerelle, on ne joint que son réseau local."],
+  svi: ['Interface VLAN (SVI)', "Interface virtuelle du switch, rattachée à un VLAN (interface vlan 1). On lui donne une adresse IP pour administrer le switch à distance ; elle ne sert pas à faire passer le trafic des PC."],
+  dce: ['DCE / DTE', "Les deux bouts d'un câble série. Le bout DCE fournit l'horloge (le rythme d'envoi des bits), le bout DTE la reçoit. En entreprise, le DCE est le boîtier de l'opérateur ; en TP, c'est l'un des deux routeurs, et show controllers dit lequel."],
+  clock: ['clock rate', "Vitesse de l'horloge d'une liaison série, en bits par seconde (ex. 128000), réglée seulement sur le bout DCE. Sans elle, la ligne reste « up / down » ; côté DTE, le routeur répond « This command applies only to DCE interfaces »."],
+  vlan: ['VLAN', "Réseau local virtuel : un switch découpé en plusieurs réseaux séparés. Deux PC de VLAN différents ne se voient pas sans un routeur, même branchés sur le même switch."],
+  trunk: ['Trunk', "Lien entre switchs (ou vers un routeur) qui transporte plusieurs VLAN. Chaque trame reçoit une étiquette 802.1Q qui dit à quel VLAN elle appartient ; le VLAN natif passe sans étiquette."],
+  table: ['Table de routage', "Liste des réseaux connus par le routeur et du chemin pour les joindre. Chaque ligne commence par une lettre : C connecté, S statique, R RIP, O OSPF, D EIGRP ; * signale la route par défaut."],
+  statique: ['Route statique', "Route écrite à la main : réseau de destination, masque, routeur suivant. Simple et sûre, mais rien ne change tout seul si le réseau évolue ; il faut aussi penser à la route de retour."],
+  defaut: ['Route par défaut', "Route utilisée quand aucune autre ne correspond (« tout le reste »), écrite 0.0.0.0 0.0.0.0. Elle mène en général vers Internet ; une étoile * la signale dans la table."],
+  dyn: ['Protocole de routage dynamique', "Règles qui permettent aux routeurs de s'échanger automatiquement les réseaux qu'ils connaissent. La table se remplit et se met à jour seule si un lien tombe. Exemples : RIP, OSPF, EIGRP."],
+  ad: ['Distance administrative', "Note de confiance donnée à l'origine d'une route : plus elle est petite, plus la route est préférée. Connecté 0, statique 1, EIGRP 90, OSPF 110, RIP 120, EIGRP externe 170."],
+  metrique: ['Métrique', "« Longueur » d'un chemin pour un protocole de routage : le routeur garde le chemin de plus petite métrique. RIP compte les sauts, OSPF additionne des coûts, EIGRP calcule avec la bande passante la plus faible et le délai total."],
+  wild: ['Masque générique (wildcard)', "Inverse du masque de sous-réseau : 0 = bit à vérifier, 1 = bit libre. On le calcule en faisant 255 moins chaque octet du masque : 255.255.255.252 (/30) donne 0.0.0.3. OSPF, EIGRP et les ACL l'utilisent."],
+  as: ["Numéro d'AS (système autonome)", "Nombre de 1 à 65535 qui identifie un groupe de routeurs EIGRP. On le choisit librement, mais il doit être identique sur tous les routeurs : avec des numéros différents, ils ne deviennent jamais voisins."],
+  voisin: ['Voisin (adjacence)', "Routeur directement relié avec lequel le protocole échange ses routes. Les voisins EIGRP se découvrent par des messages Hello (toutes les 5 secondes sur un lien rapide) ; le message %DUAL-5-NBRCHANGE annonce l'arrivée ou la perte d'un voisin."],
+  network: ['Commande network (EIGRP, OSPF)', "Elle désigne les interfaces qui participent : toute interface dont l'adresse tombe dans le réseau indiqué (adresse + masque générique) envoie des Hello et voit son réseau annoncé. Elle n'invente pas de réseau : elle sélectionne des interfaces."],
+  autosum: ['Résumé automatique (auto-summary)', "Regroupement des sous-réseaux par classe (A, B, C) aux frontières : 10.1.1.0/30 serait annoncé comme 10.0.0.0/8. Il casse le routage quand un réseau est découpé en morceaux séparés ; on le désactive par no auto-summary."],
+  passive: ['Interface passive', "Interface sur laquelle le protocole de routage n'envoie plus de messages : aucun voisin ne peut s'y former, mais son réseau reste annoncé. On l'utilise côté PC, jamais sur un lien entre routeurs."],
+  loopback: ['Loopback', "Interface virtuelle créée par une commande (interface loopback 1), toujours allumée tant que le routeur fonctionne. Elle sert à tester, à donner un identifiant stable, ou, ici, à simuler un réseau comme Internet."],
+  redist: ['Redistribution', "Faire annoncer par un protocole de routage des routes qu'il n'a pas apprises lui-même, par exemple les routes statiques (redistribute static). Chez les autres routeurs, elles arrivent en routes externes : D EX, ou D*EX pour la route par défaut."],
+  eigrp: ['EIGRP', "Enhanced Interior Gateway Routing Protocol : protocole de routage dynamique créé par Cisco. Les routeurs voisins s'échangent leurs réseaux, et l'algorithme DUAL choisit le meilleur chemin selon la bande passante et le délai."],
+  depannage: ['Méthode de dépannage', "1) Constater (ping) ; 2) observer sans rien changer (show) ; 3) comparer avec ce qui est prévu ; 4) corriger une seule chose à la fois ; 5) vérifier et noter. On part du bas : câble et interface, puis adresses, puis routage."],
+  ospf: ['OSPF', "Open Shortest Path First : protocole de routage dynamique standard (tous constructeurs). Chaque routeur connaît le plan complet de la zone et calcule le chemin de plus petit coût."],
+  rip: ['RIP', "Routing Information Protocol : protocole de routage dynamique simple qui compte les sauts (nombre de routeurs traversés), au maximum 15. La version 2 transmet les masques."],
+  acl: ['ACL (liste de contrôle d\'accès)', "Liste de règles permit / deny lue dans l'ordre, de haut en bas : la première qui correspond s'applique. À la fin, une règle invisible « deny any » refuse tout le reste."],
+  nat: ['NAT / PAT', "La NAT remplace l'adresse privée d'un poste par une adresse publique quand il sort vers Internet. La PAT (overload) fait partager une seule adresse publique à tous les postes, en les distinguant par le numéro de port."],
+  dhcp: ['DHCP', "Service qui donne automatiquement aux postes une adresse IP, un masque, une passerelle et un DNS. Le client crie en broadcast « y a-t-il un serveur DHCP ? » : ce broadcast ne traverse pas un routeur sans relais (ip helper-address)."],
+  ssh: ['SSH / Telnet', "Deux façons d'administrer un appareil à distance. Telnet envoie tout en clair, mots de passe compris ; SSH chiffre la session, il demande des clés RSA, un nom de domaine et un compte local."],
+  subif: ['Sous-interface', "Interface logique créée sur une interface physique (G0/0.10). Chacune est liée à un VLAN par encapsulation dot1q et sert de passerelle à ce VLAN."],
+  fhrp: ['FHRP (redondance au premier saut)', "Famille de protocoles qui donnent aux PC une passerelle par défaut de secours, sans rien changer sur les PC. Plusieurs routeurs partagent une adresse IP virtuelle : si l'un tombe, un autre la reprend. HSRP et GLBP en font partie."],
+  vip: ['Adresse IP virtuelle', "Adresse qui n'appartient à aucune interface physique mais au groupe de routeurs (ici 192.168.1.254). C'est elle qu'on donne comme passerelle aux PC ; le routeur actif répond pour elle, avec une adresse MAC virtuelle."],
+  hsrp: ['HSRP', "Hot Standby Router Protocol, protocole Cisco. Un routeur est actif (il fait passer le trafic de l'adresse virtuelle), un autre est en secours (standby) et prend le relais s'il n'entend plus les messages Hello de l'actif (toutes les 3 s, délai de 10 s). La MAC virtuelle est 0000.0c07.acXX, XX = numéro de groupe."],
+  prio: ['Priorité et preempt', "La priorité (0 à 255, 100 par défaut) désigne le routeur actif : la plus haute gagne, à égalité la plus grande adresse IP. Avec preempt, un routeur de plus haute priorité reprend la place d'actif quand il revient ; sans preempt, il attend."],
+  glbp: ['GLBP', "Gateway Load Balancing Protocol, protocole Cisco. Comme HSRP il fournit une passerelle virtuelle de secours, mais en plus il partage la charge : chaque routeur a sa propre MAC virtuelle (0007.b400.XXYY) et tous font passer du trafic."],
+  avg: ['AVG et AVF (GLBP)', "L'AVG (Active Virtual Gateway) est le chef du groupe GLBP : il répond aux demandes ARP des PC pour l'adresse virtuelle. Les AVF (Active Virtual Forwarders) sont les routeurs qui font passer le trafic, chacun pour une MAC virtuelle ; si l'un tombe, un autre reprend sa MAC."],
+  arp: ['ARP et table ARP', "ARP trouve l'adresse MAC (adresse de la carte réseau) qui correspond à une adresse IP du réseau local. Le PC garde les réponses quelques minutes dans sa table ARP, affichée par arp -a."],
+  rr: ['Round-robin', "« À tour de rôle » : l'AVG GLBP donne aux demandes ARP successives la MAC du 1er forwarder, puis du 2e, puis de nouveau du 1er… Les PC se répartissent ainsi entre les routeurs."],
+  tracert: ['tracert', "Commande Windows (traceroute sous Linux) qui affiche la liste des routeurs traversés jusqu'à une destination, un par ligne. Le 1er saut est la passerelle par défaut du PC."],
+  portsec: ['Sécurité des ports', "Fonction du switch qui limite les adresses MAC autorisées sur un port. Si un appareil inconnu se branche, le port réagit (shutdown : il se coupe)."],
+};
+const D = (...k) => k.map(x => DEF[x]);
+const NOTIONS = {
+  base: { quoi: "La configuration de départ d'un routeur : lui donner un nom, protéger ses accès par des mots de passe et enregistrer le tout.", sert: "Un routeur neuf n'a ni nom ni mot de passe : n'importe qui branché dessus peut tout changer. Ces commandes sont les premières à taper sur tout appareil Cisco.", ex: "Tu nommes le routeur R1, tu mets « cisco » sur le mode privilégié et « class » sur la console, puis tu sauvegardes : au redémarrage, tout est encore là.", mots: D('modes', 'secret', 'login', 'pwenc', 'running'), learn: ['Les modes Cisco et leur invite (>, #, (config)#, (config-line)#).', 'Protéger le mode privilégié et la console par des mots de passe.', 'Sauvegarder : la configuration en cours est perdue au redémarrage si on ne la copie pas.'] },
+  if: { quoi: "Donner une adresse IP à chaque interface d'un routeur et l'allumer.", sert: "Un routeur relie plusieurs réseaux : chaque interface est la « porte » d'un réseau et a son adresse dans ce réseau. Elle sert de passerelle aux PC du réseau.", ex: "G0/0 reçoit 192.168.1.254/24 : c'est la passerelle de PC1 (192.168.1.1). G0/1 reçoit 10.0.0.1/8 vers R2.", mots: D('interface', 'masque', 'passerelle'), learn: ["Entrer dans une interface et lui donner une adresse IP avec son masque en décimal.", "Allumer une interface de routeur (no shutdown).", 'Vérifier avec show ip interface brief et ping.'] },
+  swbase: { quoi: "La configuration de base d'un switch Cisco 2960, d'après ta fiche.", sert: "Le switch fait passer le trafic des PC sans configuration, mais pour l'administrer à distance il lui faut une adresse (sur l'interface VLAN 1), une passerelle et des mots de passe.", ex: "S1 reçoit 192.168.1.11 sur le VLAN 1 et la passerelle 192.168.1.1 : depuis PC1, telnet 192.168.1.11 ouvre une session sur le switch.", mots: D('svi', 'passerelle', 'ligne', 'login', 'logsync', 'pwenc'), learn: ["L'adresse IP d'un switch sert seulement à l'administrer (interface vlan 1).", 'line vty 0 15 sur un switch 2960, avec password + login.', 'Tester l\'accès à distance avec telnet depuis un PC.'] },
+  rtbase: { quoi: "La configuration de base d'un routeur, d'après ta fiche : nom, interfaces LAN et série, mots de passe.", sert: "C'est la configuration minimale de tout routeur avant d'y ajouter du routage. La liaison série demande en plus une horloge du côté DCE.", ex: "R1 : G0/1 192.168.1.1/24 vers le LAN, S0/0/0 10.1.1.1/30 vers le voisin, clock rate 128000 parce que R1 a le bout DCE du câble.", mots: D('interface', 'dce', 'clock', 'ligne', 'login', 'running'), learn: ['clock rate seulement du côté DCE, vérifié par show controllers.', 'line vty 0 4 sur un routeur, avec password + login.', 'Tester le lien série par ping et l\'accès à distance par telnet.'] },
+  vlan: { quoi: "Découper un switch en plusieurs réseaux séparés : les VLAN.", sert: "Séparer les services (Compta, RH) pour la sécurité et pour limiter les broadcasts, sans acheter un switch par service.", ex: "Fa0/1 et Fa0/2 dans le VLAN 10 COMPTA, Fa0/3 dans le VLAN 20 RH : PC1 joint PC2, mais pas PC3.", mots: D('vlan', 'svi'), learn: ['Créer et nommer un VLAN.', 'Placer un port en mode accès dans un VLAN.', 'Vérifier avec show vlan brief.'] },
+  trunk: { quoi: "Relier deux switchs par un trunk, pour que chaque VLAN existe des deux côtés.", sert: "Sans trunk, il faudrait un câble par VLAN entre les switchs. Le trunk les transporte tous sur un seul câble, en étiquetant les trames.", ex: "PC1 (VLAN 10 sur SW1) joint PC3 (VLAN 10 sur SW2) grâce au trunk G0/1 ↔ G0/1.", mots: D('trunk', 'vlan'), learn: ['Passer un port en trunk.', 'Choisir le VLAN natif et les VLAN autorisés.', 'Vérifier avec show interfaces trunk.'] },
+  static: { quoi: "Écrire à la main, sur chaque routeur, le chemin vers les réseaux qu'il ne connaît pas.", sert: "Un routeur ne connaît que ses réseaux directement connectés. Pour aller plus loin, il lui faut une route, et il en faut une aussi pour le retour.", ex: "R1 apprend « 192.168.2.0/24 via 10.0.0.2 », R2 apprend « 192.168.1.0/24 via 10.0.0.1 » : PC1 et PC2 se joignent.", mots: D('table', 'statique'), learn: ['Lire la table de routage (C, L, S).', 'Écrire une route statique : réseau, masque, routeur suivant.', 'Toujours penser à la route de retour.'] },
+  rip: { quoi: "Laisser les routeurs s'échanger leurs réseaux tout seuls avec RIP version 2, puis ajouter une route par défaut.", sert: "Avec beaucoup de réseaux, les routes statiques deviennent ingérables. Un protocole dynamique les apprend et les met à jour automatiquement.", ex: "R1 annonce 192.168.1.0 : R3 l'apprend avec la lettre R, sans route écrite à la main.", mots: D('dyn', 'rip', 'metrique', 'defaut'), learn: ['Activer RIP v2 et annoncer ses réseaux (network).', 'Reconnaître une route apprise par RIP (R).', 'Créer une route par défaut (0.0.0.0 0.0.0.0).'] },
+  ros: { quoi: "Faire communiquer deux VLAN grâce à un routeur relié au switch par un seul câble trunk : le « router-on-a-stick ».", sert: "Les VLAN sont séparés : il faut un routeur pour passer de l'un à l'autre. Les sous-interfaces évitent d'utiliser une interface physique par VLAN.", ex: "G0/0.10 (VLAN 10) = passerelle 192.168.10.254, G0/0.20 (VLAN 20) = 192.168.20.254 : PC1 joint PC2.", mots: D('vlan', 'trunk', 'subif'), learn: ['Créer une sous-interface par VLAN avec encapsulation dot1q.', 'Mettre le port du switch vers le routeur en trunk.', 'Le routeur sert de passerelle à chaque VLAN.'] },
+  ospf: { quoi: "Configurer OSPF dans une seule zone (zone 0), puis annoncer la sortie vers Internet.", sert: "OSPF est le protocole de routage standard des entreprises : il converge vite et choisit le chemin de plus petit coût.", ex: "network 10.0.0.0 0.0.0.3 area 0 active OSPF sur le lien /30 ; R1 apprend 192.168.3.0 avec la lettre O.", mots: D('ospf', 'wild', 'network', 'passive', 'defaut'), learn: ['Activer OSPF avec un router-id et des lignes network + masque générique + zone.', 'Vérifier les voisins (show ip ospf neighbor) et les routes O.', 'Annoncer la route par défaut (default-information originate).'] },
+  acl: { quoi: "Filtrer le trafic sur un routeur avec des listes de contrôle d'accès (ACL).", sert: "Autoriser ou interdire certains postes ou services : par exemple empêcher un poste de joindre un serveur, ou bloquer seulement le web.", ex: "ACL 10 : deny host 192.168.1.20, permit any, appliquée en sortie vers le serveur : PC2 est bloqué, les autres passent.", mots: D('acl', 'wild'), learn: ['ACL standard (source) près de la destination, étendue (source, destination, port) près de la source.', 'Ne pas oublier le permit final : sinon le deny any implicite bloque tout.', 'Appliquer une ACL avec ip access-group in / out.'] },
+  nat: { quoi: "Faire sortir un réseau privé sur Internet avec la PAT, et publier un serveur avec une NAT statique.", sert: "Les adresses privées (192.168.x.x) ne circulent pas sur Internet : le routeur les remplace par son adresse publique.", ex: "PC1 (192.168.1.10) sort avec 203.0.113.2 ; le serveur 192.168.1.100 est joignable depuis Internet par 203.0.113.10.", mots: D('nat', 'acl'), learn: ['Déclarer les interfaces inside / outside.', 'PAT : ip nat inside source list … interface … overload.', 'NAT statique pour un serveur, vérification avec show ip nat translations.'] },
+  dhcp: { quoi: "Faire du routeur un serveur DHCP, et relayer les demandes d'un autre réseau.", sert: "Éviter de configurer chaque poste à la main : il reçoit tout seul adresse, masque, passerelle et DNS.", ex: "PC1 fait ipconfig /renew et reçoit 192.168.10.11 ; PC3, derrière R2, reçoit une adresse grâce au relais ip helper-address.", mots: D('dhcp', 'passerelle'), learn: ['Exclure des adresses, créer un pool (network, default-router, dns-server).', 'Le broadcast DHCP ne traverse pas un routeur : ip helper-address.', 'Vérifier avec show ip dhcp binding et ipconfig.'] },
+  secu: { quoi: "Administrer le routeur seulement en SSH, depuis le seul poste admin, et sécuriser les ports du switch.", sert: "Telnet envoie les mots de passe en clair ; un port libre permet à n'importe qui de se brancher. Ces réglages ferment ces portes.", ex: "ssh -l admin 192.168.1.254 fonctionne depuis PC1, telnet est refusé ; un switch pirate branché sur Fa0/1 coupe le port.", mots: D('ssh', 'portsec', 'acl'), learn: ['Préparer SSH : domaine, compte local, clés RSA, version 2, login local, transport input ssh.', 'Limiter l\'accès distant avec access-class.', 'Couper les ports inutilisés, port-security, portfast et BPDU Guard.'] },
+  dep1: { quoi: "Trouver une panne de routage statique en observant avant de corriger.", sert: "En entreprise, on dépanne un réseau déjà configuré : tout reconfigurer ferait perdre du temps et risquerait d'autres pannes.", ex: "show ip interface brief révèle une interface éteinte ; show ip route révèle un routeur suivant qui n'existe pas.", mots: D('depannage', 'table'), learn: ['Constater, observer (show), corriger une chose à la fois, vérifier.', 'Une interface « administratively down » = éteinte par shutdown.', 'Une route statique doit viser l\'adresse réelle du voisin.'] },
+  dep2: { quoi: "Trouver pourquoi deux PC du même VLAN ne se voient pas à travers un trunk.", sert: "Les pannes de VLAN sont fréquentes : un port dans le mauvais VLAN, ou un VLAN interdit sur le trunk.", ex: "show vlan brief montre Fa0/1 dans le VLAN 20 au lieu du 10 ; show interfaces trunk montre que seul le VLAN 20 passe.", mots: D('depannage', 'vlan', 'trunk'), learn: ['Vérifier le VLAN de chaque port avec show vlan brief.', 'Vérifier les VLAN autorisés avec show interfaces trunk.', 'allowed vlan add ajoute un VLAN sans retirer les autres.'] },
+  dep3: { quoi: "Trouver pourquoi un poste n'obtient pas d'adresse DHCP, puis ne sort pas de son réseau.", sert: "Un poste sans bonne adresse ne peut rien faire : c'est l'une des pannes les plus courantes au support.", ex: "169.254.x.x (APIPA) = aucun serveur DHCP n'a répondu ; une mauvaise passerelle distribuée empêche de sortir du réseau.", mots: D('depannage', 'dhcp'), learn: ['APIPA (169.254.x.x) = pas de réponse DHCP.', 'Vérifier l\'adresse du relais (ip helper-address).', 'Vérifier la passerelle distribuée (default-router).'] },
+  dep4: { quoi: "Trouver pourquoi une ACL ajoutée pour bloquer un poste bloque tout le monde.", sert: "Une ACL mal écrite coupe souvent plus que prévu : il faut savoir la lire.", ex: "access-list 10 deny host 192.168.1.20 seule : le deny any implicite refuse aussi PC1. Il manque permit any.", mots: D('depannage', 'acl'), learn: ['Toute ACL se termine par un deny any invisible.', 'Ajouter permit any après les refus.', 'Vérifier avec show access-lists.'] },
+  libre: { quoi: "Un terminal libre pour t'entraîner sans consigne.", sert: "Refaire les commandes à ton rythme, tester une idée, revoir une notion avant un TP.", ex: "Configure R1 et R2, puis essaie RIP, OSPF ou EIGRP et compare les tables de routage.", mots: D('modes', 'table'), learn: [] },
+};
+NOTIONS.swdefi = Object.assign({}, NOTIONS.swbase, { quoi: "La configuration de base d'un switch, avec des valeurs différentes à chaque essai." });
+NOTIONS.rtdefi = Object.assign({}, NOTIONS.rtbase, { quoi: "La configuration de base d'un routeur, avec des valeurs différentes à chaque essai." });
+const EIGRP_N = { quoi: "EIGRP est un protocole de routage dynamique créé par Cisco : chaque routeur se présente à ses voisins (messages Hello) et leur transmet les réseaux qu'il connaît.", sert: "Ne pas écrire une route statique par réseau : les routes s'apprennent et se mettent à jour toutes seules quand un réseau s'ajoute ou qu'un lien tombe.", ex: "R1 annonce son réseau local à R2 : dans la table de R2, il apparaît avec la lettre D, et les PC des deux côtés se joignent sans route écrite à la main.", mots: D('eigrp', 'as', 'voisin', 'network', 'wild', 'autosum', 'ad', 'metrique') };
+const EIGRP_L = ["Activer EIGRP avec un numéro d'AS identique sur tous les routeurs.", "Calculer l'adresse du réseau et le masque générique de chaque interface (255 − chaque octet du masque).", "Reconnaître un voisin (%DUAL-5-NBRCHANGE, show ip eigrp neighbors) et une route EIGRP (D, distance 90)."];
+NOTIONS.eigrp1 = Object.assign({}, EIGRP_N, { mots: [...EIGRP_N.mots, DEF.passive], learn: [...EIGRP_L, 'Rendre passive une interface côté PC.'] });
+NOTIONS.eigrptp = Object.assign({}, EIGRP_N, { ex: "R2 a une loopback qui simule Internet et une route par défaut ; avec redistribute static, R1 et R3 apprennent cette route en D*EX.", mots: [...EIGRP_N.mots, ...D('dce', 'clock', 'loopback', 'defaut', 'redist')], learn: ['Configurer des liaisons série : clock rate seulement côté DCE, vérifié par show controllers.', ...EIGRP_L, 'Créer une loopback, une route par défaut, et la redistribuer (D*EX).'] });
+NOTIONS.eigrp4 = Object.assign({}, EIGRP_N, { ex: "Sur 4 routeurs en ligne, R1 apprend le réseau de R4 à travers R2 et R3 : la métrique additionne les délais et garde la bande passante la plus faible (la liaison série).", mots: [...EIGRP_N.mots, ...D('passive', 'loopback', 'redist')], learn: [...EIGRP_L, 'Masques /26 et /27 : masques génériques 0.0.0.63 et 0.0.0.31.', 'Redistribuer une route par défaut sur un grand réseau.'] });
+NOTIONS.eigrpdep = Object.assign({}, EIGRP_N, { quoi: "Dépanner un réseau EIGRP déjà configuré : trois erreurs empêchent des voisins de se former ou des réseaux d'être annoncés.", ex: "Un routeur dans le mauvais AS n'a aucun voisin ; une ligne network fausse laisse un réseau inconnu ; une liaison série sans horloge reste « up / down ».", mots: [...D('depannage', 'as', 'voisin', 'network', 'wild', 'dce', 'clock')], learn: ['Méthode : constater, observer (show), comparer avec le plan, corriger une chose à la fois, vérifier.', "Causes d'un voisin EIGRP absent : AS différent, network manquant ou faux, interface passive ou éteinte, pas d'horloge.", 'Outils : show ip eigrp neighbors, show ip protocols, show ip interface brief, show controllers.'] });
+NOTIONS.eialea = Object.assign({}, EIGRP_N, { quoi: "Un réseau EIGRP différent à chaque fois : nombre de routeurs, forme, câbles, plan d'adressage et numéro d'AS sont tirés au hasard.", mots: [...EIGRP_N.mots, ...D('dce', 'clock', 'loopback', 'redist', 'passive')], learn: [...EIGRP_L, 'Appliquer la méthode sur un plan d\'adressage jamais vu.'] });
+NOTIONS.hsrp = { quoi: "HSRP donne aux PC une passerelle par défaut virtuelle, partagée par deux routeurs : l'un est actif, l'autre attend en secours.", sert: "Sans lui, un PC n'a qu'une passerelle : si ce routeur ou son câble tombe, le PC perd Internet. Avec HSRP, le routeur de secours reprend l'adresse virtuelle et les PC ne voient presque rien.", ex: "R1 (priorité 150) et R3 (100) partagent 192.168.1.254. On débranche le câble de R1 : R3 devient actif et PC-A continue de pinguer Internet, sans changer sa passerelle. Source : ton TP 2.4.3.4, partie 2.", mots: D('fhrp', 'vip', 'hsrp', 'prio', 'tracert', 'arp'), learn: ['Une seule passerelle = un point de panne : vérifié avec tracert et un câble « débranché ».', 'HSRP : standby <groupe> ip, priority, preempt sur l\'interface côté LAN ; vérifier avec show standby (brief).', 'Les PC et les switchs utilisent l\'adresse virtuelle comme passerelle ; en cas de panne, le secours prend le relais tout seul.'] };
+NOTIONS.glbp = { quoi: "GLBP fait comme HSRP (passerelle virtuelle de secours) mais fait aussi travailler tous les routeurs en même temps : il partage la charge.", sert: "Avec HSRP, le routeur de secours ne fait rien tant que tout va bien. Avec GLBP, R1 et R3 font passer chacun une partie du trafic, et l'un reprend la part de l'autre en cas de panne.", ex: "PC-A pingue Internet : arp -a montre la MAC 0007.b400.0101 (R1), puis au trafic suivant 0007.b400.0102 (R3). Source : ton TP 2.4.3.4, partie 3.", mots: D('glbp', 'avg', 'rr', 'vip', 'prio', 'arp'), learn: ['GLBP : glbp <groupe> ip, priority, preempt, load-balancing round-robin.', 'show glbp brief : l\'AVG (Fwd -) et un forwarder par routeur (0007.b400.01XX).', 'Partage de charge vu sur le PC avec arp -a et tracert ; en panne, l\'autre routeur reprend les deux forwarders.'] };
+NOTIONS.eidepa = Object.assign({}, NOTIONS.eigrpdep, { quoi: "Un réseau EIGRP tiré au hasard, déjà configuré, avec 2 ou 3 pannes tirées au hasard elles aussi." });
+/* ---------- Coach : explique en français pourquoi une commande échoue, et comment corriger ---------- */
+const MODE_LIST = ['user', 'priv', 'conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'];
+const promptOf = (d, m) => (MODES[m] || MODES.conf)[0].replace(/^(R1|S1)/, d.hostname);
+function before(N, devId) { const d0 = N.devs[devId]; const d = (d0.kind === 'pc' && d0.remote && !d0.pend && N.devs[d0.remote]) || d0; return { id: d.id, mode: d.mode, cur: Array.isArray(d.cur) ? d.cur.slice() : d.cur, pend: !!d.pend, pc: d0.kind === 'pc' ? d0.id : null }; }
+function whereValid(d, raw) { const out = []; for (const m of MODE_LIST) { if (m === d.mode) continue; const r = S.match({ mode: m, kind: d.kind }, raw); if (r && (!r.err || r.err === 'incomplete') && !r.empty) out.push(m); } return out; }
+function ifName(d, n) { const p = S.parseIf(n); return p && (p.sub != null ? p.base + '.' + p.sub : p.base); }
+function coach(N, b, raw, out, lab) {
+  if (b.pend) return '';
+  const d = N.devs[b.id], c = raw.trim().replace(/\s+/g, ' '), cl = c.toLowerCase(), T = [], o = String(out || '');
+  if (!c) return '';
+  const sp = lab && lab.eigrp ? lab.plan : null;
+  if (d.kind === 'pc') {
+    const pm = /^ping (\S+)$/.exec(cl);
+    if (pm && /Délai d'attente/.test(o)) { const r = S.ping(N, d.id, pm[1]); T.push(r.why === 'noroute' && d.gw == null ? `${d.id} n'a pas de passerelle : il ne peut joindre que son propre réseau.` : `Le ping ne revient pas. Méthode : 1) la passerelle de ${d.id} (${d.gw != null ? S.n2ip(d.gw) : 'aucune'}) répond-elle ? (ping de la passerelle) ; 2) sur chaque routeur du chemin : show ip interface brief (interfaces up / up ?) ; 3) show ip route : la destination ${pm[1]} ET le réseau de ${d.id} (pour le retour) sont-ils connus ?` + (sp ? ' 4) show ip eigrp neighbors : tous les voisins sont-ils là ?' : '')); }
+    else if (/^Syntaxe : netsh|Le paramètre est incorrect/.test(o)) T.push('Forme attendue : netsh interface ip set address "Ethernet" static <adresse du PC> <masque> <passerelle>. Garde l\'adresse et le masque actuels du PC (ipconfig les affiche) et change seulement la passerelle.');
+    else if (/n'est pas reconnu/.test(o)) T.push('Sur le PC, seules les commandes Windows marchent (ipconfig, ping, curl, telnet, ssh). Les commandes Cisco se tapent sur le routeur ou le switch : clique sur lui dans la liste des appareils.');
+    return T.join('\n\n');
+  }
+  const here = `${MODES[b.mode] ? MODES[b.mode][1] : b.mode} (invite ${promptOf(d, b.mode)})`;
+  // 1. Messages d'erreur d'IOS
+  if (/applies only to DCE/.test(o)) { const l = N.links.find(([a, ia, x, ib]) => (a === d.id && ia === b.cur) || (x === d.id && ib === b.cur)); const pr = l ? (l[0] === d.id ? [l[2], l[3]] : [l[0], l[1]]) : null;
+    T.push(`« clock rate » se met seulement du côté DCE. ${SH(b.cur)} de ${d.hostname} est le bout DTE du câble : il reçoit l'horloge, il ne la donne pas.` + (pr ? ` L'horloge se règle sur ${N.devs[pr[0]].hostname}, interface ${SH(pr[1])}.` : '') + ` Vérifie avec show controllers ${SH(b.cur).toLowerCase()} (ici : do show controllers ${SH(b.cur).toLowerCase()}) : la ligne affiche « DTE ».`); }
+  if (/Note du simulateur/.test(o)) { const m = /network (\S+) (\S+)/.exec(cl); const p = m ? S.plen(S.ip2n(m[2])) : -1; if (p >= 0) T.push(`Le masque générique d'un /${p} est ${w2s(p)}, pas ${m[2]}. ${wildTxt(p)}. Écris : network ${m[1]} ${w2s(p)}.`); }
+  if (/% Invalid input/.test(o)) {
+    const cidr = /(\d+\.\d+\.\d+\.\d+)\/(\d+)/.exec(c);
+    if (cidr && +cidr[2] <= 32) T.push(`Cisco n'accepte pas la notation /${cidr[2]}. Écris l'adresse, un espace, puis le masque en décimal : ${cidr[1]} ${m2s(+cidr[2])}` + (/^network /.test(cl) && b.mode !== 'dhcp' ? ` — et pour EIGRP/OSPF, le masque générique : ${w2s(+cidr[2])}.` : '.'));
+    else if (cl === 'enable' && b.mode === 'priv') T.push('Tu es déjà en mode privilégié : l\'invite se termine par #.');
+    else if (/^clock rate \d+$/.test(cl)) T.push('Cette vitesse d\'horloge n\'existe pas sur ce routeur. Choisis une valeur de la liste affichée, par exemple 64000 ou 128000.');
+    else { const w = whereValid(d, c);
+      if (w.length) { const m = w.includes('priv') && ['conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'].includes(b.mode) ? 'priv' : w[0]; const M = MODES[m] || MODES.conf;
+        T.push(`Cette commande existe, mais pas ici : tu es en ${here}. Elle se tape en ${M[1]} (invite ${promptOf(d, m)}). Pour y aller : ${M[2].replace(/R1|S1/g, d.hostname)}.` + (m === 'priv' && b.mode !== 'user' ? ` Ou, sans quitter la configuration : do ${c}` : '')); }
+      else { const w0 = cl.split(' ')[0]; const known = MODE_LIST.some(m => (S.CMD[m] || []).some(x => x.p[0].startsWith(w0)));
+        T.push(known ? `Le début de la commande est bon, mais le mot ou la valeur à l'endroit du ^ ne va pas. Tape la commande jusqu'avant le ^, un espace, puis ? : IOS affiche ce qu'il attend. Tu es en ${here}.` : `« ${c.split(' ')[0]} » n'est pas une commande Cisco (faute de frappe ?). Tu es en ${here} : tape ? pour voir les commandes possibles ici.`); }
+    }
+  }
+  if (/% Incomplete command/.test(o)) T.push(/^router eigrp$/.test(cl) ? "Il manque le numéro d'AS : router eigrp suivi d'un nombre (le même sur tous les routeurs)." : /^ip address \S+$/.test(cl) ? 'Il manque le masque, écrit en décimal après l\'adresse (ex. 255.255.255.252 pour un /30).' : /^network$/.test(cl) ? "Il manque l'adresse du réseau (et, pour EIGRP, son masque générique)." : `Il manque la fin de la commande. Tape « ${c} ? » (avec un espace avant le ?) pour voir ce qui est attendu.`);
+  if (/% Ambiguous command/.test(o)) T.push(`Abréviation trop courte : plusieurs commandes commencent pareil. Ajoute une ou deux lettres au mot abrégé (ex. « sh » au lieu de « s »), ou utilise Tab pour compléter.`);
+  const bm = /% Bad mask \/(\d+) for address (\S+)/.exec(o);
+  if (bm) { const p = +bm[1], a = S.ip2n(bm[2]), n = S.netOf(a, S.pmask(p)), bc = (n | (~S.pmask(p) >>> 0)) >>> 0; T.push(`Avec /${p}, ${bm[2]} est ${a === n ? "l'adresse du réseau" : "l'adresse de diffusion (broadcast)"} : elle ne peut pas être donnée à une interface. ${netTxt(bm[2], p)}. Adresses utilisables : ${S.n2ip(n + 1)} à ${S.n2ip(bc - 1)}.`); }
+  else if (/% Bad mask 0x/.test(o)) T.push('Ce masque n\'est pas valide : les bits à 1 doivent être tous à gauche. Valeurs possibles d\'un octet : 0, 128, 192, 224, 240, 248, 252, 254, 255 (ex. /26 = 255.255.255.192).');
+  const ov = /overlaps with (\S+)/.exec(o); if (ov) T.push(`Ce réseau est déjà utilisé par ${SH(ov[1])} sur ce routeur. Deux interfaces d'un même routeur doivent être dans des réseaux différents : vérifie l'adresse et le masque dans le plan.`);
+  if (/qu'un seul processus EIGRP/.test(o)) T.push(`Un routeur n'utilise qu'un seul numéro d'AS EIGRP, le même que ses voisins. Si tu t'es trompé de numéro, supprime l'ancien processus (no router eigrp ${d.eigrp ? d.eigrp.as : '…'}) puis recrée le bon, avec ses lignes network.`);
+  if (/not within a subnet on this interface|is not in the subnet of interface/.test(o)) { const i = d.ifs[b.cur]; T.push(`L'adresse virtuelle doit être dans le même réseau que l'interface${i && i.ip != null ? ` (${SH(b.cur)} = ${S.n2ip(i.ip)}/${S.plen(i.mask)}, réseau ${S.n2ip(S.netOf(i.ip, i.mask))})` : ''} : c'est la passerelle des PC de ce réseau. Choisis une adresse libre de ce réseau, la même sur tous les routeurs du groupe (dans ton TP : 192.168.1.254).`); }
+  if (/is the interface address/.test(o)) T.push('L\'adresse virtuelle doit être différente de l\'adresse réelle de l\'interface : c\'est une adresse partagée par le groupe, qui passe d\'un routeur à l\'autre.');
+  if (/configure d'abord l'adresse IP de l'interface/.test(o)) T.push('HSRP et GLBP fonctionnent sur une interface qui a déjà son adresse : tape d\'abord ip address <adresse> <masque> sur cette interface.');
+  if (/Login disabled on line/.test(o)) T.push('Le mot de passe de la ligne n\'est pas encore défini : tape d\'abord password <mot de passe>, puis login. Sans mot de passe, login bloque la ligne.');
+  if (/Inconsistent address and mask/.test(o)) T.push('Dans ip route, la 1re adresse doit être celle du RÉSEAU de destination (tous les bits d\'hôte à 0), par exemple 192.168.2.0 et non 192.168.2.1 pour un /24.');
+  // 2. Commandes acceptées mais qui ne donneront pas le résultat attendu
+  const err = /^\s*(\^|%(?!LINK|LINEPROTO|DUAL|SSH|OSPF)|This command|Command rejected)/m.test(o);
+  if (!err) {
+    const ln = b.mode === 'line' && d.mode !== 'line' && d[b.cur] ? d[b.cur] : null;
+    if (ln && ln.pw && !ln.login) T.push(`login oublié : sur la ligne ${b.cur === 'con' ? 'console' : 'vty'}, le mot de passe « ${ln.pw} » est défini mais ne sera jamais demandé. Retourne dans ${b.cur === 'con' ? 'line console 0' : 'line vty 0 ' + (d.vty.last != null ? d.vty.last : 4)} et tape login.`);
+    if (['if', 'subif', 'svi'].includes(b.mode) && typeof b.cur === 'string' && (d.cur !== b.cur || !['if', 'subif', 'svi'].includes(d.mode))) { const i = d.ifs[b.cur];
+      if (i && i.ip != null && i.shut && !b.cur.startsWith('Loopback')) T.push(`${SH(b.cur)} a une adresse mais est toujours éteinte (administratively down) : retourne dans interface ${SH(b.cur).toLowerCase()} et tape no shutdown.`);
+      if (i && b.cur.startsWith('Serial') && S.isDce(N, d.id, b.cur) === true && !i.clock && !i.shut) T.push(`${SH(b.cur)} est le bout DCE du câble série : sans clock rate, la ligne restera « up / down ». Retourne dans l'interface et tape clock rate ${sp ? sp.clock : 128000}.`); }
+    const ia = /^ip add(?:ress)? (\S+) (\S+)$/.exec(cl);
+    if (ia && sp && typeof d.cur === 'string') { const x = eiIfs(sp, d.id).find(i => i.ifn === d.cur); if (x && (x.ip !== ia[1] || m2s(x.p) !== ia[2])) T.push(`D'après le plan, ${SH(d.cur)} de ${d.id} doit avoir ${x.ip} / ${x.p} (masque ${m2s(x.p)}). Tu as tapé ${ia[1]} ${ia[2]}. Retape ip address ${x.ip} ${m2s(x.p)} : la nouvelle adresse remplace l'ancienne.`); else if (!x && sp.routers.includes(d.id)) T.push(`Le plan ne prévoit pas d'adresse sur ${SH(d.cur)} de ${d.id} : regarde le schéma, tu t'es peut-être trompé d'interface.`); }
+    const re = /^router eigrp (\d+)$/.exec(cl);
+    if (re) { const as = +re[1], other = Object.values(N.devs).find(x => x.kind === 'router' && x.eigrp && x.id !== d.id && x.eigrp.as !== as); const want = sp ? sp.as : other ? other.eigrp.as : null;
+      if (want != null && want !== as) T.push(`Attention : ${sp ? 'le plan prévoit' : 'les autres routeurs utilisent'} l'AS ${want}. Deux routeurs EIGRP ne deviennent voisins que si leurs numéros d'AS sont identiques. Corrige : exit, no router eigrp ${as}, puis router eigrp ${want}.`); }
+    const nw = /^network (\S+)(?: (\S+))?$/.exec(cl);
+    if (nw && d.mode === 'eigrp' && d.eigrp) { const a = S.ip2n(nw[1]); let w = nw[2] ? S.ip2n(nw[2]) : null; if (w != null && !S.isWild(w)) w = (~w) >>> 0;
+      const cls = w == null ? (S.ip2n(nw[1]) >>> 24 < 128 ? 8 : S.ip2n(nw[1]) >>> 24 < 192 ? 16 : 24) : null; if (w == null) w = (~S.pmask(cls)) >>> 0;
+      const ifs = Object.entries(d.ifs).filter(([, i]) => i.ip != null), hit = ifs.filter(([, i]) => ((i.ip & ~w) >>> 0) === ((a & ~w) >>> 0));
+      const lineOf = ([n, i]) => { const p = S.plen(i.mask); return `${SH(n)} ${S.n2ip(i.ip)}/${p} → network ${S.n2ip(S.netOf(i.ip, i.mask))} ${w2s(p)}`; };
+      if (!hit.length) T.push(`Aucune interface de ${d.hostname} n'a son adresse dans ce réseau : cette ligne n'active EIGRP nulle part. Pour chaque interface, l'adresse du réseau et le masque générique :\n` + ifs.map(lineOf).join('\n'));
+      else if (sp) for (const [n, i] of hit) { const p = S.plen(i.mask); if (w !== ((~i.mask) >>> 0)) { T.push(`Accepté : ${SH(n)} (${S.n2ip(i.ip)}/${p}) participe à EIGRP. Mais ${nw[2] ? 'ce masque générique couvre plus large que' : 'sans masque générique, la ligne prend tout le réseau de classe, plus large que'} le /${p} de l'interface. Le lab attend la ligne exacte : network ${S.n2ip(S.netOf(i.ip, i.mask))} ${w2s(p)} (${wildTxt(p)}).`); break; } }
+    }
+    const pi = /^passive-interface (\S+)$/.exec(cl);
+    if (pi && ['eigrp', 'ospf', 'router'].includes(d.mode)) { const n = ifName(d, pi[1]); const l = n && N.links.find(([a, ia, x, ib]) => (a === d.id && ia === n) || (x === d.id && ib === n)); const peer = l && (l[0] === d.id ? l[2] : l[0]); const pd = peer && N.devs[peer];
+      const viaSw = pd && pd.kind === 'switch' && N.links.some(([a, , x]) => (a === peer || x === peer) && [a, x].some(z => z !== d.id && N.devs[z].kind === 'router'));
+      if (pd && (pd.kind === 'router' || viaSw)) T.push(`Attention : ${SH(n)} mène à un autre routeur. Sur une interface passive, plus aucun Hello n'est envoyé : ce voisin va disparaître. passive-interface se met seulement côté PC. Pour annuler : no passive-interface ${pi[1]}.`); }
+    const ir = /^ip route (\S+) (\S+) (\d+\.\d+\.\d+\.\d+)$/.exec(cl);
+    if (ir && d.mode === 'conf') { const nh = S.ip2n(ir[3]); if (!Object.values(d.ifs).some(i => i.ip != null && S.netOf(i.ip, i.mask) === S.netOf(nh, i.mask))) T.push(`Le routeur suivant ${ir[3]} n'est dans aucun réseau directement connecté à ${d.hostname} : la route n'apparaîtra pas dans la table. Le « next hop » doit être l'adresse du voisin, sur un lien direct (vérifie avec show ip interface brief).`); }
+    const pg = /^ping (\S+)$/.exec(cl);
+    if (pg && /\.\.\.\.\./.test(o)) { const r = S.ping(N, d.id, pg[1]); T.push(r.why === 'noroute' ? `${d.hostname} n'a aucune route vers ${pg[1]} : regarde show ip route. Il manque un réseau connecté, une route statique, ou une route ${sp ? 'EIGRP (voisins ? lignes network ?)' : 'dynamique'}.` : `Le paquet part mais ne revient pas. Méthode : sur chaque routeur du chemin, show ip interface brief (up / up ?), puis show ip route (la destination ET le réseau de retour sont-ils connus ?)` + (sp ? ', puis show ip eigrp neighbors.' : '.')); }
+  }
+  return [...new Set(T)].join('\n\n');
+}
+
+/* ---------- HSRP et GLBP : parties 2 et 3 du TP 2.4.3.4 (même réseau, EIGRP déjà configuré) ---------- */
+const TPN = '209.165.200.225', VIP = '192.168.1.254', vR3 = ip('192.168.1.3');
+const stick = (N, k, f) => { N.flags = N.flags || {}; if (N.flags[k]) return true; if (f(N)) { N.flags[k] = true; return true; } return false; };
+const f05 = N => !!I(N, 'S1', 'FastEthernet0/5').shut;
+const fhAct = (N, proto) => { const g = S.build(N).fhrp.find(x => x.proto === proto); return g ? g.active : null; };
+const fh = (N, r, proto) => ((I(N, r, 'GigabitEthernet0/1')[proto] || {})[1]) || {};
+const gwOk = (N, id) => id.startsWith('PC') ? dv(N, id).gw === ip(VIP) : dv(N, id).gw === ip(VIP);
+function tpNet(gw254) { const sp = JSON.parse(JSON.stringify(EI_FIX[1])); sp.pre = true; sp.full = true; const N = eiNet(sp);
+  if (gw254) { for (const pc of ['PC-A', 'PC-C']) dv(N, pc).gw = ip(VIP); for (const w of ['S1', 'S3']) S.preset(N, w, ['conf t', 'ip default-gateway ' + VIP, 'end']); }
+  delete N.params; return N; }
+const W2 = c => ['enable', 'conf t', ...c.split(';'), 'end'];
+const tpTopo = () => eiTopo(EI_FIX[1]) + '\n   EIGRP (AS 1), la route par défaut de R2 et sa redistribution sont déjà configurés (partie 1 du TP).';
+const HSRP_T = [
+  ['Repère le chemin vers Internet : tracert 209.165.200.225 depuis PC-A, puis depuis PC-C.', `Sur PC-A : tracert ${TPN}\nSur PC-C : tracert ${TPN}\nPC-A passe par R1 (192.168.1.1), PC-C par R3 (192.168.1.3) : chacun n'a qu'une passerelle.`,
+    N => dv(N, 'PC-A').seen['tracert ' + TPN] !== undefined && dv(N, 'PC-C').seen['tracert ' + TPN] !== undefined,
+    'tracert (trace route) affiche chaque routeur traversé jusqu\'à la destination. Le 1er saut est toujours la passerelle par défaut du PC. Commande Windows, sur le PC.',
+    [['PC-A', ['tracert ' + TPN]], ['PC-C', ['tracert ' + TPN]]]],
+  ['Sans redondance : sur S1, éteins le port F0/5 (le câble vers R1 « débranché »), pingue 209.165.200.225 depuis PC-A (échec), puis rallume F0/5.', `Sur S1 :\nenable\nconf t\ninterface f0/5\nshutdown\nSur PC-A : ping ${TPN}   → Délai d'attente dépassé\nSur S1 : no shutdown   (toujours dans interface f0/5)\n\nPourquoi : PC-A envoie tout à sa passerelle 192.168.1.1 (R1). R1 n'est plus joignable, donc PC-A ne sort plus, alors que R3 est là, sur le même réseau.`,
+    N => stick(N, 'h2', n => f05(n) && !!dv(n, 'PC-A').seen['pingKO ' + TPN]) && !f05(N),
+    'Débrancher un câble se simule en éteignant le port du switch (dans le mode interface du port). Un PC n\'a qu\'une passerelle : si elle tombe, il ne sort plus du réseau.',
+    [['S1', W2('interface f0/5;shutdown')], ['PC-A', ['ping ' + TPN]], ['S1', W2('interface f0/5;no shutdown')]]],
+  ['Sur R1 (interface G0/1) : HSRP groupe 1, adresse virtuelle 192.168.1.254, priorité 150, preempt.', `interface g0/1\nstandby 1 ip ${VIP}\nstandby 1 priority 150\nstandby 1 preempt\n\n• standby 1 ip : crée le groupe HSRP 1 et son adresse IP virtuelle, la future passerelle des PC.\n• priority 150 : plus haute que la valeur par défaut (100) → R1 sera le routeur actif.\n• preempt : si R1 revient après une panne, il reprend la place de routeur actif.`,
+    N => fh(N, 'R1', 'hsrp').ip === ip(VIP) && fh(N, 'R1', 'hsrp').prio === 150 && fh(N, 'R1', 'hsrp').pre,
+    'HSRP se configure sur l\'interface côté PC (ici G0/1), avec le mot-clé standby suivi du numéro de groupe : d\'abord l\'adresse virtuelle, puis la priorité, puis la reprise (preempt).',
+    [['R1', W2(`interface g0/1;standby 1 ip ${VIP};standby 1 priority 150;standby 1 preempt`)]]],
+  ['Sur R3 (interface G0/1) : HSRP groupe 1, même adresse virtuelle 192.168.1.254 (priorité par défaut).', `interface g0/1\nstandby 1 ip ${VIP}\n\nMême numéro de groupe et même adresse virtuelle que R1 : R3 devient le routeur de secours (Standby), priorité 100.`,
+    N => fh(N, 'R3', 'hsrp').ip === ip(VIP),
+    'Les deux routeurs d\'un groupe HSRP partagent le même numéro de groupe et la même adresse virtuelle. Sans priorité configurée, c\'est 100.',
+    [['R3', W2(`interface g0/1;standby 1 ip ${VIP}`)]]],
+  ['Vérifie sur R1 et sur R3 avec show standby, puis show standby brief : R1 est Active, R3 Standby.', 'show standby\nshow standby brief   (en mode privilégié, sur R1 puis sur R3)\nÀ lire : State is Active/Standby, Virtual IP address 192.168.1.254, adresse MAC virtuelle 0000.0c07.ac01 (ac + numéro de groupe en hexadécimal), Hello 3 s, hold 10 s.',
+    N => ['R1', 'R3'].every(r => dv(N, r).seen['show standby'] || dv(N, r).seen['show standby brief']) && fhAct(N, 'hsrp') === 'R1',
+    'La commande d\'affichage de HSRP reprend le mot-clé standby, en mode privilégié. La version brief tient sur une ligne par groupe.',
+    [['R1', ['show standby', 'show standby brief']], ['R3', ['show standby', 'show standby brief']]]],
+  ['Mets l\'adresse virtuelle 192.168.1.254 comme passerelle sur PC-A, PC-C, S1 et S3.', `Sur PC-A : netsh interface ip set address "Ethernet" static 192.168.1.31 255.255.255.0 ${VIP}\nSur PC-C : netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}\nSur S1 et sur S3 : conf t puis ip default-gateway ${VIP}\n\nLes PC et les switchs ne parlent plus à R1 ou R3 directement mais à l'adresse virtuelle, tenue par le routeur actif.`,
+    N => ['PC-A', 'PC-C', 'S1', 'S3'].every(x => gwOk(N, x)),
+    'Sur un PC Windows, on change la passerelle dans les paramètres de la carte réseau (ici en ligne de commande avec netsh : même adresse, même masque, nouvelle passerelle). Sur un switch, c\'est la passerelle par défaut, en configuration globale.',
+    [['PC-A', [`netsh interface ip set address "Ethernet" static 192.168.1.31 255.255.255.0 ${VIP}`]], ['PC-C', [`netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}`]], ['S1', W2('ip default-gateway ' + VIP)], ['S3', W2('ip default-gateway ' + VIP)]]],
+  ['Depuis PC-A et PC-C, pingue 209.165.200.225 : ça passe par l\'adresse virtuelle.', `Sur PC-A : ping ${TPN}\nSur PC-C : ping ${TPN}\nPuis arp -a : l'adresse 192.168.1.254 correspond à la MAC virtuelle 00-00-0c-07-ac-01.`,
+    N => ['PC-A', 'PC-C'].every(x => dv(N, x).seen['ping ' + TPN + ' gw ' + VIP] === true),
+    'Le ping sort par la passerelle du PC, qui est maintenant l\'adresse virtuelle. arp -a montre quelle adresse MAC répond pour elle.',
+    [['PC-A', ['ping ' + TPN, 'arp -a']], ['PC-C', ['ping ' + TPN]]]],
+  ['Avec HSRP : éteins de nouveau S1 F0/5, pingue 209.165.200.225 depuis PC-A (ça marche, par R3), puis show standby brief sur R3 (Active).', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A : ping ${TPN}   → réponses\n(tracert ${TPN} montre que le 1er saut est maintenant 192.168.1.3)\nSur R3 : show standby brief   → State Active\n\nR3 n'entend plus les Hello de R1 : au bout du hold time (10 s en vrai, tout de suite ici), il devient actif et répond pour 192.168.1.254. Le PC n'a rien eu à changer.`,
+    N => stick(N, 'h8', n => f05(n) && dv(n, 'PC-A').seen['ping ' + TPN] === true && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && fhAct(n, 'hsrp') === 'R3') && !!dv(N, 'R3').seen['show standby brief'],
+    'Même panne que tout à l\'heure. Cette fois, le routeur de secours prend l\'adresse virtuelle : le PC continue d\'envoyer à la même passerelle sans rien savoir.',
+    [['S1', W2('interface f0/5;shutdown')], ['PC-A', ['ping ' + TPN, 'tracert ' + TPN]], ['R3', ['show standby brief']]]],
+  ['Rallume S1 F0/5 et vérifie sur R1 qu\'il redevient Active (grâce à preempt).', 'Sur S1 : interface f0/5 puis no shutdown\nSur R1 : show standby brief   → Active, la lettre P indique preempt.\nSans preempt, R3 resterait actif même quand R1 revient.',
+    N => !f05(N) && fhAct(N, 'hsrp') === 'R1' && !!dv(N, 'R1').seen['show standby brief'],
+    'preempt permet au routeur de plus haute priorité de reprendre sa place quand il revient. Vérifie l\'état sur R1 avec la version courte de l\'affichage HSRP.',
+    [['S1', W2('interface f0/5;no shutdown')], ['R1', ['show standby brief']]]],
+  ['Sauvegarde R1, R3, S1 et S3.', 'copy run start  (sur R1, R3, S1 et S3, en mode privilégié, puis Entrée)', N => allSaved(N, ['R1', 'R3', 'S1', 'S3']), 'La configuration en cours est perdue au redémarrage si on ne la copie pas dans la configuration de démarrage.', ['R1', 'R3', 'S1', 'S3'].map(x => [x, ['enable', 'copy running-config startup-config', '']])],
+];
+const GLBP_T = [
+  ['Sur R1 (G0/1) : GLBP groupe 1, adresse virtuelle 192.168.1.254, preempt, priorité 150, partage de charge round-robin.', `interface g0/1\nglbp 1 ip ${VIP}\nglbp 1 preempt\nglbp 1 priority 150\nglbp 1 load-balancing round-robin\n\n• glbp 1 ip : groupe GLBP 1 et son adresse virtuelle.\n• priority 150 + preempt : R1 sera l'AVG (le chef du groupe, qui répond aux demandes ARP).\n• round-robin : l'AVG donne à tour de rôle l'adresse MAC de chaque routeur → la charge est partagée.`,
+    N => { const c = fh(N, 'R1', 'glbp'); return c.ip === ip(VIP) && c.prio === 150 && c.pre && c.lb === 'round-robin'; },
+    'GLBP se configure comme HSRP, sur l\'interface côté PC, mais avec le mot-clé glbp. Il faut l\'adresse virtuelle, la reprise, la priorité et la méthode de partage de charge (à tour de rôle).',
+    [['R1', W2(`interface g0/1;glbp 1 ip ${VIP};glbp 1 preempt;glbp 1 priority 150;glbp 1 load-balancing round-robin`)]]],
+  ['Sur R3 (G0/1) : GLBP groupe 1, adresse 192.168.1.254, round-robin.', `interface g0/1\nglbp 1 ip ${VIP}\nglbp 1 load-balancing round-robin`,
+    N => fh(N, 'R3', 'glbp').ip === ip(VIP) && fh(N, 'R3', 'glbp').lb === 'round-robin',
+    'Même groupe, même adresse virtuelle, même méthode de partage que sur R1.',
+    [['R3', W2(`interface g0/1;glbp 1 ip ${VIP};glbp 1 load-balancing round-robin`)]]],
+  ['Vérifie sur R1 et R3 avec show glbp brief : R1 est l\'AVG (Active), et chaque routeur est Active pour son forwarder.', 'show glbp brief   (sur R1 puis sur R3)\nLigne « Fwd - » : l\'AVG (R1 Active, R3 Standby).\nLignes Fwd 1 et Fwd 2 : les deux adresses MAC virtuelles 0007.b400.0101 (R1) et 0007.b400.0102 (R3) ; chaque routeur est Active pour la sienne, Listen pour l\'autre.',
+    N => ['R1', 'R3'].every(r => dv(N, r).seen['show glbp brief']) && fhAct(N, 'glbp') === 'R1',
+    'Comme pour HSRP, l\'affichage reprend le mot-clé du protocole, en mode privilégié, en version courte.',
+    [['R1', ['show glbp brief']], ['R3', ['show glbp brief']]]],
+  ['Depuis PC-A : ping 209.165.200.225, puis arp -a. Note l\'adresse MAC de 192.168.1.254.', `Sur PC-A : ping ${TPN}\narp -a   → 192.168.1.254 = 00-07-b4-00-01-01 ou 00-07-b4-00-01-02`,
+    N => (dv(N, 'PC-A').arpLog || []).some(x => x.startsWith(VIP + '=0007.b400.01')),
+    'arp -a affiche la table ARP du PC : adresse IP → adresse MAC. Avec GLBP, la MAC de la passerelle virtuelle est celle d\'un des forwarders.',
+    [['PC-A', ['ping ' + TPN, 'arp -a']]]],
+  ['Génère encore du trafic (ping) puis refais arp -a : l\'adresse MAC de 192.168.1.254 a changé. tracert montre l\'autre routeur.', `ping ${TPN}\narp -a   → l'autre adresse MAC\ntracert ${TPN}   → 1er saut 192.168.1.1 ou 192.168.1.3 selon la MAC\n\nRound-robin : l'AVG répond à chaque demande ARP avec la MAC suivante. R1 et R3 font passer du trafic tous les deux, aucun ne reste inactif (avec HSRP, R3 attendait sans rien faire).`,
+    N => new Set((dv(N, 'PC-A').arpLog || []).filter(x => x.startsWith(VIP + '=')).map(x => x.split('=')[1])).size >= 2,
+    'Le simulateur considère qu\'à chaque nouveau ping le PC redemande l\'adresse MAC (sur un vrai PC, l\'entrée ARP expire au bout de quelques minutes). Compare les deux arp -a.',
+    [['PC-A', ['ping ' + TPN, 'arp -a', 'tracert ' + TPN]]]],
+  ['Panne : éteins S1 F0/5, pingue 209.165.200.225 depuis PC-A (ça passe par R3), puis show glbp brief sur R3.', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A : ping ${TPN}   → réponses (via R3)\nSur R3 : show glbp brief   → R3 devient AVG (Active) et prend aussi le forwarder 1 : les deux MAC sont Active sur R3.`,
+    N => stick(N, 'g6', n => f05(n) && dv(n, 'PC-A').seen['ping ' + TPN] === true && dv(n, 'PC-A').seen['via ' + TPN] === vR3) && !!dv(N, 'R3').seen['show glbp brief'],
+    'Quand un routeur tombe, l\'autre reprend son adresse MAC virtuelle : les PC qui l\'utilisaient continuent sans rien changer.',
+    [['S1', W2('interface f0/5;shutdown')], ['PC-A', ['ping ' + TPN]], ['R3', ['show glbp brief']]]],
+  ['Rallume S1 F0/5 et vérifie sur R1 : il redevient AVG (preempt).', 'Sur S1 : interface f0/5 puis no shutdown\nSur R1 : show glbp brief   → Active',
+    N => !f05(N) && fhAct(N, 'glbp') === 'R1' && !!dv(N, 'R1').seen['show glbp brief'], 'Même principe que pour HSRP : preempt rend la main au routeur de plus haute priorité.',
+    [['S1', W2('interface f0/5;no shutdown')], ['R1', ['show glbp brief']]]],
+  ['Sauvegarde R1 et R3.', 'copy run start  (sur R1 et R3)', N => allSaved(N, ['R1', 'R3']), 'Copie la configuration en cours dans la configuration de démarrage, sur chaque routeur.', ['R1', 'R3'].map(x => [x, ['enable', 'copy running-config startup-config', '']])],
+];
+for (const T of [HSRP_T, GLBP_T]) { const last = T[T.length - 1], ok0 = last[2], prev = T.slice(0, -1); last[2] = N => ok0(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } }); }
+
+/* ---------- Défi du jour : un mini-labo chronométré, vide au départ, différent chaque jour ----------
+   Les indices restent cachés pendant la première moitié du temps (voir l'interface : lab.chrono). */
+const dayIdx = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+const ospf3 = () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.R('FAI'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0'], ['R3', 'g0/1', 'FAI', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.252', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.252', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'exit', 'ip route 192.168.0.0 255.255.0.0 203.0.113.2', 'ip route 10.0.0.0 255.0.0.0 203.0.113.2', 'end']); return N; };
+const DEFIS = [
+ { id: 'vt', titre: '2 VLAN et un trunk', min: 10,
+   intro: "Deux switchs neufs. La Compta (VLAN 10) et les RH (VLAN 20) sont réparties sur les deux : fais-les communiquer chacun dans son VLAN.",
+   topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 [ SW1 ] G0/1 ═══ G0/1 [ SW2 ] Fa0/1 ─ PC3 V10 192.168.10.3\n   PC2 V20 192.168.20.1 ─ Fa0/2                       Fa0/2 ─ PC4 V20 192.168.20.3',
+   devs: ['SW1', 'SW2', 'PC1', 'PC2', 'PC3', 'PC4'],
+   make: () => { const N = S.mkNet([S.SW('SW1'), S.SW('SW2'), S.newPC('PC1', '192.168.10.1', '255.255.255.0'), S.newPC('PC2', '192.168.20.1', '255.255.255.0'), S.newPC('PC3', '192.168.10.3', '255.255.255.0'), S.newPC('PC4', '192.168.20.3', '255.255.255.0')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW2', 'f0/1'], ['PC4', '', 'SW2', 'f0/2'], ['SW1', 'g0/1', 'SW2', 'g0/1']]); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); S.preset(N, 'SW2', ['conf t', 'hostname SW2', 'end']); return N; },
+   tasks: [
+    ['Sur SW1 et SW2 : crée le VLAN 10 (COMPTA) et le VLAN 20 (RH).', 'Sur chaque switch : vlan 10\nname COMPTA\nvlan 20\nname RH', N => ['SW1', 'SW2'].every(s => dv(N, s).vlans[10] && dv(N, s).vlans[20])],
+    ['Sur les deux switchs : Fa0/1 en accès VLAN 10, Fa0/2 en accès VLAN 20.', 'interface f0/1\nswitchport mode access\nswitchport access vlan 10\ninterface f0/2\nswitchport mode access\nswitchport access vlan 20', N => ['SW1', 'SW2'].every(s => access(N, s, 'FastEthernet0/1', 10) && access(N, s, 'FastEthernet0/2', 20))],
+    ['Relie les switchs par un trunk sur G0/1.', 'Sur SW1 et SW2 : interface g0/1\nswitchport mode trunk', N => trunk(N, 'SW1', 'GigabitEthernet0/1') && trunk(N, 'SW2', 'GigabitEthernet0/1')],
+    ['Vérifie : PC1 joint PC3, et PC2 joint PC4.', 'Sur PC1 : ping 192.168.10.3\nSur PC2 : ping 192.168.20.3', N => dv(N, 'PC1').seen['ping 192.168.10.3'] === true && dv(N, 'PC2').seen['ping 192.168.20.3'] === true],
+   ] },
+ { id: 'roas', titre: 'Routage inter-VLAN (router-on-a-stick)', min: 12,
+   intro: "Un switch et un routeur neufs. PC1 (VLAN 10) et PC2 (VLAN 20) doivent se joindre en passant par R1, avec un seul câble.",
+   topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 ┐\n                               ├ [ SW1 ] G0/1 ═══ G0/0 [ R1 ]\n   PC2 V20 192.168.20.1 ─ Fa0/2 ┘          passerelles : 192.168.10.254 et 192.168.20.254',
+   devs: ['SW1', 'R1', 'PC1', 'PC2'],
+   make: () => { const N = S.mkNet([S.SW('SW1'), S.R('R1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+   tasks: [
+    ['Sur SW1 : VLAN 10 et 20, Fa0/1 dans le 10, Fa0/2 dans le 20.', 'vlan 10\nvlan 20\ninterface f0/1\nswitchport mode access\nswitchport access vlan 10\ninterface f0/2\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 20)],
+    ['Sur SW1 : G0/1 (vers R1) en trunk.', 'interface g0/1\nswitchport mode trunk', N => trunk(N, 'SW1', 'GigabitEthernet0/1')],
+    ['Sur R1 : allume G0/0, puis une sous-interface par VLAN avec la bonne passerelle.', 'interface g0/0\nno shutdown\ninterface g0/0.10\nencapsulation dot1q 10\nip address 192.168.10.254 255.255.255.0\ninterface g0/0.20\nencapsulation dot1q 20\nip address 192.168.20.254 255.255.255.0', N => !I(N, 'R1', 'GigabitEthernet0/0').shut && I(N, 'R1', 'GigabitEthernet0/0.10').encap === 10 && hasIp(N, 'R1', 'GigabitEthernet0/0.10', '192.168.10.254', '255.255.255.0') && I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20 && hasIp(N, 'R1', 'GigabitEthernet0/0.20', '192.168.20.254', '255.255.255.0')],
+    ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.20.1', N => dv(N, 'PC1').seen['ping 192.168.20.1'] === true],
+   ] },
+ { id: 'stat', titre: 'Routage statique entre deux routeurs', min: 10,
+   intro: "Deux routeurs neufs relient deux réseaux. Adresse les interfaces et ajoute les routes pour que PC1 joigne PC2.",
+   topo: '   PC1 192.168.1.1 ── G0/0 [ R1 ] G0/1 ──── 10.0.0.0/8 ──── G0/1 [ R2 ] G0/0 ── PC2 192.168.2.1\n                       .254        .1                       .2          .254',
+   devs: ['R1', 'R2', 'PC1', 'PC2'],
+   make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.2.1', '255.255.255.0', '192.168.2.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC2', '', 'R2', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'R2', ['conf t', 'hostname R2', 'end']); return N; },
+   tasks: [
+    ['R1 : G0/0 en 192.168.1.254/24 et G0/1 en 10.0.0.1/8, allumées.', 'interface g0/0\nip address 192.168.1.254 255.255.255.0\nno shutdown\ninterface g0/1\nip address 10.0.0.1 255.0.0.0\nno shutdown', N => hasIp(N, 'R1', 'GigabitEthernet0/0', '192.168.1.254', '255.255.255.0') && hasIp(N, 'R1', 'GigabitEthernet0/1', '10.0.0.1', '255.0.0.0') && !I(N, 'R1', 'GigabitEthernet0/0').shut && !I(N, 'R1', 'GigabitEthernet0/1').shut],
+    ['R2 : G0/0 en 192.168.2.254/24 et G0/1 en 10.0.0.2/8, allumées.', 'interface g0/0\nip address 192.168.2.254 255.255.255.0\nno shutdown\ninterface g0/1\nip address 10.0.0.2 255.0.0.0\nno shutdown', N => hasIp(N, 'R2', 'GigabitEthernet0/0', '192.168.2.254', '255.255.255.0') && hasIp(N, 'R2', 'GigabitEthernet0/1', '10.0.0.2', '255.0.0.0') && !I(N, 'R2', 'GigabitEthernet0/0').shut && !I(N, 'R2', 'GigabitEthernet0/1').shut],
+    ['Une route statique sur chaque routeur, vers le réseau d\'en face.', 'Sur R1 : ip route 192.168.2.0 255.255.255.0 10.0.0.2\nSur R2 : ip route 192.168.1.0 255.255.255.0 10.0.0.1', N => dv(N, 'R1').routes.some(r => r.net === ip('192.168.2.0')) && dv(N, 'R2').routes.some(r => r.net === ip('192.168.1.0'))],
+    ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.2.1', N => dv(N, 'PC1').seen['ping 192.168.2.1'] === true],
+   ] },
+ { id: 'ospf', titre: 'OSPF sur trois routeurs', min: 10,
+   intro: "Les adresses sont prêtes, aucun routage. Mets OSPF (zone 0) sur les trois routeurs et donne Internet à tout le monde.",
+   topo: '   PC1 192.168.1.1 ─ [R1] ── 10.0.0.0/30 ── [R2] ── 10.0.0.4/30 ── [R3] ── 203.0.113.0/30 ── [FAI] Lo0 8.8.8.8\n              G0/0 .254  G0/1 .1          .2 G0/1  S0/0/0 .5    .6 S0/0/0  G0/1 .2           .1\n                                   R2 G0/0 : 192.168.2.254/24       R3 G0/0 : 192.168.3.254/24 ─ PC3 192.168.3.1\n   R3 a une route par défaut vers le FAI.',
+   devs: ['R1', 'R2', 'R3', 'PC1', 'PC3', 'FAI'], make: ospf3,
+   tasks: [
+    ['OSPF (zone 0) sur R1, R2 et R3 : chacun annonce ses réseaux, sauf le lien vers le FAI.', 'router ospf 1\nnetwork <réseau> <masque générique> area 0  (une ligne par réseau, sur chaque routeur)', N => (S.build(N).ospf.nb.R2 || []).length === 2 && ['R1', 'R2', 'R3'].every(r => dv(N, r).ospf && dv(N, r).ospf.nets.length >= 2)],
+    ['Côté PC, rends G0/0 passive sur R1 et R3.', 'router ospf 1\npassive-interface g0/0', N => ['R1', 'R3'].every(r => dv(N, r).ospf && dv(N, r).ospf.passive.includes('GigabitEthernet0/0'))],
+    ['R3 diffuse sa route par défaut dans OSPF.', 'Sur R3 : router ospf 1\ndefault-information originate', N => dv(N, 'R3').ospf && dv(N, 'R3').ospf.dio],
+    ['Vérifie : PC1 joint PC3 et 8.8.8.8.', 'Sur PC1 : ping 192.168.3.1 puis ping 8.8.8.8', N => dv(N, 'PC1').seen['ping 192.168.3.1'] === true && dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+   ] },
+ { id: 'hsrp', titre: 'HSRP entre R1 et R3', min: 10,
+   intro: "Le réseau de ton TP 2.4.3.4 tourne déjà (EIGRP), et les PC ont 192.168.1.254 comme passerelle. Mets HSRP en place pour que cette adresse existe et survive à la panne de R1.",
+   get topo() { return tpTopo(); }, devs: ['R1', 'R3', 'S1', 'PC-A', 'PC-C', 'R2', 'S3'], make: () => tpNet(true),
+   tasks: [
+    ['R1 (G0/1) : groupe 1, adresse virtuelle 192.168.1.254, priorité 150, reprise automatique.', `interface g0/1\nstandby 1 ip ${VIP}\nstandby 1 priority 150\nstandby 1 preempt`, N => fh(N, 'R1', 'hsrp').ip === ip(VIP) && fh(N, 'R1', 'hsrp').prio === 150 && fh(N, 'R1', 'hsrp').pre],
+    ['R3 (G0/1) : même groupe, même adresse virtuelle.', `interface g0/1\nstandby 1 ip ${VIP}`, N => fh(N, 'R3', 'hsrp').ip === ip(VIP) && fhAct(N, 'hsrp') === 'R1'],
+    ['Teste : éteins S1 F0/5, PC-A joint 209.165.200.225 par R3 ; rallume F0/5 : R1 redevient actif.', `Sur S1 : interface f0/5, shutdown\nSur PC-A : ping ${TPN}\nSur S1 : no shutdown`, N => stick(N, 'dfh', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-A').seen['ping ' + TPN] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
+   ] },
+ { id: 'dhcp', titre: 'Serveur DHCP pour un LAN', min: 8,
+   intro: "R1 est neuf. Les deux PC attendent une adresse automatique. Fais de R1 leur passerelle et leur serveur DHCP.",
+   topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ]  192.168.1.254/24\n   PC2 (DHCP) ─ Fa0/2 ┘          DNS à distribuer : 8.8.8.8',
+   devs: ['R1', 'PC1', 'PC2'],
+   make: () => { const N = S.mkNet([S.R('R1'), S.SW('SW1'), S.newPC('PC1'), S.newPC('PC2')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+   tasks: [
+    ['R1 : G0/0 en 192.168.1.254/24, allumée.', 'interface g0/0\nip address 192.168.1.254 255.255.255.0\nno shutdown', N => hasIp(N, 'R1', 'GigabitEthernet0/0', '192.168.1.254', '255.255.255.0') && !I(N, 'R1', 'GigabitEthernet0/0').shut],
+    ['Exclus les adresses 192.168.1.1 à 192.168.1.10 (réservées aux équipements).', 'ip dhcp excluded-address 192.168.1.1 192.168.1.10', N => dv(N, 'R1').dhcp.excl.some(([a, b]) => a <= ip('192.168.1.1') && b >= ip('192.168.1.10'))],
+    ['Pool DHCP pour 192.168.1.0/24 : passerelle 192.168.1.254, DNS 8.8.8.8.', 'ip dhcp pool LAN\nnetwork 192.168.1.0 255.255.255.0\ndefault-router 192.168.1.254\ndns-server 8.8.8.8', N => Object.values(dv(N, 'R1').dhcp.pools).some(p => p.net === ip('192.168.1.0') && p.gw === ip('192.168.1.254'))],
+    ['Vérifie : PC1 obtient une adresse et pingue sa passerelle.', 'Sur PC1 : ipconfig /renew puis ping 192.168.1.254', N => dv(N, 'PC1').dhcpSrv === 'R1' && dv(N, 'PC1').seen['ping 192.168.1.254'] === true],
+   ] },
+];
+const DEFI = { id: 'defi', niv: 3, chrono: true, p: null,
+  cur() { return DEFIS.find(x => x.id === this.p) || DEFIS[dayIdx() % DEFIS.length]; },
+  get titre() { const d = this.cur(); return `Défi du jour : ${d.titre} (${d.min} min)`; },
+  get intro() { const d = this.cur(); return `${d.intro}\nObjectif : ${d.min} minutes. Le chrono part quand tu ouvres le défi. Pas d'indice pendant les ${d.min / 2} premières minutes : cherche avec ? et les commandes show. Un nouveau défi chaque jour.`; },
+  get topo() { return this.cur().topo; }, get devs() { return this.cur().devs; }, get tasks() { return this.cur().tasks; },
+  make() { const d = DEFIS[dayIdx() % DEFIS.length]; this.p = d.id; const N = d.make(); N.params = d.id; N.day = dayIdx(); return N; },
+  stale(N) { return N.day !== dayIdx(); } };
+
+const eiLab = (id, niv, titre, fix, dep) => ({ id, niv, titre, p: null, eigrp: true, rand: !fix, dep: !!dep || !!(fix && fix.faults),
+  def() { return this.p || fix || EI_FIX[0]; },
+  get topo() { return eiTopo(this.def()); }, get devs() { return eiDevs(this.def()); }, get plan() { return this.def(); },
+  make() { this.p = fix ? JSON.parse(JSON.stringify(fix)) : eiRandom(dep); return eiNet(this.p); },
+  get tasks() { return eiTasks(this.def()); } });
+
+const LABS = [
+{
+ id: 'base', n: 1, niv: 1, titre: 'Premiers pas sur un routeur',
+ intro: "Tu es connecté au port console d'un routeur neuf. Sécurise-le et donne-lui un nom.",
+ topo: '   [PC console] ---- câble console ---- [ R1 ]',
+ devs: ['R1'], make: () => S.mkNet([S.R('R1')], []),
+ tasks: [
+  ['Passe en mode privilégié.', 'enable', N => !!dv(N, 'R1').seen.priv],
+  ['Entre en mode de configuration globale.', 'configure terminal  (abrégé : conf t)', N => !!dv(N, 'R1').seen.conf],
+  ['Nomme le routeur R1.', 'hostname R1', N => dv(N, 'R1').hostname === 'R1'],
+  ['Protège le mode privilégié par le mot de passe chiffré « cisco ».', 'enable secret cisco', N => dv(N, 'R1').secret === 'cisco'],
+  ['Empêche le routeur de chercher un DNS quand tu fais une faute de frappe.', 'no ip domain-lookup', N => !dv(N, 'R1').dl],
+  ['Ajoute la bannière « Acces reserve au personnel autorise ».', 'banner motd #Acces reserve au personnel autorise#', N => norm(dv(N, 'R1').banner).includes('acces reserve')],
+  ['Protège la console par le mot de passe « class », avec demande du mot de passe.', 'line console 0\npassword class\nlogin', N => dv(N, 'R1').con.pw === 'class' && dv(N, 'R1').con.login],
+  ['Chiffre les mots de passe en clair de la configuration.', 'service password-encryption', N => dv(N, 'R1').pwenc],
+  ['Vérifie ta configuration.', 'end\nshow running-config  (abrégé : sh run)', N => !!dv(N, 'R1').seen['show running-config']],
+  ['Sauvegarde la configuration.', 'copy running-config startup-config  (puis Entrée)\nou : write memory', N => S.saved(dv(N, 'R1'))],
+ ],
+},
+{
+ id: 'if', n: 2, niv: 1, titre: 'Interfaces et adressage',
+ intro: "R1 relie le LAN de PC1 au routeur R2 (déjà configuré). Configure les interfaces de R1 puis vérifie avec ping.",
+ topo: '   PC1 192.168.1.1/24 ---- G0/0 [ R1 ] G0/1 ---- G0/1 [ R2 ]\n   passerelle .254          .254       10.0.0.1/8     10.0.0.2/8',
+ devs: ['R1', 'R2', 'PC1'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1']]); S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.0.0.0', 'no shut', 'end']); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); return N; },
+ tasks: [
+  ['Sur R1, donne l\'adresse 192.168.1.254/24 à G0/0.', 'interface g0/0\nip address 192.168.1.254 255.255.255.0', N => hasIp(N, 'R1', 'GigabitEthernet0/0', '192.168.1.254', '255.255.255.0')],
+  ['Ajoute la description « LAN » sur G0/0.', 'description LAN', N => norm(I(N, 'R1', 'GigabitEthernet0/0').desc) === 'lan'],
+  ['Active G0/0 (les interfaces de routeur sont éteintes par défaut).', 'no shutdown', N => up(N, 'R1', 'GigabitEthernet0/0')],
+  ['Donne l\'adresse 10.0.0.1/8 à G0/1 et active-la.', 'interface g0/1\nip address 10.0.0.1 255.0.0.0\nno shutdown', N => hasIp(N, 'R1', 'GigabitEthernet0/1', '10.0.0.1', '255.0.0.0') && up(N, 'R1', 'GigabitEthernet0/1')],
+  ['Vérifie l\'état des interfaces.', 'do show ip interface brief  (en mode config)\nou : end puis sh ip int br', N => !!dv(N, 'R1').seen['show ip interface brief']],
+  ['Depuis R1, pingue PC1.', 'ping 192.168.1.1  (en mode privilégié)', N => !!dv(N, 'R1').seen['ping 192.168.1.1']],
+  ['Depuis R1, pingue R2.', 'ping 10.0.0.2', N => !!dv(N, 'R1').seen['ping 10.0.0.2']],
+  ['Sauvegarde la configuration de R1.', 'copy run start', N => S.saved(dv(N, 'R1'))],
+ ],
+},
+{
+ id: 'swbase', niv: 1, titre: 'Configurer un switch (ta fiche)', p: null,
+ get intro() { return "D'après ta fiche « configuration de base d'un switch » : nom, adresse de gestion sur le VLAN 1, passerelle, mots de passe, sauvegarde. À retenir : l'adresse IP du switch sert seulement à le joindre (ping, telnet) et à l'administrer ; pas de clock rate sur un switch ; line vty 0 15 sur un 2960 (16 connexions). Fais les tâches dans l'ordre de la fiche."; },
+ get topo() { return swTopo(this.p || SW_FICHE); },
+ devs: ['S1', 'PC1'], make() { this.p = SW_FICHE; return swNet(this.p); },
+ get tasks() { return swTasks(this.p || SW_FICHE); },
+},
+{
+ id: 'rtbase', niv: 2, titre: 'Configurer un routeur (ta fiche)', p: null,
+ get intro() { return "D'après ta fiche « configuration de base d'un routeur » : nom, interface LAN, interface série (WAN) avec l'horloge côté DCE, mots de passe, sauvegarde. À retenir : clock rate seulement côté DCE (vérifie avec show controllers s0/0/0) ; line vty 0 4 sur un routeur ; sans login, le mot de passe de la ligne n'est jamais demandé."; },
+ get topo() { return rtTopo(this.p || RT_FICHE); },
+ devs: ['R1', 'PC1'], make() { this.p = RT_FICHE; return rtNet(this.p); },
+ get tasks() { return rtTasks(this.p || RT_FICHE); },
+},
+{
+ id: 'swdefi', niv: 2, titre: 'Défi : un switch, valeurs au hasard', p: null,
+ get intro() { return "Même configuration que ta fiche switch, mais le nom, les adresses et les mots de passe changent à chaque fois : impossible de recopier, il faut savoir faire. « Recommencer ce lab » tire de nouvelles valeurs. Lis bien chaque tâche."; },
+ get topo() { return swTopo(this.p || SW_FICHE); },
+ devs: ['S1', 'PC1'], make() { this.p = swRandom(); return swNet(this.p); },
+ get tasks() { return swTasks(this.p || SW_FICHE); },
+},
+{
+ id: 'rtdefi', niv: 3, titre: 'Défi : un routeur, valeurs au hasard', p: null,
+ get intro() { return "Même configuration que ta fiche routeur, mais le nom, les adresses, l'horloge et les mots de passe changent à chaque fois. « Recommencer ce lab » tire de nouvelles valeurs."; },
+ get topo() { return rtTopo(this.p || RT_FICHE); },
+ devs: ['R1', 'PC1'], make() { this.p = rtRandom(); return rtNet(this.p); },
+ get tasks() { return rtTasks(this.p || RT_FICHE); },
+},
+{
+ id: 'vlan', n: 3, niv: 2, titre: 'Switch et VLAN',
+ intro: "Sépare la Compta et les RH dans deux VLAN, puis prépare un VLAN d'administration pour le switch.",
+ topo: '   PC1 (Compta) 192.168.10.1 ---- Fa0/1 ┐\n   PC2 (Compta) 192.168.10.2 ---- Fa0/2 ├ [ SW1 ]\n   PC3 (RH)     192.168.20.1 ---- Fa0/3 ┘',
+ devs: ['SW1', 'PC1', 'PC2', 'PC3'],
+ make: () => S.mkNet([S.SW('SW1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.10.2', '255.255.255.0', '192.168.10.254'), S.newPC('PC3', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW1', 'f0/3']]),
+ tasks: [
+  ['Nomme le switch SW1.', 'enable\nconf t\nhostname SW1', N => dv(N, 'SW1').hostname === 'SW1'],
+  ['Crée le VLAN 10 nommé COMPTA.', 'vlan 10\nname COMPTA', N => vlanName(N, 'SW1', 10, 'COMPTA')],
+  ['Crée le VLAN 20 nommé RH.', 'vlan 20\nname RH', N => vlanName(N, 'SW1', 20, 'RH')],
+  ['Mets Fa0/1 et Fa0/2 en mode accès dans le VLAN 10.', 'interface range f0/1-2\nswitchport mode access\nswitchport access vlan 10', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 10)],
+  ['Mets Fa0/3 en mode accès dans le VLAN 20.', 'interface f0/3\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/3', 20)],
+  ['Vérifie les VLAN.', 'do show vlan brief', N => !!dv(N, 'SW1').seen['show vlan brief']],
+  ['Depuis PC1, pingue PC2 (même VLAN : ça doit marcher).', 'Clique sur PC1, puis : ping 192.168.10.2', N => !!dv(N, 'PC1').seen['ping 192.168.10.2']],
+  ['Crée le VLAN 99 ADMIN et donne au switch l\'adresse 192.168.99.2/24 dessus.', 'vlan 99\nname ADMIN\ninterface vlan 99\nip address 192.168.99.2 255.255.255.0\nno shutdown', N => vlanName(N, 'SW1', 99, 'ADMIN') && hasIp(N, 'SW1', 'Vlan99', '192.168.99.2', '255.255.255.0') && !I(N, 'SW1', 'Vlan99').shut],
+  ['Indique la passerelle du switch : 192.168.99.254.', 'ip default-gateway 192.168.99.254', N => dv(N, 'SW1').gw === ip('192.168.99.254')],
+  ['Sauvegarde.', 'end\ncopy run start', N => S.saved(dv(N, 'SW1'))],
+ ],
+},
+{
+ id: 'trunk', n: 4, niv: 3, titre: 'Trunk entre deux switchs',
+ intro: "Les VLAN 10 et 20 existent sur deux switchs. Relie-les par un trunk pour que PC1 et PC3 (VLAN 10) se joignent.",
+ topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 [ SW1 ] G0/1 ═══ trunk ═══ G0/1 [ SW2 ] Fa0/1 ─ PC3 V10 192.168.10.3\n   PC2 V20 192.168.20.1 ─ Fa0/2                                   Fa0/2 ─ PC4 V20 192.168.20.3',
+ devs: ['SW1', 'SW2', 'PC1', 'PC3'],
+ make: () => { const N = S.mkNet([S.SW('SW1'), S.SW('SW2'), S.newPC('PC1', '192.168.10.1', '255.255.255.0'), S.newPC('PC2', '192.168.20.1', '255.255.255.0'), S.newPC('PC3', '192.168.10.3', '255.255.255.0'), S.newPC('PC4', '192.168.20.3', '255.255.255.0')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW2', 'f0/1'], ['PC4', '', 'SW2', 'f0/2'], ['SW1', 'g0/1', 'SW2', 'g0/1']]); for (const s of ['SW1', 'SW2']) S.preset(N, s, ['conf t', 'hostname ' + s, 'vlan 10', 'name COMPTA', 'vlan 20', 'name RH', 'int f0/1', 'switchport mode access', 'switchport access vlan 10', 'int f0/2', 'switchport mode access', 'switchport access vlan 20', 'end']); return N; },
+ tasks: [
+  ['Depuis PC1, pingue PC3 : ça ne marche pas encore. Pourquoi ?', 'Clique sur PC1 : ping 192.168.10.3\n(le lien G0/1 est en accès, dans le VLAN 1)', N => dv(N, 'PC1').seen['ping 192.168.10.3'] !== undefined],
+  ['Crée le VLAN 99 NATIF sur les deux switchs.', 'vlan 99\nname NATIF  (sur SW1 et sur SW2)', N => vlanName(N, 'SW1', 99, 'NATIF') && vlanName(N, 'SW2', 99, 'NATIF')],
+  ['Passe G0/1 en trunk sur SW1 et sur SW2.', 'interface g0/1\nswitchport mode trunk', N => trunk(N, 'SW1', 'GigabitEthernet0/1') && trunk(N, 'SW2', 'GigabitEthernet0/1')],
+  ['Mets le VLAN natif 99 sur les deux trunks.', 'switchport trunk native vlan 99', N => I(N, 'SW1', 'GigabitEthernet0/1').native === 99 && I(N, 'SW2', 'GigabitEthernet0/1').native === 99],
+  ['N\'autorise que les VLAN 10, 20 et 99 sur les trunks.', 'switchport trunk allowed vlan 10,20,99', N => ['SW1', 'SW2'].every(s => { const a = I(N, s, 'GigabitEthernet0/1').allowed; return a && [10, 20, 99].every(v => a.includes(v)) && a.length === 3; })],
+  ['Vérifie le trunk.', 'do show interfaces trunk', N => !!(dv(N, 'SW1').seen['show interfaces trunk'] || dv(N, 'SW2').seen['show interfaces trunk'])],
+  ['Depuis PC1, pingue PC3 : cette fois, ça marche.', 'Clique sur PC1 : ping 192.168.10.3', N => dv(N, 'PC1').seen['ping 192.168.10.3'] === true],
+  ['Sauvegarde les deux switchs.', 'copy run start  (sur SW1 et sur SW2)', N => allSaved(N, ['SW1', 'SW2'])],
+ ],
+},
+{
+ id: 'static', n: 5, niv: 3, titre: 'Routage statique',
+ intro: "C'est l'exemple de ton cours « Les routeurs » : PC1 doit joindre PC2. Configure les deux routeurs.",
+ topo: '   PC1 192.168.1.1 ── G0/0 [ R1 ] G0/1 ──── 10.0.0.0/8 ──── G0/1 [ R2 ] G0/0 ── PC2 192.168.2.1\n                       .254        .1                       .2          .254',
+ devs: ['R1', 'R2', 'PC1', 'PC2'],
+ make: () => S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.2.1', '255.255.255.0', '192.168.2.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC2', '', 'R2', 'g0/0']]),
+ tasks: [
+  ['Nomme les routeurs R1 et R2.', 'hostname R1  /  hostname R2', N => dv(N, 'R1').hostname === 'R1' && dv(N, 'R2').hostname === 'R2'],
+  ['Configure et active les deux interfaces de R1 (G0/0 192.168.1.254/24, G0/1 10.0.0.1/8).', 'int g0/0\nip address 192.168.1.254 255.255.255.0\nno shut\nint g0/1\nip address 10.0.0.1 255.0.0.0\nno shut', N => hasIp(N, 'R1', 'GigabitEthernet0/0', '192.168.1.254', '255.255.255.0') && hasIp(N, 'R1', 'GigabitEthernet0/1', '10.0.0.1', '255.0.0.0') && !I(N, 'R1', 'GigabitEthernet0/0').shut && !I(N, 'R1', 'GigabitEthernet0/1').shut],
+  ['Configure et active les deux interfaces de R2 (G0/0 192.168.2.254/24, G0/1 10.0.0.2/8).', 'int g0/0\nip address 192.168.2.254 255.255.255.0\nno shut\nint g0/1\nip address 10.0.0.2 255.0.0.0\nno shut', N => hasIp(N, 'R2', 'GigabitEthernet0/0', '192.168.2.254', '255.255.255.0') && hasIp(N, 'R2', 'GigabitEthernet0/1', '10.0.0.2', '255.0.0.0') && up(N, 'R2', 'GigabitEthernet0/1')],
+  ['Regarde la table de routage de R1 : il ne connaît pas 192.168.2.0.', 'do show ip route', N => !!dv(N, 'R1').seen['show ip route']],
+  ['Sur R1, ajoute la route statique vers 192.168.2.0/24 via R2.', 'ip route 192.168.2.0 255.255.255.0 10.0.0.2', N => route(N, 'R1', '192.168.2.0', '255.255.255.0', '10.0.0.2')],
+  ['Sur R2, ajoute la route de retour vers 192.168.1.0/24 via R1.', 'ip route 192.168.1.0 255.255.255.0 10.0.0.1', N => route(N, 'R2', '192.168.1.0', '255.255.255.0', '10.0.0.1')],
+  ['Depuis PC1, pingue PC2.', 'Clique sur PC1 : ping 192.168.2.1', N => dv(N, 'PC1').seen['ping 192.168.2.1'] === true],
+  ['Sauvegarde les deux routeurs.', 'copy run start  (sur R1 et sur R2)', N => allSaved(N, ['R1', 'R2'])],
+ ],
+},
+{
+ id: 'rip', n: 6, niv: 4, titre: 'Route par défaut et RIP v2',
+ intro: "Trois routeurs en ligne. Les interfaces sont prêtes. Fais apprendre les réseaux par RIP v2, puis ajoute une sortie par défaut sur R3.",
+ topo: '   PC1 192.168.1.1 ─ [R1] ─ 10.0.0.0/30 ─ [R2] ─ 10.0.0.4/30 ─ [R3] ─ PC3 192.168.3.1\n                    G0/0 .254  G0/1 .1    .2 G0/1   S0/0/0 .5   .6 S0/0/0  G0/0 .254\n                                           R2 G0/0 : 192.168.2.254/24 (LAN vide)',
+ devs: ['R1', 'R2', 'R3', 'PC1', 'PC3'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'end']); return N; },
+ tasks: [
+  ['Sur R1, active RIP version 2 et annonce 192.168.1.0 et 10.0.0.0.', 'router rip\nversion 2\nnetwork 192.168.1.0\nnetwork 10.0.0.0\nno auto-summary', N => ripOn(N, 'R1', '192.168.1.0', '10.0.0.0')],
+  ['Même chose sur R2 (ses trois réseaux).', 'router rip\nversion 2\nnetwork 10.0.0.0\nnetwork 192.168.2.0\nno auto-summary', N => ripOn(N, 'R2', '10.0.0.0', '192.168.2.0')],
+  ['Même chose sur R3.', 'router rip\nversion 2\nnetwork 10.0.0.0\nnetwork 192.168.3.0\nno auto-summary', N => ripOn(N, 'R3', '10.0.0.0', '192.168.3.0')],
+  ['Sur R1, vérifie que 192.168.3.0 est appris par RIP (lettre R).', 'do show ip route', N => !!dv(N, 'R1').seen['show ip route'] && S.build(N).rt.R1.some(r => r.code === 'R' && r.net === ip('192.168.3.0'))],
+  ['Depuis PC1, pingue PC3.', 'Clique sur PC1 : ping 192.168.3.1', N => dv(N, 'PC1').seen['ping 192.168.3.1'] === true],
+  ['Sur R3, ajoute une route par défaut vers R2 (10.0.0.5).', 'ip route 0.0.0.0 0.0.0.0 10.0.0.5', N => route(N, 'R3', '0.0.0.0', '0.0.0.0', '10.0.0.5')],
+  ['Sauvegarde les trois routeurs.', 'copy run start  (sur R1, R2, R3)', N => allSaved(N, ['R1', 'R2', 'R3'])],
+ ],
+},
+{
+ id: 'ros', n: 7, niv: 4, titre: 'Router-on-a-stick (routage inter-VLAN)',
+ intro: "PC1 (VLAN 10) et PC2 (VLAN 20) sont sur le même switch. Fais-les communiquer grâce à R1 et un seul câble trunk.",
+ topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 ┐\n                               ├ [ SW1 ] G0/1 ═══ trunk ═══ G0/0 [ R1 ]\n   PC2 V20 192.168.20.1 ─ Fa0/2 ┘                       G0/0.10 : 192.168.10.254\n                                                         G0/0.20 : 192.168.20.254',
+ devs: ['SW1', 'R1', 'PC1', 'PC2'],
+ make: () => { const N = S.mkNet([S.SW('SW1'), S.R('R1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]); S.preset(N, 'R1', ['conf t', 'hostname R1', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+ tasks: [
+  ['Sur SW1, crée les VLAN 10 et 20 et place Fa0/1 dans le 10, Fa0/2 dans le 20.', 'vlan 10\nvlan 20\nint f0/1\nswitchport mode access\nswitchport access vlan 10\nint f0/2\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 20)],
+  ['Sur SW1, passe G0/1 (vers R1) en trunk.', 'int g0/1\nswitchport mode trunk', N => trunk(N, 'SW1', 'GigabitEthernet0/1')],
+  ['Sur R1, active G0/0 (sans adresse IP).', 'int g0/0\nno shutdown', N => !I(N, 'R1', 'GigabitEthernet0/0').shut],
+  ['Crée la sous-interface G0/0.10 pour le VLAN 10, avec 192.168.10.254/24.', 'int g0/0.10\nencapsulation dot1q 10\nip address 192.168.10.254 255.255.255.0', N => I(N, 'R1', 'GigabitEthernet0/0.10').encap === 10 && hasIp(N, 'R1', 'GigabitEthernet0/0.10', '192.168.10.254', '255.255.255.0')],
+  ['Crée la sous-interface G0/0.20 pour le VLAN 20, avec 192.168.20.254/24.', 'int g0/0.20\nencapsulation dot1q 20\nip address 192.168.20.254 255.255.255.0', N => I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20 && hasIp(N, 'R1', 'GigabitEthernet0/0.20', '192.168.20.254', '255.255.255.0')],
+  ['Sur R1, regarde la table de routage : les deux réseaux sont « C ».', 'do show ip route', N => !!dv(N, 'R1').seen['show ip route']],
+  ['Depuis PC1, pingue PC2.', 'Clique sur PC1 : ping 192.168.20.1', N => dv(N, 'PC1').seen['ping 192.168.20.1'] === true],
+  ['Sauvegarde R1 et SW1.', 'copy run start  (sur les deux)', N => allSaved(N, ['R1', 'SW1'])],
+ ],
+},
+{
+ id: 'ospf', n: 8, niv: 4, titre: 'OSPF (une seule zone)',
+ intro: "Les adresses sont déjà en place. Remplace le routage manuel par OSPF dans la zone 0, puis donne l'accès à Internet à tout le réseau.",
+ topo: '   PC1 192.168.1.1 ─ [R1] ── 10.0.0.0/30 ── [R2] ── 10.0.0.4/30 ── [R3] ── 203.0.113.0/30 ── [FAI] Lo0 8.8.8.8\n              G0/0 .254  G0/1 .1          .2 G0/1  S0/0/0 .5    .6 S0/0/0  G0/1 .2           .1\n                                   R2 G0/0 : 192.168.2.254/24       R3 G0/0 : 192.168.3.254/24 ─ PC3 192.168.3.1\n   R3 a déjà une route par défaut vers le FAI (203.0.113.1).',
+ devs: ['R1', 'R2', 'R3', 'FAI', 'PC1', 'PC3'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.R('FAI'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0'], ['R3', 'g0/1', 'FAI', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.252', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.252', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'exit', 'ip route 192.168.0.0 255.255.0.0 203.0.113.2', 'ip route 10.0.0.0 255.0.0.0 203.0.113.2', 'end']); return N; },
+ tasks: [
+  ['Sur R1 : OSPF processus 1, router-id 1.1.1.1, annonce ses deux réseaux dans la zone 0.', 'router ospf 1\nrouter-id 1.1.1.1\nnetwork 192.168.1.0 0.0.0.255 area 0\nnetwork 10.0.0.0 0.0.0.3 area 0\n(le 2e nombre est un masque inversé : 255.255.255.252 → 0.0.0.3)', N => rid(N, 'R1', '1.1.1.1') && ospfNet(N, 'R1', '192.168.1.0', '0.0.0.255', 0) && ospfNet(N, 'R1', '10.0.0.0', '0.0.0.3', 0)],
+  ['Sur R2 : router-id 2.2.2.2 et ses trois réseaux dans la zone 0.', 'router ospf 1\nrouter-id 2.2.2.2\nnetwork 10.0.0.0 0.0.0.3 area 0\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.2.0 0.0.0.255 area 0', N => rid(N, 'R2', '2.2.2.2') && ospfNet(N, 'R2', '10.0.0.0', '0.0.0.3', 0) && ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R2', '192.168.2.0', '0.0.0.255', 0)],
+  ['Sur R3 : router-id 3.3.3.3, annonce 10.0.0.4/30 et 192.168.3.0/24 (pas le lien vers le FAI).', 'router ospf 1\nrouter-id 3.3.3.3\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.3.0 0.0.0.255 area 0', N => rid(N, 'R3', '3.3.3.3') && ospfNet(N, 'R3', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R3', '192.168.3.0', '0.0.0.255', 0)],
+  ['Sur R2, vérifie qu\'il a deux voisins OSPF (état FULL).', 'do show ip ospf neighbor', N => !!dv(N, 'R2').seen['show ip ospf neighbor'] && (S.build(N).ospf.nb.R2 || []).length === 2],
+  ['Sur R1, vérifie que 192.168.3.0 est appris par OSPF (lettre O).', 'do show ip route', N => !!dv(N, 'R1').seen['show ip route'] && S.build(N).rt.R1.some(r => r.code === 'O' && r.net === ip('192.168.3.0'))],
+  ['Depuis PC1, pingue PC3.', 'Clique sur PC1 : ping 192.168.3.1', N => dv(N, 'PC1').seen['ping 192.168.3.1'] === true],
+  ['Sur R1 et R3, rends l\'interface LAN (G0/0) passive : pas de voisin OSPF à chercher côté PC.', 'router ospf 1\npassive-interface g0/0', N => dv(N, 'R1').ospf && dv(N, 'R1').ospf.passive.includes('GigabitEthernet0/0') && dv(N, 'R3').ospf && dv(N, 'R3').ospf.passive.includes('GigabitEthernet0/0')],
+  ['Sur R3, fais annoncer sa route par défaut par OSPF, puis pingue 8.8.8.8 depuis PC1.', 'Sur R3 : router ospf 1\ndefault-information originate\nPuis sur PC1 : ping 8.8.8.8\n(sur R1, la route apparaît en O*E2)', N => dv(N, 'R3').ospf && dv(N, 'R3').ospf.dio && dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+  ['Sauvegarde R1, R2 et R3.', 'copy run start  (sur les trois)', N => allSaved(N, ['R1', 'R2', 'R3'])],
+ ],
+},
+eiLab('eigrp1', 3, 'EIGRP : deux routeurs voisins', EI_FIX[0]),
+Object.assign(eiLab('eigrptp', 4, 'EIGRP : ton TP 2.4.3.4, partie 1 (3 routeurs, 2 switchs, route par défaut)', EI_FIX[1]), { intro: "C'est la partie 1 (étapes 4, 7 et 8) de ton TP 2.4.3.4 « Configuration des protocoles HSRP et GLBP » : mêmes appareils, mêmes câbles, mêmes adresses, EIGRP dans l'AS 1. Les switchs S1 et S3 et les PC sont déjà prêts. Les parties 2 et 3 (HSRP et GLBP) ne sont pas dans ce simulateur." }),
+eiLab('eigrp4', 4, 'EIGRP : quatre routeurs en ligne', EI_FIX[2]),
+eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[3]),
+{ id: 'hsrp', niv: 4, titre: 'HSRP : passerelle de secours (TP 2.4.3.4, partie 2)', intro: "Partie 2 de ton TP 2.4.3.4 : PC-A utilise R1 comme passerelle, PC-C utilise R3. Si un routeur tombe, ses PC perdent Internet. HSRP donne aux PC une passerelle virtuelle, 192.168.1.254, tenue par R1 et reprise par R3 en cas de panne.", get topo() { return tpTopo(); }, devs: ['R1', 'R2', 'R3', 'S1', 'S3', 'PC-A', 'PC-C'], make: () => tpNet(false), tasks: HSRP_T },
+{ id: 'glbp', niv: 5, titre: 'GLBP : secours et partage de charge (TP 2.4.3.4, partie 3)', intro: "Partie 3 de ton TP 2.4.3.4 : avec HSRP, R3 attendait sans rien faire. GLBP fait travailler R1 et R3 en même temps : la passerelle virtuelle 192.168.1.254 a deux adresses MAC, distribuées à tour de rôle. Départ : la fin de la partie 2 (passerelles en 192.168.1.254, HSRP retiré).", get topo() { return tpTopo(); }, devs: ['R1', 'R2', 'R3', 'S1', 'S3', 'PC-A', 'PC-C'], make: () => tpNet(true), tasks: GLBP_T },
+{
+ id: 'acl', n: 9, niv: 4, titre: 'Listes de contrôle d\'accès (ACL)',
+ intro: "PC2 ne doit plus joindre le serveur. PC1 doit garder le ping vers le serveur, mais plus son site web. Règle d'or : ACL standard près de la destination, ACL étendue près de la source.",
+ topo: '   PC1 192.168.1.10 ─ Fa0/1 ┐\n                           ├ [SW1] G0/1 ── G0/0 [ R1 ] G0/1 ── SRV 192.168.2.100 (serveur web)\n   PC2 192.168.1.20 ─ Fa0/2 ┘          192.168.1.254    192.168.2.254',
+ devs: ['R1', 'PC1', 'PC2', 'SRV'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.SW('SW1'), S.newPC('PC1', '192.168.1.10', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.1.20', '255.255.255.0', '192.168.1.254'), S.newPC('SRV', '192.168.2.100', '255.255.255.0', '192.168.2.254', true)], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['SRV', '', 'R1', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+ tasks: [
+  ['Depuis PC2, pingue le serveur : pour l\'instant, tout passe.', 'Clique sur PC2 : ping 192.168.2.100', N => dv(N, 'PC2').seen['ping 192.168.2.100'] !== undefined],
+  ['Sur R1, crée l\'ACL standard 10 : refuse l\'hôte 192.168.1.20, autorise tout le reste.', 'access-list 10 deny host 192.168.1.20\naccess-list 10 permit any\n(sans « permit any », le deny implicite bloquerait tout le monde)', N => { const r = rules(N, 'R1', '10'); return r.length >= 2 && r[0].act === 'deny' && isHost(r[0].src, '192.168.1.20') && r.some(x => x.act === 'permit' && x.src.any); }],
+  ['Applique l\'ACL 10 en sortie de G0/1, près de la destination.', 'interface g0/1\nip access-group 10 out', N => I(N, 'R1', 'GigabitEthernet0/1').acout === '10'],
+  ['Vérifie : PC2 ne joint plus le serveur, PC1 oui.', 'Sur PC2 : ping 192.168.2.100 (échec)\nSur PC1 : ping 192.168.2.100 (réussite)', N => dv(N, 'PC2').seen['ping 192.168.2.100'] === false && pingOk(N, 'PC1', '192.168.2.100')],
+  ['Crée l\'ACL étendue 110 : refuse le web (TCP 80) de PC1 vers le serveur, autorise tout le reste.', 'access-list 110 deny tcp host 192.168.1.10 host 192.168.2.100 eq 80\naccess-list 110 permit ip any any', N => { const r = rules(N, 'R1', '110'); return r.some(x => x.act === 'deny' && x.proto === 'tcp' && isHost(x.src, '192.168.1.10') && isHost(x.dst, '192.168.2.100') && x.port === 80) && r.some(x => x.act === 'permit' && x.proto === 'ip' && x.src.any && x.dst.any); }],
+  ['Applique l\'ACL 110 en entrée de G0/0, près de la source.', 'interface g0/0\nip access-group 110 in', N => I(N, 'R1', 'GigabitEthernet0/0').acin === '110'],
+  ['Vérifie depuis PC1 : le site web est bloqué, le ping passe toujours.', 'Sur PC1 : curl http://192.168.2.100 (échec)\nping 192.168.2.100 (réussite)', N => dv(N, 'PC1').seen['curl 192.168.2.100'] === false && pingOk(N, 'PC1', '192.168.2.100') && !curlOk(N, 'PC1', '192.168.2.100')],
+  ['Affiche tes ACL.', 'do show access-lists', N => !!dv(N, 'R1').seen['show access-lists']],
+  ['Sauvegarde R1.', 'copy run start', N => S.saved(dv(N, 'R1'))],
+ ],
+},
+{
+ id: 'nat', n: 10, niv: 5, titre: 'NAT et PAT',
+ intro: "Le LAN utilise des adresses privées : le FAI ne sait pas lui répondre. Mets en place la PAT pour les postes, puis une NAT statique pour publier le serveur web sur Internet.",
+ topo: '   PC1 192.168.1.10  ─ Fa0/1 ┐\n   PC2 192.168.1.20  ─ Fa0/2 ├ [SW1] G0/1 ── G0/0 [ R1 ] G0/1 ──── G0/1 [ FAI ] G0/0 ── NET 198.51.100.10\n   SRV 192.168.1.100 ─ Fa0/3 ┘ (web)     inside .254   outside 203.0.113.2/24   .1   Lo0 8.8.8.8   .1  (PC sur Internet)\n   R1 a déjà une route par défaut vers le FAI. Le FAI ne connaît pas 192.168.1.0.',
+ devs: ['R1', 'PC1', 'NET', 'FAI'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('FAI'), S.SW('SW1'), S.newPC('PC1', '192.168.1.10', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.1.20', '255.255.255.0', '192.168.1.254'), S.newPC('SRV', '192.168.1.100', '255.255.255.0', '192.168.1.254', true), S.newPC('NET', '198.51.100.10', '255.255.255.0', '198.51.100.1')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SRV', '', 'SW1', 'f0/3'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'FAI', 'g0/1'], ['NET', '', 'FAI', 'g0/0']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.0', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.0', 'no shut', 'int g0/0', 'ip address 198.51.100.1 255.255.255.0', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+ tasks: [
+  ['Depuis PC1, pingue 8.8.8.8 : ça échoue. Le FAI ne sait pas répondre à une adresse privée.', 'Clique sur PC1 : ping 8.8.8.8', N => dv(N, 'PC1').seen['ping 8.8.8.8'] !== undefined],
+  ['Sur R1, déclare G0/0 côté réseau local (inside) et G0/1 côté Internet (outside).', 'interface g0/0\nip nat inside\ninterface g0/1\nip nat outside', N => I(N, 'R1', 'GigabitEthernet0/0').nat === 'inside' && I(N, 'R1', 'GigabitEthernet0/1').nat === 'outside'],
+  ['Crée l\'ACL 1 qui désigne les adresses à traduire : 192.168.1.0/24.', 'access-list 1 permit 192.168.1.0 0.0.0.255', N => rules(N, 'R1', '1').some(r => r.act === 'permit' && !r.src.any && r.src.ip === ip('192.168.1.0') && r.src.w === ip('0.0.0.255'))],
+  ['Active la PAT : tous les postes sortent avec l\'adresse de G0/1.', 'ip nat inside source list 1 interface g0/1 overload', N => dv(N, 'R1').nat.dyn.some(r => r.acl === '1' && r.ifn === 'GigabitEthernet0/1' && r.overload)],
+  ['Depuis PC1, pingue 8.8.8.8 : cette fois, ça marche.', 'Clique sur PC1 : ping 8.8.8.8', N => dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+  ['Sur R1, regarde la table des traductions.', 'show ip nat translations\n(Inside local = 192.168.1.10, Inside global = 203.0.113.2)', N => !!dv(N, 'R1').seen['show ip nat translations']],
+  ['Publie le serveur web : NAT statique de 192.168.1.100 vers 203.0.113.10.', 'ip nat inside source static 192.168.1.100 203.0.113.10', N => dv(N, 'R1').nat.statics.some(x => !x.proto && x.local === ip('192.168.1.100') && x.global === ip('203.0.113.10'))],
+  ['Depuis le PC sur Internet (NET), ouvre le site : curl http://203.0.113.10', 'Clique sur NET : curl http://203.0.113.10', N => dv(N, 'NET').seen['curl 203.0.113.10'] === true],
+  ['Sauvegarde R1.', 'copy run start', N => S.saved(dv(N, 'R1'))],
+ ],
+},
+{
+ id: 'dhcp', n: 11, niv: 4, titre: 'Serveur DHCP et relais',
+ intro: "Les PC n'ont pas d'adresse : ils attendent un serveur DHCP. R1 sera le serveur pour les deux réseaux. R2 relaiera les demandes de son réseau vers R1 (un broadcast DHCP ne traverse pas un routeur).",
+ topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ] G0/1 ── 10.0.0.0/30 ── G0/1 [ R2 ] G0/0 ── PC3 (DHCP)\n   PC2 (DHCP) ─ Fa0/2 ┘          192.168.10.254   .1                .2   192.168.20.254\n   Les routes statiques entre R1 et R2 sont déjà en place. DNS à distribuer : 8.8.8.8',
+ devs: ['R1', 'R2', 'PC1', 'PC2', 'PC3'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.SW('SW1'), S.newPC('PC1'), S.newPC('PC2'), S.newPC('PC3')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC3', '', 'R2', 'g0/0']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.10.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'exit', 'ip route 192.168.20.0 255.255.255.0 10.0.0.2', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/0', 'ip address 192.168.20.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'exit', 'ip route 192.168.10.0 255.255.255.0 10.0.0.1', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+ tasks: [
+  ['Sur PC1, demande une adresse : ipconfig /renew. Sans serveur, il prend une adresse APIPA en 169.254.x.x.', 'Clique sur PC1 : ipconfig /renew', N => !!dv(N, 'PC1').seen['ipconfig /renew']],
+  ['Sur R1, exclus les adresses 192.168.10.1 à 192.168.10.10 (réservées aux serveurs et imprimantes).', 'ip dhcp excluded-address 192.168.10.1 192.168.10.10', N => dv(N, 'R1').dhcp.excl.some(([a, b]) => a === ip('192.168.10.1') && b === ip('192.168.10.10'))],
+  ['Crée le pool LAN10 : réseau 192.168.10.0/24, passerelle 192.168.10.254, DNS 8.8.8.8.', 'ip dhcp pool LAN10\nnetwork 192.168.10.0 255.255.255.0\ndefault-router 192.168.10.254\ndns-server 8.8.8.8', N => Object.values(dv(N, 'R1').dhcp.pools).some(p => p.net === ip('192.168.10.0') && p.mask === ip('255.255.255.0') && p.gw === ip('192.168.10.254') && p.dns === ip('8.8.8.8'))],
+  ['Sur PC1, refais ipconfig /renew : il doit recevoir 192.168.10.11 (la première adresse libre).', 'Clique sur PC1 : ipconfig /renew', N => dv(N, 'PC1').dhcpSrv === 'R1' && dv(N, 'PC1').ip === ip('192.168.10.11')],
+  ['Sur R1, affiche les baux distribués.', 'show ip dhcp binding  (en mode privilégié, ou « do » devant en configuration)', N => !!dv(N, 'R1').seen['show ip dhcp binding']],
+  ['Sur R1, crée le pool LAN20 pour le réseau de R2 : 192.168.20.0/24, passerelle 192.168.20.254, DNS 8.8.8.8.', 'ip dhcp pool LAN20\nnetwork 192.168.20.0 255.255.255.0\ndefault-router 192.168.20.254\ndns-server 8.8.8.8', N => Object.values(dv(N, 'R1').dhcp.pools).some(p => p.net === ip('192.168.20.0') && p.gw === ip('192.168.20.254'))],
+  ['Sur PC3, ipconfig /renew : échec. Sur R2, active le relais DHCP sur G0/0 vers R1.', 'interface g0/0\nip helper-address 10.0.0.1\n(le relais transforme le broadcast en unicast vers le serveur)', N => I(N, 'R2', 'GigabitEthernet0/0').helper === ip('10.0.0.1')],
+  ['Sur PC3, ipconfig /renew : il reçoit une adresse en 192.168.20.x. Puis pingue PC1 depuis PC3.', 'Sur PC3 : ipconfig /renew\nping 192.168.10.11', N => dv(N, 'PC3').dhcpSrv === 'R1' && dv(N, 'PC1').ip != null && dv(N, 'PC3').seen['ping ' + S.n2ip(dv(N, 'PC1').ip)] === true],
+  ['Sauvegarde R1 et R2.', 'copy run start  (sur les deux)', N => allSaved(N, ['R1', 'R2'])],
+ ],
+},
+{
+ id: 'secu', n: 12, niv: 5, titre: 'SSH et sécurisation du switch',
+ intro: "Administre R1 à distance en SSH seulement, depuis le poste de l'admin (PC1). Puis sécurise SW1 : ports inutilisés coupés, sécurité des ports et protection contre les switchs pirates.",
+ topo: '   PC1 192.168.1.10 (admin) ─ Fa0/1 ┐\n                                    ├ [SW1] G0/1 ── G0/0 [ R1 ] 192.168.1.254\n   PC2 192.168.1.20         ─ Fa0/2 ┘',
+ devs: ['R1', 'SW1', 'PC1', 'PC2'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.SW('SW1'), S.newPC('PC1', '192.168.1.10', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.1.20', '255.255.255.0', '192.168.1.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+ tasks: [
+  ['Sur R1, définis le domaine tssr.lan et un compte local admin (mot de passe chiffré : Cisco123).', 'ip domain-name tssr.lan\nusername admin secret Cisco123', N => dv(N, 'R1').dom === 'tssr.lan' && !!dv(N, 'R1').users.admin && dv(N, 'R1').users.admin.secret],
+  ['Génère les clés RSA (1024 bits) et active SSH version 2.', 'crypto key generate rsa\n1024   (à la question du nombre de bits)\nip ssh version 2', N => dv(N, 'R1').rsa >= 768 && dv(N, 'R1').ssh.v === 2],
+  ['Sur les lignes VTY 0 à 4 : authentification par les comptes locaux, SSH uniquement.', 'line vty 0 4\nlogin local\ntransport input ssh', N => dv(N, 'R1').vty.login === 'local' && dv(N, 'R1').vty.transport === 'ssh'],
+  ['Depuis PC1, connecte-toi en SSH à R1, puis tape show users et exit.', 'Clique sur PC1 : ssh -l admin 192.168.1.254\nmot de passe : Cisco123\nenable\nshow users\nexit', N => !!dv(N, 'R1').seen.sshLogin && !!dv(N, 'R1').seen['show users']],
+  ['Depuis PC2, essaie telnet 192.168.1.254 : refusé, seul SSH est permis.', 'Clique sur PC2 : telnet 192.168.1.254', N => !!dv(N, 'PC2').seen['telnet 192.168.1.254'] && dv(N, 'R1').vty.transport === 'ssh'],
+  ['Limite l\'accès distant au seul PC1 : ACL 5 et access-class sur les lignes VTY.', 'access-list 5 permit host 192.168.1.10\nline vty 0 4\naccess-class 5 in', N => dv(N, 'R1').vty.acl === '5' && rules(N, 'R1', '5').some(r => r.act === 'permit' && isHost(r.src, '192.168.1.10'))],
+  ['Sur SW1, coupe les ports inutilisés Fa0/3 à Fa0/24.', 'interface range fa0/3 - 24\nshutdown', N => { const d = dv(N, 'SW1'); for (let k = 3; k <= 24; k++) { const i = d.ifs['FastEthernet0/' + k]; if (!i || !i.shut) return false; } return true; }],
+  ['Sur Fa0/1 et Fa0/2 : mode accès, port-security (1 adresse MAC apprise en sticky, violation shutdown).', 'interface range fa0/1 - 2\nswitchport mode access\nswitchport port-security\nswitchport port-security maximum 1\nswitchport port-security mac-address sticky\nswitchport port-security violation shutdown', N => ['FastEthernet0/1', 'FastEthernet0/2'].every(n => { const p = I(N, 'SW1', n).ps; return p && p.on && p.sticky && p.max === 1 && p.viol === 'shutdown' && p.macs.length === 1; })],
+  ['Sur ces deux ports, active portfast et BPDU Guard (un switch branché à la place d\'un PC coupera le port).', 'interface range fa0/1 - 2\nspanning-tree portfast\nspanning-tree bpduguard enable', N => ['FastEthernet0/1', 'FastEthernet0/2'].every(n => I(N, 'SW1', n).portfast && I(N, 'SW1', n).bpdug)],
+  ['Vérifie sur SW1 : show port-security et show mac address-table.', 'show port-security\nshow mac address-table  (les adresses sticky sont STATIC)', N => !!dv(N, 'SW1').seen['show port-security'] && !!dv(N, 'SW1').seen['show mac address-table']],
+  ['Sauvegarde R1 et SW1.', 'copy run start  (sur les deux)', N => allSaved(N, ['R1', 'SW1'])],
+ ],
+},
+{
+ id: 'dep1', n: 13, niv: 4, titre: 'Dépannage : PC1 ne joint plus PC2',
+ intro: "Panne signalée : « PC1 n'arrive plus à joindre PC2 depuis ce matin. » Le réseau était configuré (routage statique). Trouve les 2 pannes, sans tout reconfigurer : observe d'abord, corrige ensuite.",
+ topo: '   PC1 192.168.1.1 ── G0/0 [ R1 ] G0/1 ──── 10.0.0.0/8 ──── G0/1 [ R2 ] G0/0 ── PC2 192.168.2.1\n                       .254        .1                       .2          .254',
+ devs: ['R1', 'R2', 'PC1', 'PC2'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.2.1', '255.255.255.0', '192.168.2.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC2', '', 'R2', 'g0/0']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.0.0.0', 'shutdown', 'exit', 'ip route 192.168.2.0 255.255.255.0 10.0.0.2', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.2 255.0.0.0', 'no shut', 'exit', 'ip route 192.168.1.0 255.255.255.0 10.0.0.3', 'end']); return N; },
+ tasks: [
+  ['Constate la panne : depuis PC1, pingue PC2.', 'Clique sur PC1 : ping 192.168.2.1 (échec)', N => dv(N, 'PC1').seen['ping 192.168.2.1'] !== undefined],
+  ['Sur R1, vérifie l\'état des interfaces.', 'show ip interface brief\n→ G0/1 est « administratively down »', N => !!dv(N, 'R1').seen['show ip interface brief']],
+  ['Corrige la 1re panne sur R1.', 'Solution : interface g0/1\nno shutdown', N => !I(N, 'R1', 'GigabitEthernet0/1').shut],
+  ['Depuis R1, pingue R2 (10.0.0.2), puis regarde la table de routage de R2.', 'ping 10.0.0.2 sur R1 (réussite)\nshow ip route sur R2\n→ la route vers 192.168.1.0 passe par 10.0.0.3, qui n\'existe pas', N => !!dv(N, 'R1').seen['ping 10.0.0.2'] && !!dv(N, 'R2').seen['show ip route']],
+  ['Corrige la 2e panne sur R2 : la route de retour.', 'Solution :\nno ip route 192.168.1.0 255.255.255.0 10.0.0.3\nip route 192.168.1.0 255.255.255.0 10.0.0.1', N => route(N, 'R2', '192.168.1.0', '255.255.255.0', '10.0.0.1') && !route(N, 'R2', '192.168.1.0', '255.255.255.0', '10.0.0.3')],
+  ['Vérifie : PC1 joint PC2.', 'Clique sur PC1 : ping 192.168.2.1', N => dv(N, 'PC1').seen['ping 192.168.2.1'] === true],
+  ['Sauvegarde les deux routeurs.', 'copy run start  (sur R1 et sur R2)', N => allSaved(N, ['R1', 'R2']) && !I(N, 'R1', 'GigabitEthernet0/1').shut && route(N, 'R2', '192.168.1.0', '255.255.255.0', '10.0.0.1')],
+ ],
+},
+{
+ id: 'dep2', n: 14, niv: 4, titre: 'Dépannage : VLAN coupé entre deux switchs',
+ intro: "Panne signalée : « PC1 et PC3 sont tous les deux au service COMPTA (VLAN 10) mais ne se voient pas. » Les VLAN et le trunk existent déjà. Trouve les 2 erreurs de configuration.",
+ topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 [ SW1 ] G0/1 ═══ trunk ═══ G0/1 [ SW2 ] Fa0/1 ─ PC3 V10 192.168.10.3\n   PC2 V20 192.168.20.1 ─ Fa0/2                                   Fa0/2 ─ PC4 V20 192.168.20.3',
+ devs: ['SW1', 'SW2', 'PC1', 'PC3', 'PC2', 'PC4'],
+ make: () => { const N = S.mkNet([S.SW('SW1'), S.SW('SW2'), S.newPC('PC1', '192.168.10.1', '255.255.255.0'), S.newPC('PC2', '192.168.20.1', '255.255.255.0'), S.newPC('PC3', '192.168.10.3', '255.255.255.0'), S.newPC('PC4', '192.168.20.3', '255.255.255.0')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW2', 'f0/1'], ['PC4', '', 'SW2', 'f0/2'], ['SW1', 'g0/1', 'SW2', 'g0/1']]);
+  const base = s => ['conf t', 'hostname ' + s, 'vlan 10', 'name COMPTA', 'vlan 20', 'name RH', 'int f0/1', 'switchport mode access', 'switchport access vlan 10', 'int f0/2', 'switchport mode access', 'switchport access vlan 20', 'int g0/1', 'switchport mode trunk'];
+  S.preset(N, 'SW1', [...base('SW1'), 'switchport trunk allowed vlan 20', 'end']);
+  S.preset(N, 'SW2', [...base('SW2'), 'int f0/1', 'switchport access vlan 20', 'end']); return N; },
+ tasks: [
+  ['Constate la panne : PC1 ne joint pas PC3, mais PC2 joint PC4.', 'Sur PC1 : ping 192.168.10.3 (échec)\nSur PC2 : ping 192.168.20.3 (réussite) → le trunk fonctionne, mais pas pour le VLAN 10', N => dv(N, 'PC1').seen['ping 192.168.10.3'] !== undefined && dv(N, 'PC2').seen['ping 192.168.20.3'] !== undefined],
+  ['Sur SW2, vérifie dans quel VLAN est le port de PC3.', 'show vlan brief\n→ Fa0/1 est dans le VLAN 20 au lieu du 10', N => !!dv(N, 'SW2').seen['show vlan brief']],
+  ['Corrige le port de PC3 sur SW2.', 'Solution : interface f0/1\nswitchport access vlan 10', N => access(N, 'SW2', 'FastEthernet0/1', 10)],
+  ['Vérifie les trunks : quels VLAN sont autorisés ?', 'show interfaces trunk  (sur SW1)\n→ seul le VLAN 20 est autorisé', N => !!dv(N, 'SW1').seen['show interfaces trunk']],
+  ['Autorise le VLAN 10 sur le trunk de SW1, sans retirer le 20.', 'Solution : interface g0/1\nswitchport trunk allowed vlan add 10\n(ou switchport trunk allowed vlan 10,20)', N => { const a = I(N, 'SW1', 'GigabitEthernet0/1').allowed; return trunk(N, 'SW1', 'GigabitEthernet0/1') && (a == null || (a.includes(10) && a.includes(20))); }],
+  ['Vérifie : PC1 joint PC3, et PC2 joint toujours PC4.', 'Sur PC1 : ping 192.168.10.3\nSur PC2 : ping 192.168.20.3', N => pingOk(N, 'PC1', '192.168.10.3') && pingOk(N, 'PC2', '192.168.20.3') && dv(N, 'PC1').seen['ping 192.168.10.3'] === true],
+  ['Sauvegarde les deux switchs.', 'copy run start  (sur SW1 et sur SW2)', N => allSaved(N, ['SW1', 'SW2']) && access(N, 'SW2', 'FastEthernet0/1', 10)],
+ ],
+},
+{
+ id: 'dep3', n: 15, niv: 5, titre: 'Dépannage : pas d\'adresse DHCP',
+ intro: "Panne signalée : « PC3 n'a pas d'adresse, et quand il en avait une, il ne sortait pas de son réseau. » R1 est le serveur DHCP des deux réseaux ; R2 relaie. Trouve les 2 erreurs.",
+ topo: '   PC1 192.168.10.10 (fixe) ─ G0/0 [ R1 ] G0/1 ── 10.0.0.0/30 ── G0/1 [ R2 ] G0/0 ── PC3 (DHCP)\n                       192.168.10.254   .1                .2   192.168.20.254\n   R1 : pools DHCP LAN10 et LAN20. R2 : relais DHCP sur G0/0.',
+ devs: ['R1', 'R2', 'PC3', 'PC1'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.10.10', '255.255.255.0', '192.168.10.254'), S.newPC('PC3')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC3', '', 'R2', 'g0/0']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.10.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'exit', 'ip route 192.168.20.0 255.255.255.0 10.0.0.2', 'ip dhcp excluded-address 192.168.10.1 192.168.10.10', 'ip dhcp excluded-address 192.168.20.250 192.168.20.254', 'ip dhcp pool LAN10', 'network 192.168.10.0 255.255.255.0', 'default-router 192.168.10.254', 'dns-server 8.8.8.8', 'exit', 'ip dhcp pool LAN20', 'network 192.168.20.0 255.255.255.0', 'default-router 192.168.20.1', 'dns-server 8.8.8.8', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/0', 'ip address 192.168.20.254 255.255.255.0', 'ip helper-address 10.0.0.9', 'no shut', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'exit', 'ip route 192.168.10.0 255.255.255.0 10.0.0.1', 'end']); return N; },
+ tasks: [
+  ['Constate la panne : sur PC3, ipconfig /renew donne une adresse APIPA (169.254.x.x).', 'Clique sur PC3 : ipconfig /renew', N => !!dv(N, 'PC3').seen['ipconfig /renew']],
+  ['Sur R2, regarde la configuration de l\'interface G0/0.', 'show running-config\n→ ip helper-address 10.0.0.9 : ce n\'est pas l\'adresse de R1', N => !!dv(N, 'R2').seen['show running-config']],
+  ['Corrige le relais DHCP sur R2.', 'Solution : interface g0/0\nno ip helper-address\nip helper-address 10.0.0.1', N => I(N, 'R2', 'GigabitEthernet0/0').helper === ip('10.0.0.1')],
+  ['Sur PC3, renouvelle l\'adresse, puis pingue PC1 : ça échoue encore. Regarde la passerelle reçue.', 'ipconfig /renew\nping 192.168.10.10 (échec)\nipconfig → passerelle 192.168.20.1 : ce n\'est pas R2 (192.168.20.254)', N => dv(N, 'PC3').dhcpSrv === 'R1' && dv(N, 'PC3').seen['ping 192.168.10.10'] !== undefined],
+  ['Sur R1, corrige la passerelle distribuée par le pool LAN20.', 'Solution : ip dhcp pool LAN20\ndefault-router 192.168.20.254', N => Object.values(dv(N, 'R1').dhcp.pools).some(p => p.net === ip('192.168.20.0') && p.gw === ip('192.168.20.254'))],
+  ['Sur PC3, renouvelle l\'adresse et pingue PC1.', 'ipconfig /renew\nping 192.168.10.10', N => dv(N, 'PC3').gw === ip('192.168.20.254') && dv(N, 'PC3').seen['ping 192.168.10.10'] === true],
+  ['Sauvegarde R1 et R2.', 'copy run start  (sur les deux)', N => allSaved(N, ['R1', 'R2']) && I(N, 'R2', 'GigabitEthernet0/0').helper === ip('10.0.0.1')],
+ ],
+},
+{
+ id: 'dep4', n: 16, niv: 5, titre: 'Dépannage : plus personne n\'accède au serveur',
+ intro: "Panne signalée : « Depuis qu'un collègue a ajouté une ACL pour bloquer PC2, plus personne n'accède au serveur. » PC2 doit rester bloqué, PC1 doit retrouver l'accès.",
+ topo: '   PC1 192.168.1.10 ─ Fa0/1 ┐\n                           ├ [SW1] G0/1 ── G0/0 [ R1 ] G0/1 ── SRV 192.168.2.100 (serveur web)\n   PC2 192.168.1.20 ─ Fa0/2 ┘          192.168.1.254    192.168.2.254',
+ devs: ['R1', 'PC1', 'PC2', 'SRV'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.SW('SW1'), S.newPC('PC1', '192.168.1.10', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.1.20', '255.255.255.0', '192.168.1.254'), S.newPC('SRV', '192.168.2.100', '255.255.255.0', '192.168.2.254', true)], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['SRV', '', 'R1', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 192.168.2.254 255.255.255.0', 'ip access-group 10 out', 'no shut', 'exit', 'access-list 10 deny host 192.168.1.20', 'end']); S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'end']); return N; },
+ tasks: [
+  ['Constate la panne : PC1 ne joint plus le serveur.', 'Clique sur PC1 : ping 192.168.2.100 (échec)', N => dv(N, 'PC1').seen['ping 192.168.2.100'] !== undefined],
+  ['Sur R1, affiche les ACL.', 'show access-lists\n→ une seule règle « deny » : à la fin de chaque ACL, un « deny any » implicite bloque tout le reste', N => !!dv(N, 'R1').seen['show access-lists']],
+  ['Corrige l\'ACL 10 sans retirer la règle qui bloque PC2.', 'Solution : access-list 10 permit any\n(elle s\'ajoute après le deny)', N => { const r = rules(N, 'R1', '10'); return r.length >= 2 && r[0].act === 'deny' && isHost(r[0].src, '192.168.1.20') && r.some(x => x.act === 'permit' && x.src.any); }],
+  ['Vérifie : PC1 joint le serveur et ouvre le site web ; PC2 reste bloqué.', 'Sur PC1 : ping 192.168.2.100 et curl http://192.168.2.100\nSur PC2 : ping 192.168.2.100 (échec)', N => dv(N, 'PC1').seen['ping 192.168.2.100'] === true && dv(N, 'PC1').seen['curl 192.168.2.100'] === true && dv(N, 'PC2').seen['ping 192.168.2.100'] === false],
+  ['Sauvegarde R1.', 'copy run start', N => S.saved(dv(N, 'R1')) && rules(N, 'R1', '10').some(x => x.act === 'permit' && x.src.any)],
+ ],
+},
+{
+ id: 'dephsrp', niv: 5, titre: 'Dépannage : HSRP ne joue pas son rôle',
+ intro: "Panne signalée : « R1 est réparé depuis ce matin, mais tout le trafic passe encore par R3. Et pendant la maintenance de R3, le poste PC-C a perdu Internet alors que R1 marchait. » HSRP est en place (groupe 1, adresse virtuelle 192.168.1.254, R1 priorité 150). Trouve les 2 erreurs.",
+ get topo() { return tpTopo() + '\n   HSRP groupe 1 sur G0/1 de R1 et R3, adresse virtuelle 192.168.1.254.'; },
+ devs: ['R1', 'R3', 'S1', 'PC-A', 'PC-C', 'R2', 'S3'],
+ make: () => { const N = tpNet(true);
+  S.preset(N, 'R1', ['conf t', 'interface g0/1', 'standby 1 ip ' + VIP, 'standby 1 priority 150', 'end']);
+  S.preset(N, 'R3', ['conf t', 'interface g0/1', 'standby 1 ip ' + VIP, 'end']);
+  S.build(N); for (const k of Object.keys(N.fhrp || {})) if (k.startsWith('hsrp|')) N.fhrp[k].active = 'R3';
+  dv(N, 'PC-C').gw = ip('192.168.1.3'); return N; },
+ tasks: [
+  ['Constate : sur R1, affiche l\'état HSRP. R1 a la priorité 150, pourtant il n\'est pas Active.', 'show standby brief  (sur R1, en mode privilégié)\n→ R1 : Pri 150, State Standby, pas de lettre « P ». R3 est Active.\nCause : sans preempt, le routeur actif garde sa place même quand un routeur de plus haute priorité revient.', N => !!(dv(N, 'R1').seen['show standby brief'] || dv(N, 'R1').seen['show standby'])],
+  ['Corrige R1 pour qu\'il reprenne sa place de routeur actif (maintenant et après chaque panne).', 'Solution : interface g0/1\nstandby 1 preempt\n→ R1 repasse Active (show standby brief : lettre P).', N => fh(N, 'R1', 'hsrp').pre && fhAct(N, 'hsrp') === 'R1'],
+  ['Sur PC-C, regarde la passerelle configurée.', 'Clique sur PC-C : ipconfig\n→ passerelle 192.168.1.3 : c\'est l\'adresse réelle de R3, pas l\'adresse virtuelle. Quand R3 s\'arrête, PC-C n\'a plus de passerelle, même si R1 marche.', N => !!dv(N, 'PC-C').seen['ipconfig']],
+  ['Corrige la passerelle de PC-C.', `Solution (sur PC-C) : netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 ${VIP}\nMême adresse, même masque ; la passerelle devient l'adresse virtuelle HSRP.`, N => gwOk(N, 'PC-C')],
+  ['Teste la redondance : sur S1, éteins F0/5 (R1 « débranché »), pingue 209.165.200.225 depuis PC-A et PC-C, puis rallume F0/5.', `Sur S1 : interface f0/5 puis shutdown\nSur PC-A et sur PC-C : ping ${TPN}   → réponses, via R3\nSur S1 : no shutdown\nSur R1 : show standby brief   → de nouveau Active, grâce à preempt.`, N => stick(N, 'dh5', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-C').seen['ping ' + TPN + ' gw ' + VIP] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
+  ['Sauvegarde R1.', 'copy run start  (sur R1)', N => allSaved(N, ['R1']) && fh(N, 'R1', 'hsrp').pre],
+ ],
+},
+{
+ id: 'depros', niv: 4, titre: 'Dépannage : routage inter-VLAN en panne',
+ intro: "Panne signalée : « Les PC du VLAN 10 et du VLAN 20 ne se joignent plus, et le VLAN 20 ne joint même pas sa passerelle. » Le router-on-a-stick est déjà configuré. Trouve les 2 erreurs, en observant avant de corriger.",
+ topo: '   PC1 V10 192.168.10.1 ─ Fa0/1 ┐\n                               ├ [ SW1 ] G0/1 ═══ trunk ═══ G0/0 [ R1 ]\n   PC2 V20 192.168.20.1 ─ Fa0/2 ┘                       G0/0.10 : 192.168.10.254\n                                                         G0/0.20 : 192.168.20.254',
+ devs: ['R1', 'SW1', 'PC1', 'PC2'],
+ make: () => { const N = S.mkNet([S.SW('SW1'), S.R('R1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']]);
+  S.preset(N, 'SW1', ['conf t', 'hostname SW1', 'vlan 10', 'vlan 20', 'int f0/1', 'switchport mode access', 'switchport access vlan 10', 'int f0/2', 'switchport mode access', 'switchport access vlan 20', 'int g0/1', 'switchport mode trunk', 'end']);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0.10', 'encapsulation dot1q 10', 'ip address 192.168.10.254 255.255.255.0', 'int g0/0.20', 'encapsulation dot1q 30', 'ip address 192.168.20.254 255.255.255.0', 'end']); return N; },
+ tasks: [
+  ['Constate : PC1 ne joint même pas sa passerelle 192.168.10.254.', 'Clique sur PC1 : ping 192.168.10.254 (échec)', N => dv(N, 'PC1').seen['ping 192.168.10.254'] !== undefined],
+  ['Sur R1, vérifie l\'état des interfaces.', 'show ip interface brief\n→ GigabitEthernet0/0 est « administratively down », et ses sous-interfaces sont down avec elle.', N => !!dv(N, 'R1').seen['show ip interface brief']],
+  ['Corrige l\'interface physique de R1.', 'Solution : interface g0/0\nno shutdown\nLes sous-interfaces dépendent de l\'interface physique. Sur un routeur, les interfaces sont éteintes par défaut.', N => !I(N, 'R1', 'GigabitEthernet0/0').shut],
+  ['PC1 joint maintenant sa passerelle, mais pas PC2. Depuis PC2, pingue 192.168.20.254, puis regarde la configuration de G0/0.20 sur R1.', 'Sur PC2 : ping 192.168.20.254 (échec)\nSur R1 : show running-config, partie interface GigabitEthernet0/0.20\n→ encapsulation dot1Q 30, alors que PC2 est dans le VLAN 20 : la sous-interface attend des trames étiquetées 30.', N => dv(N, 'PC2').seen['ping 192.168.20.254'] !== undefined && !!dv(N, 'R1').seen['show running-config']],
+  ['Corrige la sous-interface G0/0.20.', 'Solution : interface g0/0.20\nencapsulation dot1q 20\nPuis vérifie que l\'adresse 192.168.20.254 est toujours là (show ip interface brief).', N => I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20 && hasIp(N, 'R1', 'GigabitEthernet0/0.20', '192.168.20.254', '255.255.255.0')],
+  ['Vérifie : PC1 joint PC2.', 'Sur PC1 : ping 192.168.20.1', N => dv(N, 'PC1').seen['ping 192.168.20.1'] === true],
+  ['Sauvegarde R1.', 'copy run start  (sur R1)', N => allSaved(N, ['R1']) && I(N, 'R1', 'GigabitEthernet0/0.20').encap === 20],
+ ],
+},
+{
+ id: 'depospf', niv: 5, titre: 'Dépannage : OSPF sans voisins',
+ intro: "Panne signalée : « Depuis une modification d'hier soir, PC1 ne joint plus PC3 ni Internet. » OSPF est configuré sur les trois routeurs (processus 1). Trouve les 2 erreurs : un routeur qui n'envoie plus de Hello, et un lien mal annoncé.",
+ topo: '   PC1 192.168.1.1 ─ [R1] ── 10.0.0.0/30 ── [R2] ── 10.0.0.4/30 ── [R3] ── 203.0.113.0/30 ── [FAI] Lo0 8.8.8.8\n              G0/0 .254  G0/1 .1          .2 G0/1  S0/0/0 .5    .6 S0/0/0  G0/1 .2           .1\n                                   R2 G0/0 : 192.168.2.254/24       R3 G0/0 : 192.168.3.254/24 ─ PC3 192.168.3.1\n   Tout doit être dans la zone 0. R3 diffuse la route par défaut vers le FAI.',
+ devs: ['R1', 'R2', 'R3', 'PC1', 'PC3', 'FAI'],
+ make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.R('R3'), S.R('FAI'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC3', '192.168.3.1', '255.255.255.0', '192.168.3.254')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 's0/0/0', 'R3', 's0/0/0'], ['PC3', '', 'R3', 'g0/0'], ['R3', 'g0/1', 'FAI', 'g0/1']]);
+  S.preset(N, 'R1', ['conf t', 'hostname R1', 'int g0/0', 'ip address 192.168.1.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 10.0.0.1 255.255.255.252', 'no shut', 'exit', 'router ospf 1', 'router-id 1.1.1.1', 'network 192.168.1.0 0.0.0.255 area 0', 'network 10.0.0.0 0.0.0.3 area 0', 'passive-interface g0/0', 'passive-interface g0/1', 'end']);
+  S.preset(N, 'R2', ['conf t', 'hostname R2', 'int g0/1', 'ip address 10.0.0.2 255.255.255.252', 'no shut', 'int s0/0/0', 'ip address 10.0.0.5 255.255.255.252', 'clock rate 64000', 'no shut', 'int g0/0', 'ip address 192.168.2.254 255.255.255.0', 'no shut', 'exit', 'router ospf 1', 'router-id 2.2.2.2', 'network 10.0.0.0 0.0.0.3 area 0', 'network 10.0.0.4 0.0.0.3 area 1', 'network 192.168.2.0 0.0.0.255 area 0', 'passive-interface g0/0', 'end']);
+  S.preset(N, 'R3', ['conf t', 'hostname R3', 'int s0/0/0', 'ip address 10.0.0.6 255.255.255.252', 'no shut', 'int g0/0', 'ip address 192.168.3.254 255.255.255.0', 'no shut', 'int g0/1', 'ip address 203.0.113.2 255.255.255.252', 'no shut', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'router ospf 1', 'router-id 3.3.3.3', 'network 10.0.0.4 0.0.0.3 area 0', 'network 192.168.3.0 0.0.0.255 area 0', 'passive-interface g0/0', 'default-information originate', 'end']);
+  S.preset(N, 'FAI', ['conf t', 'hostname FAI', 'int g0/1', 'ip address 203.0.113.1 255.255.255.252', 'no shut', 'int loopback0', 'ip address 8.8.8.8 255.255.255.255', 'exit', 'ip route 192.168.0.0 255.255.0.0 203.0.113.2', 'ip route 10.0.0.0 255.0.0.0 203.0.113.2', 'end']); return N; },
+ tasks: [
+  ['Constate : PC1 ne joint pas PC3.', 'Clique sur PC1 : ping 192.168.3.1 (échec)', N => dv(N, 'PC1').seen['ping 192.168.3.1'] !== undefined],
+  ['Sur R2, affiche les voisins OSPF : il devrait en avoir deux (R1 et R3).', 'show ip ospf neighbor  (sur R2)\n→ aucun voisin : les deux liens de R2 posent problème.', N => !!dv(N, 'R2').seen['show ip ospf neighbor']],
+  ['Sur R1, cherche pourquoi il n\'est pas voisin de R2.', 'show ip protocols  (sur R1)\n→ Passive Interface(s) : GigabitEthernet0/0 et GigabitEthernet0/1.\nG0/1 est le lien vers R2 : une interface passive n\'envoie plus de Hello, donc pas de voisin.', N => !!dv(N, 'R1').seen['show ip protocols']],
+  ['Corrige R1, en laissant G0/0 (côté PC) passive.', 'Solution : router ospf 1\nno passive-interface g0/1\n→ message %OSPF-5-ADJCHG … FULL', N => { const o = dv(N, 'R1').ospf; return !!o && !o.passive.includes('GigabitEthernet0/1') && o.passive.includes('GigabitEthernet0/0'); }],
+  ['R1 et R2 sont voisins, mais R2 ne voit toujours pas R3. Compare, sur R2 et sur R3, la ligne network du lien 10.0.0.4/30.', 'show ip protocols  (sur R2, puis sur R3)\n→ R2 annonce 10.0.0.4 0.0.0.3 dans la zone 1, R3 dans la zone 0.\nLes deux interfaces d\'un même lien doivent être dans la même zone.', N => !!dv(N, 'R2').seen['show ip protocols'] && !!(dv(N, 'R3').seen['show ip protocols'] || dv(N, 'R3').seen['show running-config'])],
+  ['Corrige la zone sur R2.', 'Solution : router ospf 1\nno network 10.0.0.4 0.0.0.3 area 1\nnetwork 10.0.0.4 0.0.0.3 area 0\n(retire d\'abord l\'ancienne ligne)', N => ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0) && !ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 1)],
+  ['Vérifie : R2 a deux voisins, et PC1 joint PC3 et Internet.', 'show ip ospf neighbor  (sur R2)\nSur PC1 : ping 192.168.3.1 puis ping 8.8.8.8', N => (S.build(N).ospf.nb.R2 || []).length === 2 && dv(N, 'PC1').seen['ping 192.168.3.1'] === true && dv(N, 'PC1').seen['ping 8.8.8.8'] === true],
+  ['Sauvegarde R1 et R2.', 'copy run start  (sur R1 et sur R2)', N => allSaved(N, ['R1', 'R2']) && ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0)],
+ ],
+},
+eiLab('eialea', 4, 'Lab aléatoire EIGRP : construire', null, false),
+eiLab('eidepa', 5, 'Lab aléatoire EIGRP : dépanner', null, true),
+DEFI,
+{
+ id: 'libre', n: 17, niv: 0, titre: 'Bac à sable',
+ intro: "Aucune consigne : entraîne-toi librement. Tout est vierge.",
+ topo: '   PC1 192.168.1.1/24 (passerelle .254) ─ Fa0/1 [ SW1 ] G0/1 ─ G0/0 [ R1 ] G0/1 ─ G0/1 [ R2 ] G0/0 ─ PC2 192.168.2.1/24 (passerelle .254)',
+ devs: ['R1', 'R2', 'SW1', 'PC1', 'PC2'],
+ make: () => S.mkNet([S.R('R1'), S.R('R2'), S.SW('SW1'), S.newPC('PC1', '192.168.1.1', '255.255.255.0', '192.168.1.254'), S.newPC('PC2', '192.168.2.1', '255.255.255.0', '192.168.2.254')], [['PC1', '', 'SW1', 'f0/1'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC2', '', 'R2', 'g0/0']]),
+ tasks: [],
+},
+];
+LABS.forEach((l, i) => { l.n = i + 1; });
+// La tâche finale « Sauvegarde » ne compte que si toutes les autres tâches sont réussies
+// (sinon elle paraîtrait validée dès le départ : la configuration de départ est déjà sauvegardée).
+for (const L of LABS) { const T = L.tasks, last = T[T.length - 1]; if (last && /copy run start/.test(last[1])) { const ok = last[2], prev = T.slice(0, -1); last[2] = N => ok(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } }); } }
+return { LABS, eiRandom, eiNet, eiTasks, EI_FIX, netTxt, wildTxt, NOTIONS, MODES, CMD_DOC, cmdsOf, autoRappel, solExplain, recap, coach, before };
+})();
+if (typeof module !== 'undefined') { module.exports.LABS = CiscoLabs.LABS; module.exports.Labs = CiscoLabs; }
+

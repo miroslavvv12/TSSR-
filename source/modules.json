@@ -1,0 +1,37 @@
+{
+ "clib": [
+  "js/modules/clib/1-debut.js",
+  "js/modules/clib/2-fiches-1.js",
+  "js/modules/clib/3-fiches-2.js",
+  "js/modules/clib/4-fiches-3.js",
+  "js/modules/clib/5-fiches-4.js",
+  "js/modules/clib/6-fiches-5.js",
+  "js/modules/clib/7-bibliotheque.js"
+ ],
+ "winsrv": [
+  "js/modules/winsrv/1-annuaire.js",
+  "js/modules/winsrv/2-powershell-analyse.js",
+  "js/modules/winsrv/3-powershell-commandes.js",
+  "js/modules/winsrv/4-missions.js",
+  "js/modules/winsrv/5-page.js"
+ ],
+ "qr": [
+  "js/modules/qr/qr.js"
+ ],
+ "labs": [
+  "js/modules/labs/1-linux-moteur.js",
+  "js/modules/labs/2-linux-labs.js",
+  "js/modules/labs/3-linux-page.js",
+  "js/modules/labs/4-cisco-moteur.js",
+  "js/modules/labs/5-cisco-labs.js",
+  "js/modules/labs/6-cisco-page.js",
+  "js/modules/labs/7-reseau-exercices.js",
+  "js/modules/labs/8-reseau-simulateur.js"
+ ],
+ "atelier": [
+  "js/modules/atelier/atelier.js"
+ ],
+ "soirs": [
+  "js/modules/soirs/soirs.js"
+ ]
+}

@@ -1,0 +1,35 @@
+<section id="ordre" hidden>
+  <div class="seg" id="oMode" role="group" aria-label="Exercice">
+    <button data-v="osi">Ranger dans les couches</button>
+    <button data-v="seq">Remettre en ordre</button>
+  </div>
+  <div id="osiWrap" class="exo">
+  <div class="bar">
+    <div class="seg" id="osiModel" role="group" aria-label="Modèle"><button data-v="7">OSI · 7 couches</button><button data-v="4">TCP/IP · 4 couches</button></div>
+    <div class="seg" id="osiLvl" role="group" aria-label="Difficulté"><button data-v="noms">Avec les noms</button><button data-v="num">Numéros seuls</button></div>
+  </div>
+  <div class="card">
+    <div class="bar"><h3>Glisse chaque étiquette dans sa couche</h3><span class="score" id="osiInfo"></span></div>
+    <div class="pool" id="osiPool"></div>
+    <div class="layers" id="osiLayers"></div>
+    <div class="actions"><button class="btn primary" id="osiCheck" disabled>Vérifier</button><button class="btn" id="osiNew">Nouvelle série</button></div>
+    <div class="fb" id="osiFb" hidden></div>
+  </div>
+  <p class="foot">Sur téléphone, tu peux aussi toucher une étiquette puis toucher la couche. Touche une étiquette déjà placée pour la remettre dans la réserve.</p>
+  </div>
+  <div id="seqWrap" class="exo">
+  <div class="bar"><div class="chips" id="oSeq"></div><span class="score" data-score="ordre"></span></div>
+  <div class="card">
+    <h3>Touche les étiquettes dans le bon ordre</h3>
+    <div class="q" id="oQ"></div>
+    <div class="placed" id="oPlaced"></div>
+    <div class="tiles" id="oTiles"></div>
+    <div class="actions">
+      <button class="btn" id="oUndo">Annuler la dernière</button>
+      <button class="btn" id="oNext">Recommencer / autre</button>
+    </div>
+    <div class="fb" id="oFb" hidden></div>
+  </div>
+  </div>
+</section>
+

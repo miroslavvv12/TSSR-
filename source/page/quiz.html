@@ -1,0 +1,64 @@
+<section id="quiz" hidden>
+  <div class="bar qtop">
+    <details class="filtres" id="qFiltres"><summary><span class="fl">Filtres</span> <span class="fsum" id="qFiltSum"></span></summary>
+      <div class="fbody">
+        <div class="eyebrow">Niveau</div>
+  <div class="seg" id="qNiv" role="group" aria-label="Niveau"><button data-v="all">Tous</button><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+  <details class="niv-aide"><summary>Que veulent dire les niveaux ?</summary>
+    <table>
+      <tr><td>0</td><td>Vocabulaire : un sigle, un mot (« Que veut dire DHCP ? »)</td></tr>
+      <tr><td>1</td><td>Un fait à retenir : une valeur, un nom, une commande</td></tr>
+      <tr><td>2</td><td>Comprendre un mécanisme ou une différence (« Pourquoi… ? »)</td></tr>
+      <tr><td>3</td><td>Appliquer à un cas concret</td></tr>
+      <tr><td>4</td><td>Analyser : combiner plusieurs règles, diagnostiquer</td></tr>
+      <tr><td>5</td><td>Expert : pièges, exceptions, nuances entre le cours et la pratique</td></tr>
+    </table>
+    <p style="margin:8px 0 0">Avec « Tous », les questions pas encore vues arrivent du niveau 0 vers le niveau 5.</p>
+  </details>
+        <div class="eyebrow">Thème</div>
+        <div class="chips" id="qTheme"></div>
+      </div>
+    </details>
+    <span class="score" data-score="quiz"></span><span class="score" data-score="ouv"></span>
+  </div>
+  <div class="card" id="qcmCard">
+    <div class="serbar" id="qSer" hidden></div>
+    <div class="bar"><span class="eyebrow" id="qEyebrow"></span><span class="lvl" id="qLvlB"></span></div>
+    <div class="q" id="qQ"></div>
+    <div class="hint-box" id="qHintBox" hidden></div>
+    <div class="opts" id="qOpts"></div>
+    <div class="fb" id="qFb" hidden></div>
+    <div class="buddy mini" id="qBuddy" data-mood="neutral">
+        <button class="bud-face" id="qBudFace" aria-label="Parler à Bip, ton coach" aria-expanded="false" aria-controls="qBudActs"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="bud-ant"><path d="M22 15 L17 5 M42 15 L47 5"/><circle cx="17" cy="5" r="3"/><circle cx="47" cy="5" r="3"/></g><rect class="bud-body" x="7" y="14" width="50" height="38" rx="11"/><g class="bud-led"><circle cx="20" cy="46" r="1.8"/><circle cx="26" cy="46" r="1.8"/><circle cx="32" cy="46" r="1.8"/></g><g class="m m-neutral"><g class="eyes"><circle cx="24" cy="29" r="3.6"/><circle cx="40" cy="29" r="3.6"/></g><path class="ln" d="M25 37 Q32 42 39 37"/></g><g class="m m-happy"><path class="ln" d="M19.5 30 Q24 24 28.5 30 M35.5 30 Q40 24 44.5 30"/><path class="fl" d="M23 36 Q32 46 41 36 Z"/></g><g class="m m-oops"><circle cx="24" cy="30" r="3"/><circle cx="40" cy="30" r="3"/><path class="ln" d="M19 25 L28 22 M45 25 L36 22 M26 40 Q32 36 38 40"/><path class="drop" d="M52 18 Q55 23 52 25 Q49 23 52 18 Z"/></g><g class="m m-think"><circle cx="27" cy="26" r="3.4"/><circle cx="43" cy="26" r="3.4"/><path class="ln" d="M27 39 L38 37"/><text x="50" y="13" class="q">?</text></g></svg></button>
+        <div class="bud-say">
+          <div class="bud-name">Bip <small>· touche-moi</small></div>
+          <div class="bud-bubble" id="qCoach" role="status" aria-live="polite"></div>
+          <div class="bud-acts" id="qBudActs" hidden><button class="chip" data-b="indice"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Un indice</button><button class="chip" data-b="explique"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg>Explique-moi</button><button class="chip" data-b="ou"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>Où j'en suis ?</button><button class="chip" data-b="astuce"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Une astuce</button></div>
+        </div>
+      </div>
+    <div class="actions"><button class="btn" id="qHint">Indice</button><button class="btn" id="qGive">Je ne sais pas</button><button class="btn next" id="qNext">Question suivante →</button></div>
+  </div>
+  <div class="card" id="oqCard" hidden>
+    <div class="serbar" id="oqSer" hidden></div>
+    <div class="bar"><span class="eyebrow" id="oqEyebrow"></span><span class="lvl" id="oqLvlB"></span></div>
+    <div class="q" id="oqQ"></div>
+    <div class="hint-box" id="oqHintBox" hidden></div>
+    <textarea class="oqin" id="oqIn" placeholder="Écris ta réponse ici : explique, développe, donne des exemples…" aria-label="Ta réponse"></textarea>
+    <div class="fb" id="oqFb" hidden></div>
+    <div class="actions"><button class="btn primary" id="oqCheck">Voir la correction</button><button class="btn" id="oqHint">Indice</button><button class="btn" id="oqGive">Je ne sais pas</button><button class="btn next" id="oqNext">Question suivante →</button></div>
+  </div>
+  <div class="card serend" id="qEnd" hidden></div>
+  <div class="card serend" id="oqEnd" hidden></div>
+  <div class="card fcard" id="fcCard" hidden>
+    <div class="serbar" id="fcSer"></div>
+    <div class="bar"><span class="eyebrow" id="fcEye"></span><span class="lvl" id="fcLvl"></span></div>
+    <button class="fcface" id="fcFace" aria-live="polite"></button>
+    <div class="actions" id="fcAct"></div>
+    <p class="foot kb" style="margin:0">Clavier : <kbd class="k">Espace</kbd> retourner · <kbd class="k">1</kbd> je ne savais pas · <kbd class="k">2</kbd> je savais</p>
+  </div>
+  <div class="card serend" id="fcEnd" hidden></div>
+  <p class="foot" id="oqCount" hidden></p>
+  <p class="foot" id="qCount"></p>
+  <p class="foot kb">Clavier : <kbd class="k">1</kbd>à<kbd class="k">4</kbd>pour répondre · <kbd class="k">Entrée</kbd>question suivante · <kbd class="k">0</kbd>je ne sais pas · <kbd class="k">I</kbd>indice</p>
+</section>
+

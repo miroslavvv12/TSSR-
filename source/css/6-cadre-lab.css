@@ -1,0 +1,71 @@
+/* ---------- Cadre des labs sur PC : tâche en cours, consignes réglables, plan et appareil réglables ---------- */
+.lsep,.nsep{display:none}
+@media (min-width:1000px){
+  .labnav{flex-wrap:nowrap;gap:10px}
+  .labnav>.btn{flex:none}
+  .labtools{flex:none;margin-left:auto}
+  .ltask{flex:1 1 0;min-width:0;display:flex;align-items:baseline;gap:10px;min-height:38px;padding:7px 14px;border:0;border-radius:10px;background:var(--sel);color:var(--fg);font:500 15.5px/1.45 var(--f-ui);text-align:left;cursor:pointer}
+  .ltask[hidden],.lnext[hidden]{display:none}
+  .ltask b{flex:none;color:var(--accent);font-weight:600}
+  .ltask span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .ltask:hover span{text-decoration:underline;text-underline-offset:3px}
+  .ltask.fini{background:var(--okbg)}.ltask.fini b{color:var(--ok)}
+  .lcons{color:var(--muted)}
+  .vise{animation:vise 1.4s ease-out}
+  @keyframes vise{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+  body.sansb .labview :is(.ci-brief,.nl-brief),body.sansb .labview .lsep{display:none!important}
+  body.sansb .labview :is(.ci-grid,.nl-grid){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+  .lsep,.nsep{position:relative;touch-action:none;border-radius:4px;outline:none}
+  .lsep::after,.nsep::after{content:"";position:absolute;inset:0;margin:auto;width:4px;height:46px;border-radius:3px;background:var(--line2);transition:background .12s,height .12s,width .12s}
+  .nsep::after{width:46px;height:4px}
+  :is(.lsep,.nsep):is(:hover,:focus-visible,.on)::after{background:var(--accent)}
+  .lsep:is(:hover,:focus-visible,.on)::after{height:90px}
+  /* appareil ouvert : sous le plan, ou à côté si la place le permet */
+  .nl-main:has(>.nl-win:not([hidden])){gap:0}
+  .nl-main:has(>.nl-win:not([hidden]))>.nsep{display:block;flex:none;height:14px;cursor:row-resize}
+}
+@media (min-width:1000px){
+  @container page (min-width:788px){
+    :is(#ciView,#lxView) .ci-grid{grid-template-columns:minmax(270px,var(--lb,34.5%)) 14px minmax(0,1fr);column-gap:0}
+    :is(#ciView,#lxView) .lsep{display:block;cursor:col-resize}
+  }
+  @container page (min-width:900px){
+    #wsView .ci-grid{grid-template-columns:minmax(270px,var(--lb,33%)) 14px minmax(0,1fr);column-gap:0}
+    #wsView .lsep{display:block;cursor:col-resize}
+  }
+  @container page (min-width:1000px){
+    .nl-grid{grid-template-columns:minmax(290px,var(--lb,30%)) 14px minmax(0,1fr);column-gap:0}
+    #nlView .lsep{display:block;cursor:col-resize}
+    .nl-main>.nl-win:has(.term){flex:0 0 var(--lw,max(46%,300px))}
+    .nl-main>.nl-win{max-height:var(--lw,52%)}
+  }
+  /* la tâche passe sous les boutons quand la page est étroite ; Cisco et Linux l'affichent déjà dans leur propre cadre */
+  @container page (max-width:899.98px){
+    .labnav{flex-wrap:wrap}.ltask{order:5;flex-basis:100%}
+    .ws-main>:is(.ws-win,.ws-con,.ws-cli){height:max(400px,calc(70cqh - 194px))}
+  }
+  @container page (max-width:787.98px){
+    :is(#ciView,#lxView) :is(.ltask,.lcons){display:none!important}
+    body.sansb :is(#ciView,#lxView):not(.full) .ci-brief{display:none!important}
+    .lcons span{display:none}
+  }
+}
+/* la ligne de saisie suit la dernière réponse, comme dans un vrai terminal */
+@media (min-width:1000px){
+  .labview .termw>.term{flex:0 1 auto;min-height:0;padding-bottom:0}
+  .labview .termw>.term-in{padding-top:0}
+  .labview .termw{cursor:text}
+  .labview.full .termw{min-height:min(440px,60cqh)}
+  .labview .term-in :is(input,textarea){padding:2px 0}
+  .labview .ws-in .ps{padding-top:2px}
+}
+/* le plan garde sa place quand un appareil est ouvert */
+@media (min-width:1000px){
+  .toast{pointer-events:none}
+  .nl-tools{gap:6px 14px}
+  .nl-tools .chip{min-height:33px;padding:4px 9px;font-size:14.5px;gap:6px}
+  .nl-main .nl-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .nl-main:has(>.nl-win:not([hidden]))>.nl-plan{min-height:280px;padding-block:12px;gap:8px}
+  .nl-main>.nl-win{padding-block:12px}
+}
+
