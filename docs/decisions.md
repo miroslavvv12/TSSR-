@@ -16,7 +16,7 @@
 - Aucune reprise des anciennes données `tssr-…` : elles ne sont ni lues ni effacées.
 
 **23/12/2026, hors ligne (`source/js/hors-ligne/`).** `sw-appli.js` ne s'occupe que de `entrainement.html` ; `sw.js` ne s'occupe que du site de cours.
-- `sw.js` est modifié sur deux points seulement : il ne liste plus les fichiers de l'appli et n'efface pas leur réserve.
+- `sw.js` est modifié sur trois points seulement : il ne liste plus les fichiers de l'appli, n'efface pas leur réserve, et demande toujours la page de l'appli à jour (sinon l'ancienne pouvait revenir après la mise à jour).
 - Chaque fichier est vérifié par son empreinte SHA-256. Une version incomplète est refusée, l'ancienne reste.
 - Une version téléchargée ne s'affiche qu'après un clic, refusé pendant un lab ou un examen.
 - À chaque publication : augmenter `source/version.txt`, construire, tester.
