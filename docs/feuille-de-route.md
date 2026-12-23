@@ -73,7 +73,8 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 ## Chantier 5 : Windows Server (branche `chantier-5/windows-server`)
 
 - [x] Lot 1, publié en 2.9.0 le 23/12/2026 : PowerShell 5.1 complet (objets, pipeline, CSV, fonctions, erreurs, journal), comparé au vrai PowerShell du PC ; éditeur de script, onglet Fichiers, six labs complets.
-- [ ] Lot 2 : DNS, DHCP et jonction au domaine, avec le poste client.
+- [x] Lot 2, publié en 2.10.0 le 24/12/2026 : DNS, DHCP et jonction au domaine, avec le poste client. Fenêtres DNS, DHCP et poste, deux consoles (serveur et poste), trois labs complets.
+  - Reste pour les lots suivants : la console du poste est toujours celle de son administrateur local, pas celle de la personne connectée (utile pour `gpresult`, lot 4).
 - [ ] Lot 3 : partages et droits NTFS, accès effectif, lecteurs réseau.
 - [ ] Lot 4 : GPO (liens, héritage, filtrage, ordre d'application, `gpupdate`, `gpresult`).
 - [ ] Lot 5 : sauvegarde et restauration, WSUS, observateur d'événements, planificateur, Hyper-V.

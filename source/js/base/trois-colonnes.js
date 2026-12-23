@@ -103,13 +103,13 @@ window.Colonnes=(()=>{
     pose();
     const x={ouvre,ferme,pose,detache,ramene,racines:()=>['cons','cli'].filter(n=>ext[n]).map(n=>ext[n].document),get ouvert(){return ouvert},get ext(){return ext},get etroit(){return etroit},devant(){if(ext.cli)try{ext.cli.focus()}catch(e){}}};
     vues.push(x);return x}
-  /* Un onglet par appareil ouvert. L : [{k,t,titre}] ; o.choisit(k), o.ferme(k). Flèches, Entrée, Suppr et clic du milieu. */
+  /* Un onglet par appareil ouvert. L : [{k,t,titre}] ; o.choisit(k), o.ferme(k) ; sans o.ferme, les onglets ne se ferment pas. Flèches, Entrée, Suppr et clic du milieu. */
   function onglets(T,L,actif,o){
-    const e=LabUI.esc,h=L.map(({k,t,titre})=>`<span class="ong${k===actif?' on':''}" role="presentation"><button role="tab" data-o="${e(k)}" aria-selected="${k===actif}" tabindex="${k===actif?0:-1}" title="${e(titre)}">${e(t)}</button><button class="ox" data-x="${e(k)}" tabindex="-1" aria-label="Fermer ${e(t)}" title="Fermer ${e(t)}">${ic('x')}</button></span>`).join('');
+    const e=LabUI.esc,h=L.map(({k,t,titre})=>`<span class="ong${k===actif?' on':''}" role="presentation"><button role="tab" data-o="${e(k)}" aria-selected="${k===actif}" tabindex="${k===actif?0:-1}" title="${e(titre)}">${e(t)}</button>${o.ferme?`<button class="ox" data-x="${e(k)}" tabindex="-1" aria-label="Fermer ${e(t)}" title="Fermer ${e(t)}">${ic('x')}</button>`:''}</span>`).join('');
     if(T._h!==h){T._h=h;T.innerHTML=h;const a=T.querySelector('.on');if(a&&T.scrollWidth>T.clientWidth)T.scrollLeft=a.offsetLeft-T.offsetLeft-20}
     if(T._o){T._o=o;return}T._o=o;
     T.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;b.dataset.x?T._o.ferme(b.dataset.x):T._o.choisit(b.dataset.o)});
-    T.addEventListener('auxclick',ev=>{const s=ev.target.closest('.ong');if(s&&ev.button===1){ev.preventDefault();T._o.ferme(s.querySelector('.ox').dataset.x)}});
+    T.addEventListener('auxclick',ev=>{const s=ev.target.closest('.ong');if(s&&ev.button===1&&T._o.ferme){ev.preventDefault();T._o.ferme(s.querySelector('.ox').dataset.x)}});
     T.addEventListener('keydown',ev=>{const b=[...T.querySelectorAll('[role=tab]')],i=b.indexOf(ev.target);if(i<0)return;const d={ArrowLeft:-1,ArrowRight:1}[ev.key];
-      if(d){ev.preventDefault();b[(i+d+b.length)%b.length].focus()}else if(ev.key==='Delete'){ev.preventDefault();T._o.ferme(b[i].dataset.o)}})}
+      if(d){ev.preventDefault();b[(i+d+b.length)%b.length].focus()}else if(ev.key==='Delete'&&T._o.ferme){ev.preventDefault();T._o.ferme(b[i].dataset.o)}})}
   return{monte,vues,onglets,place,note}})();

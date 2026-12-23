@@ -27,7 +27,7 @@
 .col-t{flex:1 1 0;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}
 .ong{flex:none;display:flex;align-items:center;border-right:1px solid var(--line);border-bottom:2px solid transparent}
 .ong button{border:0;background:none;color:var(--muted);font:500 var(--t-3)/1 var(--f-ui);cursor:pointer}
-.ong [role=tab]{display:flex;align-items:center;gap:6px;align-self:stretch;padding:0 2px 0 var(--e-3)}
+.ong [role=tab]{display:flex;align-items:center;gap:6px;align-self:stretch;padding:0 2px 0 var(--e-3)}.ong [role=tab]:last-child{padding-right:var(--e-3)}
 .ong .ox{width:26px;height:26px;margin-right:4px;padding:0;border-radius:var(--r-s);display:grid;place-items:center}
 .ong .ox .i{width:14px;height:14px}
 .ong button:hover{color:var(--fg)}.ong .ox:hover{background:var(--hov)}

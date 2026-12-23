@@ -6,7 +6,7 @@ const WsFs = (() => {
 const { PsErr, lc } = WsPS;
 const DOS = ['C:\\', 'C:\\Users', 'C:\\Users\\Administrateur', 'C:\\Users\\Administrateur\\Desktop', 'C:\\Users\\Administrateur\\Documents', 'C:\\Users\\Administrateur\\Downloads', 'C:\\Users\\Public', 'C:\\Program Files', 'C:\\Windows', 'C:\\Windows\\System32', 'C:\\Windows\\Temp', 'C:\\Scripts'];
 const T0 = +new Date(2026, 0, 5, 9, 0);
-function M(A) { const k = A.ici || 'SRV-DC1'; if (!A.m) A.m = {}; let m = A.m[k]; if (!m) { m = A.m[k] = { f: {} }; for (const d of DOS) m.f[lc(d)] = { n: d, d: 1, t: T0 }; } return m; }
+function M(A) { const k = A.ici || 'SRV-DC1'; if (!A.m) A.m = {}; let m = A.m[k]; if (!m) { m = A.m[k] = { f: {} }; for (const d0 of DOS) { const d = A.ici ? d0.replace('Administrateur', 'admin') : d0; if (A.ici && d === 'C:\\Scripts') continue; m.f[lc(d)] = { n: d, d: 1, t: T0 }; } } return m; }
 const F = A => M(A).f;
 /* Chemin complet */
 function plein(cwd, p) { p = String(p).trim().replace(/^(microsoft\.powershell\.core\\)?filesystem::/i, '').replace(/\//g, '\\'); if (/^~(?=\\|$)/.test(p)) p = 'C:\\Users\\Administrateur' + p.slice(1); if (/^\\(?!\\)/.test(p)) p = cwd.slice(0, 2) + p; else if (!/^[a-z]:|^\\\\/i.test(p)) p = cwd.replace(/\\$/, '') + '\\' + p; else if (/^[a-z]:$/i.test(p)) p += '\\'; const u = /^\\\\/.test(p), L = []; for (const x of p.replace(/^\\\\/, '').split('\\')) { if (x === '..') { if (L.length > 1) L.pop(); } else if (x && x !== '.') L.push(x); } const r = (u ? '\\\\' : '') + L.join('\\'); return /^[a-z]:$/i.test(r) ? r[0].toUpperCase() + ':\\' : r.replace(/^[a-z]:/, c => c.toUpperCase()); }

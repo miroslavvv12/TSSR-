@@ -169,3 +169,17 @@
 - L'éditeur enregistre en UTF-8 avec BOM : sans cette marque, PowerShell 5.1 abîme les accents. Il est propre à l'appli : ce n'est ni le Bloc-notes ni PowerShell ISE.
 - Les trois moteurs Windows (`WsAD`, `WINSIM`, `WINSIM_EXT`) existent encore séparément : la fusion se fait dans les lots 2 à 6.
 - Durées des labs : estimées, pas mesurées.
+
+## Chantier 5, lot 2 : DNS, DHCP, jonction (24/12/2026)
+
+- Un seul état pour le réseau : `A.net`, tenu par `WsNet` (`1a-windows-reseau.js`). Les fenêtres et PowerShell appellent les mêmes fonctions ; chaque action à la souris affiche la commande équivalente.
+- Réseau simulé : 192.168.10.0/24, SRV-DC1 en .10, passerelle en .254, un poste en .50. Un seul serveur, un seul poste.
+- Le poste a sa propre console, ouverte avec son administrateur local. Les commandes du serveur n'y existent pas, comme sur un poste sans outils d'administration.
+- Pas comparé à un vrai serveur : ce PC n'a ni les modules DnsServer et DhcpServer, ni domaine. Les réponses suivent la documentation Microsoft Learn lue le 23/12/2026 ; la forme exacte de certains messages et tableaux est supposée. C'est dit dans la page.
+- Les labs réseau se font à la souris ou en PowerShell, au choix. On juge l'état : le bail reçu, le nom trouvé, la session ouverte.
+- Le DHCP est réglé sur le serveur, dans le même réseau que le poste. Ni relais ni `ip helper-address`.
+- Sécurité dans les labs : autorisation du serveur DHCP, mises à jour DNS sécurisées, `ms-DS-MachineAccountQuota` à 0.
+- `Set-ADDomain` et l'éditeur d'attributs du domaine ne gèrent que cet attribut.
+- Une adresse de site Internet donnée par le DNS simulé est inventée (203.0.113.x, réservé aux exemples).
+- Non simulés : IPv6, NetBIOS, fichier hosts, basculement DHCP, cache des réponses négatives, horloge du poste, jonction hors connexion.
+- Durées des labs : estimées, pas mesurées.
