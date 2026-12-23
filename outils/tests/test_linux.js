@@ -269,6 +269,15 @@ conseil('faute dans un service', "sudo sed -i 's/^#Port 22/Prot 22/' /etc/ssh/ss
 { const A = { fs: { 1: { t: 'd', m: 493, u: 0, g: 0, p: 1, k: { home: 2, srv: 5 } }, 2: { t: 'd', m: 493, u: 0, g: 0, p: 1, k: { dimitri: 3 } }, 3: { t: 'd', m: 488, u: 1000, g: 1000, p: 2, k: { 'notes.txt': 4, dur: 4 } }, 4: { t: 'f', m: 420, u: 1000, g: 1000, d: 'garde moi\n' }, 5: { t: 'd', m: 493, u: 0, g: 0, p: 1, k: {} } }, cwd: '/home/dimitri', user: 'dimitri', stack: [], seen: { pwd: true }, hist: ['pwd'], users: [{ n: 'bob', uid: 1002, gid: 1002, home: '/home/bob', pw: null }], groups: [{ n: 'sudo', gid: 27, m: ['dimitri'] }, { n: 'compta', gid: 1003, m: ['bob'] }], procs: [{ pid: 901, pp: 845, u: 1000, c: 'tache_bloquee' }] };
   let st; try { st = LX.charge(JSON.stringify(A)); } catch (e) { o.push('ÉCHEC reprise ' + e.stack); } if (st) { est('ancien lab repris', 'cat notes.txt; stat -c %h dur; id -nG bob; pgrep tache_bloquee', 'garde moi\n2\nbob compta\n901'.replace('bob compta', '1002 compta'), st); vrai('ancien lab : objectifs gardés', st.seen.pwd && st.hist[0] === 'pwd'); } }
 
+/* ---------- Défauts trouvés par les commandes au hasard ---------- */
+s('seq trop grand : annoncé, jamais un faux résultat', 'seq 999999999999 2>&1 | tail -1; seq 999999999999 > /dev/null 2>&1; echo $?; seq 1 0; seq 2000000 | tail -1', "(seq : plus de 2 millions de lignes, trop pour cette simulation. Rien n'est affiché.)\n1\n2000000");
+s('yes : la limite est annoncée', 'yes | head -2', 'y\ny'); s('yes à l\'écran', 'yes', /ne s'arrête jamais/);
+s('run-parts sur un fichier', 'run-parts /etc/hostname > /dev/null 2>&1; echo $?', '1');
+s('wget sans nom de machine', 'wget /etc > /dev/null 2>&1; echo $?', '1');
+s('builtin seul', 'builtin; echo $?', '0');
+s('sed -f sans fichier', 'sed -f 2>&1; echo $?', /argument.*f.*\n1$/);
+s('Nginx : point-virgule oublié', "sudo apt update > /dev/null 2>&1; sudo apt install -y nginx > /dev/null 2>&1; sudo sed -i 's/listen 80 default_server;/listen 80 default_server/' /etc/nginx/sites-available/default; sudo nginx -t 2>&1; echo $?", /invalid parameter "listen" in .*default:\d+\n.*test failed\n1$/);
+
 /* ---------- Chaque programme installé et chaque aide répondent ---------- */
 { const st = LX.newSys(), P = new Set(); for (const d of ['/usr/bin', '/usr/sbin']) for (const n in LX.node(st, d).k) { const f = st.fs[LX.node(st, d).k[n]]; if (f.x) P.add([n, f.x].join('=')); } for (const p in LX.PAQUETS) for (const n of LX.PAQUETS[p].bin.concat(LX.PAQUETS[p].sbin)) if (LX.cmd[n]) P.add(n + '=' + n); const sans = [...P].filter(p => !LX.cmd[p.split('=')[1]] && !/nologin|init/.test(p)); vrai('programmes installés sans commande : ' + (sans.join(' ') || 'aucun'), !sans.length);
   const orph = Object.keys(LX.cmd).filter(n => !['[', 'mawk', 'nologin'].includes(n) && ![...P].some(p => p.startsWith(n + '='))); vrai('commandes sans programme installé : ' + (orph.join(' ') || 'aucune'), !orph.length); const muet = [...P].map(p => p.split('=')[0]).filter(n => !LX.HELP[n] && !/^(nologin|init|true|false)$/.test(n)); vrai('programmes sans aide : ' + (muet.join(' ') || 'aucun'), !muet.length);

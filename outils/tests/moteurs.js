@@ -10,7 +10,7 @@ function tapeReseau(N, g) {
 async function testeMoteurs() {
   const mal = [], n = { 'tâches Linux': 0, 'objectifs réseau': 0, 'tâches Windows Server': 0 };
   /* Linux : les lignes entre parenthèses sont des remarques, « (ou …) » une autre façon de faire */
-  for (const l of LinuxLabs.LABS) {
+  for (const l of LinuxLabs.LABS.filter(l => !l.vals)) { /* les labs complets : test_labs_linux.js */
     let st = l.setup(LinuxSim.newSys()) || st;
     l.tasks.forEach((t, i) => { if (t[2](st)) mal.push(`Linux ${l.id} ${i + 1} : validée avant d'avoir commencé`); });
     l.tasks.forEach((t, i) => {

@@ -10,11 +10,14 @@
     <section class="card col-cons" id="lxCons" aria-label="Consignes"><div class="col-h"><b>Consignes</b><span class="col-o"></span></div>
     <div class="ci-brief" tabindex="0" role="group" aria-label="Texte des consignes">
       <header class="lb-h"><h2 class="q" id="lxTitle"></h2><p class="lb-m"><span id="lxLvl"></span><span id="lxProg"></span></p></header>
+      <p class="lx-var" id="lxVar" hidden><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg>Variante sans aide : le même travail, avec d'autres valeurs.</p>
       <p id="lxIntro"></p>
       <p class="empty" id="lxSrc"></p>
+      <details class="ci-notion" id="lxNot" hidden><summary><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>La notion de ce lab</span></summary><div id="lxNotB"></div></details>
       <ol class="ci-tasks" id="lxTasks"></ol>
       <div class="ci-done" id="lxDone" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Lab réussi : tous les objectifs sont validés.</div>
-      <div class="actions"><button class="btn" id="lxSol">Voir toutes les solutions</button><button class="btn" id="lxReset">Recommencer ce lab</button></div>
+      <div class="ci-recap" id="lxRecap" hidden></div>
+      <div class="actions"><button class="btn" id="lxVarB" hidden></button><button class="btn" id="lxGuide" hidden></button><button class="btn" id="lxSol">Voir toutes les solutions</button><button class="btn" id="lxReset">Recommencer ce lab</button></div>
     </div></section>
     <div class="col-main">
       <div class="card ci-plan lx-plan">

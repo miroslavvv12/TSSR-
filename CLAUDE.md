@@ -22,7 +22,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 
 **Contenu**
 - Ne rien inventer. Chaque question cite sa source (`s` : « Cours <titre>, p. N », sans nom de personne). Hors des cours : source officielle, date, et mention « hors cours ».
-- Chaque lab commence par la notion ; chaque tâche a un indice en 2 temps (rappel, puis commande expliquée) ; chaque erreur dit pourquoi et comment corriger ; chaque lab finit par un récapitulatif.
+- Chaque lab commence par la notion ; chaque tâche a un indice en 2 temps (rappel, puis commande expliquée), ou en 3 temps dans un lab Linux complet (question, méthode, commande expliquée) ; chaque erreur dit pourquoi et comment corriger ; chaque lab finit par un récapitulatif.
 - QCM : expliquer la bonne réponse et chaque mauvaise. Un schéma ne donne jamais la réponse.
 - Dire dans l'appli ce qui n'est pas simulé. Une vraie commande non simulée est annoncée comme telle.
 - **DHCP** : un exercice ne demande jamais `ip dhcp pool` ni `ip helper-address`. Le DHCP se règle dans la fenêtre Services d'un serveur placé dans le même réseau (ou VLAN) que les PC. Les labs qui les utilisent (`dhcp`, `dep3`, lab 13 de l'Atelier) sont « hors cours » et jamais proposés comme lab suivant.
@@ -85,6 +85,8 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Question ouverte : `{t, s, q, r: modèle, p: [[point attendu, [mots-clés]]], n}`.
 - Fiche : `{t, src, intro, blocs: [[titre, [points]]], pieges}`.
 - Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel, commandes par appareil, constat]` (les trois derniers sont facultatifs ; constat = la phrase affichée quand l'objectif est validé). Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
+- Lab Linux complet (`js/modules/labs/2a-linux-labs-complets.js`, modèle des prochains labs) : contexte, notion, schéma de 33 caractères de large au plus, objectifs en résultat attendu, bilan, sources, et `vals` : trois jeux de valeurs, la version guidée puis deux variantes sans aide. Chaque objectif a en plus `.q` (question qui oriente) et `.d(st)` (ce qui est faux dans l'état de la machine, '' sinon). `outils/tests/test_labs_linux.js` joue dans les trois versions le modèle, une autre solution valable, le lab vide et chaque erreur classique : un nouveau lab y ajoute les siens.
+- Preuve de maîtrise d'un lab Linux : `pr: [{d: jour, h: aide 0, 1, 2 ou null, v: variante}]`. Les compétences prouvées sont dans `c` (`LABT.linux`) et `comp` (le lab).
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`).
 
 ## À lire au besoin

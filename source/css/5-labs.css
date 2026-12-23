@@ -128,6 +128,7 @@
 .ci-sch{flex:1 1 0;min-height:0;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--fg)}
 .ci-sch svg{display:block;width:100%;height:100%;font-family:var(--f-ui)}
 /* arborescence Linux */
+.lx-var{display:flex;align-items:center;gap:8px;font-weight:600}.lx-var[hidden]{display:none}.lx-var .i{flex:none;width:18px;height:18px;color:var(--accent)}.seul .hb{display:none}.ci-tasks .hint.texte{font-family:var(--f-ui)}.ci-notion .topo{margin:10px 0 0;white-space:pre-wrap}
 .lx-ou{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font:500 var(--t-2) var(--f-mono)}
 .lx-arbre{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;border:1px solid var(--line);border-radius:var(--r);padding:var(--e-2);font:500 calc(var(--t-2)*var(--labz,1))/1.4 var(--f-mono)}
 .lx-arbre ul{margin:0;padding:0;list-style:none}
