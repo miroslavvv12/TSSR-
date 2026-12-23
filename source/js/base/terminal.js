@@ -132,7 +132,8 @@ window.Raccourcis=(()=>{
     ['Partout',[['Ctrl+K','Chercher une page, une leçon, une commande'],['F1','Ouvrir cette liste'],['Échap','Fermer un menu, quitter le plein écran'],['Tab','Passer à l\'élément suivant (Maj+Tab : au précédent)'],['Clic droit','Les actions possibles : menu, terminal, schéma'],['Clic droit sur une page','L\'ouvrir à côté, ou dans une autre fenêtre']]],
     ['Dans tous les terminaux',[['↑ ↓','Reprendre une commande déjà tapée'],['Tab','Compléter le mot commencé'],['Ctrl+R','Chercher dans les commandes déjà tapées'],['Ctrl+C','Copier le texte sélectionné ; sans sélection, abandonner la ligne'],['Ctrl+V','Coller (plusieurs lignes : chacune est lancée, la dernière attend Entrée)'],['Ctrl+Maj+C','Copier, comme dans un terminal Linux']]],
     ['Cisco',[['?','Les commandes possibles ici'],['Ctrl+Z','Revenir en mode privilégié (R1#)'],['Ctrl+C','En configuration : revenir aussi en mode privilégié'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
-    ['Linux',[['Ctrl+L','Effacer l\'écran'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
+    ['Linux',[['Ctrl+L','Effacer l\'écran'],['Ctrl+D','Finir la saisie, ou quitter le shell comme exit'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
+    ['Linux, dans nano',[['Ctrl+O','Enregistrer'],['Ctrl+X','Quitter'],['F6','Chercher (Ctrl+W dans un vrai terminal ; ici, il fermerait l\'onglet)'],['Ctrl+K / Ctrl+U','Couper la ligne / la coller'],['Ctrl+C','Ligne et colonne du curseur']]],
     ['PowerShell',[['Maj+Entrée','Aller à la ligne sans lancer la commande'],['Ctrl+L','Effacer l\'écran']]],
     ['Dans un lab',[['Ctrl+Z / Ctrl+Y','Annuler / rétablir un changement, quand le curseur n\'est pas dans le terminal'],['← →','Sur une séparation : régler la largeur des colonnes'],['Suppr','Sur un onglet d\'appareil : le fermer']]],
     ['Monter un réseau',[['Ctrl+clic','Ajouter un appareil à la sélection (au clavier : Ctrl+Espace)'],['Maj+glisser','Sélectionner tout ce qui est dans le cadre'],['Ctrl+A','Tout sélectionner'],['Ctrl+C / Ctrl+V','Copier et coller des appareils, avec leurs câbles'],['Suppr','Supprimer la sélection'],['Flèches','Déplacer la sélection'],['Molette','Agrandir ou réduire le plan']]],
@@ -148,7 +149,7 @@ window.Raccourcis=(()=>{
     d.onclose=()=>{d.remove();if(D===d)D=null;if(rend&&rend.isConnected)rend.focus({preventScroll:true})};d.showModal()}
   return{ouvre,get on(){return !!D}}})();
 /* Ce qui ne compte pas comme un changement. Réseau : ce que les commandes show et ping remplissent, et le mode où l'on est
-   (« mode » existe aussi dans une interface : access ou trunk, et là il compte). Linux : le dossier où l'on est, l'utilisateur. Annuaire : les connexions. */
+   (« mode » existe aussi dans une interface : access ou trunk, et là il compte). Linux : le dossier où l'on est, l'utilisateur, les variables du shell, les journaux. Annuaire : les connexions. */
 Retour.reseau=(()=>{const V=new Set(['seen','arp','arpLog','natx','glbpFwd','hist','logq','rsave','remote','pend','pr','t0','tDone']);return(k,o)=>V.has(k)||(k==='mode'||k==='cur')&&!!o.kind})();
-Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|old|user|stack|pend|nextPid)$/.test(k);
+Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|user|stack|nextPid|sh|dec|sudoT|jobs)$/.test(k)||!!o.j&&/^(d|mt)$/.test(k);
 Retour.annuaire=(k,o)=>o.c==='user'&&/^(last|bad)$/.test(k);

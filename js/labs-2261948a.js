@@ -1,458 +1,1423 @@
-/*LINUX_DEBUT*/
 /* =====================================================================
-   Terminal Linux simulé (bash) : système de fichiers, droits UGO, utilisateurs
-   et groupes, liens physiques et symboliques, processus.
-   Notions tirées du cours « Initiation à Linux » ; les
-   commandes elles-mêmes sont des notions générales (hors cours).
+   Linux simulé, 1 : le système (Debian 12). Fichiers, droits, comptes, horloge, enregistrement.
+   Les autres fichiers du dossier s'ajoutent à LinuxSim : 2 l'interpréteur bash, 3 les fichiers, 4 le texte, 5 les comptes et les processus.
+   Un moteur ne touche jamais à la page : il se teste seul sous Node.
+
+   st, l'état d'une machine :
+     fs       inodes : { t: 'd' dossier, 'f' fichier, 'l' lien, 'c'/'b' périphérique ; m droits, u, g, mt date ; k noms et p parent (dossier),
+              d texte, l cible du lien, x programme (nom), b taille d'un fichier binaire, ar archive, gz fichier compressé, j journal du système }
+     user     l'utilisateur actif ; cwd le dossier ; sh le shell (variables, fonctions, options) ; stack les shells en attente (su, sudo -i, bash)
+     procs    processus ; jobs tâches de fond ; dec secondes ajoutées à l'horloge par sleep
+     seen     ce que l'élève a fait (sert aux objectifs) ; hist l'historique ; pend ce que le terminal attend
+   Les comptes sont lus dans /etc/passwd, /etc/shadow et /etc/group : les modifier à la main a donc le même effet que sur une vraie machine.
    ===================================================================== */
 const LinuxSim = (() => {
-const HOST = 'tssr-pc';
-const MONTHS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-const E = { noent: 'Aucun fichier ou dossier de ce type', acces: 'Permission non accordée', notdir: "N'est pas un dossier", isdir: 'est un dossier', exist: 'Le fichier existe', notempty: "Le dossier n'est pas vide", perm: 'Opération non permise', loop: 'Trop de niveaux de liens symboliques' };
+const X = { cmd: {}, HELP: {}, PLUS_TARD: {} };
+const ROOT = 2, NEUF = 131072, JOUR = new Date(2026, 10, 20, 9, 0).getTime();
+const E = X.E = { noent: 'Aucun fichier ou dossier de ce type', acces: 'Permission non accordée', notdir: "N'est pas un dossier", isdir: 'est un dossier', exist: 'Le fichier existe', notempty: "Le dossier n'est pas vide", perm: 'Opération non permise', loop: 'Trop de niveaux de liens symboliques', ro: 'Système de fichiers accessible en lecture seulement' };
+const now = X.now = st => Date.now() + (st.dec || 0) * 1000;
+/* Un fichier binaire (programme, archive, fichier compressé) traverse un tube ou une redirection sous cette forme : gzip, tar et cp le retrouvent intact, et grep n'y trouve rien. */
+const BIN_ = '\u0000BIN', cache = s => s.replace(/[^ -~]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).replace(/[ -~]/g, c => String.fromCharCode(0xe000 + c.charCodeAt(0))), montre = s => s.replace(/[\ue000-\ue0ff]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xe000)), deflux = X.deflux = s => s.startsWith(BIN_) && s.indexOf('\u0000', 1) === s.length - 1 ? JSON.parse(montre(s.slice(BIN_.length, -1))) : { d: s };
+X.flux = c => c.x || c.ar || c.gz || c.b ? BIN_ + cache(JSON.stringify(X.contenu(c))) + '\u0000' : c.d || '';
+X.montrable = s => s.includes(BIN_) ? s.replace(/\u0000BIN[^\u0000]*(\u0000|$)/g, BINAIRE) : s;
+const octets = s => { if (s[0] === '\u0000') { const c = deflux(s); if (c.b) return c.b; } let n = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : c >= 0xd800 && c < 0xdc00 ? (i++, 4) : 3; } return n; };
+X.octets = octets;
 
-/* ---------- création du système ---------- */
-function mk(st, t, m, u, g, extra) { const ino = st.next++; st.fs[ino] = Object.assign({ t, m, u, g, mt: Date.now() }, extra || {}); return ino; }
-function mkdirIn(st, dir, name, m, u, g) { const ino = mk(st, 'd', m, u, g, { k: {}, p: dir }); st.fs[dir].k[name] = ino; return ino; }
-function mkfileIn(st, dir, name, m, u, g, data) { const ino = mk(st, 'f', m, u, g, { d: data || '' }); st.fs[dir].k[name] = ino; return ino; }
-function newSys() {
-  const st = { fs: {}, next: 2, cwd: '/home/dimitri', user: 'dimitri', stack: [], seen: {}, hist: [], pend: null, nextPid: 1200,
-    users: [
-      { n: 'root', uid: 0, gid: 0, home: '/root', pw: null },
-      { n: 'www-data', uid: 33, gid: 33, home: '/var/www', pw: null },
-      { n: 'dimitri', uid: 1000, gid: 1000, home: '/home/dimitri', pw: 'tssr' },
-      { n: 'alice', uid: 1001, gid: 1001, home: '/home/alice', pw: 'alice' }],
-    groups: [{ n: 'root', gid: 0, m: [] }, { n: 'sudo', gid: 27, m: ['dimitri'] }, { n: 'www-data', gid: 33, m: [] }, { n: 'shadow', gid: 42, m: [] }, { n: 'dimitri', gid: 1000, m: [] }, { n: 'alice', gid: 1001, m: [] }],
-    procs: [
-      { pid: 1, pp: 0, u: 0, c: 'init' }, { pid: 312, pp: 1, u: 0, c: 'sshd' }, { pid: 420, pp: 1, u: 0, c: 'cron' },
-      { pid: 610, pp: 1, u: 33, c: 'apache2' }, { pid: 611, pp: 610, u: 33, c: 'apache2' },
-      { pid: 845, pp: 1, u: 1000, c: 'bash' }] };
-  const R = 1; st.fs[R] = { t: 'd', m: 0o755, u: 0, g: 0, k: {}, p: R, mt: Date.now() };
-  const d = (n, m = 0o755, u = 0, g = 0, at = R) => mkdirIn(st, at, n, m, u, g);
-  for (const n of ['bin', 'boot', 'dev', 'lib', 'media', 'mnt', 'opt', 'proc', 'sbin', 'srv', 'sys', 'usr', 'var']) d(n);
-  d('tmp', 0o1777); const etc = d('etc'); const home = d('home'); d('root', 0o700);
-  for (const c of ['bash', 'ls', 'cat', 'cp', 'mv', 'rm', 'chmod', 'mkdir', 'ps']) mkfileIn(st, st.fs[R].k.bin, c, 0o755, 0, 0, '(programme)');
-  for (const c of ['useradd', 'usermod', 'groupadd', 'init']) mkfileIn(st, st.fs[R].k.sbin, c, 0o755, 0, 0, '(programme)');
-  for (const c of ['sda', 'sda1', 'tty1', 'null']) mkfileIn(st, st.fs[R].k.dev, c, 0o660, 0, 0, '');
-  mkfileIn(st, st.fs[R].k.boot, 'vmlinuz', 0o644, 0, 0, '(noyau Linux)');
-  mkfileIn(st, etc, 'hostname', 0o644, 0, 0, HOST + '\n');
-  mkfileIn(st, etc, 'inittab', 0o644, 0, 0, '# Niveau d\'exécution par défaut\nid:5:initdefault:\n');
-  mkfileIn(st, etc, 'fstab', 0o644, 0, 0, '/dev/sda1  /  ext4  defaults  0  1\n');
-  mkfileIn(st, etc, 'passwd', 0o644, 0, 0); mkfileIn(st, etc, 'group', 0o644, 0, 0); mkfileIn(st, etc, 'shadow', 0o640, 0, 42);
-  const log = d('log', 0o755, 0, 0, st.fs[R].k.var); mkfileIn(st, log, 'syslog', 0o640, 0, 0, 'nov. 26 08:00:01 tssr-pc systemd[1]: Démarrage terminé.\nnov. 26 08:00:05 tssr-pc sshd[312]: Serveur en écoute sur le port 22.\nnov. 26 08:02:10 tssr-pc cron[420]: (root) CMD (sauvegarde)\n');
-  d('www', 0o755, 33, 33, st.fs[R].k.var);
-  for (const u of st.users.filter(x => x.home.startsWith('/home/'))) { const h = d(u.n, 0o750, u.uid, u.gid, home); mkfileIn(st, h, '.bashrc', 0o644, u.uid, u.gid, '# Configuration du shell bash\n'); }
-  syncEtc(st); return st;
+/* ---------- Création ---------- */
+function mk(st, t, m, u, g, extra) { const ino = st.next++; st.fs[ino] = Object.assign({ t, m, u, g, mt: now(st) }, extra || {}); return ino; }
+function mkdirIn(st, dir, name, m, u, g) { const ino = mk(st, 'd', m, u, g, { k: {}, p: dir }); st.fs[dir].k[name] = ino; st.fs[dir].mt = now(st); return ino; }
+function mkfileIn(st, dir, name, m, u, g, data) { const ino = mk(st, 'f', m, u, g, { d: data || '' }); st.fs[dir].k[name] = ino; st.fs[dir].mt = now(st); return ino; }
+Object.assign(X, { ROOT, mk, mkdirIn, mkfileIn });
+
+const BIN = 'ls cat cp mv rm ln mkdir rmdir touch pwd echo printf test true false chmod chown chgrp stat file find grep egrep fgrep sed awk sort uniq cut tr tee head tail wc diff cmp nl rev tac seq basename dirname realpath readlink xargs tar gzip gunzip zcat du date uptime who w id whoami groups uname hostname less more man env printenv clear mktemp ps pstree top pgrep pkill killall kill nice nohup sleep su sudo passwd chage chsh gpasswd nano sh bash which sha256sum tree yes paste join column split expr timeout tty arch nproc free';
+const SBIN = 'useradd userdel usermod groupadd groupdel groupmod adduser deluser addgroup delgroup visudo';
+const BASHRC = `# ~/.bashrc : lu par bash quand il s'ouvre dans un terminal\n# alias ll='ls -l'\n# alias la='ls -A'\nHISTSIZE=1000\nHISTFILESIZE=2000\n`;
+const PROFILE = `# ~/.profile : lu à la connexion\nif [ -f "$HOME/.bashrc" ]; then\n    . "$HOME/.bashrc"\nfi\n`;
+/* Chaque ligne : [chemin, droits, contenu | null pour un dossier, uid, gid]. Le numéro d'inode vient du chemin : ajouter un fichier ici ne déplace pas
+   les autres, et une machine enregistrée avant la mise à jour reste lisible. */
+const T = X.BASE = [
+  ['/boot', 0o755], ['/boot/grub', 0o755], ['/boot/grub/grub.cfg', 0o444, '# Créé par update-grub : ne pas modifier à la main\nset timeout=5\n'],
+  ['/dev', 0o755], ['/dev/pts', 0o755], ['/dev/fd', 0o755], ['/etc', 0o755], ['/home', 0o755], ['/media', 0o755], ['/mnt', 0o755], ['/opt', 0o755], ['/proc', 0o555], ['/root', 0o700], ['/run', 0o755], ['/srv', 0o755], ['/sys', 0o555], ['/tmp', 0o1777],
+  ['/usr', 0o755], ['/usr/bin', 0o755], ['/usr/sbin', 0o755], ['/usr/lib', 0o755], ['/usr/local', 0o755], ['/usr/local/bin', 0o755], ['/usr/local/sbin', 0o755], ['/usr/share', 0o755], ['/usr/share/doc', 0o755],
+  ['/var', 0o755], ['/var/backups', 0o755], ['/var/cache', 0o755], ['/var/lib', 0o755], ['/var/log', 0o755], ['/var/mail', 0o2775, null, 0, 8], ['/var/spool', 0o755], ['/var/spool/cron', 0o755], ['/var/tmp', 0o1777], ['/var/www', 0o755, null, 33, 33],
+  ['/etc/hostname', 0o644, 'tssr-pc\n'], ['/etc/hosts', 0o644, '127.0.0.1\tlocalhost\n127.0.1.1\ttssr-pc\n'],
+  ['/etc/debian_version', 0o644, '12.8\n'],
+  ['/etc/os-release', 0o644, 'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\nVERSION="12 (bookworm)"\nVERSION_CODENAME=bookworm\nID=debian\nHOME_URL="https://www.debian.org/"\n'],
+  ['/etc/issue', 0o644, 'Debian GNU/Linux 12 \\n \\l\n'], ['/etc/motd', 0o644, ''],
+  ['/etc/fstab', 0o644, '# <système de fichiers> <point de montage> <type> <options> <dump> <pass>\nUUID=3f1c9a52-7d5e-4c1b-9a60-2b8f7e41d0aa /     ext4 errors=remount-ro 0 1\nUUID=b7e2d8f4-0c3a-4e77-8f55-61a9c2d4e311 none  swap sw                0 0\n'],
+  ['/etc/passwd', 0o644, 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nmail:x:8:8:mail:/var/mail:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\nsshd:x:104:65534::/run/sshd:/usr/sbin/nologin\ndimitri:x:1000:1000:Dimitri,,,:/home/dimitri:/bin/bash\nalice:x:1001:1001:Alice,,,:/home/alice:/bin/bash\n'],
+  ['/etc/group', 0o644, 'root:x:0:\ndaemon:x:1:\nbin:x:2:\nadm:x:4:dimitri\nmail:x:8:\nsudo:x:27:dimitri\nwww-data:x:33:\nshadow:x:42:\nusers:x:100:\nnogroup:x:65534:\ndimitri:x:1000:\nalice:x:1001:\n'],
+  ['/etc/shadow', 0o640, null, 0, 42], ['/etc/shells', 0o644, '# Shells de connexion valables\n/bin/sh\n/usr/bin/sh\n/bin/bash\n/usr/bin/bash\n'],
+  ['/etc/login.defs', 0o644, 'PASS_MAX_DAYS\t99999\nPASS_MIN_DAYS\t0\nPASS_WARN_AGE\t7\nUID_MIN\t\t1000\nUID_MAX\t\t60000\nUMASK\t\t022\nHOME_MODE\t0700\n'],
+  ['/etc/profile', 0o644, '# /etc/profile : lu par tous les shells de connexion\nif [ "$(id -u)" -eq 0 ]; then\n  PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\nelse\n  PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games"\nfi\nexport PATH\n'],
+  ['/etc/bash.bashrc', 0o644, '# Réglages de bash communs à tous les utilisateurs\n'], ['/etc/skel', 0o755], ['/etc/skel/.bashrc', 0o644, BASHRC], ['/etc/skel/.profile', 0o644, PROFILE],
+  ['/etc/sudoers', 0o440, '# Se modifie avec la commande visudo, qui contrôle la syntaxe.\nDefaults\tenv_reset\nDefaults\tsecure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n\n# utilisateur machine=(en tant que) commandes\nroot\tALL=(ALL:ALL) ALL\n\n# Les membres du groupe sudo peuvent tout faire\n%sudo\tALL=(ALL:ALL) ALL\n\n@includedir /etc/sudoers.d\n'], ['/etc/sudoers.d', 0o750],
+  ['/etc/timezone', 0o644, 'Europe/Paris\n'], ['/etc/services', 0o644, 'ftp\t\t21/tcp\nssh\t\t22/tcp\ntelnet\t\t23/tcp\nsmtp\t\t25/tcp\ndomain\t\t53/tcp\ndomain\t\t53/udp\nbootps\t\t67/udp\nbootpc\t\t68/udp\nhttp\t\t80/tcp\npop3\t\t110/tcp\nntp\t\t123/udp\nimap2\t\t143/tcp\nsnmp\t\t161/udp\nldap\t\t389/tcp\nhttps\t\t443/tcp\nmicrosoft-ds\t445/tcp\nsyslog\t\t514/udp\nms-wbt-server\t3389/tcp\nmysql\t\t3306/tcp\n'],
+  ['/proc/cpuinfo', 0o444, 'processor\t: 0\nmodel name\t: Processeur virtuel (simulé)\ncpu MHz\t\t: 2400.000\ncpu cores\t: 2\n\nprocessor\t: 1\nmodel name\t: Processeur virtuel (simulé)\ncpu MHz\t\t: 2400.000\ncpu cores\t: 2\n'],
+  ['/proc/meminfo', 0o444, 'MemTotal:        2014888 kB\nMemFree:          812344 kB\nMemAvailable:    1433020 kB\nSwapTotal:        998396 kB\nSwapFree:         998396 kB\n'],
+  ['/proc/version', 0o444, 'Linux version 6.1.0-28-amd64 (debian-kernel@lists.debian.org) #1 SMP PREEMPT_DYNAMIC Debian 6.1.119-1\n'],
+  ['/var/log/syslog', 0o640, 'nov. 20 08:00:01 tssr-pc systemd[1]: Startup finished in 6.412s.\nnov. 20 08:00:05 tssr-pc sshd[312]: Server listening on 0.0.0.0 port 22.\nnov. 20 08:02:10 tssr-pc CRON[702]: (root) CMD (/usr/local/sbin/sauvegarde)\nnov. 20 08:02:11 tssr-pc sauvegarde[703]: erreur : disque /mnt/sauvegarde absent\nnov. 20 08:17:01 tssr-pc CRON[741]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)\n', 0, 4],
+  ['/var/log/auth.log', 0o640, 'nov. 20 08:01:12 tssr-pc sshd[655]: Failed password for root from 192.168.1.77 port 51022 ssh2\nnov. 20 08:01:15 tssr-pc sshd[655]: Failed password for root from 192.168.1.77 port 51022 ssh2\nnov. 20 08:01:19 tssr-pc sshd[658]: Failed password for invalid user admin from 192.168.1.77 port 51030 ssh2\nnov. 20 08:05:40 tssr-pc sshd[690]: Accepted password for alice from 192.168.1.20 port 50112 ssh2\nnov. 20 08:06:02 tssr-pc sudo:  dimitri : TTY=pts/0 ; PWD=/home/dimitri ; USER=root ; COMMAND=/usr/bin/apt update\nnov. 20 08:09:33 tssr-pc sshd[712]: Failed password for alice from 192.168.1.20 port 50160 ssh2\n', 0, 4],
+  ['/home/dimitri', 0o700, null, 1000, 1000], ['/home/dimitri/.bashrc', 0o644, BASHRC, 1000, 1000], ['/home/dimitri/.profile', 0o644, PROFILE, 1000, 1000],
+  ['/home/alice', 0o700, null, 1001, 1001], ['/home/alice/.bashrc', 0o644, BASHRC, 1001, 1001], ['/home/alice/.profile', 0o644, PROFILE, 1001, 1001],
+  ['/root/.bashrc', 0o644, BASHRC], ['/root/.profile', 0o644, PROFILE]];
+
+/* Empreinte simulée d'un mot de passe : à sens unique, mais sans valeur de sécurité (tout reste dans l'appli). */
+function empreinte(sel, pw) { let h = 0x811c9dc5, s = ''; const A = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', t = sel + '\n' + pw; for (let r = 0; r < 43; r++) { for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i) + r; h = Math.imul(h, 0x01000193) >>> 0; } s += A[h % 64]; } return `$y$j9T$${sel}$${s}`; }
+function numeros() { const pris = new Set(); return p => { let h = 0x811c9dc5; for (let i = 0; i < p.length; i++) { h ^= p.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } let n = 100 + h % 120000; while (pris.has(n)) n++; pris.add(n); return n; }; }
+function vierge() {
+  const st = { v: 2, fs: { [ROOT]: { t: 'd', m: 0o755, u: 0, g: 0, k: {}, p: ROOT, mt: JOUR } }, next: NEUF, user: 'dimitri', cwd: '/home/dimitri', sh: null, stack: [], seen: {}, hist: [], pend: null, dec: 0, sudoT: {}, jobs: [], nextPid: 1200,
+    procs: [{ pid: 1, pp: 0, u: 0, c: '/sbin/init' }, { pid: 2, pp: 0, u: 0, c: '[kthreadd]' }, { pid: 201, pp: 1, u: 0, c: '/lib/systemd/systemd-journald' }, { pid: 312, pp: 1, u: 0, c: 'sshd: /usr/sbin/sshd -D' }, { pid: 420, pp: 1, u: 0, c: '/usr/sbin/cron -f' },
+      { pid: 610, pp: 1, u: 33, c: '/usr/sbin/apache2 -k start' }, { pid: 611, pp: 610, u: 33, c: '/usr/sbin/apache2 -k start' }, { pid: 845, pp: 1, u: 1000, c: '-bash', tty: 'pts/0' }] };
+  const num = numeros(), par = { '': ROOT };
+  const pose = (p, n) => { const i = p.lastIndexOf('/'), dir = par[p.slice(0, i)], ino = num(p); n.mt = JOUR; st.fs[ino] = n; st.fs[dir].k[p.slice(i + 1)] = ino; if (n.t === 'd') { n.p = dir; par[p] = ino; } };
+  for (const [p, m, d, u = 0, g = 0] of T) pose(p, d == null && p !== '/etc/shadow' ? { t: 'd', m, u, g, k: {} } : p.startsWith('/var/log/') ? { t: 'f', m, u, g, d, j: 1 } : { t: 'f', m, u, g, d: d || '' });
+  for (const l of ['bin', 'sbin', 'lib']) pose('/' + l, { t: 'l', m: 0o777, u: 0, g: 0, l: 'usr/' + l });
+  for (const [L, d] of [[BIN, 'bin'], [SBIN, 'sbin']]) for (const c of new Set(L.split(' '))) pose(`/usr/${d}/${c}`, { t: 'f', m: /^(sudo|su|passwd|chsh|gpasswd)$/.test(c) ? 0o4755 : 0o755, u: 0, g: 0, d: '', x: c, b: 20000 + c.length * 7919 });
+  pose('/usr/sbin/nologin', { t: 'f', m: 0o755, u: 0, g: 0, d: '', x: 'nologin', b: 18664 }); pose('/usr/sbin/init', { t: 'l', m: 0o777, u: 0, g: 0, l: '/lib/systemd/systemd' });
+  pose('/usr/lib/systemd', { t: 'd', m: 0o755, u: 0, g: 0, k: {} }); pose('/usr/lib/systemd/systemd', { t: 'f', m: 0o755, u: 0, g: 0, d: '', x: 'systemd', b: 92288 });
+  pose('/boot/vmlinuz-6.1.0-28-amd64', { t: 'f', m: 0o644, u: 0, g: 0, d: '', b: 8185792 }); pose('/boot/initrd.img-6.1.0-28-amd64', { t: 'f', m: 0o644, u: 0, g: 0, d: '', b: 39217152 });
+  for (const [c, m, g] of [['null', 0o666, 0], ['zero', 0o666, 0], ['random', 0o666, 0], ['urandom', 0o666, 0], ['tty', 0o666, 5], ['tty1', 0o620, 5], ['console', 0o600, 5]]) pose('/dev/' + c, { t: 'c', m, u: 0, g, d: '' });
+  for (const c of ['sda', 'sda1', 'sda2', 'sda5']) pose('/dev/' + c, { t: 'b', m: 0o660, u: 0, g: 6, d: '' });
+  const pw = { dimitri: 'tssr', alice: 'alice' }; st.fs[walk(st, '/etc/shadow', true, 0, true).ino].d = lignes(st, '/etc/passwd').map(l => { const n = l.split(':')[0]; return `${n}:${pw[n] ? empreinte(n + '1', pw[n]) : n === 'root' ? '!' : '*'}:20777:0:99999:7:::`; }).join('\n') + '\n';
+  st.sh = X.shell(st, 'dimitri'); return st;
 }
-function syncEtc(st) {
-  const etc = st.fs[1].k.etc, K = st.fs[etc].k;
-  st.fs[K.passwd].d = st.users.map(u => `${u.n}:x:${u.uid}:${u.gid}::${u.home}:${u.uid === 33 ? '/usr/sbin/nologin' : '/bin/bash'}`).join('\n') + '\n';
-  st.fs[K.group].d = st.groups.map(g => `${g.n}:x:${g.gid}:${g.m.join(',')}`).join('\n') + '\n';
-  st.fs[K.shadow].d = st.users.map(u => `${u.n}:${u.pw ? '$6$tssr$' + btoa(u.n + u.pw).replace(/=/g, '') : '*'}:20000:0:99999:7:::`).join('\n') + '\n';
+let modele = null;
+/* Une machine neuve. Le modèle n'est construit qu'une fois. */
+function newSys() { if (!modele) modele = JSON.stringify(vierge()); return JSON.parse(modele); }
+
+/* ---------- Enregistrer ----------
+   Seulement ce qui diffère du modèle : une machine tient en quelques Ko, et profite des fichiers ajoutés au modèle par une mise à jour. */
+const MODELE = () => { newSys(); if (!MODELE.o) { MODELE.o = JSON.parse(modele); MODELE.t = {}; for (const i in MODELE.o.fs) MODELE.t[i] = JSON.stringify(MODELE.o.fs[i]); } return MODELE.o; };
+function sauve(st) {
+  /* Une commande attend une réponse (mot de passe, nano) : on enregistre la session qui l'a lancée, jamais celle de root ouverte le temps d'un sudo. */
+  if (st.pend && st.av) st = Object.assign({}, st, st.av, { procs: st.procs.filter(p => !p.sc) });
+  const M = MODELE(), o = { v: 2, fs: {}, sup: [] };
+  for (const i in st.fs) { const a = st.fs[i], b = M.fs[i]; if (!b) { o.fs[i] = a; continue; } if (JSON.stringify(a) === MODELE.t[i]) continue;
+    if (a.t === 'd') { const k = {}; for (const n in a.k) if (a.k[n] !== b.k[n]) k[n] = a.k[n]; for (const n in b.k) if (!(n in a.k)) k[n] = 0; o.fs[i] = Object.assign({}, a, { k }); } else o.fs[i] = a; }
+  for (const i in M.fs) if (!st.fs[i]) o.sup.push(+i);
+  for (const c in st) if (!/^(fs|pend|v|av)$/.test(c) && JSON.stringify(st[c]) !== JSON.stringify(M[c])) o[c] = st[c];
+  return JSON.stringify(o);
 }
-
-/* ---------- utilisateurs ---------- */
-const U = (st, n) => st.users.find(u => u.n === n);
-const UID = (st, uid) => st.users.find(u => u.uid === uid);
-const G = (st, n) => st.groups.find(g => g.n === n);
-const GID = (st, gid) => st.groups.find(g => g.gid === gid);
-const cur = st => U(st, st.user);
-function gidsOf(st, u) { return [u.gid, ...st.groups.filter(g => g.m.includes(u.n)).map(g => g.gid)].filter((x, i, a) => a.indexOf(x) === i); }
-function can(st, node, bit, u) { u = u || cur(st); if (u.uid === 0) return bit !== 1 || node.t === 'd' || (node.m & 0o111) !== 0; const sh = node.u === u.uid ? 6 : gidsOf(st, u).includes(node.g) ? 3 : 0; return ((node.m >> sh) & bit) !== 0; }
-
-/* ---------- chemins ---------- */
-function absOf(st, ino) { if (ino === 1) return '/'; const parts = []; let i = ino; while (i !== 1) { const p = st.fs[i].p; const name = Object.keys(st.fs[p].k).find(k => st.fs[p].k[k] === i); parts.unshift(name); i = p; } return '/' + parts.join('/'); }
-function expandHome(st, p) { if (p === '~' || p.startsWith('~/')) return cur(st).home + p.slice(1); const m = /^~([a-z_][\w-]*)(\/.*)?$/.exec(p); if (m && U(st, m[1])) return U(st, m[1]).home + (m[2] || ''); return p; }
-// Résout un chemin. Renvoie { ino, dir, name } ou { err, at } ; ino = null si le dernier élément n'existe pas.
-function walk(st, path, follow = true, depth = 0) {
-  if (depth > 8) return { err: E.loop };
-  path = expandHome(st, path);
-  let at = path.startsWith('/') ? 1 : walk(st, st.cwd, true, depth + 1).ino;
-  if (at == null) at = 1;
-  const comps = path.split('/').filter(c => c && c !== '.');
-  if (!comps.length) return { ino: at, dir: st.fs[at].p, name: '.' };
-  for (let i = 0; i < comps.length; i++) {
-    const c = comps[i], last = i === comps.length - 1, node = st.fs[at];
-    if (node.t !== 'd') return { err: E.notdir };
-    if (!can(st, node, 1)) return { err: E.acces };
-    if (c === '..') { at = node.p; if (last) return { ino: at, dir: st.fs[at].p, name: '..' }; continue; }
-    const ch = node.k[c];
-    if (ch == null) return last ? { ino: null, dir: at, name: c } : { err: E.noent };
-    const cn = st.fs[ch];
-    if (cn.t === 'l' && (!last || follow)) {
-      const tgt = cn.l.startsWith('/') ? cn.l : absOf(st, at).replace(/\/$/, '') + '/' + cn.l;
-      const r = walk(st, tgt, true, depth + 1); if (r.err) return r;
-      if (last) return r.ino == null ? { err: E.noent, dangling: true } : r;
-      if (r.ino == null) return { err: E.noent };
-      at = r.ino; continue;
-    }
-    if (last) return { ino: ch, dir: at, name: c };
-    at = ch;
-  }
-  return { ino: at, dir: st.fs[at].p, name: comps[comps.length - 1] };
+function charge(t) {
+  const o = JSON.parse(t), st = newSys(); if (o.v !== 2) return reprise(o, st);
+  for (const i of o.sup) delete st.fs[i];
+  for (const i in o.fs) { const a = o.fs[i], b = st.fs[i]; if (b && a.t === 'd' && b.t === 'd') { const k = Object.assign({}, b.k); for (const n in a.k) if (a.k[n]) k[n] = a.k[n]; else delete k[n]; st.fs[i] = Object.assign({}, a, { k }); } else st.fs[i] = a; }
+  for (const i in st.fs) { const n = st.fs[i]; if (n.t === 'd') for (const c in n.k) if (!st.fs[n.k[c]]) delete n.k[c]; }
+  for (const c in o) if (!/^(fs|sup|v)$/.test(c)) st[c] = o[c];
+  st.pend = null; return st;
 }
-function absPath(st, p) { const r = walk(st, p, false); if (r.err) return null; if (r.ino != null && st.fs[r.ino].t === 'd') return absOf(st, r.ino); return absOf(st, r.dir).replace(/\/$/, '') + '/' + r.name; }
-function links(st, ino) { let n = 0; for (const x of Object.values(st.fs)) if (x.t === 'd') for (const [k, v] of Object.entries(x.k)) if (v === ino) n++; const me = st.fs[ino]; if (me.t === 'd') n = 2 + Object.values(me.k).filter(v => st.fs[v] && st.fs[v].t === 'd').length; return n; }
-function unlink(st, dir, name) { const ino = st.fs[dir].k[name]; delete st.fs[dir].k[name]; if (ino != null && st.fs[ino] && st.fs[ino].t !== 'd' && links(st, ino) === 0) delete st.fs[ino]; }
-
-/* ---------- affichage ---------- */
-function modeStr(n) { const t = n.t === 'd' ? 'd' : n.t === 'l' ? 'l' : '-'; let s = ''; for (let sh = 6; sh >= 0; sh -= 3) { const v = n.m >> sh; s += (v & 4 ? 'r' : '-') + (v & 2 ? 'w' : '-') + (v & 1 ? 'x' : '-'); } if (n.m & 0o1000) s = s.slice(0, 8) + (n.m & 1 ? 't' : 'T'); return t + s; }
-function dateStr(ms) { const d = new Date(ms); return `${MONTHS[d.getMonth()].padEnd(5)} ${String(d.getDate()).padStart(2)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
-const sizeOf = n => n.t === 'd' ? 4096 : n.t === 'l' ? n.l.length : new TextEncoder().encode(n.d).length;
-const uname = (st, uid) => (UID(st, uid) || { n: String(uid) }).n, gname = (st, gid) => (GID(st, gid) || { n: String(gid) }).n;
-function prompt(st) { if (st.pend && st.pend.prompt != null) return st.pend.prompt; const u = cur(st); let p = st.cwd; if (p === u.home) p = '~'; else if (p.startsWith(u.home + '/')) p = '~' + p.slice(u.home.length); return `${u.n}@${HOST}:${p}${u.uid === 0 ? '#' : '$'} `; }
-
-/* ---------- analyse de la ligne ---------- */
-function tokenize(line) {
-  const out = []; let t = '', q = null, any = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (q) { if (c === q) q = null; else t += c; continue; }
-    if (c === '"' || c === "'") { q = c; any = true; continue; }
-    if (c === ' ' || c === '\t') { if (t || any) out.push(t); t = ''; any = false; continue; }
-    if (c === '|' || c === '>' || c === '&') { if (t || any) out.push(t); t = ''; any = false; if (c === '>' && line[i + 1] === '>') { out.push({ op: '>>' }); i++; } else out.push({ op: c }); continue; }
-    t += c;
-  }
-  if (q) return { err: 'bash: fin de fichier inattendue en cherchant « ' + q + ' »' };
-  if (t || any) out.push(t); return out;
-}
-function vars(st, s) { const u = cur(st); return s.replace(/\$(USER|HOME|PWD|HOSTNAME)\b/g, (m, v) => ({ USER: u.n, HOME: u.home, PWD: st.cwd, HOSTNAME: HOST }[v])); }
-function glob(st, a) {
-  if (!/[*?]/.test(a)) return [a];
-  const i = a.lastIndexOf('/'), base = i < 0 ? '' : a.slice(0, i + 1), pat = a.slice(i + 1);
-  const r = walk(st, base || '.'); if (r.err || r.ino == null || st.fs[r.ino].t !== 'd') return [a];
-  const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
-  const m = Object.keys(st.fs[r.ino].k).filter(n => re.test(n) && (pat.startsWith('.') || !n.startsWith('.'))).sort();
-  return m.length ? m.map(n => base + n) : [a];
-}
-function opts(args, known) { const o = {}, rest = []; let stop = false; for (const a of args) { if (!stop && a === '--') { stop = true; continue; } if (!stop && /^-[a-zA-Z]+$/.test(a)) { for (const c of a.slice(1)) o[c] = true; } else rest.push(a); } return [o, rest]; }
-
-/* ---------- commandes ---------- */
-const HELP = {
-  pwd: 'affiche le dossier courant', cd: 'change de dossier (cd /etc, cd .., cd ~)', ls: 'liste un dossier (-l détails, -a fichiers cachés, -i numéros d\'inode)', tree: 'affiche une arborescence',
-  mkdir: 'crée un dossier (-p : avec les parents)', rmdir: 'supprime un dossier vide', touch: 'crée un fichier vide', cat: 'affiche un fichier', echo: 'affiche du texte (echo "texte" > fichier pour écrire)',
-  cp: 'copie (-r pour un dossier)', mv: 'déplace ou renomme', rm: 'supprime (-r pour un dossier)', ln: 'crée un lien physique (ln -s : symbolique)', file: 'indique le type d\'un fichier', find: 'cherche des fichiers (find /home -name "*.txt")',
-  chmod: 'change les droits (chmod 750 f, chmod u+x f)', chown: 'change le propriétaire (chown bob:compta f)', chgrp: 'change le groupe',
-  id: 'affiche UID, GID et groupes', whoami: 'affiche l\'utilisateur courant', groups: 'affiche les groupes', su: 'change d\'utilisateur (su - alice)', sudo: 'exécute une commande en root', exit: 'quitte la session su',
-  useradd: 'crée un utilisateur (-m : avec son dossier personnel)', userdel: 'supprime un utilisateur (-r : et son dossier)', usermod: 'modifie un utilisateur (usermod -aG groupe user)', groupadd: 'crée un groupe', passwd: 'change un mot de passe',
-  ps: 'liste les processus (ps -ef : tous)', pstree: 'affiche l\'arbre des processus', kill: 'arrête un processus (kill PID)', sleep: 'attend (sleep 300 & : en arrière-plan)',
-  grep: 'filtre les lignes (grep motif fichier, ou après |)', head: 'premières lignes', tail: 'dernières lignes', wc: 'compte (wc -l : lignes)', history: 'historique des commandes', clear: 'efface l\'écran', hostname: 'nom de la machine', man: 'aide d\'une commande', help: 'liste des commandes' };
-const ADMIN = ['useradd', 'userdel', 'usermod', 'groupadd'];
-
-function run(st, line) {
-  const raw = line; line = line.trim();
-  if (!line) return '';
-  if (line === 'clear') { st.hist.push(raw); return { clear: true }; }
-  st.hist.push(raw); if (st.hist.length > 200) st.hist.shift();
-  const tk = tokenize(line); if (tk.err) return tk.err;
-  // arrière-plan « & »
-  let bg = false; if (tk.length && tk[tk.length - 1].op === '&') { bg = true; tk.pop(); }
-  // redirection
-  let redir = null; const ri = tk.findIndex(x => x.op === '>' || x.op === '>>');
-  if (ri >= 0) { const f = tk[ri + 1]; if (typeof f !== 'string') return 'bash: erreur de syntaxe près du symbole inattendu « newline »'; redir = { op: tk[ri].op, f: vars(st, f) }; tk.splice(ri, 2); }
-  // tubes
-  const cmds = [[]]; for (const x of tk) { if (x.op === '|') cmds.push([]); else if (typeof x === 'string') cmds[cmds.length - 1].push(x); else return 'bash: erreur de syntaxe près du symbole inattendu « ' + x.op + ' »'; }
-  if (cmds.some(c => !c.length)) return 'bash: erreur de syntaxe près du symbole inattendu « | »';
-  let input = null, out = '', err = '';
-  for (const [ci, c] of cmds.entries()) {
-    st.piped = ci < cmds.length - 1 || !!redir;
-    let args = c.map(a => vars(st, a)); args = [args[0], ...args.slice(1).flatMap(a => glob(st, a))];
-    const r = cmd(st, args, input, bg); st.piped = false;
-    err += r.err ? (err ? '\n' : '') + r.err : '';
-    input = r.out || ''; out = input;
-  }
-  if (redir) {
-    const r = walk(st, redir.f);
-    if (r.err) return (err ? err + '\n' : '') + 'bash: ' + redir.f + ': ' + r.err;
-    if (r.ino != null) { const n = st.fs[r.ino]; if (n.t === 'd') return 'bash: ' + redir.f + ': ' + E.isdir; if (!can(st, n, 2)) return 'bash: ' + redir.f + ': ' + E.acces; n.d = (redir.op === '>>' ? n.d : '') + out; n.mt = Date.now(); }
-    else { const dn = st.fs[r.dir]; if (!can(st, dn, 2) || !can(st, dn, 1)) return 'bash: ' + redir.f + ': ' + E.acces; const u = cur(st); mkfileIn(st, r.dir, r.name, 0o664 & ~(u.uid === 0 ? 0o020 : 0), u.uid, u.gid, out); }
-    st.seen['redir:' + absPath(st, redir.f)] = true;
-    return err;
-  }
-  return [err, out.replace(/\n$/, '')].filter(Boolean).join('\n');
+/* Lab commencé avec l'ancien moteur (jusqu'à la version 2.2.0) : comptes, dossiers personnels, /srv et /tmp sont repris sur une machine neuve. */
+function reprise(o, st) {
+  if (!o.fs || !o.users || !o.groups) throw new Error('état illisible');
+  for (const g of o.groups) { const x = G(st, g.n); if (!x) groupe(st, g.n, g.gid, g.m); else x.m.length !== g.m.length && ecritGroupe(st, g.n, { m: g.m }); }
+  for (const u of o.users) if (!U(st, u.n)) compte(st, { n: u.n, uid: u.uid, gid: u.gid, home: u.home, sh: '/bin/bash', ge: '', pw: u.pw ? empreinte(u.n + '1', u.pw) : '!' });
+  const copie = (i, dir, nom) => { const n = o.fs[i]; if (!n) return; let j = st.fs[dir].k[nom]; if (n.t === 'd') { if (j == null) j = mkdirIn(st, dir, nom, n.m, n.u, n.g); Object.assign(st.fs[j], { m: n.m, u: n.u, g: n.g }); for (const k in n.k) copie(n.k[k], j, k); } else { const c = copie.vu[i]; if (c) { st.fs[dir].k[nom] = c; return; } j = copie.vu[i] = mk(st, n.t, n.m, n.u, n.g, n.t === 'l' ? { l: n.l } : { d: n.d }); st.fs[dir].k[nom] = j; } }; copie.vu = {};
+  for (const d of ['home', 'srv', 'tmp']) { const i = o.fs[1] && o.fs[1].k[d]; if (i) copie(i, ROOT, d); }
+  st.seen = o.seen || {}; st.hist = o.hist || []; if (U(st, o.user)) st.user = o.user; const w = walk(st, o.cwd || '/', true, 0, true); if (w.ino) st.cwd = o.cwd; st.stack = (o.stack || []).map(s => ({ user: s.user, cwd: s.cwd, sh: X.shell(st, s.user) })); st.sh = X.shell(st, st.user);
+  if (o.procs) { st.procs = st.procs.filter(p => o.procs.some(q => q.pid === p.pid) || p.pid < 300); for (const p of o.procs) if (!st.procs.some(q => q.pid === p.pid)) st.procs.push(p); }
+  return st;
 }
 
-function cmd(st, args, input, bg) {
-  const [c, ...a] = args; const u = cur(st);
-  const ok = s => ({ out: s == null ? '' : (s && !s.endsWith('\n') ? s + '\n' : s) });
-  const ko = s => ({ err: s });
-  const need = (r, p) => r.err ? `${c}: impossible d'accéder à '${p}': ${r.err}` : r.ino == null ? `${c}: impossible d'accéder à '${p}': ${E.noent}` : null;
-  st.seen[c] = true;
-  switch (c) {
-  case 'help': return ok('Commandes disponibles :\n' + Object.entries(HELP).map(([k, v]) => '  ' + k.padEnd(9) + v).join('\n') + '\nAstuce : Tab complète, ↑ rappelle les commandes, « man commande » donne l\'aide.');
-  case 'man': return a[0] && HELP[a[0]] ? ok(`${a[0]} : ${HELP[a[0]]}`) : ko(`Il n'y a pas de page de manuel pour ${a[0] || '?'}.`);
-  case 'clear': return { out: '', clear: true };
-  case 'pwd': return ok(st.cwd);
-  case 'hostname': return ok(HOST);
-  case 'whoami': return ok(u.n);
-  case 'history': return ok(st.hist.map((h, i) => String(i + 1).padStart(5) + '  ' + h).join('\n'));
-  case 'uname': return ok(a.includes('-a') ? `Linux ${HOST} 6.8.0-tssr #1 SMP x86_64 GNU/Linux` : 'Linux');
-  case 'nano': case 'vi': case 'vim': return ko(`${c} : éditeur non disponible dans ce simulateur. Écris avec : echo "texte" > fichier (ou >> pour ajouter).`);
-  case 'cd': {
-    const p = a[0] == null ? u.home : a[0] === '-' ? (st.old || st.cwd) : a[0];
-    const r = walk(st, p);
-    if (r.err || r.ino == null) return ko(`bash: cd: ${a[0]}: ${r.err || E.noent}`);
-    const n = st.fs[r.ino]; if (n.t !== 'd') return ko(`bash: cd: ${a[0]}: ${E.notdir}`);
-    if (!can(st, n, 1)) return ko(`bash: cd: ${a[0]}: ${E.acces}`);
-    st.old = st.cwd; st.cwd = absOf(st, r.ino); st.seen['cd:' + st.cwd] = true; return ok('');
-  }
-  case 'ls': {
-    const [o, ps] = opts(a); const paths = ps.length ? ps : ['.']; const blocks = [];
-    if (o.l) st.seen['ls-l'] = true; if (o.i) st.seen['ls-i'] = true; if (o.l && o.i) st.seen['ls-li'] = true; if (o.a) st.seen['ls-a'] = true;
-    const line = (name, ino) => { const n = st.fs[ino]; let s = ''; if (o.i) s += String(ino).padStart(6) + ' '; if (!o.l) return s + name; return s + `${modeStr(n)} ${String(links(st, ino)).padStart(2)} ${uname(st, n.u).padEnd(8)} ${gname(st, n.g).padEnd(8)} ${String(sizeOf(n)).padStart(5)} ${dateStr(n.mt)} ${name}${n.t === 'l' ? ' -> ' + n.l : ''}`; };
-    let errs = [];
-    for (const p of paths) {
-      const r = walk(st, p, !o.l || /\/$/.test(p)); const e = need(r, p); if (e) { errs.push(`ls: impossible d'accéder à '${p}': ${r.err || E.noent}`); continue; }
-      const n = st.fs[r.ino];
-      if (n.t !== 'd' || o.d) { blocks.push(line(p, r.ino)); continue; }
-      if (!can(st, n, 4)) { errs.push(`ls: impossible d'ouvrir le dossier '${p}': ${E.acces}`); continue; }
-      st.seen['ls:' + absOf(st, r.ino)] = true;
-      let names = Object.keys(n.k).filter(x => o.a || !x.startsWith('.')).sort((x, y) => x.replace(/^\./, '').localeCompare(y.replace(/^\./, '')));
-      const ent = names.map(x => [x, n.k[x]]); if (o.a) ent.unshift(['.', r.ino], ['..', n.p]);
-      const body = o.l ? ['total ' + ent.length * 4, ...ent.map(([x, i]) => line(x, i))].join('\n') : ent.map(([x, i]) => line(x, i)).join(o.i || st.piped ? '\n' : '  ');
-      blocks.push((paths.length > 1 ? p + ' :\n' : '') + body);
+/* ---------- Comptes : les fichiers de /etc font foi ---------- */
+const memo = {};
+const texte = (st, p) => { const w = walk(st, p, true, 0, true); return w.ino != null && st.fs[w.ino] ? st.fs[w.ino].d || '' : ''; };
+const lignes = (st, p) => texte(st, p).split('\n').filter(l => l && l[0] !== '#');
+const parse = (nom, t, f) => { const m = memo[nom]; if (m && m[0] === t) return m[1]; const r = f(); memo[nom] = [t, r]; return r; };
+function users(st) { const t = texte(st, '/etc/passwd'), s = texte(st, '/etc/shadow'); return parse('u', t + '\0' + s, () => { const S = {}; for (const l of s.split('\n')) { const c = l.split(':'); S[c[0]] = c; }
+  return t.split('\n').filter(l => /^[^#:]+:[^:]*:\d+:\d+:/.test(l)).map(l => { const c = l.split(':'), h = S[c[0]] || []; return { n: c[0], uid: +c[2], gid: +c[3], ge: c[4] || '', home: c[5] || '/', sh: c[6] || '/bin/sh', pw: h[1] == null ? '!' : h[1], ch: h[2] || '', min: h[3] || '0', max: h[4] || '99999', warn: h[5] || '7', exp: h[7] || '' }; }); }); }
+function groups(st) { const t = texte(st, '/etc/group'); return parse('g', t, () => t.split('\n').filter(l => /^[^#:]+:[^:]*:\d+:/.test(l)).map(l => { const c = l.split(':'); return { n: c[0], gid: +c[2], m: (c[3] || '').split(',').filter(Boolean) }; })); }
+const fichier = (st, p) => st.fs[walk(st, p, true, 0, true).ino];
+const remplace = (st, p, n, l) => { const f = fichier(st, p); f.d = f.d.split('\n').map(x => x.split(':')[0] === n && x ? l : x).filter(x => x !== null).join('\n'); f.mt = now(st); };
+const ajoute = (st, p, l) => { const f = fichier(st, p); f.d = f.d.replace(/\n?$/, '\n') + l + '\n'; f.mt = now(st); };
+const lp = u => `${u.n}:x:${u.uid}:${u.gid}:${u.ge}:${u.home}:${u.sh}`, ls = u => `${u.n}:${u.pw}:${u.ch || Math.floor(JOUR / 864e5)}:${u.min || 0}:${u.max || 99999}:${u.warn || 7}::${u.exp || ''}:`, lg = g => `${g.n}:x:${g.gid}:${g.m.join(',')}`;
+function compte(st, u) { ajoute(st, '/etc/passwd', lp(u)); ajoute(st, '/etc/shadow', ls(u)); }
+function ecritCompte(st, n, o) { const u = Object.assign({}, U(st, n), o); remplace(st, '/etc/passwd', n, lp(u)); remplace(st, '/etc/shadow', n, ls(u)); }
+function otCompte(st, n) { remplace(st, '/etc/passwd', n, null); remplace(st, '/etc/shadow', n, null); }
+function groupe(st, n, gid, m) { ajoute(st, '/etc/group', lg({ n, gid, m: m || [] })); }
+function ecritGroupe(st, n, o) { remplace(st, '/etc/group', n, lg(Object.assign({}, G(st, n), o))); }
+const U = (st, n) => users(st).find(u => u.n === n), UID = (st, i) => users(st).find(u => u.uid === i), G = (st, n) => groups(st).find(g => g.n === n), GID = (st, i) => groups(st).find(g => g.gid === i);
+/* Un compte effacé pendant sa session garde son numéro : un processus appartient à un UID, pas à un nom. */
+const cur = st => U(st, st.user) || Object.assign({ n: st.user, uid: 65534, gid: 65534, ge: '', home: '/', sh: '/bin/sh' }, st.sh && st.sh.id, { pw: '!', efface: true });
+/* Les groupes d'une session sont lus à la connexion : c'est pour cela qu'il faut se reconnecter après usermod -aG. */
+const gidsLus = (st, u) => [u.gid, ...groups(st).filter(g => g.m.includes(u.n)).map(g => g.gid)].filter((x, i, a) => a.indexOf(x) === i);
+const gidsOf = (st, u) => u.n === st.user && st.sh && st.sh.gr && st.sh.gr[0] === u.n ? st.sh.gr[1] : gidsLus(st, u);
+const uname = (st, i) => (UID(st, i) || { n: String(i) }).n, gname = (st, i) => (GID(st, i) || { n: String(i) }).n;
+function can(st, n, bit, u) { u = u || cur(st); if (u.uid === 0) return bit !== 1 || n.t === 'd' || (n.m & 0o111) !== 0; const sh = n.u === u.uid ? 6 : gidsOf(st, u).includes(n.g) ? 3 : 0; return ((n.m >> sh) & bit) !== 0; }
+/* Peut-on retirer ce nom du dossier ? Avec le sticky bit (/tmp), seulement ses propres fichiers. */
+const peutOter = (st, dir, n) => { const d = st.fs[dir], u = cur(st); return can(st, d, 2) && can(st, d, 1) && (!(d.m & 0o1000) || u.uid === 0 || n.u === u.uid || d.u === u.uid); };
+
+/* ---------- Chemins ---------- */
+const nomDe = (st, d, i) => { const k = st.fs[d].k; for (const n in k) if (k[n] === i) return n; return '?'; };
+function absOf(st, ino) { const L = []; let i = ino; while (i !== ROOT && st.fs[i]) { const p = st.fs[i].p; if (!st.fs[p]) break; L.unshift(nomDe(st, p, i)); i = p; } return '/' + L.join('/'); }
+/* Suit un chemin. Rend { ino, dir, name } ou { err }. ino = null : le dernier nom n'existe pas encore. libre : sans contrôler les droits. */
+function walk(st, path, follow = true, depth = 0, libre = false) {
+  if (depth > 10) return { err: E.loop };
+  if (path === '') return { err: E.noent };
+  let at = ROOT; if (path[0] !== '/') { const c = walk(st, st.cwd, true, depth + 1, true); if (c.ino == null) return { err: E.noent }; at = c.ino; }
+  const C = path.split('/').filter(c => c && c !== '.'), fin = /\/\.?$/.test(path);
+  if (!C.length) return { ino: at, dir: st.fs[at].p, name: at === ROOT ? '/' : nomDe(st, st.fs[at].p, at) };
+  for (let i = 0; i < C.length; i++) {
+    const c = C[i], last = i === C.length - 1, n = st.fs[at];
+    if (n.t !== 'd') return { err: E.notdir }; if (!libre && !can(st, n, 1)) return { err: E.acces };
+    if (c === '..') { at = n.p; if (last) return { ino: at, dir: st.fs[at].p, name: at === ROOT ? '/' : nomDe(st, st.fs[at].p, at) }; continue; }
+    const j = Object.prototype.hasOwnProperty.call(n.k, c) ? n.k[c] : null; if (j == null) return last ? { ino: null, dir: at, name: c } : { err: E.noent };
+    const m = st.fs[j];
+    if (m.t === 'l' && (!last || follow || fin)) {
+      const r = walk(st, m.l[0] === '/' ? m.l : absOf(st, at).replace(/\/$/, '') + '/' + m.l, true, depth + 1, libre); if (r.err) return r;
+      if (last) return r.ino == null ? Object.assign(r, { casse: true }) : r; if (r.ino == null) return { err: E.noent }; at = r.ino; continue;
     }
-    return { out: blocks.join('\n\n') + (blocks.length ? '\n' : ''), err: errs.join('\n') || undefined };
+    if (last) return fin && m.t !== 'd' ? { err: E.notdir } : { ino: j, dir: at, name: c };
+    at = j;
   }
-  case 'tree': {
-    const p = a[0] || '.'; const r = walk(st, p); const e = need(r, p); if (e) return ko(e);
-    const L = [p]; let nd = 0, nf = 0;
-    const rec = (ino, pre) => { const n = st.fs[ino]; if (!can(st, n, 4)) return; const ks = Object.keys(n.k).filter(x => !x.startsWith('.')).sort(); ks.forEach((k, i) => { const ch = n.k[k], cn = st.fs[ch], last = i === ks.length - 1; L.push(pre + (last ? '└── ' : '├── ') + k + (cn.t === 'l' ? ' -> ' + cn.l : '')); if (cn.t === 'd') { nd++; rec(ch, pre + (last ? '    ' : '│   ')); } else nf++; }); };
-    if (st.fs[r.ino].t === 'd') rec(r.ino, ''); st.seen['tree'] = true; st.seen['tree:' + absOf(st, r.ino)] = true;
-    return ok(L.join('\n') + `\n\n${nd} dossiers, ${nf} fichiers`);
+}
+/* Le chemin complet, sans suivre le dernier lien */
+function absPath(st, p) { const r = walk(st, p, false, 0, true); if (r.err) return null; if (r.ino != null && st.fs[r.ino].t === 'd') return absOf(st, r.ino); return absOf(st, r.dir).replace(/\/$/, '') + '/' + r.name; }
+function links(st, ino) { const me = st.fs[ino]; if (me.t === 'd') return 2 + Object.values(me.k).filter(v => st.fs[v] && st.fs[v].t === 'd').length; let n = 0; for (const i in st.fs) { const x = st.fs[i]; if (x.t === 'd') for (const k in x.k) if (x.k[k] === ino) n++; } return n; }
+function unlink(st, dir, name) { const i = st.fs[dir].k[name]; delete st.fs[dir].k[name]; st.fs[dir].mt = now(st); if (i != null && st.fs[i] && st.fs[i].t !== 'd' && links(st, i) === 0) delete st.fs[i]; }
+function effaceArbre(st, dir, name) { const i = st.fs[dir].k[name], n = st.fs[i]; if (n.t === 'd') { for (const k of Object.keys(n.k)) effaceArbre(st, i, k); delete st.fs[dir].k[name]; delete st.fs[i]; st.fs[dir].mt = now(st); } else unlink(st, dir, name); }
+
+/* ---------- Lire et écrire, avec les droits de l'utilisateur ---------- */
+const BINAIRE = '\u007fELF\u0002\u0001\u0001 (contenu binaire : illisible comme du texte)\n';
+/* Rend { d } ou { err } */
+function lit(st, p) {
+  const r = walk(st, p); if (r.err || r.ino == null) return { err: r.err || E.noent }; const n = st.fs[r.ino];
+  if (!can(st, n, 4)) return { err: E.acces, ino: r.ino }; if (n.t === 'd') return { err: E.isdir, ino: r.ino };
+  if (n.t === 'c') return { d: r.name === 'zero' ? '\u0000'.repeat(8192) : /random$/.test(r.name) ? Array.from({ length: 8192 }, () => String.fromCharCode(Math.floor(Math.random() * 128))).join('') : '', ino: r.ino }; if (n.t === 'b') return { d: '', ino: r.ino };
+  return { d: X.flux(n), ino: r.ino, bin: !!(n.x || n.ar || n.gz || n.b) };
+}
+/* Écrit ou ajoute. Rend null, ou le message d'erreur. */
+function ecrit(st, p, d, ajout) {
+  const r = walk(st, p); if (r.err) return r.err;
+  if (r.ino != null) { const n = st.fs[r.ino]; if (n.t === 'd') return E.isdir; if (!can(st, n, 2)) return E.acces; if (n.t === 'c' || n.t === 'b') return null; const av = ajout && !n.x && !n.ar ? n.d : ''; for (const c of ['x', 'ar', 'gz', 'b']) delete n[c]; Object.assign(n, deflux(av + d)); n.mt = now(st); return null; }
+  const D = st.fs[r.dir]; if (!can(st, D, 2) || !can(st, D, 1)) return E.acces; const u = cur(st);
+  mkfileIn(st, r.dir, r.name, 0o666 & ~masque(st), u.uid, D.m & 0o2000 ? D.g : u.gid, ''); Object.assign(st.fs[D.k[r.name]], deflux(d)); return null;
+}
+const masque = st => st.sh && st.sh.um != null ? st.sh.um : 0o022;
+
+/* ---------- Affichage ---------- */
+const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+const d2 = n => String(n).padStart(2, '0');
+function modeStr(n) { const t = { d: 'd', l: 'l', c: 'c', b: 'b' }[n.t] || '-'; let s = ''; for (let i = 0; i < 3; i++) { const v = n.m >> (6 - 3 * i), sp = n.m & [0o4000, 0o2000, 0o1000][i], L = i === 2 ? 'tT' : 'sS'; s += (v & 4 ? 'r' : '-') + (v & 2 ? 'w' : '-') + (sp ? (v & 1 ? L[0] : L[1]) : v & 1 ? 'x' : '-'); } return t + s; }
+function dateStr(st, ms) { const d = new Date(ms), vieux = now(st) - ms > 157788e5; return `${String(d.getDate()).padStart(2)} ${MOIS[d.getMonth()].padEnd(5)} ${vieux ? ' ' + d.getFullYear() : d2(d.getHours()) + ':' + d2(d.getMinutes())}`; }
+const sizeOf = n => n.t === 'd' ? 4096 : n.t === 'l' ? octets(n.l) : n.b != null ? n.b : octets(n.d || '');
+const humain = o => { if (o < 1024) return String(o); let i = -1; do { o /= 1024; i++; } while (o >= 1024 && i < 4); return (o < 10 ? (Math.ceil(o * 10) / 10).toFixed(1).replace('.', ',') : String(Math.ceil(o))) + 'KMGTP'[i]; };
+/* /etc/hostname n'est lu qu'au démarrage : le modifier ne change pas le nom en cours */
+const hote = st => st.hn || 'tssr-pc';
+const ou = st => { const u = cur(st), p = st.cwd; return p === u.home ? '~' : p.startsWith(u.home + '/') && u.home !== '/' ? '~' + p.slice(u.home.length) : p; };
+function prompt(st) { if (st.pend) return st.pend.prompt || ''; return `${st.user}@${hote(st)}:${ou(st)}${cur(st).uid === 0 ? '#' : '$'} `; }
+
+Object.assign(X, { newSys, sauve, charge, empreinte, texte, lignes, users, groups, U, UID, G, GID, cur, gidsOf, gidsLus, uname, gname, can, peutOter, compte, ecritCompte, otCompte, groupe, ecritGroupe, fichier, absOf, absPath, walk, links, unlink, effaceArbre, lit, ecrit, masque, modeStr, dateStr, sizeOf, humain, hote, ou, prompt, MOIS, JOURS, d2, JOUR, BASHRC,
+  node(st, path) { const r = walk(st, path, false, 0, true); return r.ino != null ? st.fs[r.ino] : null; } });
+return X;
+})();
+/* =====================================================================
+   Linux simulé, 2 : l'interpréteur bash.
+   lire(texte) rend l'arbre des commandes ; joue(cx, arbre) l'exécute. Tout ce qui peut attendre une réponse au clavier (read, mot de passe, nano)
+   est un générateur : « yield { prompt, secret } » rend la main au terminal, qui la redonne avec la ligne tapée (null = Ctrl+D).
+
+   cx, le contexte d'exécution : st, fd (0 entrée, 1 sortie, 2 erreurs), nom ('bash' ou le script), l la ligne du script, cond (> 0 : un échec est attendu, set -e l'ignore)
+   Une commande simulée : LinuxSim.cmd.nom = io => code retour (rien = 0), ou function* si elle attend une réponse. io : voir appelle().
+   ===================================================================== */
+(() => {
+const X = LinuxSim, E = X.E, MOTS = new Set(['if', 'then', 'elif', 'else', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', '{', '}', '!', '[[', 'function', 'time', 'select']);
+const MAXI = 20000;
+class Syntaxe extends Error { constructor(m, l, suite) { super(m); this.l = l; this.suite = suite; } }   /* suite : la commande n'est pas finie, bash attend la suite */
+class Saut { constructor(q, n) { this.q = q; this.n = n; } }   /* break, continue, return, exit */
+X.Saut = Saut;
+
+/* ---------- Lecture ---------- */
+/* Fin d'une partie protégée qui commence en i : '…', "…", `…`, $(…), ${…}, $((…)) */
+function saute(s, i) {
+  const c = s[i], fin = m => { throw new Syntaxe(`fin de fichier inattendue lors de la recherche du « ${m} » correspondant`, 0, true); };
+  if (c === '\\') return i + 2;
+  if (c === "'") { const j = s.indexOf("'", i + 1); if (j < 0) fin("'"); return j + 1; }
+  if (c === '`') { for (let j = i + 1; j < s.length; j++) { if (s[j] === '\\') j++; else if (s[j] === '`') return j + 1; } fin('`'); }
+  if (c === '"') { for (let j = i + 1; j < s.length;) { if (s[j] === '"') return j + 1; j = s[j] === '\\' || s[j] === '`' || s[j] === '$' ? saute(s, j) : j + 1; } fin('"'); }
+  if (c === '$' && s[i + 1] === "'") { for (let j = i + 2; j < s.length; j++) { if (s[j] === '\\') j++; else if (s[j] === "'") return j + 1; } fin("'"); }
+  if (c === '$' && (s[i + 1] === '(' || s[i + 1] === '{')) { const o = s[i + 1], f = o === '(' ? ')' : '}'; let n = 0;
+    for (let j = i + 1; j < s.length;) { const d = s[j]; if (d === o) { n++; j++; } else if (d === f) { j++; if (!--n) return j; } else if (d === "'" && o === '{') j++; else if (d === '#' && o === '(' && /\s/.test(s[j - 1])) { while (j < s.length && s[j] !== '\n') j++; } else j = '\\\'"`$'.includes(d) ? saute(s, j) : j + 1; } fin(f); }
+  return i + 1;
+}
+const OPS = [';;&', '&>>', '<<<', '<<-', ';;', ';&', '&&', '||', '|&', '&>', '>>', '>&', '<&', '>|', '<<', '((', ';', '&', '|', '<', '>', '(', ')'];
+function jetons(s) {
+  const T = [], att = []; let i = 0, l = 1;
+  const nl = () => { T.push({ t: 'nl', l }); l++; i++;
+    while (att.length) { const h = att.shift(), L = []; for (;;) { if (i >= s.length) throw new Syntaxe('texte en attente', l, true); let j = s.indexOf('\n', i); if (j < 0) j = s.length; let x = s.slice(i, j); i = j + 1; l++; if (h.tab) x = x.replace(/^\t+/, ''); if (x === h.fin) break; if (j >= s.length) throw new Syntaxe('texte en attente', l, true); L.push(x); } h.t.d = L.join('\n') + (L.length ? '\n' : ''); } };
+  while (i < s.length) {
+    const c = s[i]; if (c === ' ' || c === '\t' || c === '\r') { i++; continue; } if (c === '\\' && s[i + 1] === '\n') { i += 2; l++; continue; }
+    if (c === '\\' && i === s.length - 1) throw new Syntaxe('suite', l, true);
+    if (c === '\n') { nl(); continue; }
+    if (c === '#') { while (i < s.length && s[i] !== '\n') i++; continue; }
+    const fd = /^(\d)(?=[<>])/.exec(s.slice(i, i + 2)); let n = null, k = i; if (fd) { n = +fd[1]; k++; }
+    const o = OPS.find(x => s.startsWith(x, k)); if (o && !(o === '((' && T.length && !/^(nl|op)$/.test(T[T.length - 1].t) && !/^(for|while|until|if|elif|then|else|do|time|!|\{)$/.test(T[T.length - 1].s))) {
+      if (o === '<' && s[k + 1] === '(' && n == null) { const j = tableau(s, k + 1), w = s.slice(i, j); T.push({ t: 'w', s: w, l }); l += (w.match(/\n/g) || []).length; i = j; continue; }
+      if (o === '>' && s[k + 1] === '(') throw new Syntaxe(`« ${o}(commande) » existe dans le vrai bash, mais n'est pas simulé ici : passe par un fichier`, l);
+      const t = { t: 'op', s: o, l }; if (n != null) t.n = n; T.push(t); i = k + o.length;
+      if (o === '((') { let p = 2, j = i; for (; j < s.length && p; j++) p += s[j] === '(' ? 1 : s[j] === ')' ? -1 : 0; if (p) throw new Syntaxe('suite', l, true); t.d = s.slice(i, j - 2); i = j; }
+      continue; }
+    let j = i; while (j < s.length && !' \t\r\n;&|<>()'.includes(s[j])) j = '\\\'"`$'.includes(s[j]) ? saute(s, j) : s[j] === '=' && s[j + 1] === '(' && /^[A-Za-z_]\w*\+?$/.test(s.slice(i, j)) ? tableau(s, j + 1) : j + 1;
+    const w = s.slice(i, j), t = { t: 'w', s: w, l }; l += (w.match(/\n/g) || []).length; const av = T[T.length - 1]; T.push(t); i = j;
+    if (av && av.t === 'op' && (av.s === '<<' || av.s === '<<-')) { t.brut = /['"\\]/.test(w); att.push({ t, fin: w.replace(/['"\\]/g, ''), tab: av.s === '<<-' }); }
   }
-  case 'cat': {
-    if (!a.length) return ok(input || '');
-    let out = '', errs = [];
-    for (const p of a) {
-      const r = walk(st, p);
-      if (r.err || r.ino == null) { errs.push(`cat: ${p}: ${r.err || E.noent}`); st.seen['catfail:' + absPath(st, p)] = st.user; continue; }
-      const n = st.fs[r.ino]; if (n.t === 'd') { errs.push(`cat: ${p}: ${E.isdir}`); continue; }
-      const ap = absPath(st, p);
-      if (!can(st, n, 4)) { errs.push(`cat: ${p}: ${E.acces}`); st.seen['denied:' + ap] = st.user; continue; }
-      out += n.d; st.seen['cat:' + ap] = st.user; st.seen['catok:' + ap + ':' + st.user] = true;
+  if (att.length) throw new Syntaxe('texte en attente', l, true);
+  return T;
+}
+function tableau(s, i) { let n = 0; for (let j = i; j < s.length;) { if (s[j] === '(') n++; if (s[j] === ')' && !--n) return j + 1; j = '\\\'"`$'.includes(s[j]) ? saute(s, j) : j + 1; } throw new Syntaxe('suite', 0, true); }
+const memoLire = new Map();
+function lire(s) {
+  if (memoLire.has(s)) return memoLire.get(s);
+  const T = jetons(s); let p = 0;
+  const cur = () => T[p], est = (...o) => { const t = T[p]; return !!t && t.t === 'op' && o.includes(t.s); }, mot = (...m) => { const t = T[p]; return !!t && t.t === 'w' && m.includes(t.s); };
+  const rate = () => { const t = T[p]; if (!t) throw new Syntaxe('erreur de syntaxe : fin de fichier prématurée', T.length ? T[T.length - 1].l : 1, true); throw new Syntaxe(`erreur de syntaxe près du symbole inattendu « ${t.t === 'nl' ? 'newline' : t.s} »`, t.l); };
+  const veut = m => { if (mot(m)) return p++; rate(); }, sauts = () => { while (cur() && cur().t === 'nl') p++; };
+  function liste(...fin) {
+    const L = []; sauts();
+    while (cur() && !mot(...fin) && !est(')', ';;', ';&', ';;&')) { const x = chaine(); if (est('&')) { x.bg = 1; p++; } else if (est(';')) p++; else if (cur() && cur().t !== 'nl' && !est(')', ';;', ';&', ';;&')) rate(); L.push(x); sauts(); if (est(';', '&')) rate(); }
+    return L;
+  }
+  const corps = (...fin) => { const L = liste(...fin); if (!L.length) rate(); return L; };
+  function chaine() { const l = cur().l, d = p, L = [[null, tube()]]; while (est('&&', '||')) { const o = cur().s; p++; sauts(); L.push([o, tube()]); } return { L, l, s: source(d, p) }; }
+  const source = (a, b) => T.slice(a, b).map(t => (t.n != null ? t.n : '') + (t.t === 'nl' ? ';' : t.s + (t.s === '((' ? t.d + '))' : ''))).join(' ').replace(/ ;/g, ';').replace(/([<>]&?) (\d)\b/g, '$1$2');
+  function tube() { let non = 0, tps = 0; while (mot('!', 'time')) { if (mot('!')) non ^= 1; else tps = 1; p++; } const L = [commande()]; while (est('|', '|&')) { const e = est('|&'); p++; sauts(); if (e) L[L.length - 1].r.push({ o: '>&', n: 2, w: '1' }); L.push(commande()); } return { c: L, non, tps }; }
+  function redir(r) { const t = cur(); if (!t || t.t !== 'op' || !/^(&?>>?|<<?<?-?|>\||[<>]&)$/.test(t.s)) return false; p++; const w = cur(); if (!w || w.t !== 'w') rate(); p++; const x = { o: t.s, w: w.s }; if (t.n != null) x.n = t.n; if (t.s === '<<' || t.s === '<<-') { x.d = w.d; x.brut = w.brut; } r.push(x); return true; }
+  function commande() {
+    const t = cur(); if (!t || t.t === 'nl') rate(); const l = t.l, r = [], fini = x => { while (redir(r)); x.l = l; x.r = r; return x; };
+    if (t.t === 'op') {
+      if (t.s === '(') { p++; const b = corps(); if (!est(')')) rate(); p++; return fini({ t: 'sous', b }); }
+      if (t.s === '((') { p++; return fini({ t: 'arit', e: t.d }); }
+      if (!/[<>]/.test(t.s)) rate();
+    } else switch (t.s) {
+      case '{': { p++; const b = corps('}'); veut('}'); return fini({ t: 'bloc', b }); }
+      case 'if': { p++; const c = []; let e = null; c.push([corps('then'), (veut('then'), corps('elif', 'else', 'fi'))]); for (;;) { if (mot('elif')) { p++; c.push([corps('then'), (veut('then'), corps('elif', 'else', 'fi'))]); } else if (mot('else')) { p++; e = corps('fi'); } else { veut('fi'); return fini({ t: 'if', c, e }); } } }
+      case 'while': case 'until': { p++; const c = corps('do'); veut('do'); const b = corps('done'); veut('done'); return fini({ t: 'tant', c, b, non: t.s === 'until' }); }
+      case 'for': { p++; const v = cur(); if (!v) rate(); if (v.s === '((') { p++; const e = v.d.split(';'); if (e.length !== 3) throw new Syntaxe('erreur de syntaxe : for (( début ; condition ; pas ))', l); if (est(';')) p++; sauts(); veut('do'); const b = corps('done'); veut('done'); return fini({ t: 'forc', e, b }); }
+        if (v.t !== 'w') rate(); if (!/^[A-Za-z_]\w*$/.test(v.s)) throw new Syntaxe(`« ${v.s} » : n'est pas un nom de variable valable`, l); p++; let w = null; sauts(); if (mot('in')) { p++; w = []; while (cur() && cur().t === 'w') w.push(T[p++].s); if (!est(';') && !(cur() && cur().t === 'nl')) rate(); } if (est(';')) p++; sauts(); veut('do'); const b = corps('done'); veut('done'); return fini({ t: 'for', v: v.s, w, b }); }
+      case 'case': { p++; const w = cur(); if (!w || w.t !== 'w') rate(); p++; sauts(); veut('in'); sauts(); const c = []; while (!mot('esac')) { if (est('(')) p++; const m = []; for (;;) { if (!cur() || cur().t !== 'w') rate(); m.push(T[p++].s); if (est('|')) p++; else break; } if (!est(')')) rate(); p++; const b = liste('esac'); c.push([m, b, est(';&', ';;&') ? cur().s : '']); if (est(';;', ';&', ';;&')) { p++; sauts(); } else if (!mot('esac')) rate(); } p++; return fini({ t: 'case', w: w.s, c }); }
+      case '[[': { p++; const e = []; while (!mot(']]')) { const x = cur(); if (!x) rate(); if (x.t !== 'nl') e.push(x.t === 'op' ? { o: x.s } : x.s); if (x.t === 'op' && x.s === '((') { e.pop(); e.push({ o: '(' }, { o: '(' }); } p++; if (x.s === '=~') { let m = ''; while (cur() && !mot(']]') && !est('&&', '||')) { const y = T[p++]; m += y.s; if (cur() && !mot(']]') && !est('&&', '||') && y.t === 'w' && cur().t === 'w') m += ' '; } e.push(m); } } p++; return fini({ t: 'cond', e }); }
+      case 'function': { p++; const n = cur(); if (!n || n.t !== 'w') rate(); p++; if (est('(')) { p++; if (!est(')')) rate(); p++; } sauts(); return fonction(n.s, l); }
+      case 'select': throw new Syntaxe('« select » existe dans le vrai bash, mais n\'est pas simulé ici', l);
+      default: if (MOTS.has(t.s)) rate();
     }
-    return { out, err: errs.join('\n') || undefined };
+    const as = [], w = [];
+    while (cur()) { if (redir(r)) continue; const x = cur(); if (x.t !== 'w') { if (x.t === 'op' && x.s === '(' && w.length === 1 && !as.length && T[p + 1] && T[p + 1].s === ')') { p += 2; sauts(); return fonction(w[0], l); } if (est('(')) rate(); break; }
+      const m = !w.length && /^([A-Za-z_]\w*)(\[[^\]]*\])?(\+?)=([\s\S]*)$/.exec(x.s); if (m) as.push([m[1], m[4], m[3] ? 1 : 0, m[2] ? m[2].slice(1, -1) : null]); else w.push(x.s); p++; }
+    return { t: 's', as, w, r, l };
   }
-  case 'echo': { const n = a[0] === '-n'; return { out: (n ? a.slice(1) : a).join(' ') + (n ? '' : '\n') }; }
-  case 'grep': {
-    const [o, r] = opts(a); if (!r.length) return ko('Utilisation : grep [OPTION]... MOTIFS [FICHIER]...');
-    const pat = o.i ? r[0].toLowerCase() : r[0]; let txt = input || '';
-    if (r[1]) { const w = walk(st, r[1]); if (w.err || w.ino == null) return ko(`grep: ${r[1]}: ${w.err || E.noent}`); const n = st.fs[w.ino]; if (!can(st, n, 4)) return ko(`grep: ${r[1]}: ${E.acces}`); txt = n.d || ''; }
-    const L = txt.split('\n').filter(l => l && ((o.i ? l.toLowerCase() : l).includes(pat) !== !!o.v)); st.seen['grep'] = true; if (r[1]) st.seen['grep:' + absPath(st, r[1])] = true;
-    return ok(L.join('\n'));
-  }
-  case 'head': case 'tail': {
-    let n = 10, f = null; for (let i = 0; i < a.length; i++) { if (a[i] === '-n') n = +a[++i]; else if (/^-\d+$/.test(a[i])) n = +a[i].slice(1); else f = a[i]; }
-    let txt = input || ''; if (f) { const w = walk(st, f); if (w.err || w.ino == null) return ko(`${c}: impossible d'ouvrir '${f}' en lecture: ${w.err || E.noent}`); if (!can(st, st.fs[w.ino], 4)) return ko(`${c}: impossible d'ouvrir '${f}' en lecture: ${E.acces}`); txt = st.fs[w.ino].d; }
-    const L = txt.replace(/\n$/, '').split('\n'); return ok((c === 'head' ? L.slice(0, n) : L.slice(-n)).join('\n'));
-  }
-  case 'wc': { let txt = input || ''; const f = a.find(x => !x.startsWith('-')); if (f) { const w = walk(st, f); if (w.err || w.ino == null) return ko(`wc: ${f}: ${w.err || E.noent}`); txt = st.fs[w.ino].d; } const l = (txt.match(/\n/g) || []).length; return ok(a.includes('-l') ? String(l) + (f ? ' ' + f : '') : `${l} ${txt.split(/\s+/).filter(Boolean).length} ${txt.length}${f ? ' ' + f : ''}`); }
-  case 'touch': case 'mkdir': {
-    const [o, ps] = opts(a); if (!ps.length) return ko(`${c}: opérande manquant`); const errs = [];
-    for (const p of ps) {
-      if (c === 'mkdir' && o.p) { const ep = expandHome(st, p); let base = ep.startsWith('/') ? '/' : ''; let bad = null; for (const part of ep.split('/').filter(Boolean)) { base = base ? (base.endsWith('/') ? base : base + '/') + part : part; const r = walk(st, base); if (r.err) { bad = r.err; break; } if (r.ino == null) { const dn = st.fs[r.dir]; if (!can(st, dn, 2)) { bad = E.acces; break; } mkdirIn(st, r.dir, r.name, 0o775 & ~(u.uid === 0 ? 0o020 : 0), u.uid, u.gid); } else if (st.fs[r.ino].t !== 'd') { bad = E.exist; break; } } if (bad) errs.push(`mkdir: impossible de créer le dossier « ${p} »: ${bad}`); else st.seen['mkdir:' + absPath(st, p)] = true; continue; }
-      const r = walk(st, p);
-      if (r.err) { errs.push(c === 'touch' ? `touch: impossible de faire un touch '${p}': ${r.err}` : `mkdir: impossible de créer le dossier « ${p} »: ${r.err}`); continue; }
-      if (r.ino != null) { if (c === 'mkdir') errs.push(`mkdir: impossible de créer le dossier « ${p} »: ${E.exist}`); else st.fs[r.ino].mt = Date.now(); continue; }
-      const dn = st.fs[r.dir]; if (!can(st, dn, 2)) { errs.push(c === 'touch' ? `touch: impossible de faire un touch '${p}': ${E.acces}` : `mkdir: impossible de créer le dossier « ${p} »: ${E.acces}`); continue; }
-      if (c === 'mkdir') mkdirIn(st, r.dir, r.name, 0o775 & ~(u.uid === 0 ? 0o020 : 0), u.uid, u.gid); else mkfileIn(st, r.dir, r.name, 0o664 & ~(u.uid === 0 ? 0o020 : 0), u.uid, u.gid, '');
-      st.seen[c + ':' + absPath(st, p)] = true;
-    }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'rmdir': {
-    const errs = []; for (const p of a) { const r = walk(st, p, false); if (r.err || r.ino == null) { errs.push(`rmdir: impossible de supprimer '${p}': ${r.err || E.noent}`); continue; } const n = st.fs[r.ino]; if (n.t !== 'd') { errs.push(`rmdir: impossible de supprimer '${p}': ${E.notdir}`); continue; } if (Object.keys(n.k).length) { errs.push(`rmdir: impossible de supprimer '${p}': ${E.notempty}`); continue; } if (!can(st, st.fs[r.dir], 2)) { errs.push(`rmdir: impossible de supprimer '${p}': ${E.acces}`); continue; } unlink(st, r.dir, r.name); }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'rm': {
-    const [o, ps] = opts(a); if (!ps.length) return ko('rm: opérande manquant'); const errs = [];
-    for (const p of ps) {
-      const r = walk(st, p, false); if (r.err || r.ino == null) { if (!o.f) errs.push(`rm: impossible de supprimer '${p}': ${r.err || E.noent}`); continue; }
-      const n = st.fs[r.ino]; if (n.t === 'd' && !o.r && !o.R) { errs.push(`rm: impossible de supprimer '${p}': ${E.isdir}`); continue; }
-      if (!can(st, st.fs[r.dir], 2)) { errs.push(`rm: impossible de supprimer '${p}': ${E.acces}`); continue; }
-      if (r.ino === 1) { errs.push("rm: il est dangereux d'opérer récursivement sur '/'"); continue; }
-      const ap = absPath(st, p); const kill = ino => { const x = st.fs[ino]; if (x && x.t === 'd') { for (const k of Object.keys(x.k)) { const ch = x.k[k]; delete x.k[k]; kill(ch); } delete st.fs[ino]; } else if (x && links(st, ino) === 0) delete st.fs[ino]; };
-      unlink(st, r.dir, r.name); if (n.t === 'd') kill(r.ino); st.seen['rm:' + ap] = true;
-    }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'cp': case 'mv': {
-    const [o, ps] = opts(a); if (ps.length < 2) return ko(`${c}: opérande de fichier cible manquant après '${ps[0] || ''}'`);
-    const dst = ps.pop(); const dr = walk(st, dst); const errs = [];
-    const intoDir = dr.ino != null && st.fs[dr.ino].t === 'd';
-    if (ps.length > 1 && !intoDir) return ko(`${c}: la cible '${dst}' n'est pas un dossier`);
-    for (const p of ps) {
-      const r = walk(st, p, c === 'cp'); if (r.err || r.ino == null) { errs.push(`${c}: impossible d'évaluer '${p}': ${r.err || E.noent}`); continue; }
-      const n = st.fs[r.ino];
-      let tdir, tname; if (intoDir) { tdir = dr.ino; tname = r.name; } else if (dr.err) { errs.push(`${c}: impossible de créer '${dst}': ${dr.err}`); continue; } else { tdir = dr.dir; tname = dr.name; }
-      if (!can(st, st.fs[tdir], 2)) { errs.push(`${c}: impossible de créer '${dst}': ${E.acces}`); continue; }
-      const ex = st.fs[tdir].k[tname]; if (ex != null && st.fs[ex].t === 'd' && n.t !== 'd') { errs.push(`${c}: impossible d'écraser le dossier '${dst}'`); continue; }
-      if (c === 'mv') { if (!can(st, st.fs[r.dir], 2)) { errs.push(`mv: impossible de déplacer '${p}': ${E.acces}`); continue; } if (n.t === 'd') { let x = tdir; while (x !== 1) { if (x === r.ino) break; x = st.fs[x].p; } if (x === r.ino) { errs.push(`mv: impossible de déplacer '${p}' vers un sous-dossier de lui-même`); continue; } } delete st.fs[r.dir].k[r.name]; if (ex != null) unlink(st, tdir, tname); st.fs[tdir].k[tname] = r.ino; if (n.t === 'd') n.p = tdir; }
-      else {
-        if (!can(st, n, 4)) { errs.push(`cp: impossible d'ouvrir '${p}' en lecture: ${E.acces}`); continue; }
-        if (n.t === 'd' && !o.r && !o.R) { errs.push(`cp: -r non spécifié ; omission du dossier '${p}'`); continue; }
-        const copy = (ino, dir, name) => { const x = st.fs[ino]; if (x.t === 'd') { const ni = mkdirIn(st, dir, name, x.m, u.uid, u.gid); for (const [k, v] of Object.entries(x.k)) copy(v, ni, k); } else if (dir === tdir && name === tname && ex != null && st.fs[ex].t === 'f') { st.fs[ex].d = x.d; st.fs[ex].mt = Date.now(); } else mkfileIn(st, dir, name, x.m, u.uid, u.gid, x.d); };
-        copy(r.ino, tdir, tname);
-      }
-      st.seen[c + ':' + absPath(st, p) + '>' + absOf(st, tdir).replace(/\/$/, '') + '/' + tname] = true;
-    }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'ln': {
-    const [o, ps] = opts(a); if (ps.length !== 2) return ko('ln: opérande manquant (ln [-s] cible nom_du_lien)');
-    const [tgt, name] = ps; const nr = walk(st, name, false); if (nr.err) return ko(`ln: ${name}: ${nr.err}`);
-    if (nr.ino != null) return ko(`ln: impossible de créer le lien '${name}': ${E.exist}`);
-    if (!can(st, st.fs[nr.dir], 2)) return ko(`ln: impossible de créer le lien '${name}': ${E.acces}`);
-    if (o.s) { const ino = mk(st, 'l', 0o777, u.uid, u.gid, { l: tgt }); st.fs[nr.dir].k[nr.name] = ino; st.seen['ln-s'] = true; return ok(''); }
-    const tr = walk(st, tgt); if (tr.err || tr.ino == null) return ko(`ln: impossible d'accéder à '${tgt}': ${tr.err || E.noent}`);
-    if (st.fs[tr.ino].t === 'd') return ko(`ln: '${tgt}': les liens physiques ne sont pas permis pour les dossiers`);
-    st.fs[nr.dir].k[nr.name] = tr.ino; st.seen['ln'] = true; return ok('');
-  }
-  case 'file': return ok(a.map(p => { const r = walk(st, p, false); if (r.err || r.ino == null) return `${p}: impossible d'ouvrir (${r.err || E.noent})`; const n = st.fs[r.ino]; return `${p}: ` + (n.t === 'd' ? 'directory' : n.t === 'l' ? `symbolic link to ${n.l}` : n.d === '(programme)' ? 'ELF 64-bit LSB executable' : n.d ? 'ASCII text' : 'empty'); }).join('\n'));
-  case 'find': {
-    const p = a[0] && !a[0].startsWith('-') ? a[0] : '.'; const ni = a.indexOf('-name'); const pat = ni >= 0 ? a[ni + 1] : null; const ti = a.indexOf('-type'); const typ = ti >= 0 ? a[ti + 1] : null;
-    const r = walk(st, p); if (r.err || r.ino == null) return ko(`find: '${p}': ${r.err || E.noent}`);
-    const re = pat ? new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$') : null;
-    const out = [], errs = []; const rec = (ino, path, name) => { const n = st.fs[ino]; if ((!re || re.test(name)) && (!typ || (typ === 'd') === (n.t === 'd') && (typ !== 'l' || n.t === 'l'))) out.push(path); if (n.t === 'd') { if (!can(st, n, 4) || !can(st, n, 1)) { errs.push(`find: '${path}': ${E.acces}`); return; } for (const k of Object.keys(n.k).sort()) rec(n.k[k], path.replace(/\/$/, '') + '/' + k, k); } };
-    rec(r.ino, p, p.split('/').filter(Boolean).pop() || p); st.seen['find'] = true;
-    return { out: out.join('\n') + (out.length ? '\n' : ''), err: errs.join('\n') || undefined };
-  }
-  case 'chmod': {
-    if (a.length < 2) return ko('chmod: opérande manquant'); const spec = a[0], errs = [];
-    for (const p of a.slice(1)) {
-      const r = walk(st, p); if (r.err || r.ino == null) { errs.push(`chmod: impossible d'accéder à '${p}': ${r.err || E.noent}`); continue; }
-      const n = st.fs[r.ino]; if (u.uid !== 0 && n.u !== u.uid) { errs.push(`chmod: modification des droits de '${p}': ${E.perm}`); continue; }
-      if (/^[0-7]{3,4}$/.test(spec)) n.m = parseInt(spec, 8);
-      else { let m = n.m; for (const part of spec.split(',')) { const mm = /^([ugoa]*)([+=-])([rwxt]*)$/.exec(part); if (!mm) return ko(`chmod: mode incorrect : « ${spec} »`); const who = mm[1] || 'a'; let bits = 0; for (const w of who.replace('a', 'ugo')) { const sh = { u: 6, g: 3, o: 0 }[w]; for (const x of mm[3]) if (x !== 't') bits |= ({ r: 4, w: 2, x: 1 }[x]) << sh; if (mm[2] === '=') m &= ~(7 << sh); } if (mm[3].includes('t')) bits |= 0o1000; if (mm[2] === '-') m &= ~bits; else m |= bits; } n.m = m; }
-      st.seen['chmod:' + absPath(st, p)] = spec;
-    }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'chown': case 'chgrp': {
-    const [o, ps] = opts(a); if (ps.length < 2) return ko(`${c}: opérande manquant`);
-    let [us, gs] = c === 'chgrp' ? [null, ps[0]] : ps[0].split(/[:.]/); const nu = us ? U(st, us) : null, ng = gs ? G(st, gs) : null;
-    if (us && !nu) return ko(`chown: utilisateur incorrect : « ${ps[0]} »`); if (gs && !ng) return ko(`${c}: groupe incorrect : « ${gs} »`);
-    const errs = [];
-    for (const p of ps.slice(1)) {
-      const r = walk(st, p); if (r.err || r.ino == null) { errs.push(`${c}: impossible d'accéder à '${p}': ${r.err || E.noent}`); continue; }
-      const n = st.fs[r.ino];
-      if (u.uid !== 0 && (nu || n.u !== u.uid || (ng && !gidsOf(st, u).includes(ng.gid)))) { errs.push(`${c}: modification du propriétaire de '${p}': ${E.perm}`); continue; }
-      const apply = ino => { const x = st.fs[ino]; if (nu) x.u = nu.uid; if (ng) x.g = ng.gid; if (o.R && x.t === 'd') Object.values(x.k).forEach(apply); }; apply(r.ino);
-      st.seen[c + ':' + absPath(st, p)] = true;
-    }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'id': case 'groups': {
-    const t = a[0] ? U(st, a[0]) : u; if (!t) return ko(`${c}: '${a[0]}' : utilisateur inexistant`);
-    st.seen[c + ':' + t.n] = true; const gs = gidsOf(st, t);
-    if (c === 'groups') return ok((a[0] ? t.n + ' : ' : '') + gs.map(g => gname(st, g)).join(' '));
-    return ok(`uid=${t.uid}(${t.n}) gid=${t.gid}(${gname(st, t.gid)}) groupes=${gs.map(g => `${g}(${gname(st, g)})`).join(',')}`);
-  }
-  case 'sudo': {
-    if (!a.length) return ko('usage: sudo commande');
-    if (u.uid !== 0 && !G(st, 'sudo').m.includes(u.n)) { st.seen['sudo-refus:' + u.n] = true; return ko(`${u.n} n'est pas dans le fichier sudoers.`); }
-    if (a[0] === '-i' || (a[0] === 'su' && a.length === 1)) { st.stack.push({ user: st.user, cwd: st.cwd }); st.user = 'root'; st.cwd = '/root'; return ok(''); }
-    const save = st.user; st.user = 'root'; let r; try { r = cmd(st, a, input, bg); } finally { if (st.user === 'root' && !(a[0] === 'su')) st.user = save; }
-    st.seen['sudo:' + a[0]] = true; return r;
-  }
-  case 'su': {
-    const dash = a[0] === '-' || a[0] === '-l'; const name = (dash ? a[1] : a[0]) || 'root'; const t = U(st, name);
-    if (!t) return ko(`su : l'utilisateur ${name} n'existe pas`);
-    const go = () => { st.stack.push({ user: st.user, cwd: st.cwd }); st.user = t.n; if (dash) st.cwd = t.home; st.seen['su:' + t.n] = true; return ''; };
-    if (u.uid === 0) return ok(go());
-    if (!t.pw) { st.pend = { prompt: 'Mot de passe : ', secret: true, fn: () => 'su : Échec de l\'authentification' + (t.uid === 0 ? '\n(Sur Ubuntu, le compte root est verrouillé : utilise sudo -i ou sudo commande.)' : '') }; return ok(''); }
-    st.pend = { prompt: 'Mot de passe : ', secret: true, fn: pw => pw === t.pw ? go() : 'su : Échec de l\'authentification' }; return ok('');
-  }
-  case 'exit': case 'logout': {
-    if (!st.stack.length) return ko('Ceci est le shell principal du lab : il ne se ferme pas.');
-    const s = st.stack.pop(); st.user = s.user; st.cwd = s.cwd; return ok('déconnexion');
-  }
-  case 'passwd': {
-    const t = a[0] ? U(st, a[0]) : u; if (!t) return ko(`passwd : l'utilisateur « ${a[0]} » n'existe pas`);
-    if (t !== u && u.uid !== 0) return ko('passwd : Vous ne pouvez pas afficher ou modifier les informations de mot de passe pour ' + t.n + '.');
-    st.pend = { prompt: 'Nouveau mot de passe : ', secret: true, fn: p1 => { st.pend = { prompt: 'Retapez le nouveau mot de passe : ', secret: true, fn: p2 => { if (p1 !== p2) return 'Les mots de passe ne correspondent pas.\npasswd : Erreur de manipulation du jeton d\'authentification'; if (!p1) return 'Aucun mot de passe fourni.'; t.pw = p1; syncEtc(st); st.seen['passwd:' + t.n] = true; return 'passwd : le mot de passe a été mis à jour avec succès'; } }; return ''; } };
-    return ok('');
-  }
-  case 'useradd': case 'userdel': case 'usermod': case 'groupadd': case 'groupdel': {
-    if (u.uid !== 0) return ko(`${c} : Permission non accordée.\n${c} : impossible de verrouiller /etc/passwd ; veuillez réessayer plus tard.\n(Il faut être root : sudo ${args.join(' ')})`);
-    if (c === 'groupadd') { const n = a.find(x => !x.startsWith('-')); if (!n) return ko('Utilisation : groupadd [options] GROUPE'); if (G(st, n)) return ko(`groupadd : le groupe « ${n} » existe déjà`); const gid = Math.max(1000, ...st.groups.map(g => g.gid)) + 1; st.groups.push({ n, gid, m: [] }); syncEtc(st); st.seen['groupadd:' + n] = true; return ok(''); }
-    if (c === 'groupdel') { const g = G(st, a[0]); if (!g) return ko(`groupdel : le groupe « ${a[0]} » n'existe pas`); st.groups = st.groups.filter(x => x !== g); syncEtc(st); return ok(''); }
-    if (c === 'useradd') {
-      let m = false, g = null, gl = [], n = null; for (let i = 0; i < a.length; i++) { if (a[i] === '-m') m = true; else if (a[i] === '-g') g = a[++i]; else if (a[i] === '-G') gl = (a[++i] || '').split(','); else if (a[i] === '-s' || a[i] === '-d' || a[i] === '-c') i++; else n = a[i]; }
-      if (!n) return ko('Utilisation : useradd [options] IDENTIFIANT'); if (U(st, n)) return ko(`useradd : l'utilisateur « ${n} » existe déjà`);
-      if (g && !G(st, g)) return ko(`useradd : le groupe « ${g} » n'existe pas`); for (const x of gl) if (!G(st, x)) return ko(`useradd : le groupe « ${x} » n'existe pas`);
-      const uid = Math.max(1000, ...st.users.map(x => x.uid)) + 1; let gid;
-      if (g) gid = G(st, g).gid; else { if (G(st, n)) return ko(`useradd : le groupe ${n} existe. Si vous voulez ajouter cet utilisateur à ce groupe, utilisez -g.`); gid = Math.max(uid, ...st.groups.map(x => x.gid + 1)); st.groups.push({ n, gid, m: [] }); }
-      gl.forEach(x => G(st, x).m.push(n)); const home = '/home/' + n; st.users.push({ n, uid, gid, home, pw: null });
-      if (m) { const hr = walk(st, '/home'); const h = mkdirIn(st, hr.ino, n, 0o750, uid, gid); mkfileIn(st, h, '.bashrc', 0o644, uid, gid, '# Configuration du shell bash\n'); }
-      syncEtc(st); st.seen['useradd:' + n] = m ? 'm' : true; return ok('');
-    }
-    if (c === 'userdel') { const r = a.includes('-r'); const n = a.find(x => !x.startsWith('-')); const t = U(st, n); if (!t) return ko(`userdel : l'utilisateur « ${n} » n'existe pas`); if (t.uid === 0) return ko('userdel : impossible de supprimer root'); st.users = st.users.filter(x => x !== t); st.groups.forEach(g => g.m = g.m.filter(x => x !== n)); const own = st.groups.find(g => g.gid === t.gid && g.n === n); if (own) st.groups = st.groups.filter(g => g !== own); if (r) { const hr = walk(st, t.home); if (hr.ino != null) { cmd(st, ['rm', '-r', t.home]); } } syncEtc(st); return ok(''); }
-    // usermod
-    let ag = false, gl = null, n = null; for (let i = 0; i < a.length; i++) { if (a[i] === '-aG' || a[i] === '-Ga') { ag = true; gl = a[++i]; } else if (a[i] === '-a') ag = true; else if (a[i] === '-G') gl = a[++i]; else n = a[i]; }
-    const t = U(st, n); if (!t) return ko(`usermod : l'utilisateur « ${n} » n'existe pas`); if (!gl) return ko('Utilisation : usermod -aG GROUPE IDENTIFIANT');
-    const names = gl.split(','); for (const x of names) if (!G(st, x)) return ko(`usermod : le groupe « ${x} » n'existe pas`);
-    if (!ag) { st.groups.forEach(g => g.m = g.m.filter(x => x !== n)); st.seen['usermod-G-sans-a'] = true; }
-    names.forEach(x => { const g = G(st, x); if (!g.m.includes(n)) g.m.push(n); }); syncEtc(st); st.seen['usermod:' + n + ':' + names.join(',')] = true; return ok('');
-  }
-  case 'ps': {
-    const all = a.some(x => /^(-e|-ef|aux|-aux|ax|-A)$/.test(x)); const L = [];
-    const mine = st.procs.filter(p => all || (p.u === u.uid && p.c !== 'init'));
-    if (all && a.some(x => /aux/.test(x))) { L.push('USER         PID  %CPU %MEM COMMAND'); for (const p of st.procs) L.push(uname(st, p.u).padEnd(10) + String(p.pid).padStart(6) + '   0.0  0.1 ' + p.c); L.push(u.n.padEnd(10) + String(st.nextPid).padStart(6) + '   0.0  0.0 ps aux'); }
-    else if (all) { L.push('UID          PID    PPID  CMD'); for (const p of st.procs) L.push(uname(st, p.u).padEnd(10) + String(p.pid).padStart(6) + String(p.pp).padStart(8) + '  ' + p.c); L.push(u.n.padEnd(10) + String(st.nextPid).padStart(6) + String(845).padStart(8) + '  ps ' + a.join(' ')); }
-    else { L.push('    PID TTY          TIME CMD'); for (const p of mine) L.push(String(p.pid).padStart(7) + ' pts/0    00:00:00 ' + p.c); L.push(String(st.nextPid).padStart(7) + ' pts/0    00:00:00 ps'); }
-    st.seen[all ? 'ps-all' : 'ps'] = true; return ok(L.join('\n'));
-  }
-  case 'pstree': {
-    const L = []; const kids = pid => st.procs.filter(p => p.pp === pid).sort((x, y) => x.pid - y.pid);
-    const showPid = a.includes('-p');
-    const lab = p => p.c + (showPid ? `(${p.pid})` : '');
-    // une ligne par processus, indentée sous son parent
-    const out = []; const draw = (p, pre, isLast, root) => { out.push(root ? lab(p) : pre + (isLast ? '└─' : '├─') + lab(p)); const ks = kids(p.pid); ks.forEach((k, i) => draw(k, root ? '' : pre + (isLast ? '  ' : '│ '), i === ks.length - 1, false)); };
-    const init = st.procs.find(p => p.pid === 1); draw(init, '', true, true); st.seen['pstree'] = true; return ok(out.join('\n'));
-  }
-  case 'kill': {
-    const ps = a.filter(x => !/^-/.test(x)); if (!ps.length) return ko('kill : utilisation : kill [-s sigspec | -n signum | -sigspec] pid');
-    const errs = [];
-    for (const x of ps) {
-      const pid = +x; const p = st.procs.find(q => q.pid === pid);
-      if (!p) { errs.push(`bash: kill: (${x}) - Aucun processus de ce type`); continue; }
-      if (u.uid !== 0 && p.u !== u.uid) { errs.push(`bash: kill: (${x}) - ${E.perm}`); st.seen['kill-refus:' + pid] = true; continue; }
-      if (pid === 1) { errs.push(u.uid === 0 ? '(init ignore ce signal : le processus 1 ne peut pas être tué)' : `bash: kill: (1) - ${E.perm}`); continue; }
-      if (p.c === 'bash' && p.pid === 845) { errs.push('(Tu allais fermer ton propre shell : ce simulateur l\'empêche.)'); continue; }
-      st.procs = st.procs.filter(q => q !== p); st.procs.forEach(q => { if (q.pp === pid) { q.pp = 1; st.seen['orphelin:' + q.pid] = true; } }); st.seen['kill:' + p.c + ':' + pid] = true;
-    }
-    return { out: '', err: errs.join('\n') || undefined };
-  }
-  case 'sleep': { if (!bg) return ok('(Sans « & », le terminal attendrait la fin. Essaie : sleep 300 &)'); const pid = ++st.nextPid; st.procs.push({ pid, pp: 845, u: u.uid, c: 'sleep ' + (a[0] || '') }); st.nextPid++; return ok(`[1] ${pid}`); }
-  case '':
-    return ok('');
-  default:
-    if (/^\.?\.?\//.test(c)) { const r = walk(st, c); if (r.err || r.ino == null) return ko(`bash: ${c}: ${r.err || E.noent}`); const n = st.fs[r.ino]; if (n.t === 'd') return ko(`bash: ${c}: ${E.isdir}`); if (!can(st, n, 1) || !can(st, n, 4)) { st.seen['exec-refus:' + absPath(st, c)] = true; return ko(`bash: ${c}: ${E.acces}`); } st.seen['exec:' + absPath(st, c)] = st.user; return ok(n.d.split('\n').filter(l => /^echo /.test(l)).map(l => l.slice(5).replace(/^["']|["']$/g, '')).join('\n') || '(le script s\'exécute)'); }
-    return ko(`${c} : commande introuvable` + (HELP[c.toLowerCase()] ? ' (Linux distingue les majuscules : tape ' + c.toLowerCase() + ')' : ''));
-  }
+  function fonction(n, l) { const d = p, b = commande(); if (b.t === 's') rate(); return { t: 'fn', n, b, l, r: [], s: source(d, p) }; }
+  const L = liste(); if (cur()) rate(); if (memoLire.size > 300) memoLire.clear(); memoLire.set(s, L); return L;
 }
 
-function exec(st, line) {
-  if (st.pend) { const p = st.pend; st.pend = null; const r = p.fn(line); return { out: r || '' }; }
-  const r = run(st, line); if (r && r.clear) return { out: '', clear: true };
-  return { out: r };
+/* ---------- Le shell ---------- */
+/* v variables, x variables exportées, ro en lecture seule, f fonctions, al alias, o options (e, u, x, pipefail, C), um umask, gr groupes de la session, a arguments, d dernier code */
+function shell(st, nom, garde) {
+  const u = nom && X.U(st, nom) || { n: nom || 'dimitri', gid: 1000, home: '/home/dimitri', uid: 1000, sh: '/bin/bash' };
+  const PATH = u.uid === 0 ? '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' : '/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games';
+  return Object.assign({ v: { PATH, HOME: u.home, USER: u.n, LOGNAME: u.n, SHELL: u.sh, LANG: 'fr_FR.UTF-8', TERM: 'xterm-256color', IFS: ' \t\n' }, x: { PATH: 1, HOME: 1, USER: 1, LOGNAME: 1, SHELL: 1, LANG: 1, TERM: 1 }, ro: {}, f: {}, al: {}, o: {}, um: 0o022, gr: [u.n, X.gidsLus(st, u)], id: { uid: u.uid, gid: u.gid, home: u.home, sh: u.sh }, a: [], z: 'bash', d: 0 }, garde || {});
 }
-function complete(st, line) {
-  const m = /^(.*?)(\S*)$/.exec(line); const before = m[1], word = m[2];
-  if (!before.trim()) { const c = Object.keys(HELP).filter(k => k.startsWith(word)); return c.length === 1 ? before + c[0] + ' ' : line; }
-  const i = word.lastIndexOf('/'); const base = i < 0 ? '' : word.slice(0, i + 1), part = word.slice(i + 1);
-  const r = walk(st, base || '.'); if (r.err || r.ino == null || st.fs[r.ino].t !== 'd' || !can(st, st.fs[r.ino], 4)) return line;
-  const c = Object.keys(st.fs[r.ino].k).filter(n => n.startsWith(part) && (part.startsWith('.') || !n.startsWith('.')));
-  if (!c.length) return line;
-  if (c.length === 1) { const n = st.fs[st.fs[r.ino].k[c[0]]]; return before + base + c[0] + (n.t === 'd' ? '/' : ' '); }
-  let pre = c[0]; for (const x of c) while (!x.startsWith(pre)) pre = pre.slice(0, -1); return before + base + pre;
+const clone = o => JSON.parse(JSON.stringify(o));
+/* Un programme lancé ne reçoit que les variables exportées */
+const enfant = (sh, nom, a) => { const v = { IFS: ' \t\n' }; for (const n in sh.x) if (n in sh.v) v[n] = sh.v[n]; return { v, x: Object.assign({}, sh.x), ro: {}, f: {}, al: {}, o: {}, um: sh.um, gr: sh.gr, a, z: nom, d: 0 }; };
+const spec = { PWD: s => s.cwd, UID: s => String(X.cur(s).uid), EUID: s => String(X.cur(s).uid), HOSTNAME: s => X.hote(s), RANDOM: () => String(Math.floor(Math.random() * 32768)), PPID: () => '1', BASH_VERSION: () => '5.2.15(1)-release', EPOCHSECONDS: s => String(Math.floor(X.now(s) / 1000)), OSTYPE: () => 'linux-gnu' };
+function val(cx, n) {
+  const st = cx.st, sh = st.sh;
+  if (/^\d+$/.test(n)) return n === '0' ? sh.z : sh.a[n - 1];
+  switch (n) { case '?': return String(sh.d); case '#': return String(sh.a.length); case '$': return String(sh.pid || 845); case '!': return sh.bg ? String(sh.bg) : ''; case '-': return 'himBHs'; case '@': case '*': return sh.a.join(' '); case 'LINENO': return String(cx.l || 1); }
+  const v = Object.prototype.hasOwnProperty.call(sh.v, n) ? sh.v[n] : spec[n] ? spec[n](st) : undefined; return Array.isArray(v) ? v[0] : v;
 }
-function node(st, path, as = 'root') { const save = st.user, sc = st.cwd; st.user = as; const r = walk(st, path, false); st.user = save; st.cwd = sc; return r.ino != null ? st.fs[r.ino] : null; }
-return { modeStr, newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP, cur: st => cur(st) };
+function pose(cx, n, v) { const sh = cx.st.sh; if (sh.ro[n]) { dit(cx, `${n} : variable en lecture seule`); throw new Saut('ligne', 1); } sh.v[n] = v; }
+const ou = cx => cx.nom === 'bash' ? 'bash: ' : `${cx.nom}: ligne ${cx.l}: `;
+const dit = (cx, m) => cx.fd[2].w(ou(cx) + m + '\n');
+X.val = val; X.pose = pose; X.shell = shell; X.enfant = enfant;
+
+/* ---------- Développement des mots ---------- */
+const ECH = { n: '\n', t: '\t', r: '\r', a: '\u0007', b: '\b', e: '\u001b', E: '\u001b', f: '\f', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
+const echappe = X.echappe = s => s.replace(/\\(0[0-7]{0,3}|[1-7][0-7]{0,2}|x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|[\s\S])/g, (m, c) => /^[0-7]/.test(c) ? String.fromCharCode(parseInt(c, 8) & 255) : /^[xu]./.test(c) ? String.fromCharCode(parseInt(c.slice(1), 16)) : ECH[c] != null ? ECH[c] : m);
+/* {a,b} et {1..5} */
+function accolades(w) {
+  for (let i = 0; i < w.length;) {
+    if ('\\\'"`$'.includes(w[i])) { i = saute(w, i); continue; } if (w[i] !== '{') { i++; continue; }
+    let n = 0, j = i, P = [], d = i + 1; for (; j < w.length;) { const c = w[j]; if (c === '{') n++; else if (c === '}') { if (!--n) break; } else if (c === ',' && n === 1) { P.push(w.slice(d, j)); d = j + 1; } j = '\\\'"`$'.includes(c) ? saute(w, j) : j + 1; }
+    if (j >= w.length) return [w]; const av = w.slice(0, i), ap = w.slice(j + 1); let L = null;
+    if (P.length) { P.push(w.slice(d, j)); L = P.flatMap(accolades); }
+    else { const m = /^(-?\d+|[a-zA-Z])\.\.(-?\d+|[a-zA-Z])(?:\.\.(-?\d+))?$/.exec(w.slice(d, j)); if (m) { const let_ = /[a-zA-Z]/.test(m[1]), a = let_ ? m[1].charCodeAt(0) : +m[1], b = let_ ? m[2].charCodeAt(0) : +m[2], p = Math.abs(+m[3] || 1), z = !let_ && /^-?0\d|^-?\d+\.\.-?0\d/.test(m[0]) ? Math.max(m[1].length, m[2].length) : 0; if (Math.abs(a - b) / p < 5000 && !isNaN(a + b)) { L = []; for (let x = a; a <= b ? x <= b : x >= b; x += a <= b ? p : -p) L.push(let_ ? String.fromCharCode(x) : String(x).padStart(z, '0')); } } }
+    if (!L) { i++; continue; }
+    const F = accolades(ap); return L.flatMap(x => F.map(y => av + x + y));
+  }
+  return [w];
+}
+/* Un motif de bash (* ? [abc]) en expression régulière */
+function motif(p) {
+  let r = ''; for (let i = 0; i < p.length; i++) { const c = p[i];
+    if (c === '\\') { i++; r += (p[i] || '\\').replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); } else if (c === '*') r += '[\\s\\S]*'; else if (c === '?') r += '[\\s\\S]';
+    else if (c === '[') { let j = i + 1; if (p[j] === '!' || p[j] === '^') j++; if (p[j] === ']') j++; while (j < p.length && p[j] !== ']') { if (p[j] === '[' && p[j + 1] === ':') { const f = p.indexOf(':]', j); if (f > 0) j = f + 1; } j++; } if (j >= p.length) { r += '\\['; continue; } r += X.crochets(p.slice(i + 1, j).replace(/^!/, '^')); i = j; }
+    else r += c.replace(/[.+^${}()|\]\/]/g, '\\$&'); }
+  return r;
+}
+const CLASSES = { alpha: 'a-zA-ZÀ-ÿ', digit: '0-9', alnum: 'a-zA-Z0-9À-ÿ', upper: 'A-ZÀ-Þ', lower: 'a-zß-ÿ', space: '\\s', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9a-fA-F', word: '\\w', cntrl: '\\x00-\\x1f', print: ' -~À-ÿ', graph: '!-~À-ÿ' };
+X.crochets = c => { const n = c[0] === '^'; if (n) c = c.slice(1); let r = ''; for (let i = 0; i < c.length; i++) { const m = /^\[:(\w+):\]/.exec(c.slice(i)); if (m && CLASSES[m[1]]) { r += CLASSES[m[1]]; i += m[0].length - 1; } else r += /[\]\[\\^]/.test(c[i]) ? '\\' + c[i] : c[i]; } return '[' + (n ? '^' : '') + r + ']'; };
+X.motif = p => new RegExp('^' + motif(p) + '$');
+function jokers(st, pat) {
+  const abs = pat[0] === '/', P = pat.split('/').filter((x, i, a) => x || i === a.length - 1), dirs = P[P.length - 1] === ''; if (dirs) P.pop();
+  let L = [abs ? '/' : '']; const clair = s => s.replace(/\\([\s\S])/g, '$1');
+  P.forEach((p, i) => { const N = [], fin = i === P.length - 1, jok = /(^|[^\\])[*?[]/.test(p);
+    for (const b of L) { const pre = b && !b.endsWith('/') ? b + '/' : b; if (!jok) { const c = pre + clair(p), r = X.walk(st, c, false); if (!r.err && r.ino != null) N.push(c); continue; }
+      const r = X.walk(st, b || '.'); if (r.err || r.ino == null) continue; const d = st.fs[r.ino]; if (d.t !== 'd' || !X.can(st, d, 4)) continue; const re = X.motif(p);
+      for (const n of Object.keys(d.k).sort(tri)) if ((n[0] !== '.' || p[0] === '.') && re.test(n)) { const c = pre + n; if (!fin || dirs) { const q = X.walk(st, c); if (q.err || q.ino == null || st.fs[q.ino].t !== 'd') continue; } N.push(c); } }
+    L = N; });
+  return dirs ? L.map(x => x + '/') : L;
+}
+const tri = X.tri = (a, b) => a.localeCompare(b, 'fr') || (a < b ? -1 : a > b ? 1 : 0);
+/* Morceaux d'un mot : [texte, protégé par des guillemets, à découper]. null = séparation entre deux arguments de "$@" */
+function* morceaux(cx, w, dq, brut) {
+  const S = [], st = cx.st; let i = 0, lit = ''; const vide = () => { if (lit) S.push([lit, dq, false]); lit = ''; };
+  if (!dq && !brut && w[0] === '~') { const m = /^~([a-z_][\w-]*)?(?=\/|$)/.exec(w); if (m) { const h = m[1] ? (X.U(st, m[1]) || {}).home : val(cx, 'HOME'); if (h != null) { S.push([h, true, false]); i = m[0].length; } } }
+  while (i < w.length) {
+    const c = w[i];
+    if (c === '\\') { const d = w[i + 1]; if (d === '\n') { i += 2; continue; } if (dq || brut) { if (d != null && (brut ? '$`\\' : '$`"\\').includes(d)) lit += d; else lit += c + (d == null ? '' : d); } else { vide(); S.push([d == null ? '\\' : d, true, false]); } i += 2; continue; }
+    if (c === "'" && !dq && !brut) { const j = saute(w, i); vide(); S.push([w.slice(i + 1, j - 1), true, false]); i = j; continue; }
+    if (c === '"' && !brut && !dq) { const j = saute(w, i); vide(); const T = yield* morceaux(cx, w.slice(i + 1, j - 1), true); if (!T.length) S.push(w.slice(i + 1, j - 1) === '$@' || w.slice(i + 1, j - 1) === '${@}' ? ['', false, true] : ['', true, false]); S.push(...T); i = j; continue; }
+    if (c === '$' && w[i + 1] === "'" && !dq && !brut) { const j = saute(w, i); vide(); S.push([echappe(w.slice(i + 2, j - 1)), true, false]); i = j; continue; }
+    /* <(commande) : le résultat est lu comme un fichier, /dev/fd/63 */
+    if (c === '<' && w[i + 1] === '(' && !dq && !brut) { const j = tableau(w, i + 1), b = tampon(); yield* sousShell(cx, function* () { yield* source(Object.assign({}, cx, { fd: Object.assign({}, cx.fd, { 1: b }) }), w.slice(i + 2, j - 1)); }); const L = cx.g.sub = cx.g.sub || [], D = X.walk(st, '/dev/fd', true, 0, true).ino, nom = String(63 - L.length); L.push(nom); X.mkfileIn(st, D, nom, 0o600, X.cur(st).uid, X.cur(st).gid, b.s); vide(); S.push(['/dev/fd/' + nom, true, false]); i = j; continue; }
+    if (c === '`') { const j = saute(w, i); vide(); S.push([yield* capture(cx, w.slice(i + 1, j - 1).replace(/\\([$`\\])/g, '$1')), dq, !dq]); i = j; continue; }
+    if (c === '$') {
+      if (w.startsWith('$((', i)) { const j = saute(w, i); if (w.slice(j - 2, j) === '))') { vide(); S.push([String(yield* calcul(cx, w.slice(i + 3, j - 2))), dq, !dq]); i = j; continue; } }
+      if (w[i + 1] === '(') { const j = saute(w, i); vide(); S.push([yield* capture(cx, w.slice(i + 2, j - 1)), dq, !dq]); i = j; continue; }
+      if (w[i + 1] === '{') { const j = saute(w, i); vide(); S.push(...(yield* parametre(cx, w.slice(i + 2, j - 1), dq))); i = j; continue; }
+      const m = /^\$([A-Za-z_]\w*|[0-9@*#?$!-])/.exec(w.slice(i)); if (m) { vide(); i += m[0].length; if (m[1] === '@' || m[1] === '*') { S.push(...tous(cx, st.sh.a, m[1], dq)); continue; } const v = val(cx, m[1]); if (v == null && st.sh.o.u) { dit(cx, `${m[1]} : variable sans liaison`); throw new Saut('exit', 1); } S.push([v == null ? '' : v, dq, !dq]); continue; }
+    }
+    lit += c; i++;
+  }
+  vide(); return S;
+}
+const tous = (cx, A, q, dq) => { if (dq && q === '*') return [[A.join((val(cx, 'IFS') || ' ')[0]), true, false]]; const S = []; A.forEach((x, i) => { if (i) S.push(null); S.push([x, dq, !dq]); }); return S; };
+/* L'intérieur de ${…} */
+function* parametre(cx, e, dq) {
+  const st = cx.st, sh = st.sh, un = v => [[v == null ? '' : String(v), dq, !dq]], mauvais = () => { dit(cx, `\${${e}} : mauvaise substitution`); throw new Saut('ligne', 1); };
+  let m = /^(#|!)?([A-Za-z_]\w*|\d+|[@*#?$!-])(\[([^\]]*)\])?([\s\S]*)$/.exec(e); if (e === '#') return un(sh.a.length); if (!m) mauvais();
+  let [, pre, n, , idx, r] = m; const tab = idx === '@' || idx === '*' ? idx : n === '@' || n === '*' ? n : null, A = () => n === '@' || n === '*' ? sh.a : [].concat(sh.v[n] == null ? [] : sh.v[n]).filter(x => x != null);
+  if (pre === '#') return un(tab ? A().length : [...String((idx != null ? A()[yield* calcul(cx, idx)] : val(cx, n)) || '')].length);
+  if (pre === '!') { if (tab) return tous(cx, [].concat(sh.v[n] == null ? [] : sh.v[n]).map((x, i) => x == null ? null : String(i)).filter(x => x != null), tab, dq); n = val(cx, n); if (!n) mauvais(); return un(val(cx, n)); }
+  let v = idx != null && !tab ? (L => { const i = L.i; return L[i < 0 ? L.length + i : i]; })(Object.assign((Array.isArray(sh.v[n]) ? sh.v[n] : [sh.v[n]]).slice(), { i: yield* calcul(cx, idx) })) : tab ? null : val(cx, n);
+  if (!r) { if (tab) return tous(cx, A(), tab, dq); if (v == null && sh.o.u) { dit(cx, `${n} : variable sans liaison`); throw new Saut('exit', 1); } return un(v); }
+  const seul = function* (w) { return (yield* morceaux(cx, w, dq)).map(x => x ? x[0] : ' ').join(''); }, pat = function* (w) { return (yield* morceaux(cx, w, false)).map(x => x ? x[1] ? x[0].replace(/[\\*?[\]]/g, '\\$&') : x[0] : ' ').join(''); };
+  const tout = f => tab ? tous(cx, A().map(f), tab, dq) : un(f(v == null ? '' : String(v)));
+  if ((m = /^(:?)([-=?+])([\s\S]*)$/.exec(r))) { const abs = tab ? !A().length : v == null || (m[1] && v === ''), mm = m; if (mm[2] === '+') return abs ? un('') : yield* morceaux(cx, mm[3], dq); if (!abs) return tab ? tous(cx, A(), tab, dq) : un(v); if (mm[2] === '-') return yield* morceaux(cx, mm[3], dq); const t = yield* seul(mm[3]); if (mm[2] === '=') { pose(cx, n, t); return un(t); } dit(cx, `${n} : ${t || 'paramètre vide ou non défini'}`); throw new Saut('exit', 1); }
+  if ((m = /^(##?|%%?)([\s\S]*)$/.exec(r))) { const p = motif(yield* pat(m[2])), o = m[1]; return tout(x => { if (o[0] === '#') { const re = new RegExp('^' + p + '$'); if (o === '#') { for (let i = 0; i <= x.length; i++) if (re.test(x.slice(0, i))) return x.slice(i); } else for (let i = x.length; i >= 0; i--) if (re.test(x.slice(0, i))) return x.slice(i); return x; } const re = new RegExp('^' + p + '$'); if (o === '%') { for (let i = x.length; i >= 0; i--) if (re.test(x.slice(i))) return x.slice(0, i); } else for (let i = 0; i <= x.length; i++) if (re.test(x.slice(i))) return x.slice(0, i); return x; }); }
+  if (r[0] === '/') { let q = r.slice(1), g = ''; const t = q[0]; if (t === '/') { g = 'g'; q = q.slice(1); } else if (t === '#' || t === '%') q = q.slice(1); let j = 0; while (j < q.length && q[j] !== '/') j = '\\\'"`$'.includes(q[j]) ? saute(q, j) : j + 1; const p = motif(yield* pat(q.slice(0, j))), par = yield* seul(q.slice(j + 1)); return tout(x => p ? x.replace(new RegExp((t === '#' ? '^' : '') + p + (t === '%' ? '$' : ''), g), () => par) : x); }
+  if ((m = /^(\^\^?|,,?)$/.exec(r))) { const o = m[1], f = o[0] === '^' ? s => s.toUpperCase() : s => s.toLowerCase(); return tout(x => o.length > 1 ? f(x) : f(x.slice(0, 1)) + x.slice(1)); }
+  if (r[0] === ':') { const [a, b] = r.slice(1).split(':'), d = yield* calcul(cx, a), l = b == null ? null : yield* calcul(cx, b); if (tab) { const T = n === '@' || n === '*' ? [sh.z, ...sh.a] : A(); return tous(cx, l == null ? T.slice(d) : T.slice(d, d + l), tab, dq); } const s = v == null ? '' : String(v), k = d < 0 ? Math.max(0, s.length + d) : d; return un(l == null ? s.slice(k) : l < 0 ? s.slice(k, l) : s.substr(k, l)); }
+  mauvais();
+}
+function* capture(cx, src) { const b = tampon(); yield* sousShell(cx, function* () { const c = Object.assign({}, cx, { fd: Object.assign({}, cx.fd, { 1: b }) }); if (/^\s*<\s*\S+\s*$/.test(src)) src = 'cat ' + src; yield* source(c, src); }); return b.s.replace(/\n+$/, ''); }
+/* Un mot en un seul texte (affectation, redirection, case) */
+function* un(cx, w) { return (yield* morceaux(cx, w, false)).map(x => x ? x[0] : ' ').join(''); }
+function* unMotif(cx, w) { return (yield* morceaux(cx, w, false)).map(x => x ? x[1] ? x[0].replace(/[\\*?[\]]/g, '\\$&') : x[0] : ' ').join(''); }
+/* Les arguments d'une commande : accolades, variables, découpage, jokers */
+function* mots(cx, W) {
+  const R = [];
+  for (const w0 of W) {
+    if (/^[\w\/.:,@%+=-]*$/.test(w0)) { R.push(w0); continue; }
+    for (const w of accolades(w0)) {
+      const S = yield* morceaux(cx, w, false), F = []; let f = null; const ifs = val(cx, 'IFS'), I = ifs == null ? ' \t\n' : ifs, plein = () => f || (f = { t: '', p: '', j: false }), pousse = () => { if (f) F.push(f); f = null; };
+      for (const s of S) { if (!s) { pousse(); f = { t: '', p: '', j: false }; continue; } const [t, q, d] = s;
+        if (d) { for (let i = 0; i < t.length; i++) { const c = t[i]; if (I.includes(c)) { if (!/\s/.test(c)) plein(); pousse(); } else { plein(); f.t += c; f.p += c; if ('*?['.includes(c)) f.j = true; } } }
+        else { plein(); f.t += t; if (q) f.p += t.replace(/[\\*?[\]]/g, '\\$&'); else { f.p += t; if (/[*?[]/.test(t)) f.j = true; } } }
+      pousse();
+      for (const x of F) { const L = x.j ? jokers(cx.st, x.p) : []; if (L.length) R.push(...L); else if (!x.j || !cx.st.sh.o.nullglob) R.push(x.t); }
+    }
+  }
+  return R;
+}
+Object.assign(X, { un, mots });
+
+/* ---------- Calcul : $(( )), (( )), let ---------- */
+function* calcul(cx, e0) {
+  const e = /[$`"]/.test(e0) ? (yield* morceaux(cx, e0.replace(/"/g, ''), true)).map(x => x ? x[0] : ' ').join('') : e0;
+  const T = e.match(/\d+#\w+|0[xX][0-9a-fA-F]+|\d+|[A-Za-z_]\w*|\*\*=?|<<=?|>>=?|\+\+|--|&&|\|\||[-+*\/%&|^<>=!]=|[-+*\/%&|^<>=!~?:(),\[\]]|\S/g) || []; let p = 0, sec = 0;
+  const err = m => { dit(cx, `${e.trim()} : ${m}`); throw new Saut('ligne', 1); };
+  const nb = (s, n = 0) => { s = String(s == null ? '' : s).trim(); if (!s) return 0; if (/^-?\d+$/.test(s)) { if (/^-?0\d/.test(s)) { if (/[89]/.test(s)) err(`valeur trop grande pour la base (le symbole erroné est « ${s} »)`); return parseInt(s, 8); } return +s; } if (/^0x/i.test(s)) return parseInt(s, 16); const m = /^(\d+)#(\w+)$/.exec(s); if (m) return parseInt(m[2], +m[1]); if (/^[A-Za-z_]\w*$/.test(s) && n < 20) return nb(val(cx, s), n + 1); if (n) { const [a, b] = [T.splice(0), p]; T.push(...(s.match(/\d+|[A-Za-z_]\w*|\*\*|[-+*\/%()]/g) || [])); p = 0; const r = seq(); T.splice(0); T.push(...a); p = b; return r; } err(`erreur de syntaxe : opérande attendu (le symbole erroné est « ${s} »)`); };
+  const B = [['||'], ['&&'], ['|'], ['^'], ['&'], ['==', '!='], ['<', '>', '<=', '>='], ['<<', '>>'], ['+', '-'], ['*', '/', '%']];
+  const op = { '|': (a, b) => a | b, '^': (a, b) => a ^ b, '&': (a, b) => a & b, '==': (a, b) => +(a === b), '!=': (a, b) => +(a !== b), '<': (a, b) => +(a < b), '>': (a, b) => +(a > b), '<=': (a, b) => +(a <= b), '>=': (a, b) => +(a >= b), '<<': (a, b) => a * 2 ** b, '>>': (a, b) => Math.floor(a / 2 ** b), '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '**': (a, b) => a ** b,
+    '/': (a, b) => { if (!b && !sec) err('division par 0 (le symbole erroné est « 0 »)'); return b ? Math.trunc(a / b) : 0; }, '%': (a, b) => { if (!b && !sec) err('division par 0 (le symbole erroné est « 0 »)'); return b ? a % b : 0; } };
+  const range = (n, i, v) => { if (sec) return v; if (i == null) pose(cx, n, String(v)); else { const a = [].concat(cx.st.sh.v[n] == null ? [] : cx.st.sh.v[n]); a[i] = String(v); pose(cx, n, a); } return v; };
+  const seq = () => { let v = aff(); while (T[p] === ',') { p++; v = aff(); } return v; };
+  function aff() {
+    if (/^[A-Za-z_]\w*$/.test(T[p] || '')) { const n = T[p], q = p; p++; let i = null; if (T[p] === '[') { p++; i = seq(); p++; } const o = T[p]; if (o === '=' || /^(\*\*|<<|>>|[-+*\/%&|^])=$/.test(o || '')) { p++; const lu = i == null ? nb(n) : nb(([].concat(cx.st.sh.v[n] || []))[i]), v = aff(); return range(n, i, o === '=' ? v : op[o.slice(0, -1)](lu, v)); } p = q; }
+    const c = bin(0); if (T[p] !== '?') return c; p++; if (!c) sec++; const a = aff(); if (!c) sec--; if (T[p++] !== ':') err('« : » attendu pour une expression conditionnelle'); if (c) sec++; const b = aff(); if (c) sec--; return c ? a : b;
+  }
+  function bin(k) { if (k === B.length) return pui(); let a = bin(k + 1); while (B[k].includes(T[p])) { const o = T[p++]; if (o === '||' || o === '&&') { const s = o === '||' ? !!a : !a; if (s) sec++; const b = bin(k + 1); if (s) sec--; a = o === '||' ? +(!!a || !!b) : +(!!a && !!b); } else a = op[o](a, bin(k + 1)); } return a; }
+  function pui() { const a = una(); if (T[p] === '**') { p++; return a ** pui(); } return a; }
+  function una() {
+    const t = T[p++]; if (t === '-') return -una(); if (t === '+') return una(); if (t === '!') return +!una(); if (t === '~') return ~una(); if (t === '(') { const v = seq(); if (T[p++] !== ')') err('« ) » manquante'); return v; }
+    if (t === '++' || t === '--') { const n = T[p++]; return range(n, null, nb(n) + (t === '++' ? 1 : -1)); }
+    if (t == null) err('erreur de syntaxe : opérande attendu'); if (/^[A-Za-z_]/.test(t)) { let i = null; if (T[p] === '[') { p++; i = seq(); p++; } const v = i == null ? nb(val(cx, t), 1) : nb(([].concat(cx.st.sh.v[t] || []))[i], 1); if (T[p] === '++' || T[p] === '--') range(t, i, v + (T[p++] === '++' ? 1 : -1)); return v; }
+    return nb(t);
+  }
+  if (!T.length) return 0; const v = seq(); if (p < T.length) err(`erreur de syntaxe dans l'expression (le symbole erroné est « ${T.slice(p).join(' ')} »)`); return v;
+}
+X.calcul = calcul;
+
+/* ---------- Tests : [ ], test, [[ ]] ---------- */
+const FIC = { e: () => true, f: n => n.t === 'f', d: n => n.t === 'd', s: n => X.sizeOf(n) > 0, r: (n, s) => X.can(s, n, 4), w: (n, s) => X.can(s, n, 2), x: (n, s) => X.can(s, n, 1), b: n => n.t === 'b', c: n => n.t === 'c', u: n => !!(n.m & 0o4000), g: n => !!(n.m & 0o2000), k: n => !!(n.m & 0o1000), O: (n, s) => n.u === X.cur(s).uid, G: (n, s) => n.g === X.cur(s).gid };
+function testUn(cx, o, a) {
+  const st = cx.st; if (o === '-z') return a === ''; if (o === '-n') return a !== ''; if (o === '-v') return val(cx, a) != null; if (o === '-t') { const f = cx.fd[a]; return !!f && (!!f.tty || f === cx.g.tty); } if (o === '-o') return !!st.sh.o[a];
+  if (o === '-L' || o === '-h') { const r = X.walk(st, a, false); return !r.err && r.ino != null && st.fs[r.ino].t === 'l'; }
+  const f = FIC[o[1]]; if (!f || o.length !== 2) return null; const r = X.walk(st, a); return !r.err && r.ino != null && !!f(st.fs[r.ino], st);
+}
+function testDeux(cx, a, o, b, dbl) {
+  if (/^-(eq|ne|lt|le|gt|ge)$/.test(o)) { for (const x of [a, b]) if (!/^\s*[-+]?\d+\s*$/.test(x)) throw { test: `${x} : nombre entier attendu comme expression` }; const x = +a, y = +b; return { eq: x === y, ne: x !== y, lt: x < y, le: x <= y, gt: x > y, ge: x >= y }[o.slice(1)]; }
+  if (o === '=' || o === '==') return dbl ? X.motif(b).test(a) : a === b; if (o === '!=') return dbl ? !X.motif(b).test(a) : a !== b; if (o === '<') return a < b; if (o === '>') return a > b;
+  if (o === '-nt' || o === '-ot' || o === '-ef') { const n = p => { const r = X.walk(cx.st, p); return r.err || r.ino == null ? null : r.ino; }, x = n(a), y = n(b), F = cx.st.fs; if (o === '-ef') return x != null && x === y; const [i, j] = o === '-nt' ? [x, y] : [y, x]; return i != null && (j == null || F[i].mt > F[j].mt); }
+  return null;
+}
+const DEUX = /^(=|==|!=|<|>|-eq|-ne|-lt|-le|-gt|-ge|-nt|-ot|-ef)$/;
+function test(io) {
+  const a = io.a.slice(), nom = io.n; if (nom === '[') { if (a.pop() !== ']') { io.dit('[ : « ] » manquant'); return 2; } } let p = 0;
+  const prim = () => { const t = a[p]; if (t === '!') { p++; return !prim(); } if (t === '(' && a.includes(')', p)) { p++; const v = ou_(); if (a[p++] !== ')') throw { test: '« ) » attendu' }; return v; }
+    if (a[p + 1] != null && DEUX.test(a[p + 1]) && a[p + 2] != null) { const v = testDeux(io.cx, t, a[p + 1], a[p + 2]); p += 3; return v; }
+    if (/^-[a-zA-Z]$/.test(t || '') && a[p + 1] != null) { const v = testUn(io.cx, t, a[p + 1]); if (v == null) throw { test: `${t} : opérateur unaire attendu` }; p += 2; return v; }
+    if (a[p + 1] != null && DEUX.test(t || '')) throw { test: `${t} : opérateur unaire attendu` };
+    p++; return !!t; };
+  const et = () => { let v = prim(); while (a[p] === '-a') { p++; const w = prim(); v = v && w; } return v; }, ou_ = () => { let v = et(); while (a[p] === '-o') { p++; const w = et(); v = v || w; } return v; };
+  if (!a.length) return 1; try { const v = ou_(); if (p < a.length) throw { test: a.length > 3 ? 'trop d\'arguments' : `${a[1]} : opérateur binaire attendu` }; return v ? 0 : 1; } catch (e) { if (!e.test) throw e; io.dit(`${nom} : ${e.test}`); return 2; }
+}
+function* testDouble(cx, e) {
+  let p = 0; const M = function* (w) { return yield* un(cx, w); };
+  function* prim() { const t = e[p]; if (t === '!') { p++; return !(yield* prim()); } if (t && t.o === '(') { p++; const v = yield* ou_(); p++; return v; }
+    const o = e[p + 1] && e[p + 1].o || e[p + 1];
+    if (typeof t === 'string' && typeof o === 'string' && (DEUX.test(o) || o === '=~') && e[p + 2] != null) { p += 3; const a = yield* M(t), w = e[p - 1];
+      if (o === '=~') { const S = yield* morceaux(cx, w, false), src = X.ere(S.map(x => x[1] ? x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : x[0]).join('')); let m; try { m = new RegExp(src).exec(a); } catch (x) { throw { test: 'expression régulière incorrecte' }; } cx.st.sh.v.BASH_REMATCH = m ? [...m].map(x => x || '') : []; return !!m; }
+      if (/^-(eq|ne|lt|le|gt|ge)$/.test(o)) return testDeux(cx, String(yield* calcul(cx, a)), o, String(yield* calcul(cx, yield* M(w)))); return testDeux(cx, a, o, /^[!=]/.test(o) ? yield* unMotif(cx, w) : yield* M(w), true); }
+    if (/^-[a-zA-Z]$/.test(t) && typeof e[p + 1] === 'string') { p += 2; const v = testUn(cx, t, yield* M(e[p - 1])); if (v == null) throw { test: `opérateur conditionnel inconnu : ${t}` }; return v; }
+    p++; return (yield* M(t)) !== ''; }
+  function* et() { let v = yield* prim(); while (e[p] && e[p].o === '&&') { p++; const w = yield* prim(); v = v && w; } return v; }
+  function* ou_() { let v = yield* et(); while (e[p] && e[p].o === '||') { p++; const w = yield* et(); v = v || w; } return v; }
+  try { return (yield* ou_()) ? 0 : 1; } catch (x) { if (!x.test) throw x; dit(cx, `[[ : ${x.test}`); return 2; }
+}
+
+/* ---------- Exécution ---------- */
+const tampon = X.tampon = () => ({ s: '', w(t) { this.s += t; if (this.s.length > 4e6) throw new Saut('exit', 1); } }), RIEN = { w() { } }, ferme = { w() { } };
+const texteEntree = s => ({ s, i: 0, tty: false });
+function compteur(cx) { if (++cx.g.n > MAXI) { cx.g.n = 0; cx.g.stop = true; throw new Saut('arret', 130); } }
+function* joue(cx, L) { let r = 0; for (const x of L) try { r = x.bg ? yield* fond(cx, x) : yield* chaine(cx, x); } catch (e) { if (!cx.script || !(e instanceof Saut) || e.q !== 'ligne') throw e; r = st_(cx, e.n); } return r; }
+const st_ = (cx, n) => cx.st.sh.d = n;   /* dans un script, une erreur de calcul n'arrête que sa commande */
+function* chaine(cx, x) {
+  let r = 0; for (let i = 0; i < x.L.length; i++) { const [o, t] = x.L[i]; if (o === '&&' && r || o === '||' && !r) continue; const c = i < x.L.length - 1 || t.non; if (c) cx.cond++; try { r = yield* tube(cx, t); } finally { if (c) cx.cond--; } cx.st.sh.d = r; if (r && !cx.cond && cx.st.sh.o.e && i === x.L.length - 1 && !t.non) throw new Saut('exit', r); }
+  return r;
+}
+function* tube(cx, t) {
+  let r = 0; const t0 = cx.st.dec;
+  if (t.c.length === 1) { r = yield* une(cx, t.c[0]); cx.st.sh.v.PIPESTATUS = [String(r)]; }
+  else { let ent = cx.fd[0]; const C = []; for (let i = 0; i < t.c.length; i++) { const der = i === t.c.length - 1, b = der ? null : tampon(), c = Object.assign({}, cx, { fd: Object.assign({}, cx.fd, { 0: ent }, b ? { 1: b } : {}), tube: true }); C.push(yield* sousShell(cx, function* () { cx.st.sh.d = yield* une(c, t.c[i]); })); if (b) ent = texteEntree(b.s); }
+    r = cx.st.sh.o.pipefail ? C.filter(Boolean).pop() || 0 : C[C.length - 1]; cx.st.sh.v.PIPESTATUS = C.map(String); }
+  if (t.tps) { const s = cx.st.dec - t0; cx.fd[2].w(`\nreal\t${Math.floor(s / 60)}m${(s % 60).toFixed(3).replace('.', ',')}s\nuser\t0m0,001s\nsys\t0m0,002s\n`); }
+  return t.non ? +!r : r;
+}
+/* Un sous-shell : ce qu'il change (variables, dossier) disparaît avec lui */
+function* sousShell(cx, f) { const st = cx.st, sh = st.sh, cwd = st.cwd, us = st.user; st.sh = clone(sh); let r; try { yield* f(); r = st.sh.d; } catch (e) { if (!(e instanceof Saut) || e.q === 'arret' || e.q === 'coupe') throw e; r = e.n; } finally { st.sh = sh; st.cwd = cwd; st.user = us; } sh.d = r; return r; }
+/* Commande de fond : elle est jouée tout de suite, et reste dans la liste des processus pendant la durée de ses « sleep » */
+function* fond(cx, x) {
+  if ((cx.g.taches = (cx.g.taches || 0) + 1) > 50) { cx.g.motif = 'après 50 tâches de fond lancées par la même commande'; throw new Saut('arret', 130); }
+  const st = cx.st, dec = st.dec, pid = ++st.nextPid, sh = st.sh, u = X.cur(st).uid; let r = 0;
+  const p = { pid, pp: sh.pid || 845, u, c: x.s, tty: 'pts/0' }; st.procs.push(p); const j = { n: Math.max(0, ...st.jobs.map(q => q.n)) + 1, pid, c: x.s };
+  if (!cx.tube && cx.nom === 'bash') cx.fd[2].w(`[${j.n}] ${pid}\n`);
+  try { r = yield* sousShell(cx, function* () { cx.st.sh.pid = pid; cx.st.sh.d = yield* chaine(Object.assign({}, cx, { fd: Object.assign({}, cx.fd, { 0: texteEntree('') }), fond: pid }), x); }); } finally { const s = st.dec - dec; st.dec = dec; if (st.procs.includes(p)) { j.fin = X.now(st) + s * 1000; j.r = r; st.jobs.push(j); } }
+  sh.bg = pid; return 0;
+}
+function recolte(st, dire) { const t = X.now(st); st.jobs = st.jobs.filter(j => { const v = st.procs.some(p => p.pid === j.pid); if (v && j.fin > t) return true; st.procs = st.procs.filter(p => p.pid !== j.pid); X.orphelins(st, j.pid); if (dire) dire(`[${j.n}]+  ${v ? j.r ? 'Termine ' + j.r : 'Fini' : 'Complété'}                 ${j.c}`); return false; }); }
+X.recolte = recolte; X.orphelins = (st, pid) => st.procs.forEach(q => { if (q.pp === pid) { q.pp = 1; st.seen['orphelin:' + q.pid] = true; } });
+
+const DEF = { '<': 0, '<<': 0, '<<-': 0, '<<<': 0, '<&': 0 };
+/* Prépare les redirections. Rend le nouveau contexte, ou null si un fichier ne s'ouvre pas. */
+function* redirige(cx, R) {
+  if (!R || !R.length) return cx; const st = cx.st, fd = Object.assign({}, cx.fd), c = Object.assign({}, cx, { fd });
+  for (const r of R) { const o = r.o, n = r.n != null ? r.n : o in DEF ? DEF[o] : 1;
+    if (o === '<<' || o === '<<-') { fd[n] = texteEntree(r.brut ? r.d : (yield* morceaux(cx, r.d, false, true)).map(x => x ? x[0] : ' ').join('')); continue; }
+    const L = o === '<<<' ? [yield* un(cx, r.w)] : yield* mots(cx, [r.w]); if (L.length !== 1) { dit(cx, `${r.w} : redirection ambiguë`); return null; } const f = L[0];
+    if (o === '<<<') { fd[n] = texteEntree(f + '\n'); continue; }
+    if (o === '>&' || o === '<&') { if (f === '-') { fd[n] = ferme; continue; } if (/^\d$/.test(f)) { if (!fd[f]) { dit(cx, `${f} : mauvais descripteur de fichier`); return null; } fd[n] = fd[f]; continue; } }
+    if (o === '<') { const x = X.lit(st, f); if (x.err && x.err !== E.isdir) { dit(cx, `${f}: ${x.err}`); if (x.err === E.acces) st.seen['denied:' + X.absPath(st, f)] = st.user; return null; } fd[n] = Object.assign(texteEntree(x.d || ''), { f }); continue; }
+    const aj = o.includes('>>'), av = X.walk(st, f); if (o === '>' && st.sh.o.C && !av.err && av.ino != null && st.fs[av.ino].t === 'f') { dit(cx, `${f}: impossible d'écraser le fichier existant`); return null; }
+    const er = X.ecrit(st, f, '', aj); if (er) { dit(cx, `${f}: ${er}`); if (er === E.acces) st.seen['redir-refus:' + (X.absPath(st, f) || f)] = st.user; return null; }
+    st.seen['redir:' + X.absPath(st, f)] = true; const i = X.walk(st, f).ino, N = st.fs[i], s = !N || N.t !== 'f' ? RIEN : { i, w(t) { N.d += t; if (N.d[0] === '\u0000') Object.assign(N, X.deflux(N.d)); N.mt = X.now(st); } };
+    if (o[0] === '&' || o === '>&') fd[1] = fd[2] = s; else fd[n] = s; }
+  return c;
+}
+function* une(cx, c) {
+  compteur(cx); if (c.l) cx.l = cx.l0 ? cx.l0 + c.l : c.l; const st = cx.st;
+  if (c.t === 's') return yield* simple(cx, c);
+  if (c.t === 'fn') { st.sh.f[c.n] = { b: c.b, s: c.s }; return 0; }
+  const x = yield* redirige(cx, c.r); if (!x) return 1; const cond = function* (L) { cx.cond++; x.cond = cx.cond; try { return yield* joue(x, L); } finally { cx.cond--; x.cond = cx.cond; } };
+  const tour = function* (b) { try { r = yield* joue(x, b); } catch (e) { if (!(e instanceof Saut) || e.q !== 'break' && e.q !== 'continue') throw e; r = 0; if (--e.n > 0) throw e; return e.q === 'break'; } return false; }; let r = 0;
+  switch (c.t) {
+    case 'bloc': return yield* joue(x, c.b);
+    case 'sous': return yield* sousShell(cx, function* () { st.sh.d = yield* joue(x, c.b); });
+    case 'arit': return +!(yield* calcul(x, c.e));
+    case 'cond': return yield* testDouble(x, c.e);
+    case 'if': for (const [q, b] of c.c) if (!(yield* cond(q))) return yield* joue(x, b); return c.e ? yield* joue(x, c.e) : 0;
+    case 'tant': for (;;) { compteur(cx); const v = yield* cond(c.c); if (c.non ? !v : v) break; if (yield* tour(c.b)) break; } return r;
+    case 'for': { const L = c.w ? yield* mots(x, c.w) : st.sh.a.slice(); for (const v of L) { compteur(cx); pose(x, c.v, v); if (yield* tour(c.b)) break; } return r; }
+    case 'forc': yield* calcul(x, c.e[0]); while (!c.e[1].trim() || (yield* calcul(x, c.e[1]))) { compteur(cx); if (yield* tour(c.b)) break; yield* calcul(x, c.e[2]); } return r;
+    case 'case': { const v = yield* un(x, c.w); let suit = false; for (const [M, b, s] of c.c) { let ok = suit; for (const m of M) if (!ok) ok = X.motif(yield* unMotif(x, m)).test(v); if (!ok) continue; r = b.length ? yield* joue(x, b) : 0; if (!s) return r; suit = s === ';&'; } return r; }
+  }
+}
+/* Dans une affectation, ~ compte aussi après « : » (PATH=$PATH:~/bin) */
+const tildes = w => /['"]/.test(w) ? w : w.replace(/(^|[:=])~(?=[\/:]|$)/g, '$1"$HOME"');
+function* affecte(cx, [n, w, aj, idx]) {
+  const sh = cx.st.sh; if (/^\(/.test(w)) { const L = yield* mots(cx, jetons(w.slice(1, -1)).filter(t => t.t === 'w').map(t => t.s)); pose(cx, n, aj ? [].concat(sh.v[n] == null ? [] : sh.v[n], L) : L); return; }
+  let v = yield* un(cx, tildes(w)); if (idx != null) { const A = [].concat(sh.v[n] == null ? [] : sh.v[n]), i = yield* calcul(cx, idx); for (let k = A.length; k < i; k++) A[k] = null; A[i] = aj ? (A[i] || '') + v : v; pose(cx, n, A); return; }
+  if (aj) v = sh.ent && sh.ent[n] ? String((+val(cx, n) || 0) + (yield* calcul(cx, v))) : (val(cx, n) || '') + v; else if (sh.ent && sh.ent[n]) v = String(yield* calcul(cx, v)); pose(cx, n, v);
+}
+function* simple(cx, c) {
+  const st = cx.st; let W = c.w, r = 0;
+  if (!cx.script && W.length && st.sh.al[W[0]] != null && !c.al) { const vu = c.vu || []; if (!vu.includes(W[0])) { const src = st.sh.al[W[0]]; let T; try { T = jetons(src); } catch (e) { T = []; } if (T.length && T.every(t => t.t === 'w')) return yield* simple(cx, Object.assign({}, c, { w: [...T.map(t => t.s), ...W.slice(1)], vu: [...vu, W[0]] })); return yield* source(cx, src + ' ' + W.slice(1).join(' '), true); } }
+  let a; if (/^(export|declare|typeset|local|readonly)$/.test(W[0])) { a = []; for (const w of W) if (/^[A-Za-z_]\w*\+?=(?!\()/.test(w)) a.push(yield* un(cx, tildes(w))); else a.push(...yield* mots(cx, [w])); } else a = yield* mots(cx, W);
+  if (!a.length) { const x = yield* redirige(cx, c.r); if (!x) return 1; const capt = c.as.some(q => /\$\(|`/.test(q[1])); st.sh.d = 0; for (const q of c.as) yield* affecte(cx, q); r = capt ? st.sh.d : 0; if (st.sh.o.x) for (const q of c.as) cx.fd[2].w(`+ ${q[0]}=${val(cx, q[0])}\n`); return r; }
+  if (st.sh.o.x) cx.fd[2].w('+ ' + a.map(q => /^[\w\/.:,@%+=-]+$/.test(q) ? q : "'" + q.replace(/'/g, "'\\''") + "'").join(' ') + '\n');
+  const x = yield* redirige(cx, c.r); if (!x) return 1; if (a[0] === 'exec' && a.length === 1) { cx.fd = x.fd; return 0; }
+  if (!c.as.length) return yield* appelle(x, a);
+  const sh = st.sh, av = c.as.map(q => [q[0], sh.v[q[0]], sh.x[q[0]]]); for (const q of c.as) { yield* affecte(x, q); sh.x[q[0]] = 1; }
+  try { return yield* appelle(x, a); } finally { for (const [n, v, e] of av) { if (v === undefined) delete sh.v[n]; else sh.v[n] = v; if (!e) delete sh.x[n]; } }
+}
+/* Cherche un programme dans le PATH. Rend { p, ino } ; refus : trouvé mais sans droit x */
+function trouve(st, n, chemin) {
+  if (n.includes('/')) { const r = X.walk(st, n); return r.err || r.ino == null ? { err: r.err || E.noent } : { p: n, ino: r.ino }; }
+  let refus = null; for (const d of (chemin != null ? chemin : String(st.sh.v.PATH || '')).split(':')) { const p = (d || '.').replace(/\/$/, '') + '/' + n, r = X.walk(st, p); if (r.err || r.ino == null) continue; const f = st.fs[r.ino]; if (f.t !== 'f') continue; if (X.can(st, f, 1)) return { p, ino: r.ino }; refus = refus || { p, refus: true }; }
+  return refus;
+}
+X.trouve = trouve;
+/* io, ce que reçoit une commande : st, cx, a (arguments), n (son nom), out(texte), err(message : « nom : message »), dit (message précédé du script et de la ligne),
+   ent (l'entrée : { s, i } ou le clavier { tty }), entree() lit tout, ligne() lit une ligne (null : plus rien) */
+function faitIo(cx, n, a) {
+  const st = cx.st, io = { st, cx, n, a, sh: st.sh, out: s => { if (s) cx.fd[1].w(s); }, err: m => { cx.fd[2].w(`${n}: ${m}\n`); return 1; }, brut: m => { cx.fd[2].w(m + '\n'); return 1; }, dit: m => { dit(cx, m); return 1; }, ent: cx.fd[0], tty: cx.fd[1] === cx.g.tty,
+    *ligne(q) { const e = cx.fd[0]; if (!e || e.w) return null; if (e.tty) { if (cx.fond) return null; const l = yield Object.assign({ prompt: '' }, q); return l; } if (e.i >= e.s.length) return null; let j = e.s.indexOf('\n', e.i); io.sansFin = j < 0; if (j < 0) j = e.s.length; const l = e.s.slice(e.i, j); e.i = j + 1; return l; },
+    /* le mot de passe se tape toujours au clavier, même quand l'entrée vient d'un tube */
+    *clavier(q) { return cx.fond ? null : yield Object.assign({ prompt: '' }, q); },
+    *entree() { const e = cx.fd[0]; if (!e || e.w) return ''; if (!e.tty) { const s = e.s.slice(e.i); e.i = e.s.length; return s; } let s = ''; for (;;) { const l = yield* io.ligne(); if (l == null) return s; s += l + '\n'; } },
+    lance: (b, o) => appelle(Object.assign({}, cx, o), b, { prog: true }), lance2: (b, p, o) => appelle(Object.assign({}, cx, o), p ? [b[0], ...b.slice(1)] : b, { prog: true }) };
+  return io;
+}
+function* appelle(cx, a, o) {
+  const st = cx.st, n = a[0], sh = st.sh, opt = o || {}; cx.g.der = n;
+  if (!opt.prog && sh.f[n]) { const av = sh.a, loc = sh.loc, fn = sh.v.FUNCNAME; sh.v.FUNCNAME = n; sh.a = a.slice(1); sh.loc = {}; if ((cx.g.prof = (cx.g.prof || 0) + 1) > 150) { cx.g.prof = 0; dit(cx, `${n} : trop d'appels imbriqués (la fonction s'appelle elle-même sans fin ?)`); throw new Saut('ligne', 1); }
+    try { return yield* une(cx, sh.f[n].b); } catch (e) { if (e instanceof Saut && e.q === 'return') return e.n; throw e; } finally { cx.g.prof--; const s = st.sh; for (const k in s.loc) if (s.loc[k] == null) delete s.v[k]; else s.v[k] = s.loc[k]; s.a = av; s.loc = loc; if (fn == null) delete s.v.FUNCNAME; else s.v.FUNCNAME = fn; } }
+  if (!opt.prog && X.interne[n]) { st.seen[n] = true; return yield* execute(X.interne[n], faitIo(cx, n, a.slice(1))); }
+  const t = n === '' ? null : trouve(st, n, opt.chemin);
+  if (!t) { if (X.PLUS_TARD[n]) { dit(cx, `${n} : cette commande existe sur un vrai Debian, mais n'est pas encore simulée ici (${X.PLUS_TARD[n]})`); return 127; } st.seen['introuvable:' + n] = true; dit(cx, `${n} : commande introuvable`); return 127; }
+  if (t.err) { dit(cx, `${n}: ${t.err}`); return t.err === E.acces ? 126 : 127; }
+  const f = t.ino && st.fs[t.ino]; if (f && f.t === 'd') { dit(cx, `${n}: ${E.isdir}`); return 126; }
+  if (t.refus || !X.can(st, f, 1)) { st.seen['exec-refus:' + X.absPath(st, t.p)] = true; dit(cx, `${t.p}: ${E.acces}`); return 126; }
+  if (f.x) { const g = X.cmd[f.x]; if (!g) { dit(cx, `${n} : ce programme existe sur un vrai Debian, mais n'est pas simulé ici`); return 127; } st.seen[f.x] = true; return yield* execute(g, faitIo(cx, n.includes('/') ? f.x : n, a.slice(1))); }
+  if (f.b || f.ar || f.gz) { dit(cx, `${t.p}: impossible d'exécuter le fichier binaire : Erreur de format pour exec()`); return 126; }
+  const m = /^#!\s*(\S+)(?:[ \t]+(\S+))?/.exec(f.d); if (m) { let q = m[1]; if (/\/env$/.test(q)) q = m[2] || ''; if (/\r/.test(f.d.split('\n')[0])) { dit(cx, `${t.p}: ${m[1]}^M: mauvais interpréteur: ${E.noent}`); return 126; } if (!/^(\/(usr\/)?bin\/)?(ba)?sh$/.test(q)) { const w = trouve(st, q); if (/python|perl|php|node/.test(q)) dit(cx, `${t.p}: les scripts ${q.replace(/.*\//, '')} ne sont pas simulés ici, seulement les scripts shell`); else if (!w || w.err) dit(cx, `${t.p}: ${q}: mauvais interpréteur: ${E.noent}`); else dit(cx, `${t.p}: interpréteur ${q} non simulé pour un script`); return 126; } }
+  if (!X.can(st, f, 4)) { cx.fd[2].w(`/bin/bash: ${t.p}: ${E.acces}\n`); st.seen['exec-refus:' + X.absPath(st, t.p)] = true; return 126; }
+  st.seen['exec:' + X.absPath(st, t.p)] = st.user; return yield* script(cx, f.d, t.p, a.slice(1), /-\w*e/.test(m && m[2] || '') ? { e: 1 } : {});
+}
+function* execute(f, io) { const r = f(io); const v = r && typeof r.next === 'function' ? yield* r : r; return v == null || v === true ? 0 : v === false ? 1 : +v & 255; }
+/* Un script : un nouveau shell, qui ne reçoit que les variables exportées */
+function* script(cx, src, nom, a, opt) {
+  const st = cx.st, sh = st.sh, cwd = st.cwd, us = st.user; st.sh = enfant(sh, nom, a); Object.assign(st.sh.o, opt); const pid = st.sh.pid = ++st.nextPid; st.procs.push({ pid, pp: sh.pid || 845, u: X.cur(st).uid, c: ['/bin/bash', nom, ...a].join(' '), tty: 'pts/0', sc: 1 }); let r = 0; const c = Object.assign({}, cx, { nom, script: true, l: 1, l0: 0, cond: 0 });
+  try { r = yield* source(c, src); } catch (e) { if (!(e instanceof Saut) || e.q === 'arret' || e.q === 'coupe') throw e; r = e.n; }
+  finally { st.procs = st.procs.filter(p => p.pid !== pid); const t = st.sh.trap; if (t && t.EXIT) { const q = t.EXIT; st.sh.trap = null; st.sh.d = r; try { yield* source(c, q); } catch (e) { if (!(e instanceof Saut)) throw e; } } st.sh = sh; st.cwd = cwd; st.user = us; }
+  return r;
+}
+X.script = script;
+/* Lit et joue un texte dans le shell en cours. Comme bash, ce qui précède une erreur de syntaxe est déjà exécuté. */
+function* source(cx, src) {
+  let L; try { L = lire(src); } catch (e) {
+    if (!(e instanceof Syntaxe)) throw e; const G = src.split('\n'); let k = 0; if (cx.script && G.length > 1) { for (let i = 1, av = 0; i <= G.length; i++) { try { const t = lire(G.slice(av, i).join('\n')); const l0 = cx.l0; cx.l0 = av; try { yield* joue(cx, t); } finally { cx.l0 = l0; } av = i; k = i; } catch (x) { if (!(x instanceof Syntaxe)) throw x; if (!x.suite) break; } } }
+    cx.l = e.suite ? G.length : Math.max(e.l, 1); dit(cx, e.suite && !/^fin|^erreur/.test(e.message) ? 'erreur de syntaxe : fin de fichier prématurée' : e.message); if (cx.script && !e.suite) cx.fd[2].w(`${ou(cx)}\`${G[cx.l - 1] || ''}'\n`); cx.st.sh.d = 2; return 2; }
+  return yield* joue(cx, L);
+}
+X.source = source; X.lire = lire;
+
+/* ---------- Commandes internes de bash ---------- */
+const nomOk = n => /^[A-Za-z_]\w*$/.test(n), cite = v => /^[\w\/.:,@%+=-]*$/.test(v) ? v : "'" + String(v).replace(/'/g, "'\\''") + "'";
+const montre = (n, v) => Array.isArray(v) ? `(${v.map((x, i) => `[${i}]="${x}"`).join(' ')})` : `"${v}"`;
+function* declare(io) {
+  const sh = io.sh, F = {}, N = []; let ret = 0, moins = false; const loc = io.n === 'local' || (io.n === 'declare' || io.n === 'typeset') && sh.loc; if (io.n === 'export') F.x = 1; if (io.n === 'readonly') F.r = 1;
+  if (io.n === 'local' && !sh.loc) return io.dit('local : utilisable seulement dans une fonction');
+  for (const x of io.a) if (/^[-+][a-zA-Z]+$/.test(x) && !N.length) { for (const c of x.slice(1)) F[c] = 1; if (x[0] === '+') moins = true; } else N.push(x);
+  if (F.A) return io.dit(`${io.n} : les tableaux associatifs (-A) existent dans le vrai bash, mais ne sont pas simulés ici`);
+  if (F.f) { for (const n of N.length ? N : Object.keys(sh.f)) if (sh.f[n]) io.out(`${n} ()\n${sh.f[n].s}\n`); else ret = 1; return ret; }
+  if (!N.length || F.p) { for (const n of (N.length ? N : Object.keys(sh.v).sort())) { if (!(n in sh.v)) { ret = io.dit(`${io.n} : ${n} : non trouvé`); continue; } if (N.length || io.n === 'declare' || (F.x ? sh.x[n] : F.r ? sh.ro[n] : 1)) io.out(`declare -${(Array.isArray(sh.v[n]) ? 'a' : '') + (sh.ro[n] ? 'r' : '') + (sh.x[n] ? 'x' : '') || '-'} ${n}=${montre(n, sh.v[n])}\n`); } return ret; }
+  for (const x of N) { const m = /^([^=+]*)(\+?)=([\s\S]*)$/.exec(x), n = m ? m[1] : x; if (!nomOk(n)) { ret = io.dit(`${io.n} : « ${x} » : identifiant non valable`); continue; }
+    if (loc && !(n in sh.loc)) { sh.loc[n] = n in sh.v ? sh.v[n] : null; if (!m) delete sh.v[n]; } if (F.i) (sh.ent = sh.ent || {})[n] = 1; if (m) { let v = m[3]; if (F.i) v = String(yield* calcul(io.cx, v)); if (F.a && /^\(.*\)$/.test(v)) v = v.slice(1, -1).trim().split(/\s+/); pose(io.cx, n, m[2] ? (val(io.cx, n) || '') + v : v); } else if (F.a && !(n in sh.v)) sh.v[n] = [];
+    if (F.x) { if (F.n || moins) delete sh.x[n]; else sh.x[n] = 1; } if (F.r) sh.ro[n] = 1; }
+  return ret;
+}
+const nombre = (io, d) => { const x = io.a[0]; if (x == null) return d; if (!/^-?\d+$/.test(x)) { io.dit(`${io.n} : ${x} : argument numérique nécessaire`); return 2; } return +x & 255; };
+const saut = q => io => { const n = io.a[0] == null ? 1 : +io.a[0]; throw new Saut(q, n || 1); };
+const I = X.interne = {
+  ':': () => 0, true: () => 0, false: () => 1, test, '[': test, declare, typeset: declare, local: declare, export: declare, readonly: declare, break: saut('break'), continue: saut('continue'),
+  return: io => { throw new Saut('return', nombre(io, io.sh.d)); },
+  exit: io => { throw new Saut('exit', nombre(io, io.sh.d)); }, logout: io => { throw new Saut('exit', 0); },
+  cd(io) { const st = io.st, a = io.a.filter(x => x !== '--' && x !== '-P' && x !== '-L'); if (a.length > 1) return io.dit('cd : trop d\'arguments'); const old = val(io.cx, 'OLDPWD'); let p = a[0] == null ? val(io.cx, 'HOME') : a[0]; if (p === '-') { if (!old) return io.dit('cd : « OLDPWD » non défini'); p = old; io.out(p + '\n'); } if (p === '') return 0;
+    const r = X.walk(st, p); if (r.err || r.ino == null) { if (r.err === E.acces) st.seen['cd-refus:' + p] = st.user; return io.dit(`cd: ${p}: ${r.err || E.noent}`); } const n = st.fs[r.ino]; if (n.t !== 'd') return io.dit(`cd: ${p}: ${E.notdir}`); if (!X.can(st, n, 1)) { st.seen['cd-refus:' + X.absOf(st, r.ino)] = st.user; return io.dit(`cd: ${p}: ${E.acces}`); }
+    io.sh.v.OLDPWD = st.cwd; st.cwd = X.absOf(st, r.ino); st.seen['cd:' + st.cwd] = true; },
+  pwd: io => io.out(io.st.cwd + '\n'),
+  echo(io) { const a = io.a.slice(); let n = false, e = false; while (/^-[neE]+$/.test(a[0] || '')) { const o = a.shift(); if (o.includes('n')) n = true; if (o.includes('e')) e = true; if (o.includes('E')) e = false; } let s = a.join(' '); if (e) { const c = s.indexOf('\\c'); if (c >= 0) { s = s.slice(0, c); n = true; } s = echappe(s); } io.out(s + (n ? '' : '\n')); },
+  printf(io) { let a = io.a.slice(), v = null; if (a[0] === '-v') { v = a[1]; a = a.slice(2); } if (a[0] === '--') a.shift(); if (!a.length) { io.dit('printf : utilisation : printf [-v var] format [arguments]'); return 2; } const [s, r] = X.formate(a[0], a.slice(1), m => io.dit('printf : ' + m)); if (v) pose(io.cx, v, s); else io.out(s); return r; },
+  *read(io) {
+    const a = io.a.slice(), V = []; let p = '', s = false, r = false, A = null, nb = 0; while (a.length) { const x = a.shift(); if (/^-[a-z]+$/.test(x)) { for (let i = 1; i < x.length; i++) { const c = x[i]; if (c === 'r') r = true; else if (c === 's') s = true; else if ('pantdu'.includes(c)) { const w = x.slice(i + 1) || a.shift() || ''; if (c === 'p') p = w; if (c === 'a') A = w; if (c === 'n') nb = +w; break; } else { io.dit(`read : -${c} : option non valable`); return 2; } } } else if (nomOk(x)) V.push(x); else return io.dit(`read : « ${x} » : identifiant non valable`); }
+    if (p && !(io.ent && io.ent.tty)) p = ''; let l = yield* io.ligne({ prompt: p, secret: s }); if (s && l != null && io.ent.tty) io.out(''); const fin = l == null; if (fin) l = ''; if (!r) { while (/(^|[^\\])(\\\\)*\\$/.test(l)) { const m = yield* io.ligne({ prompt: '> ' }); l = l.slice(0, -1) + (m || ''); if (m == null) break; } l = l.replace(/\\([\s\S])/g, '$1'); } if (nb) l = l.slice(0, nb);
+    const ifs = val(io.cx, 'IFS'), I = ifs == null ? ' \t\n' : ifs, b = I.replace(/\S/g, ''), nets = t => { let i = 0, j = t.length; while (i < j && b.includes(t[i])) i++; while (j > i && b.includes(t[j - 1])) j--; return t.slice(i, j); };
+    const coupe = max => { const L = []; let t = I ? nets(l) : l; while (t !== '' && I) { if (L.length === max - 1) { L.push(t); return L; } let j = 0; while (j < t.length && !I.includes(t[j])) j++; L.push(t.slice(0, j)); if (j >= t.length) return L; let k = j, d = false; while (k < t.length && I.includes(t[k])) { if (!b.includes(t[k])) { if (d) break; d = true; } k++; } t = t.slice(k); } if (t !== '') L.push(t); return L; };
+    if (A) pose(io.cx, A, coupe(Infinity)); else if (!V.length) pose(io.cx, 'REPLY', l); else { const L = coupe(V.length); V.forEach((n, i) => pose(io.cx, n, L[i] || '')); } return fin || io.sansFin && !io.ent.tty ? (io.sansFin = false, 1) : 0; },
+  *mapfile(io) { const n = io.a.filter(x => x[0] !== '-').pop() || 'MAPFILE', s = yield* io.entree(); pose(io.cx, n, s.replace(/\n$/, '').split('\n').filter((x, i, L) => L.length > 1 || x)); },
+  unset(io) { const F = io.a[0] === '-f'; for (const n of io.a.filter(x => x[0] !== '-')) { const m = /^(\w+)\[(\d+)\]$/.exec(n); if (io.sh.ro[n]) return io.dit(`unset : ${n} : « unset » impossible : variable en lecture seule`); if (m) { if (Array.isArray(io.sh.v[m[1]])) io.sh.v[m[1]][+m[2]] = null; } else if (F || !(n in io.sh.v)) delete io.sh.f[n]; else { delete io.sh.v[n]; delete io.sh.x[n]; } } },
+  shift(io) { const n = io.a[0] == null ? 1 : +io.a[0]; if (n > io.sh.a.length) return 1; io.sh.a = io.sh.a.slice(n); },
+  set(io) { const sh = io.sh, L = { errexit: 'e', nounset: 'u', xtrace: 'x', noclobber: 'C', pipefail: 'pipefail' }; if (!io.a.length) { for (const n of Object.keys(sh.v).sort()) io.out(`${n}=${Array.isArray(sh.v[n]) ? montre(n, sh.v[n]) : cite(sh.v[n]).replace(/\n/g, '\\n')}\n`); return 0; }
+    for (let i = 0; i < io.a.length; i++) { const x = io.a[i]; if (x === '--') { sh.a = io.a.slice(i + 1); return 0; } if (!/^[-+]\w/.test(x)) { sh.a = io.a.slice(i); return 0; } const on = x[0] === '-'; for (const c of x.slice(1)) { if (c === 'o') { const n = io.a[++i]; if (n == null) { for (const k in L) io.out(`${k.padEnd(15)}\t${sh.o[L[k]] ? 'on' : 'off'}\n`); return 0; } if (!L[n]) { if (/^(vi|emacs|history|monitor|noglob|noexec|verbose)$/.test(n)) continue; return io.dit(`set : ${n} : nom d'option non valable`); } if (on) sh.o[L[n]] = 1; else delete sh.o[L[n]]; } else if ('euxC'.includes(c)) { if (on) sh.o[c] = 1; else delete sh.o[c]; } else if (!'abefhkmnptvBEHPT'.includes(c)) { io.dit(`set : -${c} : option non valable`); return 2; } } } },
+  shopt(io) { const s = io.a[0], O = ['nullglob']; if (s !== '-s' && s !== '-u') return 0; for (const n of io.a.slice(1)) if (O.includes(n)) { if (s === '-s') io.sh.o[n] = 1; else delete io.sh.o[n]; } }, hash: () => 0, bind: () => 0,
+  *eval(io) { return yield* source(io.cx, io.a.join(' ')); },
+  *source(io) { const f = io.a[0]; if (!f) { io.dit(`${io.n} : nom de fichier nécessaire en argument`); return 2; } let x = X.lit(io.st, f); if (x.err && !f.includes('/')) { const t = trouve(io.st, f); if (t && t.ino) x = { d: io.st.fs[t.ino].d }; } if (x.err) return io.dit(`${f}: ${x.err}`); io.st.seen['source:' + X.absPath(io.st, f)] = true; const sh = io.sh, a = sh.a; if (io.a.length > 1) sh.a = io.a.slice(1); try { return yield* source(Object.assign({}, io.cx, { nom: f, script: true, l: 1, l0: 0 }), x.d); } catch (e) { if (e instanceof Saut && e.q === 'return') return e.n; throw e; } finally { sh.a = a; } },
+  *exec(io) { const r = yield* appelle(io.cx, io.a, { prog: true }); throw new Saut('exit', r); },
+  *command(io) { if (io.a[0] === '-v' || io.a[0] === '-V') { let r = 0; for (const n of io.a.slice(1)) { const q = quoi(io, n)[0]; if (!q) r = 1; else io.out((io.a[0] === '-v' ? q[2] : q[1]) + '\n'); } return r; } if (!io.a.length) return 0; return I[io.a[0]] ? yield* execute(I[io.a[0]], faitIo(io.cx, io.a[0], io.a.slice(1))) : yield* appelle(io.cx, io.a, { prog: true }); },
+  *builtin(io) { return I[io.a[0]] ? yield* execute(I[io.a[0]], faitIo(io.cx, io.a[0], io.a.slice(1))) : io.dit(`builtin : ${io.a[0]} : n'est pas une primitive du shell`); },
+  type(io) { let r = 0; const t = io.a[0] === '-t', a = /^-a$/.test(io.a[0]); for (const n of io.a.filter(x => !/^-[at]$/.test(x))) { const Q = quoi(io, n); if (!Q.length) { r = 1; if (!t) io.dit(`type: ${n} : non trouvé`); } else for (const q of a ? Q : Q.slice(0, 1)) io.out((t ? q[0] : q[1]) + '\n'); } return r; },
+  alias(io) { const A = io.sh.al; let r = 0; if (!io.a.length) for (const n of Object.keys(A).sort()) io.out(`alias ${n}='${A[n]}'\n`); for (const x of io.a) { const i = x.indexOf('='); if (i > 0) { A[x.slice(0, i)] = x.slice(i + 1); io.st.seen['alias:' + x.slice(0, i)] = true; } else if (A[x] != null) io.out(`alias ${x}='${A[x]}'\n`); else r = io.dit(`alias : ${x} : non trouvé`); } return r; },
+  unalias(io) { if (io.a[0] === '-a') { io.sh.al = {}; return 0; } let r = 0; for (const n of io.a) if (io.sh.al[n] == null) r = io.dit(`unalias : ${n} : non trouvé`); else delete io.sh.al[n]; return r; },
+  history(io) { const H = io.st.hist; if (io.a[0] === '-c') { H.length = 0; return 0; } const n = +io.a[0] || H.length; H.forEach((h, i) => { if (i >= H.length - n) io.out(`${String(i + 1).padStart(5)}  ${h}\n`); }); },
+  umask(io) { const x = io.a[0]; if (x == null) { io.out(String(io.sh.um.toString(8)).padStart(4, '0') + '\n'); return 0; } if (x === '-S') { const m = 0o777 & ~io.sh.um; io.out(['u', 'g', 'o'].map((c, i) => { const v = m >> (6 - 3 * i) & 7; return c + '=' + (v & 4 ? 'r' : '') + (v & 2 ? 'w' : '') + (v & 1 ? 'x' : ''); }).join(',') + '\n'); return 0; } if (/^[0-7]{1,4}$/.test(x)) { io.sh.um = parseInt(x, 8) & 0o777; return 0; } const m = X.modeCalc(0o777 & ~io.sh.um, x, false, 0); if (m == null) return io.dit(`umask : « ${x} » : nombre octal hors limites ou mode incorrect`); io.sh.um = 0o777 & ~m; },
+  *let(io) { let v = 0; for (const e of io.a) v = yield* calcul(io.cx, e); return +!v; },
+  getopts(io) { const [o, n, ...r] = io.a, A = r.length ? r : io.sh.a, sh = io.sh; let i = +(sh.v.OPTIND || 1), k = sh.optk || 1; const x = A[i - 1]; if (x == null || x[0] !== '-' || x === '-') { sh.v[n] = '?'; return 1; } if (x === '--') { sh.v.OPTIND = String(i + 1); sh.v[n] = '?'; return 1; } const c = x[k], q = o.indexOf(c), mu = o[0] === ':'; delete sh.v.OPTARG; const suite = () => { k++; if (k >= x.length) { i++; k = 1; } };
+    if (q < 0 || c === ':') { suite(); sh.v[n] = '?'; if (mu) sh.v.OPTARG = c; else io.brut(`${sh.z} : option non permise -- ${c}`); } else if (o[q + 1] === ':') { let v = x.slice(k + 1); i++; if (!v) { v = A[i - 1]; i++; } k = 1; if (v == null) { sh.v[n] = mu ? ':' : '?'; if (mu) sh.v.OPTARG = c; else io.brut(`${sh.z} : l'option nécessite un argument -- ${c}`); i--; } else { sh.v[n] = c; sh.v.OPTARG = v; } } else { suite(); sh.v[n] = c; } sh.v.OPTIND = String(i); sh.optk = k; return 0; },
+  trap(io) { const [c, ...S] = io.a, T = io.sh.trap = io.sh.trap || {}; if (c == null) { for (const s in T) io.out(`trap -- '${T[s]}' ${s}\n`); return 0; } for (const s of S) { const n = s.replace(/^SIG/, '').replace(/^0$/, 'EXIT'); if (c === '-') delete T[n]; else T[n] = c; } },
+  jobs(io) { recolte(io.st, l => io.out(l + '\n')); io.st.jobs.forEach((j, i, L) => io.out(`[${j.n}]${i === L.length - 1 ? '+' : i === L.length - 2 ? '-' : ' '}  ${io.a.includes('-l') ? j.pid + ' ' : ''}En cours d'exécution   ${j.c} &\n`)); },
+  fg(io) { const j = tache(io, io.a[0]); if (!j) return io.dit(`${io.n} : ${io.a[0] || 'courant'} : tâche inexistante`); io.out(j.c + '\n'); io.st.dec += Math.max(0, Math.ceil((j.fin - X.now(io.st)) / 1000)); recolte(io.st); return j.r || 0; },
+  bg(io) { const j = tache(io, io.a[0]); return j ? io.dit(`bg : la tâche ${j.n} est déjà en arrière-plan`) : io.dit(`bg : ${io.a[0] || 'courant'} : tâche inexistante`); },
+  wait(io) { const st = io.st, L = io.a.length ? io.a.map(x => /^%/.test(x) ? tache(io, x) : st.jobs.find(j => j.pid === +x)).filter(Boolean) : st.jobs; const f = Math.max(0, ...L.map(j => j.fin)), r = L.length ? L[L.length - 1].r : 0; if (f > X.now(st)) st.dec += Math.ceil((f - X.now(st)) / 1000); recolte(st, io.cx.nom === 'bash' ? l => io.out(l + '\n') : null); return io.a.length ? r || 0 : 0; },
+};
+I['.'] = I.source; I.readarray = I.mapfile;
+const tache = X.tache = (io, x) => { const J = io.st.jobs; recolte(io.st); if (x == null || x === '%%' || x === '%+') return J[J.length - 1] && io.st.jobs[io.st.jobs.length - 1]; const n = +String(x).replace('%', ''); return io.st.jobs.find(j => j.n === n); };
+function quoi(io, n) { const L = [], sh = io.sh; if (sh.al[n] != null) L.push(['alias', `${n} est un alias vers « ${sh.al[n]} »`, `alias ${n}='${sh.al[n]}'`]); if (MOTS.has(n)) L.push(['keyword', `${n} est un mot-clé du shell`, n]); if (sh.f[n]) L.push(['function', `${n} est une fonction\n${n} ()\n${sh.f[n].s}`, n]); if (I[n]) L.push(['builtin', `${n} est une primitive du shell`, n]); const t = trouve(io.st, n); if (t && t.ino) L.push(['file', `${n} est ${t.p}`, t.p]); return L; }
+
+/* printf, partagé avec awk. Rend [texte, code]. */
+X.formate = (f, A, plainte) => {
+  let r = 0, out = '', k = 0; const F = f; const num = x => { if (x == null || x === '') return 0; if (/^['"]./.test(x)) return x.charCodeAt(1); const v = /^\s*0x/i.test(x) ? parseInt(x, 16) : parseFloat(String(x).replace(',', '.')); if (isNaN(v) || !/^\s*[-+]?(0x[\da-f]+|\d*[.,]?\d*(e[-+]?\d+)?)\s*$/i.test(x)) { r = 1; if (plainte) plainte(`${x} : nombre non valable`); return isNaN(v) ? 0 : v; } return v; };
+  do { const k0 = k; let i = 0;
+    while (i < F.length) { const c = F[i]; if (c === '\\') { const m = /^\\(0?[0-7]{1,3}|x[0-9a-fA-F]{1,2}|[\s\S])/.exec(F.slice(i)); if (!m) { out += c; i++; continue; } if (m[1] === 'c') return [out, r]; out += echappe(m[0]); i += m[0].length; continue; } if (c !== '%') { out += c; i++; continue; }
+      const m = /^%([-+ 0#']*)(\*|\d+)?(?:\.(\*|\d+)?)?([diouxXeEfFgGcsbq%])/.exec(F.slice(i)); if (!m) { out += c; i++; continue; } i += m[0].length; if (m[4] === '%') { out += '%'; continue; }
+      let [, fl, la, , t] = m, pr = /\./.test(m[0]) ? m[3] === '*' ? +A[k++] : +(m[3] || 0) : null; if (la === '*') la = +A[k++]; const x = A[k++]; let s;
+      if (t === 's') { s = String(x == null ? '' : x); if (pr != null) s = s.slice(0, pr); } else if (t === 'b') s = echappe(String(x || '')); else if (t === 'q') s = cite(x || ''); else if (t === 'c') s = String(x == null ? '' : x).slice(0, 1);
+      else { let v = num(x); if ('diu'.includes(t)) { v = Math.trunc(v); s = String(Math.abs(v)); if (pr != null) s = s.padStart(pr, '0'); } else if (t === 'o') s = Math.trunc(v).toString(8); else if (t === 'x' || t === 'X') { s = Math.trunc(v).toString(16); if (t === 'X') s = s.toUpperCase(); if (fl.includes('#')) s = '0' + t + s; } else if (t === 'f' || t === 'F') s = Math.abs(v).toFixed(pr == null ? 6 : pr); else if (/[eE]/.test(t)) s = Math.abs(v).toExponential(pr == null ? 6 : pr).replace(/e([-+])(\d)$/, 'e$10$2'); else s = String(+Math.abs(v).toPrecision(pr || 6)); const sg = v < 0 ? '-' : fl.includes('+') ? '+' : fl.includes(' ') ? ' ' : ''; if (!/[oxX]/.test(t)) { if (fl.includes('0') && !fl.includes('-') && la) s = s.padStart(+la - sg.length, '0'); s = sg + s; } else if (fl.includes('0') && la) s = s.padStart(+la, '0'); }
+      if (la) s = fl.includes('-') ? s.padEnd(+la) : s.padStart(+la); out += s; }
+    if (k === k0) break; } while (k < A.length);
+  return [out, r];
+};
+
+/* ---------- Le terminal ---------- */
+/* Rappel de l'historique : !!, !5, !-2, !mot */
+function rappelle(st, l) { let mal = null; if (!l.includes('!')) return [l]; const H = st.hist; let q = null, r = ''; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q === "'") { if (c === "'") q = null; r += c; continue; } if (c === '\\') { r += c + (l[++i] || ''); continue; } if (c === "'" && q !== '"') q = "'"; else if (c === '"') q = q ? null : '"'; if (c !== '!') { r += c; continue; } const m = /^!(!|-?\d+|\$|[a-zA-Z][\w.-]*)/.exec(l.slice(i)); if (!m || /[$\w]/.test(l[i - 1] || '') || l[i - 1] === '[') { r += c; continue; } const x = m[1], h = x === '!' ? H[H.length - 1] : x === '$' ? (H[H.length - 1] || '').split(/\s+/).pop() : /^-/.test(x) ? H[H.length + +x] : /^\d/.test(x) ? H[x - 1] : [...H].reverse().find(y => y.startsWith(x)); if (h == null) { mal = m[0]; break; } r += h; i += m[0].length - 1; } return mal ? [l, mal] : [r]; }
+const colle = (a, b) => a + (/(^|[\s;])(then|do|else|in|\{|\()\s*$|(\||&&|\|\||;)\s*$/.test(a) ? ' ' : /\\$/.test(a) ? '' : '; ') + b.trim();
+function* terminal(st, g, line) {
+  const cx = { st, g, fd: { 0: { tty: true }, 1: g.tty, 2: g.tty }, nom: 'bash', l: 1, cond: 0 }; let src = line, h = line;
+  const [e, mal] = rappelle(st, line); if (mal) { dit(cx, `${mal} : événement non trouvé`); return; } if (e !== line) { src = h = e; g.tty.w(e + '\n'); }
+  let L; for (;;) { try { L = lire(src); break; } catch (x) { if (!(x instanceof Syntaxe)) throw x; if (!x.suite) { note(st, h); dit(cx, x.message); st.sh.d = 2; return; } const s = yield { prompt: '> ', suite: true }; if (s == null) { note(st, h); dit(cx, 'erreur de syntaxe : fin de fichier prématurée'); st.sh.d = 2; return; } h = /<<|["']/.test(h) ? h + '\n' + s : colle(h, s); src = src.replace(/\\$/, '\\') + '\n' + s; } }
+  note(st, h); st.sh.d = yield* joue(cx, L);
+}
+const note = (st, h) => { if (!h.trim() || h[0] === ' ' || st.hist[st.hist.length - 1] === h) return; st.hist.push(h); if (st.hist.length > 300) st.hist.shift(); };
+/* Fait avancer le programme en cours jusqu'à sa prochaine question. Rend { out, clear }. */
+function avance(st, g, f) {
+  g.n = 0; g.tty.s = ''; g.clear = false; let r = null;
+  try { r = f(); } catch (e) {
+    if (e instanceof Saut) { if (e.q === 'exit' || e.q === 'return' && 0) quitte(st, g, e.n); else if (e.q === 'arret') { st.jobs = st.jobs.filter(j => j.pid <= g.pid0); st.procs = st.procs.filter(p => p.pid <= g.pid0); g.tty.w(`^C\n(Arrêté par le simulateur ${g.motif || `après ${MAXI} étapes`} : boucle sans fin ? Sur un vrai Linux, on l'arrête avec Ctrl+C.)\n`); st.sh.d = 130; st.seen.boucle = true; } else if (e.q === 'return') g.tty.w('bash: return : possible seulement dans une fonction ou un script appelé avec « source »\n'); else if (e.q === 'ligne') st.sh.d = e.n; else if (e.q === 'break' || e.q === 'continue') g.tty.w(`bash: ${e.q} : utile seulement dans une boucle for, while ou until\n`); }
+    else if (e instanceof RangeError) { g.tty.w('bash: trop d\'appels imbriqués\n'); st.sh.d = 1; } else throw e; }
+  if ((!r || r.done) && g.sub) { const D = X.walk(st, '/dev/fd', true, 0, true).ino; for (const n of g.sub) if (st.fs[D].k[n]) X.unlink(st, D, n); }
+  let out = X.montrable(g.tty.s); if (r && !r.done) { const q = r.value, j = out.lastIndexOf('\n') + 1; st.pend = { prompt: (q.prompt || '') && out.slice(j) + (q.prompt || '') || out.slice(j), secret: !!q.secret, g, edit: q.edit, libre: q.libre }; out = out.slice(0, j); } else recolte(st, l => { out = out.replace(/([^\n])$/, '$1\n') + l + '\n'; });
+  return { out, clear: g.clear };
+}
+function quitte(st, g, code) { const s = st.stack.pop(); if (!s) { g.tty.w('(C\'est le premier shell du lab : il reste ouvert. Sur une vraie machine, exit fermerait la session.)\n'); st.sh.d = code; return; } if (s.pid) { st.procs = st.procs.filter(p => p.pid !== s.pid); X.orphelins(st, s.pid); } g.tty.w(s.log ? 'déconnexion\n' : 'exit\n'); st.user = s.user; st.cwd = s.cwd; st.sh = s.sh; st.sh.d = code; }
+/* Ouvre un shell interactif par-dessus celui-ci (su, sudo -i, bash). Il se ferme avec exit. */
+X.ouvre = function* (io, nom, o) {
+  const st = io.st, u = X.U(st, nom), pid = ++st.nextPid; if (io.cx.nom !== 'bash' || io.cx.tube) { io.brut(`(Dans un script ou un tube, ${io.n} ouvrirait un shell interactif. Pour lancer une seule commande : su - ${nom} -c 'commande'.)`); return 1; }
+  st.stack.push({ user: st.user, cwd: st.cwd, sh: st.sh, pid, log: !!o.log }); const base = st.sh; st.user = nom; st.sh = shell(st, nom); if (!o.log) { for (const n in base.x) if (!(n in st.sh.v)) { st.sh.v[n] = base.v[n]; st.sh.x[n] = 1; } if (o.garde) Object.assign(st.sh, { v: Object.assign({}, st.sh.v, Object.fromEntries(Object.keys(base.x).map(n => [n, base.v[n]]))), gr: base.gr }); }
+  st.sh.pid = pid; st.procs.push({ pid, pp: base.pid || 845, u: u.uid, c: o.log ? '-bash' : 'bash', tty: 'pts/0' }); if (o.log) { const w = X.walk(st, u.home); if (w.err || w.ino == null || !X.can(st, st.fs[w.ino], 1)) { io.brut(`su: avertissement : impossible de changer le répertoire vers ${u.home}: ${w.err || E.noent}`); } else st.cwd = X.absOf(st, w.ino); }
+  const cx = Object.assign({}, io.cx, { fd: { 0: { tty: true }, 1: io.cx.g.tty, 2: io.cx.g.tty }, script: true });
+  for (const f of o.log ? ['/etc/profile', u.home + '/.bash_profile', u.home + '/.profile'] : [u.home + '/.bashrc']) { const x = X.lit(st, f); if (x.err) continue; try { yield* source(Object.assign({}, cx, { nom: f, l: 1, l0: 0 }), x.d); } catch (e) { if (!(e instanceof Saut)) throw e; if (e.q === 'exit' || e.q === 'arret') throw e; } if (/bash_profile/.test(f)) break; }
+  st.sh.d = 0; return 0;
+};
+/* Une ligne tapée dans le terminal ; null = Ctrl+D (fin de l'entrée) */
+X.exec = (st, line) => {
+  if (st.pend) { const p = st.pend; st.pend = null; return avance(st, p.g, () => p.g.i.next(line)); }
+  st.av = { user: st.user, sh: st.sh, cwd: st.cwd, stack: st.stack.slice() }; const g = { tty: tampon(), n: 0, pid0: st.nextPid }; if (line == null) line = 'exit'; recolte(st, l => { g.fini = (g.fini || '') + l + '\n'; }); const fini = g.fini || '';
+  g.i = terminal(st, g, line); const r = avance(st, g, () => g.i.next()); r.out = fini + r.out; return r;
+};
+/* Ctrl+C */
+X.coupe = st => { const p = st.pend; st.pend = null; if (p && p.g) { try { p.g.i.return(); } catch (e) { if (!(e instanceof Saut)) throw e; } st.sh.d = 130; } };
+/* Tab : complète une commande ou un chemin */
+X.complete = (st, line) => {
+  const m = /^([\s\S]*?)((?:\\.|[^\s\\'"|;&<>()=])*)$/.exec(line), av = m[1], w = m[2].replace(/\\(.)/g, '$1'), mot = /(^|[|;&(]|\b(sudo|then|do|else|if|while|man|which|type|help)\s)\s*$/.test(av), prot = s => s.replace(/[\s'"\\$&|;<>()*?]/g, '\\$&');
+  if (mot && !w.includes('/')) { const S = new Set(Object.keys(X.interne).filter(k => /^[a-z]/.test(k))); for (const k in st.sh.al) S.add(k); for (const k in st.sh.f) S.add(k); for (const d of (/sudo\s*$/.test(av) ? '/usr/sbin:/usr/bin' : st.sh.v.PATH || '').split(':')) { const r = X.walk(st, d); if (!r.err && r.ino != null && st.fs[r.ino].t === 'd') for (const k in st.fs[r.ino].k) S.add(k); } return finit([...S].filter(k => k.startsWith(w)), k => k + ' ', ''); }
+  const i = w.lastIndexOf('/'), base = i < 0 ? '' : w.slice(0, i + 1), part = w.slice(i + 1), dev = base.replace(/^~(?=\/)/, X.cur(st).home), r = X.walk(st, dev || '.'); if (r.err || r.ino == null || st.fs[r.ino].t !== 'd' || !X.can(st, st.fs[r.ino], 4)) return line;
+  const K = st.fs[r.ino].k; return finit(Object.keys(K).filter(n => n.startsWith(part) && (part[0] === '.' || n[0] !== '.')), n => { const q = X.walk(st, (dev || './') + n); return prot(n) + (!q.err && q.ino != null && st.fs[q.ino].t === 'd' ? '/' : ' '); }, base);
+  function finit(C, f, b) { if (!C.length) return line; if (C.length === 1) return av + b + f(C[0]); let p = C[0]; for (const x of C) while (!x.startsWith(p)) p = p.slice(0, -1); return av + b + prot(p); }
+};
+})();
+/* =====================================================================
+   Linux simulé, 3 : les commandes sur les fichiers et les dossiers. Messages d'erreur : ceux de Debian 12 en français.
+   ===================================================================== */
+(() => {
+const X = LinuxSim, E = X.E, C = X.cmd, walk = X.walk;
+/* Lit les options. court : 'alh' ; « d: » = option qui attend une valeur ; longs : { all: 'a' }. Rend { o, r } ou null (l'erreur est affichée). */
+const options = X.options = (io, court, longs = {}, stop) => {
+  const o = {}, r = [], a = io.a; const faux = m => { io.err(m); io.brut(`Saisissez « ${io.n} --help » pour plus d'informations.`); return null; };
+  for (let i = 0; i < a.length; i++) { const x = a[i];
+    if (x === '--') { r.push(...a.slice(i + 1)); break; } if (x === '--help') { io.out(X.aide(io.n)); return null; }
+    if (/^--\w/.test(x)) { const k = x.indexOf('='), n = x.slice(2, k < 0 ? undefined : k), T = Object.keys(longs).filter(q => q.startsWith(n)), l = longs[n] || T.length === 1 && longs[T[0]]; if (!l) return faux(`option non reconnue '${x}'`); if (l === '-') continue; o[l] = court.includes(l + ':') ? k < 0 ? a[++i] : x.slice(k + 1) : k < 0 ? true : x.slice(k + 1); continue; }
+    if (/^-./.test(x) && !(/^-\d/.test(x) && !/\d/.test(court))) { for (let j = 1; j < x.length; j++) { const c = x[j], q = court.indexOf(c); if (q < 0 || c === ':') return faux(`option invalide -- '${c}'`); if (court[q + 1] === ':') { const v = x.slice(j + 1) || a[++i]; if (v == null) return faux(`l'option requiert un argument -- '${c}'`); o[c] = v; break; } o[c] = true; } continue; }
+    r.push(x); if (stop) { r.push(...a.slice(i + 1)); break; } }
+  return { o, r };
+};
+X.aide = n => X.HELP[n] ? `${n} : ${X.HELP[n]}\n` : `${n} : pas d'aide dans ce simulateur.\n`;
+const manque = (io, ap) => { io.err(ap ? `opérande de fichier cible manquant après '${ap}'` : 'opérande manquant'); io.brut(`Saisissez « ${io.n} --help » pour plus d'informations.`); return 1; };
+const refus = (st, p) => { st.seen['denied:' + (X.absPath(st, p) || p)] = st.user; };
+const joint = (d, n) => d === '/' ? '/' + n : d.replace(/\/$/, '') + '/' + n, base = p => p.replace(/\/+$/, '').split('/').pop() || '/';
+/* Question o/n */
+const oui = function* (io, q) { const l = yield* io.ligne({ prompt: q + ' ' }); return /^[oOyY]/.test(l || ''); };
+const typeFr = n => ({ d: 'dossier', l: 'lien symbolique', c: 'fichier spécial en mode caractère', b: 'fichier spécial en mode bloc' })[n.t] || (X.sizeOf(n) ? 'fichier' : 'fichier vide');
+
+/* ---------- ls, tree ---------- */
+function colonnes(L) { if (!L.length) return ''; const W = 80, lg = L.map(x => [...x].length); for (let nl = 1; nl <= L.length; nl++) { const w = []; for (let i = 0; i < L.length; i++) { const c = Math.floor(i / nl); w[c] = Math.max(w[c] || 0, lg[i] + 2); } if (nl < L.length && w.reduce((a, b) => a + b, -2) > W) continue; const R = []; for (let r = 0; r < nl; r++) { let s = ''; for (let c = 0; c * nl + r < L.length; c++) { const i = c * nl + r; s += L[i] + ((c + 1) * nl + r < L.length ? ' '.repeat(w[c] - lg[i]) : ''); } R.push(s); } return R.join('\n') + '\n'; } }
+const blocs = n => Math.ceil(X.sizeOf(n) / 4096) * 4;
+function ls(io) {
+  const st = io.st, p = options(io, 'laAhiRrdtS1FnCgoGpQBUXLHsckuxmN', { all: 'a', 'almost-all': 'A', 'human-readable': 'h', inode: 'i', recursive: 'R', reverse: 'r', directory: 'd', color: '-', 'time-style': '-', 'full-time': 'l', 'group-directories-first': '-', classify: 'F' }); if (!p) return io.a.includes('--help') ? 0 : 2; const { o, r } = p; if (o.n || o.g || o.o) o.l = true;
+  if (o.l) st.seen['ls-l'] = true; if (o.i) st.seen['ls-i'] = true; if (o.l && o.i) st.seen['ls-li'] = true; if (o.a || o.A) st.seen['ls-a'] = true;
+  let code = 0; const err = m => { io.err(m); code = 2; }, F = [], D = [];
+  const nom = (n, ino) => { let s = io.tty && /[\s'"$&|;<>()*?\\]/.test(n) ? "'" + n.replace(/'/g, "'\\''") + "'" : n; const f = st.fs[ino]; if (o.F) s += f.t === 'd' ? '/' : f.t === 'l' ? o.l ? '' : '@' : f.m & 0o111 ? '*' : ''; return s; };
+  const montre = (L, tot) => { if (o.t) L.sort((a, b) => st.fs[b[1]].mt - st.fs[a[1]].mt || X.tri(a[0], b[0])); if (o.S) L.sort((a, b) => X.sizeOf(st.fs[b[1]]) - X.sizeOf(st.fs[a[1]])); if (o.r) L.reverse(); const num = (n, i) => o.i ? String(i).padStart(6) + ' ' : '';
+    if (!o.l) { const T = L.map(([n, i]) => num(n, i) + nom(n, i)); io.out(io.tty && !o['1'] ? colonnes(T) : T.map(x => x + '\n').join('')); return; }
+    const taille = n => n.t === 'c' ? '1, 3' : n.t === 'b' ? '8, 0' : o.h ? X.humain(X.sizeOf(n)) : String(X.sizeOf(n)); const R = L.map(([n, i]) => { const f = st.fs[i]; return [num(n, i) + X.modeStr(f), String(X.links(st, i)), o.n ? String(f.u) : X.uname(st, f.u), o.n ? String(f.g) : X.gname(st, f.g), taille(f), X.dateStr(st, f.mt), nom(n, i) + (f.t === 'l' ? ' -> ' + f.l : '')]; });
+    const w = k => Math.max(0, ...R.map(x => x[k].length)), W = [1, 2, 3, 4].map(w); if (tot) io.out(`total ${o.h ? X.humain(L.reduce((a, [, i]) => a + blocs(st.fs[i]), 0) * 1024) : L.reduce((a, [, i]) => a + blocs(st.fs[i]), 0)}\n`);
+    io.out(R.map(x => `${x[0]} ${x[1].padStart(W[0])} ${x[2].padEnd(W[1])} ${x[3].padEnd(W[2])} ${x[4].padStart(W[3])} ${x[5]} ${x[6]}\n`).join('')); };
+  for (const x of r.length ? r : ['.']) { let q = walk(st, x, !o.l && !o.d || /\/$/.test(x)); if (q.casse) q = walk(st, x, false); if (q.err || q.ino == null) { err(`impossible d'accéder à '${x}': ${q.err || E.noent}`); if (q.err === E.acces) refus(st, x); continue; } if (st.fs[q.ino].t === 'd' && !o.d) D.push([x, q.ino]); else F.push([x, q.ino]); }
+  const parNom = (a, b) => X.tri(a[0], b[0]); F.sort(parNom); D.sort(parNom); const seul = (r.length || 1) === 1 && !o.R; if (F.length) montre(F); let prem = !F.length;
+  const dossier = (x, ino) => { const n = st.fs[ino]; if (!X.can(st, n, 4)) { err(`impossible d'ouvrir le répertoire '${x}': ${E.acces}`); st.seen['ls-refus:' + X.absOf(st, ino)] = st.user; return; } st.seen['ls:' + X.absOf(st, ino)] = true;
+    if (!prem) io.out('\n'); prem = false; if (!seul) io.out(x + ':\n'); const L = Object.keys(n.k).filter(k => o.a || o.A || k[0] !== '.').sort(X.tri).map(k => [k, n.k[k]]); if (!X.can(st, n, 1) && o.l) { for (const [k] of L) err(`impossible d'accéder à '${joint(x, k)}': ${E.acces}`); return; } if (o.a) L.unshift(['.', ino], ['..', n.p]); montre(L, true); if (o.R) for (const [k, i] of L) if (st.fs[i].t === 'd' && k !== '.' && k !== '..') dossier(joint(x, k), i); };
+  for (const [x, i] of D) dossier(x, i); return code;
+}
+C.ls = ls;
+C.tree = io => {
+  const st = io.st, p = options(io, 'adfL:pugshCn', {}); if (!p) return 1; const { o, r } = p, max = o.L ? +o.L : Infinity; let nd = 0, nf = 0, code = 0;
+  for (const x of r.length ? r : ['.']) { const q = walk(st, x); if (q.err || q.ino == null || st.fs[q.ino].t !== 'd') { io.out(`${x}  [error opening dir]\n`); code = 2; continue; } st.seen['tree:' + X.absOf(st, q.ino)] = true; io.out(x + '\n');
+    const rec = (ino, pre, d) => { const n = st.fs[ino]; if (d > max || !X.can(st, n, 4) || !X.can(st, n, 1)) return; const K = Object.keys(n.k).filter(k => (o.a || k[0] !== '.') && (!o.d || st.fs[n.k[k]].t === 'd')).sort(X.tri); K.forEach((k, i) => { const c = st.fs[n.k[k]], der = i === K.length - 1; io.out(pre + (der ? '└── ' : '├── ') + (o.p ? `[${X.modeStr(c)}]  ` : '') + k + (c.t === 'l' ? ' -> ' + c.l : '') + (c.t === 'd' && !X.can(st, c, 4) ? '  [error opening dir]' : '') + '\n'); if (c.t === 'd') { nd++; rec(n.k[k], pre + (der ? '    ' : '│   '), d + 1); } else nf++; }); }; rec(q.ino, '', 1); }
+  io.out(`\n${nd} director${nd > 1 ? 'ies' : 'y'}${o.d ? '' : `, ${nf} file${nf > 1 ? 's' : ''}`}\n`); return code;
+};
+
+/* ---------- Créer, supprimer ---------- */
+C.mkdir = io => {
+  const st = io.st, p = options(io, 'pm:v', { parents: 'p', mode: 'm', verbose: 'v' }); if (!p) return 1; const { o, r } = p, u = X.cur(st); if (!r.length) return manque(io); let code = 0;
+  const cree = (x, q, m) => { const D = st.fs[q.dir]; if (!X.can(st, D, 2) || !X.can(st, D, 1)) return E.acces; const i = X.mkdirIn(st, q.dir, q.name, m | (D.m & 0o2000), u.uid, D.m & 0o2000 ? D.g : u.gid); if (o.v) io.out(`mkdir: création du répertoire '${x}'\n`); st.seen['mkdir:' + X.absOf(st, i)] = true; return null; };
+  let mode = 0o777 & ~X.masque(st); if (o.m) { mode = /^[0-7]{3,4}$/.test(o.m) ? parseInt(o.m, 8) : modeCalc(0o777, o.m, true, 0); if (mode == null) return io.err(`mode incorrect : « ${o.m} »`); }
+  for (const x of r) { let e = null; const nf = x.replace(/\/+$/, '') || '/';
+    if (o.p) { const P = nf.split('/').filter(Boolean); let b = nf[0] === '/' ? '/' : ''; P.forEach((s, i) => { if (e) return; b = b ? joint(b, s) : s; const q = walk(st, b); if (q.err) e = q.err; else if (q.ino == null) e = cree(b, q, i === P.length - 1 ? mode : 0o777 & ~X.masque(st)); else if (st.fs[q.ino].t !== 'd') e = i === P.length - 1 ? E.exist : E.notdir; }); }
+    else { const q = walk(st, nf); e = q.err || (q.ino != null ? E.exist : cree(nf, q, mode)); }
+    if (e) code = io.err(`impossible de créer le répertoire « ${x} »: ${e}`); }
+  return code;
+};
+C.rmdir = io => {
+  const st = io.st, p = options(io, 'pv', { parents: 'p', verbose: 'v' }); if (!p) return 1; if (!p.r.length) return manque(io); let code = 0;
+  for (let x of p.r) for (;;) { const q = walk(st, x.replace(/\/+$/, ''), false), n = q.ino != null && st.fs[q.ino], e = q.err || (!n ? E.noent : n.t !== 'd' ? E.notdir : Object.keys(n.k).length ? E.notempty : !X.peutOter(st, q.dir, n) ? E.acces : null); if (e) { code = io.err(`échec de suppression de '${x}': ${e}`); break; } delete st.fs[q.dir].k[q.name]; delete st.fs[q.ino]; if (!p.o.p || !x.includes('/')) break; x = x.replace(/\/[^/]*\/*$/, ''); }
+  return code;
+};
+C.touch = io => {
+  const st = io.st, p = options(io, 'acmd:t:r:', { 'no-create': 'c', date: 'd' }); if (!p) return 1; if (!p.r.length) return manque(io); let code = 0, mt = X.now(st);
+  if (p.o.d) { const d = X.date(p.o.d, mt); if (d == null) return io.err(`format de date incorrect « ${p.o.d} »`); mt = d; }
+  for (const x of p.r) { const q = walk(st, x); let e = q.err; if (!e && q.ino != null) { const n = st.fs[q.ino]; if (n.u !== X.cur(st).uid && !X.can(st, n, 2)) e = E.acces; else n.mt = mt; } else if (!e && !p.o.c) { e = X.ecrit(st, x, ''); if (!e) { st.seen['touch:' + X.absPath(st, x)] = true; st.fs[walk(st, x).ino].mt = mt; } } if (e) code = io.err(`impossible de faire un touch « ${x} »: ${e}`); }
+  return code;
+};
+C.rm = function* (io) {
+  const st = io.st, p = options(io, 'rRfivdI', { recursive: 'r', force: 'f', verbose: 'v', dir: 'd', 'no-preserve-root': '-' }); if (!p) return 1; const { o, r } = p, rec = o.r || o.R; if (!r.length) return o.f ? 0 : manque(io); let code = 0;
+  const sup = function* (x, dir, nom) { const i = st.fs[dir].k[nom], n = st.fs[i];
+    if (n.t === 'd') { const K = Object.keys(n.k); if (K.length && (!X.can(st, n, 4) || !X.can(st, n, 1))) { code = io.err(`impossible de supprimer '${x}': ${E.acces}`); return; } if (o.i && K.length && !(yield* oui(io, `rm : descendre dans le répertoire '${x}' ?`))) return; for (const k of K) yield* sup(joint(x, k), i, k); if (Object.keys(n.k).length) { if (!o.i && !code) code = 1; return; } }
+    if (o.i || !o.f && n.t === 'f' && io.ent && io.ent.tty && !X.can(st, n, 2) && X.peutOter(st, dir, n)) if (!(yield* oui(io, `rm : supprimer ${n.t === 'f' && !X.can(st, n, 2) ? `${X.sizeOf(n) ? 'fichier' : 'fichier vide'} (protégé en écriture)` : typeFr(n)} '${x}' ?`))) return;
+    if (!X.peutOter(st, dir, n)) { code = io.err(`impossible de supprimer '${x}': ${st.fs[dir].m & 0o1000 && X.can(st, st.fs[dir], 2) ? E.perm : E.acces}`); return; }
+    const ap = joint(X.absOf(st, dir), nom); if (n.t === 'd') { delete st.fs[dir].k[nom]; delete st.fs[i]; st.fs[dir].mt = X.now(st); } else X.unlink(st, dir, nom); st.seen['rm:' + ap] = true; if (o.v) io.out(`'${x}' supprimé\n`); };
+  for (const x of r) { const q = walk(st, x.replace(/(.)\/+$/, '$1'), false); if (q.err || q.ino == null) { if (!o.f || q.err && q.err !== E.noent) code = io.err(`impossible de supprimer '${x}': ${q.err || E.noent}`); continue; } const n = st.fs[q.ino];
+    if (q.ino === X.ROOT) { io.err("il est dangereux d'opérer récursivement sur '/'"); code = io.err('utilisez --no-preserve-root pour passer outre cette mesure de sûreté'); continue; } if (/^\.\.?$/.test(base(x))) { code = io.err(`refus de supprimer '.' ou '..' : '${x}' ignoré`); continue; }
+    if (n.t === 'd' && !rec && !(o.d && !Object.keys(n.k).length)) { code = io.err(`impossible de supprimer '${x}': ${E.isdir}`); continue; } yield* sup(x, q.dir, q.name); }
+  return code;
+};
+
+/* ---------- Copier, déplacer, lier ---------- */
+const contenu = n => { const r = { d: n.d || '' }; for (const k of ['x', 'b', 'ar', 'gz']) if (n[k] != null) r[k] = n[k]; return r; }; X.contenu = contenu;
+const verseDans = (n, src) => { for (const k of ['x', 'b', 'ar', 'gz']) delete n[k]; Object.assign(n, contenu(src)); };
+C.cp = C.mv = function* (io) {
+  const st = io.st, mv = io.n === 'mv', p = options(io, mv ? 'finuvt:T' : 'rRapfinuvdPLt:T', { recursive: 'r', archive: 'a', force: 'f', interactive: 'i', 'no-clobber': 'n', update: 'u', verbose: 'v', preserve: 'p', 'target-directory': 't' }); if (!p) return 1;
+  const { o, r } = p, rec = o.r || o.R || o.a, garde = o.p || o.a, u = X.cur(st); if (o.t) r.push(o.t); if (!r.length) { io.err('opérande de fichier manquant'); io.brut(`Saisissez « ${io.n} --help » pour plus d'informations.`); return 1; } if (r.length < 2) return manque(io, r[0]);
+  const dst = r.pop(), D = walk(st, dst), dans = !D.err && D.ino != null && st.fs[D.ino].t === 'd' && !o.T; let code = 0; if (r.length > 1 && !dans) return io.err(D.ino == null ? `cible '${dst}': ${E.noent}` : `la cible '${dst}' n'est pas un répertoire`);
+  const vieux = (i, x) => { let k = i; while (k !== X.ROOT) { if (k === x) return true; k = st.fs[k].p; } return x === X.ROOT; };
+  const copie = function* (x, ino, dir, nom, but) { const n = st.fs[ino], ex = st.fs[dir].k[nom];
+    if (n.t === 'd') { if (!X.can(st, n, 4) || !X.can(st, n, 1)) { code = io.err(`impossible d'accéder à '${x}': ${E.acces}`); return; } let i = ex; if (ex != null && st.fs[ex].t !== 'd') { code = io.err(`impossible d'écraser le non-répertoire '${but}' par le répertoire '${x}'`); return; } if (ex == null) { if (!X.can(st, st.fs[dir], 2)) { code = io.err(`impossible de créer le répertoire '${but}': ${E.acces}`); return; } const K = Object.keys(n.k); i = X.mkdirIn(st, dir, nom, garde ? n.m : n.m & ~X.masque(st), garde && u.uid === 0 ? n.u : u.uid, garde && u.uid === 0 ? n.g : u.gid); if (o.v) io.out(`'${x}' -> '${but}'\n`); for (const k of K) yield* copie(joint(x, k), n.k[k], i, k, joint(but, k)); if (garde) st.fs[i].mt = n.mt; return; } for (const k of Object.keys(n.k)) yield* copie(joint(x, k), n.k[k], i, k, joint(but, k)); return; }
+    if (n.t === 'l' && rec) { if (ex != null) X.unlink(st, dir, nom); st.fs[dir].k[nom] = X.mk(st, 'l', 0o777, u.uid, u.gid, { l: n.l }); return; }
+    if (!X.can(st, n, 4)) { code = io.err(`impossible d'ouvrir '${x}' en lecture: ${E.acces}`); refus(st, x); return; }
+    if (ex != null) { let c = st.fs[ex]; if (c.t === 'l') { const q = walk(st, joint(X.absOf(st, dir), nom)); c = q.ino != null ? st.fs[q.ino] : c; } if (c === n) { code = io.err(`'${x}' et '${but}' identifient le même fichier`); return; } if (c.t === 'd') { code = io.err(`impossible d'écraser le répertoire '${but}' par un non-répertoire`); return; } if (o.n || o.u && c.mt >= n.mt) return; if (o.i && !(yield* oui(io, `cp : voulez-vous écraser '${but}' ?`))) return; if (!X.can(st, c, 2)) { if (!o.f || !X.peutOter(st, dir, c)) { code = io.err(`impossible de créer le fichier standard '${but}': ${E.acces}`); return; } } verseDans(c, n); c.mt = garde ? n.mt : X.now(st); if (garde) c.m = n.m; }
+    else { const P = st.fs[dir]; if (!X.can(st, P, 2) || !X.can(st, P, 1)) { code = io.err(`impossible de créer le fichier standard '${but}': ${E.acces}`); return; } const i = X.mkfileIn(st, dir, nom, garde ? n.m : n.m & 0o777 & ~X.masque(st), garde && u.uid === 0 ? n.u : u.uid, garde && u.uid === 0 ? n.g : P.m & 0o2000 ? P.g : u.gid, ''); verseDans(st.fs[i], n); if (garde) st.fs[i].mt = n.mt; }
+    if (o.v) io.out(`'${x}' -> '${but}'\n`); };
+  for (const x of r) { const q = walk(st, mv ? x.replace(/(.)\/+$/, '$1') : x, !mv && !(rec && !o.L)); if (q.err || q.ino == null) { code = io.err(`impossible d'évaluer '${x}': ${q.err || E.noent}`); continue; } const n = st.fs[q.ino];
+    let dir, nom; if (dans) { dir = D.ino; nom = base(x) === '.' || base(x) === '..' ? q.name : base(x); } else if (D.err) { code = io.err(mv ? `impossible de déplacer '${x}' vers '${dst}': ${D.err}` : `impossible de créer le ${n.t === 'd' ? 'répertoire' : 'fichier standard'} '${dst}': ${D.err}`); continue; } else { dir = D.dir; nom = D.name; if (/\/$/.test(dst) && n.t !== 'd') { code = io.err(`impossible de créer le fichier standard '${dst}': ${E.notdir}`); continue; } } const but = dans ? joint(dst, nom) : dst;
+    const cle = `${io.n}:${X.absPath(st, x)}>${joint(X.absOf(st, dir), nom)}`;
+    if (n.t === 'd' && !mv && !rec) { code = io.err(`-r non spécifié ; omission du répertoire '${x}'`); continue; }
+    if (n.t === 'd' && vieux(dir, q.ino)) { code = io.err(mv ? `impossible de déplacer '${x}' vers un sous-répertoire de lui-même, '${but}'` : `impossible de copier un répertoire, '${x}', dans lui-même, '${but}'`); continue; }
+    if (!mv) { const av = code; code = 0; yield* copie(x, q.ino, dir, nom, but); if (!code) st.seen[cle] = true; code = code || av; continue; }
+    const ex = st.fs[dir].k[nom], c = ex != null && st.fs[ex]; if (ex === q.ino) { code = io.err(`'${x}' et '${but}' identifient le même fichier`); continue; }
+    if (!X.peutOter(st, q.dir, n) || !X.can(st, st.fs[dir], 2) || !X.can(st, st.fs[dir], 1)) { code = io.err(`impossible de déplacer '${x}' vers '${but}': ${E.acces}`); continue; }
+    if (c) { if (c.t === 'd' && n.t !== 'd') { code = io.err(`impossible d'écraser le répertoire '${but}' par un non-répertoire`); continue; } if (c.t !== 'd' && n.t === 'd') { code = io.err(`impossible d'écraser le non-répertoire '${but}' par le répertoire '${x}'`); continue; } if (c.t === 'd' && Object.keys(c.k).length) { code = io.err(`impossible de déplacer '${x}' vers '${but}': ${E.notempty}`); continue; } if (o.n || o.u && c.mt >= n.mt) continue; if ((o.i || !o.f && !X.can(st, c, 2) && io.ent && io.ent.tty) && !(yield* oui(io, `mv : ${o.i ? 'voulez-vous écraser' : 'remplacer, en outrepassant le mode ' + (c.m & 0o777).toString(8).padStart(4, '0') + ','} '${but}' ?`))) continue; if (c.t === 'd') { delete st.fs[dir].k[nom]; delete st.fs[ex]; } else X.unlink(st, dir, nom); }
+    const cw = st.cwd, ici = walk(st, cw, true, 0, true).ino; delete st.fs[q.dir].k[q.name]; st.fs[dir].k[nom] = q.ino; if (n.t === 'd') n.p = dir; st.fs[q.dir].mt = st.fs[dir].mt = X.now(st); if (ici != null) st.cwd = X.absOf(st, ici); st.seen[cle] = true; if (o.v) io.out(`'${x}' renommé en '${but}'\n`); }
+  return code;
+};
+C.ln = io => {
+  const st = io.st, p = options(io, 'sfnvrT', { symbolic: 's', force: 'f', verbose: 'v' }); if (!p) return 1; const { o, r } = p, u = X.cur(st); if (!r.length) { io.err('opérande de fichier manquant'); return 1; } if (r.length === 1) r.push('.'); const dst = r.pop(), D = walk(st, dst, !o.n), dans = !D.err && D.ino != null && st.fs[D.ino].t === 'd'; if (r.length > 1 && !dans) return io.err(`la cible '${dst}' n'est pas un répertoire`); let code = 0;
+  for (const x of r) { const q = dans ? walk(st, joint(dst, base(x)), false) : walk(st, dst, false), nom = dans ? joint(dst, base(x)) : dst, quoi = `impossible de créer le lien ${o.s ? 'symbolique' : 'direct'} '${nom}'`; let T = null; if (!o.s) { T = walk(st, x, false); if (T.err || T.ino == null) { code = io.err(`impossible d'accéder à '${x}': ${T.err || E.noent}`); continue; } if (st.fs[T.ino].t === 'd') { code = io.err(`'${x}' : les liens physiques ne sont pas permis pour les répertoires`); continue; } }
+    if (q.err) { code = io.err(`${quoi}: ${q.err}`); continue; } if (q.ino != null && !o.f) { code = io.err(`${quoi}: ${E.exist}`); continue; } if (!X.can(st, st.fs[q.dir], 2) || !X.can(st, st.fs[q.dir], 1)) { code = io.err(`${quoi}: ${E.acces}`); continue; } if (q.ino != null) { if (st.fs[q.ino].t === 'd') { code = io.err(`'${nom}' : impossible d'écraser un répertoire`); continue; } if (T && T.ino === q.ino) continue; X.unlink(st, q.dir, q.name); }
+    st.fs[q.dir].k[q.name] = o.s ? X.mk(st, 'l', 0o777, u.uid, u.gid, { l: x }) : T.ino; st.fs[q.dir].mt = X.now(st); st.seen[o.s ? 'ln-s' : 'ln'] = true; if (o.v) io.out(`'${nom}' ${o.s ? '->' : '=>'} '${x}'\n`); }
+  return code;
+};
+
+/* ---------- Droits ---------- */
+/* Nouveau mode à partir de « u+x,go-w » ou de « 755 ». null : mode incorrect */
+const modeCalc = X.modeCalc = (m, s, dos, um) => {
+  if (/^[0-7]{1,4}$/.test(s)) return parseInt(s, 8) | (dos && s.length < 4 ? m & 0o6000 : 0);
+  for (const part of s.split(',')) { const q = /^([ugoa]*)((?:[-+=](?:[ugo]|[rwxXst]*))+)$/.exec(part); if (!q) return null; const qui = q[1].replace(/a/g, 'ugo') || 'ugo', libre = !q[1];
+    for (const [, op, d] of q[2].matchAll(/([-+=])([ugo](?![rwxXst])|[rwxXst]*)/g)) { let v = 0, sp = 0; if (/^[ugo]$/.test(d)) v = m >> { u: 6, g: 3, o: 0 }[d] & 7; else { if (d.includes('r')) v |= 4; if (d.includes('w')) v |= 2; if (d.includes('x') || d.includes('X') && (dos || m & 0o111)) v |= 1; if (d.includes('s')) sp |= (qui.includes('u') ? 0o4000 : 0) | (qui.includes('g') ? 0o2000 : 0); if (d.includes('t')) sp |= 0o1000; }
+      let b = sp, tout = 0; for (const c of new Set(qui)) { const h = { u: 6, g: 3, o: 0 }[c]; b |= v << h; tout |= 7 << h; if (c === 'u') tout |= 0o4000; if (c === 'g') tout |= dos ? 0 : 0o2000; } if (libre) b &= ~(um || 0); m = op === '+' ? m | b : op === '-' ? m & ~b : m & ~tout | b; } }
+  return m;
+};
+const oct = m => (m & 0o7777).toString(8).padStart(4, '0');
+C.chmod = io => {
+  const st = io.st, a = io.a, o = {}; let i = 0; for (; i < a.length && /^-(-\w|[RvcfE]+$)/.test(a[i]); i++) { if (a[i] === '--help') { io.out(X.aide('chmod')); return 0; } if (/R|--recursive/.test(a[i])) o.R = 1; if (/v|c$|--verbose/.test(a[i])) o.v = 1; } const [s, ...F] = a.slice(i); if (s == null) return manque(io); if (!F.length) { io.err(`opérande manquant après « ${s} »`); io.brut('Saisissez « chmod --help » pour plus d\'informations.'); return 1; } const u = X.cur(st), um = X.masque(st); if (modeCalc(0, s, false, um) == null) { io.err(`mode incorrect : « ${s} »`); io.brut('Saisissez « chmod --help » pour plus d\'informations.'); return 1; } let code = 0;
+  const met = (x, ino) => { const n = st.fs[ino]; if (n.t === 'l') return; if (u.uid !== 0 && n.u !== u.uid) { code = io.err(`modification des droits de '${x}': ${E.perm}`); st.seen['chmod-refus:' + X.absPath(st, x)] = st.user; } else { const av = n.m; n.m = modeCalc(n.m, s, n.t === 'd', um); if (o.v) io.out(`le mode de '${x}' ${av === n.m ? `conservé à ${oct(av)}` : `a été modifié de ${oct(av)}`} (${X.modeStr({ t: 'f', m: av }).slice(1)})${av === n.m ? '' : ` en ${oct(n.m)} (${X.modeStr({ t: 'f', m: n.m }).slice(1)})`}\n`); st.seen['chmod:' + X.absPath(st, x)] = s; } if (o.R && n.t === 'd') { if (!X.can(st, n, 4) || !X.can(st, n, 1)) { code = io.err(`impossible de lire le répertoire '${x}': ${E.acces}`); return; } for (const k of Object.keys(n.k)) met(joint(x, k), n.k[k]); } };
+  for (const x of F) { const q = walk(st, x); if (q.err || q.ino == null) code = io.err(`impossible d'accéder à '${x}': ${q.err || E.noent}`); else met(x, q.ino); } return code;
+};
+C.chown = C.chgrp = io => {
+  const st = io.st, p = options(io, 'RvchfHLP', { recursive: 'R', verbose: 'v' }); if (!p) return 1; const { o, r } = p, u = X.cur(st), [s, ...F] = r; if (s == null) return manque(io); if (!F.length) { io.err(`opérande manquant après « ${s} »`); io.brut(`Saisissez « ${io.n} --help » pour plus d'informations.`); return 1; }
+  let nu = null, ng = null; const grp = g => { const x = X.G(st, g); return x ? x.gid : /^\d+$/.test(g) ? +g : null; }; if (io.n === 'chgrp') { ng = grp(s); if (ng == null) return io.err(`groupe incorrect : « ${s} »`); }
+  else { const k = s.search(/[:.]/), a = k < 0 ? s : s.slice(0, k), g = k < 0 ? null : s.slice(k + 1); if (a) { const x = X.U(st, a); nu = x ? x.uid : /^\d+$/.test(a) ? +a : null; if (nu == null) return io.err(`utilisateur incorrect : « ${s} »`); if (g === '' && x) ng = x.gid; } if (g) { ng = grp(g); if (ng == null) return io.err(`groupe incorrect : « ${s} »`); } } let code = 0;
+  const met = (x, ino) => { const n = st.fs[ino]; if (u.uid !== 0 && (n.u !== u.uid || nu != null && nu !== n.u || ng != null && !X.gidsOf(st, u).includes(ng))) { code = io.err(`modification ${nu != null ? 'du propriétaire' : 'du groupe'} de '${x}': ${E.perm}`); st.seen[io.n + '-refus:' + X.absPath(st, x)] = st.user; } else { if (nu != null) n.u = nu; if (ng != null) n.g = ng; if (n.t === 'f') n.m &= ~0o6000; if (o.v) io.out(`propriétaire de '${x}' modifié en ${X.uname(st, n.u)}:${X.gname(st, n.g)}\n`); st.seen[io.n + ':' + X.absPath(st, x)] = true; } if (o.R && n.t === 'd') for (const k of Object.keys(n.k)) met(joint(x, k), n.k[k]); };
+  for (const x of F) { const q = walk(st, x, !o.h); if (q.err || q.ino == null) code = io.err(`impossible d'accéder à '${x}': ${q.err || E.noent}`); else met(x, q.ino); } return code;
+};
+
+/* ---------- Renseignements ---------- */
+const iso = X.iso = ms => { const d = new Date(ms), z = -d.getTimezoneOffset(); return `${d.getFullYear()}-${X.d2(d.getMonth() + 1)}-${X.d2(d.getDate())} ${X.d2(d.getHours())}:${X.d2(d.getMinutes())}:${X.d2(d.getSeconds())}.000000000 ${z < 0 ? '-' : '+'}${X.d2(Math.floor(Math.abs(z) / 60))}${X.d2(Math.abs(z) % 60)}`; };
+C.stat = io => {
+  const st = io.st, p = options(io, 'c:Lft', { format: 'c', dereference: 'L' }); if (!p) return 1; if (!p.r.length) return manque(io); let code = 0;
+  for (const x of p.r) { const q = walk(st, x, !!p.o.L); if (q.err || q.ino == null) { code = io.err(`impossible d'exécuter statx sur '${x}': ${q.err || E.noent}`); continue; } const n = st.fs[q.ino], s = X.sizeOf(n), un = X.uname(st, n.u), gn = X.gname(st, n.g), t = iso(n.mt); st.seen['stat:' + X.absPath(st, x)] = true;
+    if (p.o.c) { io.out(p.o.c.replace(/%([a-zA-Z%])/g, (m, c) => ({ a: (n.m & 0o7777).toString(8), A: X.modeStr(n), U: un, G: gn, u: n.u, g: n.g, n: x, N: `'${x}'` + (n.t === 'l' ? ` -> '${n.l}'` : ''), s, i: q.ino, h: X.links(st, q.ino), F: typeFr(n), y: t, Y: Math.floor(n.mt / 1000), z: t, x: t, '%': '%' })[c] ?? m) + '\n'); continue; }
+    io.out(`  Fichier : ${x}${n.t === 'l' ? ' -> ' + n.l : ''}\n   Taille : ${String(s).padEnd(10)}\tBlocs : ${String(blocs(n) * 2).padEnd(10)} Blocs d'E/S : 4096   ${typeFr(n)}\nPériphérique : 8/1\tInœud : ${String(q.ino).padEnd(11)} Liens : ${X.links(st, q.ino)}\nAccès : (${oct(n.m)}/${X.modeStr(n)})  UID : (${String(n.u).padStart(5)}/${un.padStart(8)})   GID : (${String(n.g).padStart(5)}/${gn.padStart(8)})\n Accès : ${t}\nModif. : ${t}\nChangt : ${t}\n  Créé : ${t}\n`); }
+  return code;
+};
+const genre = n => { if (n.t === 'd') return n.m & 0o1000 ? 'sticky, directory' : 'directory'; if (n.t === 'l') return `symbolic link to ${n.l}`; if (n.t === 'c') return 'character special (1/3)'; if (n.t === 'b') return 'block special (8/0)'; if (n.x) return 'ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, stripped'; if (n.gz) return (n.gz.k || 'gzip') + ' compressed data'; if (n.ar) return 'POSIX tar archive (GNU)'; if (n.b) return 'data'; const d = n.d; if (!d) return 'empty'; const u = /[^\x00-\x7f]/.test(d) ? 'Unicode text, UTF-8 text' : 'ASCII text', cr = /\r\n/.test(d) ? ', with CRLF line terminators' : ''; const m = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(d); if (m) return `${/env$/.test(m[1]) ? m[2] : /bash$/.test(m[1]) ? 'Bourne-Again shell' : /\/sh$/.test(m[1]) ? 'POSIX shell' : 'a ' + m[1]} script, ${u} executable${cr}`; return u + cr + (/\n$/.test(d) ? '' : ', with no line terminators'); };
+C.file = io => { const st = io.st, p = options(io, 'bLi', { brief: 'b' }); if (!p) return 1; if (!p.r.length) { io.brut('Usage: file [-bL] fichier ...'); return 1; } for (const x of p.r) { const q = walk(st, x, !!p.o.L), n = q.ino != null && st.fs[q.ino]; st.seen['file:' + X.absPath(st, x)] = true; io.out((p.o.b ? '' : x + ': ') + (!n ? `cannot open \`${x}' (${q.err === E.acces ? 'Permission denied' : 'No such file or directory'})` : n.t === 'f' && !X.can(st, n, 4) ? 'regular file, no read permission' : genre(n)) + '\n'); } };
+C.basename = io => { const a = io.a.filter(x => x !== '-a'); if (!a.length) return manque(io); let b = base(a[0]); if (a[1] && b !== a[1] && b.endsWith(a[1])) b = b.slice(0, -a[1].length); io.out(b + '\n'); };
+C.dirname = io => { if (!io.a.length) return manque(io); for (const x of io.a) { const y = x.replace(/(.)\/+$/, '$1'), i = y.lastIndexOf('/'); io.out((i < 0 ? '.' : i === 0 ? '/' : y.slice(0, i)) + '\n'); } };
+C.realpath = io => { let c = 0; if (!io.a.length) return manque(io); for (const x of io.a.filter(y => y[0] !== '-')) { const q = walk(io.st, x); if (q.err) c = io.err(`${x}: ${q.err}`); else io.out((q.ino != null && io.st.fs[q.ino].t === 'd' ? X.absOf(io.st, q.ino) : joint(X.absOf(io.st, q.dir), q.name)) + '\n'); } return c; };
+C.readlink = io => { const p = options(io, 'fen', { canonicalize: 'f' }); if (!p) return 1; let c = 0; for (const x of p.r) { const q = walk(io.st, x, !!(p.o.f || p.o.e)); if (q.err || p.o.e && q.ino == null) { c = 1; continue; } const n = q.ino != null && io.st.fs[q.ino]; if (p.o.f || p.o.e) io.out((n && n.t === 'd' ? X.absOf(io.st, q.ino) : joint(X.absOf(io.st, q.dir), q.name)) + '\n'); else if (n && n.t === 'l') io.out(n.l + '\n'); else c = 1; } return c; };
+C.which = io => { let c = 0; for (const x of io.a.filter(y => y !== '-a')) { const t = X.trouve(io.st, x); if (t && t.ino) io.out(t.p + '\n'); else c = 1; } return c; };
+C.mktemp = io => { const st = io.st, p = options(io, 'dup:t', { directory: 'd' }); if (!p) return 1; let m = p.r[0] || '/tmp/tmp.XXXXXXXXXX'; if (!/XXX/.test(m)) return io.err(`trop peu de « X » dans le modèle « ${m} »`); const A = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; m = m.replace(/X{3,}/, x => x.replace(/X/g, () => A[Math.floor(Math.random() * A.length)])); const q = walk(st, m), u = X.cur(st); if (q.err || !X.can(st, st.fs[q.dir], 2)) return io.err(`échec de création du fichier par le modèle « ${p.r[0] || m} »: ${q.err || E.acces}`); if (p.o.d) X.mkdirIn(st, q.dir, q.name, 0o700, u.uid, u.gid); else X.mkfileIn(st, q.dir, q.name, 0o600, u.uid, u.gid, ''); io.out(m + '\n'); };
+const kio = b => b * 1024;
+C.du = io => {
+  const st = io.st, p = options(io, 'hsacd:kmbx', { 'human-readable': 'h', summarize: 's', all: 'a', total: 'c', 'max-depth': 'd', exclude: '-' }); if (!p) return 1; const { o, r } = p, max = o.s ? 0 : o.d != null ? +o.d : Infinity; let code = 0, tot = 0; const vu = new Set(), f = k => o.h ? X.humain(kio(k)).replace(/^0$/, '0') : o.b ? k * 1024 : o.m ? Math.ceil(k / 1024) : k;
+  const rec = (x, ino, d) => { if (vu.has(ino)) return 0; vu.add(ino); const n = st.fs[ino]; let s = blocs(n); if (n.t === 'd') { if (!X.can(st, n, 4) || !X.can(st, n, 1)) code = io.err(`impossible de lire le répertoire '${x}': ${E.acces}`); else for (const k of Object.keys(n.k).sort(X.tri)) s += rec(joint(x, k), n.k[k], d + 1); } if (d <= max && (n.t === 'd' || o.a || d === 0)) io.out(`${f(s)}\t${x}\n`); return s; };
+  for (const x of r.length ? r : ['.']) { const q = walk(st, x, false); if (q.err || q.ino == null) { code = io.err(`impossible d'accéder à '${x}': ${q.err || E.noent}`); continue; } st.seen['du:' + X.absPath(st, x)] = true; tot += rec(x, q.ino, 0); } if (o.c) io.out(`${f(tot)}\ttotal\n`); return code;
+};
+
+/* ---------- find ---------- */
+C.find = function* (io) {
+  const st = io.st, a = io.a.slice(), P = []; while (a.length && !/^[-(!]/.test(a[0])) P.push(a.shift()); if (!P.length) P.push('.'); let k = 0, code = 0, act = false, max = Infinity, min = 0, prof = false; const T = X.now(st), faux = m => { throw { find: m }; }, val = () => { const v = a[k++]; if (v == null) faux(`argument manquant pour « ${a[k - 2]} »`); return v; }, cmp = (s, x) => /^\+/.test(s) ? x > +s.slice(1) : /^-/.test(s) ? x < +s.slice(1) : x === +s;
+  const num = s => /^[-+]?\d+$/.test(s) ? s : faux(`argument « ${s} » non valable`);
+  function* ou() { let f = yield* et(); while (a[k] === '-o' || a[k] === '-or') { k++; const g = yield* et(), h = f; f = function* (c) { return (yield* h(c)) || (yield* g(c)); }; } return f; }
+  function* et() { let f = yield* un(); while (k < a.length && a[k] !== '-o' && a[k] !== '-or' && a[k] !== ')') { if (a[k] === '-a' || a[k] === '-and') k++; const g = yield* un(), h = f; f = function* (c) { return (yield* h(c)) && (yield* g(c)); }; } return f; }
+  function* un() { const t = a[k++]; const s = f => function* (c) { return f(c); }; switch (t) {
+    case '!': case '-not': { const f = yield* un(); return function* (c) { return !(yield* f(c)); }; } case '(': { const f = yield* ou(); if (a[k++] !== ')') faux('il manque une parenthèse fermante'); return f; }
+    case '-name': case '-iname': { const m = X.motif(val()), re = t === '-iname' ? new RegExp(m.source, 'i') : m; return s(c => re.test(base(c.p))); } case '-path': case '-wholename': { const m = X.motif(val()); return s(c => m.test(c.p)); }
+    case '-regex': { const m = new RegExp('^(?:' + X.bre(val()) + ')$'); return s(c => m.test(c.p)); }
+    case '-type': { const v = val(); if (!/^[fdlbcsp](,[fdlbcsp])*$/.test(v)) faux(`argument inconnu pour -type : ${v}`); return s(c => v.includes(c.n.t)); }
+    case '-size': { const v = val(), m = /^([-+]?)(\d+)([cwbkMG]?)$/.exec(v); if (!m) faux(`argument « ${v} » pour -size non valable`); const un_ = { c: 1, w: 2, b: 512, '': 512, k: 1024, M: 1048576, G: 1073741824 }[m[3]]; return s(c => cmp(m[1] + m[2], Math.ceil(X.sizeOf(c.n) / un_))); }
+    case '-mtime': case '-ctime': case '-atime': { const v = num(val()); return s(c => cmp(v, Math.floor((T - c.n.mt) / 864e5))); } case '-mmin': case '-cmin': case '-amin': { const v = num(val()); return s(c => cmp(v, Math.ceil((T - c.n.mt) / 6e4))); }
+    case '-newer': { const v = val(), q = walk(st, v); if (q.err || q.ino == null) faux(`« ${v} »: ${q.err || E.noent}`); return s(c => c.n.mt > st.fs[q.ino].mt); }
+    case '-user': { const v = val(), u = X.U(st, v); if (!u && !/^\d+$/.test(v)) faux(`« ${v} » n'est pas le nom d'un utilisateur connu`); return s(c => c.n.u === (u ? u.uid : +v)); } case '-group': { const v = val(), g = X.G(st, v); if (!g && !/^\d+$/.test(v)) faux(`« ${v} » n'est pas le nom d'un groupe existant`); return s(c => c.n.g === (g ? g.gid : +v)); }
+    case '-nouser': return s(c => !X.UID(st, c.n.u)); case '-nogroup': return s(c => !X.GID(st, c.n.g)); case '-uid': { const v = num(val()); return s(c => cmp(v, c.n.u)); }
+    case '-perm': { const v = val(), m = /^([-\/]?)(.+)$/.exec(v), q = modeCalc(0, m[2], false, 0); if (q == null) faux(`mode « ${v} » incorrect`); return s(c => m[1] === '-' ? (c.n.m & q) === q : m[1] === '/' ? !q || !!(c.n.m & q) : (c.n.m & 0o7777) === q); }
+    case '-empty': return s(c => c.n.t === 'd' ? !Object.keys(c.n.k).length : c.n.t === 'f' && !X.sizeOf(c.n)); case '-readable': return s(c => X.can(st, c.n, 4)); case '-writable': return s(c => X.can(st, c.n, 2)); case '-executable': return s(c => X.can(st, c.n, 1)); case '-links': { const v = num(val()); return s(c => cmp(v, X.links(st, c.i))); } case '-inum': { const v = num(val()); return s(c => cmp(v, c.i)); } case '-samefile': { const v = val(), q = walk(st, v); return s(c => c.i === q.ino); }
+    case '-true': return s(() => true); case '-false': return s(() => false); case '-maxdepth': max = +num(val()); return s(() => true); case '-mindepth': min = +num(val()); return s(() => true); case '-depth': prof = true; return s(() => true); case '-xdev': case '-mount': return s(() => true); case '-prune': return s(c => (c.stop = true));
+    case '-print': act = true; return s(c => (io.out(c.p + '\n'), true)); case '-print0': act = true; return s(c => (io.out(c.p + '\0'), true));
+    case '-printf': { act = true; const f = val(); return s(c => { io.out(X.echappe(f).replace(/%([a-zA-Z%])/g, (m, q) => ({ p: c.p, f: base(c.p), h: c.p.includes('/') ? c.p.replace(/\/[^/]*$/, '') || '/' : '.', s: X.sizeOf(c.n), m: (c.n.m & 0o7777).toString(8), M: X.modeStr(c.n), u: X.uname(st, c.n.u), g: X.gname(st, c.n.g), y: c.n.t, i: c.i, '%': '%' })[q] ?? m)); return true; }); }
+    case '-ls': act = true; return s(c => (io.out(`${String(c.i).padStart(9)} ${String(blocs(c.n)).padStart(6)} ${X.modeStr(c.n)} ${X.links(st, c.i)} ${X.uname(st, c.n.u)} ${X.gname(st, c.n.g)} ${X.sizeOf(c.n)} ${X.dateStr(st, c.n.mt)} ${c.p}\n`), true));
+    case '-delete': act = true; prof = true; return s(c => { if (c.p === '.') return true; const n = c.n; if (n.t === 'd' && Object.keys(n.k).length) { code = io.err(`impossible de supprimer '${c.p}': ${E.notempty}`); return false; } if (!X.peutOter(st, c.d, n)) { code = io.err(`impossible de supprimer '${c.p}': ${E.acces}`); return false; } X.effaceArbre(st, c.d, base(c.p)); return true; });
+    case '-exec': case '-ok': case '-execdir': { act = true; const L = []; while (k < a.length && a[k] !== ';' && !(a[k] === '+' && L[L.length - 1] === '{}')) L.push(a[k++]); if (k >= a.length) faux('argument manquant pour « -exec »'); const plus = a[k++] === '+'; if (plus) { const A = []; fins.push(function* () { if (A.length) if (yield* io.lance(L.flatMap(x => x === '{}' ? A : [x]))) code = 1; }); return s(c => (A.push(c.p), true)); } return function* (c) { if (t === '-ok' && !(yield* oui(io, `< ${L[0]} ... ${c.p} > ?`))) return false; return !(yield* io.lance(L.map(x => x.split('{}').join(c.p)))); }; }
+    default: if (/^-/.test(t || '')) faux(`prédicat inconnu : « ${t} »`); faux(t == null ? 'expression incomplète' : `les chemins doivent précéder l'expression : « ${t} »`); } }
+  const fins = []; let f; try { f = a.length ? yield* ou() : function* () { return true; }; if (k < a.length) faux(`les chemins doivent précéder l'expression : « ${a[k]} »`); } catch (e) { if (!e.find) throw e; return io.err(e.find); }
+  const teste = function* (c, d) { if (d >= min && (yield* f(c)) && !act) io.out(c.p + '\n'); };
+  const rec = function* (p, i, dir, d) { const n = st.fs[i]; if (!n) return; const c = { p, i, n, d: dir }; if (!prof) yield* teste(c, d); if (n.t === 'd' && d < max && !c.stop && st.fs[i]) { if (!X.can(st, n, 4) || !X.can(st, n, 1)) code = io.err(`'${p}': ${E.acces}`); else for (const x of Object.keys(n.k).sort(X.tri)) yield* rec(joint(p, x), n.k[x], i, d + 1); } if (prof) yield* teste(c, d); };
+  for (const p of P) { const q = walk(st, p, /\/$/.test(p)); if (q.err || q.ino == null) { code = io.err(`'${p}': ${q.err || E.noent}`); continue; } yield* rec(p, q.ino, q.dir, 0); } for (const g of fins) yield* g(); return code;
+};
+
+/* ---------- tar, gzip ---------- */
+const poidsTar = A => { let s = 1024; for (const x of A) s += 512 + (x.t === 'f' ? Math.ceil((x.b != null ? x.b : X.octets(x.d || '')) / 512) * 512 : 0); return Math.ceil(s / 10240) * 10240; }, serre = n => Math.max(20, Math.round(n * .28) + 45);
+C.tar = function* (io) {
+  const st = io.st, a = io.a.slice(), o = {}, r = [], u = X.cur(st), ex = []; if (a[0] && !/^-/.test(a[0])) { const L = a.shift(), S = []; for (const c of L) if ('fC'.includes(c)) S.push('-' + c, a.shift()); else S.push('-' + c); a.unshift(...S); }
+  const L = { create: 'c', extract: 'x', list: 't', gzip: 'z', verbose: 'v', bzip2: 'j', xz: 'J', get: 'x' }; for (let i = 0; i < a.length; i++) { const x = a[i]; let m; if ((m = /^--(exclude|file|directory)(?:=(.*))?$/.exec(x || ''))) { const v = m[2] != null ? m[2] : a[++i]; if (m[1] === 'exclude') ex.push(X.motif(v)); else o[m[1] === 'file' ? 'f' : 'C'] = v; } else if (/^--/.test(x)) { const l = L[x.slice(2)]; if (!l) { if (/same-owner|preserve|numeric/.test(x)) continue; return usage(`option non reconnue '${x}'`); } o[l] = 1; } else if (/^-./.test(x)) { for (let j = 1; j < x.length; j++) { const c = x[j]; if (c === 'f' || c === 'C') { const v = x.slice(j + 1) || a[++i]; if (v == null) return usage(`l'option requiert un argument -- '${c}'`); o[c] = v; if (c === 'C' && r.length) r.push({ C: v }); break; } if (!'cxtzvjJpPkhruO'.includes(c)) return usage(`option invalide -- '${c}'`); o[c] = 1; } } else r.push(x); }
+  function usage(m) { io.err(m); io.brut('Exécutez « tar --help » ou « tar --usage » pour plus d\'informations.'); return 64; }
+  const fin = m => { io.err(m); io.err('Erreur non récupérable : arrêt immédiat'); return 2; }; const nb = +!!o.c + +!!o.x + +!!o.t; if (!nb) return usage('vous devez spécifier une des options « -Acdtrux », « --delete » ou « --test-label »'); if (nb > 1) return usage('vous ne pouvez pas spécifier plus d\'une option parmi « -Acdtrux », « --delete » ou « --test-label »');
+  const flux = !o.f || o.f === '-'; if (flux && (o.c ? io.tty : io.ent && io.ent.tty)) return fin(o.c ? 'Refus d\'écrire le contenu de l\'archive vers le terminal (option -f manquante ?)' : 'Refus de lire le contenu de l\'archive à partir du terminal (option -f manquante ?)');
+  let ici = st.cwd; const cw = st.cwd, va = d => { const q = walk(st, d); if (q.err || q.ino == null || st.fs[q.ino].t !== 'd') return q.err || (q.ino == null ? E.noent : E.notdir); st.cwd = X.absOf(st, q.ino); return null; };
+  if (o.c) { if (!r.length) return usage('création d\'une archive vide refusée'); const A = []; let code = 0, sl = false; const F = flux ? {} : walk(st, o.f);
+    if (o.C) { const e = va(o.C); if (e) { return fin(`${o.C} : open impossible: ${e}`); } } const net = p => { let n = p.replace(/^(\.\.\/)+/, ''); if (n[0] === '/') { if (!sl) io.err('Suppression de « / » au début des noms des membres'); sl = true; n = n.replace(/^\/+/, ''); } return n; };
+    const rec = (p, i) => { const n = st.fs[i]; if (ex.some(e => e.test(p) || e.test(base(p)))) return; if (i === F.ino) { io.err(`${p} : le fichier est l'archive ; non sauvegardé`); return; } const m = { n: net(p) + (n.t === 'd' ? '/' : ''), t: n.t, m: n.m, u: X.uname(st, n.u), g: X.gname(st, n.g), mt: n.mt }; if (n.t === 'l') m.l = n.l; if (n.t === 'f') { if (!X.can(st, n, 4)) { io.err(`${p} : open impossible: ${E.acces}`); code = 2; return; } Object.assign(m, X.contenu(n)); } A.push(m); if (o.v) io.out(m.n + '\n'); if (n.t === 'd') { if (!X.can(st, n, 4) || !X.can(st, n, 1)) { io.err(`${p} : open impossible: ${E.acces}`); code = 2; return; } for (const k of Object.keys(n.k)) rec(joint(p, k), n.k[k]); } };
+    for (const x of r) { if (x.C) { va(x.C); continue; } const p = x.replace(/(.)\/+$/, '$1'), q = walk(st, p, false); if (q.err || q.ino == null) { io.err(`${x} : stat impossible: ${q.err || E.noent}`); code = 2; continue; } rec(p, q.ino); } st.cwd = cw;
+    const pese = poidsTar(A), sorte = o.z ? 'gzip' : o.j ? 'bzip2' : o.J ? 'XZ' : null; if (flux) { io.out(X.flux(sorte ? { d: '', gz: { d: '', ar: A, b: pese, k: sorte }, b: serre(pese) } : { d: '', ar: A, b: pese })); return code; }
+    const e = X.ecrit(st, o.f, ''); if (e) return fin(`${o.f} : open impossible: ${e}`); const N = st.fs[walk(st, o.f).ino], b = pese, k = sorte; if (k) Object.assign(N, { gz: { ar: A, b, k }, b: serre(b) }); else Object.assign(N, { ar: A, b }); st.seen['tar-c:' + X.absPath(st, o.f)] = true; if (code) io.err('Arrêt avec code d\'échec à cause des erreurs précédentes'); return code; }
+  const recu = flux ? Object.assign({ t: 'f', m: 0o777 }, X.deflux(yield* io.entree())) : null, q = flux ? {} : walk(st, o.f), n = recu || q.ino != null && st.fs[q.ino]; if (!n) return fin(`${o.f} : open impossible: ${q.err || E.noent}`); if (!X.can(st, n, 4)) return fin(`${o.f} : open impossible: ${E.acces}`); if (n.t === 'd') return fin(`${o.f} : read impossible: ${E.isdir}`);
+  const A = n.ar || n.gz && n.gz.ar; if (o.z && !n.gz) { io.brut('\ngzip: stdin: not in gzip format'); io.err('Child returned status 1'); io.err('Error is not recoverable: exiting now'); return 2; } if (!A) { io.err('Ceci ne ressemble pas à une archive de type « tar »'); io.err('Arrêt avec code d\'échec à cause des erreurs précédentes'); return 2; }
+  const cible = flux ? '-' : X.absPath(st, o.f), S = r.map(x => x.replace(/\/$/, '')), pris = m => !ex.some(e => e.test(m.n)) && (!S.length || S.some(s => m.n.replace(/\/$/, '') === s || m.n.startsWith(s + '/'))); let code = 0; for (const s of S) if (!A.some(m => m.n.replace(/\/$/, '') === s || m.n.startsWith(s + '/'))) { io.err(`${s} : non trouvé dans l'archive`); code = 2; }
+  if (o.t) { for (const m of A.filter(pris)) io.out(o.v ? `${X.modeStr(m)} ${m.u}/${m.g} ${String(m.t === 'f' ? m.b != null ? m.b : X.octets(m.d || '') : 0).padStart(9)} ${X.iso(m.mt).slice(0, 16)} ${m.n}${m.l ? ' -> ' + m.l : ''}\n` : m.n + '\n'); st.seen['tar-t:' + cible] = true; }
+  else { if (o.C) { const e = va(o.C); if (e) return fin(`${o.C} : open impossible: ${e}`); }
+    for (const m of A.filter(pris)) { const P = m.n.replace(/\/$/, '').split('/'); let b = '', e = null; for (let i = 0; i < P.length - 1 && !e; i++) { b = b ? b + '/' + P[i] : P[i]; const w = walk(st, b); if (w.err) e = w.err; else if (w.ino == null) { if (!X.can(st, st.fs[w.dir], 2)) e = E.acces; else X.mkdirIn(st, w.dir, w.name, 0o777 & ~X.masque(st), u.uid, u.gid); } } const w = e ? null : walk(st, m.n.replace(/\/$/, ''), false); if (w && w.err) e = w.err;
+      if (!e) { const c = w.ino != null && st.fs[w.ino], ow = u.uid === 0 && X.U(st, m.u) ? X.U(st, m.u).uid : u.uid, og = u.uid === 0 && X.G(st, m.g) ? X.G(st, m.g).gid : u.gid, mo = u.uid === 0 || o.p ? m.m : m.m & ~X.masque(st); if (m.t === 'd') { if (!c) { if (!X.can(st, st.fs[w.dir], 2)) e = E.acces; else X.mkdirIn(st, w.dir, w.name, mo, ow, og); } } else if (!X.can(st, st.fs[w.dir], 2)) e = E.acces; else { if (c) X.unlink(st, w.dir, w.name); const i = m.t === 'l' ? X.mk(st, 'l', 0o777, ow, og, { l: m.l }) : X.mk(st, 'f', mo, ow, og, X.contenu(m)); st.fs[i].mt = m.mt; st.fs[w.dir].k[w.name] = i; } }
+      if (e) { io.err(`${m.n} : open impossible: ${e}`); code = 2; } else if (o.v) io.out(m.n + '\n'); } st.cwd = cw; st.seen['tar-x:' + cible] = true; }
+  if (code) io.err('Arrêt avec code d\'échec à cause des erreurs précédentes'); return code;
+};
+C.gzip = C.gunzip = C.zcat = function* (io) {
+  const st = io.st, p = options(io, 'dkcvflr123456789', { decompress: 'd', keep: 'k', verbose: 'v', list: 'l', force: 'f', best: '9', fast: '1' }); if (!p) return 1; const { o, r } = p, dec = o.d || io.n !== 'gzip'; if (io.n === 'zcat') o.c = 1; let code = 0; const mal = m => { io.brut('gzip: ' + m); code = 1; };
+  /* sans fichier : l'entrée ; avec -c : la sortie, sans toucher au fichier */
+  const sort = (c, nom) => { if (dec) { if (!c.gz) mal(`${nom}: not in gzip format`); else io.out(X.flux(c.gz)); } else if (io.tty) mal('données compressées non écrites vers un terminal. Redirige-les dans un fichier, avec > nom.gz'); else io.out(X.flux({ d: '', gz: Object.assign({}, c, { k: 'gzip' }), b: serre(c.b != null ? c.b : X.octets(c.d || '')) })); };
+  if (!r.length || r[0] === '-') { if (!dec && io.tty) sort({}, 'stdin'); else sort(X.deflux(yield* io.entree()), 'stdin'); return code; }
+  for (const x of r) { const q = walk(st, x), n = q.ino != null && st.fs[q.ino]; if (!n) { mal(`${x}: ${q.err || E.noent}`); continue; } if (n.t === 'd') { mal(`${x} est un répertoire -- ignoré`); continue; } if (!X.can(st, n, 4)) { mal(`${x}: ${E.acces}`); continue; }
+    if (o.c) { sort(X.contenu(n), x); continue; }
+    if (o.l) { if (!n.gz) mal(`${x}: not in gzip format`); else io.out(`         compressed        uncompressed  ratio uncompressed_name\n${String(n.b).padStart(19)} ${String(n.gz.b != null ? n.gz.b : X.octets(n.gz.d || '')).padStart(19)}  72,0% ${x.replace(/\.gz$/, '')}\n`); continue; }
+    if (dec && !/\.(gz|tgz)$/.test(x)) { mal(`${x} : suffixe inconnu -- ignoré`); continue; } if (!dec && /\.gz$/.test(x)) { mal(`${x} a déjà le suffixe .gz -- pas de changement`); continue; } if (dec && !n.gz) { mal(`${x}: not in gzip format`); continue; }
+    const y = dec ? x.replace(/\.gz$/, '').replace(/\.tgz$/, '.tar') : x + '.gz', w = walk(st, y); if (w.err || w.ino == null && !X.can(st, st.fs[w.dir], 2)) { mal(`${y}: ${w.err || E.acces}`); continue; } if (w.ino != null) { if (!o.f) { mal(`${y} existe déjà ; ajoute -f pour l'écraser`); continue; } X.unlink(st, w.dir, w.name); }
+    const c = X.contenu(n), t = X.sizeOf(n), i = X.mk(st, 'f', n.m, n.u, n.g, dec ? X.contenu(n.gz) : { d: '', gz: Object.assign(c, { k: 'gzip' }), b: serre(t) }); st.fs[i].mt = n.mt; st.fs[w.dir].k[w.name] = i; if (!o.k) X.unlink(st, q.dir, q.name); if (o.v) io.brut(`${x}:\t 72.0% -- ${o.k ? 'created' : 'replaced with'} ${y}`); }
+  return code;
+};
+
+Object.assign(X.HELP, {
+  ls: 'liste un dossier (-l : détails, -a : fichiers cachés, -h : tailles lisibles, -i : numéros d\'inode, -R : sous-dossiers, -t : du plus récent au plus ancien, -d : le dossier lui-même)', tree: 'affiche une arborescence (-a : fichiers cachés, -L 2 : deux niveaux)',
+  mkdir: 'crée un dossier (-p : avec les parents, -m : avec ces droits)', rmdir: 'supprime un dossier vide', touch: 'crée un fichier vide, ou change sa date', rm: 'supprime (-r : un dossier et son contenu, -i : demande avant, -f : sans rien demander). Pas de corbeille',
+  cp: 'copie (-r : un dossier, -a : en gardant droits et dates, -i : demande avant d\'écraser)', mv: 'déplace ou renomme (-i : demande avant d\'écraser)', ln: 'crée un lien physique (-s : lien symbolique)',
+  chmod: 'change les droits (chmod 750 f, chmod u+x f, -R : dossier et contenu)', chown: 'change le propriétaire (chown bob:compta f, -R : dossier et contenu)', chgrp: 'change le groupe', stat: 'affiche la fiche d\'un fichier : droits, propriétaire, inode, dates (-c : au format choisi)',
+  file: 'indique le type d\'un fichier', basename: 'garde le nom à la fin d\'un chemin', dirname: 'garde le dossier d\'un chemin', realpath: 'donne le chemin absolu', readlink: 'montre la cible d\'un lien (-f : chemin final)', which: 'dit où se trouve un programme', mktemp: 'crée un fichier temporaire (-d : un dossier)',
+  du: 'mesure la place prise (-h : tailles lisibles, -s : total seulement)', find: 'cherche des fichiers (find /home -name "*.txt" ; -type f : fichiers, -user : du propriétaire, -size : de cette taille, -mtime : modifiés depuis, -exec : lance une commande sur chacun)',
+  tar: 'fait ou ouvre une archive (-c : créer, -x : extraire, -t : lister, -z : compressée en gzip, -v : montre les noms, -f : le fichier d\'archive, toujours en dernier)', gzip: 'compresse un fichier (-d : décompresse, -k : garde l\'original, -c : écrit le résultat à la sortie)', gunzip: 'décompresse un fichier .gz', zcat: 'affiche un fichier compressé' });
+})();
+/* =====================================================================
+   Linux simulé, 4 : les commandes sur le texte (cat, grep, sed, awk, sort…).
+   ===================================================================== */
+(() => {
+const X = LinuxSim, E = X.E, C = X.cmd, options = X.options;
+
+/* ---------- Expressions régulières POSIX, traduites pour JavaScript ---------- */
+function regle(s, etendu) {
+  let r = '', deb = true; for (let i = 0; i < s.length; i++) { const c = s[i], d = s[i + 1];
+    if (c === '[') { let j = i + 1; if (s[j] === '^') j++; if (s[j] === ']') j++; while (j < s.length && s[j] !== ']') { if (s[j] === '[' && s[j + 1] === ':') { const f = s.indexOf(':]', j); if (f > 0) j = f + 1; } j++; } if (j >= s.length) throw { re: '[ non apparié, [^, [:, [., ou [=' }; r += X.crochets(s.slice(i + 1, j)); i = j; deb = false; continue; }
+    if (c === '\\') { i++; if (d == null) throw { re: 'Barre oblique inverse finale' }; if (d === '<' || d === '>') r += '\\b'; else if ("`".includes(d)) r += '^'; else if ('wWsSbB'.includes(d)) r += '\\' + d; else if (/[1-9]/.test(d)) r += '\\' + d; else if (d === 'n') r += '\\n'; else if (d === 't') r += '\\t'; else if (!etendu && '(){}|+?'.includes(d)) { r += d; if (d === '(' || d === '|') { deb = true; continue; } } else r += d.replace(/[.*+?^${}()|[\]\\\/]/, '\\$&'); deb = false; continue; }
+    if (!etendu && '(){}|+?'.includes(c)) { r += '\\' + c; deb = false; continue; } if (c === '*' && deb) { r += '\\*'; deb = false; continue; } if (!etendu && c === '^' && !deb) { r += '\\^'; continue; } if (!etendu && c === '$' && i < s.length - 1 && s.slice(i + 1, i + 3) !== '\\)' && s.slice(i + 1, i + 3) !== '\\|') { r += '\\$'; continue; }
+    if (etendu && c === '{' && !/^\{\d*,?\d*\}/.test(s.slice(i))) { r += '\\{'; continue; } r += c === '/' ? '\\/' : c; deb = c === '^' || etendu && (c === '(' || c === '|'); }
+  return r;
+}
+X.ere = s => regle(s, true); X.bre = s => regle(s, false);
+const reg = (src, f) => { try { return new RegExp(src, f); } catch (e) { throw { re: /\(|group/i.test(e.message) ? 'Parenthèse ouvrante ou fermante manquante' : 'Expression régulière précédente invalide' }; } };
+
+/* ---------- Lire les fichiers donnés, ou l'entrée ---------- */
+const lignes = d => { const L = d.split('\n'); if (L[L.length - 1] === '') L.pop(); return L; };
+X.lu = (st, p) => { const a = X.absPath(st, p); st.seen['lu:' + a] = st.user; return a; };
+/* Rend [{ n, d }] ; un fichier illisible est signalé et met io.code à 1 */
+function* lus(io, F, msg) {
+  const L = []; io.code = 0; if (!F.length) F = ['-'];
+  for (const f of F) { if (f === '-') { L.push({ n: '-', d: yield* io.entree() }); continue; } const r = X.lit(io.st, f), a = X.absPath(io.st, f);
+    if (r.err) { io.st.seen[(r.err === E.acces ? 'denied:' : io.n + 'fail:') + (a || f)] = io.st.user; io.err(msg ? msg(f, r.err) : `${f}: ${r.err}`); io.code = 1; continue; } X.lu(io.st, f); io.st.seen[io.n + ':' + a] = io.st.user; if (io.n === 'cat') io.st.seen[`catok:${a}:${io.st.user}`] = true; L.push({ n: f, d: r.d, bin: r.bin }); }
+  return L;
+}
+const ouvrir = (f, e) => `impossible d'ouvrir '${f}' en lecture: ${e}`;
+
+C.cat = function* (io) {
+  const p = options(io, 'nbAETsvetu', { number: 'n', 'show-all': 'A', 'show-ends': 'E' }); if (!p) return 1; const { o } = p; let k = 0, blanc = false; const L = yield* lus(io, p.r);
+  for (const f of L) { if (!(o.n || o.b || o.A || o.E || o.T || o.s || o.e || o.t)) { io.out(f.d); continue; } for (const l of lignes(f.d)) { if (o.s && !l && blanc) continue; blanc = !l; let s = l; if (o.A || o.T || o.t) s = s.replace(/\t/g, '^I'); if (o.A || o.v || o.e) s = s.replace(/\r/g, '^M'); if (o.A || o.E || o.e) s += '$'; io.out((o.b ? l ? String(++k).padStart(6) + '\t' : '' : o.n ? String(++k).padStart(6) + '\t' : '') + s + '\n'); } } return io.code;
+};
+C.tac = function* (io) { for (const f of yield* lus(io, io.a)) io.out(lignes(f.d).reverse().map(l => l + '\n').join('')); return io.code; };
+C.rev = function* (io) { for (const f of yield* lus(io, io.a)) io.out(lignes(f.d).map(l => [...l].reverse().join('') + '\n').join('')); return io.code; };
+C.nl = function* (io) { const p = options(io, 'b:w:s:', {}); if (!p) return 1; let k = 0; const w = +p.o.w || 6, s = p.o.s != null ? p.o.s : '\t'; for (const f of yield* lus(io, p.r)) io.out(lignes(f.d).map(l => (l || p.o.b === 'a' ? String(++k).padStart(w) + s + l : ' '.repeat(w + 1)) + '\n').join('')); return io.code; };
+C.head = C.tail = function* (io) {
+  const t = io.n === 'tail'; io.a = io.a.map((x, i, L) => /^-\d+$/.test(x) && !/^-[nc]$/.test(L[i - 1] || '') ? '-n' + x.slice(1) : x); const p = options(io, 'n:c:qvfF', { lines: 'n', bytes: 'c', quiet: 'q', follow: 'f' }); if (!p) return 1; const { o } = p, v = String(o.c != null ? o.c : o.n != null ? o.n : '10'); if (!/^[-+]?\d+$/.test(v)) return io.err(`nombre de ${o.c != null ? 'octets' : 'lignes'} incorrect : « ${v} »`);
+  const n = Math.abs(+v), L = yield* lus(io, p.r, ouvrir); L.forEach((f, i) => { if ((p.r.length > 1 || o.v) && !o.q) io.out(`${i ? '\n' : ''}==> ${f.n === '-' ? 'entrée standard' : f.n} <==\n`); if (o.c != null) { io.out(t ? v[0] === '+' ? f.d.slice(n - 1) : n ? f.d.slice(-n) : '' : v[0] === '-' ? f.d.slice(0, -n) : f.d.slice(0, n)); return; } const T = f.d.split(/(?<=\n)/); io.out((t ? v[0] === '+' ? T.slice(Math.max(0, n - 1)) : n ? T.slice(-n) : [] : v[0] === '-' ? T.slice(0, n ? -n : undefined) : T.slice(0, n)).join('')); });
+  if (t && (o.f || o.F) && io.tty && L.length) { io.st.seen['tail-f:' + X.absPath(io.st, L[0].n)] = true; for (;;) if ((yield { prompt: '', libre: true }) == null) return 0; } return io.code;
+};
+C.wc = function* (io) {
+  const p = options(io, 'lwcmL', { lines: 'l', words: 'w', bytes: 'c', chars: 'm' }); if (!p) return 1; const { o } = p, q = 'lwmcL'.split('').filter(c => o[c]), K = q.length ? q : ['l', 'w', 'c'], L = yield* lus(io, p.r);
+  const R = L.map(f => ({ n: f.n, l: (f.d.match(/\n/g) || []).length, w: (f.d.match(/\S+/g) || []).length, c: f.bin ? X.sizeOf(io.st.fs[X.walk(io.st, f.n).ino]) : X.octets(f.d), m: [...f.d].length, L: lignes(f.d).reduce((m, x) => Math.max(m, x.length), 0) })); if (R.length > 1) R.push(R.reduce((a, b) => ({ n: 'total', l: a.l + b.l, w: a.w + b.w, c: a.c + b.c, m: a.m + b.m, L: Math.max(a.L, b.L) }), { l: 0, w: 0, c: 0, m: 0, L: 0 }));
+  const w = K.length === 1 && R.length < 2 ? 0 : p.r.length ? Math.max(...R.map(r => String(r.c).length), 1) : 7; for (const r of R) io.out(K.map(k => String(r[k]).padStart(w)).join(' ') + (p.r.length ? ' ' + r.n : '') + '\n'); return io.code;
+};
+
+/* ---------- grep ---------- */
+C.grep = C.egrep = C.fgrep = function* (io) {
+  const st = io.st; const p = options(io, 'ivnclLrRwxoqshHEFPGe:f:A:B:C:m:Iaz', { 'ignore-case': 'i', 'invert-match': 'v', 'line-number': 'n', count: 'c', 'files-with-matches': 'l', recursive: 'r', 'word-regexp': 'w', 'line-regexp': 'x', 'only-matching': 'o', quiet: 'q', silent: 'q', 'no-messages': 's', 'extended-regexp': 'E', 'fixed-strings': 'F', 'perl-regexp': 'P', color: '-', colour: '-', include: 'include:', exclude: 'exclude:', 'exclude-dir': 'edir:', 'after-context': 'A', 'before-context': 'B', context: 'C', 'max-count': 'm', regexp: 'e' }); if (!p) return 2; const { o, r } = p;
+  let P = o.e != null ? [o.e] : o.f != null ? lignes(X.lit(st, o.f).d || '') : r.length ? r.shift().split('\n') : null; if (!P) { io.brut('Utilisation : grep [OPTION]... MOTIFS [FICHIER]...\nExécutez « grep --help » pour obtenir des renseignements complémentaires.'); return 2; }
+  const F = o.F || io.n === 'fgrep', ext = o.E || io.n === 'egrep'; let re; try { re = reg(P.map(x => { let s = F ? x.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') : o.P ? x : regle(x, ext); if (o.w) s = `(?<![\\wÀ-ÿ])(?:${s})(?![\\wÀ-ÿ])`; if (o.x) s = `^(?:${s})$`; return `(?:${s})`; }).join('|'), 'g' + (o.i ? 'i' : '')); } catch (e) { if (!e.re) throw e; io.err(e.re); return 2; }
+  let err = false; const rec = o.r || o.R, D = [], dit = (f, e) => { if (!o.s) io.err(`${f}: ${e}`); err = true; }, glob = (x, k) => o[k] ? X.motif(o[k]).test(x) : null; if (rec && !r.length) r.push('.');
+  const ajoute = (f, ex) => { const q = X.lit(st, f), a = X.absPath(st, f); if (q.err) { if (q.err === E.acces) st.seen['denied:' + a] = st.user; dit(f, q.err); return; } st.seen['grep:' + a] = true; if (ex) X.lu(st, f); D.push({ n: f, d: q.d, bin: q.bin }); };
+  const plonge = (f, i) => { const n = st.fs[i]; if (n.t === 'd') { if (!X.can(st, n, 4) || !X.can(st, n, 1)) { dit(f, E.acces); return; } for (const k of Object.keys(n.k).sort(X.tri)) { const c = st.fs[n.k[k]]; if (c.t === 'l' && !o.R || c.t === 'c' || c.t === 'b') continue; if (c.t === 'd' ? glob(k, 'edir:') : glob(k, 'include:') === false || glob(k, 'exclude:')) continue; const w = X.walk(st, f.replace(/\/$/, '') + '/' + k); if (w.ino != null) plonge(f.replace(/\/$/, '') + '/' + k, w.ino); } } else ajoute(f); };
+  if (!r.length) D.push({ n: '(entrée standard)', d: yield* io.entree() }); for (const f of r) { if (f === '-') { D.push({ n: '(entrée standard)', d: yield* io.entree() }); continue; } const w = X.walk(st, f); if (w.err || w.ino == null) { dit(f, w.err || E.noent); continue; } if (st.fs[w.ino].t === 'd') { if (rec) plonge(f, w.ino); else dit(f, E.isdir); } else ajoute(f, true); }
+  const nom = o.H || !o.h && (r.length > 1 || rec); let trouve = false; const av = +(o.B || o.C || 0), ap = +(o.A || o.C || 0), max = o.m != null ? +o.m : Infinity;
+  for (const f of D) { const L = lignes(f.d); let n = 0, der = -1, reste = 0; const pre = (i, s) => (nom ? f.n + s : '') + (o.n ? i + 1 + s : ''); let bin = false;
+    for (let i = 0; i < L.length && n < max; i++) { re.lastIndex = 0; const ok = re.test(L[i]) !== !!o.v; if (ok) { n++; trouve = true; if (o.q) return 0; if (o.c || o.l || o.L) continue; if (f.bin) { bin = true; break; } if (o.o) { re.lastIndex = 0; if (!o.v) for (const m of L[i].matchAll(re)) if (m[0]) io.out(pre(i, ':') + m[0] + '\n'); continue; } const d = Math.max(der + 1, i - av); if ((av || ap) && der >= 0 && d > der + 1) io.out('--\n'); for (let j = d; j < i; j++) io.out(pre(j, '-') + L[j] + '\n'); io.out(pre(i, ':') + L[i] + '\n'); der = i; reste = ap; } else if (reste > 0) { reste--; io.out(pre(i, '-') + L[i] + '\n'); der = i; } }
+    if (bin) io.out(`Fichier binaire ${f.n} correspondant\n`); if (o.c) io.out((nom ? f.n + ':' : '') + n + '\n'); if (o.l && n) io.out(f.n + '\n'); if (o.L && !n) io.out(f.n + '\n'); }
+  return err ? 2 : trouve ? 0 : 1;
+};
+
+/* ---------- Trier, couper, remplacer ---------- */
+C.sort = function* (io) {
+  const K = [], b = []; for (let i = 0; i < io.a.length; i++) { const x = io.a[i], m = /^(?:-k|--key=)(.*)$/.exec(x); if (m) K.push(m[1] || io.a[++i]); else b.push(x); } io.a = b; const p = options(io, 'nrut:hfo:VcbMgsRdiz', { 'numeric-sort': 'n', reverse: 'r', unique: 'u', 'field-separator': 't', 'human-numeric-sort': 'h', 'ignore-case': 'f', output: 'o', check: 'c', 'version-sort': 'V' }); if (!p) return 2; const { o } = p; const L = (yield* lus(io, p.r, (f, e) => `échec de lecture: ${f}: ${e}`)).flatMap(f => lignes(f.d)); if (io.code) return 2;
+  const cles = []; for (const k of K) { const m = /^(\d+)(?:\.(\d+))?([a-zA-Z]*)(?:,(\d+)(?:\.(\d+))?([a-zA-Z]*))?$/.exec(k || ''); if (!m || !+m[1]) { io.err(`nombre incorrect au début du champ : numéro de champ non valable « ${k} »`); return 2; } cles.push({ a: +m[1], b: m[4] ? +m[4] : Infinity, c: +m[2] || 1, o: m[3] + (m[6] || '') }); } if (!cles.length) cles.push(null);
+  const val = (l, k) => { if (!k) return l; const F = o.t != null ? l.split(o.t) : l.match(/\s*\S+/g) || []; return F.slice(k.a - 1, k.b).join(o.t != null ? o.t : '').slice(k.c - 1); }, nb = s => { const m = /^\s*-?\d*[.,]?\d+/.exec(s); return m ? parseFloat(m[0].replace(',', '.')) : 0; }, hu = s => { const m = /^\s*(-?\d*[.,]?\d+)\s*([KMGTP]?)/i.exec(s); return m ? parseFloat(m[1].replace(',', '.')) * 1024 ** ' KMGTP'.indexOf((m[2] || ' ').toUpperCase()) : 0; };
+  const cmp = (x, y) => { for (const k of cles) { const f = k && k.o || '', q = c => f.replace(/[rb]/g, '') ? f.includes(c) : o[c], a = val(x, k), b = val(y, k); let r = q('n') || q('g') ? nb(a) - nb(b) : q('h') ? hu(a) - hu(b) : q('V') ? a.localeCompare(b, 'fr', { numeric: true }) : q('f') ? X.tri(a.trimStart().toLowerCase(), b.trimStart().toLowerCase()) : X.tri(k ? a.trimStart() : a, k ? b.trimStart() : b); if (r) return (f.includes('r') || o.r && !f) ? -r : r; } return 0; }, fin = (x, y) => cmp(x, y) || (o.u || o.s ? 0 : (o.r ? -1 : 1) * X.tri(x, y));
+  if (o.c) { for (let i = 1; i < L.length; i++) if (fin(L[i - 1], L[i]) > 0) return io.err(`${p.r[0] || '-'}:${i + 1}: désordre : ${L[i]}`); return 0; } if (o.R) L.sort(() => Math.random() - .5); else L.sort(fin); const R = o.u ? L.filter((l, i) => !i || cmp(L[i - 1], l)) : L, s = R.map(l => l + '\n').join(''); if (o.o) { const e = X.ecrit(io.st, o.o, s); if (e) { io.err(`échec d'ouverture: ${o.o}: ${e}`); return 2; } } else io.out(s);
+};
+C.uniq = function* (io) { const p = options(io, 'cduif:s:', { count: 'c', repeated: 'd', unique: 'u', 'ignore-case': 'i' }); if (!p) return 1; const { o } = p, R = [], k = s => { if (o.f) s = s.replace(new RegExp(`^(\\s*\\S+){0,${+o.f}}`), ''); if (o.s) s = s.slice(+o.s); return o.i ? s.toLowerCase() : s; }; for (const f of yield* lus(io, p.r.slice(0, 1))) for (const l of lignes(f.d)) { const d = R[R.length - 1]; if (d && k(d[0]) === k(l)) d[1]++; else R.push([l, 1]); } const s = R.filter(x => o.d ? x[1] > 1 : o.u ? x[1] === 1 : true).map(x => (o.c ? String(x[1]).padStart(7) + ' ' : '') + x[0] + '\n').join(''); if (p.r[1]) X.ecrit(io.st, p.r[1], s); else io.out(s); return io.code; };
+const plages = s => s.split(',').map(x => { const m = /^(\d*)(-?)(\d*)$/.exec(x); if (!m || !m[1] && !m[3] || m[1] === '0') return null; return [+m[1] || 1, m[2] ? +m[3] || Infinity : +m[1]]; });
+C.cut = function* (io) {
+  const p = options(io, 'd:f:c:b:s', { delimiter: 'd', fields: 'f', characters: 'c', bytes: 'b', 'only-delimited': 's', 'output-delimiter': 'od:', complement: 'X' }); if (!p) return 1; const { o } = p, v = o.f || o.c || o.b; if (v == null) { io.err('vous devez spécifier une liste d\'octets, de caractères ou de champs'); io.brut('Saisissez « cut --help » pour plus d\'informations.'); return 1; } if (o.d != null && [...o.d].length !== 1) { io.err('le délimiteur doit être un caractère unique'); io.brut('Saisissez « cut --help » pour plus d\'informations.'); return 1; } const R = plages(v); if (R.includes(null)) return io.err(`valeur de champ incorrecte « ${v} »`); const pris = i => R.some(([a, b]) => i >= a && i <= b) !== !!o.X, d = o.d != null ? o.d : '\t';
+  for (const f of yield* lus(io, p.r)) for (const l of lignes(f.d)) { if (o.f) { if (!l.includes(d)) { if (!o.s) io.out(l + '\n'); continue; } io.out(l.split(d).filter((x, i) => pris(i + 1)).join(o['od:'] != null ? o['od:'] : d) + '\n'); } else io.out([...l].filter((x, i) => pris(i + 1)).join('') + '\n'); } return io.code;
+};
+C.tr = function* (io) {
+  const p = options(io, 'dscCt', { delete: 'd', 'squeeze-repeats': 's', complement: 'c' }); if (!p) return 1; const { o, r } = p; if (!r.length) { io.err('opérande manquant'); return 1; } if (r.length < 2 && !o.d && !o.s) { io.err(`opérande manquant après « ${r[0]} »`); io.brut('Deux chaînes doivent être données quand une traduction est faite.'); return 1; }
+  const CL = { lower: 'abcdefghijklmnopqrstuvwxyz', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digit: '0123456789', space: ' \t\n\r\v\f', blank: ' \t', punct: '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~' }; CL.alpha = CL.upper + CL.lower; CL.alnum = CL.digit + CL.alpha;
+  const ens = s => { s = X.echappe(s.replace(/\[:(\w+):\]/g, (m, n) => CL[n] || m)); const R = []; const T = [...s]; for (let i = 0; i < T.length; i++) if (T[i + 1] === '-' && T[i + 2] != null && !/\[:/.test(s)) { const a = T[i].charCodeAt(0), b = T[i + 2].charCodeAt(0); for (let c = a; c <= b; c++) R.push(String.fromCharCode(c)); i += 2; } else R.push(T[i]); return R; }; const A = ens(r[0]), B = r[1] != null ? ens(r[1]) : [], S = new Set(A), dans = c => S.has(c) !== !!(o.c || o.C); if (B.length) while (B.length < A.length) B.push(B[B.length - 1]); const M = new Map(A.map((c, i) => [c, B[i]]));
+  const d = yield* io.entree(); let s = ''; const Q = o.d ? new Set(B) : B.length ? new Set(B) : null; let der = null; for (const c of d) { let x = c; if (o.d) { if (dans(c)) continue; } else if (B.length && dans(c)) x = o.c || o.C ? B[B.length - 1] : M.get(c); if (o.s && x === der && (Q && Q.size ? Q.has(x) : dans(x))) continue; der = x; s += x; } io.out(s);
+};
+C.tee = function* (io) { const p = options(io, 'ai', { append: 'a' }); if (!p) return 1; const d = yield* io.entree(); let c = 0; for (const f of p.r) { const e = X.ecrit(io.st, f, d, !!p.o.a); if (e) c = io.err(`${f}: ${e}`); else io.st.seen['redir:' + X.absPath(io.st, f)] = true; } io.out(d); return c; };
+C.seq = io => { const o = { s: '\n' }, r = []; for (let i = 0; i < io.a.length; i++) { const x = io.a[i]; if (x === '-w') o.w = 1; else if (x === '-s') o.s = X.echappe(io.a[++i] || ''); else r.push(x); } if (!r.length) { io.err('opérande manquant'); return 1; } for (const x of r) if (isNaN(+x)) return io.err(`argument en virgule flottante incorrect : « ${x} »`); const a = r.length > 1 ? +r[0] : 1, p = r.length > 2 ? +r[1] : 1, b = +r[r.length - 1], dc = Math.max(...r.map(x => (x.split('.')[1] || '').length)), L = []; if (!p) return io.err('la valeur de l\'incrément ne peut pas être 0'); for (let i = 0; i < 2e6; i++) { const v = a + i * p; if (p > 0 ? v > b + 1e-9 : v < b - 1e-9) break; L.push(v.toFixed(dc)); } const w = o.w ? Math.max(...L.map(x => x.length)) : 0; if (L.length) io.out(L.map(x => x.padStart(w, '0')).join(o.s) + '\n'); };
+C.yes = io => io.out(((io.a.join(' ') || 'y') + '\n').repeat(2000));
+C.paste = function* (io) { const p = options(io, 'd:s', { delimiters: 'd', serial: 's' }); if (!p) return 1; const d = X.echappe(p.o.d != null ? p.o.d : '\t'), L = (yield* lus(io, p.r)).map(f => lignes(f.d)); if (p.o.s) { for (const x of L) io.out(x.join(d) + '\n'); return io.code; } const n = Math.max(0, ...L.map(x => x.length)); for (let i = 0; i < n; i++) io.out(L.map(x => x[i] || '').join(d) + '\n'); return io.code; };
+C.join = function* (io) { const p = options(io, 't:1:2:', {}); if (!p) return 1; const s = p.o.t, L = (yield* lus(io, p.r)).map(f => lignes(f.d).map(l => s ? l.split(s) : l.trim().split(/\s+/))); if (L.length < 2) return io.err('opérande manquant'); const a = (+p.o['1'] || 1) - 1, b = (+p.o['2'] || 1) - 1, j = s || ' '; for (const x of L[0]) for (const y of L[1]) if (x[a] === y[b]) io.out([x[a], ...x.filter((q, i) => i !== a), ...y.filter((q, i) => i !== b)].join(j) + '\n'); return io.code; };
+C.column = function* (io) { const p = options(io, 'ts:o:', { table: 't', separator: 's' }); if (!p) return 1; const T = (yield* lus(io, p.r)).flatMap(f => lignes(f.d)); if (!p.o.t) { io.out(T.join('\n') + (T.length ? '\n' : '')); return io.code; } const R = T.filter(Boolean).map(l => p.o.s ? l.split(p.o.s) : l.trim().split(/\s+/)), w = []; for (const r of R) r.forEach((x, i) => w[i] = Math.max(w[i] || 0, x.length)); for (const r of R) io.out(r.map((x, i) => i === r.length - 1 ? x : x.padEnd(w[i])).join(p.o.o != null ? p.o.o : '  ') + '\n'); return io.code; };
+C.split = function* (io) { const p = options(io, 'l:db:', {}); if (!p) return 1; const [f] = yield* lus(io, p.r.slice(0, 1)); if (!f) return 1; const L = lignes(f.d), n = +p.o.l || 1000, pre = p.r[1] || 'x'; for (let i = 0; i * n < L.length; i++) { const s = p.o.d ? String(i).padStart(2, '0') : String.fromCharCode(97 + Math.floor(i / 26), 97 + i % 26), e = X.ecrit(io.st, pre + s, L.slice(i * n, i * n + n).join('\n') + '\n'); if (e) return io.err(`${pre + s}: ${e}`); } };
+C.less = C.more = function* (io) { const L = yield* lus(io, io.a.filter(x => !/^[-+]/.test(x))); for (const f of L) io.out(f.d.replace(/([^\n])$/, '$1\n')); if (io.tty && L.length) io.out(`(${io.n} : tout le texte est affiché ici d'un coup. Dans un vrai terminal, il s'ouvre page par page : espace pour avancer, /mot pour chercher, q pour quitter.)\n`); return io.code; };
+C.expr = io => {
+  const a = io.a.slice(); let p = 0; const G = [['|'], ['&'], ['=', '==', '!=', '<', '<=', '>', '>='], ['+', '-'], ['*', '/', '%'], [':']], nb = x => { if (!/^-?\d+$/.test(x)) throw { e: 'argument non entier' }; return +x; };
+  const niv = k => { if (k === G.length) { const t = a[p++]; if (t == null) throw { e: 'erreur de syntaxe : argument manquant' }; if (t === '(') { const v = niv(0); if (a[p++] !== ')') throw { e: 'erreur de syntaxe : « ) » attendue' }; return v; } if (t === 'length') return String((a[p++] || '').length); if (t === 'substr') { const [s, i, n] = [a[p++], a[p++], a[p++]]; return s.substr(i - 1, +n); } return t; } let v = niv(k + 1); while (G[k].includes(a[p])) { const o = a[p++], w = niv(k + 1), n = /^-?\d+$/.test(v) && /^-?\d+$/.test(w); v = String(k === 0 ? v && v !== '0' ? v : w : k === 1 ? v && v !== '0' && w && w !== '0' ? v : 0 : k === 2 ? +(n ? { '=': +v === +w, '==': +v === +w, '!=': +v !== +w, '<': +v < +w, '<=': +v <= +w, '>': +v > +w, '>=': +v >= +w }[o] : { '=': v === w, '==': v === w, '!=': v !== w, '<': v < w, '<=': v <= w, '>': v > w, '>=': v >= w }[o]) : o === '+' ? nb(v) + nb(w) : o === '-' ? nb(v) - nb(w) : o === '*' ? nb(v) * nb(w) : o === ':' ? (m => m ? m[1] != null ? m[1] : m[0].length : 0)(new RegExp('^(?:' + X.bre(w) + ')').exec(v)) : nb(w) === 0 ? (() => { throw { e: 'division par zéro' }; })() : o === '/' ? Math.trunc(v / w) : v % w); } return v; };
+  if (!a.length) { io.err('opérande manquant'); return 2; } try { const v = niv(0); if (p < a.length) throw { e: `erreur de syntaxe : argument inattendu « ${a[p]} »` }; io.out(v + '\n'); return v === '' || v === '0' ? 1 : 0; } catch (e) { if (!e.e) throw e; io.err(e.e); return 2; }
+};
+C.xargs = function* (io) {
+  const p = options(io, 'n:I:r0td:P:L:p', { null: '0', 'no-run-if-empty': 'r', 'max-args': 'n', delimiter: 'd' }, true); if (!p) return 1; const { o, r } = p, d = yield* io.entree(), c = r.length ? r : ['echo']; let A = o['0'] ? d.split('\0').filter(Boolean) : o.d != null ? d.replace(/\n$/, '').split(X.echappe(o.d)) : o.I || o.L ? lignes(d).map(x => x.trim()).filter(Boolean) : (d.match(/"[^"]*"|'[^']*'|(?:\\.|[^\s"'])+/g) || []).map(x => x.replace(/^(["'])([\s\S]*)\1$/, '$2').replace(/\\(.)/g, '$1')); if (!A.length && (o.r || o.I)) return 0;
+  const n = o.I ? 1 : +(o.n || o.L) || Infinity, L = []; for (let i = 0; i === 0 || i < A.length; i += n) { L.push(A.slice(i, i + n)); if (n === Infinity) break; } let code = 0; for (const g of L) { const w = o.I ? c.map(x => x.split(o.I).join(g[0])) : [...c, ...g]; if (o.t) io.brut(w.join(' ')); const e = X.trouve(io.st, w[0]); if (!e || e.err || !e.ino) { io.err(`${w[0]}: ${e && e.refus ? E.acces : E.noent}`); return 127; } if (yield* io.cx.lance ? io.cx.lance(w) : io.lance(w, { fd: Object.assign({}, io.cx.fd, { 0: { s: '', i: 0 } }) })) code = 123; } return code;
+};
+
+/* ---------- Comparer ---------- */
+/* Plus longue suite commune : [genre, ligne] ; genre ' ' commune, '-' à gauche, '+' à droite */
+function ecarts(A, B, eg) { const n = A.length, m = B.length; let d = 0; while (d < n && d < m && eg(A[d], B[d])) d++; let f = 0; while (f < n - d && f < m - d && eg(A[n - 1 - f], B[m - 1 - f])) f++; const a = A.slice(d, n - f), b = B.slice(d, m - f), T = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1)); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) T[i][j] = eg(a[i], b[j]) ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]); const R = A.slice(0, d).map(x => [' ', x]); let i = 0, j = 0; while (i < a.length || j < b.length) if (i < a.length && j < b.length && eg(a[i], b[j])) { R.push([' ', a[i]]); i++; j++; } else if (i < a.length && (j >= b.length || T[i + 1][j] >= T[i][j + 1])) R.push(['-', a[i++]]); else R.push(['+', b[j++]]); for (const x of A.slice(n - f)) R.push([' ', x]); return R; }
+C.diff = function* (io) {
+  const st = io.st, p = options(io, 'uqriwbByNsaU:', { unified: 'u', brief: 'q', recursive: 'r', 'ignore-case': 'i', color: '-', 'side-by-side': 'y' }); if (!p) return 2; const { o, r } = p; if (r.length < 2) { io.err(`opérande manquant après « ${r[0] || 'diff'} »`); return 2; } if (o.y) { io.brut('(diff -y existe dans le vrai Debian, mais n\'est pas simulé ici : essaie diff -u)'); return 2; } if (o.U != null) o.u = true; const ctx = o.U != null ? +o.U : 3; let code = 0;
+  const eg = (a, b) => { if (o.i) { a = a.toLowerCase(); b = b.toLowerCase(); } if (o.w) { a = a.replace(/\s+/g, ''); b = b.replace(/\s+/g, ''); } else if (o.b) { a = a.replace(/\s+/g, ' ').trimEnd(); b = b.replace(/\s+/g, ' ').trimEnd(); } return a === b; };
+  const texte = function* (a, b, titre) { const L = []; for (const f of [a, b]) { if (f === '-') { L.push(yield* io.entree()); continue; } const q = X.lit(st, f); if (q.err) { io.err(`${f}: ${q.err}`); code = 2; return; } X.lu(st, f); L.push(q.bin ? JSON.stringify(X.contenu(st.fs[q.ino])) : q.d); } if (L[0] === L[1]) { if (o.s) io.out(`Les fichiers ${a} et ${b} sont identiques\n`); return; } const R = ecarts(lignes(L[0]), lignes(L[1]), eg); if (R.every(x => x[0] === ' ') && /\n$/.test(L[0]) === /\n$/.test(L[1])) return; code = Math.max(code, 1); if (o.q) { io.out(`Les fichiers ${a} et ${b} sont différents\n`); return; } if (titre) io.out(titre);
+    const mt = f => f === '-' ? X.now(st) : st.fs[X.walk(st, f).ino].mt; if (o.u) { io.out(`--- ${a}\t${X.iso(mt(a))}\n+++ ${b}\t${X.iso(mt(b))}\n`); let i = 0, la = 1, lb = 1; const G = []; R.forEach((x, k) => { if (x[0] !== ' ') { const g = G[G.length - 1]; if (g && k - g[1] <= 2 * ctx) g[1] = k + 1; else G.push([k, k + 1]); } }); for (const [d, f] of G) { const s = Math.max(0, d - ctx), e = Math.min(R.length, f + ctx); for (; i < s; i++) { if (R[i][0] !== '+') la++; if (R[i][0] !== '-') lb++; } const T = R.slice(s, e), na = T.filter(x => x[0] !== '+').length, nb = T.filter(x => x[0] !== '-').length, q = (l, n) => n === 1 ? String(l) : `${n ? l : l - 1},${n}`; io.out(`@@ -${q(la, na)} +${q(lb, nb)} @@\n` + T.map(x => x[0] + x[1] + '\n').join('')); for (; i < e; i++) { if (R[i][0] !== '+') la++; if (R[i][0] !== '-') lb++; } } return; }
+    let la = 0, lb = 0; for (let i = 0; i < R.length;) { if (R[i][0] === ' ') { la++; lb++; i++; continue; } const S = [], P = []; while (i < R.length && R[i][0] !== ' ') { (R[i][0] === '-' ? S : P).push(R[i][1]); i++; } const pl = (d, n) => n > 1 ? `${d + 1},${d + n}` : String(d + 1); io.out((S.length ? pl(la, S.length) : la) + (S.length && P.length ? 'c' : S.length ? 'd' : 'a') + (P.length ? pl(lb, P.length) : lb) + '\n' + S.map(x => '< ' + x + '\n').join('') + (S.length && P.length ? '---\n' : '') + P.map(x => '> ' + x + '\n').join('')); la += S.length; lb += P.length; } };
+  const dos = f => { const w = X.walk(st, f); return w.ino != null && st.fs[w.ino].t === 'd' ? st.fs[w.ino] : null; }; const deux = function* (a, b) { const x = dos(a), y = dos(b); for (const k of [...new Set([...Object.keys(x.k), ...Object.keys(y.k)])].sort(X.tri)) { const A = a.replace(/\/$/, '') + '/' + k, B = b.replace(/\/$/, '') + '/' + k; if (!(k in y.k) || !(k in x.k)) { io.out(`Seulement dans ${(k in x.k ? a : b).replace(/\/$/, '')}: ${k}\n`); code = Math.max(code, 1); continue; } const u = dos(A), v = dos(B); if (u && v) { if (o.r) yield* deux(A, B); else io.out(`Les sous-répertoires ${A} et ${B} sont identiques\n`); } else if (u || v) { io.out(`Le fichier ${A} est un ${u ? 'répertoire' : 'fichier'} alors que le fichier ${B} est un ${v ? 'répertoire' : 'fichier'}\n`); code = 1; } else yield* texte(A, B, `diff ${o.r ? '-r ' : ''}${o.u ? '-u ' : ''}${A} ${B}\n`); } };
+  let [a, b] = r; for (const f of [a, b]) if (f !== '-') { const w = X.walk(st, f); if (w.err || w.ino == null) { io.err(`${f}: ${w.err || E.noent}`); code = 2; } } if (code) return 2; const x = a !== '-' && dos(a), y = b !== '-' && dos(b); if (x && y) yield* deux(a, b); else { if (x) a = a.replace(/\/$/, '') + '/' + b.split('/').pop(); if (y) b = b.replace(/\/$/, '') + '/' + r[0].split('/').pop(); yield* texte(a, b); } st.seen.diff = true; return code;
+};
+C.cmp = function* (io) { const p = options(io, 's', { silent: 's', quiet: 's' }); if (!p) return 2; if (p.r.length < 2) { io.err('opérande manquant'); return 2; } const [a, b] = yield* lus(io, p.r); if (io.code) return 2; if (a.d === b.d) return 0; let i = 0, l = 1; while (i < a.d.length && i < b.d.length && a.d[i] === b.d[i]) if (a.d[i++] === '\n') l++; if (!p.o.s) { if (i >= a.d.length || i >= b.d.length) io.brut(`cmp: fin de fichier dans ${i >= a.d.length ? a.n : b.n} après l'octet ${i}`); else io.out(`${a.n} ${b.n} sont différents : octet ${i + 1}, ligne ${l}\n`); } return 1; };
+
+/* ---------- Empreinte SHA-256 ---------- */
+const K256 = (() => { const K = [], P = []; for (let n = 2; K.length < 64; n++) if (P.every(p => n % p)) { P.push(n); K.push(Math.floor((Math.cbrt(n) % 1) * 2 ** 32) >>> 0); } return [P, K]; })();
+function sha256(s) {
+  const b = []; for (const ch of s) { const c = ch.codePointAt(0); if (c < 128) b.push(c); else if (c < 2048) b.push(192 | c >> 6, 128 | c & 63); else if (c < 65536) b.push(224 | c >> 12, 128 | c >> 6 & 63, 128 | c & 63); else b.push(240 | c >> 18, 128 | c >> 12 & 63, 128 | c >> 6 & 63, 128 | c & 63); } const n = b.length * 8; b.push(128); while (b.length % 64 !== 56) b.push(0); for (let i = 7; i >= 0; i--) b.push(Math.floor(n / 2 ** (8 * i)) & 255);
+  const [P, K] = K256, H = P.slice(0, 8).map(p => Math.floor((Math.sqrt(p) % 1) * 2 ** 32) >>> 0), rt = (x, r) => x >>> r | x << 32 - r, W = new Array(64); for (let o = 0; o < b.length; o += 64) { for (let i = 0; i < 16; i++) W[i] = b[o + 4 * i] << 24 | b[o + 4 * i + 1] << 16 | b[o + 4 * i + 2] << 8 | b[o + 4 * i + 3]; for (let i = 16; i < 64; i++) { const x = W[i - 15], y = W[i - 2]; W[i] = W[i - 16] + (rt(x, 7) ^ rt(x, 18) ^ x >>> 3) + W[i - 7] + (rt(y, 17) ^ rt(y, 19) ^ y >>> 10) | 0; } let [a, c, d, e, f, g, h, k] = H; for (let i = 0; i < 64; i++) { const t = k + (rt(f, 6) ^ rt(f, 11) ^ rt(f, 25)) + (f & g ^ ~f & h) + K[i] + W[i] | 0, u = (rt(a, 2) ^ rt(a, 13) ^ rt(a, 22)) + (a & c ^ a & d ^ c & d) | 0; k = h; h = g; g = f; f = e + t | 0; e = d; d = c; c = a; a = t + u | 0; } [a, c, d, e, f, g, h, k].forEach((v, i) => H[i] = H[i] + v >>> 0); }
+  return H.map(x => x.toString(16).padStart(8, '0')).join('');
+}
+X.sha256 = sha256;
+C.sha256sum = function* (io) { const st = io.st, p = options(io, 'cb', { check: 'c', quiet: 'q' }); if (!p) return 1; const val = f => { const r = X.lit(st, f); if (r.err) return r; return { s: sha256(r.d) }; }; let code = 0; if (!p.o.c) { for (const f of p.r.length ? p.r : ['-']) { const v = f === '-' ? { s: sha256(yield* io.entree()) } : val(f); if (v.err) code = io.err(`${f}: ${v.err}`); else io.out(`${v.s}  ${f}\n`); } return code; } let mal = 0; for (const f of yield* lus(io, p.r)) for (const l of lignes(f.d)) { const m = /^([0-9a-f]{64}) [ *](.+)$/.exec(l); if (!m) continue; const v = val(m[2]); if (v.err) { io.err(`${m[2]}: ${v.err}`); io.out(`${m[2]}: Échec d'ouverture ou de lecture\n`); code = 1; } else if (v.s === m[1]) io.out(`${m[2]}: Réussi\n`); else { io.out(`${m[2]}: Échec\n`); mal++; } } if (mal) io.err(`Attention : ${mal} somme${mal > 1 ? 's' : ''} de contrôle ne correspond${mal > 1 ? 'ent' : ''} pas`); st.seen['sha256sum-c'] = true; return mal ? 1 : code || io.code; };
+
+/* ---------- sed ---------- */
+function sedLit(src, ext) {
+  let i = 0; const faux = m => { throw { sed: `-e expression n°1, caractère ${i + 1}: ${m}` }; }, blanc = () => { while (/[\s;]/.test(src[i] || '')) i++; };
+  const jusqua = d => { let s = ''; for (;; i++) { if (i >= src.length) return null; if (src[i] === '\\') { if (src[i + 1] === d) { s += d === '/' || !/[.*+?^$|(){}[\]]/.test(d) ? d : '\\' + d; i++; } else if (src[i + 1] === '\n') { s += '\n'; i++; } else { s += '\\' + (src[i + 1] || ''); i++; } } else if (src[i] === d) { i++; return s; } else if (src[i] === '[' && d !== '[') { const m = /^\[\^?\]?(?:\[:\w+:\]|[^\]])*\]/.exec(src.slice(i)); if (m && m[0].includes(d)) { s += m[0]; i += m[0].length - 1; } else s += '['; } else s += src[i]; } };
+  const adr = () => { let m; if ((m = /^\d+/.exec(src.slice(i)))) { i += m[0].length; if (src[i] === '~') { i++; const p = /^\d*/.exec(src.slice(i))[0]; i += p.length; return { a: +m[0], p: +p }; } return { n: +m[0] }; } if (src[i] === '$') { i++; return { fin: 1 }; } if (src[i] === '/' || src[i] === '\\') { if (src[i] === '\\') i++; const d = src[i++], s = jusqua(d); if (s == null) faux('expression d\'adresse inachevée'); let f = ''; if (src[i] === 'I') { f = 'i'; i++; } return { re: reg(regle(s, ext), f) }; } return null; };
+  const bloc = dans => { const L = []; for (;;) { blanc(); if (i >= src.length) { if (dans) faux('« { » sans correspondance'); return L; } if (src[i] === '}') { if (!dans) faux('« } » inattendue'); i++; return L; } if (src[i] === '#') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    const c = { a: adr() }; if (c.a && src[i] === ',') { i++; if (src[i] === '+') { i++; const m = /^\d+/.exec(src.slice(i)); i += m[0].length; c.plus = +m[0]; } else { c.b = adr(); if (!c.b) faux('« , » inattendue'); } } while (src[i] === ' ') i++; if (src[i] === '!') { c.non = 1; i++; while (src[i] === ' ') i++; } const k = c.c = src[i++]; if (k == null) faux('commande manquante');
+    if (k === '{') c.L = bloc(true); else if (k === 's' || k === 'y') { const d = src[i++], x = d && jusqua(d), y = x != null && d ? jusqua(d) : null; if (y == null) faux(`commande « ${k} » inachevée`); if (k === 'y') { c.x = [...x]; c.y = [...y]; if (c.x.length !== c.y.length) faux('les chaînes de la commande « y » ont des longueurs différentes'); } else { const f = /^[gpiIe\d]*/.exec(src.slice(i))[0]; i += f.length; if (!/^[\s;}#]|^$/.test(src.slice(i, i + 1))) faux('option inconnue pour « s »'); c.g = f.includes('g'); c.p = f.includes('p'); c.n = +(/\d+/.exec(f) || [0])[0]; c.vide = !x; c.re = x ? reg(regle(x, ext), 'g' + (/i/i.test(f) ? 'i' : '')) : null; c.y = y; } }
+    else if ('aic'.includes(k)) { while (/[ \t]/.test(src[i] || '')) i++; if (src[i] === '\\') { i++; if (src[i] === '\n') i++; else while (src[i] === ' ') i++; } let s = ''; while (i < src.length && src[i] !== '\n') { if (src[i] === '\\' && src[i + 1] != null) i++; s += src[i++]; } c.t = s; } else if (k === 'w' || k === 'r') { c.t = (/^[^\n]*/.exec(src.slice(i)) || [''])[0]; i += c.t.length; c.t = c.t.trim(); } else if (k === 'q' || k === 'Q') { const m = /^\s*(\d*)/.exec(src.slice(i)); i += m[0].length; c.code = +m[1]; } else if (!'dpnNDPhHgGx=l'.includes(k)) faux(`commande inconnue : « ${k} »`); L.push(c); } };
+  return bloc(false);
+}
+const remplacement = (y, m) => { let s = '', cas = null, un = null; const met = t => { if (un) { t = (un === 'u' ? t.slice(0, 1).toUpperCase() : t.slice(0, 1).toLowerCase()) + t.slice(1); un = null; } s += cas === 'U' ? t.toUpperCase() : cas === 'L' ? t.toLowerCase() : t; }; for (let i = 0; i < y.length; i++) { const c = y[i]; if (c === '&') met(m[0]); else if (c === '\\') { const d = y[++i]; if (/\d/.test(d)) met(d === '0' ? m[0] : m[d] || ''); else if (d === 'n') s += '\n'; else if (d === 't') s += '\t'; else if (d === 'U' || d === 'L') cas = d; else if (d === 'E') cas = null; else if (d === 'u' || d === 'l') un = d; else met(d == null ? '' : d); } else met(c); } return s; };
+C.sed = function* (io) {
+  const st = io.st, S = [], F = []; let n = false, inp = null, ext = false; const a = io.a; for (let i = 0; i < a.length; i++) { const x = a[i], m = /^(?:--in-place|-i)(?:=?(.*))$/.exec(x); if (x === '--help') { io.out(X.aide('sed')); return 0; } if (x === '--') { F.push(...a.slice(i + 1)); break; } if (x === '-n' || x === '--quiet' || x === '--silent') n = true; else if (/^(-E|-r|--regexp-extended)$/.test(x)) ext = true; else if (m && !/^-in|^-iE|^-ir/.test(x)) inp = m[1]; else if (x === '-e' || x === '--expression') S.push(a[++i] || ''); else if (/^--expression=/.test(x)) S.push(x.slice(13)); else if (x === '-f') { const q = X.lit(st, a[++i] || ''); if (q.err) return io.err(`impossible d'ouvrir le fichier ${a[i]}: ${q.err}`); S.push(q.d); } else if (/^-[nEris]+$/.test(x)) { for (const c of x.slice(1)) if (c === 'n') n = true; else if (c === 'i') inp = ''; else if (c !== 's') ext = true; } else if (/^-[nEr]+e$/.test(x)) { if (x.includes('n')) n = true; if (/[Er]/.test(x)) ext = true; S.push(a[++i] || ''); } else if (/^-./.test(x)) { io.err(`option invalide -- '${x[1]}'`); return 1; } else F.push(x); }
+  if (!S.length) { if (!F.length) { io.brut('Utilisation: sed [OPTION]... {script-seulement-si-pas-d\'autre-script} [fichier-d\'entrée]...'); return 1; } S.push(F.shift()); } let P; try { P = sedLit(S.join('\n'), ext); } catch (e) { if (e.sed) return io.err(e.sed); if (e.re) return io.err(`-e expression n°1, caractère ${S[0].length}: ${e.re}`); throw e; }
+  const joue = (T, sort) => { let k = 0, r = null, der = null, garde = '', fini = false, code = 0; const etat = new Map(), ok = (x, s) => x.fin ? k >= T.length : x.n != null ? k === x.n : x.p != null ? x.p ? k >= x.a && (k - x.a) % x.p === 0 : k === x.a : x.re.test(s);
+    const vrai = (c, s) => { if (!c.a) return true; if (!c.b && c.plus == null) return ok(c.a, s); const e = etat.get(c); if (e) { if (c.plus != null ? k >= e : c.b.n != null ? k >= c.b.n : ok(c.b, s)) etat.delete(c); return !(c.b && c.b.n != null && k > c.b.n); } if (!ok(c.a, s)) return false; if (c.plus != null) { if (c.plus) etat.set(c, k + c.plus); } else if (!(c.b.n != null && c.b.n <= k)) etat.set(c, 1); return true; };
+    while (k < T.length && !fini) { let s = T[k++]; const ap = []; let sup = false;
+      const va = L => { for (const c of L) { if (vrai(c, s) === !!c.non) continue; switch (c.c) { case '{': if (va(c.L)) return true; break; case 'd': sup = true; return true; case 'D': sup = true; return true; case 'p': sort(s); break; case 'P': sort(s.split('\n')[0]); break; case '=': sort(String(k)); break; case 'q': fini = true; code = c.code; return true; case 'Q': fini = true; sup = true; code = c.code; return true; case 'n': if (k >= T.length) return true; if (!n) sort(s); s = T[k++]; break; case 'N': if (k >= T.length) return true; s += '\n' + T[k++]; break; case 'h': garde = s; break; case 'H': garde += '\n' + s; break; case 'g': s = garde; break; case 'G': s += '\n' + garde; break; case 'x': [s, garde] = [garde, s]; break; case 'l': sort(s + '$'); break; case 'i': sort(c.t); break; case 'a': ap.push(c.t); break; case 'c': if (!(c.b || c.plus != null) || !etat.has(c)) sort(c.t); sup = true; return true; case 'r': { const q = X.lit(st, c.t); if (!q.err) ap.push(...lignes(q.d)); break; } case 'y': s = [...s].map(q => { const z = c.x.indexOf(q); return z < 0 ? q : c.y[z]; }).join(''); break;
+        case 's': { const re = c.re || der; if (!re) break; der = re; let z = 0, chg = false; re.lastIndex = 0; const t = s.replace(re, (...m) => { z++; if (c.n ? z < c.n || z > c.n && !c.g : z > 1 && !c.g) return m[0]; chg = true; return remplacement(c.y, m); }); s = t; if (chg && c.p) sort(s); break; } } } return false; };
+      va(P); if (!sup && !n) sort(s); for (const x of ap) sort(x); } return code; };
+  if (inp != null) { if (!F.length) return io.err('aucun fichier d\'entrée'); let code = 0; for (const f of F) { const q = X.lit(st, f); if (q.err) { io.err(q.err === E.isdir ? `impossible de modifier ${f}: ce n'est pas un fichier régulier` : `impossible de lire ${f}: ${q.err}`); code = q.err === E.isdir ? 4 : 2; continue; } const w = X.walk(st, f); if (!X.can(st, st.fs[w.dir], 2)) { io.err(`impossible d'ouvrir le fichier temporaire ${f.includes('/') ? f.replace(/[^/]*$/, '') : './'}sedK3xQ2v: ${E.acces}`); code = 4; continue; } if (inp) X.mkfileIn(st, w.dir, inp.includes('*') ? inp.replace('*', w.name) : w.name + inp, st.fs[w.ino].m, st.fs[w.ino].u, st.fs[w.ino].g, q.d); const R = []; code = joue(lignes(q.d), x => R.push(x)) || code; const N = st.fs[w.ino]; N.d = R.length ? R.join('\n') + (/\n$/.test(q.d) || !q.d ? '\n' : '') : ''; N.mt = X.now(st); st.seen['sed-i:' + X.absPath(st, f)] = true; } return code; }
+  const L = yield* lus(io, F, (f, e) => `impossible de lire ${f}: ${e}`); const c = joue(L.flatMap(f => lignes(f.d)), x => io.out(x + '\n')); return c || (io.code ? 2 : 0);
+};
+
+/* ---------- awk ----------
+   Le programme devient des fonctions : e() rend une valeur, une instruction peut lancer un saut (next, exit, break, continue, return).
+   Une valeur : nombre, texte, ou { f: texte lu dans un fichier } qui se compare en nombre s'il ressemble à un nombre. */
+function awkLit(src) {
+  const T = [], re = /\s*(?:(\n)|(#[^\n]*)|(\\\n)|("(?:\\[\s\S]|[^"\\])*")|(\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+)|([A-Za-z_]\w*)|(\*\*=?|\+\+|--|&&|\|\||[-+*\/%^<>=!]=|!~|>>|[-+*\/%^<>=!~?:;,(){}\[\]$|]))/y; let i = 0;
+  while (i < src.length) { while (/[ \t\r]/.test(src[i] || '')) i++; if (i >= src.length) break; const d = T[T.length - 1]; if (src[i] === '/' && !(d && (d.n != null || d.s != null || d.id || [')', ']', '$', '++', '--'].includes(d.o)))) { let j = i + 1, c = false; for (; j < src.length && (src[j] !== '/' || c); j++) { if (src[j] === '\\') j++; else if (src[j] === '[') c = true; else if (src[j] === ']') c = false; } T.push({ re: src.slice(i + 1, j).replace(/\\\//g, '/') }); i = j + 1; continue; } re.lastIndex = i; const m = re.exec(src); if (!m) throw { awk: `erreur de syntaxe près de « ${src.slice(i, i + 10).trim()} »` }; i = re.lastIndex; if (m[1]) T.push({ o: '\n' }); else if (m[2] || m[3]) continue; else if (m[4]) T.push({ s: X.echappe(m[4].slice(1, -1).replace(/\\\//g, '/')) }); else if (m[5]) T.push({ n: +m[5] }); else if (m[6]) T.push({ id: m[6], ap: src[i] === '(' }); else T.push({ o: m[7] === '**' ? '^' : m[7] === '**=' ? '^=' : m[7] }); }
+  return T;
+}
+class SautAwk { constructor(q, v) { this.q = q; this.v = v; } }
+function awk(src, V, sortie, plainte) {
+  const T = awkLit(src); let p = 0; const G = Object.assign(Object.create(null), { FS: ' ', OFS: ' ', ORS: '\n', RS: '\n', NR: 0, FNR: 0, NF: 0, SUBSEP: '\u001c', RSTART: 0, RLENGTH: -1, FILENAME: '', CONVFMT: '%.6g', OFMT: '%.6g' }, V); let F = [''], loc = null; const FN = {}, memo = {};
+  const est = o => T[p] && T[p].o === o, veut = o => { if (!est(o)) rate(); p++; }, rate = () => { const t = T[p]; throw { awk: `erreur de syntaxe près de « ${t ? t.o === '\n' ? 'fin de ligne' : t.o || t.id || (t.s != null ? '"' + t.s + '"' : t.re != null ? '/' + t.re + '/' : t.n) : 'la fin du programme'} »` }; }, nl = () => { while (est('\n') || est(';')) p++; }, sn = () => { while (est('\n')) p++; };
+  const nb = v => typeof v === 'number' ? v : (v = v && v.f != null ? v.f : v) == null ? 0 : parseFloat(v) || 0, tx = v => v == null ? '' : v.f != null ? v.f : typeof v === 'number' ? Number.isInteger(v) ? String(v) : String(+v.toPrecision(6)) : v, vn = v => typeof v === 'number' || v != null && v.f != null && /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/.test(v.f), vr = v => v == null ? false : typeof v === 'number' ? v !== 0 : v.f != null ? vn(v) ? nb(v) !== 0 : v.f !== '' : v !== ''; const rx = s => memo[s] || (memo[s] = reg(X.ere(s), 'g')), tst = (s, r) => { r.lastIndex = 0; return r.test(s); };
+  const coupe = s => { const fs = tx(G.FS), P = fs === ' ' ? s.trim().split(/\s+/) : !s ? [] : fs.length === 1 && fs !== ' ' ? s.split(fs === '\t' ? '\t' : fs) : s.split(rx(fs)); if (P.length === 1 && P[0] === '') P.pop(); return P; }, charge = s => { F = [s, ...coupe(s)]; G.NF = F.length - 1; }, refait = () => { F[0] = F.slice(1).map(x => x == null ? '' : x).join(tx(G.OFS)); };
+  const lit = n => loc && n in loc ? loc[n] : G[n], ecrit = (n, v) => { if (loc && n in loc) loc[n] = v; else { G[n] = v; if (n === 'NF') { const k = nb(v); while (F.length <= k) F.push(''); F.length = k + 1; refait(); } } return v; }, tab = n => { let t = lit(n); if (!t || typeof t !== 'object' || t.f != null) { t = Object.create(null); if (loc && n in loc) loc[n] = t; else G[n] = t; } return t; };
+  const champ = { lit: i => { if (i < 0) throw { awk: `tentative d'accès au champ ${i}` }; return { f: F[i] == null ? '' : F[i] }; }, met: (i, v) => { if (i === 0) charge(tx(v)); else { while (F.length <= i) F.push(''); F[i] = tx(v); G.NF = F.length - 1; refait(); } return v; } };
+  const place = x => { if (!x.pl) rate(); return x.pl; };
+  /* expressions */
+  function expr(si) { const c = tern(si); if (T[p] && /^([-+*\/%^]?=)$/.test(T[p].o || '')) { const o = T[p++].o, P = place(c), v = expr(si); return () => { if (o === '=') return P.met(v()); const a = nb(P.lit()), b = nb(v()); return P.met(calc(o[0], a, b)); }; } return c; }
+  const calc = (o, a, b) => { if ((o === '/' || o === '%') && !b) throw { awk: `division par zéro${o === '%' ? ' dans %' : ''}` }; return o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : o === '/' ? a / b : o === '%' ? a % b : a ** b; };
+  function tern(si) { const c = ou(si); if (!est('?')) return c; p++; sn(); const a = expr(si); sn(); veut(':'); sn(); const b = expr(si); return () => vr(c()) ? a() : b(); }
+  function ou(si) { let a = et(si); while (est('||')) { p++; sn(); const x = a, y = et(si); a = () => +(vr(x()) || vr(y())); } return a; } function et(si) { let a = dans(si); while (est('&&')) { p++; sn(); const x = a, y = dans(si); a = () => +(vr(x()) && vr(y())); } return a; }
+  function dans(si) { let a = corr(si); while (T[p] && T[p].id === 'in' && !si.in_) { p++; const n = T[p++].id, x = a; a = () => +(tx(x()) in tab(n)); } return a; }
+  function corr(si) { let a = comp(si); while (est('~') || est('!~')) { const non = T[p++].o === '!~', x = a, r = comp(si); a = () => +(tst(tx(x()), r.re || rx(tx(r()))) !== non); } return a; }
+  function comp(si) { const a = conc(si), t = T[p]; if (t && /^([<>]=?|==|!=)$/.test(t.o || '') && !(t.o === '>' && si.pr)) { p++; const b = conc(si), o = t.o; return () => { let x = a(), y = b(); if ((vn(x) || x == null) && (vn(y) || y == null)) { x = nb(x); y = nb(y); } else { x = tx(x); y = tx(y); } return +(o === '<' ? x < y : o === '>' ? x > y : o === '<=' ? x <= y : o === '>=' ? x >= y : o === '==' ? x === y : x !== y); }; } return a; }
+  function conc(si) { let a = add(si); for (;;) { const t = T[p]; if (!t || t.id === 'in' || !(t.n != null || t.s != null || t.id && !/^(if|else|while|for|do|print|printf|next|exit|break|continue|return|delete|getline)$/.test(t.id) || ['$', '!', '(', '-', '+', '++', '--'].includes(t.o)) || (t.o === '-' || t.o === '+')) return a; const x = a, y = add(si); a = () => tx(x()) + tx(y()); } }
+  function add(si) { let a = mul(si); while (est('+') || est('-')) { const o = T[p++].o, x = a, y = mul(si); a = () => calc(o, nb(x()), nb(y())); } return a; } function mul(si) { let a = una(si); while (est('*') || est('/') || est('%')) { const o = T[p++].o, x = a, y = una(si); a = () => calc(o, nb(x()), nb(y())); } return a; }
+  function una(si) { if (est('!')) { p++; const a = una(si); return () => +!vr(a()); } if (est('-')) { p++; const a = una(si); return () => -nb(a()); } if (est('+')) { p++; const a = una(si); return () => nb(a()); } return puis(si); }
+  function puis(si) { const a = post(si); if (est('^')) { p++; const b = una(si); return () => nb(a()) ** nb(b()); } return a; }
+  function post(si) { if (est('++') || est('--')) { const d = T[p++].o === '++' ? 1 : -1, P = place(post(si)); return () => P.met(nb(P.lit()) + d); } const a = atome(si); if (a.pl && (est('++') || est('--'))) { const d = T[p++].o === '++' ? 1 : -1, P = a.pl; return () => { const v = nb(P.lit()); P.met(v + d); return v; }; } return a; }
+  const lieu = (l, m) => { const f = () => l(); f.pl = { lit: l, met: m }; return f; };
+  const args = () => { const A = []; veut('('); sn(); while (!est(')')) { A.push(expr({})); sn(); if (est(',')) { p++; sn(); } else if (!est(')')) rate(); } p++; return A; };
+  const I = { length: A => A.length ? () => { const v = A[0].tab ? A[0].tab() : A[0](); return v && typeof v === 'object' && v.f == null ? Object.keys(v).length : tx(v).length; } : () => F[0].length, substr: A => () => { const s = tx(A[0]()), d = Math.round(nb(A[1]())), n = A[2] ? Math.round(nb(A[2]())) : Infinity, a = Math.max(1, d); return s.slice(a - 1, Math.max(a - 1, d + n - 1)); }, index: A => () => tx(A[0]()).indexOf(tx(A[1]())) + 1, tolower: A => () => tx(A[0]()).toLowerCase(), toupper: A => () => tx(A[0]()).toUpperCase(), int: A => () => Math.trunc(nb(A[0]())), sqrt: A => () => Math.sqrt(nb(A[0]())), rand: () => Math.random, srand: () => () => 0, log: A => () => Math.log(nb(A[0]())), exp: A => () => Math.exp(nb(A[0]())), sin: A => () => Math.sin(nb(A[0]())), cos: A => () => Math.cos(nb(A[0]())), systime: () => () => Math.floor(Date.now() / 1000), sprintf: A => () => X.formate(tx(A[0]()), A.slice(1).map(x => tx(x())))[0], match: A => () => { const r = A[1].re || rx(tx(A[1]())); r.lastIndex = 0; const m = r.exec(tx(A[0]())); G.RSTART = m ? m.index + 1 : 0; G.RLENGTH = m ? m[0].length : -1; return G.RSTART; },
+    split: A => () => { const s = tx(A[0]()), t = A[1].tab(), av = G.FS; for (const k in t) delete t[k]; if (A[2]) G.FS = A[2].re ? A[2].src : tx(A[2]()); const P = coupe(s); G.FS = av; P.forEach((x, i) => t[i + 1] = { f: x }); return P.length; }, sub: A => remp(A, false), gsub: A => remp(A, true) };
+  const remp = (A, g) => { const P = A[2] ? place(A[2]) : { lit: () => champ.lit(0), met: v => champ.met(0, v) }; return () => { const r = A[0].re || rx(tx(A[0]())), y = tx(A[1]()); let n = 0; r.lastIndex = 0; const s = tx(P.lit()).replace(r, m => { if (n && !g) return m; n++; return y.replace(/\\\\&|\\&|&/g, q => q === '&' ? m : '&'); }); if (n) P.met(s); return n; }; };
+  function atome(si) { const t = T[p++]; if (!t) { p--; rate(); } if (t.n != null) return () => t.n; if (t.s != null) return () => t.s; if (t.re != null) { const r = rx(t.re), f = () => +tst(F[0], r); f.re = r; f.src = t.re; return f; }
+    if (t.o === '$') { const a = est('++') || est('--') || est('-') ? una(si) : atome(si); return lieu(() => champ.lit(Math.trunc(nb(a()))), v => champ.met(Math.trunc(nb(a())), v)); }
+    if (t.o === '(') { const a = expr({}); if (est(',')) { const L = [a]; while (est(',')) { p++; L.push(expr({})); } veut(')'); if (!(T[p] && T[p].id === 'in')) { const g = () => ''; g.liste = L; return g; } return () => L.map(x => tx(x())).join(G.SUBSEP); } veut(')'); return () => a(); }
+    if (t.id === 'getline') throw { awk: '« getline » existe dans le vrai awk, mais n\'est pas simulé ici' }; if (t.id) { const n = t.id; if (I[n] && (est('(') || n === 'length')) return I[n](est('(') ? args() : []); if (n === 'system' || n === 'close') throw { awk: `« ${n} » existe dans le vrai awk, mais n'est pas simulé ici` };
+      if (t.ap && est('(')) { const A = args(); return () => { const f = FN[n]; if (!f) throw { awk: `fonction « ${n} » non définie` }; const l = Object.create(null); f.a.forEach((q, i) => l[q] = A[i] ? A[i].tab && typeof lit(A[i].nom) === 'object' && lit(A[i].nom) && lit(A[i].nom).f == null ? lit(A[i].nom) : A[i]() : undefined); const av = loc; loc = l; try { f.b(); return undefined; } catch (e) { if (e instanceof SautAwk && e.q === 'return') return e.v; throw e; } finally { loc = av; } }; }
+      if (est('[')) { p++; const L = [expr({})]; while (est(',')) { p++; L.push(expr({})); } veut(']'); const k = () => L.map(x => tx(x())).join(G.SUBSEP); return lieu(() => { const o = tab(n), q = k(); if (!(q in o)) o[q] = undefined; return o[q]; }, v => tab(n)[k()] = v); }
+      const f = lieu(() => lit(n), v => ecrit(n, v)); f.tab = () => tab(n); f.nom = n; return f; }
+    p--; rate(); }
+  /* instructions */
+  const bloc = () => { sn(); if (est('{')) { p++; const L = []; for (;;) { nl(); if (est('}')) { p++; break; } if (!T[p]) rate(); L.push(inst()); } return () => { for (const x of L) x(); }; } if (est(';')) { p++; return () => { }; } return inst(); };
+  const fin = () => { if (est(';') || est('\n')) p++; else if (T[p] && !est('}')) rate(); }; let tours = 0; const boucle = f => { if (++tours > 200000) throw { awk: 'boucle sans fin arrêtée par le simulateur' }; try { f(); } catch (e) { if (!(e instanceof SautAwk)) throw e; if (e.q === 'break') return true; if (e.q !== 'continue') throw e; } return false; };
+  function simple() { const t = T[p]; if (t.id === 'delete') { p++; const n = T[p++].id; if (est('[')) { p++; const L = [expr({})]; while (est(',')) { p++; L.push(expr({})); } veut(']'); return () => { delete tab(n)[L.map(x => tx(x())).join(G.SUBSEP)]; }; } return () => { const o = tab(n); for (const k in o) delete o[k]; }; }
+    if (t.id === 'print' || t.id === 'printf') { p++; let A = []; if (T[p] && !est(';') && !est('\n') && !est('}') && !est('>') && !est('>>') && !est('|')) { A.push(expr({ pr: 1 })); if (A[0].liste) A = A[0].liste; while (est(',')) { p++; sn(); A.push(expr({ pr: 1 })); } } let vers = null; if (est('>') || est('>>')) { const o = T[p++].o, f = conc({}); vers = s => sortie(s, tx(f()), o); } else if (est('|')) throw { awk: 'le tube dans awk (print | "commande") n\'est pas simulé ici' }; const dit = vers || (s => sortie(s)); if (t.id === 'print') return () => dit((A.length ? A.map(x => tx(x())).join(tx(G.OFS)) : F[0]) + tx(G.ORS)); if (!A.length) rate(); return () => dit(X.formate(tx(A[0]()), A.slice(1).map(x => tx(x())))[0]); }
+    return expr({}); }
+  function inst() { const t = T[p]; if (est('{')) return bloc(); if (t.id && !t.pl) switch (t.id) {
+    case 'if': { p++; veut('('); const c = expr({}); veut(')'); const a = bloc(); const q = p; nl(); if (T[p] && T[p].id === 'else') { p++; const b = bloc(); return () => { vr(c()) ? a() : b(); }; } p = q; return () => { if (vr(c())) a(); }; }
+    case 'while': { p++; veut('('); const c = expr({}); veut(')'); const b = bloc(); return () => { while (vr(c())) if (boucle(b)) break; }; } case 'do': { p++; const b = bloc(); nl(); if (!(T[p] && T[p].id === 'while')) rate(); p++; veut('('); const c = expr({}); veut(')'); fin(); return () => { do { if (boucle(b)) break; } while (vr(c())); }; }
+    case 'for': { p++; veut('('); if (T[p].id && T[p + 1] && T[p + 1].id === 'in' && T[p + 3] && T[p + 3].o === ')') { const v = T[p].id, n = T[p + 2].id; p += 4; const b = bloc(); return () => { for (const k of Object.keys(tab(n))) { ecrit(v, { f: k }); if (boucle(b)) break; } }; } const a = est(';') ? null : simple(); veut(';'); sn(); const c = est(';') ? null : expr({}); veut(';'); sn(); const d = est(')') ? null : simple(); veut(')'); const b = bloc(); return () => { if (a) a(); while (!c || vr(c())) { if (boucle(b)) break; if (d) d(); } }; }
+    case 'next': case 'break': case 'continue': { p++; fin(); return () => { throw new SautAwk(t.id); }; } case 'exit': case 'return': { p++; const v = T[p] && !est(';') && !est('\n') && !est('}') ? expr({}) : null; fin(); return () => { throw new SautAwk(t.id, v ? v() : undefined); }; } }
+    const s = simple(); fin(); return s; }
+  const R = [], deb = [], end = []; for (;;) { nl(); if (!T[p]) break; const t = T[p]; if (t.id === 'function' || t.id === 'func') { p++; const n = T[p++].id, a = []; veut('('); while (!est(')')) { a.push(T[p++].id); if (est(',')) p++; } p++; FN[n] = { a, b: bloc() }; continue; } if (t.id === 'BEGIN' || t.id === 'END') { p++; if (!est('{')) rate(); (t.id === 'BEGIN' ? deb : end).push(bloc()); continue; } let c = null, d = null; if (!est('{')) { c = expr({}); if (est(',')) { p++; sn(); d = expr({}); } } R.push({ c, d, b: est('{') ? bloc() : () => sortie(F[0] + tx(G.ORS)) }); }
+  let code = 0, fini = false; const essaie = f => { try { f(); } catch (e) { if (!(e instanceof SautAwk)) throw e; if (e.q === 'exit') { if (e.v !== undefined) code = nb(e.v); fini = true; } else if (e.q !== 'next') throw e; } };
+  for (const f of deb) if (!fini) essaie(f); return { lit: R.length || end.length, ligne(s, nom, prem) { if (fini) return false; G.NR = nb(G.NR) + 1; G.FNR = prem ? 1 : nb(G.FNR) + 1; G.FILENAME = nom; charge(s); essaie(() => { for (const r of R) { if (r.d) { if (!r.on) { if (!vr(r.c())) continue; r.on = true; } if (vr(r.d())) r.on = false; r.b(); } else if (!r.c || vr(r.c())) r.b(); } }); return !fini; }, fin() { const e = fini; fini = false; if (!e || end.length) for (const f of end) if (!fini) essaie(f); return code; }, G, tx };
+}
+C.awk = function* (io) {
+  const st = io.st, V = {}, a = io.a.slice(); let src = null; const conv = v => ({ f: X.echappe(v) }); while (a.length && /^-./.test(a[0])) { const x = a.shift(); if (x === '--') break; let m; if ((m = /^-F(.*)$/.exec(x))) { const v = m[1] || a.shift() || ''; V.FS = v === 't' ? '\t' : X.echappe(v); } else if ((m = /^-v(.*)$/.exec(x))) { const q = /^(\w+)=([\s\S]*)$/.exec(m[1] || a.shift() || ''); if (!q) return io.err('argument de -v incorrect : écris -v nom=valeur'); V[q[1]] = conv(q[2]); } else if (x === '-f') { const q = X.lit(st, a.shift() || ''); if (q.err) return io.err(`impossible d'ouvrir le programme : ${q.err}`); src = q.d; } else { io.err(`option inconnue ${x}`); return 2; } }
+  if (src == null) { if (!a.length) { io.brut('Utilisation : awk [-F séparateur] [-v var=valeur] \'programme\' [fichier ...]'); return 2; } src = a.shift(); } const ouverts = {}; const sortie = (s, f, o) => { if (f == null || f === '/dev/stdout') { io.out(s); return; } if (f === '/dev/stderr') { io.cx.fd[2].w(s); return; } const e = X.ecrit(st, f, s, o === '>>' || ouverts[f]); ouverts[f] = true; if (e) throw { awk: `impossible d'ouvrir « ${f} » en écriture : ${e}` }; st.seen['redir:' + X.absPath(st, f)] = true; };
+  try { const W = awk(src, V, sortie); if (W.lit) { const F = a.filter(x => { const m = /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(x); if (m) W.G[m[1]] = conv(m[2]); return !m; }), rs = W.tx(W.G.RS); for (const f of yield* lus(io, F, (x, e) => `impossible d'ouvrir « ${x} » en lecture : ${e}`)) { const L = rs === '\n' ? lignes(f.d) : rs === '' ? f.d.replace(/^\n+|\n+$/g, '').split(/\n\n+/) : f.d.replace(/\n$/, '').split(rs); let i = 0; for (const l of L) if (!W.ligne(l, f.n, !i++)) break; } } return W.fin() || (io.code ? 2 : 0); }
+  catch (e) { if (e.awk) { io.err(e.awk); return 2; } if (e.re) { io.err(`expression régulière incorrecte : ${e.re}`); return 2; } throw e; }
+};
+C.mawk = C.awk;
+
+Object.assign(X.HELP, {
+  cat: 'affiche un fichier (-n : numérote les lignes, -A : montre les caractères invisibles)', tac: 'affiche un fichier en commençant par la fin', rev: 'écrit chaque ligne à l\'envers', nl: 'numérote les lignes', head: 'premières lignes (-n 5 : les cinq premières)', tail: 'dernières lignes (-n 5 : les cinq dernières, -f : suit le fichier, Ctrl+C pour arrêter)', wc: 'compte (-l : lignes, -w : mots, -c : octets)',
+  grep: 'garde les lignes qui contiennent un motif (-i : sans tenir compte des majuscules, -v : les autres lignes, -r : dans tout un dossier, -n : numéros de ligne, -c : nombre de lignes, -E : motifs étendus, -o : seulement le motif)', egrep: 'comme grep -E', fgrep: 'comme grep -F',
+  sort: 'trie les lignes (-n : nombres, -r : ordre inverse, -u : sans doublon, -k : selon la colonne, -t : séparateur de colonnes, -h : tailles comme 10K)', uniq: 'retire les lignes identiques qui se suivent (-c : les compte). Trie avant', cut: 'garde des colonnes (-d : séparateur, -f : numéros de colonne, -c : caractères)', tr: 'remplace ou supprime des caractères (-d : supprime, -s : réduit les répétitions)', tee: 'écrit dans un fichier et à l\'écran (-a : ajoute à la fin)', seq: 'écrit une suite de nombres', yes: 'répète un mot',
+  sed: 'modifie du texte ligne par ligne (sed "s/ancien/nouveau/g" f ; -i : modifie le fichier, -n : n\'affiche que ce qu\'on demande, -E : motifs étendus)', awk: 'traite un fichier par colonnes (awk -F: \'{print $1}\' /etc/passwd ; -F : séparateur, -v : donne une variable)', less: 'affiche un long fichier page par page', more: 'affiche un fichier page par page', paste: 'colle des fichiers côte à côte', join: 'joint deux fichiers sur une colonne commune', column: 'aligne en colonnes (-t : tableau, -s : séparateur)', split: 'découpe un fichier (-l : lignes par morceau)', expr: 'calcule (préfère $(( )) )', xargs: 'transforme ce qu\'il lit en arguments d\'une commande (-n : arguments à la fois, -I : le mot à remplacer)',
+  diff: 'compare deux fichiers (-u : avec le contexte, -r : deux dossiers, -q : dit seulement s\'ils diffèrent)', cmp: 'compare deux fichiers octet par octet', sha256sum: 'calcule une empreinte pour vérifier un fichier (-c : vérifie une liste d\'empreintes)' });
+})();
+/* =====================================================================
+   Linux simulé, 5 : les comptes, sudo, les processus, l'éditeur nano, l'aide.
+   ===================================================================== */
+(() => {
+const X = LinuxSim, E = X.E, C = X.cmd, options = X.options, d2 = X.d2;
+const root = st => X.cur(st).uid === 0;
+/* Une ligne dans un journal de /var/log */
+X.journal = (st, f, qui, m) => { const w = X.walk(st, '/var/log/' + f, true, 0, true), n = w.ino != null && st.fs[w.ino]; if (!n) return; const d = new Date(X.now(st)), L = (n.d + `${X.MOIS[d.getMonth()]} ${d2(d.getDate())} ${d2(d.getHours())}:${d2(d.getMinutes())}:${d2(d.getSeconds())} ${X.hote(st)} ${qui}: ${m}\n`).split('\n'); n.d = L.slice(-300).join('\n'); };
+
+/* ---------- Mots de passe ---------- */
+const chiffre = pw => { const A = 'abcdefghijklmnopqrstuvwxyz0123456789'; let s = ''; for (let i = 0; i < 8; i++) s += A[Math.floor(Math.random() * 36)]; return X.empreinte(s, pw); };
+const juste = (u, pw) => { const m = /^\$y\$j9T\$([^$]*)\$/.exec(u.pw); return !!m && pw != null && X.empreinte(m[1], pw) === u.pw; };
+const jour = st => String(Math.floor(X.now(st) / 864e5));
+function* nouveauMdp(io, n) {
+  const st = io.st; for (let k = 0; k < 3; k++) { const a = yield* io.ligne({ prompt: 'Nouveau mot de passe : ', secret: true }); if (a == null) break; if (!a) { io.brut('Aucun mot de passe n\'a été fourni.'); continue; } if (!root(st) && a.length < 6) { io.brut('MOT DE PASSE INCORRECT : le mot de passe est trop court (6 caractères au minimum ici)'); continue; } const b = yield* io.ligne({ prompt: 'Retapez le nouveau mot de passe : ', secret: true }); if (a !== b) { io.brut('Les mots de passe ne correspondent pas.'); continue; } X.ecritCompte(st, n, { pw: chiffre(a), ch: jour(st) }); st.seen['passwd:' + n] = true; io.brut('passwd : mot de passe mis à jour avec succès'); return 0; }
+  io.brut('passwd : Erreur de manipulation du jeton d\'authentification\npasswd : mot de passe inchangé'); return 10;
+}
+C.passwd = function* (io) {
+  const st = io.st, p = options(io, 'ludeSn:x:w:', { lock: 'l', unlock: 'u', delete: 'd', expire: 'e', status: 'S' }); if (!p) return 2; const { o } = p, n = p.r[0] || st.user, u = X.U(st, n); if (!u) { io.brut(`passwd : l'utilisateur « ${n} » n'existe pas`); return 1; } if (n !== st.user && !root(st)) { io.brut(`passwd : Vous ne pouvez pas afficher ou modifier les informations de mot de passe pour ${n}.`); return 1; }
+  if (o.S) { io.out(`${n} ${/^[!*]/.test(u.pw) ? 'L' : u.pw ? 'P' : 'NP'} ${X.iso(+u.ch * 864e5).slice(0, 10)} ${u.min} ${u.max} ${u.warn} -1\n`); return 0; } if ((o.l || o.u || o.d || o.e) && !root(st)) { io.brut('passwd : Permission non accordée.'); return 1; }
+  if (o.l) { X.ecritCompte(st, n, { pw: '!' + u.pw.replace(/^!/, '') }); st.seen['passwd-l:' + n] = true; io.brut('passwd : informations d\'expiration du mot de passe modifiées.'); return 0; } if (o.u) { if (u.pw === '!') { io.brut('passwd : déverrouiller ce compte créerait un compte sans mot de passe. Définis d\'abord un mot de passe.'); return 3; } X.ecritCompte(st, n, { pw: u.pw.replace(/^!/, '') }); io.brut('passwd : informations d\'expiration du mot de passe modifiées.'); return 0; } if (o.d) { X.ecritCompte(st, n, { pw: '' }); return 0; } if (o.e) { X.ecritCompte(st, n, { ch: '0' }); io.brut('passwd : informations d\'expiration du mot de passe modifiées.'); return 0; }
+  if (!root(st)) { io.brut(`Changement du mot de passe pour ${n}.`); const a = yield* io.ligne({ prompt: 'Mot de passe actuel : ', secret: true }); if (!juste(u, a)) { io.brut('passwd : Erreur de manipulation du jeton d\'authentification\npasswd : mot de passe inchangé'); return 10; } } return yield* nouveauMdp(io, n);
+};
+
+/* ---------- Changer d'utilisateur ---------- */
+/* Joue f avec les droits d'un autre compte, dans un shell neuf, puis revient */
+function* enTantQue(io, n, f, env, cwd) { const st = io.st, av = { user: st.user, sh: st.sh, cwd: st.cwd }; st.user = n; st.sh = X.shell(st, n); st.sh.um = av.sh.um; if (cwd) st.cwd = cwd; for (const k in env || {}) { st.sh.v[k] = env[k]; st.sh.x[k] = 1; } try { return yield* f(); } finally { Object.assign(st, av); } }
+const commandeC = (io, c, a) => X.script(io.cx, c, 'bash', a || [], {});
+C.su = function* (io, sansMdp) {
+  const st = io.st; let log = false, c = null, n = null; const a = io.a; for (let i = 0; i < a.length; i++) { const x = a[i]; if (x === '-' || x === '-l' || x === '--login') log = true; else if (x === '-c' || x === '--command') c = a[++i]; else if (x === '-s') i++; else if (/^-/.test(x)) { io.err(`option invalide -- '${x.slice(1)}'`); return 1; } else if (n == null) n = x; } n = n || 'root'; const u = X.U(st, n); if (!u) { io.brut(`su: l'utilisateur ${n} n'existe pas ou l'entrée de l'utilisateur ne contient pas tous les champs nécessaires`); return 1; }
+  if (!root(st) && !sansMdp) { const pw = yield* io.clavier({ prompt: 'Mot de passe : ', secret: true }); if (!juste(u, pw)) { X.journal(st, 'auth.log', 'su', `FAILED SU (to ${n}) ${st.user} on pts/0`); st.seen['su-refus:' + n] = true; io.brut('su: Échec de l\'authentification'); return 1; } } X.journal(st, 'auth.log', 'su', `(to ${n}) ${st.user} on pts/0`); st.seen['su:' + n] = true;
+  if (/nologin$|false$/.test(u.sh)) { io.brut('This account is currently not available.'); return 1; } if (c != null) return yield* enTantQue(io, n, () => commandeC(io, c), {}, log ? u.home : null); return yield* X.ouvre(io, n, { log });
+};
+
+/* sudoers : une ligne fausse est signalée puis ignorée, comme le fait sudo 1.9 */
+function sudoers(st, seul) {
+  const R = [], mal = []; const lit = (f, d) => { let L = d.split('\n'); L.forEach((l, i) => { const s = l.trim(); let m; if ((m = /^[@#]includedir\s+(\S+)/.exec(s))) { const w = X.walk(st, m[1], true, 0, true), D = w.ino != null && st.fs[w.ino]; if (D && D.k && !seul) for (const k of Object.keys(D.k).sort()) { if (/[.~]/.test(k)) continue; const n = st.fs[D.k[k]]; if (n.t !== 'f') continue; if (n.m & 0o002) { mal.push({ m: `sudo: ${m[1]}/${k} est accessible en écriture pour tous` }); continue; } lit(`${m[1]}/${k}`, n.d); } return; }
+    if (!s || s[0] === '#') return; if (/^Defaults\b/.test(s) || /^(User|Host|Runas|Cmnd)_Alias\s+[A-Z][A-Z0-9_]*\s*=\s*\S/.test(s)) return; m = /^(%?[\w.\\-]+|ALL)\s+([\w.-]+)\s*=\s*(?:\(([^)]*)\)\s*)?((?:(?:NO)?(?:PASSWD|EXEC|SETENV)\s*:\s*)*)(.+)$/.exec(s); const cmds = m && m[5].split(/\s*,\s*/); if (!m || cmds.some(c => !/^!?\s*(ALL|\/\S+(\s.*)?|sudoedit\b.*)$/.test(c))) { mal.push({ f, l: i + 1, m: `${f}:${i + 1}:${Math.max(1, l.length)}: erreur de syntaxe\n${l}` }); return; } R.push({ qui: m[1], hote: m[2], as: m[3] == null ? 'root' : m[3], sans: /NOPASSWD/.test(m[4]), cmds, s }); }); };
+  if (seul) lit(seul.f, seul.d); else lit('/etc/sudoers', X.texte(st, '/etc/sudoers')); return { R, mal };
+}
+X.sudoers = sudoers;
+const regles = (st, u) => sudoers(st).R.filter(r => (r.qui === 'ALL' || r.qui === u.n || r.qui[0] === '%' && (g => g && X.gidsOf(st, u).includes(g.gid))(X.G(st, r.qui.slice(1)))) && (r.hote === 'ALL' || r.hote === X.hote(st)));
+const permet = (L, p, a, qui) => { let r = null; for (const x of L) { const as = x.as.split(':')[0].trim().split(/\s*,\s*/); if (!(as.includes('ALL') || as.includes(qui) || !as[0] && qui === 'root')) continue; for (let c of x.cmds) { const non = c[0] === '!'; c = c.replace(/^!\s*/, ''); const [f, ...q] = c.split(/\s+/); if (c === 'ALL' || (X.motif(f).test(p) || f.endsWith('/') && p.startsWith(f)) && (!q.length || q.join(' ') === '""' && !a.length || X.motif(q.join(' ')).test(a.join(' ')))) r = non ? null : x; } } return r; };
+const SUR = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+C.sudo = function* (io) {
+  const st = io.st, u = X.cur(st), o = {}, env = {}; let a = io.a.slice(), qui = 'root'; while (a.length && (/^-/.test(a[0]) || /^\w+=/.test(a[0]))) { const x = a.shift(); if (x === '--') break; if (/^\w+=/.test(x)) { env[x.split('=')[0]] = x.slice(x.indexOf('=') + 1); continue; } if (x === '-u' || x === '--user') qui = a.shift() || ''; else if (/^--user=/.test(x)) qui = x.slice(7); else if (/^-u./.test(x)) qui = x.slice(2); else if (/^-[isklKvnEHSb]+$/.test(x)) for (const c of x.slice(1)) o[c] = 1; else if (x === '--login') o.i = 1; else { io.err(`option invalide -- '${x.replace(/^-+/, '')}'`); io.brut('usage: sudo [-u utilisateur] commande | sudo -i | sudo -l | sudo -k'); return 1; } }
+  if (u.efface) { io.brut('sudo: vous n\'existez pas dans la base de données passwd'); return 1; }
+  if (o.k || o.K) { delete st.sudoT[u.n]; if (!a.length) return 0; } if (!a.length && !o.i && !o.s && !o.l && !o.v) { io.brut('usage: sudo -h | -K | -k | -V\nusage: sudo -v [-ABkNnS]\nusage: sudo -l [-U utilisateur] [commande]\nusage: sudo [-u utilisateur] [-i|-s] [commande]'); return 1; } const cible = X.U(st, qui); if (!cible) { io.brut(`sudo: utilisateur inconnu ${qui}\nsudo: erreur à l'initialisation du greffon d'audit sudoers_audit`); return 1; }
+  const S = sudoers(st); for (const m of S.mal) io.brut(m.m); const L = u.uid === 0 ? [{ as: 'ALL', cmds: ['ALL'], sans: true, s: '' }] : regles(st, u); const t = a.length ? X.trouve(st, a[0], SUR) : null, shell = !a.length, chemin = t && t.ino ? X.absPath(st, t.p).replace(/^\/bin\//, '/usr/bin/').replace(/^\/sbin\//, '/usr/sbin/') : null, ligne = a.join(' '), r = shell ? o.l || o.v ? L[L.length - 1] : permet(L, '/bin/bash', [], qui) : chemin && permet(L, chemin, a.slice(1), qui);
+  const besoin = u.uid !== 0 && !(r && r.sans) && !(X.now(st) - (st.sudoT[u.n] || -1e15) < 9e5 && X.now(st) >= st.sudoT[u.n]);
+  if (besoin) { if (o.n) { io.err('il est nécessaire de saisir un mot de passe'); return 1; } let k = 0; for (; k < 3; k++) { const pw = yield* io.clavier({ prompt: `[sudo] Mot de passe de ${u.n} : `, secret: true }); if (pw == null) return 1; if (juste(u, pw)) break; X.journal(st, 'auth.log', 'sudo', `pam_unix(sudo:auth): authentication failure; logname=${u.n} uid=${u.uid} tty=/dev/pts/0 user=${u.n}`); if (k < 2) io.brut('Désolé, essayez de nouveau.'); } if (k === 3) { io.brut('sudo: 3 saisies de mots de passe incorrectes'); return 1; } if (L.length) st.sudoT[u.n] = X.now(st); }
+  if (!L.length) { st.seen['sudo-refus:' + u.n] = true; X.journal(st, 'auth.log', 'sudo', `   ${u.n} : user NOT in sudoers ; TTY=pts/0 ; PWD=${st.cwd} ; USER=${qui} ; COMMAND=${chemin || ligne || '/bin/bash'}`); io.brut(o.l ? `Désolé, l'utilisateur ${u.n} ne peut pas utiliser sudo sur ${X.hote(st)}.` : `${u.n} n'est pas dans le fichier sudoers.`); return 1; }
+  if (o.l) { io.out(`L'utilisateur ${u.n} peut utiliser les commandes suivantes sur ${X.hote(st)} :\n` + (u.uid === 0 ? '    (ALL : ALL) ALL\n' : L.map(x => `    (${x.as.replace(/\s*:\s*/, ' : ')}) ${x.sans ? 'NOPASSWD: ' : ''}${x.cmds.join(', ')}\n`).join(''))); st.seen['sudo-l'] = true; return 0; } if (o.v) return 0;
+  if (!shell && !chemin) { if (X.PLUS_TARD[a[0]]) { io.brut(`sudo: ${a[0]} : cette commande existe sur un vrai Debian, mais n'est pas encore simulée ici (${X.PLUS_TARD[a[0]]})`); return 1; } io.brut(X.interne[a[0]] && !(t && t.err) ? `sudo: ${a[0]} : commande introuvable\nsudo: « ${a[0]} » est une primitive du shell, elle ne peut pas être lancée directement.` : `sudo: ${a[0]} : commande introuvable`); return 1; }
+  if (!r) { st.seen['sudo-interdit:' + u.n] = true; X.journal(st, 'auth.log', 'sudo', `   ${u.n} : command not allowed ; TTY=pts/0 ; PWD=${st.cwd} ; USER=${qui} ; COMMAND=${chemin || '/bin/bash'} ${a.slice(1).join(' ')}`); io.brut(`Désolé, l'utilisateur ${u.n} n'est pas autorisé à exécuter « ${chemin || '/bin/bash'}${a.length > 1 ? ' ' + a.slice(1).join(' ') : ''} » en tant que ${qui} sur ${X.hote(st)}.`); return 1; }
+  X.journal(st, 'auth.log', 'sudo', `   ${u.n} : TTY=pts/0 ; PWD=${st.cwd} ; USER=${qui} ; COMMAND=${chemin || '/bin/bash'}${a.length > 1 ? ' ' + a.slice(1).join(' ') : ''}`); st.seen['sudo:' + (a[0] || (o.i ? '-i' : '-s'))] = true;
+  if (shell) return yield* X.ouvre(Object.assign({}, io, { n: 'sudo' }), qui, { log: !!o.i });
+  if (chemin === '/usr/bin/su' && qui === 'root') { io.a = a.slice(1); io.n = 'su'; return yield* C.su(io, true); } if (/^\/usr\/bin\/(ba)?sh$/.test(chemin) && a.length === 1 && !(io.ent && !io.ent.tty)) return yield* X.ouvre(io, qui, { log: false });
+  return yield* enTantQue(io, qui, () => io.lance2(a, chemin), Object.assign({ SUDO_USER: u.n, SUDO_UID: String(u.uid), SUDO_COMMAND: ligne }, env, { PATH: SUR }), o.i ? cible.home : null);
+};
+C.visudo = function* (io) {
+  const st = io.st, p = options(io, 'cf:q', { check: 'c', file: 'f' }); if (!p) return 1; const f = p.o.f || (typeof p.o.c === 'string' ? p.o.c : p.r[0]) || '/etc/sudoers'; if (!root(st)) { io.err(`${f}: ${E.acces}`); return 1; } const bon = d => sudoers(st, { f, d }).mal.filter(m => m.l); if (p.o.c) { const q = X.lit(st, f); if (q.err) return io.err(`${f}: ${q.err}`); const M = bon(q.d); if (M.length) { for (const m of M) io.brut(m.m); return 1; } io.out(`${f} : analyse réussie\n`); if (!p.o.f && !p.r.length) { const S = sudoers(st).mal; for (const m of S) io.brut(m.m); return S.length ? 1 : 0; } return 0; }
+  let d = X.lit(st, f).d || ''; for (;;) { const r = yield* edite(io, { nom: f + '.tmp', d, msg: '', sauve: t => { d = t; return null; } }); if (!r) return 0; const M = bon(d); if (!M.length) { const e = X.ecrit(st, f, d); if (!e) X.fichier(st, f).m = 0o440; st.seen['visudo:' + f] = true; return e ? io.err(e) : 0; } for (const m of M) io.brut(m.m); for (;;) { const q = yield* io.ligne({ prompt: 'Et maintenant ? (e : corriger, x : quitter sans enregistrer, Q : enregistrer quand même) ' }); if (q == null || q === 'x') { io.brut(`visudo: ${f} non modifié`); return 1; } if (q === 'Q') { X.ecrit(st, f, d); return 0; } if (q === 'e') break; } }
+};
+
+/* ---------- Gérer les comptes ---------- */
+const verrou = io => { io.brut(`${io.n} : ${E.acces}.\n${io.n} : impossible de verrouiller /etc/${/^group|^g/.test(io.n) ? 'group' : 'passwd'} ; réessayer plus tard.`); return 1; };
+const dis = (io, m, c) => { io.brut(`${io.n} : ${m}`); return c || 1; }, usage = (io, s) => { io.brut(`Utilisation : ${io.n} [options] ${s}\nSaisis « man ${io.n} » pour les options simulées ici.`); return 2; };
+const NOM = /^[a-z_][a-z0-9_-]*\$?$/, libre = (pris, a, b) => { if (a > b) { for (let i = a; i >= b; i--) if (!pris.includes(i)) return i; } let m = a - 1; for (const i of pris) if (i >= a && i <= b && i > m) m = i; return m + 1; };
+const gidLibre = (st, sys, v) => { const G = X.groups(st).map(g => g.gid); return v != null && !G.includes(v) ? v : sys ? libre(G, 999, 100) : libre(G, 1000, 59999); }, uidLibre = (st, sys) => { const U = X.users(st).map(u => u.uid); return sys ? libre(U, 999, 100) : libre(U, 1000, 59999); };
+function maison(st, h, uid, gid, m) { const w = X.walk(st, h, true, 0, true); if (w.err || w.ino != null) return false; const i = X.mkdirIn(st, w.dir, w.name, m, uid, gid), sk = X.walk(st, '/etc/skel', true, 0, true); if (sk.ino != null) for (const k in st.fs[sk.ino].k) { const n = st.fs[st.fs[sk.ino].k[k]]; if (n.t === 'f') X.mkfileIn(st, i, k, n.m, uid, gid, n.d); } return true; }
+C.useradd = io => {
+  const st = io.st, p = options(io, 'mMd:s:g:G:u:c:re:k:p:DNUof:', { 'create-home': 'm', 'home-dir': 'd', shell: 's', gid: 'g', groups: 'G', uid: 'u', comment: 'c', system: 'r', 'no-create-home': 'M', password: 'p', expiredate: 'e' }); if (!p) return 2; const { o } = p, n = p.r[0]; if (o.D && !n) { io.out('GROUP=100\nHOME=/home\nINACTIVE=-1\nEXPIRE=\nSHELL=/bin/sh\nSKEL=/etc/skel\nCREATE_MAIL_SPOOL=no\n'); return 0; } if (!n || p.r.length > 1) return usage(io, 'IDENTIFIANT'); if (!NOM.test(n)) return dis(io, `nom d'utilisateur « ${n} » non valable : utiliser --badname pour ignorer`, 3); if (!root(st)) return verrou(io); if (X.U(st, n)) return dis(io, `l'utilisateur « ${n} » existe déjà`, 9); const gr = x => X.G(st, x) || /^\d+$/.test(x) && X.GID(st, +x); if (o.g && !gr(o.g)) return dis(io, `le groupe « ${o.g} » n'existe pas`, 6); const S = o.G ? o.G.split(',') : []; for (const x of S) if (!gr(x)) return dis(io, `le groupe « ${x} » n'existe pas`, 6); if (o.u && X.UID(st, +o.u) && !o.o) return dis(io, `l'UID ${o.u} n'est pas unique`, 4); if (o.s && !(X.walk(st, o.s).ino != null)) io.brut(`${io.n} : Avertissement : interpréteur de commandes « ${o.s} » manquant ou non exécutable`);
+  const uid = o.u ? +o.u : uidLibre(st, o.r); let gid; if (o.g) gid = gr(o.g).gid; else { if (X.G(st, n)) return dis(io, `le groupe ${n} existe. Pour ajouter cet utilisateur à ce groupe, utilise -g.`, 9); gid = gidLibre(st, o.r, uid); X.groupe(st, n, gid); } const home = o.d || '/home/' + n; X.compte(st, { n, uid, gid, ge: o.c || '', home, sh: o.s || '/bin/sh', pw: o.p || '!', ch: jour(st), exp: o.e ? String(Math.floor(Date.parse(o.e) / 864e5)) : '' }); for (const x of S) { const g = gr(x); X.ecritGroupe(st, g.n, { m: [...g.m, n] }); } if (o.m) maison(st, home, uid, gid, 0o700); st.seen['useradd:' + n] = o.m ? 'm' : true; return 0;
+};
+C.userdel = io => { const st = io.st, p = options(io, 'rfZ', { remove: 'r', force: 'f' }); if (!p) return 2; const n = p.r[0]; if (!n) return usage(io, 'IDENTIFIANT'); if (!root(st)) return verrou(io); const u = X.U(st, n); if (!u) return dis(io, `l'utilisateur « ${n} » n'existe pas`, 6); const q = st.procs.find(x => x.u === u.uid); if (q && !p.o.f || u.uid === 0) return dis(io, `l'utilisateur ${n} est actuellement utilisé par le processus ${q ? q.pid : 1}`, 8); retire(st, u); if (p.o.r) { io.brut(`userdel : l'emplacement de boîte aux lettres de ${n} (/var/mail/${n}) n'a pas été trouvé`); const w = X.walk(st, u.home); if (w.ino != null && u.home.length > 1) X.effaceArbre(st, w.dir, w.name); } st.seen['userdel:' + n] = true; return 0; };
+function retire(st, u) { X.otCompte(st, u.n); for (const g of X.groups(st)) if (g.m.includes(u.n)) X.ecritGroupe(st, g.n, { m: g.m.filter(x => x !== u.n) }); const g = X.G(st, u.n); if (g && g.gid === u.gid && !g.m.length && !X.users(st).some(x => x.gid === g.gid)) otGroupe(st, u.n); }
+const otGroupe = (st, n) => { const f = X.fichier(st, '/etc/group'); f.d = f.d.split('\n').filter(l => l.split(':')[0] !== n).join('\n'); f.mt = X.now(st); };
+C.usermod = io => {
+  const st = io.st, p = options(io, 'aG:g:s:d:ml:LUc:u:e:rp:', { append: 'a', groups: 'G', gid: 'g', shell: 's', home: 'd', 'move-home': 'm', login: 'l', lock: 'L', unlock: 'U', comment: 'c', uid: 'u', expiredate: 'e' }); if (!p) return 2; const { o } = p, n = p.r[0]; if (!n || !Object.keys(o).length) return usage(io, 'IDENTIFIANT'); if (p.r.length > 1) return usage(io, 'IDENTIFIANT'); if (o.a && o.G == null) { io.brut('usermod : l\'option -a n\'est permise qu\'avec l\'option -G'); return usage(io, 'IDENTIFIANT'); } if (!root(st)) return verrou(io); const u = X.U(st, n); if (!u) return dis(io, `l'utilisateur « ${n} » n'existe pas`, 6); const gr = x => X.G(st, x) || /^\d+$/.test(x) && X.GID(st, +x);
+  if (o.G != null) { const S = o.G.split(',').filter(Boolean); for (const x of S) if (!gr(x)) return dis(io, `le groupe « ${x} » n'existe pas`, 6); const N = S.map(x => gr(x).n); if (!o.a) { st.seen['usermod-G-sans-a'] = true; for (const g of X.groups(st)) if (g.m.includes(n) && !N.includes(g.n)) X.ecritGroupe(st, g.n, { m: g.m.filter(x => x !== n) }); } for (const x of N) { const g = X.G(st, x); if (!g.m.includes(n)) X.ecritGroupe(st, x, { m: [...g.m, n] }); } st.seen[`usermod:${n}:${N.join(',')}`] = true; }
+  const c = {}; if (o.g) { if (!gr(o.g)) return dis(io, `le groupe « ${o.g} » n'existe pas`, 6); c.gid = gr(o.g).gid; } if (o.s) c.sh = o.s; if (o.c != null) c.ge = o.c; if (o.u) { if (X.UID(st, +o.u)) return dis(io, `l'UID « ${o.u} » existe déjà`, 4); c.uid = +o.u; for (const i in st.fs) if (st.fs[i].u === u.uid) st.fs[i].u = +o.u; } if (o.L) c.pw = '!' + u.pw.replace(/^!/, ''); if (o.U) { if (u.pw === '!') return dis(io, 'déverrouiller le mot de passe de l\'utilisateur rendrait ce compte sans mot de passe'); c.pw = u.pw.replace(/^!/, ''); } if (o.e != null) c.exp = o.e ? String(Math.floor(Date.parse(o.e) / 864e5)) : ''; if (o.d) { if (o.m) { const a = X.walk(st, u.home), b = X.walk(st, o.d); if (a.ino != null && !b.err && b.ino == null) { delete st.fs[a.dir].k[a.name]; st.fs[b.dir].k[b.name] = a.ino; st.fs[a.ino].p = b.dir; } } c.home = o.d; }
+  if (o.l) { if (X.U(st, o.l)) return dis(io, `l'utilisateur « ${o.l} » existe déjà`, 9); for (const g of X.groups(st)) if (g.m.includes(n)) X.ecritGroupe(st, g.n, { m: g.m.map(x => x === n ? o.l : x) }); c.n = o.l; } if (Object.keys(c).length) X.ecritCompte(st, n, c); return 0;
+};
+C.groupadd = io => { const st = io.st, p = options(io, 'g:rf', { gid: 'g', system: 'r' }); if (!p) return 2; const n = p.r[0]; if (!n) return usage(io, 'GROUPE'); if (!NOM.test(n)) return dis(io, `« ${n} » n'est pas un nom de groupe valable`, 3); if (!root(st)) return verrou(io); if (X.G(st, n)) return p.o.f ? 0 : dis(io, `le groupe « ${n} » existe déjà`, 9); if (p.o.g && X.GID(st, +p.o.g)) return dis(io, `le GID « ${p.o.g} » existe déjà`, 4); X.groupe(st, n, p.o.g ? +p.o.g : gidLibre(st, p.o.r)); st.seen['groupadd:' + n] = true; return 0; };
+C.groupdel = io => { const st = io.st, n = io.a.find(x => x[0] !== '-'); if (!n) return usage(io, 'GROUPE'); if (!root(st)) return verrou(io); const g = X.G(st, n); if (!g) return dis(io, `le groupe « ${n} » n'existe pas`, 6); const u = X.users(st).find(x => x.gid === g.gid); if (u) return dis(io, `impossible de supprimer le groupe primaire de l'utilisateur « ${u.n} »`, 8); otGroupe(st, n); return 0; };
+C.groupmod = io => { const st = io.st, p = options(io, 'n:g:', { 'new-name': 'n', gid: 'g' }); if (!p) return 2; const n = p.r[0]; if (!n) return usage(io, 'GROUPE'); if (!root(st)) return verrou(io); if (!X.G(st, n)) return dis(io, `le groupe « ${n} » n'existe pas`, 6); if (p.o.n && X.G(st, p.o.n)) return dis(io, `le groupe « ${p.o.n} » existe déjà`, 9); const c = {}; if (p.o.n) c.n = p.o.n; if (p.o.g) c.gid = +p.o.g; X.ecritGroupe(st, n, c); return 0; };
+C.gpasswd = io => { const st = io.st, p = options(io, 'a:d:M:', { add: 'a', delete: 'd', members: 'M' }); if (!p) return 2; const n = p.r[0], { o } = p; if (!n || !(o.a || o.d || o.M != null)) return usage(io, '-a utilisateur GROUPE'); const g = X.G(st, n); if (!g) return dis(io, `le groupe « ${n} » n'existe pas dans /etc/group`); if (!root(st)) return dis(io, E.acces + '.'); if (o.a) { if (!X.U(st, o.a)) return dis(io, `l'utilisateur « ${o.a} » n'existe pas`); io.out(`Ajout de l'utilisateur ${o.a} au groupe ${n}\n`); if (!g.m.includes(o.a)) X.ecritGroupe(st, n, { m: [...g.m, o.a] }); } if (o.d) { if (!g.m.includes(o.d)) return dis(io, `l'utilisateur « ${o.d} » n'est pas membre de « ${n} »`, 3); io.out(`Suppression de l'utilisateur ${o.d} du groupe ${n}\n`); X.ecritGroupe(st, n, { m: g.m.filter(x => x !== o.d) }); } if (o.M != null) X.ecritGroupe(st, n, { m: o.M.split(',').filter(Boolean) }); return 0; };
+C.adduser = C.addgroup = function* (io) {
+  const st = io.st, p = options(io, 'g:u:i:s:h:', { gecos: 'gecos', comment: 'gecos', 'disabled-password': 'dp', 'disabled-login': 'dp', system: 'sys', group: 'grp', ingroup: 'ing:', shell: 's:', home: 'h:', uid: 'u:', gid: 'g:', 'no-create-home': 'nh', quiet: '-' }); if (!p) return 1; const { o, r } = p; if (typeof o.gecos !== 'string' && o.gecos) { o.gecos = r.shift(); } for (const k of ['ing:', 's:', 'h:', 'u:', 'g:']) if (o[k] === true) o[k] = r.shift(); const n = r[0]; if (!root(st)) { io.brut(`${io.n} : Seul le superutilisateur est autorisé à ajouter un utilisateur ou un groupe au système.`); return 1; } if (!n) { io.brut(`${io.n} : Seulement un ou deux noms autorisés.`); return 1; } const D = m => io.out(m + '\n');
+  if (io.n === 'addgroup' || o.grp && !o.sys) { if (r[1]) { return ajoutAu(n, r[1]); } if (X.G(st, n)) { io.brut(`addgroup : Le groupe « ${n} » existe déjà.`); return 1; } const g = o['g:'] ? +o['g:'] : gidLibre(st, o.sys); D(`Ajout du groupe « ${n} » (GID ${g})...`); X.groupe(st, n, g); st.seen['groupadd:' + n] = true; D('Fait.'); return 0; }
+  function ajoutAu(a, b) { if (!X.U(st, a)) { io.brut(`adduser : L'utilisateur « ${a} » n'existe pas.`); return 1; } const g = X.G(st, b); if (!g) { io.brut(`adduser : Le groupe « ${b} » n'existe pas.`); return 1; } if (g.m.includes(a)) { D(`L'utilisateur « ${a} » appartient déjà au groupe « ${b} ».`); return 0; } D(`Ajout de l'utilisateur « ${a} » au groupe « ${b} »...`); X.ecritGroupe(st, b, { m: [...g.m, a] }); st.seen[`usermod:${a}:${b}`] = true; D('Fait.'); return 0; }
+  if (r[1]) return ajoutAu(n, r[1]); if (X.U(st, n)) { io.brut(`adduser : L'utilisateur « ${n} » existe déjà.`); return 1; } if (!NOM.test(n)) { io.brut(`adduser : Le nom « ${n} » doit commencer par une minuscule et ne contenir que des minuscules, des chiffres, des tirets et des soulignés.`); return 1; } if (o['ing:'] && !X.G(st, o['ing:'])) { io.brut(`adduser : Le groupe « ${o['ing:']} » n'existe pas.`); return 1; }
+  const uid = o['u:'] ? +o['u:'] : uidLibre(st, o.sys); let gid, gn; D(`Ajout de l'utilisateur « ${n} »...`); if (o['ing:']) { gn = o['ing:']; gid = X.G(st, gn).gid; } else if (o.sys && !o.grp) { gn = 'nogroup'; gid = 65534; } else { if (X.G(st, n)) { io.brut(`adduser : Le groupe « ${n} » existe déjà.`); return 1; } gn = n; gid = gidLibre(st, o.sys, uid); D(`Ajout du nouveau groupe « ${n} » (${gid})...`); X.groupe(st, n, gid); } D(`Ajout du nouvel utilisateur « ${n} » (${uid}) avec le groupe « ${gn} (${gid}) »...`); const home = o['h:'] || (o.sys ? '/nonexistent' : '/home/' + n);
+  X.compte(st, { n, uid, gid, ge: typeof o.gecos === 'string' ? o.gecos : '', home, sh: o['s:'] || (o.sys ? '/usr/sbin/nologin' : '/bin/bash'), pw: '!', ch: jour(st) }); st.seen['useradd:' + n] = 'm'; if (!o.nh && home !== '/nonexistent') { D(`Création du répertoire personnel « ${home} »...`); if (maison(st, home, uid, gid, 0o700)) D('Copie des fichiers depuis « /etc/skel »...'); } if (o.sys) return 0;
+  if (!o.dp) yield* nouveauMdp(io, n); if (o.gecos == null) { D(`Modifier les informations associées à un utilisateur pour ${n}\nEntrer la nouvelle valeur, ou appuyer sur ENTER pour la valeur par défaut`); const V = []; for (const q of ['NOM', 'Numéro de chambre', 'Téléphone professionnel', 'Téléphone personnel', 'Autre']) V.push((yield* io.ligne({ prompt: `\t${q} []: ` })) || ''); const c = yield* io.ligne({ prompt: 'Cette information est-elle correcte ? [O/n] ' }); if (!/^n/i.test(c || '')) X.ecritCompte(st, n, { ge: V.join(',').replace(/:/g, '') }); } return 0;
+};
+C.deluser = C.delgroup = io => { const st = io.st, p = options(io, '', { 'remove-home': 'r', 'remove-all-files': 'r', group: 'g', system: '-', quiet: '-' }); if (!p) return 1; const [n, g] = p.r; if (!root(st)) { io.brut(`${io.n} : Seul le superutilisateur est autorisé à supprimer un utilisateur ou un groupe du système.`); return 1; } if (!n) { io.brut(`${io.n} : donne le nom à supprimer.`); return 1; } if (g) { const G = X.G(st, g); if (!G || !G.m.includes(n)) { io.brut(`${io.n} : L'utilisateur « ${n} » n'est pas membre du groupe « ${g} ».`); return 6; } io.out(`Suppression de l'utilisateur « ${n} » du groupe « ${g} »...\nFait.\n`); X.ecritGroupe(st, g, { m: G.m.filter(x => x !== n) }); return 0; } if (io.n === 'delgroup' || p.o.g) { io.a = [n]; return C.groupdel(io); } if (!X.U(st, n)) { io.brut(`deluser : L'utilisateur « ${n} » n'existe pas.`); return 2; } io.out(`Suppression de l'utilisateur « ${n} »...\n`); io.a = p.o.r ? ['-r', n] : [n]; const c = C.userdel(io); if (!c) io.out('Fait.\n'); return c; };
+C.chage = io => { const st = io.st, p = options(io, 'lM:m:W:E:d:I:', { list: 'l', maxdays: 'M', mindays: 'm', warndays: 'W', expiredate: 'E', lastday: 'd' }); if (!p) return 2; const { o } = p, n = p.r[0]; if (!n || !Object.keys(o).length) return usage(io, 'IDENTIFIANT'); const u = X.U(st, n); if (!root(st) && (!o.l || n !== st.user)) return dis(io, E.acces + '.'); if (!u) return dis(io, `l'utilisateur « ${n} » n'existe pas dans /etc/passwd`); const jj = v => /^-?\d+$/.test(v) ? v : String(Math.floor(Date.parse(v) / 864e5)); if (o.l) { const f = j => { const d = new Date(j * 864e5); return `${X.MOIS[d.getUTCMonth()]} ${d2(d.getUTCDate())}, ${d.getUTCFullYear()}`; }, inf = +u.max >= 99999; io.out(`Dernière modification du mot de passe\t\t\t\t: ${u.ch === '0' ? 'le mot de passe doit être changé' : f(+u.ch)}\nFin de validité du mot de passe\t\t\t\t\t: ${u.ch === '0' ? 'le mot de passe doit être changé' : inf ? 'jamais' : f(+u.ch + +u.max)}\nMot de passe désactivé\t\t\t\t\t\t: jamais\nFin de validité du compte\t\t\t\t\t: ${u.exp && u.exp !== '-1' ? f(+u.exp) : 'jamais'}\nNombre minimum de jours entre les changements de mot de passe\t: ${u.min}\nNombre maximum de jours entre les changements de mot de passe\t: ${u.max}\nNombre de jours d'avertissement avant la fin de validité du mot de passe\t: ${u.warn}\n`); return 0; } const c = {}; if (o.M != null) c.max = o.M; if (o.m != null) c.min = o.m; if (o.W != null) c.warn = o.W; if (o.E != null) c.exp = o.E === '-1' ? '' : jj(o.E); if (o.d != null) c.ch = jj(o.d); X.ecritCompte(st, n, c); st.seen['chage:' + n] = true; return 0; };
+C.chsh = function* (io) { const st = io.st, p = options(io, 's:', { shell: 's' }); if (!p) return 1; const n = p.r[0] || st.user, u = X.U(st, n); if (!u) return dis(io, `l'utilisateur « ${n} » n'existe pas`); if (n !== st.user && !root(st)) return dis(io, `vous ne pouvez pas modifier l'interpréteur de commandes initial de « ${n} ».`); if (!root(st)) { const a = yield* io.ligne({ prompt: 'Mot de passe : ', secret: true }); if (!juste(u, a)) { io.brut('chsh : Échec d\'authentification PAM'); return 1; } } const s = p.o.s || (yield* io.ligne({ prompt: `Changement d'interpréteur de commandes initial pour ${n}\n\tInterpréteur de commandes initial [${u.sh}] : ` })) || u.sh; if (!root(st) && !X.lignes(st, '/etc/shells').includes(s)) return dis(io, `${s} est un interpréteur de commandes initial non valable`); X.ecritCompte(st, n, { sh: s }); return 0; };
+C.id = io => { const st = io.st, p = options(io, 'ugGnr', { user: 'u', group: 'g', groups: 'G', name: 'n' }); if (!p) return 1; const { o } = p, nomme = i => { const n = X.gname(st, i); return n === String(i) ? n : `${i}(${n})`; }; let code = 0; for (const x of p.r.length ? p.r : [null]) { const u = x == null ? X.cur(st) : X.U(st, x) || /^\d+$/.test(x) && X.UID(st, +x); if (!u) { code = io.err(`« ${x} » : utilisateur inexistant`); continue; } st.seen['id:' + u.n] = true; const g = x == null ? X.gidsOf(st, u) : X.gidsLus(st, u); io.out((o.u ? o.n ? u.n : u.uid : o.g ? o.n ? X.gname(st, u.gid) : u.gid : o.G ? g.map(i => o.n ? X.gname(st, i) : i).join(' ') : `uid=${u.uid}${u.efface ? '' : `(${u.n})`} gid=${nomme(u.gid)} groupes=${g.map(nomme).join(',')}`) + '\n'); } return code; };
+C.groups = io => { const st = io.st; let code = 0; for (const x of io.a.length ? io.a : [null]) { const u = x == null ? X.cur(st) : X.U(st, x); if (!u) { code = io.err(`« ${x} » : utilisateur inexistant`); continue; } st.seen['groups:' + u.n] = true; io.out((x == null ? '' : x + ' : ') + (x == null ? X.gidsOf(st, u) : X.gidsLus(st, u)).map(i => X.gname(st, i)).join(' ') + '\n'); } return code; };
+C.whoami = io => { const u = X.cur(io.st); return u.efface ? io.err(`impossible de trouver le nom pour l'identifiant utilisateur ${u.uid}`) : io.out(u.n + '\n'); }; C.nologin = io => { io.out('This account is currently not available.\n'); return 1; };
+
+/* ---------- Processus ---------- */
+const nomP = X.nomP = p => p.pid === 1 ? 'systemd' : p.c.replace(/^\[|\]$/g, '').replace(/^-/, '').split(/[\s:]/)[0].replace(/^(ba)?sh$/, 'bash').replace(/.*\//, ''), tty = p => p.tty || '?';
+const depuis = p => 1764000 + p.pid * 37 % 9000, heureP = (st, p) => { const d = p.pid >= 1200 ? new Date(X.now(st)) : new Date(X.JOUR - 36e5 + (p.pid % 600) * 1000); return `${d2(d.getHours())}:${d2(d.getMinutes())}`; }, moi = (io, c) => ({ pid: ++io.st.nextPid, pp: io.sh.pid || 845, u: X.cur(io.st).uid, c, tty: 'pts/0', vu: 1 });
+C.ps = io => {
+  const st = io.st, a = io.a, g = a.join(' '), P = [...st.procs, moi(io, ('ps ' + g).trim())]; let F = 'court', sel = null, cols = null, tete = true; const L = [];
+  for (let i = 0; i < a.length; i++) { const x = a[i]; if (/^-?-?forest$/.test(x)) continue; if (/^--sort/.test(x)) continue; if (/^-[-]?(u|U|user)$/.test(x) && a[i + 1] || /^--user=/.test(x)) { const u = X.U(st, x.includes('=') ? x.split('=')[1] : a[++i]); if (!u) { io.brut('error: user name does not exist'); return 1; } L.push(p => p.u === u.uid); } else if (x === '-p' || x === '--pid') { const v = (a[++i] || '').split(',').map(Number); L.push(p => v.includes(p.pid)); } else if (x === '-C') { const v = a[++i]; L.push(p => nomP(p) === v); } else if (x === '-o' || x === 'o' || x === '-eo' || x === '-axo') { if (x !== '-o' && x !== 'o') L.push(() => true); cols = (a[++i] || '').split(',').map(c => c.split('=')[0]); if (/=/.test(a[i])) tete = false; } else if (/^-[eAflLwjaxN]+$/.test(x)) { if (/[eA]/.test(x)) L.push(() => true); else if (/a/.test(x)) L.push(p => p.tty); if (/f/.test(x)) F = 'f'; if (/l/.test(x)) F = 'f'; } else if (/^-?[auxwfe]+$/.test(x)) { if (/x/.test(x)) L.push(p => /a/.test(x) || p.u === X.cur(st).uid); else if (/a/.test(x)) L.push(p => p.tty); if (/u/.test(x)) F = 'u'; } else if (/^\d+$/.test(x)) L.push(p => p.pid === +x); else { io.brut('error: unsupported option (ps -ef et ps aux montrent tout)'); return 1; } }
+  const tous = L.some(f => f({ pid: 1, u: 0, c: '/sbin/init' })) && L.some(f => f({ pid: 312, u: 0, c: 'x' })); st.seen[tous ? 'ps-all' : 'ps'] = true; const ici = P.filter(p => L.length ? L.some(f => f(p)) : p.tty && (p.u === X.cur(st).uid || p.vu));
+  const COL = { pid: ['PID', p => p.pid, 7], ppid: ['PPID', p => p.pp, 7], user: ['USER', p => X.uname(st, p.u), -8], uid: ['UID', p => p.u, 5], comm: ['COMMAND', nomP, -15], cmd: ['CMD', p => p.c, -1], args: ['COMMAND', p => p.c, -1], stat: ['STAT', p => p.arret ? 'T' : p.vu ? 'R+' : 'Ss', -4], tty: ['TT', tty, -8], ni: ['NI', p => p.ni || 0, 3], pcpu: ['%CPU', p => p.cpu || '0.0', 4], pmem: ['%MEM', p => '0.3', 4], etime: ['ELAPSED', () => '01:12:40', 11], time: ['TIME', () => '00:00:00', 8] }; COL.command = COL.args; COL['%cpu'] = COL.pcpu; COL['%mem'] = COL.pmem; COL.state = COL.stat; COL.ucmd = COL.comm;
+  if (cols) { for (const c of cols) if (!COL[c]) { io.brut(`error: unknown user-defined format specifier "${c}"`); return 1; } const f = (v, w) => w < 0 ? String(v).padEnd(-w) : String(v).padStart(w); if (tete) io.out(cols.map(c => f(COL[c][0], COL[c][2])).join(' ').trimEnd() + '\n'); for (const p of ici) io.out(cols.map(c => f(COL[c][1](p), COL[c][2])).join(' ').trimEnd() + '\n'); return ici.length ? 0 : 1; }
+  if (F === 'f') io.out('UID          PID    PPID  C STIME TTY          TIME CMD\n' + ici.map(p => `${X.uname(st, p.u).padEnd(8)} ${String(p.pid).padStart(7)} ${String(p.pp).padStart(7)}  0 ${heureP(st, p)} ${tty(p).padEnd(8)} 00:00:00 ${p.c}\n`).join('')); else if (F === 'u') io.out('USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\n' + ici.map(p => `${X.uname(st, p.u).padEnd(8)} ${String(p.pid).padStart(7)} ${String(p.cpu || '0.0').padStart(4)}  0.${p.pid % 9} ${String(8000 + p.pid * 13 % 90000).padStart(6)} ${String(3000 + p.pid * 7 % 9000).padStart(5)} ${tty(p).padEnd(8)} ${(p.arret ? 'T' : p.vu ? 'R+' : p.pid === 1 || p.pp === 1 ? 'Ss' : 'S').padEnd(4)} ${heureP(st, p)}   0:0${p.pid % 7} ${p.c}\n`).join('')); else io.out('    PID TTY          TIME CMD\n' + ici.map(p => `${String(p.pid).padStart(7)} ${tty(p).padEnd(8)} 00:00:00 ${nomP(p)}\n`).join('')); return ici.length ? 0 : 1;
+};
+C.pstree = io => { const st = io.st, pid = io.a.some(x => /^-\w*p/.test(x)), qui = io.a.find(x => x[0] !== '-'), P = st.procs.filter(p => p.pid !== 2), en = i => P.filter(p => p.pp === i).sort((x, y) => X.tri(nomP(x), nomP(y)) || x.pid - y.pid), nom = p => nomP(p) + (pid ? `(${p.pid})` : ''); const D = (p, pre) => { const K = en(p.pid), n = nom(p); if (!K.length) return [n]; const R = [], v = ' '.repeat(n.length); K.forEach((k, i) => { const der = i === K.length - 1, S = D(k); S.forEach((s, j) => R.push((R.length ? v : n) + (j ? der ? '   ' : ' │ ' : K.length === 1 ? '───' : !i ? '─┬─' : der ? ' └─' : ' ├─') + s)); }); return R; }; let r = P.filter(p => p.pid === 1); if (qui) { const u = X.U(st, qui); r = /^\d+$/.test(qui) ? P.filter(p => p.pid === +qui) : u ? P.filter(p => p.u === u.uid && !P.some(q => q.pid === p.pp && q.u === u.uid)) : []; if (!u && !r.length) { io.brut(`Aucun utilisateur nommé ${qui}`); return 1; } } st.seen.pstree = true; for (const p of r) io.out(D(p).join('\n') + '\n'); };
+const SIG = { 1: 'HUP', 2: 'INT', 3: 'QUIT', 9: 'KILL', 10: 'USR1', 12: 'USR2', 15: 'TERM', 18: 'CONT', 19: 'STOP', 20: 'TSTP' }, signal = s => { s = String(s).toUpperCase().replace(/^SIG/, ''); return s === '0' ? '0' : SIG[s] || Object.values(SIG).find(x => x === s) || null; };
+/* Envoie un signal. Rend un message d'erreur ou null. */
+function envoie(io, p, s) {
+  const st = io.st, u = X.cur(st); if (u.uid !== 0 && p.u !== u.uid) { st.seen['kill-refus:' + p.pid] = true; return E.perm; } if (s === '0') return null; if (p.pid < 3) { io.brut('(Le système ignore ce signal : le processus 1 ne peut pas être arrêté de cette façon.)'); return null; } if (p.sc) { if (s === 'STOP' || s === 'TSTP' || s === 'CONT') return null; if (io.sh.trap && io.sh.trap[s] && p.pid === io.sh.pid) return null; throw new X.Saut('exit', { HUP: 129, INT: 130, QUIT: 131, KILL: 137 }[s] || 143); }
+  if (p.pid === (io.sh.pid || 845) || p.pid === 845 || st.stack.some(q => q.pid === p.pid || q.sh && q.sh.pid === p.pid)) { io.brut('(Tu allais fermer ton propre shell : ce simulateur l\'empêche.)'); return null; }
+  if (s === 'STOP' || s === 'TSTP') { p.arret = 1; return null; } if (s === 'CONT') { delete p.arret; return null; } if (s === 'HUP' && p.pp === 1 && p.u === 0) return null; if (p.sourd && s !== 'KILL') { st.seen['kill-ignore:' + p.pid] = true; return null; }
+  st.procs = st.procs.filter(q => q !== p); X.orphelins(st, p.pid); st.seen[`kill:${nomP(p)}:${p.pid}`] = s; const e = st.seen['tue:' + s] = true; return null;
+}
+C.kill = X.interne.kill = io => {
+  const st = io.st, a = io.a.slice(); let s = 'TERM'; if (a[0] === '-l' || a[0] === '-L') { io.out(Object.entries(SIG).map(([n, x]) => `${n.padStart(2)}) SIG${x}`).join('\t') + '\n'); return 0; } if (a[0] === '-s' || a[0] === '-n') { a.shift(); s = signal(a.shift()); } else if (/^-(\d+|[A-Za-z]\w*)$/.test(a[0] || '')) { const x = a.shift().slice(1); s = signal(x); if (!s) return io.dit(`kill : ${x} : indication de signal non valable`); } if (a[0] === '--') a.shift(); if (!s) return io.dit('kill : indication de signal non valable'); if (!a.length) { io.brut('kill : utilisation : kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... ou kill -l [sigspec]'); return 2; } let code = 0;
+  for (const x of a) { let pid = +x; if (/^%/.test(x)) { const j = X.tache(io, x); if (!j) { code = io.dit(`kill : ${x} : tâche inexistante`); continue; } pid = j.pid; } else if (!/^-?\d+$/.test(x)) { code = io.dit(`kill : ${x} : les arguments doivent être des identifiants de tâche ou de processus`); continue; } const p = st.procs.find(q => q.pid === pid); if (!p) { code = io.dit(`kill: (${x}) - Aucun processus de ce type`); continue; } const e = envoie(io, p, s); if (e) code = io.dit(`kill: (${x}) - ${e}`); } return code;
+};
+C.pgrep = C.pkill = C.killall = io => { const st = io.st, k = io.n !== 'pgrep', a = io.a.slice(), o = {}; let s = 'TERM', u = null, m = null; while (a.length) { const x = a.shift(); if (x === '-u' || x === '-U') { u = X.U(st, a.shift() || ''); if (!u) { io.err('nom d\'utilisateur incorrect'); return 2; } } else if (/^-(\d+|[A-Z]{2,}\w*)$/.test(x)) { s = signal(x.slice(1)); if (!s) { io.err(`signal inconnu ${x}`); return 2; } } else if (x === '-s') s = signal(a.shift()); else if (/^-[flaxcvnoqie]+$/.test(x)) for (const c of x.slice(1)) o[c] = 1; else m = x; } if (m == null && !u) { io.err(k && io.n === 'killall' ? 'donne le nom du programme à arrêter' : 'aucun critère de sélection indiqué'); return 2; } let re; try { re = m == null ? null : new RegExp(X.ere(m)); } catch (e) { return io.err('expression régulière incorrecte'); } const P = st.procs.filter(p => (!u || p.u === u.uid) && (m == null || (io.n === 'killall' || o.x ? nomP(p) === m : re.test(o.f ? p.c : nomP(p))))); if (!P.length) { if (io.n === 'killall') io.brut(`${m}: aucun processus trouvé`); return 1; } if (o.c && !k) { io.out(P.length + '\n'); return 0; } let code = 0; for (const p of P) if (!k) { st.seen['pgrep:' + nomP(p)] = true; io.out(p.pid + (o.a ? ' ' + p.c : o.l ? ' ' + nomP(p) : '') + '\n'); } else { const e = envoie(io, p, s); if (e) { io.brut(io.n === 'killall' ? `${m}(${p.pid}): ${e}` : `pkill: échec du signal pour le processus ${p.pid}: ${e}`); code = 1; } } return code; };
+const duree = x => { const m = /^(\d*\.?\d+)([smhd]?)$/.exec(x); return m ? +m[1] * { '': 1, s: 1, m: 60, h: 3600, d: 86400 }[m[2]] : null; };
+C.sleep = io => { let t = 0; if (!io.a.length) { io.err('opérande manquant'); return 1; } for (const x of io.a) { const d = duree(x); if (d == null) return io.err(`intervalle de temps « ${x} » incorrect`); t += d; } io.st.dec += t; const g = io.cx.g; if ((g.som = (g.som || 0) + 1) > 60) { g.som = 0; g.motif = 'après 60 pauses « sleep »'; throw new X.Saut('arret', 130); } };
+C.timeout = function* (io) { const a = io.a.slice(); while (/^-/.test(a[0] || '')) { const x = a.shift(); if (x === '-s' || x === '-k') a.shift(); } const d = duree(a.shift() || ''); if (d == null || !a.length) { io.err(d == null ? 'intervalle de temps incorrect' : 'opérande manquant'); return 125; } const t = io.st.dec, r = yield* io.lance2(a); if (d && io.st.dec - t > d) { io.st.dec = t + d; return 124; } return r; };
+C.nohup = function* (io) { if (!io.a.length) { io.err('opérande manquant'); return 125; } if (!io.tty) return yield* io.lance2(io.a); io.brut('nohup: les entrées sont ignorées et la sortie est ajoutée à \'nohup.out\''); const b = X.tampon(), r = yield* io.lance2(io.a, null, { fd: { 0: { s: '', i: 0 }, 1: b, 2: b } }); X.ecrit(io.st, 'nohup.out', b.s, true); return r; };
+C.nice = function* (io) { const a = io.a.slice(); let n = 10; if (a[0] === '-n') { n = +a[1]; a.splice(0, 2); } else if (/^-n?-?\d+$/.test(a[0] || '')) n = +a.shift().replace(/^-n?/, ''); if (!a.length) { io.out('0\n'); return 0; } if (n < 0 && !root(io.st)) io.err(`impossible de définir la priorité: ${E.acces}`); const P = io.st.procs, p = P[P.length - 1]; if (io.cx.fond && p) p.ni = n; return yield* io.lance2(a); };
+C.top = io => { const st = io.st, d = new Date(X.now(st)); io.out(`top - ${d2(d.getHours())}:${d2(d.getMinutes())}:${d2(d.getSeconds())} up 1:12,  1 user,  load average: 0,08, 0,03, 0,01\nTâches: ${st.procs.length + 1} total,   1 en cours, ${st.procs.length} en veille,   0 arrêté,   0 zombie\n%Cpu(s):  1,0 ut,  0,3 sy,  0,0 ni, 98,7 id,  0,0 wa,  0,0 hi,  0,0 si,  0,0 st\nMiB Mem :   1967,7 total,    793,3 libr,    568,3 util,    768,1 tamp/cache\nMiB Éch :    975,0 total,    975,0 libr,      0,0 util.   1399,4 dispo Mem\n\n    PID UTIL.     PR  NI    VIRT    RES    SHR S  %CPU  %MEM    TEMPS+ COM.\n` + st.procs.slice().sort((a, b) => (b.cpu || 0) - (a.cpu || 0) || a.pid - b.pid).slice(0, 15).map(p => `${String(p.pid).padStart(7)} ${X.uname(st, p.u).padEnd(9)} 20 ${String(p.ni || 0).padStart(3)} ${String(8000 + p.pid * 13 % 90000).padStart(7)} ${String(3000 + p.pid * 7 % 9000).padStart(6)} ${String(2000 + p.pid * 5 % 5000).padStart(6)} S ${String(p.cpu || '0,0').replace('.', ',').padStart(5)}   0,${p.pid % 9}   0:0${p.pid % 7}.${d2(p.pid % 100)} ${nomP(p)}\n`).join('')); if (io.tty) io.out('(Dans un vrai terminal, top se met à jour toutes les 3 secondes. q pour quitter.)\n'); };
+
+/* ---------- Renseignements sur la machine ---------- */
+C.hostname = io => { const x = io.a.find(y => y[0] !== '-'); if (x) { if (!root(io.st)) { io.brut('hostname: vous devez être root pour changer le nom de machine'); return 1; } io.st.hn = x; return 0; } if (io.a[0] && /^-[Ii]$/.test(io.a[0])) { io.out('192.168.1.10 \n'); return 0; } io.out(X.hote(io.st) + '\n'); };
+C.uname = io => { const p = options(io, 'asnrvmpio', { all: 'a', 'kernel-release': 'r', machine: 'm', 'kernel-name': 's', nodename: 'n' }); if (!p) return 1; const V = { s: 'Linux', n: X.hote(io.st), r: '6.1.0-28-amd64', v: '#1 SMP PREEMPT_DYNAMIC Debian 6.1.119-1 (2024-11-22)', m: 'x86_64', o: 'GNU/Linux' }, k = p.o.a ? Object.keys(V) : Object.keys(V).filter(c => p.o[c]); io.out((k.length ? k : ['s']).map(c => V[c]).join(' ') + '\n'); };
+C.arch = io => io.out('x86_64\n'); C.nproc = io => io.out('2\n'); C.tty = io => io.out('/dev/pts/0\n');
+C.uptime = io => { const d = new Date(X.now(io.st)); io.out(io.a[0] === '-p' ? 'up 1 hour, 12 minutes\n' : ` ${d2(d.getHours())}:${d2(d.getMinutes())}:${d2(d.getSeconds())} up  1:12,  1 user,  load average: 0,08, 0,03, 0,01\n`); };
+C.who = io => { const d = X.iso(X.now(io.st)).slice(0, 10), u = io.st.stack.length ? io.st.stack[0].user : io.st.user; io.out(io.a.join(' ') === 'am i' || !io.a.length || io.a[0] === '-u' ? `${u.padEnd(8)} pts/0        ${d} 08:00 (192.168.1.20)\n` : io.a[0] === '-b' ? `         démarrage système ${d} 07:59\n` : `${u}\n`); };
+C.w = io => { C.uptime(Object.assign({}, io, { a: [] })); const u = io.st.stack.length ? io.st.stack[0].user : io.st.user; io.out(`UTIL.    TTY      DE               LOGIN@   IDLE   JCPU   PCPU QUOI\n${u.padEnd(8)} pts/0    192.168.1.20     08:00    0.00s  0.05s  0.00s w\n`); };
+C.free = io => { const h = /h/.test(io.a.join('')), m = /m/.test(io.a.join('')), f = k => h ? X.humain(k * 1024).replace(/([KMGT])$/, '$1i') : m ? Math.round(k / 1024) : k, L = (n, V) => n.padEnd(8) + V.map(v => String(v === '' ? '' : f(v)).padStart(12)).join(''); io.out('               total       utilisé      libre     partagé tamp/cache   disponible\n' + L('Mem:', [2014888, 581868, 812344, 1240, 786512, 1433020]) + '\n' + L('Échange:', [998396, 0, 998396]) + '\n'); };
+const JL = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], ML = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const fmt = X.strf = (f, ms, utc) => { const z = utc ? 0 : -new Date(ms).getTimezoneOffset(), d = new Date(ms + z * 6e4), an = d.getUTCFullYear(), j = Math.floor((Date.UTC(an, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(an, 0, 1)) / 864e5) + 1, V = { Y: an, y: d2(an % 100), m: d2(d.getUTCMonth() + 1), d: d2(d.getUTCDate()), e: String(d.getUTCDate()).padStart(2), H: d2(d.getUTCHours()), I: d2(d.getUTCHours() % 12 || 12), M: d2(d.getUTCMinutes()), S: d2(d.getUTCSeconds()), j: String(j).padStart(3, '0'), a: X.JOURS[d.getUTCDay()], A: JL[d.getUTCDay()], b: X.MOIS[d.getUTCMonth()], B: ML[d.getUTCMonth()], u: d.getUTCDay() || 7, w: d.getUTCDay(), s: Math.floor(ms / 1000), N: '000000000', n: '\n', t: '\t', '%': '%', p: '', z: (z < 0 ? '-' : '+') + d2(Math.floor(Math.abs(z) / 60)) + d2(Math.abs(z) % 60), Z: utc ? 'UTC' : z === 60 ? 'CET' : z === 120 ? 'CEST' : 'UTC' }; V.h = V.b; V.k = V.H.replace(/^0/, ' '); V.F = `${V.Y}-${V.m}-${V.d}`; V.T = V.X = `${V.H}:${V.M}:${V.S}`; V.R = `${V.H}:${V.M}`; V.D = `${V.m}/${V.d}/${V.y}`; V.x = `${V.d}/${V.m}/${V.Y}`; V.c = `${V.a} ${V.d} ${V.b} ${V.Y} ${V.T}`; const q = new Date(Date.UTC(an, d.getUTCMonth(), d.getUTCDate() + 4 - V.u)); V.V = d2(Math.ceil(((q - Date.UTC(q.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7)); return f.replace(/%([-_0]?)([a-zA-Z%])/g, (m, o, c) => V[c] == null ? m : o === '-' ? String(V[c]).replace(/^[0 ]+(?=.)/, '') : V[c]); };
+/* Dates en clair de « date -d » : celles qu'on utilise vraiment */
+X.date = (s, base) => { let m, t = String(s).trim().toLowerCase(), b = base; if ((m = /^(\d{4}-\d{1,2}-\d{1,2}|yesterday|today|tomorrow|now)\s+([-+]?\s*\d+\s*[a-z].*)$/.exec(t))) { b = X.date(m[1], b); if (b == null) return null; t = m[2]; } if ((m = /^@(\d+)$/.exec(t))) return m[1] * 1000; const h = /(?:^|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(t); if (h) t = t.slice(0, h.index).trim(); const jr = n => { const d = new Date(b); d.setDate(d.getDate() + n); return d.getTime(); }; if (t === '' || t === 'now' || t === 'today') ; else if (t === 'yesterday') b = jr(-1); else if (t === 'tomorrow') b = jr(1); else if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { b = new Date(+m[1], m[2] - 1, +m[3]).getTime(); if (new Date(b).getDate() !== +m[3]) return null; } else { let ok = false; const d = new Date(b); for (const q of t.matchAll(/([-+]?\s*\d+|last|next)\s*(second|sec|minute|min|hour|day|week|month|year)s?(\s+ago)?/g)) { ok = true; let n = q[1] === 'last' ? -1 : q[1] === 'next' ? 1 : +q[1].replace(/\s/g, ''); if (q[3]) n = -n; const u = q[2]; if (u === 'day') d.setDate(d.getDate() + n); else if (u === 'week') d.setDate(d.getDate() + 7 * n); else if (u === 'month') d.setMonth(d.getMonth() + n); else if (u === 'year') d.setFullYear(d.getFullYear() + n); else d.setTime(d.getTime() + n * (/^s/.test(u) ? 1e3 : /^m/.test(u) ? 6e4 : 36e5)); } if (!ok) return null; b = d.getTime(); } if (h) { const d = new Date(b); d.setHours(+h[1], +h[2], +(h[3] || 0), 0); b = d.getTime(); } return b; };
+C.date = io => { const st = io.st, a = io.a; let t = X.now(st), f = null, utc = false; for (let i = 0; i < a.length; i++) { const x = a[i]; if (x[0] === '+') f = x.slice(1); else if (x === '-d' || /^--date=/.test(x)) { const v = x === '-d' ? a[++i] : x.slice(7); t = X.date(v, t); if (t == null) return io.err(`date incorrecte « ${v} »`); } else if (x === '-r') { const w = X.walk(st, a[++i] || ''); if (w.err || w.ino == null) return io.err(`${a[i]}: ${w.err || E.noent}`); t = st.fs[w.ino].mt; } else if (x === '-u') utc = true; else if (/^-I|^--iso/.test(x)) f = '%F'; else if (x === '-R') f = '%a, %d %b %Y %T %z'; else if (x === '-s') return root(st) ? io.brut('(Changer l\'heure n\'est pas simulé ici. Sur une vraie machine : timedatectl set-time.)') : io.err(`impossible d'initialiser la date: ${E.perm}`); else return io.err(`date incorrecte « ${x} »`); } io.out(fmt(f != null ? f : '%a %e %b %Y %T %Z', t, utc) + '\n'); };
+C.env = function* (io) { const a = io.a.slice(), sh = io.sh; let vide = false; const V = {}; while (a.length && (/^-/.test(a[0]) || /^\w+=/.test(a[0]))) { const x = a.shift(); if (x === '-i') vide = true; else if (/=/.test(x)) V[x.split('=')[0]] = x.slice(x.indexOf('=') + 1); } const E_ = Object.assign({}, vide ? {} : Object.fromEntries(Object.keys(sh.x).filter(n => n in sh.v).map(n => [n, sh.v[n]]).concat([['PWD', io.st.cwd]])), V); if (!a.length) { io.out(Object.entries(E_).map(([n, v]) => `${n}=${v}\n`).join('')); return 0; } const av = Object.assign({}, sh.v), ax = Object.assign({}, sh.x); for (const n in V) { sh.v[n] = V[n]; sh.x[n] = 1; } try { return yield* io.lance2(a); } finally { sh.v = av; sh.x = ax; } };
+C.printenv = io => { if (!io.a.length) return C.env(io); let c = 0; for (const n of io.a) if (io.sh.x[n] && io.sh.v[n] != null) io.out(io.sh.v[n] + '\n'); else if (n === 'PWD') io.out(io.st.cwd + '\n'); else c = 1; return c; };
+C.clear = io => { if (io.tty) { io.cx.g.clear = true; io.cx.g.tty.s = ''; } };
+for (const n of ['echo', 'printf', 'test', 'true', 'false', 'pwd']) C[n] = X.interne[n]; C['['] = X.interne.test;
+
+/* ---------- bash ---------- */
+C.bash = C.sh = function* (io) {
+  const st = io.st, o = {}, a = io.a.slice(); let c = null, log = false; while (a.length && /^[-+]./.test(a[0])) { const x = a.shift(); if (x === '--') break; if (x === '-c') { c = a.shift(); if (c == null) { io.err('-c : l\'option nécessite un argument'); return 2; } break; } if (x === '--version') { io.out('GNU bash, version 5.2.15(1)-release (x86_64-pc-linux-gnu)\n'); return 0; } if (x === '-l' || x === '--login') { log = true; continue; } if (x === '-n') { o.n = 1; continue; } if (x === '-o') { if (a.shift() === 'pipefail') o.pipefail = 1; continue; } if (!/^-[exuilsv]+$/.test(x)) { io.err(`${x} : option non valable`); return 2; } for (const q of x.slice(1)) if ('exu'.includes(q)) o[q] = 1; else if (q === 'l') log = true; }
+  if (c != null) return yield* X.script(io.cx, c, a[0] || io.n, a.slice(1), o); if (!a.length) { if (io.ent && io.ent.tty) return yield* X.ouvre(io, st.user, { log, garde: true }); return yield* X.script(io.cx, yield* io.entree(), io.n, [], o); } const f = a.shift(), q = X.lit(st, f); if (q.err) { io.err(`${f}: ${q.err}`); return q.err === E.noent ? 127 : 126; } if (q.bin) { io.err(`${f}: impossible d'exécuter le fichier binaire`); return 126; }
+  if (o.n) { try { X.lire(q.d); return 0; } catch (e) { io.brut(`${f}: ligne ${e.suite ? q.d.split('\n').length : Math.max(e.l || 1, 1)}: ${/^erreur|^fin/.test(e.message) ? e.message : 'erreur de syntaxe : fin de fichier prématurée'}`); st.seen['bash-n'] = true; return 2; } } st.seen['exec:' + X.absPath(st, f)] = st.user; return yield* X.script(io.cx, q.d, f, a, o);
+};
+
+/* ---------- nano ----------
+   Le terminal reçoit { edit: { nom, d, msg } } et montre l'éditeur. Il répond { ecrit: texte, vers: nom } pour enregistrer (le nouveau message revient), puis { quitte: true }. */
+function* edite(io, e) {
+  let ecrit = false; if (!io.ent || !io.ent.tty) { io.brut('L\'entrée standard n\'est pas un terminal'); return false; } let r = yield { edit: { nom: e.nom, d: e.d, msg: e.msg, l: e.l } };
+  for (;;) { if (r == null || typeof r !== 'object' || r.quitte) return ecrit; const nom = r.vers || e.nom, er = e.sauve(r.ecrit, nom); if (!er) { ecrit = true; e.nom = nom; e.d = r.ecrit; } const n = r.ecrit.split('\n').length - (/\n$/.test(r.ecrit) ? 1 : 0); r = yield { edit: { nom: e.nom, d: r.ecrit, ok: !er, msg: er ? `Erreur lors de l'écriture de ${nom} : ${er}` : `${n} ligne${n > 1 ? 's' : ''} écrite${n > 1 ? 's' : ''}` } }; }
+}
+X.edite = edite;
+C.nano = function* (io) {
+  const st = io.st, f = io.a.filter(x => !/^[-+]./.test(x))[0] || ''; let d = '', msg = 'Nouveau fichier'; if (f) { const q = X.lit(st, f), w = X.walk(st, f); if (q.err === E.isdir) { io.brut(`« ${f} » est un dossier`); return 1; } if (!q.err) { d = X.montrable(q.d); const n = d.split('\n').length - (/\n$/.test(d) || !d ? 1 : 0); X.lu(st, f); msg = X.can(st, st.fs[q.ino], 2) ? `${n} ligne${n > 1 ? 's' : ''} lue${n > 1 ? 's' : ''}` : `Le fichier « ${f} » est protégé en écriture`; } else if (q.err !== E.noent) msg = `Erreur de lecture de ${f} : ${q.err}`; else if (w.err) msg = `Le dossier de « ${f} » n'existe pas`; }
+  st.seen['nano:' + (f && X.absPath(st, f) || f)] = true; yield* edite(io, { nom: f, d, msg, l: +((io.a.find(x => /^\+\d+$/.test(x)) || '').slice(1)) || undefined, sauve: (t, nom) => { if (!nom) return 'il manque le nom du fichier'; const t2 = t && !/\n$/.test(t) ? t + '\n' : t, e = X.ecrit(st, nom, t2); if (e) st.seen['nano-refus:' + (X.absPath(st, nom) || nom)] = true; else st.seen['nano-ecrit:' + X.absPath(st, nom)] = true; return e; } }); return 0;
+};
+
+/* ---------- Aide ---------- */
+C.man = io => { const n = io.a.filter(x => !/^\d$|^-/.test(x))[0]; if (!n) { io.brut('Quelle page de manuel voulez-vous ?\nPar exemple, essayez « man man ».'); return 1; } if (!X.HELP[n]) { io.brut(`Aucune entrée de manuel pour ${n}`); return 16; } io.st.seen['man:' + n] = true; const h = X.HELP[n], m = /^([\s\S]*?)\s*\(([\s\S]*)\)\.?([\s\S]*)$/.exec(h), O = m ? m[2].split(/\s*[,;]\s+(?=-|\w)/) : []; io.out(`${n.toUpperCase()}(1)\n\nNOM\n       ${n} : ${m ? m[1] + (m[3] ? '.' + m[3] : '') : h}\n${O.length ? '\nOPTIONS ET EXEMPLES\n' + O.map(x => `       ${x}\n`).join('') : ''}\n(Résumé en français de l'appli. Sur une vraie machine, man affiche le manuel complet.)\n`); };
+const GROUPES = [['Se repérer', 'pwd cd ls tree file stat find which du'], ['Fichiers et dossiers', 'mkdir touch cp mv rm rmdir ln nano tar gzip gunzip mktemp'], ['Lire et traiter du texte', 'cat less head tail grep sed awk cut sort uniq tr wc diff tee xargs column sha256sum'], ['Droits', 'chmod chown chgrp umask'], ['Comptes', 'id whoami groups su sudo passwd useradd usermod userdel adduser groupadd gpasswd chage visudo'], ['Processus', 'ps pstree top pgrep kill pkill jobs fg wait sleep nohup'], ['Machine', 'hostname uname uptime who free date env'], ['Shell', 'echo printf read test export alias source history bash man help exit']];
+X.interne.help = io => { if (io.a[0]) { if (!X.HELP[io.a[0]]) return io.dit(`help : aucune rubrique d'aide ne correspond à « ${io.a[0]} »`); io.out(X.aide(io.a[0])); return 0; } io.out('Commandes simulées ici :\n' + GROUPES.map(([t, l]) => `  ${t.padEnd(26)}${l.split(' ').reduce((a, x) => { const L = a[a.length - 1]; if ((L + ' ' + x).length > 62) a.push(x); else a[a.length - 1] = (L + ' ' + x).trim(); return a; }, ['']).join('\n' + ' '.repeat(28))}\n`).join('') + 'Et les scripts : if, for, while, case, fonctions, |, >, &&, ||.\n« man commande » explique une commande. Tab complète, ↑ rappelle, Ctrl+C arrête.\n'); };
+X.GROUPES = GROUPES;
+const tard = (l, q) => { for (const n of l.split(' ')) X.PLUS_TARD[n] = q; };
+tard('systemctl journalctl service apt apt-get apt-cache dpkg ip ss ping ssh scp sftp ssh-keygen ssh-copy-id curl wget dig nslookup host traceroute netstat ifconfig nft ufw iptables hostnamectl timedatectl crontab at logrotate logger dmesg reboot shutdown poweroff mount umount df lsblk blkid fdisk parted mkfs mkfs.ext4 mkfs.xfs fsck swapon swapoff pvcreate vgcreate lvcreate lvextend resize2fs pvs vgs lvs rsync setfacl getfacl vi vim', 'prévue dans une prochaine étape du chantier Linux');
+tard('md5sum sha1sum sha512sum zip unzip bzip2 xz dd lsof strace htop screen tmux chroot chattr lsattr lscpu lspci lsusb locate updatedb last lastlog bc python3 perl git gcc make vmstat iostat watch', 'non prévue pour l\'instant');
+
+Object.assign(X.HELP, {
+  pwd: 'affiche le dossier courant', cd: 'change de dossier (cd /etc ; cd .. : dossier parent ; cd : ton dossier personnel ; cd - : dossier précédent)', echo: 'affiche du texte (echo "texte" > fichier pour écrire ; -n : sans retour à la ligne, -e : avec \\n et \\t)', printf: 'affiche du texte selon un format', read: 'lit une réponse au clavier (-p : question, -s : sans l\'afficher)', test: 'vérifie une condition : [ -f fichier ] (-f : fichier, -d : dossier, -z : texte vide, -eq : nombres égaux)', export: 'rend une variable visible des programmes lancés', alias: 'crée un raccourci de commande (alias ll="ls -l")', source: 'joue un fichier dans le shell actuel', history: 'historique des commandes (!5 : relance la numéro 5 ; !! : la dernière)', umask: 'droits retirés aux nouveaux fichiers', type: 'dit ce qu\'est une commande', unset: 'supprime une variable', set: 'règle le shell (-e : arrêt à la première erreur, -x : montre chaque commande, -u : variable inconnue interdite)', exit: 'quitte le shell ou le script (exit 1 : avec un code d\'erreur)',
+  jobs: 'liste les tâches de fond', fg: 'remet une tâche au premier plan', wait: 'attend la fin des tâches de fond', kill: 'arrête un processus (kill PID ; -9 : de force, -l : liste des signaux)', pkill: 'arrête des processus par leur nom (-u : d\'un utilisateur, -f : dans toute la commande)', killall: 'arrête tous les processus de ce nom', pgrep: 'cherche des processus par leur nom (-a : avec la commande, -u : d\'un utilisateur)', ps: 'liste les processus (-ef : tous, avec le parent ; aux : tous, avec la mémoire)', pstree: 'affiche l\'arbre des processus (-p : avec les numéros)', top: 'processus qui consomment le plus', sleep: 'attend (sleep 300 & : en arrière-plan ; ici, l\'horloge avance d\'un coup)', timeout: 'arrête une commande trop longue', nohup: 'garde une commande en vie après la déconnexion', nice: 'lance avec une priorité plus basse (-n : valeur)',
+  id: 'affiche UID, GID et groupes', whoami: 'affiche l\'utilisateur courant', groups: 'affiche les groupes', su: 'change d\'utilisateur (su - alice ; -c : lance une seule commande)', sudo: 'exécute une commande en root (-i : ouvre un shell root, -u : en tant qu\'un autre utilisateur, -l : ce que j\'ai le droit de faire)', visudo: 'modifie /etc/sudoers en vérifiant la syntaxe (-c : vérifie seulement, -f : autre fichier)', passwd: 'change un mot de passe (-l : verrouille le compte, -u : déverrouille, -S : état)',
+  useradd: 'crée un utilisateur (-m : avec son dossier personnel, -s : son shell, -G : groupes secondaires, -g : groupe principal)', userdel: 'supprime un utilisateur (-r : et son dossier)', usermod: 'modifie un utilisateur (-aG : ajoute à un groupe, -G : remplace ses groupes, -s : shell, -L : verrouille, -U : déverrouille)', adduser: 'crée un utilisateur en posant les questions (adduser bob compta : l\'ajoute au groupe)', deluser: 'supprime un utilisateur (--remove-home : et son dossier)', groupadd: 'crée un groupe', groupdel: 'supprime un groupe', groupmod: 'modifie un groupe (-n : nouveau nom)', addgroup: 'crée un groupe', delgroup: 'supprime un groupe', gpasswd: 'gère les membres d\'un groupe (-a : ajoute, -d : retire)', chage: 'durée de vie du mot de passe (-l : affiche, -M : durée maximale, -d 0 : à changer à la prochaine connexion)', chsh: 'change le shell de connexion (-s : nouveau shell)',
+  hostname: 'nom de la machine', uname: 'nom et version du noyau (-a : tout, -r : version)', arch: 'type de processeur', nproc: 'nombre de processeurs', tty: 'terminal utilisé', uptime: 'depuis quand la machine tourne', who: 'qui est connecté', w: 'qui est connecté et ce qu\'il fait', free: 'mémoire utilisée (-h : tailles lisibles)', date: 'affiche la date (date +%F : 2026-11-20 ; -d : une autre date)', env: 'liste les variables d\'environnement', printenv: 'affiche une variable d\'environnement', clear: 'efface l\'écran', bash: 'ouvre un shell ou lance un script (-x : montre chaque commande, -n : vérifie la syntaxe, -c : joue une ligne)', sh: 'lance un script', nano: 'éditeur de texte (nano +12 fichier : ouvre à la ligne 12 ; dans nano, Ctrl+O enregistre et Ctrl+X quitte)', man: 'aide d\'une commande', help: 'liste des commandes' });
 })();
 if (typeof module !== 'undefined') module.exports = LinuxSim;
-
 /* =====================================================================
    Labs Linux (vérifiés automatiquement) — notions du cours « Initiation à Linux »
    ===================================================================== */
@@ -496,7 +1461,7 @@ const LABS = [
     ['Toujours en alice, lis script.sh : autorisé, car les « autres » ont r.', 'cat /home/dimitri/script.sh\npuis exit', st => !!st.seen['catok:' + H + '/script.sh:alice']],
     ['Reviens en dimitri.', 'exit', st => st.user === 'dimitri' && !!st.seen['su:alice']]] },
 { id: 'users', n: 4, niv: 3, titre: 'Utilisateurs et groupes', src: 'Cours Initiation à Linux, p. 22-25',
-  intro: "Crée un compte et un dossier partagé pour le service comptabilité. Ces commandes demandent les droits root : utilise sudo.",
+  intro: "Crée un compte et un dossier partagé pour le service comptabilité. Ces commandes demandent les droits root : utilise sudo, avec ton mot de passe (tssr).",
   setup: st => st,
   tasks: [
     ['Essaie de lire /etc/shadow (les mots de passe chiffrés) : refusé.', 'cat /etc/shadow', st => !!st.seen['denied:/etc/shadow']],
@@ -518,56 +1483,128 @@ const LABS = [
     ['Lis cours_dur : le contenu existe toujours (l\'inode a encore un nom).', 'cat cours_dur', st => !!st.seen['cat:' + H + '/cours_dur']],
     ['Lis cours_sym : le lien est cassé (son chemin n\'existe plus).', 'cat cours_sym', st => !!st.seen['catfail:' + H + '/cours_sym']]] },
 { id: 'proc', n: 6, niv: 4, titre: 'Processus', src: 'Cours Initiation à Linux, p. 26-27',
-  intro: "Chaque programme lancé devient un processus avec un numéro (PID). Les processus forment un arbre dont la racine est init (PID 1).",
+  intro: "Chaque programme lancé devient un processus avec un numéro (PID). Les processus forment un arbre dont la racine est init (PID 1). Sur Debian, ce premier processus s'appelle systemd.",
   setup: st => { st.procs.push({ pid: 880, pp: 845, u: 1000, c: 'lanceur.sh' }, { pid: 881, pp: 880, u: 1000, c: 'calcul' }, { pid: 901, pp: 845, u: 1000, c: 'tache_bloquee' }); return st; },
   tasks: [
     ['Liste tous les processus de la machine, avec leur parent (PPID).', 'ps -ef', st => !!st.seen['ps-all']],
-    ['Affiche l\'arbre des processus avec leurs numéros.', 'pstree -p\n(init est la racine)', st => !!st.seen.pstree],
+    ['Affiche l\'arbre des processus avec leurs numéros.', 'pstree -p\n(systemd, le PID 1, est la racine)', st => !!st.seen.pstree],
     ['Essaie d\'arrêter le daemon sshd (PID 312) : refusé, il appartient à root.', 'kill 312', st => !!st.seen['kill-refus:312']],
     ['Arrête le processus tache_bloquee.', 'kill 901', st => !st.procs.some(p => p.pid === 901)],
     ['Arrête lanceur.sh (PID 880) mais pas son enfant calcul.', 'kill 880', st => !st.procs.some(p => p.pid === 880) && st.procs.some(p => p.pid === 881)],
-    ['Vérifie : calcul, devenu orphelin, est rattaché à init.', 'pstree -p   (ou ps -ef : son PPID vaut 1)', st => { const p = st.procs.find(x => x.pid === 881); return !!p && p.pp === 1 && !!st.seen['orphelin:881'] && (!!st.seen.pstree); }],
+    ['Vérifie : calcul, devenu orphelin, est rattaché au PID 1.', 'pstree -p   (ou ps -ef : son PPID vaut 1)', st => { const p = st.procs.find(x => x.pid === 881); return !!p && p.pp === 1 && !!st.seen['orphelin:881'] && (!!st.seen.pstree); }],
     ['Lance sleep 300 en arrière-plan, puis vérifie qu\'il apparaît.', 'sleep 300 &\nps', st => st.procs.some(p => /^sleep/.test(p.c))]] },
 { id: 'libre', n: 7, niv: 0, titre: 'Bac à sable', src: '',
   intro: "Aucune consigne : entraîne-toi librement. Tape help pour la liste des commandes.", setup: st => st, tasks: [] },
 ];
 
-/* ---------- Coach Linux : explique en français pourquoi une commande échoue, et comment corriger ---------- */
-const WIN = { dir: 'ls', cls: 'clear', type: 'cat', copy: 'cp', move: 'mv', del: 'rm', erase: 'rm', md: 'mkdir', rd: 'rmdir', ren: 'mv', ipconfig: 'ip a', tracert: 'traceroute', findstr: 'grep', tasklist: 'ps', taskkill: 'kill', where: 'which', net: 'id / groups' };
+/* ---------- Coach Linux : explique en français pourquoi une commande échoue, et comment corriger ----------
+   Il lit la réponse du système, comme on le ferait à l'écran. b.pend : ce qui a été tapé répondait à une question. */
+const WIN = { dir: 'ls', cls: 'clear', type: 'cat', copy: 'cp', move: 'mv', del: 'rm', erase: 'rm', md: 'mkdir', rd: 'rmdir', ren: 'mv', ipconfig: 'ip a', tracert: 'traceroute', findstr: 'grep', tasklist: 'ps', taskkill: 'kill', where: 'which', net: 'id ou groups', notepad: 'nano', powershell: 'bash' };
+/* La commande connue la plus proche : une lettre en trop, en moins, changée ou deux lettres inversées */
+const proche = m => { if (m.length < 3) return m[1] && L.HELP[m[1] + m[0]] ? m[1] + m[0] : ''; const A = 'abcdefghijklmnopqrstuvwxyz'; const V = new Set(); for (let i = 0; i <= m.length; i++) { V.add(m.slice(0, i) + m.slice(i + 1)); V.add(m.slice(0, i) + (m[i + 1] || '') + (m[i] || '') + m.slice(i + 2)); for (const c of A) { V.add(m.slice(0, i) + c + m.slice(i)); V.add(m.slice(0, i) + c + m.slice(i + 1)); } } return Object.keys(L.HELP).find(h => h.length > 1 && h !== m && V.has(h)) || ''; };
 function coach(st, b, raw, out) {
-  const c = raw.trim(), o = String(out || ''), w = c.split(/\s+/), c0 = (w[0] === 'sudo' ? w[1] : w[0]) || '', T = [];
-  if (!c || b.pend) { if (b.pend && /Échec de l'authentification/.test(o)) T.push("Mot de passe incorrect. Dans ce simulateur : dimitri = tssr, alice = alice. Rien ne s'affiche pendant qu'on tape un mot de passe : c'est normal sous Linux, tape-le quand même puis Entrée."); return T.join('\n\n'); }
-  const who = L.cur(st).n;
-  if (/commande introuvable/.test(o)) { const lw = c0.toLowerCase();
-    T.push(WIN[lw] ? `« ${c0} » est une commande Windows. Sous Linux, on utilise : ${WIN[lw]}.` : L.HELP[lw] && lw !== c0 ? `Linux fait la différence entre majuscules et minuscules : tape ${lw}, tout en minuscules.` : `« ${c0} » n'existe pas (faute de frappe ?). Tape help pour la liste des commandes, ou le début du nom puis Tab pour le compléter.`); }
-  if (/Aucun fichier ou dossier de ce type/.test(o)) T.push(c0 === 'mkdir' && !/-p/.test(c) ? "Le dossier parent n'existe pas encore. mkdir -p crée tout le chemin d'un coup (ex. mkdir -p ~/tssr/cours)." : `Ce chemin n'existe pas. Vérifie : où tu es (pwd), ce qu'il y a ici (ls), l'orthographe (Tab complète les noms). Un chemin absolu commence par / (depuis la racine) ; un chemin relatif part du dossier où tu es ; ~ = ton dossier personnel (/home/${who === 'root' ? 'dimitri' : who}).`);
-  if (/Permission non accordée/.test(o)) {
-    if (/^\.\//.test(c0) || /^\//.test(c0) && !/^(cat|ls)/.test(c0)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier (ou un nombre, ex. chmod 755 : 7 = rwx pour le propriétaire).");
-    else if (/^(useradd|userdel|usermod|groupadd|groupdel)$/.test(c0)) T.push(`Créer ou modifier des comptes est réservé à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
+  const o = String(out || ''), T = [], who = L.cur(st).n; if (!o || b.nano) return '';
+  const c = String(b.pend ? st.hist[st.hist.length - 1] || '' : raw || '').trim(), w = c.split(/\s+/), sudo = w[0] === 'sudo', c0 = (sudo ? w.slice(1).find(x => x[0] !== '-') : w[0]) || '', dit = re => re.test(o); let m;
+  /* mots de passe et sudo */
+  if (dit(/su: Échec de l'authentification/)) T.push("Mot de passe refusé. su demande le mot de passe du compte visé : alice a « alice », dimitri a « tssr ». Le compte root est verrouillé, comme après une installation de Debian qui utilise sudo : passe par sudo -i.");
+  if (dit(/Désolé, essayez de nouveau|saisies de mots de passe incorrectes/)) T.push(`sudo demande ton mot de passe à toi, pas celui de root : ${who === 'alice' ? 'alice' : 'tssr'}. Rien ne s'affiche pendant la saisie, c'est normal : tape-le puis Entrée.`);
+  if ((m = /^(\S+) n'est pas dans le fichier sudoers/m.exec(o)) || (m = /l'utilisateur (\S+) ne peut pas utiliser sudo/.exec(o))) T.push(`${m[1]} n'a pas le droit d'utiliser sudo : sur Debian, seuls les membres du groupe sudo l'ont (dimitri en fait partie). Reviens en dimitri avec exit. La tentative est notée dans /var/log/auth.log.`);
+  if (dit(/n'est pas autorisé à exécuter/)) T.push("sudo te connaît, mais ta règle dans /etc/sudoers ne permet pas cette commande. sudo -l montre ce que tu peux lancer.");
+  if (dit(/est une primitive du shell/)) T.push("cd fait partie du shell : ce n'est pas un programme, sudo ne peut donc pas le lancer. Pour travailler dans un dossier réservé à root : sudo ls /dossier, ou sudo -i pour ouvrir un shell root (puis exit).");
+  /* commandes */
+  else if (dit(/existe sur un vrai Debian, mais n'est pas encore simulée/)) T.push("Ta commande est bonne : c'est le simulateur qui ne la connaît pas encore. Tu peux l'essayer sur ta VM Debian.");
+  else if ((m = /(?:^|\s)(\S+) : commande introuvable/m.exec(o))) { const x = m[1], lw = x.toLowerCase();
+    T.push(/^\[./.test(x) ? 'Il manque une espace après le crochet : [ est une commande à part entière. Écris [ 1 -eq 1 ], avec une espace de chaque côté.' : WIN[lw] ? `« ${x} » est une commande Windows. Sous Linux, on utilise : ${WIN[lw]}.` : L.HELP[lw] && lw !== x ? `Linux fait la différence entre majuscules et minuscules : tape ${lw}, tout en minuscules.` : L.node(st, '/usr/sbin/' + x) ? `${x} existe, mais il est rangé dans /usr/sbin, le dossier des commandes d'administration, que ton compte ne parcourt pas. Avec sudo, il est trouvé : sudo ${c}` : /^\w+$/.test(x) && c.startsWith(x + ' =') ? `Pour créer une variable, pas d'espace autour du signe égal : ${x}=valeur.` : proche(x) ? `« ${x} » n'existe pas. Tu voulais peut-être taper ${proche(x)}.` : `« ${x} » n'existe pas (faute de frappe ?). Tape help pour la liste des commandes, ou le début du nom puis Tab pour le compléter. Pour lancer un script du dossier courant, il faut ./ devant son nom.`); }
+  if (dit(/mauvais interpréteur/)) T.push("La première ligne du script (#!) désigne un programme qui n'existe pas à cet endroit. Pour bash : #!/bin/bash, sans faute et sans espace avant.");
+  else if ((m = /^([^:\n]+?) ?: (?:.*: )?.*Aucun fichier ou dossier de ce type/m.exec(o))) T.push(c0 === 'mkdir' && !/-p/.test(c) ? "Le dossier parent n'existe pas encore. mkdir -p crée tout le chemin d'un coup (ex. mkdir -p ~/tssr/cours)." : `Ce chemin n'existe pas. Vérifie : où tu es (pwd), ce qu'il y a ici (ls), l'orthographe (Tab complète les noms). Un chemin absolu commence par / (depuis la racine) ; un chemin relatif part du dossier où tu es ; ~ = ton dossier personnel (${L.cur(st).home}).`);
+  if (dit(/Permission non accordée/)) {
+    if (/>/.test(c) && sudo && dit(/^bash: /m)) T.push("Le > est traité par ton shell, avant sudo : l'écriture se fait donc sans les droits root. Utilise tee, que sudo peut lancer : echo texte | sudo tee /etc/fichier (tee -a pour ajouter à la fin).");
+    else if (dit(/^bash: cd: /m)) T.push("Pour entrer dans un dossier, il faut le droit x sur ce dossier. ls -ld dossier montre ses droits.");
+    else if (/^\.{0,2}\//.test(c0) && dit(/^bash: /m)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier. Autre façon : bash fichier, qui demande seulement le droit de lecture.");
+    else if (/verrouiller \/etc|jeton/.test(o)) T.push(`Créer ou modifier des comptes est réservé à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
     else T.push(`Tu es connecté en tant que ${who} (whoami) et tes droits ne suffisent pas. Regarde les droits avec ls -l : ils se lisent en 3 groupes rwx (propriétaire, groupe, autres) ; r = lire, w = écrire, x = exécuter (ou entrer dans un dossier). Si c'est ton fichier : chmod ; si c'est un fichier du système : sudo devant la commande.`); }
-  if (/n'est pas dans le fichier sudoers/.test(o)) T.push(`${who} n'a pas le droit d'utiliser sudo : seuls les membres du groupe sudo l'ont (dimitri en fait partie). Reviens en dimitri avec exit.`);
-  if (/Opération non permise/.test(o)) T.push(c0 === 'kill' ? "Ce processus appartient à un autre utilisateur (souvent root) : on ne peut arrêter que ses propres processus. ps -ef montre le propriétaire (colonne UID)." : "Cette opération est réservée à root ou au propriétaire du fichier. Essaie avec sudo devant.");
-  if (/N'est pas un dossier/.test(o)) T.push("C'est un fichier, pas un dossier : on ne peut pas y entrer avec cd. Pour lire un fichier : cat ; pour voir les dossiers : ls -l (les dossiers commencent par d).");
-  if (/: est un dossier/.test(o)) T.push(c0 === 'rm' ? "rm seul ne supprime que des fichiers. Pour un dossier et tout son contenu : rm -r dossier (attention, sans corbeille). Pour un dossier vide : rmdir." : "C'est un dossier, pas un fichier : pour voir son contenu, ls ; cat ne lit que des fichiers.");
-  if (/Le dossier n'est pas vide/.test(o)) T.push("rmdir ne supprime que les dossiers vides. Vide-le d'abord, ou supprime-le avec tout son contenu : rm -r dossier.");
-  if (/Le fichier existe/.test(o)) T.push("Ce nom est déjà pris dans ce dossier. Choisis un autre nom, ou supprime d'abord l'ancien (rm).");
-  if (/opérande (de fichier cible )?manquant|Utilisation :|usage:/.test(o)) T.push(`Il manque quelque chose après ${c0} : en général le nom du fichier, du dossier ou de l'utilisateur. Exemples : mkdir dossier ; cp source destination ; chmod 755 fichier. help rappelle à quoi sert chaque commande.`);
-  if (/mode incorrect/.test(o)) T.push("Le mode de chmod s'écrit en chiffres (3 chiffres : propriétaire, groupe, autres ; r = 4, w = 2, x = 1 ; ex. 754 = rwx r-x r--) ou en lettres (u, g, o, a + ou - r, w, x ; ex. chmod g+w fichier).");
-  if (/(utilisateur|groupe) incorrect|n'existe pas|utilisateur inexistant/.test(o)) T.push("Ce compte ou ce groupe n'existe pas : vérifie l'orthographe. La liste des utilisateurs est dans /etc/passwd, celle des groupes dans /etc/group (cat ou grep). On les crée avec sudo useradd -m nom / sudo groupadd nom.");
-  if (/existe déjà/.test(o)) T.push("Il existe déjà : pas besoin de le recréer. Passe à l'étape suivante (vérifie avec id nom ou grep nom /etc/group).");
-  if (/erreur de syntaxe près du symbole/.test(o)) T.push("Il manque quelque chose autour de > , >> ou | : après > il faut un nom de fichier (echo texte > fichier.txt), et de chaque côté de | une commande (ls | grep txt).");
-  if (/les liens physiques ne sont pas permis pour les dossiers/.test(o)) T.push("Un lien physique ne peut pas viser un dossier. Pour un dossier, fais un lien symbolique : ln -s cible nom_du_lien.");
-  if (/la cible .* n'est pas un dossier/.test(o)) T.push("Avec plusieurs fichiers à copier ou déplacer, la destination (le dernier mot) doit être un dossier existant.");
-  return [...new Set(T)].join('\n\n');
+  if (dit(/Seul le superutilisateur/)) T.push(`Cette commande est réservée à root. Ajoute sudo devant : sudo ${c}`);
+  if (dit(/Opération non permise/)) T.push(/^p?kill/.test(c0) ? "Ce processus appartient à un autre utilisateur (souvent root) : on ne peut arrêter que ses propres processus. ps -ef montre le propriétaire (colonne UID)." : /^\/tmp/.test(w[w.length - 1]) ? "Dans /tmp, tout le monde peut écrire, mais chacun ne supprime que ses propres fichiers : c'est l'effet du « t » à la fin de drwxrwxrwt (sticky bit)." : "Cette opération est réservée à root ou au propriétaire du fichier. Essaie avec sudo devant.");
+  if (dit(/N'est pas un dossier/)) T.push("C'est un fichier, pas un dossier : on ne peut pas y entrer avec cd. Pour lire un fichier : cat ; pour voir les dossiers : ls -l (les dossiers commencent par d).");
+  if (dit(/omission du répertoire/)) T.push("cp seul ne copie que des fichiers. Pour un dossier et tout son contenu : cp -r source destination.");
+  else if (dit(/: est un dossier/)) T.push(c0 === 'rm' ? "rm seul ne supprime que des fichiers. Pour un dossier et tout son contenu : rm -r dossier (attention, sans corbeille). Pour un dossier vide : rmdir." : c0 === 'grep' ? "grep cherche dans des fichiers. Pour chercher dans tout un dossier : grep -r mot dossier." : "C'est un dossier, pas un fichier : pour voir son contenu, ls ; cat ne lit que des fichiers.");
+  if (dit(/Le dossier n'est pas vide/)) T.push("rmdir ne supprime que les dossiers vides. Vide-le d'abord, ou supprime-le avec tout son contenu : rm -r dossier.");
+  if (dit(/Le fichier existe/)) T.push("Ce nom est déjà pris dans ce dossier. Choisis un autre nom, ou supprime d'abord l'ancien (rm).");
+  if (dit(/opérande (de fichier cible )?manquant|Utilisation :|usage:/)) T.push(`Il manque quelque chose après ${c0} : en général le nom du fichier, du dossier ou de l'utilisateur. « man ${c0} » rappelle la forme de la commande.`);
+  if (dit(/option (invalide|non valable|non reconnue)/)) T.push(`Cette option n'existe pas pour ${c0}, ou n'est pas simulée ici. « man ${c0} » liste celles que tu peux utiliser.`);
+  if (dit(/mode incorrect/)) T.push("Le mode de chmod s'écrit en chiffres (3 chiffres : propriétaire, groupe, autres ; r = 4, w = 2, x = 1 ; ex. 754 = rwx r-x r--) ou en lettres (u, g, o, a + ou - r, w, x ; ex. chmod g+w fichier).");
+  if (dit(/(utilisateur|groupe)[^\n]* (incorrect|n'existe pas)|utilisateur inexistant|utilisateur inconnu/)) T.push("Ce compte ou ce groupe n'existe pas : vérifie l'orthographe. La liste des utilisateurs est dans /etc/passwd, celle des groupes dans /etc/group (cat ou grep). On les crée avec sudo useradd -m nom / sudo groupadd nom.");
+  if (dit(/existe déjà/)) T.push("Il existe déjà : pas besoin de le recréer. Passe à l'étape suivante (vérifie avec id nom ou grep nom /etc/group).");
+  if (dit(/est actuellement utilisé par le processus/)) T.push("On ne supprime pas un compte connecté : il a encore un processus en cours (ps -u nom). Ferme sa session, puis recommence.");
+  /* scripts */
+  if ((m = /ligne (\d+): erreur de syntaxe[^\n]*fin de fichier/.exec(o))) T.push("Le fichier se termine alors qu'un bloc est encore ouvert : il manque un fi (pour if), un done (pour for ou while), une accolade ou un guillemet fermant. bash le voit seulement à la fin : le numéro de ligne est celui de la fin du fichier, pas celui de l'oubli.");
+  else if ((m = /erreur de syntaxe près du symbole inattendu « (.+?) »/.exec(o))) T.push(/^(done|fi|then|do|else|esac|\})$/.test(m[1]) ? `« ${m[1]} » arrive au mauvais endroit : le bloc n'est pas ouvert, ou il est fermé avec le mauvais mot. if … then … fi ; for … do … done ; while … do … done.` : "Il manque quelque chose autour de > , >> , | ou ; : après > il faut un nom de fichier (echo texte > fichier.txt), et de chaque côté de | une commande (ls | grep txt).");
+  if (dit(/nombre entier attendu/)) T.push("-eq, -lt et -gt comparent des nombres. La variable contient du texte, ou rien : affiche-la avec echo. Pour comparer du texte : [ \"$a\" = \"$b\" ].");
+  if (dit(/opérateur (unaire|binaire) attendu|trop d'arguments/) && /\[|if|while/.test(c)) T.push("Une variable vide ou qui contient des espaces casse le test. Mets-la entre guillemets : [ \"$a\" = oui ].");
+  if (dit(/variable sans liaison/)) T.push("Avec set -u, bash s'arrête dès qu'une variable n'a jamais reçu de valeur : souvent une faute de frappe dans son nom.");
+  if (dit(/boucle sans fin/)) T.push("La condition ne devient jamais fausse. Vérifie que la boucle change bien la variable testée, par exemple n=$((n+1)).");
+  if (dit(/les liens physiques ne sont pas permis pour les dossiers/)) T.push("Un lien physique ne peut pas viser un dossier. Pour un dossier, fais un lien symbolique : ln -s cible nom_du_lien.");
+  if (dit(/la cible .* n'est pas un dossier/)) T.push("Avec plusieurs fichiers à copier ou déplacer, la destination (le dernier mot) doit être un dossier existant.");
+  return [...new Set(T)].slice(0, 2).join('\n\n');
 }
 // Indices : 1) la méthode (ce que font les commandes, sans les écrire) ; 2) la solution + le rôle de chaque commande
 function cmdsIn(sol) { const out = []; for (const line of String(sol).split('\n')) { const m = /^\s*(?:\(?ou\s+)?(?:sudo\s+)?([a-z][\w-]*)/.exec(line.replace(/^.*?:\s+(?=[a-z])/, '')); if (m && L.HELP[m[1]] && !out.includes(m[1])) out.push(m[1]); } return out; }
 const rappel = t => { const C = cmdsIn(t[1]); return 'Méthode (sans la réponse) :\n' + (C.length ? C.map((c, i) => `${i + 1}) une commande qui ${L.HELP[c].replace(/\s*\(.*?\)/g, '')}`).join('\n') : 'relis la consigne : de quel fichier ou dossier parle-t-on ?') + (/sudo/.test(t[1]) ? '\nAttention : il faut les droits root (l\'administrateur).' : '') + '\nAstuce : help liste les commandes, Tab complète les noms.'; };
-const solExplain = t => t[1] + (cmdsIn(t[1]).length ? '\n\nCe que fait chaque commande :\n' + cmdsIn(t[1]).map(c => `• ${c} : ${L.HELP[c]}`).join('\n') : '') + (/sudo/.test(t[1]) ? '\n• sudo : exécute la commande en tant que root (administrateur).' : '');
+const solExplain = t => t[1] + (cmdsIn(t[1]).length ? '\n\nCe que fait chaque commande :\n' + cmdsIn(t[1]).map(c => `• ${c} : ${L.HELP[c]}`).join('\n') : '') + (/sudo/.test(t[1]) ? '\n• sudo : exécute la commande en tant que root (administrateur). Il demande ton mot de passe : tssr.' : '');
 return { LABS, coach, rappel, solExplain };
 })();
 if (typeof module !== 'undefined') { module.exports.LABS = LinuxLabs.LABS; module.exports.Labs = LinuxLabs; }
 
+/* L'écran de nano dans le terminal Linux : mêmes touches que le vrai (nano 7.2). Le moteur fournit le texte et enregistre (1d-linux-comptes.js, « nano »).
+   Nano.monte(boîte du terminal, repond) : repond({ ecrit, vers }) enregistre et rend le nouvel état ; repond({ quitte: true }) rend la main au shell.
+   Ctrl+W ferme l'onglet du navigateur et ne se rattrape pas : la recherche est aussi sur F6, comme dans le vrai nano, et quitter la page avec un texte modifié demande confirmation. */
+window.Nano = (() => {
+  const TOUCHES = [['o', 'Ctrl+O', 'Enregistrer'], ['x', 'Ctrl+X', 'Quitter'], ['w', 'F6', 'Chercher'], ['k', 'Ctrl+K', 'Couper la ligne'], ['u', 'Ctrl+U', 'Coller'], ['c', 'Ctrl+C', 'Position']];
+  const CHOIX = { on: [['oui', 'O', 'Oui'], ['non', 'N', 'Non'], ['annule', 'Ctrl+C', 'Annuler']], nom: [['ok', 'Entrée', 'Enregistrer'], ['annule', 'Ctrl+C', 'Annuler']], cherche: [['ok', 'Entrée', 'Chercher'], ['annule', 'Ctrl+C', 'Annuler']] };
+  function monte(boite, repond) {
+    const z = document.createElement('div'); z.className = 'nano'; z.hidden = true; z.setAttribute('role', 'group'); z.setAttribute('aria-label', 'Éditeur nano');
+    z.innerHTML = '<div class="nano-h"><span>GNU nano 7.2</span><b></b><i></i></div><textarea class="nano-t" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Texte du fichier. Ctrl+X pour quitter"></textarea><div class="nano-s"><span role="status"></span><input type="text" hidden autocomplete="off" spellcheck="false"></div><div class="nano-k"></div>';
+    boite.append(z); const [h, t, s, k] = z.children, nom = h.children[1], etat = h.children[2], dit = s.children[0], q = s.children[1];
+    let E = null, base = '', mode = null, suite = false, tampon = '', enchaine = false, motif = '';
+    const modifie = () => !!E && t.value !== base, titre = () => { nom.textContent = E.nom || 'Nouveau fichier'; etat.textContent = modifie() ? 'Modifié' : ''; }, msg = x => { dit.textContent = x ? `[ ${x} ]` : ''; };
+    const boutons = L => k.replaceChildren(...L.map(([a, c, x]) => { const b = document.createElement('button'), d = document.createElement('kbd'); b.type = 'button'; d.textContent = c; b.append(d, ' ' + x); b.onmousedown = e => e.preventDefault(); b.onclick = () => fait(a); return b; }));
+    const demande = (m, x, v) => { mode = m; msg(''); dit.textContent = x; q.hidden = false; q.value = v || ''; q.setAttribute('aria-label', x); q.classList.toggle('nano-1', m === 'on'); boutons(CHOIX[m]); q.focus(); q.select(); }, rend = () => { mode = null; suite = false; q.hidden = true; boutons(TOUCHES); t.focus(); };
+    const ferme = () => { E = null; mode = null; z.hidden = true; boite.classList.remove('en-nano'); t.value = base = ''; };
+    const ecrit = vers => { const fin = suite, r = repond({ ecrit: t.value, vers }); rend(); if (!r) return; E = r; if (r.ok) base = t.value; titre(); msg(r.msg); if (fin && r.ok) repond({ quitte: true }); };
+    const ligne = () => { const v = t.value, p = t.selectionStart, a = v.lastIndexOf('\n', p - 1) + 1, b = v.indexOf('\n', p); return [a, b < 0 ? v.length : b + 1]; };
+    /* insertText garde l'annulation (Ctrl+Z) du champ */
+    const remplace = (a, b, x) => { t.focus(); t.setSelectionRange(a, b); const d = t.ownerDocument; if (!(x ? d.execCommand('insertText', false, x) : a === b || d.execCommand('delete'))) t.setRangeText(x, a, b, 'end'); titre(); };
+    const montre = (a, b) => { t.focus(); t.setSelectionRange(a, b); const n = t.value.slice(0, a).split('\n').length, H = parseFloat(getComputedStyle(t).lineHeight) || 20; if ((n - 1) * H < t.scrollTop || n * H > t.scrollTop + t.clientHeight) t.scrollTop = (n - 4) * H; };
+    function fait(a) {
+      if (!E) return; if (a !== 'k') enchaine = false;
+      if (a === 'o') demande('nom', 'Nom du fichier à écrire : ', E.nom);
+      else if (a === 's') E.nom ? ecrit(E.nom) : fait('o');
+      else if (a === 'x') { if (modifie()) { suite = true; demande('on', "Enregistrer l'espace modifié ? ", ''); } else repond({ quitte: true }); }
+      else if (a === 'w') demande('cherche', 'Recherche : ', motif);
+      else if (a === 'k') { const [x, y] = ligne(); if (x === y) return msg('Rien à couper'); tampon = (enchaine ? tampon : '') + t.value.slice(x, y); enchaine = true; remplace(x, y, ''); msg(''); }
+      else if (a === 'u') { if (!tampon) return msg('Rien à coller : coupe d\'abord une ligne avec Ctrl+K'); const p = t.selectionStart; remplace(p, t.selectionEnd, tampon); msg(''); }
+      else if (a === 'c') { const L = t.value.slice(0, t.selectionStart).split('\n'), n = t.value.split('\n').length; msg(`ligne ${L.length} sur ${n}, colonne ${L[L.length - 1].length + 1}`); t.focus(); }
+      else if (a === 'annule') { rend(); msg('Annulé'); }
+      else if (a === 'oui') { const f = suite; demande('nom', 'Nom du fichier à écrire : ', E.nom); suite = f; }
+      else if (a === 'non') repond({ quitte: true });
+      else if (a === 'ok' && mode === 'nom') { if (!q.value.trim()) return; ecrit(q.value.trim()); }
+      else if (a === 'ok') { motif = q.value || motif; rend(); if (!motif) return; const v = t.value.toLowerCase(), m = motif.toLowerCase(); let i = v.indexOf(m, t.selectionEnd), tour = false; if (i < 0) { i = v.indexOf(m); tour = true; } if (i < 0) msg(`« ${motif} » non trouvé`); else { montre(i, i + m.length); msg(tour ? 'La recherche est repartie du début' : ''); } }
+    }
+    z.addEventListener('keydown', e => {
+      if (e.isComposing) return; const c = e.key.toLowerCase(), ctrl = e.ctrlKey && !e.altKey && !e.metaKey, F = { f2: 'x', f3: 'o', f6: 'w', f9: 'k', f10: 'u' }[c], va = a => { e.preventDefault(); e.stopPropagation(); if (a) fait(a); };
+      if (mode) { if (c === 'escape' || ctrl && c === 'c') return va('annule'); if (mode === 'on') { if (c === 'tab') return; return va(c === 'o' || c === 'y' ? 'oui' : c === 'n' ? 'non' : ''); } if (c === 'enter' && e.target === q) return va('ok'); e.stopPropagation(); return; }
+      if (F) return va(F); if (e.altKey && c === 'u') { va(); t.ownerDocument.execCommand('undo'); return; }
+      if (ctrl && !e.shiftKey && 'osxwku'.includes(c) && c.length === 1) return va(c); if (ctrl && c === 'c' && t.selectionStart === t.selectionEnd) return va('c'); if (ctrl && (c === 'r' || c === 'd' || c === 'l')) return va();
+      if (c === 'tab' && !e.shiftKey && e.target === t) { va(); remplace(t.selectionStart, t.selectionEnd, '\t'); return; }
+      if (c !== 'f1') e.stopPropagation(); if (!ctrl && c.length === 1 || /^arrow/.test(c)) enchaine = false; });
+    t.addEventListener('input', () => { titre(); msg(''); });
+    z.addEventListener('contextmenu', e => e.stopPropagation()); z.addEventListener('paste', e => e.stopPropagation());
+    addEventListener('beforeunload', e => { if (modifie()) e.preventDefault(); });
+    return { get ouvert() { return !!E; }, modifie, ferme, focus: () => (mode ? q : t).focus(),
+      ouvre(e) { E = e; base = t.value = e.d; z.hidden = false; boite.classList.add('en-nano'); titre(); rend(); msg(e.msg); const L = e.d.split('\n'), p = e.l ? L.slice(0, e.l - 1).join('\n').length + (e.l > 1 ? 1 : 0) : 0; montre(Math.min(p, e.d.length), Math.min(p, e.d.length)); } };
+  }
+  return { monte };
+})();
 /* =====================================================================
    Interface (section #linux)
    ===================================================================== */
@@ -585,19 +1622,20 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
-  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
-  let RET = null, fait = '';
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: S.sauve(st) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
+  let RET = null, NANO = null, fait = '';
   function fresh(l) { const s = S.newSys(); l.setup(s); s.seen = {}; s.hist = []; return s; }
   function load(id, reset) {
     relit(); vieux = false;
     lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; q('#lxView').dataset.lab = lab.id; st = null;
-    const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = JSON.parse(sv); } catch (e) { st = null; } }
-    if (!st) st = fresh(lab); st.pend = null;
-    screen = `Terminal Linux simulé (Ubuntu) : connecté en tant que dimitri sur ${'tssr-pc'}.\nTape help pour la liste des commandes. Tab complète, ↑ rappelle les commandes.\n\n`;
+    const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = S.charge(sv); } catch (e) { st = null; } }
+    if (!st) st = fresh(lab);
+    if (NANO && NANO.ouvert) { if (NANO.modifie()) toast('Le texte ouvert dans nano n\'avait pas été enregistré.'); NANO.ferme(); }
+    screen = `Debian GNU/Linux 12 simulé. Tu es ${st.user} sur ${S.hote(st)} ; ton mot de passe est tssr (sudo le demande).\nhelp : la liste des commandes. Tab complète, ↑ rappelle une commande.\n\n`;
     hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); RET.debut(ST.labs[lab.id].st); budReset();
   }
   /* Annuler, rétablir : le système juste avant ; les commandes tapées restent dans l'historique */
-  function remet(t) { const h = st.hist; st = JSON.parse(t); st.hist = h; st.pend = null; hpos = h.length; inp.value = ''; paint(); budN = check(); save(); }
+  function remet(t) { if (NANO.ouvert) NANO.ferme(); const h = st.hist, a = st; st = S.charge(t); st.hist = h; if (a.user === st.user && a.stack.length === st.stack.length && !a.pend) st.sh = a.sh; hpos = h.length; inp.value = ''; paint(); budN = check(); save(); }
   function renderLabs() {
     if (relit()) vieux = true;
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
@@ -607,7 +1645,8 @@ if (typeof document !== 'undefined') (function () {
         m: !T ? 'Terminal libre, sans objectif' : s.done ? 'Réussi' : s.n ? `${obj(+s.n)} sur ${T}` : obj(T) }; }));
     qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
   }
-  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) curseur(); }
+  const curseur = () => NANO.ouvert ? NANO.focus() : inp.focus();
   q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', renderLabs);
 
@@ -631,7 +1670,7 @@ if (typeof document !== 'undefined') (function () {
     const ligne = (ino, nom, p, prof) => { const n = st.fs[ino], d = n.t === 'd', la = p === st.cwd, K = d ? Object.keys(n.k) : [];
       const L = K.filter(k => { const c = (p === '/' ? '' : p) + '/' + k; return vus.has(c) || (ouvert(p) && (V['ls-a'] || !k.startsWith('.'))); }).sort((a, b) => (st.fs[n.k[b]].t === 'd') - (st.fs[n.k[a]].t === 'd') || a.localeCompare(b));
       return `<li><div class="lx-l${la ? ' ici' : ''}" style="padding-left:${prof * 16 + 6}px">${LabUI.svg(d ? 'folder' : 'doc')}<span class="lx-n">${esc(nom)}${n.t === 'l' ? ' → ' + esc(n.l) : ''}<\/span>${la ? '<b>tu es ici<\/b>' : ''}${droits ? `<code>${S.modeStr(n)}<\/code>` : ''}<\/div>${L.length ? `<ul>${L.map(k => ligne(n.k[k], k, (p === '/' ? '' : p) + '/' + k, prof + 1)).join('')}<\/ul>` : ''}<\/li>`; };
-    const h = `<ul>${ligne(1, '/', '/', 0)}<\/ul>`; if (h === arbH) return; arbH = h; q('#lxArbre').innerHTML = h; q('#lxOu').textContent = `${S.cur(st).n} dans ${st.cwd}`;
+    const h = `<ul>${ligne(S.ROOT, '/', '/', 0)}<\/ul>`; if (h === arbH) return; arbH = h; q('#lxArbre').innerHTML = h; q('#lxOu').textContent = `${S.cur(st).n} dans ${st.cwd}`;
     const l = q('#lxArbre .ici'); if (l) requestAnimationFrame(() => { const b = q('#lxArbre'), r = b.getBoundingClientRect(), a = l.getBoundingClientRect(); if (a.top < r.top || a.bottom > r.bottom) b.scrollTop += a.top - r.top - r.height * .35; });
   }
   function write(s) { screen += s; const L = screen.split('\n'); if (L.length > 600) screen = L.slice(-600).join('\n'); }
@@ -645,12 +1684,18 @@ if (typeof document !== 'undefined') (function () {
     return n;
   }
   function run(raw) {
-    const secret = st.pend && st.pend.secret; fait = secret ? 'mot de passe' : raw.trim(); write(S.prompt(st) + (secret ? '' : raw) + '\n');
-    const b = { pend: !!st.pend };
-    const r = S.exec(st, raw); if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
-    hpos = st.hist.length; inp.value = ''; paint(); const n0 = budN, n1 = check(); save();
-    let tip = ''; try { tip = LL.coach(st, b, raw, r.out); } catch (e) { } budAfter(raw, tip, n0, n1);
+    /* raw = null : Ctrl+D, la fin de l'entrée */
+    const secret = st.pend && st.pend.secret, b = { pend: !!st.pend }; if (!st.pend) fait = (raw || 'exit').trim(); write(S.prompt(st) + (secret || raw == null ? '' : raw) + '\n');
+    const r = S.exec(st, raw); raw = raw || ''; if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
+    hpos = st.hist.length; inp.value = ''; suite(b, raw, r.out); if (st.pend && st.pend.edit) NANO.ouvre(st.pend.edit);
   }
+  /* Ce qui suit chaque commande : l'écran, les objectifs, l'enregistrement, l'Assistant */
+  function suite(b, raw, out) {
+    paint(); const n0 = budN, n1 = check(); save();
+    let tip = ''; try { tip = LL.coach(st, b, raw, out); } catch (e) { } budAfter(raw, tip, n0, n1);
+  }
+  /* nano enregistre ou se ferme : rend le nouvel état de l'éditeur, ou null si le shell a repris la main */
+  function repond(x) { const r = S.exec(st, x), e = st.pend && st.pend.edit; if (!e) { NANO.ferme(); if (r.out) write(r.out.replace(/\n?$/, '\n')); } suite({ pend: true, nano: true }, '', r.out); if (!e) inp.focus(); return e || null; }
   /* ---------- Assistant : le même que dans les labs Cisco ---------- */
   const bud = q('#lxBuddy'), bubble = q('#lxCoach');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
@@ -677,7 +1722,7 @@ if (typeof document !== 'undefined') (function () {
       if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
       say(budH === 1 ? `${LL.rappel(T[f])}\nClique encore sur « Indice » pour voir la commande.` : LL.solExplain(T[f]), 'think', `Objectif ${f + 1}, ${budH === 1 ? 'la méthode' : 'la commande'}`); return; }
     if (a === 'pourquoi') { say(budTip || 'Aucune commande refusée pour l\'instant.', budTip ? 'oops' : 'neutral', budTip ? 'Dernière erreur' : 'Assistant'); return; }
-    if (a === 'ia') { window.tssrBipAI({ kind: 'Linux (terminal Ubuntu simulé)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return LL.solExplain(T[f]); } catch (e) { return ''; } })() : '',
+    if (a === 'ia') { window.tssrBipAI({ kind: 'Linux (terminal Debian 12 simulé)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return LL.solExplain(T[f]); } catch (e) { return ''; } })() : '',
         done: qa('#lxTasks li.ok .tx').map(e => e.textContent), screen: q('#lxOut').textContent, tip: budTip, say, bubble }); return; }
     if (a === 'astuce') say(ASTUCES.join('\n'), 'neutral', 'Astuces du terminal');
   }
@@ -686,22 +1731,22 @@ if (typeof document !== 'undefined') (function () {
     if (e.key === 'Enter') { e.preventDefault(); run(inp.value); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (!st.pend) inp.value = S.complete(st, inp.value); return; }
     if ((e.key === 'l' || e.key === 'L') && e.ctrlKey) { e.preventDefault(); screen = ''; paint(); return; }
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = st.hist; hpos = Math.max(0, Math.min(h.length, hpos + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = h[hpos] || ''; }
+    if ((e.key === 'd' || e.key === 'D') && e.ctrlKey && !e.altKey) { e.preventDefault(); if (!inp.value) run(null); return; }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (st.pend) return; const h = st.hist; hpos = Math.max(0, Math.min(h.length, hpos + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = h[hpos] || ''; }
   });
   out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
   const efface = () => { screen = ''; paint(); inp.focus(); };
-  const stop = () => { write(S.prompt(st) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; st.pend = null; hpos = st.hist.length; paint(); };
-  q('#lxClr').onclick = efface;
+  const stop = () => { write(S.prompt(st) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; S.coupe(st); hpos = st.hist.length; paint(); };
+  q('#lxClr').onclick = efface; NANO = Nano.monte(inp.closest('.termw'), repond);
   RET = Retour.monte(q('#lxView'), { bar: q('#lxOu').parentElement, hors: Retour.linux, remet, dit: t => say('Le système est revenu à cet état. Un vrai Linux n\'a pas de bouton « Annuler » : un fichier supprimé avec rm est perdu, sauf sauvegarde.', 'neutral', t) });
   Terminal.monte(inp, { out: () => out, hist: () => st.hist, sys: () => 'linux', secret: () => !!st.pend, run, stop, efface, retour: RET });
   q('#lxSol').onclick = () => { showAll = !showAll; qa('#lxTasks .hint').forEach(p => p.hidden = !showAll); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
-  COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) curseur(); } } });
   window.LinuxUI = { cols: COL };
   load(ST.cur || LABS[0].id);
 })();
 
-/*LINUX_FIN*/
 /*CISCO_DEBUT*/
 /* =====================================================================
    Simulateur Cisco IOS pédagogique (routeur ISR + switch 2960, simplifié)

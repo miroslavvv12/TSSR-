@@ -242,3 +242,20 @@
 .labview .card{padding:16px 18px}
 .ci-brief,.nl-brief{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 
+/* nano, dans le terminal Linux */
+.termw.en-nano>:not(.nano){display:none}
+.nano{flex:1 1 0;min-height:320px;display:flex;flex-direction:column;font:calc(var(--t-2)*var(--labz,1))/1.5 var(--f-mono);color:var(--term-fg)}
+.nano[hidden]{display:none}
+.nano-h{flex:none;display:flex;gap:var(--e-3);padding:var(--e-1) var(--e-3);background:var(--term-fg);color:var(--term)}
+.nano-h b{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.nano-h i{font-style:normal;min-width:6em;text-align:right}
+.nano-t{flex:1 1 0;min-height:0;width:auto;resize:none;border:0;border-radius:0;background:none;box-shadow:none;outline:none;padding:var(--e-2) var(--e-3);font:inherit;color:var(--term-fort);caret-color:var(--term-ps);white-space:pre;overflow:auto;tab-size:8;scrollbar-width:thin;scrollbar-color:var(--term-mut) transparent}
+.nano-s{flex:none;display:flex;gap:var(--e-1);align-items:center;min-height:28px;padding:2px var(--e-3);color:var(--term-att)}
+.nano-s span:empty::before{content:"\200b"}
+.nano-s input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--term-mut);border-radius:0;background:none;box-shadow:none;outline:none;padding:0 2px;font:inherit;color:var(--term-fort);caret-color:var(--term-ps)}
+.nano-s input.nano-1{flex:0 0 2em}
+.nano-k{flex:none;display:flex;flex-wrap:wrap;gap:2px var(--e-3);padding:var(--e-1) var(--e-3) var(--e-2);border-top:1px solid var(--term-line)}
+.nano-k button{border:0;background:none;color:var(--term-fg);font:inherit;padding:2px 0;cursor:pointer}
+.nano-k button:hover{text-decoration:underline}
+.nano-k button:focus-visible{outline:2px solid var(--term-ps);outline-offset:2px}
+.nano-k kbd{border:0;background:var(--term-fg);color:var(--term);border-radius:2px;padding:0 4px;font:inherit;box-shadow:none}

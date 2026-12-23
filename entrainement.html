@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-4u3rN8HGGVqW0TVSqijl2r+H7/nB1wdrmkgfzSbJC8E=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-U0veTvsfiaIDdRyve3Xr3SN7jTfGeoi0/kDJ4J4LcE0=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-dqCEYabkDKLwhyn53ShyodQL96Ta2XTkYjtqfqGkE3I=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-7q386lszU+9KyQcehP7H/vOvlrsSwyITCXOi2jIuIoE=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-IXjalUQkDT1XYMXeS5q2UQGedlf+nxHZ8J0w7+IcLZY=' 'sha256-U0veTvsfiaIDdRyve3Xr3SN7jTfGeoi0/kDJ4J4LcE0=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -924,6 +924,23 @@ button.jg{cursor:pointer}button.jg:hover{background:var(--hov)}
 .labview .card{padding:16px 18px}
 .ci-brief,.nl-brief{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 
+/* nano, dans le terminal Linux */
+.termw.en-nano>:not(.nano){display:none}
+.nano{flex:1 1 0;min-height:320px;display:flex;flex-direction:column;font:calc(var(--t-2)*var(--labz,1))/1.5 var(--f-mono);color:var(--term-fg)}
+.nano[hidden]{display:none}
+.nano-h{flex:none;display:flex;gap:var(--e-3);padding:var(--e-1) var(--e-3);background:var(--term-fg);color:var(--term)}
+.nano-h b{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.nano-h i{font-style:normal;min-width:6em;text-align:right}
+.nano-t{flex:1 1 0;min-height:0;width:auto;resize:none;border:0;border-radius:0;background:none;box-shadow:none;outline:none;padding:var(--e-2) var(--e-3);font:inherit;color:var(--term-fort);caret-color:var(--term-ps);white-space:pre;overflow:auto;tab-size:8;scrollbar-width:thin;scrollbar-color:var(--term-mut) transparent}
+.nano-s{flex:none;display:flex;gap:var(--e-1);align-items:center;min-height:28px;padding:2px var(--e-3);color:var(--term-att)}
+.nano-s span:empty::before{content:"\200b"}
+.nano-s input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--term-mut);border-radius:0;background:none;box-shadow:none;outline:none;padding:0 2px;font:inherit;color:var(--term-fort);caret-color:var(--term-ps)}
+.nano-s input.nano-1{flex:0 0 2em}
+.nano-k{flex:none;display:flex;flex-wrap:wrap;gap:2px var(--e-3);padding:var(--e-1) var(--e-3) var(--e-2);border-top:1px solid var(--term-line)}
+.nano-k button{border:0;background:none;color:var(--term-fg);font:inherit;padding:2px 0;cursor:pointer}
+.nano-k button:hover{text-decoration:underline}
+.nano-k button:focus-visible{outline:2px solid var(--term-ps);outline-offset:2px}
+.nano-k kbd{border:0;background:var(--term-fg);color:var(--term);border-radius:2px;padding:0 4px;font:inherit;box-shadow:none}
 /* ---------- Cadre des labs sur PC : tâche en cours, consignes réglables, plan et appareil réglables ---------- */
 .labnav{flex-wrap:nowrap;gap:10px}
 .labnav>.btn{flex:none}
@@ -1900,7 +1917,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-93901b38.js',labs:'js/labs-2f48247f.js',atelier:'js/atelier-590d90d4.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-996e08b3.js',nat:'js/nat-880fef6c.js',droits:'js/droits-bd27662c.js'},P={},OK={};
+  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-93901b38.js',labs:'js/labs-2261948a.js',atelier:'js/atelier-590d90d4.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-996e08b3.js',nat:'js/nat-880fef6c.js',droits:'js/droits-bd27662c.js'},P={},OK={};
   const un=n=>P[n]||(P[n]=new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
     s.onload=()=>{OK[n]=true;oui()};s.onerror=()=>{s.remove();delete P[n];non(new Error('Fichier non chargé : '+n))};document.head.appendChild(s)}));
   const charge=L=>Promise.all([].concat(L).map(un)),pret=L=>[].concat(L).every(n=>OK[n]);
@@ -1918,7 +1935,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.2.0',EMPREINTE='0efb103d',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.3.0',EMPREINTE='fc187f0e',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -2616,7 +2633,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   <div class="labpick" id="lxPick">
     <div class="phd"><div><h2>Labs Linux</h2><p>Des objectifs à atteindre dans un terminal Linux simulé, du plus simple au plus complet. Chaque commande refusée est expliquée.</p></div><div class="phk"><span><span>Labs réussis</span><b id="lxCount"></b></span><span class="track"><i style="width:0"></i></span></div></div>
     <div class="lbox" id="lxLabs"></div>
-    <p class="foot">Terminal Linux simulé (bash, Ubuntu) : arborescence, fichiers, droits rwx, utilisateurs et groupes, sudo et su, liens et inodes, processus. Tape help pour la liste des commandes. Les notions viennent de ton cours Initiation à Linux ; les commandes sont des notions générales (hors cours).</p>
+    <p class="foot">Terminal Linux simulé (Debian 12, bash) : arborescence, fichiers, droits, utilisateurs et groupes, sudo et su, liens et inodes, processus, scripts, nano. Pas encore simulés : services, paquets, réseau et disques. Tape help pour la liste des commandes. Les notions viennent de ton cours Initiation à Linux ; les commandes sont des notions générales (hors cours).</p>
   </div>
   <div class="labview trois" id="lxView" hidden>
     <div class="labnav"><button class="btn mini" id="lxBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Tous les labs</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
@@ -2859,7 +2876,8 @@ window.Raccourcis=(()=>{
     ['Partout',[['Ctrl+K','Chercher une page, une leçon, une commande'],['F1','Ouvrir cette liste'],['Échap','Fermer un menu, quitter le plein écran'],['Tab','Passer à l\'élément suivant (Maj+Tab : au précédent)'],['Clic droit','Les actions possibles : menu, terminal, schéma'],['Clic droit sur une page','L\'ouvrir à côté, ou dans une autre fenêtre']]],
     ['Dans tous les terminaux',[['↑ ↓','Reprendre une commande déjà tapée'],['Tab','Compléter le mot commencé'],['Ctrl+R','Chercher dans les commandes déjà tapées'],['Ctrl+C','Copier le texte sélectionné ; sans sélection, abandonner la ligne'],['Ctrl+V','Coller (plusieurs lignes : chacune est lancée, la dernière attend Entrée)'],['Ctrl+Maj+C','Copier, comme dans un terminal Linux']]],
     ['Cisco',[['?','Les commandes possibles ici'],['Ctrl+Z','Revenir en mode privilégié (R1#)'],['Ctrl+C','En configuration : revenir aussi en mode privilégié'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
-    ['Linux',[['Ctrl+L','Effacer l\'écran'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
+    ['Linux',[['Ctrl+L','Effacer l\'écran'],['Ctrl+D','Finir la saisie, ou quitter le shell comme exit'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
+    ['Linux, dans nano',[['Ctrl+O','Enregistrer'],['Ctrl+X','Quitter'],['F6','Chercher (Ctrl+W dans un vrai terminal ; ici, il fermerait l\'onglet)'],['Ctrl+K / Ctrl+U','Couper la ligne / la coller'],['Ctrl+C','Ligne et colonne du curseur']]],
     ['PowerShell',[['Maj+Entrée','Aller à la ligne sans lancer la commande'],['Ctrl+L','Effacer l\'écran']]],
     ['Dans un lab',[['Ctrl+Z / Ctrl+Y','Annuler / rétablir un changement, quand le curseur n\'est pas dans le terminal'],['← →','Sur une séparation : régler la largeur des colonnes'],['Suppr','Sur un onglet d\'appareil : le fermer']]],
     ['Monter un réseau',[['Ctrl+clic','Ajouter un appareil à la sélection (au clavier : Ctrl+Espace)'],['Maj+glisser','Sélectionner tout ce qui est dans le cadre'],['Ctrl+A','Tout sélectionner'],['Ctrl+C / Ctrl+V','Copier et coller des appareils, avec leurs câbles'],['Suppr','Supprimer la sélection'],['Flèches','Déplacer la sélection'],['Molette','Agrandir ou réduire le plan']]],
@@ -2875,9 +2893,9 @@ window.Raccourcis=(()=>{
     d.onclose=()=>{d.remove();if(D===d)D=null;if(rend&&rend.isConnected)rend.focus({preventScroll:true})};d.showModal()}
   return{ouvre,get on(){return !!D}}})();
 /* Ce qui ne compte pas comme un changement. Réseau : ce que les commandes show et ping remplissent, et le mode où l'on est
-   (« mode » existe aussi dans une interface : access ou trunk, et là il compte). Linux : le dossier où l'on est, l'utilisateur. Annuaire : les connexions. */
+   (« mode » existe aussi dans une interface : access ou trunk, et là il compte). Linux : le dossier où l'on est, l'utilisateur, les variables du shell, les journaux. Annuaire : les connexions. */
 Retour.reseau=(()=>{const V=new Set(['seen','arp','arpLog','natx','glbpFwd','hist','logq','rsave','remote','pend','pr','t0','tDone']);return(k,o)=>V.has(k)||(k==='mode'||k==='cur')&&!!o.kind})();
-Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|old|user|stack|pend|nextPid)$/.test(k);
+Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|user|stack|nextPid|sh|dec|sudoT|jobs)$/.test(k)||!!o.j&&/^(d|mt)$/.test(k);
 Retour.annuaire=(k,o)=>o.c==='user'&&/^(last|bad)$/.test(k);
 /* Un lab en trois colonnes : consignes à gauche, schéma au centre, appareils (CLI) à droite sur toute la hauteur.
    - La CLI ne passe jamais sous le schéma. Si la place manque, les consignes se replient en premier.

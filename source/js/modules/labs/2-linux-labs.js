@@ -41,7 +41,7 @@ const LABS = [
     ['Toujours en alice, lis script.sh : autorisé, car les « autres » ont r.', 'cat /home/dimitri/script.sh\npuis exit', st => !!st.seen['catok:' + H + '/script.sh:alice']],
     ['Reviens en dimitri.', 'exit', st => st.user === 'dimitri' && !!st.seen['su:alice']]] },
 { id: 'users', n: 4, niv: 3, titre: 'Utilisateurs et groupes', src: 'Cours Initiation à Linux, p. 22-25',
-  intro: "Crée un compte et un dossier partagé pour le service comptabilité. Ces commandes demandent les droits root : utilise sudo.",
+  intro: "Crée un compte et un dossier partagé pour le service comptabilité. Ces commandes demandent les droits root : utilise sudo, avec ton mot de passe (tssr).",
   setup: st => st,
   tasks: [
     ['Essaie de lire /etc/shadow (les mots de passe chiffrés) : refusé.', 'cat /etc/shadow', st => !!st.seen['denied:/etc/shadow']],
@@ -63,52 +63,74 @@ const LABS = [
     ['Lis cours_dur : le contenu existe toujours (l\'inode a encore un nom).', 'cat cours_dur', st => !!st.seen['cat:' + H + '/cours_dur']],
     ['Lis cours_sym : le lien est cassé (son chemin n\'existe plus).', 'cat cours_sym', st => !!st.seen['catfail:' + H + '/cours_sym']]] },
 { id: 'proc', n: 6, niv: 4, titre: 'Processus', src: 'Cours Initiation à Linux, p. 26-27',
-  intro: "Chaque programme lancé devient un processus avec un numéro (PID). Les processus forment un arbre dont la racine est init (PID 1).",
+  intro: "Chaque programme lancé devient un processus avec un numéro (PID). Les processus forment un arbre dont la racine est init (PID 1). Sur Debian, ce premier processus s'appelle systemd.",
   setup: st => { st.procs.push({ pid: 880, pp: 845, u: 1000, c: 'lanceur.sh' }, { pid: 881, pp: 880, u: 1000, c: 'calcul' }, { pid: 901, pp: 845, u: 1000, c: 'tache_bloquee' }); return st; },
   tasks: [
     ['Liste tous les processus de la machine, avec leur parent (PPID).', 'ps -ef', st => !!st.seen['ps-all']],
-    ['Affiche l\'arbre des processus avec leurs numéros.', 'pstree -p\n(init est la racine)', st => !!st.seen.pstree],
+    ['Affiche l\'arbre des processus avec leurs numéros.', 'pstree -p\n(systemd, le PID 1, est la racine)', st => !!st.seen.pstree],
     ['Essaie d\'arrêter le daemon sshd (PID 312) : refusé, il appartient à root.', 'kill 312', st => !!st.seen['kill-refus:312']],
     ['Arrête le processus tache_bloquee.', 'kill 901', st => !st.procs.some(p => p.pid === 901)],
     ['Arrête lanceur.sh (PID 880) mais pas son enfant calcul.', 'kill 880', st => !st.procs.some(p => p.pid === 880) && st.procs.some(p => p.pid === 881)],
-    ['Vérifie : calcul, devenu orphelin, est rattaché à init.', 'pstree -p   (ou ps -ef : son PPID vaut 1)', st => { const p = st.procs.find(x => x.pid === 881); return !!p && p.pp === 1 && !!st.seen['orphelin:881'] && (!!st.seen.pstree); }],
+    ['Vérifie : calcul, devenu orphelin, est rattaché au PID 1.', 'pstree -p   (ou ps -ef : son PPID vaut 1)', st => { const p = st.procs.find(x => x.pid === 881); return !!p && p.pp === 1 && !!st.seen['orphelin:881'] && (!!st.seen.pstree); }],
     ['Lance sleep 300 en arrière-plan, puis vérifie qu\'il apparaît.', 'sleep 300 &\nps', st => st.procs.some(p => /^sleep/.test(p.c))]] },
 { id: 'libre', n: 7, niv: 0, titre: 'Bac à sable', src: '',
   intro: "Aucune consigne : entraîne-toi librement. Tape help pour la liste des commandes.", setup: st => st, tasks: [] },
 ];
 
-/* ---------- Coach Linux : explique en français pourquoi une commande échoue, et comment corriger ---------- */
-const WIN = { dir: 'ls', cls: 'clear', type: 'cat', copy: 'cp', move: 'mv', del: 'rm', erase: 'rm', md: 'mkdir', rd: 'rmdir', ren: 'mv', ipconfig: 'ip a', tracert: 'traceroute', findstr: 'grep', tasklist: 'ps', taskkill: 'kill', where: 'which', net: 'id / groups' };
+/* ---------- Coach Linux : explique en français pourquoi une commande échoue, et comment corriger ----------
+   Il lit la réponse du système, comme on le ferait à l'écran. b.pend : ce qui a été tapé répondait à une question. */
+const WIN = { dir: 'ls', cls: 'clear', type: 'cat', copy: 'cp', move: 'mv', del: 'rm', erase: 'rm', md: 'mkdir', rd: 'rmdir', ren: 'mv', ipconfig: 'ip a', tracert: 'traceroute', findstr: 'grep', tasklist: 'ps', taskkill: 'kill', where: 'which', net: 'id ou groups', notepad: 'nano', powershell: 'bash' };
+/* La commande connue la plus proche : une lettre en trop, en moins, changée ou deux lettres inversées */
+const proche = m => { if (m.length < 3) return m[1] && L.HELP[m[1] + m[0]] ? m[1] + m[0] : ''; const A = 'abcdefghijklmnopqrstuvwxyz'; const V = new Set(); for (let i = 0; i <= m.length; i++) { V.add(m.slice(0, i) + m.slice(i + 1)); V.add(m.slice(0, i) + (m[i + 1] || '') + (m[i] || '') + m.slice(i + 2)); for (const c of A) { V.add(m.slice(0, i) + c + m.slice(i)); V.add(m.slice(0, i) + c + m.slice(i + 1)); } } return Object.keys(L.HELP).find(h => h.length > 1 && h !== m && V.has(h)) || ''; };
 function coach(st, b, raw, out) {
-  const c = raw.trim(), o = String(out || ''), w = c.split(/\s+/), c0 = (w[0] === 'sudo' ? w[1] : w[0]) || '', T = [];
-  if (!c || b.pend) { if (b.pend && /Échec de l'authentification/.test(o)) T.push("Mot de passe incorrect. Dans ce simulateur : dimitri = tssr, alice = alice. Rien ne s'affiche pendant qu'on tape un mot de passe : c'est normal sous Linux, tape-le quand même puis Entrée."); return T.join('\n\n'); }
-  const who = L.cur(st).n;
-  if (/commande introuvable/.test(o)) { const lw = c0.toLowerCase();
-    T.push(WIN[lw] ? `« ${c0} » est une commande Windows. Sous Linux, on utilise : ${WIN[lw]}.` : L.HELP[lw] && lw !== c0 ? `Linux fait la différence entre majuscules et minuscules : tape ${lw}, tout en minuscules.` : `« ${c0} » n'existe pas (faute de frappe ?). Tape help pour la liste des commandes, ou le début du nom puis Tab pour le compléter.`); }
-  if (/Aucun fichier ou dossier de ce type/.test(o)) T.push(c0 === 'mkdir' && !/-p/.test(c) ? "Le dossier parent n'existe pas encore. mkdir -p crée tout le chemin d'un coup (ex. mkdir -p ~/tssr/cours)." : `Ce chemin n'existe pas. Vérifie : où tu es (pwd), ce qu'il y a ici (ls), l'orthographe (Tab complète les noms). Un chemin absolu commence par / (depuis la racine) ; un chemin relatif part du dossier où tu es ; ~ = ton dossier personnel (/home/${who === 'root' ? 'dimitri' : who}).`);
-  if (/Permission non accordée/.test(o)) {
-    if (/^\.\//.test(c0) || /^\//.test(c0) && !/^(cat|ls)/.test(c0)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier (ou un nombre, ex. chmod 755 : 7 = rwx pour le propriétaire).");
-    else if (/^(useradd|userdel|usermod|groupadd|groupdel)$/.test(c0)) T.push(`Créer ou modifier des comptes est réservé à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
+  const o = String(out || ''), T = [], who = L.cur(st).n; if (!o || b.nano) return '';
+  const c = String(b.pend ? st.hist[st.hist.length - 1] || '' : raw || '').trim(), w = c.split(/\s+/), sudo = w[0] === 'sudo', c0 = (sudo ? w.slice(1).find(x => x[0] !== '-') : w[0]) || '', dit = re => re.test(o); let m;
+  /* mots de passe et sudo */
+  if (dit(/su: Échec de l'authentification/)) T.push("Mot de passe refusé. su demande le mot de passe du compte visé : alice a « alice », dimitri a « tssr ». Le compte root est verrouillé, comme après une installation de Debian qui utilise sudo : passe par sudo -i.");
+  if (dit(/Désolé, essayez de nouveau|saisies de mots de passe incorrectes/)) T.push(`sudo demande ton mot de passe à toi, pas celui de root : ${who === 'alice' ? 'alice' : 'tssr'}. Rien ne s'affiche pendant la saisie, c'est normal : tape-le puis Entrée.`);
+  if ((m = /^(\S+) n'est pas dans le fichier sudoers/m.exec(o)) || (m = /l'utilisateur (\S+) ne peut pas utiliser sudo/.exec(o))) T.push(`${m[1]} n'a pas le droit d'utiliser sudo : sur Debian, seuls les membres du groupe sudo l'ont (dimitri en fait partie). Reviens en dimitri avec exit. La tentative est notée dans /var/log/auth.log.`);
+  if (dit(/n'est pas autorisé à exécuter/)) T.push("sudo te connaît, mais ta règle dans /etc/sudoers ne permet pas cette commande. sudo -l montre ce que tu peux lancer.");
+  if (dit(/est une primitive du shell/)) T.push("cd fait partie du shell : ce n'est pas un programme, sudo ne peut donc pas le lancer. Pour travailler dans un dossier réservé à root : sudo ls /dossier, ou sudo -i pour ouvrir un shell root (puis exit).");
+  /* commandes */
+  else if (dit(/existe sur un vrai Debian, mais n'est pas encore simulée/)) T.push("Ta commande est bonne : c'est le simulateur qui ne la connaît pas encore. Tu peux l'essayer sur ta VM Debian.");
+  else if ((m = /(?:^|\s)(\S+) : commande introuvable/m.exec(o))) { const x = m[1], lw = x.toLowerCase();
+    T.push(/^\[./.test(x) ? 'Il manque une espace après le crochet : [ est une commande à part entière. Écris [ 1 -eq 1 ], avec une espace de chaque côté.' : WIN[lw] ? `« ${x} » est une commande Windows. Sous Linux, on utilise : ${WIN[lw]}.` : L.HELP[lw] && lw !== x ? `Linux fait la différence entre majuscules et minuscules : tape ${lw}, tout en minuscules.` : L.node(st, '/usr/sbin/' + x) ? `${x} existe, mais il est rangé dans /usr/sbin, le dossier des commandes d'administration, que ton compte ne parcourt pas. Avec sudo, il est trouvé : sudo ${c}` : /^\w+$/.test(x) && c.startsWith(x + ' =') ? `Pour créer une variable, pas d'espace autour du signe égal : ${x}=valeur.` : proche(x) ? `« ${x} » n'existe pas. Tu voulais peut-être taper ${proche(x)}.` : `« ${x} » n'existe pas (faute de frappe ?). Tape help pour la liste des commandes, ou le début du nom puis Tab pour le compléter. Pour lancer un script du dossier courant, il faut ./ devant son nom.`); }
+  if (dit(/mauvais interpréteur/)) T.push("La première ligne du script (#!) désigne un programme qui n'existe pas à cet endroit. Pour bash : #!/bin/bash, sans faute et sans espace avant.");
+  else if ((m = /^([^:\n]+?) ?: (?:.*: )?.*Aucun fichier ou dossier de ce type/m.exec(o))) T.push(c0 === 'mkdir' && !/-p/.test(c) ? "Le dossier parent n'existe pas encore. mkdir -p crée tout le chemin d'un coup (ex. mkdir -p ~/tssr/cours)." : `Ce chemin n'existe pas. Vérifie : où tu es (pwd), ce qu'il y a ici (ls), l'orthographe (Tab complète les noms). Un chemin absolu commence par / (depuis la racine) ; un chemin relatif part du dossier où tu es ; ~ = ton dossier personnel (${L.cur(st).home}).`);
+  if (dit(/Permission non accordée/)) {
+    if (/>/.test(c) && sudo && dit(/^bash: /m)) T.push("Le > est traité par ton shell, avant sudo : l'écriture se fait donc sans les droits root. Utilise tee, que sudo peut lancer : echo texte | sudo tee /etc/fichier (tee -a pour ajouter à la fin).");
+    else if (dit(/^bash: cd: /m)) T.push("Pour entrer dans un dossier, il faut le droit x sur ce dossier. ls -ld dossier montre ses droits.");
+    else if (/^\.{0,2}\//.test(c0) && dit(/^bash: /m)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier. Autre façon : bash fichier, qui demande seulement le droit de lecture.");
+    else if (/verrouiller \/etc|jeton/.test(o)) T.push(`Créer ou modifier des comptes est réservé à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
     else T.push(`Tu es connecté en tant que ${who} (whoami) et tes droits ne suffisent pas. Regarde les droits avec ls -l : ils se lisent en 3 groupes rwx (propriétaire, groupe, autres) ; r = lire, w = écrire, x = exécuter (ou entrer dans un dossier). Si c'est ton fichier : chmod ; si c'est un fichier du système : sudo devant la commande.`); }
-  if (/n'est pas dans le fichier sudoers/.test(o)) T.push(`${who} n'a pas le droit d'utiliser sudo : seuls les membres du groupe sudo l'ont (dimitri en fait partie). Reviens en dimitri avec exit.`);
-  if (/Opération non permise/.test(o)) T.push(c0 === 'kill' ? "Ce processus appartient à un autre utilisateur (souvent root) : on ne peut arrêter que ses propres processus. ps -ef montre le propriétaire (colonne UID)." : "Cette opération est réservée à root ou au propriétaire du fichier. Essaie avec sudo devant.");
-  if (/N'est pas un dossier/.test(o)) T.push("C'est un fichier, pas un dossier : on ne peut pas y entrer avec cd. Pour lire un fichier : cat ; pour voir les dossiers : ls -l (les dossiers commencent par d).");
-  if (/: est un dossier/.test(o)) T.push(c0 === 'rm' ? "rm seul ne supprime que des fichiers. Pour un dossier et tout son contenu : rm -r dossier (attention, sans corbeille). Pour un dossier vide : rmdir." : "C'est un dossier, pas un fichier : pour voir son contenu, ls ; cat ne lit que des fichiers.");
-  if (/Le dossier n'est pas vide/.test(o)) T.push("rmdir ne supprime que les dossiers vides. Vide-le d'abord, ou supprime-le avec tout son contenu : rm -r dossier.");
-  if (/Le fichier existe/.test(o)) T.push("Ce nom est déjà pris dans ce dossier. Choisis un autre nom, ou supprime d'abord l'ancien (rm).");
-  if (/opérande (de fichier cible )?manquant|Utilisation :|usage:/.test(o)) T.push(`Il manque quelque chose après ${c0} : en général le nom du fichier, du dossier ou de l'utilisateur. Exemples : mkdir dossier ; cp source destination ; chmod 755 fichier. help rappelle à quoi sert chaque commande.`);
-  if (/mode incorrect/.test(o)) T.push("Le mode de chmod s'écrit en chiffres (3 chiffres : propriétaire, groupe, autres ; r = 4, w = 2, x = 1 ; ex. 754 = rwx r-x r--) ou en lettres (u, g, o, a + ou - r, w, x ; ex. chmod g+w fichier).");
-  if (/(utilisateur|groupe) incorrect|n'existe pas|utilisateur inexistant/.test(o)) T.push("Ce compte ou ce groupe n'existe pas : vérifie l'orthographe. La liste des utilisateurs est dans /etc/passwd, celle des groupes dans /etc/group (cat ou grep). On les crée avec sudo useradd -m nom / sudo groupadd nom.");
-  if (/existe déjà/.test(o)) T.push("Il existe déjà : pas besoin de le recréer. Passe à l'étape suivante (vérifie avec id nom ou grep nom /etc/group).");
-  if (/erreur de syntaxe près du symbole/.test(o)) T.push("Il manque quelque chose autour de > , >> ou | : après > il faut un nom de fichier (echo texte > fichier.txt), et de chaque côté de | une commande (ls | grep txt).");
-  if (/les liens physiques ne sont pas permis pour les dossiers/.test(o)) T.push("Un lien physique ne peut pas viser un dossier. Pour un dossier, fais un lien symbolique : ln -s cible nom_du_lien.");
-  if (/la cible .* n'est pas un dossier/.test(o)) T.push("Avec plusieurs fichiers à copier ou déplacer, la destination (le dernier mot) doit être un dossier existant.");
-  return [...new Set(T)].join('\n\n');
+  if (dit(/Seul le superutilisateur/)) T.push(`Cette commande est réservée à root. Ajoute sudo devant : sudo ${c}`);
+  if (dit(/Opération non permise/)) T.push(/^p?kill/.test(c0) ? "Ce processus appartient à un autre utilisateur (souvent root) : on ne peut arrêter que ses propres processus. ps -ef montre le propriétaire (colonne UID)." : /^\/tmp/.test(w[w.length - 1]) ? "Dans /tmp, tout le monde peut écrire, mais chacun ne supprime que ses propres fichiers : c'est l'effet du « t » à la fin de drwxrwxrwt (sticky bit)." : "Cette opération est réservée à root ou au propriétaire du fichier. Essaie avec sudo devant.");
+  if (dit(/N'est pas un dossier/)) T.push("C'est un fichier, pas un dossier : on ne peut pas y entrer avec cd. Pour lire un fichier : cat ; pour voir les dossiers : ls -l (les dossiers commencent par d).");
+  if (dit(/omission du répertoire/)) T.push("cp seul ne copie que des fichiers. Pour un dossier et tout son contenu : cp -r source destination.");
+  else if (dit(/: est un dossier/)) T.push(c0 === 'rm' ? "rm seul ne supprime que des fichiers. Pour un dossier et tout son contenu : rm -r dossier (attention, sans corbeille). Pour un dossier vide : rmdir." : c0 === 'grep' ? "grep cherche dans des fichiers. Pour chercher dans tout un dossier : grep -r mot dossier." : "C'est un dossier, pas un fichier : pour voir son contenu, ls ; cat ne lit que des fichiers.");
+  if (dit(/Le dossier n'est pas vide/)) T.push("rmdir ne supprime que les dossiers vides. Vide-le d'abord, ou supprime-le avec tout son contenu : rm -r dossier.");
+  if (dit(/Le fichier existe/)) T.push("Ce nom est déjà pris dans ce dossier. Choisis un autre nom, ou supprime d'abord l'ancien (rm).");
+  if (dit(/opérande (de fichier cible )?manquant|Utilisation :|usage:/)) T.push(`Il manque quelque chose après ${c0} : en général le nom du fichier, du dossier ou de l'utilisateur. « man ${c0} » rappelle la forme de la commande.`);
+  if (dit(/option (invalide|non valable|non reconnue)/)) T.push(`Cette option n'existe pas pour ${c0}, ou n'est pas simulée ici. « man ${c0} » liste celles que tu peux utiliser.`);
+  if (dit(/mode incorrect/)) T.push("Le mode de chmod s'écrit en chiffres (3 chiffres : propriétaire, groupe, autres ; r = 4, w = 2, x = 1 ; ex. 754 = rwx r-x r--) ou en lettres (u, g, o, a + ou - r, w, x ; ex. chmod g+w fichier).");
+  if (dit(/(utilisateur|groupe)[^\n]* (incorrect|n'existe pas)|utilisateur inexistant|utilisateur inconnu/)) T.push("Ce compte ou ce groupe n'existe pas : vérifie l'orthographe. La liste des utilisateurs est dans /etc/passwd, celle des groupes dans /etc/group (cat ou grep). On les crée avec sudo useradd -m nom / sudo groupadd nom.");
+  if (dit(/existe déjà/)) T.push("Il existe déjà : pas besoin de le recréer. Passe à l'étape suivante (vérifie avec id nom ou grep nom /etc/group).");
+  if (dit(/est actuellement utilisé par le processus/)) T.push("On ne supprime pas un compte connecté : il a encore un processus en cours (ps -u nom). Ferme sa session, puis recommence.");
+  /* scripts */
+  if ((m = /ligne (\d+): erreur de syntaxe[^\n]*fin de fichier/.exec(o))) T.push("Le fichier se termine alors qu'un bloc est encore ouvert : il manque un fi (pour if), un done (pour for ou while), une accolade ou un guillemet fermant. bash le voit seulement à la fin : le numéro de ligne est celui de la fin du fichier, pas celui de l'oubli.");
+  else if ((m = /erreur de syntaxe près du symbole inattendu « (.+?) »/.exec(o))) T.push(/^(done|fi|then|do|else|esac|\})$/.test(m[1]) ? `« ${m[1]} » arrive au mauvais endroit : le bloc n'est pas ouvert, ou il est fermé avec le mauvais mot. if … then … fi ; for … do … done ; while … do … done.` : "Il manque quelque chose autour de > , >> , | ou ; : après > il faut un nom de fichier (echo texte > fichier.txt), et de chaque côté de | une commande (ls | grep txt).");
+  if (dit(/nombre entier attendu/)) T.push("-eq, -lt et -gt comparent des nombres. La variable contient du texte, ou rien : affiche-la avec echo. Pour comparer du texte : [ \"$a\" = \"$b\" ].");
+  if (dit(/opérateur (unaire|binaire) attendu|trop d'arguments/) && /\[|if|while/.test(c)) T.push("Une variable vide ou qui contient des espaces casse le test. Mets-la entre guillemets : [ \"$a\" = oui ].");
+  if (dit(/variable sans liaison/)) T.push("Avec set -u, bash s'arrête dès qu'une variable n'a jamais reçu de valeur : souvent une faute de frappe dans son nom.");
+  if (dit(/boucle sans fin/)) T.push("La condition ne devient jamais fausse. Vérifie que la boucle change bien la variable testée, par exemple n=$((n+1)).");
+  if (dit(/les liens physiques ne sont pas permis pour les dossiers/)) T.push("Un lien physique ne peut pas viser un dossier. Pour un dossier, fais un lien symbolique : ln -s cible nom_du_lien.");
+  if (dit(/la cible .* n'est pas un dossier/)) T.push("Avec plusieurs fichiers à copier ou déplacer, la destination (le dernier mot) doit être un dossier existant.");
+  return [...new Set(T)].slice(0, 2).join('\n\n');
 }
 // Indices : 1) la méthode (ce que font les commandes, sans les écrire) ; 2) la solution + le rôle de chaque commande
 function cmdsIn(sol) { const out = []; for (const line of String(sol).split('\n')) { const m = /^\s*(?:\(?ou\s+)?(?:sudo\s+)?([a-z][\w-]*)/.exec(line.replace(/^.*?:\s+(?=[a-z])/, '')); if (m && L.HELP[m[1]] && !out.includes(m[1])) out.push(m[1]); } return out; }
 const rappel = t => { const C = cmdsIn(t[1]); return 'Méthode (sans la réponse) :\n' + (C.length ? C.map((c, i) => `${i + 1}) une commande qui ${L.HELP[c].replace(/\s*\(.*?\)/g, '')}`).join('\n') : 'relis la consigne : de quel fichier ou dossier parle-t-on ?') + (/sudo/.test(t[1]) ? '\nAttention : il faut les droits root (l\'administrateur).' : '') + '\nAstuce : help liste les commandes, Tab complète les noms.'; };
-const solExplain = t => t[1] + (cmdsIn(t[1]).length ? '\n\nCe que fait chaque commande :\n' + cmdsIn(t[1]).map(c => `• ${c} : ${L.HELP[c]}`).join('\n') : '') + (/sudo/.test(t[1]) ? '\n• sudo : exécute la commande en tant que root (administrateur).' : '');
+const solExplain = t => t[1] + (cmdsIn(t[1]).length ? '\n\nCe que fait chaque commande :\n' + cmdsIn(t[1]).map(c => `• ${c} : ${L.HELP[c]}`).join('\n') : '') + (/sudo/.test(t[1]) ? '\n• sudo : exécute la commande en tant que root (administrateur). Il demande ton mot de passe : tssr.' : '');
 return { LABS, coach, rappel, solExplain };
 })();
 if (typeof module !== 'undefined') { module.exports.LABS = LinuxLabs.LABS; module.exports.Labs = LinuxLabs; }

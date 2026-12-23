@@ -39,7 +39,7 @@ CAS = [
     ('icône absente', 'page/glo.html', lambda t: t + '<svg><use href="#i-nimporte"/></svg>', 'icône absente'),
     ('bouton vers une page absente', 'page/glo.html', lambda t: t + '<button data-tab="perdue"></button>', 'page du menu absente'),
     ('lien en http', 'page/glo.html', lambda t: t + '<a href="http://exemple.fr/">x</a>', 'lien non sécurisé'),
-    ('moteur qui touche à la page', 'labs/1-linux-moteur.js', lambda t: t + '\ndocument.title="x";', 'moteur qui touche'),
+    ('moteur qui touche à la page', 'labs/1-linux-systeme.js', lambda t: t + '\ndocument.title="x";', 'moteur qui touche'),
 ]
 mal = 0
 _, _, err = C.tout_controler()

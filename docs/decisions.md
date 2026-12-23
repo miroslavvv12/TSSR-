@@ -79,3 +79,14 @@
 - Progression : l'Atelier, les examens, la bibliothèque Cisco, NAT et Droits enregistraient tout ce qu'ils avaient en mémoire. Avec deux fenêtres, la dernière effaçait le travail de l'autre. `PROG.partage()` reprend aussitôt ce que l'autre enregistre. Limite : deux enregistrements au même instant, à quelques millièmes de seconde, ne sont pas départagés.
 - Dans Claude, seul un vrai lien ouvre une fenêtre : elle s'y ouvre sans place choisie.
 - L'appli ne rouvre pas la seconde fenêtre toute seule au démarrage : le navigateur bloque une fenêtre ouverte sans clic.
+
+## Chantier 4, lot 1 : le moteur Linux (23/12/2026)
+
+- Un seul objet, `LinuxSim`, réparti en cinq fichiers : système, bash, fichiers, texte, comptes. `/etc/passwd`, `/etc/shadow`, `/etc/group` et `/etc/sudoers` font foi : les modifier à la main a le même effet que les commandes.
+- Une commande est une fonction, ou un générateur quand elle attend une réponse (mot de passe, `read`, nano). Le terminal reprend le générateur avec la réponse.
+- Enregistrement : seulement ce qui diffère d'une machine neuve. Pendant une commande qui attend une réponse, c'est la session qui l'a lancée qui est enregistrée, jamais celle de root.
+- `bash_vrai.py` joue les mêmes scripts dans le vrai bash et dans le simulateur. Tout nouveau comportement du shell s'ajoute à `bash_vrai.txt`.
+- Une vraie commande pas encore simulée l'annonce, au lieu de « commande introuvable » (liste `PLUS_TARD`).
+- Pas simulés dans bash : `select`, tableaux associatifs, `>(commande)`. Ils l'annoncent aussi. Une boucle s'arrête après 20 000 étapes.
+- Mots de passe des comptes simulés affichés dans l'appli (`tssr`, `alice`) : ils n'existent que dans la simulation.
+- nano : Ctrl+W ferme l'onglet du navigateur, la recherche est donc sur F6, une vraie touche de nano.

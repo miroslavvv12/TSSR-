@@ -143,7 +143,7 @@ try:
     # ---------- Linux
     p.js("go('linux');document.querySelector('#lxLabs .sc[data-v=libre]')?.click();document.querySelector('#lxView').hidden&&[...document.querySelectorAll('#lxLabs .sc')].pop().click();1")
     I, O = '#lxIn', '#lxOut'
-    fichiers = lambda: T("(s=>Object.keys(s.fs[s.fs[s.fs[1].k.home].k.dimitri].k).filter(x=>/essai|colle/.test(x)).sort().join(' '))(JSON.parse(JSON.parse(localStorage.getItem('tssr2-linux')).labs[document.querySelector('#lxView').dataset.lab].st))")
+    fichiers = lambda: T("(s=>Object.keys(LinuxSim.node(s,'/home/dimitri').k).filter(x=>/essai|colle/.test(x)).sort().join(' '))(LinuxSim.charge(JSON.parse(localStorage.getItem('tssr2-linux')).labs[document.querySelector('#lxView').dataset.lab].st))")
     tape('cd', 'mkdir essai1', 'ls')
     ok('Linux : ls ne compte pas comme un changement', 'mkdir essai1' in p.js("document.querySelector('#lxView [data-r=a]').title"), p.js("document.querySelector('#lxView [data-r=a]').title"))
     colle(I, 'mkdir colle1\r\nmkdir colle2\r\nmkdir co')
@@ -242,7 +242,7 @@ try:
     # ---------- Partout
     p.js("document.activeElement.blur();1")
     p.key('F1')
-    ok('F1 ouvre la liste des raccourcis', vu('.rac') and p.js("document.querySelectorAll('.rac section').length") == 8)
+    ok('F1 ouvre la liste des raccourcis', vu('.rac') and p.js("document.querySelectorAll('.rac section').length") == 9)
     m = p.js("(d=>[d.getBoundingClientRect().bottom<=innerHeight,d.querySelector('.rac-c').scrollWidth<=d.querySelector('.rac-c').clientWidth])(document.querySelector('.rac'))")
     ok('La liste tient dans la fenêtre', m == [True, True], m)
     p.key('F1')
