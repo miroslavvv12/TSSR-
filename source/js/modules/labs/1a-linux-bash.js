@@ -328,7 +328,7 @@ function* redirige(cx, R) {
     if (o === '<') { const x = X.lit(st, f); if (x.err && x.err !== E.isdir) { dit(cx, `${f}: ${x.err}`); if (x.err === E.acces) st.seen['denied:' + X.absPath(st, f)] = st.user; return null; } fd[n] = Object.assign(texteEntree(x.d || ''), { f }); continue; }
     const aj = o.includes('>>'), av = X.walk(st, f); if (o === '>' && st.sh.o.C && !av.err && av.ino != null && st.fs[av.ino].t === 'f') { dit(cx, `${f}: impossible d'écraser le fichier existant`); return null; }
     const er = X.ecrit(st, f, '', aj); if (er) { dit(cx, `${f}: ${er}`); if (er === E.acces) st.seen['redir-refus:' + (X.absPath(st, f) || f)] = st.user; return null; }
-    st.seen['redir:' + X.absPath(st, f)] = true; const i = X.walk(st, f).ino, N = st.fs[i], s = !N || N.t !== 'f' ? RIEN : { i, w(t) { N.d += t; if (N.d[0] === '\u0000') Object.assign(N, X.deflux(N.d)); N.mt = X.now(st); } };
+    st.seen['redir:' + X.absPath(st, f)] = true; const i = X.walk(st, f).ino, N = st.fs[i], s = !N || N.t !== 'f' ? RIEN : { i, w(t) { if (t && st.dsk && st.dsk.serre && X.plein(st, f, X.octets(t))) { if (!s.ko) dit(cx, `erreur d'écriture : ${E.nospc}`); s.ko = 1; return; } N.d += t; if (N.d[0] === '\u0000') Object.assign(N, X.deflux(N.d)); N.mt = X.now(st); } };
     if (o[0] === '&' || o === '>&') fd[1] = fd[2] = s; else fd[n] = s; }
   return c;
 }
@@ -401,7 +401,7 @@ function* appelle(cx, a, o) {
   if (t.refus || !X.can(st, f, 1)) { st.seen['exec-refus:' + X.absPath(st, t.p)] = true; dit(cx, `${t.p}: ${E.acces}`); return 126; }
   if (f.x) { const g = X.cmd[f.x]; if (!g) { dit(cx, `${n} : ce programme existe sur un vrai Debian, mais n'est pas simulé ici`); return 127; } st.seen[f.x] = true; return yield* execute(g, faitIo(cx, n.includes('/') ? f.x : n, a.slice(1))); }
   if (f.b || f.ar || f.gz) { dit(cx, `${t.p}: impossible d'exécuter le fichier binaire : Erreur de format pour exec()`); return 126; }
-  const m = /^#!\s*(\S+)(?:[ \t]+(\S+))?/.exec(f.d); if (m) { let q = m[1]; if (/\/env$/.test(q)) q = m[2] || ''; if (/\r/.test(f.d.split('\n')[0])) { dit(cx, `${t.p}: ${m[1]}^M: mauvais interpréteur: ${E.noent}`); return 126; } if (!/^(\/(usr\/)?bin\/)?(ba)?sh$/.test(q)) { const w = trouve(st, q); if (/python|perl|php|node/.test(q)) dit(cx, `${t.p}: les scripts ${q.replace(/.*\//, '')} ne sont pas simulés ici, seulement les scripts shell`); else if (!w || w.err) dit(cx, `${t.p}: ${q}: mauvais interpréteur: ${E.noent}`); else dit(cx, `${t.p}: interpréteur ${q} non simulé pour un script`); return 126; } }
+  const m = /^#!\s*(\S+)(?:[ \t]+(\S+))?/.exec(f.d); if (m) { let q = m[1]; if (/\/env$/.test(q)) q = m[2] || ''; if (/\r/.test(f.d.split('\n')[0])) { dit(cx, `${t.p}: ${m[1]}^M: mauvais interpréteur: ${E.noent}`); return 126; } if (!/^(\/(usr\/)?bin\/)?(ba)?sh$/.test(q)) { const w = trouve(st, q); if (q === 'php' && w && !w.err && !w.refus && X.can(st, f, 4)) return yield* execute(X.cmd.php, faitIo(cx, 'php', [t.p, ...a.slice(1)])); if (/python|perl|php|node/.test(q)) dit(cx, `${t.p}: les scripts ${q.replace(/.*\//, '')} ne sont pas simulés ici, seulement les scripts shell`); else if (!w || w.err) dit(cx, `${t.p}: ${q}: mauvais interpréteur: ${E.noent}`); else dit(cx, `${t.p}: interpréteur ${q} non simulé pour un script`); return 126; } }
   if (!X.can(st, f, 4)) { cx.fd[2].w(`/bin/bash: ${t.p}: ${E.acces}\n`); st.seen['exec-refus:' + X.absPath(st, t.p)] = true; return 126; }
   st.seen['exec:' + X.absPath(st, t.p)] = st.user; return yield* script(cx, f.d, t.p, a.slice(1), /-\w*e/.test(m && m[2] || '') ? { e: 1 } : {});
 }
