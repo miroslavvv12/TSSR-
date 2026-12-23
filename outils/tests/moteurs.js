@@ -14,7 +14,7 @@ async function testeMoteurs() {
     let st = l.setup(LinuxSim.newSys()) || st;
     l.tasks.forEach((t, i) => { if (t[2](st)) mal.push(`Linux ${l.id} ${i + 1} : validée avant d'avoir commencé`); });
     l.tasks.forEach((t, i) => {
-      for (const c of t[1].split('\n')) if (!/^\s*\(/.test(c) && c.trim()) { LinuxSim.exec(st, c.replace(/^puis /, '').replace(/\s{2,}\(.*$/, '')); const p = /mot de passe : (\S+?)\)/.exec(c); if (st.pend && st.pend.secret && p) LinuxSim.exec(st, p[1]); }
+      for (const c of t[1].split('\n')) if (!/^\s*\(/.test(c) && c.trim()) { LinuxSim.exec(st, c.replace(/^puis /, '').replace(/\s{2,}\(.*$/, '')); const p = /mot de passe : (\S+?)\)/.exec(c); if (st.pend && st.pend.secret) LinuxSim.exec(st, p ? p[1] : 'tssr'); }
       n['tâches Linux']++; if (!t[2](st)) mal.push(`Linux ${l.id} ${i + 1} : la solution ne valide pas « ${t[0]} »`); });
   }
   /* Réseau : valeurs du sujet, puis trois tirages au hasard */

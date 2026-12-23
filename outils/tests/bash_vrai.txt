@@ -1,0 +1,185 @@
+echo "$1|$2|$#|$@|$*"; for a in "$@"; do echo "<$a>"; done; for a in $@; do echo "<$a>"; done
+====
+a='x y  z'; echo $a; echo "$a"; echo ${#a}; b=${a// /_}; echo $b; echo ${a%% *} ${a##* }
+====
+IFS=:; v="a:b:c"; for x in $v; do echo $x; done; set -- $v; echo $# "$2"
+====
+IFS=, read -r a b c <<< "1,2,3,4"; echo "$a-$b-$c"
+====
+x=5; while (( x > 0 )); do printf '%d ' $x; ((x-=2)); done; echo "fin $x"
+====
+f() { local v=1; g; echo "f $v"; }; g() { v=2; }; v=0; f; echo $v
+====
+f() { return 300; }; f; echo $?; (exit 7); echo $?; true | false; echo $?; false | true; echo $?
+====
+set -o pipefail; false | true; echo $?; ! false; echo $?
+====
+echo a > f; echo b >> f; cat < f; { echo c; echo d; } > f; cat f; wc -l < f | tr -d ' '
+====
+exec 3> sortie; echo coucou >&3; exec 3>&-; cat sortie
+====
+case abc in a*) echo 1;;& *c) echo 2;; *) echo 3;; esac; case x in y) ;; esac; echo $?
+====
+echo $((1+2*3)) $(( (1+2)*3 )) $((7/-2)) $((-7%3)) $((1<<4|1)) $((5==5&&2<1)) $((x=4,x*2)) $((0x1f)) $((1?2:3))
+====
+i=5; echo $((i++ + ++i)) $i; echo $((~5)) $((!0)) $((10**3)); let "z = 3 * 4"; echo $z
+====
+a=(1 2 3); a[5]=6; echo ${#a[@]} ${!a[@]} "${a[@]:1:2}"; unset 'a[1]'; echo ${a[*]}; echo ${a[-1]}
+====
+s=abcdef; echo ${s:2} ${s:1:3} ${s: -2} ${s/cd/XX} ${s/#ab/_} ${s/%ef/_} ${s^^} ${s:0:-2}
+====
+unset v; echo "${v:-d}" "${v-e}" "${v:+oui}" "${v:=pose}" "$v" "${v:+oui}"
+====
+v=; echo "[${v:-d}]" "[${v-e}]" "[${v+x}]"
+====
+for i in {1..10..3} {c..a}; do echo -n "$i "; done; echo; echo {a,b,c}.txt a{,b}c {1..3}{x,y}
+====
+cat <<A <<B
+un
+A
+deux
+B
+====
+cat <<-FIN
+	tab $((1+1))
+	$(echo sub)
+	FIN
+echo apres
+====
+printf '%5s|%-5s|%05d|%x|%o|%c|%%|%s\n' a b 42 255 8 xyz fin; printf '%s-%s\n' a b c; printf '%.3f %e\n' 3.14159 12345.678
+====
+echo -e 'a\tb\nc\\d'; echo -n x; echo; echo '\n'; echo "a\"b\$c\`d"
+====
+test -z "" && echo vide; [ a = a -a 1 -lt 2 ] && echo et; [ -n "" -o 1 = 1 ] && echo ou; [ ! -f rien ] && echo non; [ abc \< abd ] && echo inf
+====
+[[ "a b" == a* && ! -e zz ]] && echo oui; [[ foo =~ ^f(o+)$ ]] && echo "${BASH_REMATCH[1]}"; [[ a < b || a == b ]] && echo lt; x="*"; [[ abc == "$x" ]] || echo litteral
+====
+touch a b c; for f in *; do echo $f; done | grep -v s.sh; rm [ab]; ls | grep -v s.sh; ls -d .
+====
+mkdir -p a/b/c; echo x > a/b/c/f; cp -r a d; find d -type f; find . -name c -type d | sort; rm -r a; ls
+====
+seq 1 5 | while read n; do [ $((n%2)) -eq 0 ] && continue; echo $n; done; echo $n.
+====
+while read -r l; do echo "[$l]"; done < <(true) 2>/dev/null; echo ok
+====
+trap 'echo sortie $?' EXIT; echo a; exit 3
+====
+set -e; f() { false; echo jamais; }; if f; then echo oui; fi; f || echo b; echo c; false; echo d
+====
+set -e; x=$(false); echo jamais
+====
+set -u; echo "${x:-ok}"; echo "$x"; echo jamais
+====
+x=$(echo a; echo b); echo $x; echo "$x"; y=`echo \`echo z\``; echo $y; echo "$(echo "a  b")"
+====
+true && { echo a; false; } || echo b; (echo c; exit 2) || echo "d $?"
+====
+f() { echo "$FUNCNAME $1"; shift; [ $# -gt 0 ] && f "$@"; }; f a b c; echo $?
+====
+until false; do echo un; break; done; for i in 1 2; do for j in 1 2; do [ $j = 2 ] && continue 2; echo $i$j; done; done; for i in 1 2; do while true; do break 2; done; done; echo $i
+====
+echo "b 2
+a 10
+c 1" > t; sort t; sort -k2 -n t; sort -k2,2nr t; sort -r t | head -1; cut -d' ' -f2 t | paste -sd+; awk '{s+=$2} END {print s}' t
+====
+printf 'a\nb\na\nc\nb\na\n' > t; sort t | uniq -c | sort -rn | awk '{print $1, $2}'; sort -u t; uniq t | wc -l | tr -d ' '; sort t | uniq -d; sort t | uniq -u
+====
+echo "root:x:0:0" | awk -F: '{print $1 "-" $3; print NF; $2="y"; print}' OFS=:; echo "a b c" | awk '{$2=""; print; print NF}'
+====
+printf '1 2\n3 4\n' | awk 'NR==1 {next} {print $1+$2; x[NR]=$1} END {for (i in x) print i, x[i]; print length("abc"), substr("hello",2,3), index("hello","l"), toupper("a")}'
+====
+echo "2026-01-15 erreur disque" | awk '/erreur/ {split($1,d,"-"); printf "%s/%s/%s %5.2f\n", d[3], d[2], d[1], 3.14159; if (d[2]<6) print "s1"; else print "s2"}'
+====
+awk 'BEGIN { while (i<3) { i++; if (i==2) continue; print i }; for (j=0;j<2;j++) printf "%d ", j; print ""; print 7%3, 2^3, "a" "b", 1==1, !1; s="aXbX"; n=gsub(/X/,"-",s); print n, s; print 1/3 }'
+====
+printf 'a=1\n#c\n\nb=2\n' > t; sed '/^#/d;/^$/d' t; sed -n '/b/p' t; sed 's/=\(.*\)/ -> [\1]/' t; sed -e '1i\debut' -e '$a fin' t; sed '2,3!s/^/>/' t
+====
+printf 'un\ndeux\ntrois\n' > t; sed -n '2,$p' t; sed '1!d' t; sed 's/[aeiou]/\U&/g' t; sed 'y/abc/ABC/' t; sed -n '$=' t; sed '/deux/c\remplace' t; sed 's/x$/&!/;q' t
+====
+echo "aaa bbb" | sed 's/a/x/2'; echo "a.b.c" | sed 's/\./-/g'; echo "chemin /usr/bin" | sed 's|/usr|/opt|'; echo "abc" | sed -E 's/(a)(b)?/\2\1/'; echo ab | sed 's/a/&\n/'
+====
+printf 'Erreur 1\nok\nerreur 2\n' > t; grep -i erreur t; grep -c ok t; grep -n 2 t; grep -v -i erreur t; grep -E '^(ok|E)' t; grep -o '[0-9]' t; grep -q rien t; echo $?; grep -A1 Erreur t; grep -w ok t; grep -l ok t; grep -L ok t s.sh
+====
+printf 'a1\nb22\n' | grep -E '[0-9]{2}'; echo 'a.b' | grep -F '.'; echo 'tab	x' | grep -P '\t' ; echo "192.168.1.10" | grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}'; echo abc | grep -E 'a.c$'
+====
+echo hello | tr 'a-y' 'b-z'; echo "a1b2" | tr -d '0-9'; echo "a1b2" | tr -cd '0-9\n'; echo aabbcc | tr -s 'a-c'; echo 'A B' | tr '[:upper:] ' '[:lower:]_'
+====
+seq 3 | xargs echo; seq 4 | xargs -n2; echo "a b" | xargs -n1 -I{} echo "<{}>"; printf 'x\0y z\0' | xargs -0 -n1 echo; seq 2 | xargs -I% sh -c 'echo $((%*2))'
+====
+# pas sous Windows
+seq 12 > t; head -3 t; tail -3 t; head -n -9 t; tail -n +10 t; sed -n 5p t; nl t | head -1; tac t | head -2; echo abc | rev; wc -c t | awk '{print $1}'
+====
+printf 'a,b\nc,d\n' > x; printf '1\n2\n' > y; paste -d, x y; cut -d, -f1 x; join <(true) <(true) 2>/dev/null; column -t -s, x; diff x y; echo $?; cmp x x; echo $?
+====
+date -d @86400 -u +%Y-%m-%dT%H:%M:%S; date -d '2026-03-01 -1 day' +%F; date -d '2026-01-31' '+%j %u %V'; date -d '2026-12-23 14:05' +'%d/%m/%y %H:%M'
+====
+a=1 b=2; a=3 bash -c 'echo ${a}${b}'; export b; bash -c 'echo $b $0 $1' nom arg; echo $a
+====
+bash -c 'exit 4'; echo $?; bash -c 'echo a; kill -9 $$; echo b' 2>/dev/null; echo fin
+====
+readonly r=1; (r=2) 2>/dev/null; echo $?; echo $r; unset HOME2; : ${HOME2:=x}; echo $HOME2
+====
+eval 'a=5; echo $a'; c='echo salut'; $c; cmd=(echo "a  b"); "${cmd[@]}"; type -t echo cd if ls
+====
+n=0; f=$(( n++ )); echo $n $f; n=08; echo $((10#$n + 1)); echo $((2#101)) $((16#ff))
+====
+echo "ligne 1" > "fichier avec espaces"; for f in *; do [ "$f" = s.sh ] || echo "$f"; done; cat fichier\ avec\ espaces; rm -- "fichier avec espaces"; ls
+====
+echo un | tee a b > c; cat a b c; echo deux | tee -a a; wc -l a | cut -d' ' -f1
+====
+# pas sous Windows
+touch f; chmod +x f; [ -x f ] && echo x; [ -s f ] || echo vide; ln f g; [ f -ef g ] && echo meme; [ -d . ] && echo d; mv f h; ls h g; [ -L h ] || echo paslien
+====
+sleep 0.1 & wait $!; echo $?; (sleep 0.1; exit 3) & wait $!; echo $?
+====
+echo $((RANDOM>=0)); echo ${PIPESTATUS[0]}; false | true; echo ${PIPESTATUS[@]}
+====
+if [ "$1" = un ] && [ "$#" -ge 2 ]; then echo ok; elif false; then :; else echo non; fi; [ -t 0 ] || echo pastty
+====
+f() { case $1 in -h|--help) echo aide; return 0;; -*) echo "inconnue $1" >&2; return 1;; *) echo "arg $1";; esac; }; f -h; f -z; echo $?; f x
+====
+s="a b c"; set -- $s; echo $3; shift 2; echo $1 $#; shift 5; echo $?; set -- "x y"; echo "$1"
+====
+mapfile -t L < <(printf 'a\nb\n') 2>/dev/null; printf 'a\nb c\n' > t; mapfile -t L < t; echo ${#L[@]} "${L[1]}"; readarray -t M < t; echo "${M[0]}"
+====
+echo $'a\tb\'c' "$'x'"; echo "é" | wc -m; x=été; echo ${#x} ${x^^}; echo a#b # commentaire
+====
+[ 1 -eq a ] 2>/dev/null; echo $?; [ ] ; echo $?; [ x ]; echo $?; test 1 -eq 1 -a 2 -ne 2; echo $?; [ "a b" = "a b" ]; echo $?
+====
+echo 'nom;age
+ana;30
+bob;25' > d.csv; while IFS=';' read -r n a; do [ "$n" = nom ] && continue; printf '%-5s %3d ans\n' "$n" "$a"; done < d.csv; tail -n +2 d.csv | sort -t';' -k2 -n | head -1
+====
+tar -cf a.tar s.sh; tar -tf a.tar; mkdir z; tar -xf a.tar -C z; ls z; gzip -c s.sh > s.gz; gunzip -c s.gz | cmp - s.sh; echo $?; echo abc | gzip | zcat
+====
+expr 3 + 4; expr 3 \* 4; expr length abc; expr 5 \> 3; expr "abc" : 'a\(.*\)'; basename /a/b.txt .txt; dirname a/b/; echo $(( $(echo 3) + 1 ))
+====
+cat > lib.sh <<'F'
+dire() { echo "[$1] $2"; }
+F
+. ./lib.sh; dire info "ça marche"; source lib.sh && dire a b; bash lib.sh; echo $?
+====
+log=app.log; for i in $(seq 1 3); do echo "$(printf '%03d' $i) message $((i*i))" >> $log; done; tail -1 $log; awk '$3>3' $log; sed -i 's/message/MSG/' $log; grep -c MSG $log; while read -r n m v; do t=$((${t:-0}+v)); done < $log; echo "total=$t"
+====
+f=rapport.2026.txt; echo "${f%.*}" "${f##*.}" "${f%%.*}" "${f#*.}"; d=/var/www/site/; echo "${d%/}" $(basename $d); p="a b"; mkdir "$p"; [ -d "$p" ] && rmdir "$p"; ls
+====
+nb=0; for f in *.absent; do [ -e "$f" ] || { echo "aucun: $f"; continue; }; nb=$((nb+1)); done; echo $nb; shopt -s nullglob; for f in *.absent; do echo jamais; done; echo fin
+====
+if ! grep -q "^bob:" /etc/passwd_absent 2>/dev/null; then echo absent; fi; ls /absent >/dev/null 2>&1 || echo "code $?" | sed 's/[0-9]*$/N/'; { echo out; echo err >&2; } 2>&1 | sort
+====
+disque=87; if [ $disque -ge 90 ]; then n=CRIT; elif [ $disque -ge 80 ]; then n=WARN; else n=OK; fi; echo "$n - disque ${disque}%"; [ "$n" != OK ] && exit 1; echo jamais
+====
+echo "a,b,,d" | awk -F, '{for(i=1;i<=NF;i++) printf "%s%s", ($i==""?"-":$i), (i<NF?"|":"\n")}'; echo "x=1;y=2" | tr ';' '\n' | cut -d= -f2 | paste -sd,; printf '%s\n' 10.0.0.2 10.0.0.10 10.0.0.1 | sort -t. -k4 -n; printf '%s\n' v1.10 v1.9 | sort -V
+====
+n=3; while :; do echo $n; n=$((n-1)); [ $n -le 0 ] && break; done | tac; echo "$n"; x=$(cat <<EOF
+ligne $n
+EOF
+); echo "$x"; [[ -n $x && $n -eq 3 ]]; echo $?
+====
+function verif { if [[ $1 =~ ^[0-9]+$ ]]; then return 0; else return 1; fi; }; for v in 12 a1 ""; do verif "$v" && echo "$v nombre" || echo "'$v' non"; done; echo ${v:-vide} | tr a-z A-Z
+====
+echo "$(( $(date +%s) > 1000000000 ))"; [ "$(date +%Y)" -ge 2024 ] && echo ok; touch -d '2020-01-01' vieux; find . -name vieux -mtime +30; [ s.sh -nt vieux ] && echo plus recent; date -r vieux +%F
+====
+trap 'rm -f tmp.$$; echo nettoye' EXIT; touch tmp.$$; ls tmp.* | wc -l | tr -d ' '; false || true; (exit 5); echo $?; exit 2
+====
+printf 'b:2\na:1\n' > f; while IFS=: read a b; do eval "v_$a=$b"; done < f; echo $v_a $v_b; n=v_a; echo ${!n}; printf -v z '%02d' 7; echo $z; echo {1..3} | xargs -n1 | awk '{s+=$1} END{print s/NR}'

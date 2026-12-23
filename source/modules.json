@@ -16,9 +16,14 @@
   "js/modules/winsrv/5-page.js"
  ],
  "labs": [
-  "js/modules/labs/1-linux-moteur.js",
+  "js/modules/labs/1-linux-systeme.js",
+  "js/modules/labs/1a-linux-bash.js",
+  "js/modules/labs/1b-linux-fichiers.js",
+  "js/modules/labs/1c-linux-texte.js",
+  "js/modules/labs/1d-linux-comptes.js",
   "js/modules/labs/2-linux-labs.js",
-  "js/modules/labs/3-linux-page.js",
+  "js/modules/labs/3-linux-nano.js",
+  "js/modules/labs/3a-linux-page.js",
   "js/modules/labs/4-cisco-moteur.js",
   "js/modules/labs/5-cisco-labs.js",
   "js/modules/labs/5a-cisco-schema.js",
