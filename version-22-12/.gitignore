@@ -1,0 +1,12 @@
+__pycache__/
+/essai/*
+!/essai/sim.js
+/pro/new6.html
+/pro/js/
+/pro/actuels.json
+/pro/chr/
+/pro/chr.pid
+/pro/*.png
+/pro/sheet*.html
+/refonte/new.html
+/refonte/new[2-4].html

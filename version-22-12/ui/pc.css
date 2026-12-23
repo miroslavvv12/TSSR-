@@ -1,0 +1,41 @@
+/* ===== PC : lisibilité (≥ 1000 px ; demande de Dimitri du 21/12/2026 « plus lisible ») =====
+   Textes secondaires plus foncés, plus aucun texte minuscule, lignes de lecture moins longues, plus d'air. */
+@media (min-width:1000px){
+  :root[data-look="warm"][data-theme="light"]{--muted:#5a5045}
+  :root[data-look="warm"][data-theme="dark"],:root[data-look="warm"]{--muted:#c3b7a7}
+  @media (prefers-color-scheme: light){:root[data-look="warm"]:not([data-theme="dark"]){--muted:#5a5045}}
+  :root:not([data-look="warm"])[data-theme="dark"]{--muted:#b4b4b4}
+  body{line-height:1.65}
+  /* plus de texte minuscule */
+  main p.foot,main .foot,main p.empty,main span.empty,main .meta,main .ti-src,main .ti-gap,main .ecf-doc,main .ecf-msg,main .ecf-cnt,main .ecf-num,
+  main .fsum,main .nivlab,main button.link,main #autoSyncFoot,main .ecf-bonus,main td,main th,main label,main .lvl,main .fl{font-size:15px!important}
+  main .eyebrow,main .plpart,main .tag,main .ecf-badge,main .ecf-lab,main kbd,main .bud-name small,main small{font-size:13.5px!important;letter-spacing:.01em}
+  main .btn{font-size:15px}
+  main .bud-bubble{font-size:16px!important;line-height:1.55}
+  main .chip{font-size:15px}
+  main pre.ecf-topo{font-size:14.5px}
+  main code{font-size:.92em}
+  /* lignes de lecture : 80 caractères au plus pour le texte suivi */
+  main .card p:not(.foot):not(.empty),main .card li,main .card dd,main details > p,main details li,main details dd,main .fiche p,main .fiche li{max-width:80ch}
+  main p.foot{margin-left:auto;margin-right:auto}
+  /* plus d'air entre les éléments */
+  main .card p,main details p{margin-block:.55em}
+  main dl dt{margin-top:.8em}
+  main dl dd{margin-bottom:.35em;line-height:1.6}
+  main .card li{margin-block:.3em}
+  main h2{line-height:1.3}
+  main h3{margin-top:1.4em;line-height:1.35}
+  main .card{line-height:1.6}
+  /* labs : le schéma de topologie était écrasé (5 px de haut) dans la colonne des tâches */
+  main pre.topo{flex:none;min-height:min-content}
+  /* fiches : la liste des 34 thèmes passe dans une colonne à gauche au lieu d'occuper la moitié de l'écran au-dessus */
+  #fiCard:has(> #fiTheme){display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}
+  #fiCard > #fiTheme{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:3px;position:sticky;top:80px;max-height:calc(100vh - 100px);overflow-y:auto;padding:4px 6px 4px 0;margin:0}
+  #fiCard > #fiTheme .chip{flex:none;height:auto;justify-content:flex-start;text-align:left;border-radius:9px;min-height:36px;padding:6px 12px;font-size:15px;white-space:normal;line-height:1.3}
+  #fiCard > #fiBody{margin-top:0}
+  /* accueil : cartes plus compactes, texte homogène, objectifs sur une ligne */
+  #homeCards .hcard{padding:22px 24px}
+  #homeCards .hcard p{font-size:16px!important;margin-block:.45em}
+  #homeCards .hcard .chips{flex-wrap:nowrap;gap:6px}
+  #homeCards .hcard .chips button,#homeCards .hcard .chips .chip{min-width:0;padding-inline:12px}
+}

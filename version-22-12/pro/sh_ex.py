@@ -1,0 +1,1 @@
+EX="""__T("(()=>{const t=today();S.act={};let r=7;for(let d=1;d<92;d++){r=(r*37+11)%101;if(r>38)S.act[t-d]=Math.round(r/1.8)}S.day={d:t,n:13};S.act[t]=13;S.goal=20;S.dstreak={last:t-1,n:3};S.exams=[13.5,12,9.5,11,8].map((n,i)=>({note:n,d:Date.now()-(i*9+2)*864e5,rows:[]}));S.pref.lastTab='cisco';S.parc.back=null;save();const e=$('#toast');if(e)e.remove();return 1})()")"""

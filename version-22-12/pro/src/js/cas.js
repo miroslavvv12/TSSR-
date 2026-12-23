@@ -1,0 +1,8 @@
+function casList(B){const C=casS();
+  B.innerHTML=LabUI.tete('Mises en situation','Une entreprise, des documents, des questions : tu analyses, tu réponds, tu rédiges, puis tu compares au corrigé. Chaque exercice est noté sur 20.','casNb','Exercices terminés')+`<div class="lbox" id="casL"></div>
+   <p class="foot">Entreprises et situations inventées pour l'entraînement : ce ne sont pas des sujets officiels. Certaines notions vont plus loin que tes cours (hors cours).</p>`;
+  LabUI.prog('casNb',TssrCas.filter(x=>(C.r[x.id]||{n:[]}).n.length).length,TssrCas.length);
+  LabUI.liste($('#casL'),'cas',TssrCas.map((x,i)=>{const r=C.r[x.id]||{n:[]},best=r.n.length?Math.max(...r.n.map(y=>y[1])):null,run=r.t0&&!r.fin,fait=Object.keys(r.v||{}).length||Object.keys(r.a||{}).length;
+    return{at:`data-cas="${x.id}"`,n:i+1,t:x.t,g:`Bloc ${x.b} · ${TITRE.blocs[x.b-1].n}`,st:run?'run':best!=null?'ok':'',p:fait/x.q.length,m:`${run?`${fait} question${fait>1?'s':''} sur ${x.q.length} · `:best!=null?`Meilleure note : ${casFr(best)}/20 · `:`${x.q.length} questions · `}${x.min} min`}}),{fait:'Terminés',outils:`<span class="lout">Correction</span><div class="seg" id="casM" role="group" aria-label="Correction"><button data-v="e" aria-pressed="${C.m!=='x'}" title="L'explication s'affiche dès que tu valides une question">Après chaque question</button><button data-v="x" aria-pressed="${C.m==='x'}" title="Comme à l'examen : le temps est affiché et le corrigé arrive à la fin">À la fin, comme à l'examen</button></div>`});
+  $$('#casM button').forEach(b=>b.onclick=()=>{C.m=b.dataset.v;save();const y=vY();casRender();vHaut(y)});
+  $$('#casL [data-cas]').forEach(b=>b.onclick=()=>casOpen(b.dataset.cas))}

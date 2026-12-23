@@ -1,0 +1,6 @@
+.vfb{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--sunk)}
+.vfs{font-size:13px;color:var(--muted);margin-top:4px} .vfs a{color:inherit;text-decoration:underline}
+.vfi{border-top:1px solid var(--line);padding:10px 0} .vfi:first-of-type{border-top:0} .vfi p{margin:0 0 4px} .vfc{color:var(--muted)}
+#vfBody{display:grid;gap:14px}
+@media(min-width:1000px){#vfBody{grid-template-columns:1fr 1fr;align-items:start}}
+#vfBody .card h3{margin:0} #vfBody .card{gap:6px}

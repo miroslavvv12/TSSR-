@@ -1,0 +1,11 @@
+/* Réseau : pannes et trajets */
+.rzsvg{overflow-x:auto} .rzsvg svg{width:100%;min-width:560px;max-width:980px;display:block;margin:auto}
+.rzb{fill:var(--sunk);stroke:var(--fg);stroke-width:1.5} .rzl{stroke:var(--muted);stroke-width:2} .rzz{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5}
+.rzt,.rzs,.rzn{text-anchor:middle;fill:var(--fg);font:600 15px var(--f-ui)} .rzs{font:500 13px var(--f-mono);fill:var(--muted)} .rzn{font:600 14px var(--f-mono);fill:var(--accent)}
+.rzdev{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.rzdev fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px 12px;margin:0;min-width:0;display:flex;flex-direction:column;gap:8px} .rzdev legend{font-weight:700;padding:0 6px} .rzdev legend small{font-weight:400;color:var(--muted)}
+.rzdev label{display:flex;flex-direction:column;gap:3px;font-size:14px}
+#reseau select{font:15px var(--f-mono);width:100%;padding:10px 8px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--fg)} #reseau #rzSrc{width:auto} #reseau select.ok{border:2px solid var(--ok)} #reseau select.ko{border:2px dashed var(--ko)}
+#reseau .rzlog{margin:0;min-height:74px;max-height:230px;overflow:auto;white-space:pre-wrap}
+.card:has(> .fb.rzmsg:not([hidden])) > .actions .btn:not(.next){display:inline-flex} .card:has(> .fb.rzmsg:not([hidden])) > .actions .btn.next{display:none}
+.rztab{overflow-x:auto} .rztab table{border-collapse:collapse;width:100%} .rztab th,.rztab td{border:1px solid var(--line);padding:6px 10px;text-align:left} .rztab td+td{font-family:var(--f-mono)}

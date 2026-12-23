@@ -1,0 +1,29 @@
+<section id="netlab" hidden>
+  <div class="labpick" id="nlPick">
+    <div class="bar"><span class="eyebrow">Constructeur de réseau</span><span class="empty" id="nlCount"></span></div>
+    <p class="empty" style="margin:0">Tu montes le réseau toi-même, comme dans Packet Tracer : pose les appareils, branche les câbles sur les bons ports, configure-les, puis regarde les paquets circuler. Chaque exercice donne une demande de client et un plan d'adressage ; les objectifs se cochent tout seuls.</p>
+    <h3 class="nl-h">Exercices de mise en place</h3>
+    <div class="sclist" id="nlList"></div>
+    <h3 class="nl-h">Mes réseaux libres</h3>
+    <div class="sclist" id="nlFree"></div>
+  </div>
+  <div class="labview" id="nlView" hidden>
+    <div class="labnav"><button class="btn" id="nlBack">← Tous les exercices</button><span class="labtools"><button class="btn" data-lz="-1" aria-label="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="btn" data-lz="1" aria-label="Texte plus grand">A+</button><button class="btn lfull" aria-pressed="false">⛶ Plein écran</button></span></div>
+    <div class="nl-grid">
+      <div class="card nl-brief" id="nlBrief"></div>
+      <div class="nl-main">
+        <div class="card nl-plan">
+          <div class="nl-tools" role="toolbar" aria-label="Outils">
+            <span class="nl-grp" id="nlAdd"></span>
+            <span class="nl-grp"><button class="link" id="nlLab" title="Affiche ou cache les ports et les adresses sur le plan">Cacher les ports et adresses</button></span>
+            <span class="nl-grp" id="nlTool"></span>
+          </div>
+          <div class="nl-cv" id="nlCv"><svg id="nlSvg" viewBox="0 0 1000 480" role="group" aria-label="Plan du réseau"></svg><div class="nl-pop" id="nlPop" hidden></div></div>
+          <div class="nl-msg" id="nlMsg" role="status" aria-live="polite"></div>
+        </div>
+        <div class="card nl-win" id="nlWin"></div>
+      </div>
+    </div>
+  </div>
+</section>
+

@@ -1,0 +1,70 @@
+"x $(1+1) y"; 'a$b'
+$a=5; $a += 3; $a
+"Total : $($a*2)"
+1..5 | Where-Object { $_ -gt 2 } | ForEach-Object { $_ * 10 }
+$l = 'Marie','Paul','Zoé'; $l.Count; $l[0]; $l[-1]
+$l | Sort-Object -Descending
+foreach ($p in $l) { "Bonjour $p" }
+if ($l -contains 'paul') { 'oui' } else { 'non' }
+if (1 -eq 2) { 'a' } elseif (2 -eq 2) { 'b' } else { 'c' }
+$h = @{Name='Bob'; Age=30}; "$($h.Name) a $($h['Age']) ans"
+'Marie'.Substring(0,1).ToLower() + 'PETIT'.ToLower()
+('Marie'.Substring(0,1) + 'Petit').ToLower()
+"{0}.{1}@tssr.lan" -f 'marie','petit'
+[pscustomobject]@{Nom='Petit';Prenom='Marie'} | Format-List
+$u = [pscustomobject]@{Nom='Petit';N=3},[pscustomobject]@{Nom='Roux';N=12}; $u | Format-Table
+$u | Where-Object N -gt 5 | Select-Object -ExpandProperty Nom
+$u | Where Nom -like 'P*' | Select Nom
+$u.Nom -join ';'
+$u | Sort-Object N -Descending | Select-Object -First 1
+$u | Measure-Object -Property N -Sum | Select-Object Count,Sum
+($u | Where-Object {$_.N -gt 100}).Count
+-not $true; !$false
+(5 -gt 3) -and ('a' -eq 'A')
+'abc' -match '^a'; 'abc' -notlike '*z*'
+"a`tb"; "guillemet `" ici"; 'l''eau'
+@(1,2,3).Count; @().Count
+$null -eq $rien
+"[$rien]"
+10 / 4; 10 % 4; 2 + 3 * 4
+'5' + 3; 5 + '3'
+$s = "Petit;Marie" -split ';'; $s[1]
+$u | Select-Object Nom,@{n='Double';e={$_.N*2}}
+$x = $u | Select-Object -First 1; $x.Nom
+"$x.Nom"
+'a','b','a' | Select-Object -Unique
+'Compta','RH','Compta' | Group-Object | Select-Object Name,Count
+(Get-Date '2026-12-24').AddDays(-10).ToString('dd/MM/yyyy')
+"$((Get-Date '2026-12-24').Year)"
+$t = @'
+ligne 1
+ligne 2
+'@; $t
+$k = 0; foreach ($i in 1..4) { if ($i % 2 -eq 0) { $k++ } }; $k
+1,2,3 | Measure-Object | Select-Object -ExpandProperty Count
+'Léa','Zoé' | ForEach-Object { $_.ToUpper() }
+[int]'42' + 1
+Write-Output 'fin' # commentaire
+'x' * 3
+$u | ForEach-Object { [pscustomobject]@{Compte = $_.Nom.ToLower(); Actif = $true} }
+$p = @{Property='Nom'}; $u | Select-Object @p
+$u[0].N = 99; $u[0].N
+$u | Where-Object { $_.Nom -eq 'Roux' -or $_.N -lt 5 } | Measure-Object | % Count
+$h['Ville'] = 'Lyon'; $h.Ville
+$m = "Compta"; "OU=$m,DC=tssr,DC=lan"
+$v = 'Marie Petit'.Split(' '); $v[1]
+"$($u.Count) lignes"
+$u | Where-Object { $_.Nom -match 'x$' } | Select-Object -Property Nom | Format-Table -AutoSize
+$r = foreach ($q in 'a','b') { $q + '1' }; $r -join ','
+'Petit;Roux'.Split(';') | % { $_.Substring(0,3) }
+$z = $null; $z -eq $null
+if ($u) { 'plein' }; if (@()) { 'plein' } else { 'vide' }
+"Nom" + ":" + $u[1].Nom
+[string]::IsNullOrEmpty('')
+'été'.Replace('é','e')
+3.5 + 1
+"$(10/4)"
+(1,2,3)[1..2]
+$w = @{}; $w['x'] = 1; $w.Count
+'oui' -replace 'o','O'
+$u | Sort-Object Nom | Format-List Nom,N

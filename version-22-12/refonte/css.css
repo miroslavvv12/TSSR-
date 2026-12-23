@@ -1,0 +1,44 @@
+<style>
+/* ===== Refonte (22/12/2026) : menu court, onglets en haut de page ===== */
+.side nav button.gb{min-height:46px;font-size:15.5px}
+.side nav .navsep{height:1px;background:var(--line);margin:8px 6px}
+.subtabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs[hidden]{display:none}
+.subtabs button{flex:none;font:500 15px var(--f-ui);background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:10px 12px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:7px}
+.subtabs button:hover{color:var(--fg)}
+.subtabs button[aria-current="page"]{color:var(--fg);font-weight:600;border-bottom-color:var(--accent)}
+.subtabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+.subtabs .cnt{font:600 12.5px var(--f-mono);border:1px solid currentColor;border-radius:999px;padding:0 7px}
+.subtabs .cnt:empty{display:none}
+.wrap:has(section:not([hidden]) > .labview:not([hidden])) > .subtabs{display:none}
+@media print{.subtabs{display:none}}
+.ptitle{font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+/* Accueil */
+.hnow{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.hlist{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#homeCards{display:flex;flex-direction:column;gap:14px}
+.hcard h3{margin:0;font-size:18px;line-height:1.3}
+@media (min-width:1000px){#homeCards .hlist{grid-template-columns:repeat(3,minmax(0,1fr))}#homeCards .hnow{grid-template-columns:3fr 2fr}}
+/* Mises en situation */
+#casBody{display:flex;flex-direction:column;gap:14px}
+.casopt{display:flex;flex-direction:column;gap:10px}
+.casgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.casqs{display:flex;flex-direction:column;gap:14px;min-width:0}
+.casdoc{min-width:0}
+.casd{display:flex;flex-direction:column;gap:6px;font-size:15px}
+.casd pre{margin:0;font:13px/1.5 var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+.casd pre.txt{font:15px/1.6 var(--f-ui);white-space:pre-wrap}
+.casqt{margin:0;font-size:17px;font-weight:600;line-height:1.45}
+.casops{display:grid;gap:8px}
+.casop{display:flex;gap:10px;align-items:baseline;text-align:left}
+.casop .mk{flex:none;width:1.2em}
+.casop.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.castx{font:16px/1.55 var(--f-ui);width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--fg);resize:vertical}
+.castx:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.casq .fb{display:flex;flex-direction:column;gap:8px}.casq .verdict{margin:0}
+.cascr{display:flex;flex-direction:column;gap:2px}
+.cascr label{display:flex;flex-direction:row;gap:9px;align-items:center;min-height:34px;color:var(--fg);font-size:15px}
+.casnote{margin:0;font:700 40px/1 var(--f-ui)}.casnote small{font-size:18px;font-weight:600;color:var(--muted)}
+@media (min-width:1000px){.casgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.casdoc{scrollbar-width:thin;position:sticky;top:70px;max-height:calc(100vh - 86px);overflow-y:auto}.casopt{flex-direction:row;justify-content:space-between;flex-wrap:wrap}}
+</style>

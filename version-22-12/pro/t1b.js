@@ -1,0 +1,6 @@
+(()=>{const verifie=(N,d)=>{for(const g of d.goals){let D=[];for(let l of g[3].split('\n')){l=l.trim();const m=/^\(([^)]*)\)\s*(.*)$/.exec(l);if(m){D=Object.keys(N.devs).filter(i=>new RegExp('\\b'+i+'\\b').test(m[1]));l=m[2]}if(/^(show|ssh) /.test(l))for(const i of D){if(N.devs[i].kind!=='pc')N.devs[i].mode='priv';CiscoSim.execRaw(N,i,l);if(/^ssh/.test(l)){CiscoSim.execRaw(N,i,'Tssr-2026');CiscoSim.execRaw(N,i,'exit')}}}}};const R={};for(const e of NetExos.E){for(let k=0;k<6;k++){const v=NetExos.vals(e,k>0),d=e.f(v),N=NetExos.start(e,v);
+const ev=()=>d.goals.map(g=>{try{return !!g[1](N)}catch(x){return 'ERR '+x.message}});const a=ev();const errs=NetExos.apply(N,d.sol).filter(x=>!/crypto key/.test(x));if(e.fam==='lab')verifie(N,d);
+let bad='';for(const l of N.links){for(const [i,f] of [[0,1],[2,3]]){const o=N.devs[l[i]];if(o.kind!=='pc'&&!o.ifs[l[f]])bad+=l.join('/')+' '}}
+const b=ev();const p=NetLab.unpack(NetLab.pack(N));const N2=p;const c=d.goals.map(g=>{try{return !!g[1](N2)}catch(x){return 'ERR '+x.message}});
+const r={start:a.filter(x=>x===true).length,fail:b.map((x,i)=>x===true?null:i+':'+x).filter(Boolean),pack:c.map((x,i)=>x===true?null:i).filter(x=>x!=null),errs,bad,ov:Object.keys(N.pos).length,size:JSON.stringify(NetLab.pack(N)).length};
+if(k===0||r.start||r.fail.length||r.pack.length||errs.length||bad)R[e.id+k]=r}}return R})()

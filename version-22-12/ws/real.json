@@ -1,0 +1,270 @@
+[
+    {
+        "c":  "\"x $(1+1) y\"; \u0027a$b\u0027",
+        "r":  "x 2 y\r\na$b\r\n"
+    },
+    {
+        "c":  "$a=5; $a += 3; $a",
+        "r":  "8\r\n"
+    },
+    {
+        "c":  "\"Total : $($a*2)\"",
+        "r":  "Total : 16\r\n"
+    },
+    {
+        "c":  "1..5 | Where-Object { $_ -gt 2 } | ForEach-Object { $_ * 10 }",
+        "r":  "30\r\n40\r\n50\r\n"
+    },
+    {
+        "c":  "$l = \u0027Marie\u0027,\u0027Paul\u0027,\u0027Zoé\u0027; $l.Count; $l[0]; $l[-1]",
+        "r":  "3\r\nMarie\r\nZoé\r\n"
+    },
+    {
+        "c":  "$l | Sort-Object -Descending",
+        "r":  "Zoé\r\nPaul\r\nMarie\r\n"
+    },
+    {
+        "c":  "foreach ($p in $l) { \"Bonjour $p\" }",
+        "r":  "Bonjour Marie\r\nBonjour Paul\r\nBonjour Zoé\r\n"
+    },
+    {
+        "c":  "if ($l -contains \u0027paul\u0027) { \u0027oui\u0027 } else { \u0027non\u0027 }",
+        "r":  "oui\r\n"
+    },
+    {
+        "c":  "if (1 -eq 2) { \u0027a\u0027 } elseif (2 -eq 2) { \u0027b\u0027 } else { \u0027c\u0027 }",
+        "r":  "b\r\n"
+    },
+    {
+        "c":  "$h = @{Name=\u0027Bob\u0027; Age=30}; \"$($h.Name) a $($h[\u0027Age\u0027]) ans\"",
+        "r":  "Bob a 30 ans\r\n"
+    },
+    {
+        "c":  "\u0027Marie\u0027.Substring(0,1).ToLower() + \u0027PETIT\u0027.ToLower()",
+        "r":  "mpetit\r\n"
+    },
+    {
+        "c":  "(\u0027Marie\u0027.Substring(0,1) + \u0027Petit\u0027).ToLower()",
+        "r":  "mpetit\r\n"
+    },
+    {
+        "c":  "\"{0}.{1}@tssr.lan\" -f \u0027marie\u0027,\u0027petit\u0027",
+        "r":  "marie.petit@tssr.lan\r\n"
+    },
+    {
+        "c":  "[pscustomobject]@{Nom=\u0027Petit\u0027;Prenom=\u0027Marie\u0027} | Format-List",
+        "r":  "\r\n\r\nNom    : Petit\r\nPrenom : Marie\r\n\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$u = [pscustomobject]@{Nom=\u0027Petit\u0027;N=3},[pscustomobject]@{Nom=\u0027Roux\u0027;N=12}; $u | Format-Table",
+        "r":  "\r\nNom    N\r\n---    -\r\nPetit  3\r\nRoux  12\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$u | Where-Object N -gt 5 | Select-Object -ExpandProperty Nom",
+        "r":  "Roux\r\n"
+    },
+    {
+        "c":  "$u | Where Nom -like \u0027P*\u0027 | Select Nom",
+        "r":  "\r\nNom  \r\n---  \r\nPetit\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$u.Nom -join \u0027;\u0027",
+        "r":  "Petit;Roux\r\n"
+    },
+    {
+        "c":  "$u | Sort-Object N -Descending | Select-Object -First 1",
+        "r":  "\r\nNom   N\r\n---   -\r\nRoux 12\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$u | Measure-Object -Property N -Sum | Select-Object Count,Sum",
+        "r":  "\r\nCount Sum\r\n----- ---\r\n    2  15\r\n\r\n\r\n"
+    },
+    {
+        "c":  "($u | Where-Object {$_.N -gt 100}).Count",
+        "r":  "0\r\n"
+    },
+    {
+        "c":  "-not $true; !$false",
+        "r":  "False\r\nTrue\r\n"
+    },
+    {
+        "c":  "(5 -gt 3) -and (\u0027a\u0027 -eq \u0027A\u0027)",
+        "r":  "True\r\n"
+    },
+    {
+        "c":  "\u0027abc\u0027 -match \u0027^a\u0027; \u0027abc\u0027 -notlike \u0027*z*\u0027",
+        "r":  "True\r\nTrue\r\n"
+    },
+    {
+        "c":  "\"a`tb\"; \"guillemet `\" ici\"; \u0027l\u0027\u0027eau\u0027",
+        "r":  "a\tb\r\nguillemet \" ici\r\nl\u0027eau\r\n"
+    },
+    {
+        "c":  "@(1,2,3).Count; @().Count",
+        "r":  "3\r\n0\r\n"
+    },
+    {
+        "c":  "$null -eq $rien",
+        "r":  "True\r\n"
+    },
+    {
+        "c":  "\"[$rien]\"",
+        "r":  "[]\r\n"
+    },
+    {
+        "c":  "10 / 4; 10 % 4; 2 + 3 * 4",
+        "r":  "2,5\r\n2\r\n14\r\n"
+    },
+    {
+        "c":  "\u00275\u0027 + 3; 5 + \u00273\u0027",
+        "r":  "53\r\n8\r\n"
+    },
+    {
+        "c":  "$s = \"Petit;Marie\" -split \u0027;\u0027; $s[1]",
+        "r":  "Marie\r\n"
+    },
+    {
+        "c":  "$u | Select-Object Nom,@{n=\u0027Double\u0027;e={$_.N*2}}",
+        "r":  "\r\nNom   Double\r\n---   ------\r\nPetit      6\r\nRoux      24\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$x = $u | Select-Object -First 1; $x.Nom",
+        "r":  "Petit\r\n"
+    },
+    {
+        "c":  "\"$x.Nom\"",
+        "r":  "@{Nom=Petit; N=3}.Nom\r\n"
+    },
+    {
+        "c":  "\u0027a\u0027,\u0027b\u0027,\u0027a\u0027 | Select-Object -Unique",
+        "r":  "a\r\nb\r\n"
+    },
+    {
+        "c":  "\u0027Compta\u0027,\u0027RH\u0027,\u0027Compta\u0027 | Group-Object | Select-Object Name,Count",
+        "r":  "\r\nName   Count\r\n----   -----\r\nCompta     2\r\nRH         1\r\n\r\n\r\n"
+    },
+    {
+        "c":  "(Get-Date \u00272026-12-24\u0027).AddDays(-10).ToString(\u0027dd/MM/yyyy\u0027)",
+        "r":  "14/12/2026\r\n"
+    },
+    {
+        "c":  "\"$((Get-Date \u00272026-12-24\u0027).Year)\"",
+        "r":  "2026\r\n"
+    },
+    {
+        "c":  "$t = @\u0027\nligne 1\nligne 2\n\u0027@; $t",
+        "r":  "ligne 1\nligne 2\r\n"
+    },
+    {
+        "c":  "$k = 0; foreach ($i in 1..4) { if ($i % 2 -eq 0) { $k++ } }; $k",
+        "r":  "2\r\n"
+    },
+    {
+        "c":  "1,2,3 | Measure-Object | Select-Object -ExpandProperty Count",
+        "r":  "3\r\n"
+    },
+    {
+        "c":  "\u0027Léa\u0027,\u0027Zoé\u0027 | ForEach-Object { $_.ToUpper() }",
+        "r":  "LÉA\r\nZOÉ\r\n"
+    },
+    {
+        "c":  "[int]\u002742\u0027 + 1",
+        "r":  "43\r\n"
+    },
+    {
+        "c":  "Write-Output \u0027fin\u0027 # commentaire",
+        "r":  "fin\r\n"
+    },
+    {
+        "c":  "\u0027x\u0027 * 3",
+        "r":  "xxx\r\n"
+    },
+    {
+        "c":  "$u | ForEach-Object { [pscustomobject]@{Compte = $_.Nom.ToLower(); Actif = $true} }",
+        "r":  "\r\nCompte Actif\r\n------ -----\r\npetit   True\r\nroux    True\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$p = @{Property=\u0027Nom\u0027}; $u | Select-Object @p",
+        "r":  "\r\nNom  \r\n---  \r\nPetit\r\nRoux \r\n\r\n\r\n"
+    },
+    {
+        "c":  "$u[0].N = 99; $u[0].N",
+        "r":  "99\r\n"
+    },
+    {
+        "c":  "$u | Where-Object { $_.Nom -eq \u0027Roux\u0027 -or $_.N -lt 5 } | Measure-Object | % Count",
+        "r":  "1\r\n"
+    },
+    {
+        "c":  "$h[\u0027Ville\u0027] = \u0027Lyon\u0027; $h.Ville",
+        "r":  "Lyon\r\n"
+    },
+    {
+        "c":  "$m = \"Compta\"; \"OU=$m,DC=tssr,DC=lan\"",
+        "r":  "OU=Compta,DC=tssr,DC=lan\r\n"
+    },
+    {
+        "c":  "$v = \u0027Marie Petit\u0027.Split(\u0027 \u0027); $v[1]",
+        "r":  "Petit\r\n"
+    },
+    {
+        "c":  "\"$($u.Count) lignes\"",
+        "r":  "2 lignes\r\n"
+    },
+    {
+        "c":  "$u | Where-Object { $_.Nom -match \u0027x$\u0027 } | Select-Object -Property Nom | Format-Table -AutoSize",
+        "r":  "\r\nNom \r\n--- \r\nRoux\r\n\r\n\r\n"
+    },
+    {
+        "c":  "$r = foreach ($q in \u0027a\u0027,\u0027b\u0027) { $q + \u00271\u0027 }; $r -join \u0027,\u0027",
+        "r":  "a1,b1\r\n"
+    },
+    {
+        "c":  "\u0027Petit;Roux\u0027.Split(\u0027;\u0027) | % { $_.Substring(0,3) }",
+        "r":  "Pet\r\nRou\r\n"
+    },
+    {
+        "c":  "$z = $null; $z -eq $null",
+        "r":  "True\r\n"
+    },
+    {
+        "c":  "if ($u) { \u0027plein\u0027 }; if (@()) { \u0027plein\u0027 } else { \u0027vide\u0027 }",
+        "r":  "plein\r\nvide\r\n"
+    },
+    {
+        "c":  "\"Nom\" + \":\" + $u[1].Nom",
+        "r":  "Nom:Roux\r\n"
+    },
+    {
+        "c":  "[string]::IsNullOrEmpty(\u0027\u0027)",
+        "r":  "True\r\n"
+    },
+    {
+        "c":  "\u0027été\u0027.Replace(\u0027é\u0027,\u0027e\u0027)",
+        "r":  "ete\r\n"
+    },
+    {
+        "c":  "3.5 + 1",
+        "r":  "4,5\r\n"
+    },
+    {
+        "c":  "\"$(10/4)\"",
+        "r":  "2.5\r\n"
+    },
+    {
+        "c":  "(1,2,3)[1..2]",
+        "r":  "2\r\n3\r\n"
+    },
+    {
+        "c":  "$w = @{}; $w[\u0027x\u0027] = 1; $w.Count",
+        "r":  "1\r\n"
+    },
+    {
+        "c":  "\u0027oui\u0027 -replace \u0027o\u0027,\u0027O\u0027",
+        "r":  "Oui\r\n"
+    },
+    {
+        "c":  "$u | Sort-Object Nom | Format-List Nom,N",
+        "r":  "\r\n\r\nNom : Petit\r\nN   : 99\r\n\r\nNom : Roux\r\nN   : 12\r\n\r\n\r\n\r\n"
+    }
+]
