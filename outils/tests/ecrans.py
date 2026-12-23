@@ -18,7 +18,8 @@ def ok(nom, vrai, detail=''):
 
 
 INFANTILE = re.compile(r"\b(Bip|Oups|Bravo|Super|Bien joué|Pas de panique|Pas grave|Curieux|Initié|d'affilée)\b", re.I)
-DEBORDE = "(()=>{const b=document.querySelector('.pane.act .pbody');return [b.scrollHeight-b.clientHeight,b.scrollWidth-b.clientWidth]})()"
+# deux images d'attente : les colonnes d'un lab se recalculent à l'image suivante quand la fenêtre change de taille
+DEBORDE = "new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=document.querySelector('.pane.act .pbody');f([b.scrollHeight-b.clientHeight,b.scrollWidth-b.clientWidth])})))"
 TEXTE = "document.querySelector('.app').innerText"
 p = cdp.Page(new=True)
 
@@ -56,15 +57,18 @@ try:
         vus['leçon ' + s] = p.js(TEXTE)
     p.js("go('cisco');document.querySelector('#ciLabs .sc[data-v=vlan]').click();1")
     vus['lab'] = p.js("document.querySelector('#ciView').innerText")
+    p.js("go('linux');document.querySelector('#lxLabs .sc').click();1")
+    vus['lab Linux'] = p.js("document.querySelector('#lxView').innerText")
+    p.js("go('cisco');document.querySelector('#ciLabs .sc[data-v=vlan]').click();1")
     for n, t in vus.items():
         m = INFANTILE.search(t)
         ok('ton : ' + n, not m, m and m.group(0))
-    ok('plus de tête de robot sur ces écrans', p.js("!document.querySelector('#home .bud-face,#parc .bud-face,#cisco .bud-face,#i-bot')"))
+    ok('plus de tête de robot sur ces écrans', p.js("!document.querySelector('#home .bud-face,#parc .bud-face,#cisco .bud-face,#linux .bud-face,#i-bot')"))
     # Lab : place, messages, preuves
     for w, h in ((1366, 768), (1920, 1080), (1093, 614)):
         p.size(w, h)
         ok('lab : tient en %d × %d' % (w, h), p.js(DEBORDE) == [0, 0], p.js(DEBORDE))
-        ok('lab : au moins 5 lignes de terminal en %d × %d' % (w, h), p.js("(()=>{const t=document.querySelector('#ciView .termw'),b=t.querySelector('.tbar2');return (t.clientHeight-b.offsetHeight)/parseFloat(getComputedStyle(document.querySelector('#ciOut')).lineHeight)})()") >= 5)
+        ok('lab : au moins 5 lignes de terminal en %d × %d' % (w, h), p.js("(()=>{const t=document.querySelector('#ciView .termw');return t.clientHeight/parseFloat(getComputedStyle(document.querySelector('#ciOut')).lineHeight)})()") >= 5)
         ok('lab : rien ne se recouvre dans l’assistant en %d × %d' % (w, h), not recouvre())
     p.size(1366, 768)
     dit = lambda: p.js("document.querySelector('#ciAsT').textContent+' / '+document.querySelector('#ciCoach').textContent")
@@ -80,7 +84,7 @@ try:
 
     def finir():
         tape(*FIN[0])
-        p.js("document.querySelector('#ciDevs button:nth-child(2)').click();1")
+        p.js("document.querySelector('#ciSch .dv[data-v=PC1]').dispatchEvent(new MouseEvent('click',{bubbles:true}));1")
         tape('ping 192.168.10.2')
     finir()
     ok('lab réussi sans aide : preuve gardée', preuves() == '[0]' and dit().startswith('Lab réussi / 10 objectifs sur 10. Réussi sans aide'), preuves() + dit())

@@ -58,3 +58,7 @@
 - Avec un second écran, le navigateur demande une fois l'autorisation de le voir ; la fenêtre s'y ouvre ensuite toute seule. Testé avec un second écran simulé seulement.
 - Poser un appareil ne l'ouvre plus : sinon dix appareils posés feraient dix onglets.
 - Un tableau du terminal (`show ip interface brief`) reste sur une ligne et défile, au lieu d'être coupé en deux.
+- Cisco : le schéma se dessine en large ou en hauteur, selon ce qui l'affiche en plus grand (`tourne()` dans `5a-cisco-schema.js`). « Cacher » et « Agrandir » sont retirés : fermer la CLI fait la même chose. L'Assistant est sous le terminal, il suit la CLI quand on la détache.
+- Linux n'a pas de réseau à dessiner : au centre, l'arborescence des dossiers. Elle ne montre que ce qui a été listé (`ls`, `tree`), créé ou copié, pour ne donner aucune réponse.
+- Windows Server : Active Directory et le poste client au centre, PowerShell à droite. Une commande PowerShell met la fenêtre à jour aussitôt. PowerShell s'ouvre seul pour les missions qui le demandent.
+- Largeurs communes à « Monter un réseau » et aux labs Cisco ; Linux et Windows Server ont les leurs. Le menu de l'appli se range dans tous les labs (« Afficher le menu » le remet).

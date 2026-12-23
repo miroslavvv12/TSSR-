@@ -11,7 +11,7 @@
 .col-h>b{align-self:center;padding-left:var(--e-4);font-size:var(--t-3);font-weight:600}
 .col-o{flex:none;display:flex;align-items:center;gap:2px;margin-left:auto;padding:0 var(--e-1)}
 .col-o .tb{height:32px;min-width:32px;padding:0 7px;border-radius:var(--r);font-size:var(--t-2)}
-.col-cons>.nl-brief{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-4);overflow:auto}
+.col-cons>:is(.nl-brief,.ci-brief){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-4);overflow:auto}
 .col-cons .nl-brief h3{font-size:calc(var(--t-5)*var(--labz,1))}
 .col-cons .nl-brief :is(p,li,summary){font-size:calc(var(--t-3)*var(--labz,1))}
 /* consignes repliées : une bande à gauche, toujours là */
@@ -38,9 +38,12 @@
 .col-cli>.nl-win:has(.term){overflow:hidden}
 .nl-win:has(.term)>#nlBody{flex:1 1 0;min-height:0}
 .nl-win .termw{flex:1 1 0;min-height:0;border-radius:var(--r-l)}
-.labview .nl-win .term{min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--e-3) var(--e-3) 0;font-size:calc(13px*var(--labz,1))}
-.nl-win .term .tt{white-space:pre;overflow-wrap:normal}
-.labview .nl-win .term-in{padding:0 var(--e-3) var(--e-2);font-size:calc(13px*var(--labz,1))}
+.cli-c{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-3)}
+.cli-c>.termw{flex:1 1 0;min-height:0;border-radius:var(--r-l)}
+.ong>b{align-self:center;padding:0 var(--e-4);font-size:var(--t-3);font-weight:600}
+.labview .col-cli .term{min-height:0;height:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--e-3) var(--e-3) 0;font-size:calc(13px*var(--labz,1))}
+.col-cli .term .tt{white-space:pre;overflow-wrap:normal}
+.labview .col-cli .term-in{padding:0 var(--e-3) var(--e-2);font-size:calc(13px*var(--labz,1))}
 .nl-win .nl-tip{flex:none;margin:0;max-height:34%;overflow:auto;font-size:var(--t-3);border-radius:var(--r)}
 .nl-win>.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px var(--e-3);justify-content:flex-start}
 .nl-win .nl-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -49,6 +52,8 @@
 .col-main>.nl-plan{flex:1 1 0;min-height:0;gap:var(--e-2);padding:var(--e-3)!important;border-radius:var(--r-l)}
 .nl-plan>.nl-cv{flex:1 1 0;min-height:0}#nlSvg{height:100%;max-height:none}
 .nl-cv{border-radius:var(--r)}
+.tri>.col-cli{container:cli/inline-size}
+@container cli (max-width:440px){.col-cli .col-det{font-size:0;gap:0}.col-cli .col-det span{display:none}}
 .tri-b.dehors{color:var(--accent)}
 /* autre fenêtre */
 body.fen{overflow:hidden;background:var(--bg)}
@@ -59,7 +64,7 @@ body.fen .col-x{display:none}
 body.fen .col-cons .nl-brief>*{width:100%;max-width:860px;margin-inline:auto}
 .fen-att{margin:auto;padding:30vh var(--e-6) 0;text-align:center;font-size:var(--t-5);color:var(--muted)}
 /* place comptée : les noms des boutons s'effacent, jamais les boutons */
-@container page (max-width:1180px){.labview.trois :is(#nlPP,.lfull){font-size:0;gap:0}.labview.trois #nlPP span{display:none}}
+@container page (max-width:1180px){.labview.trois :is(.tpp,.lfull){font-size:0;gap:0}.labview.trois .tpp span{display:none}}
 @container page (max-width:899.98px){.labview.trois .ltask{padding-block:4px;min-height:32px}.labview.trois .ltask span{-webkit-line-clamp:1}}
 @container page (max-height:520px){
   .nl-plan :is(.nl-pal,.nl-pg,.nl-tools,.nl-grp){flex-wrap:nowrap}.nl-plan :is(.nl-pal,.nl-tools){overflow-x:auto;scrollbar-width:none;flex:none}

@@ -4,7 +4,9 @@
 if (typeof document !== 'undefined') (function () {
   const root = document.getElementById('cisco'); if (!root) return;
   const S = CiscoSim, L = CiscoLabs, LABS = CiscoLabs.LABS;
-  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+  /* La CLI et les consignes peuvent être dans une autre fenêtre (trois-colonnes.js) : on cherche partout. */
+  let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];
+  const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tssr2-cisco'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   ST.labs = ST.labs || {};
@@ -14,7 +16,7 @@ if (typeof document !== 'undefined') (function () {
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
   const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
-  let lab = null, N = null, dev = null, outs = {}, hpos = {}, showAll = false, armReset = false;
+  let lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
   const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
 
@@ -32,8 +34,8 @@ if (typeof document !== 'undefined') (function () {
     if (!N) N = lab.make(); else { try { S.fixup(N); } catch (e) { N = lab.make(); } }
     if (N.params && 'p' in lab) lab.p = N.params;
     for (const d of Object.values(N.devs)) d.pend = null;
-    outs = {}; hpos = {}; showAll = false; armReset = false;
-    dev = lab.devs[0]; renderLabs(); renderBrief(); renderDevs(); showDev(dev); check(); save();
+    outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
+    renderLabs(); renderBrief(); showDev(lab.devs[0]); check(); save();
   }
   function renderLabs() {
     if (relit()) vieux = true;
@@ -46,7 +48,7 @@ if (typeof document !== 'undefined') (function () {
         m: !T ? 'Terminal libre, sans objectif' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${obj(+s.n)} sur ${T}` : obj(T) }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
     qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
-  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); if (!ouverts.length) showDev(lab.devs[0]); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
@@ -64,7 +66,7 @@ if (typeof document !== 'undefined') (function () {
     const tasks = lab.tasks; TK = tasks;
     q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0]).replace(/ (?=[:;!?»])/g, '\u00a0')}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
-    qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
+    qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => ouvreDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
     q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
@@ -86,13 +88,10 @@ if (typeof document !== 'undefined') (function () {
   }
   function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
     return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${esc(id)}<\/button>`).join('')}${m.inv ? `<span title="${esc(m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
-  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], id => { grand(false); showDev(id); }); }
-  function grand(on) { q('.ci-schc').classList.toggle('big', on); q('#ciBig').textContent = on ? 'Fermer' : 'Agrandir'; }
-  const voir = () => { q('.ci-schc').classList.toggle('off', !!ST.sansSch); q('#ciVoir').textContent = ST.sansSch ? 'Afficher' : 'Cacher'; };
-  q('#ciVoir').onclick = () => { ST.sansSch = !ST.sansSch; save(); voir(); inp.focus(); }; voir();
+  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); }
+  /* La place du schéma est mesurée quand elle change, pas à chaque commande. */
+  let attS = 0; if (window.ResizeObserver) new ResizeObserver(L => { const r = L[0].contentRect; if (!r.width || !r.height) return; taille = { w: r.width, h: r.height }; if (!attS) attS = requestAnimationFrame(() => { attS = 0; if (N) drawSch(); }); }).observe(q('#ciSch'));
   q('#ciLeg').onclick = () => { const t = q('#ciLegT'); t.hidden = !t.hidden; q('#ciLeg').setAttribute('aria-expanded', String(!t.hidden)); };
-  q('#ciBig').onclick = () => grand(!q('.ci-schc').classList.contains('big'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && q('.ci-schc.big')) { e.stopPropagation(); grand(false); q('#ciBig').focus(); } }, true);
   /* ---------- Assistant : dit ce qui vient de se passer, puis aide par paliers ---------- */
   const bud = q('#ciBuddy'), bubble = q('#ciCoach'), acts = q('#ciBudActs');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
@@ -142,18 +141,19 @@ if (typeof document !== 'undefined') (function () {
       `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
   }
-  function renderDevs() {
-    q('#ciDevs').innerHTML = lab.devs.map(id => { const d = N.devs[id]; return `<button class="chip" data-v="${id}" aria-pressed="${id === dev}">${id} <small>${kindName[d.kind]}<\/small><\/button>`; }).join('');
-    qa('#ciDevs .chip').forEach(b => b.onclick = () => showDev(b.dataset.v));
-  }
+  function renderDevs() { Colonnes.onglets(q('#ciDevs'), ouverts.map(id => ({ k: id, t: id, titre: kindName[N.devs[id].kind] })), dev, { choisit: showDev, ferme: fermeDev }); }
+  function fermeDev(id) { const i = ouverts.indexOf(id); if (i < 0) return; ouverts.splice(i, 1); delete brouillon[id]; if (id !== dev) return renderDevs(); const n = ouverts[i] || ouverts[i - 1]; dev = null; inp.value = '';
+    if (n) return showDev(n); renderDevs(); drawSch(); COL.ferme(); }
+  /* Depuis le schéma ou les consignes : ouvre l'onglet, et la CLI si elle était fermée */
+  function ouvreDev(id) { showDev(id); COL.ouvre(); COL.devant(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   function showDev(id) {
-    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id));
+    if (dev && dev !== id) { brouillon[dev] = inp.value; inp.value = brouillon[id] || ''; } dev = id; if (!ouverts.includes(id)) ouverts.push(id); renderDevs();
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
     paint(); drawSch(); if (matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function eff() { const d = N.devs[dev]; return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
   function paint() {
-    const d = eff(); const pr = S.prompt(N.devs[dev], N);
+    if (!dev) return; const d = eff(); const pr = S.prompt(N.devs[dev], N);
     LabUI.term(out, outs[dev]); ps.textContent = pr;
     inp.type = d.pend && d.pend.secret ? 'password' : 'text';
     LabUI.bas(out);
@@ -203,9 +203,8 @@ if (typeof document !== 'undefined') (function () {
   const chronoLocked = () => !!(lab && lab.chrono && N && N.t0 && !N.tDone && Date.now() - N.t0 < lab.cur().min * 30000);
   let chEl = null;
   function chronoTick() {
-    if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);
-      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
-    const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciView').classList.toggle('lock', chronoLocked()); if (!on) return;
+    if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);}
+    const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciCons').classList.toggle('lock', chronoLocked()); if (!on) return;
     const d = lab.cur(), t = (N.tDone || Date.now()) - N.t0, best = (ST.defi || {})[d.id];
     chEl.textContent = N.tDone ? `Réussi en ${fmtT(t)} (objectif ${d.min}:00${best ? ', record ' + fmtT(best) : ''})` : `${fmtT(t)} / ${d.min}:00` + (chronoLocked() ? ` · indices à ${fmtT(d.min * 30000)}` : '');
   }
@@ -224,10 +223,12 @@ if (typeof document !== 'undefined') (function () {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[dev] == null ? h.length : hpos[dev]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[dev] = p; inp.value = h[p] || ''; }
   });
   inp.addEventListener('input', () => { const d = eff(); if (inp.value.endsWith('?') && d.kind !== 'pc' && !d.pend) help(); });
-  out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
+  out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
   q('#ciClr').onclick = () => { outs[dev] = ''; paint(); inp.focus(); };
   q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) aide(2); qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
+  COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  window.CiscoUI.cols = COL;
   loadLab(ST.cur || LABS[0].id);
 })();
 

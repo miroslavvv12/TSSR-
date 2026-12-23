@@ -1,7 +1,9 @@
 /* ---------- Page « Windows Server » : missions, fenêtre Active Directory, console, poste CLI-W11 ---------- */
 const WinSrv=(()=>{
 const D=WsAD,{AdErr}=D,lc=D.lc,KEY='tssr2-winsrv',RUN='tssr2-winsrv-run'; /* réussites (synchronisées) ; missions en cours (sur cet appareil) */
-const q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)];
+/* PowerShell ou les consignes peuvent être dans une autre fenêtre (trois-colonnes.js) : sans parent donné, on cherche partout. */
+let COL=null;const ici=()=>COL?[document,...COL.racines()]:[document];
+const q=(s,r)=>{if(r)return r.querySelector(s);for(const d of ici()){const e=d.querySelector(s);if(e)return e}return null},qa=(s,r)=>(r?[r]:ici()).flatMap(d=>[...d.querySelectorAll(s)]);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST={done:{},run:{}};
 const js=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
@@ -21,12 +23,12 @@ function pick(){load();const L=WsMis.L,n=L.filter(m=>m.T.length&&ST.done[m.id]).
 function fresh(){A=D.vide();M.init(A);R={A,q:{},h:{},files:Object.assign({},M.files||{}),ok:0,at:Date.now()}}
 function open(id){load();M=WsMis.get(id);if(!M)return;q('#wsView').dataset.lab=id;const k=ST.run[id];if(k&&k.A&&!(ST.done[id]&&M.T.length&&k.ok===M.T.length)){R=k;A=R.A;R.files=R.files||{}}else fresh();
   start();q('#wsPick').hidden=true;q('#wsView').hidden=false;Volet.labo();vHaut()}
-function start(){stopAsk();W={at:1,sel:[],open:{1:1},adv:0,ps:''};CL={s:'login'};newShell();view=M.mode==='ps'?'ps':'gui';dlgs=[];say='';brief();gui();cli();tabs();check(1)}
+function start(){stopAsk();W={at:1,sel:[],open:{1:1},adv:0,ps:''};CL={s:'login'};newShell();view='gui';if(M.mode==='ps')COL.ouvre();else COL.ferme();dlgs=[];say='';brief();gui();cli();tabs();check(1)}
 function back(){stopAsk();save();M=R=null;closeMenu();q('#wsView').hidden=true;q('#wsPick').hidden=false;pick()}
 
 /* ===== Consignes et correction ===== */
 function brief(){const m=M,B=q('#wsBrief');
-  B.innerHTML=`<div class="bar"><span class="eyebrow" id="wsProg"></span><span class="lvl">${m.n?'Niveau '+m.n:'Libre'}</span></div><div class="q">${typo(esc(m.t))}</div><p style="margin:0">${typo(esc(m.ctx))}</p>`+
+  B.innerHTML=`<header class="lb-h"><h2 class="q">${typo(esc(m.t))}</h2><p class="lb-m"><span>${m.n?'Niveau '+m.n:'Libre'}</span><span id="wsProg"></span></p></header><p>${typo(esc(m.ctx))}</p>`+
    (m.fiche?`<dl class="ws-fiche">${m.fiche.map(([a,b])=>`<div><dt>${typo(esc(a))}</dt><dd>${typo(esc(b))}</dd></div>`).join('')}</dl>`:'')+
    (m.T.length?`<ol class="ci-tasks" id="wsTasks">${m.T.map((t,i)=>`<li data-i="${i}"><span class="mk" aria-hidden="true">○</span><div class="tx">${esc(t.t)}${t.q?rep(t,i):''}</div><button class="link hb">Indice</button><div class="ws-hint" hidden></div></li>`).join('')}</ol>`:'<p class="empty" style="margin:0">Comptes de la société : prénom + nom, par exemple pgirard. Mot de passe de tout le monde : Bienvenue2026!</p>')+
    `<div id="wsFin"></div><div class="actions"><button class="btn" id="wsReset">${m.T.length?'Recommencer la mission':'Remettre l\'annuaire de départ'}</button></div>`;
@@ -51,9 +53,9 @@ function check(first){if(!M)return;const res=M.T.map((t,i)=>{try{return t.q?!!R.
   save();if(n!==av||first)try{document.dispatchEvent(new Event('winsrv'))}catch(e){}}
 
 /* ===== Onglets ===== */
-const TABS=[['gui','Active Directory'],['ps','PowerShell'],['cli','Poste CLI-W11']];
+const TABS=[['gui','Active Directory'],['cli','Poste CLI-W11']];
 function tabs(){q('#wsTabs').innerHTML=TABS.map(([k,t])=>`<button role="tab" data-v="${k}" aria-selected="${k===view}">${t}</button>`).join('');qa('#wsTabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;tabs()});
-  q('#wsGui').hidden=view!=='gui';q('#wsCon').hidden=view!=='ps';q('#wsCli').hidden=view!=='cli';if(view==='gui')gui();if(view==='cli')cli();if(view==='ps')focusIn()}
+  q('#wsGui').hidden=view!=='gui';q('#wsCli').hidden=view!=='cli';if(view==='gui')gui();if(view==='cli')cli()}
 
 /* ===== Fenêtre « Utilisateurs et ordinateurs Active Directory » ===== */
 const IC={dom:'globe',ou:'folder',cont:'folder',user:'user',group:'users',computer:'pc'};
@@ -113,7 +115,7 @@ function drawDlg(){const ov=q('.ws-ov',view==='gui'?g$():document);const v=view=
 const box=(m,aide,btn,ok,t)=>dlg({t:t||'Services de domaine Active Directory',html:()=>`<div class="ws-msg"><p>${typo(esc(m))}</p>${aide?`<p class="ws-aide">${svgI('bulb')}<span>${esc(aide)}</span></p>`:''}</div>`,btn:btn||[['OK','no',1]],ok});
 const err=(m,a)=>box(/[.?»!]$/.test(m)?m:m+'.',a);
 function confirmBox(m,fn){view='gui';tabs();dlgs=[];box(m,'',[['Oui','ok',1],['Non','no']],()=>{dlgs=[];fn()},'Confirmer')}
-const ro=()=>{if(M.mode==='ps'){err('Cette mission se fait en PowerShell','Ouvre l\'onglet PowerShell au-dessus de la fenêtre.');return true}};
+const ro=()=>{if(M.mode==='ps'){err('Cette mission se fait en PowerShell','Tape la commande dans PowerShell, à droite.');return true}};
 /* Fin d'une action : commande équivalente, puis correction */
 const Q=s=>/^[\w.\-]+$/.test(s)?s:`"${String(s).replace(/[`"$]/g,'`$&')}"`,id=o=>o.c==='ou'||o.c==='cont'?`"${D.dn(A,o)}"`:Q(o.sam);
 function did(c){say=c?`Même action en PowerShell : <code>${esc(c)}</code>`:'';gui();check()}
@@ -205,7 +207,7 @@ async function enter(){const s=!!(ask&&ask.secret),e=s?X():I(),t=e.value;e.value
   if(busy)return;put((buf?'>> ':`PS ${sh.cwd}> `)+t.replace(/\n/g,'\n>> '),'cm');const all=buf?buf+'\n'+t:t;if(!all.trim()){buf='';ps1();return}
   busy=true;const me=sh,force=buf&&!t.trim();let ok=false;try{ok=await sh.run(all)}catch(x){ok=true}if(sh!==me||!M)return;busy=false;
   if(!ok&&!force){buf=all;ps1();focusIn();return}if(!ok)put('Il manque une fin à cette commande : une accolade, une parenthèse ou un guillemet n\'est pas fermé.','er');
-  buf='';hi=-1;if(sh.hist[sh.hist.length-1]!==all)sh.hist.push(all);ps1();check();focusIn()}
+  buf='';hi=-1;if(sh.hist[sh.hist.length-1]!==all)sh.hist.push(all);ps1();check();if(view==='gui'&&!dlgs.length)gui();focusIn()}
 function tabKey(){const e=I();if(ask)return;const L=WsSh.complete(e.value.slice(0,e.selectionStart)),v=e.value.slice(0,e.selectionStart),w=(/[^\s|;({]*$/.exec(v)||[''])[0],rest=e.value.slice(e.selectionStart);if(!L.length)return;
   let c=L[0];if(L.length>1){while(!L.every(x=>lc(x).startsWith(lc(c))))c=c.slice(0,-1);if(c.length<=w.length&&L.length>1){put(prompt()+' '+e.value,'cm');put(L.join('   '));return}}
   const n=v.slice(0,v.length-w.length)+c+(L.length===1?' ':'');e.value=n+rest;e.selectionStart=e.selectionEnd=n.length;size()}
@@ -228,8 +230,9 @@ function res(r){if(r.ok)CL={s:'in',o:r.o.i,g:D.allGroups(A,r.o).map(g=>g.n).sort
 /* ===== Branchements ===== */
 function boot(){q('#wsBack').onclick=()=>{back();document.body.classList.remove('labfull')};q('#wsPick').addEventListener('labs',()=>{if(M)stopAsk();if(M)save();M=R=null;closeMenu();pick()});
   I().onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enter()}else if(e.key==='Tab'&&!e.shiftKey&&I().value.trim()){e.preventDefault();tabKey()}else if(e.key==='ArrowUp'&&!I().value.slice(0,I().selectionStart).includes('\n')){e.preventDefault();hist(-1)}else if(e.key==='ArrowDown'&&!I().value.slice(I().selectionStart).includes('\n')){e.preventDefault();hist(1)}else if(e.key==='c'&&e.ctrlKey&&I().selectionStart===I().selectionEnd){e.preventDefault();ctrlC()}else if(e.key==='l'&&e.ctrlKey){e.preventDefault();O().textContent=''}};
-  I().oninput=size;X().onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enter()}else if(e.key==='c'&&e.ctrlKey){e.preventDefault();X().value='';ctrlC()}};O().onclick=()=>{if(!String(getSelection()))focusIn()};
-  q('#wsCls').onclick=()=>{O().textContent='';focusIn()};q('#wsMemo').onclick=memo;load();pick()}
+  I().oninput=size;X().onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enter()}else if(e.key==='c'&&e.ctrlKey){e.preventDefault();X().value='';ctrlC()}};O().onclick=()=>{if(!String(O().ownerDocument.getSelection()))focusIn()};
+  q('#wsCls').onclick=()=>{O().textContent='';focusIn()};q('#wsMemo').onclick=memo;
+  COL=Colonnes.monte(q('#wsView'),{cle:'ws',nom:'PowerShell',quand:n=>{if(n==='cli'&&COL&&COL.ouvert&&M&&sh)focusIn()}});load();pick()}
 boot();
-return{open,done:id=>{load();return !!ST.done[id]},count:()=>{load();return WsMis.L.filter(m=>m.T.length&&ST.done[m.id]).length},total:WsMis.L.filter(m=>m.T.length).length,
+return{open,get cols(){return COL},done:id=>{load();return !!ST.done[id]},count:()=>{load();return WsMis.L.filter(m=>m.T.length&&ST.done[m.id]).length},total:WsMis.L.filter(m=>m.T.length).length,
  _t:{get A(){return A},get R(){return R},get sh(){return sh},check,start:id=>open(id)}}})();

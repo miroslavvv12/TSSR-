@@ -27,7 +27,7 @@ def quand(x, s=6):
 
 
 MESURE = """(()=>{const r=e=>{if(!e||!e.offsetParent)return null;const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},q=s=>r(document.querySelector(s)),b=document.querySelector('.pane.act .pbody'),cv=q('#nlCv');
-return JSON.stringify({page:[b.scrollHeight-b.clientHeight,b.scrollWidth-b.clientWidth],cons:q('#nlCons'),rail:q('.tri-rail'),plan:q('.nl-plan'),cli:q('#nlCli'),saisie:q('#nlIn'),h:innerHeight,w:innerWidth,
+return JSON.stringify({page:[b.scrollHeight-b.clientHeight,b.scrollWidth-b.clientWidth],cons:q('#nlCons'),rail:q('#nlView .tri-rail'),plan:q('.nl-plan'),cli:q('#nlCli'),saisie:q('#nlIn'),h:innerHeight,w:innerWidth,
 dehors:[...document.querySelectorAll('#nlSvg .dv')].filter(e=>{const d=e.getBoundingClientRect();return d.left<cv[0]-1||d.right>cv[2]+1||d.top<cv[1]-1||d.bottom>cv[3]+1}).length})})()"""
 images = lambda: p.js("new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>f(1)))))")
 mes = lambda: (images(), json.loads(p.js(MESURE)))[1]
@@ -118,25 +118,25 @@ try:
     clic('#nlCli .col-x')
     m = mes()
     ok('CLI fermée : le schéma reprend la place, entier', m['cli'] is None and abs(larg(m['plan']) - seul) < 2 and m['dehors'] == 0, m)
-    clic('.b-cli')
+    clic('#nlView .b-cli')
     ok('CLI rouverte par son bouton, avec ses onglets', onglets() == 'PC1 R1*' and cote_a_cote(mes()), mes())
     p.js("__T('(()=>{for(let i=0;i<6;i++)document.querySelector(\"#nlZoom [data-z=\\'1\\'],#nlZoom button:nth-of-type(2)\").click()})()');1")
     clic('#nlCli .col-x')
     ok('même après un zoom, il redevient entièrement visible', mes()['dehors'] == 0, mes())
-    clic('.b-cli')
+    clic('#nlView .b-cli')
     # Largeurs à la souris et au clavier
     a = mes()
-    tire('.s-g', 60)
-    tire('.s-d', -70)
+    tire('#nlView .s-g', 60)
+    tire('#nlView .s-d', -70)
     b = mes()
     ok('tirer les séparations règle les deux colonnes', abs(larg(b['cons']) - larg(a['cons']) - 60) < 6 and abs(larg(b['cli']) - larg(a['cli']) - 70) < 6 and cote_a_cote(b), [a, b])
-    p.js("document.querySelector('.s-d').focus();1")
+    p.js("document.querySelector('#nlView .s-d').focus();1")
     touche('ArrowLeft', 37)
     c = mes()
     ok('les flèches aussi', abs(larg(c['cli']) - larg(b['cli']) - 24) < 6, [b['cli'], c['cli']])
-    tire('.s-d', -900)
+    tire('#nlView .s-d', -900)
     ok('trop large : la CLI s’arrête avant de cacher le schéma', cote_a_cote(mes()) and larg(mes()['plan']) >= 299, mes())
-    tire('.s-d', larg(mes()['cli']) - larg(b['cli']))
+    tire('#nlView .s-d', larg(mes()['cli']) - larg(b['cli']))
     b = mes()
     clic('#nlCons .col-x')
     m = mes()
@@ -145,14 +145,14 @@ try:
     ouvre('R1')
     m = mes()
     ok('après rechargement, repli et largeur sont retenus', m['cons'] is None and m['rail'] is not None and abs(larg(m['cli']) - larg(b['cli'])) < 8, [b, m])
-    clic('.tri-rail')
+    clic('#nlView .tri-rail')
     m = mes()
     ok('la bande les rouvre à la même largeur', cote_a_cote(m) and abs(larg(m['cons']) - larg(b['cons'])) < 8, [b, m])
     # Fenêtre étroite
     p.size(860, 700)
     m = mes()
     ok('trop étroit pour trois colonnes : les consignes se replient, la CLI reste à droite', m['cons'] is None and cote_a_cote(m, False), m)
-    clic('.tri-rail')
+    clic('#nlView .tri-rail')
     m = mes()
     ok('on peut les rouvrir par-dessus le schéma, jamais sur la CLI', bool(m['cons']) and m['cons'][2] <= m['cli'][0], m)
     touche('Escape', 27)
@@ -162,7 +162,7 @@ try:
     p.size(1366, 768)
     ok('la place revenue, les consignes aussi', cote_a_cote(mes()), mes())
     # Double-clic : tailles de départ
-    p.js("for(const s of ['.s-g','.s-d'])document.querySelector(s).dispatchEvent(new MouseEvent('dblclick'));1")
+    p.js("for(const s of ['#nlView .s-g','#nlView .s-d'])document.querySelector(s).dispatchEvent(new MouseEvent('dblclick'));1")
     ok('double-clic : largeurs de départ', abs(larg(mes()['cons']) - .22 * 1334) < 6 and abs(larg(mes()['cli']) - .36 * 1334) < 6, mes())
     # Trajet d'un paquet
     p.js("__T(\"NetLab.setTool('ping');NetLab.act('PC1');NetLab.act('SRV1')\");1")
@@ -194,7 +194,7 @@ try:
     ok('exercice ouvert : elle le reprend', dans('cons', "/Lyon/.test(d.querySelector('#nlBrief').innerText)&&d.querySelector('.fen-att').hidden") is True)
     p.js("__T('NetLab.cols.ext.cli.close()');1")
     ok('fermer cette fenêtre remet la CLI ici', quand("!!document.querySelector('.tri>#nlCli')&&!document.querySelector('#nlCli').hidden"))
-    clic('.b-cons')
+    clic('#nlView .b-cons')
     ok('« Ramener les consignes » aussi', quand("!!document.querySelector('.tri>#nlCons')"))
     ouvre('R1')
     ok('tout est revenu à sa place', cote_a_cote(mes()), mes())

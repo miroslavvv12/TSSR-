@@ -4,10 +4,11 @@
     <div class="lbox" id="ciLabs"></div>
     <p class="foot">Terminal simulé d'un routeur Cisco 1941 et d'un switch 2960 (VLAN, trunk, routage statique, RIP, OSPF, EIGRP, ACL, NAT/PAT) : abréviations (conf t, int g0/0, sh run), « ? » pour l'aide, Tab pour compléter, ↑ ↓ pour l'historique. Clique sur un PC pour tester avec ping.</p>
   </div>
-  <div class="labview" id="ciView" hidden>
+  <div class="labview trois" id="ciView" hidden>
     <div class="labnav"><button class="btn mini" id="ciBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Tous les labs</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
-  <div class="ci-grid">
-    <div class="card ci-brief">
+  <div class="tri">
+    <section class="card col-cons" id="ciCons" aria-label="Consignes"><div class="col-h"><b>Consignes</b><span class="col-o"></span></div>
+    <div class="ci-brief" tabindex="0" role="group" aria-label="Texte des consignes">
       <header class="lb-h"><h2 class="q" id="ciTitle"></h2><p class="lb-m"><span id="ciLvl"></span><span id="ciProg"></span></p></header>
       <p id="ciIntro"></p>
       <details class="ci-notion" id="ciNot"><summary><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>La notion de ce lab</span></summary><div id="ciNotB"></div></details>
@@ -16,26 +17,32 @@
       <div class="ci-done" id="ciDone" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Lab réussi : toutes les tâches sont validées.</div>
       <div class="ci-recap" id="ciRecap" hidden></div>
       <div class="actions"><button class="btn" id="ciSol">Voir toutes les solutions</button><button class="btn" id="ciReset">Recommencer ce lab</button></div>
-    </div>
-    <div class="card">
-      <div class="ci-schc"><div class="bar"><span class="eyebrow">Schéma du réseau</span><span><button class="link" id="ciLeg" aria-expanded="false" aria-controls="ciLegT">Légende</button><button class="link" id="ciVoir">Cacher</button><button class="link" id="ciBig">Agrandir</button></span></div>
+    </div></section>
+    <div class="col-main">
+      <div class="card ci-plan">
+        <div class="bar"><b>Schéma du réseau</b><button class="link" id="ciLeg" aria-expanded="false" aria-controls="ciLegT">Légende</button></div>
+        <p class="ci-leg" id="ciLegT" hidden>Trait plein : câble droit. Tirets : câble croisé. Zigzag : liaison série. Triangle : port allumé. Carré : port éteint. DCE : côté qui donne l'horloge. Cadre épais : appareil de l'objectif en cours. Clique sur un appareil pour ouvrir sa console.</p>
         <div class="ci-sch" id="ciSch"></div>
-        <p class="ci-leg" id="ciLegT" hidden>Trait plein : câble droit. Tirets : câble croisé. Zigzag : liaison série. Triangle : port allumé. Carré : port éteint. DCE : côté qui donne l'horloge. Cadre épais : appareil de l'objectif en cours. Clique sur un appareil pour ouvrir sa console.</p></div>
-      <div class="termw">
-        <div class="tbar2"><div class="tdevs" id="ciDevs" role="group" aria-label="Appareils"></div><button class="tclr" id="ciClr">Effacer l'écran</button></div>
-        <pre class="term" id="ciOut" role="log" aria-live="polite"></pre>
-        <div class="term-in"><span class="ps" id="ciPs"></span><input type="text" id="ciIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Commande"></div>
       </div>
-      <aside class="assist" id="ciBuddy" data-mood="neutral" aria-label="Assistant">
-        <div class="as-m" role="status" aria-live="polite">
-          <svg class="i as-i" aria-hidden="true"><use id="ciAsI" href="#i-assist"/></svg>
-          <div class="as-x"><b id="ciAsT">Assistant</b><p class="bud-bubble" id="ciCoach"></p></div>
-        </div>
-        <div class="as-a" id="ciBudActs" role="group" aria-label="Demander de l'aide">
-          <button class="btn mini" data-b="bloque">Indice</button><button class="btn mini" data-b="pourquoi">Dernière erreur</button><button class="btn mini" data-b="ia">Analyser le terminal</button><button class="btn mini" data-b="astuce">Raccourcis</button>
-        </div>
-      </aside>
     </div>
+    <section class="card col-cli" id="ciCli" aria-label="Appareils ouverts" hidden>
+      <div class="col-h"><div class="col-t" id="ciDevs" role="tablist" aria-label="Appareils ouverts"></div><span class="col-o"><button class="tb" id="ciClr" title="Effacer l'écran du terminal">Effacer</button></span></div>
+      <div class="cli-c">
+        <div class="termw">
+          <pre class="term" id="ciOut" role="log" aria-live="polite" tabindex="0"></pre>
+          <div class="term-in"><span class="ps" id="ciPs"></span><input type="text" id="ciIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Commande"></div>
+        </div>
+        <aside class="assist" id="ciBuddy" data-mood="neutral" aria-label="Assistant">
+          <div class="as-m" role="status" aria-live="polite">
+            <svg class="i as-i" aria-hidden="true"><use id="ciAsI" href="#i-assist"/></svg>
+            <div class="as-x"><b id="ciAsT">Assistant</b><p class="bud-bubble" id="ciCoach"></p></div>
+          </div>
+          <div class="as-a" id="ciBudActs" role="group" aria-label="Demander de l'aide">
+            <button class="btn mini" data-b="bloque">Indice</button><button class="btn mini" data-b="pourquoi">Dernière erreur</button><button class="btn mini" data-b="ia">Analyser le terminal</button><button class="btn mini" data-b="astuce">Raccourcis</button>
+          </div>
+        </aside>
+      </div>
+    </section>
   </div>
   </div>
 </section>

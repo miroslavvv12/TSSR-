@@ -12,11 +12,12 @@
     q('#ciBack').click();
   }
   /* tirages au hasard, et chaque lab avec une longue adresse sur tous les ports de routeur */
+  /* dans les deux sens : place large, puis colonne plus haute que large */
   const z = document.createElement('div'); z.className = 'ci-sch'; z.style.cssText = 'position:fixed;inset:0;z-index:999'; document.body.append(z);
   for (const l of CiscoLabs.LABS) for (let i = 0; i < (/^(eidepa|eialea|swdefi|rtdefi)$/.test(l.id) ? 40 : 1); i++) {
     const N = l.make(); if (N.params && 'p' in l) l.p = N.params;
     for (const [a, ia, b, ib] of N.links) for (const [d, n] of [[a, ia], [b, ib]]) { const x = N.devs[d]; if (x && x.kind === 'router' && x.ifs[n]) Object.assign(x.ifs[n], { ip: 0xC0A8C8FE, mask: 0xFFFFFFE0, shut: false }); }
-    CiscoSchema.draw(z, N, l, l.devs[0], [], () => {}); croise(l.id + ' rempli', z.querySelector('svg'));
+    for (const [sens, T] of [['large', null], ['colonne', { w: 300, h: 3000 }]]) { CiscoSchema.draw(z, N, l, l.devs[0], [], () => {}, T); croise(`${l.id} rempli, ${sens}`, z.querySelector('svg')); }
   }
   z.remove();
   const F = CLIB.F, by = Object.fromEntries(F.map(f => [f.id, f])), va = (i, s) => { if (!by[i] || s.includes(i)) return mal.push('prérequis : ' + [...s, i].join(' > ')); (by[i].pr || []).forEach(x => va(x, [...s, i])); };

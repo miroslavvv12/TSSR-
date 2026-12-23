@@ -62,21 +62,39 @@ const CiscoSchema = (() => {
     const h = Y[maxD] + bas(maxD) + 8; for (const id in pos) pos[id].y = Y[pos[id].y];
     return { pos, w: Math.max(x0 - 30, 300), h };
   }
+  /* Le même schéma tourné : la chaîne descend, ce qui pend part vers la droite. Pour une colonne plus haute que large. */
+  function tourne({ pos: pos0 }, links, TB) {
+    const pos = {}; for (const id in pos0) pos[id] = { ...pos0[id] };
+    const inf = id => N.devs[id].kind !== 'pc', rt = id => N.devs[id].kind === 'router', ids = Object.keys(pos), ys = [...new Set(ids.map(id => pos[id].y))].sort((a, b) => a - b), col = id => ys.indexOf(pos[id].y);
+    const lies = (a, b) => links.some(l => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)), CW = links.some(([a, , b]) => col(a) !== col(b) && (rt(a) || rt(b))) ? 250 : 210;
+    /* seul à droite de son appareil : à la même hauteur que lui, la liaison est droite et ses textes ont la place */
+    const vois = (id, d) => [...new Set(links.flatMap(l => l[0] === id ? [l[2]] : l[2] === id ? [l[0]] : []))].filter(v => pos[v] && col(v) === col(id) + d); let pont = false;
+    for (const id of ids.slice().sort((a, b) => col(a) - col(b))) { const G = vois(id, -1).sort((a, b) => pos[a].x - pos[b].x); if (!G.length) continue; if (rt(id) && G.length > 1) pont = true; if (vois(G[0], 1).length === 1) { const dx = pos[G[0]].x - pos[id].x; for (const k of [id, ...vois(id, 0).filter(v => !inf(v))]) pos[k].x += dx; } }
+    const bas = {}, Q = {}; let y = 40, x0 = null;
+    for (const x of [...new Set(ids.map(id => Math.round(pos[id].x)))].sort((a, b) => a - b)) {
+      const L = ids.filter(id => Math.round(pos[id].x) === x); if (x0 != null) y += (x - x0) * .35; x0 = x;
+      for (const id of L) { const u = bas[col(id)]; if (u) y = Math.max(y, Q[u].y + TB[u] + (!lies(u, id) ? 45 : inf(id) ? inf(u) ? 116 : 88 : 82)); }
+      for (const id of L) { Q[id] = { x: (pont ? 140 : 75) + col(id) * (pont ? 330 : CW), y }; bas[col(id)] = id; }
+    }
+    const der = ys.length - 1, large = links.some(([a, , b]) => col(a) === der && col(b) === der && (rt(a) || rt(b)));
+    return { pos: Q, gauche: pont, w: (pont ? 215 : 150) + der * (pont ? 330 : CW) + (large ? 70 : 0), h: Math.max(...ids.map(id => Q[id].y + TB[id])) + 8 };
+  }
   const ICON = {
     router: `<ellipse cx="0" cy="8" rx="26" ry="9" class="sh"/><rect x="-26" y="-8" width="52" height="16" class="bd"/><ellipse cx="0" cy="-8" rx="26" ry="9" class="tp"/><path d="M-14-8h-7m0 0l3-2.5m-3 2.5l3 2.5M14-8h7m0 0l-3-2.5m3 2.5l-3 2.5M0-12v-3.5m0 0l-2.5 2.5m2.5-2.5l2.5 2.5M0-4v3.5m0 0l-2.5-2.5m2.5 2.5l2.5-2.5" class="ar"/>`,
     switch: `<rect x="-30" y="-12" width="60" height="24" rx="3" class="bd"/><path d="M-30-12l6-6h60l-6 6z" class="tp"/><path d="M24-12l6-6v24l-6 6z" class="sh"/><path d="M-18-4h14m0 0l-3-3m3 3l-3 3M4 4h-14m0 0l3-3m-3 3l3 3M6-4h14m0 0l-3-3m3 3l-3 3M22 4h-14m0 0l3-3m-3 3l3 3" class="ar"/>`,
     pc: `<rect x="-20" y="-18" width="40" height="27" rx="2" class="mon"/><rect x="-16" y="-14.5" width="32" height="20" class="scr"/><path d="M-5 9h10l3 7h-16z" class="mon"/><rect x="-13" y="16" width="26" height="3" rx="1" class="mon"/>`,
     srv: `<rect x="-14" y="-22" width="28" height="42" rx="2" class="mon"/><path d="M-9-15h18M-9-9h18M-9-3h18" class="ln"/><circle cx="6" cy="11" r="2.2" class="led"/>`,
   };
-  /* box : où dessiner ; n : le réseau ; l : le lab ; dev : l'appareil ouvert ; task : appareils de la tâche en cours ; open(id) : ouvrir la console */
-  function draw(box, n, l, dev, task, open) {
+  /* box : où dessiner ; n : le réseau ; l : le lab ; dev : l'appareil ouvert ; task : appareils de la tâche en cours ; open(id) : ouvrir la console ; T : place disponible {w, h}, pour choisir le sens */
+  function draw(box, n, l, dev, task, open, T) {
     N = n; lab = l;
     const ids = [...new Set([...lab.devs, ...N.links.flatMap(l => [l[0], l[2]])])].filter(id => N.devs[id]);
     const links = N.links.filter(([a, , b]) => N.devs[a] && N.devs[b]);
     if (!ids.length) { box.innerHTML = ''; return; }
     const st = (id, n) => { const d = N.devs[id]; if (!d || d.kind === 'pc' || !d.ifs[n]) return null; try { return S.ifStatus(N, id, n)[1] === 'up'; } catch (e) { return null; } };
     const TB = {}; for (const id of ids) { const d = N.devs[id]; let n = 0; if (d.kind === 'pc') n = 1 + (d.gw != null ? 1 : 0); else for (const [k2, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(k2) || k2.includes('.'))) n++; TB[id] = (d.kind !== 'pc' ? 51 : d.web || /^(SRV|NET|WEB)/i.test(id) ? 43 : 42) + 15 * Math.min(n, 4); }
-    const { pos, w, h } = schLayout(ids, links, TB); let L = '', P = '', D = '';
+    let P0 = schLayout(ids, links, TB); if (T) { const V = tourne(P0, links, TB), k = p => Math.min(T.w / (p.w + 20), T.h / p.h, 1.2); if (k(V) > k(P0) * 1.05) P0 = V; }
+    const { pos, w, h, gauche } = P0; /* gauche : dans un triangle, les textes de la chaîne se mettent du côté libre */ let L = '', P = '', D = '';
     for (const [a, ia, b, ib] of links) {
       const A = pos[a], B = pos[b]; if (!A || !B) continue;
       const ser = /^Serial/.test(ia) || /^Serial/.test(ib), ka = N.devs[a].kind, kb = N.devs[b].kind;
@@ -88,11 +106,11 @@ const CiscoSchema = (() => {
       const sa = st(a, ia), sb = st(b, ib), pcUp = sa == null ? sb : sb == null ? sa : null;
       for (const [id, n, S0, s, o] of [[a, ia, A, sa == null ? pcUp : sa, 1], [b, ib, B, sb == null ? pcUp : sb, -1]]) {
         const d = N.devs[id], r = d.kind === 'pc' ? 30 : d.kind === 'switch' ? 36 : 34, k = o;
-        const dy0 = uy * k, dx0 = ux * k, md = dy0 > .3 ? ((TB[id] || 50) + 6) / dy0 : dy0 < -.3 ? (r + 10) / -dy0 : r + 16, lx = S0.x + dx0 * md, ly = S0.y + dy0 * md;
+        const dy0 = uy * k, dx0 = ux * k, md = Math.min(Math.abs(dx0) > .5 ? (d.kind === 'pc' ? 44 : 66) / Math.abs(dx0) : 1e9, dy0 > .3 ? ((TB[id] || 50) + 6) / dy0 : dy0 < -.3 ? (r + 10) / -dy0 : r + 16), lx = S0.x + dx0 * md, ly = S0.y + dy0 * md;
         if (s != null) D += s ? `<path d="M${lx} ${ly - 5}l5 8.5h-10z" class="up"><title>${esc(id)} ${SHN(n)} : allumé (up)<\/title><\/path>` : `<rect x="${lx - 4}" y="${ly - 4}" width="8" height="8" class="dn"><title>${esc(id)} ${SHN(n)} : éteint (down)<\/title><\/rect>`;
         if (d.kind === 'pc') continue;
         let tx, ty, iy, anc;
-        if (Math.abs(dy0) > .3) { const st0 = dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -21); iy = ty + 15; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
+        if (Math.abs(dy0) > .3) { const st0 = gauche && Math.abs(dx0) < .15 ? S0.x > 200 : dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -21); iy = ty + 15; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
         else { const right = dx0 > 0; tx = S0.x + dx0 * (r + 8); const by = S0.y + dy0 * (r + 8); ty = k > 0 ? by - 25 : by + 20; iy = ty + 15; anc = ` style="text-anchor:${right ? 'start' : 'end'}"`; }
         const i = d.ifs[n], ip = ipTxt(i), dce = ser && S.isDce && (() => { try { return S.isDce(N, id, n); } catch (e) { return false; } })();
         P += `<text x="${tx}" y="${ty}" class="pt"${anc}>${SHN(n)}${dce ? ' · DCE' : ''}<\/text>` + (ip ? `<text x="${tx}" y="${iy}" class="ip"${anc}>${ip}<\/text>` : '');
@@ -106,10 +124,10 @@ const CiscoSchema = (() => {
       const extra = [];
       if (d.kind === 'pc') extra.push(d.ip != null ? `${S.n2ip(d.ip)}/${S.plen(d.mask)}` : 'pas d’adresse IP', ...(d.gw != null ? ['passerelle ' + S.n2ip(d.gw)] : []));
       else for (const [n, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(n) || n.includes('.'))) extra.push(`${SHN(n)} ${ipTxt(i)}`);
-      G += `<g class="dv ${k}${id === dev ? ' on' : ''}${task.includes(id) ? ' task' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console<\/title><rect x="-36" y="-31" width="72" height="58" rx="10" class="hit"/><rect x="${extra.length ? -58 : -36}" y="27" width="${extra.length ? 116 : 72}" height="${TB[id] - 25}" class="fd"/>${ICON[k]}
+      G += `<g class="dv ${k}${id === dev ? ' on' : ''}${task.includes(id) ? ' task' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console<\/title><rect x="-36" y="-31" width="72" height="58" rx="10" class="hit"/><rect x="-36" y="27" width="72" height="${TB[id] - 25}" class="fd"/>${extra.length ? `<rect x="-58" y="46" width="116" height="${TB[id] - 44}" class="fd"/>` : ''}${ICON[k]}
        <text y="${k === 'srv' ? 41 : 40}" class="nm">${esc(id)}<\/text>${d.kind === 'pc' ? '' : `<text y="54" class="md">${model}<\/text>`}${extra.slice(0, 4).map((t, j) => `<text y="${(d.kind !== 'pc' ? 69 : k === 'srv' ? 58 : 57) + j * 15}" class="ip">${esc(t)}<\/text>`).join('')}<\/g>`;
     }
-    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.1)}px" role="img" aria-label="Schéma du réseau du lab">${L}${D}${G}${P}<\/svg>`;
+    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.2)}px;max-height:${Math.round(h * 1.2)}px" role="img" aria-label="Schéma du réseau du lab">${L}${D}${G}${P}<\/svg>`;
     box.querySelectorAll('.dv').forEach(g => { g.onclick = () => open(g.dataset.v); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(g.dataset.v); } }; });
   }
   return { draw };

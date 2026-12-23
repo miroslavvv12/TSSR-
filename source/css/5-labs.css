@@ -6,7 +6,6 @@
 .labnav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:38px}
 .labtools{display:flex;gap:4px;align-items:center}
 .labtools .lzv{font-size:14px;color:var(--muted);min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums}
-.ci-grid,.nl-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 /* consignes */
 .ci-brief,.nl-brief{gap:14px}
 .ci-brief>*,.nl-brief>*{flex:none}
@@ -15,11 +14,6 @@
 .ci-brief p.empty,.nl-brief p.empty{font-size:calc(15px*var(--labz,1))}
 .ci-brief .topo{margin:0;font:calc(14px*var(--labz,1))/1.5 var(--f-mono);background:var(--sunk);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
 /* schéma dessiné du lab (5a-cisco-schema.js) : formes différentes en plus des couleurs, pour rester lisible en noir et blanc */
-.ci-schc .bar{justify-content:space-between}
-.ci-sch{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg)}
-.ci-sch svg{display:block;width:100%;height:auto;max-height:33cqh;margin:0 auto;font-family:var(--f-ui)}
-.ci-schc{flex:none}.ci-schc.off:not(.big) :is(.ci-sch,.ci-leg,#ciLeg){display:none}.ci-schc .bar>span:last-child{display:flex;gap:14px}.ci-schc.big #ciVoir{display:none}
-@container page (max-width:787.98px){.ci-schc:not(.big) :is(.ci-sch,.ci-leg,#ciLeg,#ciVoir){display:none}}
 .ci-sch .cb{fill:none;stroke:currentColor;stroke-width:2.2}.ci-sch .cross{stroke-dasharray:8 5}.ci-sch .ser{stroke:var(--ko);stroke-width:2.6}
 .ci-sch .up{fill:var(--ok)}.ci-sch .dn{fill:var(--ko)}
 .ci-sch text{pointer-events:none;text-anchor:middle;fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
@@ -28,8 +22,6 @@
 .ci-sch .dv:hover .hit{fill:var(--hov)}.ci-sch .dv.on .hit{fill:var(--sel);stroke:var(--accent);stroke-dasharray:4 3}.ci-sch .dv.task .hit{stroke:var(--accent);stroke-width:3.5;stroke-dasharray:none}.ci-sch .dv:focus-visible .hit{stroke:var(--fg);stroke-width:3}
 .ci-sch :is(.bd,.sh,.tp,.mon,.scr){stroke:currentColor;stroke-width:1.4;fill:var(--sunk)}.ci-sch .tp{fill:var(--surface)}
 .ci-sch .ar{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ci-sch .ln{stroke:currentColor;stroke-width:1.5}.ci-sch .led{fill:var(--ok)}
-.ci-schc.big{position:fixed;inset:4vh 3vw auto;max-height:92vh;z-index:80;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-l);padding:18px;overflow:auto;box-shadow:var(--pop)}
-.ci-schc.big .ci-sch svg{max-width:none!important;max-height:74vh}
 .ci-leg{margin:8px 0 0;font-size:calc(14.5px*var(--labz,1));line-height:1.5;color:var(--muted)}
 .ci-tmeta{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:calc(14px*var(--labz,1));color:var(--muted)}
 .ci-tmeta code{font-family:var(--f-mono);color:var(--fg)}
@@ -69,27 +61,14 @@
 /* terminal : sombre dans les deux thèmes, comme un vrai */
 .termw{display:flex;flex-direction:column;min-width:0;background:var(--term);color:var(--term-fg);border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--term-line)}
 .termw:focus-within{box-shadow:inset 0 0 0 1px var(--term-line),0 0 0 3px color-mix(in srgb,var(--accent) 26%,transparent)}
-.tbar2{flex:none;display:flex;align-items:center;gap:6px;padding:5px 6px;background:var(--term-line)}
-.tdevs{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px}
-.tdevs .chip,.tdevs>b{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:3px 12px;border:0;border-radius:8px;background:none;color:var(--term-mut);font:500 14.5px var(--f-ui)}
-.tdevs>b{color:var(--term-fg);font-weight:600}.tdevs .i{width:17px;height:17px;color:var(--term-ps)}
-.tdevs .chip small{font-size:13.5px;font-weight:400}
-.tdevs .chip:hover{color:var(--term-fg);background:color-mix(in srgb,var(--term) 45%,transparent)}
-.tdevs .chip[aria-pressed="true"]{background:var(--term);color:#fff}
-.tclr{flex:none;min-height:32px;padding:3px 10px;border:0;border-radius:8px;background:none;color:var(--term-mut);font:500 13.5px var(--f-ui);cursor:pointer;white-space:nowrap}
-.tclr:hover,.tclr[aria-expanded="true"]{color:#fff;background:var(--term)}
 .term{margin:0;padding:12px 16px 4px;height:380px;font:calc(clamp(13.5px,1.22cqw,15.5px)*var(--labz,1))/1.5 var(--f-mono);overflow:hidden auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;scrollbar-width:thin;scrollbar-color:var(--term-mut) transparent;outline:none}
 .term .tp{color:var(--term-ps)}.term .tc{color:#fff;font-weight:600}.term .te{color:#ff9f8c}.term .tl{color:var(--term-mut)}
 :root[data-look="nb"] .term .te{color:#fff;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
 .term-in{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;padding:4px 16px 10px;font:calc(clamp(13.5px,1.22cqw,15.5px)*var(--labz,1)) var(--f-mono)}
 .term-in .ps{color:var(--term-ps);font:inherit;max-width:100%;overflow-wrap:anywhere}
 .term-in :is(input,textarea){flex:1 1 8em;min-width:6em;width:auto;border:0;border-radius:0;background:none;box-shadow:none!important;padding:6px 0;font:inherit;color:#fff;outline:none;caret-color:var(--term-ps)}
-.labview .bud-face{width:48px;height:48px}
 .labview .bud-bubble.ai{max-height:none}
-.labview .bud-acts .chip{min-height:34px;padding:4px 12px;font-size:14px}
 
-/* le terminal est déjà un cadre : pas de carte autour */
-.ci-grid>.card:not(.ci-brief){background:none;border:0;padding:0}
 
 /* ---- réseau à monter ---- */
 .nl-main{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -143,6 +122,19 @@
 .nl-frm,.nl-srv{display:flex;flex-direction:column;gap:12px}.nl-srv form{margin-top:8px}.nl-srv .actions{align-self:end}.nl-recs{margin:6px 0;padding-left:20px}
 .nl-ghost{position:fixed;z-index:99;transform:translate(-50%,-50%);background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:8px 14px;font:600 15px var(--f-ui);pointer-events:none;box-shadow:var(--pop)}
 
+/* schéma : il occupe toute la colonne du milieu et reste entier */
+.ci-plan{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-2);padding:var(--e-3)!important;border-radius:var(--r-l)}
+.ci-plan>.bar{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:var(--e-3);min-height:26px;font-size:var(--t-3)}
+.ci-sch{flex:1 1 0;min-height:0;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--fg)}
+.ci-sch svg{display:block;width:100%;height:100%;font-family:var(--f-ui)}
+/* arborescence Linux */
+.lx-ou{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font:500 var(--t-2) var(--f-mono)}
+.lx-arbre{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;border:1px solid var(--line);border-radius:var(--r);padding:var(--e-2);font:500 calc(13px*var(--labz,1))/1.4 var(--f-mono)}
+.lx-arbre ul{margin:0;padding:0;list-style:none}
+.lx-l{display:flex;align-items:center;gap:7px;min-height:26px;padding:2px 8px 2px 6px;border-radius:var(--r-s);white-space:nowrap}
+.lx-l .i{flex:none;width:15px;height:15px;color:var(--muted)}.lx-l.ici{background:var(--sel)}.lx-l.ici .i{color:var(--accent)}
+.lx-l b{font:600 var(--t-2) var(--f-ui);color:var(--accent)}.lx-l code{margin-left:auto;padding-left:10px;font:inherit;font-size:.92em;color:var(--muted)}
+
 /* ---- serveur Windows ---- */
 .ws-main{gap:10px}
 .ws-fiche{margin:0;border-radius:12px;background:var(--sunk);padding:4px 14px;font-size:calc(15.5px*var(--labz,1))}
@@ -168,6 +160,15 @@
 .ws-bar{flex:none;display:flex;flex-wrap:wrap;gap:2px;padding:5px 7px;border-bottom:1px solid var(--line)}.ws-bar i{width:1px;margin:5px;background:var(--line)}
 .ws-tb{display:inline-flex;gap:7px;align-items:center;font:inherit;color:var(--fg);background:none;border:0;border-radius:7px;padding:6px 9px;cursor:pointer;white-space:nowrap}
 .ws-tb .i{width:18px;height:18px;color:var(--accent)}.ws-tb:disabled{opacity:.42;cursor:default}
+.ws-main{container:wsc/inline-size}
+.ws-main>:is(.ws-win,.ws-cli){flex:1 1 0;min-height:0;height:auto}
+@container wsc (max-width:640px){
+  .ws-win .ws-body{grid-template-columns:1fr;grid-template-rows:minmax(90px,2fr) 3fr}
+  .ws-win .ws-tree{border-right:0;border-bottom:1px solid var(--line)}
+  .ws-win .ws-list :is(th,td){padding-left:11px;padding-right:8px}.ws-win .ws-list :is(th,td):nth-child(3){display:none}
+  .ws-win .ws-tb{padding-inline:6px}.ws-ttl span{display:none}
+}
+@container wsc (max-width:520px){.ws-win :is(.ws-f,.ws-2){grid-template-columns:1fr;gap:5px}.ws-win .ws-tb .i{display:none}}
 .ws-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,2.4fr)}
 .ws-tree,.ws-tree ul{list-style:none;margin:0;padding:0}
 .ws-tree{overflow:auto;border-right:1px solid var(--line);padding:8px 6px}
@@ -233,62 +234,11 @@
 .ws-desk{margin:auto;width:min(520px,100%);display:flex;flex-direction:column;gap:10px}.ws-desk p{margin:0}.ws-desk ul{margin:0;padding-left:20px}
 @media (prefers-reduced-motion:no-preference){.ws-new .mk{animation:wsok .5s ease-out}@keyframes wsok{0%{transform:scale(.4)}60%{transform:scale(1.25)}}}
 
-/* page étroite : demi-écran (« Deux pages ») */
-@container page (max-width:787.98px){
-  :is(#ciView,#lxView):not(.full) .ci-brief>:not(.ci-notion,.ci-recap){display:none}
-  :is(#ciView,#lxView):not(.full) .ci-brief:not(:has(>:is(.ci-notion,.ci-recap):not([hidden]))){display:none}
-  :is(#ciView,#lxView):not(.full) .ci-brief{padding:12px 14px;border:0;background:none;padding:0}
-}
 @container page (max-width:600px){
   .term{height:min(50vh,420px)}
-  .labview .bud-name{display:none}
 }
-@container page (max-width:700px){}
-@container page (min-width:500px) and (max-width:899.98px){.ws-body{grid-template-columns:200px minmax(0,1fr)}.ws-list :is(th,td){padding-left:11px;padding-right:8px}}
-@container page (max-width:499.98px){
-  .ws-body{grid-template-columns:1fr;grid-template-rows:minmax(110px,2fr) 3fr}
-  .ws-tree{border-right:0;border-bottom:1px solid var(--line)}
-  .ws-f,.ws-2,.ws-memo div{grid-template-columns:1fr;gap:5px}
-}
-/* page large : consignes à gauche, terminal à droite */
-@container page (min-width:788px){
-  .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
-  .labview .bud-acts :is([data-b=notion],[data-b=ou]){display:none}
-}
-@container page (max-width:899.98px){
-  #wsView .ci-grid{grid-template-columns:minmax(0,1fr)}
-  .ws-list :is(th,td):nth-child(3){display:none}
-}
-@container page (min-width:900px){#wsView .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
 @container page (min-width:1000px) and (max-width:1250px){.nl-brief table{font-size:calc(13.5px*var(--labz,1))}.nl-brief :is(th,td){padding-right:6px}}
 /* sur PC, un lab occupe exactement la hauteur de la fenêtre : rien à faire défiler sauf les consignes et le terminal */
-.labview{height:calc(100cqh - 26px);min-height:500px}
 .labview .card{padding:16px 18px}
-.ci-grid,.nl-grid{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
-.ci-grid>.card,.nl-grid>.card,.nl-main{min-height:0}
 .ci-brief,.nl-brief{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
-.ci-grid .termw,.ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:1 1 0;min-height:0;height:auto}
-.labview .term{flex:1 1 0;min-height:90px;height:auto}
-.ci-grid>.card:not(.ci-brief){gap:12px}
-.labview .buddy{flex:none}
-.labview .bud-name{display:none}
-.labview .bud-bubble{max-height:7.6em;overflow:auto}
-/* demi-écran : les consignes au-dessus (elles défilent), le terminal ou le simulateur dessous */
-@container page (max-width:787.98px){
-  .labview.full{height:auto}
-  .labview.full .ci-grid{flex:none;grid-template-rows:auto auto}
-  .labview.full .ci-brief{overflow:visible}
-  .labview.full .term{min-height:min(440px,60cqh)}
-  :is(#ciView,#lxView):not(.full) .ci-grid{grid-template-rows:auto minmax(0,1fr)}
-  :is(#ciView,#lxView):not(.full) .ci-grid:not(:has(>.ci-brief>:is(.ci-notion,.ci-recap):not([hidden]))){grid-template-rows:minmax(0,1fr)}
-  :is(#ciView,#lxView):not(.full) .ci-brief{max-height:24cqh;overflow:auto}
-  :is(#ciView,#lxView):not(.full){height:max(calc(100cqh - 26px),740px)}
-  :is(#ciView,#lxView):not(.full):has(.ci-notion[open]:not([hidden])){height:max(calc(100cqh - 26px),900px)}
-}
-@container page (max-width:899.98px){
-  #wsView{height:auto}
-  #wsView .ci-grid{flex:none;grid-template-rows:auto auto}
-  #wsView .ci-brief{max-height:30cqh;overflow:auto}
-  .ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:none;height:max(440px,calc(70cqh - 146px))}
-}
 

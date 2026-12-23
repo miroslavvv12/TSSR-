@@ -4,21 +4,24 @@
     <div class="lbox" id="wsList"></div>
     <p class="foot">Serveur simulé SRV-DC1, domaine tssr.lan, comme dans tes labs sur VM. Cette première étape couvre Active Directory ; les GPO, les partages, le DHCP et le DNS viendront ensuite. Règles et commandes vérifiées dans la documentation Microsoft Learn (hors cours). Les textes de Windows peuvent changer un peu selon la version.</p>
   </div>
-  <div class="labview" id="wsView" hidden>
+  <div class="labview trois" id="wsView" hidden>
     <div class="labnav"><button class="btn mini" id="wsBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Toutes les missions</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
-    <div class="ci-grid">
-      <div class="card ci-brief" id="wsBrief"></div>
-      <div class="card ws-main">
-        <div class="ws-tabs" role="tablist" id="wsTabs"></div>
+    <div class="tri">
+      <section class="card col-cons" id="wsCons" aria-label="Consignes"><div class="col-h"><b>Consignes</b><span class="col-o"></span></div><div class="ci-brief" id="wsBrief" tabindex="0" role="group" aria-label="Texte des consignes"></div></section>
+      <div class="col-main ws-main">
+        <div class="ws-tabs" role="tablist" id="wsTabs" aria-label="Fenêtres"></div>
         <div class="ws-win" id="wsGui"></div>
-        <div class="ws-con" id="wsCon" hidden>
-          <div class="termw"><div class="tbar2"><div class="tdevs"><b><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Administrateur : Windows PowerShell</b></div><button class="tclr" id="wsMemo" aria-expanded="false">Aide-mémoire</button><button class="tclr" id="wsCls">Effacer l'écran</button></div>
-          <pre class="term" id="wsOut" role="log" aria-live="polite" tabindex="0"></pre>
-          <div class="term-in ws-in"><span class="ps" id="wsPs"></span><textarea id="wsIn" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Commande PowerShell"></textarea><input type="password" id="wsSec" autocomplete="off" hidden aria-label="Saisie masquée"></div></div>
-          <div class="ws-memo" id="wsMemoB" hidden></div>
-        </div>
         <div class="ws-cli" id="wsCli" hidden></div>
       </div>
+      <section class="card col-cli" id="wsPs1" aria-label="PowerShell" hidden>
+        <div class="col-h"><div class="col-t"><span class="ong on"><b>SRV-DC1</b></span></div><span class="col-o"><button class="tb" id="wsMemo" aria-expanded="false" aria-controls="wsMemoB">Aide-mémoire</button><button class="tb" id="wsCls" title="Effacer l'écran du terminal (Ctrl+L)">Effacer</button></span></div>
+        <div class="cli-c ws-con" id="wsCon">
+          <div class="ws-memo" id="wsMemoB" hidden></div>
+          <div class="termw">
+          <pre class="term" id="wsOut" role="log" aria-live="polite" tabindex="0"></pre>
+          <div class="term-in ws-in"><span class="ps" id="wsPs"></span><textarea id="wsIn" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Commande PowerShell"></textarea><input type="password" id="wsSec" autocomplete="off" hidden aria-label="Saisie masquée"></div></div>
+        </div>
+      </section>
     </div>
   </div>
 </section>

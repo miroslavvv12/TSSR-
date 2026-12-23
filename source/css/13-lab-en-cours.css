@@ -2,29 +2,27 @@
 .ltask{border-radius:var(--r);padding:6px var(--e-3);min-height:36px;font-size:var(--t-3)}
 .labnav{gap:var(--e-2)}
 .labnav>.btn.mini{border-radius:var(--r)}
-#ciView .ci-brief{padding:var(--e-4);gap:var(--e-3);border-radius:var(--r-l)}
+.labview .ci-brief{padding:var(--e-4);gap:var(--e-3);border-radius:var(--r-l)}
 .lb-h{display:flex;flex-direction:column;gap:2px}
-#ciView .ci-brief .q{margin:0;font-size:calc(var(--t-5)*var(--labz,1));font-weight:600;line-height:1.3}
-#ciView .lb-m{display:flex;gap:var(--e-4);color:var(--muted);font-size:calc(var(--t-2)*var(--labz,1));font-variant-numeric:tabular-nums}
-#ciView .ci-brief>p{font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5}
-#ciView .ci-notion{border-radius:var(--r)}
-#ciView .ci-notion>summary{min-height:36px;padding:6px var(--e-3);font-size:calc(var(--t-3)*var(--labz,1))}
-#ciView .lb-txt .topo{border-radius:0;font-size:calc(12px*var(--labz,1));padding:var(--e-2) var(--e-3)}
-#ciView .ci-tasks{gap:0;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.45;border-top:1px solid var(--line)}
-#ciView .ci-tasks li{grid-template-columns:18px minmax(0,1fr) auto;gap:4px 10px;padding:7px var(--e-2);border-radius:0;border-bottom:1px solid var(--line)}
-#ciView .ci-tasks .mk{width:16px;height:16px;margin-top:.15em}
-#ciView .ci-tasks li.ok .mk{background:none;border:0;color:var(--ok);font-size:15px}
-#ciView .ci-tasks li:nth-child(1 of :not(.ok)):not(.free){background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
-#ciView .ci-tasks li:nth-child(1 of :not(.ok)) .tx{font-weight:600}
-#ciView .ci-tasks li:nth-child(1 of :not(.ok)) .mk{border:5px solid var(--accent);box-shadow:none}
+.labview .ci-brief .q{margin:0;font-size:calc(var(--t-5)*var(--labz,1));font-weight:600;line-height:1.3}
+.labview .lb-m{display:flex;gap:var(--e-4);color:var(--muted);font-size:calc(var(--t-2)*var(--labz,1));font-variant-numeric:tabular-nums}
+.labview .ci-brief>p{font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5}
+.labview .ci-notion{border-radius:var(--r)}
+.labview .ci-notion>summary{min-height:36px;padding:6px var(--e-3);font-size:calc(var(--t-3)*var(--labz,1))}
+.labview .lb-txt .topo{border-radius:0;font-size:calc(12px*var(--labz,1));padding:var(--e-2) var(--e-3)}
+.labview .ci-tasks{gap:0;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.45;border-top:1px solid var(--line)}
+.labview .ci-tasks li{grid-template-columns:18px minmax(0,1fr) auto;gap:4px 10px;padding:7px var(--e-2);border-radius:0;border-bottom:1px solid var(--line)}
+.labview .ci-tasks .mk{width:16px;height:16px;margin-top:.15em}
+.labview .ci-tasks li.ok .mk{background:none;border:0;color:var(--ok);font-size:15px}
+.labview .ci-tasks li:nth-child(1 of :not(.ok)):not(.free){background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.labview .ci-tasks li:nth-child(1 of :not(.ok)) .tx{font-weight:600}
+.labview .ci-tasks li:nth-child(1 of :not(.ok)) .mk{border:5px solid var(--accent);box-shadow:none}
 /* appareil et mode de départ : seulement pour l'objectif en cours */
-#ciView .ci-tasks li:not(:nth-child(1 of :not(.ok))) .ci-tmeta{display:none}
-#ciView .ci-tasks .hb{min-height:22px;font-size:calc(var(--t-2)*var(--labz,1));opacity:0}
-#ciView .ci-tasks li:is(:nth-child(1 of :not(.ok)),:hover,:focus-within) .hb{opacity:1}
-#ciView .ci-brief .actions .btn{min-height:34px;padding:5px 12px;font-size:var(--t-2);border-radius:var(--r)}
-#ciView .ci-sch{border-radius:var(--r-l)}
-#ciView .ci-schc .eyebrow{color:var(--fg)}
-#ciView .termw{border-radius:var(--r-l)}
+.labview .ci-tasks li:not(:nth-child(1 of :not(.ok))) .ci-tmeta{display:none}
+.labview .ci-tasks .hb{min-height:22px;font-size:calc(var(--t-2)*var(--labz,1));opacity:0}
+.labview .ci-tasks li:is(:nth-child(1 of :not(.ok)),:hover,:focus-within) .hb{opacity:1}
+.labview .ci-brief .actions .btn{min-height:34px;padding:5px 12px;font-size:var(--t-2);border-radius:var(--r)}
+.labview .termw{border-radius:var(--r-l)}
 /* assistant : l'état en un mot et une icône, l'explication, puis les aides */
 .assist{flex:none;display:flex;flex-direction:column;gap:var(--e-2);padding:var(--e-3) var(--e-4);border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface)}
 .as-m{display:grid;grid-template-columns:18px minmax(0,1fr);gap:var(--e-3)}
@@ -32,43 +30,16 @@
 .assist{--as:var(--info)}.assist[data-mood=happy]{--as:var(--ok)}.assist[data-mood=oops]{--as:var(--ko)}.assist[data-mood=think]{--as:var(--att)}
 .as-x{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .as-x b{color:var(--as);font-size:var(--t-3);font-weight:600}
-.assist .bud-bubble{margin:0;padding:0;background:none;border-radius:0;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5;max-height:6em;overflow:auto;scrollbar-width:thin}
-.assist #ciLib{min-height:24px;padding:0;font-size:var(--t-2);text-align:left}
+.assist .bud-bubble{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:0;background:none;border-radius:0;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5;max-height:6em;overflow:auto;scrollbar-width:thin}
+.assist .link{min-height:24px;padding:0;font-size:var(--t-2);text-align:left}
 .as-a{display:flex;flex-wrap:wrap;gap:6px;padding-left:30px}
 .as-a .btn{min-height:30px;padding:3px 10px;font-size:var(--t-2);border-radius:var(--r)}
-#ciView .ci-sch .ip{fill:var(--muted)}#ciView .ci-sch .hit{fill:transparent}#ciView .ci-sch .dv:hover .hit{fill:var(--hov)}#ciView .ci-sch .dv.on .hit{fill:var(--sel)}
-@container page (min-width:788px){#ciView .ci-grid>.card:not(.ci-brief){gap:var(--e-3)}}
-/* fenêtre moyenne : les aides sur la ligne du titre, le schéma réduit, la place au terminal */
-@container page (min-width:788px) and (max-width:1449.98px){
-  #ciView .ci-sch svg{max-height:27cqh}
-  #ciView .assist{position:relative;padding:10px var(--e-4)}
-  #ciView .as-x b{line-height:28px}#ciView .as-i{margin-top:5px}
-  #ciView .as-a{position:absolute;right:var(--e-3);top:9px;padding:0}
-  #ciView .assist .bud-bubble{max-height:4.6em}
+.ci-sch .ip{fill:var(--muted)}.ci-sch .hit{fill:transparent}.ci-sch .dv:hover .hit{fill:var(--hov)}.ci-sch .dv.on .hit{fill:var(--sel)}
+.lock .hb,.lock #ciSol{display:none!important}
+/* fenêtre basse (zoom, ou Windows à 125 %) : le terminal d'abord */
+@container page (max-height:620px){
+  .assist{flex-direction:row;align-items:flex-start;justify-content:space-between;padding:var(--e-2) var(--e-3)}
+  .assist .bud-bubble{max-height:3em}
+  .as-m{flex:1}.as-a{flex:none;flex-direction:column;padding:0}.as-a :is([data-b=ia],[data-b=astuce]){display:none}
 }
-/* grand écran : l'assistant a sa colonne, le schéma et le terminal gardent toute la hauteur */
-@container page (min-width:1450px){
-  #ciView .ci-grid{grid-template-columns:minmax(300px,var(--lb,26%)) 14px minmax(0,1fr)}
-  #ciView .ci-grid>.card:not(.ci-brief){display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr);gap:var(--e-3) var(--e-4)}
-  #ciView .ci-schc{grid-column:1;grid-row:1}
-  #ciView .ci-grid .termw{grid-column:1;grid-row:2}
-  #ciView .assist{grid-column:2;grid-row:1/3;padding:var(--e-4);gap:var(--e-4)}
-  #ciView .as-m{flex:0 1 auto;min-height:0}
-  #ciView .assist .bud-bubble{max-height:52cqh}
-  #ciView .as-a{flex-direction:column;padding:var(--e-4) 0 0;border-top:1px solid var(--line)}
-  #ciView .as-a .btn{justify-content:flex-start;min-height:36px;font-size:var(--t-3)}
-}
-/* volet étroit : les aides reviennent sous le message */
-@container page (min-width:788px) and (max-width:999.98px){
-  #ciView .as-a{position:static;padding-left:30px}
-}
-/* fenêtre basse (1366 × 768 avec Windows à 125 %) : le terminal d'abord */
-@container page (min-width:788px) and (max-height:600px){
-  #ciView .ci-sch svg{max-height:20cqh}
-  #ciView .assist{padding:var(--e-2) var(--e-3)}
-  #ciView .assist .bud-bubble{max-height:3em}
-  #ciView .as-a{position:static;padding-left:30px}
-  #ciView .as-a :is([data-b=ia],[data-b=astuce]){display:none}
-  #ciView .assist{flex-direction:row;align-items:flex-start;justify-content:space-between}
-  #ciView .as-m{flex:1}#ciView .as-a{flex:none;flex-direction:column;padding:0}
-}
+@container page (max-height:420px){.assist{display:none}}

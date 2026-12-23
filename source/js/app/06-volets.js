@@ -15,7 +15,7 @@ const Volet=(()=>{
   function pose(k,p){const V=P[p],s=SEC(k),n=sec(s);porte(n,V.wrap);for(const x of V.wrap.children)if(x.tagName==='SECTION')x.hidden=x!==n;V.k=k;V.s=s;V.el.dataset.sec=secOf(k);V.el.dataset.pg=k;labo()}
   /* Dit aux styles qu'un lab est ouvert. Appelé à chaque changement de page et à chaque ouverture ou fermeture d'un lab. */
   const vues=$$('.labview');
-  function labo(){let nl=false;const L=new Set();for(const v of vues)if(!v.hidden&&!v.parentNode.hidden){const e=v.closest('.pane');if(e){L.add(e);nl=nl||v.id==='nlView'}}
+  function labo(){let nl=false;const L=new Set();for(const v of vues)if(!v.hidden&&!v.parentNode.hidden){const e=v.closest('.pane');if(e){L.add(e);nl=true}}
     for(const p of ['a','b'])P[p].el.classList.toggle('labo',L.has(P[p].el));B.classList.toggle('nlouvert',nl)}
   const guet=new MutationObserver(labo);vues.forEach(v=>guet.observe(v,{attributes:true,attributeFilter:['hidden']}));
   function vide(p){P[p].k=P[p].s=null}

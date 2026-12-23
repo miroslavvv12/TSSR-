@@ -53,7 +53,7 @@ window.LabUI=(()=>{
   const calme=matchMedia('(prefers-reduced-motion:reduce)');
   function saut(b){const s=b.querySelector('.bud-face svg');if(!s||calme.matches||!s.animate)return;
     s.animate([{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(-4deg)',offset:.4},{transform:'translateY(0) rotate(3deg)',offset:.7},{transform:'none'}],{duration:450,easing:'ease'})}
-  return{P,niv,carte,prog,tete,liste,term,bas,saut,esc}})();
+  return{P,niv,carte,prog,tete,liste,term,bas,saut,esc,svg:n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`}})();
 
 /* Une seule porte pour enregistrer. Fermée tant que tu n'as rien touché : ouvrir l'appli n'est pas une progression, et la synchro
    n'a pas à croire que tu as travaillé ici. Refermée quand la progression vient d'être remplacée (synchro, sauvegarde), jusqu'au rechargement :
