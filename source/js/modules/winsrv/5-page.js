@@ -1,6 +1,6 @@
 /* ---------- Page « Windows Server » : missions, fenêtre Active Directory, console, poste CLI-W11 ---------- */
 const WinSrv=(()=>{
-const D=WsAD,{AdErr}=D,lc=D.lc,KEY='tssr-winsrv',RUN='tssr-winsrv-run'; /* réussites (synchronisées) ; missions en cours (sur cet appareil) */
+const D=WsAD,{AdErr}=D,lc=D.lc,KEY='tssr2-winsrv',RUN='tssr2-winsrv-run'; /* réussites (synchronisées) ; missions en cours (sur cet appareil) */
 const q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST={done:{},run:{}};
@@ -229,7 +229,7 @@ function res(r){if(r.ok)CL={s:'in',o:r.o.i,g:D.allGroups(A,r.o).map(g=>g.n).sort
 function boot(){q('#wsBack').onclick=()=>{back();document.body.classList.remove('labfull')};q('#wsPick').addEventListener('labs',()=>{if(M)stopAsk();if(M)save();M=R=null;closeMenu();pick()});
   I().onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enter()}else if(e.key==='Tab'&&!e.shiftKey&&I().value.trim()){e.preventDefault();tabKey()}else if(e.key==='ArrowUp'&&!I().value.slice(0,I().selectionStart).includes('\n')){e.preventDefault();hist(-1)}else if(e.key==='ArrowDown'&&!I().value.slice(I().selectionStart).includes('\n')){e.preventDefault();hist(1)}else if(e.key==='c'&&e.ctrlKey&&I().selectionStart===I().selectionEnd){e.preventDefault();ctrlC()}else if(e.key==='l'&&e.ctrlKey){e.preventDefault();O().textContent=''}};
   I().oninput=size;X().onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enter()}else if(e.key==='c'&&e.ctrlKey){e.preventDefault();X().value='';ctrlC()}};O().onclick=()=>{if(!String(getSelection()))focusIn()};
-  q('#wsTab').onclick=()=>{tabKey();focusIn()};q('#wsUp').onclick=()=>{hist(-1);focusIn()};q('#wsCls').onclick=()=>{O().textContent='';focusIn()};q('#wsMemo').onclick=memo;load();pick()}
+  q('#wsCls').onclick=()=>{O().textContent='';focusIn()};q('#wsMemo').onclick=memo;load();pick()}
 boot();
 return{open,done:id=>{load();return !!ST.done[id]},count:()=>{load();return WsMis.L.filter(m=>m.T.length&&ST.done[m.id]).length},total:WsMis.L.filter(m=>m.T.length).length,
  _t:{get A(){return A},get R(){return R},get sh(){return sh},check,start:id=>open(id)}}})();

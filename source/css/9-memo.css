@@ -327,21 +327,20 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
 .sync .hist{margin:0;padding:0;list-style:none;line-height:1.4}.sync .hist li{padding:7px 0;border-top:1px solid var(--line)}.sync .hist strong{font-weight:500}
 .repform{display:flex;flex-direction:column;gap:9px}.repform textarea{min-height:80px}
 #repList ol{margin:0;padding-left:22px}#repList li{margin:7px 0}
-#qrZone{display:flex;flex-direction:column;align-items:center;gap:12px}
-.qrimg{width:min(100%,440px);height:auto;image-rendering:pixelated;background:#fff;padding:18px;border-radius:var(--r)}
-.qrvid{width:min(100%,440px);border-radius:var(--r);background:#000}
-.qrgrid{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:440px}.qrgrid i{width:12px;height:12px;border-radius:3px;background:var(--trk)}.qrgrid i.ok{background:var(--accent)}
 
 /* minuteur de la séance */
 #ecfTimer{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;align-items:center;gap:2px;padding:4px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:var(--pop)}
 .tmo{display:flex;align-items:center;gap:9px;height:36px;padding:0 10px;border:0;border-radius:9px;background:none;color:inherit;font:600 15px var(--f-ui);font-variant-numeric:tabular-nums;cursor:pointer}.tmo:hover{background:var(--hov)}
 .tmo .i{color:var(--c-titre)}#ecfTimer .tb{min-width:36px;height:36px;padding:0}
 #ecfTimer.brk{border-color:var(--c-memo)}#ecfTimer.brk .tmo .i{color:var(--c-memo)}
-@media (max-width:999.98px){#ecfTimer{right:12px;bottom:calc(12px + var(--sab))}}
+
 @media print{.side,.top,.phead,#ecfTimer,.toast{display:none!important}}
 
 /* Page dont le fichier arrive encore : le message n'apparaît que si ça dure */
 .charge>:not(.modw){display:none!important}
 .modw{display:flex;flex-direction:column;align-items:center;gap:14px;padding:72px 20px;color:var(--muted);text-align:center;animation:modw .25s .25s both}.modw p{margin:0}
 @keyframes modw{from{opacity:0}}
-
+/* ---------- Hors ligne et mises à jour ---------- */
+.hlt{display:flex;align-items:center;gap:10px;margin:0}.hlt .i{flex:none}
+.hld{margin:0;display:grid;gap:0}.hld>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;padding:9px 0;border-top:1px solid var(--line)}.hld dt{color:var(--muted)}.hld dd{margin:0}
+#majE{position:fixed;right:18px;bottom:18px;z-index:80;width:min(380px,calc(100vw - 36px));background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:var(--pop);display:grid;gap:10px}#majE p{margin:0}

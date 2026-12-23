@@ -23,11 +23,11 @@ box.innerHTML=`<div class="bv-in"><div class="bv-h">${svgI('bot')}<b>Demande à 
 <div class="bv-f" id="bvNatDl"><button type="button" class="btn primary" data-q="medium">Télécharger (≈ 93 Mo)</button><button type="button" class="btn" data-q="low">Version légère (≈ 58 Mo)</button></div>
 <div id="bvNatProg" hidden><progress max="1" value="0"></progress> <span></span> <button type="button" class="btn" id="bvNatStop">Annuler</button></div>
 <div id="bvNatOk" hidden><label><input type="checkbox" id="bvNatUse"> Bip parle avec la voix naturelle</label><div class="bv-f"><button type="button" class="btn" id="bvNatDel">Supprimer la voix</button></div></div></div>
-<p class="bv-tip">Plus belle voix : sur iPhone, Réglages → Accessibilité → Contenu énoncé → Voix → Français, puis télécharge une voix « améliorée » ou « premium ». Sur PC : Paramètres → Heure et langue → Voix. Les voix marquées « en ligne » ont besoin d'Internet.</p></details></div>`;
+<p class="bv-tip">Plus belle voix : Paramètres Windows → Heure et langue → Voix. Les voix marquées « en ligne » ont besoin d'Internet.</p></details></div>`;
 document.body.appendChild(box);
 const $b=id=>document.getElementById(id),log=$b('bvLog'),inp=$b('bvQ'),mic=$b('bvMic'),spk=$b('bvSpk');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const KEY='tssr-bip-voix';let P={};try{P=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+const KEY='tssr2-bip-voix';let P={};try{P=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 spk.checked=P.spk!==false&&TTS;if(!TTS)spk.closest('label').hidden=true;
 spk.onchange=()=>{P.spk=spk.checked;try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}if(!spk.checked)hush()};
 /* ----- Moteur de réponses (hors ligne) ----- */
@@ -64,7 +64,7 @@ function answer(q){const n=nz(q),C=window.CiscoUI&&CiscoUI.ctx?CiscoUI.ctx():{op
  try{if(typeof seIndex==='function'){const W=nz(q).split(' ').filter(w=>w.length>3);if(W.length){const hit=seIndex().find(e=>W.every(w=>e.n.includes(w)));if(hit)return{t:`${hit.ti} : ${hit.body}`}}}}catch(e){}
  return{t:"Je ne trouve pas la réponse dans l'appli. Reformule avec le mot important : « c'est quoi un trunk », « comment configurer OSPF », « pourquoi preempt ». En lab, tu peux aussi dire « je bloque »."}}
 /* ----- Voix ----- */
-/* Réglages : voix (parmi celles installées), vitesse, hauteur ; gardés dans tssr-bip-voix ({spk, v, r, p}) */
+/* Réglages : voix (parmi celles installées), vitesse, hauteur ; gardés dans tssr2-bip-voix ({spk, v, r, p}) */
 let voice=null;const vSel=$b('bvVoice'),rate=$b('bvRate'),pitch=$b('bvPitch');
 const savP=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 const num=(x,d)=>Number.isFinite(+x)&&x!==null&&x!==''?+x:d;
@@ -143,9 +143,10 @@ async function natUI(){const info=$b('bvNatInfo');if(!NAT.ok){$b('bvNat').hidden
  if(P.nat&&P.nat!==q){P.nat=q||undefined;if(!q)delete P.nat;savP()}
  $b('bvNatDl').hidden=!!q;$b('bvNatOk').hidden=!q;$b('bvNatUse').checked=!!P.nat;$b('bvNatUse').dataset.q=q||'';
  pitch.disabled=!!P.nat;
- info.textContent=q?`Voix « Siwis »${q==='low'?' (version légère)':''} installée sur cet appareil : elle marche sans Internet. La première phrase peut prendre quelques secondes. La hauteur ne s'applique pas à cette voix. Sur iPhone, si tu n'entends rien, enlève le mode silencieux.`
+ info.textContent=q?`Voix « Siwis »${q==='low'?' (version légère)':''} installée sur cet appareil : elle marche sans Internet. La première phrase peut prendre quelques secondes. La hauteur ne s'applique pas à cette voix.`
   :"Une vraie voix française, calculée dans ton appareil (moteur Piper, voix « Siwis »). À télécharger une fois avec Internet (de préférence en Wi-Fi), ensuite elle marche hors ligne. Bip met 1 à 3 secondes de plus à parler."}
 $b('bvNatDl').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const q=b.dataset.q,pg=$b('bvNatProg'),bar=pg.querySelector('progress'),lb=pg.querySelector('span');
+ if(!navigator.onLine){$b('bvNatInfo').textContent='Ce téléchargement a besoin d\'Internet, et tu es hors ligne.';return}
  NAT.unlock();$b('bvNatDl').hidden=true;pg.hidden=false;
  try{await NAT.download(q,f=>{bar.value=f;lb.textContent=Math.round(f*100)+' % de '+NAT.MB[q]+' Mo'});
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
@@ -172,10 +173,10 @@ $b('bvF').onsubmit=e=>{e.preventDefault();ask(inp.value)};
 /* ----- Micro ----- */
 let rec=null,heard='';
 function stopRec(){if(rec){try{rec.stop()}catch(e){}}}
-mic.onclick=()=>{if(!SR){add('bv-bip',esc("Le micro direct n'est pas disponible dans ce navigateur. Touche la zone de texte, puis le micro du clavier de ton téléphone pour dicter ta question."));inp.focus();return}
+mic.onclick=()=>{if(!SR){add('bv-bip',esc("Le micro direct n'est pas disponible dans ce navigateur. Clique dans la zone de texte, puis appuie sur Windows + H pour dicter ta question."));inp.focus();return}
  if(rec){stopRec();return}hush();heard='';rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.maxAlternatives=1;
  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;heard=t;inp.value=t};
- rec.onerror=e=>{const m=e.error==='not-allowed'||e.error==='service-not-allowed'?"Le micro est refusé. Autorise-le dans les réglages du navigateur, ou utilise le micro du clavier.":e.error==='network'?"La reconnaissance vocale de ce navigateur a besoin d'Internet. Hors ligne, utilise le micro du clavier de ton téléphone.":e.error==='no-speech'?"Je n'ai rien entendu. Réessaie en parlant près du micro.":"";if(m)add('bv-bip',esc(m))};
+ rec.onerror=e=>{const m=e.error==='not-allowed'||e.error==='service-not-allowed'?"Le micro est refusé. Autorise-le dans les réglages du navigateur, ou appuie sur Windows + H pour dicter.":e.error==='network'?"La reconnaissance vocale de ce navigateur a besoin d'Internet. Hors ligne, écris ta question.":e.error==='no-speech'?"Je n'ai rien entendu. Réessaie en parlant près du micro.":"";if(m)add('bv-bip',esc(m))};
  rec.onend=()=>{mic.classList.remove('on');mic.setAttribute('aria-label','Parler à Bip');rec=null;if(heard.trim())ask(heard)};
  try{rec.start();mic.classList.add('on');mic.setAttribute('aria-label','Arrêter l\'écoute')}catch(e){rec=null}};
 /* ----- Ouverture ----- */

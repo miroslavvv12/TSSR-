@@ -15,7 +15,7 @@ function planTheme(excl){const now=today(),seen=S.planSeen||{};
 const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa'];
 function planLab(n){const st=k=>parcJson(k).labs||{};
   const next=(L,st)=>L.find(l=>l.T&&!PLAN_SKIP.includes(l.id)&&!(st[l.id]&&st[l.id].done));
-  const ci=next(LABT.cisco,st('tssr-cisco')),lx=next(LABT.linux,st('tssr-linux'));
+  const ci=next(LABT.cisco,st('tssr2-cisco')),lx=next(LABT.linux,st('tssr2-linux'));
   const C=ci&&{k:'cisco',id:ci.id,label:`Lab Cisco ${ci.n} · ${ci.titre}`},L=lx&&{k:'linux',id:lx.id,label:`Lab Linux ${lx.n} · ${lx.titre}`};
   return (n%2?(L||C):(C||L))||{k:'cisco',id:'defi',label:'Défi du jour (lab chronométré)'}}
 function planTheme2(a){const R=QTHEMES.filter(t=>t!==a&&t!=='Anglais technique').map(t=>({t,st:tStats([t])})).filter(x=>x.st.v>=3).sort((x,y)=>x.st.p-y.st.p);
@@ -60,7 +60,7 @@ function planSteps(){const P=plan();if(P.les&&P.B&&P.B.length)return planParc(P)
   if(due)add(1,{k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
   add(2,{k:'qcm',ic:'pen',t:`${nq} QCM : ${P.theme}`,sub:'Lis chaque explication, surtout quand tu as juste par hasard.',min:long?18:9,ok:c.qcm>=nq,cnt:`${Math.min(c.qcm,nq)}/${nq}`});
   if(hasO&&!court)add(2,{k:'ouv',ic:'pen',t:`Une question ouverte : ${P.theme}`,sub:'Rédige vraiment, puis compare avec la réponse modèle.',min:8,ok:c.ouv>=1});
-  if(!court)add(3,{k:'lab',ic:'tools',t:lab.label,sub:'Jusqu\'au bout, toutes les tâches.',min:30,ok:lab.k==='cisco'||lab.k==='linux'?labDone('tssr-'+lab.k,lab.id):false});
+  if(!court)add(3,{k:'lab',ic:'tools',t:lab.label,sub:'Jusqu\'au bout, toutes les tâches.',min:30,ok:lab.k==='cisco'||lab.k==='linux'?labDone(PROG.nom(lab.k),lab.id):false});
   if(long)add(3,{k:'sr',ic:'calc',t:'8 calculs de sous-réseaux',sub:'Réseau, broadcast, plage, nombre d\'hôtes.',min:9,ok:c.sr>=8,cnt:`${Math.min(c.sr,8)}/8`});
   if(long&&P.theme2)add(5,{k:'qcm2',ic:'target',t:`10 QCM : ${P.theme2}`,sub:'Un thème à consolider.',min:10,ok:c.qcm2>=10,cnt:`${Math.min(c.qcm2,10)}/10`});
   if(long)add(5,P.fin==='oral'?{k:'oral',ic:'mic',t:'Entretien technique : 5 questions',sub:'À voix haute, comme devant le jury.',min:12,ok:c.oral>=5,cnt:`${Math.min(c.oral,5)}/5`}:P.fin==='cas'?{k:'cas',ic:'case',t:'Une mise en situation type TSSR',sub:'Jusqu\'à ta note sur 20.',min:20,ok:c.cas>=1}:{k:'dep',ic:'sos',t:'Un ticket de dépannage',sub:'Diagnostic, cause, correction, puis clôture du ticket.',min:12,ok:c.dep>=1});

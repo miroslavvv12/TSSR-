@@ -16,9 +16,9 @@ function parcBase(o){const r=parcRow(o.id);r.base=r.base||{};(o.x.p||[]).forEach
 function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=parcRow(o.id),b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
     nav=(t,qm)=>$(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click(),sc=(box,at)=>Mod.quand('labs',()=>{const e=$(`#${box} .sc[data-${at}="${a}"]`);if(e)e.click()});
   const cnt=(ic,t,sub,min,go)=>({ic,t,sub,min,ok:did>=n,cnt:n>1?`${Math.min(did,n)}/${n}`:'',go});
-  if(m==='net'){const e=LABT.net.find(x=>x.id===a);return{ic:'net',t:e?'Monter un réseau : '+e.t:'Exercice sur le simulateur de réseau',sub:'Sur le simulateur : tu poses, tu branches, tu configures.',min:e?e.min:25,ok:!!((parcJson('tssr-netlab').ex||{})[a]||{}).done,go:()=>{nav('netlab');sc('nlList','id')}}}
-  if(m==='cisco'||m==='linux'){const e=LABT[m].find(x=>x.id===a);return{ic:m==='cisco'?'router':'linux',t:(m==='cisco'?'Lab Cisco':'Lab Linux')+(e?' : '+e.titre:''),sub:'Dans le terminal simulé. Bip t\'aide si tu bloques.',min:25,ok:labDone('tssr-'+m,a),go:()=>{nav(m);sc(m==='cisco'?'ciLabs':'lxLabs','v')}}}
-  if(m==='ws'){const e=LABT.ws.find(x=>x.id===a);return{ic:'win',t:'Windows Server simulé : '+e.t,sub:'Dans l\'appli, à la souris ou en PowerShell. Rien ne peut casser.',min:e.min,ok:!!(parcJson('tssr-winsrv').done||{})[a],go:()=>{nav('winsrv');Mod.quand('winsrv',()=>WinSrv.open(a))}}}
+  if(m==='net'){const e=LABT.net.find(x=>x.id===a);return{ic:'net',t:e?'Monter un réseau : '+e.t:'Exercice sur le simulateur de réseau',sub:'Sur le simulateur : tu poses, tu branches, tu configures.',min:e?e.min:25,ok:!!((parcJson('tssr2-netlab').ex||{})[a]||{}).done,go:()=>{nav('netlab');sc('nlList','id')}}}
+  if(m==='cisco'||m==='linux'){const e=LABT[m].find(x=>x.id===a);return{ic:m==='cisco'?'router':'linux',t:(m==='cisco'?'Lab Cisco':'Lab Linux')+(e?' : '+e.titre:''),sub:'Dans le terminal simulé. Bip t\'aide si tu bloques.',min:25,ok:labDone(PROG.nom(m),a),go:()=>{nav(m);sc(m==='cisco'?'ciLabs':'lxLabs','v')}}}
+  if(m==='ws'){const e=LABT.ws.find(x=>x.id===a);return{ic:'win',t:'Windows Server simulé : '+e.t,sub:'Dans l\'appli, à la souris ou en PowerShell. Rien ne peut casser.',min:e.min,ok:!!(parcJson('tssr2-winsrv').done||{})[a],go:()=>{nav('winsrv');Mod.quand('winsrv',()=>WinSrv.open(a))}}}
   if(m==='vm'){const e=typeof VMLABS!=='undefined'&&VMLABS.find(x=>x.id===a);return{ic:'screen',t:'Sur tes machines virtuelles'+(e?' : '+e.titre:''),sub:'Un vrai système : c\'est la pratique qui compte le plus pour devenir professionnel.',min:{prep:60,lnx:60,srv:30}[a]||45,ok:!!((S.vm||{})[a]||{}).done,go:()=>{nav('vm');vmCur=a;vmRender();vHaut()}}}
   if(m==='cas'){const e=TssrCas.find(x=>x.id===a);return{ic:'case',t:'Mise en situation : '+e.t,sub:'Type TSSR, notée sur 20.',min:e.min,ok:!!((casS().r[a]||{}).n||[]).length,go:()=>{nav('cas');casOpen(a)}}}
   if(m==='dep'){const i=DEP.findIndex(x=>x.id===a);return{ic:'sos',t:'Dépannage : '+DEP[i].t,sub:'Choisis tes tests, trouve la cause, corrige.',min:10,ok:S.depBest[a]!=null,go:()=>{nav('dep');depStart(i)}}}
@@ -162,7 +162,7 @@ function bilan(){
     ${miss.length?`<div class="card"><h3>Tes questions les plus ratées</h3><ol class="rat">${miss.map(x=>`<li>${typo(esc(x.q))} <small>${typo(esc(x.t))}, ratée ${S.miss[qKey(x)]} fois</small></li>`).join('')}</ol><div class="actions"><button class="btn" data-c>Ouvrir mes erreurs</button></div></div>`:''}`;
   $$('#bilanT [data-t]').forEach(b=>b.onclick=()=>goQuiz(b.dataset.t,'qcm'));const c=$('#bilanT [data-c]');if(c)c.onclick=()=>navBtn('carnet').click();
 }
-/* Bulle d'aide des graphiques : au survol, au doigt ou au clavier, sur tout élément qui porte data-tip */
+/* Bulle d'aide des graphiques : au survol ou au clavier, sur tout élément qui porte data-tip */
 (()=>{let b=null,cur=null;const cache=()=>{if(b)b.hidden=true;cur=null};
 const montre=e=>{const x=e.target.closest&&e.target.closest('[data-tip]');if(!x){cache();return}if(x===cur)return;cur=x;if(!b){b=document.createElement('div');b.className='bulle';b.setAttribute('role','tooltip');document.body.appendChild(b)}
   b.textContent=x.dataset.tip;b.hidden=false;const r=x.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;b.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';b.style.top=(r.top-h-8<6?r.bottom+8:r.top-h-8)+'px'};

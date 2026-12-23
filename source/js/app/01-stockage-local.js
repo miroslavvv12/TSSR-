@@ -1,5 +1,5 @@
 /* ---------- stockage local (facultatif) ---------- */
-const KEY='tssr-entrainement';
+const KEY='tssr2-entrainement';
 let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 S.score=S.score||{};S.miss=S.miss||{};S.pref=S.pref||{};S.chrono=S.chrono||{};
 const save=()=>{try{let o=S;if(document.body.classList.contains('second')){let p={};try{p=JSON.parse(localStorage.getItem(KEY)).pref||{}}catch(e){}

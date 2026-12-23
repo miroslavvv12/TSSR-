@@ -681,7 +681,7 @@ window.ECF_DATA = [
 
 /* Entraînement ECF : exercices « Blocs de config » et « Lire un show ». */
 (()=>{
-const KEY='tssr-ecf-drill';
+const KEY='tssr2-ecf-drill';
 let D={};try{D=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 D.b=D.b||{};D.s=D.s||{};D.n=D.n||0;D.th=D.th||'all';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
@@ -1196,7 +1196,7 @@ window.ECF_DRILLS={modes:{blocs:'Blocs de config',show:'Lire un show',mode:'Dans
 
 /* Entraînement ECF : affichage, indices, solution, suivi. Rendu dans <section id="atelier">. */
 (()=>{
-const DATA=window.ECF_DATA, KEY='tssr-ecf', root=document.getElementById('atelier');
+const DATA=window.ECF_DATA, KEY='tssr2-ecf', root=document.getElementById('atelier');
 if(!root||!DATA)return;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}

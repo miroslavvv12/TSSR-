@@ -6,7 +6,7 @@ if (typeof document !== 'undefined') (function () {
   const S = CiscoSim, L = CiscoLabs, LABS = CiscoLabs.LABS;
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const KEY = 'tssr-cisco'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
+  const KEY = 'tssr2-cisco'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   ST.labs = ST.labs || {};
   const strip = (k, v) => k === 'pend' ? undefined : v;
   /* L'appli peut être ouverte dans deux fenêtres : on reprend les labs enregistrés par l'autre avant d'afficher ou d'enregistrer. garde : le lab en cours ici reste tel quel. */
@@ -49,33 +49,14 @@ if (typeof document !== 'undefined') (function () {
   q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
-  // Tâche en cours (affichée seule au-dessus du terminal sur téléphone)
-  let curF = -2, curN = null, full = false;
-  function curReset() { curF = -2; curN = null; full = !lab.tasks.length; q('#ciCurR').textContent = 'Recommencer ce lab'; q('#ciView').classList.toggle('full', full); q('#ciAll').textContent = 'Voir toutes les tâches et le schéma'; }
-  function curTask() {
-    const box = q('#ciCur'); if (!lab.tasks.length) { box.hidden = true; return; } box.hidden = false;
-    const res = qa('#ciTasks li[data-i]').map(li => li.classList.contains('ok')), f = res.indexOf(false), n = res.filter(Boolean).length;
-    const gained = curN != null && n > curN; curN = n;
-    q('#ciCurE').textContent = `Lab ${lab.n} · ` + (f < 0 ? 'terminé' : `tâche ${f + 1}/${res.length}`) + (gained ? ' · ✓ tâche validée' : '');
-    if (f === curF) return; curF = f;
-    q('#ciCurT').textContent = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : lab.tasks[f][0];
-    q('#ciCurH').hidden = f < 0; curH = 0; hintPaint(q('#ciCurH'), q('#ciCurP'), f < 0 ? null : lab.tasks[f], 0);
-  }
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.
-  let curH = 0;
   function hintPaint(btn, box, t, k) {
     if (!t) { box.hidden = true; return; }
     box.hidden = k === 0; box.classList.toggle('h2', k === 2);
     box.textContent = k === 1 ? 'Rappel, sans la réponse\n' + (t[3] || L.autoRappel(t)) : k === 2 ? 'Commande attendue\n' + L.solExplain(t) : '';
     btn.textContent = k === 0 ? 'Indice' : k === 1 ? 'Je bloque encore : voir la commande' : 'Cacher l\'indice';
   }
-  q('#ciCurH').onclick = () => { const f = qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); if (f < 0) return; curH = (curH + 1) % 3; hintPaint(q('#ciCurH'), q('#ciCurP'), lab.tasks[f], curH); };
-  q('#ciCurR').onclick = () => { q('#ciReset').click(); q('#ciCurR').textContent = q('#ciReset').textContent; };
-  q('#ciAll').onclick = () => { full = !full; q('#ciView').classList.toggle('full', full); q('#ciAll').textContent = full ? 'Masquer le détail' : 'Voir toutes les tâches et le schéma'; };
-  // Clavier ouvert sur téléphone : garder la ligne de saisie visible.
-  inp.addEventListener('focus', () => { if (innerWidth < 1024) setTimeout(() => inp.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350); });
   function renderBrief() {
-    curReset();
     q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
     q('#ciLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
     q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo;
@@ -96,7 +77,7 @@ if (typeof document !== 'undefined') (function () {
   function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
   function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; if (libBtn) libBtn.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
     budN = (ST.labs[lab.id] || {}).n || 0;
-    say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Touche-moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
+    say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Clique sur moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
   function budAfter(raw, tip, n0, n1) {
     budN = n1;
     if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
@@ -152,14 +133,14 @@ if (typeof document !== 'undefined') (function () {
   }
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
-    if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return 0; }
+    if (!lab.tasks.length) { q('#ciProg').textContent = ''; return 0; }
     let n = 0;
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     const all = n === lab.tasks.length;
     q('#ciProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : '');
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
-    q('#ciDone').hidden = !all; curTask(); if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
+    q('#ciDone').hidden = !all; if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
   }
@@ -193,7 +174,7 @@ if (typeof document !== 'undefined') (function () {
   let chEl = null;
   function chronoTick() {
     if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);
-      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciCurH,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
+      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
     const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciView').classList.toggle('lock', chronoLocked()); if (!on) return;
     const d = lab.cur(), t = (N.tDone || Date.now()) - N.t0, best = (ST.defi || {})[d.id];
     chEl.textContent = N.tDone ? `Réussi en ${fmtT(t)} (objectif ${d.min}:00${best ? ', record ' + fmtT(best) : ''})` : `${fmtT(t)} / ${d.min}:00` + (chronoLocked() ? ` · indices à ${fmtT(d.min * 30000)}` : '');
@@ -214,10 +195,6 @@ if (typeof document !== 'undefined') (function () {
   });
   inp.addEventListener('input', () => { const d = eff(); if (inp.value.endsWith('?') && d.kind !== 'pc' && !d.pend) help(); });
   out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
-  q('#ciTab').onclick = () => { const d = eff(); if (d.kind !== 'pc') inp.value = S.complete(d, inp.value); inp.focus(); };
-  q('#ciHelp').onclick = () => { help(); inp.focus(); };
-  q('#ciUp').onclick = () => { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })); inp.focus(); };
-  q('#ciCtz').onclick = () => { run('^Z'); inp.focus(); };
   q('#ciClr').onclick = () => { outs[dev] = ''; paint(); inp.focus(); };
   q('#ciSol').onclick = () => { showAll = !showAll; qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };

@@ -13,6 +13,7 @@ css/10-bip.css
 </style>
 <script>
 js/base/listes-fichiers.js
+js/base/progression.js
 </script>
 <script>
 js/base/telechargements.js
@@ -60,6 +61,7 @@ page/qzExam.html
 page/qzOral.html
 page/qzFiche.html
 page/qzBilan.html
+page/hors.html
 page/volet-b-et-pied.html
 <script>
 js/parcours/lecons.js
@@ -71,7 +73,7 @@ js/parcours/mises-en-situation.js
 js/app/00-demarrage.js
 js/app/01-stockage-local.js
 js/app/02-objectif-du-jour-et.js
-js/app/03-transfert-par-qr-codes.js
+js/app/03-import-et-signalements.js
 js/app/04-onglets.js
 js/app/05-menu-pages-et-volets.js
 js/app/06-volets.js
@@ -113,6 +115,7 @@ js/app/41-decodeur-de-commande.js
 js/app/42-sauvegardes.js
 js/app/43-rappel-quotidien.js
 js/app/44-bip-le-coach.js
+js/app/44a-hors-ligne.js
 js/app/45-accueil.js
 </script>
 <script>

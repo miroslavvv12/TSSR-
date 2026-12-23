@@ -10,3 +10,16 @@
 **23/12/2026, modules de `main`.** Styles `ws-` renommés `wd-` (ils entraient en conflit avec la page Windows Server). Les émojis de leurs textes deviennent les icônes de l'appli à l'affichage (`Traits`, dans `js/base/listes-fichiers.js`). Leurs erreurs vont dans « Mes erreurs », leurs pages dans la recherche.
 
 **23/12/2026, simulateur Cisco.** `show ip nat statistics` et `clear ip nat translation *` ajoutés. Non simulés, donc non affichés : compteurs Hits, Misses et extended.
+
+**23/12/2026, sauvegarde (`source/js/base/progression.js`).** Clés `tssr2-…`, numéro de format dans `tssr2-format`. Toute nouvelle clé passe par `PROG.nom()`.
+- Changer le format = augmenter `FORMAT` et ajouter une fonction dans `ETAPES`. Une copie est faite avant ; si l'adaptation rate, rien n'est écrit et un écran l'explique.
+- Aucune reprise des anciennes données `tssr-…` : elles ne sont ni lues ni effacées.
+
+**23/12/2026, hors ligne (`source/js/hors-ligne/`).** `sw-appli.js` ne s'occupe que de `entrainement.html` ; `sw.js` ne s'occupe que du site de cours.
+- `sw.js` est modifié sur deux points seulement : il ne liste plus les fichiers de l'appli et n'efface pas leur réserve.
+- Chaque fichier est vérifié par son empreinte SHA-256. Une version incomplète est refusée, l'ancienne reste.
+- Une version téléchargée ne s'affiche qu'après un clic, refusé pendant un lab ou un examen.
+- À chaque publication : augmenter `source/version.txt`, construire, tester.
+- `outils/build_app.py` (site de cours) réécrit `sw.js` à l'ancienne façon : relancer `python outils/construire.py` après lui.
+
+**23/12/2026, petits écrans.** Un téléphone affiche « Conçue pour PC ». Une fenêtre étroite ou un zoom à 200 % sur PC restent utilisables (accessibilité).

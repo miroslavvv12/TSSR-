@@ -23,7 +23,7 @@
 .ci-tasks li:nth-child(1 of :not(.ok)):not(.free){background:var(--sel)}
 .ci-tasks li:nth-child(1 of :not(.ok)) .mk{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 .ci-tasks .hb{padding:0 2px;min-height:26px}
-.ci-tasks .hint,.curtask .hint{margin:4px 0 2px;font:calc(14px*var(--labz,1))/1.55 var(--f-mono);color:var(--fg);background:var(--sunk);border:1px solid var(--line);padding:10px 12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ci-tasks .hint{margin:4px 0 2px;font:calc(14px*var(--labz,1))/1.55 var(--f-mono);color:var(--fg);background:var(--sunk);border:1px solid var(--line);padding:10px 12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ci-tasks .hint{grid-column:2/4}
 .ci-done{display:flex;align-items:center;gap:10px;font-weight:600;border-radius:12px;padding:12px 14px;background:var(--okbg);color:var(--ok)}
 .ci-notion{border-radius:12px;background:var(--sunk);padding:0 14px}
@@ -44,8 +44,6 @@
 .rc-tab{display:flex;flex-direction:column;gap:7px}
 .rc{display:grid;gap:1px;padding:9px 12px;border-radius:10px;background:var(--sunk);font-size:15px;line-height:1.45}
 .rc code{font:600 14px var(--f-mono);overflow-wrap:anywhere}.rc .rc-m{font-size:14px;color:var(--muted)}
-.curtask{gap:8px;padding:14px 16px}
-.curtask .ctt{font-size:calc(17.5px*var(--labz,1));font-weight:500;line-height:1.45}
 .curlinks{display:flex;flex-wrap:wrap;gap:2px 18px}
 /* terminal : sombre dans les deux thèmes, comme un vrai */
 .termw{display:flex;flex-direction:column;min-width:0;background:var(--term);color:var(--term-fg);border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--term-line)}
@@ -65,16 +63,12 @@
 .term-in{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;padding:4px 16px 10px;font:calc(clamp(13.5px,1.22cqw,15.5px)*var(--labz,1)) var(--f-mono)}
 .term-in .ps{color:var(--term-ps);font:inherit;max-width:100%;overflow-wrap:anywhere}
 .term-in :is(input,textarea){flex:1 1 8em;min-width:6em;width:auto;border:0;border-radius:0;background:none;box-shadow:none!important;padding:6px 0;font:inherit;color:#fff;outline:none;caret-color:var(--term-ps)}
-.term-keys{display:flex;flex-wrap:wrap;gap:6px}
-.term-keys .btn{min-height:40px;padding:6px 13px;font:600 14px var(--f-mono)}
-@media (hover:hover) and (pointer:fine){.term-keys{display:none}}
 .labview .bud-face{width:48px;height:48px}
 .labview .bud-bubble.ai{max-height:none}
 .labview .bud-acts .chip{min-height:34px;padding:4px 12px;font-size:14px}
 
 /* le terminal est déjà un cadre : pas de carte autour */
 .ci-grid>.card:not(.ci-brief){background:none;border:0;padding:0}
-@media (pointer:coarse){.term-in :is(input,textarea){font-size:16px}}
 
 /* ---- réseau à monter ---- */
 .nl-main{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -219,7 +213,7 @@
 .ws-desk{margin:auto;width:min(520px,100%);display:flex;flex-direction:column;gap:10px}.ws-desk p{margin:0}.ws-desk ul{margin:0;padding-left:20px}
 @media (prefers-reduced-motion:no-preference){.ws-new .mk{animation:wsok .5s ease-out}@keyframes wsok{0%{transform:scale(.4)}60%{transform:scale(1.25)}}}
 
-/* page étroite : téléphone ou demi-écran. La tâche en cours est seule au-dessus du terminal, « Voir toutes les tâches » montre le reste. */
+/* page étroite : demi-écran (« Deux pages ») */
 @container page (max-width:787.98px){
   :is(#ciView,#lxView):not(.full) .ci-brief>:not(.ci-notion,.ci-recap){display:none}
   :is(#ciView,#lxView):not(.full) .ci-brief:not(:has(>:is(.ci-notion,.ci-recap):not([hidden]))){display:none}
@@ -238,7 +232,6 @@
 }
 /* page large : consignes à gauche, terminal à droite */
 @container page (min-width:788px){
-  .curtask{display:none!important}
   .ci-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
   .labview .bud-acts :is([data-b=notion],[data-b=ou]){display:none}
 }
@@ -250,49 +243,47 @@
 @container page (min-width:1000px) and (max-width:1250px){.nl-brief table{font-size:calc(13.5px*var(--labz,1))}.nl-brief :is(th,td){padding-right:6px}}
 @container page (min-width:1000px){.nl-grid{grid-template-columns:minmax(310px,1fr) minmax(0,2.4fr)}}
 /* sur PC, un lab occupe exactement la hauteur de la fenêtre : rien à faire défiler sauf les consignes et le terminal */
-@media (min-width:1000px){
-  .labview{height:calc(100cqh - 26px);min-height:500px}
-  .labview .card{padding:16px 18px}
-  .ci-grid,.nl-grid{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
-  .ci-grid>.card,.nl-grid>.card,.nl-main{min-height:0}
-  .ci-brief,.nl-brief{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
-  .ci-grid .termw,.ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:1 1 0;min-height:0;height:auto}
-  .labview .term{flex:1 1 0;min-height:90px;height:auto}
-  .ci-grid>.card:not(.ci-brief){gap:12px}
-  .labview .buddy{flex:none}
-  .labview .bud-name{display:none}
-  .labview .bud-bubble{max-height:7.6em;overflow:auto}
-  .nl-plan{flex:1 1 0;min-height:230px}
-  .nl-cv{flex:1 1 0;min-height:0}
-  #nlSvg{height:100%;max-height:none}
-  .nl-win{flex:0 1 auto;max-height:52%;overflow:auto}
-  .nl-win:has(.term){flex:0 0 max(46%,340px);overflow:visible}
-  .nl-win:has(.term) #nlBody{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
-  .nl-win .termw{flex:1 1 0;min-height:0}
-  /* demi-écran : les consignes au-dessus (elles défilent), le terminal ou le simulateur dessous */
-  @container page (max-width:787.98px){
-    .labview.full{height:auto}
-    .labview.full .ci-grid{flex:none;grid-template-rows:auto auto}
-    .labview.full .ci-brief{overflow:visible}
-    .labview.full .term{min-height:min(440px,60cqh)}
-    :is(#ciView,#lxView):not(.full) .ci-grid{grid-template-rows:auto minmax(0,1fr)}
-    :is(#ciView,#lxView):not(.full) .ci-grid:not(:has(>.ci-brief>:is(.ci-notion,.ci-recap):not([hidden]))){grid-template-rows:minmax(0,1fr)}
-    :is(#ciView,#lxView):not(.full) .ci-brief{max-height:24cqh;overflow:auto}
-    :is(#ciView,#lxView):not(.full){height:max(calc(100cqh - 26px),740px)}
-    :is(#ciView,#lxView):not(.full):has(.ci-notion[open]:not([hidden])){height:max(calc(100cqh - 26px),900px)}
-  }
-  @container page (max-width:899.98px){
-    #wsView{height:auto}
-    #wsView .ci-grid{flex:none;grid-template-rows:auto auto}
-    #wsView .ci-brief{max-height:30cqh;overflow:auto}
-    .ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:none;height:max(440px,calc(70cqh - 146px))}
-  }
-  @container page (max-width:999.98px){
-    #nlView,#nlView:has(.nl-win .term){height:auto}
-    .nl-grid{flex:none;grid-template-rows:auto auto}
-    .nl-brief{max-height:36cqh}
-    .nl-plan,.nl-cv{flex:none}#nlSvg{height:auto}
-    .nl-win{max-height:none}.nl-win:has(.term){flex:none;height:380px}
-  }
+.labview{height:calc(100cqh - 26px);min-height:500px}
+.labview .card{padding:16px 18px}
+.ci-grid,.nl-grid{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+.ci-grid>.card,.nl-grid>.card,.nl-main{min-height:0}
+.ci-brief,.nl-brief{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.ci-grid .termw,.ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:1 1 0;min-height:0;height:auto}
+.labview .term{flex:1 1 0;min-height:90px;height:auto}
+.ci-grid>.card:not(.ci-brief){gap:12px}
+.labview .buddy{flex:none}
+.labview .bud-name{display:none}
+.labview .bud-bubble{max-height:7.6em;overflow:auto}
+.nl-plan{flex:1 1 0;min-height:230px}
+.nl-cv{flex:1 1 0;min-height:0}
+#nlSvg{height:100%;max-height:none}
+.nl-win{flex:0 1 auto;max-height:52%;overflow:auto}
+.nl-win:has(.term){flex:0 0 max(46%,340px);overflow:visible}
+.nl-win:has(.term) #nlBody{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.nl-win .termw{flex:1 1 0;min-height:0}
+/* demi-écran : les consignes au-dessus (elles défilent), le terminal ou le simulateur dessous */
+@container page (max-width:787.98px){
+  .labview.full{height:auto}
+  .labview.full .ci-grid{flex:none;grid-template-rows:auto auto}
+  .labview.full .ci-brief{overflow:visible}
+  .labview.full .term{min-height:min(440px,60cqh)}
+  :is(#ciView,#lxView):not(.full) .ci-grid{grid-template-rows:auto minmax(0,1fr)}
+  :is(#ciView,#lxView):not(.full) .ci-grid:not(:has(>.ci-brief>:is(.ci-notion,.ci-recap):not([hidden]))){grid-template-rows:minmax(0,1fr)}
+  :is(#ciView,#lxView):not(.full) .ci-brief{max-height:24cqh;overflow:auto}
+  :is(#ciView,#lxView):not(.full){height:max(calc(100cqh - 26px),740px)}
+  :is(#ciView,#lxView):not(.full):has(.ci-notion[open]:not([hidden])){height:max(calc(100cqh - 26px),900px)}
+}
+@container page (max-width:899.98px){
+  #wsView{height:auto}
+  #wsView .ci-grid{flex:none;grid-template-rows:auto auto}
+  #wsView .ci-brief{max-height:30cqh;overflow:auto}
+  .ws-main>:is(.ws-win,.ws-con,.ws-cli){flex:none;height:max(440px,calc(70cqh - 146px))}
+}
+@container page (max-width:999.98px){
+  #nlView,#nlView:has(.nl-win .term){height:auto}
+  .nl-grid{flex:none;grid-template-rows:auto auto}
+  .nl-brief{max-height:36cqh}
+  .nl-plan,.nl-cv{flex:none}#nlSvg{height:auto}
+  .nl-win{max-height:none}.nl-win:has(.term){flex:none;height:380px}
 }
 

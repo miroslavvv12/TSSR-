@@ -5,7 +5,7 @@ const NetLab = (() => {
 const S = CiscoSim, X = NetExos, root = document.getElementById('netlab'); if (!root) return {};
 const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const KEY = 'tssr-netlab', W = 1600, H = 900;
+const KEY = 'tssr2-netlab', W = 1600, H = 900;
 let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
 ST.ex = ST.ex || {}; ST.free = ST.free || [];
 /* Deux fenêtres ouvertes : reprendre les réseaux enregistrés par l'autre ; celui ouvert ici reste tel quel */
@@ -21,7 +21,7 @@ const kd = d => d.kind === 'pc' ? d.role || 'pc' : d.kind === 'router' ? (d.fw ?
 const INFRA = ['router', 'switch', 'mls', 'fw', 'ap', 'net'];
 const CAB = { auto: 'automatique', droit: 'droit', croise: 'croisé', serie: 'série' };
 const TESTS = [['icmp', 0, 'Ping'], ['tcp', 80, 'Web (HTTP 80)'], ['tcp', 443, 'Web (HTTPS 443)'], ['tcp', 445, 'Partage de fichiers (445)'], ['tcp', 9100, 'Impression (9100)'], ['tcp', 22, 'SSH (22)']];
-let famV = 'tous'; try { famV = localStorage.getItem('tssr-lab-fam') || 'tous'; } catch (e) { }
+let famV = 'tous'; try { famV = localStorage.getItem('tssr2-lab-fam') || 'tous'; } catch (e) { }
 const sh = f => f === 'pc' ? 'prise PC' : S.shortIf(f), n2 = S.n2ip, i2 = s => S.ip2n(String(s || '').trim().replace(/,/g, '.')), locked = id => (N.lock || []).includes(id);
 
 /* ---------- Enregistrement : seules les interfaces modifiées sont gardées, pour rester léger ---------- */
@@ -52,7 +52,7 @@ function renderList() {
     st: s.done ? 'ok' : s.n ? 'run' : '', m: (s.done ? 'Réussi' : s.n ? `${s.n} objectif${s.n > 1 ? 's' : ''} atteint${s.n > 1 ? 's' : ''}` : '') + (s.done || s.n ? ' · ' : '') + e.min + ' min' }; }), { outils: `<div class="seg nl-fam" role="group" aria-label="Type d'exercice">${[['tous', 'Tout'], ['app', 'Apprendre'], ['lab', 'Par thème'], ['mont', 'À monter'], ['exist', 'Réseau existant']].map(([k, t]) => `<button data-fam="${k}" aria-pressed="${k === famV}">${t}</button>`).join('')}</div>` });
   qa('#nlList .lgrp').forEach(g => { const b = g.querySelector('.sc'), e = b && X.E.find(x => x.id === b.dataset.id); g.dataset.fam = e && e.fam || 'app'; });
   q('#nlList').dataset.fam = famV;
-  qa('#nlList .nl-fam button').forEach(b => b.onclick = () => { famV = b.dataset.fam; try { localStorage.setItem('tssr-lab-fam', famV); } catch (e) { } q('#nlList').dataset.fam = famV; qa('#nlList .nl-fam button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  qa('#nlList .nl-fam button').forEach(b => b.onclick = () => { famV = b.dataset.fam; try { localStorage.setItem('tssr2-lab-fam', famV); } catch (e) { } q('#nlList').dataset.fam = famV; qa('#nlList .nl-fam button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   q('#nlFree').innerHTML = LabUI.carte({ at: 'data-new="1"', ic: 'plus', t: 'Nouveau réseau', m: 'Construis ce que tu veux' }) + ST.free.map((f, i) => { const n = Object.keys(f.net.devs).length; return LabUI.carte({ at: `data-free="${i}"`, ic: 'net', t: f.name, m: `${n} appareil${n > 1 ? 's' : ''}` }); }).join('');
   qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
@@ -434,7 +434,7 @@ function wFwn(B, d) {
 function eff(d) { return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
 function wCli(B, d) {
   const id = d.id; if (!outs[id]) outs[id] = welcome(d);
-  B.innerHTML = `<div class="termw"><pre class="term" tabindex="0" aria-label="Terminal de ${esc(id)}"></pre><div class="term-in"><label class="ps" for="nlIn"></label><input type="text" id="nlIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="nl-tip" id="nlTip" hidden></div><div class="term-keys" style="margin-top:8px"><button class="btn" id="nlTab">Tab</button><button class="btn" id="nlHelp">?</button></div>`;
+  B.innerHTML = `<div class="termw"><pre class="term" tabindex="0" aria-label="Terminal de ${esc(id)}"></pre><div class="term-in"><label class="ps" for="nlIn"></label><input type="text" id="nlIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="nl-tip" id="nlTip" hidden></div>`;
   const out = B.querySelector('.term'), ps = B.querySelector('.ps'), inp = q('#nlIn'), isPc = () => eff(d).kind === 'pc';
   const paint = () => { LabUI.term(out, outs[id]); ps.textContent = S.prompt(d, N); inp.type = eff(d).pend && eff(d).pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; const t = q('#nlTip'); t.hidden = !tip; t.textContent = tip; };
   const write = s => { outs[id] = (outs[id] + s).split('\n').slice(-500).join('\n'); };
@@ -450,7 +450,7 @@ function wCli(B, d) {
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(inp.value); } else if (e.key === 'Tab' && !e.shiftKey && inp.value) { e.preventDefault(); comp(); } else if (e.key === '?' && !isPc() && !eff(d).pend) { e.preventDefault(); help(); } else if (/^z$/i.test(e.key) && e.ctrlKey) { e.preventDefault(); inp.value = ''; run('^Z'); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[id] == null ? h.length : hpos[id]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[id] = p; inp.value = h[p] || ''; } };
   // Coller plusieurs lignes : elles sont exécutées l'une après l'autre
   inp.onpaste = e => { const t = (e.clipboardData || { getData: () => '' }).getData('text'); if (!/\n/.test(t.trim())) return; e.preventDefault(); t.split(/\r?\n/).filter(x => x.trim()).forEach(run); };
-  q('#nlTab').onclick = comp; q('#nlHelp').onclick = () => { help(); inp.focus(); }; out.onclick = () => { if (!String(getSelection())) inp.focus({ preventScroll: true }); };
+  out.onclick = () => { if (!String(getSelection())) inp.focus({ preventScroll: true }); };
   paint(); if (matchMedia('(pointer:fine)').matches) inp.focus({ preventScroll: true });
 }
 

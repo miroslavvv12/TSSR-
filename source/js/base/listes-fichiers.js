@@ -47,20 +47,21 @@ window.LabUI=(()=>{
     else p.innerHTML=t.split('\n').map(lig).join('\n')}
   return{P,niv,carte,prog,tete,liste,term,esc}})();
 
-{const l=document.getElementById('polices'),f=()=>{l.media='all'};if(l.sheet)f();else l.onload=f}
 /* Une seule porte pour enregistrer. Fermée tant que tu n'as rien touché : ouvrir l'appli n'est pas une progression, et la synchro
    n'a pas à croire que tu as travaillé ici. Refermée quand la progression vient d'être remplacée (synchro, sauvegarde), jusqu'au rechargement :
    la page qui s'en va ne doit pas réécrire l'ancienne par-dessus. */
 window.Porte=(()=>{
   const P=Storage.prototype,met=P.setItem,ote=P.removeItem;let ouverte=false,gel=false;
   const local=s=>{try{return s===localStorage}catch(e){return false}};
-  P.setItem=function(k,v){if(local(this)&&(gel||!ouverte&&/^tssr-(?!sync|sauvegardes)/.test(k)))return;met.call(this,k,v)};
+  P.setItem=function(k,v){if(local(this)&&(gel||!ouverte&&/^tssr2-(?!sync|sauvegardes)/.test(k)))return;if(!local(this))return met.call(this,k,v);
+    for(;;)try{return met.call(this,k,v)}catch(e){if(!window.PROG||!PROG.place()){plein();throw e}}};
+  let dit=0;const plein=()=>{if(Date.now()-dit<6e4)return;dit=Date.now();window.toast&&toast('La mémoire du navigateur est pleine : ta progression ne s\'enregistre plus. Va dans Mon bilan → Sauvegardes et enregistre un fichier.')};
   P.removeItem=function(k){if(gel&&local(this))return;ote.call(this,k)};
   const ouvre=()=>{ouverte=true};
   for(const t of ['pointerdown','keydown','click','input','change','drop'])addEventListener(t,e=>{if(e.isTrusted)ouvre()},{capture:true,passive:true});
   /* ecrit : pour la synchro, qui passe toujours */
-  return{ouvre,ecrit:(k,v)=>v==null?ote.call(localStorage,k):met.call(localStorage,k,v),recharge(){gel=true;location.reload()}}})();
-/* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier, QR codes) sont dans des fichiers à part.
+  return{ouvre,ecrit:(k,v)=>v==null?ote.call(localStorage,k):met.call(localStorage,k,v),gele(){gel=true},recharge(){gel=true;location.reload()}}})();
+/* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
   const F={{modules}},P={},OK={};
@@ -69,7 +70,7 @@ window.Mod=(()=>{
   const charge=L=>Promise.all([].concat(L).map(un)),pret=L=>[].concat(L).every(n=>OK[n]);
   /* f tout de suite si tout est là, sinon à l'arrivée ; rate si la connexion manque */
   const quand=(L,f,rate)=>{if(pret(L))return f();
-    charge(L).then(()=>f(),()=>rate?rate():toast('Cette partie n\'a pas pu se charger. Vérifie ta connexion, puis réessaie.'))};
+    charge(L).then(()=>f(),()=>rate?rate():toast('Un fichier de l\'appli manque. Ouvre Mon bilan → Hors ligne pour le retélécharger.'))};
   const repos=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:3000}):setTimeout(f,200);
   const suite=(L,att)=>{const n=L[0];if(!n)document.body.classList.add('pret');else un(n).then(()=>repos(()=>suite(L.slice(1),att)),()=>setTimeout(()=>suite(L,Math.min(att*2,3e5)),att))};
   addEventListener('load',()=>setTimeout(()=>repos(()=>suite(['labs','clib','winsrv','soirs','atelier','droits','nat','examens'],1e4)),300));

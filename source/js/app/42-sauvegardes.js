@@ -1,20 +1,16 @@
 /* ---------- Sauvegardes ----------
-   1) copie automatique quotidienne dans l'appli (clé tssr-sauvegardes, 7 derniers jours, hors transfert) ;
-   2) rappel hebdomadaire sur l'accueil pour télécharger un fichier (S.bkFile = jour du dernier fichier) ;
+   1) une copie par jour dans l'appli (PROG.copie), et une avant chaque remplacement ou mise à jour ;
+   2) rappel hebdomadaire sur l'accueil pour enregistrer un fichier (S.bkFile = jour du dernier fichier) ;
    3) demande au navigateur de ne pas effacer les données (navigator.storage.persist). */
-const BK_KEY='tssr-sauvegardes';
-const bkGet=()=>{try{return JSON.parse(localStorage.getItem(BK_KEY)||'[]')||[]}catch(e){return[]}};
-async function bkAuto(){const t=today();let L=bkGet();if(L[0]&&L[0].d===t)return;const c=await syncExport();
-  L.unshift({d:t,date:new Date().toISOString().slice(0,10),c});L=L.slice(0,7);
-  for(let n=L.length;n>0;n--){try{localStorage.setItem(BK_KEY,JSON.stringify(L.slice(0,n)));break}catch(e){}}}
+async function bkAuto(){if(!Object.keys(PROG.photo()).length||PROG.copies().some(x=>!x.note&&x.d===today()))return;await PROG.copie()}
 async function bkFile(){const c=await syncExport();const st=await tssrDownload('sauvegarde-tssr-'+new Date().toISOString().slice(0,10)+'.txt',c);
   if(st==='saved'){S.bkFile=today();save()}return st}
-function bkRender(){const L=bkGet(),E=$('#bkList');if(!E)return;
-  E.innerHTML=L.length?`<ul class="hist">${L.map((b,i)=>`<li><strong>${new Date(b.d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong>${b.note?` <span class="empty">(${esc(b.note)})</span>`:''} <button class="link" data-bk="${i}">Restaurer</button></li>`).join('')}</ul>`:'<p class="empty">Première copie automatique : dans quelques secondes.</p>';
+function bkRender(){const L=PROG.copies(),E=$('#bkList'),V=PROG.avantMaj();if(!E)return;const jr=d=>new Date(d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  const l=(d,n,i)=>`<li><strong>${jr(d)}</strong>${n?` <span class="empty">(${esc(n)})</span>`:''} <button class="link" data-bk="${i}">Restaurer</button></li>`;
+  E.innerHTML=L.length||V?`<ul class="hist">${V?l(V.date,'avant la mise à jour vers la version '+String(V.vers).split(' ')[0],'maj'):''}${L.map((b,i)=>l(b.date,b.note,i)).join('')}</ul>`:'<p class="empty">La première copie se fera toute seule dès que tu auras commencé.</p>';
   $$('#bkList [data-bk]').forEach(b=>b.onclick=async()=>{if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirmer : remplacer ma progression actuelle';return}
-    let d;try{d=await syncDecode(L[+b.dataset.bk].c)}catch(e){$('#bkMsg').textContent='Cette sauvegarde est illisible.';return}
-    for(const k of SYNC_KEYS){try{if(d[k]!=null)localStorage.setItem(k,d[k]);else if(k in d)localStorage.removeItem(k)}catch(e){}}Porte.recharge()})}
-$('#bkDl').onclick=async()=>{const st=await bkFile();$('#bkMsg').textContent=tssrDlMsg(st,'Fichier enregistré. Range-le en lieu sûr (Fichiers sur iPhone, Documents sur PC). Pour le remettre : « Choisir un fichier » puis « Importer ».')};
+    try{const d=b.dataset.bk==='maj'?V:await PROG.decode(L[+b.dataset.bk].c);save();await PROG.remplace(d,'avant une restauration')}catch(e){$('#bkMsg').textContent=e.message||'Cette sauvegarde est illisible.'}})}
+$('#bkDl').onclick=async()=>{const st=await bkFile();$('#bkMsg').textContent=tssrDlMsg(st,'Fichier enregistré. Range-le en lieu sûr, par exemple dans Documents ou sur une clé USB. Pour le remettre : « Choisir un fichier » puis « Importer ».')};
 document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{bkAuto().then(bkRender).catch(()=>{})},1500);
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}});
 

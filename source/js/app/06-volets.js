@@ -51,7 +51,7 @@ const Volet=(()=>{
   /* En-tête d'un volet : onglets de la rubrique, puis les outils (échanger, plein écran, fermer) */
   function entete(p){const V=P[p],k=V.k;if(!k)return;const G=navGrp(k),multi=G&&G.p.length>1;
     if(multi){S.pref.navp=S.pref.navp||{};S.pref.navp[G.g]=k}
-    const h=multi?G.p.map(x=>{const b=navBtn(x),c=b.querySelector('.cnt');return `<button data-p="${x}" class="${b.classList.contains('pconly')?'pconly':''}"${x===k?' aria-current="page"':''}>${esc(navNom(x))}${c&&c.textContent?`<span class="cnt">${esc(c.textContent)}</span>`:''}</button>`}).join(''):`<span class="seul" data-p="${k}">${svgI(navIco(k))}${esc(navNom(k))}</span>`;
+    const h=multi?G.p.map(x=>{const b=navBtn(x),c=b.querySelector('.cnt');return `<button data-p="${x}" ${x===k?' aria-current="page"':''}>${esc(navNom(x))}${c&&c.textContent?`<span class="cnt">${esc(c.textContent)}</span>`:''}</button>`}).join(''):`<span class="seul" data-p="${k}">${svgI(navIco(k))}${esc(navNom(k))}</span>`;
     if(V.h!==h){const f=V.tabs.contains(document.activeElement);V.h=h;V.tabs.innerHTML=h;const c=V.tabs.querySelector('[aria-current]');
       if(c&&V.tabs.scrollWidth>V.tabs.clientWidth)V.tabs.scrollLeft=c.offsetLeft-20;if(f&&c)c.focus({preventScroll:true})}
     const O=[];
@@ -70,7 +70,7 @@ const Volet=(()=>{
 
   /* Plein écran : le menu et l'en-tête disparaissent, pour une page ou pour les deux. */
   function plein(v,p){plein_=v;grand=v&&on&&p||null;if(grand)act=grand;const d=document,e=d.documentElement;
-    try{if(v&&!d.fullscreenElement&&e.requestFullscreen&&wide.matches)e.requestFullscreen().then(()=>{natif=true},()=>{});
+    try{if(v&&!d.fullscreenElement&&e.requestFullscreen)e.requestFullscreen().then(()=>{natif=true},()=>{});
       else if(!v&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(x){}
     if(!v)natif=false;maj();navMark();
     $$('.labtools .lfull').forEach(b=>{b.setAttribute('aria-pressed',v);b.innerHTML=svgI(v?'unfull':'full')+(v?'Quitter':'Plein écran')});
@@ -99,7 +99,7 @@ const Volet=(()=>{
   /* Glisser une page (menu, onglet, titre) et la déposer à gauche ou à droite */
   let g=null;const zones=$$('#dropz>div');
   const quoi=t=>{const x=t.closest('.subtabs [data-p]');if(x)return x.dataset.p;const b=t.closest('#sideNav .gb[data-grp]');if(!b||b.dataset.grp==='search')return null;const G=NAVG.find(y=>y.g===b.dataset.grp),l=(S.pref.navp||{})[G.g];return l&&G.p.includes(l)?l:G.p[0]};
-  document.addEventListener('pointerdown',e=>{if(!wide.matches||e.button||e.pointerType==='touch'||!e.target.closest)return;const k=quoi(e.target);if(k)g={k,x:e.clientX,y:e.clientY,id:e.pointerId,t:e.target}});
+  document.addEventListener('pointerdown',e=>{if(!wide.matches||e.button||!e.target.closest)return;const k=quoi(e.target);if(k)g={k,x:e.clientX,y:e.clientY,id:e.pointerId,t:e.target}});
   document.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;
     if(!g.f){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<8)return;
       g.f=document.createElement('div');g.f.className='fantome';g.f.innerHTML=svgI(navIco(g.k))+esc(navNom(g.k));B.appendChild(g.f);B.classList.add('drag');try{getSelection().removeAllRanges();g.t.setPointerCapture(e.pointerId)}catch(x){}}
@@ -111,20 +111,20 @@ const Volet=(()=>{
   document.addEventListener('pointerup',()=>fin(true));document.addEventListener('pointercancel',()=>fin(false));
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&g&&g.f){fin(false);e.preventDefault();e.stopPropagation()}},true);
 
-  wide.addEventListener&&wide.addEventListener('change',()=>{if(!wide.matches&&on)ferme(autre(act))});
+  wide.addEventListener('change',()=>{if(!wide.matches&&on)ferme(autre(act))});
   addEventListener('resize',()=>{if(on)taille(r)});
   return{montre,active:p=>{active(p);navMark()},echange,ferme,ouvre,aCote,plein,maj,
     /* Au démarrage, on retrouve ses deux pages si on avait laissé l'appli ainsi. */
     reprise(){const d=d0;if(!d||!d.on||!d.a||!d.b||!wide.matches||SEC(d.a)===SEC(d.b)||!navBtn(d.a)||!navBtn(d.b))return false;taille(d.r||.5);navBtn(d.a).click();ouvre(d.b,'b');if(d.act==='a')this.active('a');return true},
     vu:k=>P.a.k===k||(on&&P.b.k===k),ou:G=>on&&G.p.includes(P[autre(act)].k)?autre(act):G.p.includes(P[act].k)?act:null,
     corps:()=>P[act].corps,cle:p=>P[p].k,get on(){return on},get act(){return act},get full(){return plein_},hist}})();
-/* Défilement du volet actif (de la fenêtre, sur téléphone) */
-const vY=()=>wide.matches?Volet.corps().scrollTop:scrollY;
-const vHaut=y=>{(wide.matches?Volet.corps():window).scrollTo({top:y||0})};
+/* Défilement du volet actif */
+const vY=()=>Volet.corps().scrollTop;
+const vHaut=y=>{Volet.corps().scrollTo({top:y||0})};
 Object.assign(window,{Volet,toast,vHaut:y=>vHaut(y)});
-const vPar=d=>{(wide.matches?Volet.corps():window).scrollBy({top:d})};
+const vPar=d=>{Volet.corps().scrollBy({top:d})};
 
-$$('#sideNav .gb').forEach(b=>b.onclick=()=>{if(b.dataset.grp==='search'){if(!wide.matches)sideSet(false);Pal.ouvre();return}
+$$('#sideNav .gb').forEach(b=>b.onclick=()=>{if(b.dataset.grp==='search'){Pal.ouvre();return}
   const G=NAVG.find(x=>x.g===b.dataset.grp),l=(S.pref.navp||{})[G.g],k=l&&G.p.includes(l)?l:G.p[0],p=Volet.ou(G);
   if(p&&p!==Volet.act){Volet.active(p);return}
   navBtn(p?navKey():k).click()});
@@ -141,14 +141,14 @@ function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.qu
   if(!b){b=document.createElement('div');b.className='modw';E.append(b)}
   b.innerHTML='<p role="status">Chargement…</p>';E.classList.add('charge');
   Mod.quand(PMOD[t],()=>{b.remove();E.classList.remove('charge');if(t==='atelier')ECF_RENDER();if(t==='soirs')soRender();if(t==='dec')decRender();if(PREND[t])PREND[t]()},
-    ()=>{b.innerHTML=`<p>Cette page n'a pas pu se charger. Vérifie ta connexion.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
+    ()=>{b.innerHTML=`<p>Un fichier de l'appli manque. Ouvre Mon bilan → Hors ligne pour le retélécharger.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
 function tab(t){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
   const pk=$(`#${s} .labpick`);if(pk){pk.hidden=false;$(`#${s} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
-  if(t==='titre')tiRender();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
+  if(t==='titre')tiRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
   if(t==='quiz'&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
   if(PMOD[t]&&!Mod.pret(PMOD[t]))attend(t,s);else if(PREND[t])PREND[t]();
   if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
   const f=$(`#${s} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus({preventScroll:true});
-  else if(wide.matches){const a=document.activeElement;if(!a||a===document.body||a.closest('.side,.top,.phead'))Volet.corps().focus({preventScroll:true})}}
-$$('#navPages button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);if(!wide.matches)sideSet(false);vHaut()});
+  else{const a=document.activeElement;if(!a||a===document.body||a.closest('.side,.top,.phead'))Volet.corps().focus({preventScroll:true})}}
+$$('#navPages button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);vHaut()});

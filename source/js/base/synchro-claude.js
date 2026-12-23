@@ -1,14 +1,14 @@
-/* ---------- Synchro automatique PC ↔ iPhone ----------
+/* ---------- Synchro automatique (aperçu ouvert dans Claude) ----------
    Quand l'appli est ouverte dans Claude : chaque clé de progression est un document de l'espace privé
    de l'utilisateur (data/users/<id>/<clé> = {z, v, t, dev} ; z=1 : v est compressé en gzip puis base64).
-   tssr-sync (propre à l'appareil, jamais envoyée) : dev, h = empreinte de chaque clé au dernier accord,
+   tssr2-sync (propre à l'appareil, jamais envoyée) : dev, h = empreinte de chaque clé au dernier accord,
    st = date cloud au dernier accord, last = dernière synchro.
    Changé ici seulement → envoi. Changé ailleurs seulement → copie ici puis rechargement de la page
    (l'appli garde sa progression en mémoire). Changé des deux côtés → on demande laquelle garder.
    Avant chaque remplacement, une copie va dans « Mes sauvegardes ». */
 (()=>{
-const KEYS=['tssr-entrainement','tssr-cisco','tssr-netlab','tssr-linux','tssr-winsrv','tssr-ciscolib-fav','tssr-ciscolib-cartes','tssr-ciscolib-quiz','tssr-ciscolib-erreurs','tssr-ecf','tssr-ecf-drill'];
-const MK='tssr-sync';
+const KEYS=PROG.cles;
+const MK='tssr2-sync';
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
   set:(k,v)=>{try{Porte.ecrit(k,v);return true}catch(e){return false}}};
 let M={};try{M=JSON.parse(ls.get(MK)||'{}')||{}}catch(e){}
@@ -27,12 +27,12 @@ const vide=x=>x==null||x===0||x===''||x===false||typeof x==='object'&&!Object.ke
 const elague=x=>{if(!x||typeof x!=='object')return x;if(Array.isArray(x))return x.map(elague);const o={};for(const k of Object.keys(x).sort()){const v=elague(x[k]);if(!vide(v))o[k]=v}return o};
 const lu=t=>{try{return JSON.parse(t)||{}}catch(e){return{}}};
 function noyau(k,t){if(t==null)return{};let o;try{o=JSON.parse(t)}catch(e){return t}if(!o||typeof o!=='object')return o;
-  if(k==='tssr-entrainement'){for(const x of ['pref','plan','planN','planLog','qn','qlast','ser','serRev','day','streak'])delete o[x];
+  if(k==='tssr2-entrainement'){for(const x of ['pref','plan','planN','planLog','qn','qlast','ser','serRev','day','streak'])delete o[x];
     if(o.parc)for(const r of Object.values(o.parc=o.parc.r||{})){delete r.base;delete r.s}
     if(o.cas)o.cas=o.cas.r;if(o.so)o.so=o.so.d}
-  else if(k==='tssr-cisco'||k==='tssr-linux'){o=o.labs||{};for(const i of Object.keys(o)){const l=o[i],n=lu(l.net||l.st);
+  else if(k==='tssr2-cisco'||k==='tssr2-linux'){o=o.labs||{};for(const i of Object.keys(o)){const l=o[i],n=lu(l.net||l.st);
     if(!l.n&&!l.done&&!(n.hist||[]).length&&!Object.values(n.devs||{}).some(d=>(d.hist||[]).length))delete o[i]}}
-  else if(k==='tssr-ecf'){delete o.cur;for(const s of Object.values(o))if(s)delete s.pv}
+  else if(k==='tssr2-ecf'){delete o.cur;for(const s of Object.values(o))if(s)delete s.pv}
   return elague(o)}
 const empr=(k,t)=>hash(JSON.stringify(noyau(k,t)));
 /* tout ce qui est dans a est aussi dans b, au moins aussi avancé */
@@ -59,21 +59,14 @@ function banner(html,btns){let e=document.getElementById('syncBan');
   e.querySelectorAll('button').forEach(b=>b.onclick=()=>btns[+b.dataset.i][1]())}
 function flash(txt){banner(`<p>${txt}</p>`,[['OK',()=>banner()]]);setTimeout(()=>{const e=document.getElementById('syncBan');if(e&&e.textContent.startsWith(txt.slice(0,12)))banner()},6000)}
 
-/* ---------- Copie de sécurité (même format que « Mes sauvegardes ») ---------- */
-async function backup(note,over){try{
-  const d={v:1,date:new Date().toISOString().slice(0,10)};for(const k of KEYS)d[k]=over&&k in over?over[k]:ls.get(k);
-  const raw=new TextEncoder().encode(JSON.stringify(d));let c='TSSR1:'+b64e(raw);
-  if(typeof CompressionStream!=='undefined'){try{c='TSSRz1:'+b64e(await gz(raw,true))}catch(e){}}
-  let L=[];try{L=JSON.parse(ls.get('tssr-sauvegardes')||'[]')||[]}catch(e){}
-  const n=new Date(),day=Math.floor((n.getTime()-n.getTimezoneOffset()*60000)/864e5);
-  L.unshift({d:day,date:d.date,c,note});
-  for(let i=Math.min(L.length,8);i>0;i--){if(ls.set('tssr-sauvegardes',JSON.stringify(L.slice(0,i))))break}}catch(e){}}
+/* ---------- Copie de sécurité ---------- */
+const backup=(note,over)=>PROG.copie(note,over).catch(()=>false);
 
 /* ---------- Synchro ---------- */
 let queue=Promise.resolve(),db=null,root='',cloud={},ready=false,busy={},held=new Set(),pending=null,lastAct=0,vuT=0;
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{capture:true,passive:true}));
-const reloadNow=msg=>{try{sessionStorage.setItem('tssr-sync-msg',msg);sessionStorage.setItem('tssr-sync-rl',''+Date.now())}catch(e){}Porte.recharge()};
-const recentlyReloaded=()=>{try{return Date.now()-(+sessionStorage.getItem('tssr-sync-rl')||0)<20000}catch(e){return false}};
+const reloadNow=msg=>{try{sessionStorage.setItem('tssr2-sync-msg',msg);sessionStorage.setItem('tssr2-sync-rl',''+Date.now())}catch(e){}Porte.recharge()};
+const recentlyReloaded=()=>{try{return Date.now()-(+sessionStorage.getItem('tssr2-sync-rl')||0)<20000}catch(e){return false}};
 
 async function apply(list,msg){await backup('avant synchro');
   let n=0;for(const [k,v,t] of list)if(ls.set(k,v)){ajour(k,v,t);n++}
@@ -129,8 +122,8 @@ async function reconcile(first){
 const nbt=(n,s)=>n?[`${n} ${n>1?s.replace(/( |$)/g,'s$1'):s}`]:[];
 /* une progression en une ligne ; lit(k) = ce que cette version contient pour la clé k */
 function resume(lit){const S=lu(lit(KEYS[0])),som=o=>Object.values(o||{}),fait=o=>som(o).filter(x=>x&&x.done).length,j=S.day&&S.day.d,n=new Date(),auj=Math.floor((n.getTime()-n.getTimezoneOffset()*60000)/864e5);
-  const nl=lu(lit('tssr-netlab')),labs=[...som(noyau('tssr-cisco',lit('tssr-cisco'))),...som(noyau('tssr-linux',lit('tssr-linux'))),...som(nl.ex),...(nl.free||[])],ok=fait(labs);
-  const N=[som(S.score).reduce((a,x)=>a+(x.n||0),0),som((S.parc||{}).r).filter(x=>x&&x.ok).length,ok+Object.keys(lu(lit('tssr-winsrv')).done||{}).length,labs.length-ok],
+  const nl=lu(lit('tssr2-netlab')),labs=[...som(noyau('tssr2-cisco',lit('tssr2-cisco'))),...som(noyau('tssr2-linux',lit('tssr2-linux'))),...som(nl.ex),...(nl.free||[])],ok=fait(labs);
+  const N=[som(S.score).reduce((a,x)=>a+(x.n||0),0),som((S.parc||{}).r).filter(x=>x&&x.ok).length,ok+Object.keys(lu(lit('tssr2-winsrv')).done||{}).length,labs.length-ok],
     T=[...nbt(N[0],'réponse'),...nbt(N[1],'étape validée'),...nbt(N[2],'lab réussi'),...nbt(N[3],'lab commencé')];
   return{n:N[0]+8*N[1]+8*N[2]+2*N[3],t:(T.join(', ')||'presque rien pour l’instant')+(j?`. Dernière réponse ${j===auj?'aujourd’hui':j===auj-1?'hier':'le '+new Date(j*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'})}`:'')}}
 function askConflict(list){
@@ -148,8 +141,8 @@ function askConflict(list){
        if(pl.length)apply(pl,'✓ Progression d’ici gardée et envoyée ; le reste vient de ton autre appareil.')}]]))}
 
 async function start(){
-  try{const m=sessionStorage.getItem('tssr-sync-msg');if(m){sessionStorage.removeItem('tssr-sync-msg');setTimeout(()=>flash(m),600)}}catch(e){}
-  if(!window.claude||typeof claude.use!=='function'){status('Ta progression est enregistrée sur cet appareil. Pour la synchro automatique PC ↔ iPhone, ouvre l’appli dans Claude.');return}
+  try{const m=sessionStorage.getItem('tssr2-sync-msg');if(m){sessionStorage.removeItem('tssr2-sync-msg');setTimeout(()=>flash(m),600)}}catch(e){}
+  if(!window.claude||typeof claude.use!=='function'){status('Ta progression est enregistrée sur ce PC.');return}
   status('Connexion à la synchro…');
   const slow=setTimeout(()=>{if(!ready)status('Synchro pas encore disponible (connexion ?). Ta progression reste enregistrée sur cet appareil.')},12000);
   let user=null;try{[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}catch(e){}

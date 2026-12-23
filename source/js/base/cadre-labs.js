@@ -1,7 +1,7 @@
 /* Cadre commun aux quatre labs : la tâche en cours toujours affichée, consignes et plan à la largeur que tu veux (ou masqués),
-   taille du texte. Réglages gardés dans tssr-lab-vue : z texte, b largeur des consignes (%), h consignes masquées, w part de l'appareil (%). */
+   taille du texte. Réglages gardés dans tssr2-lab-vue : z texte, b largeur des consignes (%), h consignes masquées, w part de l'appareil (%). */
 (function(){
-  var KEY='tssr-lab-vue',V={z:1};
+  var KEY='tssr2-lab-vue',V={z:1};
   try{var o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object')V=o}catch(e){}
   V.z=+V.z||1;
   var B=document.body,$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))},ic=function(n){return '<svg class="i" aria-hidden="true"><use href="#i-'+n+'"/></svg>'};
@@ -31,9 +31,9 @@
     return s}
   $$('.labview').forEach(function(v){
     var nav=v.querySelector('.labnav'),grid=v.querySelector('.ci-grid,.nl-grid'),brief=grid.firstElementChild,outils=v.querySelector('.labtools');
-    var t=document.createElement('button');t.type='button';t.className='ltask pconly';t.innerHTML='<b></b><span></span>';t.title='Voir cette tâche dans les consignes';nav.insertBefore(t,outils);
-    var sv=document.createElement('button');sv.type='button';sv.className='btn mini primary lnext pconly';sv.innerHTML='Suivant'+ic('right');sv.hidden=true;nav.insertBefore(sv,outils);
-    var c=document.createElement('button');c.type='button';c.className='tb lcons pconly';c.innerHTML=ic('side')+'<span></span>';outils.insertBefore(c,outils.firstChild);
+    var t=document.createElement('button');t.type='button';t.className='ltask';t.innerHTML='<b></b><span></span>';t.title='Voir cette tâche dans les consignes';nav.insertBefore(t,outils);
+    var sv=document.createElement('button');sv.type='button';sv.className='btn mini primary lnext';sv.innerHTML='Suivant'+ic('right');sv.hidden=true;nav.insertBefore(sv,outils);
+    var c=document.createElement('button');c.type='button';c.className='tb lcons';c.innerHTML=ic('side')+'<span></span>';outils.insertBefore(c,outils.firstChild);
     grid.insertBefore(barre('lsep','Largeur des consignes','b',function(s,e){var r=grid.getBoundingClientRect();return (e.clientX-r.left)/r.width*100}),brief.nextSibling);
     var pick=v.parentNode.querySelector('.labpick'),vu='',nn=-1;
     var suivant=function(){var L=$$('.sc',pick),i=L.findIndex(function(b){return (b.dataset.v||b.dataset.id)===v.dataset.lab});return i<0?null:L.slice(i+1).find(function(b){return !/^(libre|defi)$/.test(b.dataset.v||b.dataset.id)})||null};
@@ -78,7 +78,7 @@
   /* Réseau à monter : deux zones, consignes et simulateur. L'appareil ouvert reste dans la zone du simulateur, sous le plan (ou en grand). */
   {var win=document.getElementById('nlWin'),main=win.parentNode;
    main.insertBefore(barre('nsep','Taille de l’appareil ouvert','w',function(s,e){var r=main.getBoundingClientRect();return (r.bottom-e.clientY)/r.height*100}),win);
-   var pp=document.createElement('button');pp.type='button';pp.className='tb pconly';pp.id='nlPP';pp.innerHTML=ic('full')+'<span></span>';
+   var pp=document.createElement('button');pp.type='button';pp.className='tb';pp.id='nlPP';pp.innerHTML=ic('full')+'<span></span>';
    var majP=function(){B.classList.toggle('sanspp',!!V.np);pp.lastChild.textContent=V.np?'Pleine page':'Afficher le menu';pp.setAttribute('aria-pressed',!V.np)};
    pp.onclick=function(){V.np=V.np?0:1;majP();garde()};
    var ou=document.querySelector('#nlView .labtools');ou.insertBefore(pp,ou.firstChild);majP()}

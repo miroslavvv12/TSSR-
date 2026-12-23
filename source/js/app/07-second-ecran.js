@@ -4,7 +4,7 @@
    Si elle est déjà ouverte, la page lui est envoyée au lieu d'en ouvrir une autre. Les fenêtres se parlent par BroadcastChannel. */
 const Ecran=(()=>{
   const PRE='#ecran-',VUE={cisco:'ciView',linux:'lxView',netlab:'nlView',winsrv:'wsView'},moi=Math.random().toString(36).slice(2,9);
-  const ici=/^(file|http):$/.test(location.protocol)?location.href.split('#')[0]:'https://claude.ai/artifact/GXvby1DYXEJd367ti3sapm';
+  const ici=window.claude||/claudeusercontent\.com$/.test(location.hostname)?'https://claude.ai/artifact/GXvby1DYXEJd367ti3sapm':location.href.split('#')[0];
   let second=false,autre=null,att=0,pose=false;
   const lab=k=>{const v=VUE[k]&&document.getElementById(VUE[k]);return v&&!v.hidden&&!v.closest('section').hidden&&/^[a-z0-9]+$/i.test(v.dataset.lab||'')?v.dataset.lab:''};
   const nom=k=>{const l=lab(k);return PRE+k.replace(':','-')+(l?'-lab-'+l:'')};

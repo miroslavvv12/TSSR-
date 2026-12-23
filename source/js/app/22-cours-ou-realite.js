@@ -52,7 +52,7 @@ function vfRender(){const q=nk(vfQ.trim()),L=VERIF.filter(f=>!q||nk(f.th+' '+(f.
    +(O.length?`<div class="card vft"><h3>Confirmés : tu peux les apprendre tels quels</h3>${O.map(f=>`<div class="vfi un"><div><h4>${typo(esc(f.th))}</h4><p>${typo(esc(f.v))}</p>${vfSrc(f)}</div></div>`).join('')}</div>`:''))||'<p class="empty">Rien pour cette recherche.</p>'}
 const qKey=x=>x.t+'|'+x.q;
 const OUV=/*OUV_DEBUT*/{{ouvertes}}/*OUV_FIN*/;
-if(/entrainement\.html$/.test(location.pathname))$('#backApp').hidden=false;else $('#syncFile').hidden=true; // pas de téléchargement de fichier dans l'aperçu Claude
+if(/entrainement\.html$/.test(location.pathname))$('#backApp').hidden=false;
 const QTHEMES=[...new Set([...QUIZ,...OUV].map(x=>x.t))];
 let qNiv=/^[0-5]$/.test(S.pref.qNiv)?S.pref.qNiv:'all';
 const nivOk=x=>qNiv==='all'||x.n===+qNiv;

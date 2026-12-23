@@ -50,44 +50,38 @@
 @container page (max-width:999.98px){.nl-zoom{display:none}}
 #nlSvg .bk{fill:#d98a00;stroke:var(--bg)}
 .nl-win>.bar{position:sticky;top:-12px;z-index:2;background:var(--surface);margin-top:-6px;padding-block:6px}
-@media (min-width:1000px){
-  @container page (min-width:1000px){
-    .nl-pal{flex-wrap:nowrap;gap:0;justify-content:space-between}
-    .nl-pg{flex-wrap:nowrap;gap:0}
-    .nl-pal .add{min-width:0;padding:4px 5px 3px;letter-spacing:-.01em}.nl-pal .add svg{width:34px;height:25px}
-    .nl-tools{flex-wrap:nowrap;gap:6px 10px}.nl-tools #nlTool{flex-wrap:nowrap}
-    .nl-tools .nl-sel{width:104px}.nl-tools #nlCt{width:82px}
-    .nl-pal .add span{white-space:nowrap}
-    .nl-plan:has(#nlMsg){gap:8px}
-  }
-  /* appareil ouvert sous le plan : la palette se réduit aux icônes */
-  @container page (min-width:1000px){.nl-main:has(>.nl-win:not([hidden])) .nl-pal .add>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .nl-main:has(>.nl-win:not([hidden]))>.nl-plan{flex:1 1 0;min-height:280px}.nl-main>.nl-win{flex-shrink:1;min-height:0}}
+@container page (min-width:1000px){
+  .nl-pal{flex-wrap:nowrap;gap:0;justify-content:space-between}
+  .nl-pg{flex-wrap:nowrap;gap:0}
+  .nl-pal .add{min-width:0;padding:4px 5px 3px;letter-spacing:-.01em}.nl-pal .add svg{width:34px;height:25px}
+  .nl-tools{flex-wrap:nowrap;gap:6px 10px}.nl-tools #nlTool{flex-wrap:nowrap}
+  .nl-tools .nl-sel{width:104px}.nl-tools #nlCt{width:82px}
+  .nl-pal .add span{white-space:nowrap}
+  .nl-plan:has(#nlMsg){gap:8px}
 }
+/* appareil ouvert sous le plan : la palette se réduit aux icônes */
+@container page (min-width:1000px){.nl-main:has(>.nl-win:not([hidden])) .nl-pal .add>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.nl-main:has(>.nl-win:not([hidden]))>.nl-plan{flex:1 1 0;min-height:280px}.nl-main>.nl-win{flex-shrink:1;min-height:0}}
 #nlSvg.loin :is(text.pt:not(.s),.dv:not(:is(.sel,:hover)) text.ad){display:none}
 .nl-main .nl-form .actions{align-self:end}
 /* la barre s'adapte à la largeur du plan lui-même : il rétrécit quand un appareil est ouvert à côté */
-@media (min-width:1000px){
-  .nl-plan{container:plan/inline-size}
-  @container plan (max-width:1000px){.nl-tools .chip:is([data-t="zone"],[data-t="del"],#nlLab) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-  @container plan (max-width:730px){
-    .nl-pal .add{padding-inline:3px}
-    .nl-tools,.nl-tools :is(#nlTool,#nlHist){gap:4px}.nl-tools .chip{padding-inline:7px}.nl-tools .nl-sel{width:88px;padding-inline:3px}.nl-tools #nlCt{width:70px}
-  }
-  @container plan (max-width:690px){.nl-pal .add>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-  @container plan (max-width:640px){.nl-tools #nlTool .chip>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.nl-tools .chip{padding-inline:9px}}
+.nl-plan{container:plan/inline-size}
+@container plan (max-width:1000px){.nl-tools .chip:is([data-t="zone"],[data-t="del"],#nlLab) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@container plan (max-width:730px){
+  .nl-pal .add{padding-inline:3px}
+  .nl-tools,.nl-tools :is(#nlTool,#nlHist){gap:4px}.nl-tools .chip{padding-inline:7px}.nl-tools .nl-sel{width:88px;padding-inline:3px}.nl-tools #nlCt{width:70px}
 }
-@media (min-width:1000px) and (max-width:1250px){.top .tl{display:none}}
+@container plan (max-width:690px){.nl-pal .add>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@container plan (max-width:640px){.nl-tools #nlTool .chip>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.nl-tools .chip{padding-inline:9px}}
+@media (max-width:1250px){.top .tl{display:none}}
 /* consignes d'un côté, simulateur de l'autre : le menu et la barre du haut laissent la place */
-@media (min-width:1000px){
-  body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) :is(.side,.top){display:none!important}
-  body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) .app{grid-template-columns:minmax(0,1fr)}
-  @container page (min-width:1000px){
-    .nl-main.gd:has(>.nl-win:not([hidden]))>:is(.nl-plan,.nsep){display:none!important}
-    .nl-main.gd>.nl-win{flex:1 1 0!important;max-height:none!important}
-  }
-  @container page (max-width:999.98px){#nlGd{display:none}}
+body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) :is(.side,.top){display:none!important}
+body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) .app{grid-template-columns:minmax(0,1fr)}
+@container page (min-width:1000px){
+  .nl-main.gd:has(>.nl-win:not([hidden]))>:is(.nl-plan,.nsep){display:none!important}
+  .nl-main.gd>.nl-win{flex:1 1 0!important;max-height:none!important}
 }
-@media (max-width:999.98px){#nlGd{display:none}}
+@container page (max-width:999.98px){#nlGd{display:none}}
+
 #nlSvg text.sans{visibility:hidden}
 

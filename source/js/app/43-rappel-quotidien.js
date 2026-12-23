@@ -16,7 +16,7 @@ function remBind(){chips('remD',S.pref.remD||'tous',v=>{S.pref.remD=v;save()});$
   $('#remGo').onclick=async()=>{const t=$('#remT').value||'18:30';S.pref.remT=t;save();const ics=icsMake(t,S.pref.remD||'tous');
     const st=await tssrDownload('rappel-seance-tssr.ics',ics,'text/calendar;charset=utf-8');
     if(st!=='saved'){$('#remMsg').textContent=tssrDlMsg(st,'');return}
-    $('#remMsg').textContent=`Fichier créé : séance à ${t}, ${S.pref.remD==='sem'?'du lundi au vendredi':'tous les jours'}. Ouvre-le et touche « Ajouter » (iPhone) ou « Enregistrer » (Outlook). Si rien ne se passe sur iPhone, ouvre l'appli dans Safari et recommence.`}}
+    $('#remMsg').textContent=`Fichier créé : séance à ${t}, ${S.pref.remD==='sem'?'du lundi au vendredi':'tous les jours'}. Ouvre-le, puis clique sur « Enregistrer » dans Outlook ou ton agenda.`}}
 function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0),nx=L.find(x=>!x.ok),D=planDur(),fini=n===L.length,o=P.les&&parcGet(P.les),log=(S.planLog||[]).slice(0,14),A=parcAll();
   const PARTS={1:'Échauffement',2:P.les?'Apprendre':`Thème : ${P.theme}`,3:'Pratiquer',4:'Valider',5:'Entretenir'};
   const step=(x,t)=>`<div class="plstep${x.ok?' ok':x===nx?' nx':''}"><span class="hr">${t}</span><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}${x.ok?'<span class="sr-only"> (fait)</span>':''}</b><span>${esc(x.sub)}${x.cnt?` ${x.cnt}.`:''}</span></span><span class="mn">${x.min} min</span>${x.ok?'':`<button class="btn${x===nx?' primary':''}" data-pg="${esc(x.k)}">${x===nx?'Commencer':'Ouvrir'}</button>`}</div>`;

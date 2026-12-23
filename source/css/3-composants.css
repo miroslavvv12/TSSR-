@@ -216,10 +216,8 @@ details>summary{cursor:pointer;font-weight:500}
   .bud-card{padding:16px 20px}
 }
 @container page (max-width:600px){
-  .card:has(> .fb:not([hidden]))>.actions{position:sticky;bottom:calc(8px + var(--sab));z-index:3;margin:0 -6px;padding:6px;background:var(--surface);border-radius:14px;box-shadow:0 -6px 16px var(--surface)}
+  .card:has(> .fb:not([hidden]))>.actions{position:sticky;bottom:8px;z-index:3;margin:0 -6px;padding:6px;background:var(--surface);border-radius:14px;box-shadow:0 -6px 16px var(--surface)}
   .layer{grid-template-columns:104px 1fr;padding:7px 9px}
   .phd h2{font-size:22px}
 }
-.pbc{display:none}
-@media (max-width:640px){.pbl{display:none}.pbc{display:inline}}
 

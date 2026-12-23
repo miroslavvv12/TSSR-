@@ -4,10 +4,10 @@
    Accès effectif ; Partage avancé), Gestion des disques (initialiser MBR / GPT, nouveau volume simple, supprimer).
    Règles NTFS du cours : cumul, refus prioritaire, explicite avant hérité, aucune ACE = refus ; réseau = le plus restrictif.
    Simplifications : les modifications s'appliquent tout de suite (pas de bouton Appliquer), pas de CRÉATEUR PROPRIÉTAIRE, pas de fichiers.
-   Missions (TP MDM-GA) vérifiées en direct. État : localStorage 'tssr-drt-win' = {m: mission, W: poste, ok:{mission:1}, h:{tâche:niveau}}.
+   Missions (TP MDM-GA) vérifiées en direct. État : localStorage 'tssr2-drt-win' = {m: mission, W: poste, ok:{mission:1}, h:{tâche:niveau}}.
    window.WINSIM = {mount, eff, M (missions), base} */
 (function(){
-const KEY='tssr-drt-win';
+const KEY='tssr2-drt-win';
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}ST.ok=ST.ok||{};ST.h=ST.h||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -332,7 +332,7 @@ function errLog(i,why){try{const t=M.tasks[i];window.TSSRErrAdd&&window.TSSRErrA
 function exEnd(){const res=M.tasks.map(t=>t[1](W)),ok=res.filter(r=>r.ok).length,min=Math.max(1,Math.round((Date.now()-ST.ex.t0)/60000));
  ST.exr=ST.exr||{};ST.exr[M.id]={ok,n:res.length,min,fresh:1,d:Date.now()};ST.ex=null;res.forEach((r,i)=>{if(!r.ok)errLog(i,r.msg)});
  if(ok===res.length)ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',ok===res.length)}catch(_){}
- flash=`Examen terminé : ${ok}/${res.length} tâches justes en ${min} min.${ok<res.length?' Les tâches fausses sont dans ton Carnet d’erreurs (sur PC), avec la solution ci-dessous.':''}`}
+ flash=`Examen terminé : ${ok}/${res.length} tâches justes en ${min} min.${ok<res.length?' Les tâches fausses sont dans ton Carnet d’erreurs, avec la solution ci-dessous.':''}`}
 let exArm=0;
 /* 📝 Fiche d'intervention (15/12/2026, demande de Dimitri) : rédigée après la mission (traçabilité de l'ECF), comparée à une fiche modèle.
    ST.fi[mission] = texte, ST.fic[mission] = 1 quand comparée. Points cherchés par mots-clés (minuscules, sans accents). */
@@ -395,7 +395,7 @@ function wire(){root.onclick=e=>{const t=e.target;
   if(w.z!==zc){w.z=++zc;winEl.style.zIndex=w.z}
   const a=t.closest('[data-act]');if(!a||a.tagName==='INPUT'&&a.type!=='checkbox'||a.tagName==='SELECT')return;
   act(w,a.dataset.act,a,a.dataset.v,winEl)};
- /* double-clic : géré dans case 'sel' (2 appuis en moins de 0,5 s), pour que ça marche aussi au doigt sur iPhone */
+ /* double-clic : géré dans case 'sel' (2 appuis en moins de 0,5 s) */
  root.oninput=e=>{if(e.target.matches('[data-fi]')){ST.fi=ST.fi||{};ST.fi[M.id]=e.target.value;save()}};
  root.onchange=e=>{const t=e.target;if(t.matches('[data-mis]')){if(ST.ex&&ST.ex.id!==t.value)ST.ex=null;exArm=0;ST.m=t.value;ST.W=null;load();wins=[];for(const k of M.open)openW(k);save();render();return}
   const winEl=t.closest('.wd-win');if(!winEl||!t.dataset.act||t.type==='checkbox')return;const w=wins.find(x=>x.id===winEl.dataset.w);if(w)act(w,t.dataset.act,t,t.value,winEl)};

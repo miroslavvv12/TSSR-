@@ -1,8 +1,8 @@
 /* ---------- Mon bilan ----------
    S.act = {jour : réponses de ce jour}, noté par dayCount(). Les séances d'avant cette mesure viennent de S.planLog. */
 const labsFaitsK=k=>{const L=parcJson(k).labs||{};return Object.keys(L).filter(i=>L[i]&&L[i].done)};
-function pratBilan(){const R=[],nl=parcJson('tssr-netlab').ex||{},ws=parcJson('tssr-winsrv').done||{},cas=casS().r,add=(k,ok,n)=>{if(n)R.push({k,ok,n})};
-  const labs=k=>{const L=LABT[k].filter(l=>l.T),d=labsFaitsK('tssr-'+k);add(k,L.filter(l=>d.includes(l.id)).length,L.length)},W=LABT.ws.filter(m=>m.T);
+function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('tssr2-winsrv').done||{},cas=casS().r,add=(k,ok,n)=>{if(n)R.push({k,ok,n})};
+  const labs=k=>{const L=LABT[k].filter(l=>l.T),d=labsFaitsK(PROG.nom(k));add(k,L.filter(l=>d.includes(l.id)).length,L.length)},W=LABT.ws.filter(m=>m.T);
   add('netlab',LABT.net.filter(e=>(nl[e.id]||{}).done).length,LABT.net.length);labs('cisco');add('winsrv',W.filter(m=>ws[m.id]).length,W.length);labs('linux');
   if(typeof VMLABS!=='undefined')add('vm',VMLABS.filter(l=>((S.vm||{})[l.id]||{}).done).length,VMLABS.length);
   add('dep',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);add('cas',TssrCas.filter(x=>((cas[x.id]||{}).n||[]).length).length,TssrCas.length);return R}

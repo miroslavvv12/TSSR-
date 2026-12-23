@@ -58,7 +58,7 @@ function search(q){const toks=tokens(q);if(!toks.length)return{res:[],loose:fals
  res.sort((a,b)=>b.sc-a.sc);return{res:res.slice(0,60).map(r=>r.f),loose}}
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let FAV=load('tssr-ciscolib-fav',[]);const st={cat:'all',q:'',cur:null};
+let FAV=load('tssr2-ciscolib-fav',[]);const st={cat:'all',q:'',cur:null};
 /* ----- Bibliothèque ----- */
 const EXS=['configurer un commutateur','adresse IP interface commutateur','configurer OSPF','ip address','service password-encryption','mot de passe console','trunk','NAT overload','HSRP'];
 g('clEx').innerHTML=EXS.map(e=>`<button class="chip" data-q="${esc(e)}">${esc(e)}</button>`).join('');
@@ -109,7 +109,7 @@ g('clCat').onchange=e=>{st.cat=e.target.value;st.q='';g('clQ').value='';renderLi
 g('clib').addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!g('clib').contains(t))return;
  if(t.dataset.q){g('clQ').value=t.dataset.q;st.q=t.dataset.q;st.cat='all';g('clCat').value='all';renderList();return}
  if(t.dataset.f){open(t.dataset.f);return}
- if(t.dataset.fav){const id=t.dataset.fav;FAV=FAV.includes(id)?FAV.filter(x=>x!==id):FAV.concat(id);store('tssr-ciscolib-fav',FAV);renderCats();renderList();renderDet();return}
+ if(t.dataset.fav){const id=t.dataset.fav;FAV=FAV.includes(id)?FAV.filter(x=>x!==id):FAV.concat(id);store('tssr2-ciscolib-fav',FAV);renderCats();renderList();renderDet();return}
  if(t.dataset.cp){copy(t,cpText(t.dataset.cp));return}
  if(t.dataset.back){back();return}
  if(t.dataset.prac){practice(BY[st.cur]);return}
@@ -214,11 +214,11 @@ function whyBox(el,it,done,label,onAns){const opts=shuffle(it.slice(1,5));let an
   if(done)fb.querySelector('button').onclick=done})}/* Répétition espacée : chaque carte a un niveau b (0 à 5) et une date de retour d. « Je sais » la fait monter d'un niveau
    (retour dans 1, 3, 7, 21 puis 60 jours), « À revoir » la remet au niveau 0 et la fait revenir dans quelques cartes. */
 const IV=[1,3,7,21,60],DAY=864e5,MAXB=IV.length;
-let SR=(()=>{const v=load('tssr-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
-let ERR=load('tssr-ciscolib-erreurs',{});
+let SR=(()=>{const v=load('tssr2-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
+let ERR=load('tssr2-ciscolib-erreurs',{});
 const errN=()=>Object.keys(ERR).length;
-function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr-ciscolib-erreurs',ERR);refreshErr()}
-function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr-ciscolib-erreurs',ERR);refreshErr()}
+function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
+function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
 const due=l=>{const r=SR[l.id];return !r||r.d<=Date.now()};
 const fcDeck=()=>{const c=g('clFcCat').value;return LINES.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c))};
 const inDays=t=>{const n=Math.max(1,Math.round((t-Date.now())/DAY));return n===1?'demain':'dans '+n+' jours'};
@@ -234,12 +234,12 @@ function fcShow(){const deck=fcDeck(),mast=deck.filter(l=>SR[l.id]&&SR[l.id].b>=
 const fcFlip=()=>{fcBack=!fcBack;fcShow()};
 g('clCard').addEventListener('click',fcFlip);g('clCard').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();fcFlip()}});
 g('clFcFlip').onclick=fcFlip;
-g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={b:0,d:Date.now()};store('tssr-ciscolib-cartes',SR);errAdd(L.id);fcQ.splice(Math.min(3,fcQ.length),0,L);fcBack=false;fcShow()};
-g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
-g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr-ciscolib-cartes',SR);fcBuild()};
+g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={b:0,d:Date.now()};store('tssr2-ciscolib-cartes',SR);errAdd(L.id);fcQ.splice(Math.min(3,fcQ.length),0,L);fcBack=false;fcShow()};
+g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr2-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
+g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr2-ciscolib-cartes',SR);fcBuild()};
 g('clFcCat').onchange=fcBuild;g('clFcDir').onchange=()=>{fcBack=false;fcShow()};
-let QS=load('tssr-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
-function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr-ciscolib-quiz',QS)}
+let QS=load('tssr2-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
+function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr2-ciscolib-quiz',QS)}
 function qzNext(){g('clQzForm').hidden=false;const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
  if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
  let n=pool[Math.floor(Math.random()*pool.length)];

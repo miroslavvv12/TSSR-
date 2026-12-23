@@ -1,13 +1,14 @@
 """Construit l'appli à partir de source/ (seule source).
 
-    python outils/construire.py                 construit entrainement.html, js/ et sw.js à la racine
+    python outils/construire.py                 construit entrainement.html, js/, sw-appli.js et sw.js à la racine
     python outils/construire.py --sortie DIR    construit ailleurs (pour comparer ou tester)
 
 source/ordre.txt   : fichiers de la page, dans l'ordre ; une ligne <script>, </script>, <style> ou </style> est écrite telle quelle.
 source/modules.json: fichiers chargés à la demande (js/<nom>-<empreinte>.js).
+source/version.txt : numéro affiché dans l'appli ; à augmenter à chaque publication.
 source/donnees/    : questions et fiches, contrôlées ici. La construction s'arrête à la première erreur.
 """
-import argparse, glob, hashlib, json, os, re, shutil, sys
+import argparse, glob, hashlib, json, os, shutil, sys
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(RACINE, 'source')
@@ -83,7 +84,32 @@ def assembler(donnees):
     for k, v in jetons.items():
         assert page.count('{{%s}}' % k) == 1, 'jeton ' + k
         page = page.replace('{{%s}}' % k, v)
-    return page, dict(mods.values())
+    js = dict(mods.values())
+    version = lire(os.path.join(SRC, 'version.txt')).strip()
+    empreinte = hashlib.sha256((page + ''.join(js.values())).encode()).hexdigest()[:8]
+    for k, v in (('version', version), ('empreinte', empreinte)):
+        assert page.count('{{%s}}' % k) == 1, 'jeton ' + k
+        page = page.replace('{{%s}}' % k, v)
+    return page, js, version, empreinte
+
+
+# Fichiers de l'appli qui ne sont pas construits
+FIXES = ['manifest-entrainement.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png']
+# Site de cours (à part) : sw.js le garde hors ligne. On ne fait que recalculer sa liste, sans toucher à ses fichiers.
+COURS = ['./', 'index.html', 'manifest.webmanifest', 'keys.json', 'content.enc', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png']
+
+
+def octets(f):
+    with open(f, 'rb') as h:
+        return h.read()
+
+
+def sw_cours():
+    """sw.js : même fonctionnement qu'avant, sans les fichiers de l'appli, et sans effacer leur réserve (tssr-appli-…)."""
+    ver = {f: hashlib.sha1(octets(os.path.join(RACINE, 'index.html' if f == './' else f))).hexdigest()[:12] for f in COURS}
+    code = lire(os.path.join(SRC, 'js', 'hors-ligne', 'sw-cours.js'))
+    return (code.replace('{{cache}}', hashlib.sha1(json.dumps(ver).encode()).hexdigest()[:10])
+            .replace('{{fichiers}}', json.dumps(COURS)).replace('{{versions}}', json.dumps(ver)))
 
 
 if __name__ == '__main__':
@@ -99,9 +125,19 @@ if __name__ == '__main__':
     err += ['fiche sans question : ' + x['t'] for x in donnees['fiches'] if x['t'] not in themes]
     if err:
         sys.exit('CONSTRUCTION ARRÊTÉE, %d erreur(s)\n' % len(err) + '\n'.join(err[:40]))
-    page, js = assembler(donnees)
+    page, js, version, empreinte = assembler(donnees)
     ecrire(os.path.join(a.sortie, 'entrainement.html'), page)
     shutil.rmtree(os.path.join(a.sortie, 'js'), ignore_errors=True)
     for f, code in js.items():
         ecrire(os.path.join(a.sortie, f), code)
-    print({k: len(v) for k, v in donnees.items()}, len(js), 'modules ; page', len(page.encode()) // 1024, 'ko')
+    ailleurs = os.path.abspath(a.sortie) != RACINE
+    sommes = {'entrainement.html': page.encode(), **{f: c.encode() for f, c in js.items()}}
+    for f in FIXES:
+        sommes[f] = octets(os.path.join(RACINE, f))
+        if ailleurs:
+            os.makedirs(os.path.dirname(os.path.join(a.sortie, f)) or '.', exist_ok=True)
+            shutil.copyfile(os.path.join(RACINE, f), os.path.join(a.sortie, f))
+    contenu = {'version': version, 'empreinte': empreinte, 'fichiers': {f: hashlib.sha256(b).hexdigest() for f, b in sommes.items()}}
+    ecrire(os.path.join(a.sortie, 'sw-appli.js'), lire(os.path.join(SRC, 'js', 'hors-ligne', 'sw-appli.js')).replace('{{contenu}}', json.dumps(contenu)))
+    ecrire(os.path.join(a.sortie, 'sw.js'), sw_cours())
+    print('version', version, empreinte, {k: len(v) for k, v in donnees.items()}, len(js), 'modules ; page', len(page.encode()) // 1024, 'ko')

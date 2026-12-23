@@ -2,9 +2,9 @@
    Sujets dans outils/examens/e*.js (window.EXB_DATA). Rendu dans <section id="exb"> par window.EXB_RENDER().
    Épreuve de 2 h 30 d'un bloc : chrono sans repère ni rappel, aucune aide ; la correction n'apparaît qu'une fois l'épreuve rendue
    (ou le temps écoulé). Qualification, priorité et escalade des tickets sont notées automatiquement ; le reste se corrige avec Claude,
-   à qui Dimitri envoie ses sorties de commandes et ses captures. État : localStorage 'tssr-exb'. */
+   à qui Dimitri envoie ses sorties de commandes et ses captures. État : localStorage 'tssr2-exb'. */
 (()=>{
-const DATA=(window.EXB_DATA||[]).slice().sort((a,b)=>a.num-b.num), KEY='tssr-exb', DUR=150, root=document.getElementById('exb');
+const DATA=(window.EXB_DATA||[]).slice().sort((a,b)=>a.num-b.num), KEY='tssr2-exb', DUR=150, root=document.getElementById('exb');
 if(!root||!DATA.length)return;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const noPar=s=>String(s).replace(/\s*\([^)]*\)/g,'');

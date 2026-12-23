@@ -5,7 +5,7 @@ S.orals=S.orals||[];let OR=null,orTimer=null,orScope=S.pref.orScope||'cours';
 const OR_N=5,OR_SEC=120;
 function labsFaits(){const L=[];const add=(key,labs,sys)=>{const st=parcJson(key).labs||{};
   labs.forEach(l=>{const x=st[l.id];if(l.T&&x&&(x.done||x.n>0))L.push({sys,l})})};
-  add('tssr-cisco',LABT.cisco,'Cisco');add('tssr-linux',LABT.linux,'Linux');return L}
+  add('tssr2-cisco',LABT.cisco,'Cisco');add('tssr2-linux',LABT.linux,'Linux');return L}
 function orStart(){const Ls=shuffle(labsFaits()).slice(0,2),sel=selThemes(orScope);
   const pool=OUV.filter(x=>sel?sel.includes(x.t):orScope==='all'||!isHC(x));
   const it=[...Ls.map(({sys,l})=>({k:'lab',sys,id:l.id})),...exDraw(pool,OR_N-Ls.length).map(x=>({k:'o',key:qKey(x)}))];

@@ -15,9 +15,6 @@
   "js/modules/winsrv/4-missions.js",
   "js/modules/winsrv/5-page.js"
  ],
- "qr": [
-  "js/modules/qr/qr.js"
- ],
  "labs": [
   "js/modules/labs/1-linux-moteur.js",
   "js/modules/labs/2-linux-labs.js",

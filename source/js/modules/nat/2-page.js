@@ -1,10 +1,10 @@
 /* NAT / PAT pas à pas : affichage, correction sous chaque question, indices en 2 temps, vérification de ce qu'on colle (Packet Tracer).
    Données : window.NATG_DATA (outils/natguide/data.js). Rendu dans <section id="natg"> au premier affichage (tab('natg') → NATG_RENDER()).
-   État : localStorage 'tssr-natg' = {open: partie ouverte, q:{id:{n: essais, ok: 1 si juste, f: juste du 1er coup, h: indices vus, v: dernière réponse}}, st:{"pt:i":1}, run, tr}.
+   État : localStorage 'tssr2-natg' = {open: partie ouverte, q:{id:{n: essais, ok: 1 si juste, f: juste du 1er coup, h: indices vus, v: dernière réponse}}, st:{"pt:i":1}, run, tr}.
    Fonctions de correction exposées pour les tests Node : window.NATG = {cmdCheck, valCheck, checkRun, checkTr, runBloc}. */
 (function(){
 const D=window.NATG_DATA;if(!D)return;
-const KEY='tssr-natg';
+const KEY='tssr2-natg';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 ST.q=ST.q||{};ST.st=ST.st||{};
@@ -160,8 +160,7 @@ css.textContent=`
 #natg .ng-step.done{border:2px solid var(--fg)}
 #natg .ng-step label{display:flex;gap:8px;align-items:baseline;font-weight:600;cursor:pointer}
 #natg .ng-step p{margin:0;line-height:1.5}
-#natg .ng-learn{margin:0;padding-left:18px;line-height:1.55}
-@media (max-width:600px){#natg .ng-qt{font-size:15px}#natg .ng-pre{font-size:11.5px}}`;
+#natg .ng-learn{margin:0;padding-left:18px;line-height:1.55}`;
 document.head.appendChild(css);
 
 /* ---------- Rendu ---------- */

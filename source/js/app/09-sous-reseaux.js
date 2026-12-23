@@ -3,7 +3,7 @@
    ========================================================= */
 const ipStr=n=>[n>>>24,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
 const maskN=p=>p===0?0:(0xFFFFFFFF<<(32-p))>>>0;
-// La virgule est acceptée comme point : le pavé numérique de l'iPhone en français n'a que la virgule.
+// La virgule est acceptée comme point : le pavé numérique d'un clavier français peut taper une virgule.
 function parseIP(s){const m=String(s).trim().replace(/,/g,'.').match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);if(!m)return null;const o=m.slice(1).map(Number);if(o.some(x=>x>255))return null;return((o[0]*16777216)+(o[1]<<16)+(o[2]<<8)+o[3])>>>0}
 const parseInt2=s=>{const t=String(s).replace(/[\s.,]/g,'');return /^\d+$/.test(t)?Number(t):null};
 const fmt=n=>n.toLocaleString('fr-FR');

@@ -8,7 +8,7 @@ const DP_R=[['taches','1. Décris les tâches ou opérations que tu as effectué
  ['contexte','4. Contexte','Nom de l\'entreprise ou de l\'organisme, service, période (dates).'],
  ['infos','5. Informations complémentaires (facultatif)','Difficultés rencontrées, ce que tu ferais autrement, documents produits…']];
 function dpIdeas(){const I=[];const st=k=>parcJson(k).labs||{};
-  const C=st('tssr-cisco'),L=st('tssr-linux');
+  const C=st('tssr2-cisco'),L=st('tssr2-linux');
   (typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[]).forEach(l=>{if(l.tasks.length&&C[l.id]&&C[l.id].done)I.push({b:1,t:'Lab Cisco · '+l.titre,taches:l.tasks.map(t=>`- ${t[0]} (${t[1].split('\n')[0]})`).join('\n'),moyens:'Routeur Cisco 1941 / switch Cisco 2960 (simulateur), câble console, commandes Cisco IOS, documentation.'})});
   (typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[]).forEach(l=>{if(l.tasks.length&&L[l.id]&&L[l.id].done)I.push({b:1,t:'Lab Linux · '+l.titre,taches:l.tasks.map(t=>`- ${t[0]} (${t[1].split('\n')[0]})`).join('\n'),moyens:'Terminal Linux (bash), commandes du système, documentation (man).'})});
   if(typeof DEP!=='undefined')DEP.forEach(d=>{if(S.depBest&&S.depBest[d.id]!=null)I.push({b:0,t:'Ticket · '+d.t,taches:`Demande de l'utilisateur : « ${d.user} »\n- Tests réalisés : ${d.tests.filter(x=>x[3]).map(x=>x[0]).join(' ; ')}\n- Cause trouvée : ${(d.cause.find(c=>c[1])||[''])[0]}\n- Action : ${(d.fix.find(c=>c[1])||[''])[0]}\n- Vérification avec l'utilisateur, ticket clôturé.`,moyens:'Poste utilisateur, commandes de diagnostic, consoles d\'administration, outil de tickets.'})});

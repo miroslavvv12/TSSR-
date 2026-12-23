@@ -2,12 +2,12 @@
   <div id="bilanS"></div>
   <div class="bigr"><div id="bilanA"></div><div id="bilanP"></div><div id="bilanB"></div><div id="bilanE"></div></div>
   <div id="bilanT"></div>
-<div class="card mesd"><div><h3>Mes données</h3><p class="empty" id="autoSyncFoot">Ta progression est enregistrée sur cet appareil.</p></div>
-  <div class="actions"><button class="btn mini" id="syncOpen"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Sauvegardes et transfert</button><button class="btn mini" id="repOpen"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Mes signalements</button><button class="btn mini" id="reset">Remettre les scores à zéro</button><span id="resetConfirm" hidden><button class="btn mini primary" id="resetYes">Confirmer</button></span><button class="btn mini" id="resetAll">Tout remettre à zéro</button></div></div>
+<div class="card mesd"><div><h3>Mes données</h3><p class="empty" id="autoSyncFoot">Ta progression est enregistrée sur ce PC.</p></div>
+  <div class="actions"><button class="btn mini" id="syncOpen"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Sauvegardes</button><button class="btn mini" id="repOpen"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Mes signalements</button><button class="btn mini" id="reset">Remettre les scores à zéro</button><span id="resetConfirm" hidden><button class="btn mini primary" id="resetYes">Confirmer</button></span><button class="btn mini" id="resetAll">Tout remettre à zéro</button></div></div>
 <div class="card sync" id="resetAllBox" hidden>
   <h3>Tout remettre à zéro</h3>
-  <p>Efface <strong>toute</strong> ta progression sur cet appareil : scores, questions à revoir, séances, exercices, carnet d'erreurs, labs Cisco et Linux, bibliothèque Cisco, dossier professionnel, réglages. L'appli redémarre comme au premier jour.</p>
-  <p>Une copie de sécurité est faite juste avant : tu peux revenir en arrière pendant 7 jours (« Sauvegardes et transfert »).</p>
+  <p>Efface <strong>toute</strong> ta progression : scores, questions à revoir, séances, exercices, carnet d'erreurs, labs Cisco et Linux, bibliothèque Cisco, dossier professionnel, réglages. L'appli redémarre comme au premier jour.</p>
+  <p>Une copie de sécurité est faite juste avant : tu peux revenir en arrière depuis « Sauvegardes ».</p>
   <label class="lig"><input type="checkbox" id="resetAllBk"> Effacer aussi les sauvegardes automatiques (aucun retour en arrière possible)</label>
   <div class="actions"><button class="btn" id="resetAllGo">Tout effacer</button><button class="btn" id="resetAllNo">Annuler</button></div>
 </div>
@@ -19,27 +19,22 @@
   <p class="empty" id="repMsg"></p>
 </div>
 <div class="card sync" id="syncBox" hidden>
-  <h3>Sauvegardes et transfert</h3>
+  <h3>Sauvegardes</h3>
   <p id="autoSyncSt"></p>
-  <p class="empty">Ouverte dans Claude, l'appli synchronise ta progression toute seule entre ton PC et ton iPhone (même compte Claude). Les moyens ci-dessous restent utiles hors de Claude ou sans connexion.</p>
   <div class="syg">
   <div><h4>Mes sauvegardes</h4>
-  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours). En cas d'erreur, tu peux revenir en arrière. Pour être protégé même si l'appli est effacée, télécharge aussi un fichier de temps en temps.</p>
+  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours), et une autre avant chaque mise à jour ou remplacement. Ces copies sont dans le navigateur : pour être protégé même s'il est effacé, enregistre aussi un fichier de temps en temps.</p>
   <div id="bkList"></div>
-  <div class="actions"><button class="btn mini" id="bkDl"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Télécharger une sauvegarde</button></div>
+  <div class="actions"><button class="btn mini" id="bkDl"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Enregistrer un fichier</button></div>
   <p class="empty" id="bkMsg"></p></div>
-  <div><h4>Par QR codes (le plus simple)</h4>
-  <p>Sur l'appareil qui a ta progression, affiche les QR codes. Sur l'autre, scanne-les : vise l'écran avec l'appareil photo et garde-le pointé jusqu'à 100 %. Sans Internet, sans copier-coller.</p>
-  <div class="actions"><button class="btn mini primary" id="qrShow"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg>Afficher mes QR codes</button><button class="btn mini" id="qrScan"><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg>Scanner avec cet appareil</button></div>
-  <div id="qrZone" hidden></div></div>
-  <div><h4>Avec un code à copier</h4>
-  <p>Copie ton code sur un appareil, colle-le sur l'autre, puis importe. Il contient tes scores, tes questions à revoir et tes labs.</p>
-  <div class="actions"><button class="btn mini" id="syncCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copier mon code</button><button class="btn mini" id="syncFile">Enregistrer dans un fichier</button></div>
+  <div><h4>Remettre une sauvegarde</h4>
+  <p>Choisis ton fichier (ou colle un code), puis importe. Il contient tes scores, tes questions à revoir et tes labs.</p>
+  <div class="actions"><button class="btn mini" id="syncCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copier mon code</button></div>
   <p class="empty" id="syncMsg"></p>
-  <label for="syncIn">Sur l'autre appareil, colle le code ici (ou choisis le fichier) :</label>
-  <textarea class="oqin" id="syncIn" placeholder="Colle ici le code qui commence par TSSR…" spellcheck="false" autocapitalize="off"></textarea>
+  <label for="syncIn">Code de la sauvegarde :</label>
+  <textarea class="oqin" id="syncIn" placeholder="Colle ici le code qui commence par TSSR2…" spellcheck="false" autocapitalize="off"></textarea>
   <div class="actions"><input type="file" id="syncPick" accept=".txt,text/plain" hidden><button class="btn mini" id="syncPickBtn">Choisir un fichier</button><button class="btn mini primary" id="syncImp">Importer</button></div>
-  <p class="empty">L'import <strong>remplace</strong> la progression de cet appareil par celle du code.</p></div></div>
+  <p class="empty">L'import <strong>remplace</strong> ta progression par celle de la sauvegarde. Une copie de l'actuelle est faite juste avant.</p></div></div>
 </div>
 </section>
 </div></div></div>

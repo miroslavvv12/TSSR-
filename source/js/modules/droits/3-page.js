@@ -3,10 +3,10 @@
    5 types : droit effectif NTFS (cumul, refus, explicite/hérité, aucune ACE), partage + NTFS (réseau / local), copier / déplacer,
    construire les droits d'un dossier (groupes, moindre privilège), disques (MBR / GPT, BIOS / UEFI, FAT32).
    Chaque question : ✓ JUSTE ou ✗ FAUX, la bonne réponse et le raisonnement pas à pas.
-   Rendu dans <section id="drt"> par tab('drt') → DROITS_RENDER(). État : localStorage 'tssr-droits' = {ty: type ouvert, s:{type:{ok,n}}}.
+   Rendu dans <section id="drt"> par tab('drt') → DROITS_RENDER(). État : localStorage 'tssr2-droits' = {ty: type ouvert, s:{type:{ok,n}}}.
    window.DROITS = {gen, eff} pour les tests. */
 (function(){
-const KEY='tssr-droits';
+const KEY='tssr2-droits';
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}ST.s=ST.s||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

@@ -1,19 +1,14 @@
 /* ---------- Menu, pages et volets ---------- */
-/* Sur PC le menu reste à gauche (on peut le réduire aux icônes) ; sur téléphone c'est un tiroir qui glisse depuis la gauche. */
+/* Le menu reste à gauche ; on peut le réduire aux icônes. Dans une fenêtre étroite ou très zoomée, il se réduit tout seul
+   et il n'y a qu'une page à la fois : ce choix automatique ne change pas la préférence enregistrée. */
 const wide=matchMedia('(min-width:1000px)');
-const sideOpen=()=>wide.matches?!document.body.classList.contains('rail'):document.body.classList.contains('side-open');
-function sideSet(open){const B=document.body;
-  if(wide.matches){B.classList.remove('side-open');B.classList.toggle('rail',!open);S.pref.sideOff=!open;save()}
-  else{B.classList.toggle('side-open',open);$('#scrim').hidden=!open;if(open){const c=$('#sideNav .gb[aria-current="page"]')||$('#sideNav .gb');c&&c.focus({preventScroll:true})}}
-  sideEtat()}
-function sideEtat(){const o=sideOpen(),b=$('#railBtn');$('#menuBtn').setAttribute('aria-expanded',o);b.title=o?'':'Agrandir le menu';b.setAttribute('aria-label',o?'Réduire le menu':'Agrandir le menu');
+const sideOpen=()=>!document.body.classList.contains('rail');
+function sideSet(open){document.body.classList.toggle('rail',!open);if(wide.matches){S.pref.sideOff=!open;save()}sideEtat()}
+function sideEtat(){const o=sideOpen(),b=$('#railBtn');b.title=o?'':'Agrandir le menu';b.setAttribute('aria-label',o?'Réduire le menu':'Agrandir le menu');
   $$('#side .gb').forEach(g=>{if(g!==b)g.title=o?'':g.querySelector('.lb').textContent})}
-$('#menuBtn').onclick=()=>sideSet(!sideOpen());$('#railBtn').onclick=()=>sideSet(!sideOpen());$('#sideClose').onclick=()=>{sideSet(false);$('#menuBtn').focus()};$('#scrim').onclick=()=>sideSet(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wide.matches&&sideOpen()){sideSet(false);$('#menuBtn').focus()}});
-const sideInit=()=>{document.body.classList.remove('side-open');$('#scrim').hidden=true;document.body.classList.toggle('rail',wide.matches&&(!!S.pref.sideOff||document.body.classList.contains('second')));sideEtat()};
-wide.addEventListener?wide.addEventListener('change',sideInit):wide.addListener(sideInit);sideInit();
-// Glisser vers la gauche ferme le tiroir.
-{let x0=null;$('#side').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#side').addEventListener('touchend',e=>{if(x0!=null&&x0-e.changedTouches[0].clientX>60&&!wide.matches)sideSet(false);x0=null},{passive:true})}
+$('#railBtn').onclick=()=>sideSet(!sideOpen());
+const sideInit=()=>{document.body.classList.toggle('rail',!wide.matches||!!S.pref.sideOff||document.body.classList.contains('second'));sideEtat()};
+wide.addEventListener('change',sideInit);sideInit();
 /* Apparence */
 function lookApply(){const R=document.documentElement,L=S.pref.look||'warm',T=S.pref.theme||'auto';R.dataset.look=L;if(T==='auto')delete R.dataset.theme;else R.dataset.theme=T;
   $$('#lookSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===L));$$('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===T))}
@@ -37,7 +32,7 @@ const NAVG=[
  {g:'sys',s:'prat',p:['winsrv','drt','linux','vm','cmd']},
  {g:'memo',s:'memo',p:['quiz:fiche','verif','glo','clib','dec']},
  {g:'exam',s:'cours',p:['quiz:exam','exb','quiz:oral','titre','dp']},
- {g:'bilan',s:'titre',p:['quiz:bilan']},
+ {g:'bilan',s:'titre',p:['quiz:bilan','hors']},
  {g:'search',s:'titre',p:['search']}];
 const navBtn=k=>{const [t,qm]=k.split(':');return $(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''))};
 const navKey=()=>S.pref.tab==='quiz'?'quiz:'+(S.pref.qMode||'qcm'):S.pref.tab;

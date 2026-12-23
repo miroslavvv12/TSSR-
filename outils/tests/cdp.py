@@ -1,6 +1,6 @@
 # mini client DevTools : lance / pilote un Chrome sans fenêtre, profil séparé
 import socket,os,base64,json,struct,subprocess,sys,time,urllib.request
-PORT=9333
+PORT=int(os.environ.get('TSSR_PORT',9333))   # un port = un Chrome : des tests peuvent tourner en parallèle
 HERE=os.path.dirname(os.path.abspath(__file__))
 CH=r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 def _get(p,m='GET'):
@@ -8,8 +8,8 @@ def _get(p,m='GET'):
 def ensure():
     try: _get('/json/version'); return
     except Exception: pass
-    p=subprocess.Popen([CH,'--headless=new','--disable-gpu','--hide-scrollbars=false','--no-first-run','--no-default-browser-check','--mute-audio','--allow-file-access-from-files','--remote-debugging-port=%d'%PORT,'--remote-allow-origins=*','--user-data-dir='+os.path.join(HERE,'chr'),'about:blank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x00000008|0x00000200)
-    open(os.path.join(HERE,'chr.pid'),'w').write(str(p.pid))
+    p=subprocess.Popen([CH,'--headless=new','--disable-gpu','--hide-scrollbars=false','--no-first-run','--no-default-browser-check','--mute-audio','--allow-file-access-from-files','--remote-debugging-port=%d'%PORT,'--remote-allow-origins=*','--user-data-dir='+os.path.join(HERE,'chr%d'%PORT),'about:blank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x00000008|0x00000200)
+    open(os.path.join(HERE,'chr%d.pid'%PORT),'w').write(str(p.pid))
     for _ in range(60):
         try: _get('/json/version'); return
         except Exception: time.sleep(.25)
@@ -116,3 +116,12 @@ def _key(s,k,code=None,mod=0,txt=None):
     s.c('Input.dispatchKeyEvent',type='keyDown',key=k,code=code or k,windowsVirtualKeyCode=vk,modifiers=mod,**({'text':txt} if txt else {}));s.c('Input.dispatchKeyEvent',type='keyUp',key=k,code=code or k,windowsVirtualKeyCode=vk,modifiers=mod);time.sleep(.05)
 def _type(s,t): s.c('Input.insertText',text=t);time.sleep(.12)
 Page.m=_m;Page.click=_click;Page.drag=_drag;Page.pos=_pos;Page.tap=_tap;Page.key=_key;Page.type=_type
+def ferme():
+    """Ferme le Chrome de ce test (celui de ce port, donc jamais celui de l'utilisateur)."""
+    try:
+        b=Page.__new__(Page);b._open(_get('/json/version')['webSocketDebuggerUrl'].split(str(PORT),1)[1]);b.k.settimeout(5);b.n=0;b.ev=[];b.c('Browser.close')
+    except Exception: pass
+    for _ in range(60):
+        try: _get('/json/version');time.sleep(.2)
+        except Exception: break
+    time.sleep(1)
