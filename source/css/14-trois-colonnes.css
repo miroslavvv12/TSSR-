@@ -110,3 +110,7 @@ body.fen .col-cons .nl-brief>*{width:100%;max-width:860px;margin-inline:auto}
 .rac-c dl>div{display:grid;grid-template-columns:172px minmax(0,1fr);gap:var(--e-3);align-items:baseline}
 .rac-c dt{font-size:var(--t-2)}.rac-c dt i{font-style:normal;color:var(--muted)}
 .rac-c dd{margin:0;font-size:var(--t-3);line-height:1.45}
+body.duo .labtools .b-ecran{display:none}
+/* Second écran : le bouton dit ce que l'autre fenêtre affiche */
+#ecranBtn.la{border-color:var(--line);color:var(--ink)}
+#ecranBtn.la .tl,body.duo .top #ecranBtn.la .tl{display:block;max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

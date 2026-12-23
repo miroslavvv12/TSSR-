@@ -58,7 +58,7 @@ function search(q){const toks=tokens(q);if(!toks.length)return{res:[],loose:fals
  res.sort((a,b)=>b.sc-a.sc);return{res:res.slice(0,60).map(r=>r.f),loose}}
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let FAV=load('tssr2-ciscolib-fav',[]);const st={cat:'all',q:'',cur:null};
+let FAV=load('tssr2-ciscolib-fav',[]);addEventListener('storage',e=>{if(e.key==='tssr2-ciscolib-fav'&&e.newValue){FAV=load(e.key,FAV);renderCats();renderList()}});const st={cat:'all',q:'',cur:null};
 /* ----- Bibliothèque ----- */
 const EXS=['configurer un commutateur','adresse IP interface commutateur','configurer OSPF','ip address','service password-encryption','mot de passe console','trunk','NAT overload','HSRP'];
 g('clEx').innerHTML=EXS.map(e=>`<button class="chip" data-q="${esc(e)}">${esc(e)}</button>`).join('');
@@ -216,7 +216,7 @@ function whyBox(el,it,done,label,onAns){const opts=shuffle(it.slice(1,5));let an
    (retour dans 1, 3, 7, 21 puis 60 jours), « À revoir » la remet au niveau 0 et la fait revenir dans quelques cartes. */
 const IV=[1,3,7,21,60],DAY=864e5,MAXB=IV.length;
 let SR=(()=>{const v=load('tssr2-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
-let ERR=load('tssr2-ciscolib-erreurs',{});
+let ERR=load('tssr2-ciscolib-erreurs',{});PROG.partage('tssr2-ciscolib-cartes',SR);PROG.partage('tssr2-ciscolib-erreurs',ERR,[],()=>{setTimeout(refreshErr,0)});
 const errN=()=>Object.keys(ERR).length;
 function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
 function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
@@ -239,7 +239,7 @@ g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={
 g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr2-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
 g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr2-ciscolib-cartes',SR);fcBuild()};
 g('clFcCat').onchange=fcBuild;g('clFcDir').onchange=()=>{fcBack=false;fcShow()};
-let QS=load('tssr2-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
+let QS=load('tssr2-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;PROG.partage('tssr2-ciscolib-quiz',QS);
 function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;store('tssr2-ciscolib-quiz',QS)}
 function qzNext(){g('clQzForm').hidden=false;const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
  if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
@@ -264,5 +264,5 @@ function setView(v){document.querySelectorAll('#clView button').forEach(b=>b.set
  g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';g('clScen').hidden=v!=='scen';g('clMix').hidden=v!=='mix';if(v==='mix'&&!MX)mixNew();if(v==='scen'&&!scCur)scPick();
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
 renderCats();renderList();
-return{F:FI,CN,BY,WHY,MODES,open,match,view:setView,search:q=>search(q).res,count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
+return{get ouverte(){return g('clDet').hidden||g('clLib').hidden?'':st.cur},F:FI,CN,BY,WHY,MODES,open,match,view:setView,search:q=>search(q).res,count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
 })();

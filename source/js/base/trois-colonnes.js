@@ -11,6 +11,15 @@ window.Colonnes=(()=>{
   const borne=(x,a,b)=>Math.max(a,Math.min(b,x)),ic=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const bouton=(cls,html,titre)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.innerHTML=html;if(titre){b.title=titre;if(!/<span/.test(html))b.setAttribute('aria-label',titre)}return b};
   const vues=[];
+  /* Où ouvrir une fenêtre : à sa dernière place, sinon au milieu du second écran, si Windows en a un et que tu autorises l'appli à le voir.
+     l, h : taille de départ ; plein : tout le second écran. Rend s (le second écran, ou null) et f (les réglages pour window.open). */
+  async function place(n,l,h,plein){
+    let s=null;if(screen.isExtended&&window.getScreenDetails)try{const d=await getScreenDetails();s=d.screens.find(s=>s!==d.currentScreen)||null}catch(e){}
+    const p=C.p[n]||{},la=s&&!(p.x>=s.availLeft&&p.x<s.availLeft+s.availWidth&&p.y>=s.availTop&&p.y<s.availTop+s.availHeight);
+    l=p.w||(plein&&s?s.availWidth:l);h=p.h||(plein&&s?s.availHeight:h);
+    const x=la?s.availLeft+Math.max(0,(s.availWidth-l)/2):p.x,y=la?s.availTop+Math.max(0,(s.availHeight-h)/2):p.y;
+    return{s,f:`popup=yes,width=${Math.round(l)},height=${Math.round(h)}`+(x!=null?`,left=${Math.round(x)},top=${Math.round(y)}`:'')}}
+  function note(n,p){if(p&&p.w>200&&p.h>200){C.p[n]={x:p.x,y:p.y,w:p.w,h:p.h};garde()}}
 
   function monte(v,o){
     const R=o.cle?(C[o.cle]=C[o.cle]&&typeof C[o.cle]==='object'?C[o.cle]:{}):C,G=o.G||22,D=o.D||36,cn=o.nom||'CLI',lacli=o.nom||'la CLI',NOM={cons:'les consignes',cli:lacli},TITRE={cons:'Consignes',cli:cn};
@@ -60,14 +69,8 @@ window.Colonnes=(()=>{
       etat('cons',consVues());etat('cli',ouvert)}
 
     /* ---------- Autre fenêtre ---------- */
-    async function second(){   /* le second écran, si Windows en a un et que tu autorises l'appli à le voir */
-      if(!screen.isExtended||!window.getScreenDetails)return null;
-      try{const d=await getScreenDetails();return d.screens.find(s=>s!==d.currentScreen)||null}catch(e){return null}}
     async function detache(n){
-      const s=await second(),p=C.p[n]||{},l=p.w||(n==='cli'?900:560),h=p.h||760;
-      const la=s&&!(p.x>=s.availLeft&&p.x<s.availLeft+s.availWidth&&p.y>=s.availTop&&p.y<s.availTop+s.availHeight);
-      const x=la?s.availLeft+Math.max(0,(s.availWidth-l)/2):p.x,y=la?s.availTop+Math.max(0,(s.availHeight-h)/2):p.y;
-      const w=window.open('','tssr-'+v.id+'-'+n,`popup=yes,width=${Math.round(l)},height=${Math.round(h)}`+(x!=null?`,left=${Math.round(x)},top=${Math.round(y)}`:''));
+      const {s,f}=await place(n,n==='cli'?900:560,760),w=window.open('','tssr-'+v.id+'-'+n,f);
       if(!w){toast(s?'Second écran autorisé. Clique encore une fois sur « Détacher ».':'Le navigateur a bloqué la fenêtre. Autorise les fenêtres pour cette appli, puis recommence.');return}
       installe(n,w);if(!s)toast('Glisse la nouvelle fenêtre sur ton second écran : sa place sera retenue.')}
     function installe(n,w){
@@ -109,4 +112,4 @@ window.Colonnes=(()=>{
     T.addEventListener('auxclick',ev=>{const s=ev.target.closest('.ong');if(s&&ev.button===1){ev.preventDefault();T._o.ferme(s.querySelector('.ox').dataset.x)}});
     T.addEventListener('keydown',ev=>{const b=[...T.querySelectorAll('[role=tab]')],i=b.indexOf(ev.target);if(i<0)return;const d={ArrowLeft:-1,ArrowRight:1}[ev.key];
       if(d){ev.preventDefault();b[(i+d+b.length)%b.length].focus()}else if(ev.key==='Delete'){ev.preventDefault();T._o.ferme(b[i].dataset.o)}})}
-  return{monte,vues,onglets}})();
+  return{monte,vues,onglets,place,note}})();

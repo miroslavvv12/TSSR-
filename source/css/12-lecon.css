@@ -45,4 +45,5 @@
   .ptoc{grid-column:1;grid-row:1/3;position:sticky;top:var(--e-5);padding:var(--e-2) 0 0}
   .plec{grid-column:2;padding:var(--e-8) 48px}
   .pside,.ptoc[hidden]+.pside{grid-column:3;grid-row:1/3}
+  .pgrid.sans{grid-template-columns:minmax(0,1fr) 340px}.pgrid.sans .plec{grid-column:1}.pgrid.sans .ptoc[hidden]+.pside{grid-column:2}
 }

@@ -4,7 +4,7 @@ const DATA=window.ECF_DATA, KEY='tssr2-ecf', root=document.getElementById('ateli
 if(!root||!DATA)return;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['cur']);
 ST.cur=ST.cur||'s1';
 const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});

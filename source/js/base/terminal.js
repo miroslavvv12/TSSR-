@@ -129,7 +129,7 @@ window.Retour=(()=>{
 /* ---------- Tous les raccourcis (F1) ---------- */
 window.Raccourcis=(()=>{
   const G=[
-    ['Partout',[['Ctrl+K','Chercher une page, une leçon, une commande'],['F1','Ouvrir cette liste'],['Échap','Fermer un menu, quitter le plein écran'],['Tab','Passer à l\'élément suivant (Maj+Tab : au précédent)'],['Clic droit','Les actions possibles : menu, terminal, schéma']]],
+    ['Partout',[['Ctrl+K','Chercher une page, une leçon, une commande'],['F1','Ouvrir cette liste'],['Échap','Fermer un menu, quitter le plein écran'],['Tab','Passer à l\'élément suivant (Maj+Tab : au précédent)'],['Clic droit','Les actions possibles : menu, terminal, schéma'],['Clic droit sur une page','L\'ouvrir à côté, ou dans une autre fenêtre']]],
     ['Dans tous les terminaux',[['↑ ↓','Reprendre une commande déjà tapée'],['Tab','Compléter le mot commencé'],['Ctrl+R','Chercher dans les commandes déjà tapées'],['Ctrl+C','Copier le texte sélectionné ; sans sélection, abandonner la ligne'],['Ctrl+V','Coller (plusieurs lignes : chacune est lancée, la dernière attend Entrée)'],['Ctrl+Maj+C','Copier, comme dans un terminal Linux']]],
     ['Cisco',[['?','Les commandes possibles ici'],['Ctrl+Z','Revenir en mode privilégié (R1#)'],['Ctrl+C','En configuration : revenir aussi en mode privilégié'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],
     ['Linux',[['Ctrl+L','Effacer l\'écran'],['Ctrl+A / Ctrl+E','Aller au début / à la fin de la ligne'],['Ctrl+U','Effacer du début de la ligne au curseur']]],

@@ -49,13 +49,17 @@ Version 2.1.1 publiée, contrôles GitHub réussis (23/12/2026).
 - [x] Lot 3 : même design et même vocabulaire sur toutes les pages. Validé le 23/12/2026.
   - 41 « idées à retenir » réécrites (les 8 projets n'en ont pas), Bip retiré du QCM, encouragements et séries retirés, « Mon parcours » montre les 8 étapes par leur nom.
   - Tailles, arrondis et couleurs ramenés aux jetons. Restent à part : les fenêtres Windows simulées de « Droits et serveurs Windows », reprises au chantier 5.
-- [x] Lot 4 : clavier et souris. **À valider par Dimitri.**
+- [x] Lot 4 : clavier et souris. Validé le 23/12/2026.
   - Les quatre terminaux : Ctrl+R, copier-coller de plusieurs lignes, Ctrl+C, menu du clic droit.
   - Annuler et rétablir dans les labs Cisco, Linux et Windows Server (40 pas), comme dans « Monter un réseau ».
   - « Monter un réseau » : sélection multiple, copier-coller d'appareils avec leurs câbles, clic droit sur le plan.
   - Liste des raccourcis avec F1. Clic droit sur une page du menu : l'ouvrir à côté ou dans une autre fenêtre.
   - Pas encore : le bureau Windows simulé de « Droits et serveurs Windows » (chantier 5).
-- [ ] Lot 5 : second écran pour les autres pages. `consignes-autre-ecran.patch` (branche `version-22-12`) n'est plus utile : « Détacher » le remplace.
+- [x] Lot 5 : second écran pour toutes les pages. **À valider par Dimitri, avec toute la refonte.** `consignes-autre-ecran.patch` (branche `version-22-12`) n'est plus utile : « Détacher » le remplace.
+  - La fenêtre s'ouvre à sa dernière place, ou sur le second écran. Le bouton dit ce qu'elle affiche : y envoyer une page, échanger, ramener, fermer.
+  - Leçon dans la seconde fenêtre : l'exercice s'ouvre dans la première.
+  - La progression de tous les modules est partagée entre les deux fenêtres (avant, l'une pouvait effacer ce que l'autre venait d'enregistrer).
+  - Reste à essayer sur un vrai second écran : les tests n'en ont qu'un simulé.
 - Le chantier 4 ne commence pas avant que Dimitri ait validé toute la refonte.
 
 ## À trancher avec Dimitri

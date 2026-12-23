@@ -72,3 +72,10 @@
 - « Annuler » dans un lab : n'existe sur aucun vrai système, et le message le rappelle. Tester ou afficher ne crée pas de pas. Une réussite n'est comptée qu'une fois.
 - Dans un terminal, Ctrl+Z garde son vrai rôle (Cisco : fin de configuration). Pour annuler : les boutons, ou Ctrl+Z hors du terminal.
 - Ctrl+W, Ctrl+T et Ctrl+N ne sont pas utilisables : le navigateur les garde pour lui.
+
+**23/12/2026, second écran.** `js/app/07-second-ecran.js` (les messages entre fenêtres y sont décrits).
+- Une seule seconde fenêtre. Chacune garde sa page, sa leçon et ses réglages d'affichage ; le thème, le style et la progression sont communs.
+- Une leçon affichée dans la seconde fenêtre ouvre ses exercices dans la première : on garde la leçon sous les yeux.
+- Progression : l'Atelier, les examens, la bibliothèque Cisco, NAT et Droits enregistraient tout ce qu'ils avaient en mémoire. Avec deux fenêtres, la dernière effaçait le travail de l'autre. `PROG.partage()` reprend aussitôt ce que l'autre enregistre. Limite : deux enregistrements au même instant, à quelques millièmes de seconde, ne sont pas départagés.
+- Dans Claude, seul un vrai lien ouvre une fenêtre : elle s'y ouvre sans place choisie.
+- L'appli ne rouvre pas la seconde fenêtre toute seule au démarrage : le navigateur bloque une fenêtre ouverte sans clic.

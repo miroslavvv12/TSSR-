@@ -122,7 +122,7 @@ const Volet=(()=>{
     /* Au démarrage, on retrouve ses deux pages si on avait laissé l'appli ainsi. */
     reprise(){const d=d0;if(!d||!d.on||!d.a||!d.b||!wide.matches||SEC(d.a)===SEC(d.b)||!navBtn(d.a)||!navBtn(d.b))return false;taille(d.r||.5);navBtn(d.a).click();ouvre(d.b,'b');if(d.act==='a')this.active('a');return true},
     vu:k=>P.a.k===k||(on&&P.b.k===k),ou:G=>on&&G.p.includes(P[autre(act)].k)?autre(act):G.p.includes(P[act].k)?act:null,
-    corps:()=>P[act].corps,cle:p=>P[p].k,get on(){return on},get act(){return act},get full(){return plein_},hist}})();
+    corps:p=>P[p||act].corps,cle:p=>P[p].k,get on(){return on},get act(){return act},get full(){return plein_},hist}})();
 /* Défilement du volet actif */
 const vY=()=>Volet.corps().scrollTop;
 const vHaut=y=>{Volet.corps().scrollTo({top:y||0})};

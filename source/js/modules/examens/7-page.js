@@ -10,7 +10,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const noPar=s=>String(s).replace(/\s*\([^)]*\)/g,'');
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 ST.e=ST.e||{};ST.h=ST.h||[];
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['cur']);
 const ex=id=>ST.e[id]||(ST.e[id]={ans:{},cap:{},notes:''});
 const subj=id=>DATA.find(x=>x.id===id);
 const left=e=>e.t0?Math.max(0,e.t0+DUR*60000-Date.now()):DUR*60000;

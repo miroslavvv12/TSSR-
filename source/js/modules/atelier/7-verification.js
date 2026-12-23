@@ -10,6 +10,9 @@ const R=lit(KEY);if(!R.a)R.a={};if(!R.p)R.p={};
 {const B=lit(KB);for(const k of Object.keys(R.a))R.a[k].b=B[k]||{}}
 const save=()=>{const B={},a={};for(const[k,x]of Object.entries(R.a)){if(x.b&&Object.values(x.b).some(t=>t))B[k]=x.b;a[k]=Object.assign({},x);delete a[k].b}
  try{localStorage.setItem(KEY,JSON.stringify({a,p:R.p}));localStorage.setItem(KB,JSON.stringify(B))}catch(e){}};
+/* Autre fenêtre : les textes collés sont à part, on les remet avec le reste */
+const avec=n=>{const B=lit(KB);for(const k of Object.keys(n.a||{}))n.a[k].b=B[k]||{}};
+PROG.partage(KEY,R,[],avec);addEventListener('storage',e=>{if(e.key===KB&&e.newValue)avec(R)});
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cap=s=>s.charAt(0)+s.slice(1).toLowerCase();
 

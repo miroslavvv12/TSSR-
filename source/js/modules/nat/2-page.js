@@ -8,7 +8,7 @@ const KEY='tssr2-natg';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 ST.q=ST.q||{};ST.st=ST.st||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['open','run','tr']);
 const qs=()=>D.chap.flatMap(c=>c.qs.map(q=>Object.assign({c},q)));
 const qst=id=>ST.q[id]||(ST.q[id]={n:0,ok:0,h:0});
 

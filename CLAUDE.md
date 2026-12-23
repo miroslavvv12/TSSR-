@@ -35,6 +35,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 - Une **étape** = un des 8 blocs du parcours. Une **leçon** = une des 50. Un lab a des **objectifs**.
 - Labs : consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur (`js/base/trois-colonnes.js`). La CLI ne passe **jamais** sous le schéma, et la ligne de saisie est toujours visible.
 - Clavier et souris : `js/base/terminal.js` pour **tous** les terminaux et labs. Nouveau terminal : `Terminal.monte()` ; annuler et rétablir : `Retour.monte()` ; clic droit : `MenuCtx.ouvre()`. Un nouveau raccourci s'ajoute à la liste F1 (`Raccourcis`). Un raccourci qui n'existe pas sur le vrai appareil est annoncé « Aide de l'appli ».
+- Second écran : `js/app/07-second-ecran.js`. Un module qui garde sa progression en mémoire appelle `PROG.partage()`, sinon une fenêtre efface ce que l'autre enregistre (série `deux_fenetres`).
 - Maîtrise : Non évalué, Notions, Guidé, Autonome, Confirmé, calculée par des preuves (`js/app/24a-maitrise.js`).
 
 ## Commandes

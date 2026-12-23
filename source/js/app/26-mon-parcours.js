@@ -30,7 +30,8 @@ function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=parcRow(o.id),b=(r.bas
   if(m==='ouv')return cnt('pen',`${n} question${n>1?'s':''} ouverte${n>1?'s':''}`,'Rédige vraiment, puis compare avec la réponse modèle.',8*n,()=>goQuiz(o.x.th,'ouv'));
   if(m==='oral')return{ic:'mic',t:'Un entretien technique de 5 questions',sub:'À voix haute, comme devant le jury.',min:12,ok:did>=1,go:()=>planGo('oral')};
   return{ic:'timer',t:'Un examen blanc',sub:'Au calme, sans aide, jusqu\'au bout.',min:45,ok:did>=1,go:()=>nav('quiz','exam')}}
-function pracGo(o,k){parcBase(o);S.parc.back=o.id;save();pracInfo(o,k).go();parcBack()}
+/* Leçon affichée dans la seconde fenêtre : l'exercice s'ouvre dans la première, pour garder la leçon sous les yeux. */
+function pracGo(o,k){if(Ecran.pratique(o.id,k))return;parcBase(o);S.parc.back=o.id;save();pracInfo(o,k).go();parcBack()}
 /* Bouton « Revenir à ma leçon » dans l'en-tête, pendant un exercice ouvert depuis le parcours */
 function parcBack(){const b=$('#parcBack');if(!b)return;const o=S.parc&&S.parc.back&&parcGet(S.parc.back),on=!!o&&!['parc','plan','home'].includes(S.pref.tab)&&!Volet.vu('parc');b.hidden=!on;if(on)b.title=o.x.t}
 function parcSt(o){const r=parcS().r[o.id]||{},P=(o.x.p||[]),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=pd===P.length;return{r,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
@@ -90,7 +91,7 @@ function parcOne(B,o){const r=parcBase(o),St=parcSteps(o);if(!St.some(x=>x[0]===
      <div id="paOut" role="status" aria-live="polite"></div><form id="paForm"><input type="text" id="paIn" class="sein" placeholder="Ta question" aria-label="Ta question sur cette leçon" autocomplete="off" maxlength="500"><button class="btn" aria-label="Envoyer">${svgI('up')}</button></form></div></aside></div>`;
   if(talk)$('#paOut').replaceWith(talk);
   /* Sommaire : les titres de la page affichée */
-  {const H=[...B.querySelectorAll('.plec>h3')],T=$('#pcToc');T.hidden=H.length<2;if(H.length>1)$('#pcToc ol').innerHTML=H.map((h,j)=>{h.id='pc-h'+j;h.tabIndex=-1;return`<li><button data-toc="pc-h${j}">${esc(h.textContent)}</button></li>`}).join('');
+  {const H=[...B.querySelectorAll('.plec>h3')],T=$('#pcToc');T.hidden=H.length<2;T.parentNode.classList.toggle('sans',T.hidden);if(H.length>1)$('#pcToc ol').innerHTML=H.map((h,j)=>{h.id='pc-h'+j;h.tabIndex=-1;return`<li><button data-toc="pc-h${j}">${esc(h.textContent)}</button></li>`}).join('');
    $$('#pcToc [data-toc]').forEach(b=>b.onclick=()=>{const h=$('#'+b.dataset.toc);h.scrollIntoView({block:'start'});h.focus({preventScroll:true})})}
   $('#pcBack').onclick=()=>{S.parc.cur=null;save();parcRender();vHaut()};
   $$('#parcBody [data-ps]').forEach(b=>b.onclick=()=>parcGoS(o,b.dataset.ps));
