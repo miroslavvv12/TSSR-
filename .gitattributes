@@ -1,0 +1,10 @@
+source/** text eol=lf
+outils/*.py text eol=lf
+*.enc binary
+# Fichiers servis tels quels : leur empreinte est vérifiée à l'installation
+entrainement.html text eol=lf
+js/** text eol=lf
+sw.js text eol=lf
+sw-appli.js text eol=lf
+*.webmanifest text eol=lf
+*.png binary

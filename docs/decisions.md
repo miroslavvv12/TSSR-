@@ -1,0 +1,34 @@
+# Décisions
+
+**23/12/2026, source unique.** On part de la version du 22/12 déjà construite, découpée en fichiers à des limites naturelles. Les anciens scripts de remplacement (`patchs*.py`, `new5.html`) ne servent plus.
+- `source/ordre.txt` : ordre des fichiers de la page. `source/modules.json` : fichiers chargés à la demande.
+- `source/donnees/` : QCM, questions ouvertes, fiches. La construction s'arrête si un champ, une source ou une réponse manque, ou si une question est en double.
+- Les leçons désignent les QCM par leur numéro dans le thème : ajouter les nouvelles questions **à la fin** d'un thème, jamais au milieu.
+
+**23/12/2026, questions en double.** 55 QCM, 6 questions ouvertes et 5 fiches différaient : on garde le texte de la version du 22/12 (corrigé et sourcé).
+
+**23/12/2026, modules de `main`.** Styles `ws-` renommés `wd-` (ils entraient en conflit avec la page Windows Server). Les émojis de leurs textes deviennent les icônes de l'appli à l'affichage (`Traits`, dans `js/base/listes-fichiers.js`). Leurs erreurs vont dans « Mes erreurs », leurs pages dans la recherche.
+
+**23/12/2026, simulateur Cisco.** `show ip nat statistics` et `clear ip nat translation *` ajoutés. Non simulés, donc non affichés : compteurs Hits, Misses et extended.
+
+**23/12/2026, sauvegarde (`source/js/base/progression.js`).** Clés `tssr2-…`, numéro de format dans `tssr2-format`. Toute nouvelle clé passe par `PROG.nom()`.
+- Changer le format = augmenter `FORMAT` et ajouter une fonction dans `ETAPES`. Une copie est faite avant ; si l'adaptation rate, rien n'est écrit et un écran l'explique.
+- Aucune reprise des anciennes données `tssr-…` : elles ne sont ni lues ni effacées.
+
+**23/12/2026, hors ligne (`source/js/hors-ligne/`).** `sw-appli.js` ne s'occupe que de `entrainement.html` ; `sw.js` ne s'occupe que du site de cours.
+- `sw.js` est modifié sur trois points seulement : il ne liste plus les fichiers de l'appli, n'efface pas leur réserve, et demande toujours la page de l'appli à jour (sinon l'ancienne pouvait revenir après la mise à jour).
+- Chaque fichier est vérifié par son empreinte SHA-256. Une version incomplète est refusée, l'ancienne reste.
+- Une version téléchargée ne s'affiche qu'après un clic, refusé pendant un lab ou un examen.
+- À chaque publication : augmenter `source/version.txt`, construire, tester.
+- `outils/build_app.py` (site de cours) réécrit `sw.js` à l'ancienne façon : relancer `python outils/construire.py` après lui.
+
+**23/12/2026, petits écrans.** Un téléphone affiche « Conçue pour PC ». Une fenêtre étroite ou un zoom à 200 % sur PC restent utilisables (accessibilité).
+
+**23/12/2026, polices (choix de Dimitri).** On garde celles de Windows : Segoe UI pour le texte, Consolas pour les terminaux. Aucune police à télécharger ni à intégrer.
+
+**23/12/2026, Atelier et terminal Cisco.** Chaque solution est rejouée dans le terminal simulé, puis soumise à « Vérifier ma réponse » : `test_atelier.js` (labs 1 à 10 et 15 à 18, séances), `test_exos.js` (labs 11 à 14), `test_cisco_commandes.js` (commandes hors labs).
+- Corrigé grâce à ces tests : lab 8 sur un routeur 2911 (un 1941 n'a pas de G0/2), nom des routeurs ajouté à sa solution, solutions RIP et OSPF de la séance 2 écrites routeur par routeur.
+- Terminal : `show arp` ne montre un voisin qu'après un échange ; `bandwidth` change la métrique OSPF et EIGRP ; `security passwords min-length` refuse un mot de passe trop court.
+- Non simulé : compteurs de trafic (toujours 0), âge des entrées ARP, blocage de `login block-for` (la ligne est seulement gardée dans la configuration), effet d'une vitesse ou d'un duplex différents aux deux bouts.
+- Réponses aux exercices : `tssr2-ecf-rep`. Textes collés, plus lourds : `tssr2-ecf-colle`, hors sauvegarde exportée.
+- **Schéma des labs Cisco (23/12/2026)** : au-dessus du terminal, pas dans la colonne des consignes, où les textes seraient illisibles à 1366 de large. Il se cache, s'agrandit et montre l'état des ports. Un PC seul se dessine à côté de son switch pour laisser la place au terminal.

@@ -1,0 +1,6 @@
+<script>try{const P=(JSON.parse(localStorage.getItem('tssr2-entrainement')||'{}')||{}).pref||{};document.documentElement.dataset.look=P.look||'warm';if(P.theme&&P.theme!=='auto')document.documentElement.dataset.theme=P.theme}catch(e){document.documentElement.dataset.look='warm'}</script>
+<script>/* Téléphone ou tablette (on touche l'écran, sans souris) : l'appli ne s'ouvre pas. Une petite fenêtre ou un fort zoom sur PC restent permis. */
+if(matchMedia('(hover:none) and (pointer:coarse)').matches&&Math.min(screen.width,screen.height)<900)document.documentElement.classList.add('petit')</script>
+</head>
+<body>
+<div id="petit"><h1>Conçue pour PC</h1><p>Ouvre Entraînement TSSR sur ton ordinateur.</p></div>

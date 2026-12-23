@@ -1,0 +1,10 @@
+<section id="dec" hidden>
+<div class="phd"><div><h2>Décodeur de commande</h2><p>Tape une commande Cisco ou Linux : l'appli t'explique chaque mot, le mode où la taper et les pièges. Les abréviations marchent (conf t, int g0/0, sh ip int br).</p></div></div>
+  <div class="card">
+    <div class="decf"><input type="text" id="decIn" class="sein" placeholder="Ex. : switchport trunk allowed vlan 10,20 ou chmod 750 rapport.txt" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Commande à décoder"><div class="seg" id="decK" role="group" aria-label="Langage"><button data-v="auto" aria-pressed="true">Reconnaître seul</button><button data-v="cisco" aria-pressed="false">Cisco</button><button data-v="linux" aria-pressed="false">Linux</button></div></div>
+    <div class="chips" id="decEx"></div>
+  </div>
+  <div id="decOut" hidden></div>
+  <div class="card" id="decModes"><h3>Les modes Cisco, et comment passer de l'un à l'autre</h3><div id="decModesB" class="exo"></div></div>
+</section>
+

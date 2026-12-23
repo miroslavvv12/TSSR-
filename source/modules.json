@@ -1,0 +1,61 @@
+{
+ "clib": [
+  "js/modules/clib/1-debut.js",
+  "js/modules/clib/2-fiches-1.js",
+  "js/modules/clib/3-fiches-2.js",
+  "js/modules/clib/4-fiches-3.js",
+  "js/modules/clib/5-fiches-4.js",
+  "js/modules/clib/6-fiches-5.js",
+  "js/modules/clib/7-bibliotheque.js"
+ ],
+ "winsrv": [
+  "js/modules/winsrv/1-annuaire.js",
+  "js/modules/winsrv/2-powershell-analyse.js",
+  "js/modules/winsrv/3-powershell-commandes.js",
+  "js/modules/winsrv/4-missions.js",
+  "js/modules/winsrv/5-page.js"
+ ],
+ "labs": [
+  "js/modules/labs/1-linux-moteur.js",
+  "js/modules/labs/2-linux-labs.js",
+  "js/modules/labs/3-linux-page.js",
+  "js/modules/labs/4-cisco-moteur.js",
+  "js/modules/labs/5-cisco-labs.js",
+  "js/modules/labs/5a-cisco-schema.js",
+  "js/modules/labs/6-cisco-page.js",
+  "js/modules/labs/7-reseau-exercices.js",
+  "js/modules/labs/8-reseau-simulateur.js"
+ ],
+ "atelier": [
+  "js/modules/atelier/1-seances.js",
+  "js/modules/atelier/2-labs-1-a-5.js",
+  "js/modules/atelier/3-labs-6-a-10.js",
+  "js/modules/atelier/4-labs-11-a-14.js",
+  "js/modules/atelier/5-labs-15-a-18.js",
+  "js/modules/atelier/6-exercices.js",
+  "js/modules/atelier/7-verification.js",
+  "js/modules/atelier/8-schemas.js",
+  "js/modules/atelier/9-page.js"
+ ],
+ "soirs": [
+  "js/modules/soirs/soirs.js"
+ ],
+ "examens": [
+  "js/modules/examens/1-commun.js",
+  "js/modules/examens/2-sujet-1.js",
+  "js/modules/examens/3-sujet-2.js",
+  "js/modules/examens/4-sujet-3.js",
+  "js/modules/examens/5-sujet-4.js",
+  "js/modules/examens/6-sujet-5.js",
+  "js/modules/examens/7-page.js"
+ ],
+ "nat": [
+  "js/modules/nat/1-contenu.js",
+  "js/modules/nat/2-page.js"
+ ],
+ "droits": [
+  "js/modules/droits/1-fenetres.js",
+  "js/modules/droits/2-serveurs.js",
+  "js/modules/droits/3-page.js"
+ ]
+}

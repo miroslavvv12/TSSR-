@@ -1,0 +1,28 @@
+<section id="cmd" hidden>
+  <div class="seg" id="cmdMode" role="group" aria-label="Façon de travailler"><button data-v="mem">De mémoire</button><button data-v="drill">Dérouler (niveau 0)</button><button data-v="niv">Cisco : niveaux 1 à 5</button></div>
+  <div class="card cn" id="cnCard" hidden><div id="cnBody" class="exo"></div></div>
+  <div class="card drill" id="drCard" hidden><div id="drBody"></div></div>
+  <div id="cmdMem" class="exo">
+  <div class="bar">
+    <div class="chips" id="cmdCat"></div>
+    <span class="score" data-score="cmd"></span>
+  </div>
+  <div class="card" id="cmdCard">
+    <div class="serbar" id="cmdSer" hidden></div>
+    <span class="eyebrow" id="cmdEyebrow"></span>
+    <div class="q" id="cmdQ"></div>
+    <div class="console" id="cmdConsole"><span class="ps" id="cmdPs"></span>
+      <input type="text" id="cmdIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Ta commande">
+    </div>
+    <div class="fb" id="cmdFb" hidden></div>
+    <div class="actions">
+      <button class="btn primary" id="cmdCheck">Vérifier</button>
+      <button class="btn" id="cmdGive">Je ne sais pas</button>
+      <button class="btn next" id="cmdNext">Commande suivante →</button>
+    </div>
+  </div>
+  <div class="card serend" id="cmdEnd" hidden></div>
+  <p class="foot">Les abréviations Cisco sont acceptées (<code>sh ip int br</code>, <code>conf t</code>, <code>copy run start</code>). Les commandes que tu rates reviennent plus souvent.</p>
+  </div>
+</section>
+

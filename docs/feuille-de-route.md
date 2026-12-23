@@ -1,0 +1,31 @@
+# Feuille de route
+
+Ordre : 0, 1, 2, 4 (Linux), 5 (Windows Server), 3, 6, 7, 8, 9, 10. Le 11 est en pause.
+Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant toute publication.
+
+## Chantier 0 : une seule appli (branche `chantier-0/source-unique`)
+
+- [x] Sauvegarde des écrits personnels (hors dépôt)
+- [x] Source unique : `source/` + `outils/construire.py`. Preuve : avant toute fusion, la construction redonnait la version du 22/12 octet pour octet (SHA-256 `50d4f817…`)
+- [x] Fusion : 130 QCM, 9 questions ouvertes, 7 fiches, 5 examens blancs ECF, NAT / PAT, droits et serveurs Windows, lab Cisco « NAT dynamique avec un pool »
+- [x] Une commande de test sans Node : `python outils/tests/jouer.py`
+- [x] Doublons comparés : voir `docs/doublons.md`. Tri accepté
+- [x] Oublis de la fusion de `main` repris : Atelier (18 labs Packet Tracer, vérification, mode examen, schémas), DHCP par serveur en séance 2, commandes Cisco (`docs/doublons.md`)
+- [x] Mobile retiré (tiroir, touches virtuelles, QR codes, styles petits écrans) ; téléphone = « Conçue pour PC »
+- [x] Appli installable et hors ligne, version visible, mise à jour sur accord (page « Hors ligne »)
+- [x] Départ à zéro : nouvelles clés `tssr2-…`, format numéroté, copie avant chaque mise à jour ; les anciennes clés `tssr-…` restent intactes
+- [x] Tests hors ligne automatiques, appli et site de cours
+- [x] Polices : celles de Windows (Segoe UI, Consolas), rien à télécharger
+- [x] `source/js/modules/qr/qr.js` supprimé (accord de Dimitri)
+- [x] Repris de `main` : schéma dessiné des labs Cisco, prérequis expliqués de la Bibliothèque (`docs/doublons.md`)
+- [x] Essai de Dimitri dans Edge, puis version 2.0.0 publiée avec son accord (23/12/2026)
+- [x] Ancien code repris supprimé : `outils/atelier`, `soirs`, `vmlabs`, `vendor`, `linux_sim.js`, `build_entrainement.py`
+- [x] `outils/cisco_sim.js` et `ciscolib` repris puis supprimés
+- [ ] Supprimer le reste une fois repris : `outils/simu`, `entrainement.frag.html`, `tests/test_simu.js`
+
+`entrainement.html`, `js/`, `sw-appli.js` et `sw.js` à la racine sont construits : ne pas les modifier à la main.
+
+## À trancher avec Dimitri
+
+- DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : le garder, étiqueté « hors cours » ?
+- Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ?

@@ -1,0 +1,47 @@
+<section id="clib" hidden>
+
+  <div class="phd"><div><h2>Fiches Cisco</h2><p>Chaque commande avec son mode, sa syntaxe, un exemple, la façon de vérifier et les pièges. Puis des scénarios complets à taper, et des séries mélangées pour mieux retenir.</p></div><div class="phk1"><span class="empty" id="clCount"></span></div></div>
+  <div class="seg" id="clView" role="group" aria-label="Afficher"><button data-v="lib" aria-pressed="true">Fiches</button><button data-v="scen" aria-pressed="false">Scénarios</button><button data-v="mix" aria-pressed="false">Mélange</button></div>
+  <div id="clLib" class="cl-top">
+    <div id="clListV" class="cl-top">
+      <div class="fbar"><label class="fch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="clQ" class="sein" type="search" autocomplete="off" spellcheck="false" placeholder="Chercher : configurer OSPF, ip address, mot de passe console…" aria-label="Chercher une opération ou une commande Cisco"></label><select id="clCat" aria-label="Catégorie"></select></div>
+      <div class="chips cl-ex" id="clEx"></div>
+      <div id="clList" class="exo"></div>
+    </div>
+    <div id="clDet" class="cl-top" hidden></div>
+  </div>
+  <div id="clCartes" class="cl-top" hidden>
+    <div class="cl-row" style="justify-content:space-between"><div class="cl-row"><select id="clFcCat" aria-label="Thème des cartes"></select><select id="clFcDir" aria-label="Sens des cartes"><option value="tc">Rôle → commande</option><option value="ct">Commande → rôle</option></select></div>
+    <div class="cl-score"><span><b id="clFcKnown">0</b>maîtrisées</span><span><b id="clFcLeft">0</b>à revoir</span></div></div>
+    <div class="cl-prog"><div id="clFcBar"></div></div>
+    <div class="cl-card" id="clCard" tabindex="0" role="button" aria-label="Retourner la carte"></div>
+    <div class="actions"><button class="btn" id="clFcAgain">À revoir</button><button class="btn primary" id="clFcFlip">Retourner</button><button class="btn" id="clFcGot">✓ Je sais</button></div>
+    <p class="empty">Répétition espacée : une carte « Je sais » revient dans 1, 3, 7, 21 puis 60 jours ; « À revoir » la fait revenir tout de suite. Une carte est maîtrisée au niveau 3. <button class="link" id="clFcReset">Remettre ce paquet à zéro</button></p>
+  </div>
+  <div id="clMix" class="cl-top" hidden>
+    <div class="cl-row" style="justify-content:space-between"><span class="cl-info" id="clMxInfo"></span><div class="cl-score"><span><b id="clMxN">0/8</b>série</span><span><b id="clMxOk">0</b>justes</span></div></div>
+    <div class="cl-prog"><div id="clMxBar"></div></div>
+    <div id="clMxBox"></div>
+    <p class="empty">8 questions à la suite, chacune sur un thème différent (VLAN, trunk, HSRP, OSPF, ACL…) : des « Pourquoi ? » et des commandes à taper. Changer de thème à chaque fois est plus dur sur le moment, mais c'est ce qui fait le mieux retenir. Les commandes ratées vont dans « Mes erreurs ».</p>
+  </div>
+  <div id="clScen" class="cl-top" hidden>
+    <div class="cl-row" style="justify-content:space-between"><select id="clScCat" aria-label="Thème des scénarios"></select>
+    <div class="cl-score"><span><b id="clScDone">0</b>réussis</span><span><b id="clScStep">0/0</b>étapes</span></div></div>
+    <div class="cl-term"><div class="qq" id="clScT"></div><div class="qd" id="clScB"></div>
+      <pre id="clScLog" class="cl-log"></pre>
+      <div class="cl-step" id="clScD"></div>
+      <form class="cl-tline" id="clScForm"><span id="clScP"></span><input id="clScIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tape la commande de cette étape"></form>
+      <div class="cl-fb" id="clScFb" aria-live="polite"></div></div>
+    <div class="actions"><button class="btn" id="clScHint">Indice</button><button class="btn" id="clScShow">Voir la commande</button><button class="btn primary" id="clScNext">Autre scénario</button></div>
+    <p class="empty">Une tâche complète, étape par étape, comme sur l'équipement : l'invite te montre le mode où tu es. Les abréviations marchent, et tes propres valeurs (numéros, noms, adresses) sont acceptées quand la syntaxe est juste.</p>
+  </div>
+  <div id="clQuiz" class="cl-top" hidden>
+    <div class="cl-row" style="justify-content:space-between"><select id="clQzCat" aria-label="Thème du quiz"></select>
+    <div class="cl-score"><span><b id="clQzOk">0</b>justes</span><span><b id="clQzNo">0</b>fausses</span><span><b id="clQzSt">0</b>de suite</span></div></div>
+    <div class="cl-term"><div class="qq" id="clQzQ"></div><div class="qd" id="clQzD"></div>
+      <form class="cl-tline" id="clQzForm"><span id="clQzP"></span><input id="clQzIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tape la commande"></form>
+      <div class="cl-fb" id="clQzFb" aria-live="polite"></div></div>
+    <div class="actions"><button class="btn" id="clQzHint">Indice</button><button class="btn" id="clQzShow">Voir la réponse</button><button class="btn primary" id="clQzNext">Question suivante</button></div>
+    <p class="empty">Tape la commande comme sur l'équipement, puis Entrée. Les abréviations IOS marchent (conf t, sh ip int br) et n'importe quelle valeur est acceptée pour les noms, numéros et adresses.</p>
+  </div>
+</section>
