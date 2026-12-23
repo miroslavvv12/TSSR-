@@ -1,166 +1,191 @@
-/* ---------- PowerShell simulé : lecture, calcul, affichage ---------- */
-const WsPS=(()=>{
-const lc=WsAD.lc;
-class PsErr extends Error{constructor(m,aide,cmd,fatal){super(m);this.aide=aide||'';this.cmd=cmd||'';this.fatal=fatal}}
-class Inc extends Error{}
-/* Objet PowerShell : propriétés ordonnées, lues sans tenir compte des majuscules. t = type, i = numéro dans l'annuaire */
-class Obj{constructor(p,t,i){this.p=p;this.t=t||'';this.i=i}
-  key(n){n=lc(n);return Object.keys(this.p).find(k=>lc(k)===n)}
-  get(n){const k=this.key(n);return k==null?null:this.p[k]}
-  set(n,v){const k=this.key(n);this.p[k==null?n:k]=v}}
-class Sec{constructor(v){this.v=v}}
-class SB{constructor(b,s){this.b=b;this.s=s}}
-const KW=/^(if|foreach|while|for|function|param|try|switch|do|return|break|continue|throw)(?![\w-])/i;
-
-/* ---------- Analyse ---------- */
-class P{
- constructor(s,f){this.s=s;this.i=0;this.f=!!f}
- err(m,a){return new PsErr(m,a,'',1)}
- ws(nl){for(;;){const c=this.s[this.i];if(c===' '||c==='\t'||c==='\r'||c==='\u00a0')this.i++;else if(c==='\n'&&nl)this.i++;else if(c==='`'&&/^`[ \t]*\r?\n/.test(this.s.slice(this.i))){this.i=this.s.indexOf('\n',this.i)+1}else if(c==='`'&&/^`[ \t]*$/.test(this.s.slice(this.i)))throw new Inc();else if(c==='#'){while(this.i<this.s.length&&this.s[this.i]!=='\n')this.i++}else return}}
- eof(){return this.i>=this.s.length}
- m(r){const x=r.exec(this.s.slice(this.i));if(x)this.i+=x[0].length;return x}
- at(r){return r.test(this.s.slice(this.i))}
- need(c){this.ws(true);if(this.eof())throw new Inc();if(this.s[this.i]!==c)throw this.err(`Jeton inattendu « ${this.m(/^\S+/)[0]} » dans l'expression ou l'instruction.`,`Il manque sans doute « ${c} » juste avant.`);this.i++}
- block(end){const L=[];for(;;){this.ws(true);while(this.s[this.i]===';'){this.i++;this.ws(true)}
-   if(this.eof()){if(end)throw new Inc();return L}
-   if(end&&this.s[this.i]===end){this.i++;return L}
-   if(/[)}\]]/.test(this.s[this.i]))throw this.err(`Jeton inattendu « ${this.s[this.i]} » dans l'expression ou l'instruction.`,'Une parenthèse ou une accolade est fermée sans avoir été ouverte.');
-   L.push(this.stmt());this.ws();
-   if(!this.eof()&&!/[;\n]/.test(this.s[this.i])&&this.s[this.i]!==end)throw this.err(`Jeton inattendu « ${this.m(/^\S+/)[0]} » dans l'expression ou l'instruction.`,'Vérifie les guillemets, et sépare deux commandes par ; ou un retour à la ligne.')}}
- brace(){this.need('{');return this.block('}')}
- stmt(){const k=this.at(KW)&&this.m(KW)[1].toLowerCase();
-  if(k==='if'){const C=[];this.need('(');let c=this.pipe();this.need(')');C.push([c,this.brace()]);let e=null;
-    for(;;){const j=this.i;this.ws(true);if(this.m(/^elseif(?=[\s(])/i)){this.need('(');c=this.pipe();this.need(')');C.push([c,this.brace()])}else if(this.m(/^else(?=[\s{])/i)){e=this.brace();break}else{this.i=j;break}}return{k:'if',C,e}}
-  if(k==='foreach'){this.need('(');this.ws(true);const v=this.m(/^\$(\w+)/);if(!v)throw this.err('Nom de variable manquant après foreach.','Forme attendue : foreach ($u in $liste) { … }');this.ws(true);if(!this.m(/^in\b/i))throw this.err('« in » manquant après la variable dans la boucle foreach.','Forme attendue : foreach ($u in $liste) { … }');const e=this.pipe();this.need(')');return{k:'each',v:v[1],e,b:this.brace()}}
-  if(k)throw this.err(`« ${k} » n'est pas géré par ce simulateur.`,'Il connaît if, foreach, les variables, les filtres et les applets. Pour le reste, utilise ton labo.');
-  const a=this.at(/^\$\w+((?:\.\w+|\[[^\]]+\])*)\s*([+\-]?=(?!=)|\+\+|--)/);
-  if(a){const v=this.m(/^\$(\w+)/)[1],path=[];let x;for(;;){if((x=this.m(/^\.(\w+)/)))path.push({k:'lit',v:x[1]});else if(this.s[this.i]==='['){this.i++;path.push(this.pipe());this.need(']')}else break}this.ws();if((x=this.m(/^(\+\+|--)/)))return{k:'set',v,path,o:x[1][0]+'=',e:{k:'lit',v:1}};const o=this.m(/^[+\-]?=/)[0];this.ws(true);if(this.eof())throw new Inc();return{k:'set',v,path,o,e:this.stmt()}}
-  return this.pipe()}
- pipe(){const L=[];for(;;){this.ws(true);if(this.eof())throw new Inc();
-   const c=this.s[this.i];
-   if(c==='|')throw this.err('Un élément de canal vide n\'est pas autorisé.','Il faut une commande de chaque côté de la barre |.');
-   L.push(!this.f&&/[A-Za-zÀ-ÿ%?.&\\_]/.test(c)&&!this.at(/^\.\d/)?this.cmd():{k:'ex',e:this.expr()});
-   this.ws();let r;if((r=this.m(/^(\d|\*)?>{1,2}(&1)?/))){this.ws();if(!r[2]){const a=this.arg();if(!r[1]||r[1]==='1')L.push({k:'cmd',n:'Out-File',a:[{p:'FilePath',v:a},...(r[0].includes('>>')?[{p:'Append'}]:[])]})}this.ws()}
-   if(this.s[this.i]==='|'&&this.s[this.i+1]!=='|'){this.i++;continue}
-   return L.length===1&&L[0].k==='ex'?L[0].e:{k:'pipe',L}}}
- cmd(){if(this.m(/^&\s*/)){}const n=this.m(/^[^\s|;(){}"'$,`]+/);if(!n)throw this.err('Nom de commande manquant.','');const a=[];
-  for(;;){this.ws();if(this.eof()||/[|;\n)}]/.test(this.s[this.i]))break;if(this.at(/^(\d|\*)?>/))break;
-   let x;if((x=this.m(/^-([A-Za-z][\w]*)(:?)/))){if(x[2]){this.ws();a.push({p:x[1],v:this.arg(),c:1})}else a.push({p:x[1]});continue}
-   if((x=this.m(/^@(\w+)/))){a.push({sp:x[1]});continue}
-   a.push({v:this.arg()})}
-  return{k:'cmd',n:n[0],a}}
- arg(){const L=[this.arg1()];for(;;){const j=this.i;this.ws();if(this.s[this.i]===','){this.i++;this.ws(true);if(this.eof())throw new Inc();L.push(this.arg1())}else{this.i=j;break}}return L.length>1?{k:'arr',L}:L[0]}
- arg1(){const s=this.s,j=this.i,c=s[j];if(this.eof())throw new Inc();
-  if(c==='"'||c==="'"||c==='('||c==='{'||c==='@'||c==='$'){const v=this.post(this.prim());if(this.eof()||/[\s|;,)}]/.test(s[this.i]))return v;this.i=j}
-  if(c===',')throw this.err('Expression manquante après « , ».','');
-  /* mot simple, avec variables remplacées : OU=$ou,DC=… doit être entre guillemets, comme dans le vrai PowerShell */
-  const Q=[];let t='';for(;;){const d=s[this.i];if(d===undefined||/[\s|;,(){}]/.test(d))break;if(d==='"'||d==="'"){const v=this.str();t&&Q.push(t);t='';Q.push(v)}else if(d==='$'&&/[\w({]/.test(s[this.i+1]||'')){t&&Q.push(t);t='';Q.push(this.dol())}else if(d==='`'){t+=s[this.i+1]||'';this.i+=2}else{t+=d;this.i++}}
-  t&&Q.push(t);if(!Q.length)throw this.err(`Jeton inattendu « ${c} » dans l'expression ou l'instruction.`,'');
-  if(Q.length===1&&typeof Q[0]==='string')return{k:'bare',v:Q[0]};return{k:'str',L:Q}}
- dol(){/* variable ou $( ) dans une chaîne */let x;if(this.m(/^\$\(/))return{k:'sub',b:this.block(')')};if((x=this.m(/^\$\{([^}]+)\}/)))return{k:'var',n:x[1]};x=this.m(/^\$(\w+(?::\w+)?|_)/);return{k:'var',n:x[1]}}
- str(){const s=this.s,q=s[this.i];
-  const fin=()=>new PsErr(`Le terminateur ${q} est manquant dans la chaîne.`,'Un guillemet a été ouvert sans être refermé.','',1);
-  this.i++;const Q=[];let t='';for(;;){const d=s[this.i];if(d===undefined)throw Object.assign(new Inc(),{q:fin()});
-   if(d===q){if(s[this.i+1]===q){t+=q;this.i+=2;continue}this.i++;break}
-   if(q==='"'){if(d==='`'){const e=s[this.i+1];t+=({n:'\n',t:'\t',r:'',0:'\0'})[e]??e??'';this.i+=2;continue}
-    if(d==='$'&&/[\w({]/.test(s[this.i+1]||'')){t&&Q.push(t);t='';Q.push(this.dol());continue}}
-   t+=d;this.i++}
-  if(t||!Q.length)Q.push(t);return Q.length===1&&typeof Q[0]==='string'?{k:'lit',v:Q[0]}:{k:'str',L:Q}}
- prim(){this.ws();const s=this.s,c=s[this.i];let x;if(c===undefined)throw new Inc();
-  if((x=this.m(/^@(["'])[ \t]*\r?\n/))){const e=s.indexOf('\n'+x[1]+'@',this.i-1);if(e<0)throw new Inc();const t=s.slice(this.i,Math.max(this.i,e));this.i=e+3;if(x[1]==="'")return{k:'lit',v:t};const p=new P('"'+t.replace(/"/g,'""')+'"');return p.str()}
-  if(c==='"'||c==="'")return this.str();
-  if((x=this.m(/^\$(true|false|null)\b/i)))return{k:'lit',v:{true:true,false:false,null:null}[lc(x[1])]};
-  if(c==='$')return this.at(/^\$[\w({]/)?this.dol():(()=>{throw this.err('Jeton inattendu « $ » dans l\'expression ou l\'instruction.','Un nom de variable doit suivre le $.')})();
-  if(this.m(/^@\(/))return{k:'list',b:this.block(')')};
-  if(this.m(/^@\{/)){const L=[];for(;;){this.ws(true);while(s[this.i]===';'){this.i++;this.ws(true)}if(this.eof())throw new Inc();if(s[this.i]==='}'){this.i++;return{k:'hash',L}}
-    let k;if(/["']/.test(s[this.i]))k=this.str();else{x=this.m(/^[\w\-]+/);if(!x)throw this.err('La clé est manquante dans la table de hachage.','Forme attendue : @{ Nom = "valeur" ; Autre = 1 }');k={k:'lit',v:x[0]}}
-    this.need('=');this.ws(true);const f=this.f;this.f=false;L.push([k,this.stmt()]);this.f=f}}
-  if(c==='('){this.i++;const e=this.pipe();this.need(')');return{k:'par',e}}
-  if(c==='{'){this.i++;const j=this.i,f=this.f;this.f=false;let b;try{b=this.block('}')}catch(e){/* un filtre AD {Name -like "a*"} n'est pas du PowerShell : on garde le texte */if(e instanceof Inc)throw e;let n=1,k=j;while(k<s.length&&n){if(s[k]==='{')n++;if(s[k]==='}')n--;k++}if(n)throw new Inc();this.i=k;b=null}this.f=f;return{k:'sb',b,s:s.slice(j,this.i-1)}}
-  if((x=this.m(/^\[([\w.]+(?:\[\])?)\]/))){const t=lc(x[1]).replace(/^system\./,'');if(this.m(/^::(\w+)/)){const n=s.slice(0,this.i).match(/::(\w+)$/)[1];let A=null;if(s[this.i]==='(')A=this.args();return{k:'stat',t,n,A}}
-    return{k:'cast',t,e:this.post(this.prim())}}
-  if((x=this.m(/^(\d+)\.\.(\d+)/)))return{k:'lit',v:Array.from({length:Math.min(5000,Math.abs(x[2]-x[1])+1)},(_,i)=>+x[1]+(+x[2]<+x[1]?-i:i))};
-  if((x=this.m(/^(\d+(?:\.\d+)?)(kb|mb|gb)?(?![\w])/i)))return{k:'lit',v:+x[1]*({kb:1024,mb:1048576,gb:1073741824}[lc(x[2])]||1)};
-  if(this.f&&(x=this.m(/^[A-Za-z][\w\-]*/)))return{k:'prop',n:x[0]};
-  if(this.f&&(x=this.m(/^[^\s)}]+/)))return{k:'lit',v:x[0]};
-  x=this.m(/^\S+/);throw this.err(`Jeton inattendu « ${x[0]} » dans l'expression ou l'instruction.`,/^[A-Za-z]/.test(x[0])?'Un texte dans un calcul ou une comparaison se met entre guillemets.':'')}
- args(){this.need('(');const A=[];for(;;){this.ws(true);if(this.eof())throw new Inc();if(this.s[this.i]===')'){this.i++;return A}A.push(this.expr(1));this.ws(true);if(this.s[this.i]===',')this.i++}}
- post(e){let x;for(;;){if((x=this.m(/^\.(\w+)/)))e=this.s[this.i]==='('?{k:'call',e,n:x[1],A:this.args()}:{k:'mem',e,n:x[1]};
-   else if(this.s[this.i]==='['&&e.k!=='lit'&&!this.f){this.i++;const i=this.pipe();this.need(']');e={k:'idx',e,i}}else return e}}
- un(noArr){this.ws();if(this.m(/^(-not\b|!)/i))return{k:'not',e:this.un(1)};if(this.at(/^-[\d$(]/)){this.i++;return{k:'neg',e:this.un(1)}}
-  if(this.s[this.i]===','){this.i++;return{k:'arr',L:[this.un(1)]}}
-  const e=this.post(this.prim());if(noArr)return e;const L=[e];for(;;){const j=this.i;this.ws();if(this.s[this.i]===','){this.i++;this.ws(true);if(this.eof())throw new Inc();L.push(this.un(1))}else{this.i=j;break}}return L.length>1?{k:'arr',L}:e}
- bin(sub,re,na){let a=sub.call(this,na);for(;;){const j=this.i;this.ws();const o=this.m(re);if(!o){this.i=j;return a}this.ws(true);if(this.eof())throw new Inc();a={k:'bin',o:lc(o[0]),a,b:sub.call(this,na)}}}
- mul(na){return this.bin(this.un,/^(\*|\/|%)/,na)}
- add(na){return this.bin(this.mul,/^(\+(?!\+)|-(?![A-Za-z]))/,na)}
- fmt(na){return this.bin(this.add,/^-f(?![\w])/i,na)}
- cmp(na){return this.bin(this.fmt,/^-[ci]?(eq|ne|like|notlike|match|notmatch|gt|lt|ge|le|contains|notcontains|in|notin|split|join|replace|is)(?![\w])/i,na)}
- expr(na){return this.bin(this.cmp,/^-(and|or|xor)(?![\w])/i,na)}
-}
+/* =====================================================================
+   PowerShell simulé, 1 : les valeurs et la lecture du langage (Windows PowerShell 5.1, en français).
+   Chaque nœud garde sa place dans le texte (s, e) : un message d'erreur montre la ligne et souligne la faute, comme le vrai.
+   Comparé au vrai PowerShell par outils/tests/ps_vrai.py. Un nouveau comportement = un script de plus dans ps_vrai.txt.
+   ===================================================================== */
+const WsPS = (() => {
+const lc = WsAD.lc;
+/* Erreur : m message, aide = explication de l'appli, x = { id, cat, r: exception, t: objet visé, tt: son type, cmd } */
+class PsErr extends Error { constructor(m, aide, x) { super(m); this.aide = aide || ''; this.x = typeof x === 'object' && x || {}; } }
 
 /* ---------- Valeurs ---------- */
-const p2=n=>String(n).padStart(2,'0');
-const dInv=d=>`${p2(d.getMonth()+1)}/${p2(d.getDate())}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
-const dFr=d=>`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
-const dLong=d=>d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+` ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
-function dFmt(d,f){const J=d.toLocaleDateString('fr-FR',{weekday:'long'}),Mo=d.toLocaleDateString('fr-FR',{month:'long'});return String(f).replace(/yyyy|yy|MMMM|MM|M|dddd|dd|d|HH|H|mm|ss/g,k=>({yyyy:d.getFullYear(),yy:p2(d.getFullYear()%100),MMMM:Mo,MM:p2(d.getMonth()+1),M:d.getMonth()+1,dddd:J,dd:p2(d.getDate()),d:d.getDate(),HH:p2(d.getHours()),H:d.getHours(),mm:p2(d.getMinutes()),ss:p2(d.getSeconds())})[k])}
-/* Texte d'une valeur dans une chaîne "…" */
-function str(v){if(v==null)return'';if(v===true)return'True';if(v===false)return'False';if(v instanceof Date)return dInv(v);if(Array.isArray(v))return v.map(str).join(' ');
-  if(v instanceof Sec)return'System.Security.SecureString';if(v instanceof SB)return v.s;
-  if(v instanceof Obj)return v.t==='hash'?'System.Collections.Hashtable':v.t.startsWith('AD')&&v.get('DistinguishedName')?v.get('DistinguishedName'):'@{'+Object.entries(v.p).map(([k,x])=>k+'='+str(x)).join('; ')+'}';
-  if(typeof v==='number')return String(+v.toFixed(12));return String(v)}
-const bool=v=>Array.isArray(v)?(v.length>1||(v.length===1&&bool(v[0]))):v instanceof Obj||v instanceof Date||v instanceof Sec||v instanceof SB?true:!!v;
-const wild=(s,p)=>new RegExp('^'+String(p).replace(/[.+^${}()|\\\]]/g,'\\$&').replace(/\*/g,'[\\s\\S]*').replace(/\?/g,'[\\s\\S]')+'$','i').test(s);
-function num(v){if(v==null||v===false)return 0;if(v===true)return 1;if(typeof v==='number')return v;const t=String(v).trim();if(t===''||isNaN(+t))throw new PsErr(`Impossible de convertir la valeur « ${str(v)} » en type « System.Int32 ». Erreur : « Le format de la chaîne d'entrée est incorrect. »`,'Ce texte n\'est pas un nombre.');return +t}
-function toDate(v){if(v instanceof Date)return v;let m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(String(v).trim()),d;
-  if(m)d=new Date(+m[3],m[2]-1,+m[1],+m[4]||0,+m[5]||0,+m[6]||0);else if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(String(v).trim())))d=new Date(+m[1],m[2]-1,+m[3],+m[4]||0,+m[5]||0,+m[6]||0);
-  if(!d||isNaN(d))throw new PsErr(`Impossible de convertir la valeur « ${str(v)} » en type « System.DateTime ». Erreur : « La chaîne n'a pas été reconnue comme DateTime valide. »`,'Écris la date sous la forme "31/12/2026" ou "2026-12-31".');return d}
-function comp(a,b){/* le type de gauche décide */if(a instanceof Date||b instanceof Date){if(a==null||b==null)return a==b?0:a==null?-1:1;const x=+toDate(a),y=+toDate(b);return x-y}
-  if(typeof a==='number'){if(b==null||b==='')return b===''&&a===0?0:1;return a-num(b)}if(typeof a==='boolean')return (a?1:0)-(bool(b)?1:0);
-  if(a==null)return b==null?0:-1;if(b==null)return 1;const x=lc(str(a)),y=lc(str(b));return x===y?0:x.localeCompare(y,'fr')<0?-1:1}
-function cmp1(o,a,b){switch(o){case'eq':return comp(a,b)===0;case'ne':return comp(a,b)!==0;case'gt':return comp(a,b)>0;case'lt':return comp(a,b)<0;case'ge':return comp(a,b)>=0;case'le':return comp(a,b)<=0;
-  case'like':return wild(str(a),str(b));case'notlike':return !wild(str(a),str(b));case'match':case'notmatch':{let r;try{r=new RegExp(str(b),'i')}catch(e){throw new PsErr(`Analyse de « ${str(b)} » : expression régulière incorrecte.`,'')}return r.test(str(a))===(o==='match')}}}
-function binop(o,a,b){const c=o.replace(/^-(c|i)(?=(eq|ne|like|notlike|match|notmatch|gt|lt|ge|le|contains|notcontains|in|notin|split|join|replace)$)/,'-').slice(1);
-  if(o==='+'){if(Array.isArray(a))return a.concat(b);if(typeof a==='string')return a+str(b);if(a instanceof Obj&&a.t==='hash'&&b instanceof Obj){return new Obj(Object.assign({},a.p,b.p),'hash')}if(a==null)return b;return num(a)+num(b)}
-  if(o==='-'){if(a instanceof Date)return b instanceof Date?new Obj({Days:Math.trunc((a-b)/864e5),Hours:Math.trunc((a-b)/36e5)%24,TotalDays:(a-b)/864e5},'TimeSpan'):new Date(+a-num(b)*864e5);return num(a)-num(b)}
-  if(o==='*'){if(typeof a==='string')return a.repeat(Math.max(0,num(b)));return num(a)*num(b)}
-  if(o==='/'||o==='%'){const y=num(b);if(!y)throw new PsErr('Tentative de division par zéro.','');return o==='/'?num(a)/y:num(a)%y}
-  if(c==='f'){const L=[].concat(b);return str(a).replace(/\{(\d+)(?::([^}]+))?\}/g,(z,i,f)=>f&&/^[dD]?(\d+)$/.test(f)&&/^[dD0]/.test(f)?str(L[i]).padStart(/^[dD]/.test(f)?+f.slice(1):f.length,'0'):f&&L[i] instanceof Date?dFmt(L[i],f):str(L[i]))}
-  if(c==='split')return[].concat(a).flatMap(x=>str(x).split(new RegExp([].concat(b).map(str)[0],'i')));if(c==='join')return[].concat(a==null?[]:a).map(str).join(str(b));
-  if(c==='replace'){const[x,y]=[].concat(b).map(str),f=z=>str(z).replace(new RegExp(x,'gi'),y||'');return Array.isArray(a)?a.map(f):f(a)}
-  if(c==='contains'||c==='notcontains')return[].concat(a==null?[]:a).some(x=>comp(x,b)===0)===(c==='contains');if(c==='in'||c==='notin')return[].concat(b==null?[]:b).some(x=>comp(a,x)===0)===(c==='in');
-  if(c==='is')return false;
-  if(Array.isArray(a))return a.filter(x=>cmp1(c,x,b));return cmp1(c,a,b)}
-function member(v,n){const l=lc(n);if(v==null)return l==='count'?0:null;
-  if(Array.isArray(v)){if(l==='count'||l==='length')return v.length;const r=v.map(x=>member(x,n)).filter(x=>x!=null);return r.length?r.length===1?r[0]:r:null}
-  if(l==='count'&&!(v instanceof Obj&&v.key('count')))return v instanceof Obj&&v.t==='hash'?Object.keys(v.p).length:1;
-  if(v instanceof Obj)return v.get(n);
-  if(typeof v==='string')return l==='length'?v.length:null;
-  if(v instanceof Date)return({year:v.getFullYear(),month:v.getMonth()+1,day:v.getDate(),hour:v.getHours(),minute:v.getMinutes(),dayofweek:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][v.getDay()]})[l]??null;return null}
-function method(v,n,A){const l=lc(n);if(v==null)throw new PsErr('Impossible d’appeler une méthode dans une expression Null.','La variable est vide.');
-  if(v instanceof Date){const d=new Date(+v),k=/^add/.test(l)?num(A[0]||0):0;switch(l){case'adddays':return new Date(+v+k*864e5);case'addhours':return new Date(+v+k*36e5);case'addminutes':return new Date(+v+k*6e4);case'addmonths':d.setMonth(d.getMonth()+k);return d;case'addyears':d.setFullYear(d.getFullYear()+k);return d;case'tostring':return A.length?dFmt(v,A[0]):dFr(v);case'toshortdatestring':return dFmt(v,'dd/MM/yyyy')}}
-  if(l==='tostring')return str(v);
-  if(typeof v==='string')switch(l){case'tolower':return v.toLowerCase();case'toupper':return v.toUpperCase();case'trim':return v.trim();case'length':return v.length;case'replace':return v.split(str(A[0])).join(str(A[1]));case'contains':return v.includes(str(A[0]));case'startswith':return v.startsWith(str(A[0]));case'endswith':return v.endsWith(str(A[0]));case'split':return v.split(A.length?str(A[0]):/\s/);case'indexof':return v.indexOf(str(A[0]));case'padleft':return v.padStart(num(A[0]),A[1]?str(A[1]):' ');
-    case'substring':{const a=num(A[0]),b=A.length>1?num(A[1]):v.length-a;if(a>v.length||a+b>v.length||a<0||b<0)throw new PsErr(`Exception lors de l'appel de « Substring » avec « ${A.length} » argument(s) : « L'index et la longueur doivent faire référence à un emplacement situé dans la chaîne. »`,'Le texte est plus court que ce que tu demandes.');return v.substr(a,b)}}
-  if(v instanceof Obj&&v.t==='hash')switch(l){case'add':v.set(str(A[0]),A[1]);return undefined;case'containskey':return v.key(str(A[0]))!=null;case'remove':delete v.p[v.key(str(A[0]))];return undefined}
-  if(Array.isArray(v)&&l==='contains')return v.some(x=>comp(x,A[0])===0);
-  throw new PsErr(`Échec lors de l'appel de la méthode, car elle ne contient pas de méthode nommée « ${n} ».`,'Cette méthode n\'existe pas, ou le simulateur ne la connaît pas.')}
+/* Objet : propriétés dans l'ordre, lues sans tenir compte des majuscules. t = type, i = numéro dans l'annuaire */
+class Obj { constructor(p, t, i) { this.p = p; this.t = t || ''; this.i = i; }
+  key(n) { if (Object.prototype.hasOwnProperty.call(this.p, n)) return n; n = lc(n); return Object.keys(this.p).find(k => lc(k) === n); }
+  get(n) { const k = this.key(n); return k == null ? null : this.p[k]; }
+  set(n, v) { const k = this.key(n); this.p[k == null ? n : k] = v; } }
+/* Table de hachage : clé → valeur, sans tenir compte des majuscules */
+class Hash { constructor(L, ord) { this.m = new Map(); this.ord = !!ord; for (const [k, v] of L || []) this.set(k, v); }
+  static c(k) { return typeof k === 'string' ? 's' + lc(k) : typeof k + String(k); }
+  has(k) { return this.m.has(Hash.c(k)); } get(k) { const x = this.m.get(Hash.c(k)); return x ? x[1] : null; }
+  set(k, v) { const c = Hash.c(k), x = this.m.get(c); this.m.set(c, [x ? x[0] : k, v]); } del(k) { this.m.delete(Hash.c(k)); }
+  keys() { return [...this.m.values()].map(x => x[0]); } vals() { return [...this.m.values()].map(x => x[1]); } list() { return [...this.m.values()]; } get size() { return this.m.size; } }
+class Sec { constructor(v) { this.v = v; } }
+class Span { constructor(ms) { this.ms = ms; } }
+class SB { constructor(b, s, src) { this.b = b; this.s = s; this.src = src; } }
+class Typ { constructor(n) { this.n = n; } }
+/* Erreur gardée dans $Error */
+class Rec { constructor(o) { Object.assign(this, o); } }
 
-/* ---------- Affichage ---------- */
-const cell=v=>v==null?'':typeof v==='number'?str(v).replace('.',','):v instanceof Date?dFr(v):Array.isArray(v)?'{'+v.slice(0,4).map(str).join(', ')+(v.length>4?'...':'')+'}':str(v).replace(/\s*\n\s*/g,' ');
-const W=118;
-function table(L,cols){const C=cols||[...new Set(L.slice(0,1).flatMap(o=>Object.keys(o.p)))];const R=L.map(o=>C.map(c=>o instanceof Obj?o.get(c):null));
-  const right=C.map((c,i)=>{const x=R.map(r=>r[i]).find(z=>z!=null);return typeof x==='number'||typeof x==='boolean'});
-  let w=C.map((c,i)=>Math.max(c.length,...R.map(r=>cell(r[i]).length)));let tot=w.reduce((a,b)=>a+b+1,0);while(tot>W){const m=w.indexOf(Math.max(...w));if(w[m]<12)break;const cut=Math.min(tot-W,w[m]-Math.max(11,...w.filter((_,i)=>i!==m)));w[m]-=Math.max(1,cut);tot=w.reduce((a,b)=>a+b+1,0)}
-  const f=(t,i)=>{if(t.length>w[i])t=t.slice(0,w[i]-3)+'...';return right[i]?t.padStart(w[i]):t.padEnd(w[i])},ln=r=>r.map(f).join(' ').replace(/\s+$/,'');
-  return['',ln(C),ln(C.map((c,i)=>'-'.repeat(c.length))),...R.map(r=>ln(r.map(cell))),''].join('\n')}
-function list(L,cols){return L.map(o=>{const C=cols||Object.keys(o.p),w=Math.max(...C.map(c=>c.length));return'\n'+C.map(c=>c.padEnd(w)+' : '+cell(o.get(c))).join('\n')}).join('\n')+'\n'}
-const LISTY=/^(ADUser|ADGroup|ADOrganizationalUnit|ADPrincipal|ADAccount|ADComputer|ADDomain|ADPolicy|Measure)$/;
-function show(L){/* regroupe les objets de même forme, comme le fait la console */let out=[],i=0;while(i<L.length){const v=L[i];if(v==null){i++;continue}
-   if(v instanceof Obj){if(v.t==='fmt'){out.push(v.s);i++;continue}
-     const sig=o=>o instanceof Obj?o.t+'|'+Object.keys(o.p).join():'';const G=[];while(i<L.length&&sig(L[i])===sig(v))G.push(L[i++]);
-     if(v.t==='hash')for(const h of G)out.push(table(Object.entries(h.p).map(([k,x])=>new Obj({Name:k,Value:x}))));
-     else if(!Object.keys(v.p).length)out.push('');else out.push(LISTY.test(v.t)||Object.keys(v.p).length>4?list(G):table(G))}
-   else{out.push(v instanceof Date?'\n'+dLong(v)+'\n':v instanceof SB?v.s:typeof v==='number'?str(v).replace('.',','):str(v));i++}}
-  return out.join('\n')}
-return{PsErr,Inc,Obj,Sec,SB,P,str,bool,wild,num,toDate,comp,binop,member,method,table,list,show,cell,dFmt,dFr,lc}})();
+const TYPES = { string: 'System.String', int: 'System.Int32', int32: 'System.Int32', long: 'System.Int64', int64: 'System.Int64', double: 'System.Double', float: 'System.Double', single: 'System.Double', decimal: 'System.Decimal', bool: 'System.Boolean', boolean: 'System.Boolean', switch: 'System.Management.Automation.SwitchParameter', datetime: 'System.DateTime', timespan: 'System.TimeSpan', char: 'System.Char', array: 'System.Array', object: 'System.Object', hashtable: 'System.Collections.Hashtable', pscustomobject: 'System.Management.Automation.PSCustomObject', psobject: 'System.Management.Automation.PSObject', ordered: 'System.Collections.Specialized.OrderedDictionary', scriptblock: 'System.Management.Automation.ScriptBlock', securestring: 'System.Security.SecureString', regex: 'System.Text.RegularExpressions.Regex', void: 'System.Void', math: 'System.Math', guid: 'System.Guid', environment: 'System.Environment', console: 'System.Console', ipaddress: 'System.Net.IPAddress', pscredential: 'System.Management.Automation.PSCredential', version: 'System.Version', convert: 'System.Convert', byte: 'System.Byte',
+  'io.path': 'System.IO.Path', 'io.file': 'System.IO.File', 'text.encoding': 'System.Text.Encoding', 'collections.arraylist': 'System.Collections.ArrayList', 'collections.generic.list': 'System.Collections.Generic.List`1', 'management.automation.pscredential': 'System.Management.Automation.PSCredential' };
+const COURT = {}; for (const k in TYPES) if (!COURT[lc(TYPES[k])]) COURT[lc(TYPES[k])] = k;
+const TO = { service: 'System.ServiceProcess.ServiceController', process: 'System.Diagnostics.Process', ADUser: 'Microsoft.ActiveDirectory.Management.ADUser', ADGroup: 'Microsoft.ActiveDirectory.Management.ADGroup', ADOrganizationalUnit: 'Microsoft.ActiveDirectory.Management.ADOrganizationalUnit', ADComputer: 'Microsoft.ActiveDirectory.Management.ADComputer', ADObject: 'Microsoft.ActiveDirectory.Management.ADObject', ADPrincipal: 'Microsoft.ActiveDirectory.Management.ADPrincipal', ADAccount: 'Microsoft.ActiveDirectory.Management.ADAccount', ADDomain: 'Microsoft.ActiveDirectory.Management.ADDomain', ADPolicy: 'Microsoft.ActiveDirectory.Management.ADDefaultDomainPasswordPolicy',
+  file: 'System.IO.FileInfo', dir: 'System.IO.DirectoryInfo', group: 'Microsoft.PowerShell.Commands.GroupInfo', measure: 'Microsoft.PowerShell.Commands.GenericMeasureInfo', texte: 'Microsoft.PowerShell.Commands.TextMeasureInfo', member: 'Microsoft.PowerShell.Commands.MemberDefinition', match: 'Microsoft.PowerShell.Commands.MatchInfo', cmdlet: 'System.Management.Automation.CmdletInfo', func: 'System.Management.Automation.FunctionInfo', alias: 'System.Management.Automation.AliasInfo', psvar: 'System.Management.Automation.PSVariable', hist: 'Microsoft.PowerShell.Commands.HistoryInfo', date: 'System.DateTime', entry: 'System.Collections.DictionaryEntry', type: 'System.RuntimeType' };
+const int = v => Number.isInteger(v) && Math.abs(v) < 2147483648;
+function typeName(v) { if (v == null) return ''; if (typeof v === 'string') return 'System.String'; if (typeof v === 'number') return int(v) ? 'System.Int32' : Number.isInteger(v) && Math.abs(v) < 1e15 ? 'System.Int64' : 'System.Double'; if (typeof v === 'boolean') return 'System.Boolean';
+  if (v instanceof Date) return TYPES.datetime; if (Array.isArray(v)) return v.ty ? v.ty === 'List' ? 'System.Collections.Generic.List`1' : 'System.Collections.ArrayList' : 'System.Object[]'; if (v instanceof Hash) return v.ord ? TYPES.ordered : TYPES.hashtable; if (v instanceof SB) return TYPES.scriptblock; if (v instanceof Rec) return 'System.Management.Automation.ErrorRecord'; if (v instanceof Span) return TYPES.timespan; if (v instanceof Sec) return TYPES.securestring; if (v instanceof Typ) return TO.type;
+  return v.t === 'Sel' && v.de ? 'Selected.' + v.de : TO[v.t] || (v.t && /\./.test(v.t) ? v.t : TYPES.pscustomobject); }
+
+/* ---------- Lecture ---------- */
+const L_ = '\\p{L}\\p{M}\\w', MOT = new RegExp('^[' + L_ + ']+', 'u'), KW = /^(if|foreach|while|for|function|filter|param|try|trap|switch|do|return|break|continue|throw|exit|class|enum|workflow|configuration|data|begin|process|end)(?![\w\-\\.])/i;
+const VAR = new RegExp('^\\$(?:\\{([^}]+)\\}|((?:(?:global|script|local|private|using|env|variable|function):)?[' + L_ + ']+)|([$?^]))', 'iu');
+const OPS = { cmp: /^-(?:[ci]?(?:eq|ne|like|notlike|match|notmatch|gt|lt|ge|le|contains|notcontains|in|notin|split|replace)|join|isnot|is|as)(?![\w-])/i, log: /^-(?:and|or|xor)(?![\w-])/i, bit: /^-(?:band|bor|bxor|shl|shr)(?![\w-])/i, fmt: /^-f(?![\w-])/i };
+class P {
+  constructor(s, filtre, src) { this.s = s; this.i = 0; this.f = !!filtre; this.src = src || { t: s }; }
+  er(m, id, s = this.i, e = s + 1, aide, inc) { const x = new PsErr(m, aide, { id, cat: 'ParserError', r: 'ParentContainsErrorRecordException', sans: 1 }); x.pos = { s, e, src: this.src }; x.inc = !!inc || (inc === undefined && this.fini(s)); return x; }
+  /* la faute est au bout du texte : dans la console, PowerShell attend la suite */
+  fini(s) { return !this.s.slice(s).trim(); }
+  n(k, s, o) { return Object.assign({ k, s, e: this.i }, o); }
+  get c() { return this.s[this.i]; }
+  eof() { return this.i >= this.s.length; }
+  m(r) { const x = r.exec(this.s.slice(this.i, this.i + 400)); if (x) this.i += x[0].length; return x; }
+  at(r) { return r.test(this.s.slice(this.i, this.i + 60)); }
+  ws(nl) { for (;;) { const c = this.c; if (c === ' ' || c === '\t' || c === '\r' || c === '\u00a0' || c === '\ufeff') this.i++; else if (c === '\n' && nl) this.i++;
+    else if (c === '`' && /^`\r?\n/.test(this.s.slice(this.i, this.i + 3))) this.i = this.s.indexOf('\n', this.i) + 1; else if (c === '`' && this.fini(this.i + 1)) throw this.er('Caractère de suite de ligne incomplet.', 'IncompleteLine', this.i, this.i + 1, '', true);
+    else if (c === '#') { while (!this.eof() && this.c !== '\n') this.i++; } else if (c === '<' && this.s[this.i + 1] === '#') { const j = this.s.indexOf('#>', this.i + 2); if (j < 0) throw this.er('Le terminateur « #> » est manquant du commentaire multiligne.', 'MissingTerminatorMultiLineComment', this.i, this.i + 2, '', true); this.i = j + 2; } else return; } }
+  mot() { const x = this.at(/^["']/) ? null : /^[^\s;|(){}]+/.exec(this.s.slice(this.i, this.i + 200)); if (this.at(/^["']/)) { const j = this.i; this.str(); const t = this.s.slice(j, this.i); this.i = j; return t; } return x ? x[0] : this.c || ''; }
+  inat(aide) { const t = this.mot(); return this.er(`Jeton inattendu « ${t} » dans l’expression ou l’instruction.`, 'UnexpectedToken', this.i, this.i + t.length, aide); }
+  /* Suite d'instructions, jusqu'à la fermeture */
+  stms(fin, o) { const L = []; for (;;) { this.ws(true); while (this.c === ';') { this.i++; this.ws(true); }
+    if (this.eof()) { if (fin) throw this.ferme(fin, o); return L; }
+    if (fin && this.c === fin) { this.i++; return L; }
+    if (/[)}\]]/.test(this.c)) throw this.inat('Une parenthèse ou une accolade est fermée sans avoir été ouverte.');
+    L.push(this.stmt()); this.ws();
+    if (!this.eof() && !/[;\n]/.test(this.c) && this.c !== fin && !/[}\n]/.test(this.s[this.i - 1])) throw this.inat('Vérifie les guillemets, et sépare deux commandes par ; ou un retour à la ligne.'); } }
+  ferme(fin, o) { return fin === '}' ? this.er('Accolade fermante « } » manquante dans le bloc d\'instruction ou définition du type manquante.', 'MissingEndCurlyBrace', o, o + 1, 'Chaque { ouverte doit être refermée par }.', true) : this.er('Parenthèse fermante « ) » manquante dans l’expression.', 'MissingEndParenthesisInExpression', this.i, this.i + 1, 'Chaque ( ouverte doit être refermée par ).', true); }
+  brace(mk) { this.ws(true); if (this.c !== '{') throw mk(); const o = this.i++; return this.stms('}', o); }
+  par(mot) { this.ws(); if (this.c !== '(') { while (/[ \t]/.test(this.s[this.i - 1])) this.i--; throw mot === 'if' ? this.er('Parenthèse ouvrante « ( » manquante après « if » dans l’instruction If.', 'MissingOpenParenthesisInIfStatement', this.i, this.i + 1, 'La condition se met entre parenthèses : if ($x -eq 5) { … }') : this.er(`Parenthèse ouvrant « ( » manquante après le mot clé « ${mot} ».`, 'MissingOpenParenthesisAfterKeyword', this.i, this.i + 1, 'La condition se met entre parenthèses.'); } this.i++; const nc = this.nc; this.nc = 0; this.ws(true); if (this.c === ')') throw this.er(`Vous devez fournir une expression après « ${mot} ».`, 'MissingExpression', this.i); const e = this.stmt(); this.ws(true); if (this.c !== ')') throw this.eof() ? this.ferme(')') : this.inat('Il manque sans doute une parenthèse ) juste avant.'); this.i++; this.nc = nc; return e; }
+  /* Corps d'une fonction, d'un script ou d'un bloc : param, begin, process, end */
+  corps(fin, o) { const B = { P: null, cb: null }, s0 = this.i; this.ws(true); const j = this.i, A = [];
+    try { while (this.c === '[') { const a = this.attr(); if (!a.a) break; A.push(a); this.ws(true); } } catch (e) { if (!(e instanceof PsErr)) throw e; }
+    if (this.at(/^param[\s(]/i)) { this.i += 5; this.ws(true); if (this.c !== '(') throw this.inat('Après param, il faut une parenthèse : param($Nom)'); this.i++; B.P = this.params(); B.cb = A.find(a => a.n === 'cmdletbinding') || null; } else this.i = j;
+    this.ws(true); while (B.P && this.c === ';') { this.i++; this.ws(true); }
+    if (this.at(/^(begin|process|end)[\s{]/i)) { for (;;) { this.ws(true); while (this.c === ';') { this.i++; this.ws(true); } if (this.eof() || this.c === fin) break; const k = this.m(/^(begin|process|end)(?=[\s{])/i); if (!k) throw this.inat('Une fonction qui a un bloc process ne contient que begin, process et end.'); B[{ begin: 'beg', process: 'pro', end: 'end' }[lc(k[1])]] = this.brace(() => this.inat()); } if (this.eof()) { if (fin) throw this.ferme(fin, o); } else this.i++; } else B.L = this.stms(fin, o);
+    B.s = s0; return B; }
+  params() { const L = [], nc = this.nc; this.nc = 1; for (;;) { this.ws(true); if (this.eof()) throw this.ferme(')'); if (this.c === ')') { this.i++; break; } if (this.c === ',') { this.i++; continue; }
+      const p = { A: [], T: [], s: this.i }; while (this.c === '[') { const a = this.attr(); (a.a ? p.A : p.T).push(a); this.ws(true); }
+      const v = this.m(VAR); if (!v) throw this.inat('Un paramètre s\'écrit $Nom.'); p.n = v[1] || v[2]; p.e = this.i; this.ws(true); if (this.c === '=') { this.i++; this.ws(true); p.d = this.expr(); } L.push(p); this.ws(true); if (this.c !== ',' && this.c !== ')') throw this.eof() ? this.ferme(')') : this.inat('Les paramètres se séparent par une virgule.'); } this.nc = nc; return L; }
+  /* [type] ou [Attribut(…)] */
+  attr() { const s = this.i++; this.ws(true); const s1 = this.i, x = this.m(/^[\w.+`]+(?:\[[\w.,]+(?:\[\])?\])?(?:\[\])?/); if (!x) throw this.er('Nom de type manquant après « [ ».', 'MissingTypename', this.i); const e1 = this.i, n = lc(x[0]).replace(/^system\./, '').replace(/attribute$/, ''); this.ws(true);
+    if (this.c === '(') { this.i++; const A = [], N = {}, nc = this.nc; this.nc = 1; for (;;) { this.ws(true); if (this.eof()) throw this.ferme(')'); if (this.c === ')') { this.i++; break; } if (this.c === ',') { this.i++; continue; } let k = /^(\w+)\s*=/.exec(this.s.slice(this.i, this.i + 80)); if (k) { this.i += k[0].length; this.ws(true); N[lc(k[1])] = this.expr(); } else if ((k = null, /^[A-Za-z]\w*\s*[,)]/.test(this.s.slice(this.i, this.i + 80)))) N[lc(this.m(/^\w+/)[0])] = true; else A.push(this.expr()); } this.nc = nc; this.ws(true); if (this.c !== ']') throw this.inat(); this.i++; return { a: 1, n, A, N, s, e: this.i }; }
+    if (this.c !== ']') throw this.eof() ? this.er('Crochet « ] » manquant à la fin du littéral d’attribut ou de type.', 'EndSquareBracketExpectedAtEndOfAttribute', this.i, this.i + 1, '', true) : this.inat(); this.i++; return { n, t: x[0], s, e: this.i, s1, e1 }; }
+
+  stmt() { const s = this.i; let lab = null, x = /^:(\w+)\s+(?=(foreach|for|while|do|switch)\b)/i.exec(this.s.slice(s, s + 80)); if (x) { lab = lc(x[1]); this.i += x[0].length; }
+    const k = this.at(KW) && lc(this.m(KW)[1]), N = o => Object.assign(this.n(k, s, o), lab ? { lab } : null), corps = m => () => this.er(`Bloc d’instruction manquant après ${m}.`, 'MissingStatementBlock', this.i, this.i + 1, 'Les instructions se mettent entre accolades : { … }');
+    switch (k) {
+      case false: return this.pipe();
+      case 'if': { const C = []; let c = this.par('if'), j = this.i; this.ws(true); if (this.c !== '{') { const z = this.eof(); this.i = j; throw this.er('Bloc d’instruction manquant après if ( condition ).', 'MissingStatementBlock', this.i - 1, this.i, 'Les instructions se mettent entre accolades : if (…) { … }', z); } C.push([c, this.brace()]); let el = null;
+        for (;;) { j = this.i; this.ws(true); if (this.m(/^elseif(?=[\s(])/i)) { c = this.par('elseif'); C.push([c, this.brace(corps('la condition'))]); } else if (this.m(/^else(?=[\s{])/i)) { el = this.brace(corps('le mot clé « else »')); break; } else { this.i = j; break; } } return N({ C, el }); }
+      case 'foreach': { this.ws(); if (this.c !== '(') { this.i = s; return this.pipe(); } this.i++; this.ws(true); const v = this.m(VAR); if (!v) throw this.er('Nom de variable manquant après foreach.', 'MissingVariableNameAfterForeach', this.i, this.i + 1, 'Forme attendue : foreach ($u in $liste) { … }'); const j = this.i; this.ws(true); if (!this.m(/^in(?=[\s($@"'])/i)) throw this.er('« in » manquant après la variable dans la boucle foreach.', 'MissingInInForeach', j, j + 1, 'Forme attendue : foreach ($u in $liste) { … }'); const e = this.pipe(), fe = this.i; this.ws(true); if (this.c !== ')') { if (this.eof()) throw this.ferme(')'); const x = this.inat('Il manque sans doute une parenthèse ) juste avant.'); while (/\s/.test(this.s[this.i - 1])) this.i--; x.suite = this.er('Parenthèse fermante « ) » manquante après la partie expression de la boucle foreach.', 'MissingEndParenthesisAfterForeach', this.i, this.i + 1); throw x; } this.i++; const b = this.brace(corps('la boucle foreach')); return N({ v: v[1] || v[2], ex: e, b }); }
+      case 'for': { this.ws(); if (this.c !== '(') return this.par('for'); this.i++; const T = []; for (let i = 0; i < 3; i++) { this.ws(true); const f = i < 2 ? ';' : ')'; if (this.c === f) T.push(null); else { T.push(this.stmt()); this.ws(true); } if (this.c !== f) { if (this.eof()) throw this.ferme(')'); throw this.inat('Forme attendue : for ($i = 0; $i -lt 5; $i++) { … }'); } this.i++; } return N({ T, b: this.brace(corps('la boucle for')) }); }
+      case 'while': { const c = this.par('while'); return N({ c, b: this.brace(corps('la boucle while')) }); }
+      case 'do': { const b = this.brace(corps('le mot clé « do »')); this.ws(true); const u = this.m(/^(while|until)(?=[\s(])/i); if (!u) throw this.er('Le mot clé While ou Until est manquant dans la boucle do.', 'MissingWhileOrUntilInDoWhile', this.i, this.i + 1, 'Forme attendue : do { … } while ($condition)'); return N({ b, un: lc(u[1]) === 'until', c: this.par(lc(u[1])) }); }
+      case 'switch': { let mo = '', cs = 0; for (;;) { this.ws(); const o = this.m(/^-(wildcard|regex|exact|casesensitive|w|r|c)(?=[\s(])/i); if (!o) break; const z = lc(o[1]); if (z[0] === 'w') mo = 'w'; else if (z[0] === 'r') mo = 'r'; else if (z[0] === 'c') cs = 1; } const v = this.par('switch'); this.ws(true); if (this.c !== '{') throw corps('l’instruction switch')(); const o = this.i++, C = []; let d = null;
+        for (;;) { this.ws(true); while (this.c === ';') { this.i++; this.ws(true); } if (this.eof()) throw this.ferme('}', o); if (this.c === '}') { this.i++; break; } const df = this.m(/^default(?=[\s{])/i); let c = null; if (!df) { if (this.c === '{') { const o2 = this.i, j = ++this.i; const b = this.corps('}', o2); c = this.n('sb', j - 1, { b, t: this.s.slice(j, this.i - 1) }); } else c = this.at(/^["'$(@\-+\d]/) ? this.un() : this.arg1(); } const j = this.i; const b = this.brace(() => this.er('Bloc d’instruction manquante dans la clause de l’instruction switch.', 'MissingSwitchStatementClause', j, j + 1, 'Chaque cas s\'écrit : valeur { … }')); if (df) d = b; else C.push([c, b]); } return N({ v, C, d, mo, cs }); }
+      case 'function': case 'filter': { const j = this.i; this.ws(); const nm = this.m(/^[^\s({;]+/); if (!nm) throw this.er(`Nom manquant après le mot clé ${k}.`, 'MissingNameAfterKeyword', j, j + 1, 'Forme attendue : function Get-Truc { … }'); this.ws(true); let A = null; if (this.c === '(') { this.i++; A = this.params(); this.ws(true); } if (this.c !== '{') { while (/\s/.test(this.s[this.i - 1])) this.i--; throw this.er('Corps de la fonction manquant dans la déclaration de la function.', 'MissingFunctionBody', this.i, this.i + 1, 'Le corps de la fonction se met entre accolades.'); } const o = this.i++, b = this.corps('}', o); if (A) b.P = A; if (k === 'filter' && b.L) { b.pro = b.L; b.L = null; } return this.n('fn', s, { n: nm[0].replace(/^(global|script|local):/i, ''), g: /^global:/i.test(nm[0]), b, t: this.s.slice(o + 1, this.i - 1) }); }
+      case 'try': { const b = this.brace(corps('le mot clé « try »')), C = []; let f = null; for (;;) { const j = this.i; this.ws(true); if (this.m(/^catch(?=[\s{[])/i)) { const T = []; this.ws(true); while (this.c === '[') { T.push(this.attr().n); this.ws(true); if (this.c === ',') { this.i++; this.ws(true); } } C.push([T, this.brace(corps('le mot clé « catch »'))]); } else if (this.m(/^finally(?=[\s{])/i)) { f = this.brace(corps('le mot clé « finally »')); break; } else { this.i = j; break; } } if (!C.length && !f) throw this.er('Le bloc Catch ou Finally manque dans l’instruction Try.', 'MissingCatchOrFinally', this.i, this.i + 1, 'Forme attendue : try { … } catch { … }'); return N({ b, C, f }); }
+      case 'return': case 'throw': case 'exit': { this.ws(); const v = this.eof() || /[;\n})]/.test(this.c) ? null : this.pipe(); while (/\s/.test(this.s[this.i - 1])) this.i--; return N({ v }); }
+      case 'break': case 'continue': { this.ws(); const l = this.m(/^\w+/); return N({ l: l && lc(l[0]) }); }
+      case 'param': throw this.er('L’instruction « param » doit être la première du script ou de la fonction.', 'UnexpectedToken', s, s + 5, 'Place param( … ) tout en haut, avant les autres commandes.');
+      case 'begin': case 'process': case 'end': this.i = s; return this.pipe();
+      default: throw this.er(`« ${k} » n'est pas géré par ce simulateur.`, 'Simulateur', s, s + k.length, 'Ce mot existe dans le vrai PowerShell, mais il n\'est pas simulé ici.', false); } }
+
+  /* Pipeline, ou affectation */
+  pipe() { const s = this.i, L = []; this.ws(true);
+    for (;;) { const s1 = this.i, c = this.c; if (c === undefined) throw L.length ? this.vide(s1) : this.er('Une expression est attendue.', 'ExpectedExpression', s1); if (c === '|') throw this.er('Un élément de canal vide n’est pas autorisé.', 'EmptyPipeElement', s1, s1 + 1, 'Il faut une commande de chaque côté de la barre |.', false);
+      let el; if (this.estExpr()) { if (L.length) throw this.er('Les expressions ne sont autorisées que comme premier élément d’un pipeline.', 'ExpressionsMustBeFirstInPipeline', s1, s1 + this.mot().length, 'Après une barre |, il faut une commande.', false); const e = this.expr(); this.ws();
+        const a = !this.f && this.m(/^([+\-*/%]?=)(?!=)/); if (a && this.cible(e)) { const j = this.i; this.ws(true); if (this.eof()) throw this.er(`Vous devez indiquer une expression de valeur après l’opérateur « ${a[1]} ».`, 'ExpectedValueExpression', j, j + 1, '', true); if (/[;)}]/.test(this.c)) throw this.er(`Vous devez indiquer une expression de valeur après l’opérateur « ${a[1]} ».`, 'ExpectedValueExpression', j); const nc = this.nc; this.nc = 0; const v = this.stmt(); this.nc = nc; while (/\s/.test(this.s[this.i - 1])) this.i--; return this.n('set', s1, { c: e, o: a[1], v }); } else if (a) throw this.er('L’expression d’affectation n’est pas valide. L’entrée d’un opérateur d’affectation doit être un objet en mesure d’accepter des affectations, comme une variable ou une propriété.', 'InvalidLeftHandSide', s1, e.e, 'Pour comparer deux valeurs, utilise -eq, pas =.', false);
+        el = this.n('ex', s1, { v: e }); el.e = e.e; } else el = this.cmd();
+      this.redir(el); L.push(el); this.ws();
+      if (this.c === '|' && this.s[this.i + 1] !== '|') { this.i++; const j = this.i; this.ws(true); if (this.eof()) throw this.vide(j); continue; }
+      if (this.c === '|' || (this.c === '&' && this.s[this.i + 1] === '&')) throw this.er(`Le jeton « ${this.s.substr(this.i, 2)} » n’est pas un séparateur d’instruction valide dans cette version.`, 'InvalidEndOfLine', this.i, this.i + 2, 'Windows PowerShell 5.1 ne connaît ni && ni ||. Sépare les commandes par ; ou teste $? avec if.', false);
+      if (L.length === 1 && el.k === 'ex' && !el.rd) return el.v; const n = this.n('pipe', s, { L }); n.e = el.e; return n; } }
+  vide(j) { return this.er('Un élément de canal vide n’est pas autorisé.', 'EmptyPipeElement', j, j + 1, 'Il faut une commande de chaque côté de la barre |.', true); }
+  estExpr() { if (this.f) return true; const c = this.c; return /["'$(@[{\d,!]/.test(c) ? !(c === '@' && !/["'({]/.test(this.s[this.i + 1] || '')) : c === '-' || c === '+' ? this.at(/^(?:[-+]{1,2}\s*[\d.$(]|-(?:not|bnot|split|join)(?![\w-]))/i) : c === '.' && /\d/.test(this.s[this.i + 1] || ''); }
+  cible(e) { return ['var', 'mem', 'idx', 'smem'].includes(e.k) || (e.k === 'cast' || e.k === 'atr') && this.cible(e.v) || e.k === 'arr' && e.L.every(x => this.cible(x)); }
+  redir(el) { for (;;) { const j = this.i; this.ws(); const r = this.m(/^([1-6*])?>(>)?(&([12]))?/); if (!r) { this.i = el.k === 'ex' ? j : this.i; return; } const R = { d: r[1] || '1', aj: !!r[2] }; if (r[4]) R.m = 1; else { this.ws(); if (this.eof() || /[;|\n)}]/.test(this.c)) throw this.er('Spécification de fichier manquante après l’opérateur de redirection.', 'MissingFileSpecification', this.i, this.i + 1, 'Forme attendue : commande > fichier.txt', false); R.f = this.arg1(); } (el.rd = el.rd || []).push(R); el.e = this.i; } }
+
+  /* Commande et arguments */
+  cmd() { const s = this.i; let inv = null, x; if ((x = this.m(/^(&|\.)(?=[\s$({"'])/))) { inv = x[1]; this.ws(); if (this.eof()) throw this.er(`Une expression est attendue après « ${inv} ».`, 'ExpectedExpression'); }
+    const ns = this.i, n = inv && /["'$({]/.test(this.c) ? this.post(this.prim()) : this.arg1(1), ne = this.i, A = []; if (n.k === 'bare' && /^[<>]/.test(n.v)) throw this.inat();
+    for (;;) { this.ws(); if (this.eof() || /[|;\n)}&]/.test(this.c)) break; if (this.at(/^[1-6*]?>/)) break; const a0 = this.i;
+      if ((x = this.m(/^[-–](\p{L}[\p{L}\w]*|\?)(:?)/u))) { const a = { p: x[1], s: a0, e: this.i }; if (x[2]) { this.ws(); a.v = this.arg(); } A.push(a); continue; }
+      if ((x = this.m(/^@(\w+)/))) { A.push({ sp: x[1], s: a0, e: this.i }); continue; }
+      if (this.c === ',') throw this.er('Argument manquant dans la liste de paramètres.', 'MissingArgument', this.i, this.i + 1, 'Une virgule sépare deux valeurs : il en manque une.', false);
+      const v = this.arg(); A.push({ v, s: a0, e: this.i }); }
+    while (this.i > ne && /\s/.test(this.s[this.i - 1])) this.i--;
+    return this.n('cmd', s, { n, ns, ne, inv, A }); }
+  arg() { const s = this.i, L = [this.arg1()]; for (;;) { const j = this.i; this.ws(); if (this.c === ',') { this.i++; this.ws(true); if (this.eof() || /[;|)}]/.test(this.c)) throw this.er('Argument manquant dans la liste de paramètres.', 'MissingArgument', this.i - 1, this.i, 'Une virgule sépare deux valeurs : il en manque une.'); L.push(this.arg1()); } else { this.i = j; break; } } return L.length > 1 ? this.n('arr', s, { L }) : L[0]; }
+  arg1(nom) { const s = this.i, c = this.c;
+    if (!nom && (/["'({]/.test(c) || c === '@' && /["'({]/.test(this.s[this.i + 1] || '') || c === '$' && this.at(/^\$(?:[\p{L}\w({?$^])/u))) { const nc = this.nc; this.nc = 1; const v = this.post(this.prim(1), 1); this.nc = nc; if (this.eof() || /[\s|;,)}(]/.test(this.c)) return v; this.i = s; }
+    const Q = []; let t = ''; const pousse = () => { if (t) Q.push(t); t = ''; };
+    for (;;) { const d = this.c; if (d === undefined || /[\s|;,(){}]/.test(d) && !(nom && d === ',') || (d === '&' && Q.length + t.length)) break; if (d === '"' || d === "'") { pousse(); const v = this.str(); v.k === 'str' ? Q.push(...v.L) : Q.push(v.v); } else if (d === '$' && this.at(/^\$[\p{L}\w({?]/u)) { pousse(); Q.push(this.dol(1)); } else if (d === '`') { t += this.s[this.i + 1] || ''; this.i += 2; } else { t += d; this.i++; } }
+    pousse(); if (!Q.length) { if (/["']/.test(c)) return this.n('lit', s, { v: '' }); throw this.inat(); } if (Q.every(q => typeof q === 'string')) return this.n('bare', s, { v: Q.join('') }); return this.n('str', s, { L: Q }); }
+
+  /* Chaînes */
+  dol(arg) { const s = this.i; if (this.m(/^\$\(/)) { const b = this.stms(')'); return this.n('sub', s, { b }); } const x = this.m(VAR); if (!x) throw this.inat('Un nom de variable doit suivre le $.');
+    if (!arg && x[2] && this.c === ':' && !x[2].includes(':')) throw this.er('Référence de variable non valide. « : » n\'était pas suivi d\'un caractère de nom de variable valide. Utilisez ${} pour délimiter le nom.', 'InvalidVariableReferenceWithDrive', s, this.i + 1, `Dans une chaîne, « $${x[2]}: » est ambigu. Écris \${${x[2]}}:`, false); return this.n('var', s, { n: x[1] || x[2] || x[3] }); }
+  str() { const S = this.s, s = this.i, h = /^@(["'])[ \t]*\r?\n/.exec(S.slice(s, s + 200)); let q, fin, corps;
+    if (h) { q = h[1]; const d = s + h[0].length, r = new RegExp('(^|\\r?\\n)' + q + '@'), m = r.exec(S.slice(d)); if (!m) throw this.er(`Le terminateur ${q}@ est manquant dans la chaîne.`, 'TerminatorExpectedAtEndOfString', s, S.length, `Le ${q}@ de fin doit être seul, en début de ligne.`, true); corps = d + m.index; fin = d + m.index + m[0].length; if (q === "'") { this.i = fin; return this.n('lit', s, { v: S.slice(d, corps) }); } this.i = d; } else { q = S[s]; this.i++; }
+    const Q = []; let t = '', a0 = this.i; for (;;) { if (h ? this.i >= corps : false) { this.i = fin; break; } const d = this.c; if (d === undefined) throw this.er(`Le terminateur ${q} est manquant dans la chaîne.`, 'TerminatorExpectedAtEndOfString', s, S.length, 'Un guillemet a été ouvert sans être refermé.', true);
+      if (!h && d === q) { if (S[this.i + 1] === q) { t += q; this.i += 2; continue; } this.i++; break; }
+      if (q === '"') { if (d === '`') { const e = S[this.i + 1]; t += ({ n: '\n', t: '\t', r: '\r', 0: '\0', a: '\u0007', b: '\b' })[e] ?? e ?? ''; this.i += 2; continue; } if (d === '$' && this.at(/^\$(?:[\p{L}\w({]|\?)/u)) { if (t) Q.push(t); t = ''; Q.push(this.dol()); continue; } }
+      t += d; this.i++; }
+    if (t || !Q.length) Q.push(t); return Q.length === 1 && typeof Q[0] === 'string' ? this.n('lit', s, { v: Q[0] }) : this.n('str', s, { L: Q }); }
+
+  /* Expressions : du moins prioritaire au plus prioritaire */
+  bin(sub, re, suite) { const s = this.i; let a = sub.call(this); for (;;) { const j = this.i; this.ws(); const o = this.m(re); if (!o) { this.i = j; return a; } const k = this.i; this.ws(true); if (this.eof() || /[;)}\]|]/.test(this.c)) throw this.er(`Vous devez indiquer une expression de valeur après l’opérateur « ${o[0]} ».`, 'ExpectedValueExpression', k, k + 1, 'Il manque la valeur de droite.', this.eof()); a = this.n('bin', s, { o: lc(o[0]), a, b: sub.call(this) }); } }
+  expr() { return this.bin(this.bit, OPS.log); }
+  bit() { return this.bin(this.cmp, OPS.bit); }
+  cmp() { return this.bin(this.add, OPS.cmp); }
+  add() { return this.bin(this.mul, /^(?:\+(?![+=])|-(?![-=]|\p{L}))/u); }
+  mul() { return this.bin(this.neg, /^[*/%](?!=)/); }
+  neg() { const s = this.i; if (this.at(/^-[$(]/) || this.at(/^-\s+[\d$(]/)) { this.i++; this.ws(); const v = this.neg(); return this.n('neg', s, { v }); } return this.fmt(); }
+  fmt() { return this.bin(this.ran, OPS.fmt); }
+  ran() { return this.bin(this.non, /^\.\.(?!\.)/); }
+  non() { const s = this.i, x = this.m(/^(?:!|-(?:not|bnot)(?![\w-]))/i); if (x) { this.ws(true); const v = this.non(); return this.n(lc(x[0]) === '-bnot' ? 'bnot' : 'non', s, { v }); } return this.vir(); }
+  vir() { const s = this.i; if (this.c === ',') { this.i++; this.ws(true); const v = this.un(); return this.n('arr', s, { L: [v] }); } const e = this.un(); if (this.nc) return e; const L = [e]; for (;;) { const j = this.i; this.ws(); if (this.c === ',') { this.i++; const k = this.i; this.ws(true); if (this.eof() || /[;)}\]|]/.test(this.c)) throw this.er('Expression manquante après « , ».', 'MissingExpressionAfterToken', k, k + 1, 'Une virgule sépare deux valeurs : il en manque une.'); L.push(this.un()); } else { this.i = j; break; } } return L.length > 1 ? this.n('arr', s, { L }) : e; }
+  un() { const s = this.i; let x; if ((x = this.m(/^(\+\+|--)(?=\s*\$)/))) { this.ws(); const c = this.un(); return this.n('inc', s, { c, d: x[1] === '++' ? 1 : -1, av: 1 }); }
+    if ((x = this.m(/^-(split|join)(?![\w-])/i))) { this.ws(true); const v = this.un(); return this.n('una', s, { o: lc(x[1]), v }); }
+    if (this.c === '[') { const j = this.i, a = this.attr(); if (a.a) { this.ws(true); const v = this.un(); return this.n('atr', s, { a, v }); } if (this.at(/^::/)) return this.post(this.n('typ', s, { t: a.n, s1: a.s1, e1: a.e1 })); const k = this.i; this.ws(); if (this.estOperande()) { const v = this.un(); return this.n('cast', s, { t: a.n, s1: a.s1, e1: a.e1, v }); } this.i = k; return this.post(this.n('typ', s, { t: a.n, s1: a.s1, e1: a.e1 })); }
+    return this.post(this.prim()); }
+  estOperande() { return /["'$(@[{\d,!.]/.test(this.c || '') || this.at(/^[-+]\d/) || this.at(/^-(not|split|join)\b/i); }
+  prim(arg) { this.ws(); const S = this.s, s = this.i, c = this.c; let x; if (c === undefined) throw this.er('Une expression est attendue.', 'ExpectedExpression', s, s + 1, '', true);
+    if (c === '"' || c === "'" || /^@["'][ \t]*\r?\n/.test(S.slice(s, s + 200))) return this.str();
+    if (c === '$') { if (S[s + 1] === '(') { this.i += 2; const b = this.stms(')'); return this.n('sub', s, { b }); } return this.dol(1); }
+    if (this.m(/^@\(/)) { const nc = this.nc; this.nc = 0; const b = this.stms(')'); this.nc = nc; return this.n('list', s, { b }); }
+    if (this.m(/^@\{/)) { const L = [], vu = new Set(), nc = this.nc; this.nc = 0; for (;;) { this.ws(true); while (this.c === ';') { this.i++; this.ws(true); } if (this.eof()) throw this.er('Le littéral de hachage est incomplet.', 'IncompleteHashLiteral', this.i, this.i + 1, 'Il manque l\'accolade } de fin.', true); if (this.c === '}') { this.i++; this.nc = nc; return this.n('hash', s, { L }); }
+        const ks = this.i; let k; if (/["'$(]/.test(this.c)) k = this.un(); else if (this.at(/^\d/)) k = this.prim(); else { x = this.m(/^[^\s=;{}()"',|]+/); if (!x) throw this.inat('Forme attendue : @{ Nom = "valeur"; Autre = 1 }'); k = this.n('lit', ks, { v: x[0] }); }
+        const kt = k.k === 'lit' ? lc(k.v) : null, ke = this.i; if (kt !== null) { if (vu.has(kt)) { const z = this.er(`Les clés « ${k.v} » en double ne sont pas autorisées dans les littéraux de hachage.`, 'DuplicateKeyInHashLiteral', ks, ke, 'Une clé ne peut apparaître qu\'une fois.', false); z.x.r = 'ParseException'; throw z; } vu.add(kt); }
+        this.ws(); if (this.c !== '=') throw this.er('Opérateur « = » manquant après la clé dans le littéral de hachage.', 'MissingEqualsInHashLiteral', ke, ke + 1, 'Forme attendue : @{ Nom = "valeur"; Autre = 1 }'); this.i++; this.ws(true); if (/[;}]/.test(this.c || '')) throw this.er('Instruction manquante après « = » dans le littéral de hachage.', 'MissingStatementInHashLiteral', this.i); L.push([k, this.stmt()]); this.ws(); if (!this.eof() && !/[;\n}]/.test(this.c)) throw this.inat('Sépare deux clés par ; ou un retour à la ligne.'); } }
+    if (c === '(') { this.i++; const nc = this.nc; this.nc = 0; this.ws(true); if (this.c === ')') throw this.er('Une expression est attendue après « ( ».', 'ExpectedExpression', this.i, this.i + 1); const v = this.f ? this.expr() : this.stmt(); this.ws(true); if (this.c !== ')') throw this.eof() ? this.ferme(')') : this.inat('Il manque sans doute une parenthèse ) juste avant.'); this.i++; this.nc = nc; return this.n('par', s, { v }); }
+    if (c === '{') { const j = ++this.i, nc = this.nc, f = this.f; this.nc = 0; this.f = false; const b = this.corps('}', s); this.nc = nc; this.f = f; return this.n('sb', s, { b, t: S.slice(j, this.i - 1) }); }
+    if (c === '[') return this.un();
+    if ((x = this.m(/^[-+]?(?:0x[\da-f]+|(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?)[ld]?([kmgtp]b)?(?![\p{L}\w])/iu))) { const v = nombre(x[0]); return this.n('lit', s, { v }); }
+    if (this.f && (x = this.m(/^[A-Za-z][\w\-]*/))) return this.n('prop', s, { n: x[0] });
+    if (this.f && (x = this.m(/^[^\s)}]+/))) return this.n('lit', s, { v: x[0] });
+    throw this.inat(/^\p{L}/u.test(c) ? 'Un texte dans un calcul ou une comparaison se met entre guillemets.' : ''); }
+  args() { this.i++; const A = [], nc = this.nc; this.nc = 1; for (;;) { this.ws(true); if (this.eof()) throw this.ferme(')'); if (this.c === ')') { this.i++; this.nc = nc; return A; } if (A.length) { if (this.c !== ',') throw this.inat('Les arguments se séparent par une virgule.'); this.i++; this.ws(true); if (this.c === ')') throw this.er('Une expression est attendue après « , ».', 'ExpectedExpression', this.i); } A.push(this.expr()); } }
+  post(e, arg) { const s = e.s; for (;;) { const c = this.c, d = this.s[this.i + 1] || ''; let x;
+    if (c === '.' && d !== '.' && !(arg && /[\s\\/]/.test(d)) && (e.k !== 'lit' || typeof e.v !== 'number' || !/\d/.test(d))) { if (arg && e.k === 'lit' && !this.at(/^\.\p{L}/u)) return e; this.i++; let n; if ((x = this.m(MOT))) n = x[0]; else if (/["'$(]/.test(this.c || '')) n = this.c === '$' ? this.dol(1) : this.prim(); else throw this.er('Nom de propriété manquant après l’opérateur de référence.', 'MissingPropertyName', this.i, this.i + 1, 'Après le point, il faut le nom d\'une propriété : $u.Name', this.eof()); if (this.c === '(') { const A = this.args(); e = this.n('call', s, { v: e, n, A }); } else if (this.c === '{' && /^(where|foreach)$/i.test(n)) { const A = [this.prim()]; e = this.n('call', s, { v: e, n, A }); } else e = this.n('mem', s, { v: e, n }); }
+    else if (c === ':' && d === ':') { this.i += 2; x = this.m(MOT); if (!x) throw this.er('Nom de propriété manquant après l’opérateur de référence.', 'MissingPropertyName', this.i); if (this.c === '(') { const A = this.args(); e = this.n('scall', s, { v: e, n: x[0], A }); } else e = this.n('smem', s, { v: e, n: x[0] }); }
+    else if (c === '[' && !(e.k === 'lit' && typeof e.v === 'number') && !this.f) { this.i++; const nc = this.nc; this.nc = 0; this.ws(true); const i = this.expr(); this.ws(true); if (this.c !== ']') throw this.eof() ? this.er('Crochet fermant « ] » manquant après l’expression de l’index de tableau.', 'MissingEndSquareBracket', this.i, this.i + 1, '', true) : this.inat(); this.i++; this.nc = nc; e = this.n('idx', s, { v: e, i }); }
+    else if (!arg && ((c === '+' && d === '+') || (c === '-' && d === '-')) && this.cible(e)) { this.i += 2; e = this.n('inc', s, { c: e, d: c === '+' ? 1 : -1 }); }
+    else return e; } }
+}
+function nombre(t) { const x = /^([-+]?)(0x[\da-f]+|(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?)[ld]?([kmgtp]b)?$/i.exec(t); if (!x) return null; return (x[1] === '-' ? -1 : 1) * Number(x[2]) * ({ kb: 2 ** 10, mb: 2 ** 20, gb: 2 ** 30, tb: 2 ** 40, pb: 2 ** 50 }[lc(x[3])] || 1); }
+/* Un texte entier : script ou ligne de commande */
+const analyse = (t, f) => { const src = { t, f: f || '' }, p = new P(t, 0, src), b = p.corps(); b.src = src; return b; };
+return { PsErr, Obj, Hash, Sec, Span, SB, Typ, Rec, P, TYPES, COURT, typeName, nombre, analyse, int, lc };
+})();
