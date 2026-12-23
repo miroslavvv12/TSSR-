@@ -12,7 +12,12 @@ const Volet=(()=>{
   function porte(n,w){if(n.parentNode===w)return;
     if(w.moveBefore&&n.isConnected){try{w.moveBefore(n,null);return}catch(e){}}
     const T=[...n.querySelectorAll('*')].filter(x=>x.scrollTop||x.scrollLeft).map(x=>[x,x.scrollTop,x.scrollLeft]);w.appendChild(n);T.forEach(([x,t,l])=>{x.scrollTop=t;x.scrollLeft=l})}
-  function pose(k,p){const V=P[p],s=SEC(k),n=sec(s);porte(n,V.wrap);for(const x of V.wrap.children)if(x.tagName==='SECTION')x.hidden=x!==n;V.k=k;V.s=s;V.el.dataset.sec=secOf(k);V.el.dataset.pg=k}
+  function pose(k,p){const V=P[p],s=SEC(k),n=sec(s);porte(n,V.wrap);for(const x of V.wrap.children)if(x.tagName==='SECTION')x.hidden=x!==n;V.k=k;V.s=s;V.el.dataset.sec=secOf(k);V.el.dataset.pg=k;labo()}
+  /* Dit aux styles qu'un lab est ouvert. Appelé à chaque changement de page et à chaque ouverture ou fermeture d'un lab. */
+  const vues=$$('.labview');
+  function labo(){let nl=false;const L=new Set();for(const v of vues)if(!v.hidden&&!v.parentNode.hidden){const e=v.closest('.pane');if(e){L.add(e);nl=nl||v.id==='nlView'}}
+    for(const p of ['a','b'])P[p].el.classList.toggle('labo',L.has(P[p].el));B.classList.toggle('nlouvert',nl)}
+  const guet=new MutationObserver(labo);vues.forEach(v=>guet.observe(v,{attributes:true,attributeFilter:['hidden']}));
   function vide(p){P[p].k=P[p].s=null}
   /* Affiche la page k ; appelé par tab(), qui remplit ensuite la page. */
   function montre(k){const s=SEC(k);let p='a';
@@ -53,7 +58,7 @@ const Volet=(()=>{
     if(multi){S.pref.navp=S.pref.navp||{};S.pref.navp[G.g]=k}
     const h=multi?G.p.map(x=>{const b=navBtn(x),c=b.querySelector('.cnt');return `<button data-p="${x}" ${x===k?' aria-current="page"':''}>${esc(navNom(x))}${c&&c.textContent?`<span class="cnt">${esc(c.textContent)}</span>`:''}</button>`}).join(''):`<span class="seul" data-p="${k}">${svgI(navIco(k))}${esc(navNom(k))}</span>`;
     if(V.h!==h){const f=V.tabs.contains(document.activeElement);V.h=h;V.tabs.innerHTML=h;const c=V.tabs.querySelector('[aria-current]');
-      if(c&&V.tabs.scrollWidth>V.tabs.clientWidth)V.tabs.scrollLeft=c.offsetLeft-20;if(f&&c)c.focus({preventScroll:true})}
+      if(c&&multi)requestAnimationFrame(()=>{if(c.isConnected&&V.tabs.scrollWidth>V.tabs.clientWidth)V.tabs.scrollLeft=c.offsetLeft-20});if(f&&c)c.focus({preventScroll:true})}
     const O=[];
     if(on&&!grand){if(p==='a')O.push(['swap','swap','Échanger les deux pages']);O.push(['ecran','ecran','']);O.push(['grand','full','Cette page seule, en plein écran']);O.push(['x','x','Fermer cette page'])}
     if(plein_&&(!on||grand===p||(!grand&&p==='b')))O.push(['sortir','unfull','Quitter le plein écran (Échap)']);
@@ -113,7 +118,7 @@ const Volet=(()=>{
 
   wide.addEventListener('change',()=>{if(!wide.matches&&on)ferme(autre(act))});
   addEventListener('resize',()=>{if(on)taille(r)});
-  return{montre,active:p=>{active(p);navMark()},echange,ferme,ouvre,aCote,plein,maj,
+  return{montre,labo,active:p=>{active(p);navMark()},echange,ferme,ouvre,aCote,plein,maj,
     /* Au démarrage, on retrouve ses deux pages si on avait laissé l'appli ainsi. */
     reprise(){const d=d0;if(!d||!d.on||!d.a||!d.b||!wide.matches||SEC(d.a)===SEC(d.b)||!navBtn(d.a)||!navBtn(d.b))return false;taille(d.r||.5);navBtn(d.a).click();ouvre(d.b,'b');if(d.act==='a')this.active('a');return true},
     vu:k=>P.a.k===k||(on&&P.b.k===k),ou:G=>on&&G.p.includes(P[autre(act)].k)?autre(act):G.p.includes(P[act].k)?act:null,
@@ -142,13 +147,17 @@ function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.qu
   b.innerHTML='<p role="status">Chargement…</p>';E.classList.add('charge');
   Mod.quand(PMOD[t],()=>{b.remove();E.classList.remove('charge');if(t==='atelier')ECF_RENDER();if(t==='soirs')soRender();if(t==='dec')decRender();if(PREND[t])PREND[t]()},
     ()=>{b.innerHTML=`<p>Un fichier de l'appli manque. Ouvre Mon bilan → Hors ligne pour le retélécharger.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
-function tab(t){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
+/* frais : setQMode vient déjà de dessiner la page */
+function tab(t,frais){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
   const pk=$(`#${s} .labpick`);if(pk){pk.hidden=false;$(`#${s} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
   if(t==='titre')tiRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
-  if(t==='quiz'&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
+  if(t==='quiz'&&!frais&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
   if(PMOD[t]&&!Mod.pret(PMOD[t]))attend(t,s);else if(PREND[t])PREND[t]();
   if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
-  const f=$(`#${s} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus({preventScroll:true});
+  /* Le clavier va au premier champ, seulement s'il est à l'écran : un champ replié ou plus bas ne se voit pas, et l'activer coûtait 0,2 s dans l'Atelier */
+  const f=$$(`#${s} input[type=text]:not([readonly])`).find(x=>!x.closest('details:not([open]),[hidden]'));if(f&&f.offsetParent&&f.getBoundingClientRect().bottom<=innerHeight&&matchMedia('(pointer:fine)').matches)f.focus({preventScroll:true});
   else{const a=document.activeElement;if(!a||a===document.body||a.closest('.side,.top,.phead'))Volet.corps().focus({preventScroll:true})}}
-$$('#navPages button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);vHaut()});
+$$('#navPages button').forEach(b=>b.onclick=()=>{
+  /* Une seule page affichée : on remonte avant de la changer. Après, le navigateur devrait recalculer toute la mise en page pour rien. */
+  const seule=!Volet.on;if(seule)vHaut();const frais=!!b.dataset.qm&&b.dataset.qm!==qMode;if(frais)setQMode(b.dataset.qm);tab(b.dataset.tab,frais);if(!seule||Volet.on)vHaut()});

@@ -45,7 +45,7 @@ if (typeof document !== 'undefined') (function () {
         m: !T ? 'Terminal libre, sans tâche' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
     qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
-  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 

@@ -36,6 +36,7 @@ python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
 python outils/tests/jouer.py                   tous les tests, environ une minute
 python outils/tests/jouer.py pages             une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
+python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
 ```
 Il faut Python 3 et Chrome, rien à installer. Node n'est pas sur ce PC : `moteurs.cjs` tourne sur GitHub.
 Après chaque modification : la série concernée. Avant chaque livraison : tous les tests, puis un contrôle visuel en 1366×768 et 1920×1080.
@@ -67,7 +68,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Tout texte tapé, collé ou importé passe par `esc()` avant `innerHTML` ; un nombre enregistré s'affiche avec `+x`.
 - La construction pose une politique de sécurité : pas de script en ligne ajouté après coup, pas d'`eval`, pas de `onclick="…"` dans le HTML, pas de fichier venu d'un autre site.
 
-**Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()` et `LabUI.saut()`.
+**Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()` et `LabUI.saut()`. Pas de règle CSS `:has()` sur `body` ou `.pane` : elle ralentit chaque changement de page (`Volet.labo()` pose une classe).
 
 ## Formats
 - QCM : `{t: thème, s: source, q, o: [bonne réponse, 3 fausses], e: explication, x: [pourquoi chaque fausse], n: niveau 0 à 5}`. Les leçons désignent les questions par leur numéro : ajouter **à la fin** d'un thème.

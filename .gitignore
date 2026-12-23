@@ -4,3 +4,4 @@ cours_prives/
 *.odt
 *.docx
 *.pptx
+__pycache__/

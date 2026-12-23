@@ -28,6 +28,10 @@ try:
             else:
                 nom = 'lab ' + i
                 p.js("(async()=>{document.querySelector('#navPages [data-tab=%s]').click();await new Promise(r=>setTimeout(r,60));document.querySelector('#%s .sc').click();await new Promise(r=>setTimeout(r,250))})()" % (i, i))
+            total += 1
+            y = p.js("(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=innerHeight||r.bottom<=0?Math.round(r.top):-1})()")
+            if y != -1:
+                pb.setdefault("le clavier est dans un champ hors de l'écran", []).append(nom + ' (y=%d)' % y)
             r = p.js(JS)
             if not r.startswith('['):
                 pb[r] = [nom]

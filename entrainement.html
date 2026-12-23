@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-LHYzJeoiAxaaoS9jgW5A63atgJ3w2MumkpN58D3JoHE=' 'sha256-QGBGo3uGsGOqFh6+hofezx+Oq/YcYzn0xjrbE+/L5t0=' 'sha256-Uzas7elhidgchd7oxJPxXTiJB4DOGLgCVTK0EZzayWQ=' 'sha256-awm0aB3d3P4HV7DW1SUnpgJ9ITqMzqxeiZ3A85eoaU4=' 'sha256-iE7fr1JYGWUzzjOh0Z0bAlLlMJhx6dXxHHwxJ0rOj68=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-vHHTE+N+eq/9BryAFxUBu9hjpe4uWClODYBXlJWbfv4=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-LHYzJeoiAxaaoS9jgW5A63atgJ3w2MumkpN58D3JoHE=' 'sha256-PvePboX50If/1Knuyo1BtGaVMMGtCnOm0/smAuTgrbY=' 'sha256-TcWGCXlZSUrtx486B83MsSARQE/Aae35seri7jtSsKA=' 'sha256-Uzas7elhidgchd7oxJPxXTiJB4DOGLgCVTK0EZzayWQ=' 'sha256-awm0aB3d3P4HV7DW1SUnpgJ9ITqMzqxeiZ3A85eoaU4=' 'sha256-iE7fr1JYGWUzzjOh0Z0bAlLlMJhx6dXxHHwxJ0rOj68=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -186,13 +186,13 @@ body.full #fullOut{display:inline-flex}
 body.full .phead{display:flex!important}
 body.full .app{grid-template-columns:minmax(0,1fr)}body.full .wrap{max-width:1400px}
 
-/* un lab ouvert : toute la largeur, et les outils du volet rejoignent sa barre */
-.wrap:has(> section:not([hidden]) > .labview:not([hidden])){max-width:none}
+/* un lab ouvert (classe « labo », posée par Volet.labo : une règle :has coûtait un quart du temps de chaque changement de page) : toute la largeur, et les outils du volet rejoignent sa barre */
+.pane.labo .wrap{max-width:none}
 .pane{position:relative}
-.wrap:has(> section:not([hidden]) > .labview:not([hidden])){padding:12px 16px 14px}
-.pane:has(.wrap > section:not([hidden]) > .labview:not([hidden])) .phead{position:absolute;right:16px;top:12px;z-index:6;border:0!important;background:none;padding:0}
-.pane:has(.wrap > section:not([hidden]) > .labview:not([hidden])) .subtabs{display:none}
-body:is(.duo,.full) .pane:has(.wrap > section:not([hidden]) > .labview:not([hidden])) .labnav{padding-right:calc(var(--pt,1)*37px + 6px)}
+.pane.labo .wrap{padding:12px 16px 14px}
+.pane.labo .phead{position:absolute;right:16px;top:12px;z-index:6;border:0!important;background:none;padding:0}
+.pane.labo .subtabs{display:none}
+body:is(.duo,.full) .pane.labo .labnav{padding-right:calc(var(--pt,1)*37px + 6px)}
 
 .labtools .lfull{display:none}
 @media (prefers-reduced-motion:reduce){.side,.side *{transition:none!important}}
@@ -1193,8 +1193,8 @@ body.sansb .labview :is(.ci-grid,.nl-grid){grid-template-columns:minmax(0,1fr)!i
 @container plan (max-width:640px){.nl-tools #nlTool .chip>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.nl-tools .chip{padding-inline:9px}}
 @media (max-width:1250px){.top .tl{display:none}}
 /* consignes d'un côté, simulateur de l'autre : le menu et la barre du haut laissent la place */
-body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) :is(.side,.top){display:none!important}
-body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) .app{grid-template-columns:minmax(0,1fr)}
+body.nlouvert:not(.duo,.sanspp) :is(.side,.top){display:none!important}
+body.nlouvert:not(.duo,.sanspp) .app{grid-template-columns:minmax(0,1fr)}
 @container page (min-width:1000px){
   .nl-main.gd:has(>.nl-win:not([hidden]))>:is(.nl-plan,.nsep){display:none!important}
   .nl-main.gd>.nl-win{flex:1 1 0!important;max-height:none!important}
@@ -1800,7 +1800,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-41556a0c.js',winsrv:'js/winsrv-20fb4b68.js',labs:'js/labs-15d8273d.js',atelier:'js/atelier-dea517d2.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-31ae26ef.js',nat:'js/nat-dfd415c2.js',droits:'js/droits-409228a4.js'},P={},OK={};
+  const F={clib:'js/clib-41556a0c.js',winsrv:'js/winsrv-6f8bcca6.js',labs:'js/labs-055b7f42.js',atelier:'js/atelier-a5d2113e.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-31ae26ef.js',nat:'js/nat-dfd415c2.js',droits:'js/droits-409228a4.js'},P={},OK={};
   const un=n=>P[n]||(P[n]=new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
     s.onload=()=>{OK[n]=true;oui()};s.onerror=()=>{s.remove();delete P[n];non(new Error('Fichier non chargé : '+n))};document.head.appendChild(s)}));
   const charge=L=>Promise.all([].concat(L).map(un)),pret=L=>[].concat(L).every(n=>OK[n]);
@@ -1818,7 +1818,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.1.0',EMPREINTE='e97c4e8e',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.1.1',EMPREINTE='68af4d96',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -3889,7 +3889,12 @@ const Volet=(()=>{
   function porte(n,w){if(n.parentNode===w)return;
     if(w.moveBefore&&n.isConnected){try{w.moveBefore(n,null);return}catch(e){}}
     const T=[...n.querySelectorAll('*')].filter(x=>x.scrollTop||x.scrollLeft).map(x=>[x,x.scrollTop,x.scrollLeft]);w.appendChild(n);T.forEach(([x,t,l])=>{x.scrollTop=t;x.scrollLeft=l})}
-  function pose(k,p){const V=P[p],s=SEC(k),n=sec(s);porte(n,V.wrap);for(const x of V.wrap.children)if(x.tagName==='SECTION')x.hidden=x!==n;V.k=k;V.s=s;V.el.dataset.sec=secOf(k);V.el.dataset.pg=k}
+  function pose(k,p){const V=P[p],s=SEC(k),n=sec(s);porte(n,V.wrap);for(const x of V.wrap.children)if(x.tagName==='SECTION')x.hidden=x!==n;V.k=k;V.s=s;V.el.dataset.sec=secOf(k);V.el.dataset.pg=k;labo()}
+  /* Dit aux styles qu'un lab est ouvert. Appelé à chaque changement de page et à chaque ouverture ou fermeture d'un lab. */
+  const vues=$$('.labview');
+  function labo(){let nl=false;const L=new Set();for(const v of vues)if(!v.hidden&&!v.parentNode.hidden){const e=v.closest('.pane');if(e){L.add(e);nl=nl||v.id==='nlView'}}
+    for(const p of ['a','b'])P[p].el.classList.toggle('labo',L.has(P[p].el));B.classList.toggle('nlouvert',nl)}
+  const guet=new MutationObserver(labo);vues.forEach(v=>guet.observe(v,{attributes:true,attributeFilter:['hidden']}));
   function vide(p){P[p].k=P[p].s=null}
   /* Affiche la page k ; appelé par tab(), qui remplit ensuite la page. */
   function montre(k){const s=SEC(k);let p='a';
@@ -3930,7 +3935,7 @@ const Volet=(()=>{
     if(multi){S.pref.navp=S.pref.navp||{};S.pref.navp[G.g]=k}
     const h=multi?G.p.map(x=>{const b=navBtn(x),c=b.querySelector('.cnt');return `<button data-p="${x}" ${x===k?' aria-current="page"':''}>${esc(navNom(x))}${c&&c.textContent?`<span class="cnt">${esc(c.textContent)}</span>`:''}</button>`}).join(''):`<span class="seul" data-p="${k}">${svgI(navIco(k))}${esc(navNom(k))}</span>`;
     if(V.h!==h){const f=V.tabs.contains(document.activeElement);V.h=h;V.tabs.innerHTML=h;const c=V.tabs.querySelector('[aria-current]');
-      if(c&&V.tabs.scrollWidth>V.tabs.clientWidth)V.tabs.scrollLeft=c.offsetLeft-20;if(f&&c)c.focus({preventScroll:true})}
+      if(c&&multi)requestAnimationFrame(()=>{if(c.isConnected&&V.tabs.scrollWidth>V.tabs.clientWidth)V.tabs.scrollLeft=c.offsetLeft-20});if(f&&c)c.focus({preventScroll:true})}
     const O=[];
     if(on&&!grand){if(p==='a')O.push(['swap','swap','Échanger les deux pages']);O.push(['ecran','ecran','']);O.push(['grand','full','Cette page seule, en plein écran']);O.push(['x','x','Fermer cette page'])}
     if(plein_&&(!on||grand===p||(!grand&&p==='b')))O.push(['sortir','unfull','Quitter le plein écran (Échap)']);
@@ -3990,7 +3995,7 @@ const Volet=(()=>{
 
   wide.addEventListener('change',()=>{if(!wide.matches&&on)ferme(autre(act))});
   addEventListener('resize',()=>{if(on)taille(r)});
-  return{montre,active:p=>{active(p);navMark()},echange,ferme,ouvre,aCote,plein,maj,
+  return{montre,labo,active:p=>{active(p);navMark()},echange,ferme,ouvre,aCote,plein,maj,
     /* Au démarrage, on retrouve ses deux pages si on avait laissé l'appli ainsi. */
     reprise(){const d=d0;if(!d||!d.on||!d.a||!d.b||!wide.matches||SEC(d.a)===SEC(d.b)||!navBtn(d.a)||!navBtn(d.b))return false;taille(d.r||.5);navBtn(d.a).click();ouvre(d.b,'b');if(d.act==='a')this.active('a');return true},
     vu:k=>P.a.k===k||(on&&P.b.k===k),ou:G=>on&&G.p.includes(P[autre(act)].k)?autre(act):G.p.includes(P[act].k)?act:null,
@@ -4019,16 +4024,20 @@ function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.qu
   b.innerHTML='<p role="status">Chargement…</p>';E.classList.add('charge');
   Mod.quand(PMOD[t],()=>{b.remove();E.classList.remove('charge');if(t==='atelier')ECF_RENDER();if(t==='soirs')soRender();if(t==='dec')decRender();if(PREND[t])PREND[t]()},
     ()=>{b.innerHTML=`<p>Un fichier de l'appli manque. Ouvre Mon bilan → Hors ligne pour le retélécharger.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
-function tab(t){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
+/* frais : setQMode vient déjà de dessiner la page */
+function tab(t,frais){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
   const pk=$(`#${s} .labpick`);if(pk){pk.hidden=false;$(`#${s} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
   if(t==='titre')tiRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
-  if(t==='quiz'&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
+  if(t==='quiz'&&!frais&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
   if(PMOD[t]&&!Mod.pret(PMOD[t]))attend(t,s);else if(PREND[t])PREND[t]();
   if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();
-  const f=$(`#${s} input[type=text]:not([readonly])`);if(f&&f.offsetParent&&matchMedia('(pointer:fine)').matches)f.focus({preventScroll:true});
+  /* Le clavier va au premier champ, seulement s'il est à l'écran : un champ replié ou plus bas ne se voit pas, et l'activer coûtait 0,2 s dans l'Atelier */
+  const f=$$(`#${s} input[type=text]:not([readonly])`).find(x=>!x.closest('details:not([open]),[hidden]'));if(f&&f.offsetParent&&f.getBoundingClientRect().bottom<=innerHeight&&matchMedia('(pointer:fine)').matches)f.focus({preventScroll:true});
   else{const a=document.activeElement;if(!a||a===document.body||a.closest('.side,.top,.phead'))Volet.corps().focus({preventScroll:true})}}
-$$('#navPages button').forEach(b=>b.onclick=()=>{if(b.dataset.qm)setQMode(b.dataset.qm);tab(b.dataset.tab);vHaut()});
+$$('#navPages button').forEach(b=>b.onclick=()=>{
+  /* Une seule page affichée : on remonte avant de la changer. Après, le navigateur devrait recalculer toute la mise en page pour rien. */
+  const seule=!Volet.on;if(seule)vHaut();const frais=!!b.dataset.qm&&b.dataset.qm!==qMode;if(frais)setQMode(b.dataset.qm);tab(b.dataset.tab,frais);if(!seule||Volet.on)vHaut()});
 /* ---------- Second écran ----------
    « Second écran » est un vrai lien vers cette appli, sur la page affichée (#ecran-cisco, #ecran-cisco-lab-vlan…) : c'est la seule façon
    d'ouvrir une fenêtre depuis Claude. La fenêtre ouverte ainsi garde sa propre page et ne change pas celle de la première.
@@ -5927,6 +5936,8 @@ function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('
   add('dep',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);add('cas',TssrCas.filter(x=>((cas[x.id]||{}).n||[]).length).length,TssrCas.length);return R}
 /* Une ligne : nom, jauge, valeur. La jauge et son fond sont de la même couleur ; le texte reste à l'encre. */
 const jauge=(nom,p,val,o)=>{o=o||{};return `<${o.at?'button':'div'} class="jg" ${o.at||''}><span class="jn">${nom}</span><span class="jt"><i style="width:${p||0}%"></i></span><span class="jv">${val}</span></${o.at?'button':'div'}>`};
+/* Un seul format de date pour les 112 cases : en refaire un à chaque case prenait l'essentiel du temps */
+const JourFr=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
 function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,st=dstreak(),nx=parcNext(),fr=n=>n.toLocaleString('fr-FR');
   const seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,PR=pratBilan(),fait=PR.reduce((a,x)=>a+x.ok,0),tot=PR.reduce((a,x)=>a+x.n,0);
   const T=[['parc','Leçons validées',done,`sur ${A.length} · niveau ${esc(parcLvl())}`],
@@ -5939,7 +5950,7 @@ function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A
   const t=today(),V=S.act||{},g=goal(),se={};(S.planLog||[]).forEach(h=>{if(h.done)se[h.d]=1});
   const jd=new Date(t*864e5).getUTCDay(),lun=t-(jd+6)%7,N=16,deb=lun-7*(N-1);let cells='',mois='',pm=-1;const lignes=[];
   for(let s=0;s<N;s++){const m=new Date((deb+7*s)*864e5);if(m.getUTCMonth()!==pm){pm=m.getUTCMonth();mois+=`<span style="grid-column:${s+1}">${m.toLocaleDateString('fr-FR',{month:'short',timeZone:'UTC'})}</span>`}
-    for(let j=0;j<7;j++){const d=deb+7*s+j;if(d>t){cells+='<i class="f"></i>';continue}const n=d===t?dayN():V[d]||0,q=n?(n>=2*g?4:n>=g?3:n>=g/2?2:1):se[d]?1:0,txt=new Date(d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}),v=n?`${n} réponse${n>1?'s':''}`:se[d]?'séance terminée':'rien';
+    for(let j=0;j<7;j++){const d=deb+7*s+j;if(d>t){cells+='<i class="f"></i>';continue}const n=d===t?dayN():V[d]||0,q=n?(n>=2*g?4:n>=g?3:n>=g/2?2:1):se[d]?1:0,txt=JourFr.format(new Date(d*864e5)),v=n?`${n} réponse${n>1?'s':''}`:se[d]?'séance terminée':'rien';
       if(n||se[d])lignes.push([txt,v]);cells+=`<i data-q="${q}"${d===t?' class="auj"':''} data-tip="${esc(txt)} : ${v}"></i>`}}
   const j30=Array.from({length:30},(_,i)=>t-i).filter(d=>(d===t?dayN():V[d])||se[d]).length;
   $('#bilanA').innerHTML=`<div class="card"><h3 aria-level="2">Régularité</h3><p class="empty">${st?`${st} jour${st>1?'s':''} d'affilée avec l'objectif atteint. `:''}${j30} jour${j30>1?'s':''} travaillé${j30>1?'s':''} sur les 30 derniers.</p>

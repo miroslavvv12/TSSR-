@@ -8,3 +8,6 @@ sw.js text eol=lf
 sw-appli.js text eol=lf
 *.webmanifest text eol=lf
 *.png binary
+# Site de cours : son empreinte entre dans sw.js, elle ne doit pas dépendre de la machine
+index.html text eol=lf
+keys.json -text
