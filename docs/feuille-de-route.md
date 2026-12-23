@@ -9,7 +9,8 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Source unique : `source/` + `outils/construire.py`. Preuve : avant toute fusion, la construction redonnait la version du 22/12 octet pour octet (SHA-256 `50d4f817…`)
 - [x] Fusion : 130 QCM, 9 questions ouvertes, 7 fiches, 5 examens blancs ECF, NAT / PAT, droits et serveurs Windows, lab Cisco « NAT dynamique avec un pool »
 - [x] Une commande de test sans Node : `python outils/tests/jouer.py`
-- [x] Doublons comparés : voir `docs/doublons.md`. En attente de l'accord de Dimitri sur les propositions
+- [x] Doublons comparés : voir `docs/doublons.md`. Tri accepté
+- [ ] Reprendre ce qui a été oublié dans la fusion de `main` : Atelier (18 labs Packet Tracer, vérification), DHCP de la séance 2, commandes Cisco (`docs/doublons.md`)
 - [x] Mobile retiré (tiroir, touches virtuelles, QR codes, styles petits écrans) ; téléphone = « Conçue pour PC »
 - [x] Appli installable et hors ligne, version visible, mise à jour sur accord (page « Hors ligne »)
 - [x] Départ à zéro : nouvelles clés `tssr2-…`, format numéroté, copie avant chaque mise à jour ; les anciennes clés `tssr-…` restent intactes
