@@ -14,7 +14,7 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Appli installable et hors ligne, version visible, mise à jour sur accord (page « Hors ligne »)
 - [x] Départ à zéro : nouvelles clés `tssr2-…`, format numéroté, copie avant chaque mise à jour ; les anciennes clés `tssr-…` restent intactes
 - [x] Tests hors ligne automatiques, appli et site de cours
-- [ ] Polices intégrées (IBM Plex Sans, JetBrains Mono) : accord demandé pour le téléchargement ; en attendant, Segoe UI et Consolas
+- [x] Polices : celles de Windows (Segoe UI, Consolas), rien à télécharger
 - [ ] Supprimer `source/js/modules/qr/qr.js`, qui ne sert plus (accord de Dimitri)
 - [ ] Essai à la main par Dimitri, Wi-Fi coupé, puis publication sur accord
 - [ ] Retirer l'ancienne chaîne : `outils/build_entrainement.py`, `outils/entrainement.frag.html`, `outils/cisco_sim.js`, `outils/linux_sim.js`

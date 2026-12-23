@@ -23,3 +23,5 @@
 - `outils/build_app.py` (site de cours) réécrit `sw.js` à l'ancienne façon : relancer `python outils/construire.py` après lui.
 
 **23/12/2026, petits écrans.** Un téléphone affiche « Conçue pour PC ». Une fenêtre étroite ou un zoom à 200 % sur PC restent utilisables (accessibilité).
+
+**23/12/2026, polices (choix de Dimitri).** On garde celles de Windows : Segoe UI pour le texte, Consolas pour les terminaux. Aucune police à télécharger ni à intégrer.

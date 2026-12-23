@@ -8,8 +8,8 @@
    ===================================================================== */
 :root{
   padding:0;
-  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --f-ui:system-ui,"Segoe UI",sans-serif;
+  --f-mono:Consolas,ui-monospace,monospace;
   --r-s:8px;--r:12px;--r-l:16px;
   --sidew:236px;--railw:66px;--toph:54px;
   --bg:#faf9f7;--segon:#fff;--surface:#fff;--sunk:#f5f2ed;--field:#fff;--line:#e8e4dd;--line2:#d2cabe;--fg:#24211c;--muted:#635b50;--hov:#f1ede6;--trk:#e5dfd5;--accent-ink:#fff;
