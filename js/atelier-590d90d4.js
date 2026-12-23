@@ -1951,7 +1951,7 @@ window.ECF_DATA.push(...L);
 const KEY='tssr2-ecf-drill';
 let D={};try{D=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 D.b=D.b||{};D.s=D.s||{};D.n=D.n||0;D.th=D.th||'all';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};PROG.partage(KEY,D,['th']);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -2555,6 +2555,9 @@ const R=lit(KEY);if(!R.a)R.a={};if(!R.p)R.p={};
 {const B=lit(KB);for(const k of Object.keys(R.a))R.a[k].b=B[k]||{}}
 const save=()=>{const B={},a={};for(const[k,x]of Object.entries(R.a)){if(x.b&&Object.values(x.b).some(t=>t))B[k]=x.b;a[k]=Object.assign({},x);delete a[k].b}
  try{localStorage.setItem(KEY,JSON.stringify({a,p:R.p}));localStorage.setItem(KB,JSON.stringify(B))}catch(e){}};
+/* Autre fenêtre : les textes collés sont à part, on les remet avec le reste */
+const avec=n=>{const B=lit(KB);for(const k of Object.keys(n.a||{}))n.a[k].b=B[k]||{}};
+PROG.partage(KEY,R,[],avec);addEventListener('storage',e=>{if(e.key===KB&&e.newValue)avec(R)});
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cap=s=>s.charAt(0)+s.slice(1).toLowerCase();
 
@@ -2723,7 +2726,7 @@ function cBase(C,host,o){o=o||{};const it=[cHost(C,host)];
   else it.push(KO('login sur la console','Sans login, le mot de passe n’est jamais demandé à la connexion.','login'))}
  it.push(fnd(C.g,'no ip domain-lookup').length?OK('no ip domain-lookup'):KO('Pas de recherche DNS','Il manque no ip domain-lookup : chaque faute de frappe bloque la console quelques secondes (« Translating… »).','no ip domain-lookup'));
  it.push(fnd(C.g,'service password-encryption').length?OK('service password-encryption'):KO('Mots de passe chiffrés','Il manque service password-encryption : le mot de passe console reste lisible dans la configuration.','service password-encryption'));
- if(o.banner)it.push(C.banner?OK('Bannière (bonus)'):NC('Bannière (bonus)','Pas de banner motd : pas grave, c’est un bonus.'));
+ if(o.banner)it.push(C.banner?OK('Bannière (bonus)'):NC('Bannière (bonus)','Pas de banner motd : c’est un bonus, facultatif.'));
  it.push(saveItem(C));return it}
 
 /* ---------- séance 1 : VLAN, PC, router-on-a-stick, HSRP ---------- */
@@ -3564,7 +3567,7 @@ const DATA=window.ECF_DATA, KEY='tssr2-ecf', root=document.getElementById('ateli
 if(!root||!DATA)return;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['cur']);
 ST.cur=ST.cur||'s1';
 const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});

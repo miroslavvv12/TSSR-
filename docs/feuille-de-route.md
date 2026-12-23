@@ -41,9 +41,9 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 Repris du chantier 0 : application installée, hors ligne, page « Hors ligne », mise à jour sur accord.
 
 ## Chantier 2 : refonte visuelle (branche `chantier-2/design`)
-Version 2.1.1 publiée, contrôles GitHub réussis (23/12/2026).
-- [x] Lot 1 : jetons du design, accueil, une leçon (« Ce qu'il y a dans un PC »), un lab (« Switch et VLAN »), Assistant à la place de Bip sur ces écrans. **À valider par Dimitri avant de généraliser.**
-- [ ] Lot 2, prioritaire (demande de Dimitri, 23/12/2026) : disposition des labs en trois colonnes, consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur, jamais sous le schéma.
+Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
+- [x] Lot 1 : jetons du design, accueil, une leçon (« Ce qu'il y a dans un PC »), un lab (« Switch et VLAN »), Assistant à la place de Bip sur ces écrans. Validé le 23/12/2026.
+- [x] Lot 2, prioritaire (demande de Dimitri, 23/12/2026) : disposition des labs en trois colonnes, consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur, jamais sous le schéma.
   - [x] « Monter un réseau » (validé le 23/12/2026).
   - [x] Labs Cisco, Linux et Windows Server, avec `trois-colonnes.js`. Validé le 23/12/2026. L'Assistant remplace Bip dans les labs Linux.
 - [x] Lot 3 : même design et même vocabulaire sur toutes les pages. Validé le 23/12/2026.
@@ -55,12 +55,11 @@ Version 2.1.1 publiée, contrôles GitHub réussis (23/12/2026).
   - « Monter un réseau » : sélection multiple, copier-coller d'appareils avec leurs câbles, clic droit sur le plan.
   - Liste des raccourcis avec F1. Clic droit sur une page du menu : l'ouvrir à côté ou dans une autre fenêtre.
   - Pas encore : le bureau Windows simulé de « Droits et serveurs Windows » (chantier 5).
-- [x] Lot 5 : second écran pour toutes les pages. **À valider par Dimitri, avec toute la refonte.** `consignes-autre-ecran.patch` (branche `version-22-12`) n'est plus utile : « Détacher » le remplace.
+- [x] Lot 5 : second écran pour toutes les pages. Validé le 23/12/2026. `consignes-autre-ecran.patch` (branche `version-22-12`) n'est plus utile : « Détacher » le remplace.
   - La fenêtre s'ouvre à sa dernière place, ou sur le second écran. Le bouton dit ce qu'elle affiche : y envoyer une page, échanger, ramener, fermer.
   - Leçon dans la seconde fenêtre : l'exercice s'ouvre dans la première.
   - La progression de tous les modules est partagée entre les deux fenêtres (avant, l'une pouvait effacer ce que l'autre venait d'enregistrer).
   - Reste à essayer sur un vrai second écran : les tests n'en ont qu'un simulé.
-- Le chantier 4 ne commence pas avant que Dimitri ait validé toute la refonte.
 
 ## À trancher avec Dimitri
 

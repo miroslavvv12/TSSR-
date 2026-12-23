@@ -217,7 +217,7 @@ function cmd(st, args, input, bg) {
     const p = a[0] || '.'; const r = walk(st, p); const e = need(r, p); if (e) return ko(e);
     const L = [p]; let nd = 0, nf = 0;
     const rec = (ino, pre) => { const n = st.fs[ino]; if (!can(st, n, 4)) return; const ks = Object.keys(n.k).filter(x => !x.startsWith('.')).sort(); ks.forEach((k, i) => { const ch = n.k[k], cn = st.fs[ch], last = i === ks.length - 1; L.push(pre + (last ? '└── ' : '├── ') + k + (cn.t === 'l' ? ' -> ' + cn.l : '')); if (cn.t === 'd') { nd++; rec(ch, pre + (last ? '    ' : '│   ')); } else nf++; }); };
-    if (st.fs[r.ino].t === 'd') rec(r.ino, ''); st.seen['tree'] = true;
+    if (st.fs[r.ino].t === 'd') rec(r.ino, ''); st.seen['tree'] = true; st.seen['tree:' + absOf(st, r.ino)] = true;
     return ok(L.join('\n') + `\n\n${nd} dossiers, ${nf} fichiers`);
   }
   case 'cat': {
@@ -449,7 +449,7 @@ function complete(st, line) {
   let pre = c[0]; for (const x of c) while (!x.startsWith(pre)) pre = pre.slice(0, -1); return before + base + pre;
 }
 function node(st, path, as = 'root') { const save = st.user, sc = st.cwd; st.user = as; const r = walk(st, path, false); st.user = save; st.cwd = sc; return r.ino != null ? st.fs[r.ino] : null; }
-return { newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP, cur: st => cur(st) };
+return { modeStr, newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP, cur: st => cur(st) };
 })();
 if (typeof module !== 'undefined') module.exports = LinuxSim;
 
@@ -574,7 +574,8 @@ if (typeof module !== 'undefined') { module.exports.LABS = LinuxLabs.LABS; modul
 if (typeof document !== 'undefined') (function () {
   const root = document.getElementById('linux'); if (!root) return;
   const S = LinuxSim, LL = LinuxLabs, LABS = LinuxLabs.LABS;
-  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+  let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];   // la CLI ou les consignes peuvent être dans une autre fenêtre
+  const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tssr2-linux'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   ST.labs = ST.labs || {};
@@ -584,7 +585,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
-  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
+  let RET = null, fait = '';
   function fresh(l) { const s = S.newSys(); l.setup(s); s.seen = {}; s.hist = []; return s; }
   function load(id, reset) {
     relit(); vieux = false;
@@ -592,88 +594,110 @@ if (typeof document !== 'undefined') (function () {
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = JSON.parse(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab); st.pend = null;
     screen = `Terminal Linux simulé (Ubuntu) : connecté en tant que dimitri sur ${'tssr-pc'}.\nTape help pour la liste des commandes. Tab complète, ↑ rappelle les commandes.\n\n`;
-    hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); budReset();
+    hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); RET.debut(ST.labs[lab.id].st); budReset();
   }
+  /* Annuler, rétablir : le système juste avant ; les commandes tapées restent dans l'historique */
+  function remet(t) { const h = st.hist; st = JSON.parse(t); st.hist = h; st.pend = null; hpos = h.length; inp.value = ''; paint(); budN = check(); save(); }
   function renderLabs() {
     if (relit()) vieux = true;
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
     LabUI.prog('lxCount', ok, LABS.filter(l => l.tasks.length).length);
     LabUI.liste(q('#lxLabs'), 'linux', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length;
       return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, libre: !T, st: s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
-        m: !T ? 'Terminal libre, sans tâche' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }));
+        m: !T ? 'Terminal libre, sans objectif' : s.done ? 'Réussi' : s.n ? `${obj(+s.n)} sur ${T}` : obj(T) }; }));
     qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
   }
-  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', renderLabs);
 
   function renderBrief() {
     q('#lxTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
-    q('#lxLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
+    q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5` : '';
     q('#lxIntro').textContent = lab.intro; q('#lxSrc').textContent = lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours)' : '';
-    q('#lxTasks').innerHTML = lab.tasks.map(([t, h], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden>${esc(h)}<\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : essaie ce que tu veux (help pour la liste).<\/li>';
+    q('#lxTasks').innerHTML = lab.tasks.map(([t, h], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden>${esc(h)}<\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : essaie ce que tu veux (help pour la liste).<\/li>';
     qa('#lxTasks .hb').forEach(b => b.onclick = () => { const p = b.parentElement.querySelector('.hint'); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Indice' : 'Cacher'; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
   }
   function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; LabUI.bas(out); }
+  /* Arborescence au centre : elle montre seulement ce que tu connais déjà. Un dossier s'ouvre quand tu l'as listé, créé ou copié ;
+     ton dossier personnel et le chemin jusqu'à toi sont toujours là. Les fichiers cachés arrivent avec ls -a, les droits avec ls -l. */
+  let arbH = '';
+  function arbre() {
+    const V = st.seen, vus = new Set(['/']), ouv = new Set([S.cur(st).home]), add = p => { while (p && p !== '/') { vus.add(p); p = p.replace(/\/[^/]*$/, '') || '/'; } };
+    add(st.cwd); add(S.cur(st).home);
+    for (const k in V) { const m = /^([a-z-]+):(\/.*)$/.exec(k); if (!m) continue; const L = m[2].split('>'); L.forEach(add); if (/^(ls|mkdir)$/.test(m[1])) ouv.add(m[2]); else if (/^(mv|cp)$/.test(m[1]) && L[1]) ouv.add(L[1]); }
+    const T = Object.keys(V).filter(k => k.startsWith('tree:')).map(k => k.slice(5)), ouvert = p => ouv.has(p) || T.some(t => t === '/' || p === t || p.startsWith(t + '/')), droits = V['ls-l'];
+    const ligne = (ino, nom, p, prof) => { const n = st.fs[ino], d = n.t === 'd', la = p === st.cwd, K = d ? Object.keys(n.k) : [];
+      const L = K.filter(k => { const c = (p === '/' ? '' : p) + '/' + k; return vus.has(c) || (ouvert(p) && (V['ls-a'] || !k.startsWith('.'))); }).sort((a, b) => (st.fs[n.k[b]].t === 'd') - (st.fs[n.k[a]].t === 'd') || a.localeCompare(b));
+      return `<li><div class="lx-l${la ? ' ici' : ''}" style="padding-left:${prof * 16 + 6}px">${LabUI.svg(d ? 'folder' : 'doc')}<span class="lx-n">${esc(nom)}${n.t === 'l' ? ' → ' + esc(n.l) : ''}<\/span>${la ? '<b>tu es ici<\/b>' : ''}${droits ? `<code>${S.modeStr(n)}<\/code>` : ''}<\/div>${L.length ? `<ul>${L.map(k => ligne(n.k[k], k, (p === '/' ? '' : p) + '/' + k, prof + 1)).join('')}<\/ul>` : ''}<\/li>`; };
+    const h = `<ul>${ligne(1, '/', '/', 0)}<\/ul>`; if (h === arbH) return; arbH = h; q('#lxArbre').innerHTML = h; q('#lxOu').textContent = `${S.cur(st).n} dans ${st.cwd}`;
+    const l = q('#lxArbre .ici'); if (l) requestAnimationFrame(() => { const b = q('#lxArbre'), r = b.getBoundingClientRect(), a = l.getBoundingClientRect(); if (a.top < r.top || a.bottom > r.bottom) b.scrollTop += a.top - r.top - r.height * .35; });
+  }
   function write(s) { screen += s; const L = screen.split('\n'); if (L.length > 600) screen = L.slice(-600).join('\n'); }
   function check() {
+    arbre();
     if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; return 0; }
     let n = 0; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
-    const all = n === lab.tasks.length; q('#lxProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : ''); q('#lxDone').hidden = !all;
+    const all = n === lab.tasks.length; q('#lxProg').textContent = `${obj(n)} sur ${lab.tasks.length}`; q('#lxDone').hidden = !all;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
   }
   function run(raw) {
-    const secret = st.pend && st.pend.secret; write(S.prompt(st) + (secret ? '' : raw) + '\n');
+    const secret = st.pend && st.pend.secret; fait = secret ? 'mot de passe' : raw.trim(); write(S.prompt(st) + (secret ? '' : raw) + '\n');
     const b = { pend: !!st.pend };
     const r = S.exec(st, raw); if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
     hpos = st.hist.length; inp.value = ''; paint(); const n0 = budN, n1 = check(); save();
     let tip = ''; try { tip = LL.coach(st, b, raw, r.out); } catch (e) { } budAfter(raw, tip, n0, n1);
   }
-  /* ---------- Bip, le coach des labs Linux ---------- */
-  const bud = q('#lxBuddy'), bubble = q('#lxCoach'), acts = q('#lxBudActs');
+  /* ---------- Assistant : le même que dans les labs Cisco ---------- */
+  const bud = q('#lxBuddy'), bubble = q('#lxCoach');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
-  const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète les noms de commandes, de fichiers et de dossiers : moins de fautes de frappe.', 'pwd dit où tu es, ls ce qu\'il y a ici : en cas de doute, commence par ces deux-là.', 'Linux fait la différence entre majuscules et minuscules : Fichier.txt et fichier.txt sont deux fichiers différents.', 'ls -l affiche les droits : d = dossier, puis rwx pour le propriétaire, le groupe et les autres.', 'Droits en chiffres : r = 4, w = 2, x = 1. On additionne : 7 = rwx, 5 = r-x, 4 = r--.', '> écrase le fichier, >> ajoute à la fin : attention à ne pas tout effacer avec >.', 'sudo devant une commande l\'exécute en root (l\'administrateur). On l\'utilise seulement quand c\'est nécessaire.', 'Les flèches ↑ et ↓ rappellent tes commandes : pratique pour corriger une faute sans tout retaper.', '~ veut dire ton dossier personnel, . le dossier où tu es, .. le dossier au-dessus.', 'Rien ne s\'affiche quand tu tapes un mot de passe : c\'est normal, tape-le puis Entrée.'];
-  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; LabUI.saut(bud); }
+  const ASI = { neutral: 'assist', happy: 'check', oops: 'alert', think: 'bulb' }, AST = { neutral: 'Assistant', happy: 'Objectif validé', oops: 'Commande refusée', think: 'Indice' };
+  function say(text, mood, titre) { const m = mood || 'neutral'; bubble.classList.remove('ai'); q('#lxAsT').textContent = titre || AST[m]; q('#lxAsI').setAttribute('href', '#i-' + ASI[m]); bubble.textContent = text; bubble.scrollTop = 0; bud.dataset.mood = m; }
+  function obj(n) { return `${n} objectif${n > 1 ? 's' : ''}`; }
   const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
-  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; q('#lxBudFace').setAttribute('aria-expanded', 'false');
-    say(!lab.tasks.length ? 'Salut, je suis Bip ! Ici c\'est le bac à sable : essaie ce que tu veux (help pour la liste), je t\'explique les erreurs.' : budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : 'Salut, je suis Bip ! Je regarde ce que tu tapes : si une commande échoue, je t\'explique pourquoi. Clique sur moi si tu bloques.', budN ? 'happy' : 'neutral'); }
+  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; const T = lab.tasks.length;
+    if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
+    else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
+    else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord la méthode, puis la commande.'); }
   function budAfter(raw, tip, n0, n1) {
-    budN = n1;
-    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
-    if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (tip ? ' Ce refus était justement voulu : ' + tip : '') + (f >= 0 ? `\nTâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
-    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé. Continue.', 'neutral'); }
+    budN = n1; const T = lab.tasks, f = curIdx(), voulu = tip ? `Ce refus était voulu : ${tip}\n` : '';
+    if (T.length && n1 === T.length && n0 < n1) { budOops = false; say(`${voulu}${obj(n1)} sur ${T.length}.`, 'happy', 'Lab réussi'); return; }
+    if (n1 > n0) { budOops = false; say(`${voulu}${n1} sur ${T.length}.${f >= 0 ? ` Suite : ${T[f][0]}` : ''}`, 'happy', n1 - n0 > 1 ? `${n1 - n0} objectifs validés` : 'Objectif validé'); return; }
+    if (tip) { budTip = tip; budOops = true; say(tip, 'oops'); try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
+    if (n1 < n0) { say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T.length}.`, 'oops', 'Objectif perdu'); return; }
+    if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
   }
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
-    if (a === 'bloque') { if (!T.length) { say('Pas de consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Toutes les tâches sont faites ! Tu peux recommencer le lab pour t\'entraîner encore.', 'happy'); return; }
+    if (a === 'bloque') { if (!T.length) { say('Aucune consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.'); return; }
       if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
-      say(budH === 1 ? `Pas de panique ! ${LL.rappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${LL.solExplain(T[f])}`, 'think'); return; }
-    if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
+      say(budH === 1 ? `${LL.rappel(T[f])}\nClique encore sur « Indice » pour voir la commande.` : LL.solExplain(T[f]), 'think', `Objectif ${f + 1}, ${budH === 1 ? 'la méthode' : 'la commande'}`); return; }
+    if (a === 'pourquoi') { say(budTip || 'Aucune commande refusée pour l\'instant.', budTip ? 'oops' : 'neutral', budTip ? 'Dernière erreur' : 'Assistant'); return; }
     if (a === 'ia') { window.tssrBipAI({ kind: 'Linux (terminal Ubuntu simulé)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return LL.solExplain(T[f]); } catch (e) { return ''; } })() : '',
         done: qa('#lxTasks li.ok .tx').map(e => e.textContent), screen: q('#lxOut').textContent, tip: budTip, say, bubble }); return; }
-    if (a === 'notion') { say(lab.intro + (lab.src ? `\n\n(Notions de ton ${lab.src}.)` : ''), 'neutral'); return; }
-    if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#lxTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
-      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches.` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
-    if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
+    if (a === 'astuce') say(ASTUCES.join('\n'), 'neutral', 'Astuces du terminal');
   }
-  q('#lxBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#lxBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
-  qa('#lxBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
+  qa('#lxBudActs button').forEach(b => b.onclick = () => budAct(b.dataset.b));
   inp.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); run(inp.value); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (!st.pend) inp.value = S.complete(st, inp.value); return; }
-    if ((e.key === 'c' || e.key === 'C') && e.ctrlKey) { e.preventDefault(); write(S.prompt(st) + inp.value + '^C\n'); inp.value = ''; st.pend = null; paint(); return; }
     if ((e.key === 'l' || e.key === 'L') && e.ctrlKey) { e.preventDefault(); screen = ''; paint(); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = st.hist; hpos = Math.max(0, Math.min(h.length, hpos + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = h[hpos] || ''; }
   });
-  out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
-  q('#lxClr').onclick = () => { screen = ''; paint(); inp.focus(); };
+  out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
+  const efface = () => { screen = ''; paint(); inp.focus(); };
+  const stop = () => { write(S.prompt(st) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; st.pend = null; hpos = st.hist.length; paint(); };
+  q('#lxClr').onclick = efface;
+  RET = Retour.monte(q('#lxView'), { bar: q('#lxOu').parentElement, hors: Retour.linux, remet, dit: t => say('Le système est revenu à cet état. Un vrai Linux n\'a pas de bouton « Annuler » : un fichier supprimé avec rm est perdu, sauf sauvegarde.', 'neutral', t) });
+  Terminal.monte(inp, { out: () => out, hist: () => st.hist, sys: () => 'linux', secret: () => !!st.pend, run, stop, efface, retour: RET });
   q('#lxSol').onclick = () => { showAll = !showAll; qa('#lxTasks .hint').forEach(p => p.hidden = !showAll); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
+  COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  window.LinuxUI = { cols: COL };
   load(ST.cur || LABS[0].id);
 })();
 
@@ -1208,11 +1232,18 @@ function execTop(N, devId, raw) {
   const d = N.devs[devId]; if (d.kind !== 'pc' && d.logq && d.logq.length) { r.out = (r.out ? r.out.replace(/\n?$/, '\n') : '') + d.logq.join('\n'); d.logq = []; }
   return r;
 }
+/* Ctrl+C : une question posée est abandonnée, une configuration ramène en mode privilégié. Un mot de passe demandé pour entrer reste demandé. */
+function ctrlC(N, devId) {
+  const d = N.devs[devId], e = (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d;
+  if (e.pend) { const p = e.pend; if (e.kind !== 'pc' && (p.secret || !p.prompt || /^username/i.test(p.prompt))) return execTop(N, devId, ''); e.pend = null; return { out: '' }; }
+  return e.kind !== 'pc' && e.mode !== 'user' && e.mode !== 'priv' ? execTop(N, devId, 'end') : { out: '' };
+}
 function exec(N, devId, raw) {
   const d = N.devs[devId];
   if (d.pend) { const p = d.pend; d.pend = null; return p.fn(raw); }
   if (d.kind === 'pc') return pcExec(N, d, raw);
   if (/^\s*\^z\s*$/i.test(raw)) raw = 'end';
+  if (/^\s*!/.test(raw)) return { out: '' };   // une ligne qui commence par ! est un commentaire
   { const pm = /^(.*?\S)\s*\|\s*(\S+)\s+(.+)$/.exec(raw); if (pm && !/\?\s*$/.test(raw) && /^\s*(do\s+)?(sh|sho|show|more)\b/i.test(pm[1])) {
     const fk = ['include', 'exclude', 'begin', 'section'].find(k => k.startsWith(pm[2].toLowerCase()));
     if (!fk) return { out: `${' '.repeat(raw.indexOf('|') + 2 + prompt(d).length)}^\n% Invalid input detected at '^' marker.` };
@@ -1961,7 +1992,7 @@ function canon(N, dev, i) { if (N.devs[dev].kind === 'pc') return 'nic'; const p
 function preset(N, dev, lines, save = true) { const d = N.devs[dev]; d.mode = 'priv'; for (const l of lines) { exec(N, dev, l); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = {}; if (save) d.startup = snap(d); }
 const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
-return { cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup };
+return { cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 
@@ -2278,7 +2309,7 @@ const MODES = {
   conf: ['R1(config)#', 'mode de configuration globale', 'depuis R1# : configure terminal (conf t) ; depuis un sous-mode : exit'],
   if: ['R1(config-if)#', "mode de configuration d'une interface", 'depuis R1(config)# : interface <nom>, ex. interface g0/1'],
   swport: ['S1(config-if)#', "mode de configuration d'un port de switch", 'depuis S1(config)# : interface f0/1'],
-  svi: ['S1(config-if)#', "mode de configuration de l'interface VLAN du switch", 'depuis S1(config)# : interface vlan 1'],
+  svi: ['S1(config-if)#', "mode de configuration d'une interface VLAN", 'depuis S1(config)# : interface vlan 1'],
   ifr: ['S1(config-if-range)#', 'mode de configuration de plusieurs ports à la fois', 'depuis S1(config)# : interface range f0/1 - 5'],
   subif: ['R1(config-subif)#', "mode de configuration d'une sous-interface", 'depuis R1(config)# : interface g0/0.10'],
   line: ['R1(config-line)#', "mode de configuration d'une ligne (console ou accès à distance)", 'depuis R1(config)# : line console 0 ou line vty 0 4'],
@@ -2548,8 +2579,9 @@ function coach(N, b, raw, out, lab) {
     else if (cl === 'enable' && b.mode === 'priv') T.push('Tu es déjà en mode privilégié : l\'invite se termine par #.');
     else if (/^clock rate \d+$/.test(cl)) T.push('Cette vitesse d\'horloge n\'existe pas sur ce routeur. Choisis une valeur de la liste affichée, par exemple 64000 ou 128000.');
     else { const w = whereValid(d, c);
-      if (w.length) { const m = w.includes('priv') && ['conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'].includes(b.mode) ? 'priv' : w[0]; const M = MODES[m] || MODES.conf;
-        T.push(`Cette commande existe, mais pas ici : tu es en ${here}. Elle se tape en ${M[1]} (invite ${promptOf(d, m)}). Pour y aller : ${M[2].replace(/R1|S1/g, d.hostname)}.` + (m === 'priv' && b.mode !== 'user' ? ` Ou, sans quitter la configuration : do ${c}` : '')); }
+      if (w.length) { const m = w.includes('priv') && ['conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'].includes(b.mode) ? 'priv' : d.kind === 'switch' && w.includes('svi') && !w.includes('swport') ? 'svi' : w[0]; const M = MODES[m] || MODES.conf;
+        const mots = c.split(' '), k = mots.findIndex(x => /[\d./]/.test(x)), nom = mots.slice(0, Math.min(3, k > 0 ? k : mots.length)).join(' ');
+        T.push(`« ${nom} » se tape en ${M[1].replace('mode de configuration', 'configuration')} (${promptOf(d, m)}). Tu es en ${(MODES[b.mode] ? MODES[b.mode][1] : b.mode).replace('mode de configuration', 'configuration')}.` + `\nPour y aller, ${M[2].replace(/R1|S1/g, d.hostname)}.` + (m === 'priv' && b.mode !== 'user' ? ` Ou, sans quitter la configuration : do ${c}` : '')); }
       else { const w0 = cl.split(' ')[0]; const known = MODE_LIST.some(m => (S.CMD[m] || []).some(x => x.p[0].startsWith(w0)));
         T.push(known ? `Le début de la commande est bon, mais le mot ou la valeur à l'endroit du ^ ne va pas. Tape la commande jusqu'avant le ^, un espace, puis ? : IOS affiche ce qu'il attend. Tu es en ${here}.` : `« ${c.split(' ')[0]} » n'est pas une commande Cisco (faute de frappe ?). Tu es en ${here} : tape ? pour voir les commandes possibles ici.`); }
     }
@@ -2839,16 +2871,16 @@ const LABS = [
  devs: ['SW1', 'PC1', 'PC2', 'PC3'],
  make: () => S.mkNet([S.SW('SW1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.10.2', '255.255.255.0', '192.168.10.254'), S.newPC('PC3', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW1', 'f0/3']]),
  tasks: [
-  ['Nomme le switch SW1.', 'enable\nconf t\nhostname SW1', N => dv(N, 'SW1').hostname === 'SW1'],
-  ['Crée le VLAN 10 nommé COMPTA.', 'vlan 10\nname COMPTA', N => vlanName(N, 'SW1', 10, 'COMPTA')],
-  ['Crée le VLAN 20 nommé RH.', 'vlan 20\nname RH', N => vlanName(N, 'SW1', 20, 'RH')],
-  ['Mets Fa0/1 et Fa0/2 en mode accès dans le VLAN 10.', 'interface range f0/1-2\nswitchport mode access\nswitchport access vlan 10', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 10)],
-  ['Mets Fa0/3 en mode accès dans le VLAN 20.', 'interface f0/3\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/3', 20)],
-  ['Vérifie les VLAN.', 'do show vlan brief', N => !!dv(N, 'SW1').seen['show vlan brief']],
-  ['Depuis PC1, pingue PC2 (même VLAN : ça doit marcher).', 'Clique sur PC1, puis : ping 192.168.10.2', N => !!dv(N, 'PC1').seen['ping 192.168.10.2']],
-  ['Crée le VLAN 99 ADMIN et donne au switch l\'adresse 192.168.99.2/24 dessus.', 'vlan 99\nname ADMIN\ninterface vlan 99\nip address 192.168.99.2 255.255.255.0\nno shutdown', N => vlanName(N, 'SW1', 99, 'ADMIN') && hasIp(N, 'SW1', 'Vlan99', '192.168.99.2', '255.255.255.0') && !I(N, 'SW1', 'Vlan99').shut],
-  ['Indique la passerelle du switch : 192.168.99.254.', 'ip default-gateway 192.168.99.254', N => dv(N, 'SW1').gw === ip('192.168.99.254')],
-  ['Sauvegarde.', 'end\ncopy run start', N => S.saved(dv(N, 'SW1'))],
+  ['Nomme le switch SW1.', 'enable\nconf t\nhostname SW1', N => dv(N, 'SW1').hostname === 'SW1', '', null, 'L\'invite affiche maintenant le nom SW1.'],
+  ['Crée le VLAN 10 nommé COMPTA.', 'vlan 10\nname COMPTA', N => vlanName(N, 'SW1', 10, 'COMPTA'), '', null, 'Le VLAN 10 COMPTA existe sur SW1.'],
+  ['Crée le VLAN 20 nommé RH.', 'vlan 20\nname RH', N => vlanName(N, 'SW1', 20, 'RH'), '', null, 'Le VLAN 20 RH existe sur SW1.'],
+  ['Mets Fa0/1 et Fa0/2 en mode accès dans le VLAN 10.', 'interface range f0/1-2\nswitchport mode access\nswitchport access vlan 10', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 10), '', null, 'Fa0/1 et Fa0/2 sont des ports d\'accès du VLAN 10 : PC1 et PC2 sont dans le même domaine de diffusion.'],
+  ['Mets Fa0/3 en mode accès dans le VLAN 20.', 'interface f0/3\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/3', 20), '', null, 'Fa0/3 est un port d\'accès du VLAN 20 : PC3 est séparé de la Compta.'],
+  ['Vérifie les VLAN.', 'do show vlan brief', N => !!dv(N, 'SW1').seen['show vlan brief'], '', null, 'show vlan brief liste chaque VLAN avec ses ports d\'accès.'],
+  ['Depuis PC1, pingue PC2 (même VLAN : ça doit marcher).', 'Clique sur PC1, puis : ping 192.168.10.2', N => !!dv(N, 'PC1').seen['ping 192.168.10.2'], '', null, 'PC1 joint PC2 : même VLAN et même réseau IP.'],
+  ['Crée le VLAN 99 ADMIN et donne au switch l\'adresse 192.168.99.2/24 dessus.', 'vlan 99\nname ADMIN\ninterface vlan 99\nip address 192.168.99.2 255.255.255.0\nno shutdown', N => vlanName(N, 'SW1', 99, 'ADMIN') && hasIp(N, 'SW1', 'Vlan99', '192.168.99.2', '255.255.255.0') && !I(N, 'SW1', 'Vlan99').shut, '', null, 'SW1 a son adresse d\'administration sur Vlan99. Sur un vrai switch, cette interface ne monte que si un port actif transporte le VLAN 99.'],
+  ['Indique la passerelle du switch : 192.168.99.254.', 'ip default-gateway 192.168.99.254', N => dv(N, 'SW1').gw === ip('192.168.99.254'), '', null, 'SW1 peut répondre à une machine d\'un autre réseau, par 192.168.99.254.'],
+  ['Sauvegarde.', 'end\ncopy run start', N => S.saved(dv(N, 'SW1')), '', null, 'La configuration est dans startup-config : elle survit à un redémarrage.'],
  ],
 },
 {
@@ -3262,21 +3294,39 @@ const CiscoSchema = (() => {
     const h = Y[maxD] + bas(maxD) + 8; for (const id in pos) pos[id].y = Y[pos[id].y];
     return { pos, w: Math.max(x0 - 30, 300), h };
   }
+  /* Le même schéma tourné : la chaîne descend, ce qui pend part vers la droite. Pour une colonne plus haute que large. */
+  function tourne({ pos: pos0 }, links, TB) {
+    const pos = {}; for (const id in pos0) pos[id] = { ...pos0[id] };
+    const inf = id => N.devs[id].kind !== 'pc', rt = id => N.devs[id].kind === 'router', ids = Object.keys(pos), ys = [...new Set(ids.map(id => pos[id].y))].sort((a, b) => a - b), col = id => ys.indexOf(pos[id].y);
+    const lies = (a, b) => links.some(l => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)), CW = links.some(([a, , b]) => col(a) !== col(b) && (rt(a) || rt(b))) ? 250 : 210;
+    /* seul à droite de son appareil : à la même hauteur que lui, la liaison est droite et ses textes ont la place */
+    const vois = (id, d) => [...new Set(links.flatMap(l => l[0] === id ? [l[2]] : l[2] === id ? [l[0]] : []))].filter(v => pos[v] && col(v) === col(id) + d); let pont = false;
+    for (const id of ids.slice().sort((a, b) => col(a) - col(b))) { const G = vois(id, -1).sort((a, b) => pos[a].x - pos[b].x); if (!G.length) continue; if (rt(id) && G.length > 1) pont = true; if (vois(G[0], 1).length === 1) { const dx = pos[G[0]].x - pos[id].x; for (const k of [id, ...vois(id, 0).filter(v => !inf(v))]) pos[k].x += dx; } }
+    const bas = {}, Q = {}; let y = 40, x0 = null;
+    for (const x of [...new Set(ids.map(id => Math.round(pos[id].x)))].sort((a, b) => a - b)) {
+      const L = ids.filter(id => Math.round(pos[id].x) === x); if (x0 != null) y += (x - x0) * .35; x0 = x;
+      for (const id of L) { const u = bas[col(id)]; if (u) y = Math.max(y, Q[u].y + TB[u] + (!lies(u, id) ? 45 : inf(id) ? inf(u) ? 116 : 88 : 82)); }
+      for (const id of L) { Q[id] = { x: (pont ? 140 : 75) + col(id) * (pont ? 330 : CW), y }; bas[col(id)] = id; }
+    }
+    const der = ys.length - 1, large = links.some(([a, , b]) => col(a) === der && col(b) === der && (rt(a) || rt(b)));
+    return { pos: Q, gauche: pont, w: (pont ? 215 : 150) + der * (pont ? 330 : CW) + (large ? 70 : 0), h: Math.max(...ids.map(id => Q[id].y + TB[id])) + 8 };
+  }
   const ICON = {
     router: `<ellipse cx="0" cy="8" rx="26" ry="9" class="sh"/><rect x="-26" y="-8" width="52" height="16" class="bd"/><ellipse cx="0" cy="-8" rx="26" ry="9" class="tp"/><path d="M-14-8h-7m0 0l3-2.5m-3 2.5l3 2.5M14-8h7m0 0l-3-2.5m3 2.5l-3 2.5M0-12v-3.5m0 0l-2.5 2.5m2.5-2.5l2.5 2.5M0-4v3.5m0 0l-2.5-2.5m2.5 2.5l2.5-2.5" class="ar"/>`,
     switch: `<rect x="-30" y="-12" width="60" height="24" rx="3" class="bd"/><path d="M-30-12l6-6h60l-6 6z" class="tp"/><path d="M24-12l6-6v24l-6 6z" class="sh"/><path d="M-18-4h14m0 0l-3-3m3 3l-3 3M4 4h-14m0 0l3-3m-3 3l3 3M6-4h14m0 0l-3-3m3 3l-3 3M22 4h-14m0 0l3-3m-3 3l3 3" class="ar"/>`,
     pc: `<rect x="-20" y="-18" width="40" height="27" rx="2" class="mon"/><rect x="-16" y="-14.5" width="32" height="20" class="scr"/><path d="M-5 9h10l3 7h-16z" class="mon"/><rect x="-13" y="16" width="26" height="3" rx="1" class="mon"/>`,
     srv: `<rect x="-14" y="-22" width="28" height="42" rx="2" class="mon"/><path d="M-9-15h18M-9-9h18M-9-3h18" class="ln"/><circle cx="6" cy="11" r="2.2" class="led"/>`,
   };
-  /* box : où dessiner ; n : le réseau ; l : le lab ; dev : l'appareil ouvert ; task : appareils de la tâche en cours ; open(id) : ouvrir la console */
-  function draw(box, n, l, dev, task, open) {
+  /* box : où dessiner ; n : le réseau ; l : le lab ; dev : l'appareil ouvert ; task : appareils de la tâche en cours ; open(id) : ouvrir la console ; T : place disponible {w, h}, pour choisir le sens */
+  function draw(box, n, l, dev, task, open, T) {
     N = n; lab = l;
     const ids = [...new Set([...lab.devs, ...N.links.flatMap(l => [l[0], l[2]])])].filter(id => N.devs[id]);
     const links = N.links.filter(([a, , b]) => N.devs[a] && N.devs[b]);
     if (!ids.length) { box.innerHTML = ''; return; }
     const st = (id, n) => { const d = N.devs[id]; if (!d || d.kind === 'pc' || !d.ifs[n]) return null; try { return S.ifStatus(N, id, n)[1] === 'up'; } catch (e) { return null; } };
     const TB = {}; for (const id of ids) { const d = N.devs[id]; let n = 0; if (d.kind === 'pc') n = 1 + (d.gw != null ? 1 : 0); else for (const [k2, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(k2) || k2.includes('.'))) n++; TB[id] = (d.kind !== 'pc' ? 51 : d.web || /^(SRV|NET|WEB)/i.test(id) ? 43 : 42) + 15 * Math.min(n, 4); }
-    const { pos, w, h } = schLayout(ids, links, TB); let L = '', P = '', D = '';
+    let P0 = schLayout(ids, links, TB); if (T) { const V = tourne(P0, links, TB), k = p => Math.min(T.w / (p.w + 20), T.h / p.h, 1.2); if (k(V) > k(P0) * 1.05) P0 = V; }
+    const { pos, w, h, gauche } = P0; /* gauche : dans un triangle, les textes de la chaîne se mettent du côté libre */ let L = '', P = '', D = '';
     for (const [a, ia, b, ib] of links) {
       const A = pos[a], B = pos[b]; if (!A || !B) continue;
       const ser = /^Serial/.test(ia) || /^Serial/.test(ib), ka = N.devs[a].kind, kb = N.devs[b].kind;
@@ -3288,11 +3338,11 @@ const CiscoSchema = (() => {
       const sa = st(a, ia), sb = st(b, ib), pcUp = sa == null ? sb : sb == null ? sa : null;
       for (const [id, n, S0, s, o] of [[a, ia, A, sa == null ? pcUp : sa, 1], [b, ib, B, sb == null ? pcUp : sb, -1]]) {
         const d = N.devs[id], r = d.kind === 'pc' ? 30 : d.kind === 'switch' ? 36 : 34, k = o;
-        const dy0 = uy * k, dx0 = ux * k, md = dy0 > .3 ? ((TB[id] || 50) + 6) / dy0 : dy0 < -.3 ? (r + 10) / -dy0 : r + 16, lx = S0.x + dx0 * md, ly = S0.y + dy0 * md;
+        const dy0 = uy * k, dx0 = ux * k, md = Math.min(Math.abs(dx0) > .5 ? (d.kind === 'pc' ? 44 : 66) / Math.abs(dx0) : 1e9, dy0 > .3 ? ((TB[id] || 50) + 6) / dy0 : dy0 < -.3 ? (r + 10) / -dy0 : r + 16), lx = S0.x + dx0 * md, ly = S0.y + dy0 * md;
         if (s != null) D += s ? `<path d="M${lx} ${ly - 5}l5 8.5h-10z" class="up"><title>${esc(id)} ${SHN(n)} : allumé (up)<\/title><\/path>` : `<rect x="${lx - 4}" y="${ly - 4}" width="8" height="8" class="dn"><title>${esc(id)} ${SHN(n)} : éteint (down)<\/title><\/rect>`;
         if (d.kind === 'pc') continue;
         let tx, ty, iy, anc;
-        if (Math.abs(dy0) > .3) { const st0 = dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -21); iy = ty + 15; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
+        if (Math.abs(dy0) > .3) { const st0 = gauche && Math.abs(dx0) < .15 ? S0.x > 200 : dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -21); iy = ty + 15; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
         else { const right = dx0 > 0; tx = S0.x + dx0 * (r + 8); const by = S0.y + dy0 * (r + 8); ty = k > 0 ? by - 25 : by + 20; iy = ty + 15; anc = ` style="text-anchor:${right ? 'start' : 'end'}"`; }
         const i = d.ifs[n], ip = ipTxt(i), dce = ser && S.isDce && (() => { try { return S.isDce(N, id, n); } catch (e) { return false; } })();
         P += `<text x="${tx}" y="${ty}" class="pt"${anc}>${SHN(n)}${dce ? ' · DCE' : ''}<\/text>` + (ip ? `<text x="${tx}" y="${iy}" class="ip"${anc}>${ip}<\/text>` : '');
@@ -3306,10 +3356,10 @@ const CiscoSchema = (() => {
       const extra = [];
       if (d.kind === 'pc') extra.push(d.ip != null ? `${S.n2ip(d.ip)}/${S.plen(d.mask)}` : 'pas d’adresse IP', ...(d.gw != null ? ['passerelle ' + S.n2ip(d.gw)] : []));
       else for (const [n, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(n) || n.includes('.'))) extra.push(`${SHN(n)} ${ipTxt(i)}`);
-      G += `<g class="dv ${k}${id === dev ? ' on' : ''}${task.includes(id) ? ' task' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console<\/title><rect x="-36" y="-31" width="72" height="58" rx="10" class="hit"/><rect x="${extra.length ? -58 : -36}" y="27" width="${extra.length ? 116 : 72}" height="${TB[id] - 25}" class="fd"/>${ICON[k]}
+      G += `<g class="dv ${k}${id === dev ? ' on' : ''}${task.includes(id) ? ' task' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console<\/title><rect x="-36" y="-31" width="72" height="58" rx="10" class="hit"/><rect x="-36" y="27" width="72" height="${TB[id] - 25}" class="fd"/>${extra.length ? `<rect x="-58" y="46" width="116" height="${TB[id] - 44}" class="fd"/>` : ''}${ICON[k]}
        <text y="${k === 'srv' ? 41 : 40}" class="nm">${esc(id)}<\/text>${d.kind === 'pc' ? '' : `<text y="54" class="md">${model}<\/text>`}${extra.slice(0, 4).map((t, j) => `<text y="${(d.kind !== 'pc' ? 69 : k === 'srv' ? 58 : 57) + j * 15}" class="ip">${esc(t)}<\/text>`).join('')}<\/g>`;
     }
-    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.1)}px" role="img" aria-label="Schéma du réseau du lab">${L}${D}${G}${P}<\/svg>`;
+    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.2)}px;max-height:${Math.round(h * 1.2)}px" role="img" aria-label="Schéma du réseau du lab">${L}${D}${G}${P}<\/svg>`;
     box.querySelectorAll('.dv').forEach(g => { g.onclick = () => open(g.dataset.v); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(g.dataset.v); } }; });
   }
   return { draw };
@@ -3320,7 +3370,9 @@ const CiscoSchema = (() => {
 if (typeof document !== 'undefined') (function () {
   const root = document.getElementById('cisco'); if (!root) return;
   const S = CiscoSim, L = CiscoLabs, LABS = CiscoLabs.LABS;
-  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+  /* La CLI et les consignes peuvent être dans une autre fenêtre (trois-colonnes.js) : on cherche partout. */
+  let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];
+  const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tssr2-cisco'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   ST.labs = ST.labs || {};
@@ -3329,8 +3381,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
-  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
-  let lab = null, N = null, dev = null, outs = {}, hpos = {}, showAll = false, armReset = false;
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].net, fait); };
+  let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
   const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
 
@@ -3341,14 +3393,15 @@ if (typeof document !== 'undefined') (function () {
   function loadLab(id, fresh) {
     relit(); vieux = false;
     lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; q('#ciView').dataset.lab = lab.id;
+    if (fresh && ST.labs[lab.id]) Object.assign(ST.labs[lab.id], { h: 0, n: 0 });   // nouveau passage : aide et objectifs repartent de zéro
     const s = !fresh && ST.labs[lab.id] && ST.labs[lab.id].net;
     N = null; if (s) { try { N = JSON.parse(s); } catch (e) { N = null; } }
     if (N && lab.stale && lab.stale(N)) N = null;
     if (!N) N = lab.make(); else { try { S.fixup(N); } catch (e) { N = lab.make(); } }
     if (N.params && 'p' in lab) lab.p = N.params;
     for (const d of Object.values(N.devs)) d.pend = null;
-    outs = {}; hpos = {}; showAll = false; armReset = false;
-    dev = lab.devs[0]; renderLabs(); renderBrief(); renderDevs(); showDev(dev); check(); save();
+    outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
+    renderLabs(); renderBrief(); showDev(lab.devs[0]); check(); save(); RET.debut(ST.labs[lab.id].net);
   }
   function renderLabs() {
     if (relit()) vieux = true;
@@ -3358,10 +3411,10 @@ if (typeof document !== 'undefined') (function () {
       gr = t => G[/^Dépannage/.test(t) ? 5 : /aléatoire|Défi du jour|Bac à sable/.test(t) ? 6 : /VLAN|Trunk/.test(t) ? 1 : /HSRP|GLBP/.test(t) ? 3 : /EIGRP|OSPF|Routage|RIP/.test(t) ? 2 : /ACL|NAT|DHCP|SSH|contrôle/.test(t) ? 4 : 0];
     LabUI.liste(q('#ciLabs'), 'cisco', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length; let vieux = false; if (l.stale) try { vieux = !s.net || l.stale(JSON.parse(s.net)); } catch (e) { vieux = true; }
       return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, g: gr(l.titre), libre: !T, st: vieux ? '' : s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
-        m: !T ? 'Terminal libre, sans tâche' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
+        m: !T ? 'Terminal libre, sans objectif' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${obj(+s.n)} sur ${T}` : obj(T) }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
     qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
-  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); if (!ouverts.length) showDev(lab.devs[0]); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
@@ -3370,16 +3423,16 @@ if (typeof document !== 'undefined') (function () {
     if (!t) { box.hidden = true; return; }
     box.hidden = k === 0; box.classList.toggle('h2', k === 2);
     box.textContent = k === 1 ? 'Rappel, sans la réponse\n' + (t[3] || L.autoRappel(t)) : k === 2 ? 'Commande attendue\n' + L.solExplain(t) : '';
-    btn.textContent = k === 0 ? 'Indice' : k === 1 ? 'Je bloque encore : voir la commande' : 'Cacher l\'indice';
+    btn.textContent = k === 0 ? 'Indice' : k === 1 ? 'Voir la commande' : 'Cacher l\'indice';
   }
   function renderBrief() {
     q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
-    q('#ciLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
+    q('#ciLvl').innerHTML = `Difficulté ${lab.niv} sur 5`;
     q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo;
     const tasks = lab.tasks; TK = tasks;
-    q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0])}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
-    qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
-    qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
+    q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0]).replace(/ (?=[:;!?»])/g, '\u00a0')}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
+    qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
+    qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => ouvreDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
     q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
@@ -3401,47 +3454,52 @@ if (typeof document !== 'undefined') (function () {
   }
   function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
     return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${esc(id)}<\/button>`).join('')}${m.inv ? `<span title="${esc(m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
-  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], id => { grand(false); showDev(id); }); }
-  function grand(on) { q('.ci-schc').classList.toggle('big', on); q('#ciBig').textContent = on ? 'Fermer' : 'Agrandir'; }
-  const voir = () => { q('.ci-schc').classList.toggle('off', !!ST.sansSch); q('#ciVoir').textContent = ST.sansSch ? 'Afficher' : 'Cacher'; };
-  q('#ciVoir').onclick = () => { ST.sansSch = !ST.sansSch; save(); voir(); inp.focus(); }; voir();
+  /* Annuler, rétablir : l'état du réseau juste avant. Les commandes tapées, le chrono et les preuves de réussite ne reviennent pas en arrière. */
+  function remet(t) {
+    const av = N; N = JSON.parse(t); S.fixup(N); for (const d of Object.values(N.devs)) { d.pend = null; d.hist = (av.devs[d.id] || {}).hist || d.hist; }
+    for (const k of ['pr', 't0', 'tDone']) if (av[k] != null) N[k] = av[k]; if (N.params && 'p' in lab) lab.p = N.params;
+    hpos = {}; inp.value = ''; brouillon = {}; paint(); check(); budN = (ST.labs[lab.id] || {}).n || 0; save();
+  }
+  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); }
+  /* La place du schéma est mesurée quand elle change, pas à chaque commande. */
+  let attS = 0; if (window.ResizeObserver) new ResizeObserver(L => { const r = L[0].contentRect; if (!r.width || !r.height) return; taille = { w: r.width, h: r.height }; if (!attS) attS = requestAnimationFrame(() => { attS = 0; if (N) drawSch(); }); }).observe(q('#ciSch'));
   q('#ciLeg').onclick = () => { const t = q('#ciLegT'); t.hidden = !t.hidden; q('#ciLeg').setAttribute('aria-expanded', String(!t.hidden)); };
-  q('#ciBig').onclick = () => grand(!q('.ci-schc').classList.contains('big'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && q('.ci-schc.big')) { e.stopPropagation(); grand(false); q('#ciBig').focus(); } }, true);
-  /* ---------- Bip, le coach : une tête qui réagit et répond quand on la touche ---------- */
+  /* ---------- Assistant : dit ce qui vient de se passer, puis aide par paliers ---------- */
   const bud = q('#ciBuddy'), bubble = q('#ciCoach'), acts = q('#ciBudActs');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
-  const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète le mot que tu as commencé : « conf » + Tab → « configure ».', 'Tape ? pour voir les commandes possibles dans le mode où tu es. « show ? » liste tout ce qu\'on peut afficher.', 'En configuration, ajoute « do » devant une commande show ou ping : do show ip interface brief.', 'Lis l\'invite avant de taper : R1> utilisateur, R1# privilégié, R1(config)# configuration, R1(config-if)# interface.', 'end (ou Ctrl+Z) te ramène directement en mode privilégié, d\'où que tu sois.', 'Les flèches ↑ et ↓ rappellent tes commandes précédentes : pratique pour corriger une faute.', 'Les abréviations marchent : conf t, int g0/1, sh ip int br, copy run start.', 'Après chaque étape, vérifie : show ip interface brief, show ip route, show running-config.', 'Un ping qui échoue ? Pense à l\'aller ET au retour : chaque routeur doit connaître les deux réseaux.', 'Sur un PC, ipconfig affiche son adresse et sa passerelle ; tracert montre par où passent les paquets.'];
-  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; LabUI.saut(bud); }
+  const ASI = { neutral: 'assist', happy: 'check', oops: 'alert', think: 'bulb' }, AST = { neutral: 'Assistant', happy: 'Objectif validé', oops: 'Commande refusée', think: 'Indice' };
+  function say(text, mood, titre) { const m = mood || 'neutral'; bubble.classList.remove('ai'); q('#ciAsT').textContent = titre || AST[m]; q('#ciAsI').setAttribute('href', '#i-' + ASI[m]); bubble.textContent = text; bubble.scrollTop = 0; bud.dataset.mood = m; }
+  /* Aide utilisée dans ce lab : 0 aucune, 1 la méthode, 2 la commande. Elle compte dans le niveau de maîtrise. */
+  function aide(k) { const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; if ((s.h || 0) < k) { s.h = k; save(); } }
+  const obj = n => `${n} objectif${n > 1 ? 's' : ''}`;
   function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
-  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; if (libBtn) libBtn.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
-    budN = (ST.labs[lab.id] || {}).n || 0;
-    say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Clique sur moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
-  function budAfter(raw, tip, n0, n1) {
-    budN = n1;
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
-    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('Lab réussi, bravo ! Regarde le récapitulatif : ce que tu as appris et les commandes utilisées.', 'happy'); return; }
-    if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (f >= 0 ? ` Tâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
-    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est accepté. Continue.', 'neutral'); }
+  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; if (libBtn) libBtn.hidden = true;
+    budN = (ST.labs[lab.id] || {}).n || 0; const T = lab.tasks.length;
+    if (!T) say('Bac à sable : aucune consigne. Chaque commande refusée est expliquée ici.');
+    else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
+    else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord la méthode, puis la commande.'); }
+  function budAfter(raw, tip, n0, n1, refus, faits) {
+    budN = n1; const T = lab.tasks, f = curIdx();
+    if (tip) { budTip = tip; budOops = true; say(tip, 'oops', refus ? 'Commande refusée' : 'À vérifier'); try { window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
+    if (T.length && n1 === T.length && n0 < n1) { budOops = false; const h = (ST.labs[lab.id] || {}).h || 0; say(`${obj(n1)} sur ${T.length}. ${h ? 'Réussi avec un indice : niveau Guidé. Refais-le sans aide pour passer Autonome.' : 'Réussi sans aide : niveau Autonome.'} Le bilan est sous les objectifs.`, 'happy', 'Lab réussi'); return; }
+    if (n1 > n0) { budOops = false; const c = (faits || []).map(i => T[i][5]).filter(Boolean).join(' '); say(`${c ? c + '\n' : ''}${n1} sur ${T.length}.${f >= 0 ? ` Suite : ${T[f][0]}` : ''}`, 'happy', n1 - n0 > 1 ? `${n1 - n0} objectifs validés` : 'Objectif validé'); return; }
+    if (n1 < n0) { say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T.length}.`, 'oops', 'Objectif perdu'); return; }
+    if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
   }
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
-    if (a === 'bloque' && chronoLocked()) { say(`Défi chronométré : pas d'indice avant ${fmtT(lab.cur().min * 30000)}. Cherche avec ? et les commandes show, tu peux le faire !`, 'think'); return; }
-    if (a === 'bloque') { if (!T.length) { say('Pas de consigne ici. Commence par enable puis configure terminal, et tape ? pour voir les commandes.', 'think'); return; } if (f < 0) { say('Toutes les tâches sont faites ! Tu peux recommencer le lab pour t\'entraîner encore.', 'happy'); return; }
-      if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
-      say(budH === 1 ? `Pas de panique ! Voici la méthode, sans la réponse :\n${T[f][3] || L.autoRappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${L.solExplain(T[f])}`, 'think'); return; }
-    if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
-    if (a === 'ia') { if (chronoLocked()) { say(`Défi chronométré : pas d'analyse avant ${fmtT(lab.cur().min * 30000)}. Cherche avec ? et les commandes show !`, 'think'); return; }
+    if (a === 'bloque' && chronoLocked()) { say(`Défi chronométré : pas d'indice avant ${fmtT(lab.cur().min * 30000)}. En attendant : « ? » et les commandes show.`, 'think', 'Indice indisponible'); return; }
+    if (a === 'bloque') { if (!T.length) { say('Aucune consigne ici. Commence par enable, puis configure terminal, et tape ? pour lister les commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.', 'neutral'); return; }
+      if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1); aide(budH);
+      say(budH === 1 ? `${T[f][3] || L.autoRappel(T[f])}\nClique encore sur « Indice » pour voir la commande.` : L.solExplain(T[f]), 'think', `Objectif ${f + 1}, ${budH === 1 ? 'la méthode' : 'la commande'}`); return; }
+    if (a === 'pourquoi') { say(budTip || 'Aucune commande refusée pour l\'instant.', budTip ? 'oops' : 'neutral', budTip ? 'Dernière erreur' : 'Assistant'); return; }
+    if (a === 'ia') { if (chronoLocked()) { say(`Défi chronométré : pas d'analyse avant ${fmtT(lab.cur().min * 30000)}. En attendant : « ? » et les commandes show.`, 'think', 'Analyse indisponible'); return; }
       window.tssrBipAI({ kind: 'Cisco IOS (simulateur de type Packet Tracer)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return L.solExplain(T[f]); } catch (e) { return ''; } })() : '',
         done: qa('#ciTasks li.ok .tx').map(e => e.textContent), screen: q('#ciOut').textContent, tip: budTip, say, bubble }); return; }
-    if (a === 'notion') { const n = L.NOTIONS[lab.id]; say(n ? `${n.quoi}\n\nÀ quoi ça sert : ${n.sert}\n\n(Tout le détail et les mots expliqués sont dans « La notion de ce lab », en haut.)` : 'Ce lab n\'a pas de fiche notion.', 'neutral'); return; }
-    if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#ciTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
-      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches.` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
-    if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
+    if (a === 'astuce') say(ASTUCES.join('\n'), 'neutral', 'Astuces du terminal');
   }
-  q('#ciBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#ciBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
-  qa('#ciBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
+  qa('#ciBudActs button').forEach(b => b.onclick = () => budAct(b.dataset.b));
   // La notion du lab (en tête) : ce que c'est, à quoi ça sert, un exemple, les mots à connaître
   function renderNotion() {
     const n = L.NOTIONS[lab.id], box = q('#ciNot'); if (!n) { box.hidden = true; return; } box.hidden = false;
@@ -3455,18 +3513,19 @@ if (typeof document !== 'undefined') (function () {
       `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
   }
-  function renderDevs() {
-    q('#ciDevs').innerHTML = lab.devs.map(id => { const d = N.devs[id]; return `<button class="chip" data-v="${id}" aria-pressed="${id === dev}">${id} <small>${kindName[d.kind]}<\/small><\/button>`; }).join('');
-    qa('#ciDevs .chip').forEach(b => b.onclick = () => showDev(b.dataset.v));
-  }
+  function renderDevs() { Colonnes.onglets(q('#ciDevs'), ouverts.map(id => ({ k: id, t: id, titre: kindName[N.devs[id].kind] })), dev, { choisit: showDev, ferme: fermeDev }); }
+  function fermeDev(id) { const i = ouverts.indexOf(id); if (i < 0) return; ouverts.splice(i, 1); delete brouillon[id]; if (id !== dev) return renderDevs(); const n = ouverts[i] || ouverts[i - 1]; dev = null; inp.value = '';
+    if (n) return showDev(n); renderDevs(); drawSch(); COL.ferme(); }
+  /* Depuis le schéma ou les consignes : ouvre l'onglet, et la CLI si elle était fermée */
+  function ouvreDev(id) { showDev(id); COL.ouvre(); COL.devant(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   function showDev(id) {
-    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id));
+    if (dev && dev !== id) { brouillon[dev] = inp.value; inp.value = brouillon[id] || ''; } dev = id; if (!ouverts.includes(id)) ouverts.push(id); renderDevs();
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
     paint(); drawSch(); if (matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function eff() { const d = N.devs[dev]; return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
   function paint() {
-    const d = eff(); const pr = S.prompt(N.devs[dev], N);
+    if (!dev) return; const d = eff(); const pr = S.prompt(N.devs[dev], N);
     LabUI.term(out, outs[dev]); ps.textContent = pr;
     inp.type = d.pend && d.pend.secret ? 'password' : 'text';
     LabUI.bas(out);
@@ -3478,15 +3537,16 @@ if (typeof document !== 'undefined') (function () {
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     drawSch();
     const all = n === lab.tasks.length;
-    q('#ciProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : '');
+    q('#ciProg').textContent = `${obj(n)} sur ${lab.tasks.length}`;
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
+    if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = (s.pr || []).concat({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }).slice(-10); }
     q('#ciDone').hidden = !all; if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
   }
   function run(raw) {
-    const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret);
+    const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); fait = `${dev}, ${secret ? 'mot de passe' : raw.trim()}`;
     write(pr + (secret ? '' : raw) + '\n');
     if (raw.trim() && !secret && d.kind !== 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     if (raw.trim() && !secret && d.kind === 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
@@ -3498,7 +3558,8 @@ if (typeof document !== 'undefined') (function () {
     for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== dev) { if (!outs[x.id]) outs[x.id] = welcome(x); outs[x.id] += x.logq.join('\n') + '\n'; } x.logq = []; }
     let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { }
     inp.value = r.keep != null ? r.keep : '';
-    paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1);
+    const ouv = qa('#ciTasks li[data-i]:not(.ok)').map(li => +li.dataset.i);
+    paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
     libLink(raw, /%\s*(Invalid|Incomplete|Ambiguous|Unrecognized)/.test(r.out || '') || !!tip);
   }
   // Commande refusée : lien vers la fiche de la Bibliothèque Cisco (onglet Bibliothèque, window.CLIB) qui l'explique
@@ -3506,22 +3567,21 @@ if (typeof document !== 'undefined') (function () {
   function libLink(raw, bad) {
     if (!libBtn) { libBtn = document.createElement('button'); libBtn.className = 'link'; libBtn.id = 'ciLib'; libBtn.hidden = true; bubble.insertAdjacentElement('afterend', libBtn);
       libBtn.onclick = () => { const t = document.querySelector('#sideNav button[data-tab="clib"]'); if (t) t.click(); window.CLIB.open(libBtn.dataset.f); }; }
-    const d = N && N.devs[dev], m = bad && raw.trim() && d && d.kind !== 'pc' && window.CLIB ? window.CLIB.match(raw) : null;
-    libBtn.hidden = !m; if (m) { libBtn.dataset.f = m.id; libBtn.textContent = 'Revoir la fiche : ' + m.t; }
+    const d = N && N.devs[dev], m = bad && raw.trim() && d && d.kind !== 'pc' && window.CLIB ? window.CLIB.match(raw, d.kind === 'switch' ? 'sw' : 'r') : null;
+    libBtn.hidden = !m; if (m) { libBtn.dataset.f = m.id; libBtn.textContent = 'Fiche : ' + m.t; }
   }
   // Défi chronométré : temps écoulé, indices cachés pendant la première moitié du temps
   const fmtT = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const chronoLocked = () => !!(lab && lab.chrono && N && N.t0 && !N.tDone && Date.now() - N.t0 < lab.cur().min * 30000);
   let chEl = null;
   function chronoTick() {
-    if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);
-      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
-    const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciView').classList.toggle('lock', chronoLocked()); if (!on) return;
+    if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);}
+    const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciCons').classList.toggle('lock', chronoLocked()); if (!on) return;
     const d = lab.cur(), t = (N.tDone || Date.now()) - N.t0, best = (ST.defi || {})[d.id];
     chEl.textContent = N.tDone ? `Réussi en ${fmtT(t)} (objectif ${d.min}:00${best ? ', record ' + fmtT(best) : ''})` : `${fmtT(t)} / ${d.min}:00` + (chronoLocked() ? ` · indices à ${fmtT(d.min * 30000)}` : '');
   }
   setInterval(() => { if (lab && lab.chrono && !q('#ciView').hidden) chronoTick(); }, 1000);
-  // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, Bip affiche les commandes à essayer
+  // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, l’Assistant affiche les commandes à essayer
   window.CiscoUI = { ctx() { const open = !!lab && !q('#ciView').hidden && !root.hidden, f = open ? curIdx() : -1, T = lab ? lab.tasks : [];
       return { open, lab: lab && `Lab ${lab.n} · ${lab.titre}`, task: f >= 0 ? T[f][0] : null, rappel: f >= 0 ? (T[f][3] || L.autoRappel(T[f])) : null, sol: f >= 0 ? L.solExplain(T[f]) : null, tip: budTip, locked: chronoLocked(), dev }; },
     practice(text, devId) { if (lab.id !== 'libre') loadLab('libre'); openLab(); if (devId && lab.devs.includes(devId)) showDev(devId); say(text, 'think'); libLink('', false); } };
@@ -3531,14 +3591,23 @@ if (typeof document !== 'undefined') (function () {
     if (e.key === 'Enter') { e.preventDefault(); run(inp.value); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (d.kind !== 'pc' && !(d.pend)) inp.value = S.complete(d, inp.value); return; }
     if (e.key === '?' && d.kind !== 'pc' && !d.pend) { e.preventDefault(); help(); return; }
-    if ((e.key === 'z' || e.key === 'Z') && e.ctrlKey) { e.preventDefault(); inp.value = ''; run('^Z'); return; }
+    if ((e.key === 'z' || e.key === 'Z') && e.ctrlKey && d.kind !== 'pc') { e.preventDefault(); inp.value = ''; run('^Z'); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[dev] == null ? h.length : hpos[dev]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[dev] = p; inp.value = h[p] || ''; }
   });
   inp.addEventListener('input', () => { const d = eff(); if (inp.value.endsWith('?') && d.kind !== 'pc' && !d.pend) help(); });
-  out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
-  q('#ciClr').onclick = () => { outs[dev] = ''; paint(); inp.focus(); };
-  q('#ciSol').onclick = () => { showAll = !showAll; qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
+  out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
+  const efface = () => { outs[dev] = ''; paint(); inp.focus(); };
+  function stop() { const d = N.devs[dev]; write(S.prompt(d, N) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; hpos[dev] = (d.hist || []).length; const r = S.ctrlC(N, dev); if (r.out) write(r.out.replace(/\n?$/, '\n')); paint(); check(); save(); }
+  q('#ciClr').onclick = efface;
+  RET = Retour.monte(q('#ciView'), { bar: q('#ciSch').parentElement.querySelector('.bar'), hors: Retour.reseau, remet, dit: t => say(`Le réseau est revenu à cet état. Un vrai appareil n'a pas de bouton « Annuler » : on retire une commande avec no.`, 'neutral', t) });
+  Terminal.monte(inp, { out: () => out, hist: () => N.devs[dev].hist, sys: () => eff().kind === 'pc' ? 'cmd' : 'cisco', secret: () => !!eff().pend, run, stop, efface, retour: RET });
+  /* Clic droit sur un appareil du schéma */
+  q('#ciSch').addEventListener('contextmenu', e => { const g = e.target.closest('.dv'); if (!g) return; e.preventDefault(); const id = g.dataset.v;
+    MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
+  q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) aide(2); qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
+  COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  window.CiscoUI.cols = COL;
   loadLab(ST.cur || LABS[0].id);
 })();
 
@@ -4129,7 +4198,9 @@ return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf };
    ===================================================================== */
 const NetLab = (() => {
 const S = CiscoSim, X = NetExos, root = document.getElementById('netlab'); if (!root) return {};
-const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+/* Les consignes et la CLI peuvent être dans une autre fenêtre (trois-colonnes.js) : on les cherche partout. */
+let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];
+const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'tssr2-netlab', W = 1600, H = 900;
 let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
@@ -4139,7 +4210,7 @@ let TXT = null; try { TXT = localStorage.getItem(KEY); } catch (e) { }
 const relit = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
   n.ex = n.ex || {}; if (cur && cur.e && ST.ex[cur.e.id]) n.ex[cur.e.id] = ST.ex[cur.e.id]; ST.ex = n.ex; if (!(cur && cur.free)) ST.free = n.free || []; TXT = t; };
 const ecrit = () => { const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; };
-let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, tip = '', anim = 0, drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '';
+let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, vt = false, ouverts = [], brouillon = {}, joue = 0, tip = '', anim = 0, drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '', gr = new Set(), clip = null, souris = null;
 const KIND = { router: 'Routeur', switch: 'Switch', mls: 'Switch couche 3', fw: 'Pare-feu', ap: 'Borne Wi-Fi', net: 'Internet', pc: 'PC', lap: 'Portable', tel: 'Smartphone', srv: 'Serveur', imp: 'Imprimante', voip: 'Téléphone IP' };
 const COURT = { mls: 'Switch L3', ap: 'Wi-Fi', voip: 'Tél. IP', tel: 'Mobile' };
 const PRE = { router: 'R', switch: 'SW', mls: 'MLS', fw: 'FW', ap: 'AP', net: 'NET', pc: 'PC', lap: 'LAP', tel: 'TEL', srv: 'SRV', imp: 'IMP', voip: 'VOIP' };
@@ -4183,10 +4254,10 @@ function renderList() {
   qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
 }
-function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; tool = 'sel'; from = null; trace = null; tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); stopAnim(); renderBrief(); vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
+function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; trace = null; tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); stopAnim(); renderBrief(); vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
 function openEx(id) { q('#nlView').dataset.lab = id; const e = X.E.find(x => x.id === id), s = ST.ex[id] || {}; N = s.net ? unpack(s.net) : X.start(e, X.vals(e)); cur = { e }; DEF = e.f(N.v || X.vals(e)); openView(); }
 function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }; DEF = null; N = unpack(ST.free[i].net); openView(); }
-function reset(v) { keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); sel = null; trace = null; outs = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
+function reset(v) { keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); trace = null; outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
 
 /* ---------- Consignes ---------- */
 function renderBrief() {
@@ -4210,7 +4281,7 @@ function check() {
   if (!DEF) return; let n = 0; const old = stat.join(); stat = DEF.goals.map(g => { try { return !!g[1](N); } catch (e) { return false; } });
   stat.forEach((r, i) => { if (r) n++; const li = q(`.nl-goals li[data-i="${i}"]`); li.classList.toggle('ok', r); li.classList.toggle('now', !r && stat.indexOf(false) === i); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
   const all = n === stat.length, s = ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { n }); q('#nlProg').textContent = `${n}/${stat.length} objectifs`; q('#nlDone').hidden = !all;
-  if (all && old !== stat.join() && old) msg('Tous les objectifs sont atteints. Bravo, ton réseau est en service.');
+  if (all && old !== stat.join() && old) msg('Tous les objectifs sont validés. Le réseau est en service.');
   if (all) s.done = true;
   if (old !== stat.join()) { const B = q('#nlBrief'), t = all ? q('#nlDone') : q('.nl-goals li.now'); if (t && B.scrollHeight > B.clientHeight + 4) B.scrollTop += t.getBoundingClientRect().top - B.getBoundingClientRect().top - B.clientHeight / 3; }
 }
@@ -4220,12 +4291,11 @@ function change() { trace = null; draw(); win(); check(); save(); if (hors()) ca
 function msg(t, bad, un) { const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
 function keep(t) { msg(t, 0, 1); }
 /* Historique : un pas par vraie modification (les pings et l'affichage n'en créent pas) */
-const VOL = ['seen', 'arp', 'arpLog', 'natx', 'glbpFwd', 'fhrp', 'mode', 'cur', 'v'];
-const sig = t => JSON.stringify(JSON.parse(t), (k, v) => VOL.includes(k) ? undefined : v);
+const sig = t => Retour.signe(t, Retour.reseau);
 let fige = false;
 function histo(p) { const t = JSON.stringify(p), g = sig(t); if (fige) { fige = false; sigD = g; } else if (g !== sigD) { if (etatD) passe.push(etatD); if (passe.length > 60) passe.shift(); futur = []; sigD = g; } etatD = t; boutH(); }
 function boutH() { const a = q('#nlUndo'), b = q('#nlRedo'); if (a) { a.disabled = !passe.length; b.disabled = !futur.length; } }
-function remet(de, vers, t) { if (!de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; from = null; pop(); fige = true; change(); boutH(); msg(t); }
+function remet(de, vers, t) { if (!de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; for (const i of [...gr]) if (!N.devs[i]) gr.delete(i); from = null; pop(); fige = true; change(); boutH(); msg(t); }
 function annule() { remet(passe, futur, 'C\'est annulé.'); }
 function refait() { remet(futur, passe, 'C\'est rétabli.'); }
 
@@ -4248,22 +4318,20 @@ function endUp(l, e) { if (l[4]) return false; const [a, ia, b, ib] = l, id = e 
 function ends(l) { const p = N.pos[l[0]], r = N.pos[l[2]], dx = r.x - p.x, dy = r.y - p.y, L = Math.hypot(dx, dy) || 1, twin = N.links.filter(k => (k[0] === l[0] && k[2] === l[2]) || (k[0] === l[2] && k[2] === l[0])), t = twin.indexOf(l), o = (t - (twin.length - 1) / 2) * 16 * (l[0] === twin[0][0] ? 1 : -1), nx = -dy / L * o, ny = dx / L * o; return { x1: p.x + nx, y1: p.y + ny, x2: r.x + nx, y2: r.y + ny, ux: dx / L, uy: dy / L, L }; }
 /* ---------- Vue : cadrage automatique, zoom à la molette, déplacement du fond ---------- */
 let vue = null, autoV = true;
-const large = () => matchMedia('(min-width:1000px)').matches && root.querySelector('.nl-main').closest('.pbody').clientWidth >= 1000;
+/* l'appareil montré à droite : c'est lui que le schéma met en évidence */
+const vis = () => COL.ouvert && !vt ? sel : null;
 function boite(m = 85) {
   const P = Object.values(N.pos), Z = N.zones || []; if (!P.length && !Z.length) return [0, 0, 1000, 480];
   const x0 = Math.min(...P.map(p => p.x - m), ...Z.map(z => z.x - 14)), y0 = Math.min(...P.map(p => p.y - 52), ...Z.map(z => z.y - 14)), x1 = Math.max(...P.map(p => p.x + m), ...Z.map(z => z.x + z.w + 14)), y1 = Math.max(...P.map(p => p.y + (p.n ? 106 : 88)), ...Z.map(z => z.y + z.h + 14)); return [x0, y0, x1, y1];
 }
 function cadrer(tout) {
   const svg = q('#nlSvg'), cv = q('#nlCv'); if (!N || drag) return; const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const [x0, y0, x1, y1] = boite(); let vb, k;
-  if (!large()) { const X1 = Math.max(1000, x1), Y1 = Math.max(480, y1), X0 = Math.min(0, x0), Y0 = Math.min(0, y0); vb = [X0, Y0, X1 - X0, Y1 - Y0]; svg.style.setProperty('--sw', vb[2]); k = w / vb[2]; if (w <= 700) k = .68; vue = null; }
-  else {
-    if (tout) autoV = true; if (!vue || autoV) { k = Math.min(w / (x1 - x0), h / (y1 - y0), .95); const [a0, , a1] = boite(Math.max(85, 82 * Math.min(1.7, .84 / k))); k = Math.min(k, w / (a1 - a0)); vue = { k, x: (x0 + x1 - w / k) / 2, y: (y0 + y1 - h / k) / 2 }; }
-    k = vue.k; vb = [vue.x, vue.y, w / k, h / k];
-  }
+  if (tout) autoV = true; if (!vue || autoV) { k = Math.min(w / (x1 - x0), h / (y1 - y0), .95); const [a0, , a1] = boite(Math.max(85, 82 * Math.min(1.7, .84 / k))); k = Math.min(k, w / (a1 - a0)); vue = { k, x: (x0 + x1 - w / k) / 2, y: (y0 + y1 - h / k) / 2 }; }
+  k = vue.k; vb = [vue.x, vue.y, w / k, h / k];
   const t = vb.map(v => Math.round(v * 10) / 10).join(' '); if (svg.getAttribute('viewBox') !== t) svg.setAttribute('viewBox', t);
   svg.classList.toggle('loin', !!vue && k < .62); svg.style.setProperty('--tz', Math.max(1, Math.min(1.7, .84 / k)).toFixed(2)); const e = q('#nlZv'); if (e) e.textContent = Math.round(k * 100) + ' %'; poser();
 }
-const hors = () => { if (!vue || !large()) return !!vue !== large(); const cv = q('#nlCv'), [x0, y0, x1, y1] = boite(); return x0 < vue.x - 2 || y0 < vue.y - 2 || x1 > vue.x + cv.clientWidth / vue.k + 2 || y1 > vue.y + cv.clientHeight / vue.k + 2; };
+const hors = () => { if (!vue) return true; const cv = q('#nlCv'), [x0, y0, x1, y1] = boite(); return x0 < vue.x - 2 || y0 < vue.y - 2 || x1 > vue.x + cv.clientWidth / vue.k + 2 || y1 > vue.y + cv.clientHeight / vue.k + 2; };
 function zoom(f, ev) {
   if (!vue) return; const r = q('#nlCv').getBoundingClientRect(), cx = ev ? ev.clientX - r.left : r.width / 2, cy = ev ? ev.clientY - r.top : r.height / 2, k = Math.max(.3, Math.min(2.2, vue.k * f));
   vue = { k, x: vue.x + cx / vue.k - cx / k, y: vue.y + cy / vue.k - cy / k }; autoV = false; pop(); cadrer();
@@ -4294,7 +4362,7 @@ function poser() {
   });
 }
 function draw() {
-  const svg = q('#nlSvg'), foc = document.activeElement && document.activeElement.closest && document.activeElement.closest('#nlSvg .dv'), fid = foc && foc.dataset.id; let h = '', t = '';
+  const svg = q('#nlSvg'), foc = document.activeElement && document.activeElement.closest && document.activeElement.closest('#nlSvg .dv'), fid = foc && foc.dataset.id; let h = '', t = ''; const sel = vis();
   (N.zones || []).forEach((z, i) => { h += `<g class="zn" data-zone="${i}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="14"/><text x="${z.x + 14}" y="${z.y + 27}">${esc(z.t)}</text></g>`; });
   if (sel && N.devs[sel] && N.devs[sel].kind === 'ap') h += `<circle class="ray" cx="${N.pos[sel].x}" cy="${N.pos[sel].y}" r="${S.RAYON}"/>`;
   for (const d of Object.values(N.devs)) { const a = S.assoc(N, d); if (!a || !a.ap) continue; const p = N.pos[d.id], r = N.pos[a.ap]; h += `<line class="wl" x1="${p.x}" y1="${p.y}" x2="${r.x}" y2="${r.y}"/>`; }
@@ -4310,7 +4378,7 @@ function draw() {
     const p = N.pos[id], k = kd(d), w = S.assoc(N, d); let sub = '';
     if (labels) sub = d.off ? 'éteint' : w && w.why ? 'pas de Wi-Fi' : d.kind === 'pc' ? (d.ip != null ? n2(d.ip) + '/' + S.plen(d.mask) : 'pas d\'adresse') : k === 'switch' && d.ifs.Vlan1.ip != null ? n2(d.ifs.Vlan1.ip) : k === 'ap' ? (d.ssids.length ? d.ssids.map(s => s.nom).join(', ').slice(0, 26) : 'aucun réseau') : ''; else if (d.off) sub = 'éteint';
     const y0 = k === 'router' ? 40 : 42;
-    h += `<g class="dv${id === (from ? from.id : sel) ? ' sel' : ''}${d.off ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(`${KIND[k]} ${id}${d.nom ? ' (' + d.nom + ')' : ''}${sub ? ', ' + sub : ''}`)}" transform="translate(${p.x} ${p.y})"><rect class="hal" x="-46" y="-34" width="92" height="${d.nom ? 120 : 102}" rx="10"/>${ICON[k]}<text y="${y0}">${esc(id)}</text>${locked(id) ? '<use href="#i-lock" class="lkx" x="26" y="-36" width="22" height="22"/>' : ''}${d.nom ? `<text class="nm" y="${y0 + 18}">${esc(d.nom)}</text>` : ''}${sub ? `<text class="ad" y="${y0 + (d.nom ? 36 : 18)}">${esc(sub)}</text>` : ''}${k === 'tel' ? '' : '<g class="hd" transform="translate(40 -26)"><circle r="17" class="hdz"/><circle r="9"/><path d="M-4 0h8M0-4v8"/></g>'}</g>`;
+    h += `<g class="dv${id === (from ? from.id : sel) ? ' sel' : ''}${gr.has(id) ? ' grp' : ''}${d.off ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(`${KIND[k]} ${id}${d.nom ? ' (' + d.nom + ')' : ''}${sub ? ', ' + sub : ''}${gr.has(id) ? ', sélectionné' : ''}`)}" transform="translate(${p.x} ${p.y})"><rect class="hal" x="-46" y="-34" width="92" height="${d.nom ? 120 : 102}" rx="10"/>${ICON[k]}<text y="${y0}">${esc(id)}</text>${locked(id) ? '<use href="#i-lock" class="lkx" x="26" y="-36" width="22" height="22"/>' : ''}${d.nom ? `<text class="nm" y="${y0 + 18}">${esc(d.nom)}</text>` : ''}${sub ? `<text class="ad" y="${y0 + (d.nom ? 36 : 18)}">${esc(sub)}</text>` : ''}${k === 'tel' ? '' : '<g class="hd" transform="translate(40 -26)"><circle r="17" class="hdz"/><circle r="9"/><path d="M-4 0h8M0-4v8"/></g>'}</g>`;
   }
   if (!Object.keys(N.devs).length) h += '<text class="emp" x="500" y="240">Le plan est vide. Pose ton premier appareil.</text>';
   svg.innerHTML = h + t; poser(); svg.classList.toggle('del', tool === 'del'); svg.classList.toggle('tz', tool === 'zone'); if (fid) { const g = svg.querySelector(`.dv[data-id="${fid}"]`); if (g) g.focus({ preventScroll: true }); }
@@ -4339,8 +4407,8 @@ function tools() {
     b.onclick = () => { if (!b.dataset.skip) addDev(b.dataset.k); };
   });
 }
-const HELP = { sel: 'Clique sur un appareil pour le configurer, fais-le glisser pour le déplacer. Sa poignée ronde tire un câble, le clic droit montre ses actions.', auto: 'Câble automatique : clique sur le premier appareil. Le type de câble et les ports sont choisis pour toi.', zone: 'Trace un rectangle sur le plan : bureau, étage, agence…', droit: 'Câble droit : clique sur le premier appareil.', croise: 'Câble croisé : clique sur le premier appareil.', serie: 'Câble série (entre routeurs) : clique d\'abord sur le côté DCE, celui qui donne l\'horloge.', ping: 'Clique sur l\'appareil qui envoie le ping.', del: 'Clique sur un appareil ou un câble pour le supprimer.' };
-function setTool(t) { tool = t; from = null; pop(); const c = CAB[t] ? 'auto' : t; qa('#nlTool .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === c)); if (CAB[t]) q('#nlCt').value = t; msg(HELP[t]); draw(); }
+const HELP = { sel: 'Clique sur un appareil pour le configurer, fais-le glisser pour le déplacer. Sa poignée ronde tire un câble, le clic droit montre ses actions. Ctrl+clic en choisit plusieurs.', auto: 'Câble automatique : clique sur le premier appareil. Le type de câble et les ports sont choisis pour toi.', zone: 'Trace un rectangle sur le plan : bureau, étage, agence…', droit: 'Câble droit : clique sur le premier appareil.', croise: 'Câble croisé : clique sur le premier appareil.', serie: 'Câble série (entre routeurs) : clique d\'abord sur le côté DCE, celui qui donne l\'horloge.', ping: 'Clique sur l\'appareil qui envoie le ping.', del: 'Clique sur un appareil ou un câble pour le supprimer.' };
+function setTool(t) { tool = t; from = null; if (t !== 'sel') gr.clear(); pop(); const c = CAB[t] ? 'auto' : t; qa('#nlTool .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === c)); if (CAB[t]) q('#nlCt').value = t; msg(HELP[t]); draw(); }
 function pt(ev) { const s = q('#nlSvg'), p = s.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const r = p.matrixTransform(s.getScreenCTM().inverse()); return { x: Math.max(50, Math.min(W - 50, Math.round(r.x))), y: Math.max(38, Math.min(H - 62, Math.round(r.y))) }; }
 function freeSpot(k) {
   const Y = INFRA.includes(k) ? (['switch', 'mls', 'ap'].includes(k) ? [225, 70, 320] : [70, 225, 320]) : [395, 300, 150], P = Object.values(N.pos); let best = null, bd = -1;
@@ -4348,11 +4416,29 @@ function freeSpot(k) {
 }
 const neuf = k => { let i = 1; while (N.devs[PRE[k] + i]) i++; return PRE[k] + i; };
 const DIT = { router: ' Ses interfaces sont éteintes au départ, comme sur un vrai routeur.', mls: ' Pour qu\'il route entre les VLAN : ip routing, puis une interface vlan par réseau.', fw: ' Trois zones : WAN (Internet), LAN et DMZ. Tout ce qui n\'est pas autorisé est bloqué.', ap: ' Branche-la sur un switch, puis crée un réseau Wi-Fi.', net: ' Relie-y ton routeur ou ton pare-feu.', lap: ' Relie-le au Wi-Fi (onglet « Wi-Fi ») ou avec un câble.', tel: ' Il se connecte seulement en Wi-Fi.', voip: ' Branche-le sur un switch ; un PC peut se brancher derrière lui.' };
-function addDev(k, p) { if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const id = neuf(k); N.devs[id] = X.mk(id, k); N.pos[id] = p || freeSpot(k); delete outs[id]; if (tool !== 'sel') setTool('sel'); sel = id; change(); msg(`${id} est posé.` + (DIT[k] || '')); }
-function copie(id) { if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const k = kd(N.devs[id]), n = neuf(k), p = N.pos[id], x = pack({ devs: { [id]: N.devs[id] } }).devs[id]; x.id = n; x.leases = []; x.startup = null; if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.min(W - 50, p.x + 130), y: Math.min(H - 62, p.y + 30) }; sel = n; change(); msg(`${n} est une copie de ${id}.` + (x.kind === 'pc' ? ' Donne-lui sa propre adresse.' : ' Pense à changer son nom et ses adresses.')); }
+function addDev(k, p) { if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const id = neuf(k); N.devs[id] = X.mk(id, k); N.pos[id] = p || freeSpot(k); delete outs[id]; if (tool !== 'sel') setTool('sel'); change(); msg(`${id} est posé. Clique dessus pour l'ouvrir.` + (DIT[k] || '')); }
+/* ---------- Copier, coller, dupliquer : un ou plusieurs appareils, avec les câbles qui les relient entre eux ---------- */
+function prend(ids) { ids = ids.filter(i => N.devs[i] && !locked(i)); if (!ids.length) return null; const devs = {}, pos = {}; for (const i of ids) { devs[i] = N.devs[i]; pos[i] = Object.assign({}, N.pos[i]); } const links = N.links.filter(l => devs[l[0]] && devs[l[2]]); return { ids, pos, k: Object.fromEntries(ids.map(i => [i, kd(N.devs[i])])), devs: pack({ devs }).devs, links: JSON.parse(JSON.stringify(links)) }; }
+function pose(c, dx, dy) {
+  if (Object.keys(N.devs).length + c.ids.length > 40) return msg('40 appareils au maximum sur un plan.', 1); const nv = {};
+  for (const i of c.ids) { const n = neuf(c.k[i]), x = JSON.parse(JSON.stringify(c.devs[i])), p = c.pos[i]; nv[i] = n; x.id = n; x.leases = []; x.startup = null; if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.round(borneX(p.x + dx)), y: Math.round(borneY(p.y + dy)) }; delete outs[n]; }
+  for (const l of c.links) { const m = l.slice(); m[0] = nv[l[0]]; m[2] = nv[l[2]]; N.links.push(m); }
+  gr.clear(); const L = Object.values(nv); if (L.length > 1) L.forEach(i => gr.add(i)); change(); return L;
+}
+function copie(id) { const c = prend([id]), L = c && pose(c, 130, 30); if (L) msg(`${L[0]} est une copie de ${id}.` + (N.devs[L[0]].kind === 'pc' ? ' Donne-lui sa propre adresse.' : ' Pense à changer son nom et ses adresses.')); }
+const nb = n => `${n} appareil${n > 1 ? 's' : ''}`, RAPPEL = ' Donne-leur leurs propres noms et adresses.';
+function copieG(ids) { const c = prend(ids); if (!c) return msg('Rien à copier : cet appareil appartient au fournisseur d\'accès.', 1); clip = c; msg(`${nb(c.ids.length)} copié${c.ids.length > 1 ? 's' : ''}. Ctrl+V pour coller.`); }
+function colleG(p) { if (!clip) return msg('Rien à coller : choisis des appareils, puis Ctrl+C.', 1); let dx = 60, dy = 50; if (p) { const P = Object.values(clip.pos); dx = p.x - (Math.min(...P.map(q => q.x)) + Math.max(...P.map(q => q.x))) / 2; dy = p.y - (Math.min(...P.map(q => q.y)) + Math.max(...P.map(q => q.y))) / 2; } const L = pose(clip, dx, dy); if (L) { msg(`${nb(L.length)} collé${L.length > 1 ? 's' : ''}.` + RAPPEL); foc(L[0]); } }
+function duplique(ids) { const c = prend(ids), L = c && pose(c, 60, 50); if (L) { msg(`${nb(L.length)} de plus.` + RAPPEL); foc(L[0]); } }
+function toutSel() { setTool('sel'); gr = new Set(Object.keys(N.devs)); draw(); msg(gr.size ? `${nb(gr.size)} dans la sélection.` : 'Le plan est vide.'); }
+function bascule(id) { gr.has(id) ? gr.delete(id) : gr.add(id); draw(); foc(id); msg(gr.size ? `${nb(gr.size)} dans la sélection. Glisse, copie ou supprime : tout suit.` : HELP.sel); }
+/* Le clavier suit la sélection : l'appareil prend le focus, à la place du terminal */
+const foc = id => { const g = svg.querySelector(`.dv[data-id="${id}"]`); if (g) g.focus({ preventScroll: true }); };
 function courant(id) { const d = N.devs[id]; d.off = !d.off; if (!d.off) delete d.off; change(); msg(d.off ? `${id} est éteint : plus rien ne passe par lui.` : `${id} est rallumé.`); }
 function coupe(i) { const l = N.links[i]; if (l[4]) l.length = 4; else l[4] = 1; change(); msg(l[4] ? `Câble ${l[0]}–${l[2]} coupé : tu simules une panne.` : `Câble ${l[0]}–${l[2]} rétabli.`); }
-function delDev(id) { pop(); if (locked(id)) return msg(`${id} appartient au fournisseur d'accès : tu ne peux pas le supprimer.`, 1); keep(`${id} et ses câbles sont supprimés.`); N.links = N.links.filter(l => l[0] !== id && l[2] !== id); for (const d of Object.values(N.devs)) { if (d.leases) d.leases = d.leases.filter(l => l.mac !== N.devs[id].mac); if (d.remote === id) d.remote = null; } delete N.devs[id]; delete N.pos[id]; delete outs[id]; if (sel === id) sel = null; change(); }
+function delDev(id) { pop(); if (locked(id)) return msg(`${id} appartient au fournisseur d'accès : tu ne peux pas le supprimer.`, 1); ote(id); change(); keep(`${id} et ses câbles sont supprimés.`); }
+function delG() { pop(); const L = [...gr].filter(i => !locked(i)); if (!L.length) return msg('Ces appareils appartiennent au fournisseur d\'accès : tu ne peux pas les supprimer.', 1); L.forEach(ote); gr.clear(); change(); keep(`${nb(L.length)} supprimé${L.length > 1 ? 's' : ''}, avec leurs câbles.`); }
+function ote(id) { N.links = N.links.filter(l => l[0] !== id && l[2] !== id); for (const d of Object.values(N.devs)) { if (d.leases) d.leases = d.leases.filter(l => l.mac !== N.devs[id].mac); if (d.remote === id) d.remote = null; } delete N.devs[id]; delete N.pos[id]; delete outs[id]; gr.delete(id); if (sel === id) sel = null; }
 function delLink(i) { const l = N.links[i]; if (!l) return; if (locked(l[0]) && locked(l[2])) return msg('Ce câble appartient au fournisseur d\'accès.', 1); keep(`Câble ${l[0]}–${l[2]} supprimé.`); N.links.splice(i, 1); change(); }
 
 /* ---------- Câblage ---------- */
@@ -4388,11 +4474,19 @@ function pop(id, html) { const p = q('#nlPop'); if (!id) { p.hidden = true; p.cl
 const saisie = (t, v, f) => { const p = q('#nlPop'); p.classList.remove('menu'); p.innerHTML = `<form class="nl-nm"><label>${t}<input type="text" maxlength="24" autocomplete="off" value="${esc(v)}"></label><button class="btn" type="submit">Valider</button></form>`; p.hidden = false; const cv = q('#nlCv'); p.style.top = Math.max(4, Math.min(cv.clientHeight - p.offsetHeight - 6, parseFloat(p.style.top) || 4)) + 'px'; p.style.left = Math.max(4, Math.min(Math.max(cv.clientWidth, cv.scrollWidth) - p.offsetWidth - 6, parseFloat(p.style.left) || 4)) + 'px'; const i = p.querySelector('input'); i.focus({ preventScroll: true }); i.select(); p.querySelector('form').onsubmit = e => { e.preventDefault(); pop(); f(i.value.trim()); }; };
 /* Menu d'un appareil, d'un câble ou d'une zone. L : [texte, fonction] */
 function menu(ev, t, L) { const r = q('#nlCv').getBoundingClientRect(), p = q('#nlPop'); p.classList.add('menu'); popXY(ev.clientX - r.left + q('#nlCv').scrollLeft + 4, ev.clientY - r.top + 4, `<b>${esc(t)}</b>${L.map((x, i) => `<button class="nl-mi" data-i="${i}">${esc(x[0])}</button>`).join('')}`); qa('#nlPop [data-i]').forEach(b => b.onclick = () => { const g = L[+b.dataset.i]; if (!g[2]) pop(); else p.classList.remove('menu'); g[1](); }); const f = p.querySelector('.nl-mi'); if (f) f.focus({ preventScroll: true }); }
+/* Clic droit sur une sélection, puis sur le fond du plan */
+function menuGr(ev) { const L = [...gr]; menu(ev, nb(L.length), [['Copier', () => copieG(L)], ['Dupliquer', () => duplique(L)], ['Supprimer', delG], ['Ne plus sélectionner', () => { gr.clear(); draw(); }]]); }
+function menuFond(ev) {
+  const p = pt(ev), L = ['pc', 'switch', 'router'].map(k => [`Poser un ${KIND[k] === 'PC' ? 'PC' : KIND[k].toLowerCase()} ici`, () => addDev(k, p)]);
+  if (clip) L.unshift([`Coller ${nb(clip.ids.length)} ici`, () => colleG(p)]); if (Object.keys(N.devs).length) L.push(['Tout sélectionner', toutSel], ['Voir tout le réseau', () => cadrer(true)]);
+  if (passe.length) L.push(['Annuler', annule]); if (futur.length) L.push(['Rétablir', refait]); menu(ev, 'Plan', L);
+}
 function menuDev(ev, id) {
+  if (gr.size > 1 && gr.has(id)) return menuGr(ev);
   const d = N.devs[id], k = kd(d), v = locked(id), L = [['Ouvrir', () => { if (tool !== 'sel') setTool('sel'); act(id); }]];
   if (k !== 'tel') L.push(['Tirer un câble', () => { setTool('auto'); cable(id); }]); if (addrs(id).length && k !== 'net') L.push(['Tester depuis ici', () => { setTool('ping'); pingClick(id); }]);
   L.push(['Donner un nom', () => saisie(`Nom affiché pour ${esc(id)}`, d.nom || '', t => { if (t) d.nom = t; else delete d.nom; change(); }), 1]);
-  if (!v) L.push([d.off ? 'Allumer' : 'Éteindre', () => courant(id)], ['Dupliquer', () => copie(id)], ['Supprimer', () => delDev(id)]); menu(ev, id + ' · ' + KIND[k], L);
+  if (!v) L.push([d.off ? 'Allumer' : 'Éteindre', () => courant(id)], ['Dupliquer', () => copie(id)], ['Copier', () => copieG([id])], ['Supprimer', () => delDev(id)]); menu(ev, id + ' · ' + KIND[k], L);
 }
 function menuLien(ev, i) { const l = N.links[i], nm = k => l[k * 2] + (l[k * 2 + 1] === 'nic' ? '' : ' ' + sh(l[k * 2 + 1])); menu(ev, nm(0) + ' ↔ ' + nm(1), [[l[4] ? 'Rétablir le câble' : 'Couper le câble (panne)', () => coupe(i)], ['Supprimer le câble', () => delLink(i)]]); }
 function menuZone(ev, i) { const z = N.zones[i]; menu(ev, 'Zone ' + z.t, [['Renommer', () => saisie('Nom de la zone', z.t, t => { z.t = t || 'Zone'; change(); }), 1], ['Supprimer la zone', () => { N.zones.splice(i, 1); change(); keep('Zone supprimée.'); }]]); }
@@ -4437,12 +4531,12 @@ const wifiWhy = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : cho
 function go(a, dst, bId) {
   pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}; if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true }, o));
   const F = story(r.trace, dst), B = r.aller && r.at !== a ? story(r.btrace, dst, true) : [];
-  trace = { a, b: bId, dst, ok: r.ok, steps: [...F, ...B], why: r.ok ? '' : why(r, a, dst), nom: te[1] ? 'Test ' + te[2] : '' }; sel = null; draw(); win(); check(); save();
-  const res = () => msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont atteints. Bravo !' : '') : 'Échec : ' + trace.why, !r.ok); play(trace, res);
+  trace = { a, b: bId, dst, ok: r.ok, steps: [...F, ...B], why: r.ok ? '' : why(r, a, dst), nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre(); draw(); win(); check(); save();
+  const res = () => msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); play(trace, res);
 }
-function stopAnim() { cancelAnimationFrame(anim); anim = 0; const e = q('#nlSvg .env'); if (e) e.remove(); }
+function stopAnim() { joue++; cancelAnimationFrame(anim); anim = 0; const e = q('#nlSvg .env'); if (e) e.remove(); }
 function play(tr, fin) {
-  stopAnim(); q('.nl-plan').scrollIntoView({ block: 'nearest' }); let over = false; const end = () => { if (over || trace !== tr) return; over = true; clearTimeout(late); fin(); }; let late = 0; const legs = []; let last = tr.a; for (const s of tr.steps) for (const [i, x, y] of S.l2path(N, s.seg.fk, s.seg.tk)) { legs.push([x, y, i]); last = y; }
+  stopAnim(); const moi = joue; let over = false; const end = () => { if (over || trace !== tr || joue !== moi) return; over = true; clearTimeout(late); fin(); }; let late = 0; const legs = []; let last = tr.a; for (const s of tr.steps) for (const [i, x, y] of S.l2path(N, s.seg.fk, s.seg.tk)) { legs.push([x, y, i]); last = y; }
   if (!legs.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
   msg('Le paquet circule…'); const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'env'); g.innerHTML = '<rect x="-15" y="-10" width="30" height="20" rx="2"/><path d="M-13-8L0 3L13-8"/>'; q('#nlSvg').appendChild(g);
   const D = Math.max(260, Math.min(600, 5000 / legs.length)); const t0 = performance.now(); late = setTimeout(() => { if (tr.ok) g.remove(); end(); }, D * legs.length + 1500);
@@ -4455,21 +4549,40 @@ function play(tr, fin) {
 /* ---------- Fenêtre de l'appareil ---------- */
 const welcome = d => d.kind === 'pc' ? 'Microsoft Windows\n\nTape « help » pour voir les commandes de ce poste.\n\n' : `${d.kind === 'router' ? 'Routeur Cisco 2911' : S.isL3(d) ? 'Switch de couche 3 Cisco 3560' : 'Switch Cisco 2960'}. Tape « enable » pour commencer, « ? » pour l'aide.\n\n`;
 function win() {
-  const Z = q('#nlWin'); Z.hidden = !sel && !trace;
-  if (trace) {
-    Z.innerHTML = `<div class="bar"><b>${trace.nom || 'Trajet du ping'} : ${esc(trace.a)} → ${esc(trace.b)} (${n2(trace.dst)})</b><span><button class="btn" id="nlAgain">Revoir</button> <button class="btn" id="nlClose">Fermer</button></span></div>${trace.ok ? '' : `<div class="nl-tip"><b>Pourquoi ça échoue.</b> ${esc(trace.why)}</div>`}${trace.steps.length ? `<ol class="nl-path">${trace.steps.map(s => `<li>${s.html}</li>`).join('')}</ol><p class="empty" style="margin:0">L'adresse IP reste la même d'un bout à l'autre (sauf avec le NAT). Les adresses MAC changent à chaque saut.</p>` : ''}`;
-    const t = trace; q('#nlAgain').onclick = () => play(t, () => msg(t.ok ? 'Réussi.' : 'Échec : ' + t.why, !t.ok)); q('#nlClose').onclick = () => { trace = null; stopAnim(); win(); }; return;
+  const Z = q('#nlWin'); ouverts = ouverts.filter(id => N.devs[id]); if (sel && !N.devs[sel]) sel = null; if (!trace) vt = false;
+  if (sel && !ouverts.includes(sel)) ouverts.push(sel); if (!sel && ouverts.length) sel = ouverts[ouverts.length - 1];
+  onglets(); if (!COL.ouvert) return;
+  if (vt) {
+    Z.innerHTML = `<div class="bar"><b>${trace.nom || 'Trajet du ping'} : ${esc(trace.a)} → ${esc(trace.b)} (${n2(trace.dst)})</b><span class="nl-act"><button class="btn mini" id="nlAgain">Revoir</button></span></div>${trace.ok ? '' : `<div class="nl-tip"><b>Pourquoi ça échoue.</b> ${esc(trace.why)}</div>`}${trace.steps.length ? `<ol class="nl-path">${trace.steps.map(s => `<li>${s.html}</li>`).join('')}</ol><p class="empty" style="margin:0">L'adresse IP reste la même d'un bout à l'autre (sauf avec le NAT). Les adresses MAC changent à chaque saut.</p>` : ''}`;
+    const t = trace; q('#nlAgain').onclick = () => play(t, () => msg(t.ok ? 'Réussi.' : 'Échec : ' + t.why, !t.ok)); return;
   }
-  if (!sel) return; const d = N.devs[sel], k = kd(d);
+  if (!sel) { Z.innerHTML = '<p class="nl-vide">Clique sur un appareil du schéma pour l\'ouvrir ici.</p>'; return; }
+  const d = N.devs[sel], k = kd(d);
   if (k === 'net') { Z.innerHTML = Q_NET(); return tete2(Z); }
   if (locked(sel)) { Z.innerHTML = `<b>${typo(esc(sel))}</b><p style="margin:0">Cet appareil est sur Internet, géré par le fournisseur d'accès. Il est déjà réglé : ${addrs(sel).map(([n, x]) => (n ? esc(n) + ' ' : '') + n2(x)).join(', ')}.</p>`; return; }
   const T = { pc: [['ip', 'Configuration IP'], ['cli', 'Invite de commandes']], srv: [['ip', 'Configuration IP'], ['srv', 'Services'], ['cli', 'Invite de commandes']], lap: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP'], ['cli', 'Invite de commandes']], tel: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP']], imp: [['ip', 'Configuration IP']], voip: [['ip', 'Configuration IP']], ap: [['ap', 'Réseaux Wi-Fi'], ['if', 'Interfaces']], fw: [['fwi', 'Interfaces et NAT'], ['fwr', 'Règles'], ['fwn', 'Redirections']] }[k] || [['cli', 'Terminal'], ['if', 'Interfaces']], t = tabOf[sel] || T[0][0];
-  Z.innerHTML = `<div class="bar"><b>${typo(esc(sel + (d.nom ? ' · ' + d.nom : '')))}</b><span class="nl-grp">${T.length > 1 ? T.map(([a, b]) => `<button class="chip" data-tb="${a}" aria-pressed="${a === t}">${b}</button>`).join('') : ''}</span></div>${d.off ? '<div class="nl-tip">Cet appareil est éteint. <button class="link" id="nlOn">Allumer</button></div>' : ''}<div id="nlBody"></div>`;
+  Z.innerHTML = `<div class="bar"><span class="nl-grp">${T.length > 1 ? T.map(([a, b]) => `<button class="chip" data-tb="${a}" aria-pressed="${a === t}">${b}</button>`).join('') : ''}</span></div>${d.off ? '<div class="nl-tip">Cet appareil est éteint. <button class="link" id="nlOn">Allumer</button></div>' : ''}<div id="nlBody"></div>`;
   if (d.off) q('#nlOn').onclick = () => courant(sel);
   qa('#nlWin [data-tb]').forEach(b => b.onclick = () => { tabOf[sel] = b.dataset.tb; win(); q('#nlWin').scrollTop = 0; }); ({ ip: wIp, cli: wCli, srv: wSrv, if: wIf, wifi: wWifi, ap: wAp, fwi: wFwi, fwr: wFwr, fwn: wFwn })[t](q('#nlBody'), d); tete2(Z);
 }
-/* Boutons communs à droite du titre : actions et fermer */
-function tete2(Z) { const b = Z.querySelector('.bar'); if (!b) return; const s = document.createElement('span'); s.className = 'nl-act'; const M = Z.parentNode, gd = () => M.classList.contains('gd'); s.innerHTML = `<button class="btn mini" id="nlGd">${gd() ? 'Revoir le plan' : 'Agrandir'}</button><button class="btn mini" id="nlMore">Actions</button><button class="tb" id="nlShut" aria-label="Fermer" title="Fermer">${svgI('x')}</button>`; b.appendChild(s); q('#nlGd').onclick = () => { M.classList.toggle('gd'); q('#nlGd').textContent = gd() ? 'Revoir le plan' : 'Agrandir'; const i = q('#nlIn'); if (i) i.focus({ preventScroll: true }); }; q('#nlShut').onclick = () => { M.classList.remove('gd'); sel = null; pop(); draw(); win(); }; q('#nlMore').onclick = e => { e.stopPropagation(); if (gd()) q('#nlGd').click(); const p = N.pos[sel], m = q('#nlSvg').getScreenCTM(); menuDev({ clientX: p.x * m.a + m.e + 46, clientY: p.y * m.d + m.f - 40 }, sel); }; }
+/* Un onglet par appareil ouvert, plus celui du dernier trajet de paquet */
+let ongH = '';
+function onglets() {
+  const T = q('#nlTabs'), un = (k, t, titre) => { const on = vt ? k === '*' : k === sel; return `<span class="ong${on ? ' on' : ''}" role="presentation"><button role="tab" data-o="${esc(k)}" aria-selected="${on}" aria-controls="nlWin" tabindex="${on ? 0 : -1}" title="${esc(titre)}">${esc(t)}</button><button class="ox" data-x="${esc(k)}" tabindex="-1" aria-label="Fermer ${esc(t)}" title="Fermer ${esc(t)}">${svgI('x')}</button></span>`; };
+  const h = ouverts.map(id => un(id, id, KIND[kd(N.devs[id])] + (N.devs[id].nom ? ' · ' + N.devs[id].nom : ''))).join('') + (trace ? un('*', 'Trajet', 'Trajet du dernier paquet') : ''); if (h === ongH && T.firstChild) return; ongH = h; T.innerHTML = h;
+  const a = T.querySelector('.on'); if (a && T.scrollWidth > T.clientWidth) T.scrollLeft = a.offsetLeft - T.offsetLeft - 20;
+}
+function fermeOnglet(k) {
+  if (k === '*') { trace = null; vt = false; stopAnim(); } else { const i = ouverts.indexOf(k); ouverts.splice(i, 1); if (sel === k) { sel = ouverts[i] || ouverts[i - 1] || null; tip = ''; if (!sel && trace) vt = true; } }
+  if (!ouverts.length && !trace) COL.ferme(); draw(); win();
+}
+{ const T = q('#nlTabs');
+  T.addEventListener('click', e => { const x = e.target.closest('[data-x]'), o = e.target.closest('[data-o]'); if (x) fermeOnglet(x.dataset.x); else if (o) { if (o.dataset.o === '*') { vt = true; draw(); win(); } else montre(o.dataset.o); } });
+  T.addEventListener('auxclick', e => { const o = e.button === 1 && e.target.closest('.ong'); if (o) { e.preventDefault(); fermeOnglet(o.querySelector('[data-x]').dataset.x); } });
+  T.addEventListener('keydown', e => { const L = [...T.querySelectorAll('[role=tab]')], i = L.indexOf(e.target); if (i < 0) return; const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: L.length - 1 }[e.key];
+    if (j != null) { e.preventDefault(); L[(j + L.length) % L.length].focus(); } else if (e.key === 'Delete') { e.preventDefault(); fermeOnglet(e.target.dataset.o); const n = T.querySelector('.on [role=tab]'); if (n) n.focus(); } }); }
+/* Bouton à droite : les actions de l'appareil (nom, éteindre, dupliquer…) */
+function tete2(Z) { const b = Z.querySelector('.bar'); if (!b) return; const s = document.createElement('span'); s.className = 'nl-act'; s.innerHTML = '<button class="btn mini" id="nlMore">Actions</button>'; b.appendChild(s); q('#nlMore').onclick = e => { e.stopPropagation(); if (COL.ext.cli) window.focus(); const p = N.pos[sel], m = q('#nlSvg').getScreenCTM(); menuDev({ clientX: p.x * m.a + m.e + 46, clientY: p.y * m.d + m.f - 40 }, sel); }; }
 const Q_NET = () => `<div class="bar"><b>${esc(sel)} · Internet simulé</b></div><p style="margin:0">Trois accès, un par client du fournisseur. Donne à ton routeur ou ton pare-feu l'adresse indiquée, et la passerelle en route par défaut.</p><div class="nl-tw"><table class="nl-tb"><tr><th>Port</th><th>Ton adresse publique</th><th>Passerelle</th><th>Branché à</th></tr>${[['0/0', 1], ['0/1', 5], ['0/2', 9]].map(([f, x]) => { const p = S.linkPeer(N, sel, 'GigabitEthernet' + f, true); return `<tr><td>Gi${f}</td><td>203.0.113.${x + 1}/30</td><td>203.0.113.${x}</td><td>${p ? esc(p[0]) : '—'}</td></tr>`; }).join('')}</table></div><p style="margin:0">Pour tester : le site www.exemple.com (198.51.100.10) et le DNS public 8.8.8.8. Internet ne connaît pas les adresses privées : sans NAT, aucune réponse ne revient.</p>`;
 const fld = (id, l, v, ph) => `<label>${l}<input type="text" id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="decimal" value="${esc(v)}" placeholder="${ph || ''}"></label>`;
 const s2 = x => x == null ? '' : n2(x);
@@ -4569,25 +4682,29 @@ function wCli(B, d) {
     let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
     for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== id) outs[x.id] = (outs[x.id] || welcome(x)) + x.logq.join('\n') + '\n'; x.logq = []; }
     tip = ''; try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
-    inp.value = r.keep != null ? r.keep : ''; paint(); draw(); check(); save();
+    inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save();
   };
   const help = () => { if (isPc()) return run('help'); const v = inp.value.replace(/\?$/, ''); write(S.prompt(d, N) + v + '?\n'); const r = S.exec(N, id, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); };
   const comp = () => { if (!isPc() && !eff(d).pend) inp.value = S.complete(eff(d), inp.value); inp.focus(); };
-  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(inp.value); } else if (e.key === 'Tab' && !e.shiftKey && inp.value) { e.preventDefault(); comp(); } else if (e.key === '?' && !isPc() && !eff(d).pend) { e.preventDefault(); help(); } else if (/^z$/i.test(e.key) && e.ctrlKey) { e.preventDefault(); inp.value = ''; run('^Z'); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[id] == null ? h.length : hpos[id]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[id] = p; inp.value = h[p] || ''; } };
-  // Coller plusieurs lignes : elles sont exécutées l'une après l'autre
-  inp.onpaste = e => { const t = (e.clipboardData || { getData: () => '' }).getData('text'); if (!/\n/.test(t.trim())) return; e.preventDefault(); t.split(/\r?\n/).filter(x => x.trim()).forEach(run); };
-  out.onclick = () => { if (!String(getSelection())) inp.focus({ preventScroll: true }); };
+  const stop = () => { write(S.prompt(d, N) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = brouillon[id] = ''; hpos[id] = (d.hist || []).length; const r = S.ctrlC(N, id); if (r.out) write(r.out.replace(/\n?$/, '\n')); paint(); check(); save(); };
+  Terminal.monte(inp, { out: () => out, hist: () => d.hist, sys: () => isPc() ? 'cmd' : 'cisco', secret: () => !!eff(d).pend, run, stop, efface: () => { outs[id] = ''; paint(); inp.focus({ preventScroll: true }); }, pose: t => { inp.value = t; brouillon[id] = inp.type === 'password' ? '' : t; }, retour: { annule, refait, get peut() { return passe.length > 0; }, get peutR() { return futur.length > 0; } } });
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(inp.value); } else if (e.key === 'Tab' && !e.shiftKey && inp.value) { e.preventDefault(); comp(); } else if (e.key === '?' && !isPc() && !eff(d).pend) { e.preventDefault(); help(); } else if (/^z$/i.test(e.key) && e.ctrlKey && !isPc()) { e.preventDefault(); inp.value = ''; run('^Z'); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[id] == null ? h.length : hpos[id]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[id] = p; inp.value = h[p] || ''; } };
+  inp.oninput = () => { brouillon[id] = inp.type === 'password' ? '' : inp.value; }; inp.value = brouillon[id] || '';
+  out.onclick = () => { if (!String(out.ownerDocument.getSelection())) inp.focus({ preventScroll: true }); };
   paint(); if (matchMedia('(pointer:fine)').matches) inp.focus({ preventScroll: true });
 }
 
 /* ---------- Souris, doigt et clavier sur le plan ---------- */
-function act(id) { if (tool === 'del') return delDev(id); if (tool === 'ping') return pingClick(id); if (CAB[tool]) return cable(id); if (sel !== id) tip = ''; sel = id; trace = null; stopAnim(); draw(); win(); if (!locked(id)) msg(`${id} est ouvert.`); const w = q('#nlWin'); if (w.getBoundingClientRect().bottom > innerHeight) w.scrollIntoView({ block: 'nearest' }); }
+function act(id) { if (tool === 'del') return delDev(id); if (tool === 'ping') return pingClick(id); if (CAB[tool]) return cable(id); montre(id); COL.devant(); if (!locked(id)) msg(`${id} est ouvert.`); }
+function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; stopAnim(); COL.ouvre(); draw(); win(); }
 const svg = q('#nlSvg'), brut = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }, sous = ev => { const e = document.elementFromPoint(ev.clientX, ev.clientY), g = e && e.closest && e.closest('#nlSvg .dv'); return g && g.dataset.id; };
 const borneX = x => Math.max(50, Math.min(W - 50, x)), borneY = y => Math.max(38, Math.min(H - 82, y));
 svg.addEventListener('pointerdown', e => {
   if (e.button === 2) return; const g = e.target.closest('.dv'), l = e.target.closest('[data-link]'), z = e.target.closest('.zn text'); pop();
   if (g && e.target.closest('.hd') && !CAB[tool] && tool !== 'del') { drag = { fil: g.dataset.id, mv: true }; const p = N.pos[drag.fil], f = document.createElementNS('http://www.w3.org/2000/svg', 'line'); f.setAttribute('class', 'fil'); for (const k of ['x1', 'x2']) f.setAttribute(k, p.x); for (const k of ['y1', 'y2']) f.setAttribute(k, p.y); svg.appendChild(f); drag.l = f; }
-  else if (g) { const p = brut(e), o = N.pos[g.dataset.id]; drag = { id: g.dataset.id, dx: o.x - p.x, dy: o.y - p.y, x: e.clientX, y: e.clientY, mv: false }; }
+  else if (g && tool === 'sel' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return bascule(g.dataset.id); }
+  else if (g) { const p = brut(e), o = N.pos[g.dataset.id]; if (gr.size && !gr.has(g.dataset.id)) { gr.clear(); draw(); } drag = { id: g.dataset.id, dx: o.x - p.x, dy: o.y - p.y, x: e.clientX, y: e.clientY, mv: false, g: gr.size > 1 ? [...gr].map(i => [i, N.pos[i].x - o.x, N.pos[i].y - o.y]) : null }; }
+  else if (!l && !z && tool === 'sel' && e.shiftKey) { const p = brut(e); drag = { cadre: { x: p.x, y: p.y, w: 0, h: 0 }, ox: p.x, oy: p.y, mv: true }; const f = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); f.setAttribute('class', 'fil'); svg.appendChild(f); drag.l = f; }
   else if (tool === 'zone') { const p = brut(e); drag = { nz: { x: p.x, y: p.y, w: 0, h: 0 }, ox: p.x, oy: p.y, mv: true }; const f = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); f.setAttribute('class', 'fil'); f.setAttribute('rx', 14); svg.appendChild(f); drag.l = f; }
   else if (l && tool === 'del') return delLink(+l.dataset.link);
   else if (l && tool === 'sel') return menuLien(e, +l.dataset.link);
@@ -4600,8 +4717,9 @@ svg.addEventListener('pointermove', e => {
   if (drag.fond) { vue = { k: vue.k, x: drag.vx - (e.clientX - drag.x) / vue.k, y: drag.vy - (e.clientY - drag.y) / vue.k }; autoV = false; const d = drag; drag = null; cadrer(); drag = d; svg.classList.add('pan'); return; }
   const p = brut(e);
   if (drag.fil) { drag.l.setAttribute('x2', p.x); drag.l.setAttribute('y2', p.y); const c = sous(e); svg.querySelectorAll('.dv.cib').forEach(g => g.classList.remove('cib')); if (c && c !== drag.fil) svg.querySelector(`.dv[data-id="${c}"]`).classList.add('cib'); return; }
-  if (drag.nz) { const z = drag.nz; z.x = Math.min(p.x, drag.ox); z.y = Math.min(p.y, drag.oy); z.w = Math.abs(p.x - drag.ox); z.h = Math.abs(p.y - drag.oy); for (const [k, v] of [['x', z.x], ['y', z.y], ['width', z.w], ['height', z.h]]) drag.l.setAttribute(k, v); return; }
+  if (drag.nz || drag.cadre) { const z = drag.nz || drag.cadre; z.x = Math.min(p.x, drag.ox); z.y = Math.min(p.y, drag.oy); z.w = Math.abs(p.x - drag.ox); z.h = Math.abs(p.y - drag.oy); for (const [k, v] of [['x', z.x], ['y', z.y], ['width', z.w], ['height', z.h]]) drag.l.setAttribute(k, v); return; }
   if (drag.z != null) { const z = N.zones[drag.z]; z.x = Math.round(p.x + drag.dx); z.y = Math.round(p.y + drag.dy); return draw(); }
+  if (drag.g) { let x = p.x + drag.dx, y = p.y + drag.dy; const X_ = drag.g.map(q => q[1]), Y_ = drag.g.map(q => q[2]); x = Math.max(50 - Math.min(...X_), Math.min(W - 50 - Math.max(...X_), x)); y = Math.max(38 - Math.min(...Y_), Math.min(H - 82 - Math.max(...Y_), y)); for (const [i, a, b] of drag.g) N.pos[i] = { x: Math.round(x + a), y: Math.round(y + b) }; return draw(); }
   N.pos[drag.id] = { x: Math.round(borneX(p.x + drag.dx)), y: Math.round(borneY(p.y + drag.dy)) }; draw();
 });
 const drop = e => {
@@ -4609,20 +4727,28 @@ const drop = e => {
   if (d.fil) { const c = up && sous(e); if (c && c !== d.fil) return relie(d.fil, c); draw(); if (up && !c) return msg('Lâche le câble sur un appareil pour le brancher.'); return; }
   if (d.nz) { if (up && d.nz.w > 60 && d.nz.h > 50) { const z = {}; for (const k in d.nz) z[k] = Math.round(d.nz[k]); z.t = 'Zone ' + ((N.zones || []).length + 1); (N.zones = N.zones || []).push(z); setTool('sel'); change(); const r = q('#nlCv').getBoundingClientRect(); popXY(e.clientX - r.left - 130, e.clientY - r.top - 60, ''); saisie('Nom de la zone', z.t, t => { z.t = t || z.t; const y = N.zones[N.zones.length - 1]; if (y) y.t = z.t; change(); }); } return; }
   if (d.z != null) { if (d.mv) save(); else if (up) menuZone(e, d.z); return; }
-  if (d.fond) { if (!d.mv && up && sel) { sel = null; draw(); win(); } return; }
+  if (d.cadre) { const c = d.cadre; gr = new Set(up ? Object.keys(N.devs).filter(i => { const o = N.pos[i]; return o.x >= c.x && o.x <= c.x + c.w && o.y >= c.y && o.y <= c.y + c.h; }) : []); draw(); if (gr.size) foc([...gr][0]); msg(gr.size ? `${nb(gr.size)} dans la sélection. Glisse, copie ou supprime : tout suit.` : 'Aucun appareil dans ce cadre.'); return; }
+  if (d.fond) { if (!d.mv && gr.size) { gr.clear(); draw(); } return; }
   if (d.mv) save(); else if (up) act(d.id);
 };
 svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
-svg.addEventListener('contextmenu', e => { const g = e.target.closest('.dv'), l = e.target.closest('[data-link]'), z = e.target.closest('.zn text'); if (!g && !l && !z) return; e.preventDefault(); if (g) menuDev(e, g.dataset.id); else if (l) menuLien(e, +l.dataset.link); else menuZone(e, +z.closest('.zn').dataset.zone); });
+svg.addEventListener('contextmenu', e => { const g = e.target.closest('.dv'), l = e.target.closest('[data-link]'), z = e.target.closest('.zn text'); e.preventDefault(); if (!g && !l && !z) return menuFond(e); if (g) menuDev(e, g.dataset.id); else if (l) menuLien(e, +l.dataset.link); else menuZone(e, +z.closest('.zn').dataset.zone); });
 q('#nlCv').addEventListener('wheel', e => { if (!vue || e.target.closest('.nl-pop')) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e); }, { passive: false });
-if (window.ResizeObserver) { let t = 0; new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (N && !q('#nlView').hidden) cadrer(); }); }).observe(q('#nlCv')); }
-svg.addEventListener('keydown', e => { const g = e.target.closest('.dv'); if (!g) return; const id = g.dataset.id, k = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] }[e.key]; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(id); } else if (e.key === 'Delete') { e.preventDefault(); delDev(id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = g.getBoundingClientRect(); menuDev({ clientX: r.right, clientY: r.top }, id); } else if (k) { e.preventDefault(); const p = N.pos[id]; N.pos[id] = { x: borneX(p.x + k[0]), y: borneY(p.y + k[1]) }; draw(); save(); } });
-document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) || e.altKey || !root.offsetParent || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); annule(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); refait(); } });
+if (window.ResizeObserver) { let t = 0; new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (N && !q('#nlView').hidden) cadrer(true); }); }).observe(q('#nlCv')); }
+svg.addEventListener('keydown', e => { const g = e.target.closest('.dv'); if (!g) return; const id = g.dataset.id, k = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] }[e.key]; const G = gr.size > 1 && gr.has(id); if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); bascule(id); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(id); } else if (e.key === 'Escape' && gr.size) { e.preventDefault(); gr.clear(); draw(); } else if (e.key === 'Delete') { e.preventDefault(); G ? delG() : delDev(id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = g.getBoundingClientRect(); menuDev({ clientX: r.right, clientY: r.top }, id); } else if (k) { e.preventDefault(); for (const i of G ? gr : [id]) { const p = N.pos[i]; N.pos[i] = { x: borneX(p.x + k[0]), y: borneY(p.y + k[1]) }; } draw(); save(); } });
+document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) || e.altKey || !root.offsetParent || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); annule(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); refait(); }
+  else if (e.shiftKey || document.querySelector('dialog[open]')) return;
+  else if (k === 'a') { if (e.target.closest && e.target.closest('.termw')) return; e.preventDefault(); toutSel(); }
+  else if (k === 'c' && !String(getSelection())) { const f = document.activeElement.closest('#nlSvg .dv'), L = gr.size ? [...gr] : f ? [f.dataset.id] : []; if (L.length) { e.preventDefault(); copieG(L); } }
+  else if (k === 'v' && clip && !e.target.closest('.termw')) { e.preventDefault(); colleG(souris); } });
+/* Ctrl+V colle là où se trouve la souris, sinon à côté des originaux */
+svg.addEventListener('pointermove', e => { souris = e.target === svg || !e.target.closest('.dv') ? brut(e) : null; }); svg.addEventListener('pointerleave', () => { souris = null; });
 q('#nlPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setTool(tool); } });
 
-function back() { stopAnim(); pop(); root.querySelector('.nl-main').classList.remove('gd'); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
+function back() { stopAnim(); pop(); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
 q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { stopAnim(); renderList(); });
+COL = Colonnes.monte(q('#nlView'), { quand: n => { if (N && n === 'cli') { draw(); win(); } } });
 renderList();
 const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
-return { annule, refait, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, get stat() { return stat; } };
+return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
 })();

@@ -2962,7 +2962,7 @@ function search(q){const toks=tokens(q);if(!toks.length)return{res:[],loose:fals
  res.sort((a,b)=>b.sc-a.sc);return{res:res.slice(0,60).map(r=>r.f),loose}}
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let FAV=load('tssr2-ciscolib-fav',[]);const st={cat:'all',q:'',cur:null};
+let FAV=load('tssr2-ciscolib-fav',[]);addEventListener('storage',e=>{if(e.key==='tssr2-ciscolib-fav'&&e.newValue){FAV=load(e.key,FAV);renderCats();renderList()}});const st={cat:'all',q:'',cur:null};
 /* ----- Bibliothèque ----- */
 const EXS=['configurer un commutateur','adresse IP interface commutateur','configurer OSPF','ip address','service password-encryption','mot de passe console','trunk','NAT overload','HSRP'];
 g('clEx').innerHTML=EXS.map(e=>`<button class="chip" data-q="${esc(e)}">${esc(e)}</button>`).join('');
@@ -3039,8 +3039,9 @@ const QZ=[];for(const L of LINES){if(/…|\.\.\.|\/ | \/|\bpuis\b|\bou\b|\+|\(|,
  try{L.rx=new RegExp('^\\s*'+seqRe(L.c,true)+'\\s*$','i');QZ.push(L)}catch(e){}}
 /* ----- Lien avec le simulateur Cisco ----- */
 // Fiche la plus proche d'une commande tapée (même début de mots, abréviations comprises), pour le lien « Revoir la fiche » des labs.
-function match(raw){const w=String(raw||'').trim().replace(/^(do|no)\s+/i,'').split(/\s+/).filter(Boolean);if(!w.length)return null;let best=null,bs=0;
- for(const L of LINES){const lw=L.c.replace(/^no\s+/,'').split(/\s+/);let k=0;
+// App : 'r' (routeur) ou 'sw' (switch) écarte les fiches de l'autre appareil.
+function match(raw,app){const va=f=>!app||!f.d||f.d==='both'||f.d===app,w=String(raw||'').trim().replace(/^(do|no)\s+/i,'').split(/\s+/).filter(Boolean);if(!w.length)return null;const juste=QZ.find(L=>va(L.f)&&L.rx.test(w.join(' ')));if(juste)return{id:juste.f.id,t:juste.f.t,c:juste.c};let best=null,bs=0;
+ for(const L of LINES){if(!va(L.f))continue;const lw=L.c.replace(/^no\s+/,'').split(/\s+/);let k=0;
   while(k<w.length&&k<lw.length&&/^[a-z][\w\-]*$/i.test(lw[k])&&w[k].length>=(k?1:2)&&lw[k].toLowerCase().startsWith(w[k].toLowerCase()))k++;
   let pc=0;if(k<w.length&&k<lw.length){const a=w[k].toLowerCase(),b=lw[k].toLowerCase();while(pc<a.length&&a[pc]===b[pc])pc++}
   const sc=k*100+pc*10-lw.length;if(k&&sc>bs){bs=sc;best={L,k,pc}}}
@@ -3073,7 +3074,7 @@ function scPick(){const c=g('clScCat').value,pool=SC.filter(x=>!c||x.f.c===c);le
  const W=WHY[n.f.id];if(W){g('clScForm').hidden=true;g('clScP').textContent='';g('clScFb').textContent='';g('clScStep').textContent='0/'+n.st.length;whyBox(g('clScD'),W[Math.floor(Math.random()*W.length)],scStep,'Je passe aux commandes →')}else scStep()}
 function scStep(){const S=scCur.st[scI];g('clScStep').textContent=scI+'/'+scCur.st.length;g('clScDone').textContent=QS.sc||0;scMiss=false;scHint=0;g('clScFb').className='cl-fb';g('clScFb').textContent='';g('clScIn').value='';
  if(!S){g('clScD').innerHTML='';g('clScP').textContent='';g('clScForm').hidden=true;if(!scHelp){QS.sc=(QS.sc||0)+1;qzScore()}g('clScDone').textContent=QS.sc||0;
-  g('clScFb').className='cl-fb good';g('clScFb').innerHTML=(scHelp?`Scénario terminé, avec la réponse à ${scHelp} étape${scHelp>1?'s':''}. Refais-le plus tard sans aide pour qu'il compte. `:'Scénario réussi sans aide ! ')+`<button class="link" data-f="${scCur.f.id}">Revoir la fiche</button>`;return}
+  g('clScFb').className='cl-fb good';g('clScFb').innerHTML=(scHelp?`Scénario terminé, avec la réponse à ${scHelp} étape${scHelp>1?'s':''}. Refais-le plus tard sans aide pour qu'il compte. `:'Scénario réussi sans aide. ')+`<button class="link" data-f="${scCur.f.id}">Revoir la fiche</button>`;return}
  g('clScForm').hidden=false;g('clScD').innerHTML=`<b>Étape ${scI+1}.</b> ${esc(S.d)}`;g('clScP').textContent=S.p}
 function scLog(c,ok){g('clScLog').innerHTML+=`<span class="pr">${esc(scCur.st[scI].p)} </span><span class="${ok?'ok':''}">${esc(c)}</span>\n`}
 g('clScForm').addEventListener('submit',e=>{e.preventDefault();if(!scCur)return;const S=scCur.st[scI],v=g('clScIn').value.trim();if(!S||!v)return;
@@ -3114,12 +3115,12 @@ function whyBox(el,it,done,label,onAns){const opts=shuffle(it.slice(1,5));let an
  el.querySelectorAll('.cl-opt').forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const ok=opts[+b.dataset.k]===it[1];
   el.querySelectorAll('.cl-opt').forEach(x=>{if(opts[+x.dataset.k]===it[1])x.classList.add('good')});if(!ok)b.classList.add('bad');
   if(onAns)onAns(ok);QS.wok=(QS.wok||0)+(ok?1:0);QS.wno=(QS.wno||0)+(ok?0:1);qzScore();
-  const fb=el.querySelector('.cl-wfb');fb.innerHTML=`${ok?'✓ Exactement.':'✗ Pas tout à fait.'} ${esc(it[5])}`+(done?`<div><button class="btn primary" type="button">${esc(label||'Continuer →')}</button></div>`:'');
+  const fb=el.querySelector('.cl-wfb');fb.innerHTML=`${ok?'✓ Juste.':'✗ Faux.'} ${esc(it[5])}`+(done?`<div><button class="btn primary" type="button">${esc(label||'Continuer →')}</button></div>`:'');
   if(done)fb.querySelector('button').onclick=done})}/* Répétition espacée : chaque carte a un niveau b (0 à 5) et une date de retour d. « Je sais » la fait monter d'un niveau
    (retour dans 1, 3, 7, 21 puis 60 jours), « À revoir » la remet au niveau 0 et la fait revenir dans quelques cartes. */
 const IV=[1,3,7,21,60],DAY=864e5,MAXB=IV.length;
 let SR=(()=>{const v=load('tssr2-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
-let ERR=load('tssr2-ciscolib-erreurs',{});
+let ERR=load('tssr2-ciscolib-erreurs',{});PROG.partage('tssr2-ciscolib-cartes',SR);PROG.partage('tssr2-ciscolib-erreurs',ERR,[],()=>{setTimeout(refreshErr,0)});
 const errN=()=>Object.keys(ERR).length;
 function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
 function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
@@ -3131,7 +3132,7 @@ function fcShow(){const deck=fcDeck(),mast=deck.filter(l=>SR[l.id]&&SR[l.id].b>=
  g('clFcKnown').textContent=mast;g('clFcLeft').textContent=fcQ.length;g('clFcBar').style.width=(deck.length?mast/deck.length*100:0)+'%';
  const L=fcQ[0],card=g('clCard');card.classList.toggle('back',fcBack);
  if(!L){const nx=deck.map(l=>SR[l.id]?.d).filter(Boolean).sort((a,b)=>a-b)[0];
-  card.innerHTML=deck.length?`<div class="big">Rien à revoir pour l'instant</div><div class="sm">${nx?'Prochaine carte de ce thème '+inDays(nx)+'.':''} Les cartes reviennent quand tu commences à les oublier : c'est ça qui les ancre.</div>`:'<div class="big">Aucune carte ici</div><div class="sm">Pas encore d\'erreur enregistrée au quiz. Choisis un autre thème.</div>';return}
+  card.innerHTML=deck.length?`<div class="big">Rien à revoir pour l'instant</div><div class="sm">${nx?'Prochaine carte de ce thème '+inDays(nx)+'.':''} Les cartes reviennent quand tu commences à les oublier : c'est ce qui aide à les retenir.</div>`:'<div class="big">Aucune carte ici</div><div class="sm">Pas encore d\'erreur enregistrée au quiz. Choisis un autre thème.</div>';return}
  const r=SR[L.id],mode=esc(MODES[L.m]?.p||''),dir=g('clFcDir').value,cmd=`<div class="big mono">${esc(L.c)}</div>`,role=`<div class="big">${esc(L.d)}</div>`;
  const lvl=r?`Niveau ${r.b}/${MAXB}`:'Nouvelle carte';
  card.innerHTML=`<div class="lab">${esc(L.f.t)} · ${lvl}</div>`+(fcBack?(dir==='tc'?cmd:role)+`<div class="sm">Mode : ${mode} · « Je sais » : retour ${inDays(Date.now()+IV[Math.min(r?r.b:0,MAXB-1)]*DAY)}</div>`:(dir==='tc'?role:cmd)+'<div class="sm">Touche pour retourner</div>')}
@@ -3142,8 +3143,8 @@ g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={
 g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr2-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
 g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr2-ciscolib-cartes',SR);fcBuild()};
 g('clFcCat').onchange=fcBuild;g('clFcDir').onchange=()=>{fcBack=false;fcShow()};
-let QS=load('tssr2-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
-function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr2-ciscolib-quiz',QS)}
+let QS=load('tssr2-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;PROG.partage('tssr2-ciscolib-quiz',QS);
+function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;store('tssr2-ciscolib-quiz',QS)}
 function qzNext(){g('clQzForm').hidden=false;const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
  if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
  let n=pool[Math.floor(Math.random()*pool.length)];
@@ -3167,5 +3168,5 @@ function setView(v){document.querySelectorAll('#clView button').forEach(b=>b.set
  g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';g('clScen').hidden=v!=='scen';g('clMix').hidden=v!=='mix';if(v==='mix'&&!MX)mixNew();if(v==='scen'&&!scCur)scPick();
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
 renderCats();renderList();
-return{F:FI,CN,BY,WHY,MODES,open,match,view:setView,search:q=>search(q).res,count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
+return{get ouverte(){return g('clDet').hidden||g('clLib').hidden?'':st.cur},F:FI,CN,BY,WHY,MODES,open,match,view:setView,search:q=>search(q).res,count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
 })();
