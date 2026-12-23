@@ -27,6 +27,7 @@
  "js/modules/labs/5-cisco-labs.js",
  "js/modules/labs/7-reseau-exercices.js",
  "js/modules/winsrv/1-annuaire.js",
+ "js/modules/winsrv/1a-windows-reseau.js",
  "js/modules/winsrv/2-powershell-analyse.js",
  "js/modules/winsrv/2a-powershell-valeurs.js",
  "js/modules/winsrv/2b-powershell-affichage.js",
@@ -34,6 +35,8 @@
  "js/modules/winsrv/3-powershell-moteur.js",
  "js/modules/winsrv/3a-powershell-applets.js",
  "js/modules/winsrv/3b-powershell-annuaire.js",
+ "js/modules/winsrv/3c-powershell-reseau.js",
  "js/modules/winsrv/4-missions.js",
- "js/modules/winsrv/4a-powershell-labs.js"
+ "js/modules/winsrv/4a-powershell-labs.js",
+ "js/modules/winsrv/4c-labs-reseau.js"
 ]
