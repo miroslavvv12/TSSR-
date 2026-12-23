@@ -1,4 +1,3 @@
-
 window.CLIB=(function(){
 const WHY={};
 const FI=(()=>{const L=[],F=o=>L.push(o),Y=(id,a)=>{WHY[id]=a};
@@ -48,9 +47,9 @@ R1(config-line)# exec-timeout 10 0`,
 v:['show history','show terminal'],
 pg:['Les abréviations doivent être non ambiguës : « s » ne suffit pas (show, setup…), « sh » oui.','Une faute de frappe en mode privilégié est prise pour un nom d\'hôte : le routeur cherche un DNS et bloque ~30 s. Voir no ip domain-lookup.'],
 no:'no logging synchronous / terminal no length',
+see:['no-domain-lookup','filtrer-show','modes-cli'],
 pr:["modes-cli"],
-prw:{"modes-cli": "L'aide « ? » ne propose que les commandes du mode où tu es : sache d'abord lire l'invite."},
-see:['no-domain-lookup','filtrer-show','modes-cli']});
+prw:{"modes-cli": "L'aide « ? » ne propose que les commandes du mode où tu es : sache d'abord lire l'invite."}});
 
 F({id:'base-switch', c:'base', d:'sw', t:'Configuration de base d\'un commutateur (procédure complète)',
 k:'configurer un switch commutateur initial premier demarrage base checklist procedure 2960 nouveau',
@@ -229,9 +228,9 @@ Toute connexion est journalisee.
 v:['show banner motd','show running-config | begin banner'],
 pg:['Si le délimiteur apparaît dans le texte, la bannière est coupée.','Éviter « Bienvenue » : juridiquement, cela peut passer pour une invitation.'],
 no:'no banner motd',
+see:['base-switch'],
 pr:["modes-cli"],
-prw:{"modes-cli": "banner motd se tape en configuration globale (invite (config)#)."},
-see:['base-switch']});
+prw:{"modes-cli": "banner motd se tape en configuration globale (invite (config)#)."}});
 
 F({id:'no-domain-lookup', c:'base', d:'both', t:'Désactiver la résolution DNS (no ip domain-lookup)',
 k:'dns resolution translating blocage faute frappe domain lookup attente',
@@ -242,9 +241,9 @@ ex:`R1(config)# no ip domain-lookup`,
 v:['show running-config | include domain'],
 pg:['Si on veut utiliser des noms (ping serveur.lan), garder la résolution et définir ip name-server.'],
 no:'ip domain-lookup',
+see:['aide-cli','base-switch'],
 pr:["modes-cli"],
-prw:{"modes-cli": "Se tape en configuration globale (invite (config)#)."},
-see:['aide-cli','base-switch']});
+prw:{"modes-cli": "Se tape en configuration globale (invite (config)#)."}});
 
 F({id:'utilisateur-local', c:'securite-acces', d:'both', t:'Comptes utilisateurs locaux (username)',
 k:'utilisateur compte user username login local privilege secret identifiant',
@@ -260,9 +259,9 @@ R1(config-line)# login local`,
 v:['show running-config | include username','show users'],
 pg:['« username x password y » stocke en clair (type 0/7) : utiliser secret.','Après « login local », le mot de passe de ligne n\'est plus utilisé.','Avec aaa new-model, c\'est AAA qui décide (login local n\'est plus pris en compte).'],
 no:'no username <nom>',
+see:['ssh','aaa-local','console-password'],
 pr:["modes-cli", "vty-telnet"],
-prw:{"modes-cli": "username se tape en configuration globale, login local sur les lignes (config-line).", "vty-telnet": "Après login local, le mot de passe de ligne n'est plus utilisé : sache d'abord configurer les lignes."},
-see:['ssh','aaa-local','console-password']});
+prw:{"modes-cli": "username se tape en configuration globale, login local sur les lignes (config-line).", "vty-telnet": "Après login local, le mot de passe de ligne n'est plus utilisé : sache d'abord configurer les lignes."}});
 
 F({id:'ssh', c:'securite-acces', d:'both', t:'Configurer SSH (accès distant sécurisé)',
 k:'ssh acces distant securise chiffre crypto key generate rsa domain-name vty transport input ssh version 2 putty',
@@ -326,9 +325,9 @@ Building configuration...
 v:['show startup-config','show running-config'],
 pg:['La running-config est en RAM : sans sauvegarde, un reload ou une coupure efface tout.','copy start run FUSIONNE, il ne remplace pas : des lignes de la running peuvent rester.','Les VLAN d\'un switch sont dans flash:vlan.dat, pas dans la startup-config.'],
 no:'erase startup-config (efface la sauvegarde)',
+see:['copy-tftp','effacer-config'],
 pr:["modes-cli"],
-prw:{"modes-cli": "copy se tape en mode privilégié (#), pas en configuration."},
-see:['copy-tftp','effacer-config']});
+prw:{"modes-cli": "copy se tape en mode privilégié (#), pas en configuration."}});
 
 F({id:'copy-tftp', c:'sauvegarde', d:'both', t:'Sauvegarder / restaurer via TFTP (ou USB, flash)',
 k:'tftp serveur sauvegarde backup restauration restaurer exporter importer fichier configuration usb flash',
@@ -367,9 +366,9 @@ Proceed with reload? [confirm]`,
 v:['show startup-config  (→ startup-config is not present)','show vlan brief'],
 pg:['Répondre « yes » à « Save? » réécrit la config qu\'on voulait effacer.','Oublier vlan.dat : les VLAN réapparaissent au redémarrage.','Action irréversible : faire une sauvegarde TFTP avant.'],
 no:'Irréversible (restaurer depuis une sauvegarde).',
+see:['copy-tftp','recuperation-mdp-routeur'],
 pr:["copy-tftp"],
-prw:{"copy-tftp": "Action irréversible : sauvegarde la configuration ailleurs avant d'effacer."},
-see:['copy-tftp','recuperation-mdp-routeur']});
+prw:{"copy-tftp": "Action irréversible : sauvegarde la configuration ailleurs avant d'effacer."}});
 
 F({id:'svi-gestion', c:'interfaces', d:'sw', t:'Adresse IP de gestion d\'un commutateur (SVI interface vlan)',
 k:'adresse ip interface commutateur switch svi interface vlan gestion management administrer ip address configurer ip du switch',
@@ -410,9 +409,9 @@ R1(config-if)# no shutdown`,
 v:['show ip interface brief','show interfaces g0/1','show running-config interface g0/1'],
 pg:['Le masque s\'écrit en décimal (255.255.255.0), pas en /24.','Deux interfaces d\'un routeur ne peuvent pas être dans le même réseau (« overlaps with »).','Liaison série en labo : le côté DCE doit avoir clock rate 64000.','up/down = câble ou autre extrémité ; administratively down = no shutdown oublié.'],
 no:'no ip address / shutdown',
+see:['etat-interfaces','loopback','dhcp-client','ipv6-adresse'],
 pr:["modes-cli"],
-prw:{"modes-cli": "interface se tape en configuration globale, puis ip address en mode interface (config-if)."},
-see:['etat-interfaces','loopback','dhcp-client','ipv6-adresse']});
+prw:{"modes-cli": "interface se tape en configuration globale, puis ip address en mode interface (config-if)."}});
 
 F({id:'loopback', c:'interfaces', d:'r', t:'Interface loopback',
 k:'loopback bouclage interface virtuelle router-id lo0 toujours up',
@@ -425,9 +424,9 @@ R1(config-if)# ip address 1.1.1.1 255.255.255.255`,
 v:['show ip interface brief | include Loopback'],
 pg:['La loopback est up dès sa création (pas de no shutdown nécessaire).','OSPF annonce une loopback en /32 sauf ip ospf network point-to-point.'],
 no:'no interface loopback 0',
+see:['ospf-base','ip-interface-routeur'],
 pr:["ip-interface-routeur"],
-prw:{"ip-interface-routeur": "Même commande ip address que sur une interface physique, sans no shutdown."},
-see:['ospf-base','ip-interface-routeur']});
+prw:{"ip-interface-routeur": "Même commande ip address que sur une interface physique, sans no shutdown."}});
 
 F({id:'interface-range', c:'interfaces', d:'sw', t:'Configurer plusieurs ports à la fois (interface range)',
 k:'plage plusieurs interfaces ports range groupe en masse plusieurs ports',
@@ -442,9 +441,9 @@ SW1(config-if-range)# no shutdown`,
 v:['show vlan brief','show interfaces status'],
 pg:['Sur certains IOS il faut un espace avant et après le tiret.','Le type d\'interface doit être répété après chaque virgule.'],
 no:'Les commandes s\'annulent avec no dans la même plage ; default interface range … remet à zéro.',
+see:['port-access','ports-inutilises'],
 pr:["modes-cli"],
-prw:{"modes-cli": "Se tape en configuration globale ; tu passes en mode (config-if-range)."},
-see:['port-access','ports-inutilises']});
+prw:{"modes-cli": "Se tape en configuration globale ; tu passes en mode (config-if-range)."}});
 
 F({id:'speed-duplex', c:'interfaces', d:'both', t:'Vitesse, duplex, description, auto-MDIX',
 k:'vitesse speed duplex full half auto mdix description negociation debit collisions',
@@ -461,9 +460,9 @@ SW1(config-if)# duplex full`,
 v:['show interfaces f0/24','show interfaces status'],
 pg:['Duplex forcé d\'un côté et auto de l\'autre → duplex mismatch (collisions tardives, lenteurs).','Erreurs CRC / runts en hausse : câble, duplex ou port défectueux.'],
 no:'no speed / no duplex / no description (retour à auto)',
+see:['etat-interfaces','etherchannel-lacp'],
 pr:["etat-interfaces"],
-prw:{"etat-interfaces": "Regarde d'abord le duplex et les erreurs du port (CRC, collisions) avant de forcer quoi que ce soit."},
-see:['etat-interfaces','etherchannel-lacp']});
+prw:{"etat-interfaces": "Regarde d'abord le duplex et les erreurs du port (CRC, collisions) avant de forcer quoi que ce soit."}});
 
 F({id:'etat-interfaces', c:'verification', d:'both', t:'Vérifier l\'état des interfaces',
 k:'show ip interface brief show interfaces status up down administratively down etat port verifier',
@@ -481,9 +480,9 @@ GigabitEthernet0/1     10.0.12.1       YES manual administratively down down`,
 v:['show ip interface brief'],
 pg:['up/up : tout va bien. administratively down : shutdown. down/down : câble, port distant, ou SVI sans port actif. up/down : souci de couche 2 (encapsulation, clock rate, keepalive).'],
 no:'Commandes de lecture, pas de forme no.',
+see:['show-essentiels','speed-duplex','err-disabled'],
 pr:["modes-cli"],
-prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."},
-see:['show-essentiels','speed-duplex','err-disabled']});
+prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."}});
 
 /* Fiches 2/4 : VLAN, trunks, VTP, EtherChannel, STP, sécurité des ports, inter-VLAN */
 F({id:'vlan-creer', c:'vlan', d:'sw', t:'Créer et nommer un VLAN',
@@ -501,9 +500,9 @@ SW1(config-vlan)# exit`,
 v:['show vlan brief','show vlan id 10'],
 pg:['Le VLAN est réellement créé à la sortie du mode (exit ou changement de mode) sur certains IOS.','Les VLAN sont stockés dans flash:vlan.dat (pas dans la startup-config, sauf en VTP transparent).','En VTP client, impossible de créer un VLAN.'],
 no:'no vlan 10 (les ports qui y étaient deviennent inactifs : les réaffecter)',
+see:['port-access','trunk','vtp','vlan-supprimer'],
 pr:["base-switch"],
-prw:{"base-switch": "Le switch doit avoir sa configuration de base (nom, accès protégés)."},
-see:['port-access','trunk','vtp','vlan-supprimer']});
+prw:{"base-switch": "Le switch doit avoir sa configuration de base (nom, accès protégés)."}});
 
 F({id:'port-access', c:'vlan', d:'sw', t:'Affecter un port à un VLAN (mode access)',
 k:'affecter port vlan access switchport mode access switchport access vlan assigner mettre un port dans un vlan poste pc',
@@ -552,9 +551,9 @@ SW1(config)# no vlan 10`,
 v:['show vlan brief'],
 pg:['Réaffecter les ports AVANT de supprimer le VLAN, sinon ils deviennent inactifs.','Le VLAN 1 et les VLAN 1002-1005 ne se suppriment pas.'],
 no:'vlan <id> pour le recréer',
+see:['vlan-creer','effacer-config'],
 pr:["port-access"],
-prw:{"port-access": "Réaffecte les ports du VLAN AVANT de le supprimer, sinon ils deviennent inactifs."},
-see:['vlan-creer','effacer-config']});
+prw:{"port-access": "Réaffecte les ports du VLAN AVANT de le supprimer, sinon ils deviennent inactifs."}});
 
 F({id:'trunk', c:'trunk', d:'sw', t:'Configurer un trunk 802.1Q',
 k:'trunk tronc 802.1q dot1q liaison inter switch transporter plusieurs vlan switchport mode trunk encapsulation uplink',
@@ -626,9 +625,9 @@ SW1(config-if)# switchport mode dynamic desirable`,
 v:['show dtp interface g0/2','show interfaces g0/2 switchport  (Administrative / Operational Mode)'],
 pg:['Deux ports en dynamic auto restent en access : le trunk ne monte jamais.','Bonne pratique : forcer access ou trunk et ajouter switchport nonegotiate.'],
 no:'switchport mode access ou switchport mode trunk',
+see:['trunk','vlan-natif-securite'],
 pr:["trunk"],
-prw:{"trunk": "DTP négocie un trunk : comprends d'abord ce qu'est un trunk et comment le forcer."},
-see:['trunk','vlan-natif-securite']});
+prw:{"trunk": "DTP négocie un trunk : comprends d'abord ce qu'est un trunk et comment le forcer."}});
 
 F({id:'vtp', c:'trunk', d:'sw', t:'VTP : propager les VLAN entre switchs',
 k:'vtp vlan trunking protocol serveur client transparent domaine domain revision propager synchroniser vlan',
@@ -692,9 +691,9 @@ SW1(config-if)# switchport mode trunk`,
 v:['show etherchannel summary','show pagp neighbor'],
 pg:['On ne mélange pas les protocoles : LACP d\'un côté, PAgP de l\'autre = pas de canal.','Mode on sans le même réglage en face = boucle possible.'],
 no:'no channel-group',
+see:['etherchannel-lacp'],
 pr:["speed-duplex", "interface-range"],
-prw:{"speed-duplex": "Les ports d'un même canal doivent avoir la même vitesse et le même duplex.", "interface-range": "On configure tous les ports membres d'un coup."},
-see:['etherchannel-lacp']});
+prw:{"speed-duplex": "Les ports d'un même canal doivent avoir la même vitesse et le même duplex.", "interface-range": "On configure tous les ports membres d'un coup."}});
 
 F({id:'etherchannel-loadbalance', c:'etherchannel', d:'sw', t:'Répartition de charge EtherChannel',
 k:'load-balance repartition charge port-channel src-dst-ip src-mac hash',
@@ -719,9 +718,9 @@ ex:`SW1(config)# spanning-tree mode rapid-pvst`,
 v:['show spanning-tree','show spanning-tree summary','show spanning-tree vlan 10'],
 pg:['Ne jamais désactiver STP (no spanning-tree vlan) sur un réseau avec redondance : tempête de broadcast garantie.','Rôles de ports : Root, Designated, Alternate/Backup (bloqué).'],
 no:'spanning-tree mode pvst',
+see:['stp-root','portfast','bpduguard','stp-cout'],
 pr:["trunk"],
-prw:{"trunk": "STP protège les liens redondants entre switchs, en général des trunks."},
-see:['stp-root','portfast','bpduguard','stp-cout']});
+prw:{"trunk": "STP protège les liens redondants entre switchs, en général des trunks."}});
 
 F({id:'stp-root', c:'stp', d:'sw', t:'Choisir le pont racine (root bridge)',
 k:'root bridge pont racine priorite priority primary secondary election stp 4096 32768',
@@ -843,9 +842,9 @@ SW1(config-if)# no shutdown`,
 v:['show errdisable recovery','show interfaces status'],
 pg:['Si la cause est toujours là (même PC pirate), le port retombe aussitôt.'],
 no:'no errdisable recovery cause <cause>',
+see:['port-security','bpduguard'],
 pr:["etat-interfaces", "port-security"],
-prw:{"etat-interfaces": "Repère d'abord le port en err-disabled (show interfaces status).", "port-security": "Cause la plus fréquente : une violation de port-security ; sache la reconnaître."},
-see:['port-security','bpduguard']});
+prw:{"etat-interfaces": "Repère d'abord le port en err-disabled (show interfaces status).", "port-security": "Cause la plus fréquente : une violation de port-security ; sache la reconnaître."}});
 
 F({id:'ports-inutilises', c:'securite-ports', d:'sw', t:'Sécuriser les ports inutilisés',
 k:'ports inutilises non utilises eteindre shutdown vlan parking blackhole securiser switch',
@@ -864,9 +863,9 @@ SW1(config-if-range)# shutdown`,
 v:['show interfaces status','show vlan brief'],
 pg:['Ne pas utiliser le VLAN 1 comme parking : c\'est le VLAN par défaut de tout.'],
 no:'no shutdown + switchport access vlan <bon vlan>',
+see:['port-security','vlan-natif-securite'],
 pr:["vlan-creer", "interface-range"],
-prw:{"vlan-creer": "Crée d'abord le VLAN « parking » où ranger les ports libres (pas le VLAN 1).", "interface-range": "Pour traiter tous les ports libres d'un coup."},
-see:['port-security','vlan-natif-securite']});
+prw:{"vlan-creer": "Crée d'abord le VLAN « parking » où ranger les ports libres (pas le VLAN 1).", "interface-range": "Pour traiter tous les ports libres d'un coup."}});
 
 F({id:'dhcp-snooping', c:'securite-ports', d:'sw', t:'DHCP Snooping (contre les faux serveurs DHCP)',
 k:'dhcp snooping rogue faux serveur dhcp trust confiance binding starvation limit rate option 82',
@@ -888,9 +887,9 @@ SW1(config-if-range)# ip dhcp snooping limit rate 6`,
 v:['show ip dhcp snooping','show ip dhcp snooping binding'],
 pg:['Oublier le trust sur l\'uplink : plus aucun client n\'obtient d\'adresse.','Option 82 ajoutée par le switch : certains serveurs refusent les requêtes (clients sans IP).'],
 no:'no ip dhcp snooping',
+see:['dai','dhcp-serveur','port-security'],
 pr:["dhcp-serveur"],
-prw:{"dhcp-serveur": "Sache où est le vrai serveur DHCP : son port (ou l'uplink) sera le seul de confiance."},
-see:['dai','dhcp-serveur','port-security']});
+prw:{"dhcp-serveur": "Sache où est le vrai serveur DHCP : son port (ou l'uplink) sera le seul de confiance."}});
 
 F({id:'dai', c:'securite-ports', d:'sw', t:'Dynamic ARP Inspection (DAI)',
 k:'dai arp inspection spoofing usurpation arp poisoning empoisonnement man in the middle',
@@ -921,9 +920,9 @@ SW1(config)# monitor session 1 destination interface f0/24`,
 v:['show monitor session 1'],
 pg:['Le port de destination ne sert plus au trafic normal pendant la session.'],
 no:'no monitor session 1',
+see:['show-essentiels'],
 pr:["modes-cli"],
-prw:{"modes-cli": "monitor session se tape en configuration globale."},
-see:['show-essentiels']});
+prw:{"modes-cli": "monitor session se tape en configuration globale."}});
 
 F({id:'roas', c:'intervlan', d:'r', t:'Routage inter-VLAN « router-on-a-stick »',
 k:'router on a stick routeur sur un baton inter vlan sous-interface subinterface encapsulation dot1q 802.1q routage entre vlan',
@@ -1241,9 +1240,9 @@ R1(config-if)# no shutdown`,
 v:['show ip interface brief  (Method DHCP)','show dhcp lease'],
 pg:['La route par défaut reçue est installée avec une AD de 254.'],
 no:'no ip address dhcp',
+see:['dhcp-serveur','nat-pat'],
 pr:["ip-interface-routeur"],
-prw:{"ip-interface-routeur": "Même mode interface que pour une adresse fixe ; pense au no shutdown."},
-see:['dhcp-serveur','nat-pat']});
+prw:{"ip-interface-routeur": "Même mode interface que pour une adresse fixe ; pense au no shutdown."}});
 
 F({id:'nat-statique', c:'nat', d:'r', t:'NAT statique et redirection de port',
 k:'nat statique static translation adresse publique serveur redirection port forwarding publier serveur web',
@@ -1326,9 +1325,9 @@ R1(config-if)# ip access-group 10 out`,
 v:['show access-lists','show ip interface g0/1  (Outgoing access list is 10)'],
 pg:['Deny implicite à la fin : sans permit, tout est bloqué.','Ordre de lecture de haut en bas, la première correspondance gagne : le plus précis en premier.','Placer une ACL standard au plus PRÈS DE LA DESTINATION.','Une ACL n\'agit qu\'une fois appliquée (ip access-group ou access-class).'],
 no:'no access-list 10 (supprime TOUTE l\'ACL)',
+see:['acl-appliquer','acl-etendue','acl-nommee','acl-vty'],
 pr:["ip-interface-routeur"],
-prw:{"ip-interface-routeur": "Connais les réseaux derrière chaque interface pour choisir où placer l'ACL (près de la destination)."},
-see:['acl-appliquer','acl-etendue','acl-nommee','acl-vty']});
+prw:{"ip-interface-routeur": "Connais les réseaux derrière chaque interface pour choisir où placer l'ACL (près de la destination)."}});
 
 F({id:'acl-etendue', c:'acl', d:'r', t:'ACL étendue numérotée (100-199)',
 k:'acl etendue extended access-list 100 199 protocole port tcp udp icmp eq destination source filtrer web http',
@@ -1345,9 +1344,9 @@ R1(config-subif)# ip access-group 110 in`,
 v:['show access-lists 110  (compteurs « matches »)','show ip interface g0/0.10'],
 pg:['Placer une ACL étendue au plus PRÈS DE LA SOURCE.','Ne pas oublier les flux de retour et les protocoles d\'infrastructure (DHCP, DNS, OSPF…).','Le port se place après l\'adresse à laquelle il s\'applique (source ou destination).'],
 no:'no access-list 110',
+see:['acl-nommee','acl-appliquer','acl-modifier'],
 pr:["acl-standard"],
-prw:{"acl-standard": "Mêmes règles (lecture de haut en bas, deny implicite, masque générique), avec destination et ports en plus."},
-see:['acl-nommee','acl-appliquer','acl-modifier']});
+prw:{"acl-standard": "Mêmes règles (lecture de haut en bas, deny implicite, masque générique), avec destination et ports en plus."}});
 
 F({id:'acl-nommee', c:'acl', d:'r', t:'ACL nommée (standard ou étendue)',
 k:'acl nommee named ip access-list standard extended nom lisible',
@@ -1368,9 +1367,9 @@ R1(config-if)# ip access-group FILTRE-WEB in`,
 v:['show access-lists FILTRE-WEB','show ip access-lists'],
 pg:['Le nom est sensible à la casse.','Même règles de placement que les numérotées.'],
 no:'no ip access-list extended FILTRE-WEB',
+see:['acl-modifier','acl-appliquer'],
 pr:["acl-standard"],
-prw:{"acl-standard": "Mêmes règles et même placement que les ACL numérotées."},
-see:['acl-modifier','acl-appliquer']});
+prw:{"acl-standard": "Mêmes règles et même placement que les ACL numérotées."}});
 
 F({id:'acl-appliquer', c:'acl', d:'r', t:'Appliquer une ACL à une interface (ip access-group)',
 k:'appliquer acl interface ip access-group in out entree sortie sens direction',
@@ -1505,9 +1504,9 @@ ex:`R1(config)# ipv6 unicast-routing`,
 v:['show running-config | include ipv6 unicast','show ipv6 interface g0/0'],
 pg:['Sans cette commande, le routeur a des adresses IPv6 mais ne route pas et n\'envoie pas de RA : les postes ne s\'autoconfigurent pas.'],
 no:'no ipv6 unicast-routing',
+see:['ipv6-adresse','slaac','ipv6-route'],
 pr:["modes-cli"],
-prw:{"modes-cli": "ipv6 unicast-routing se tape en configuration globale."},
-see:['ipv6-adresse','slaac','ipv6-route']});
+prw:{"modes-cli": "ipv6 unicast-routing se tape en configuration globale."}});
 
 F({id:'ipv6-adresse', c:'ipv6', d:'both', t:'Adresser une interface en IPv6',
 k:'ipv6 address adresse globale link-local lien local fe80 eui-64 prefixe /64 ipv6 enable',
@@ -1707,9 +1706,9 @@ SW1         Gig 0/0         152       S I          WS-C2960   Gig 0/1`,
 v:['show cdp','show cdp interface'],
 pg:['CDP divulgue des infos : le couper vers l\'extérieur et les ports utilisateurs (sauf téléphones IP).'],
 no:'cdp run / cdp enable',
+see:['lldp','voice-vlan'],
 pr:["etat-interfaces"],
-prw:{"etat-interfaces": "CDP ne voit les voisins que sur les interfaces actives (up/up)."},
-see:['lldp','voice-vlan']});
+prw:{"etat-interfaces": "CDP ne voit les voisins que sur les interfaces actives (up/up)."}});
 
 F({id:'lldp', c:'supervision', d:'both', t:'LLDP : découverte standard des voisins',
 k:'lldp link layer discovery protocol 802.1ab voisins multi constructeur',
@@ -1723,9 +1722,9 @@ SW1# show lldp neighbors`,
 v:['show lldp','show lldp neighbors detail'],
 pg:['Les infos apparaissent après le premier envoi (30 s par défaut).'],
 no:'no lldp run',
+see:['cdp'],
 pr:["cdp"],
-prw:{"cdp": "Même principe que CDP, en version standard (toutes marques)."},
-see:['cdp']});
+prw:{"cdp": "Même principe que CDP, en version standard (toutes marques)."}});
 
 F({id:'ntp', c:'supervision', d:'both', t:'NTP et horloge',
 k:'ntp heure horloge clock date synchroniser temps fuseau timezone ete summer-time ntp server master',
@@ -1746,9 +1745,9 @@ SW1(config)# ntp server 192.168.1.254`,
 v:['show clock detail','show ntp status','show ntp associations'],
 pg:['La synchronisation peut prendre plusieurs minutes (« Clock is unsynchronized »).','clock set se tape en mode privilégié, pas en config.'],
 no:'no ntp server 192.168.1.10',
+see:['syslog'],
 pr:["ping-traceroute"],
-prw:{"ping-traceroute": "Le serveur NTP doit être joignable : teste-le d'abord avec ping."},
-see:['syslog']});
+prw:{"ping-traceroute": "Le serveur NTP doit être joignable : teste-le d'abord avec ping."}});
 
 F({id:'syslog', c:'supervision', d:'both', t:'Syslog : journaux locaux et serveur',
 k:'syslog logs journal journalisation logging host trap niveau severite timestamps horodatage',
@@ -1789,9 +1788,9 @@ R1(config)# snmp-server enable traps`,
 v:['show snmp','show snmp community','show snmp user'],
 pg:['Ne jamais garder « public » / « private ».','v2c circule en clair : SNMPv3 authPriv en production.'],
 no:'no snmp-server community Sup3rv1s',
+see:['syslog'],
 pr:["acl-standard", "ntp"],
-prw:{"acl-standard": "Une ACL standard limite les postes autorisés à interroger l'équipement.", "ntp": "Une heure juste rend les alertes (traps) exploitables."},
-see:['syslog']});
+prw:{"acl-standard": "Une ACL standard limite les postes autorisés à interroger l'équipement.", "ntp": "Une heure juste rend les alertes (traps) exploitables."}});
 
 F({id:'show-essentiels', c:'verification', d:'both', t:'Les commandes show essentielles',
 k:'show verifier afficher controler running-config version ip route mac address-table vlan brief interfaces trunk protocols commandes de verification',
@@ -1821,9 +1820,9 @@ O     192.168.20.0/24 [110/2] via 10.0.12.2, 00:05:12, GigabitEthernet0/1`,
 v:['show ?'],
 pg:['[110/2] = [distance administrative / métrique].','En mode config, préfixer avec do.'],
 no:'Commandes de lecture.',
+see:['filtrer-show','etat-interfaces','depannage-methode'],
 pr:["modes-cli"],
-prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."},
-see:['filtrer-show','etat-interfaces','depannage-methode']});
+prw:{"modes-cli": "show se tape en mode privilégié (#), ou avec do devant en configuration."}});
 
 F({id:'filtrer-show', c:'verification', d:'both', t:'Filtrer l\'affichage (| include, section, begin)',
 k:'filtrer pipe include exclude section begin grep rechercher dans la config sortie',
@@ -1840,9 +1839,9 @@ SW1# show running-config | include hostname|enable`,
 v:['show running-config | ?'],
 pg:['Le filtre est sensible à la casse.','| permet des expressions régulières (a|b = a ou b).'],
 no:'Commandes de lecture.',
+see:['show-essentiels','aide-cli'],
 pr:["show-essentiels"],
-prw:{"show-essentiels": "On filtre la sortie d'une commande show : connais d'abord les show utiles."},
-see:['show-essentiels','aide-cli']});
+prw:{"show-essentiels": "On filtre la sortie d'une commande show : connais d'abord les show utiles."}});
 
 F({id:'ping-traceroute', c:'verification', d:'both', t:'Ping, ping étendu, traceroute',
 k:'ping traceroute tracert test connectivite joignable echo source repeat etendu extended',
@@ -1861,9 +1860,9 @@ Success rate is 100 percent (100/100)`,
 v:['show ip route <destination>'],
 pg:['Premier ping « .!!!! » = délai de résolution ARP : normal.','Un ping depuis le routeur part de l\'interface de sortie : utiliser source pour tester le retour vers un LAN.','Ctrl+Shift+6 interrompt.'],
 no:'—',
+see:['depannage-methode','debug'],
 pr:["ip-interface-routeur", "svi-gestion"],
-prw:{"ip-interface-routeur": "Il faut des interfaces adressées et actives pour tester.", "svi-gestion": "Sur un switch, c'est l'adresse de gestion (SVI) qui permet de pinguer."},
-see:['depannage-methode','debug']});
+prw:{"ip-interface-routeur": "Il faut des interfaces adressées et actives pour tester.", "svi-gestion": "Sur un switch, c'est l'adresse de gestion (SVI) qui permet de pinguer."}});
 
 F({id:'debug', c:'verification', d:'both', t:'Debug : voir les événements en temps réel',
 k:'debug undebug all terminal monitor depanner temps reel trace evenements',
@@ -1880,9 +1879,9 @@ All possible debugging has been turned off`,
 v:['show debugging'],
 pg:['Sur un équipement chargé, un debug verbeux (debug all, debug ip packet) peut le saturer.','Taper « u all » d\'avance pour couper vite.'],
 no:'undebug all / terminal no monitor',
+see:['ping-traceroute','syslog'],
 pr:["show-essentiels"],
-prw:{"show-essentiels": "Essaie d'abord les show : un debug charge l'équipement."},
-see:['ping-traceroute','syslog']});
+prw:{"show-essentiels": "Essaie d'abord les show : un debug charge l'équipement."}});
 
 F({id:'mac-arp', c:'verification', d:'both', t:'Tables MAC et ARP',
 k:'mac address-table arp table cam trouver un poste localiser apprendre vider clear',
@@ -1900,9 +1899,9 @@ Vlan    Mac Address       Type        Ports
 v:['show mac address-table count'],
 pg:['Une MAC vue sur un trunk = le poste est derrière un autre switch : suivre CDP.','Les entrées vieillissent après 300 s par défaut.'],
 no:'—',
+see:['port-security','cdp'],
 pr:["ping-traceroute"],
-prw:{"ping-traceroute": "Les tables se remplissent quand du trafic passe : un ping suffit à les alimenter."},
-see:['port-security','cdp']});
+prw:{"ping-traceroute": "Les tables se remplissent quand du trafic passe : un ping suffit à les alimenter."}});
 
 F({id:'depannage-methode', c:'verification', d:'both', t:'Méthode de dépannage couche par couche',
 k:'depannage troubleshooting methode panne diagnostic ca marche pas probleme reseau osi',
@@ -1922,9 +1921,9 @@ R1# traceroute 192.168.20.1`,
 v:['show logging'],
 pg:['Toujours penser au chemin retour.','Côté PC : ipconfig /all, passerelle et masque.'],
 no:'—',
+see:['etat-interfaces','show-essentiels','ping-traceroute'],
 pr:["etat-interfaces", "show-essentiels", "ping-traceroute"],
-prw:{"etat-interfaces": "Couche 1-2 : savoir lire l'état des interfaces.", "show-essentiels": "Couche 3 : routes, adresses, protocoles.", "ping-traceroute": "Tester et trouver où ça s'arrête."},
-see:['etat-interfaces','show-essentiels','ping-traceroute']});
+prw:{"etat-interfaces": "Couche 1-2 : savoir lire l'état des interfaces.", "show-essentiels": "Couche 3 : routes, adresses, protocoles.", "ping-traceroute": "Tester et trouver où ça s'arrête."}});
 
 F({id:'recuperation-mdp-routeur', c:'maintenance', d:'r', t:'Récupération de mot de passe (routeur)',
 k:'recuperation mot de passe oublie perdu password recovery rommon confreg 0x2142 0x2102 break registre',
@@ -1952,9 +1951,9 @@ R1# reload`,
 v:['show version | include register'],
 pg:['Après copy start run, les interfaces sont souvent shutdown : faire no shutdown.','Oublier config-register 0x2102 : au prochain reload, la config est encore ignorée.','Nécessite un accès physique (console).'],
 no:'config-register 0x2102',
+see:['recuperation-mdp-switch','boot-ios'],
 pr:["boot-ios"],
-prw:{"boot-ios": "La méthode change le registre de configuration (0x2142 puis retour à 0x2102) : comprends son rôle."},
-see:['recuperation-mdp-switch','boot-ios']});
+prw:{"boot-ios": "La méthode change le registre de configuration (0x2142 puis retour à 0x2102) : comprends son rôle."}});
 
 F({id:'recuperation-mdp-switch', c:'maintenance', d:'sw', t:'Récupération de mot de passe (switch 2960)',
 k:'recuperation mot de passe switch oublie bouton mode flash_init config.text rename',
@@ -1980,9 +1979,9 @@ SW1# copy running-config startup-config`,
 v:['dir flash:'],
 pg:['Les noms de fichiers varient selon modèle : faire dir flash: d\'abord.'],
 no:'—',
+see:['recuperation-mdp-routeur'],
 pr:["copy-run-start"],
-prw:{"copy-run-start": "À la fin, il faut recharger puis réécrire la configuration sauvegardée."},
-see:['recuperation-mdp-routeur']});
+prw:{"copy-run-start": "À la fin, il faut recharger puis réécrire la configuration sauvegardée."}});
 
 F({id:'boot-ios', c:'maintenance', d:'both', t:'Image IOS de démarrage (boot system, registre)',
 k:'boot system ios image demarrage firmware flash registre config-register show version show boot',
@@ -2001,9 +2000,9 @@ R1# reload in 5`,
 v:['show boot','show version'],
 pg:['Une faute dans le nom de l\'image : le routeur prend la première image valide ou tombe en ROMMON.','« reload in 10 » avant une modif risquée à distance = filet de sécurité.'],
 no:'no boot system',
+see:['ios-mise-a-jour','recuperation-mdp-routeur'],
 pr:["copy-tftp"],
-prw:{"copy-tftp": "Garde une copie de l'IOS et de la configuration avant de changer d'image."},
-see:['ios-mise-a-jour','recuperation-mdp-routeur']});
+prw:{"copy-tftp": "Garde une copie de l'IOS et de la configuration avant de changer d'image."}});
 
 F({id:'ios-mise-a-jour', c:'maintenance', d:'both', t:'Mettre à jour l\'IOS (copy tftp flash)',
 k:'mise a jour ios upgrade firmware copier image tftp flash verify md5',
@@ -2199,9 +2198,9 @@ SW1(config-if-range)# storm-control action trap`,
 v:['show storm-control broadcast'],
 pg:['action shutdown met le port en err-disabled.'],
 no:'no storm-control broadcast level',
+see:['err-disabled','bpduguard'],
 pr:["err-disabled"],
-prw:{"err-disabled": "L'action shutdown met le port en err-disabled : sache le réactiver."},
-see:['err-disabled','bpduguard']});
+prw:{"err-disabled": "L'action shutdown met le port en err-disabled : sache le réactiver."}});
 
 F({id:'ip-source-guard', c:'securite-ports', d:'sw', t:'IP Source Guard et MAC statique',
 k:'ip source guard verify source usurpation ip spoofing mac statique mac address-table static',
@@ -2316,9 +2315,9 @@ R1(config)# ntp source loopback 0`,
 v:['show running-config | include http|source'],
 pg:['Utiliser une loopback comme source : elle reste joignable même si une interface tombe.'],
 no:'ip http server',
+see:['securiser-acces','loopback'],
 pr:["loopback"],
-prw:{"loopback": "Une loopback fait une bonne interface source : elle reste joignable si une interface tombe."},
-see:['securiser-acces','loopback']});
+prw:{"loopback": "Une loopback fait une bonne interface source : elle reste joignable si une interface tombe."}});
 
 F({id:'archive', c:'sauvegarde', d:'both', t:'Archive de configuration et retour arrière',
 k:'archive configure replace rollback retour arriere comparer configuration differences non sauvegarde revert',
@@ -2375,9 +2374,9 @@ R1(config-if)# ip tcp adjust-mss 1360`,
 v:['show interfaces g0/1 | include MTU','ping 10.0.0.2 size 1500 df-bit'],
 pg:['MTU différent des deux côtés : OSPF bloqué en EXSTART.'],
 no:'no ip mtu',
+see:['gre','ospf-mtu'],
 pr:["etat-interfaces"],
-prw:{"etat-interfaces": "show interfaces affiche le MTU actuel : compare les deux côtés du lien."},
-see:['gre','ospf-mtu']});
+prw:{"etat-interfaces": "show interfaces affiche le MTU actuel : compare les deux côtés du lien."}});
 
 F({id:'dns-client', c:'base', d:'both', t:'Utiliser un serveur DNS (ip name-server)',
 k:'dns serveur resolution nom ip name-server domain lookup ping nom',
@@ -2394,9 +2393,9 @@ R1(config)# ip host SRV-FICHIERS 192.168.1.20`,
 v:['show hosts','ping srv-fichiers'],
 pg:['Avec la résolution active, une faute de frappe bloque ~30 s : garder logging synchronous et Ctrl+Shift+6.'],
 no:'no ip name-server 192.168.1.10',
+see:['no-domain-lookup'],
 pr:["no-domain-lookup", "ping-traceroute"],
-prw:{"no-domain-lookup": "La résolution doit rester active : pas de no ip domain-lookup.", "ping-traceroute": "Le serveur DNS doit être joignable."},
-see:['no-domain-lookup']});
+prw:{"no-domain-lookup": "La résolution doit rester active : pas de no ip domain-lookup.", "ping-traceroute": "Le serveur DNS doit être joignable."}});
 
 F({id:'cpu-memoire', c:'verification', d:'both', t:'CPU, mémoire, matériel (show processes, inventory, tech-support)',
 k:'cpu processeur charge lent memoire show processes cpu sorted history inventory numero de serie tech-support',
@@ -2412,9 +2411,9 @@ CPU utilization for five seconds: 87%/62%; one minute: 80%; five minutes: 75%`,
 v:['show version','show environment'],
 pg:['87%/62% : le 2e chiffre est la part due aux interruptions (trafic traité par le CPU).','Un debug actif est une cause classique de CPU élevé.'],
 no:'—',
+see:['debug','show-essentiels'],
 pr:["show-essentiels"],
-prw:{"show-essentiels": "Mêmes commandes show, en mode privilégié."},
-see:['debug','show-essentiels']});
+prw:{"show-essentiels": "Mêmes commandes show, en mode privilégié."}});
 
 F({id:'licence', c:'maintenance', d:'r', t:'Licences IOS (technology package)',
 k:'licence license securityk9 technology package boot module activer fonctions vpn',
@@ -2432,9 +2431,9 @@ R1# reload`,
 v:['show license','show version'],
 pg:['Le package ne devient actif qu\'après reload.'],
 no:'no license boot module c1900 technology-package securityk9',
+see:['boot-ios'],
 pr:["copy-run-start"],
-prw:{"copy-run-start": "Le package ne devient actif qu'après reload : sauvegarde la configuration avant."},
-see:['boot-ios']});
+prw:{"copy-run-start": "Le package ne devient actif qu'après reload : sauvegarde la configuration avant."}});
 
 F({id:'iosxe-install', c:'maintenance', d:'both', t:'Mettre à jour IOS-XE en mode install',
 k:'ios xe install mode add activate commit packages.conf catalyst 9000 isr 4000 upgrade',
@@ -2484,9 +2483,9 @@ R1(config-if)# service-policy output WAN-SORTIE`,
 v:['show policy-map interface g0/1','show class-map','show policy-map'],
 pg:['La QoS n\'agit qu\'en cas de congestion (file pleine).','Les noms de classes sont sensibles à la casse.','La voix utilise DSCP EF (46), la signalisation CS3.'],
 no:'no service-policy output WAN-SORTIE / no policy-map … / no class-map …',
+see:['qos-switch','qos-police-shape'],
 pr:["acl-etendue"],
-prw:{"acl-etendue": "Une class-map reconnaît souvent le trafic avec une ACL étendue (match access-group)."},
-see:['qos-switch','qos-police-shape']});
+prw:{"acl-etendue": "Une class-map reconnaît souvent le trafic avec une ACL étendue (match access-group)."}});
 
 F({id:'qos-switch', c:'qos', d:'sw', t:'QoS sur switch : faire confiance au téléphone',
 k:'mls qos trust cos dscp auto qos voip cisco-phone confiance marquage switch telephone',
@@ -2619,9 +2618,9 @@ ciscoasa(config-network-object)# nat (inside,outside) dynamic interface`,
 v:['show interface ip brief','show nameif','show route','show xlate','show nat'],
 pg:['Le ping de l\'intérieur vers Internet échoue tant que l\'inspection ICMP n\'est pas activée (les réponses sont bloquées).','L\'ASA utilise des masques en décimal et le mot-clé « route », pas « ip route ».','Sauvegarde : write memory.'],
 no:'no nat (inside,outside) dynamic interface / no route outside …',
+see:['asa-acl','asa-dmz','asa-gestion'],
 pr:["nat-pat", "route-defaut"],
-prw:{"nat-pat": "L'ASA fait sortir le LAN avec du PAT, même principe que sur un routeur.", "route-defaut": "Même route par défaut vers le FAI, avec le mot-clé route au lieu de ip route."},
-see:['asa-acl','asa-dmz','asa-gestion']});
+prw:{"nat-pat": "L'ASA fait sortir le LAN avec du PAT, même principe que sur un routeur.", "route-defaut": "Même route par défaut vers le FAI, avec le mot-clé route au lieu de ip route."}});
 
 F({id:'asa-acl', c:'asa', d:'asa', t:'ASA : ACL, access-group et inspection ICMP',
 k:'asa acl access-list access-group inspect icmp ping autoriser trafic entrant global_policy',
@@ -2768,9 +2767,9 @@ WLC(config-policy-tag)# wlan EMPLOYES policy POL-EMPLOYES`,
 v:['show wlan summary','show ap summary','show wireless client summary'],
 pg:['Sans association dans un policy tag appliqué aux AP, le SSID n\'est jamais diffusé.'],
 no:'no wlan EMPLOYES',
+see:['wlc-aireos','wlc-ap-join'],
 pr:["wlc-ap-join"],
-prw:{"wlc-ap-join": "Les AP doivent d'abord être joints au contrôleur pour diffuser le SSID."},
-see:['wlc-aireos','wlc-ap-join']});
+prw:{"wlc-ap-join": "Les AP doivent d'abord être joints au contrôleur pour diffuser le SSID."}});
 
 F({id:'wlc-ap-join', c:'wlc', d:'both', t:'Faire rejoindre le contrôleur par les AP (option 43)',
 k:'ap borne point d acces rejoindre controleur join capwap option 43 dhcp cisco-capwap-controller',
@@ -2963,20 +2962,21 @@ function search(q){const toks=tokens(q);if(!toks.length)return{res:[],loose:fals
  res.sort((a,b)=>b.sc-a.sc);return{res:res.slice(0,60).map(r=>r.f),loose}}
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let FAV=load('tssr-ciscolib-fav',[]);const st={cat:'all',q:'',cur:null};
+let FAV=load('tssr2-ciscolib-fav',[]);const st={cat:'all',q:'',cur:null};
 /* ----- Bibliothèque ----- */
 const EXS=['configurer un commutateur','adresse IP interface commutateur','configurer OSPF','ip address','service password-encryption','mot de passe console','trunk','NAT overload','HSRP'];
 g('clEx').innerHTML=EXS.map(e=>`<button class="chip" data-q="${esc(e)}">${esc(e)}</button>`).join('');
 g('clCount').textContent=FI.length+' fiches';
 function renderCats(){const cnt={};FI.forEach(f=>cnt[f.c]=(cnt[f.c]||0)+1);
- g('clCat').innerHTML=`<option value="all">Toutes les catégories (${FI.length})</option><option value="fav">★ Mes favoris (${FAV.length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('');
+ g('clCat').innerHTML=`<option value="all">Toutes les catégories (${FI.length})</option><option value="fav">Mes favoris (${FAV.length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('');
  g('clCat').value=st.cat}
-const item=f=>{const c1=f.s&&f.s[0]?f.s[0][1]:'';return `<button class="cl-it" data-f="${f.id}"><b>${FAV.includes(f.id)?'<span class="cl-fv">★ </span>':''}${esc(f.t)}</b><code>${esc(c1)}</code></button>`};
+const item=f=>{const c1=f.s&&f.s[0]?f.s[0][1]:'';return `<button class="cl-it" data-f="${f.id}"><b>${FAV.includes(f.id)?'<span class="cl-fv">'+svgI('star')+'</span>':''}${esc(f.t)}</b><code>${esc(c1)}</code></button>`};
+const grp=L=>`<div class="cl-g">${L.map(item).join('')}</div>`;
 function renderList(){let h='';
  if(st.q.trim()){const{res,loose}=search(st.q);
-  h+=`<p class="cl-info">${res.length?(loose?'Pas de correspondance complète : résultats approchants.':res.length+' résultat'+(res.length>1?'s':'')):'Aucun résultat. Essaie un autre mot (le nom de la commande, ou « vlan », « ssh », « dhcp »).'}</p>`+res.map(item).join('')}
- else if(st.cat==='fav'){const l=FAV.map(id=>BY[id]).filter(Boolean);h+=l.length?l.map(item).join(''):'<p class="cl-info">Aucun favori. Ouvre une fiche et touche ☆ pour l\'ajouter (gardé sur cet appareil).</p>'}
- else for(const[k,l]of CATS){if(st.cat!=='all'&&st.cat!==k)continue;const fs=FI.filter(f=>f.c===k);if(!fs.length)continue;h+=`<div class="cl-gh">${esc(l)}</div>`+fs.map(item).join('')}
+  h+=`<p class="cl-info">${res.length?(loose?'Pas de correspondance complète : résultats approchants.':res.length+' résultat'+(res.length>1?'s':'')):'Aucun résultat. Essaie un autre mot (le nom de la commande, ou « vlan », « ssh », « dhcp »).'}</p>`+grp(res)}
+ else if(st.cat==='fav'){const l=FAV.map(id=>BY[id]).filter(Boolean);h+=l.length?grp(l):'<p class="cl-info">Aucun favori. Ouvre une fiche, puis clique sur l\'étoile pour l\'ajouter (gardé sur cet appareil).</p>'}
+ else for(const[k,l]of CATS){if(st.cat!=='all'&&st.cat!==k)continue;const fs=FI.filter(f=>f.c===k);if(!fs.length)continue;h+=`<div class="cl-gr"><h3 class="labh">${typo(esc(l))}<small>${fs.length} fiche${fs.length>1?'s':''}</small></h3>${grp(fs)}</div>`}
  g('clList').innerHTML=h}
 function modeBlock(f){const ms=f.m||[];const chain=k=>{const a=[];let m=k;while(m&&MODES[m]){a.unshift(m);m=MODES[m].from}return a};
  return `<div class="cl-mode"><b>Mode${ms.length>1?'s':''} requis</b>`+ms.map(k=>{const M=MODES[k];if(!M)return'';const path=chain(k).filter(x=>x!=='ue').map(x=>`<kbd>${esc(MODES[x].e)}</kbd>`).join(' → ');
@@ -2986,25 +2986,23 @@ const exHTML=ex=>String(ex||'').split('\n').map(l=>{const m=l.match(PROMPT);retu
 const exCopy=ex=>{const out=[];for(const l of String(ex||'').split('\n')){const m=l.match(PROMPT);if(m&&m[3].trim())out.push(m[3])}return out.length?out.join('\n'):ex};
 const link=(id,req)=>BY[id]?`<button class="${req?'req':''}" data-f="${id}">${req?'↳ ':''}${esc(BY[id].t)}</button>`:'';
 function renderDet(){const f=BY[st.cur];if(!f)return;const fav=FAV.includes(f.id);
- const prac=f.ex&&!['asa','wlc'].includes(f.c)&&!['asa','wlc'].includes(f.d);
- let h=`<div class="cl-row"><button class="btn" data-back="1">← Toutes les fiches</button>${prac?'<button class="btn" data-prac="1">⌨️ Pratiquer dans le terminal</button>':''}</div>
-<div class="cl-dh"><div><div class="cl-cat">${esc(CN[f.c]||'')} · ${esc(DEV[f.d]||DEV.both)}</div><h2>${esc(f.t)}</h2></div>
-<button class="cl-star" data-fav="${f.id}" aria-pressed="${fav}" aria-label="${fav?'Retirer des favoris':'Ajouter aux favoris'}">${fav?'★':'☆'}</button></div>
-<p style="margin:0">${esc(f.b)}</p>${modeBlock(f)}`;
- if(WHY[f.id])h+=`<h3>Avant les commandes : pourquoi ?</h3><div id="clWhyF"></div>`;
- if(f.id==='modes-cli')h+=`<h3>Tous les modes</h3><div>`+Object.values(MODES).map(M=>`<div class="cl-sl"><div class="cm">${esc(M.p)}</div><div></div><div class="ds">${esc(M.n)} · ${esc(M.e)}</div></div>`).join('')+'</div>';
- h+=f.pr&&f.pr.length?`<h3>Prérequis : à faire avant</h3><div class="cl-pr">${f.pr.filter(id=>BY[id]).map(id=>`<div>${link(id,true)}${f.prw&&f.prw[id]?`<span>${esc(f.prw[id])}</span>`:''}</div>`).join('')}</div>`:`<h3>Prérequis</h3><p class="cl-info">Aucun : c'est le point de départ, à lire en premier.</p>`;
- if(f.s&&f.s.length)h+=`<h3>Syntaxe</h3><div>`+f.s.map((x,i)=>`<div class="cl-sl"><div class="cm"><span class="pm">${esc(MODES[x[0]]?.p||'')}</span>${esc(x[1])}</div><button class="cl-cp" data-cp="s${i}">Copier</button><div class="ds">${esc(x[2])}</div></div>`).join('')+'</div>';
- if(f.p&&f.p.length)h+=`<h3>Paramètres</h3><div style="overflow-x:auto"><table>${f.p.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></div>`;
- if(f.ex)h+=`<h3>Exemple <button class="cl-cp" data-cp="ex">Copier les commandes</button></h3><pre>${exHTML(f.ex)}</pre>`;
- if(f.v&&f.v.length)h+=`<h3>Vérifier</h3><ul class="cl-v">${f.v.map((v,i)=>`<li><code>${esc(v)}</code><button class="cl-cp" data-cp="v${i}">Copier</button></li>`).join('')}</ul>`;
- if(f.pg&&f.pg.length)h+=`<h3>Pièges fréquents</h3><ul class="cl-pg">${f.pg.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
- if(f.no)h+=`<h3>Annuler (forme no)</h3><div class="cl-no"><code>${esc(f.no)}</code></div>`;
+ const prac=f.ex&&!['asa','wlc'].includes(f.c)&&!['asa','wlc'].includes(f.d),cp=(k,t)=>`<button class="btn mini cl-cp" data-cp="${k}">${t||'Copier'}</button>`;
+ let A='',C='';
+ if(WHY[f.id])A+=`<div class="card"><h3>Avant les commandes : pourquoi ?</h3><div id="clWhyF"></div></div>`;
+ if(f.id==='modes-cli')A+=`<div class="card"><h3>Tous les modes</h3><div>`+Object.values(MODES).map(M=>`<div class="cl-sl"><div class="cm">${esc(M.p)}</div><div class="ds">${esc(M.n)} · ${esc(M.e)}</div></div>`).join('')+'</div></div>';
+ if(f.s&&f.s.length)A+=`<div class="card"><h3>Syntaxe</h3><div>`+f.s.map((x,i)=>`<div class="cl-sl"><div class="cm"><span class="pm">${esc(MODES[x[0]]?.p||'')}</span>${esc(x[1])}</div>${cp('s'+i)}<div class="ds">${esc(x[2])}</div></div>`).join('')+'</div>'+(f.p&&f.p.length?`<h4>Paramètres</h4><div class="tabw"><table class="tabl">${f.p.map(r=>`<tr><td><code>${esc(r[0])}</code></td><td>${typo(esc(r[1]))}</td></tr>`).join('')}</table></div>`:'')+'</div>';
+ if(f.ex)A+=`<div class="card"><div class="bar"><h3>Exemple</h3>${cp('ex','Copier les commandes')}</div><pre class="cl-pre">${exHTML(f.ex)}</pre></div>`;
+ if(f.v&&f.v.length)A+=`<div class="card"><h3>Vérifier</h3><div>${f.v.map((v,i)=>`<div class="cl-sl"><div class="cm">${esc(v)}</div>${cp('v'+i)}</div>`).join('')}</div></div>`;
+ C+=`<div class="card">${modeBlock(f)}${f.pr&&f.pr.length?`<h4>À faire avant</h4><div class="cl-links">${f.pr.map(id=>link(id)+(f.prw&&f.prw[id]?`<p>${typo(esc(f.prw[id]))}</p>`:'')).join('')}</div>`:''}${f.no?`<h4>Pour annuler</h4><p><code>${esc(f.no)}</code></p>`:''}</div>`;
+ if(f.pg&&f.pg.length)C+=`<div class="card"><h3>Pièges fréquents</h3><ul class="cl-pg">${f.pg.map(p=>`<li>${typo(esc(p))}</li>`).join('')}</ul></div>`;
  const see=(f.see||[]).filter(id=>BY[id]),used=FI.filter(x=>(x.pr||[]).includes(f.id)&&!see.includes(x.id)).map(x=>x.id);
- if(see.length||used.length)h+=`<h3>Voir aussi</h3><div class="cl-links">${see.concat(used).map(id=>link(id)).join('')}</div>`;
- h+=`<p class="cl-foot">Syntaxe IOS 15 (Catalyst 2960/3560, ISR 1900/4000) ; elle peut varier selon le modèle et la version. Ces fiches sont des notions générales (hors cours), à comparer avec tes cours.</p>`;
- g('clDet').innerHTML=h;if(WHY[f.id]){const L=WHY[f.id],go=k=>whyBox(g('clWhyF'),L[k],k+1<L.length?()=>go(k+1):null,'Question suivante →');go(0)}}
-function open(id){if(!BY[id])return;setView('lib');st.cur=id;renderDet();g('clListV').hidden=true;g('clDet').hidden=false;window.scrollTo(0,0)}
+ if(see.length||used.length)C+=`<div class="card"><h3>Voir aussi</h3><div class="cl-links">${see.concat(used).map(id=>link(id)).join('')}</div></div>`;
+ g('clDet').innerHTML=`<div class="bar"><button class="btn mini" data-back="1">${svgI('left')}Toutes les fiches</button><div class="actions">${prac?`<button class="btn mini" data-prac="1">${svgI('term')}Pratiquer dans le terminal</button>`:''}<button class="btn mini cl-star" data-fav="${f.id}" aria-pressed="${fav}">${svgI('star')}${fav?'Dans mes favoris':'Ajouter aux favoris'}</button></div></div>
+<div class="cl-dh"><span class="eyebrow">${esc(CN[f.c]||'')} · ${esc(DEV[f.d]||DEV.both)}</span><h2 class="ptitle">${typo(esc(f.t))}</h2><p>${typo(esc(f.b))}</p></div>
+<div class="cl-dg"><div class="exo">${A}</div><div class="exo">${C}</div></div>
+<p class="src">Syntaxe IOS 15 (Catalyst 2960/3560, ISR 1900/4000) ; elle peut varier selon le modèle et la version. Ces fiches sont des notions générales (hors cours), à comparer avec tes cours.</p>`;
+ if(WHY[f.id]){const L=WHY[f.id],go=k=>whyBox(g('clWhyF'),L[k],k+1<L.length?()=>go(k+1):null,'Question suivante');go(0)}}
+function open(id){if(!BY[id])return;setView('lib');st.cur=id;renderDet();g('clListV').hidden=true;g('clDet').hidden=false;vHaut()}
 function back(){g('clDet').hidden=true;g('clListV').hidden=false;const a=g('clList').querySelector(`[data-f="${st.cur}"]`);if(a)a.scrollIntoView({block:'center'})}
 function cpText(k){const f=BY[st.cur];if(!f)return'';if(k==='ex')return exCopy(f.ex);if(k[0]==='s')return f.s[+k.slice(1)][1];if(k[0]==='v')return f.v[+k.slice(1)].replace(/\s{2,}\(.*\)$/,'');return''}
 async function copy(b,txt){let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){try{const t=document.createElement('textarea');t.value=txt;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(e2){}}
@@ -3015,7 +3013,7 @@ g('clCat').onchange=e=>{st.cat=e.target.value;st.q='';g('clQ').value='';renderLi
 g('clib').addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!g('clib').contains(t))return;
  if(t.dataset.q){g('clQ').value=t.dataset.q;st.q=t.dataset.q;st.cat='all';g('clCat').value='all';renderList();return}
  if(t.dataset.f){open(t.dataset.f);return}
- if(t.dataset.fav){const id=t.dataset.fav;FAV=FAV.includes(id)?FAV.filter(x=>x!==id):FAV.concat(id);store('tssr-ciscolib-fav',FAV);renderCats();renderList();renderDet();return}
+ if(t.dataset.fav){const id=t.dataset.fav;FAV=FAV.includes(id)?FAV.filter(x=>x!==id):FAV.concat(id);store('tssr2-ciscolib-fav',FAV);renderCats();renderList();renderDet();return}
  if(t.dataset.cp){copy(t,cpText(t.dataset.cp));return}
  if(t.dataset.back){back();return}
  if(t.dataset.prac){practice(BY[st.cur]);return}
@@ -3047,7 +3045,7 @@ function match(raw){const w=String(raw||'').trim().replace(/^(do|no)\s+/i,'').sp
   let pc=0;if(k<w.length&&k<lw.length){const a=w[k].toLowerCase(),b=lw[k].toLowerCase();while(pc<a.length&&a[pc]===b[pc])pc++}
   const sc=k*100+pc*10-lw.length;if(k&&sc>bs){bs=sc;best={L,k,pc}}}
  return best&&(best.k>=Math.min(2,w.length)||best.pc>=3)?{id:best.L.f.id,t:best.L.f.t,c:best.L.c}:null}
-function practice(f){if(!f||!window.CiscoUI)return;const cmds=exCopy(f.ex).split('\n').slice(0,10).join('\n');
+function practice(f){if(!f)return;if(!window.CiscoUI)return Mod.quand('labs',()=>practice(f));const cmds=exCopy(f.ex).split('\n').slice(0,10).join('\n');
  const nav=document.querySelector('#sideNav button[data-tab="cisco"]');if(nav)nav.click();
  CiscoUI.practice(`Fiche « ${f.t} ». Essaie ces commandes ici (bac à sable vierge, adapte les noms d'interfaces) :\n${cmds}`,f.d==='sw'?'SW1':'R1')}
 /* ----- Scénarios : refaire l'exemple d'une fiche commande par commande ----- */
@@ -3075,7 +3073,7 @@ function scPick(){const c=g('clScCat').value,pool=SC.filter(x=>!c||x.f.c===c);le
  const W=WHY[n.f.id];if(W){g('clScForm').hidden=true;g('clScP').textContent='';g('clScFb').textContent='';g('clScStep').textContent='0/'+n.st.length;whyBox(g('clScD'),W[Math.floor(Math.random()*W.length)],scStep,'Je passe aux commandes →')}else scStep()}
 function scStep(){const S=scCur.st[scI];g('clScStep').textContent=scI+'/'+scCur.st.length;g('clScDone').textContent=QS.sc||0;scMiss=false;scHint=0;g('clScFb').className='cl-fb';g('clScFb').textContent='';g('clScIn').value='';
  if(!S){g('clScD').innerHTML='';g('clScP').textContent='';g('clScForm').hidden=true;if(!scHelp){QS.sc=(QS.sc||0)+1;qzScore()}g('clScDone').textContent=QS.sc||0;
-  g('clScFb').className='cl-fb good';g('clScFb').innerHTML=(scHelp?`Scénario terminé, avec la réponse à ${scHelp} étape${scHelp>1?'s':''}. Refais-le plus tard sans aide pour qu'il compte. `:'🏆 Scénario réussi sans aide ! ')+`<button class="link" data-f="${scCur.f.id}">Revoir la fiche</button>`;return}
+  g('clScFb').className='cl-fb good';g('clScFb').innerHTML=(scHelp?`Scénario terminé, avec la réponse à ${scHelp} étape${scHelp>1?'s':''}. Refais-le plus tard sans aide pour qu'il compte. `:'Scénario réussi sans aide ! ')+`<button class="link" data-f="${scCur.f.id}">Revoir la fiche</button>`;return}
  g('clScForm').hidden=false;g('clScD').innerHTML=`<b>Étape ${scI+1}.</b> ${esc(S.d)}`;g('clScP').textContent=S.p}
 function scLog(c,ok){g('clScLog').innerHTML+=`<span class="pr">${esc(scCur.st[scI].p)} </span><span class="${ok?'ok':''}">${esc(c)}</span>\n`}
 g('clScForm').addEventListener('submit',e=>{e.preventDefault();if(!scCur)return;const S=scCur.st[scI],v=g('clScIn').value.trim();if(!S||!v)return;
@@ -3094,12 +3092,12 @@ function mixNew(){const cats=shuffle(MIXC.filter(c=>QZ.some(l=>l.f.c===c)||FI.so
   else if(ql.length){const p=er.length&&Math.random()<.6?er:ql;items.push({c,t:'cmd',L:p[Math.floor(Math.random()*p.length)]})}}
  MX={items,i:0,ok:0};mixShow()}
 function mixShow(){const n=MX.items.length,box=g('clMxBox');g('clMxN').textContent=Math.min(MX.i,n)+'/'+n;g('clMxOk').textContent=MX.ok;g('clMxBar').style.width=(MX.i/n*100)+'%';
- if(MX.i>=n){g('clMxInfo').textContent='';box.innerHTML=`<div class="cl-term"><div class="qq">Série terminée : ${MX.ok}/${n} 🎯</div><div class="qd">Refais une série demain : avec le mélange, les progrès se voient au bout de quelques jours.</div><div class="actions"><button class="btn primary" type="button" id="clMxAgain">Nouvelle série</button></div></div>`;g('clMxAgain').onclick=mixNew;return}
+ if(MX.i>=n){g('clMxInfo').textContent='';box.innerHTML=`<div class="cl-term"><div class="qq">Série terminée : ${MX.ok} sur ${n}</div><div class="qd">Refais une série demain : avec le mélange, les progrès se voient au bout de quelques jours.</div><div class="actions"><button class="btn primary" type="button" id="clMxAgain">Nouvelle série</button></div></div>`;g('clMxAgain').onclick=mixNew;return}
  const x=MX.items[MX.i],next=()=>{MX.i++;if(typeof planCount==='function')planCount('mix');mixShow()};
  g('clMxInfo').textContent='Thème : '+(CN[x.c]||x.c);
- if(x.t==='why'){whyBox(box,x.it,next,'Suivante →',ok=>{if(ok)MX.ok++;g('clMxOk').textContent=MX.ok});return}
+ if(x.t==='why'){whyBox(box,x.it,next,'Suivante',ok=>{if(ok)MX.ok++;g('clMxOk').textContent=MX.ok});return}
  const L=x.L,p=MODES[L.m]?.p||'#';let miss=false,done=false;
- box.innerHTML=`<div class="cl-term"><div class="qq">${esc(L.d)}</div><div class="qd">Fiche : ${esc(L.f.t)}</div><form class="cl-tline"><span>${esc(/^\(/.test(p)&&!/Cisco/.test(p)?'R1'+p:p)}</span><input autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tape la commande"></form><div class="cl-fb" aria-live="polite"></div><div class="actions"><button class="btn" type="button" data-a="show">Voir la réponse</button><button class="btn primary" type="button" data-a="next" hidden>Suivante →</button></div></div>`;
+ box.innerHTML=`<div class="cl-term"><div class="qq">${typo(esc(L.d))}</div><div class="qd">Fiche : ${esc(L.f.t)}</div><form class="cl-tline"><span>${esc(/^\(/.test(p)&&!/Cisco/.test(p)?'R1'+p:p)}</span><input autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tape la commande"></form><div class="cl-fb" aria-live="polite"></div><div class="actions"><button class="btn" type="button" data-a="show">Voir la réponse</button><button class="btn primary" type="button" data-a="next" hidden>Suivante →</button></div></div>`;
  const inp=box.querySelector('input'),fb=box.querySelector('.cl-fb'),nb=box.querySelector('[data-a=next]'),sb=box.querySelector('[data-a=show]'),fin=()=>{done=true;nb.hidden=false;sb.hidden=true;nb.focus({preventScroll:true})};
  box.querySelector('form').onsubmit=e=>{e.preventDefault();if(done){next();return}const v=inp.value.trim();if(!v)return;
   if(L.rx.test(v)){if(!miss){MX.ok++;errOk(L.id)}fb.className='cl-fb good';fb.innerHTML=`✓ Juste : <code>${esc(L.c)}</code>`;fin()}
@@ -3107,12 +3105,12 @@ function mixShow(){const n=MX.items.length,box=g('clMxBox');g('clMxN').textConte
  sb.onclick=()=>{if(!miss){miss=true;errAdd(L.id)}fb.className='cl-fb';fb.innerHTML=`Réponse : <code>${esc(L.c)}</code>`;fin()};
  nb.onclick=next;if(matchMedia('(pointer:fine)').matches)inp.focus({preventScroll:true})}
 function catOpts(sel,list){const cnt={};list.forEach(x=>cnt[x.f.c]=(cnt[x.f.c]||0)+1);
- sel.innerHTML=`<option value="">Tous les thèmes (${list.length})</option><option value="err">⚠ Mes erreurs (${list.filter(x=>ERR[x.id]).length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
+ sel.innerHTML=`<option value="">Tous les thèmes (${list.length})</option><option value="err">Mes erreurs (${list.filter(x=>ERR[x.id]).length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 /* Question « Pourquoi ? » (QCM à 4 choix) avant de taper les commandes. it = [question, bonne, fausse, fausse, fausse, explication] */
 function whyBox(el,it,done,label,onAns){const opts=shuffle(it.slice(1,5));let answered=false;
  el.className=el.className.replace(/\b(good|bad)\b/g,'').trim();
- el.innerHTML=`<div class="cl-why"><div class="lab">🤔 Pourquoi ?</div><b>${esc(it[0])}</b>${opts.map((o,k)=>`<button class="cl-opt" type="button" data-k="${k}">${esc(o)}</button>`).join('')}<div class="cl-wfb" aria-live="polite"></div></div>`;
+ el.innerHTML=`<div class="cl-why"><div class="lab">Pourquoi ?</div><b>${typo(esc(it[0]))}</b>${opts.map((o,k)=>`<button class="cl-opt" type="button" data-k="${k}">${esc(o)}</button>`).join('')}<div class="cl-wfb" aria-live="polite"></div></div>`;
  el.querySelectorAll('.cl-opt').forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const ok=opts[+b.dataset.k]===it[1];
   el.querySelectorAll('.cl-opt').forEach(x=>{if(opts[+x.dataset.k]===it[1])x.classList.add('good')});if(!ok)b.classList.add('bad');
   if(onAns)onAns(ok);QS.wok=(QS.wok||0)+(ok?1:0);QS.wno=(QS.wno||0)+(ok?0:1);qzScore();
@@ -3120,11 +3118,11 @@ function whyBox(el,it,done,label,onAns){const opts=shuffle(it.slice(1,5));let an
   if(done)fb.querySelector('button').onclick=done})}/* Répétition espacée : chaque carte a un niveau b (0 à 5) et une date de retour d. « Je sais » la fait monter d'un niveau
    (retour dans 1, 3, 7, 21 puis 60 jours), « À revoir » la remet au niveau 0 et la fait revenir dans quelques cartes. */
 const IV=[1,3,7,21,60],DAY=864e5,MAXB=IV.length;
-let SR=(()=>{const v=load('tssr-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
-let ERR=load('tssr-ciscolib-erreurs',{});
+let SR=(()=>{const v=load('tssr2-ciscolib-cartes',{});if(Array.isArray(v)){const o={},d=Date.now()+DAY;v.forEach(id=>o[id]={b:1,d});return o}return v&&typeof v==='object'?v:{}})(),fcQ=[],fcBack=false;
+let ERR=load('tssr2-ciscolib-erreurs',{});
 const errN=()=>Object.keys(ERR).length;
-function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr-ciscolib-erreurs',ERR);refreshErr()}
-function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr-ciscolib-erreurs',ERR);refreshErr()}
+function errAdd(id){ERR[id]=Math.min((ERR[id]||0)+1,2);store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
+function errOk(id){if(!ERR[id])return;if(--ERR[id]<=0)delete ERR[id];store('tssr2-ciscolib-erreurs',ERR);refreshErr()}
 const due=l=>{const r=SR[l.id];return !r||r.d<=Date.now()};
 const fcDeck=()=>{const c=g('clFcCat').value;return LINES.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c))};
 const inDays=t=>{const n=Math.max(1,Math.round((t-Date.now())/DAY));return n===1?'demain':'dans '+n+' jours'};
@@ -3133,21 +3131,21 @@ function fcShow(){const deck=fcDeck(),mast=deck.filter(l=>SR[l.id]&&SR[l.id].b>=
  g('clFcKnown').textContent=mast;g('clFcLeft').textContent=fcQ.length;g('clFcBar').style.width=(deck.length?mast/deck.length*100:0)+'%';
  const L=fcQ[0],card=g('clCard');card.classList.toggle('back',fcBack);
  if(!L){const nx=deck.map(l=>SR[l.id]?.d).filter(Boolean).sort((a,b)=>a-b)[0];
-  card.innerHTML=deck.length?`<div class="big">Rien à revoir pour l'instant 🎉</div><div class="sm">${nx?'Prochaine carte de ce thème '+inDays(nx)+'.':''} Les cartes reviennent quand tu commences à les oublier : c'est ça qui les ancre.</div>`:'<div class="big">Aucune carte ici</div><div class="sm">Pas encore d\'erreur enregistrée au quiz. Choisis un autre thème.</div>';return}
+  card.innerHTML=deck.length?`<div class="big">Rien à revoir pour l'instant</div><div class="sm">${nx?'Prochaine carte de ce thème '+inDays(nx)+'.':''} Les cartes reviennent quand tu commences à les oublier : c'est ça qui les ancre.</div>`:'<div class="big">Aucune carte ici</div><div class="sm">Pas encore d\'erreur enregistrée au quiz. Choisis un autre thème.</div>';return}
  const r=SR[L.id],mode=esc(MODES[L.m]?.p||''),dir=g('clFcDir').value,cmd=`<div class="big mono">${esc(L.c)}</div>`,role=`<div class="big">${esc(L.d)}</div>`;
  const lvl=r?`Niveau ${r.b}/${MAXB}`:'Nouvelle carte';
  card.innerHTML=`<div class="lab">${esc(L.f.t)} · ${lvl}</div>`+(fcBack?(dir==='tc'?cmd:role)+`<div class="sm">Mode : ${mode} · « Je sais » : retour ${inDays(Date.now()+IV[Math.min(r?r.b:0,MAXB-1)]*DAY)}</div>`:(dir==='tc'?role:cmd)+'<div class="sm">Touche pour retourner</div>')}
 const fcFlip=()=>{fcBack=!fcBack;fcShow()};
 g('clCard').addEventListener('click',fcFlip);g('clCard').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();fcFlip()}});
 g('clFcFlip').onclick=fcFlip;
-g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={b:0,d:Date.now()};store('tssr-ciscolib-cartes',SR);errAdd(L.id);fcQ.splice(Math.min(3,fcQ.length),0,L);fcBack=false;fcShow()};
-g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
-g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr-ciscolib-cartes',SR);fcBuild()};
+g('clFcAgain').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift();SR[L.id]={b:0,d:Date.now()};store('tssr2-ciscolib-cartes',SR);errAdd(L.id);fcQ.splice(Math.min(3,fcQ.length),0,L);fcBack=false;fcShow()};
+g('clFcGot').onclick=()=>{if(!fcQ.length)return;const L=fcQ.shift(),b=Math.min((SR[L.id]?.b||0)+1,MAXB);SR[L.id]={b,d:Date.now()+IV[b-1]*DAY};store('tssr2-ciscolib-cartes',SR);errOk(L.id);fcBack=false;fcShow()};
+g('clFcReset').onclick=()=>{fcDeck().forEach(l=>delete SR[l.id]);store('tssr2-ciscolib-cartes',SR);fcBuild()};
 g('clFcCat').onchange=fcBuild;g('clFcDir').onchange=()=>{fcBack=false;fcShow()};
-let QS=load('tssr-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
-function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr-ciscolib-quiz',QS)}
+let QS=load('tssr2-ciscolib-quiz',{ok:0,no:0,st:0}),qzCur=null,qzDone=false,qzMiss=false;
+function qzScore(){g('clQzOk').textContent=QS.ok;g('clQzNo').textContent=QS.no;g('clQzSt').textContent=QS.st;store('tssr2-ciscolib-quiz',QS)}
 function qzNext(){g('clQzForm').hidden=false;const c=g('clQzCat').value,pool=QZ.filter(l=>c==='err'?ERR[l.id]:(!c||l.f.c===c));qzMiss=false;
- if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir 🎉';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
+ if(!pool.length){qzCur=null;g('clQzQ').textContent='Aucune erreur à revoir';g('clQzD').textContent='Les commandes ratées au quiz ou marquées « À revoir » en cartes arrivent ici. Une bonne réponse du premier coup les retire.';g('clQzIn').value='';g('clQzFb').textContent='';qzScore();return}
  let n=pool[Math.floor(Math.random()*pool.length)];
  if(pool.length>1)while(n===qzCur)n=pool[Math.floor(Math.random()*pool.length)];
  qzCur=n;qzDone=false;g('clQzQ').textContent=n.d;g('clQzD').textContent='Fiche : '+n.f.t;
@@ -3165,7 +3163,7 @@ g('clQzCat').onchange=qzNext;
 function refreshErr(){for(const[id,l]of[['clFcCat',LINES],['clQzCat',QZ]]){const s=g(id),v=s.value;catOpts(s,l);s.value=v}}
 refreshErr();
 {const cnt={};SC.forEach(x=>cnt[x.f.c]=(cnt[x.f.c]||0)+1);g('clScCat').innerHTML=`<option value="">Tous les thèmes (${SC.length})</option>`+CATS.filter(c=>cnt[c[0]]).map(c=>`<option value="${c[0]}">${esc(c[1])} (${cnt[c[0]]})</option>`).join('')}
-function setView(v){document.querySelectorAll('#clView .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+function setView(v){document.querySelectorAll('#clView button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
  g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';g('clScen').hidden=v!=='scen';g('clMix').hidden=v!=='mix';if(v==='mix'&&!MX)mixNew();if(v==='scen'&&!scCur)scPick();
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
 renderCats();renderList();

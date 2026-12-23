@@ -1,6 +1,6 @@
 # Outil de révision TSSR — consignes pour Claude
 
-> **Depuis le 23/12/2026** (branche `chantier-0/source-unique`) : l'appli d'entraînement se modifie dans `source/`, se construit avec `python outils/construire.py` et se teste avec `python outils/tests/jouer.py`. Voir `docs/feuille-de-route.md` et `docs/decisions.md`. Appli PC seulement : toute mention restante de l'iPhone ou du téléphone ci-dessous est annulée. Clés de sauvegarde : `tssr2-…` (et non `tssr-…`) ; ce fichier sera raccourci au chantier 1.
+> **Depuis le 23/12/2026** (version 2.0.0) : l'appli d'entraînement se modifie dans `source/`, se construit avec `python outils/construire.py` et se teste avec `python outils/tests/jouer.py`. Voir `docs/feuille-de-route.md` et `docs/decisions.md`. Appli PC seulement : toute mention restante de l'iPhone ou du téléphone ci-dessous est annulée. Clés de sauvegarde : `tssr2-…` (et non `tssr-…`) ; ce fichier sera raccourci au chantier 1.
 
 ## Objectif
 Rendre l'outil de révision TSSR de Dimitri optimal pour sa formation, et utilisable **100 % en local et hors réseau** :

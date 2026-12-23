@@ -1,4 +1,3 @@
-
 /*LINUX_DEBUT*/
 /* =====================================================================
    Terminal Linux simulé (bash) : système de fichiers, droits UGO, utilisateurs
@@ -577,71 +576,57 @@ if (typeof document !== 'undefined') (function () {
   const S = LinuxSim, LL = LinuxLabs, LABS = LinuxLabs.LABS;
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const KEY = 'tssr-linux'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
+  const KEY = 'tssr2-linux'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   ST.labs = ST.labs || {};
   const out = q('#lxOut'), inp = q('#lxIn'), ps = q('#lxPs');
   let lab, st, screen = '', hpos = 0, showAll = false, armReset = false;
-  const save = () => { try { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } };
+  /* L'appli peut être ouverte dans deux fenêtres : on reprend les labs enregistrés par l'autre avant d'afficher ou d'enregistrer. garde : le lab en cours ici reste tel quel. */
+  let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
+  const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
+    n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
   function fresh(l) { const s = S.newSys(); l.setup(s); s.seen = {}; s.hist = []; return s; }
   function load(id, reset) {
-    lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; st = null;
+    relit(); vieux = false;
+    lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; q('#lxView').dataset.lab = lab.id; st = null;
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = JSON.parse(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab); st.pend = null;
     screen = `Terminal Linux simulé (Ubuntu) : connecté en tant que dimitri sur ${'tssr-pc'}.\nTape help pour la liste des commandes. Tab complète, ↑ rappelle les commandes.\n\n`;
     hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); budReset();
   }
   function renderLabs() {
+    if (relit()) vieux = true;
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
-    q('#lxCount').textContent = `${ok}/${LABS.filter(l => l.tasks.length).length} labs réussis`;
-    q('#lxLabs').innerHTML = LABS.map(l => { const s = ST.labs[l.id] || {}, cur = l.id === lab.id;
-      const etat = !l.tasks.length ? 'Terminal libre, sans tâche' : s.done ? '✓ Réussi' : s.n ? `${s.n}/${l.tasks.length} tâches faites` : 'Pas encore fait';
-      return `<button class="sc" data-v="${l.id}"${cur ? ' aria-current="true"' : ''}><span class="tag">Lab ${l.n}${l.niv ? ' · niveau ' + l.niv : ''}${cur ? ' · dernier ouvert' : ''}<\/span><b>${esc(l.titre)}<\/b><small>${etat}<\/small><\/button>`; }).join('');
-    qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
+    LabUI.prog('lxCount', ok, LABS.filter(l => l.tasks.length).length);
+    LabUI.liste(q('#lxLabs'), 'linux', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length;
+      return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, libre: !T, st: s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
+        m: !T ? 'Terminal libre, sans tâche' : s.done ? 'Réussi' : s.n ? `${s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }));
+    qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
   }
-  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; window.scrollTo({ top: 0 }); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
-  q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; window.scrollTo({ top: 0 }); };
+  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', renderLabs);
 
-  // Tâche en cours (affichée seule au-dessus du terminal sur téléphone)
-  let curF = -2, curN = null, full = false;
-  function curReset() { curF = -2; curN = null; full = !lab.tasks.length; q('#lxCurR').textContent = 'Recommencer ce lab'; q('#lxView').classList.toggle('full', full); q('#lxAll').textContent = 'Voir toutes les tâches et le schéma'; }
-  function curTask() {
-    const box = q('#lxCur'); if (!lab.tasks.length) { box.hidden = true; return; } box.hidden = false;
-    const res = qa('#lxTasks li[data-i]').map(li => li.classList.contains('ok')), f = res.indexOf(false), n = res.filter(Boolean).length;
-    const gained = curN != null && n > curN; curN = n;
-    q('#lxCurE').textContent = `Lab ${lab.n} · ` + (f < 0 ? 'terminé' : `tâche ${f + 1}/${res.length}`) + (gained ? ' · ✓ tâche validée' : '');
-    if (f === curF) return; curF = f;
-    q('#lxCurT').textContent = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : lab.tasks[f][0];
-    q('#lxCurH').hidden = f < 0; q('#lxCurH').textContent = 'Indice'; q('#lxCurP').hidden = true; q('#lxCurP').textContent = f < 0 ? '' : lab.tasks[f][1];
-  }
-  q('#lxCurH').onclick = () => { const h = q('#lxCurP'); h.hidden = !h.hidden; q('#lxCurH').textContent = h.hidden ? 'Indice' : 'Cacher l\'indice'; };
-  q('#lxCurR').onclick = () => { q('#lxReset').click(); q('#lxCurR').textContent = q('#lxReset').textContent; };
-  q('#lxAll').onclick = () => { full = !full; q('#lxView').classList.toggle('full', full); q('#lxAll').textContent = full ? 'Masquer le détail' : 'Voir toutes les tâches et le schéma'; };
-  // Clavier ouvert sur téléphone : garder la ligne de saisie visible.
-  inp.addEventListener('focus', () => { if (innerWidth < 1024) setTimeout(() => inp.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350); });
   function renderBrief() {
-    curReset();
     q('#lxTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
     q('#lxLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
     q('#lxIntro').textContent = lab.intro; q('#lxSrc').textContent = lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours)' : '';
-    q('#lxTasks').innerHTML = lab.tasks.map(([t, h], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden>${esc(h)}<\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : essaie ce que tu veux (help pour la liste).<\/li>';
+    q('#lxTasks').innerHTML = lab.tasks.map(([t, h], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden>${esc(h)}<\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : essaie ce que tu veux (help pour la liste).<\/li>';
     qa('#lxTasks .hb').forEach(b => b.onclick = () => { const p = b.parentElement.querySelector('.hint'); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Indice' : 'Cacher'; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
   }
-  /* commandes tapées en couleur (14/12/2026) */
-  const tFmt = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\u0001([^\u0002\n]*)\u0002([^\n]*)/g, (m, p, c) => p + (c ? '<span class="tcmd">' + c + '<\/span>' : '')); 
-  function paint() { out.innerHTML = tFmt(screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; }
+  function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; }
   function write(s) { screen += s; const L = screen.split('\n'); if (L.length > 600) screen = L.slice(-600).join('\n'); }
   function check() {
-    if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; curTask(); return 0; }
+    if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; return 0; }
     let n = 0; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
-    const all = n === lab.tasks.length; q('#lxProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : ''); q('#lxDone').hidden = !all; curTask();
+    const all = n === lab.tasks.length; q('#lxProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : ''); q('#lxDone').hidden = !all;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
   }
   function run(raw) {
-    const secret = st.pend && st.pend.secret; write('\u0001' + S.prompt(st) + '\u0002' + (secret ? '' : raw) + '\n');
+    const secret = st.pend && st.pend.secret; write(S.prompt(st) + (secret ? '' : raw) + '\n');
     const b = { pend: !!st.pend };
     const r = S.exec(st, raw); if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
     hpos = st.hist.length; inp.value = ''; paint(); const n0 = budN, n1 = check(); save();
@@ -652,16 +637,16 @@ if (typeof document !== 'undefined') (function () {
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
   const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète les noms de commandes, de fichiers et de dossiers : moins de fautes de frappe.', 'pwd dit où tu es, ls ce qu\'il y a ici : en cas de doute, commence par ces deux-là.', 'Linux fait la différence entre majuscules et minuscules : Fichier.txt et fichier.txt sont deux fichiers différents.', 'ls -l affiche les droits : d = dossier, puis rwx pour le propriétaire, le groupe et les autres.', 'Droits en chiffres : r = 4, w = 2, x = 1. On additionne : 7 = rwx, 5 = r-x, 4 = r--.', '> écrase le fichier, >> ajoute à la fin : attention à ne pas tout effacer avec >.', 'sudo devant une commande l\'exécute en root (l\'administrateur). On l\'utilise seulement quand c\'est nécessaire.', 'Les flèches ↑ et ↓ rappellent tes commandes : pratique pour corriger une faute sans tout retaper.', '~ veut dire ton dossier personnel, . le dossier où tu es, .. le dossier au-dessus.', 'Rien ne s\'affiche quand tu tapes un mot de passe : c\'est normal, tape-le puis Entrée.'];
-  function say(text, mood) { bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
+  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
   const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
-  function budReset() { budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = true; q('#lxBudFace').setAttribute('aria-expanded', 'false');
-    say(!lab.tasks.length ? 'Salut, je suis Bip ! Ici c\'est le bac à sable : essaie ce que tu veux (help pour la liste), je t\'explique les erreurs.' : budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : 'Salut, je suis Bip ! Je regarde ce que tu tapes : si une commande échoue, je t\'explique pourquoi. Touche-moi si tu bloques.', budN ? 'happy' : 'neutral'); }
+  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; q('#lxBudFace').setAttribute('aria-expanded', 'false');
+    say(!lab.tasks.length ? 'Salut, je suis Bip ! Ici c\'est le bac à sable : essaie ce que tu veux (help pour la liste), je t\'explique les erreurs.' : budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : 'Salut, je suis Bip ! Je regarde ce que tu tapes : si une commande échoue, je t\'explique pourquoi. Clique sur moi si tu bloques.', budN ? 'happy' : 'neutral'); }
   function budAfter(raw, tip, n0, n1) {
     budN = n1;
-    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
+    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
     if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (tip ? ' Ce refus était justement voulu : ' + tip : '') + (f >= 0 ? `\nTâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
     if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
-    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé 👍 Continue.', 'neutral'); }
+    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé. Continue.', 'neutral'); }
   }
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
@@ -669,9 +654,11 @@ if (typeof document !== 'undefined') (function () {
       if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
       say(budH === 1 ? `Pas de panique ! ${LL.rappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${LL.solExplain(T[f])}`, 'think'); return; }
     if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
+    if (a === 'ia') { window.tssrBipAI({ kind: 'Linux (terminal Ubuntu simulé)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return LL.solExplain(T[f]); } catch (e) { return ''; } })() : '',
+        done: qa('#lxTasks li.ok .tx').map(e => e.textContent), screen: q('#lxOut').textContent, tip: budTip, say, bubble }); return; }
     if (a === 'notion') { say(lab.intro + (lab.src ? `\n\n(Notions de ton ${lab.src}.)` : ''), 'neutral'); return; }
     if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#lxTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
-      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches. 🏆` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
+      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches.` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
     if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
   }
   q('#lxBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#lxBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
@@ -684,11 +671,7 @@ if (typeof document !== 'undefined') (function () {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = st.hist; hpos = Math.max(0, Math.min(h.length, hpos + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = h[hpos] || ''; }
   });
   out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
-  q('#lxTab').onclick = () => { if (!st.pend) inp.value = S.complete(st, inp.value); inp.focus(); };
-  q('#lxUp').onclick = () => { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })); inp.focus(); };
-  q('#lxCtc').onclick = () => { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true })); inp.focus(); };
   q('#lxClr').onclick = () => { screen = ''; paint(); inp.focus(); };
-  q('#lxHelp').onclick = () => { run('help'); inp.focus(); };
   q('#lxSol').onclick = () => { showAll = !showAll; qa('#lxTasks .hint').forEach(p => p.hidden = !showAll); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
   load(ST.cur || LABS[0].id);
@@ -726,14 +709,19 @@ const ifSort = (a, b) => { const k = s => s.replace(/\d+/g, d => d.padStart(4, '
 
 /* ---------- Appareils ---------- */
 const CFG = ['hostname', 'secret', 'enpw', 'dl', 'pwenc', 'banner', 'con', 'vty', 'ifs', 'routes', 'rip', 'vlans', 'gw', 'ospf', 'acls', 'nat', 'users', 'dom', 'rsa', 'ssh', 'dhcp', 'stp', 'eigrp', 'minlen', 'blockfor'];
-function newDev(kind, id) {
-  const d = { id, kind, mode: 'user', cur: null, pend: null, seen: {}, startup: null };
-  Object.assign(d, defaults(kind));
+function newDev(kind, id, model) {
+  const d = { id, kind, model, mode: 'user', cur: null, pend: null, seen: {}, startup: null };
+  Object.assign(d, defaults(kind, model));
+  if (model === 'FW') { d.fw = { rules: [{ on: 'LAN', act: 'pass', proto: 'any', src: 'LAN', dst: 'any', port: '' }], fwd: [], nat: true }; d.hostname = id; fwSync(d); }
+  if (model === 'NET') { d.role = 'net'; d.hostname = 'Internet'; d.recs = [['www.exemple.com', '198.51.100.10'], ['dns.google', '8.8.8.8']]; }
   return d;
 }
-function defaults(kind) {
+function defaults(kind, model) {
   const d = { hostname: kind === 'router' ? 'Router' : 'Switch', secret: null, enpw: null, dl: true, pwenc: false, banner: null, con: { pw: null, login: false }, vty: { pw: null, login: false, transport: 'all', acl: null }, ifs: {}, routes: [], rip: null, vlans: null, gw: null, ospf: null, acls: {}, nat: { statics: [], dyn: [], pools: {} }, users: {}, dom: null, rsa: null, ssh: { v: null }, dhcp: { excl: [], pools: {} }, stp: { mode: 'pvst', prio: {} }, eigrp: null };
-  if (kind === 'router') { for (const n of ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Serial0/0/0', 'Serial0/0/1']) d.ifs[n] = blankIf(true); }
+  if (kind === 'ap') { d.hostname = 'Borne'; d.ifs.GigabitEthernet0 = blankIf(false); d.ssids = []; return d; }
+  if (model === 'FW') { for (const n of Object.keys(ZONE)) d.ifs[n] = blankIf(false); return d; }
+  if (model === 'NET') { [['0/0', '203.0.113.1', 30], ['0/1', '203.0.113.5', 30], ['0/2', '203.0.113.9', 30]].forEach(([n, a, p]) => { d.ifs['GigabitEthernet' + n] = Object.assign(blankIf(false), { ip: ip2n(a), mask: pmask(p) }); }); d.ifs.Loopback0 = Object.assign(blankIf(false), { ip: ip2n('8.8.8.8'), mask: pmask(32) }); d.ifs.Loopback1 = Object.assign(blankIf(false), { ip: ip2n('198.51.100.10'), mask: pmask(32) }); return d; }
+  if (kind === 'router') { for (const n of ['GigabitEthernet0/0', 'GigabitEthernet0/1', ...(model === '2911' ? ['GigabitEthernet0/2'] : []), 'Serial0/0/0', 'Serial0/0/1']) d.ifs[n] = blankIf(true); }
   else {
     for (let i = 1; i <= 24; i++) d.ifs['FastEthernet0/' + i] = blankIf(false);
     for (const n of ['GigabitEthernet0/1', 'GigabitEthernet0/2']) d.ifs[n] = blankIf(false);
@@ -742,38 +730,83 @@ function defaults(kind) {
   }
   return d;
 }
-const snap = d => JSON.stringify(CFG.map(k => d[k]));
-function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); fixDev(d); d.natx = []; d.natPool = {}; }
+// Routage : un routeur (ou un pare-feu, ou Internet), et un switch de couche 3 dont « ip routing » est activé
+const isRt = d => d.kind === 'router' || (d.kind === 'switch' && !!d.iprt), isL3 = d => d.kind === 'switch' && d.model === '3560';
+const kOk = (c, d) => !c.kind || c.kind === d.kind || (isL3(d) && (c.kind === 'l3' || (c.kind === 'router' && !c.p.includes('nat'))));
+const snap = d => JSON.stringify(CFG.map(k => d[k]).concat(d.iprt ? [1] : []));
+function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); fixDev(d); d.natx = []; }
 // Complète un appareil enregistré avec une version plus ancienne du simulateur.
-function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
+function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
 const saved = d => d.startup != null && d.startup === snap(d);
 function macOf(k) { let h = 0x811c9dc5; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } const x = h.toString(16).padStart(8, '0'); return '0050.79' + x.slice(0, 2) + '.' + x.slice(2, 6); }
 function newPC(id, ip, mask, gw, web) { return { id, kind: 'pc', ip: ip ? ip2n(ip) : null, mask: mask ? ip2n(mask) : null, gw: gw ? ip2n(gw) : null, web: !!web, seen: {}, mac: macOf(id + ':nic'), dhcp: !ip, dns: null, dhcpSrv: null }; }
-const isSwPort = (d, n) => d.kind === 'switch' && !n.startsWith('Vlan');
+const isSwPort = (d, n) => d.kind === 'switch' && !/^Vlan|^Loop/.test(n) && !(d.ifs[n] && d.ifs[n].routed);
 const allowedHas = (al, v) => al == null || al.includes(v);
 function parseVlist(s) { const out = []; for (const p of String(s).split(',')) { const m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (!m) return null; const a = +m[1], b = m[2] ? +m[2] : a; if (a < 1 || b > 4094 || b < a) return null; for (let v = a; v <= b; v++) out.push(v); } return out; }
 function fmtVlist(l) { if (l == null) return 'all'; const s = [...new Set(l)].sort((a, b) => a - b); const r = []; for (let i = 0; i < s.length; i++) { let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++; r.push(j > i ? s[i] + '-' + s[j] : '' + s[i]); i = j; } return r.join(','); }
 
 /* ---------- Réseau : couche 2, état des interfaces, adresses ---------- */
-function linkPeer(N, dev, ifn) { for (const [a, ia, b, ib] of N.links) { if (a === dev && ia === ifn) return [b, ib]; if (b === dev && ib === ifn) return [a, ia]; } return null; }
+/* Wi-Fi : un poste s'associe à la borne allumée la plus proche qui diffuse son réseau (SSID), si la clé est bonne. La liaison compte ensuite comme un câble. */
+const RAYON = 420;
+const cable = (N, id, tous) => N.links.some(l => (tous || !l[4]) && (l[0] === id || l[2] === id));
+function assoc(N, d) {
+  if (d.kind !== 'pc' || (d.role !== 'lap' && d.role !== 'tel')) return null; if (d.off || cable(N, d.id)) return null; const w = d.wifi; if (!w || !w.ssid) return { why: 'aucun' };
+  const p = (N.pos || {})[d.id]; let best = null, vu = null;
+  for (const a of Object.values(N.devs)) { if (a.kind !== 'ap' || a.off) continue; const i = a.ssids.findIndex(s => s.nom === w.ssid); if (i < 0) continue; const s = a.ssids[i], q = (N.pos || {})[a.id], r = p && q ? Math.hypot(p.x - q.x, p.y - q.y) : 0;
+    if (r > RAYON) { vu = vu || 'loin'; continue; } if (s.cle && s.cle !== w.cle) { vu = 'cle'; continue; } if (!best || r < best.r) best = { ap: a.id, i, r }; }
+  return best || { why: vu || 'ssid' };
+}
+function LK(N) {
+  let l = N.links; if (l.some(x => x[4])) l = l.filter(x => !x[4]);
+  if (Object.values(N.devs).some(d => d.kind === 'ap')) for (const d of Object.values(N.devs)) { const a = assoc(N, d); if (a && a.ap) { if (l === N.links) l = l.slice(); l.push([d.id, 'nic', a.ap, 'wl' + a.i]); } }
+  return l;
+}
+/* Pare-feu : trois zones, règles lues dans l'ordre à l'entrée de chaque zone, tout le reste est bloqué. Les réponses à une connexion autorisée passent (filtrage à états). */
+const ZONE = { 'GigabitEthernet0/0': 'WAN', 'GigabitEthernet0/1': 'LAN', 'GigabitEthernet0/2': 'DMZ' }, ZIF = { WAN: 'GigabitEthernet0/0', LAN: 'GigabitEthernet0/1', DMZ: 'GigabitEthernet0/2' };
+function fwAdr(d, s, a) {
+  if (!s || s === 'any') return true; if (ZIF[s]) { const i = d.ifs[ZIF[s]]; return i.ip != null && netOf(a, i.mask) === netOf(i.ip, i.mask); }
+  const [x, p] = String(s).split('/'), n = ip2n(x), k = pmask(p == null ? 32 : +p); return n != null && netOf(a, k) === netOf(n, k);
+}
+function fwPass(d, inIf, k) {
+  for (const r of d.fw.rules) { if (r.on !== ZONE[inIf]) continue; if (r.proto !== 'any' && r.proto !== k.proto) continue; if (r.port && +r.port !== k.dport) continue; if (!fwAdr(d, r.src, k.src) || !fwAdr(d, r.dst, k.dst)) continue; return r.act === 'pass'; }
+  return false;
+}
+function fwSync(d) {
+  const W = d.ifs[ZIF.WAN]; W.nat = 'outside'; d.ifs[ZIF.LAN].nat = d.ifs[ZIF.DMZ].nat = 'inside';
+  d.nat.dyn = d.fw.nat ? [{ acl: 'sortie', ifn: ZIF.WAN, overload: true }] : [];
+  d.nat.statics = W.ip == null ? [] : d.fw.fwd.map(f => ({ proto: f.proto || 'tcp', local: ip2n(f.ip), lport: +(f.lport || f.port), global: W.ip, gport: +f.port }));
+}
+/* Services qui répondent sur chaque appareil */
+function svc(t, port) {
+  if (t.kind === 'pc') return (!!t.web && (port === 80 || port === 443)) || (!!t.smb && port === 445) || (t.role === 'imp' && port === 9100);
+  if (t.role === 'net') return port === 80 || port === 443; if (t.fw) return port === 443; return port === 22 || port === 23;
+}
+function linkPeer(N, dev, ifn, tous) { for (const [a, ia, b, ib] of tous ? N.links : LK(N)) { if (a === dev && ia === ifn) return [b, ib]; if (b === dev && ib === ifn) return [a, ia]; } return null; }
+function voixDe(N, dev) { const l = N.links.find(x => !x[4] && ((x[0] === dev && x[1] === 'nic') || (x[2] === dev && x[3] === 'nic'))); if (!l) return 0; const [o, f] = l[0] === dev ? [l[2], l[3]] : [l[0], l[1]], i = N.devs[o].kind === 'switch' && N.devs[o].ifs[f]; return i && i.mode === 'access' && i.voice && N.devs[o].vlans[i.voice] ? i.voice : 0; }
 function side(N, dev, ifn) {
   const d = N.devs[dev];
+  if (d.off) return { up: false };
+  // Téléphone IP : sa prise « pc » prolonge le port du switch ; sa voix part dans le VLAN voix annoncé par le switch
+  if (d.role === 'voip') { if (ifn === 'pc') return { up: true, untag: dev + ':pt', tag: {} }; const v = voixDe(N, dev); return v ? { up: true, untag: dev + ':pt', tag: { [v]: dev + ':nic' } } : { up: true, untag: dev + ':nic', tag: {} }; }
   if (d.kind === 'pc') return { up: true, untag: dev + ':nic', tag: {} };
+  if (d.kind === 'ap') { const cle = s => dev + (s.vlan ? ':v' + s.vlan : ':br'); if (/^wl/.test(ifn)) { const s = d.ssids[+ifn.slice(2)]; return s ? { up: true, untag: cle(s), tag: {} } : { up: false }; } const tag = {}; for (const s of d.ssids) if (s.vlan) tag[s.vlan] = cle(s); return { up: true, untag: dev + ':br', tag }; }
   const i = d.ifs[ifn]; if (!i || i.shut) return { up: false };
+  if (i.routed) return { up: true, untag: dev + ':' + ifn, tag: {} };
   if (d.kind === 'router') { const tag = {}; for (const [n, s] of Object.entries(d.ifs)) if (s.encap != null && n.startsWith(ifn + '.') && !s.shut) tag[s.encap] = dev + ':' + n; return { up: true, untag: dev + ':' + ifn, tag }; }
   if (i.mode === 'trunk') { const tag = {}; for (const v of Object.keys(d.vlans).map(Number)) { if (v >= 1002 || v === i.native) continue; if (allowedHas(i.allowed, v)) tag[v] = dev + ':v' + v; } return { up: true, untag: d.vlans[i.native] && allowedHas(i.allowed, i.native) ? dev + ':v' + i.native : null, tag }; }
-  return { up: true, untag: d.vlans[i.vlan] ? dev + ':v' + i.vlan : null, tag: {} };
+  return { up: true, untag: d.vlans[i.vlan] ? dev + ':v' + i.vlan : null, tag: i.voice && d.vlans[i.voice] ? { [i.voice]: dev + ':v' + i.voice } : {} };
 }
 function physUp(N, dev, ifn) { const d = N.devs[dev]; const i = d.ifs[ifn]; if (!i || i.shut) return false; const p = linkPeer(N, dev, ifn); return !!p && side(N, p[0], p[1]).up; }
 function ifStatus(N, dev, ifn) {
   const d = N.devs[dev], i = d.ifs[ifn];
+  if (d.off) return ['down', 'down'];
   if (i.shut) return ['administratively down', 'down'];
   if (ifn.startsWith('Loopback')) return ['up', 'up'];
   if (ifn.includes('.')) { const base = ifn.split('.')[0]; const bs = ifStatus(N, dev, base); return bs[0] === 'up' && bs[1] === 'up' ? ['up', 'up'] : (d.ifs[base].shut ? ['administratively down', 'down'] : ['down', 'down']); }
   if (ifn.startsWith('Vlan')) {
     const v = +ifn.slice(4); if (!d.vlans[v]) return ['up', 'down'];
-    const any = Object.keys(d.ifs).filter(n => isSwPort(d, n)).some(n => { const p = d.ifs[n]; if (!physUp(N, dev, n)) return false; return p.mode === 'trunk' ? (allowedHas(p.allowed, v)) : p.vlan === v; });
+    const any = Object.keys(d.ifs).filter(n => isSwPort(d, n)).some(n => { const p = d.ifs[n]; if (!physUp(N, dev, n)) return false; return p.mode === 'trunk' ? (allowedHas(p.allowed, v)) : p.vlan === v || p.voice === v; });
     return any ? ['up', 'up'] : ['up', 'down'];
   }
   if (!physUp(N, dev, ifn)) return ['down', 'down'];
@@ -785,9 +818,11 @@ function serLink(N, dev, ifn) { return N.links.find(([a, ia, b, ib]) => (a === d
 function isDce(N, dev, ifn) { const l = serLink(N, dev, ifn); return l ? l[0] === dev && l[1] === ifn : null; }
 function build(N) {
   const P = {}; const f = x => { while (P[x] && P[x] !== x) x = P[x]; return x; }; const u = (a, b) => { a = f(a); b = f(b); if (a !== b) P[a] = b; };
-  for (const [a, ia, b, ib] of N.links) { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) continue; if (sa.untag && sb.untag) u(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) u(sa.tag[v], sb.tag[v]); }
+  for (const d of Object.values(N.devs)) if (d.role === 'voip' && !d.off && !voixDe(N, d.id)) u(d.id + ':nic', d.id + ':pt');
+  for (const [a, ia, b, ib] of LK(N)) { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) continue; if (sa.untag && sb.untag) u(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) u(sa.tag[v], sb.tag[v]); }
   const owners = [];
   for (const d of Object.values(N.devs)) {
+    if (d.off) continue;
     if (d.kind === 'pc') { if (d.ip != null) owners.push({ dev: d.id, ifn: 'nic', ip: d.ip, mask: d.mask, key: d.id + ':nic' }); continue; }
     for (const [n, i] of Object.entries(d.ifs)) {
       if (i.ip == null) continue; const st = ifStatus(N, d.id, n); if (st[0] !== 'up' || st[1] !== 'up') continue;
@@ -804,7 +839,7 @@ function build(N) {
   const FH = fhrpAll(N, f, owners);
   for (const g of FH) { if (!g.active || g.vip == null) continue; const o = owners.find(x => x.dev === g.active && x.ifn === g.ifnOf[g.active] && !x.virt); if (o) owners.push({ dev: o.dev, ifn: o.ifn, ip: g.vip, mask: o.mask, key: o.key, virt: true, fhrp: true }); }
   const C = { find: f, owners, N, fhrp: FH }; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
-  for (const d of Object.values(N.devs)) if (d.kind === 'router') C.rt[d.id] = rtable(C, d);
+  for (const d of Object.values(N.devs)) if (isRt(d)) C.rt[d.id] = rtable(C, d);
   return C;
 }
 function rtable(C, d) {
@@ -823,7 +858,7 @@ function rtable(C, d) {
 }
 function lookup(R, dst) { let best = null; for (const r of R) if (netOf(dst, pmask(r.len)) === r.net && (!best || r.len > best.len || (r.len === best.len && (r.ad || 0) < (best.ad || 0)))) best = r; return best; }
 function ripAll(C) {
-  const N = C.N, res = {}; const routers = Object.values(N.devs).filter(d => d.kind === 'router' && d.rip);
+  const N = C.N, res = {}; const routers = Object.values(N.devs).filter(d => isRt(d) && d.rip);
   const en = {}, tbl = {};
   for (const r of routers) {
     en[r.id] = C.owners.filter(o => o.dev === r.id && r.rip.nets.some(n => { const L = cfulLen(n); return netOf(o.ip, pmask(L)) === netOf(n, pmask(L)); }));
@@ -839,10 +874,10 @@ function ripAll(C) {
   for (const r of routers) res[r.id] = Object.values(tbl[r.id]).filter(e => e.learned).map(e => ({ code: 'R', net: e.net, len: e.len, nh: e.nh, ifn: e.ifn, metric: e.metric, ad: 120 }));
   return res;
 }
-function ospfCost(d, n) { const i = d.ifs[n]; if (i && i.cost) return i.cost; return n.startsWith('Serial') ? 64 : 1; }
+function ospfCost(d, n) { const i = d.ifs[n]; if (i && i.cost) return i.cost; if (i && i.bw) return Math.min(65535, Math.max(1, Math.floor(1e5 / i.bw))); return n.startsWith('Serial') ? 64 : 1; }
 function ospfRid(C, d) { if (d.ospf.rid != null) return d.ospf.rid; const lo = C.owners.filter(o => o.dev === d.id && !o.virt && o.ifn.startsWith('Loopback')).map(o => o.ip); const all = C.owners.filter(o => o.dev === d.id && !o.virt).map(o => o.ip); const l = lo.length ? lo : all; return l.length ? Math.max(...l) : 0; }
 function ospfAll(C) {
-  const N = C.N, res = { routes: {}, nb: {} }; const rs = Object.values(N.devs).filter(d => d.kind === 'router' && d.ospf);
+  const N = C.N, res = { routes: {}, nb: {} }; const rs = Object.values(N.devs).filter(d => isRt(d) && d.ospf);
   const en = {};
   for (const r of rs) { en[r.id] = []; for (const o of C.owners.filter(x => x.dev === r.id && !x.virt)) { const st = r.ospf.nets.find(n => ((o.ip & ~n.w) >>> 0) === ((n.a & ~n.w) >>> 0)); if (st) en[r.id].push({ o, area: st.area, passive: r.ospf.passive.includes(o.ifn) }); } }
   const adj = {}; for (const r of rs) { adj[r.id] = []; res.nb[r.id] = []; }
@@ -860,37 +895,38 @@ function ospfAll(C) {
 /* ---------- EIGRP ----------
    Métrique composite (K1 = K3 = 1) : 256 × (10^7 / bande passante minimale en kbit/s + somme des délais en dizaines de µs).
    Voisins : même numéro d'AS, interfaces annoncées (network), non passives, sur le même sous-réseau. */
-function ifBwDly(n) { if (n.startsWith('Serial')) return [1544, 20000]; if (n.startsWith('Loopback')) return [8000000, 5000]; if (n.startsWith('FastEthernet')) return [100000, 100]; return [1000000, 10]; }
+function ifBwDly(n, i) { const b = bwDly0(n); return i && i.bw ? [i.bw, b[1]] : b; }
+function bwDly0(n) { if (n.startsWith('Serial')) return [1544, 20000]; if (n.startsWith('Loopback')) return [8000000, 5000]; if (n.startsWith('FastEthernet')) return [100000, 100]; return [1000000, 10]; }
 const eMetric = (bw, dly) => 256 * (Math.floor(1e7 / bw) + Math.floor(dly / 10));
 const isWild = w => plen((~w) >>> 0) >= 0;
 const eMatch = (net, ipn) => ((ipn & ~net.w) >>> 0) === ((net.a & ~net.w) >>> 0);
 function eigrpRid(C, d) { if (d.eigrp.rid != null) return d.eigrp.rid; const own = C.owners.filter(o => o.dev === d.id && !o.virt); const lo = own.filter(o => o.ifn.startsWith('Loopback')).map(o => o.ip); const l = lo.length ? lo : own.map(o => o.ip); return l.length ? Math.max(...l) : 0; }
 function eigrpAll(C) {
-  const N = C.N, res = { routes: {}, nb: {} }; const rs = Object.values(N.devs).filter(d => d.kind === 'router' && d.eigrp);
+  const N = C.N, res = { routes: {}, nb: {} }; const rs = Object.values(N.devs).filter(d => isRt(d) && d.eigrp);
   const en = {}, tbl = {}, adj = [];
   for (const r of rs) {
     en[r.id] = C.owners.filter(o => o.dev === r.id && !o.virt && r.eigrp.nets.some(n => eMatch(n, o.ip))).map(o => ({ o, passive: r.eigrp.passive.includes(o.ifn) }));
     tbl[r.id] = {}; res.nb[r.id] = [];
-    for (const { o } of en[r.id]) { const l = plen(o.mask), [bw, dly] = ifBwDly(o.ifn); tbl[r.id][netOf(o.ip, o.mask) + '/' + l] = { net: netOf(o.ip, o.mask), len: l, bw, dly, local: true }; }
+    for (const { o } of en[r.id]) { const l = plen(o.mask), [bw, dly] = ifBwDly(o.ifn, r.ifs[o.ifn]); tbl[r.id][netOf(o.ip, o.mask) + '/' + l] = { net: netOf(o.ip, o.mask), len: l, bw, dly, local: true }; }
     if (r.eigrp.redist) for (const s of r.routes) {
       const len = plen(s.mask); if (len < 0) continue; let exitIf = null;
       if (s.nh != null) { const o = C.owners.find(x => x.dev === r.id && !x.virt && netOf(s.nh, x.mask) === netOf(x.ip, x.mask)); if (o) exitIf = o.ifn; }
       else if (s.ifn && r.ifs[s.ifn] && ifStatus(N, r.id, s.ifn)[1] === 'up') exitIf = s.ifn;
-      if (!exitIf) continue; const [bw, dly] = ifBwDly(exitIf); const k = s.net + '/' + len; if (!tbl[r.id][k]) tbl[r.id][k] = { net: s.net, len, bw, dly, local: true, ext: true };
+      if (!exitIf) continue; const [bw, dly] = ifBwDly(exitIf, r.ifs[exitIf]); const k = s.net + '/' + len; if (!tbl[r.id][k]) tbl[r.id][k] = { net: s.net, len, bw, dly, local: true, ext: true };
     }
   }
   for (const r of rs) for (const n of rs) { if (r === n || r.eigrp.as !== n.eigrp.as) continue; for (const a of en[r.id]) for (const b of en[n.id]) { if (a.passive || b.passive) continue; if (C.find(a.o.key) === C.find(b.o.key) && netOf(a.o.ip, a.o.mask) === netOf(b.o.ip, b.o.mask)) { adj.push({ r: r.id, n: n.id, via: b.o.ip, ifn: a.o.ifn }); res.nb[r.id].push({ ip: b.o.ip, ifn: a.o.ifn, as: r.eigrp.as, rid: eigrpRid(C, n) }); } } }
   const conn = {}; for (const r of rs) conn[r.id] = new Set(C.owners.filter(o => o.dev === r.id).map(o => netOf(o.ip, o.mask) + '/' + plen(o.mask)));
   for (let it = 0, ch = true; ch && it < 32; it++) { ch = false;
     for (const { r, n, via, ifn } of adj) for (const [k, e] of Object.entries(tbl[n])) {
-      if (e.from === r || conn[r].has(k)) continue; const [b0, d0] = ifBwDly(ifn); const bw = Math.min(e.bw, b0), dly = e.dly + d0, m = eMetric(bw, dly);
+      if (e.from === r || conn[r].has(k)) continue; const [b0, d0] = ifBwDly(ifn, N.devs[r].ifs[ifn]); const bw = Math.min(e.bw, b0), dly = e.dly + d0, m = eMetric(bw, dly);
       const cur = tbl[r][k]; if (cur && (cur.local || eMetric(cur.bw, cur.dly) <= m)) continue;
       tbl[r][k] = { net: e.net, len: e.len, bw, dly, nh: via, ifn, from: n, ext: !!e.ext }; ch = true;
     } }
   for (const r of rs) res.routes[r.id] = Object.values(tbl[r.id]).filter(e => !e.local).map(e => ({ code: e.ext ? (e.len === 0 ? 'D*EX' : 'D EX') : 'D', net: e.net, len: e.len, nh: e.nh, ifn: e.ifn, metric: eMetric(e.bw, e.dly), ad: e.ext ? 170 : 90 }));
   return res;
 }
-function eigrpNbKeys(N) { if (!Object.values(N.devs).some(d => d.kind === 'router' && d.eigrp)) return []; const C = build(N); const out = []; for (const [id, l] of Object.entries(C.eigrp.nb)) for (const x of l) out.push([id, x.as, n2ip(x.ip), x.ifn].join('|')); return out; }
+function eigrpNbKeys(N) { if (!Object.values(N.devs).some(d => isRt(d) && d.eigrp)) return []; const C = build(N); const out = []; for (const [id, l] of Object.entries(C.eigrp.nb)) for (const x of l) out.push([id, x.as, n2ip(x.ip), x.ifn].join('|')); return out; }
 
 /* ---------- ACL ---------- */
 const PORTS = { www: 80, http: 80, telnet: 23, ftp: 21, ssh: 22, domain: 53, smtp: 25, pop3: 110 };
@@ -933,12 +969,7 @@ function natTrans(C, d, pkt) {
   for (const st of d.nat.statics) { if (st.local !== pkt.src) continue; if (st.proto) { if (pkt.proto === st.proto && pkt.sport === st.lport) { C.natLog.push({ dev: d.id, pro: st.proto, ig: n2ip(st.global) + ':' + st.gport, il: n2ip(st.local) + ':' + st.lport, og: n2ip(pkt.dst) }); return { src: st.global, sport: st.gport }; } continue; } C.natLog.push({ dev: d.id, pro: pkt.proto, ig: n2ip(st.global), il: n2ip(st.local), og: n2ip(pkt.dst), stat: true }); return { src: st.global }; }
   for (const r of d.nat.dyn) {
     if (!aclPermit(d, r.acl, { src: pkt.src, dst: pkt.dst, proto: pkt.proto, dport: pkt.dport })) continue;
-    let g = null; if (r.ifn) { const o = C.owners.find(x => x.dev === d.id && x.ifn === r.ifn && !x.virt); if (!o) return { fail: true }; g = o.ip; } else { const p = d.nat.pools[r.pool]; if (!p) return { fail: true };
-      if (r.overload) g = p.start;
-      else { /* NAT dynamique sans overload : une adresse du pool par poste, gardée tant que la traduction existe ; pool épuisé = échec */
-        const m = ((d.natPool = d.natPool || {})[r.pool] = d.natPool[r.pool] || {});
-        if (m[pkt.src] != null && m[pkt.src] >= p.start && m[pkt.src] <= p.end) g = m[pkt.src];
-        else { const used = new Set(Object.values(m)); for (let a = p.start; a <= p.end; a++) if (!used.has(a)) { g = a; break; } if (g == null) return { fail: true, full: true }; m[pkt.src] = g; } } }
+    let g = null; if (r.ifn) { const o = C.owners.find(x => x.dev === d.id && x.ifn === r.ifn && !x.virt); if (!o) return { fail: true }; g = o.ip; } else { const p = d.nat.pools[r.pool]; if (!p) return { fail: true }; if (r.overload) g = p.start; else { const T = (d.natx || []).map(x => [x.il.split(':')[0], ip2n(x.ig.split(':')[0])]).filter(x => x[1] >= p.start && x[1] <= p.end), t = T.find(x => x[0] === n2ip(pkt.src)); if (t) g = t[1]; else { for (let a = p.start; a <= p.end && g == null; a++) if (!T.some(x => x[1] === a)) g = a; if (g == null) return { fail: true }; } } }
     C.natFlow.push({ dev: d.id, global: g, local: pkt.src }); C.natLog.push({ dev: d.id, pro: pkt.proto, ig: n2ip(g) + ':1', il: n2ip(pkt.src) + ':1', og: n2ip(pkt.dst) + ':1' });
     return { src: g };
   }
@@ -958,7 +989,7 @@ const hsrpMac = g => '0000.0c07.ac' + hx2(g & 255);
 const glbpMac = (g, k) => '0007.b400.' + hx2(g & 255) + hx2(k);
 function fhrpAll(N, f, owners) {
   if (!N.fhrp) N.fhrp = {}; const G = {};
-  for (const d of Object.values(N.devs)) { if (d.kind !== 'router') continue;
+  for (const d of Object.values(N.devs)) { if (!isRt(d)) continue;
     for (const [n, i] of Object.entries(d.ifs)) for (const proto of ['hsrp', 'glbp']) { const cfg = i[proto]; if (!cfg || i.ip == null) continue;
       const o = owners.find(x => x.dev === d.id && x.ifn === n && !x.virt);
       for (const [gs, c] of Object.entries(cfg)) { const grp = +gs, key = proto + '|' + grp + '|' + netOf(i.ip, i.mask);
@@ -984,7 +1015,7 @@ const fhrpOf = (C, vip, seg) => C.fhrp.find(g => g.vip === vip && g.members.some
 function hop(C, dev, dst) {
   const d = C.N.devs[dev];
   if (d.kind === 'pc') { if (d.ip == null) return null; if (netOf(dst, d.mask) === netOf(d.ip, d.mask)) return { key: dev + ':nic', target: dst, src: d.ip }; if (d.gw == null) return null; return { key: dev + ':nic', target: d.gw, src: d.ip }; }
-  if (d.kind === 'switch') { const sv = C.owners.filter(o => o.dev === dev); for (const o of sv) if (netOf(dst, o.mask) === netOf(o.ip, o.mask)) return { key: o.key, target: dst, src: o.ip }; if (d.gw != null) for (const o of sv) if (netOf(d.gw, o.mask) === netOf(o.ip, o.mask)) return { key: o.key, target: d.gw, src: o.ip }; return null; }
+  if (d.kind === 'switch' && !d.iprt) { const sv = C.owners.filter(o => o.dev === dev); for (const o of sv) if (netOf(dst, o.mask) === netOf(o.ip, o.mask)) return { key: o.key, target: dst, src: o.ip }; if (d.gw != null) for (const o of sv) if (netOf(d.gw, o.mask) === netOf(o.ip, o.mask)) return { key: o.key, target: d.gw, src: o.ip }; return null; }
   const e = lookup(C.rt[dev], dst); if (!e) return null;
   const o = C.owners.find(x => x.dev === dev && x.ifn === e.ifn); if (!o) return null;
   if (e.code === 'C') return { key: o.key, target: dst, src: o.ip, ifn: o.ifn };
@@ -995,15 +1026,17 @@ function deliver(C, from, pkt) {
   let dev = from, inIf = null, hops = 0, origin = true; const path = pkt.path = [];
   for (let i = 0; i < 24; i++) {
     const d = C.N.devs[dev];
-    if (d.kind === 'router' && inIf) {
+    if (isRt(d) && inIf) {
       const ii = d.ifs[inIf];
       if (ii && ii.acin && !aclPermit(d, ii.acin, pkt)) return { ok: false, why: 'acl', dev };
       if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt); if (t) Object.assign(pkt, t); }
+      if (d.fw && !pkt.ret && !fwPass(d, inIf, pkt)) return { ok: false, why: 'fw', dev, path };
     }
     if (owns(C, dev, pkt.dst)) return { ok: true, dev, pkt, hops, path };
+    if (inIf && !isRt(d)) return { ok: false, why: 'l2', dev, path };
     const h = hop(C, dev, pkt.dst); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
     if (pkt.src == null) pkt.src = h.src;
-    if (d.kind === 'router' && !origin) {
+    if (isRt(d) && !origin) {
       if (inIf && d.ifs[inIf] && d.ifs[inIf].nat === 'inside' && d.ifs[h.ifn].nat === 'outside') { const t = natTrans(C, d, pkt); if (t && t.fail) return { ok: false, why: 'nat', dev }; if (t) Object.assign(pkt, t); }
       const oi = d.ifs[h.ifn]; if (oi && oi.acout && !aclPermit(d, oi.acout, pkt)) return { ok: false, why: 'acl', dev };
     }
@@ -1011,9 +1044,10 @@ function deliver(C, from, pkt) {
     let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev);
     // GLBP : le PC envoie à l'adresse MAC du forwarder que la passerelle virtuelle lui a donnée (round-robin)
     if (nx && nx.fhrp && d.kind === 'pc' && d.glbpFwd && d.glbpFwd[h.target] != null) { const g = fhrpOf(C, h.target, seg); const fw = g && g.fwd && g.fwd[d.glbpFwd[h.target] - 1]; const who = fw ? fw.actual : g && g.active; const o2 = who && C.owners.find(o => o.dev === who && !o.virt && C.find(o.key) === seg); if (o2) nx = o2; }
-    if (!nx) return { ok: false, why: 'arp', dev, path };
-    if (C.N.devs[nx.dev].kind === 'router') { const ri = C.N.devs[nx.dev].ifs[nx.ifn]; path.push(owns(C, nx.dev, pkt.dst) ? pkt.dst : ri && ri.ip != null ? ri.ip : nx.ip); }
-    if (C.N.devs[nx.dev].kind === 'router' && !owns(C, nx.dev, pkt.dst)) hops++;
+    if (!nx) { pkt.stop = { dev, key: h.key, target: h.target }; return { ok: false, why: 'arp', dev, path }; }
+    if (isRt(C.N.devs[nx.dev])) { const ri = C.N.devs[nx.dev].ifs[nx.ifn]; path.push(owns(C, nx.dev, pkt.dst) ? pkt.dst : ri && ri.ip != null ? ri.ip : nx.ip); }
+    if (isRt(C.N.devs[nx.dev]) && !owns(C, nx.dev, pkt.dst)) hops++;
+    (pkt.trace = pkt.trace || []).push({ from: dev, fk: h.key, to: nx.dev, tk: nx.key, src: pkt.src, dst: pkt.dst, nh: h.target });
     dev = nx.dev; inIf = nx.ifn; origin = false;
   }
   return { ok: false, why: 'loop' };
@@ -1024,11 +1058,29 @@ function ping(N, from, dstIp, opt = {}) {
   const C = build(N); C.natLog = []; C.natFlow = [];
   const proto = opt.proto || 'icmp';
   const fd = N.devs[from]; const pkt = { src: fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null };
-  const a = deliver(C, from, pkt); let ok = a.ok;
-  if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!((t.kind === 'pc' && t.web && opt.dport === 80) || (t.kind !== 'pc' && (opt.dport === 22 || opt.dport === 23)))) ok = false; }
-  if (ok && a.pkt.src != null && !(a.dev === from)) { const back = deliver(C, a.dev, { src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }); ok = back.ok; }
+  const a = deliver(C, from, pkt); let ok = a.ok, bp = null, back = null;
+  if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!svc(t, opt.dport)) { ok = false; a.why = 'svc'; } }
+  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; back = deliver(C, a.dev, bp); ok = back.ok; }
   if (opt.record) for (const l of C.natLog) { const r = N.devs[l.dev]; if (!r.natx) r.natx = []; if (!l.stat) { r.natx.push(l); r.natx = r.natx.slice(-12); } }
-  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [] };
+  if (opt.record) { arpNote(N, pkt.trace); arpNote(N, bp && bp.trace); }
+  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop };
+}
+
+// Chemin de couche 2 entre deux points (clés de build) : liste de [n° du lien, appareil de départ, appareil d'arrivée]
+function l2path(N, k1, k2) {
+  const E = {}, add = (a, b, i, x, y) => { (E[a] = E[a] || []).push([b, i, x, y]); (E[b] = E[b] || []).push([a, i, y, x]); };
+  for (const d of Object.values(N.devs)) if (d.role === 'voip' && !voixDe(N, d.id)) add(d.id + ':nic', d.id + ':pt', -1, d.id, d.id);
+  LK(N).forEach(([a, ia, b, ib], i) => { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) return; if (sa.untag && sb.untag) add(sa.untag, sb.untag, i, a, b); for (const v in sa.tag) if (sb.tag[v]) add(sa.tag[v], sb.tag[v], i, a, b); });
+  const prev = { [k1]: null }, Q = [k1]; while (Q.length) { const k = Q.shift(); if (k === k2) break; for (const e of E[k] || []) if (!(e[0] in prev)) { prev[e[0]] = [k, e]; Q.push(e[0]); } }
+  if (!(k2 in prev)) return []; const out = []; for (let k = k2; prev[k]; k = prev[k][0]) { const e = prev[k][1]; if (e[1] >= 0) out.unshift([e[1], e[2], e[3]]); } return out;
+}
+// Résolution DNS : le serveur configuré sur le poste doit être joignable, avoir le service DNS activé et connaître le nom
+function dnsAsk(N, d, name) {
+  if (d.dns == null) return null; const q53 = (a, x) => ping(N, a, x, { proto: 'udp', dport: 53 }).ok, pub = ip2n('8.8.8.8'), nom = name.toLowerCase().replace(/\.$/, '');
+  const s = Object.values(N.devs).find(x => !x.off && ((x.kind === 'pc' && x.ip === d.dns && x.dnsOn) || (x.role === 'net' && d.dns === pub))); if (!s || !q53(d.id, d.dns)) return null;
+  const cherche = x => (x.recs || []).find(y => y[0].toLowerCase() === nom); let r = cherche(s);
+  if (!r && s.kind === 'pc') { const w = Object.values(N.devs).find(x => x.role === 'net' && !x.off); if (w && q53(s.id, pub)) r = cherche(w); }
+  return { ip: r ? ip2n(r[1]) : null, srv: s };
 }
 
 /* ---------- Analyse des commandes ---------- */
@@ -1043,6 +1095,7 @@ const HELP = {
   'ping': 'Send echo messages', 'exit': 'Exit from the EXEC', 'logout': 'Exit from the EXEC', 'end': 'Exit from configure mode', 'do': 'To run exec commands in config mode',
   'hostname': 'Set system\'s network name', 'secret': 'Assign the privileged level secret', 'password': 'Assign the terminal connection password', 'no': 'Negate a command or set its defaults',
   'domain-lookup': 'Enable IP Domain Name System hostname translation', 'service': 'Modify use of network based services', 'password-encryption': 'Encrypt system passwords',
+  'channel-group': 'Etherchannel/port bundling configuration', 'etherchannel': 'EtherChannel information', 'port-channel': 'Ethernet Channel of interfaces', 'summary': 'One-line summary per channel-group', 'active': 'Enable LACP unconditionally', 'passive': 'Enable LACP only if a LACP device is detected', 'desirable': 'Enable PAgP unconditionally', 'auto': 'Enable PAgP only if a PAgP device is detected',
   'banner': 'Define a login banner', 'motd': 'Set Message of the Day banner', 'range': 'interface range command', 'default-gateway': 'Specify default gateway (if not routing IP)',
   'router': 'Enable a routing process', 'rip': 'Routing Information Protocol (RIP)', 'line': 'Configure a terminal line', 'console': 'Primary terminal line', 'vty': 'Virtual terminal',
   'address': 'Set the IP address of an interface', 'shutdown': 'Shutdown the selected interface', 'description': 'Interface specific description', 'helper-address': 'Specify a destination address for UDP broadcasts',
@@ -1084,7 +1137,7 @@ function okParam(p, s) {
 }
 const isParam = p => /^[A-Z.]+$/.test(p) && p !== 'LINE' || p === 'A.B.C.D';
 function match(d, raw) {
-  const mode = d.mode; const list = (CMD[mode] || []).filter(c => !c.kind || c.kind === d.kind);
+  const mode = d.mode; const list = (CMD[mode] || []).filter(c => kOk(c, d));
   const toks = tokenize(raw); if (!toks.length) return { empty: true };
   let alive = list.map(c => ({ c, args: [], done: false }));
   for (let i = 0; i < toks.length; i++) {
@@ -1112,7 +1165,7 @@ function match(d, raw) {
 }
 function helpFor(d, raw) {
   const endsSpace = /\s$/.test(raw) || raw === '';
-  const toks = tokenize(raw); const list = (CMD[d.mode] || []).filter(c => !c.kind || c.kind === d.kind);
+  const toks = tokenize(raw); const list = (CMD[d.mode] || []).filter(c => kOk(c, d));
   const known = endsSpace ? toks : toks.slice(0, -1); const partial = endsSpace ? '' : toks[toks.length - 1].s.toLowerCase();
   let alive = list;
   for (let i = 0; i < known.length; i++) { const t = known[i].s.toLowerCase(); const kws = [...new Set(alive.map(c => c.p[i]).filter(p => p && !isParam(p) && p !== 'LINE' && p.startsWith(t)))]; const ch = kws.includes(t) ? [t] : kws; alive = alive.filter(c => { const p = c.p[i]; if (p === undefined) return false; if (p === 'LINE') return true; if (isParam(p)) return okParam(p, known[i].s); return ch.length === 1 && p === ch[0]; }); }
@@ -1124,7 +1177,7 @@ function helpFor(d, raw) {
 }
 function complete(d, raw) {
   const toks = tokenize(raw); if (!toks.length || /\s$/.test(raw)) return raw;
-  const list = (CMD[d.mode] || []).filter(c => !c.kind || c.kind === d.kind); let alive = list;
+  const list = (CMD[d.mode] || []).filter(c => kOk(c, d)); let alive = list;
   for (let i = 0; i < toks.length - 1; i++) { const t = toks[i].s.toLowerCase(); const kws = [...new Set(alive.map(c => c.p[i]).filter(p => p && !isParam(p) && p !== 'LINE' && p.startsWith(t)))]; const ch = kws.includes(t) ? [t] : kws; alive = alive.filter(c => { const p = c.p[i]; if (p === undefined) return false; if (isParam(p) || p === 'LINE') return true; return ch.length === 1 && p === ch[0]; }); }
   const last = toks[toks.length - 1]; const kws = [...new Set(alive.map(c => c.p[toks.length - 1]).filter(p => p && !isParam(p) && p !== 'LINE' && p.startsWith(last.s.toLowerCase())))];
   if (kws.length === 1) return raw.slice(0, last.i) + kws[0] + ' ';
@@ -1137,7 +1190,7 @@ function prompt(d, N) { if (d.kind === 'pc') { if (d.pend && d.pend.prompt != nu
 function setMode(d, m) { d.mode = m; d.seen[m] = true; }
 // Exécution « de haut niveau » : en plus de la commande, détecte les voisins EIGRP qui apparaissent ou disparaissent
 // (message %DUAL-5-NBRCHANGE sur la console de chaque routeur concerné, file d.logq lue par l'interface).
-function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => d.kind === 'router' && Object.values(d.ifs).some(i => i.hsrp || i.glbp))) return out; const C = build(N);
+function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => isRt(d) && Object.values(d.ifs).some(i => i.hsrp || i.glbp))) return out; const C = build(N);
   for (const g of C.fhrp) for (const m of g.members) { out[[g.proto, m.dev, m.ifn, g.grp].join('|')] = g.state(m); if (g.proto === 'glbp' && m.up) for (const fw of g.fwd || []) out[['fwd', m.dev, m.ifn, g.grp, fw.n].join('|')] = fw.actual === m.dev ? 'Active' : 'Listen'; }
   return out; }
 function execTop(N, devId, raw) {
@@ -1162,7 +1215,7 @@ function exec(N, devId, raw) {
   if (/^\s*\^z\s*$/i.test(raw)) raw = 'end';
   { const pm = /^(.*?\S)\s*\|\s*(\S+)\s+(.+)$/.exec(raw); if (pm && !/\?\s*$/.test(raw) && /^\s*(do\s+)?(sh|sho|show|more)\b/i.test(pm[1])) {
     const fk = ['include', 'exclude', 'begin', 'section'].find(k => k.startsWith(pm[2].toLowerCase()));
-    if (!fk) return { out: `${' '.repeat(raw.indexOf('|') + 2 + prompt(d, N).length)}^\n% Invalid input detected at '^' marker.` };
+    if (!fk) return { out: `${' '.repeat(raw.indexOf('|') + 2 + prompt(d).length)}^\n% Invalid input detected at '^' marker.` };
     let re; try { re = new RegExp(pm[3].trim()); } catch (e) { re = { test: x => x.includes(pm[3].trim()) }; }
     const r = exec(N, devId, pm[1]); const L = String(r.out || '').split('\n'); let O;
     if (fk === 'include') O = L.filter(x => re.test(x)); else if (fk === 'exclude') O = L.filter(x => !re.test(x));
@@ -1176,7 +1229,7 @@ function exec(N, devId, raw) {
   if (m.empty) return { out: '' };
   if (m.err === 'ambig') return { out: `% Ambiguous command:  "${raw.trim()}"` };
   if (m.err === 'incomplete') return { out: '% Incomplete command.' };
-  if (m.err === 'invalid') { const first = (raw.trim().split(/\s+/)[0] || '').toLowerCase(); const tip = d.mode !== 'priv' && d.mode !== 'user' && first.length >= 2 && ('show'.startsWith(first) || 'ping'.startsWith(first) || 'copy'.startsWith(first) || 'write'.startsWith(first)) ? '\n(Astuce : en mode configuration, ajoute « do » devant : do ' + raw.trim() + ')' : ''; const real = /^(no\s+)?(ipv6|vtp|channel-group|etherchannel|ntp|lldp|cdp|snmp-server|aaa|logging\s+\d|show\s+(ipv6|vtp|etherchannel|lldp|ntp|cdp\s+neighbors\s+detail|processes|memory|logging|ip\s+cache|tech)|debug|undebug|archive|crypto\s+pki|radius|tacacs|license|boot|config-register|monitor\s+session|errdisable|udld|storm-control|power)\b/i.test(raw.trim()) && !tip ? '\n(Simulateur : cette commande existe sur un vrai Cisco, mais elle n’est pas simulée ici. Ce n’est pas une faute de frappe.)' : ''; return { out: ' '.repeat(prompt(d).length + m.pos) + '^\n% Invalid input detected at \'^\' marker.' + tip + real, caret: true }; }
+  if (m.err === 'invalid') { const first = (raw.trim().split(/\s+/)[0] || '').toLowerCase(); const tip = d.mode !== 'priv' && d.mode !== 'user' && first.length >= 2 && ('show'.startsWith(first) || 'ping'.startsWith(first) || 'copy'.startsWith(first) || 'write'.startsWith(first)) ? '\n(Astuce : en mode configuration, ajoute « do » devant : do ' + raw.trim() + ')' : ''; const real = /^(no\s+)?(ipv6|vtp|ntp|lldp|cdp|snmp-server|aaa|logging\s+\d|show\s+(ipv6|vtp|lldp|ntp|cdp\s+neighbors\s+detail|processes|memory|logging|ip\s+cache|tech)|debug|undebug|archive|crypto\s+pki|radius|tacacs|license|boot|config-register|monitor\s+session|errdisable|udld|storm-control|power)\b/i.test(raw.trim()) && !tip ? '\n(Simulateur : cette commande existe sur un vrai Cisco, mais elle n’est pas simulée ici. Ce n’est pas une faute de frappe.)' : ''; return { out: ' '.repeat(prompt(d).length + m.pos) + '^\n% Invalid input detected at \'^\' marker.' + tip + real, caret: true }; }
   const r = m.c.fn(N, d, m.args, raw); d.seen['cmd:' + m.c.p.filter(p => !isParam(p) && p !== 'LINE').join(' ')] = true;
   return typeof r === 'string' ? { out: r } : (r || { out: '' });
 }
@@ -1211,7 +1264,7 @@ const SHOWS = [
   ['show running-config', (N, d) => runCfg(N, d)],
   ['show startup-config', (N, d) => d.startup ? runCfg(N, Object.assign({}, d, Object.fromEntries(CFG.map((k, i) => [k, JSON.parse(d.startup)[i]]))), true) : 'startup-config is not present'],
   ['show ip interface brief', (N, d) => sipib(N, d)],
-  ['show ip route', (N, d) => d.kind === 'router' ? sir(N, d) : (d.gw != null ? 'Default gateway is ' + n2ip(d.gw) + '\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty' : 'Default gateway is not set\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty')],
+  ['show ip route', (N, d) => isRt(d) ? sir(N, d) : (d.gw != null ? 'Default gateway is ' + n2ip(d.gw) + '\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty' : 'Default gateway is not set\n\nHost               Gateway           Last Use    Total Uses  Interface\nICMP redirect cache is empty')],
   ['show vlan brief', (N, d) => svb(N, d), 'switch'], ['show vlan', (N, d) => svb(N, d), 'switch'],
   ['show interfaces trunk', (N, d) => sit(N, d), 'switch'],
   ['show ip protocols', (N, d) => sip(N, d), 'router'],
@@ -1222,6 +1275,7 @@ const SHOWS = [
   ['show standby', (N, d) => sStandby(N, d), 'router'], ['show standby brief', (N, d) => sStandbyB(N, d), 'router'],
   ['show glbp', (N, d) => sGlbp(N, d), 'router'], ['show glbp brief', (N, d) => sGlbpB(N, d), 'router'],
   ['show ip route eigrp', (N, d) => sir(N, d, r => r.code[0] === 'D'), 'router'],
+  ['show ip route ospf', (N, d) => sir(N, d, r => r.code[0] === 'O'), 'router'], ['show ip route rip', (N, d) => sir(N, d, r => r.code[0] === 'R'), 'router'],
   ['show ip route static', (N, d) => sir(N, d, r => r.code === 'S'), 'router'],
   ['show ip route connected', (N, d) => sir(N, d, r => r.code === 'C' || r.code === 'L'), 'router'],
   ['show ip dhcp binding', (N, d) => 'Bindings from all pools not associated with VRF:\nIP address      Client-ID/              Lease expiration        Type\n                Hardware address\n' + (d.leases || []).map(l => n2ip(l.ip).padEnd(16) + ('01' + l.mac.replace(/\./g, '')).padEnd(24) + 'Mar 02 2026 12:00 AM    Automatic').join('\n'), 'router'],
@@ -1233,6 +1287,7 @@ const SHOWS = [
   ['show interfaces status', (N, d) => sIfSt(N, d), 'switch'],
   ['show port-security', (N, d) => 'Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action\n                (Count)       (Count)          (Count)\n---------------------------------------------------------------------------\n' + Object.keys(d.ifs).filter(n => d.ifs[n].ps && d.ifs[n].ps.on).sort(ifSort).map(n => { const p = d.ifs[n].ps; return shortIf(n).padEnd(13) + String(p.max).padStart(9) + String(p.macs.length).padStart(14) + String(p.count).padStart(17) + '         ' + p.viol[0].toUpperCase() + p.viol.slice(1); }).join('\n'), 'switch'],
   ['show spanning-tree', (N, d) => sStp(N, d), 'switch'],
+  ['show etherchannel summary', (N, d) => sEth(N, d), 'switch'],
   ['show access-lists', (N, d) => sAcl(N, d), 'router'],
   ['show ip nat translations', (N, d) => sNat(N, d), 'router'],
 ];
@@ -1243,12 +1298,10 @@ add('priv', 'show controllers IF', (N, d, [n]) => { const pf = parseIf(n); const
 add('priv', 'show port-security interface IF', (N, d, [n]) => { const pf = parseIf(n); const nm = pf && pf.base; const i = nm && d.ifs[nm]; if (!i) return '% Invalid input detected at \'^\' marker.'; d.seen['show port-security interface'] = true; const p = i.ps; if (!p || !p.on) return 'Port Security              : Disabled\nPort Status                : Secure-down'; return `Port Security              : Enabled\nPort Status                : ${physUp(N, d.id, nm) ? 'Secure-up' : 'Secure-down'}\nViolation Mode             : ${p.viol[0].toUpperCase() + p.viol.slice(1)}\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : ${p.max}\nTotal MAC Addresses        : ${p.macs.length}\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : ${p.sticky ? p.macs.length : 0}\nLast Source Address:Vlan   : ${p.macs[0] || '0000.0000.0000'}:${i.vlan}\nSecurity Violation Count   : ${p.count}`; }, 'switch');
 add('priv', 'show spanning-tree vlan N', (N, d, [v]) => { d.seen['show spanning-tree'] = true; return sStp(N, d, +v); }, 'switch');
 for (const [p, f, k] of SHOWS.filter(s => /ip interface brief|version|history/.test(s[0]))) add('user', p, (N, d) => { d.seen[p] = true; return f(N, d); }, k);
-/* --- Ajouts du 15/12/2026 (Dimitri : « le terminal n'est pas terrible ») : commandes IOS courantes qui étaient refusées.
-   Formats repris de la sortie IOS 15 ; valeurs de compteurs simplifiées (pas de trafic simulé). --- */
-const ifLong = n => n;
+/* --- Commandes courantes : interfaces, table ARP, horloge, traceroute (compteurs de trafic à 0 : pas de trafic simulé) --- */
 function sIf1(N, d, n) { const i = d.ifs[n]; if (!i) return null; const [a, l] = ifStatus(N, d.id, n); const mac = macOf(d.id + ':' + n), ser = n.startsWith('Serial'), lo = n.startsWith('Loopback'), vl = n.startsWith('Vlan');
-  const [bw0, dly0] = ifBwDly(n); const bw = i.bw || bw0;
-  const L = [`${n} is ${a}, line protocol is ${l}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo ? '' : `, address is ${mac} (bia ${mac})`}`];
+  const [bw, dly0] = ifBwDly(n, i);
+  const L = [`${n} is ${a}, line protocol is ${l}${isSwPort(d, n) ? (l === 'up' ? ' (connected)' : i.shut ? ' (disabled)' : ' (notconnect)') : ''}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo ? '' : `, address is ${mac} (bia ${mac})`}`];
   if (i.desc) L.push(`  Description: ${i.desc}`); if (i.ip != null) L.push(`  Internet address is ${n2ip(i.ip)}/${plen(i.mask)}`);
   L.push(`  MTU 1500 bytes, BW ${bw} Kbit/sec, DLY ${dly0} usec,`, '     reliability 255/255, txload 1/255, rxload 1/255', `  Encapsulation ${ser ? 'HDLC' : i.encap != null ? '802.1Q Virtual LAN, Vlan ID  ' + i.encap : 'ARPA'}, loopback not set`);
   if (!ser && !lo && !vl) L.push(`  ${i.duplex === 'half' ? 'Half' : i.duplex === 'full' || l === 'up' ? 'Full' : 'Auto'}-duplex, ${i.speed ? i.speed + 'Mb/s' : l === 'up' ? (n.startsWith('Fast') ? '100Mb/s' : '1Gbps') : 'Auto-speed'}, media type is RJ45`);
@@ -1271,15 +1324,20 @@ add('user priv', 'show clock', (N, d) => { const t = clockNow(d), z = x => Strin
 add('priv', 'clock set LINE', (N, d, [l]) => { const m = /^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\s+([a-z]{3})\w*\s+(\d{4})$/i.exec(l.trim()) || /^(\d{1,2}):(\d{2}):(\d{2})\s+([a-z]{3})\w*\s+(\d{1,2})\s+(\d{4})$/i.exec(l.trim());
   if (!m) return '% Incomplete command.'; const mi = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], a = /^\d/.test(m[4]) ? [m[4], m[5]] : [m[5], m[4]], mo = mi.indexOf(a[1].toLowerCase()); if (mo < 0) return '% Invalid input detected at \'^\' marker.';
   d.clkOff = new Date(+m[6], mo, +a[0], +m[1], +m[2], +m[3]).getTime() - Date.now(); return ''; });
-add('priv', 'show flash', (N, d) => d.kind === 'router' ? '-#- --length-- -----date/time------ path\n1     68831808 Dec 15 2026 08:00:00 +00:00 c1900-universalk9-mz.SPA.151-4.M4.bin\n\n187527168 bytes available (68836352 bytes used)' : 'Directory of flash:/\n\n    2  -rwx     4414921   Mar 1 1993 00:00:00 +00:00  c2960-lanbasek9-mz.150-2.SE4.bin\n    3  -rwx         736   Mar 1 1993 00:00:00 +00:00  vlan.dat\n\n64016384 bytes total (59601463 bytes free)');
+add('priv', 'show flash', (N, d) => d.kind === 'router' ? 'System flash directory:\nFile  Length   Name/status\n  3   33591768 c1900-universalk9-mz.SPA.151-4.M4.bin\n  2   28282    sigdef-category.xml\n  1   227537   sigdef-default.xml\n[33847587 bytes used, 221896413 available, 255744000 total]\n249856K bytes of processor board System flash (Read/Write)' : 'Directory of flash:/\n\n    1  -rw-     4670455          <no date>  2960-lanbasek9-mz.150-2.SE4.bin\n\n64016384 bytes total (59345929 bytes free)');
+/* Table ARP : comme en vrai, un voisin n'y est qu'après un échange avec lui (ping, traceroute). L'âge n'est pas simulé : 0. */
+function arpNote(N, tr) { for (const h of tr || []) { const f = N.devs[h.from], t = N.devs[h.to]; if (!f || !t) continue;
+  const nic = (dev, k) => { const n = k.slice(dev.id.length + 1); return dev.kind === 'pc' ? [dev.ip, dev.mac] : [dev.ifs[n] && dev.ifs[n].ip, macOf(dev.id + ':' + n)]; };
+  const [fi, fm] = nic(f, h.fk), [, tm] = nic(t, h.tk);
+  if (f.kind !== 'pc') (f.arpc = f.arpc || {})[h.nh] = tm;
+  if (t.kind !== 'pc' && fi != null) (t.arpc = t.arpc || {})[fi] = fm; } }
 function sArp(N, d) { const L = ['Protocol  Address          Age (min)  Hardware Addr   Type   Interface'];
-  for (const n of physIfs(d)) { const i = d.ifs[n]; if (i.ip == null || ifStatus(N, d.id, n)[1] !== 'up') continue; L.push(`Internet  ${n2ip(i.ip).padEnd(17)}-          ${macOf(d.id + ':' + n)}  ARPA   ${n}`);
-    for (const o of Object.values(N.devs)) { if (o.id === d.id) continue; const ips = o.kind === 'pc' ? (o.ip != null ? [[o.ip, macOf(o.id + ':nic')]] : []) : Object.entries(o.ifs).filter(([, j]) => j.ip != null).map(([m, j]) => [j.ip, macOf(o.id + ':' + m)]);
-      for (const [ip, mac] of ips) if (netOf(ip, i.mask) === netOf(i.ip, i.mask) && (o.kind !== 'pc' || ifStatus(N, d.id, n)[1] === 'up')) L.push(`Internet  ${n2ip(ip).padEnd(17)}0          ${mac}  ARPA   ${n}`); } }
+  for (const n of physIfs(d)) { const i = d.ifs[n]; if (i.ip == null || n.startsWith('Serial') || n.startsWith('Loopback') || ifStatus(N, d.id, n)[1] !== 'up') continue;
+    L.push(`Internet  ${n2ip(i.ip).padEnd(17)}-         ${macOf(d.id + ':' + n)}  ARPA   ${n}`);
+    for (const [ip, mac] of Object.entries(d.arpc || {})) if (+ip !== i.ip && netOf(+ip, i.mask) === netOf(i.ip, i.mask)) L.push(`Internet  ${n2ip(+ip).padEnd(17)}0         ${mac}  ARPA   ${n}`); }
   return L.join('\n'); }
 add('user priv', 'show ip arp', (N, d) => { d.seen['show ip arp'] = true; return sArp(N, d); }, 'router'); add('user priv', 'show arp', (N, d) => { d.seen['show ip arp'] = true; return sArp(N, d); });
-add('priv', 'traceroute A.B.C.D', (N, d, [ip]) => { const r = ping(N, d.id, ip); d.seen['traceroute ' + ip] = r.ok; d.arpSeen = d.arpSeen || {}; const hops = (r.path || []).map(x => typeof x === 'number' ? n2ip(x) : x); if (r.ok && hops[hops.length - 1] !== ip) hops.push(ip);
-  for (const h of hops.slice(0, 1)) d.arpSeen[h] = 1;
+add('priv', 'traceroute A.B.C.D', (N, d, [ip]) => { const r = ping(N, d.id, ip, { record: true }); d.seen['traceroute ' + ip] = r.ok; const hops = (r.path || []).map(x => typeof x === 'number' ? n2ip(x) : x); if (r.ok && hops[hops.length - 1] !== ip) hops.push(ip);
   const L = hops.map((h, k) => `  ${k + 1} ${h} ${k ? '1 msec 0 msec 1 msec' : '0 msec 0 msec 0 msec'}`); if (!r.ok) for (let k = hops.length; k < hops.length + 3; k++) L.push(`  ${k + 1}  *  *  *`);
   return `Type escape sequence to abort.\nTracing the route to ${ip}\nVRF info: (vrf in name/id, vrf out name/id)\n${L.join('\n')}`; });
 add('user priv', 'terminal length N', () => ''); add('user priv', 'terminal no monitor', () => ''); add('priv', 'terminal monitor', () => '');
@@ -1288,12 +1346,6 @@ add('if swport ifr', 'speed WORD', (N, d, [v]) => { if (!/^(10|100|1000|auto)$/.
 add('if swport ifr', 'duplex WORD', (N, d, [v]) => { if (!/^(full|half|auto)$/.test(v)) return '% Invalid input detected at \'^\' marker.'; return forIfs(N, d, i => { i.duplex = v === 'auto' ? null : v; }); });
 add('if subif', 'bandwidth N', (N, d, [v]) => { if (+v < 1 || +v > 10000000) return '% Invalid input detected at \'^\' marker.'; d.ifs[d.cur].bw = +v; return ''; }, 'router');
 add('if subif', 'no bandwidth', (N, d) => { d.ifs[d.cur].bw = null; return ''; }, 'router');
-/* VLAN en liste : vlan 20,30 ou vlan 10-12 */
-add('conf vlan', 'vlan VLIST', (N, d, [x]) => { const L = parseVlist(x); if (!L || L.some(v => v < 1 || v > 4094)) return '% Invalid input detected at \'^\' marker.'; for (const v of L) if (!d.vlans[v]) d.vlans[v] = 'VLAN' + String(v).padStart(4, '0'); d.cur = L[0]; d.vrange = L; setMode(d, 'vlan'); return ''; }, 'switch');
-/* lignes de sécurité courantes du cours (gardées dans la running-config) */
-add('conf', 'security passwords min-length N', (N, d, [v]) => { if (+v < 0 || +v > 16) return '% Invalid input detected at \'^\' marker.'; d.minlen = +v; return ''; });
-add('conf', 'login block-for N attempts N within N', (N, d, [a, b, c]) => { d.blockfor = [a, b, c].join(' '); return ''; });
-add('line', 'history size N', () => '');
 
 add('priv', 'copy running-config startup-config', (N, d) => { d.pend = { prompt: 'Destination filename [startup-config]? ', fn: () => ({ out: doSave(d) }) }; return { out: '' }; });
 add('priv', 'write memory', (N, d) => doSave(d)); add('priv', 'write', (N, d) => doSave(d));
@@ -1312,8 +1364,12 @@ add(CFGM, 'exit', (N, d) => { if (d.mode === 'conf') setMode(d, 'priv'); else { 
 add(CFGM, 'end', (N, d) => { setMode(d, 'priv'); d.cur = null; return ''; });
 add(CFGM, 'do LINE', (N, d, [line]) => { const m = d.mode, c = d.cur; d.mode = 'priv'; const r = exec(N, d.id, line); const back = () => { d.mode = m; d.cur = c; }; if (d.pend) { const pf = d.pend.fn; d.pend.fn = a => { const rr = pf(a); if (!d.pend) back(); return rr; }; } else back(); return r; });
 add('conf', 'hostname WORD', (N, d, [h]) => { if (!/^[a-z][a-z0-9-]{0,62}$/i.test(h)) return '% Hostname contains one or more illegal characters.'; d.hostname = h; return ''; });
-add('conf', 'enable secret WORD', (N, d, [s]) => { d.secret = s; return ''; });
-add('conf', 'enable password WORD', (N, d, [s]) => { d.enpw = s; return ''; });
+const court = (d, s) => d.minlen && s.length < d.minlen ? `% Password too short - must be at least ${d.minlen} characters. Password not configured.` : '';
+add('conf', 'security passwords min-length N', (N, d, [v]) => { if (+v > 16) return '% Invalid input detected at \'^\' marker.'; d.minlen = +v; return ''; });
+add('conf', 'login block-for N attempts N within N', (N, d, [a, b, c]) => { d.blockfor = [a, b, c].join(' '); return ''; });
+add('line', 'history size N', () => '');
+add('conf', 'enable secret WORD', (N, d, [s]) => { const k = court(d, s); if (k) return k; d.secret = s; return ''; });
+add('conf', 'enable password WORD', (N, d, [s]) => { const k = court(d, s); if (k) return k; d.enpw = s; return ''; });
 add('conf', 'no enable secret', (N, d) => { d.secret = null; return ''; });
 add('conf', 'no enable password', (N, d) => { d.enpw = null; return ''; });
 add('conf', 'no ip domain-lookup', (N, d) => { d.dl = false; return ''; });
@@ -1322,16 +1378,48 @@ add('conf', 'service password-encryption', (N, d) => { d.pwenc = true; return ''
 add('conf', 'no service password-encryption', (N, d) => { d.pwenc = false; return ''; });
 add('conf', 'banner motd LINE', (N, d, [l]) => { const t = l.trim(); const c = t[0]; const e = t.indexOf(c, 1); d.banner = (e > 0 ? t.slice(1, e) : t.slice(1)).trim(); return ''; });
 add('conf', 'no banner motd', (N, d) => { d.banner = null; return ''; });
+const cgPorts = (d, g) => Object.keys(d.ifs).filter(n => d.ifs[n].cg && d.ifs[n].cg.n === g).sort(ifSort);
+const CGP = { active: 'LACP', passive: 'LACP', desirable: 'PAgP', auto: 'PAgP', on: '-' };
+/* Un port est dans l'agrégat si les deux côtés s'entendent : même protocole, un côté qui parle, même mode de port */
+function cgOk(N, d, n) {
+  const i = d.ifs[n], p = i && i.cg && physUp(N, d.id, n) && linkPeer(N, d.id, n), o = p && N.devs[p[0]], j = o && o.kind === 'switch' && o.ifs[p[1]]; if (!j || !j.cg || i.mode !== j.mode) return false;
+  const a = i.cg.mode, b = j.cg.mode; return a === 'on' || b === 'on' ? a === b : CGP[a] === CGP[b] && !(['passive', 'auto'].includes(a) && ['passive', 'auto'].includes(b));
+}
+function sEth(N, d) {
+  const G = [...new Set(Object.values(d.ifs).filter(i => i.cg).map(i => i.cg.n))].sort((a, b) => a - b), L = ['Flags:  D - down        P - bundled in port-channel', '        I - stand-alone s - suspended', '        S - Layer2      U - in use', '', 'Number of channel-groups in use: ' + G.length, 'Number of aggregators:           ' + G.length, '', 'Group  Port-channel  Protocol    Ports', '------+-------------+-----------+-----------------------------------------------'];
+  for (const g of G) { const P = cgPorts(d, g), f = n => !physUp(N, d.id, n) ? 'D' : cgOk(N, d, n) ? 'P' : CGP[d.ifs[n].cg.mode] === '-' ? 's' : 'I', u = P.some(n => f(n) === 'P'); L.push(String(g).padEnd(7) + ('Po' + g + '(S' + (u ? 'U' : 'D') + ')').padEnd(16) + CGP[d.ifs[P[0]].cg.mode].padEnd(12) + P.map(n => shortIf(n) + '(' + f(n) + ')').join('  ')); }
+  return L.join('\n');
+}
+/* Spanning-tree d'un VLAN : racine, coût, port racine et ports bloqués ; un agrégat compte pour un seul lien */
+function stpV(N, v) {
+  const W = Object.values(N.devs).filter(d => d.kind === 'switch' && !d.off && d.vlans && d.vlans[v]), por = (d, n) => isSwPort(d, n) && physUp(N, d.id, n) && (d.ifs[n].mode === 'trunk' ? allowedHas(d.ifs[n].allowed, v) : d.ifs[n].vlan === v);
+  const bid = {}, ix = (d, n) => Object.keys(N.devs[d].ifs).indexOf(n), E = new Map(); for (const d of W) bid[d.id] = String((d.stp.prio[v] != null ? d.stp.prio[v] : 32768) + v).padStart(6, '0') + macOf(d.id + ':bridge');
+  for (const [a, ia, b, ib] of LK(N)) { if (a === b || !bid[a] || !bid[b] || !por(N.devs[a], ia) || !por(N.devs[b], ib)) continue; const k = cgOk(N, N.devs[a], ia) ? a + N.devs[a].ifs[ia].cg.n + b : a + ia, e = E.get(k); if (e) { e.P[a].push(ia); e.P[b].push(ib); } else E.set(k, { a, b, P: { [a]: [ia], [b]: [ib] } }); }
+  const L = [...E.values()]; for (const e of L) { const q = e.P[e.a].length, g = [e.a, e.b].every(x => e.P[x].every(n => n.startsWith('Gig'))); e.c = g ? [4, 3][q > 1 ? 1 : 0] : q > 3 ? 8 : [19, 12, 9][q - 1]; for (const x of [e.a, e.b]) e.P[x].sort(ifSort); }
+  const R = {}; for (const id of Object.keys(bid).sort((x, y) => bid[x] < bid[y] ? -1 : 1)) {
+    if (R[id]) continue; R[id] = { root: id, d: 0, bid }; let ch = true;
+    while (ch) { ch = false; for (const e of L) for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) { const s = R[x]; if (!s || s.root !== id || y === id) continue; const k = [String(s.d + e.c).padStart(6, '0'), bid[x], String(ix(x, e.P[x][0])).padStart(4, '0')].join(), t = R[y]; if (!t || k < t.k) { R[y] = { root: id, d: s.d + e.c, k, rp: e.P[y], bid }; ch = true; } else if (t.e === e && k !== t.k) t.k = k; } }
+  }
+  const blk = {}; for (const e of L) { const f = x => String(R[x].d).padStart(6, '0') + bid[x], y = f(e.a) < f(e.b) ? e.b : e.a; if (!(R[y].rp && R[y].rp[0] === e.P[y][0])) for (const n of e.P[y]) blk[y + ':' + n] = 1; }
+  return { R, blk };
+}
+/* Ports bloqués pour l'affichage du plan : ceux qui ne servent à aucun VLAN où il y a des postes */
+function bloques(N) { const S0 = Object.values(N.devs).filter(d => d.kind === 'switch'); if (S0.length < 2) return {}; const V = new Set(), A = new Set(); for (const d of S0) { for (const n in d.ifs) if (isSwPort(d, n) && d.ifs[n].mode === 'access' && physUp(N, d.id, n)) A.add(d.ifs[n].vlan); for (const v in d.vlans) if (+v < 1002) V.add(+v); }
+  const B = [...(A.size ? A : V)].slice(0, 16).filter(v => V.has(v)).map(v => stpV(N, v).blk), o = {}; if (B.length) for (const k in B[0]) if (B.every(b => b[k])) o[k] = 1; return o; }
 function enterIf(N, d, name) {
+  const po = /^po[a-z-]*\s*(\d+)$/i.exec(name); if (po && d.kind === 'switch') { const P = cgPorts(d, +po[1]); if (!P.length) return '% Port-channel' + po[1] + ' : aucun port dans ce groupe. Commence par channel-group sur les ports.'; d.cur = P; setMode(d, 'swport'); return ''; }
   const p = parseIf(name); if (!p) return '% Invalid interface';
   let n = p.base;
   if (p.type === 'Vlan') { if (d.kind !== 'switch') return '% Invalid input detected at \'^\' marker.'; const v = +p.base.slice(4); if (v < 1 || v > 4094) return '% Invalid input detected at \'^\' marker.'; if (!d.ifs[n]) d.ifs[n] = blankIf(true); d.cur = n; setMode(d, 'svi'); return ''; }
-  if (p.type === 'Loopback') { if (d.kind !== 'router') return '% Invalid input detected at \'^\' marker.'; if (!d.ifs[n]) d.ifs[n] = Object.assign(blankIf(false)); d.cur = n; setMode(d, 'if'); return ''; }
+  if (p.type === 'Loopback') { if (d.kind !== 'router' && !isL3(d)) return '% Invalid input detected at \'^\' marker.'; if (!d.ifs[n]) d.ifs[n] = Object.assign(blankIf(false)); d.cur = n; setMode(d, 'if'); return ''; }
   if (!d.ifs[n]) return '% Invalid input detected at \'^\' marker.';
   if (p.sub != null) { if (d.kind !== 'router') return '% Invalid input detected at \'^\' marker.'; n = n + '.' + p.sub; if (!d.ifs[n]) d.ifs[n] = Object.assign(blankIf(false)); d.cur = n; setMode(d, 'subif'); return ''; }
-  d.cur = n; setMode(d, d.kind === 'switch' ? 'swport' : 'if'); return '';
+  d.cur = n; setMode(d, isSwPort(d, n) ? 'swport' : 'if'); return '';
 }
 add('conf if subif swport svi ifr', 'interface IF', (N, d, [n]) => enterIf(N, d, n));
+add('conf if subif swport svi ifr', 'interface port-channel N', (N, d, [n]) => enterIf(N, d, 'po' + n), 'switch');
+for (const M of Object.keys(CGP)) add('swport ifr', 'channel-group N mode ' + M, (N, d, [n]) => { n = +n; if (n < 1 || n > 48) return '% Invalid input detected at \'^\' marker.'; const neuf = !cgPorts(d, n).length, K = Object.values(d.ifs).find(i => i.cg && i.cg.n === n && CGP[i.cg.mode] !== CGP[M] && !curIfs(d).some(x => d.ifs[x] === i)); if (K) return 'Command rejected: the channel protocol of the group is already ' + CGP[K.cg.mode]; forIfs(N, d, i => { i.cg = { n, mode: M }; }); return neuf ? 'Creating a port-channel interface Port-channel ' + n : ''; }, 'switch');
+add('swport ifr', 'no channel-group', (N, d) => { forIfs(N, d, i => { delete i.cg; }); return ''; }, 'switch');
 add('conf if subif swport svi ifr', 'interface range IFR', (N, d, [r]) => {
   const out = [];
   for (const part of r.split(',')) { const m = /^([a-z]*)(\d+)\/(\d+)(?:-(\d+))?$/i.exec(part); if (!m) return '% Invalid interface range'; const p = parseIf((m[1] || 'f') + m[2] + '/' + m[3]); if (!p) return '% Invalid interface range'; const a = +m[3], b = m[4] ? +m[4] : a; for (let k = a; k <= b; k++) { const n = p.type + m[2] + '/' + k; if (!d.ifs[n]) return '% Invalid interface range'; out.push(n); } }
@@ -1344,9 +1432,10 @@ add('conf', 'no ip route A.B.C.D MASK NH', (N, d, args) => { const r = parseRout
 add('conf', 'no ip route A.B.C.D MASK', (N, d, args) => { const r = parseRoute(args); const before = d.routes.length; d.routes = d.routes.filter(x => !(x.net === r.net && x.mask === r.mask)); return before === d.routes.length ? '%No matching route to delete' : ''; }, 'router');
 add('conf', 'ip default-gateway A.B.C.D', (N, d, [g]) => { d.gw = ip2n(g); return ''; }, 'switch');
 add('conf', 'no ip default-gateway', (N, d) => { d.gw = null; return ''; }, 'switch');
-add('conf vlan', 'vlan N', (N, d, [v]) => { v = +v; if (v < 1 || v > 4094) return '% Invalid input detected at \'^\' marker.'; if (v >= 1002 && v <= 1005) return `Default VLAN ${v} may not have its name changed.`; if (!d.vlans[v]) d.vlans[v] = 'VLAN' + String(v).padStart(4, '0'); d.cur = v; setMode(d, 'vlan'); return ''; }, 'switch');
+add('conf vlan', 'vlan N', (N, d, [v]) => { v = +v; if (v < 1 || v > 4094) return '% Invalid input detected at \'^\' marker.'; if (v >= 1002 && v <= 1005) return `Default VLAN ${v} may not have its name changed.`; if (!d.vlans[v]) d.vlans[v] = 'VLAN' + String(v).padStart(4, '0'); d.cur = v; d.vrange = null; setMode(d, 'vlan'); return ''; }, 'switch');
+add('conf vlan', 'vlan VLIST', (N, d, [x]) => { const L = parseVlist(x); if (!L || L.some(v => v >= 1002 && v <= 1005)) return '% Invalid input detected at \'^\' marker.'; for (const v of L) if (!d.vlans[v]) d.vlans[v] = 'VLAN' + String(v).padStart(4, '0'); d.cur = L[0]; d.vrange = L; setMode(d, 'vlan'); return ''; }, 'switch');
 add('conf', 'no vlan N', (N, d, [v]) => { v = +v; if (v === 1 || (v >= 1002 && v <= 1005)) return `%Default VLAN ${v} may not be deleted.`; delete d.vlans[v]; return ''; }, 'switch');
-add('vlan', 'name WORD', (N, d, [n]) => { d.vlans[d.cur] = n.slice(0, 32); return ''; }, 'switch');
+add('vlan', 'name WORD', (N, d, [n]) => { if (d.vrange && d.vrange.length > 1) return `(Simulateur : tu viens de créer plusieurs VLAN d’un coup. Donne un nom à un seul à la fois : vlan ${d.vrange[0]}, puis name …)`; d.vlans[d.cur] = n.slice(0, 32); return ''; }, 'switch');
 add('conf', 'router rip', (N, d) => { if (!d.rip) d.rip = { v: null, nets: [], noauto: false, passive: [] }; setMode(d, 'router'); return ''; }, 'router');
 add('conf', 'no router rip', (N, d) => { d.rip = null; return ''; }, 'router');
 add('router', 'version N', (N, d, [v]) => { if (v !== '1' && v !== '2') return '% Invalid input detected at \'^\' marker.'; d.rip.v = +v; return ''; });
@@ -1355,10 +1444,11 @@ add('router', 'network A.B.C.D', (N, d, [a]) => { const n = ip2n(a); const c = n
 add('router', 'no network A.B.C.D', (N, d, [a]) => { const n = ip2n(a); const c = netOf(n, pmask(cfulLen(n))); d.rip.nets = d.rip.nets.filter(x => x !== c); return ''; });
 add('router', 'no auto-summary', (N, d) => { d.rip.noauto = true; return ''; });
 add('router', 'auto-summary', (N, d) => { d.rip.noauto = false; return ''; });
+add('router', 'no passive-interface IF', (N, d, [n]) => { const p = parseIf(n); if (p) d.rip.passive = d.rip.passive.filter(x => x !== p.base); return ''; });
 add('router', 'passive-interface IF', (N, d, [n]) => { const p = parseIf(n); if (p && !d.rip.passive.includes(p.base)) d.rip.passive.push(p.base); return ''; });
 add('conf', 'line console N', (N, d, [n]) => { if (n !== '0') return '% Invalid input detected at \'^\' marker.'; d.cur = 'con'; setMode(d, 'line'); return ''; });
 add('conf', 'line vty N N', (N, d, [a, b]) => { if (+a > +b || +b > 15) return '% Invalid input detected at \'^\' marker.'; d.cur = 'vty'; d.vty.last = +b; setMode(d, 'line'); return ''; });
-add('line', 'password WORD', (N, d, [p]) => { d[d.cur].pw = p; return ''; });
+add('line', 'password WORD', (N, d, [p]) => { const k = court(d, p); if (k) return k; d[d.cur].pw = p; return ''; });
 add('line', 'no password', (N, d) => { d[d.cur].pw = null; return ''; });
 add('line', 'login', (N, d) => { const l = d[d.cur]; l.login = true; return l.pw ? '' : '% Login disabled on line, until \'password\' is set'; });
 add('line', 'no login', (N, d) => { d[d.cur].login = false; return ''; });
@@ -1458,10 +1548,19 @@ function natSource(d, line, del) {
 add('conf', 'ip nat inside source LINE', (N, d, [l]) => natSource(d, l, false), 'router');
 add('conf', 'no ip nat inside source LINE', (N, d, [l]) => natSource(d, l, true), 'router');
 add('conf', 'ip nat pool WORD A.B.C.D A.B.C.D netmask MASK', (N, d, [n, a, b, m]) => { d.nat.pools[n] = { start: ip2n(a), end: ip2n(b), mask: ip2n(m) }; return ''; }, 'router');
-add('priv', 'clear ip nat translation *', (N, d) => { d.natx = []; d.natPool = {}; d.seen['clear ip nat translation'] = true; return ''; }, 'router');
-add('priv', 'show ip nat statistics', (N, d) => { d.seen['show ip nat statistics'] = true; const ins = Object.keys(d.ifs).filter(n => d.ifs[n].nat === 'inside'), out = Object.keys(d.ifs).filter(n => d.ifs[n].nat === 'outside'), nd = Object.values(d.natPool || {}).reduce((a, m) => a + Object.keys(m).length, 0);
-  const L = ['Total active translations: ' + (d.nat.statics.length + nd + (d.natx || []).length) + ' (' + d.nat.statics.length + ' static, ' + (nd + (d.natx || []).length) + ' dynamic)', 'Outside interfaces:', '  ' + (out.join(', ') || '(aucune)'), 'Inside interfaces:', '  ' + (ins.join(', ') || '(aucune)'), 'Dynamic mappings:'];
-  for (const r of d.nat.dyn) { L.push('-- Inside Source', '[Id: 1] access-list ' + r.acl + (r.ifn ? ' interface ' + r.ifn : ' pool ' + r.pool) + (r.overload ? ' overload' : '') + ' refcount ' + ((d.natx || []).length)); const p = r.pool && d.nat.pools[r.pool]; if (p) { const n = p.end - p.start + 1, a = Object.keys((d.natPool || {})[r.pool] || {}).length; L.push(' pool ' + r.pool + ': netmask ' + n2ip(p.mask), '\tstart ' + n2ip(p.start) + ' end ' + n2ip(p.end), '\ttype generic, total addresses ' + n + ', allocated ' + a + ' (' + Math.round(100 * a / n) + '%), misses 0'); } }
+add('priv', 'clear ip nat translation *', (N, d) => { d.natx = []; d.seen['clear ip nat translation'] = true; return ''; }, 'router');
+/* Les compteurs (extended, Hits, Misses) d'un vrai routeur ne sont pas simulés : ils ne sont pas affichés plutôt qu'inventée. */
+add('priv', 'show ip nat statistics', (N, d) => {
+  d.seen['show ip nat statistics'] = true;
+  const cote = c => { const l = Object.keys(d.ifs).filter(n => d.ifs[n].nat === c); return '  ' + l.join(', '); };
+  const dyn = [...new Set((d.natx || []).map(x => x.ig + ' ' + x.il))], nst = d.nat.statics.length;
+  const L = ['Total active translations: ' + (nst + dyn.length) + ' (' + nst + ' static, ' + dyn.length + ' dynamic)', 'Outside interfaces:', cote('outside'), 'Inside interfaces:', cote('inside'), 'Dynamic mappings:'];
+  d.nat.dyn.forEach((r, k) => {
+    L.push('-- Inside Source', '[Id: ' + (k + 1) + '] access-list ' + r.acl + (r.ifn ? ' interface ' + r.ifn : ' pool ' + r.pool) + ' refcount ' + dyn.length);
+    const p = r.pool && d.nat.pools[r.pool]; if (!p) return;
+    const n = p.end - p.start + 1, u = new Set((d.natx || []).map(x => ip2n(x.ig.split(':')[0])).filter(g => g >= p.start && g <= p.end)).size;
+    L.push(' pool ' + r.pool + ': netmask ' + n2ip(p.mask), '\tstart ' + n2ip(p.start) + ' end ' + n2ip(p.end), '\ttype generic, total addresses ' + n + ', allocated ' + u + ' (' + Math.floor(100 * u / n) + '%)');
+  });
   return L.join('\n'); }, 'router');
 add('conf', 'no ip nat pool WORD', (N, d, [n]) => { delete d.nat.pools[n]; return ''; }, 'router');
 
@@ -1485,21 +1584,23 @@ function allocate(N, C, srv, giaddr, pc) {
   for (let a = p.net + 1; a < last; a++) { if (used.has(a) || srv.dhcp.excl.some(([x, y]) => a >= x && a <= y)) continue; srv.leases.push({ ip: a, mac: pc.mac, pc: pc.id }); return { ip: a, mask: p.mask, gw: p.gw, dns: p.dns, srv: srv.id }; }
   return null;
 }
+const srvDh = r => r.kind === 'router' || isL3(r) || !!r.dhcpOn;
 function dhcpRequest(N, pc) {
+  if (pc.off) return null;
   const C = build(N); const seg = C.find(pc.id + ':nic');
   for (const o of C.owners.filter(x => !x.virt && C.find(x.key) === seg)) {
-    const r = N.devs[o.dev]; if (r.kind !== 'router') continue;
+    const r = N.devs[o.dev]; if (!srvDh(r)) { if (!r.ifs || r.ifs[o.ifn].helper == null) continue; }
     let l = allocate(N, C, r, o.ip, pc); if (l) return l;
-    const h = r.ifs[o.ifn].helper;
-    if (h != null) { const so = C.owners.find(x => x.ip === h && !x.virt); if (!so || N.devs[so.dev].kind !== 'router') continue; if (!ping(N, r.id, h).ok) continue; l = allocate(N, C, N.devs[so.dev], o.ip, pc); if (l) return l; }
+    const h = r.ifs ? r.ifs[o.ifn].helper : null;
+    if (h != null) { const so = C.owners.find(x => x.ip === h && !x.virt); if (!so || !srvDh(N.devs[so.dev])) continue; if (!ping(N, r.id, h).ok) continue; l = allocate(N, C, N.devs[so.dev], o.ip, pc); if (l) return l; }
   }
   return null;
 }
 /* --- Utilisateurs, SSH, Telnet --- */
 add('conf', 'ip domain-name WORD', (N, d, [n]) => { d.dom = n; return ''; });
 add('conf', 'ip domain name WORD', (N, d, [n]) => { d.dom = n; return ''; });
-add('conf', 'username WORD secret WORD', (N, d, [u, p]) => { d.users[u] = { pw: p, secret: true }; return ''; });
-add('conf', 'username WORD password WORD', (N, d, [u, p]) => { d.users[u] = { pw: p, secret: false }; return ''; });
+add('conf', 'username WORD secret WORD', (N, d, [u, p]) => { const k = court(d, p); if (k) return k; d.users[u] = { pw: p, secret: true }; return ''; });
+add('conf', 'username WORD password WORD', (N, d, [u, p]) => { const k = court(d, p); if (k) return k; d.users[u] = { pw: p, secret: false }; return ''; });
 add('conf', 'no username WORD', (N, d, [u]) => { delete d.users[u]; return ''; });
 function genKey(d, bits) {
   if (/^(router|switch)$/i.test(d.hostname)) return '% Please define a hostname other than ' + d.hostname + '.';
@@ -1558,7 +1659,7 @@ add('if', 'clock rate N', (N, d, [r]) => { if (!d.cur.startsWith('Serial')) retu
 add('if', 'no clock rate', (N, d) => { d.ifs[d.cur].clock = null; return ''; });
 add('subif', 'encapsulation dot1q N', (N, d, [v]) => { v = +v; if (v < 1 || v > 4094) return '% Invalid input detected at \'^\' marker.'; d.ifs[d.cur].encap = v; return ''; });
 add('swport ifr', 'switchport mode access', (N, d) => { forIfs(N, d, i => { i.mode = 'access'; i.mset = true; }); return ''; });
-add('swport ifr', 'switchport mode trunk', (N, d) => { forIfs(N, d, i => { if (i.ps) return; i.mode = 'trunk'; i.mset = true; }); return ''; });
+add('swport ifr', 'switchport mode trunk', (N, d) => { if (isL3(d) && curIfs(d).some(n => !d.ifs[n].tenc)) return 'Command rejected: An interface whose trunk encapsulation is "Auto" can not be configured to "trunk" mode.'; forIfs(N, d, i => { if (i.ps) return; i.mode = 'trunk'; i.mset = true; }); return ''; });
 add('swport ifr', 'switchport access vlan N', (N, d, [v]) => { v = +v; if (v < 1 || v > 4094) return '% Invalid input detected at \'^\' marker.'; let msg = ''; if (!d.vlans[v]) { d.vlans[v] = 'VLAN' + String(v).padStart(4, '0'); msg = '% Access VLAN does not exist. Creating vlan ' + v; } forIfs(N, d, i => { i.vlan = v; }); return msg; });
 add('swport ifr', 'no switchport access vlan', (N, d) => { forIfs(N, d, i => { i.vlan = 1; }); return ''; });
 add('swport ifr', 'switchport trunk native vlan N', (N, d, [v]) => { forIfs(N, d, i => { i.native = +v; }); return ''; });
@@ -1570,42 +1671,54 @@ add('swport ifr', 'switchport nonegotiate', (N, d) => { forIfs(N, d, i => { i.no
 add('swport ifr', 'switchport voice vlan N', (N, d, [v]) => { forIfs(N, d, i => { i.voice = +v; }); return ''; });
 add('swport ifr', 'spanning-tree portfast', (N, d) => { forIfs(N, d, i => { i.portfast = true; }); return '%Warning: portfast should only be enabled on ports connected to a single\n host. Connecting hubs, concentrators, switches, bridges, etc... to this\n interface  when portfast is enabled, can cause temporary bridging loops.\n Use with CAUTION'; });
 
+/* --- Switch de couche 3 (3560) --- */
+add('conf', 'ip routing', (N, d) => { d.iprt = true; return ''; }, 'l3');
+add('conf', 'no ip routing', (N, d) => { d.iprt = false; return ''; }, 'l3');
+add('conf', 'ip routing', () => '', 'router');
+add('swport ifr', 'no switchport', (N, d) => { forIfs(N, d, i => { i.routed = true; i.mode = 'access'; i.vlan = 1; i.ps = null; }); if (!Array.isArray(d.cur)) setMode(d, 'if'); return ''; }, 'l3');
+add('if', 'switchport', (N, d) => { if (d.cur.startsWith('Loopback')) return '% Invalid input detected at \'^\' marker.'; const i = d.ifs[d.cur]; delete i.routed; i.ip = i.mask = null; setMode(d, 'swport'); return ''; }, 'l3');
+for (const c of CMD.if.slice()) if (/^(no )?(standby|ip access-group|ip ospf)\b/.test(c.p.join(' '))) CMD.svi.push(Object.assign({}, c, { kind: 'l3' }));
+for (const pr of ['ospf', 'rip', 'eigrp']) for (const c of CMD.conf) if (c.p[0] === 'router' && c.p[1] === pr) { const f = c.fn; c.fn = (N, d, a, r) => isL3(d) && !d.iprt ? 'IP routing not enabled' : f(N, d, a, r); }
+
 /* ---------- Affichages ---------- */
 function runCfg(N, d, startup) {
   const L = []; const p = s => L.push(s);
   p(startup ? 'Using 1 bytes' : 'Building configuration...'); p(''); p(startup ? '' : 'Current configuration : 1 bytes'); p('!'); p('version ' + (d.kind === 'router' ? '15.1' : '15.0'));
-  p(d.pwenc ? 'service password-encryption' : 'no service password-encryption'); p('!'); p('hostname ' + d.hostname); p('!');
+  p(d.pwenc ? 'service password-encryption' : 'no service password-encryption'); if (d.minlen != null) p('security passwords min-length ' + d.minlen); p('!'); p('hostname ' + d.hostname); p('!');
   if (d.secret) p('enable secret 5 ' + secretHash(d.secret));
   if (d.enpw) p('enable password ' + (d.pwenc ? '7 ' + encPw(d.enpw) : d.enpw));
-  if (d.minlen != null) p('security passwords min-length ' + d.minlen);
   p('!'); if (!d.dl) { p('no ip domain-lookup'); p('!'); }
-  if (d.blockfor) { p('login block-for ' + d.blockfor.replace(/^(\S+) (\S+) (\S+)$/, '$1 attempts $2 within $3')); p('!'); }
   if (d.dom) { p('ip domain-name ' + d.dom); p('!'); }
   if (d.dhcp && (d.dhcp.excl.length || Object.keys(d.dhcp.pools).length)) { for (const [a, b] of d.dhcp.excl) p('ip dhcp excluded-address ' + n2ip(a) + (b !== a ? ' ' + n2ip(b) : '')); p('!'); for (const [n, pl] of Object.entries(d.dhcp.pools)) { p('ip dhcp pool ' + n); if (pl.net != null) p(' network ' + n2ip(pl.net) + ' ' + n2ip(pl.mask)); if (pl.gw != null) p(' default-router ' + n2ip(pl.gw)); if (pl.dns != null) p(' dns-server ' + n2ip(pl.dns)); if (pl.domain) p(' domain-name ' + pl.domain); p('!'); } }
   for (const [u, x] of Object.entries(d.users || {})) p('username ' + u + (x.secret ? ' secret 5 ' + secretHash(x.pw) : ' password ' + (d.pwenc ? '7 ' + encPw(x.pw) : x.pw)));
   if (d.ssh && d.ssh.v) { p('!'); p('ip ssh version ' + d.ssh.v); }
+  if (d.blockfor) { p('!'); p('login block-for ' + d.blockfor.replace(/^(\S+) (\S+) (\S+)$/, '$1 attempts $2 within $3')); }
+  if (d.iprt) { p('!'); p('ip routing'); }
   if (d.kind === 'switch') { p('!'); p('spanning-tree mode ' + d.stp.mode); for (const [v, pr] of Object.entries(d.stp.prio)) p('spanning-tree vlan ' + v + ' priority ' + pr); }
   p('!');
   if (d.kind === 'switch') { const vs = Object.keys(d.vlans).map(Number).filter(v => v > 1 && v < 1002); for (const v of vs) { p('vlan ' + v); p(' name ' + d.vlans[v]); p('!'); } }
+  if (d.kind === 'switch') for (const g of [...new Set(Object.values(d.ifs).filter(i => i.cg).map(i => i.cg.n))].sort((a, b) => a - b)) { const i = d.ifs[cgPorts(d, g)[0]]; p('interface Port-channel' + g); if (i.mode === 'trunk') { if (i.native !== 1) p(' switchport trunk native vlan ' + i.native); if (i.allowed) p(' switchport trunk allowed vlan ' + fmtVlist(i.allowed)); p(' switchport mode trunk'); } else if (i.vlan !== 1) p(' switchport access vlan ' + i.vlan); p('!'); }
   for (const n of Object.keys(d.ifs).sort(ifSort)) {
     const i = d.ifs[n]; p('interface ' + n); if (i.desc) p(' description ' + i.desc);
     if (isSwPort(d, n)) {
+      if (i.duplex) p(' duplex ' + i.duplex); if (i.speed) p(' speed ' + i.speed);
       if (i.mode === 'access' && i.vlan !== 1) p(' switchport access vlan ' + i.vlan);
       if (i.mode === 'trunk') { if (i.tenc) p(' switchport trunk encapsulation dot1q'); if (i.native !== 1) p(' switchport trunk native vlan ' + i.native); if (i.allowed) p(' switchport trunk allowed vlan ' + fmtVlist(i.allowed)); }
       if (i.mode === 'trunk') p(' switchport mode trunk'); else if (i.vlan !== 1 || i.voice || i.mset) p(' switchport mode access');
       if (i.voice) p(' switchport voice vlan ' + i.voice); if (i.nonego) p(' switchport nonegotiate');
       if (i.ps && i.ps.on) { p(' switchport port-security'); if (i.ps.max !== 1) p(' switchport port-security maximum ' + i.ps.max); if (i.ps.viol !== 'shutdown') p(' switchport port-security violation ' + i.ps.viol); if (i.ps.sticky) { p(' switchport port-security mac-address sticky'); for (const m of i.ps.macs) p(' switchport port-security mac-address sticky ' + m); } }
-      if (i.duplex) p(' duplex ' + i.duplex); if (i.speed) p(' speed ' + i.speed);
+      if (i.cg) p(' channel-group ' + i.cg.n + ' mode ' + i.cg.mode);
       if (i.portfast) p(' spanning-tree portfast'); if (i.bpdug) p(' spanning-tree bpduguard enable');
     } else {
+      if (i.bw) p(' bandwidth ' + i.bw);
       if (i.encap != null) p(' encapsulation dot1Q ' + i.encap);
+      if (i.routed) p(' no switchport');
       p(i.ip != null ? ' ip address ' + n2ip(i.ip) + ' ' + n2ip(i.mask) : ' no ip address');
       if (i.helper != null) p(' ip helper-address ' + n2ip(i.helper));
       if (i.acin) p(' ip access-group ' + i.acin + ' in'); if (i.acout) p(' ip access-group ' + i.acout + ' out');
       if (i.nat) p(' ip nat ' + i.nat); if (i.cost) p(' ip ospf cost ' + i.cost);
       for (const [g, c] of Object.entries(i.hsrp || {})) { if (c.ip != null) p(' standby ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' standby ' + g + ' priority ' + c.prio); if (c.pre) p(' standby ' + g + ' preempt'); }
       for (const [g, c] of Object.entries(i.glbp || {})) { if (c.ip != null) p(' glbp ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' glbp ' + g + ' priority ' + c.prio); if (c.pre) p(' glbp ' + g + ' preempt'); if (c.lb) p(' glbp ' + g + ' load-balancing ' + c.lb); }
-      if (i.bw) p(' bandwidth ' + i.bw);
       if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && !n.startsWith('Serial') && d.kind === 'router') p(' duplex ' + (i.duplex || 'auto') + '\n speed ' + (i.speed || 'auto'));
       if (i.clock) p(' clock rate ' + i.clock);
     }
@@ -1616,7 +1729,7 @@ function runCfg(N, d, startup) {
   if (d.eigrp) { p('router eigrp ' + d.eigrp.as); if (d.eigrp.rid != null) p(' eigrp router-id ' + n2ip(d.eigrp.rid)); for (const pi of d.eigrp.passive) p(' passive-interface ' + pi); if (d.eigrp.redist) p(' redistribute static'); for (const n of d.eigrp.nets) p(' network ' + n2ip(n.a) + (n.cls ? '' : ' ' + n2ip(n.w))); if (d.eigrp.auto === true) p(' auto-summary'); if (d.eigrp.auto === false) p(' no auto-summary'); p('!'); }
   if (d.gw != null) { p('ip default-gateway ' + n2ip(d.gw)); p('!'); }
   if (d.kind === 'router' && d.nat) { for (const [n, pl] of Object.entries(d.nat.pools)) p('ip nat pool ' + n + ' ' + n2ip(pl.start) + ' ' + n2ip(pl.end) + ' netmask ' + n2ip(pl.mask)); for (const r of d.nat.dyn) p('ip nat inside source list ' + r.acl + ' ' + (r.ifn ? 'interface ' + r.ifn : 'pool ' + r.pool) + (r.overload ? ' overload' : '')); for (const st of d.nat.statics) p('ip nat inside source static ' + (st.proto ? st.proto + ' ' + n2ip(st.local) + ' ' + st.lport + ' ' + n2ip(st.global) + ' ' + st.gport : n2ip(st.local) + ' ' + n2ip(st.global))); }
-  if (d.kind === 'router') { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + (r.nh != null ? n2ip(r.nh) : r.ifn)); p('!'); }
+  if (d.kind === 'router' || isL3(d)) { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + (r.nh != null ? n2ip(r.nh) : r.ifn)); p('!'); }
   if (d.kind === 'router' && d.acls) { for (const [n, a] of Object.entries(d.acls)) { const rl = r => r.remark != null ? 'remark ' + r.remark : r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : (r.src.any ? 'any' : r.src.w === 0 ? 'host ' + n2ip(r.src.ip) : n2ip(r.src.ip) + ' ' + n2ip(r.src.w))); if (/^\d+$/.test(n) && !a.named) { for (const r of a.rules) p('access-list ' + n + ' ' + rl(r)); } else { p('ip access-list ' + (a.ext ? 'extended ' : 'standard ') + n); for (const r of a.rules) p(' ' + rl(r)); } } p('!'); }
   if (d.banner) { p('banner motd ^C' + d.banner + '^C'); p('!'); }
   const line = (name, l) => { p(name); if (l.acl) p(' access-class ' + l.acl + ' in'); if (l.pw) p(' password ' + (d.pwenc ? '7 ' + encPw(l.pw) : l.pw)); if (l.sync) p(' logging synchronous'); if (l.login) p(l.login === 'local' ? ' login local' : ' login'); if (l.transport && l.transport !== 'all' && name.startsWith('line vty')) p(' transport input ' + l.transport); };
@@ -1704,7 +1817,6 @@ function sAcl(N, d) {
 function sNat(N, d) {
   const L = ['Pro  Inside global         Inside local          Outside local         Outside global'];
   for (const x of (d.natx || [])) L.push((x.pro || 'icmp').padEnd(5) + x.ig.padEnd(22) + x.il.padEnd(22) + x.og.padEnd(22) + x.og);
-  for (const m of Object.values(d.natPool || {})) for (const [l, g] of Object.entries(m)) L.push('---'.padEnd(5) + n2ip(g).padEnd(22) + n2ip(+l).padEnd(22) + '---'.padEnd(22) + '---');
   for (const st of d.nat.statics) L.push((st.proto || '---').padEnd(5) + (n2ip(st.global) + (st.proto ? ':' + st.gport : '')).padEnd(22) + (n2ip(st.local) + (st.proto ? ':' + st.lport : '')).padEnd(22) + '---'.padEnd(22) + '---');
   return L.join('\n');
 }
@@ -1737,16 +1849,13 @@ function sStp(N, d, only) {
   const L = [];
   for (const v of vl) {
     if (!d.vlans[v]) { L.push('Spanning tree instance(s) for vlan ' + v + ' does not exist.'); continue; }
-    const key = d.id + ':v' + v; const sws = Object.values(N.devs).filter(x => x.kind === 'switch' && x.vlans && x.vlans[v] && C.find(x.id + ':v' + v) === C.find(key));
-    const bid = x => [(x.stp.prio[v] != null ? x.stp.prio[v] : 32768) + v, macOf(x.id + ':bridge')]; const me = bid(d);
-    const root = sws.map(x => [x, bid(x)]).sort((a, b) => a[1][0] - b[1][0] || (a[1][1] < b[1][1] ? -1 : 1))[0];
-    const isRoot = root[0] === d;
-    L.push('VLAN' + String(v).padStart(4, '0'), '  Spanning tree enabled protocol ' + (d.stp.mode === 'rapid-pvst' ? 'rstp' : 'ieee'), '  Root ID    Priority    ' + root[1][0], '             Address     ' + root[1][1].toUpperCase());
+    const { R, blk } = stpV(N, v), me = R[d.id]; if (!me) { L.push('Spanning tree instance(s) for vlan ' + v + ' does not exist.'); continue; }
+    const prio = id => +me.bid[id].slice(0, 6), isRoot = me.root === d.id, rp = me.rp, cgn = n => cgOk(N, d, n) ? d.ifs[n].cg.n : 0, nom = n => cgn(n) ? 'Port-channel' + cgn(n) : n;
+    L.push('VLAN' + String(v).padStart(4, '0'), '  Spanning tree enabled protocol ' + (d.stp.mode === 'rapid-pvst' ? 'rstp' : 'ieee'), '  Root ID    Priority    ' + prio(me.root), '             Address     ' + macOf(me.root + ':bridge').toUpperCase());
     const ports = Object.keys(d.ifs).filter(n => isSwPort(d, n) && physUp(N, d.id, n) && (d.ifs[n].mode === 'trunk' ? allowedHas(d.ifs[n].allowed, v) : d.ifs[n].vlan === v)).sort(ifSort);
-    const rootPort = isRoot ? null : ports.find(n => { const p = linkPeer(N, d.id, n); return p && N.devs[p[0]].kind === 'switch'; });
-    L.push(isRoot ? '             This bridge is the root' : '             Cost        ' + (rootPort && rootPort.startsWith('Gig') ? 4 : 19) + '\n             Port        ' + (rootPort ? (Object.keys(d.ifs).indexOf(rootPort) + 1) + ' (' + rootPort + ')' : ''));
-    L.push('  Bridge ID  Priority    ' + me[0] + '  (priority ' + (me[0] - v) + ' sys-id-ext ' + v + ')', '             Address     ' + base.toUpperCase(), '', 'Interface        Role Sts Cost      Prio.Nbr Type', '---------------- ---- --- --------- -------- --------------------------------');
-    for (const n of ports) L.push(shortIf(n).padEnd(17) + (n === rootPort ? 'Root' : 'Desg') + ' FWD ' + String(n.startsWith('Gig') ? 4 : 19).padEnd(10) + ('128.' + (Object.keys(d.ifs).indexOf(n) + 1)).padEnd(9) + (d.ifs[n].portfast ? 'P2p Edge' : 'P2p'));
+    L.push(isRoot ? '             This bridge is the root' : '             Cost        ' + me.d + '\n             Port        ' + (cgn(rp[0]) ? 55 + cgn(rp[0]) : Object.keys(d.ifs).indexOf(rp[0]) + 1) + ' (' + nom(rp[0]) + ')');
+    L.push('  Bridge ID  Priority    ' + prio(d.id) + '  (priority ' + (prio(d.id) - v) + ' sys-id-ext ' + v + ')', '             Address     ' + base.toUpperCase(), '', 'Interface        Role Sts Cost      Prio.Nbr Type', '---------------- ---- --- --------- -------- --------------------------------');
+    const vu = {}; for (const n of ports) { const g = cgn(n); if (g) { if (vu[g]) continue; vu[g] = 1; } const gig = n.startsWith('Gig'), q = g ? cgPorts(d, g).filter(x => cgOk(N, d, x)).length : 1, c = gig ? (q > 1 ? 3 : 4) : q > 3 ? 8 : [19, 12, 9][q - 1]; L.push((g ? 'Po' + g : shortIf(n)).padEnd(17) + (rp && rp.includes(n) ? 'Root FWD ' : blk[d.id + ':' + n] ? 'Altn BLK ' : 'Desg FWD ') + String(c).padEnd(10) + ('128.' + (g ? 55 + g : Object.keys(d.ifs).indexOf(n) + 1)).padEnd(9) + (d.ifs[n].portfast ? 'P2p Edge' : 'P2p')); }
     L.push('');
   }
   return L.join('\n');
@@ -1804,16 +1913,22 @@ function pcExec(N, d, raw) {
     }
   }
   d.seen[tl] = true;
-  if (/^ipconfig\s+\/renew$/.test(tl)) { if (!d.dhcp) return { out: "L'opération a échoué : cette carte a une adresse IP fixe (DHCP désactivé)." }; const l = dhcpRequest(N, d); if (l) { d.ip = l.ip; d.mask = l.mask; d.gw = l.gw; d.dns = l.dns; d.dhcpSrv = l.srv; d.seen.renewOk = true; } else { d.ip = ip2n('169.254.' + (17 + d.id.length * 13 % 200) + '.' + (20 + d.id.charCodeAt(d.id.length - 1) % 200)); d.mask = ip2n('255.255.0.0'); d.gw = null; d.dns = null; d.dhcpSrv = null; d.seen.renewOk = false; } return pcExec(N, d, 'ipconfig'); }
-  if (/^ipconfig\s+\/release$/.test(tl)) { if (d.dhcp) { for (const r of Object.values(N.devs)) if (r.leases) r.leases = r.leases.filter(l => l.mac !== d.mac); d.ip = d.mask = d.gw = d.dns = null; d.dhcpSrv = null; } return pcExec(N, d, 'ipconfig'); }
+  const nsl = /^nslookup\s+(\S+)$/.exec(tl);
+  if (nsl) { const R = dnsAsk(N, d, nsl[1]); if (!R) return { out: 'DNS request timed out.\n    timeout was 2 seconds.\n*** Le délai de la requête a expiré.' }; const h = `Serveur :   ${R.srv.id}\nAddress:  ${n2ip(d.dns)}\n\n`; return { out: R.ip == null ? h + `*** ${R.srv.id} ne parvient pas à trouver ${nsl[1]} : Non-existent domain` : h + `Nom :    ${nsl[1]}\nAddress:  ${n2ip(R.ip)}` }; }
+  const nm = /^(ping\s+-t|ping|tracert|curl)\s+(?:https?:\/\/)?((?=[a-z0-9.-]*[a-z])[a-z0-9.-]+)\/?$/.exec(tl);
+  if (nm) { const R = dnsAsk(N, d, nm[2]);
+    if (R && R.ip != null) { const a = n2ip(R.ip), x = pcExec(N, d, nm[1] + ' ' + a), k = nm[1].replace(/\s+-t/, ''); d.seen[k + ' ' + nm[2]] = d.seen[k + ' ' + a]; x.out = x.out.replace(`Envoi d'une requête 'Ping'  ${a} avec`, `Envoi d'une requête 'ping' sur ${nm[2]} [${a}] avec`).replace(`l'itinéraire vers ${a} avec`, `l'itinéraire vers ${nm[2]} [${a}] avec`); return x; }
+    if (nm[1] === 'curl') return { out: 'curl: (6) Could not resolve host: ' + nm[2] }; }
+  if (/^ipconfig\s+\/renew$/.test(tl)) { if (!d.dhcp || d.role === 'srv') return { out: "L'opération a échoué : cette carte a une adresse IP fixe (DHCP désactivé)." }; const l = dhcpRequest(N, d); if (l) { d.ip = l.ip; d.mask = l.mask; d.gw = l.gw; d.dns = l.dns; d.dhcpSrv = l.srv; d.seen.renewOk = true; } else { d.ip = ip2n('169.254.' + (17 + d.id.length * 13 % 200) + '.' + (20 + d.id.charCodeAt(d.id.length - 1) % 200)); d.mask = ip2n('255.255.0.0'); d.gw = null; d.dns = null; d.dhcpSrv = null; d.seen.renewOk = false; } return pcExec(N, d, 'ipconfig'); }
+  if (/^ipconfig\s+\/release$/.test(tl)) { if (d.dhcp && d.role !== 'srv') { for (const r of Object.values(N.devs)) if (r.leases) r.leases = r.leases.filter(l => l.mac !== d.mac); d.ip = d.mask = d.gw = d.dns = null; d.dhcpSrv = null; } return pcExec(N, d, 'ipconfig'); }
   const sm = /^ssh\s+(?:-l\s+(\S+)\s+(\S+)|(\S+)@(\S+))$/.exec(t); if (sm) return remoteLogin(N, d, sm[2] || sm[4], 'ssh', sm[1] || sm[3]);
   if (/^ssh\b/.test(tl)) return { out: 'usage: ssh -l <utilisateur> <adresse IP>   (ou ssh utilisateur@adresse)' };
   const tm = /^telnet\s+(\S+)$/.exec(tl); if (tm) return remoteLogin(N, d, tm[1], 'telnet');
   if (!t) return { out: '' };
-  if (/^ipconfig(\s+\/all)?$/.test(tl)) return { out: `\nConfiguration IP de Windows\n\nCarte Ethernet Ethernet :\n\n   Adresse physique . . . . . . . . . . . : ${d.mac.replace(/\./g, '').replace(/(..)(?!$)/g, '$1-').toUpperCase()}\n   DHCP activé. . . . . . . . . . . . . . : ${d.dhcp ? 'Oui' : 'Non'}\n   Adresse IPv4. . . . . . . . . . . . . .: ${d.ip != null ? n2ip(d.ip) + (d.ip >>> 16 === 0xA9FE ? '(autoconfiguration APIPA)' : '') : '0.0.0.0'}\n   Masque de sous-réseau. . . . . . . . . : ${d.mask != null ? n2ip(d.mask) : '0.0.0.0'}\n   Passerelle par défaut. . . . . . . . . : ${d.gw != null ? n2ip(d.gw) : ''}\n   Serveur DHCP . . . . . . . . . . . . . : ${d.dhcpSrv ? d.dhcpSrv : ''}\n   Serveurs DNS. . . . . . . . . . . . . .: ${d.dns != null ? n2ip(d.dns) : ''}\n` };
+  if (/^ipconfig(\s+\/all)?$/.test(tl)) return { out: `\nConfiguration IP de Windows\n\nCarte Ethernet Ethernet :\n\n   Adresse physique . . . . . . . . . . . : ${d.mac.replace(/\./g, '').replace(/(..)(?!$)/g, '$1-').toUpperCase()}\n   DHCP activé. . . . . . . . . . . . . . : ${d.dhcp && d.role !== 'srv' ? 'Oui' : 'Non'}\n   Adresse IPv4. . . . . . . . . . . . . .: ${d.ip != null ? n2ip(d.ip) + (d.ip >>> 16 === 0xA9FE ? '(autoconfiguration APIPA)' : '') : '0.0.0.0'}\n   Masque de sous-réseau. . . . . . . . . : ${d.mask != null ? n2ip(d.mask) : '0.0.0.0'}\n   Passerelle par défaut. . . . . . . . . : ${d.gw != null ? n2ip(d.gw) : ''}\n   Serveur DHCP . . . . . . . . . . . . . : ${d.dhcpSrv ? d.dhcpSrv : ''}\n   Serveurs DNS. . . . . . . . . . . . . .: ${d.dns != null ? n2ip(d.dns) : ''}\n` };
   // Changer l'adresse (et la passerelle) du PC : netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>
   const ns = /^netsh\s+interface\s+ip(?:v4)?\s+set\s+address\s+(?:name=)?"?[^"]+?"?\s+(?:source=)?static\s+(?:address=)?(\S+)\s+(?:mask=)?(\S+)(?:\s+(?:gateway=)?(\S+))?$/i.exec(t);
-  if (ns) { const a = ip2n(ns[1]), mk = ip2n(ns[2]), g = ns[3] ? ip2n(ns[3]) : null; if (a == null || mk == null || plen(mk) < 0 || (ns[3] && g == null)) return { out: 'Le paramètre est incorrect.' }; d.ip = a; d.mask = mk; d.gw = g; d.dhcp = false; d.arp = {}; d.seen['netsh'] = true; return { out: '' }; }
+  if (ns) { const a = ip2n(ns[1]), mk = ip2n(ns[2]), g = ns[3] ? ip2n(ns[3]) : null; if (a == null || mk == null || plen(mk) < 0 || (ns[3] && g == null)) return { out: 'Le paramètre est incorrect.' }; d.ip = a; d.mask = mk; d.gw = g; if (d.role !== 'srv') d.dhcp = false; d.arp = {}; d.seen['netsh'] = true; return { out: '' }; }
   if (/^netsh\b/.test(tl)) return { out: 'Syntaxe : netsh interface ip set address "Ethernet" static <adresse IP> <masque> <passerelle>' };
   if (/^arp\s+-d(\s+\*)?$/.test(tl)) { d.arp = {}; d.glbpFwd = {}; return { out: '' }; }
   if (/^arp\s+-a$/.test(tl)) { const e = Object.entries(d.arp || {}); d.seen['arp -a'] = true; for (const [a, mac] of e) { d.arpLog = (d.arpLog || []).concat(a + '=' + mac).slice(-20); }
@@ -1833,8 +1948,10 @@ function pcExec(N, d, raw) {
     return { out: `\nEnvoi d'une requête 'Ping'  ${m[1]} avec 32 octets de données :\n${lines.join('\n')}\n\nStatistiques Ping pour ${m[1]}:\n    Paquets : envoyés = 4, reçus = ${r.ok ? 4 : 0}, perdus = ${r.ok ? 0 : 4} (perte ${r.ok ? 0 : 100}%),` + (pt ? `\n(ping -t : sur un vrai PC, le ping continue jusqu'à Ctrl+C. Ici, 4 envois : pour simuler une panne « pendant » le ping, coupe le lien puis relance le ping.)` : '') };
   }
   const c = /^curl\s+(?:https?:\/\/)?([0-9.]+)\/?$/.exec(tl);
-  if (c) { if (ip2n(c[1]) == null) return { out: 'curl: (6) Could not resolve host: ' + c[1] }; const r = ping(N, d.id, c[1], { proto: 'tcp', dport: 80, record: true }); d.seen['curl ' + c[1]] = r.ok; return { out: r.ok ? '<html><body><h1>Serveur web TSSR<\/h1><p>La page s\'affiche : HTTP (TCP 80) passe.<\/p><\/body><\/html>' : 'curl: (28) Failed to connect to ' + c[1] + ' port 80: Timed out' }; }
-  if (tl === 'help' || tl === '?') return { out: 'Commandes disponibles sur ce PC : ipconfig, ipconfig /renew, ipconfig /release, ping <IP> (ou ping -t <IP>), tracert <IP>, arp -a, arp -d, curl http://<IP>, ssh -l <utilisateur> <IP>, telnet <IP>, netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>' };
+  if (c) { if (ip2n(c[1]) == null) return { out: 'curl: (6) Could not resolve host: ' + c[1] }; const r = ping(N, d.id, c[1], { proto: 'tcp', dport: 80, record: true }); d.seen['curl ' + c[1]] = r.ok; return { out: r.ok ? '<html><body><h1>Serveur web TSSR<\/h1><p>La page s\'affiche : HTTP (TCP 80) passe.<\/p><\/body><\/html>' : 'curl: (28) Failed to connect to ' + c[1] + ' port 80: Timed out' }; }
+  const tn = /^(?:test-netconnection|tnc)\s+(\S+)\s+-port\s+(\d+)$/.exec(tl);
+  if (tn) { let a = tn[1]; if (ip2n(a) == null) { const R = dnsAsk(N, d, a); if (!R || R.ip == null) return { out: `AVERTISSEMENT : la résolution du nom ${a} a échoué` }; a = n2ip(R.ip); } const r = ping(N, d.id, a, { proto: 'tcp', dport: +tn[2], record: true }); d.seen['tnc ' + a + ' ' + tn[2]] = r.ok; return { out: `\nComputerName     : ${tn[1]}\nRemoteAddress    : ${a}\nRemotePort       : ${tn[2]}\nSourceAddress    : ${d.ip != null ? n2ip(d.ip) : ''}\nTcpTestSucceeded : ${r.ok ? 'True' : 'False'}\n` }; }
+  if (tl === 'help' || tl === '?') return { out: 'Commandes disponibles sur ce PC : Test-NetConnection <IP ou nom> -Port <port>, ipconfig, ipconfig /renew, ipconfig /release, ping <IP> (ou ping -t <IP>), tracert <IP>, arp -a, arp -d, nslookup <nom>, curl http://<IP ou nom>, ssh -l <utilisateur> <IP>, telnet <IP>, netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>' };
   return { out: `'${t.split(/\s+/)[0]}' n'est pas reconnu en tant que commande interne\nou externe, un programme exécutable ou un fichier de commandes.` };
 }
 
@@ -1844,7 +1961,7 @@ function canon(N, dev, i) { if (N.devs[dev].kind === 'pc') return 'nic'; const p
 function preset(N, dev, lines, save = true) { const d = N.devs[dev]; d.mode = 'priv'; for (const l of lines) { exec(N, dev, l); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = {}; if (save) d.startup = snap(d); }
 const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
-return { ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup };
+return { cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 
@@ -2229,6 +2346,9 @@ const CMD_DOC = [
   [/^switchport trunk native vlan /, 'swport', 'Choisit le VLAN natif du trunk : celui dont les trames passent sans étiquette.'],
   [/^switchport trunk allowed vlan /, 'swport', 'Choisit les VLAN autorisés à passer sur le trunk (add = en ajouter sans retirer les autres).'],
   [/^switchport port-security/, 'swport', 'Sécurité des ports : limite et retient les adresses MAC autorisées sur le port.'],
+  [/^channel-group \d+ mode /, 'swport', 'Met le port dans un agrégat (EtherChannel) : plusieurs câbles comptent comme un seul. active et passive = LACP, desirable et auto = PAgP, on = sans négociation.'],
+  [/^interface port-channel/, 'conf', 'Ouvre l\'interface logique de l\'agrégat : ce que tu y règles s\'applique à tous ses câbles.'],
+  [/^(do )?show etherchannel summary$/, 'priv', 'Résume les agrégats. SU = en service ; (P) = câble bien dans le groupe ; (I) ou (s) = les deux côtés ne s\'entendent pas ; (D) = câble débranché.'],
   [/^spanning-tree portfast$/, 'swport', 'Le port passe tout de suite en transmission (pas d\'attente STP) : seulement pour un port de PC.'],
   [/^spanning-tree bpduguard enable$/, 'swport', 'Coupe le port s\'il reçoit des messages de switch (BPDU) : protège contre un switch branché à la place d\'un PC.'],
   [/^encapsulation dot1q /, 'subif', 'Associe la sous-interface à un VLAN : ses trames portent l\'étiquette 802.1Q de ce VLAN.'],
@@ -2622,7 +2742,7 @@ const DEFIS = [
     ['R3 (G0/1) : même groupe, même adresse virtuelle.', `interface g0/1\nstandby 1 ip ${VIP}`, N => fh(N, 'R3', 'hsrp').ip === ip(VIP) && fhAct(N, 'hsrp') === 'R1'],
     ['Teste : éteins S1 F0/5, PC-A joint 209.165.200.225 par R3 ; rallume F0/5 : R1 redevient actif.', `Sur S1 : interface f0/5, shutdown\nSur PC-A : ping ${TPN}\nSur S1 : no shutdown`, N => stick(N, 'dfh', n => f05(n) && dv(n, 'PC-A').seen['via ' + TPN] === vR3 && dv(n, 'PC-A').seen['ping ' + TPN] === true) && !f05(N) && fhAct(N, 'hsrp') === 'R1'],
    ] },
- { id: 'dhcp', off: 1, titre: 'Serveur DHCP pour un LAN', min: 8,
+ { id: 'dhcp', titre: 'Serveur DHCP pour un LAN', min: 8,
    intro: "R1 est neuf. Les deux PC attendent une adresse automatique. Fais de R1 leur passerelle et leur serveur DHCP.",
    topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ]  192.168.1.254/24\n   PC2 (DHCP) ─ Fa0/2 ┘          DNS à distribuer : 8.8.8.8',
    devs: ['R1', 'PC1', 'PC2'],
@@ -2634,14 +2754,12 @@ const DEFIS = [
     ['Vérifie : PC1 obtient une adresse et pingue sa passerelle.', 'Sur PC1 : ipconfig /renew puis ping 192.168.1.254', N => dv(N, 'PC1').dhcpSrv === 'R1' && dv(N, 'PC1').seen['ping 192.168.1.254'] === true],
    ] },
 ];
-/* défis réellement tirés : sans le DHCP tapé dans un routeur (pas vu en cours, 15/12/2026) */
-const DEFON = DEFIS.filter(x => !x.off);
 const DEFI = { id: 'defi', niv: 3, chrono: true, p: null,
-  cur() { return DEFIS.find(x => x.id === this.p) || DEFON[dayIdx() % DEFON.length]; },
+  cur() { return DEFIS.find(x => x.id === this.p) || DEFIS[dayIdx() % DEFIS.length]; },
   get titre() { const d = this.cur(); return `Défi du jour : ${d.titre} (${d.min} min)`; },
   get intro() { const d = this.cur(); return `${d.intro}\nObjectif : ${d.min} minutes. Le chrono part quand tu ouvres le défi. Pas d'indice pendant les ${d.min / 2} premières minutes : cherche avec ? et les commandes show. Un nouveau défi chaque jour.`; },
   get topo() { return this.cur().topo; }, get devs() { return this.cur().devs; }, get tasks() { return this.cur().tasks; },
-  make() { const d = DEFON[dayIdx() % DEFON.length]; this.p = d.id; const N = d.make(); N.params = d.id; N.day = dayIdx(); return N; },
+  make() { const d = DEFIS[dayIdx() % DEFIS.length]; this.p = d.id; const N = d.make(); N.params = d.id; N.day = dayIdx(); return N; },
   stale(N) { return N.day !== dayIdx(); } };
 
 const eiLab = (id, niv, titre, fix, dep) => ({ id, niv, titre, p: null, eigrp: true, rand: !fix, dep: !!dep || !!(fix && fix.faults),
@@ -2884,7 +3002,7 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
   ['Crée le pool PUBLIC : de 203.0.113.10 à 203.0.113.11, masque 255.255.255.0.', 'ip nat pool PUBLIC 203.0.113.10 203.0.113.11 netmask 255.255.255.0', N => { const p = dv(N, 'R1').nat.pools.PUBLIC; return !!p && p.start === ip('203.0.113.10') && p.end === ip('203.0.113.11') && p.mask === ip('255.255.255.0'); }, "En configuration globale : ip nat pool, puis le nom, la première adresse, la dernière, et le mot netmask suivi du masque du réseau public."],
   ['Relie l\'ACL 1 au pool PUBLIC (NAT dynamique, sans overload).', 'ip nat inside source list 1 pool PUBLIC', N => dv(N, 'R1').nat.dyn.some(r => r.acl === '1' && r.pool === 'PUBLIC'), "Même commande que pour la PAT, mais avec le mot pool et le nom du pool à la place de interface."],
   ['Depuis PC1 puis PC2, pingue NET (198.51.100.10) : les deux répondent.', 'Clique sur PC1 : ping 198.51.100.10\nClique sur PC2 : ping 198.51.100.10', N => dv(N, 'PC1').seen['ping 198.51.100.10'] === true && dv(N, 'PC2').seen['ping 198.51.100.10'] === true],
-  ['Sur R1, affiche la table : PC1 et PC2 ont chacun leur adresse publique.', 'show ip nat translations\n(192.168.1.10 → 203.0.113.10 et 192.168.1.20 → 203.0.113.11)', N => stick(N, 'tab2', n => !!dv(n, 'R1').seen['show ip nat translations'] && Object.keys(((dv(n, 'R1').natPool || {}).PUBLIC) || {}).length >= 2)],
+  ['Sur R1, affiche la table : PC1 et PC2 ont chacun leur adresse publique.', 'show ip nat translations\n(192.168.1.10 → 203.0.113.10 et 192.168.1.20 → 203.0.113.11)', N => stick(N, 'tab2', n => !!dv(n, 'R1').seen['show ip nat translations'] && new Set((dv(n, 'R1').natx || []).map(x => x.ig.split(':')[0]).filter(g => /^203\.0\.113\.1[01]$/.test(g))).size >= 2)],
   ['Depuis PC3, pingue NET : ça échoue. Le pool est épuisé : il n\'y a que 2 adresses pour 3 postes.', 'Clique sur PC3 : ping 198.51.100.10', N => stick(N, 'pool', n => dv(n, 'PC3').seen['ping 198.51.100.10'] === false && !dv(n, 'R1').nat.dyn.some(r => r.overload))],
   ['Corrige : ajoute overload à la fin de la règle pour que les postes partagent les adresses du pool grâce aux ports (PAT).', 'ip nat inside source list 1 pool PUBLIC overload', N => dv(N, 'R1').nat.dyn.some(r => r.acl === '1' && r.pool === 'PUBLIC' && r.overload), "Retape la même règle avec le mot overload à la fin : elle remplace l'ancienne."],
   ['Vide la table des traductions, puis pingue NET depuis PC3 : cette fois, ça marche.', 'clear ip nat translation *\nClique sur PC3 : ping 198.51.100.10', N => !!dv(N, 'R1').seen['clear ip nat translation'] && dv(N, 'PC3').seen['ping 198.51.100.10'] === true],
@@ -2892,8 +3010,8 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
  ],
 },
 {
- id: 'dhcp', n: 11, niv: 4, titre: 'Hors cours : DHCP et relais tapés dans un routeur',
- intro: "Hors cours : en cours, le DHCP se règle dans la fenêtre d’un serveur (simulateur réseau, onglet Services). Ce lab montre la version Cisco, à faire seulement par curiosité. Les PC n'ont pas d'adresse : ils attendent un serveur DHCP. R1 sera le serveur pour les deux réseaux. R2 relaiera les demandes de son réseau vers R1 (un broadcast DHCP ne traverse pas un routeur).",
+ id: 'dhcp', n: 11, niv: 4, titre: 'Serveur DHCP et relais',
+ intro: "Les PC n'ont pas d'adresse : ils attendent un serveur DHCP. R1 sera le serveur pour les deux réseaux. R2 relaiera les demandes de son réseau vers R1 (un broadcast DHCP ne traverse pas un routeur).",
  topo: '   PC1 (DHCP) ─ Fa0/1 ┐\n                      ├ [SW1] G0/1 ── G0/0 [ R1 ] G0/1 ── 10.0.0.0/30 ── G0/1 [ R2 ] G0/0 ── PC3 (DHCP)\n   PC2 (DHCP) ─ Fa0/2 ┘          192.168.10.254   .1                .2   192.168.20.254\n   Les routes statiques entre R1 et R2 sont déjà en place. DNS à distribuer : 8.8.8.8',
  devs: ['R1', 'R2', 'PC1', 'PC2', 'PC3'],
  make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.SW('SW1'), S.newPC('PC1'), S.newPC('PC2'), S.newPC('PC3')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC3', '', 'R2', 'g0/0']]);
@@ -2970,8 +3088,8 @@ eiLab('eigrpdep', 5, 'Dépannage EIGRP : trois pannes dans un triangle', EI_FIX[
  ],
 },
 {
- id: 'dep3', n: 15, niv: 5, titre: 'Hors cours : dépannage DHCP sur routeur',
- intro: "Hors cours : DHCP et relais tapés dans un routeur (pas vu en cours). Panne signalée : « PC3 n'a pas d'adresse, et quand il en avait une, il ne sortait pas de son réseau. » R1 est le serveur DHCP des deux réseaux ; R2 relaie. Trouve les 2 erreurs.",
+ id: 'dep3', n: 15, niv: 5, titre: 'Dépannage : pas d\'adresse DHCP',
+ intro: "Panne signalée : « PC3 n'a pas d'adresse, et quand il en avait une, il ne sortait pas de son réseau. » R1 est le serveur DHCP des deux réseaux ; R2 relaie. Trouve les 2 erreurs.",
  topo: '   PC1 192.168.10.10 (fixe) ─ G0/0 [ R1 ] G0/1 ── 10.0.0.0/30 ── G0/1 [ R2 ] G0/0 ── PC3 (DHCP)\n                       192.168.10.254   .1                .2   192.168.20.254\n   R1 : pools DHCP LAN10 et LAN20. R2 : relais DHCP sur G0/0.',
  devs: ['R1', 'R2', 'PC3', 'PC1'],
  make: () => { const N = S.mkNet([S.R('R1'), S.R('R2'), S.newPC('PC1', '192.168.10.10', '255.255.255.0', '192.168.10.254'), S.newPC('PC3')], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['PC3', '', 'R2', 'g0/0']]);
@@ -3081,40 +3199,41 @@ return { LABS, eiRandom, eiNet, eiTasks, EI_FIX, netTxt, wildTxt, NOTIONS, MODES
 if (typeof module !== 'undefined') { module.exports.LABS = CiscoLabs.LABS; module.exports.Labs = CiscoLabs; }
 
 /* =====================================================================
-   Interface : terminal, appareils, panneau du lab (section #cisco)
+   Schéma des labs Cisco : dessin original (aucune image de Packet Tracer), calculé sur le réseau du lab et redessiné après chaque commande.
+   Plein = câble droit, tirets = croisé, zigzag = série. Voyant de chaque port : triangle = allumé, carré = éteint.
+   Mise en page en arbre à partir de la plus longue chaîne de routeurs et de switchs.
    ===================================================================== */
-if (typeof document !== 'undefined') (function () {
-  const root = document.getElementById('cisco'); if (!root) return;
-  const S = CiscoSim, L = CiscoLabs, LABS = CiscoLabs.LABS;
-  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const KEY = 'tssr-cisco'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
-  ST.labs = ST.labs || {};
-  const strip = (k, v) => k === 'pend' ? undefined : v;
-  const save = () => { try { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } };
-  let lab = null, N = null, dev = null, outs = {}, hpos = {}, showAll = false, armReset = false;
-  const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
-  const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
-  /* ---------- Schéma du lab, façon logiciel de simulation (15/12/2026, demande de Dimitri : « que ce soit clair à lire ») ----------
-     Dessin original (aucune image de Packet Tracer) calculé à partir du réseau du lab N et redessiné après chaque commande :
-     icônes routeur / switch / PC / serveur, nom et modèle, câbles (plein = droit, tirets = croisé, rouge en zigzag = série,
-     règle du cours Le câblage réseau p. 11), nom des ports aux deux bouts, voyant par port (▲ vert = up, ■ rouge = down),
-     adresses IP configurées, DCE. Mise en page en arbre à partir de la plus longue chaîne de routeurs / switchs. Clic = ouvrir l'appareil. */
+const CiscoSchema = (() => {
+  const S = CiscoSim, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let N = null, lab = null;
   const SHN = n => n.replace(/^GigabitEthernet/, 'Gi').replace(/^FastEthernet/, 'Fa').replace(/^Serial/, 'Se').replace(/^Loopback/, 'Lo').replace(/^Vlan/, 'Vlan');
   const ipTxt = i => i && i.ip != null ? `${S.n2ip(i.ip)}/${S.plen(i.mask)}` : '';
-  function schLayout(ids, links) {
+  function schLayout(ids, links, TB) {
     const inf = id => N.devs[id] && N.devs[id].kind !== 'pc', adj = {}; for (const id of ids) adj[id] = [];
     for (const [a, , b] of links) { if (adj[a] && adj[b]) { adj[a].push(b); adj[b].push(a); } }
     const bfs = (s, ok) => { const d = { [s]: 0 }, p = {}, Q = [s]; while (Q.length) { const u = Q.shift(); for (const v of adj[u]) if (ok(v) && !(v in d)) { d[v] = d[u] + 1; p[v] = u; Q.push(v); } } return { d, p }; };
-    const pos = {}; let x0 = 0; const UW = 230, RH = 190;
+    const pos = {}; let x0 = 0; const uw = id => inf(id) ? 200 : 160;
     const comps = []; const seen = new Set();
     for (const id of ids) if (!seen.has(id)) { const c = Object.keys(bfs(id, () => true).d); c.forEach(x => seen.add(x)); comps.push(c); }
+    /* quatre appareils en anneau : dessinés en carré, ce qui pend à chaque coin part vers l'extérieur */
+    const carre = infs => {
+      for (const a of infs) for (const b of adj[a].filter(inf)) for (const c of adj[b].filter(v => inf(v) && v !== a && !adj[a].includes(v))) {
+        const d = adj[c].find(v => inf(v) && v !== b && adj[v].includes(a) && !adj[b].includes(v)); if (!d) continue;
+        const A = [a, b, c, d], out = [];
+        const ok = A.every((u, i) => { const dir = i === 0 || i === 3 ? -1 : 1, y = i < 2 ? 0 : 1; let x = dir * 125, av = null, cur = u; out.push([u, x, y]);
+          for (;;) { const n = adj[cur].filter(v => v !== av && !A.includes(v)); if (!n.length) return true; if (n.length > 1) return false; av = cur; cur = n[0]; x += dir * 205; out.push([cur, x, y]); } });
+        if (ok) return out;
+      }
+      return null;
+    };
     for (const comp of comps) {
       const infs = comp.filter(inf); let path = [comp[0]];
+      const car = carre(infs); if (car) { car.forEach(([id, x, y]) => { pos[id] = { x, y }; }); const ids2 = car.map(c => c[0]), g = Math.min(...ids2.map(id => pos[id].x - uw(id) / 2)); ids2.forEach(id => { pos[id].x += x0 - g; }); x0 = Math.max(...ids2.map(id => pos[id].x + uw(id) / 2)) + 30; continue; }
       if (infs.length) { const far = (s) => { const r = bfs(s, inf); let m = s; for (const k in r.d) if (r.d[k] > r.d[m]) m = k; return [m, r]; };
         const [a] = far(infs[0]), [b, r] = far(a); path = [b]; while (path[0] !== a) path.unshift(r.p[path[0]]); }
       /* un PC seul au bout de la chaîne reste sur la même ligne (PC1 — R1 — R2 — PC2) */
-      const lone = e => { if (path.length > 1 && !inf(e)) return null; const pc = adj[e].filter(v => !inf(v) && !path.includes(v)); return pc.length === 1 && adj[e].filter(v => !path.includes(v)).length === 1 ? pc[0] : null; };
+      const pont = v => inf(v) && path.some((p, i) => path[i + 1] && adj[v].includes(p) && adj[v].includes(path[i + 1]));
+      const lone = e => { if (path.length > 1 && !inf(e)) return null; const h = adj[e].filter(v => !path.includes(v) && !pont(v)); return h.length === 1 && !inf(h[0]) ? h[0] : null; };
       { const s = lone(path[0]); if (s) path.unshift(s); const e = path.length > 1 && lone(path[path.length - 1]); if (e) path.push(e); }
       const ord = id => { const k = lab.devs.indexOf(id); return k < 0 ? 99 : k; };
       const fi = path.find(inf), la = [...path].reverse().find(inf); if (fi && la && ord(la) < ord(fi)) path.reverse();
@@ -3122,16 +3241,26 @@ if (typeof document !== 'undefined') (function () {
       const kids = {}, par = {}; path.forEach(p => { kids[p] = []; par[p] = null; });
       let Q = [...path]; const inT = new Set(path);
       for (const pass of [inf, () => true]) { let i = 0; Q = [...inT]; while (i < Q.length) { const u = Q[i++]; for (const v of adj[u].slice().sort()) if (!inT.has(v) && pass(v)) { inT.add(v); kids[u].push(v); kids[v] = []; par[v] = u; Q.push(v); } } }
-      const W = id => Math.max(UW, kids[id].reduce((s, k) => s + W(k), 0));
+      const W = id => Math.max(uw(id), kids[id].reduce((s, k) => s + W(k), 0));
       const put = (id, x, depth) => { const w = W(id); pos[id] = { x: x + w / 2, y: depth }; let cx = x; for (const k of kids[id]) { put(k, cx, depth + 1); cx += W(k); } };
       /* triangle : un routeur relié à deux appareils voisins de la chaîne se dessine entre eux, une ligne plus bas */
       const bridge = {}; path.forEach((p, i) => { const nx = path[i + 1]; if (!nx) return; for (const v of kids[p].slice()) if (inf(v) && adj[v].includes(nx)) { kids[p] = kids[p].filter(x => x !== v); (bridge[p] = bridge[p] || []).push(v); } });
-      for (const p of path) { put(p, x0, 0); x0 += W(p); for (const v of bridge[p] || []) { put(v, x0 - 40, 1); x0 += W(v) - 80; } }
-      x0 += 30;
+      /* un PC seul sous un appareil du 2e étage se dessine à côté, pas dessous : le schéma reste bas */
+      const cote = [], range = (u, dir) => { if (inf(u) && kids[u].length === 1 && !inf(kids[u][0])) { cote.push([kids[u][0], u, dir]); kids[u] = []; } };
+      const bout = [path.find(inf), [...path].reverse().find(inf)];
+      Object.values(bridge).flat().forEach(v => range(v, 1)); bout.forEach((p, i) => { if (p && kids[p].length === 1 && (i === 0 || p !== bout[0])) range(kids[p][0], i ? 1 : -1); });
+      const x1 = x0;
+      for (const p of path) { put(p, x0, 0); x0 += W(p); for (const v of bridge[p] || []) { const D = Math.max(400, W(v)); put(v, x0 - 100 + D / 2 - W(v) / 2, 1); x0 += D - 200; } }
+      for (const [pc, u, dir] of cote) pos[pc] = { x: pos[u].x + dir * 180, y: pos[u].y };
+      const mes = comp.filter(id => pos[id]), g = Math.min(...mes.map(id => pos[id].x - uw(id) / 2)); mes.forEach(id => { pos[id].x += x1 - g; });
+      x0 = Math.max(...mes.map(id => pos[id].x + uw(id) / 2)) + 30;
     }
     const maxD = Math.max(0, ...Object.values(pos).map(p => p.y));
-    for (const id in pos) pos[id].y = 70 + pos[id].y * RH;
-    return { pos, w: Math.max(x0, 300), h: 70 + maxD * RH + 110 };
+    /* hauteur d'une ligne : textes sous les appareils, puis place des noms de ports */
+    const bas = d => Math.max(0, ...Object.keys(pos).filter(id => pos[id].y === d).map(id => TB[id])), Y = [40];
+    for (let d = 1; d <= maxD; d++) Y[d] = Y[d - 1] + bas(d - 1) + (Object.keys(pos).some(id => pos[id].y === d && inf(id)) ? 116 : 78);
+    const h = Y[maxD] + bas(maxD) + 8; for (const id in pos) pos[id].y = Y[pos[id].y];
+    return { pos, w: Math.max(x0 - 30, 300), h };
   }
   const ICON = {
     router: `<ellipse cx="0" cy="8" rx="26" ry="9" class="sh"/><rect x="-26" y="-8" width="52" height="16" class="bd"/><ellipse cx="0" cy="-8" rx="26" ry="9" class="tp"/><path d="M-14-8h-7m0 0l3-2.5m-3 2.5l3 2.5M14-8h7m0 0l-3-2.5m3 2.5l-3 2.5M0-12v-3.5m0 0l-2.5 2.5m2.5-2.5l2.5 2.5M0-4v3.5m0 0l-2.5-2.5m2.5 2.5l2.5-2.5" class="ar"/>`,
@@ -3139,15 +3268,15 @@ if (typeof document !== 'undefined') (function () {
     pc: `<rect x="-20" y="-18" width="40" height="27" rx="2" class="mon"/><rect x="-16" y="-14.5" width="32" height="20" class="scr"/><path d="M-5 9h10l3 7h-16z" class="mon"/><rect x="-13" y="16" width="26" height="3" rx="1" class="mon"/>`,
     srv: `<rect x="-14" y="-22" width="28" height="42" rx="2" class="mon"/><path d="M-9-15h18M-9-9h18M-9-3h18" class="ln"/><circle cx="6" cy="11" r="2.2" class="led"/>`,
   };
-  function drawSch() {
-    const box = q('#ciSch'); if (!box || !N) return;
+  /* box : où dessiner ; n : le réseau ; l : le lab ; dev : l'appareil ouvert ; task : appareils de la tâche en cours ; open(id) : ouvrir la console */
+  function draw(box, n, l, dev, task, open) {
+    N = n; lab = l;
     const ids = [...new Set([...lab.devs, ...N.links.flatMap(l => [l[0], l[2]])])].filter(id => N.devs[id]);
     const links = N.links.filter(([a, , b]) => N.devs[a] && N.devs[b]);
     if (!ids.length) { box.innerHTML = ''; return; }
-    const { pos, w, h } = schLayout(ids, links);
     const st = (id, n) => { const d = N.devs[id]; if (!d || d.kind === 'pc' || !d.ifs[n]) return null; try { return S.ifStatus(N, id, n)[1] === 'up'; } catch (e) { return null; } };
-    const TB = {}; for (const id of ids) { const d = N.devs[id]; let n = 0; if (d.kind === 'pc') n = 1 + (d.gw != null ? 1 : 0); else for (const [k2, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(k2) || k2.includes('.'))) n++; TB[id] = (d.kind === 'pc' && (d.web || /^(SRV|NET|WEB)/i.test(id)) ? 53 : 51) + 14 * Math.min(n, 4); }
-    let L = '', P = '', D = '';
+    const TB = {}; for (const id of ids) { const d = N.devs[id]; let n = 0; if (d.kind === 'pc') n = 1 + (d.gw != null ? 1 : 0); else for (const [k2, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(k2) || k2.includes('.'))) n++; TB[id] = (d.kind !== 'pc' ? 51 : d.web || /^(SRV|NET|WEB)/i.test(id) ? 43 : 42) + 15 * Math.min(n, 4); }
+    const { pos, w, h } = schLayout(ids, links, TB); let L = '', P = '', D = '';
     for (const [a, ia, b, ib] of links) {
       const A = pos[a], B = pos[b]; if (!A || !B) continue;
       const ser = /^Serial/.test(ia) || /^Serial/.test(ib), ka = N.devs[a].kind, kb = N.devs[b].kind;
@@ -3163,8 +3292,8 @@ if (typeof document !== 'undefined') (function () {
         if (s != null) D += s ? `<path d="M${lx} ${ly - 5}l5 8.5h-10z" class="up"><title>${esc(id)} ${SHN(n)} : allumé (up)<\/title><\/path>` : `<rect x="${lx - 4}" y="${ly - 4}" width="8" height="8" class="dn"><title>${esc(id)} ${SHN(n)} : éteint (down)<\/title><\/rect>`;
         if (d.kind === 'pc') continue;
         let tx, ty, iy, anc;
-        if (Math.abs(dy0) > .3) { const st0 = dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -20); iy = ty + 14; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
-        else { const right = dx0 > 0; tx = S0.x + dx0 * (r + 8); const by = S0.y + dy0 * (r + 8); ty = k > 0 ? by - 24 : by + 19; iy = ty + 13; anc = ` style="text-anchor:${right ? 'start' : 'end'}"`; }
+        if (Math.abs(dy0) > .3) { const st0 = dx0 > -.15; tx = lx + (st0 ? 9 : -9); ty = ly + (dy0 > 0 ? 12 : -21); iy = ty + 15; anc = ` style="text-anchor:${st0 ? 'start' : 'end'}"`; }
+        else { const right = dx0 > 0; tx = S0.x + dx0 * (r + 8); const by = S0.y + dy0 * (r + 8); ty = k > 0 ? by - 25 : by + 20; iy = ty + 15; anc = ` style="text-anchor:${right ? 'start' : 'end'}"`; }
         const i = d.ifs[n], ip = ipTxt(i), dce = ser && S.isDce && (() => { try { return S.isDce(N, id, n); } catch (e) { return false; } })();
         P += `<text x="${tx}" y="${ty}" class="pt"${anc}>${SHN(n)}${dce ? ' · DCE' : ''}<\/text>` + (ip ? `<text x="${tx}" y="${iy}" class="ip"${anc}>${ip}<\/text>` : '');
       }
@@ -3177,19 +3306,41 @@ if (typeof document !== 'undefined') (function () {
       const extra = [];
       if (d.kind === 'pc') extra.push(d.ip != null ? `${S.n2ip(d.ip)}/${S.plen(d.mask)}` : 'pas d’adresse IP', ...(d.gw != null ? ['passerelle ' + S.n2ip(d.gw)] : []));
       else for (const [n, i] of Object.entries(d.ifs)) if (i.ip != null && (/^(Vlan|Loopback)/.test(n) || n.includes('.'))) extra.push(`${SHN(n)} ${ipTxt(i)}`);
-      G += `<g class="dv ${k}${id === dev ? ' on' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console<\/title><rect x="-44" y="-34" width="88" height="68" rx="10" class="hit"/>${ICON[k]}
-       <text y="${k === 'srv' ? 38 : 36}" class="nm">${esc(id)}<\/text><text y="${k === 'srv' ? 51 : 49}" class="md">${model}<\/text>${extra.slice(0, 4).map((t, j) => `<text y="${(k === 'srv' ? 65 : 63) + j * 14}" class="ip">${esc(t)}<\/text>`).join('')}<\/g>`;
+      G += `<g class="dv ${k}${id === dev ? ' on' : ''}${task.includes(id) ? ' task' : ''}" data-v="${esc(id)}" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="Ouvrir ${esc(id)}"><title>${esc(id)} (${model}) : clique pour ouvrir sa console<\/title><rect x="-36" y="-31" width="72" height="58" rx="10" class="hit"/><rect x="${extra.length ? -58 : -36}" y="27" width="${extra.length ? 116 : 72}" height="${TB[id] - 25}" class="fd"/>${ICON[k]}
+       <text y="${k === 'srv' ? 41 : 40}" class="nm">${esc(id)}<\/text>${d.kind === 'pc' ? '' : `<text y="54" class="md">${model}<\/text>`}${extra.slice(0, 4).map((t, j) => `<text y="${(d.kind !== 'pc' ? 69 : k === 'srv' ? 58 : 57) + j * 15}" class="ip">${esc(t)}<\/text>`).join('')}<\/g>`;
     }
-    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.15)}px;margin:0 auto" role="img" aria-label="Schéma du réseau du lab">${L}${D}${P}${G}<\/svg>`;
-    box.querySelectorAll('.dv').forEach(g => { g.onclick = () => showDev(g.dataset.v); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showDev(g.dataset.v); } }; });
+    box.innerHTML = `<svg viewBox="-10 0 ${w + 20} ${h}" style="max-width:${Math.round((w + 20) * 1.1)}px" role="img" aria-label="Schéma du réseau du lab">${L}${D}${G}${P}<\/svg>`;
+    box.querySelectorAll('.dv').forEach(g => { g.onclick = () => open(g.dataset.v); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(g.dataset.v); } }; });
   }
+  return { draw };
+})();
+/* =====================================================================
+   Interface : terminal, appareils, panneau du lab (section #cisco)
+   ===================================================================== */
+if (typeof document !== 'undefined') (function () {
+  const root = document.getElementById('cisco'); if (!root) return;
+  const S = CiscoSim, L = CiscoLabs, LABS = CiscoLabs.LABS;
+  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const KEY = 'tssr2-cisco'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
+  ST.labs = ST.labs || {};
+  const strip = (k, v) => k === 'pend' ? undefined : v;
+  /* L'appli peut être ouverte dans deux fenêtres : on reprend les labs enregistrés par l'autre avant d'afficher ou d'enregistrer. garde : le lab en cours ici reste tel quel. */
+  let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
+  const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
+    n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
+  let lab = null, N = null, dev = null, outs = {}, hpos = {}, showAll = false, armReset = false;
+  const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
+  const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
 
   function welcome(d) {
     if (d.kind === 'pc') return `${d.id} : invite de commandes Windows.\nCommandes : ipconfig, ipconfig /renew, ping <IP>, curl http://<IP>, ssh -l <utilisateur> <IP>, telnet <IP>. Tape help pour la liste.\n`;
     return `${d.id} (${d.kind === 'router' ? 'routeur Cisco 1941' : 'switch Cisco 2960'}) : connexion console.\nAide : « ? » liste les commandes, Tab complète, ↑ ↓ rappellent l'historique.\n\nPress RETURN to get started!\n`;
   }
   function loadLab(id, fresh) {
-    lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id;
+    relit(); vieux = false;
+    lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; q('#ciView').dataset.lab = lab.id;
     const s = !fresh && ST.labs[lab.id] && ST.labs[lab.id].net;
     N = null; if (s) { try { N = JSON.parse(s); } catch (e) { N = null; } }
     if (N && lab.stale && lab.stale(N)) N = null;
@@ -3200,72 +3351,79 @@ if (typeof document !== 'undefined') (function () {
     dev = lab.devs[0]; renderLabs(); renderBrief(); renderDevs(); showDev(dev); check(); save();
   }
   function renderLabs() {
+    if (relit()) vieux = true;
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
-    q('#ciCount').textContent = `${ok}/${LABS.filter(l => l.tasks.length).length} labs réussis`;
-    q('#ciLabs').innerHTML = LABS.map(l => { const s = ST.labs[l.id] || {}, cur = l.id === lab.id;
-      const etat = !l.tasks.length ? 'Terminal libre, sans tâche' : s.done ? '✓ Réussi' : s.n ? `${s.n}/${l.tasks.length} tâches faites` : 'Pas encore fait';
-      return `<button class="sc" data-v="${l.id}"${cur ? ' aria-current="true"' : ''}><span class="tag">Lab ${l.n}${l.niv ? ' · niveau ' + l.niv : ''}${cur ? ' · dernier ouvert' : ''}<\/span><b>${esc(l.titre)}<\/b><small>${etat}<\/small><\/button>`; }).join('');
-    qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
+    LabUI.prog('ciCount', ok, LABS.filter(l => l.tasks.length).length);
+    const G = ['Prise en main', 'VLAN', 'Routage', 'Passerelle de secours', 'Services et sécurité', 'Dépannage', 'Au hasard et libre'],
+      gr = t => G[/^Dépannage/.test(t) ? 5 : /aléatoire|Défi du jour|Bac à sable/.test(t) ? 6 : /VLAN|Trunk/.test(t) ? 1 : /HSRP|GLBP/.test(t) ? 3 : /EIGRP|OSPF|Routage|RIP/.test(t) ? 2 : /ACL|NAT|DHCP|SSH|contrôle/.test(t) ? 4 : 0];
+    LabUI.liste(q('#ciLabs'), 'cisco', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length; let vieux = false; if (l.stale) try { vieux = !s.net || l.stale(JSON.parse(s.net)); } catch (e) { vieux = true; }
+      return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, g: gr(l.titre), libre: !T, st: vieux ? '' : s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
+        m: !T ? 'Terminal libre, sans tâche' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
+    qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
-  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; window.scrollTo({ top: 0 }); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
-  q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; window.scrollTo({ top: 0 }); };
+  function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
-  // Tâche en cours (affichée seule au-dessus du terminal sur téléphone)
-  let curF = -2, curN = null, full = false;
-  function curReset() { curF = -2; curN = null; full = !lab.tasks.length; q('#ciCurR').textContent = 'Recommencer ce lab'; q('#ciView').classList.toggle('full', full); q('#ciAll').textContent = 'Voir toutes les tâches et le schéma'; }
-  function curTask() {
-    const box = q('#ciCur'); if (!lab.tasks.length) { box.hidden = true; return; } box.hidden = false;
-    const res = qa('#ciTasks li[data-i]').map(li => li.classList.contains('ok')), f = res.indexOf(false), n = res.filter(Boolean).length;
-    const gained = curN != null && n > curN; curN = n;
-    q('#ciCurE').textContent = `Lab ${lab.n} · ` + (f < 0 ? 'terminé' : `tâche ${f + 1}/${res.length}`) + (gained ? ' · ✓ tâche validée' : '');
-    if (f === curF) return; curF = f;
-    q('#ciCurT').textContent = f < 0 ? '✓ Lab réussi : toutes les tâches sont validées.' : lab.tasks[f][0];
-    q('#ciCurH').hidden = f < 0; curH = 0; hintPaint(q('#ciCurH'), q('#ciCurP'), f < 0 ? null : lab.tasks[f], 0);
-  }
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.
-  let curH = 0;
   function hintPaint(btn, box, t, k) {
     if (!t) { box.hidden = true; return; }
     box.hidden = k === 0; box.classList.toggle('h2', k === 2);
-    box.textContent = k === 1 ? '💡 Rappel (sans la réponse)\n' + (t[3] || L.autoRappel(t)) : k === 2 ? '✅ Commande attendue\n' + L.solExplain(t) : '';
+    box.textContent = k === 1 ? 'Rappel, sans la réponse\n' + (t[3] || L.autoRappel(t)) : k === 2 ? 'Commande attendue\n' + L.solExplain(t) : '';
     btn.textContent = k === 0 ? 'Indice' : k === 1 ? 'Je bloque encore : voir la commande' : 'Cacher l\'indice';
   }
-  q('#ciCurH').onclick = () => { const f = qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); if (f < 0) return; curH = (curH + 1) % 3; hintPaint(q('#ciCurH'), q('#ciCurP'), lab.tasks[f], curH); };
-  q('#ciCurR').onclick = () => { q('#ciReset').click(); q('#ciCurR').textContent = q('#ciReset').textContent; };
-  q('#ciAll').onclick = () => { full = !full; q('#ciView').classList.toggle('full', full); q('#ciAll').textContent = full ? 'Masquer le détail' : 'Voir toutes les tâches et le schéma'; };
-  // Clavier ouvert sur téléphone : garder la ligne de saisie visible.
-  inp.addEventListener('focus', () => { if (innerWidth < 1024) setTimeout(() => inp.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350); });
   function renderBrief() {
-    curReset();
     q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
     q('#ciLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
-    q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo; drawSch();
+    q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo;
     const tasks = lab.tasks; TK = tasks;
-    q('#ciTasks').innerHTML = tasks.map((T0, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${metaHtml(T0)}${esc(T0[0])}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
+    q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0])}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
-    renderNotion(); placeNot(); q('#ciRecap').hidden = true; budReset();
-    qa('#ciTasks .ci-devb').forEach(b => b.onclick = e => { e.stopPropagation(); showDev(b.dataset.v); });
+    qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
+    renderNotion(); q('#ciRecap').hidden = true; budReset();
     q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
   }
   let TK = [];
+  /* Pour chaque tâche : sur quel appareil et dans quel mode commencer, sans donner la commande */
+  function taskMeta(t) {
+    const inTxt = x => lab.devs.filter(id => new RegExp('(^|[^\\w-])' + id.replace(/[-]/g, '\\-') + '(?![\\w-])').test(x));
+    const lead = /^\s*(?:Sur|Depuis|Dans|De)\s+([^,:]+)[,:]/.exec(t[0]);
+    let devs = lead && inTxt(lead[1]).length ? inTxt(lead[1]) : inTxt(t[0]);
+    const net = lab.devs.filter(id => N.devs[id] && N.devs[id].kind !== 'pc');
+    if (!devs.length && net.length === 1) devs = net;
+    else if (!devs.length && !/panne|tous les|chaque/i.test(t[0])) { const k = lab.tasks.findIndex(x => x[0] === t[0]); if (k > 0) devs = taskMeta(lab.tasks[k - 1]).devs; }
+    const skip = /^(enable|en|conf t|configure terminal|end|exit|)$/i, first = String(t[1] || '').split('\n').map(x => x.trim()).find(x => !skip.test(x)) || '';
+    const doc = L.CMD_DOC.find(([re]) => re.test(first)), d0 = devs[0] && N.devs[devs[0]];
+    let mode = d0 && d0.kind === 'pc' ? 'pc' : doc ? doc[1] : null; if (mode === 'any' || mode === 'user') mode = null;
+    const M = mode && L.MODES[mode], name = d0 ? d0.id : '$1';
+    return { devs, inv: M ? (mode === 'pc' ? 'C:\\>' : M[0].replace(/^(R1|S1)/, name)) : null, how: M ? M[1] + ' : ' + M[2].replace(/\b(R1|S1)\b/g, name) : '' };
+  }
+  function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
+    return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${esc(id)}<\/button>`).join('')}${m.inv ? `<span title="${esc(m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
+  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], id => { grand(false); showDev(id); }); }
+  function grand(on) { q('.ci-schc').classList.toggle('big', on); q('#ciBig').textContent = on ? 'Fermer' : 'Agrandir'; }
+  const voir = () => { q('.ci-schc').classList.toggle('off', !!ST.sansSch); q('#ciVoir').textContent = ST.sansSch ? 'Afficher' : 'Cacher'; };
+  q('#ciVoir').onclick = () => { ST.sansSch = !ST.sansSch; save(); voir(); inp.focus(); }; voir();
+  q('#ciLeg').onclick = () => { const t = q('#ciLegT'); t.hidden = !t.hidden; q('#ciLeg').setAttribute('aria-expanded', String(!t.hidden)); };
+  q('#ciBig').onclick = () => grand(!q('.ci-schc').classList.contains('big'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && q('.ci-schc.big')) { e.stopPropagation(); grand(false); q('#ciBig').focus(); } }, true);
   /* ---------- Bip, le coach : une tête qui réagit et répond quand on la touche ---------- */
   const bud = q('#ciBuddy'), bubble = q('#ciCoach'), acts = q('#ciBudActs');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
   const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète le mot que tu as commencé : « conf » + Tab → « configure ».', 'Tape ? pour voir les commandes possibles dans le mode où tu es. « show ? » liste tout ce qu\'on peut afficher.', 'En configuration, ajoute « do » devant une commande show ou ping : do show ip interface brief.', 'Lis l\'invite avant de taper : R1> utilisateur, R1# privilégié, R1(config)# configuration, R1(config-if)# interface.', 'end (ou Ctrl+Z) te ramène directement en mode privilégié, d\'où que tu sois.', 'Les flèches ↑ et ↓ rappellent tes commandes précédentes : pratique pour corriger une faute.', 'Les abréviations marchent : conf t, int g0/1, sh ip int br, copy run start.', 'Après chaque étape, vérifie : show ip interface brief, show ip route, show running-config.', 'Un ping qui échoue ? Pense à l\'aller ET au retour : chaque routeur doit connaître les deux réseaux.', 'Sur un PC, ipconfig affiche son adresse et sa passerelle ; tracert montre par où passent les paquets.'];
-  function say(text, mood) { bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
+  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
   function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
-  function budReset() { budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = true; if (libBtn) libBtn.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
+  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; if (libBtn) libBtn.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
     budN = (ST.labs[lab.id] || {}).n || 0;
-    say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Touche-moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
+    say(lab.tasks.length ? (budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : `Salut, je suis Bip ! Je regarde ce que tu tapes : si tu te trompes, je t'explique pourquoi. Clique sur moi si tu bloques.`) : `Salut, je suis Bip ! Ici c'est le bac à sable : essaie ce que tu veux, je t'explique les erreurs.`, budN ? 'happy' : 'neutral'); }
   function budAfter(raw, tip, n0, n1) {
     budN = n1;
     if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
-    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('🏆 Lab réussi, bravo ! Regarde le récapitulatif : ce que tu as appris et les commandes utilisées.', 'happy'); return; }
+    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('Lab réussi, bravo ! Regarde le récapitulatif : ce que tu as appris et les commandes utilisées.', 'happy'); return; }
     if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (f >= 0 ? ` Tâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
-    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est accepté 👍 Continue.', 'neutral'); }
+    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est accepté. Continue.', 'neutral'); }
   }
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
@@ -3274,50 +3432,26 @@ if (typeof document !== 'undefined') (function () {
       if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
       say(budH === 1 ? `Pas de panique ! Voici la méthode, sans la réponse :\n${T[f][3] || L.autoRappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${L.solExplain(T[f])}`, 'think'); return; }
     if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
+    if (a === 'ia') { if (chronoLocked()) { say(`Défi chronométré : pas d'analyse avant ${fmtT(lab.cur().min * 30000)}. Cherche avec ? et les commandes show !`, 'think'); return; }
+      window.tssrBipAI({ kind: 'Cisco IOS (simulateur de type Packet Tracer)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return L.solExplain(T[f]); } catch (e) { return ''; } })() : '',
+        done: qa('#ciTasks li.ok .tx').map(e => e.textContent), screen: q('#ciOut').textContent, tip: budTip, say, bubble }); return; }
     if (a === 'notion') { const n = L.NOTIONS[lab.id]; say(n ? `${n.quoi}\n\nÀ quoi ça sert : ${n.sert}\n\n(Tout le détail et les mots expliqués sont dans « La notion de ce lab », en haut.)` : 'Ce lab n\'a pas de fiche notion.', 'neutral'); return; }
     if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#ciTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
-      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches. 🏆` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
+      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches.` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
     if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
   }
   q('#ciBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#ciBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
   qa('#ciBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
   // La notion du lab (en tête) : ce que c'est, à quoi ça sert, un exemple, les mots à connaître
-  /* Consigne plus claire (15/12/2026) : sur quel appareil et dans quel mode commencer, sans donner la commande. */
-  function taskMeta(t) {
-    const inTxt = x => lab.devs.filter(id => new RegExp('(^|[^\\w-])' + id.replace(/[-]/g, '\\-') + '(?![\\w-])').test(x));
-    const lead = /^\s*(?:Sur|Depuis|Dans|De)\s+([^,:]+)[,:]/.exec(t[0]);
-    let devs = lead && inTxt(lead[1]).length ? inTxt(lead[1]) : inTxt(t[0]);
-    const net = lab.devs.filter(id => N.devs[id] && N.devs[id].kind !== 'pc');
-    if (!devs.length && net.length === 1) devs = net;
-    else if (!devs.length && !/panne|tous les|chaque/i.test(t[0])) { const k = lab.tasks.indexOf(t); if (k > 0) devs = taskMeta(lab.tasks[k - 1]).devs; }
-    const skip = /^(enable|en|conf t|configure terminal|end|exit|)$/i, first = String(t[1] || '').split('\n').map(x => x.trim()).find(x => !skip.test(x)) || '';
-    const doc = L.CMD_DOC.find(([re]) => re.test(first)); let mode = doc ? doc[1] : null;
-    const d0 = devs[0] && N.devs[devs[0]]; if (d0 && d0.kind === 'pc') mode = 'pc';
-    if (mode === 'any' || mode === 'user') mode = null;
-    const M = mode && L.MODES[mode], name = d0 ? (d0.kind === 'pc' ? d0.id : d0.id) : null;
-    const inv = M ? (mode === 'pc' ? 'C:\\>' : M[0].replace(/^(R1|S1)/, name || '$1')) : null;
-    return { devs, mode, inv, lib: M ? M[1] : null, how: M ? M[2].replace(/\b(R1|S1)\b/g, name || '$1') : null };
-  }
-  function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
-    return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${N.devs[id].kind === 'pc' ? '🖥' : N.devs[id].kind === 'switch' ? '🔀' : '🛜'} ${esc(id)}<\/button>`).join('')}${m.inv ? `<span class="ci-mode" title="${esc(m.lib + ' — ' + m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
-  function placeNot() { const box = q('#ciNot'), pc = matchMedia('(min-width:1024px)').matches, brief = q('.ci-brief');
-    const plan = q('.ci-plan'), tl = q('#ciTasks');
-    if (pc) { if (box.parentElement !== brief || box.previousElementSibling !== q('#ciDone').nextElementSibling) { brief.appendChild(box); brief.appendChild(plan); } }
-    else { if (box.parentElement === brief) q('#ciView').insertBefore(box, q('#ciCur')); if (plan.nextElementSibling !== tl) brief.insertBefore(plan, tl); } }
-  addEventListener('resize', () => { if (lab) placeNot(); });
-  { const big = () => { const c = q('.ci-schc'); if (!c) return; const on = c.classList.toggle('big'); q('#ciBig').textContent = on ? '✕ Fermer' : '⛶ Agrandir'; };
-    document.addEventListener('click', e => { if (e.target && e.target.id === 'ciBig') big(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = q('.ci-schc.big'); if (c) { e.stopPropagation(); big(); } } }, true); }
-  function schTask() { const li = q('#ciTasks li.cur'), td = li && lab.tasks[+li.dataset.i] ? taskMeta(lab.tasks[+li.dataset.i]).devs : []; qa('#ciSch .dv').forEach(g => g.classList.toggle('task', td.includes(g.dataset.v))); }
   function renderNotion() {
     const n = L.NOTIONS[lab.id], box = q('#ciNot'); if (!n) { box.hidden = true; return; } box.hidden = false;
     const s = ST.labs[lab.id] || {}; box.open = !s.n && !s.done;
-    q('#ciNotB').innerHTML = `<p><b>Ce que c'est.<\/b> ${esc(n.quoi)}<\/p><p><b>À quoi ça sert.<\/b> ${esc(n.sert)}<\/p><p><b>Exemple concret.<\/b> ${esc(n.ex)}<\/p>` + (n.mots.length ? `<h4>Les mots à connaître<\/h4><dl>${n.mots.map(([t, d]) => `<dt>${esc(t)}<\/dt><dd>${esc(d)}<\/dd>`).join('')}<\/dl>` : '');
+    q('#ciNotB').innerHTML = `<p><b>Ce que c'est.<\/b> ${esc(n.quoi)}<\/p><p><b>À quoi ça sert.<\/b> ${esc(n.sert)}<\/p><p><b>Exemple concret.<\/b> ${esc(n.ex)}<\/p>` + (n.mots.length ? `<h4>Les mots à connaître<\/h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}<\/dt><dd>${typo(esc(d))}<\/dd>`).join('')}<\/dl>` : '');
   }
   // Récapitulatif de fin de lab
   function renderRecap() {
     const n = L.NOTIONS[lab.id] || {}, R = L.recap(lab), box = q('#ciRecap');
-    box.innerHTML = `<span class="eyebrow">✓ Lab réussi · récapitulatif<\/span>` + (n.learn && n.learn.length ? `<h4>Ce que tu as appris<\/h4><ul>${n.learn.map(x => `<li>${esc(x)}<\/li>`).join('')}<\/ul>` : '') +
+    box.innerHTML = `<span class="eyebrow">✓ Lab réussi · récapitulatif<\/span>` + (n.learn && n.learn.length ? `<h4>Ce que tu as appris<\/h4><ul>${n.learn.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul>` : '') +
       `<h4>Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
   }
@@ -3326,37 +3460,34 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciDevs .chip').forEach(b => b.onclick = () => showDev(b.dataset.v));
   }
   function showDev(id) {
-    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id)); drawSch(); schTask();
+    dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id));
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
-    paint(); if (matchMedia('(pointer:fine)').matches) inp.focus();
+    paint(); drawSch(); if (matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function eff() { const d = N.devs[dev]; return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
   function paint() {
     const d = eff(); const pr = S.prompt(N.devs[dev], N);
-    out.innerHTML = tFmt(outs[dev]); ps.textContent = pr;
+    LabUI.term(out, outs[dev]); ps.textContent = pr;
     inp.type = d.pend && d.pend.secret ? 'password' : 'text';
     out.scrollTop = out.scrollHeight;
   }
-  /* commandes tapées : marquées \u0001 invite \u0002 commande, puis affichées en couleur (demande du 14/12/2026 : mieux voir ce qu'on écrit) */
-  const tFmt = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\u0001([^\u0002\n]*)\u0002([^\n]*)/g, (m, p, c) => p + (c ? '<span class="tcmd">' + c + '<\/span>' : '')); 
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
-    drawSch();
-    if (!lab.tasks.length) { q('#ciProg').textContent = ''; curTask(); return 0; }
+    if (!lab.tasks.length) { q('#ciProg').textContent = ''; drawSch(); return 0; }
     let n = 0;
-    let firstKo = -1; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (!r && firstKo < 0) firstKo = i; }); qa('#ciTasks li[data-i]').forEach(li => li.classList.toggle('cur', +li.dataset.i === firstKo)); schTask();
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
+    drawSch();
     const all = n === lab.tasks.length;
     q('#ciProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : '');
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
-    q('#ciDone').hidden = !all; curTask(); if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
+    q('#ciDone').hidden = !all; if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
   }
   function run(raw) {
     const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret);
-    write('\u0001' + pr + '\u0002' + (secret ? '' : raw) + '\n');
+    write(pr + (secret ? '' : raw) + '\n');
     if (raw.trim() && !secret && d.kind !== 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     if (raw.trim() && !secret && d.kind === 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     hpos[dev] = (d.hist || []).length;
@@ -3376,7 +3507,7 @@ if (typeof document !== 'undefined') (function () {
     if (!libBtn) { libBtn = document.createElement('button'); libBtn.className = 'link'; libBtn.id = 'ciLib'; libBtn.hidden = true; bubble.insertAdjacentElement('afterend', libBtn);
       libBtn.onclick = () => { const t = document.querySelector('#sideNav button[data-tab="clib"]'); if (t) t.click(); window.CLIB.open(libBtn.dataset.f); }; }
     const d = N && N.devs[dev], m = bad && raw.trim() && d && d.kind !== 'pc' && window.CLIB ? window.CLIB.match(raw) : null;
-    libBtn.hidden = !m; if (m) { libBtn.dataset.f = m.id; libBtn.textContent = '📚 Revoir la fiche : ' + m.t; }
+    libBtn.hidden = !m; if (m) { libBtn.dataset.f = m.id; libBtn.textContent = 'Revoir la fiche : ' + m.t; }
   }
   // Défi chronométré : temps écoulé, indices cachés pendant la première moitié du temps
   const fmtT = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -3384,10 +3515,10 @@ if (typeof document !== 'undefined') (function () {
   let chEl = null;
   function chronoTick() {
     if (!chEl) { chEl = document.createElement('span'); chEl.id = 'ciChrono'; chEl.style.cssText = 'margin-left:10px;font-variant-numeric:tabular-nums'; q('#ciProg').insertAdjacentElement('afterend', chEl);
-      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciCurH,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
+      const st = document.createElement('style'); st.textContent = '#ciView.lock .hb,#ciView.lock #ciSol{display:none!important}'; document.head.appendChild(st); }
     const on = !!(lab && lab.chrono && N && N.t0); chEl.hidden = !on; q('#ciView').classList.toggle('lock', chronoLocked()); if (!on) return;
     const d = lab.cur(), t = (N.tDone || Date.now()) - N.t0, best = (ST.defi || {})[d.id];
-    chEl.textContent = N.tDone ? `⏱ Réussi en ${fmtT(t)} (objectif ${d.min}:00${best ? ', record ' + fmtT(best) : ''})` : `⏱ ${fmtT(t)} / ${d.min}:00` + (chronoLocked() ? ` · indices à ${fmtT(d.min * 30000)}` : '');
+    chEl.textContent = N.tDone ? `Réussi en ${fmtT(t)} (objectif ${d.min}:00${best ? ', record ' + fmtT(best) : ''})` : `${fmtT(t)} / ${d.min}:00` + (chronoLocked() ? ` · indices à ${fmtT(d.min * 30000)}` : '');
   }
   setInterval(() => { if (lab && lab.chrono && !q('#ciView').hidden) chronoTick(); }, 1000);
   // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, Bip affiche les commandes à essayer
@@ -3405,14 +3536,1093 @@ if (typeof document !== 'undefined') (function () {
   });
   inp.addEventListener('input', () => { const d = eff(); if (inp.value.endsWith('?') && d.kind !== 'pc' && !d.pend) help(); });
   out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
-  q('#ciTab').onclick = () => { const d = eff(); if (d.kind !== 'pc') inp.value = S.complete(d, inp.value); inp.focus(); };
-  q('#ciHelp').onclick = () => { help(); inp.focus(); };
-  q('#ciUp').onclick = () => { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })); inp.focus(); };
-  q('#ciCtz').onclick = () => { run('^Z'); inp.focus(); };
   q('#ciClr').onclick = () => { outs[dev] = ''; paint(); inp.focus(); };
-  q('#ciSol').onclick = () => { showAll = !showAll; qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = '✅ Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
+  q('#ciSol').onclick = () => { showAll = !showAll; qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
   loadLab(ST.cur || LABS[0].id);
 })();
 
 /*CISCO_FIN*/
+/* =====================================================================
+   Constructeur de réseau : exercices de mise en place
+   f(v) → { ctx, plan, goals:[texte, vérification, méthode, commandes], sol } ; v = valeurs (réseaux), tirées au hasard pour refaire l'exercice.
+   La solution sert aussi au test automatique de chaque exercice.
+   ===================================================================== */
+const NetExos = (() => {
+const S = CiscoSim, ip = S.ip2n, M24 = '255.255.255.0', M30 = '255.255.255.252';
+const D = (N, id) => N.devs[id], has = (N, ...l) => l.every(i => D(N, i));
+const lk = (N, a, b) => N.links.find(l => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a));
+const port = (N, sw, d) => { const l = lk(N, sw, d); return l ? (l[0] === sw ? l[1] : l[3]) : null; };
+const cab = (N, ...p) => p.every(([a, b]) => !!lk(N, a, b));
+const pc = (N, id, a, m, g) => { const d = D(N, id); return !!d && d.ip === ip(a) && d.mask === ip(m || M24) && (g === undefined || d.gw === ip(g)); };
+const ping = (N, a, b) => { const d = D(N, b); return has(N, a, b) && d.ip != null && S.ping(N, a, d.ip).ok; };
+const pingIp = (N, a, x) => has(N, a) && S.ping(N, a, x).ok;
+const ifIp = (N, r, a, m) => { const d = D(N, r); return !!d && Object.entries(d.ifs).some(([n, i]) => i.ip === ip(a) && i.mask === ip(m || M24) && S.ifStatus(N, r, n)[1] === 'up'); };
+const acc = (N, sw, d, v) => { const p = port(N, sw, d), i = p && D(N, sw).ifs[p]; return !!i && i.mode === 'access' && i.vlan === v && !!D(N, sw).vlans[v]; };
+const trk = (N, sw, d) => { const p = port(N, sw, d); return !!p && D(N, sw).ifs[p].mode === 'trunk'; };
+const sav = (N, ...l) => l.every(i => D(N, i) && S.saved(D(N, i)));
+const lease = (N, id, a) => { const d = D(N, id); return !!d && d.dhcp && d.ip != null && S.netOf(d.ip, ip(M24)) === ip(a) && !!d.dhcpSrv; };
+const web = (N, id, nom) => { const d = D(N, id); if (!d) return false; const r = S.dnsAsk(N, d, nom); return !!r && r.ip != null && S.ping(N, id, r.ip, { proto: 'tcp', dport: 80 }).ok; };
+const nat = (N, r) => Object.values(D(N, r).ifs).some(i => i.nat === 'inside') && Object.values(D(N, r).ifs).some(i => i.nat === 'outside');
+const natRule = (N, r) => D(N, r).nat.dyn.some(x => x.overload && D(N, r).acls[x.acl]);
+const rv = () => 2 + Math.floor(Math.random() * 180);
+const abc = () => { const s = new Set(); while (s.size < 4) s.add(rv()); const [a, b, c, d] = [...s]; return { a, b, c, d }; };
+const n = (x, h) => `192.168.${x}.${h}`;
+const T_PC = 'Clique sur le PC, onglet « Configuration IP » : choisis « Adresse fixe », remplis les champs, puis « Appliquer ».';
+const T_CAB = 'Choisis un câble dans la barre d\'outils, clique sur le premier appareil et son port, puis sur le second et son port. Câble : droit entre appareils différents (PC–switch, switch–routeur), croisé entre deux switchs, deux routeurs, ou un PC et un routeur.';
+const T_POSE = 'Clique sur un appareil dans la barre d\'outils (ou fais-le glisser sur le plan). Les noms sont donnés dans l\'ordre : PC1, PC2…';
+const gPose = (t, ...l) => [`Pose les appareils : ${t}.`, N => has(N, ...l), T_POSE, l.join(', ')];
+const gCab = (t, ...p) => [t, N => cab(N, ...p), T_CAB, p.map(([a, b]) => a + ' ↔ ' + b).join('\n')];
+const gPc = (id, a, g, d) => [`Règle ${id} : ${a}/24` + (g ? `, passerelle ${g}` : '') + (d ? `, DNS ${d}` : '') + '.', N => pc(N, id, a, M24, g || undefined) && (!d || D(N, id).dns === ip(d)), T_PC, `Adresse ${a}, masque ${M24}` + (g ? `, passerelle ${g}` : '') + (d ? `, DNS ${d}` : '')];
+const gSave = (...l) => [`Sauvegarde la configuration de ${l.join(', ')}.`, N => sav(N, ...l), 'Sans sauvegarde, tout est perdu au redémarrage. Il faut copier la configuration en cours (running) vers la configuration de démarrage (startup).', 'copy running-config startup-config'];
+const int = (i, a, m) => [`interface ${i}`, `ip address ${a} ${m || M24}`, 'no shutdown', 'exit'];
+const accs = (p, v) => [`interface ${p}`, 'switchport mode access', `switchport access vlan ${v}`, 'exit'];
+const trunk = p => [`interface ${p}`, 'switchport mode trunk', 'exit'];
+const sub = (v, a) => [`interface g0/0.${v}`, `encapsulation dot1q ${v}`, `ip address ${a} ${M24}`, 'exit'];
+const P = (x, y) => ({ x, y });
+const st = (a, g, dns) => ({ ip: a, mask: M24, gw: g || null, dns: dns || null });
+
+const E = [
+{ id: 'lan', niv: 1, min: 10, t: 'Ton premier réseau local', def: { a: 10 }, f: v => ({
+  ctx: 'Une petite association a deux PC à relier pour échanger des fichiers. Il n\'y a pas d\'Internet, donc pas besoin de routeur.',
+  plan: [['Poste', 'Adresse', 'Masque'], ['PC1', n(v.a, 10), M24], ['PC2', n(v.a, 20), M24]],
+  goals: [gPose('2 PC et 1 switch', 'PC1', 'PC2', 'SW1'), gCab('Branche les deux PC sur le switch.', ['PC1', 'SW1'], ['PC2', 'SW1']), gPc('PC1', n(v.a, 10)), gPc('PC2', n(v.a, 20)),
+   ['Vérifie : PC1 et PC2 communiquent (outil « Tester »).', N => ping(N, 'PC1', 'PC2') && pc(N, 'PC1', n(v.a, 10)) && pc(N, 'PC2', n(v.a, 20)), 'Deux postes d\'un même LAN communiquent s\'ils ont le même masque et la même adresse réseau. Si le ping échoue, compare les deux configurations.', `Sur PC1 : ping ${n(v.a, 20)}`]],
+  sol: { devs: { PC1: P(250, 330), PC2: P(750, 330), SW1: P(500, 130) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2']], pc: { PC1: st(n(v.a, 10)), PC2: st(n(v.a, 20)) } },
+  learn: ['Un switch relie des postes d\'un même réseau, sans configuration.', 'Même réseau = même masque et même adresse réseau.', 'Pas besoin de passerelle tant qu\'on reste dans le LAN.'] }) },
+
+{ id: 'adr', niv: 2, min: 12, t: 'Choisis toi-même les adresses', def: { a: 15, k: 2 }, rnd: () => ({ a: rv(), k: 1 + Math.floor(Math.random() * 6) }), f: v => { const b = 32 * v.k, net = ip(n(v.a, b)), m = '255.255.255.224', L = ['PC1', 'PC2', 'PC3'], ok = (N, i) => { const d = D(N, i); return !!d && d.mask === ip(m) && d.ip > net && d.ip < net + 31; }; return {
+  ctx: `L'administrateur t'a réservé un seul sous-réseau pour l'atelier : ${n(v.a, b)}/27. À toi de calculer le masque et de choisir trois adresses valides.`,
+  plan: [['Élément', 'Valeur'], ['Sous-réseau', n(v.a, b) + '/27'], ['Masque', 'à calculer'], ['Adresses des PC', 'à choisir']],
+  goals: [gPose('3 PC et 1 switch', ...L, 'SW1'), gCab('Branche les trois PC sur le switch.', ...L.map(x => [x, 'SW1'])),
+   ...L.map(i => [`Donne à ${i} une adresse utilisable du sous-réseau, avec le bon masque.`, N => ok(N, i) && L.every(o => o === i || !D(N, o) || D(N, o).ip !== D(N, i).ip), `/27 = 27 bits à 1, donc 3 bits dans le dernier octet. Pas = 256 − (valeur du masque). L'adresse réseau et le broadcast ne sont pas utilisables, et chaque adresse doit être unique.`, `Masque ${m}. Adresses utilisables : ${n(v.a, b + 1)} à ${n(v.a, b + 30)} (broadcast ${n(v.a, b + 31)}).`]),
+   ['Les trois PC communiquent entre eux.', N => L.every(i => ok(N, i)) && ping(N, 'PC1', 'PC2') && ping(N, 'PC2', 'PC3') && ping(N, 'PC1', 'PC3'), 'Teste avec l\'outil « Tester » entre chaque paire de PC.', 'ping depuis PC1 vers PC2 et PC3']],
+  sol: { devs: { PC1: P(200, 340), PC2: P(500, 360), PC3: P(800, 340), SW1: P(500, 130) }, links: L.map((x, i) => [x, '', 'SW1', 'f0/' + (i + 1)]), pc: Object.fromEntries(L.map((x, i) => [x, { ip: n(v.a, b + 1 + i), mask: m, gw: null, dns: null }])) },
+  learn: ['/27 = 255.255.255.224 : 32 adresses, 30 utilisables.', 'La première (réseau) et la dernière (broadcast) ne se donnent jamais à un poste.'] }; } },
+
+{ id: 'swadm', niv: 2, min: 15, t: 'Un switch administrable à distance', def: { a: 20 }, f: v => ({
+  ctx: 'Le service informatique veut administrer le switch depuis son poste, sans se déplacer avec un câble console.',
+  plan: [['Appareil', 'Adresse', 'Masque'], ['PC1', n(v.a, 10), M24], ['SW1 (interface vlan 1)', n(v.a, 2), M24]],
+  goals: [gPose('1 PC et 1 switch', 'PC1', 'SW1'), gCab('Branche PC1 sur le switch.', ['PC1', 'SW1']), gPc('PC1', n(v.a, 10)),
+   ['Nomme le switch SW-ADMIN.', N => D(N, 'SW1').hostname === 'SW-ADMIN', 'Mode privilégié (enable), puis configuration globale (configure terminal), puis la commande qui change le nom.', 'enable\nconfigure terminal\nhostname SW-ADMIN'],
+   ['Protège le mode privilégié avec le mot de passe chiffré « class ».', N => { const s = D(N, 'SW1').secret; return !!s && (s === 'class' || s.pw === 'class' || JSON.stringify(s).includes('class')); }, 'En configuration globale : la version chiffrée de « enable password ».', 'enable secret class'],
+   [`Donne au switch l'adresse d'administration ${n(v.a, 2)}/24.`, N => ifIp(N, 'SW1', n(v.a, 2)), 'Un switch de couche 2 n\'a pas d\'adresse sur ses ports : elle se met sur l\'interface virtuelle vlan 1, qui est éteinte au départ.', `interface vlan 1\nip address ${n(v.a, 2)} ${M24}\nno shutdown`],
+   ['PC1 joint l\'adresse du switch.', N => ifIp(N, 'SW1', n(v.a, 2)) && pingIp(N, 'PC1', n(v.a, 2)), 'Depuis PC1, onglet « Invite de commandes ».', `ping ${n(v.a, 2)}`], gSave('SW1')],
+  sol: { devs: { PC1: P(300, 330), SW1: P(650, 150) }, links: [['PC1', '', 'SW1', 'f0/1']], pc: { PC1: st(n(v.a, 10)) }, cli: { SW1: ['hostname SW-ADMIN', 'enable secret class', ...int('vlan 1', n(v.a, 2))] } },
+  learn: ['L\'adresse d\'un switch se met sur l\'interface vlan 1.', 'enable secret chiffre le mot de passe, contrairement à enable password.'] }) },
+
+{ id: 'rout', niv: 2, min: 15, t: 'Relier deux réseaux avec un routeur', def: { a: 1, b: 2 }, f: v => ({
+  ctx: 'L\'accueil et l\'atelier ont chacun leur réseau. Ils doivent maintenant pouvoir se joindre.',
+  plan: [['Appareil', 'Adresse', 'Passerelle'], ['PC1 (accueil)', n(v.a, 10) + '/24', n(v.a, 254)], ['PC2 (atelier)', n(v.b, 10) + '/24', n(v.b, 254)], ['R1 côté accueil', n(v.a, 254) + '/24', '—'], ['R1 côté atelier', n(v.b, 254) + '/24', '—']],
+  goals: [gPose('2 PC, 2 switchs et 1 routeur', 'PC1', 'PC2', 'SW1', 'SW2', 'R1'), gCab('Câble : PC1 et R1 sur SW1, PC2 et R1 sur SW2.', ['PC1', 'SW1'], ['R1', 'SW1'], ['PC2', 'SW2'], ['R1', 'SW2']),
+   gPc('PC1', n(v.a, 10), n(v.a, 254)), gPc('PC2', n(v.b, 10), n(v.b, 254)),
+   [`Configure l'interface de R1 côté accueil : ${n(v.a, 254)}/24.`, N => ifIp(N, 'R1', n(v.a, 254)), 'Repère sur le plan le port branché vers SW1. Les interfaces d\'un routeur sont éteintes au départ : il faut une adresse ET les allumer.', int('g0/0', n(v.a, 254)).join('\n')],
+   [`Configure l'interface de R1 côté atelier : ${n(v.b, 254)}/24.`, N => ifIp(N, 'R1', n(v.b, 254)), 'Même chose sur le port branché vers SW2.', int('g0/1', n(v.b, 254)).join('\n')],
+   ['PC1 et PC2 communiquent.', N => ping(N, 'PC1', 'PC2'), 'Sur R1, « show ip route » doit montrer les deux réseaux avec un C (directement connecté).', `Sur PC1 : ping ${n(v.b, 10)}`], gSave('R1')],
+  sol: { devs: { PC1: P(120, 350), SW1: P(280, 200), R1: P(500, 100), SW2: P(720, 200), PC2: P(880, 350) }, links: [['PC1', '', 'SW1', 'f0/1'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'SW2', 'g0/1'], ['PC2', '', 'SW2', 'f0/1']], pc: { PC1: st(n(v.a, 10), n(v.a, 254)), PC2: st(n(v.b, 10), n(v.b, 254)) }, cli: { R1: [...int('g0/0', n(v.a, 254)), ...int('g0/1', n(v.b, 254))] } },
+  learn: ['La passerelle d\'un poste = l\'adresse du routeur dans SON réseau.', 'Un routeur connaît tout seul les réseaux branchés sur lui (C dans show ip route).'] }) },
+
+{ id: 'vlan', niv: 3, min: 20, t: 'Séparer deux services avec des VLAN', def: { a: 10, b: 20 }, f: v => ({
+  ctx: 'La comptabilité et les ventes partagent le même switch. La direction veut que les deux services ne se voient plus, sans acheter un deuxième switch.',
+  plan: [['VLAN', 'Postes', 'Réseau'], ['10 COMPTA', 'PC1 .1, PC2 .2', n(v.a, 0) + '/24'], ['20 VENTES', 'PC3 .1, PC4 .2', n(v.b, 0) + '/24']],
+  goals: [gPose('4 PC et 1 switch', 'PC1', 'PC2', 'PC3', 'PC4', 'SW1'), gCab('Branche les quatre PC sur SW1.', ...[1, 2, 3, 4].map(i => ['PC' + i, 'SW1'])),
+   ['Règle l\'adresse des quatre PC (sans passerelle).', N => pc(N, 'PC1', n(v.a, 1)) && pc(N, 'PC2', n(v.a, 2)) && pc(N, 'PC3', n(v.b, 1)) && pc(N, 'PC4', n(v.b, 2)), T_PC, `PC1 ${n(v.a, 1)} · PC2 ${n(v.a, 2)} · PC3 ${n(v.b, 1)} · PC4 ${n(v.b, 2)} · masque ${M24}`],
+   ['Crée le VLAN 10 nommé COMPTA et le VLAN 20 nommé VENTES.', N => { const V = D(N, 'SW1').vlans; return /^compta$/i.test(V[10] || '') && /^ventes$/i.test(V[20] || ''); }, 'En configuration globale : entre dans chaque VLAN, puis donne-lui un nom.', 'vlan 10\nname COMPTA\nvlan 20\nname VENTES'],
+   ['Mets les ports de PC1 et PC2 dans le VLAN 10.', N => acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW1', 'PC2', 10), 'Regarde sur le plan le port de chaque PC. Sur chaque port : mode access, puis le numéro du VLAN.', [...accs('f0/1', 10), ...accs('f0/2', 10)].join('\n')],
+   ['Mets les ports de PC3 et PC4 dans le VLAN 20.', N => acc(N, 'SW1', 'PC3', 20) && acc(N, 'SW1', 'PC4', 20), 'Même chose avec le VLAN 20.', [...accs('f0/3', 20), ...accs('f0/4', 20)].join('\n')],
+   ['PC1 joint PC2, PC3 joint PC4, mais PC1 ne joint pas PC3.', N => ping(N, 'PC1', 'PC2') && ping(N, 'PC3', 'PC4') && !ping(N, 'PC1', 'PC3') && acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW1', 'PC3', 20), '« show vlan brief » montre quels ports sont dans quel VLAN.', 'show vlan brief'], gSave('SW1')],
+  sol: { devs: { PC1: P(130, 350), PC2: P(370, 380), PC3: P(630, 380), PC4: P(870, 350), SW1: P(500, 130) }, links: [1, 2, 3, 4].map(i => ['PC' + i, '', 'SW1', 'f0/' + i]), pc: { PC1: st(n(v.a, 1)), PC2: st(n(v.a, 2)), PC3: st(n(v.b, 1)), PC4: st(n(v.b, 2)) }, cli: { SW1: ['vlan 10', 'name COMPTA', 'vlan 20', 'name VENTES', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 10), ...accs('f0/3', 20), ...accs('f0/4', 20)] } },
+  learn: ['Un VLAN = un réseau séparé dans le même switch.', 'Un port vers un poste est en mode access, dans un seul VLAN.', 'Pour passer d\'un VLAN à l\'autre, il faut un routeur.'] }) },
+
+{ id: 'trunk', niv: 3, min: 20, t: 'Les mêmes VLAN sur deux étages', def: { a: 10, b: 20 }, f: v => ({
+  ctx: 'La comptabilité et les ventes ont chacune un poste à chaque étage. Il y a un switch par étage et un seul câble entre les deux.',
+  plan: [['VLAN', 'Étage 1 (SW1)', 'Étage 2 (SW2)'], ['10', 'PC1 ' + n(v.a, 1), 'PC2 ' + n(v.a, 2)], ['20', 'PC3 ' + n(v.b, 1), 'PC4 ' + n(v.b, 2)]],
+  goals: [gPose('4 PC et 2 switchs', 'PC1', 'PC2', 'PC3', 'PC4', 'SW1', 'SW2'), gCab('Câble : PC1 et PC3 sur SW1, PC2 et PC4 sur SW2, et SW1 avec SW2.', ['PC1', 'SW1'], ['PC3', 'SW1'], ['PC2', 'SW2'], ['PC4', 'SW2'], ['SW1', 'SW2']),
+   ['Règle l\'adresse des quatre PC (masque /24).', N => pc(N, 'PC1', n(v.a, 1)) && pc(N, 'PC2', n(v.a, 2)) && pc(N, 'PC3', n(v.b, 1)) && pc(N, 'PC4', n(v.b, 2)), T_PC, `PC1 ${n(v.a, 1)} · PC2 ${n(v.a, 2)} · PC3 ${n(v.b, 1)} · PC4 ${n(v.b, 2)}`],
+   ['Sur SW1 : crée les VLAN 10 et 20, et place PC1 et PC3.', N => acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW1', 'PC3', 20), 'Crée les VLAN, puis mets chaque port en access dans le bon VLAN.', ['vlan 10', 'vlan 20', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 20)].join('\n')],
+   ['Sur SW2 : crée les VLAN 10 et 20, et place PC2 et PC4.', N => acc(N, 'SW2', 'PC2', 10) && acc(N, 'SW2', 'PC4', 20), 'Les VLAN doivent exister sur les deux switchs.', ['vlan 10', 'vlan 20', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 20)].join('\n')],
+   ['Mets le lien entre les deux switchs en trunk, des deux côtés.', N => trk(N, 'SW1', 'SW2') && trk(N, 'SW2', 'SW1'), 'Un port access ne transporte qu\'un VLAN. Pour en faire passer plusieurs sur un seul câble, il faut un trunk (802.1Q).', trunk('g0/1').join('\n')],
+   ['PC1 joint PC2 et PC3 joint PC4, d\'un étage à l\'autre.', N => ping(N, 'PC1', 'PC2') && ping(N, 'PC3', 'PC4'), '« show interfaces trunk » montre les trunks et les VLAN qui y passent.', 'show interfaces trunk'], gSave('SW1', 'SW2')],
+  sol: { devs: { PC1: P(120, 370), PC3: P(360, 390), SW1: P(250, 150), SW2: P(750, 150), PC2: P(640, 390), PC4: P(880, 370) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC3', '', 'SW1', 'f0/2'], ['PC2', '', 'SW2', 'f0/1'], ['PC4', '', 'SW2', 'f0/2'], ['SW1', 'g0/1', 'SW2', 'g0/1']], pc: { PC1: st(n(v.a, 1)), PC2: st(n(v.a, 2)), PC3: st(n(v.b, 1)), PC4: st(n(v.b, 2)) }, cli: Object.fromEntries(['SW1', 'SW2'].map(s => [s, ['vlan 10', 'vlan 20', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 20), ...trunk('g0/1')]])) },
+  learn: ['Un trunk transporte plusieurs VLAN sur un seul câble, avec une étiquette 802.1Q.', 'Chaque VLAN doit être créé sur chaque switch.'] }) },
+
+{ id: 'ros', niv: 4, min: 25, t: 'Faire communiquer les VLAN (router-on-a-stick)', def: { a: 10, b: 20 }, f: v => ({
+  ctx: 'Finalement, la comptabilité (VLAN 10) et les ventes (VLAN 20) doivent échanger des fichiers. Tu as un routeur, avec un seul câble vers le switch.',
+  plan: [['VLAN', 'Poste', 'Passerelle (R1)'], ['10', 'PC1 ' + n(v.a, 1) + '/24', n(v.a, 254)], ['20', 'PC2 ' + n(v.b, 1) + '/24', n(v.b, 254)]],
+  goals: [gPose('2 PC, 1 switch et 1 routeur', 'PC1', 'PC2', 'SW1', 'R1'), gCab('Branche PC1, PC2 et R1 sur SW1.', ['PC1', 'SW1'], ['PC2', 'SW1'], ['R1', 'SW1']), gPc('PC1', n(v.a, 1), n(v.a, 254)), gPc('PC2', n(v.b, 1), n(v.b, 254)),
+   ['Sur SW1 : VLAN 10 pour PC1, VLAN 20 pour PC2.', N => acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW1', 'PC2', 20), 'Crée les deux VLAN, puis règle les deux ports en access.', ['vlan 10', 'vlan 20', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 20)].join('\n')],
+   ['Sur SW1 : mets le port vers R1 en trunk.', N => trk(N, 'SW1', 'R1'), 'Les deux VLAN passent par le même câble.', trunk('g0/1').join('\n')],
+   [`Sur R1 : une sous-interface par VLAN (${n(v.a, 254)} et ${n(v.b, 254)}).`, N => ifIp(N, 'R1', n(v.a, 254)) && ifIp(N, 'R1', n(v.b, 254)), 'Allume d\'abord l\'interface physique (sans adresse). Puis, pour chaque VLAN : la sous-interface, l\'étiquette (encapsulation dot1q), et enfin l\'adresse.', ['interface g0/0', 'no shutdown', 'exit', ...sub(10, n(v.a, 254)), ...sub(20, n(v.b, 254))].join('\n')],
+   ['PC1 et PC2 communiquent.', N => ping(N, 'PC1', 'PC2') && acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW1', 'PC2', 20), 'Sur R1, « show ip interface brief » : les deux sous-interfaces doivent être up / up.', `Sur PC1 : ping ${n(v.b, 1)}`], gSave('SW1', 'R1')],
+  sol: { devs: { PC1: P(250, 380), PC2: P(750, 380), SW1: P(500, 260), R1: P(500, 90) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']], pc: { PC1: st(n(v.a, 1), n(v.a, 254)), PC2: st(n(v.b, 1), n(v.b, 254)) }, cli: { SW1: ['vlan 10', 'vlan 20', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 20), ...trunk('g0/1')], R1: ['interface g0/0', 'no shutdown', 'exit', ...sub(10, n(v.a, 254)), ...sub(20, n(v.b, 254))] } },
+  learn: ['Une sous-interface par VLAN ; elle sert de passerelle aux postes du VLAN.', 'L\'encapsulation se tape avant l\'adresse IP.'] }) },
+
+{ id: 'dhcp', niv: 3, min: 20, t: 'Distribuer les adresses avec DHCP', def: { a: 30 }, f: v => ({
+  ctx: 'L\'entreprise grandit et en a assez de régler chaque PC à la main. Le routeur doit donner les adresses automatiquement.',
+  plan: [['Élément', 'Valeur'], ['Réseau', n(v.a, 0) + '/24'], ['Passerelle (R1)', n(v.a, 254)], ['Adresses réservées', n(v.a, 1) + ' à ' + n(v.a, 20)], ['DNS à donner', '8.8.8.8']],
+  goals: [gPose('2 PC, 1 switch et 1 routeur', 'PC1', 'PC2', 'SW1', 'R1'), gCab('Branche PC1, PC2 et R1 sur SW1.', ['PC1', 'SW1'], ['PC2', 'SW1'], ['R1', 'SW1']),
+   [`Configure l'interface de R1 : ${n(v.a, 254)}/24.`, N => ifIp(N, 'R1', n(v.a, 254)), 'Adresse, masque, puis no shutdown.', int('g0/0', n(v.a, 254)).join('\n')],
+   [`Exclus les adresses ${n(v.a, 1)} à ${n(v.a, 20)} de la distribution.`, N => D(N, 'R1').dhcp.excl.some(([x, y]) => x <= ip(n(v.a, 1)) && y >= ip(n(v.a, 20))), 'Les adresses réservées (serveurs, imprimantes) s\'excluent en configuration globale, avant de créer le pool.', `ip dhcp excluded-address ${n(v.a, 1)} ${n(v.a, 20)}`],
+   ['Crée le pool DHCP : réseau, passerelle et DNS.', N => Object.values(D(N, 'R1').dhcp.pools).some(p => p.net === ip(n(v.a, 0)) && p.mask === ip(M24) && p.gw === ip(n(v.a, 254)) && p.dns === ip('8.8.8.8')), 'Dans le pool, trois informations : le réseau à distribuer, la passerelle (default-router) et le serveur DNS (dns-server).', `ip dhcp pool LAN\nnetwork ${n(v.a, 0)} ${M24}\ndefault-router ${n(v.a, 254)}\ndns-server 8.8.8.8`],
+   ['Mets PC1 et PC2 en DHCP : ils reçoivent une adresse.', N => lease(N, 'PC1', n(v.a, 0)) && lease(N, 'PC2', n(v.a, 0)) && D(N, 'PC1').ip > ip(n(v.a, 20)) && D(N, 'PC2').ip > ip(n(v.a, 20)), 'Onglet « Configuration IP » : choisis « Automatique (DHCP) ». Une adresse en 169.254… veut dire qu\'aucun serveur n\'a répondu.', 'Sur chaque PC : ipconfig /renew\nSur R1 : show ip dhcp binding'], gSave('R1')],
+  sol: { devs: { PC1: P(250, 380), PC2: P(750, 380), SW1: P(500, 260), R1: P(500, 90) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0']], pc: { PC1: 'dhcp', PC2: 'dhcp' }, cli: { R1: [...int('g0/0', n(v.a, 254)), `ip dhcp excluded-address ${n(v.a, 1)} ${n(v.a, 20)}`, 'ip dhcp pool LAN', `network ${n(v.a, 0)} ${M24}`, `default-router ${n(v.a, 254)}`, 'dns-server 8.8.8.8', 'exit'] } },
+  learn: ['Un pool DHCP = réseau + passerelle + DNS.', '169.254.x.x (APIPA) = aucun serveur DHCP n\'a répondu.'] }) },
+
+{ id: 'stat', niv: 3, min: 25, t: 'Relier deux sites (routes statiques)', def: { a: 1, b: 2, c: 1 }, f: v => { const w = h => `10.0.${v.c}.${h}`; return {
+  ctx: 'Le siège et l\'agence sont reliés par une liaison entre leurs deux routeurs. Les postes des deux sites doivent communiquer.',
+  plan: [['Appareil', 'Adresse', 'Passerelle'], ['PC1 (siège)', n(v.a, 10) + '/24', n(v.a, 254)], ['PC2 (agence)', n(v.b, 10) + '/24', n(v.b, 254)], ['R1 – liaison', w(1) + '/30', '—'], ['R2 – liaison', w(2) + '/30', '—']],
+  goals: [gPose('2 PC, 2 switchs et 2 routeurs', 'PC1', 'PC2', 'SW1', 'SW2', 'R1', 'R2'), gCab('Câble PC1–SW1–R1, puis R1–R2, puis R2–SW2–PC2.', ['PC1', 'SW1'], ['SW1', 'R1'], ['R1', 'R2'], ['R2', 'SW2'], ['PC2', 'SW2']),
+   gPc('PC1', n(v.a, 10), n(v.a, 254)), gPc('PC2', n(v.b, 10), n(v.b, 254)),
+   ['Configure les deux interfaces de R1.', N => ifIp(N, 'R1', n(v.a, 254)) && ifIp(N, 'R1', w(1), M30), '/30 = 255.255.255.252 : juste deux adresses, idéal entre deux routeurs. L\'interface reste « down » tant que l\'autre côté est éteint.', [...int('g0/0', n(v.a, 254)), ...int('g0/1', w(1), M30)].join('\n')],
+   ['Configure les deux interfaces de R2.', N => ifIp(N, 'R2', n(v.b, 254)) && ifIp(N, 'R2', w(2), M30), 'Même chose avec les adresses de R2.', [...int('g0/0', n(v.b, 254)), ...int('g0/1', w(2), M30)].join('\n')],
+   ['Sur R1, ajoute la route vers le réseau de l\'agence.', N => D(N, 'R1').routes.some(r => S.netOf(ip(n(v.b, 0)), r.mask) === r.net), 'R1 ne connaît que ses réseaux branchés. Une route statique = réseau à atteindre, son masque, et le prochain routeur.', `ip route ${n(v.b, 0)} ${M24} ${w(2)}`],
+   ['Sur R2, ajoute la route de retour vers le siège.', N => D(N, 'R2').routes.some(r => S.netOf(ip(n(v.a, 0)), r.mask) === r.net), 'Un ping fait un aller et un retour : sans route sur R2, la réponse se perd.', `ip route ${n(v.a, 0)} ${M24} ${w(1)}`],
+   ['PC1 et PC2 communiquent.', N => ping(N, 'PC1', 'PC2'), '« show ip route » sur chaque routeur : tu dois voir une ligne S vers l\'autre site.', `Sur PC1 : tracert ${n(v.b, 10)}`], gSave('R1', 'R2')],
+  sol: { devs: { PC1: P(90, 380), SW1: P(200, 220), R1: P(370, 100), R2: P(630, 100), SW2: P(800, 220), PC2: P(910, 380) }, links: [['PC1', '', 'SW1', 'f0/1'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'SW2', 'g0/1'], ['PC2', '', 'SW2', 'f0/1']], pc: { PC1: st(n(v.a, 10), n(v.a, 254)), PC2: st(n(v.b, 10), n(v.b, 254)) }, cli: { R1: [...int('g0/0', n(v.a, 254)), ...int('g0/1', w(1), M30), `ip route ${n(v.b, 0)} ${M24} ${w(2)}`], R2: [...int('g0/0', n(v.b, 254)), ...int('g0/1', w(2), M30), `ip route ${n(v.a, 0)} ${M24} ${w(1)}`] } },
+  learn: ['Une route statique se met dans les deux sens.', 'Le prochain saut est l\'adresse du routeur voisin, sur la liaison commune.'] }; } },
+
+{ id: 'serv', niv: 3, min: 20, t: 'Un intranet avec serveur DNS et web', def: { a: 40 }, f: v => ({
+  ctx: 'L\'entreprise veut un site intranet que les salariés ouvrent par son nom : intranet.tssr.local. Un seul serveur fera le web et le DNS.',
+  plan: [['Appareil', 'Adresse', 'DNS'], ['SRV1', n(v.a, 5) + '/24', n(v.a, 5)], ['PC1', n(v.a, 10) + '/24', n(v.a, 5)], ['PC2', n(v.a, 11) + '/24', n(v.a, 5)]],
+  goals: [gPose('2 PC, 1 serveur et 1 switch', 'PC1', 'PC2', 'SRV1', 'SW1'), gCab('Branche les deux PC et le serveur sur SW1.', ['PC1', 'SW1'], ['PC2', 'SW1'], ['SRV1', 'SW1']),
+   gPc('SRV1', n(v.a, 5)), gPc('PC1', n(v.a, 10), '', n(v.a, 5)), gPc('PC2', n(v.a, 11), '', n(v.a, 5)),
+   ['Sur SRV1, active le service web.', N => !!D(N, 'SRV1').web, 'Clique sur SRV1, onglet « Services ».', 'SRV1 → Services → Web : activé'],
+   [`Sur SRV1, active le DNS et crée l'enregistrement A : intranet.tssr.local → ${n(v.a, 5)}.`, N => { const s = D(N, 'SRV1'); return s.dnsOn && (s.recs || []).some(r => r[0] === 'intranet.tssr.local' && r[1] === n(v.a, 5)); }, 'Un enregistrement A associe un nom à une adresse IPv4.', `SRV1 → Services → DNS : activé, nom intranet.tssr.local, adresse ${n(v.a, 5)}`],
+   ['PC1 et PC2 ouvrent http://intranet.tssr.local.', N => web(N, 'PC1', 'intranet.tssr.local') && web(N, 'PC2', 'intranet.tssr.local'), 'Teste le nom avec nslookup, puis la page avec curl. Si le nom ne marche pas mais que l\'adresse IP marche, c\'est le DNS.', 'nslookup intranet.tssr.local\ncurl http://intranet.tssr.local']],
+  sol: { devs: { PC1: P(200, 370), PC2: P(500, 390), SRV1: P(800, 370), SW1: P(500, 140) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SRV1', '', 'SW1', 'g0/1']], pc: { SRV1: st(n(v.a, 5), null, n(v.a, 5)), PC1: st(n(v.a, 10), null, n(v.a, 5)), PC2: st(n(v.a, 11), null, n(v.a, 5)) }, srv: { SRV1: { web: true, dnsOn: true, recs: [['intranet.tssr.local', n(v.a, 5)]] } } },
+  learn: ['Le poste demande d\'abord l\'adresse au DNS, puis se connecte au serveur web (port 80).', 'Ping vers l\'IP qui marche + nom qui échoue = problème de DNS.'] }) },
+
+{ id: 'relais', niv: 4, min: 25, t: 'Un seul serveur DHCP pour deux réseaux (relais)', def: { a: 50, b: 60 }, f: v => ({
+  ctx: 'Le serveur DHCP est dans le réseau des serveurs. Les PC sont dans un autre réseau, derrière le routeur : leurs demandes DHCP ne le traversent pas toutes seules.',
+  plan: [['Appareil', 'Adresse', 'Passerelle'], ['SRV1', n(v.a, 5) + '/24', n(v.a, 254)], ['R1 côté serveurs', n(v.a, 254) + '/24', '—'], ['R1 côté PC', n(v.b, 254) + '/24', '—'], ['PC1, PC2', 'par DHCP, à partir de ' + n(v.b, 100), n(v.b, 254)]],
+  goals: [gPose('2 PC, 1 serveur, 2 switchs et 1 routeur', 'PC1', 'PC2', 'SRV1', 'SW1', 'SW2', 'R1'), gCab('Câble : SRV1 et R1 sur SW1 ; PC1, PC2 et R1 sur SW2.', ['SRV1', 'SW1'], ['R1', 'SW1'], ['PC1', 'SW2'], ['PC2', 'SW2'], ['R1', 'SW2']),
+   gPc('SRV1', n(v.a, 5), n(v.a, 254)),
+   ['Configure les deux interfaces de R1.', N => ifIp(N, 'R1', n(v.a, 254)) && ifIp(N, 'R1', n(v.b, 254)), 'Repère sur le plan quel port va vers quel switch.', [...int('g0/0', n(v.a, 254)), ...int('g0/1', n(v.b, 254))].join('\n')],
+   [`Sur SRV1, active le DHCP pour le réseau ${n(v.b, 0)}/24, à partir de ${n(v.b, 100)}.`, N => { const s = D(N, 'SRV1'), p = s.dhcp && s.dhcpOn && Object.values(s.dhcp.pools)[0]; return !!p && p.net === ip(n(v.b, 0)) && p.gw === ip(n(v.b, 254)) && s.dhcp.excl.some(([x, y]) => y === ip(n(v.b, 99))); }, 'Clique sur SRV1, onglet « Services ». La plage distribuée est celle du réseau des PC, pas celle du serveur.', `SRV1 → Services → DHCP : réseau ${n(v.b, 0)}, masque ${M24}, passerelle ${n(v.b, 254)}, première adresse ${n(v.b, 100)}`],
+   ['Sur R1, configure le relais DHCP du côté des PC.', N => { const p = port(N, 'R1', 'SW2'); return !!p && Object.entries(D(N, 'R1').ifs).some(([k, i]) => k.split('.')[0] === p && i.helper === ip(n(v.a, 5))); }, 'Une demande DHCP est un broadcast : un routeur ne la transmet pas. Sur l\'interface qui reçoit la demande (côté PC), on indique l\'adresse du serveur.', `interface g0/1\nip helper-address ${n(v.a, 5)}`],
+   ['PC1 et PC2 reçoivent leur adresse du serveur.', N => lease(N, 'PC1', n(v.b, 0)) && lease(N, 'PC2', n(v.b, 0)) && D(N, 'PC1').dhcpSrv === 'SRV1', 'Mets les PC en « Automatique (DHCP) ».', 'ipconfig /renew'], gSave('R1')],
+  sol: { devs: { SRV1: P(120, 360), SW1: P(270, 200), R1: P(500, 100), SW2: P(720, 200), PC1: P(630, 390), PC2: P(880, 370) }, links: [['SRV1', '', 'SW1', 'f0/1'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'SW2', 'g0/1'], ['PC1', '', 'SW2', 'f0/1'], ['PC2', '', 'SW2', 'f0/2']], pc: { SRV1: st(n(v.a, 5), n(v.a, 254)), PC1: 'dhcp', PC2: 'dhcp' }, srv: { SRV1: { dhcp: { net: n(v.b, 0), mask: M24, gw: n(v.b, 254), dns: '', first: n(v.b, 100) } } }, cli: { R1: [...int('g0/0', n(v.a, 254)), 'interface g0/1', `ip address ${n(v.b, 254)} ${M24}`, `ip helper-address ${n(v.a, 5)}`, 'no shutdown', 'exit'] } },
+  learn: ['Un routeur bloque les broadcasts, donc les demandes DHCP.', 'ip helper-address se met sur l\'interface côté clients.', 'Le serveur a besoin d\'une passerelle pour répondre.'] }) },
+
+{ id: 'ospf', niv: 5, min: 35, t: 'Trois sites en triangle avec OSPF', def: { a: 1, b: 2, c: 3 }, f: v => { const X = [v.a, v.b, v.c], L = [1, 2, 3];
+  const cli = i => { const A = { 1: [['g0/1', '10.0.0.1', '10.0.0.0'], ['g0/2', '10.0.0.10', '10.0.0.8']], 2: [['g0/1', '10.0.0.2', '10.0.0.0'], ['g0/2', '10.0.0.5', '10.0.0.4']], 3: [['g0/1', '10.0.0.6', '10.0.0.4'], ['g0/2', '10.0.0.9', '10.0.0.8']] }[i]; return [...int('g0/0', n(X[i - 1], 254)), ...A.flatMap(([p, a]) => int(p, a, M30)), 'router ospf 1', `network ${n(X[i - 1], 0)} 0.0.0.255 area 0`, ...A.map(([, , w]) => `network ${w} 0.0.0.3 area 0`), 'exit']; };
+  return {
+  ctx: 'Trois agences sont reliées en triangle. Si une liaison tombe, le trafic doit passer par l\'autre chemin sans que personne n\'intervienne : le routage statique ne suffit plus.',
+  plan: [['Lien / LAN', 'Réseau', 'Adresses'], ...L.map(i => [`LAN de R${i}`, n(X[i - 1], 0) + '/24', `R${i} .254 · PC${i} .10`]), ['R1–R2', '10.0.0.0/30', 'R1 .1 · R2 .2'], ['R2–R3', '10.0.0.4/30', 'R2 .5 · R3 .6'], ['R3–R1', '10.0.0.8/30', 'R3 .9 · R1 .10']],
+  goals: [gPose('3 routeurs et 3 PC', 'R1', 'R2', 'R3', 'PC1', 'PC2', 'PC3'), gCab('Câble le triangle R1–R2–R3, et chaque PC sur son routeur.', ['R1', 'R2'], ['R2', 'R3'], ['R3', 'R1'], ['PC1', 'R1'], ['PC2', 'R2'], ['PC3', 'R3']),
+   ['Règle les trois PC (.10, passerelle .254).', N => L.every(i => pc(N, 'PC' + i, n(X[i - 1], 10), M24, n(X[i - 1], 254))), T_PC, L.map(i => `PC${i} : ${n(X[i - 1], 10)}, passerelle ${n(X[i - 1], 254)}`).join('\n')],
+   ...L.map(i => [`Configure les trois interfaces de R${i}.`, N => ifIp(N, 'R' + i, n(X[i - 1], 254)) && { 1: ['10.0.0.1', '10.0.0.10'], 2: ['10.0.0.2', '10.0.0.5'], 3: ['10.0.0.6', '10.0.0.9'] }[i].every(a => ifIp(N, 'R' + i, a, M30)), 'Regarde les ports sur le plan. Les liaisons passent en « up » quand les deux côtés sont allumés.', cli(i).slice(0, 12).join('\n')]),
+   ['Active OSPF (zone 0) : chaque routeur a deux voisins.', N => { const nb = S.build(N).ospf.nb; return ['R1', 'R2', 'R3'].every(r => (nb[r] || []).length === 2); }, 'Sur chaque routeur : router ospf 1, puis une ligne network par réseau branché, avec le masque générique (inverse du masque) et area 0. /30 → 0.0.0.3.', 'Sur R1 :\n' + cli(1).slice(12, -1).join('\n')],
+   ['Les trois PC communiquent.', N => ping(N, 'PC1', 'PC2') && ping(N, 'PC2', 'PC3') && ping(N, 'PC1', 'PC3') && ['R1', 'R2', 'R3'].every(r => D(N, r).ospf && !D(N, r).routes.length), 'Les LAN doivent aussi être annoncés dans OSPF. « show ip route » : les réseaux appris ont un O. N\'ajoute pas de route statique.', 'show ip route'], gSave('R1', 'R2', 'R3')],
+  sol: { devs: { R1: P(500, 90), R2: P(280, 280), R3: P(720, 280), PC1: P(760, 80), PC2: P(120, 400), PC3: P(880, 400) }, links: [['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/2', 'R3', 'g0/1'], ['R3', 'g0/2', 'R1', 'g0/2'], ['PC1', '', 'R1', 'g0/0'], ['PC2', '', 'R2', 'g0/0'], ['PC3', '', 'R3', 'g0/0']], pc: Object.fromEntries(L.map(i => ['PC' + i, st(n(X[i - 1], 10), n(X[i - 1], 254))])), cli: { R1: cli(1), R2: cli(2), R3: cli(3) } },
+  learn: ['OSPF apprend les routes tout seul et trouve un autre chemin en cas de panne. Essaie : supprime le câble R1–R2, puis renvoie un ping.', 'Le masque générique est l\'inverse du masque : /30 → 0.0.0.3.'] }; } },
+
+{ id: 'nat', niv: 4, min: 25, t: 'Donner Internet à tout le réseau (PAT)', def: { a: 1 }, f: v => ({
+  ctx: 'Le fournisseur d\'accès a installé son routeur (FAI) et te donne une seule adresse publique. Tous les postes doivent sortir avec cette adresse. L\'appareil WEB représente un site sur Internet ; FAI et WEB sont déjà réglés et verrouillés.',
+  plan: [['Appareil', 'Adresse', 'Passerelle'], ['PC1', n(v.a, 10) + '/24', n(v.a, 254)], ['PC2', n(v.a, 11) + '/24', n(v.a, 254)], ['R1 côté LAN', n(v.a, 254) + '/24', '—'], ['R1 côté Internet', '203.0.113.2/30', '203.0.113.1 (FAI)'], ['WEB (Internet)', '198.51.100.10', '—']],
+  start: { devs: { FAI: P(720, 90), WEB: P(910, 90) }, links: [['FAI', 'g0/1', 'WEB', '']], pc: { WEB: { ip: '198.51.100.10', mask: M24, gw: '198.51.100.1', dns: null } }, srv: { WEB: { web: true } }, cli: { FAI: ['hostname FAI', ...int('g0/0', '203.0.113.1', M30), ...int('g0/1', '198.51.100.1')] }, lock: ['FAI', 'WEB'] },
+  goals: [gPose('2 PC, 1 switch et 1 routeur', 'PC1', 'PC2', 'SW1', 'R1'), gCab('Câble : PC1, PC2 et R1 sur SW1, puis R1 vers FAI.', ['PC1', 'SW1'], ['PC2', 'SW1'], ['R1', 'SW1'], ['R1', 'FAI']), gPc('PC1', n(v.a, 10), n(v.a, 254)), gPc('PC2', n(v.a, 11), n(v.a, 254)),
+   ['Configure les deux interfaces de R1.', N => ifIp(N, 'R1', n(v.a, 254)) && ifIp(N, 'R1', '203.0.113.2', M30), '/30 = 255.255.255.252 côté FAI.', [...int('g0/0', n(v.a, 254)), ...int('g0/1', '203.0.113.2', M30)].join('\n')],
+   ['Sur R1, ajoute la route par défaut vers le FAI.', N => D(N, 'R1').routes.some(r => r.net === 0 && r.mask === 0), '0.0.0.0 0.0.0.0 = « tout ce que je ne connais pas ».', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1'],
+   ['Sur R1, indique le côté intérieur et le côté extérieur du NAT.', N => nat(N, 'R1'), 'Une commande sur chaque interface : inside côté LAN, outside côté FAI.', 'interface g0/0\nip nat inside\ninterface g0/1\nip nat outside'],
+   ['Sur R1, active le PAT : PC1 et PC2 ouvrent le site 198.51.100.10.', N => natRule(N, 'R1') && ['PC1', 'PC2'].every(p => has(N, p) && S.ping(N, p, '198.51.100.10', { proto: 'tcp', dport: 80 }).ok), 'D\'abord une ACL qui désigne les adresses à traduire, puis la règle NAT avec « overload » : plusieurs postes partagent une seule adresse, grâce aux numéros de port.', `access-list 1 permit ${n(v.a, 0)} 0.0.0.255\nip nat inside source list 1 interface g0/1 overload`], gSave('R1')],
+  sol: { devs: { PC1: P(90, 380), PC2: P(330, 390), SW1: P(210, 220), R1: P(460, 90) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'FAI', 'g0/0']], pc: { PC1: st(n(v.a, 10), n(v.a, 254)), PC2: st(n(v.a, 11), n(v.a, 254)) }, cli: { R1: ['interface g0/0', `ip address ${n(v.a, 254)} ${M24}`, 'ip nat inside', 'no shutdown', 'exit', 'interface g0/1', `ip address 203.0.113.2 ${M30}`, 'ip nat outside', 'no shutdown', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', `access-list 1 permit ${n(v.a, 0)} 0.0.0.255`, 'ip nat inside source list 1 interface g0/1 overload'] } },
+  learn: ['Une adresse privée (192.168…) ne circule pas sur Internet : le NAT la remplace.', 'overload = PAT : un numéro de port par connexion.', 'show ip nat translations montre les traductions.'] }) },
+
+{ id: 'pme', niv: 5, min: 60, t: 'Projet : le réseau complet d\'une PME', def: { a: 10, b: 20, c: 30 }, f: v => { const A = n(v.a, 254), B = n(v.b, 254), C = n(v.c, 254), s = n(v.c, 5); return {
+  ctx: 'Une PME emménage. Deux services (administration et production) sur deux étages, un serveur intranet, et Internet pour tout le monde. Tu montes tout, de la prise au site web. FAI et WEB sont déjà réglés et verrouillés.',
+  plan: [['VLAN', 'Réseau', 'Passerelle (R1)'], ['10 Administration (PC1, SW1)', n(v.a, 0) + '/24 · DHCP', A], ['20 Production (PC2, SW2)', n(v.b, 0) + '/24 · DHCP', B], ['30 Serveurs (SRV1, SW1)', 'SRV1 = ' + s + '/24', C], ['R1 vers FAI', '203.0.113.2/30', '203.0.113.1']],
+  start: { devs: { FAI: P(720, 80), WEB: P(910, 80) }, links: [['FAI', 'g0/1', 'WEB', '']], pc: { WEB: { ip: '198.51.100.10', mask: M24, gw: '198.51.100.1', dns: null } }, srv: { WEB: { web: true } }, cli: { FAI: ['hostname FAI', ...int('g0/0', '203.0.113.1', M30), ...int('g0/1', '198.51.100.1')] }, lock: ['FAI', 'WEB'] },
+  goals: [gPose('2 PC, 1 serveur, 2 switchs et 1 routeur', 'PC1', 'PC2', 'SRV1', 'SW1', 'SW2', 'R1'), gCab('Câble : PC1, SRV1, SW2 et R1 sur SW1 ; PC2 sur SW2 ; R1 vers FAI.', ['PC1', 'SW1'], ['SRV1', 'SW1'], ['SW2', 'SW1'], ['R1', 'SW1'], ['PC2', 'SW2'], ['R1', 'FAI']),
+   ['VLAN 10, 20 et 30 : chaque poste dans le bon VLAN.', N => acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW1', 'SRV1', 30) && acc(N, 'SW2', 'PC2', 20), 'Crée les VLAN sur les deux switchs, puis mets les ports des postes en access.', ['vlan 10', 'vlan 20', 'vlan 30', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 30)].join('\n')],
+   ['Trunks : SW1–SW2 (des deux côtés) et SW1–R1.', N => trk(N, 'SW1', 'SW2') && trk(N, 'SW2', 'SW1') && trk(N, 'SW1', 'R1'), 'Tout lien qui transporte plusieurs VLAN est un trunk.', trunk('g0/1').concat(trunk('g0/2')).join('\n')],
+   ['Sur R1 : une sous-interface par VLAN, et l\'interface vers le FAI.', N => ifIp(N, 'R1', A) && ifIp(N, 'R1', B) && ifIp(N, 'R1', C) && ifIp(N, 'R1', '203.0.113.2', M30), 'Allume l\'interface physique, puis encapsulation et adresse sur chaque sous-interface.', ['interface g0/0', 'no shutdown', 'exit', ...sub(10, A), ...sub(20, B), ...sub(30, C), ...int('g0/1', '203.0.113.2', M30)].join('\n')],
+   [`Règle SRV1 : ${s}/24, passerelle ${C}. Active le web et le DNS (intranet.pme.local → ${s}).`, N => { const d = D(N, 'SRV1'); return pc(N, 'SRV1', s, M24, C) && d.web && d.dnsOn && (d.recs || []).some(r => r[0] === 'intranet.pme.local' && r[1] === s); }, 'Onglets « Configuration IP » et « Services » de SRV1.', `Adresse ${s}, masque ${M24}, passerelle ${C} ; web activé ; DNS activé + enregistrement A`],
+   [`Sur R1 : un pool DHCP pour chaque VLAN de postes, avec SRV1 comme DNS. PC1 et PC2 ont une adresse.`, N => lease(N, 'PC1', n(v.a, 0)) && lease(N, 'PC2', n(v.b, 0)) && D(N, 'PC1').dns === ip(s) && D(N, 'PC2').dns === ip(s), 'Deux pools : R1 choisit le bon selon la sous-interface par laquelle arrive la demande.', [`ip dhcp pool ADMIN`, `network ${n(v.a, 0)} ${M24}`, `default-router ${A}`, `dns-server ${s}`, 'exit', 'ip dhcp pool PROD', `network ${n(v.b, 0)} ${M24}`, `default-router ${B}`, `dns-server ${s}`].join('\n')],
+   ['PC1 et PC2 ouvrent http://intranet.pme.local.', N => web(N, 'PC1', 'intranet.pme.local') && web(N, 'PC2', 'intranet.pme.local'), 'Avance par étapes : ping de la passerelle, ping de SRV1, nslookup, puis curl.', 'curl http://intranet.pme.local'],
+   ['PC1 et PC2 ouvrent le site Internet 198.51.100.10 (route par défaut et PAT).', N => natRule(N, 'R1') && ['PC1', 'PC2'].every(p => has(N, p) && S.ping(N, p, '198.51.100.10', { proto: 'tcp', dport: 80 }).ok), 'inside sur chaque sous-interface, outside vers le FAI, une ACL qui autorise les réseaux internes, la règle overload et la route par défaut.', ['interface g0/0.10', 'ip nat inside', 'interface g0/0.20', 'ip nat inside', 'interface g0/1', 'ip nat outside', 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'access-list 1 permit 192.168.0.0 0.0.255.255', 'ip nat inside source list 1 interface g0/1 overload'].join('\n')], gSave('R1', 'SW1', 'SW2')],
+  sol: { devs: { R1: P(480, 80), SW1: P(330, 230), SW2: P(680, 260), PC1: P(110, 330), SRV1: P(320, 410), PC2: P(850, 400) }, links: [['PC1', '', 'SW1', 'f0/1'], ['SRV1', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['SW1', 'g0/2', 'SW2', 'g0/1'], ['PC2', '', 'SW2', 'f0/1'], ['R1', 'g0/1', 'FAI', 'g0/0']], pc: { SRV1: st(s, C, s), PC1: 'dhcp', PC2: 'dhcp' }, srv: { SRV1: { web: true, dnsOn: true, recs: [['intranet.pme.local', s]] } },
+   cli: { SW1: ['vlan 10', 'vlan 20', 'vlan 30', 'exit', ...accs('f0/1', 10), ...accs('f0/2', 30), ...trunk('g0/1'), ...trunk('g0/2')], SW2: ['vlan 10', 'vlan 20', 'vlan 30', 'exit', ...accs('f0/1', 20), ...trunk('g0/1')],
+    R1: ['interface g0/0', 'no shutdown', 'exit', ...[[10, A], [20, B], [30, C]].flatMap(([k, a]) => [...sub(k, a).slice(0, -1), 'ip nat inside', 'exit']), 'interface g0/1', `ip address 203.0.113.2 ${M30}`, 'ip nat outside', 'no shutdown', 'exit', 'ip dhcp pool ADMIN', `network ${n(v.a, 0)} ${M24}`, `default-router ${A}`, `dns-server ${s}`, 'exit', 'ip dhcp pool PROD', `network ${n(v.b, 0)} ${M24}`, `default-router ${B}`, `dns-server ${s}`, 'exit', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'access-list 1 permit 192.168.0.0 0.0.255.255', 'ip nat inside source list 1 interface g0/1 overload'] } },
+  learn: ['Un réseau d\'entreprise se monte par couches : câbles, VLAN, trunks, adresses, services, puis Internet.', 'Tester après chaque étape évite de chercher une panne dans tout le réseau à la fin.'] }; } }
+];
+/* ---------- Exercices proches du réel : « mont » = tout monter d'après une demande client, « exist » = reprendre un réseau en place ---------- */
+const FAM = ['app', 'lab', 'mont', 'exist'];
+const WEBIP = '198.51.100.10', PUB = '203.0.113.2', FAIP = '203.0.113.1';
+const tcp = (N, a, x, port) => has(N, a) && S.ping(N, a, x, { proto: 'tcp', dport: port }).ok;
+const web2 = (N, ...l) => l.every(i => has(N, i) && web(N, i, 'www.exemple.com'));
+const si = (N, f) => { const M = JSON.parse(JSON.stringify(N, (k, v) => ['pend', 'hist', 'logq', 'startup', 'remote'].includes(k) ? undefined : v)); f(M); return M; };
+const wf = (N, id, ssid) => { const d = D(N, id), a = d && S.assoc(N, d); return !!(a && a.ap) && d.wifi.ssid === ssid; };
+const rtOut = [`ip route 0.0.0.0 0.0.0.0 ${FAIP}`, 'access-list 1 permit 192.168.0.0 0.0.255.255'];
+const wan = (i, a, inn) => [...inn.flatMap(x => [`interface ${x}`, 'ip nat inside', 'exit']), `interface ${i}`, `ip address ${a} ${M30}`, 'ip nat outside', 'no shutdown', 'exit', `ip nat inside source list 1 interface ${i} overload`];
+const pool = (nom, net, gw, dns) => [`ip dhcp pool ${nom}`, `network ${net} ${M24}`, `default-router ${gw}`, `dns-server ${dns}`, 'exit'];
+const subs = L => ['interface g0/0', 'no shutdown', 'exit', ...L.flatMap(([v, a]) => sub(v, a))];
+const tr3 = p => [`interface ${p}`, 'switchport trunk encapsulation dot1q', 'switchport mode trunk', 'exit'];
+const nbO = (N, r, k) => (S.build(N).ospf.nb[r] || []).length === k;
+/* Dernier objectif : tout marche encore, et c'est enregistré */
+const fin = (G, ...l) => [...G, [`Tout fonctionne : sauvegarde ${l.join(', ')}.`, N => G.every(g => g[1](N)) && sav(N, ...l), 'Une réparation non enregistrée disparaît à la prochaine coupure de courant. Le but ne se coche que si tous les autres sont atteints.', 'copy running-config startup-config']];
+const T_FW = 'Clique sur FW1. Onglet « Règles » : choisis la zone par laquelle le trafic entre. Les règles se lisent de haut en bas, la première qui correspond décide.';
+
+/* Réseau d'une PME, en service : sert de départ à plusieurs exercices */
+const VL = ['vlan 10', 'name BUREAU', 'vlan 20', 'name ATELIER', 'vlan 30', 'name SERVEURS', 'exit'];
+const pme = () => ({
+  devs: { NET1: P(860, 80), R1: P(560, 80), SW1: P(330, 230), SW2: P(790, 260), PC1: P(100, 330), SRV1: P(260, 430), IMP1: P(480, 430), PC2: P(690, 430), PC3: P(910, 430) },
+  links: [['R1', 'g0/0', 'SW1', 'g0/1'], ['R1', 'g0/1', 'NET1', 'g0/0'], ['SW1', 'g0/2', 'SW2', 'g0/1'], ['PC1', '', 'SW1', 'f0/1'], ['SRV1', '', 'SW1', 'f0/2'], ['IMP1', '', 'SW1', 'f0/3'], ['PC2', '', 'SW2', 'f0/1'], ['PC3', '', 'SW2', 'f0/2']],
+  nom: { PC1: 'Accueil', PC2: 'Nadia', PC3: 'Atelier', SRV1: 'Intranet' }, zones: [[10, 170, 570, 350, 'Rez-de-chaussée'], [610, 170, 390, 350, 'Étage']], lock: ['NET1'],
+  pc: { PC1: 'dhcp', PC2: 'dhcp', PC3: 'dhcp', SRV1: st('192.168.30.5', '192.168.30.254', '192.168.30.5'), IMP1: st('192.168.30.20', '192.168.30.254') },
+  srv: { SRV1: { web: true, smb: true, dnsOn: true, recs: [['intranet.pme.local', '192.168.30.5']] } },
+  cli: {
+    SW1: ['hostname SW1', ...VL, ...accs('f0/1', 10), ...accs('f0/2', 30), ...accs('f0/3', 30), ...trunk('g0/1'), ...trunk('g0/2')],
+    SW2: ['hostname SW2', ...VL, ...accs('f0/1', 10), ...accs('f0/2', 20), ...trunk('g0/1')],
+    R1: ['hostname R1', ...subs([[10, '192.168.10.254'], [20, '192.168.20.254'], [30, '192.168.30.254']]), 'ip dhcp excluded-address 192.168.10.1 192.168.10.9', 'ip dhcp excluded-address 192.168.20.1 192.168.20.9', ...pool('BUREAU', '192.168.10.0', '192.168.10.254', '192.168.30.5'), ...pool('ATELIER', '192.168.20.0', '192.168.20.254', '192.168.30.5'), ...rtOut, ...wan('g0/1', PUB, ['g0/0.10', 'g0/0.20', 'g0/0.30'])]
+  }
+});
+const T_PME = [['VLAN', 'Réseau', 'Passerelle (R1)'], ['10 Bureau (PC1, PC2)', '192.168.10.0/24 · DHCP', '192.168.10.254'], ['20 Atelier (PC3)', '192.168.20.0/24 · DHCP', '192.168.20.254'], ['30 Serveurs', 'SRV1 .5 · IMP1 .20', '192.168.30.254'], ['R1 vers Internet', PUB + '/30', FAIP]];
+const casse = (b, cli, plus) => { for (const [k, l] of Object.entries(cli)) b.cli[k] = (b.cli[k] || []).concat(l); return Object.assign(b, plus || {}); };
+const intra = 'intranet.pme.local';
+
+E.push(
+{ id: 'agence', fam: 'mont', niv: 2, min: 30, t: 'Ouvrir une petite agence', def: {}, f: () => { const G = [
+  gPose('2 PC, 1 imprimante, 1 switch et 1 routeur', 'PC1', 'PC2', 'IMP1', 'SW1', 'R1'), gCab('Câble : PC1, PC2, IMP1 et R1 sur SW1, puis R1 vers NET1.', ['PC1', 'SW1'], ['PC2', 'SW1'], ['IMP1', 'SW1'], ['R1', 'SW1'], ['R1', 'NET1']),
+  ['R1 : une adresse côté agence, une côté Internet.', N => ifIp(N, 'R1', '192.168.10.254') && ifIp(N, 'R1', PUB, M30), 'Regarde sur le plan quel port de R1 va vers le switch et lequel va vers NET1. Un /30 a pour masque 255.255.255.252.', [...int('g0/0', '192.168.10.254'), ...int('g0/1', PUB, M30)].join('\n')],
+  gPc('IMP1', '192.168.10.200', '192.168.10.254'),
+  ['Les PC reçoivent leur adresse tout seuls, et celle de l\'imprimante n\'est jamais distribuée.', N => lease(N, 'PC1', '192.168.10.0') && lease(N, 'PC2', '192.168.10.0') && D(N, 'PC1').dns === ip('8.8.8.8') && D(N, 'R1').dhcp.excl.some(([a, b]) => a <= ip('192.168.10.200') && b >= ip('192.168.10.200')), 'Exclus d\'abord les adresses fixes, puis crée le pool. Le DNS à donner est 8.8.8.8. Ensuite, sur chaque PC : « Automatique (DHCP) ».', ['ip dhcp excluded-address 192.168.10.200 192.168.10.254', ...pool('AGENCE', '192.168.10.0', '192.168.10.254', '8.8.8.8')].join('\n')],
+  ['Les deux PC impriment sur IMP1.', N => ['PC1', 'PC2'].every(p => tcp(N, p, '192.168.10.200', 9100)), 'Outil « Tester », avec « Impression (9100) » dans la liste d\'à côté.', 'Rien de plus à régler si les étapes d\'avant sont bonnes.'],
+  ['Les deux PC ouvrent www.exemple.com.', N => web2(N, 'PC1', 'PC2') && natRule(N, 'R1'), 'Il faut une route par défaut, puis le PAT : inside, outside, une ACL et la règle overload.', ['ip route 0.0.0.0 0.0.0.0 ' + FAIP, 'access-list 1 permit 192.168.10.0 0.0.0.255', 'interface g0/0', 'ip nat inside', 'interface g0/1', 'ip nat outside', 'exit', 'ip nat inside source list 1 interface g0/1 overload', '(sur PC1) curl http://www.exemple.com'].join('\n')]]; return {
+  ctx: 'Un cabinet d\'assurance ouvre une agence. La fibre est posée : NET1 représente l\'accès Internet. L\'équipe arrive lundi, tout doit être prêt.',
+  dem: ['Deux postes fixes et une imprimante réseau partagée.', 'Aucun réglage à faire sur les PC : l\'adresse arrive toute seule.', 'L\'imprimante garde toujours la même adresse.', 'Internet sur les deux postes.'],
+  plan: [['Élément', 'Adresse', 'Passerelle'], ['Réseau de l\'agence', '192.168.10.0/24', '—'], ['R1 côté agence', '192.168.10.254/24', '—'], ['IMP1', '192.168.10.200/24', '192.168.10.254'], ['PC1, PC2', 'DHCP, DNS 8.8.8.8', '192.168.10.254'], ['R1 vers Internet', PUB + '/30', FAIP]],
+  start: { devs: { NET1: P(860, 90) }, lock: ['NET1'], zones: [[60, 40, 640, 440, 'Agence']] }, goals: fin(G, 'R1'),
+  sol: { devs: { R1: P(540, 110), SW1: P(330, 240), PC1: P(140, 390), PC2: P(330, 400), IMP1: P(520, 390) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['IMP1', '', 'SW1', 'f0/3'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'NET1', 'g0/0']], pc: { IMP1: st('192.168.10.200', '192.168.10.254'), PC1: 'dhcp', PC2: 'dhcp' },
+   cli: { R1: [...int('g0/0', '192.168.10.254'), 'ip dhcp excluded-address 192.168.10.200 192.168.10.254', ...pool('AGENCE', '192.168.10.0', '192.168.10.254', '8.8.8.8'), ...rtOut, ...wan('g0/1', PUB, ['g0/0'])] } },
+  learn: ['Imprimantes, serveurs et routeurs ont une adresse fixe, exclue du DHCP.', 'Un site relié à Internet a toujours : une route par défaut, du NAT et un DNS.'] }; } },
+
+{ id: 'voip', fam: 'mont', niv: 3, min: 35, t: 'Un plateau téléphonique en VoIP', def: {}, f: () => { const G = [
+  gPose('2 téléphones IP, 2 PC, 1 switch et 1 routeur', 'VOIP1', 'VOIP2', 'PC1', 'PC2', 'SW1', 'R1'), gCab('Câble : chaque téléphone sur SW1, chaque PC derrière son téléphone, et R1 sur SW1.', ['VOIP1', 'SW1'], ['VOIP2', 'SW1'], ['PC1', 'VOIP1'], ['PC2', 'VOIP2'], ['R1', 'SW1']),
+  ['SW1 : les deux ports portent le VLAN 10 pour le PC et le VLAN 20 pour la voix.', N => ['VOIP1', 'VOIP2'].every(v => acc(N, 'SW1', v, 10) && D(N, 'SW1').ifs[port(N, 'SW1', v)].voice === 20) && !!D(N, 'SW1').vlans[20], 'Crée les deux VLAN. Sur chaque port : mode access, le VLAN de données, puis le VLAN voix avec « switchport voice ».', ['(SW1)', 'vlan 10', 'vlan 20', 'exit', 'interface range f0/1-2', 'switchport mode access', 'switchport access vlan 10', 'switchport voice vlan 20'].join('\n')],
+  ['Le lien SW1–R1 est un trunk, et R1 a une sous-interface par VLAN.', N => trk(N, 'SW1', 'R1') && ifIp(N, 'R1', '192.168.10.254') && ifIp(N, 'R1', '192.168.20.254'), 'Allume l\'interface physique de R1, puis une sous-interface par VLAN avec encapsulation dot1q.', ['(SW1)', ...trunk('g0/1'), '(R1)', ...subs([[10, '192.168.10.254'], [20, '192.168.20.254']])].join('\n')],
+  ['Les téléphones reçoivent une adresse en 192.168.20.x et les PC en 192.168.10.x.', N => ['VOIP1', 'VOIP2'].every(x => lease(N, x, '192.168.20.0')) && ['PC1', 'PC2'].every(x => lease(N, x, '192.168.10.0')), 'Un pool DHCP par VLAN sur R1. Puis « Demander une adresse » sur chaque appareil.', ['(R1)', ...pool('DATA', '192.168.10.0', '192.168.10.254', '8.8.8.8'), ...pool('VOIX', '192.168.20.0', '192.168.20.254', '8.8.8.8')].join('\n')],
+  ['Les téléphones se joignent, et les PC aussi.', N => ping(N, 'VOIP1', 'VOIP2') && ping(N, 'PC1', 'PC2') && lease(N, 'VOIP1', '192.168.20.0') && lease(N, 'PC1', '192.168.10.0'), 'Outil « Tester » entre VOIP1 et VOIP2, puis entre PC1 et PC2.', 'ping depuis PC1 vers l\'adresse de PC2']]; return {
+  ctx: 'Un service client passe à la téléphonie IP. Il n\'y a qu\'une prise réseau par bureau : le PC se branche derrière le téléphone.',
+  dem: ['Une seule prise par bureau pour le téléphone et le PC.', 'La voix séparée des données, pour que les appels restent bons quand le réseau est chargé.', 'Tout en adresses automatiques.'],
+  plan: [['VLAN', 'Réseau', 'Passerelle (R1)'], ['10 Données (PC)', '192.168.10.0/24 · DHCP', '192.168.10.254'], ['20 Voix (téléphones)', '192.168.20.0/24 · DHCP', '192.168.20.254']],
+  goals: fin(G, 'SW1', 'R1'),
+  sol: { devs: { R1: P(500, 80), SW1: P(500, 220), VOIP1: P(280, 310), VOIP2: P(720, 310), PC1: P(130, 420), PC2: P(870, 420) }, links: [['VOIP1', '', 'SW1', 'f0/1'], ['VOIP2', '', 'SW1', 'f0/2'], ['PC1', '', 'VOIP1', 'pc'], ['PC2', '', 'VOIP2', 'pc'], ['R1', 'g0/0', 'SW1', 'g0/1']], pc: { PC1: 'dhcp', PC2: 'dhcp', VOIP1: 'dhcp', VOIP2: 'dhcp' },
+   cli: { SW1: ['vlan 10', 'vlan 20', 'exit', 'interface range f0/1-2', 'switchport mode access', 'switchport access vlan 10', 'switchport voice vlan 20', 'exit', ...trunk('g0/1')], R1: [...subs([[10, '192.168.10.254'], [20, '192.168.20.254']]), ...pool('DATA', '192.168.10.0', '192.168.10.254', '8.8.8.8'), ...pool('VOIX', '192.168.20.0', '192.168.20.254', '8.8.8.8')] } },
+  learn: ['Le switch annonce le VLAN voix au téléphone (protocole CDP) : le téléphone étiquette sa voix, le PC reste sans étiquette.', 'Séparer la voix permet de lui donner la priorité (QoS).'] }; } },
+
+{ id: 'wifi', fam: 'mont', niv: 3, min: 45, t: 'Le Wi-Fi d\'un cabinet : équipe et visiteurs', def: {}, f: () => { const G = [
+  gPose('1 routeur, 1 switch, 1 borne Wi-Fi, 1 serveur, 1 portable et 1 smartphone', 'R1', 'SW1', 'AP1', 'SRV1', 'LAP1', 'TEL1'), gCab('Câble : SRV1, AP1 et R1 sur SW1, puis R1 vers NET1.', ['SRV1', 'SW1'], ['AP1', 'SW1'], ['R1', 'SW1'], ['R1', 'NET1']),
+  ['SW1 : SRV1 dans le VLAN 10, et un trunk vers AP1 et vers R1.', N => acc(N, 'SW1', 'SRV1', 10) && trk(N, 'SW1', 'AP1') && trk(N, 'SW1', 'R1') && !!D(N, 'SW1').vlans[40], 'La borne transporte deux réseaux : son port est un trunk, comme celui du routeur. Crée aussi le VLAN 40.', ['(SW1)', 'vlan 10', 'vlan 40', 'exit', ...accs('f0/1', 10), ...trunk('f0/2'), ...trunk('g0/1')].join('\n')],
+  ['R1 : une sous-interface par VLAN, et l\'adresse côté Internet.', N => ifIp(N, 'R1', '192.168.10.254') && ifIp(N, 'R1', '192.168.40.254') && ifIp(N, 'R1', PUB, M30), 'Interface physique allumée, puis encapsulation et adresse sur chaque sous-interface.', ['(R1)', ...subs([[10, '192.168.10.254'], [40, '192.168.40.254']]), ...int('g0/1', PUB, M30)].join('\n')],
+  ['SRV1 : 192.168.10.5/24, passerelle 192.168.10.254, partage de fichiers activé.', N => pc(N, 'SRV1', '192.168.10.5', M24, '192.168.10.254') && !!D(N, 'SRV1').smb, 'Onglets « Configuration IP », puis « Services ».', 'Adresse 192.168.10.5, masque 255.255.255.0, passerelle 192.168.10.254 ; case « Partage de fichiers » cochée'],
+  ['AP1 diffuse « Cabinet » (VLAN 10) et « Visiteurs » (VLAN 40), chacun avec sa clé.', N => { const L = D(N, 'AP1').ssids, a = L.find(s => s.nom === 'Cabinet'), b = L.find(s => s.nom === 'Visiteurs'); return !!a && !!b && a.vlan === 10 && b.vlan === 40 && a.cle === 'Medic-2026' && b.cle === 'Bienvenue'; }, 'Clique sur la borne, onglet « Réseaux Wi-Fi ». Respecte les majuscules, dans le nom comme dans la clé.', 'Cabinet, clé Medic-2026, VLAN 10\nVisiteurs, clé Bienvenue, VLAN 40'],
+  ['LAP1 est sur « Cabinet » et TEL1 sur « Visiteurs », chacun avec une adresse de son réseau.', N => wf(N, 'LAP1', 'Cabinet') && wf(N, 'TEL1', 'Visiteurs') && lease(N, 'LAP1', '192.168.10.0') && lease(N, 'TEL1', '192.168.40.0'), 'Deux pools DHCP sur R1, puis l\'onglet « Wi-Fi » de chaque appareil. Trop loin de la borne, l\'appareil ne voit pas le réseau : rapproche-le.', ['ip dhcp excluded-address 192.168.10.1 192.168.10.9', ...pool('CABINET', '192.168.10.0', '192.168.10.254', '8.8.8.8'), ...pool('VISITEURS', '192.168.40.0', '192.168.40.254', '8.8.8.8')].join('\n')],
+  ['LAP1 et TEL1 ouvrent www.exemple.com.', N => web2(N, 'LAP1', 'TEL1') && natRule(N, 'R1'), 'Route par défaut et PAT. N\'oublie pas « ip nat inside » sur les deux sous-interfaces.', [...rtOut, ...wan('g0/1', PUB, ['g0/0.10', 'g0/0.40'])].join('\n')],
+  ['TEL1 ne joint pas SRV1, mais garde Internet. LAP1 ouvre le partage de SRV1.', N => pc(N, 'SRV1', '192.168.10.5', M24, '192.168.10.254') && lease(N, 'TEL1', '192.168.40.0') && !pingIp(N, 'TEL1', '192.168.10.5') && web2(N, 'TEL1') && tcp(N, 'LAP1', '192.168.10.5', 445), 'Une ACL étendue, à l\'entrée de la sous-interface des visiteurs : refuse leur réseau vers celui du cabinet, puis autorise le reste.', ['access-list 100 deny ip 192.168.40.0 0.0.0.255 192.168.10.0 0.0.0.255', 'access-list 100 permit ip any any', 'interface g0/0.40', 'ip access-group 100 in'].join('\n')]]; return {
+  ctx: 'Un cabinet médical veut du Wi-Fi pour son équipe et pour la salle d\'attente. Les dossiers des patients sont sur SRV1 : les visiteurs ne doivent jamais les atteindre.',
+  dem: ['L\'équipe (LAP1) travaille en Wi-Fi et ouvre le partage de SRV1.', 'Les visiteurs (TEL1) ont Internet, et rien d\'autre.', 'Une seule borne pour les deux réseaux.'],
+  plan: [['VLAN', 'Réseau', 'Wi-Fi et clé'], ['10 Cabinet', '192.168.10.0/24, passerelle .254', 'Cabinet · Medic-2026'], ['40 Visiteurs', '192.168.40.0/24, passerelle .254', 'Visiteurs · Bienvenue'], ['SRV1', '192.168.10.5/24', '—'], ['DNS à donner', '8.8.8.8', '—'], ['R1 vers Internet', PUB + '/30', 'passerelle ' + FAIP]],
+  start: { devs: { NET1: P(900, 90) }, lock: ['NET1'], zones: [[60, 300, 420, 230, 'Bureau'], [520, 300, 420, 230, 'Salle d\'attente']] }, goals: fin(G, 'R1', 'SW1'),
+  sol: { devs: { R1: P(620, 90), SW1: P(380, 200), AP1: P(500, 370), SRV1: P(130, 400), LAP1: P(330, 420), TEL1: P(700, 420) }, links: [['SRV1', '', 'SW1', 'f0/1'], ['AP1', 'g0', 'SW1', 'f0/2'], ['R1', 'g0/0', 'SW1', 'g0/1'], ['R1', 'g0/1', 'NET1', 'g0/0']], pc: { SRV1: st('192.168.10.5', '192.168.10.254') }, srv: { SRV1: { smb: true } }, ap: { AP1: [['Cabinet', 'Medic-2026', 10], ['Visiteurs', 'Bienvenue', 40]] }, wifi: { LAP1: ['Cabinet', 'Medic-2026'], TEL1: ['Visiteurs', 'Bienvenue'] },
+   cli: { SW1: ['vlan 10', 'vlan 40', 'exit', ...accs('f0/1', 10), ...trunk('f0/2'), ...trunk('g0/1')], R1: [...subs([[10, '192.168.10.254'], [40, '192.168.40.254']]), 'ip dhcp excluded-address 192.168.10.1 192.168.10.9', ...pool('CABINET', '192.168.10.0', '192.168.10.254', '8.8.8.8'), ...pool('VISITEURS', '192.168.40.0', '192.168.40.254', '8.8.8.8'), ...rtOut, ...wan('g0/1', PUB, ['g0/0.10', 'g0/0.40']), 'access-list 100 deny ip 192.168.40.0 0.0.0.255 192.168.10.0 0.0.0.255', 'access-list 100 permit ip any any', 'interface g0/0.40', 'ip access-group 100 in', 'exit'] } },
+  learn: ['Un réseau Wi-Fi (SSID) par usage, un VLAN par SSID, et la séparation se fait sur le routeur.', 'La clé protège l\'entrée du Wi-Fi ; c\'est l\'ACL qui protège les serveurs.'] }; } },
+
+{ id: 'coeur', fam: 'mont', niv: 4, min: 60, t: 'Un siège avec un switch de cœur (couche 3)', def: {}, f: () => {
+  const mls = ['vlan 10', 'vlan 20', 'vlan 30', 'exit', ...tr3('g0/1'), ...tr3('g0/2'), ...accs('f0/1', 30)], svi = [[10, 254], [20, 254], [30, 254]].flatMap(([v]) => int('vlan ' + v, n(v, 254))), rt = ['interface f0/24', 'no switchport', `ip address 10.0.0.1 ${M30}`, 'exit'], dh = [...pool('COMMERCE', n(10, 0), n(10, 254), '8.8.8.8'), ...pool('ETUDES', n(20, 0), n(20, 254), '8.8.8.8')];
+  const r1 = [...int('g0/0', '10.0.0.2', M30), 'ip route 192.168.0.0 255.255.0.0 10.0.0.1', ...rtOut, ...wan('g0/1', PUB, ['g0/0'])];
+  const G = [gPose('1 switch de couche 3, 2 switchs, 2 PC, 1 serveur et 1 routeur', 'MLS1', 'SW1', 'SW2', 'PC1', 'PC2', 'SRV1', 'R1'), gCab('Câble : SW1, SW2, SRV1 et R1 sur MLS1 ; PC1 sur SW1 ; PC2 sur SW2 ; R1 vers NET1.', ['SW1', 'MLS1'], ['SW2', 'MLS1'], ['SRV1', 'MLS1'], ['R1', 'MLS1'], ['PC1', 'SW1'], ['PC2', 'SW2'], ['R1', 'NET1']),
+  ['VLAN 10 pour PC1, 20 pour PC2, 30 pour SRV1.', N => acc(N, 'SW1', 'PC1', 10) && acc(N, 'SW2', 'PC2', 20) && acc(N, 'MLS1', 'SRV1', 30), 'Un VLAN doit exister sur chaque switch qui le transporte, et surtout sur MLS1.', ['(MLS1)', 'vlan 10', 'vlan 20', 'vlan 30', 'exit', ...accs('f0/1', 30), '(SW1)', 'vlan 10', 'exit', ...accs('f0/1', 10), '(SW2)', 'vlan 20', 'exit', ...accs('f0/1', 20)].join('\n')],
+  ['Un trunk entre MLS1 et chaque switch, des deux côtés.', N => ['SW1', 'SW2'].every(s => trk(N, 'MLS1', s) && trk(N, s, 'MLS1')), 'Sur un 3560, il faut choisir l\'encapsulation avant le mode trunk. Sur un 2960, elle est déjà fixée.', ['(MLS1)', ...tr3('g0/1'), ...tr3('g0/2'), '(SW1 et SW2)', ...trunk('g0/1')].join('\n')],
+  ['MLS1 a une adresse dans chaque VLAN (.254) et route entre eux.', N => D(N, 'MLS1').iprt && [10, 20, 30].every(v => ifIp(N, 'MLS1', n(v, 254))), 'Une interface vlan par réseau : c\'est la passerelle des postes. Sans « ip routing », le switch ne route pas.', ['(MLS1)', 'ip routing', ...svi].join('\n')],
+  gPc('SRV1', n(30, 5), n(30, 254)),
+  ['PC1 et PC2 reçoivent leur adresse de MLS1, et se joignent entre eux et avec SRV1.', N => lease(N, 'PC1', n(10, 0)) && lease(N, 'PC2', n(20, 0)) && ping(N, 'PC1', 'PC2') && pingIp(N, 'PC1', n(30, 5)), 'Un switch de couche 3 sait distribuer des adresses : un pool par VLAN, comme sur un routeur.', ['(MLS1)', ...dh].join('\n')],
+  ['Le lien MLS1–R1 est routé : 10.0.0.1/30 côté MLS1, 10.0.0.2/30 côté R1.', N => { const p = port(N, 'MLS1', 'R1'); return !!p && !!D(N, 'MLS1').ifs[p].routed && ifIp(N, 'MLS1', '10.0.0.1', M30) && ifIp(N, 'R1', '10.0.0.2', M30); }, '« no switchport » transforme un port du switch en port de routeur : il peut alors porter une adresse.', ['(MLS1)', ...rt, '(R1)', ...int('g0/0', '10.0.0.2', M30)].join('\n')],
+  ['PC1 et PC2 ouvrent www.exemple.com.', N => web2(N, 'PC1', 'PC2') && natRule(N, 'R1'), 'Trois routes : MLS1 vers R1 par défaut, R1 vers Internet par défaut, et R1 vers les réseaux internes par MLS1. Puis le PAT sur R1.', ['(MLS1)', 'ip route 0.0.0.0 0.0.0.0 10.0.0.2', '(R1)', ...r1.slice(4)].join('\n')]]; return {
+  ctx: 'Le siège d\'une société grandit. Le trafic entre services passait par le routeur, qui sature. Un switch de couche 3 prend le relais au centre du réseau ; le routeur ne garde qu\'Internet.',
+  dem: ['Commerce sur SW1, bureau d\'études sur SW2, serveur branché directement au cœur.', 'Le routage entre services se fait sur MLS1.', 'R1 ne sert plus qu\'à sortir sur Internet.'],
+  plan: [['Élément', 'Réseau', 'Passerelle'], ['VLAN 10 Commerce (PC1)', n(10, 0) + '/24 · DHCP', n(10, 254)], ['VLAN 20 Études (PC2)', n(20, 0) + '/24 · DHCP', n(20, 254)], ['VLAN 30 Serveurs (SRV1)', n(30, 5) + '/24', n(30, 254)], ['MLS1 vers R1', '10.0.0.1/30', '10.0.0.2 (R1)'], ['R1 vers Internet', PUB + '/30', FAIP], ['DNS à donner', '8.8.8.8', '—']],
+  start: { devs: { NET1: P(900, 80) }, lock: ['NET1'] }, goals: fin(G, 'MLS1', 'SW1', 'SW2', 'R1'),
+  sol: { devs: { R1: P(640, 80), MLS1: P(460, 210), SW1: P(220, 310), SW2: P(700, 310), PC1: P(140, 440), PC2: P(800, 440), SRV1: P(460, 440) }, links: [['MLS1', 'g0/1', 'SW1', 'g0/1'], ['MLS1', 'g0/2', 'SW2', 'g0/1'], ['SRV1', '', 'MLS1', 'f0/1'], ['MLS1', 'f0/24', 'R1', 'g0/0'], ['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW2', 'f0/1'], ['R1', 'g0/1', 'NET1', 'g0/0']], pc: { SRV1: st(n(30, 5), n(30, 254)), PC1: 'dhcp', PC2: 'dhcp' },
+   cli: { MLS1: [...mls, 'ip routing', ...svi, ...rt, ...dh, 'ip route 0.0.0.0 0.0.0.0 10.0.0.2'], SW1: ['vlan 10', 'exit', ...accs('f0/1', 10), ...trunk('g0/1')], SW2: ['vlan 20', 'exit', ...accs('f0/1', 20), ...trunk('g0/1')], R1: r1 } },
+  learn: ['Un switch de couche 3 route à la vitesse d\'un switch : c\'est la passerelle habituelle dans une grande entreprise.', 'no switchport = port routé, interface vlan = passerelle d\'un VLAN.'] }; } },
+
+{ id: 'dmz', fam: 'mont', niv: 4, min: 45, t: 'Publier un site web derrière un pare-feu', def: {}, f: () => { const z = (N, x, y) => port(N, 'FW1', x) === S.ZIF[y]; const G = [
+  gPose('1 pare-feu, 1 switch, 2 PC et 1 serveur', 'FW1', 'SW1', 'PC1', 'PC2', 'SRV1'),
+  ['Câble : SW1 sur le port LAN, SRV1 sur le port DMZ, NET1 sur le port WAN, et les PC sur SW1.', N => z(N, 'SW1', 'LAN') && z(N, 'SRV1', 'DMZ') && z(N, 'NET1', 'WAN') && cab(N, ['PC1', 'SW1'], ['PC2', 'SW1']), 'La zone est écrite à côté de chaque port du pare-feu. Gi0/0 = WAN, Gi0/1 = LAN, Gi0/2 = DMZ.', 'FW1 Gi0/0 ↔ NET1\nFW1 Gi0/1 ↔ SW1\nFW1 Gi0/2 ↔ SRV1\nPC1 ↔ SW1, PC2 ↔ SW1'],
+  ['FW1 : les trois adresses et la passerelle Internet.', N => ifIp(N, 'FW1', PUB, M30) && ifIp(N, 'FW1', n(1, 254)) && ifIp(N, 'FW1', '172.16.1.254') && D(N, 'FW1').routes.some(r => r.net === 0 && r.nh === ip(FAIP)), 'Clique sur FW1, onglet « Interfaces et NAT ».', `WAN ${PUB} / ${M30}, passerelle ${FAIP}\nLAN ${n(1, 254)} / ${M24}\nDMZ 172.16.1.254 / ${M24}`],
+  ['PC1 et PC2 reçoivent une adresse du pare-feu et ouvrent www.exemple.com.', N => lease(N, 'PC1', n(1, 0)) && lease(N, 'PC2', n(1, 0)) && web2(N, 'PC1', 'PC2'), 'Même onglet : première et dernière adresse du DHCP, DNS 8.8.8.8. La règle du LAN vers Internet existe déjà.', `DHCP du LAN : ${n(1, 50)} à ${n(1, 150)}, DNS 8.8.8.8\nPuis « Demander une adresse » sur PC1 et PC2`],
+  ['SRV1 : 172.16.1.10/24, passerelle 172.16.1.254, DNS 8.8.8.8, service web activé.', N => pc(N, 'SRV1', '172.16.1.10', M24, '172.16.1.254') && D(N, 'SRV1').dns === ip('8.8.8.8') && !!D(N, 'SRV1').web, 'Onglets « Configuration IP » et « Services » de SRV1.', 'Adresse 172.16.1.10, masque 255.255.255.0, passerelle 172.16.1.254, DNS 8.8.8.8 ; case « Web » cochée'],
+  [`Depuis Internet, http://${PUB} affiche le site de SRV1.`, N => tcp(N, 'NET1', PUB, 80), 'Onglet « Redirections » : ce qui arrive sur le port 80 de l\'adresse publique part vers SRV1.', 'Port public 80 → 172.16.1.10, port interne 80'],
+  ['SRV1 fait ses mises à jour en HTTPS sur Internet, mais ne peut rien ouvrir vers le LAN.', N => has(N, 'SRV1', 'PC1') && D(N, 'PC1').ip != null && tcp(N, 'SRV1', WEBIP, 443) && [443, 445].every(p => S.ping(N, 'SRV1', D(N, 'PC1').ip, { proto: 'tcp', dport: p }).why === 'fw'), T_FW + ' Ici, entrée DMZ : bloque d\'abord le réseau LAN, puis autorise le port 443.', 'Entrée DMZ, règle 1 : Bloquer, tous, source tout, destination réseau LAN\nEntrée DMZ, règle 2 : Autoriser, TCP, source réseau DMZ, destination tout, port 443']]; return {
+  ctx: 'Une boutique veut héberger son site chez elle. Un serveur visible d\'Internet peut être attaqué : il va dans une zone à part, la DMZ, d\'où il ne peut pas atteindre les postes.',
+  dem: ['Le site est visible depuis Internet, sur l\'adresse publique.', 'Les postes ont Internet et une adresse automatique.', 'Si le serveur est piraté, il ne doit pas atteindre les postes.'],
+  plan: [['Zone', 'Adresse de FW1', 'Dans la zone'], ['WAN', PUB + '/30', 'passerelle ' + FAIP], ['LAN', n(1, 254) + '/24', `DHCP ${n(1, 50)} à .150`], ['DMZ', '172.16.1.254/24', 'SRV1 = 172.16.1.10']],
+  start: { devs: { NET1: P(820, 90) }, lock: ['NET1'] }, goals: G,
+  sol: { devs: { FW1: P(500, 130), SW1: P(290, 260), SRV1: P(760, 340), PC1: P(160, 410), PC2: P(400, 410) }, links: [['FW1', 'g0/0', 'NET1', 'g0/0'], ['FW1', 'g0/1', 'SW1', 'g0/1'], ['FW1', 'g0/2', 'SRV1', ''], ['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2']], pc: { SRV1: st('172.16.1.10', '172.16.1.254', '8.8.8.8'), PC1: 'dhcp', PC2: 'dhcp' }, srv: { SRV1: { web: true } },
+   fw: { FW1: { wan: [PUB, 30, FAIP], lan: [n(1, 254), 24], dmz: ['172.16.1.254', 24], dhcp: { LAN: [n(1, 50), n(1, 150), '8.8.8.8'] }, fwd: [[80, '172.16.1.10']], rules: [['LAN', 'pass', 'any', 'LAN', 'any'], ['WAN', 'pass', 'tcp', 'any', '172.16.1.10', 80], ['DMZ', 'block', 'any', 'any', 'LAN'], ['DMZ', 'pass', 'tcp', 'DMZ', 'any', 443]] } } },
+  learn: ['DMZ : une zone pour ce qui est visible d\'Internet, séparée du réseau interne.', 'Un pare-feu bloque tout par défaut : on n\'ouvre que le nécessaire.', 'L\'ordre des règles compte : la première qui correspond décide.'] }; } },
+
+{ id: 'haute', fam: 'mont', niv: 5, min: 50, t: 'Une passerelle qui ne tombe jamais (HSRP)', def: {}, f: () => {
+  const cf = (k, pub, gw, prio) => ['interface g0/0', `ip address ${n(50, 251 + k)} ${M24}`, `standby 1 ip ${n(50, 254)}`, ...(prio ? ['standby 1 priority 110', 'standby 1 preempt'] : []), 'ip nat inside', 'no shutdown', 'exit', 'interface g0/1', `ip address ${pub} ${M30}`, 'ip nat outside', 'no shutdown', 'exit', `ip route 0.0.0.0 0.0.0.0 ${gw}`, 'access-list 1 permit 192.168.50.0 0.0.0.255', 'ip nat inside source list 1 interface g0/1 overload'];
+  const act = N => (S.build(N).fhrp.find(g => g.proto === 'hsrp' && g.vip === ip(n(50, 254))) || {}).active; const G = [
+  gPose('2 routeurs, 1 switch et 2 PC', 'R1', 'R2', 'SW1', 'PC1', 'PC2'), gCab('Câble : PC1, PC2, R1 et R2 sur SW1, puis R1 et R2 vers NET1.', ['PC1', 'SW1'], ['PC2', 'SW1'], ['R1', 'SW1'], ['R2', 'SW1'], ['R1', 'NET1'], ['R2', 'NET1']),
+  ['R1 et R2 : une adresse côté LAN et une côté Internet.', N => ifIp(N, 'R1', n(50, 252)) && ifIp(N, 'R2', n(50, 253)) && ifIp(N, 'R1', PUB, M30) && ifIp(N, 'R2', '203.0.113.6', M30), 'Chaque routeur a son propre accès Internet. Clique sur NET1 pour voir quel accès correspond à quel port : R1 doit être sur Gi0/0, R2 sur Gi0/1.', ['(R1)', ...int('g0/0', n(50, 252)), ...int('g0/1', PUB, M30), '(R2)', ...int('g0/0', n(50, 253)), ...int('g0/1', '203.0.113.6', M30)].join('\n')],
+  gPc('PC1', n(50, 11), n(50, 254), '8.8.8.8'), gPc('PC2', n(50, 12), n(50, 254), '8.8.8.8'),
+  [`HSRP groupe 1 : les deux routeurs partagent ${n(50, 254)}, et R1 est actif.`, N => { const g = S.build(N).fhrp.find(x => x.proto === 'hsrp' && x.grp === 1 && x.vip === ip(n(50, 254))); return !!g && g.members.length === 2 && g.active === 'R1' && g.members.find(m => m.dev === 'R1').pre; }, 'Même groupe et même adresse virtuelle sur les deux. R1 a une priorité plus haute que 100, et « preempt » pour reprendre sa place après une panne.', ['(R1)', 'interface g0/0', `standby 1 ip ${n(50, 254)}`, 'standby 1 priority 110', 'standby 1 preempt', '(R2)', 'interface g0/0', `standby 1 ip ${n(50, 254)}`].join('\n')],
+  ['PC1 et PC2 ouvrent www.exemple.com.', N => web2(N, 'PC1', 'PC2') && act(N) === 'R1', 'Chaque routeur a sa route par défaut et son PAT.', [['(R1)', FAIP], ['(R2)', '203.0.113.5']].flatMap(([a, g]) => [a, 'interface g0/0', 'ip nat inside', 'interface g0/1', 'ip nat outside', 'exit', `ip route 0.0.0.0 0.0.0.0 ${g}`, 'access-list 1 permit 192.168.50.0 0.0.0.255', 'ip nat inside source list 1 interface g0/1 overload']).join('\n')],
+  ['Si R1 tombe, les PC gardent Internet ; quand il revient, il reprend la main.', N => { if (act(N) !== 'R1') return false; const M = si(N, x => { x.devs.R1.off = true; }); if (act(M) !== 'R2' || !web2(M, 'PC1', 'PC2')) return false; delete M.devs.R1.off; return act(M) === 'R1'; }, 'L\'appli fait le test pour toi. Tu peux le voir : clic droit sur R1, « Éteindre », puis envoie un ping vers NET1. Pense à le rallumer.', 'Il faut que R2 soit complet : HSRP, route par défaut et PAT.']]; return {
+  ctx: 'Un centre d\'appels perd de l\'argent à chaque coupure. Il a deux accès Internet et deux routeurs : si l\'un tombe, l\'autre doit prendre le relais sans toucher aux postes.',
+  dem: ['Une seule passerelle réglée sur les postes, toujours la même.', 'R1 travaille en temps normal, R2 attend.', 'La panne de R1 ne se voit pas.'],
+  plan: [['Élément', 'Adresse', 'Passerelle'], ['Passerelle virtuelle', n(50, 254) + '/24', '—'], ['R1 côté LAN', n(50, 252) + '/24', '—'], ['R2 côté LAN', n(50, 253) + '/24', '—'], ['R1 vers NET1 Gi0/0', PUB + '/30', FAIP], ['R2 vers NET1 Gi0/1', '203.0.113.6/30', '203.0.113.5'], ['PC1, PC2', `${n(50, 11)} et .12, DNS 8.8.8.8`, n(50, 254)]],
+  start: { devs: { NET1: P(500, 70) }, lock: ['NET1'] }, goals: fin(G, 'R1', 'R2'),
+  sol: { devs: { R1: P(290, 170), R2: P(710, 170), SW1: P(500, 290), PC1: P(290, 420), PC2: P(710, 420) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['R1', 'g0/0', 'SW1', 'g0/1'], ['R2', 'g0/0', 'SW1', 'g0/2'], ['R1', 'g0/1', 'NET1', 'g0/0'], ['R2', 'g0/1', 'NET1', 'g0/1']], pc: { PC1: st(n(50, 11), n(50, 254), '8.8.8.8'), PC2: st(n(50, 12), n(50, 254), '8.8.8.8') }, cli: { R1: cf(1, PUB, FAIP, 1), R2: cf(2, '203.0.113.6', '203.0.113.5', 0) } },
+  learn: ['HSRP : plusieurs routeurs se partagent une adresse virtuelle, qui sert de passerelle.', 'Le routeur de secours doit avoir la même configuration complète, sinon la bascule ne sert à rien.'] }; } },
+
+/* ----- Réseau existant ----- */
+{ id: 't1', fam: 'exist', niv: 2, min: 20, t: 'Deux tickets : Nadia et l\'imprimante', def: {}, f: () => { const G = [
+  ['Nadia (PC2) reçoit de nouveau une adresse en 192.168.10.x.', N => lease(N, 'PC2', '192.168.10.0'), 'Une adresse en 169.254 veut dire : aucun serveur DHCP n\'a répondu. PC1 en reçoit une, donc R1 marche. Compare le port de Nadia sur SW2 avec le plan : « show vlan brief ».', '(SW2)\nenable\nconfigure terminal\ninterface f0/1\nswitchport mode access\nswitchport access vlan 10\nend\n(PC2) ipconfig /renew'],
+  ['PC2 ouvre l\'intranet et Internet.', N => web(N, 'PC2', intra) && web2(N, 'PC2'), 'Quand l\'adresse est bonne, le reste suit : teste avec curl depuis PC2.', `curl http://${intra}\ncurl http://www.exemple.com`],
+  ['PC1 et PC2 impriment sur IMP1 (192.168.30.20).', N => pc(N, 'IMP1', '192.168.30.20', M24, '192.168.30.254') && ['PC1', 'PC2'].every(p => tcp(N, p, '192.168.30.20', 9100)), 'SRV1 joint l\'imprimante, mais pas les PC : elle répond dans son réseau, pas en dehors. Qu\'est-ce qui sert à sortir de son réseau ?', 'IMP1 : passerelle par défaut 192.168.30.254 (elle avait 192.168.30.1)']]; const b = pme(); return {
+  ctx: 'Tu es technicien dans une PME de 30 personnes. Le réseau marchait vendredi. Ce week-end, quelqu\'un a déplacé des bureaux et remplacé l\'imprimante.',
+  dem: ['Nadia, à l\'étage : « Je n\'ai plus rien, ni Internet ni l\'intranet. »', 'L\'accueil : « L\'imprimante est allumée, mais rien ne sort. »'],
+  tp: 'Documentation du réseau', plan: T_PME, start: casse(b, { SW2: ['interface f0/1', 'switchport access vlan 1', 'exit'] }, { pc: Object.assign(b.pc, { IMP1: st('192.168.30.20', '192.168.30.1') }) }), goals: fin(G, 'SW2'),
+  sol: { pc: { IMP1: st('192.168.30.20', '192.168.30.254') }, cli: { SW2: ['interface f0/1', 'switchport access vlan 10', 'exit'] } },
+  learn: ['169.254.x.x : le poste n\'a trouvé aucun serveur DHCP. Regarde d\'abord le port et le VLAN.', 'Joignable depuis son réseau mais pas d\'ailleurs : pense à la passerelle.', 'Compare toujours avec un poste qui marche.'] }; } },
+
+{ id: 't4', fam: 'exist', niv: 3, min: 35, t: 'Lundi matin : quatre tickets', def: {}, f: () => { const G = [
+  ['Ticket 1 : l\'accueil (PC1) retrouve l\'intranet et Internet.', N => web(N, 'PC1', 'www.exemple.com') && tcp(N, 'PC1', '192.168.30.5', 80) && S.netOf(D(N, 'PC1').ip, ip(M24)) === ip('192.168.10.0'), 'Regarde « ipconfig » sur PC1 et compare chaque ligne avec la documentation. Les autres PC sont en automatique.', 'PC1, onglet « Configuration IP » : Automatique (DHCP), puis « Demander une adresse »\n(il avait une adresse fixe avec une mauvaise passerelle)'],
+  ['Ticket 2 : l\'atelier (PC3) reçoit une adresse en 192.168.20.x.', N => lease(N, 'PC3', '192.168.20.0'), 'Le port de PC3 est bon. Suis le chemin jusqu\'à R1 : par quel lien passe le VLAN 20 ? « show interfaces trunk » sur SW1 et SW2.', '(SW1)\ninterface g0/2\nswitchport trunk allowed vlan 10,20,30\nend\n(PC3) ipconfig /renew'],
+  [`Ticket 3 : le nom ${intra} ouvre bien l'intranet.`, N => ['PC1', 'PC2'].every(p => web(N, p, intra)), 'L\'adresse 192.168.30.5 marche, mais pas le nom : c\'est le DNS. Compare « nslookup » avec la vraie adresse de SRV1.', `SRV1, onglet « Services », DNS : ajoute ${intra} → 192.168.30.5\n(il pointait vers 192.168.30.50)`],
+  ['Ticket 4 : l\'atelier (PC3) ouvre www.exemple.com.', N => web2(N, 'PC3'), 'PC3 joint R1 et l\'intranet, mais pas Internet, alors que le bureau y arrive. Qu\'est-ce qui choisit les réseaux à traduire ? « show access-lists » sur R1.', '(R1)\naccess-list 1 permit 192.168.20.0 0.0.0.255']];
+  const b = pme(); b.cli.R1 = b.cli.R1.flatMap(l => l === rtOut[1] ? ['access-list 1 permit 192.168.10.0 0.0.0.255', 'access-list 1 permit 192.168.30.0 0.0.0.255'] : [l]); return {
+  ctx: 'Un prestataire est passé vendredi soir « améliorer deux ou trois choses », sans laisser de compte rendu. Lundi, 8 h 10 : le téléphone sonne. Chaque ticket a une cause différente.',
+  dem: ['Ticket 1, accueil (PC1) : « Je n\'ai ni Internet ni l\'intranet depuis que le prestataire a touché à mon poste. »', 'Ticket 2, atelier (PC3) : « Plus rien ne marche. »', 'Ticket 3, tout le monde : « L\'intranet ne s\'ouvre plus. »', 'Ticket 4, atelier (PC3) : « On n\'a pas Internet. »'],
+  tp: 'Documentation du réseau', plan: T_PME, start: casse(b, { SW1: ['interface g0/2', 'switchport trunk allowed vlan 10,30', 'exit'] }, { pc: Object.assign(b.pc, { PC1: st('192.168.10.60', '192.168.10.1', '192.168.30.5') }), srv: { SRV1: { web: true, smb: true, dnsOn: true, recs: [[intra, '192.168.30.50']] } } }), goals: fin(G, 'SW1', 'R1'),
+  sol: { pc: { PC1: 'dhcp' }, srv: { SRV1: { recs: [[intra, '192.168.30.5']] } }, cli: { SW1: ['interface g0/2', 'switchport trunk allowed vlan 10,20,30', 'exit'], R1: ['access-list 1 permit 192.168.20.0 0.0.0.255'] } },
+  learn: ['Un ticket à la fois, du plus proche du poste vers le plus loin : adresse, passerelle, VLAN, routage, DNS, NAT.', 'L\'adresse marche mais pas le nom : c\'est le DNS.', 'Après chaque réparation, teste, puis note ce que tu as changé.'] }; } },
+
+{ id: 'wifip', fam: 'exist', niv: 3, min: 30, t: 'Les visiteurs voient les dossiers', def: {}, f: () => { const M = E.find(e => e.id === 'wifi').f({}).sol, G = [
+  ['TEL1 est sur « Visiteurs », avec une adresse en 192.168.40.x.', N => wf(N, 'TEL1', 'Visiteurs') && lease(N, 'TEL1', '192.168.40.0'), 'Dans quel réseau TEL1 est-il ? Le VLAN d\'un Wi-Fi se choisit sur la borne. Ensuite, vérifie que ce VLAN passe sur le trunk entre SW1 et AP1.', 'AP1 : réseau « Visiteurs », VLAN 40\n(SW1)\ninterface f0/2\nswitchport trunk allowed vlan 10,40\nTEL1 : « Demander une adresse »'],
+  ['TEL1 ne joint plus SRV1, et ouvre toujours www.exemple.com.', N => lease(N, 'TEL1', '192.168.40.0') && !pingIp(N, 'TEL1', '192.168.10.5') && !tcp(N, 'TEL1', '192.168.10.5', 445) && web2(N, 'TEL1'), 'L\'ACL 100 existe sur R1. Est-elle appliquée, et sur la bonne sous-interface ? « show running-config ».', '(R1)\ninterface g0/0.10\nno ip access-group 100 in\ninterface g0/0.40\nip access-group 100 in'],
+  ['LAP1 est de nouveau sur « Cabinet » et ouvre le partage de SRV1.', N => wf(N, 'LAP1', 'Cabinet') && lease(N, 'LAP1', '192.168.10.0') && tcp(N, 'LAP1', '192.168.10.5', 445), 'Ouvre l\'onglet « Wi-Fi » de LAP1 : le message dit ce qui ne va pas. La bonne clé est dans la documentation.', 'LAP1, onglet « Wi-Fi » : Cabinet, clé Medic-2026']]; return {
+  ctx: 'Le cabinet médical t\'appelle en urgence : un patient a ouvert le partage de fichiers depuis son téléphone. Un collègue avait « refait le Wi-Fi » la veille.',
+  dem: ['Un visiteur (TEL1) voit les dossiers de SRV1.', 'Le portable du médecin (LAP1) ne se connecte plus.'],
+  tp: 'Documentation du réseau', plan: [['VLAN', 'Réseau', 'Wi-Fi et clé'], ['10 Cabinet', '192.168.10.0/24, passerelle .254', 'Cabinet · Medic-2026'], ['40 Visiteurs', '192.168.40.0/24, passerelle .254', 'Visiteurs · Bienvenue'], ['SRV1', '192.168.10.5/24', '—'], ['Règle', 'Visiteurs → Internet seulement', 'ACL 100 sur R1']],
+  start: Object.assign({}, M, { devs: Object.assign({ NET1: P(900, 90) }, M.devs), lock: ['NET1'], zones: [[60, 300, 420, 230, 'Bureau'], [520, 300, 420, 230, 'Salle d\'attente']], nom: { LAP1: 'Médecin', TEL1: 'Patient' }, ap: { AP1: [['Cabinet', 'Medic-2026', 10], ['Visiteurs', 'Bienvenue', 10]] }, wifi: { LAP1: ['Cabinet', 'medic2025'], TEL1: ['Visiteurs', 'Bienvenue'] }, cli: { SW1: [...M.cli.SW1, 'interface f0/2', 'switchport trunk allowed vlan 10', 'exit'], R1: [...M.cli.R1, 'interface g0/0.40', 'no ip access-group 100 in', 'exit', 'interface g0/0.10', 'ip access-group 100 in', 'exit'] } }), goals: fin(G, 'R1', 'SW1'),
+  sol: { ap: M.ap, wifi: M.wifi, cli: { SW1: ['interface f0/2', 'switchport trunk allowed vlan 10,40', 'exit'], R1: ['interface g0/0.10', 'no ip access-group 100 in', 'exit', 'interface g0/0.40', 'ip access-group 100 in', 'exit'] } },
+  learn: ['Un Wi-Fi « invités » avec une clé différente ne protège rien s\'il est dans le même VLAN.', 'Une ACL doit être appliquée sur la bonne interface et dans le bon sens.'] }; } },
+
+{ id: 'ext', fam: 'exist', niv: 3, min: 45, t: 'L\'entreprise s\'agrandit : la comptabilité', def: {}, f: () => { const sw3 = ['vlan 50', 'name COMPTA', 'exit', ...accs('f0/1', 50), ...accs('f0/2', 50), ...trunk('g0/1')], acl = ['access-list 120 deny ip 192.168.20.0 0.0.0.255 192.168.50.0 0.0.0.255', 'access-list 120 permit ip any any', 'interface g0/0.20', 'ip access-group 120 in', 'exit'], G = [
+  gPose('1 switch et 2 PC de plus', 'SW3', 'PC4', 'PC5'), gCab('Câble : PC4 et PC5 sur SW3, et SW3 sur SW2.', ['PC4', 'SW3'], ['PC5', 'SW3'], ['SW3', 'SW2']),
+  ['Le VLAN 50 existe sur les trois switchs, avec PC4 et PC5 dedans.', N => ['SW1', 'SW2', 'SW3'].every(s => has(N, s) && !!D(N, s).vlans[50]) && acc(N, 'SW3', 'PC4', 50) && acc(N, 'SW3', 'PC5', 50), 'Un VLAN doit exister sur chaque switch traversé jusqu\'à R1, même sans poste dessus.', ['(SW1, SW2 et SW3)', 'vlan 50', 'name COMPTA', 'exit', '(SW3)', 'interface range f0/1-2', 'switchport mode access', 'switchport access vlan 50'].join('\n')],
+  ['Le lien SW2–SW3 est un trunk des deux côtés.', N => trk(N, 'SW2', 'SW3') && trk(N, 'SW3', 'SW2'), 'Regarde sur le plan quel port a été utilisé de chaque côté.', '(SW2)\ninterface g0/2\nswitchport mode trunk\n(SW3)\ninterface g0/1\nswitchport mode trunk'],
+  ['R1 a une sous-interface pour le VLAN 50, et PC4 et PC5 reçoivent une adresse.', N => ifIp(N, 'R1', '192.168.50.254') && lease(N, 'PC4', '192.168.50.0') && lease(N, 'PC5', '192.168.50.0') && D(N, 'PC4').dns === ip('192.168.30.5'), 'Regarde comment sont faits les VLAN 10 et 20 dans « show running-config », et fais pareil.', ['(R1)', ...sub(50, '192.168.50.254'), ...pool('COMPTA', '192.168.50.0', '192.168.50.254', '192.168.30.5')].join('\n')],
+  ['PC4 ouvre l\'intranet et www.exemple.com.', N => web(N, 'PC4', intra) && web2(N, 'PC4'), 'L\'ACL du NAT couvre déjà 192.168.0.0/16. Il manque une chose sur la nouvelle sous-interface.', '(R1)\ninterface g0/0.50\nip nat inside'],
+  ['L\'atelier (PC3) ne joint pas la comptabilité, mais garde l\'intranet et Internet. Le bureau (PC1) joint PC4.', N => has(N, 'PC4') && lease(N, 'PC4', '192.168.50.0') && !ping(N, 'PC3', 'PC4') && web(N, 'PC3', intra) && web2(N, 'PC3') && ping(N, 'PC1', 'PC4'), 'Une ACL étendue à l\'entrée de la sous-interface de l\'atelier : un refus précis, puis « permit ip any any ».', ['(R1)', ...acl].join('\n')]]; return {
+  ctx: 'La PME recrute deux comptables. Le réseau tourne, avec 30 personnes dessus : tu ajoutes un service sans rien casser.',
+  dem: ['Deux postes de comptabilité, sur un nouveau switch branché à l\'étage.', 'Accès à l\'intranet et à Internet, comme les autres.', 'L\'atelier ne doit pas pouvoir atteindre la comptabilité.'],
+  tp: 'Documentation, avec la partie à créer', plan: [...T_PME, ['50 Comptabilité (à créer)', '192.168.50.0/24 · DHCP, DNS .30.5', '192.168.50.254']], start: pme(), goals: fin(G, 'R1', 'SW1', 'SW2', 'SW3'),
+  sol: { devs: { SW3: P(1110, 260), PC4: P(1050, 430), PC5: P(1220, 430) }, links: [['PC4', '', 'SW3', 'f0/1'], ['PC5', '', 'SW3', 'f0/2'], ['SW2', 'g0/2', 'SW3', 'g0/1']], pc: { PC4: 'dhcp', PC5: 'dhcp' }, cli: { SW1: ['vlan 50', 'name COMPTA', 'exit'], SW2: ['vlan 50', 'name COMPTA', 'exit', ...trunk('g0/2')], SW3: sw3, R1: [...sub(50, '192.168.50.254'), 'interface g0/0.50', 'ip nat inside', 'exit', ...pool('COMPTA', '192.168.50.0', '192.168.50.254', '192.168.30.5'), ...acl] } },
+  learn: ['Ajouter un VLAN : tous les switchs du chemin, les trunks, la passerelle, le DHCP, le NAT, puis la sécurité.', 'Avant de modifier, lis la configuration en place et garde la même façon de faire.'] }; } },
+
+{ id: 'secu', fam: 'exist', niv: 4, min: 40, t: 'Après l\'audit de sécurité', def: {}, f: () => { const ssh = ['username admin secret Tssr-2026', 'ip domain-name pme.local', 'crypto key generate rsa modulus 2048', 'ip ssh version 2', 'line vty 0 4', 'login local', 'transport input ssh', 'exit'], G = [
+  ['Le mode privilégié de R1, SW1 et SW2 demande un mot de passe chiffré.', N => ['R1', 'SW1', 'SW2'].every(i => !!D(N, i).secret), '« enable password » se lit en clair dans la configuration. Il existe une version chiffrée.', '(sur les trois)\nenable secret Tssr-2026'],
+  ['R1 : administration en SSH version 2 avec l\'utilisateur admin, Telnet refusé.', N => { const d = D(N, 'R1'); return !!d.users.admin && d.users.admin.secret && d.rsa >= 2048 && d.ssh.v === 2 && d.vty.login === 'local' && d.vty.transport === 'ssh'; }, 'Dans l\'ordre : un utilisateur, un nom de domaine, une clé RSA de 2048 bits, SSH version 2, puis les lignes vty.', ['(R1)', ...ssh].join('\n')],
+  ['Seul le bureau (192.168.10.0/24) peut administrer R1.', N => { const d = D(N, 'R1'), a = d.vty.acl; return !!a && !!d.acls[a] && S.aclPermit(d, a, { src: ip('192.168.10.20'), dst: 0, proto: 'tcp', dport: 22 }) && !S.aclPermit(d, a, { src: ip('192.168.20.20'), dst: 0, proto: 'tcp', dport: 22 }) && !S.aclPermit(d, a, { src: ip('192.168.30.20'), dst: 0, proto: 'tcp', dport: 22 }); }, 'Une ACL standard, puis « access-class » sur les lignes vty. Prends un autre numéro que l\'ACL 1, qui sert au NAT.', '(R1)\naccess-list 5 permit 192.168.10.0 0.0.0.255\nline vty 0 4\naccess-class 5 in'],
+  ['SW2 : tous les ports libres sont éteints (f0/3 à f0/24 et g0/2).', N => Object.entries(D(N, 'SW2').ifs).every(([k, i]) => k.startsWith('Vlan') || N.links.some(l => (l[0] === 'SW2' && l[1] === k) || (l[2] === 'SW2' && l[3] === k)) || i.shut), 'Une prise libre et active, c\'est une porte ouverte. « interface range » règle plusieurs ports d\'un coup.', '(SW2)\ninterface range f0/3-24\nshutdown\ninterface g0/2\nshutdown'],
+  ['SW2 : le port de Nadia (f0/1) n\'accepte que son PC, appris automatiquement.', N => { const p = D(N, 'SW2').ifs['FastEthernet0/1'].ps; return !!p && !!p.on && p.sticky && p.max === 1; }, 'Port security, avec une seule adresse MAC, apprise en « sticky ».', '(SW2)\ninterface f0/1\nswitchport port-security\nswitchport port-security maximum 1\nswitchport port-security mac-address sticky'],
+  ['Rien n\'est cassé : les trois PC ouvrent l\'intranet et Internet.', N => !!D(N, 'R1').secret && ['PC1', 'PC2', 'PC3'].every(p => web(N, p, intra)) && web2(N, 'PC1', 'PC2', 'PC3'), 'Sécuriser ne doit rien couper. Teste chaque poste.', 'curl http://' + intra]]; return {
+  ctx: 'Un audit est passé dans la PME. Le réseau marche, mais n\'importe qui peut brancher un PC à l\'étage ou se connecter au routeur. Tu appliques les corrections du rapport.',
+  dem: ['Mots de passe absents sur les équipements.', 'Routeur administrable en Telnet, depuis n\'importe où.', 'Prises libres actives à l\'étage.'],
+  tp: 'Documentation du réseau', plan: T_PME, start: pme(), goals: fin(G, 'R1', 'SW1', 'SW2'),
+  sol: { cli: { R1: ['enable secret Tssr-2026', ...ssh, 'access-list 5 permit 192.168.10.0 0.0.0.255', 'line vty 0 4', 'access-class 5 in', 'exit'], SW1: ['enable secret Tssr-2026'], SW2: ['enable secret Tssr-2026', 'interface range f0/3-24', 'shutdown', 'exit', 'interface g0/2', 'shutdown', 'exit', 'interface f0/1', 'switchport port-security', 'switchport port-security maximum 1', 'switchport port-security mac-address sticky', 'exit'] } },
+  learn: ['Telnet envoie le mot de passe en clair, SSH le chiffre.', 'Port éteint, port security, accès d\'administration limité : trois réflexes de base.'] }; } },
+
+...(() => {
+  /* Siège, opérateur et agence de Lyon : trois routeurs en ligne */
+  const base = () => ({ devs: { SRV1: P(90, 400), PC1: P(310, 400), SW1: P(200, 260), R1: P(300, 110), R2: P(560, 110), R3: P(820, 110), SW2: P(900, 260), PC2: P(810, 400), PC3: P(1030, 400) },
+    links: [['SRV1', '', 'SW1', 'f0/1'], ['PC1', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/0'], ['R2', 'g0/1', 'R3', 'g0/1'], ['R3', 'g0/0', 'SW2', 'g0/1'], ['PC2', '', 'SW2', 'f0/1'], ['PC3', '', 'SW2', 'f0/2']],
+    zones: [[0, 30, 420, 460, 'Siège (Paris)'], [710, 30, 420, 460, 'Agence de Lyon']], pc: { SRV1: st(n(1, 5), n(1, 254), n(1, 5)), PC1: st(n(1, 11), n(1, 254), n(1, 5)), PC2: st(n(2, 11), n(2, 254), n(1, 5)), PC3: st(n(2, 12), n(2, 254), n(1, 5)) }, srv: { SRV1: { web: true, smb: true, dnsOn: true, recs: [[intra, n(1, 5)]] } },
+    cli: { R1: ['hostname PARIS', ...int('g0/0', n(1, 254)), ...int('g0/1', '10.0.0.1', M30)], R2: ['hostname OPERATEUR', ...int('g0/0', '10.0.0.2', M30), ...int('g0/1', '10.0.0.5', M30)], R3: ['hostname LYON', ...int('g0/0', n(2, 254)), ...int('g0/1', '10.0.0.6', M30)] } });
+  const tb = [['Liaison ou réseau', 'Adresses'], ['Siège (SRV1 .5, PC1 .11)', n(1, 0) + '/24, passerelle .254'], ['PARIS (R1) – OPERATEUR (R2)', '10.0.0.1 – 10.0.0.2 /30'], ['OPERATEUR (R2) – LYON (R3)', '10.0.0.5 – 10.0.0.6 /30'], ['Lyon (PC2 .11, PC3 .12)', n(2, 0) + '/24, passerelle .254']];
+  const vu = (N, r, net, code) => (S.build(N).rt[r] || []).some(x => x.net === ip(net) && x.code === code), T_O = 'Pour être voisins, deux routeurs doivent annoncer leur lien commun, dans la même zone, sans interface passive de ce côté.';
+  return [
+{ id: 'lyon', fam: 'exist', niv: 4, min: 35, t: 'L\'agence de Lyon est coupée du siège', def: {}, f: () => { const G = [
+  ['R1 et R2 sont voisins OSPF.', N => (S.build(N).ospf.nb.R1 || []).some(x => x.ip === ip('10.0.0.2')), T_O + ' « show ip ospf neighbor », puis « show ip protocols » sur R1.', '(R1)\nrouter ospf 1\nno passive-interface g0/1'],
+  ['R2 et R3 sont voisins OSPF.', N => (S.build(N).ospf.nb.R3 || []).some(x => x.ip === ip('10.0.0.5')), T_O + ' Compare les lignes « network » de R2 et de R3.', '(R3)\nrouter ospf 1\nno network 10.0.0.4 0.0.0.3 area 1\nnetwork 10.0.0.4 0.0.0.3 area 0'],
+  ['Le siège connaît le réseau de Lyon, et Lyon celui du siège (lettre O).', N => vu(N, 'R1', n(2, 0), 'O') && vu(N, 'R3', n(1, 0), 'O'), 'Un routeur n\'annonce que les réseaux listés avec « network ». Regarde la table de routage de R1, puis la configuration de R3.', '(R3)\nrouter ospf 1\nnetwork 192.168.2.0 0.0.0.255 area 0'],
+  ['PC2 et PC3 ouvrent l\'intranet du siège.', N => ['PC2', 'PC3'].every(p => web(N, p, intra)), 'Teste depuis PC2 avec curl. En cas d\'échec, « tracert 192.168.1.5 » montre où ça s\'arrête.', `curl http://${intra}`]], b = base(); return {
+  ctx: 'Le routeur de Lyon a été changé hier soir. Ce matin, l\'agence n\'ouvre plus l\'intranet du siège. Sur place, les postes de Lyon se joignent entre eux. L\'entreprise utilise OSPF, zone 0, et aucune route statique.',
+  dem: ['PC2 et PC3, à Lyon : « L\'intranet ne répond plus depuis ce matin. »', 'Le siège : « Chez nous, tout marche. »'], tp: 'Documentation du réseau', plan: tb,
+  start: casse(b, { R1: ['router ospf 1', 'network 192.168.1.0 0.0.0.255 area 0', 'network 10.0.0.0 0.0.0.3 area 0', 'passive-interface g0/0', 'passive-interface g0/1', 'exit'], R2: ['router ospf 1', 'network 10.0.0.0 0.0.0.3 area 0', 'network 10.0.0.4 0.0.0.3 area 0', 'exit'], R3: ['router ospf 1', 'network 10.0.0.4 0.0.0.3 area 1', 'exit'] }), goals: fin(G, 'R1', 'R3'),
+  sol: { cli: { R1: ['router ospf 1', 'no passive-interface g0/1', 'exit'], R3: ['router ospf 1', 'no network 10.0.0.4 0.0.0.3 area 1', 'network 10.0.0.4 0.0.0.3 area 0', 'network 192.168.2.0 0.0.0.255 area 0', 'exit'] } },
+  learn: ['Avec OSPF, commence toujours par les voisins : sans voisin, pas de route.', 'passive-interface se met côté postes, jamais entre deux routeurs.'] }; } },
+{ id: 'migr', fam: 'exist', niv: 4, min: 45, t: 'Remplacer les routes statiques par OSPF', def: {}, f: () => { const o = L => ['router ospf 1', ...L, 'exit'], C = { R1: o(['network 192.168.1.0 0.0.0.255 area 0', 'network 10.0.0.0 0.0.0.3 area 0', 'passive-interface g0/0', 'default-information originate']), R2: o(['network 10.0.0.0 0.0.0.3 area 0', 'network 10.0.0.4 0.0.0.3 area 0']), R3: o(['network 192.168.2.0 0.0.0.255 area 0', 'network 10.0.0.4 0.0.0.3 area 0', 'passive-interface g0/0']) }, sans = (N, r) => !D(N, r).routes.length, G = [
+  ['OSPF tourne sur les trois routeurs : R1 et R3 ont un voisin, R2 en a deux.', N => nbO(N, 'R1', 1) && nbO(N, 'R2', 2) && nbO(N, 'R3', 1), 'Mets OSPF en place avant de toucher aux routes statiques : elles restent prioritaires, donc rien ne se coupe.', ['(R1)', ...C.R1.slice(0, 3), '(R2)', ...C.R2.slice(0, 3), '(R3)', ...C.R3.slice(0, 3)].join('\n')],
+  ['OSPF n\'envoie rien vers les postes : l\'interface LAN de R1 et de R3 est passive.', N => ['R1', 'R3'].every(r => !!D(N, r).ospf && D(N, r).ospf.passive.includes('GigabitEthernet0/0') && !D(N, r).ospf.passive.includes('GigabitEthernet0/1')), 'Le réseau reste annoncé, mais aucun message Hello ne part vers les PC.', '(R1 et R3)\nrouter ospf 1\npassive-interface g0/0'],
+  ['Il ne reste aucune route statique sur R2 et R3, et une seule sur R1 : la route vers Internet.', N => sans(N, 'R2') && sans(N, 'R3') && D(N, 'R1').routes.length === 1 && D(N, 'R1').routes[0].mask === 0 && nbO(N, 'R2', 2), 'Affiche-les avec « show running-config », puis retire-les une par une avec « no » devant.', '(R1) no ip route 192.168.2.0 255.255.255.0 10.0.0.2\n(R2) no ip route 192.168.1.0 255.255.255.0 10.0.0.1\n(R2) no ip route 192.168.2.0 255.255.255.0 10.0.0.6\n(R2) no ip route 0.0.0.0 0.0.0.0 10.0.0.1\n(R3) no ip route 0.0.0.0 0.0.0.0 10.0.0.5'],
+  ['R3 apprend la route par défaut de R1 par OSPF (O*E2).', N => (S.build(N).rt.R3 || []).some(x => x.code === 'O*E2'), 'R1 connaît la sortie vers Internet : une commande sous « router ospf » la partage avec les autres.', '(R1)\nrouter ospf 1\ndefault-information originate'],
+  ['Lyon ouvre toujours l\'intranet et www.exemple.com.', N => nbO(N, 'R3', 1) && sans(N, 'R3') && ['PC2', 'PC3'].every(p => web(N, p, intra)) && web2(N, 'PC2', 'PC3'), 'Si Internet ne marche plus, regarde « show ip route » sur R3 : a-t-il une route par défaut ?', 'curl http://www.exemple.com']], b = base(); b.devs.NET1 = P(560, 260); b.links.push(['R1', 'g0/2', 'NET1', 'g0/0']); b.lock = ['NET1'];
+  casse(b, { R1: ['ip route 192.168.2.0 255.255.255.0 10.0.0.2', ...rtOut, ...wan('g0/2', PUB, ['g0/0', 'g0/1'])], R2: ['ip route 192.168.1.0 255.255.255.0 10.0.0.1', 'ip route 192.168.2.0 255.255.255.0 10.0.0.6', 'ip route 0.0.0.0 0.0.0.0 10.0.0.1'], R3: ['ip route 0.0.0.0 0.0.0.0 10.0.0.5'] }); return {
+  ctx: 'L\'entreprise va ouvrir trois agences de plus. Tenir les routes statiques à jour à la main n\'est plus possible : tu passes le réseau en OSPF, zone 0, pendant que les gens travaillent.',
+  dem: ['Plus aucune route statique, sauf la sortie vers Internet sur R1.', 'Tout le monde garde l\'intranet et Internet à la fin.'], tp: 'Documentation du réseau', plan: [...tb, ['PARIS (R1) vers Internet', PUB + '/30, passerelle ' + FAIP]], start: b, goals: fin(G, 'R1', 'R2', 'R3'),
+  sol: { cli: { R1: [...C.R1, 'no ip route 192.168.2.0 255.255.255.0 10.0.0.2'], R2: [...C.R2, 'no ip route 192.168.1.0 255.255.255.0 10.0.0.1', 'no ip route 192.168.2.0 255.255.255.0 10.0.0.6', 'no ip route 0.0.0.0 0.0.0.0 10.0.0.1'], R3: [...C.R3, 'no ip route 0.0.0.0 0.0.0.0 10.0.0.5'] } },
+  learn: ['Une route statique (distance 1) passe avant OSPF (110) : on installe OSPF d\'abord, on retire les statiques ensuite.', 'default-information originate partage la route par défaut.'] }; } }]; })(),
+
+{ id: 'fwp', fam: 'exist', niv: 4, min: 35, t: 'Pare-feu : le site ne répond plus', def: {}, f: () => { const M = E.find(e => e.id === 'dmz').f({}).sol, w = M.fw.FW1, G = [
+  [`Depuis Internet, http://${PUB} affiche de nouveau le site.`, N => tcp(N, 'NET1', PUB, 80), 'Le site marche depuis le LAN avec l\'adresse 172.16.1.10 : le serveur va bien. Vérifie vers quelle adresse part la redirection.', 'FW1, « Redirections » : port 80 → 172.16.1.10\n(elle partait vers 172.16.1.100 ; la règle WAN s\'ajoute avec)'],
+  ['PC1 et PC2 ouvrent les sites en HTTPS (port 443).', N => ['PC1', 'PC2'].every(p => tcp(N, p, WEBIP, 443)), T_FW + ' Ici, entrée LAN.', 'Entrée LAN : retire la règle « Bloquer TCP 443 », ou fais-la descendre sous celle qui autorise'],
+  ['Le serveur ne peut plus rien ouvrir vers le LAN, mais garde le HTTPS vers Internet.', N => tcp(N, 'SRV1', WEBIP, 443) && [443, 445].every(p => S.ping(N, 'SRV1', D(N, 'PC1').ip, { proto: 'tcp', dport: p }).why === 'fw') && S.ping(N, 'SRV1', D(N, 'PC1').ip).why === 'fw', T_FW + ' Ici, entrée DMZ : une règle autorise bien trop de choses.', 'Entrée DMZ, dans cet ordre :\n1. Bloquer, tous, source tout, destination réseau LAN\n2. Autoriser, TCP, source réseau DMZ, destination tout, port 443\nPuis retire « Autoriser, tous, tout → tout »'],
+  ['Les postes ouvrent toujours www.exemple.com et le site de SRV1.', N => web2(N, 'PC1', 'PC2') && tcp(N, 'PC1', '172.16.1.10', 80) && tcp(N, 'PC1', WEBIP, 443), 'Vérifie que tu n\'as rien coupé en corrigeant.', 'Outil « Tester », avec « Web (HTTP 80) »']]; return {
+  ctx: 'La boutique en ligne est coupée depuis une « mise à jour des règles ». Le patron s\'inquiète aussi : l\'hébergeur lui a dit que son serveur pouvait atteindre les postes.',
+  dem: ['« Mes clients ne voient plus le site. »', '« Au bureau, certains sites ne s\'ouvrent plus. » (tous ceux en HTTPS)', '« Mon serveur peut-il vraiment entrer dans nos PC ? »'],
+  tp: 'Documentation du réseau', plan: [['Zone', 'Adresse de FW1', 'Dans la zone'], ['WAN', PUB + '/30', 'passerelle ' + FAIP], ['LAN', n(1, 254) + '/24', 'PC1 et PC2 en DHCP'], ['DMZ', '172.16.1.254/24', 'SRV1 = 172.16.1.10'], ['Accès prévus', 'Internet → SRV1 en HTTP', 'SRV1 → Internet en HTTPS seulement']],
+  start: Object.assign({}, M, { devs: Object.assign({ NET1: P(820, 90) }, M.devs), lock: ['NET1'], nom: { SRV1: 'Boutique' }, fw: { FW1: Object.assign({}, w, { fwd: [[80, '172.16.1.100']], rules: [['LAN', 'block', 'tcp', 'any', 'any', 443], ['LAN', 'pass', 'any', 'LAN', 'any'], ['WAN', 'pass', 'tcp', 'any', '172.16.1.100', 80], ['DMZ', 'pass', 'any', 'any', 'any']] }) } }), goals: G,
+  sol: { fw: { FW1: { fwd: w.fwd, rules: w.rules } } },
+  learn: ['Teste de l\'intérieur, puis de l\'extérieur : tu sais tout de suite si c\'est le serveur ou le pare-feu.', 'Une règle « tout autoriser » en DMZ annule l\'intérêt de la DMZ.'] }; } }
+);
+
+/* ---------- Labs par thème : réseau déjà câblé, une technique à configurer, à vérifier puis à corriger ---------- */
+(() => {
+  const vu = (N, c, ...l) => l.some(i => !!D(N, i).seen[c]), LAN = '192.168.1.0', R1L = int('g0/0', n(1, 254));
+  const verif = (c, i, t, h) => [`Vérifie avec « ${c} » sur ${i} : ${t}`, N => vu(N, c, i), h, `(${i})\n${c}`];
+  /* Petit fournisseur d'accès : R1 en 203.0.113.17/28, le FAI en .30, un poste ou un serveur derrière */
+  const FAI = ['hostname FAI', ...int('g0/0', '203.0.113.30', '255.255.255.240'), ...int('g0/1', '198.51.100.254')], M28 = '255.255.255.240', r1w = [...int('g0/1', '203.0.113.17', M28), 'ip route 0.0.0.0 0.0.0.0 203.0.113.30'];
+  E.push(
+{ id: 'l-dhcp', fam: 'lab', niv: 2, min: 15, t: 'DHCP sur un routeur Cisco', def: {}, f: () => { const G = [
+  ['Réserve les adresses .1 à .20 et .254 : le DHCP ne doit jamais les donner.', N => [1, 20, 254].every(x => D(N, 'R1').dhcp.excl.some(([a, b]) => a <= ip(n(1, x)) && b >= ip(n(1, x)))), 'Une exclusion peut couvrir une plage : première et dernière adresse. Fais-le avant de créer le pool.', `(R1)\nip dhcp excluded-address ${n(1, 1)} ${n(1, 20)}\nip dhcp excluded-address ${n(1, 254)}`],
+  ['Crée le pool « LAN » : réseau, passerelle et DNS du plan d\'adressage.', N => { const p = D(N, 'R1').dhcp.pools.LAN; return !!p && p.net === ip(LAN) && [].concat(p.gw).includes(ip(n(1, 254))) && [].concat(p.dns).includes(ip(n(1, 10))); }, 'Dans le pool : network, default-router, dns-server.', ['(R1)', ...pool('LAN', LAN, n(1, 254), n(1, 10))].join('\n')],
+  ['PC1 et PC2 reçoivent leur adresse, à partir de .21.', N => ['PC1', 'PC2'].every(x => lease(N, x, LAN) && (D(N, x).ip & 255) > 20), 'Sur chaque PC, « Automatique (DHCP) », ou « ipconfig /renew » dans l\'invite de commandes.', '(PC1 et PC2) ipconfig /renew'],
+  ['PC1 ouvre http://intranet.lab, dont l\'adresse est donnée par SRV1.', N => web(N, 'PC1', 'intranet.lab'), 'Si l\'adresse marche mais pas le nom, regarde le serveur DNS donné par le pool.', '(PC1) curl http://intranet.lab'],
+  verif('show ip dhcp binding', 'R1', 'tu y vois les deux adresses données.', 'Cette table associe chaque adresse donnée à une adresse MAC.')]; return {
+  ctx: 'Un petit réseau est câblé et R1 est déjà réglé côté LAN. Tu configures R1 pour qu\'il distribue les adresses.', dem: ['Les postes reçoivent adresse, passerelle et DNS.', 'Les adresses fixes sont protégées.'],
+  plan: [['Élément', 'Adresse'], ['Réseau', LAN + '/24'], ['R1 (passerelle)', n(1, 254)], ['SRV1 (DNS et intranet)', n(1, 10)], ['Adresses à donner', 'à partir de ' + n(1, 21)]],
+  start: { devs: { R1: P(500, 80), SW1: P(500, 230), PC1: P(250, 400), PC2: P(500, 400), SRV1: P(750, 400) }, links: [['R1', 'g0/0', 'SW1', 'g0/1'], ['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SRV1', '', 'SW1', 'f0/3']], pc: { SRV1: st(n(1, 10), n(1, 254)), PC1: 'dhcp', PC2: 'dhcp' }, srv: { SRV1: { web: true, dnsOn: true, recs: [['intranet.lab', n(1, 10)]] } }, cli: { R1: R1L } }, goals: fin(G, 'R1'),
+  sol: { cli: { R1: [`ip dhcp excluded-address ${n(1, 1)} ${n(1, 20)}`, `ip dhcp excluded-address ${n(1, 254)}`, ...pool('LAN', LAN, n(1, 254), n(1, 10))] } },
+  learn: ['DHCP en quatre messages : Discover, Offer, Request, Ack.', 'On exclut les adresses fixes avant de créer le pool.'] }; } },
+
+{ id: 'l-ssh', fam: 'lab', niv: 2, min: 20, t: 'Accès SSH sur un routeur et un switch', def: {}, f: () => { const C = h => ['ip domain-name lab.local', 'username admin secret Tssr-2026', 'crypto key generate rsa modulus 2048', 'ip ssh version 2', 'line vty 0 4', 'login local', 'transport input ssh', 'exit', 'enable secret Tssr-2026'], ok = (N, i) => { const d = D(N, i); return !!d.users.admin && d.users.admin.secret && !!d.dom && d.rsa >= 2048 && d.ssh.v === 2; }, v = (N, i) => { const d = D(N, i); return d.vty.login === 'local' && d.vty.transport === 'ssh' && !!d.secret; }, G = [
+  ['R1 : crée l\'utilisateur admin, le domaine lab.local et une clé RSA de 2048 bits, en SSH version 2.', N => ok(N, 'R1'), 'La clé a besoin du nom d\'hôte et du domaine : règle-les d\'abord.', ['(R1)', ...C().slice(0, 4)].join('\n')],
+  ['R1 : n\'accepte que SSH sur les lignes vty, et protège le mode privilégié.', N => v(N, 'R1'), '« login local » utilise les comptes créés sur l\'appareil. « transport input ssh » refuse Telnet.', ['(R1)', ...C().slice(4)].join('\n')],
+  ['SW1 : la même chose.', N => ok(N, 'SW1') && v(N, 'SW1'), 'Les commandes sont les mêmes sur un switch. Son adresse d\'administration (VLAN 1) est déjà réglée.', ['(SW1)', ...C()].join('\n')],
+  ['Depuis PC1, connecte-toi en SSH à R1, puis à SW1.', N => [n(1, 254), n(1, 2)].every(a => !!D(N, 'PC1').seen['ssh ' + a]), 'Dans l\'invite de commandes de PC1. Le mot de passe est celui de l\'utilisateur admin. « exit » ferme la connexion.', `(PC1) ssh -l admin ${n(1, 254)}\n(PC1) ssh -l admin ${n(1, 2)}`],
+  verif('show ip ssh', 'R1', 'la version doit être 2.0.', 'La version 1.99 veut dire que la version 1 est encore acceptée.')]; return {
+  ctx: 'R1 et SW1 sont configurés, mais on ne peut les régler que sur place, avec le câble console. Tu ouvres une administration à distance et chiffrée.', dem: ['Connexion en SSH version 2 avec un compte personnel.', 'Telnet refusé.'],
+  plan: [['Élément', 'Valeur'], ['R1', n(1, 254) + '/24'], ['SW1 (VLAN 1)', n(1, 2) + '/24'], ['PC1', n(1, 11) + '/24'], ['Compte', 'admin, mot de passe Tssr-2026']],
+  start: { devs: { R1: P(500, 80), SW1: P(500, 230), PC1: P(500, 400) }, links: [['R1', 'g0/0', 'SW1', 'g0/1'], ['PC1', '', 'SW1', 'f0/1']], pc: { PC1: st(n(1, 11), n(1, 254)) }, cli: { R1: ['hostname R1', ...R1L], SW1: ['hostname SW1', ...int('vlan 1', n(1, 2)), `ip default-gateway ${n(1, 254)}`] } }, goals: fin(G, 'R1', 'SW1'),
+  sol: { cli: { R1: [...C()], SW1: C() } }, learn: ['Quatre éléments : un compte, un domaine, une clé RSA, puis les lignes vty.', 'Une clé de 2048 bits au minimum.'] }; } },
+
+{ id: 'l-nat', fam: 'lab', niv: 3, min: 20, t: 'NAT statique : une adresse publique par serveur', def: {}, f: () => { const S1 = [`ip nat inside source static ${n(1, 10)} 203.0.113.20`, `ip nat inside source static ${n(1, 11)} 203.0.113.21`], io = ['interface g0/0', 'ip nat inside', 'interface g0/1', 'ip nat outside', 'exit'], stc = (N, a, b) => D(N, 'R1').nat.statics.some(s => JSON.stringify(s).includes(ip(a)) && JSON.stringify(s).includes(ip(b))), G = [
+  ['R1 : indique le côté intérieur et le côté extérieur.', N => D(N, 'R1').ifs['GigabitEthernet0/0'].nat === 'inside' && D(N, 'R1').ifs['GigabitEthernet0/1'].nat === 'outside', 'Intérieur = vers le LAN. Extérieur = vers le fournisseur.', ['(R1)', ...io].join('\n')],
+  ['Traduis SRV1 en 203.0.113.20 et PC1 en 203.0.113.21.', N => stc(N, n(1, 10), '203.0.113.20') && stc(N, n(1, 11), '203.0.113.21'), 'Une ligne par appareil : l\'adresse privée d\'abord, l\'adresse publique ensuite.', ['(R1)', ...S1].join('\n')],
+  ['PC1 ouvre http://198.51.100.10, sur Internet.', N => tcp(N, 'PC1', '198.51.100.10', 80), 'Le FAI ne connaît que les adresses publiques : sans traduction, la réponse ne revient pas.', '(PC1) curl http://198.51.100.10'],
+  ['Depuis Internet, PC2 ouvre http://203.0.113.20 : c\'est le site de SRV1.', N => tcp(N, 'PC2', '203.0.113.20', 80), 'Le NAT statique marche dans les deux sens.', '(PC2) curl http://203.0.113.20'],
+  verif('show ip nat translations', 'R1', 'chaque adresse privée est en face de son adresse publique.', 'Inside local = adresse privée. Inside global = adresse publique.')]; return {
+  ctx: 'L\'entreprise a reçu une plage d\'adresses publiques. Le réseau est câblé et adressé, mais rien ne sort sur Internet : les adresses privées n\'y circulent pas.', dem: ['SRV1 est joignable depuis Internet sur sa propre adresse publique.', 'PC1 sort toujours avec la même adresse.'],
+  plan: [['Élément', 'Adresse privée', 'Adresse publique'], ['SRV1', n(1, 10), '203.0.113.20'], ['PC1', n(1, 11), '203.0.113.21'], ['R1 côté Internet', '—', '203.0.113.17/28'], ['FAI (R2)', '—', '203.0.113.30/28'], ['SRV2, PC2 (Internet)', '—', '198.51.100.10 et .20']],
+  start: { devs: { SRV1: P(90, 380), PC1: P(310, 380), SW1: P(200, 230), R1: P(400, 100), R2: P(700, 100), SW2: P(900, 230), SRV2: P(790, 380), PC2: P(1010, 380) }, links: [['SRV1', '', 'SW1', 'f0/1'], ['PC1', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/0'], ['R2', 'g0/1', 'SW2', 'g0/1'], ['SRV2', '', 'SW2', 'f0/1'], ['PC2', '', 'SW2', 'f0/2']], nom: { R2: 'FAI (déjà réglé)' }, zones: [[0, 30, 480, 440, 'Entreprise'], [610, 30, 490, 440, 'Internet']],
+   pc: { SRV1: st(n(1, 10), n(1, 254)), PC1: st(n(1, 11), n(1, 254)), SRV2: st('198.51.100.10', '198.51.100.254'), PC2: st('198.51.100.20', '198.51.100.254') }, srv: { SRV1: { web: true }, SRV2: { web: true } }, cli: { R1: ['hostname R1', ...R1L, ...r1w], R2: FAI } }, goals: fin(G, 'R1'),
+  sol: { cli: { R1: [...io, ...S1] } }, learn: ['NAT statique : une adresse privée = une adresse publique, dans les deux sens. Idéal pour un serveur.', 'PAT : toute l\'entreprise partage une seule adresse, en sortie seulement.'] }; } },
+
+{ id: 'l-eth', fam: 'lab', niv: 3, min: 25, t: 'EtherChannel entre trois switchs', def: {}, f: () => { const cg = (p, g) => [`interface range ${p}`, `channel-group ${g} mode active`, 'switchport mode trunk', 'exit'], C = { SW1: [...cg('f0/1-2', 1), ...cg('f0/3-4', 2)], SW2: [...cg('f0/1-2', 1), ...cg('f0/3-4', 3)], SW3: [...cg('f0/1-2', 2), ...cg('f0/3-4', 3)] };
+  const po = (N, a, b) => { const L = N.links.filter(l => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)); return L.length === 2 && L.every(l => S.cgOk(N, D(N, l[0]), l[1]) && D(N, l[0]).ifs[l[1]].mode === 'trunk' && S.cgOk(N, D(N, l[2]), l[3]) && ['active', 'passive'].includes(D(N, l[0]).ifs[l[1]].cg.mode)) && new Set(L.map(l => D(N, a).ifs[l[0] === a ? l[1] : l[3]].cg.n)).size === 1; };
+  const et = (a, b, i, j, g) => [`Agrège les deux câbles entre ${a} et ${b} : groupe ${g}, LACP, en trunk.`, N => po(N, a, b), `Des deux côtés : les deux ports ensemble (interface range), puis channel-group. En LACP, au moins un côté est « active ». Ports : ${i} sur ${a}, ${j} sur ${b}.`, [`(${a})`, ...cg(i, g), `(${b})`, ...cg(j, g)].join('\n')], G = [
+  et('SW1', 'SW2', 'f0/1-2', 'f0/1-2', 1), et('SW1', 'SW3', 'f0/3-4', 'f0/1-2', 2), et('SW2', 'SW3', 'f0/3-4', 'f0/3-4', 3),
+  verif('show etherchannel summary', 'SW1', 'les deux groupes sont en (SU) et chaque port en (P).', 'S = couche 2, U = en service. P = le câble est bien dans le groupe.'),
+  ['Les trois PC se joignent, même si un câble de chaque agrégat est coupé.', N => { if (!po(N, 'SW1', 'SW2') || !po(N, 'SW1', 'SW3') || !po(N, 'SW2', 'SW3')) return false; const M = si(N, x => { const v = {}; for (const l of x.links) { const k = [l[0], l[2]].sort().join(); if (/^SW/.test(l[0]) && /^SW/.test(l[2]) && !v[k]) { v[k] = 1; l[4] = 1; } } }); return [N, M].every(x => ping(x, 'PC1', 'PC2') && ping(x, 'PC1', 'PC3') && ping(x, 'PC2', 'PC3')); }, 'Essaie toi-même : clique sur un câble, « Couper le câble », puis envoie un ping. Rétablis-le ensuite.', 'Rien de plus à régler si les trois agrégats sont en service.']]; return {
+  ctx: 'Trois switchs sont reliés deux par deux par deux câbles. Sans agrégat, le spanning-tree bloque presque tout (voyants orange) : les câbles en plus ne servent à rien.', dem: ['Deux câbles qui comptent comme un seul, deux fois plus rapide.', 'La coupure d\'un câble ne se voit pas.'], tp: 'Plan des agrégats',
+  plan: [['Liaison', 'Ports', 'Groupe'], ['SW1 – SW2', 'f0/1-2 et f0/1-2', '1'], ['SW1 – SW3', 'f0/3-4 et f0/1-2', '2'], ['SW2 – SW3', 'f0/3-4 et f0/3-4', '3'], ['PC1, PC2, PC3', `${n(1, 11)}, .12, .13 /24`, '—']],
+  start: { devs: { SW1: P(500, 90), SW2: P(260, 290), SW3: P(740, 290), PC1: P(730, 90), PC2: P(90, 420), PC3: P(910, 420) }, links: [['SW1', 'f0/1', 'SW2', 'f0/1'], ['SW1', 'f0/2', 'SW2', 'f0/2'], ['SW1', 'f0/3', 'SW3', 'f0/1'], ['SW1', 'f0/4', 'SW3', 'f0/2'], ['SW2', 'f0/3', 'SW3', 'f0/3'], ['SW2', 'f0/4', 'SW3', 'f0/4'], ['PC1', '', 'SW1', 'f0/24'], ['PC2', '', 'SW2', 'f0/24'], ['PC3', '', 'SW3', 'f0/24']], pc: { PC1: st(n(1, 11)), PC2: st(n(1, 12)), PC3: st(n(1, 13)) }, cli: { SW1: ['hostname SW1'], SW2: ['hostname SW2'], SW3: ['hostname SW3'] } }, goals: fin(G, 'SW1', 'SW2', 'SW3'),
+  sol: { cli: { SW1: [...C.SW1], SW2: C.SW2, SW3: C.SW3 } }, learn: ['LACP (active, passive) est le protocole standard, PAgP celui de Cisco.', 'Les ports d\'un agrégat ont tous les mêmes réglages : règle-les ensemble, ou sur l\'interface port-channel.'] }; } },
+
+{ id: 'l-stp', fam: 'lab', niv: 3, min: 20, t: 'Spanning-tree : choisir le switch racine', def: {}, f: () => { const root = (N, v) => (S.stpV(N, v).R.SW3 || {}).root, v2 = ['vlan 10', 'vlan 20', 'exit'], tk = [...trunk('g0/1'), ...trunk('g0/2')], G = [
+  ['Trouve le port bloqué : affiche le spanning-tree sur les trois switchs.', N => ['SW1', 'SW2', 'SW3'].every(i => vu(N, 'show spanning-tree', i)), 'Sur la racine, tous les ports sont Desg. Pour les VLAN 10 et 20, un seul port du triangle est en « Altn BLK » : son voyant est orange.', '(SW1, SW2 et SW3)\nshow spanning-tree'],
+  ['SW1 devient la racine du VLAN 10, et le secours du VLAN 20.', N => root(N, 10) === 'SW1' && D(N, 'SW1').stp.prio[20] === 28672, 'La plus petite priorité gagne. « root primary » et « root secondary » choisissent la valeur pour toi.', '(SW1)\nspanning-tree vlan 10 root primary\nspanning-tree vlan 20 root secondary'],
+  ['SW2 devient la racine du VLAN 20, et le secours du VLAN 10.', N => root(N, 20) === 'SW2' && D(N, 'SW2').stp.prio[10] === 28672, 'L\'inverse de SW1 : chaque switch travaille pour un VLAN.', '(SW2)\nspanning-tree vlan 20 root primary\nspanning-tree vlan 10 root secondary'],
+  ['Passe les trois switchs en Rapid PVST+.', N => ['SW1', 'SW2', 'SW3'].every(i => D(N, i).stp.mode === 'rapid-pvst'), 'La reprise après une coupure prend quelques secondes au lieu de 30 à 50.', '(SW1, SW2 et SW3)\nspanning-tree mode rapid-pvst'],
+  ['Les ports des PC passent tout de suite en service, et se coupent si on y branche un switch.', N => ['PC1', 'PC2'].every(p => { const i = D(N, 'SW3').ifs[port(N, 'SW3', p)]; return i.portfast && i.bpdug; }), 'PortFast et BPDU Guard, seulement sur les ports de postes.', '(SW3)\ninterface range f0/1-2\nspanning-tree portfast\nspanning-tree bpduguard enable']]; return {
+  ctx: 'Trois switchs forment un triangle, pour survivre à la coupure d\'un câble. Le spanning-tree bloque un port pour éviter la boucle, mais la racine a été choisie au hasard, par l\'adresse MAC.', dem: ['La racine est choisie, pas subie.', 'Les deux liens montants de SW3 servent : un par VLAN.'],
+  plan: [['VLAN', 'Racine', 'Secours'], ['10', 'SW1', 'SW2'], ['20', 'SW2', 'SW1']], tp: 'Plan du spanning-tree',
+  start: { devs: { SW1: P(280, 100), SW2: P(720, 100), SW3: P(500, 270), PC1: P(360, 420), PC2: P(640, 420) }, links: [['SW1', 'g0/1', 'SW2', 'g0/1'], ['SW1', 'g0/2', 'SW3', 'g0/1'], ['SW2', 'g0/2', 'SW3', 'g0/2'], ['PC1', '', 'SW3', 'f0/1'], ['PC2', '', 'SW3', 'f0/2']], pc: { PC1: st(n(10, 11)), PC2: st(n(20, 11)) }, cli: { SW1: ['hostname SW1', ...v2, ...tk], SW2: ['hostname SW2', ...v2, ...tk], SW3: ['hostname SW3', ...v2, ...tk, ...accs('f0/1', 10), ...accs('f0/2', 20), 'spanning-tree vlan 10 priority 24576', 'spanning-tree vlan 20 priority 24576'] } }, goals: fin([...G.slice(0, 1), ['SW3 a une priorité trop basse, réglée à la main : remets la valeur de départ.', N => [10, 20].every(v => { const p = D(N, 'SW3').stp.prio[v]; return p == null || p === 32768; }), 'La valeur de départ est 32768.', '(SW3)\nspanning-tree vlan 10 priority 32768\nspanning-tree vlan 20 priority 32768'], ...G.slice(1)], 'SW1', 'SW2', 'SW3'),
+  sol: { cli: { SW1: ['do show spanning-tree', 'spanning-tree vlan 10 root primary', 'spanning-tree vlan 20 root secondary', 'spanning-tree mode rapid-pvst'], SW2: ['do show spanning-tree', 'spanning-tree vlan 20 root primary', 'spanning-tree vlan 10 root secondary', 'spanning-tree mode rapid-pvst'], SW3: ['do show spanning-tree', 'spanning-tree vlan 10 priority 32768', 'spanning-tree vlan 20 priority 32768', 'spanning-tree mode rapid-pvst', 'interface range f0/1-2', 'spanning-tree portfast', 'spanning-tree bpduguard enable', 'exit'] } }, learn: ['Racine = priorité la plus basse, puis adresse MAC la plus basse.', 'La racine se met au cœur du réseau, jamais sur un switch d\'étage.'] }; } },
+
+{ id: 'l-hsrp', fam: 'lab', niv: 3, min: 20, t: 'HSRP : deux routeurs, une seule passerelle', def: {}, f: () => { const g = N => S.build(N).fhrp.find(x => x.proto === 'hsrp' && x.vip === ip(n(1, 254))), G = [
+  ['R1 et R2 partagent l\'adresse virtuelle 192.168.1.254, dans le groupe 1.', N => !!g(N) && g(N).grp === 1 && g(N).members.length === 2, 'La même commande sur les deux, sur l\'interface du LAN.', `(R1 et R2)\ninterface g0/0\nstandby 1 ip ${n(1, 254)}`],
+  ['R1 est actif, avec une priorité de 150, et reprend sa place après une panne.', N => !!g(N) && g(N).active === 'R1' && !!g(N).members.find(m => m.dev === 'R1').pre && D(N, 'R1').ifs['GigabitEthernet0/0'].hsrp[1].prio === 150, 'La priorité de départ est 100, la plus haute gagne. Sans « preempt », R1 resterait en attente à son retour.', '(R1)\ninterface g0/0\nstandby 1 priority 150\nstandby 1 preempt'],
+  ['PC1 utilise l\'adresse virtuelle comme passerelle, et joint SRV1.', N => D(N, 'PC1').gw === ip(n(1, 254)) && ping(N, 'PC1', 'SRV1'), 'Aujourd\'hui, sa passerelle est l\'adresse de R1 : si R1 tombe, PC1 est coupé.', `PC1 : passerelle ${n(1, 254)}`],
+  ['La panne de R1 ne coupe pas PC1.', N => { if (!g(N) || g(N).active !== 'R1' || D(N, 'PC1').gw !== ip(n(1, 254))) return false; const M = si(N, x => { x.devs.R1.off = true; }); return !!g(M) && g(M).active === 'R2' && ping(M, 'PC1', 'SRV1'); }, 'Clic droit sur R1, « Éteindre », puis envoie un ping de PC1 à SRV1. Pense à rallumer R1.', 'Rien de plus à régler si les étapes d\'avant sont bonnes.'],
+  verif('show standby brief', 'R1', 'R1 est Active, R2 est Standby.', 'P veut dire que « preempt » est réglé.')]; return {
+  ctx: 'Deux routeurs relient le LAN au réseau des serveurs. Tout est câblé et adressé, mais les postes ne connaissent que R1.', dem: ['Une passerelle qui reste joignable si un routeur tombe.', 'R1 travaille, R2 attend.'],
+  plan: [['Élément', 'Adresse', 'Passerelle'], ['Adresse virtuelle', n(1, 254) + '/24', '—'], ['R1, R2 côté LAN', `${n(1, 252)} et .253`, '—'], ['PC1', n(1, 11) + '/24', 'à changer'], ['R1, R2 côté serveurs', `${n(9, 252)} et .253`, '—'], ['SRV1', n(9, 10) + '/24', n(9, 254)]],
+  start: { devs: { PC1: P(110, 240), SW1: P(310, 240), R1: P(530, 110), R2: P(530, 370), SW2: P(750, 240), SRV1: P(950, 240) }, links: [['PC1', '', 'SW1', 'f0/1'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['SW1', 'g0/2', 'R2', 'g0/0'], ['R1', 'g0/1', 'SW2', 'g0/1'], ['R2', 'g0/1', 'SW2', 'g0/2'], ['SRV1', '', 'SW2', 'f0/1']], pc: { PC1: st(n(1, 11), n(1, 252)), SRV1: st(n(9, 10), n(9, 254)) },
+   cli: { R1: ['hostname R1', ...int('g0/0', n(1, 252)), ...int('g0/1', n(9, 252)), 'interface g0/1', `standby 9 ip ${n(9, 254)}`, 'exit'], R2: ['hostname R2', ...int('g0/0', n(1, 253)), ...int('g0/1', n(9, 253)), 'interface g0/1', `standby 9 ip ${n(9, 254)}`, 'exit'] } }, goals: fin(G, 'R1', 'R2'),
+  sol: { pc: { PC1: st(n(1, 11), n(1, 254)) }, cli: { R1: ['interface g0/0', `standby 1 ip ${n(1, 254)}`, 'standby 1 priority 150', 'standby 1 preempt', 'exit'], R2: ['interface g0/0', `standby 1 ip ${n(1, 254)}`, 'exit'] } }, learn: ['Les postes ne connaissent que l\'adresse virtuelle.', 'HSRP est propre à Cisco. VRRP est l\'équivalent standard.'] }; } },
+
+{ id: 'l-acl', fam: 'lab', niv: 3, min: 20, t: 'ACL étendue : filtrer par service', def: {}, f: () => { const L = [`access-list 110 permit tcp 192.168.2.0 0.0.0.255 host ${n(9, 10)} eq 80`, `access-list 110 deny ip 192.168.2.0 0.0.0.255 ${n(9, 0)} 0.0.0.255`, 'access-list 110 permit ip any any'], ap = ['interface g0/1', 'ip access-group 110 in', 'exit'], G = [
+  ['PC2 (stagiaires) ouvre le site de SRV1, mais pas son partage de fichiers, et ne le joint pas en ping.', N => tcp(N, 'PC2', n(9, 10), 80) && !tcp(N, 'PC2', n(9, 10), 445) && !pingIp(N, 'PC2', n(9, 10)), 'Trois lignes dans l\'ordre : autoriser le web vers SRV1, refuser le reste vers les serveurs, autoriser tout le reste.', ['(R1)', ...L, ...ap].join('\n')],
+  ['PC2 joint toujours PC1.', N => ping(N, 'PC2', 'PC1') && !tcp(N, 'PC2', n(9, 10), 445), 'Une ACL finit toujours par un refus caché : sans « permit ip any any », tout le reste est coupé.', '(R1)\naccess-list 110 permit ip any any'],
+  ['PC1 (équipe) garde tous les accès à SRV1.', N => tcp(N, 'PC1', n(9, 10), 80) && tcp(N, 'PC1', n(9, 10), 445) && !tcp(N, 'PC2', n(9, 10), 445), 'L\'ACL se pose à l\'entrée de l\'interface des stagiaires, et là seulement.', ['(R1)', ...ap].join('\n')],
+  verif('show access-lists', 'R1', 'relis l\'ordre de tes lignes.', 'Le routeur s\'arrête à la première ligne qui correspond.')]; return {
+  ctx: 'R1 relie trois réseaux et laisse tout passer. Les stagiaires ne doivent voir que le site web interne.', dem: ['Stagiaires : le site de SRV1, rien d\'autre sur les serveurs.', 'Équipe : tout.'],
+  plan: [['Réseau', 'Adresses', 'Interface de R1'], ['Équipe (PC1 .11)', n(1, 0) + '/24', 'g0/0'], ['Stagiaires (PC2 .11)', n(2, 0) + '/24', 'g0/1'], ['Serveurs (SRV1 .10)', n(9, 0) + '/24', 'g0/2']],
+  start: { devs: { R1: P(500, 180), PC1: P(180, 100), PC2: P(180, 330), SRV1: P(830, 180) }, links: [['PC1', '', 'R1', 'g0/0'], ['PC2', '', 'R1', 'g0/1'], ['SRV1', '', 'R1', 'g0/2']], nom: { PC1: 'Équipe', PC2: 'Stagiaires' }, pc: { PC1: st(n(1, 11), n(1, 254)), PC2: st(n(2, 11), n(2, 254)), SRV1: st(n(9, 10), n(9, 254)) }, srv: { SRV1: { web: true, smb: true } }, cli: { R1: ['hostname R1', ...R1L, ...int('g0/1', n(2, 254)), ...int('g0/2', n(9, 254))] } }, goals: fin(G, 'R1'),
+  sol: { cli: { R1: [...L, ...ap, 'do show access-lists'] } }, learn: ['ACL étendue : au plus près de la source.', 'Du plus précis au plus général.'] }; } },
+
+{ id: 'l-ospf', fam: 'lab', niv: 3, min: 25, t: 'OSPF : trois routeurs et un chemin de secours', def: {}, f: () => { const o = (l, a, b) => ['router ospf 1', `network ${n(l, 0)} 0.0.0.255 area 0`, `network ${a} 0.0.0.3 area 0`, `network ${b} 0.0.0.3 area 0`, 'passive-interface g0/0', 'exit'], A = '10.0.12.0', B = '10.0.13.0', C0 = '10.0.23.0', O = { R1: o(1, A, B), R2: o(2, A, C0), R3: o(3, B, C0) }, G = [
+  ['Active OSPF (processus 1, zone 0) sur les trois routeurs : chacun a deux voisins.', N => ['R1', 'R2', 'R3'].every(r => nbO(N, r, 2)), 'Une ligne « network » par réseau branché. Le masque est inversé : /30 donne 0.0.0.3.', ['R1', 'R2', 'R3'].flatMap(r => [`(${r})`, ...O[r].filter(l => !l.startsWith('passive'))]).join('\n')],
+  ['Aucun message OSPF ne part vers les postes.', N => ['R1', 'R2', 'R3'].every(r => !!D(N, r).ospf && D(N, r).ospf.passive.includes('GigabitEthernet0/0')), 'L\'interface des postes devient passive : son réseau reste annoncé.', '(R1, R2 et R3)\nrouter ospf 1\npassive-interface g0/0'],
+  ['Les trois PC se joignent.', N => ping(N, 'PC1', 'PC2') && ping(N, 'PC1', 'PC3') && ping(N, 'PC2', 'PC3'), 'Si un réseau manque, il n\'est pas annoncé par son routeur.', '(PC1) ping ' + n(2, 11)],
+  verif('show ip route', 'R1', 'les routes apprises par OSPF portent la lettre O.', '[110/2] : distance 110, coût 2.'),
+  ['Si le lien R1–R2 est coupé, PC1 joint encore PC2 en passant par R3.', N => { if (!nbO(N, 'R1', 2)) return false; const M = si(N, x => { x.links.find(l => l[0] === 'R1' && l[2] === 'R2')[4] = 1; }); return ping(M, 'PC1', 'PC2'); }, 'Essaie : clique sur le câble R1–R2, « Couper le câble », puis « tracert ». Rétablis-le ensuite.', 'Rien de plus à régler : OSPF recalcule le chemin tout seul.']]; return {
+  ctx: 'Trois sites sont reliés en triangle. Les adresses sont en place, il manque le routage.', dem: ['Les trois sites communiquent, sans route statique.', 'La coupure d\'un lien ne coupe personne.'],
+  plan: [['Réseau', 'Adresse', 'Interfaces'], ['Site 1, 2 et 3', '192.168.1.0, .2.0 et .3.0 /24', 'g0/0'], ['R1 – R2', A + '/30', 'g0/1 et g0/1'], ['R1 – R3', B + '/30', 'g0/2 et g0/1'], ['R2 – R3', C0 + '/30', 'g0/2 et g0/2']],
+  start: { devs: { R1: P(260, 120), R2: P(740, 120), R3: P(500, 300), PC1: P(80, 120), PC2: P(920, 120), PC3: P(500, 450) }, links: [['R1', 'g0/1', 'R2', 'g0/1'], ['R1', 'g0/2', 'R3', 'g0/1'], ['R2', 'g0/2', 'R3', 'g0/2'], ['PC1', '', 'R1', 'g0/0'], ['PC2', '', 'R2', 'g0/0'], ['PC3', '', 'R3', 'g0/0']], pc: { PC1: st(n(1, 11), n(1, 254)), PC2: st(n(2, 11), n(2, 254)), PC3: st(n(3, 11), n(3, 254)) },
+   cli: { R1: ['hostname R1', ...R1L, ...int('g0/1', '10.0.12.1', M30), ...int('g0/2', '10.0.13.1', M30)], R2: ['hostname R2', ...int('g0/0', n(2, 254)), ...int('g0/1', '10.0.12.2', M30), ...int('g0/2', '10.0.23.1', M30)], R3: ['hostname R3', ...int('g0/0', n(3, 254)), ...int('g0/1', '10.0.13.2', M30), ...int('g0/2', '10.0.23.2', M30)] } }, goals: fin(G, 'R1', 'R2', 'R3'),
+  sol: { cli: { R1: [...O.R1], R2: O.R2, R3: O.R3 } }, learn: ['OSPF choisit le chemin au coût le plus bas.', 'Le masque inversé est l\'inverse du masque : /24 donne 0.0.0.255.'] }; } },
+
+{ id: 'l-multi', fam: 'lab', niv: 4, min: 35, t: 'Lab complet : DHCP, relais et NAT dynamique', def: {}, f: () => { const G = [
+  ['R1 et R2 connaissent tous les réseaux : une route par défaut sur R2, une route vers le LAN sur R1.', N => S.build(N).rt.R1.some(x => x.net === ip(n(2, 0))) && D(N, 'R2').routes.some(r => r.mask === 0 && r.nh === ip('10.0.0.1')), 'R2 envoie tout ce qu\'il ne connaît pas à R1. R1 doit savoir revenir vers 192.168.2.0.', `(R2)\nip route 0.0.0.0 0.0.0.0 10.0.0.1\n(R1)\nip route ${n(2, 0)} ${M24} 10.0.0.2`],
+  ['R1 est le serveur DHCP du réseau 192.168.2.0/24.', N => Object.values(D(N, 'R1').dhcp.pools).some(p => p.net === ip(n(2, 0))) && !Object.keys(D(N, 'R2').dhcp.pools).length, 'Le pool est sur R1, mais la passerelle des clients est R2.', ['(R1)', `ip dhcp excluded-address ${n(2, 254)}`, ...pool('CLIENTS', n(2, 0), n(2, 254), '198.51.100.10')].join('\n')],
+  ['PC1 et PC2 reçoivent leur adresse de R1, à travers R2.', N => ['PC1', 'PC2'].every(x => lease(N, x, n(2, 0))), 'Un message DHCP ne traverse pas un routeur. Sur l\'interface des clients, R2 doit le relayer.', '(R2)\ninterface g0/0\nip helper-address 10.0.0.1'],
+  ['R1 traduit les clients avec le pool d\'adresses 203.0.113.20 à .25.', N => { const x = D(N, 'R1').nat; return Object.values(x.pools).some(p => p.start === ip('203.0.113.20') && p.end === ip('203.0.113.25')) && x.dyn.some(r => r.pool && x.pools[r.pool]) && D(N, 'R1').ifs['GigabitEthernet0/0'].nat === 'inside' && D(N, 'R1').ifs['GigabitEthernet0/1'].nat === 'outside'; }, 'Une ACL dit qui est traduit, un pool dit avec quelles adresses, une ligne relie les deux. Puis inside et outside.', ['(R1)', 'access-list 1 permit 192.168.2.0 0.0.0.255', `ip nat pool PUBLIC 203.0.113.20 203.0.113.25 netmask ${M28}`, 'ip nat inside source list 1 pool PUBLIC', 'interface g0/0', 'ip nat inside', 'interface g0/1', 'ip nat outside'].join('\n')],
+  ['PC1 et PC2 ouvrent http://www.lab.fr, sur Internet.', N => ['PC1', 'PC2'].every(x => web(N, x, 'www.lab.fr')), 'Le nom est donné par SRV1, qui est aussi le serveur DNS.', '(PC1) curl http://www.lab.fr'],
+  verif('show ip nat translations', 'R1', 'chaque PC a sa propre adresse publique.', 'Fais d\'abord sortir un PC : la table se remplit à ce moment-là.')]; return {
+  ctx: 'Une agence (R2) passe par le siège (R1) pour tout : ses adresses et son accès à Internet. Les adresses des routeurs sont en place, le reste est à faire.', dem: ['Le DHCP est au siège, les clients sont à l\'agence.', 'Chaque client sort avec une adresse publique du pool.'],
+  plan: [['Élément', 'Adresse'], ['Clients (PC1, PC2)', n(2, 0) + '/24 · DHCP, passerelle ' + n(2, 254)], ['R2 – R1', '10.0.0.2 – 10.0.0.1 /30'], ['R1 vers le FAI', '203.0.113.17/28'], ['Pool NAT', '203.0.113.20 à .25 /28'], ['SRV1 (DNS et www.lab.fr)', '198.51.100.10']],
+  start: { devs: { PC1: P(90, 380), PC2: P(310, 380), SW1: P(200, 240), R2: P(300, 100), R1: P(540, 100), R3: P(780, 100), SRV1: P(900, 300) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SW1', 'g0/1', 'R2', 'g0/0'], ['R2', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R3', 'g0/0'], ['R3', 'g0/1', 'SRV1', '']], nom: { R3: 'FAI (déjà réglé)' }, zones: [[0, 30, 410, 440, 'Agence']], pc: { PC1: 'dhcp', PC2: 'dhcp', SRV1: st('198.51.100.10', '198.51.100.254', '198.51.100.10') }, srv: { SRV1: { web: true, dnsOn: true, recs: [['www.lab.fr', '198.51.100.10']] } },
+   cli: { R1: ['hostname R1', ...int('g0/0', '10.0.0.1', M30), ...r1w], R2: ['hostname R2', ...int('g0/0', n(2, 254)), ...int('g0/1', '10.0.0.2', M30)], R3: FAI } }, goals: fin(G, 'R1', 'R2'),
+  sol: { cli: { R2: ['ip route 0.0.0.0 0.0.0.0 10.0.0.1', 'interface g0/0', 'ip helper-address 10.0.0.1', 'exit'], R1: [`ip route ${n(2, 0)} ${M24} 10.0.0.2`, `ip dhcp excluded-address ${n(2, 254)}`, ...pool('CLIENTS', n(2, 0), n(2, 254), '198.51.100.10'), 'access-list 1 permit 192.168.2.0 0.0.0.255', `ip nat pool PUBLIC 203.0.113.20 203.0.113.25 netmask ${M28}`, 'ip nat inside source list 1 pool PUBLIC', 'interface g0/0', 'ip nat inside', 'interface g0/1', 'ip nat outside', 'exit'] } }, learn: ['ip helper-address se met sur l\'interface des clients, avec l\'adresse du serveur.', 'NAT dynamique : une adresse publique par client, tant qu\'il en reste. Au-delà, il faut « overload ».'] }; } }
+  );
+})();
+
+E.sort((x, y) => FAM.indexOf(x.fam || 'app') - FAM.indexOf(y.fam || 'app') || x.niv - y.niv);
+
+/* Construction d'un réseau à partir d'une description (départ d'un exercice, solution, tests) */
+const kindOf = id => /^R\d|^FAI/.test(id) ? 'router' : /^SW/.test(id) ? 'switch' : /^SRV|^WEB/.test(id) ? 'srv' : ({ MLS: 'mls', FW: 'fw', NET: 'net', AP: 'ap', LAP: 'lap', TEL: 'tel', IMP: 'imp', VOIP: 'voip' })[id.replace(/\d+$/, '')] || 'pc';
+function mk(id, k) { if (k === 'router') return S.newDev('router', id, '2911'); if (k === 'switch') return S.newDev('switch', id); if (k === 'mls') return S.newDev('switch', id, '3560'); if (k === 'fw') return S.newDev('router', id, 'FW'); if (k === 'net') return S.newDev('router', id, 'NET'); if (k === 'ap') return S.newDev('ap', id); const d = S.newPC(id); d.dhcp = false; if (['lap', 'tel', 'imp', 'voip'].includes(k)) d.role = k; if (k === 'lap' || k === 'tel') { d.wifi = { ssid: '', cle: '' }; d.dhcp = true; } if (k === 'voip') d.dhcp = true; if (k === 'srv') { d.role = 'srv'; d.recs = []; d.dhcpC = null; } return d; }
+// Pare-feu : { wan:[ip, préfixe, passerelle], lan:[ip, préfixe], dmz:[ip, préfixe], rules:[[zone, action, protocole, source, destination, port]], fwd:[[port, ip, port interne]], nat, dhcp:{LAN:[première, dernière, dns]} }
+function setFw(d, o) {
+  for (const [z, k] of [['WAN', 'wan'], ['LAN', 'lan'], ['DMZ', 'dmz']]) if (o[k]) { const i = d.ifs[S.ZIF[z]]; i.ip = ip(o[k][0]); i.mask = S.pmask(o[k][1]); if (z === 'WAN') d.routes = o[k][2] ? [{ net: 0, mask: 0, nh: ip(o[k][2]) }] : []; }
+  if (o.rules) d.fw.rules = o.rules.map(([on, act, proto, src, dst, port]) => ({ on, act, proto, src, dst, port: port ? String(port) : '' })); if (o.fwd) d.fw.fwd = o.fwd.map(([port, a, lport]) => ({ proto: 'tcp', port: String(port), ip: a, lport: String(lport || port) })); if ('nat' in o) d.fw.nat = !!o.nat;
+  if (o.dhcp) for (const z of ['LAN', 'DMZ']) { const c = o.dhcp[z]; if (c === undefined) continue; const i = d.ifs[S.ZIF[z]]; delete d.dhcp.pools[z]; if (c && i.ip != null) { const nt = S.netOf(i.ip, i.mask), bc = (nt | ~i.mask) >>> 0, a = ip(c[0]), b = ip(c[1]); d.dhcp.pools[z] = { net: nt, mask: i.mask, gw: i.ip, dns: ip(c[2]), first: c[0], last: c[1] }; d.dhcp.excl = d.dhcp.excl.filter(x => S.netOf(x[0], i.mask) !== nt); if (a > nt + 1) d.dhcp.excl.push([nt + 1, a - 1]); if (b < bc - 1) d.dhcp.excl.push([b + 1, bc - 1]); } }
+  S.fwSync(d);
+}
+function setSrv(d, o) { if ('smb' in o) d.smb = !!o.smb; if ('web' in o) d.web = !!o.web; if ('dnsOn' in o) d.dnsOn = !!o.dnsOn; if (o.recs) d.recs = o.recs.map(r => r.slice()); if (o.dhcp) { const p = o.dhcp, nt = ip(p.net), f = ip(p.first); d.dhcpOn = true; d.dhcpC = p; d.leases = d.leases || []; d.dhcp0 = 0; d.dhcpPool = 1; d.dhcp = { pools: { P: { net: nt, mask: ip(p.mask), gw: ip(p.gw), dns: ip(p.dns) } }, excl: f > nt + 1 ? [[nt + 1, f - 1]] : [] }; } }
+function apply(N, o) {
+  N.pos = N.pos || {}; for (const [id, p] of Object.entries(o.devs || {})) { if (!N.devs[id]) N.devs[id] = mk(id, kindOf(id)); N.pos[id] = { x: p.x, y: p.y }; }
+  const pf = x => !x ? 'nic' : x === 'pc' ? 'pc' : S.parseIf(x).base; for (const [a, ia, b, ib] of o.links || []) N.links.push([a, pf(ia), b, pf(ib)]);
+  for (const [id, c] of Object.entries(o.pc || {})) { const d = N.devs[id]; if (c === 'dhcp') { d.dhcp = true; continue; } if (d.role !== 'srv') d.dhcp = false; d.ip = ip(c.ip); d.mask = ip(c.mask); d.gw = c.gw ? ip(c.gw) : null; d.dns = c.dns ? ip(c.dns) : null; }
+  for (const [id, c] of Object.entries(o.srv || {})) setSrv(N.devs[id], c); for (const [id, c] of Object.entries(o.fw || {})) setFw(N.devs[id], c);
+  for (const [id, c] of Object.entries(o.ap || {})) N.devs[id].ssids = c.map(([nom, cle, vlan]) => ({ nom, cle: cle || '', vlan: vlan || null })); for (const [id, c] of Object.entries(o.wifi || {})) N.devs[id].wifi = { ssid: c[0], cle: c[1] || '' };
+  for (const [id, c] of Object.entries(o.nom || {})) N.devs[id].nom = c; if (o.zones) N.zones = o.zones.map(([x, y, w, h, t]) => ({ x, y, w, h, t })); if (o.unlink) N.links = N.links.filter(l => !o.unlink.some(([a, b]) => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)));
+  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = {}; d.startup = S.snap(d); }
+  for (const d of Object.values(N.devs)) if (d.kind === 'pc' && d.role !== 'srv' && d.dhcp) S.execRaw(N, d.id, 'ipconfig /renew');
+  if (o.lock) N.lock = o.lock.slice(); return errs;
+}
+const vals = (e, rnd) => rnd ? (e.rnd ? e.rnd() : abc()) : Object.assign({}, e.def);
+function start(e, v) { const N = { devs: {}, links: [], pos: {}, v }, d = e.f(v); if (d.start) apply(N, d.start); return N; }
+return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf };
+})();
+/* =====================================================================
+   Constructeur de réseau : plan (poser, câbler, supprimer), réglages, trajet des paquets
+   ===================================================================== */
+const NetLab = (() => {
+const S = CiscoSim, X = NetExos, root = document.getElementById('netlab'); if (!root) return {};
+const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KEY = 'tssr2-netlab', W = 1600, H = 900;
+let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
+ST.ex = ST.ex || {}; ST.free = ST.free || [];
+/* Deux fenêtres ouvertes : reprendre les réseaux enregistrés par l'autre ; celui ouvert ici reste tel quel */
+let TXT = null; try { TXT = localStorage.getItem(KEY); } catch (e) { }
+const relit = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
+  n.ex = n.ex || {}; if (cur && cur.e && ST.ex[cur.e.id]) n.ex[cur.e.id] = ST.ex[cur.e.id]; ST.ex = n.ex; if (!(cur && cur.free)) ST.free = n.free || []; TXT = t; };
+const ecrit = () => { const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; };
+let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, tip = '', anim = 0, drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '';
+const KIND = { router: 'Routeur', switch: 'Switch', mls: 'Switch couche 3', fw: 'Pare-feu', ap: 'Borne Wi-Fi', net: 'Internet', pc: 'PC', lap: 'Portable', tel: 'Smartphone', srv: 'Serveur', imp: 'Imprimante', voip: 'Téléphone IP' };
+const COURT = { mls: 'Switch L3', ap: 'Wi-Fi', voip: 'Tél. IP', tel: 'Mobile' };
+const PRE = { router: 'R', switch: 'SW', mls: 'MLS', fw: 'FW', ap: 'AP', net: 'NET', pc: 'PC', lap: 'LAP', tel: 'TEL', srv: 'SRV', imp: 'IMP', voip: 'VOIP' };
+const kd = d => d.kind === 'pc' ? d.role || 'pc' : d.kind === 'router' ? (d.fw ? 'fw' : d.role === 'net' ? 'net' : 'router') : d.kind === 'switch' && d.model === '3560' ? 'mls' : d.kind;
+const INFRA = ['router', 'switch', 'mls', 'fw', 'ap', 'net'];
+const CAB = { auto: 'automatique', droit: 'droit', croise: 'croisé', serie: 'série' };
+const TESTS = [['icmp', 0, 'Ping'], ['tcp', 80, 'Web (HTTP 80)'], ['tcp', 443, 'Web (HTTPS 443)'], ['tcp', 445, 'Partage de fichiers (445)'], ['tcp', 9100, 'Impression (9100)'], ['tcp', 22, 'SSH (22)']];
+let famV = 'tous'; try { famV = localStorage.getItem('tssr2-lab-fam') || 'tous'; } catch (e) { }
+const sh = f => f === 'pc' ? 'prise PC' : S.shortIf(f), n2 = S.n2ip, i2 = s => S.ip2n(String(s || '').trim().replace(/,/g, '.')), locked = id => (N.lock || []).includes(id);
+
+/* ---------- Enregistrement : seules les interfaces modifiées sont gardées, pour rester léger ---------- */
+function pack(n) {
+  const o = JSON.parse(JSON.stringify(n, (k, v) => ['pend', 'hist', 'logq', 'remote', 'rsave'].includes(k) ? undefined : v));
+  for (const [id, d] of Object.entries(o.devs)) { if (d.kind === 'pc') continue; if (S.saved(n.devs[id])) d.startup = 1; const ref = S.newDev(d.kind, id, d.model).ifs; for (const k in d.ifs) if (ref[k] && JSON.stringify(ref[k]) === JSON.stringify(d.ifs[k])) delete d.ifs[k]; }
+  return o;
+}
+function unpack(o) {
+  const n = JSON.parse(JSON.stringify(o));
+  for (const [id, d] of Object.entries(n.devs)) { if (d.kind === 'pc') continue; const ref = S.newDev(d.kind, id, d.model).ifs, all = {}; for (const k in ref) all[k] = d.ifs[k] ? Object.assign(ref[k], d.ifs[k]) : ref[k]; for (const k in d.ifs) if (!all[k]) all[k] = d.ifs[k]; d.ifs = all; d.mode = 'user'; d.cur = null; }
+  S.fixup(n); for (const d of Object.values(n.devs)) if (d.startup === 1) d.startup = S.snap(d);
+  return n;
+}
+function save() {
+  if (!N) return; relit(); const p = pack(N); histo(p);
+  if (cur.free) cur.free.net = p; else ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { net: p });
+  try { ecrit(); } catch (e) { msg('L\'espace de stockage du navigateur est plein : ce réseau n\'est pas enregistré. Supprime un réseau libre.', 1); }
+}
+const store = () => { try { ecrit(); } catch (e) { } };
+
+/* ---------- Liste ---------- */
+function renderList() {
+  relit();
+  const done = X.E.filter(e => (ST.ex[e.id] || {}).done).length;
+  LabUI.prog('nlCount', done, X.E.length);
+  LabUI.liste(q('#nlList'), 'netlab', X.E.map((e, i) => { const s = ST.ex[e.id] || {}; return { at: `data-id="${e.id}"`, n: X.E.filter(x => x.fam === e.fam).indexOf(e) + 1, t: e.t, l: e.niv, g: e.fam === 'lab' ? 'Labs par thème : le réseau est câblé, tu configures une technique' : e.fam === 'mont' ? 'Comme chez un client : tu montes tout' : e.fam === 'exist' ? 'Réseau existant : pannes et évolutions' : 'Apprendre : ' + ['', 'les bases', 'les bases', 'VLAN, DHCP et routes statiques', 'relier les VLAN, sortir sur Internet', 'comme en entreprise'][e.niv],
+    st: s.done ? 'ok' : s.n ? 'run' : '', m: (s.done ? 'Réussi' : s.n ? `${s.n} objectif${s.n > 1 ? 's' : ''} atteint${s.n > 1 ? 's' : ''}` : '') + (s.done || s.n ? ' · ' : '') + e.min + ' min' }; }), { outils: `<div class="seg nl-fam" role="group" aria-label="Type d'exercice">${[['tous', 'Tout'], ['app', 'Apprendre'], ['lab', 'Par thème'], ['mont', 'À monter'], ['exist', 'Réseau existant']].map(([k, t]) => `<button data-fam="${k}" aria-pressed="${k === famV}">${t}</button>`).join('')}</div>` });
+  qa('#nlList .lgrp').forEach(g => { const b = g.querySelector('.sc'), e = b && X.E.find(x => x.id === b.dataset.id); g.dataset.fam = e && e.fam || 'app'; });
+  q('#nlList').dataset.fam = famV;
+  qa('#nlList .nl-fam button').forEach(b => b.onclick = () => { famV = b.dataset.fam; try { localStorage.setItem('tssr2-lab-fam', famV); } catch (e) { } q('#nlList').dataset.fam = famV; qa('#nlList .nl-fam button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  q('#nlFree').innerHTML = LabUI.carte({ at: 'data-new="1"', ic: 'plus', t: 'Nouveau réseau', m: 'Construis ce que tu veux' }) + ST.free.map((f, i) => { const n = Object.keys(f.net.devs).length; return LabUI.carte({ at: `data-free="${i}"`, ic: 'net', t: f.name, m: `${n} appareil${n > 1 ? 's' : ''}` }); }).join('');
+  qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
+  qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
+}
+function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; tool = 'sel'; from = null; trace = null; tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); stopAnim(); renderBrief(); vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
+function openEx(id) { q('#nlView').dataset.lab = id; const e = X.E.find(x => x.id === id), s = ST.ex[id] || {}; N = s.net ? unpack(s.net) : X.start(e, X.vals(e)); cur = { e }; DEF = e.f(N.v || X.vals(e)); openView(); }
+function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }; DEF = null; N = unpack(ST.free[i].net); openView(); }
+function reset(v) { keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); sel = null; trace = null; outs = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
+
+/* ---------- Consignes ---------- */
+function renderBrief() {
+  const B = q('#nlBrief');
+  if (cur.free) {
+    B.innerHTML = `<span class="eyebrow">Réseau libre</span><label class="empty" for="nlName">Nom du réseau</label><input type="text" id="nlName" maxlength="40" autocomplete="off" value="${esc(cur.free.name)}"><p>Construis le réseau que tu veux. Il est enregistré au fur et à mesure.</p><p class="empty">Astuces : la poignée ronde d'un appareil sert à tirer un câble, le clic droit ouvre ses actions, la molette zoome. L'appareil « Internet » donne trois accès (203.0.113.1, .5 et .9, en /30), un DNS public (8.8.8.8) et un site (198.51.100.10).</p><div class="actions"><button class="btn" id="nlDelNet">Supprimer ce réseau</button></div>`;
+    q('#nlName').oninput = ev => { cur.free.name = ev.target.value.trim() || 'Sans nom'; store(); };
+    let sure = false; q('#nlDelNet').onclick = ev => { if (!sure) { sure = true; ev.target.textContent = 'Confirmer la suppression'; return; } ST.free = ST.free.filter(f => f !== cur.free); store(); back(); }; return;
+  }
+  const e = cur.e, [h, ...rows] = DEF.plan;
+  B.innerHTML = `<div class="bar"><span class="eyebrow">${{ lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4>${e.fam === 'lab' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
+<h4>${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
+<h4>Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
+<p class="empty">Clique sur un objectif pour avoir un indice.</p>
+<div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul><div class="actions"><button class="btn" id="nlNext">Exercice suivant</button></div></div>
+<div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}<button class="btn" id="nlReset">Recommencer</button></div>`;
+  q('#nlReset').onclick = () => reset(N.v || X.vals(e)); if (q('#nlNew')) q('#nlNew').onclick = () => reset(X.vals(e, true));
+  const nx = X.E[X.E.indexOf(e) + 1]; if (nx) q('#nlNext').onclick = () => openEx(nx.id); else q('#nlNext').hidden = true;
+}
+function check() {
+  if (!DEF) return; let n = 0; const old = stat.join(); stat = DEF.goals.map(g => { try { return !!g[1](N); } catch (e) { return false; } });
+  stat.forEach((r, i) => { if (r) n++; const li = q(`.nl-goals li[data-i="${i}"]`); li.classList.toggle('ok', r); li.classList.toggle('now', !r && stat.indexOf(false) === i); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
+  const all = n === stat.length, s = ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { n }); q('#nlProg').textContent = `${n}/${stat.length} objectifs`; q('#nlDone').hidden = !all;
+  if (all && old !== stat.join() && old) msg('Tous les objectifs sont atteints. Bravo, ton réseau est en service.');
+  if (all) s.done = true;
+  if (old !== stat.join()) { const B = q('#nlBrief'), t = all ? q('#nlDone') : q('.nl-goals li.now'); if (t && B.scrollHeight > B.clientHeight + 4) B.scrollTop += t.getBoundingClientRect().top - B.getBoundingClientRect().top - B.clientHeight / 3; }
+}
+function change() { trace = null; draw(); win(); check(); save(); if (hors()) cadrer(true); }
+
+/* ---------- Messages et annulation ---------- */
+function msg(t, bad, un) { const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
+function keep(t) { msg(t, 0, 1); }
+/* Historique : un pas par vraie modification (les pings et l'affichage n'en créent pas) */
+const VOL = ['seen', 'arp', 'arpLog', 'natx', 'glbpFwd', 'fhrp', 'mode', 'cur', 'v'];
+const sig = t => JSON.stringify(JSON.parse(t), (k, v) => VOL.includes(k) ? undefined : v);
+let fige = false;
+function histo(p) { const t = JSON.stringify(p), g = sig(t); if (fige) { fige = false; sigD = g; } else if (g !== sigD) { if (etatD) passe.push(etatD); if (passe.length > 60) passe.shift(); futur = []; sigD = g; } etatD = t; boutH(); }
+function boutH() { const a = q('#nlUndo'), b = q('#nlRedo'); if (a) { a.disabled = !passe.length; b.disabled = !futur.length; } }
+function remet(de, vers, t) { if (!de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; from = null; pop(); fige = true; change(); boutH(); msg(t); }
+function annule() { remet(passe, futur, 'C\'est annulé.'); }
+function refait() { remet(futur, passe, 'C\'est rétabli.'); }
+
+/* ---------- Plan ---------- */
+const ICON = {
+  router: '<ellipse class="ic" cx="0" cy="0" rx="30" ry="20"/><path class="ln" d="M-18 0h11m-4-4l4 4l-4 4M18 0h-11m4-4l-4 4l4 4M0-15v9m-3-3l3 3l3-3M0 15v-9m-3 3l3-3l3 3"/>',
+  switch: '<rect class="ic" x="-32" y="-16" width="64" height="32" rx="4"/><path class="ln" d="M-20-5h34m-5-4l5 4l-5 4M20 6h-34m5-4l-5 4l5 4"/>',
+  pc: '<rect class="ic" x="-24" y="-20" width="48" height="31" rx="3"/><path class="ln" d="M0 11v8M-12 20h24"/>',
+  mls: '<rect class="ic" x="-32" y="-19" width="64" height="38" rx="4"/><circle class="ln" cx="0" cy="0" r="12"/><path class="ln" d="M-27 0h12m-4-4l4 4l-4 4M27 0h-12m4-4l-4 4l4 4M0-8v16M-8 0h16"/>',
+  fw: '<rect class="ic" x="-28" y="-20" width="56" height="40" rx="3"/><path class="ln" d="M-28-7h56M-28 7h56M-9-20v13M13-20v13M-18-7v14M2-7v14M20-7v14M-9 7v13M13 7v13"/>',
+  ap: '<rect class="ic" x="-26" y="2" width="52" height="17" rx="5"/><path class="ln" d="M-16 11h.01M-8 11h.01M-9-4a13 13 0 0 1 18 0M-17-12a24 24 0 0 1 34 0"/>',
+  net: '<path class="ic" d="M-20 18a13 13 0 0 1-3-25.500a18 18 0 0 1 34-6a14 14 0 0 1 13 31.500z"/>',
+  lap: '<rect class="ic" x="-20" y="-19" width="40" height="27" rx="3"/><path class="ic" d="M-27 12h54l-4 7h-46z"/>',
+  tel: '<rect class="ic" x="-12" y="-23" width="24" height="44" rx="5"/><path class="ln" d="M-3 15h6"/>',
+  imp: '<path class="ic" d="M-14-6v-16h28v16"/><rect class="ic" x="-25" y="-7" width="50" height="20" rx="3"/><path class="ic" d="M-14 6h28v15h-28z"/><path class="ln" d="M-8 13h16M17-1h.01"/>',
+  voip: '<rect class="ic" x="-24" y="-13" width="48" height="33" rx="4"/><path class="ic" d="M-25-13v-6a5 5 0 0 1 5-5h40a5 5 0 0 1 5 5v6h-12v-4h-26v4z"/><path class="ln" d="M4 0h.01M11 0h.01M18 0h.01M4 7h.01M11 7h.01M18 7h.01M4 14h.01M11 14h.01M18 14h.01M-16 0h11v12h-11z"/>',
+  srv: '<rect class="ic" x="-16" y="-24" width="32" height="46" rx="3"/><path class="ln" d="M-9-14h18M-9-5h18M-9 13h5"/>'
+};
+function endUp(l, e) { if (l[4]) return false; const [a, ia, b, ib] = l, id = e ? b : a, f = e ? ib : ia, d = N.devs[id]; if (d.off) return false; if (d.kind !== 'pc') return S.ifStatus(N, id, f)[1] === 'up'; const o = e ? [a, ia] : [b, ib], od = N.devs[o[0]]; return !od.off && (od.kind === 'pc' || !od.ifs[o[1]].shut); }
+function ends(l) { const p = N.pos[l[0]], r = N.pos[l[2]], dx = r.x - p.x, dy = r.y - p.y, L = Math.hypot(dx, dy) || 1, twin = N.links.filter(k => (k[0] === l[0] && k[2] === l[2]) || (k[0] === l[2] && k[2] === l[0])), t = twin.indexOf(l), o = (t - (twin.length - 1) / 2) * 16 * (l[0] === twin[0][0] ? 1 : -1), nx = -dy / L * o, ny = dx / L * o; return { x1: p.x + nx, y1: p.y + ny, x2: r.x + nx, y2: r.y + ny, ux: dx / L, uy: dy / L, L }; }
+/* ---------- Vue : cadrage automatique, zoom à la molette, déplacement du fond ---------- */
+let vue = null, autoV = true;
+const large = () => matchMedia('(min-width:1000px)').matches && root.querySelector('.nl-main').closest('.pbody').clientWidth >= 1000;
+function boite(m = 85) {
+  const P = Object.values(N.pos), Z = N.zones || []; if (!P.length && !Z.length) return [0, 0, 1000, 480];
+  const x0 = Math.min(...P.map(p => p.x - m), ...Z.map(z => z.x - 14)), y0 = Math.min(...P.map(p => p.y - 52), ...Z.map(z => z.y - 14)), x1 = Math.max(...P.map(p => p.x + m), ...Z.map(z => z.x + z.w + 14)), y1 = Math.max(...P.map(p => p.y + (p.n ? 106 : 88)), ...Z.map(z => z.y + z.h + 14)); return [x0, y0, x1, y1];
+}
+function cadrer(tout) {
+  const svg = q('#nlSvg'), cv = q('#nlCv'); if (!N || drag) return; const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const [x0, y0, x1, y1] = boite(); let vb, k;
+  if (!large()) { const X1 = Math.max(1000, x1), Y1 = Math.max(480, y1), X0 = Math.min(0, x0), Y0 = Math.min(0, y0); vb = [X0, Y0, X1 - X0, Y1 - Y0]; svg.style.setProperty('--sw', vb[2]); k = w / vb[2]; if (w <= 700) k = .68; vue = null; }
+  else {
+    if (tout) autoV = true; if (!vue || autoV) { k = Math.min(w / (x1 - x0), h / (y1 - y0), .95); const [a0, , a1] = boite(Math.max(85, 82 * Math.min(1.7, .84 / k))); k = Math.min(k, w / (a1 - a0)); vue = { k, x: (x0 + x1 - w / k) / 2, y: (y0 + y1 - h / k) / 2 }; }
+    k = vue.k; vb = [vue.x, vue.y, w / k, h / k];
+  }
+  const t = vb.map(v => Math.round(v * 10) / 10).join(' '); if (svg.getAttribute('viewBox') !== t) svg.setAttribute('viewBox', t);
+  svg.classList.toggle('loin', !!vue && k < .62); svg.style.setProperty('--tz', Math.max(1, Math.min(1.7, .84 / k)).toFixed(2)); const e = q('#nlZv'); if (e) e.textContent = Math.round(k * 100) + ' %'; poser();
+}
+const hors = () => { if (!vue || !large()) return !!vue !== large(); const cv = q('#nlCv'), [x0, y0, x1, y1] = boite(); return x0 < vue.x - 2 || y0 < vue.y - 2 || x1 > vue.x + cv.clientWidth / vue.k + 2 || y1 > vue.y + cv.clientHeight / vue.k + 2; };
+function zoom(f, ev) {
+  if (!vue) return; const r = q('#nlCv').getBoundingClientRect(), cx = ev ? ev.clientX - r.left : r.width / 2, cy = ev ? ev.clientY - r.top : r.height / 2, k = Math.max(.3, Math.min(2.2, vue.k * f));
+  vue = { k, x: vue.x + cx / vue.k - cx / k, y: vue.y + cy / vue.k - cy / k }; autoV = false; pop(); cadrer();
+}
+/* Noms de ports : chacun cherche la place libre la plus proche de sa prise, le long de son câble. Aucun ne couvre un appareil, un nom, un voyant ou un autre port ;
+   celui qui n'a pas de place reste caché (il revient en zoomant). */
+let LB = [], SG = [];
+function poser() {
+  const svg = q('#nlSvg'), tz = parseFloat(svg.style.getPropertyValue('--tz')) || 1, O = [], vus = [];
+  qa('#nlSvg .dv').forEach(g => { const p = N.pos[g.dataset.id]; if (!p) return; const T = [...g.children].filter(e => e.tagName === 'text'), b = kd(N.devs[g.dataset.id]) === 'router' ? 40 : 42;
+    T.forEach((e, i) => e.setAttribute('y', Math.round((b + 15 * (tz - 1) + 18 * tz * i) * 10) / 10)); O.push([p.x - 37, p.y - 28, p.x + 37, p.y + 25]);
+    T.forEach(e => { const c = e.getBBox(); if (c.width) O.push([p.x + c.x, p.y + c.y + c.height * .16, p.x + c.x + c.width, p.y + c.y + c.height * .9]); }); });
+  qa('#nlSvg .zn text').forEach(e => { const c = e.getBBox(); if (c.width) O.push([c.x, c.y, c.x + c.width, c.y + c.height]); });
+  qa('#nlSvg circle:is(.up,.dn,.bk)').forEach(c => { const x = +c.getAttribute('cx'), y = +c.getAttribute('cy'); O.push([x - 6, y - 6, x + 6, y + 6]); });
+  const E = qa('#nlSvg text.pt'), h = 13 * tz, inter = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const dist = (x, y, s) => { const dx = s[2] - s[0], dy = s[3] - s[1], u = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - s[0] - u * dx, y - s[1] - u * dy); };
+  const coupe = (b, s) => { let a = 0, z = 1; for (const [p, d, lo, hi] of [[s[0], s[2] - s[0], b[0], b[2]], [s[1], s[3] - s[1], b[1], b[3]]]) { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return false; continue; } const u = (lo - p) / d, v = (hi - p) / d; a = Math.max(a, Math.min(u, v)); z = Math.min(z, Math.max(u, v)); } return a <= z; };
+  LB.map((l, n) => ({ ...l, e: E[n] })).filter(l => l.e && getComputedStyle(l.e).display !== 'none').sort((a, b) => b.act - a.act || a.L - b.L).forEach(l => {
+    const w = l.e.textContent.length * 9.6 * tz, nx = -l.uy, ny = l.ux, ec = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 5; let best = null, bs = 1e9;
+    for (let d = Math.min(l.r, l.L * .3) * .6; d <= l.L * .7; d += 6) for (const g of [0, 10, 20, 32]) for (const c of g ? [-1, 1] : [-1, 1, 0]) {
+      const x = l.x + l.ux * d + nx * (ec + g) * c, y = l.y + l.uy * d + ny * (ec + g) * c, b = [x - w / 2 - 2, y - h / 2 - 2, x + w / 2 + 2, y + h / 2 + 2];
+      let s = Math.abs(d - l.r) * .5 + g * 1.5 + (c ? (ny * c > 0 ? 3 : 0) : 14); if (d > l.L * .47) s += 40; if (s >= bs) continue;
+      if (O.some(o => inter(b, o) > 0) || vus.some(o => inter(b, o) > 0)) continue;
+      const mien = dist(x, y, SG[l.i]); SG.forEach((g, n) => { if (n === l.i) return; if (coupe(b, g)) s += 25; if (dist(x, y, g) < mien) s += 60; });
+      if (s < bs) { bs = s; best = [x, y, b]; }
+    }
+    l.e.classList.toggle('sans', !best); if (best) { vus.push(best[2]); l.e.setAttribute('x', best[0].toFixed(1)); l.e.setAttribute('y', (best[1] + 5.5 * tz).toFixed(1)); }
+  });
+}
+function draw() {
+  const svg = q('#nlSvg'), foc = document.activeElement && document.activeElement.closest && document.activeElement.closest('#nlSvg .dv'), fid = foc && foc.dataset.id; let h = '', t = '';
+  (N.zones || []).forEach((z, i) => { h += `<g class="zn" data-zone="${i}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="14"/><text x="${z.x + 14}" y="${z.y + 27}">${esc(z.t)}</text></g>`; });
+  if (sel && N.devs[sel] && N.devs[sel].kind === 'ap') h += `<circle class="ray" cx="${N.pos[sel].x}" cy="${N.pos[sel].y}" r="${S.RAYON}"/>`;
+  for (const d of Object.values(N.devs)) { const a = S.assoc(N, d); if (!a || !a.ap) continue; const p = N.pos[d.id], r = N.pos[a.ap]; h += `<line class="wl" x1="${p.x}" y1="${p.y}" x2="${r.x}" y2="${r.y}"/>`; }
+  const BK = S.bloques(N); LB = []; SG = [];
+  N.links.forEach((l, i) => {
+    const e = ends(l), cls = (l[1].startsWith('Serial') ? 's' : need(l[0], l[2]) === 'croise' ? 'x' : '') + (l[4] ? ' cut' : ''), act = l[0] === sel || l[2] === sel; SG.push([e.x1, e.y1, e.x2, e.y2]);
+    h += `<g data-link="${i}"><line class="lk ${cls}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/><line class="lkh" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>${l[4] ? `<path class="ctx" d="M${(e.x1 + e.x2) / 2 - 9} ${(e.y1 + e.y2) / 2 - 9}l18 18m0-18l-18 18"/>` : ''}</g>`;
+    [0, 1].forEach(k => { const d = N.devs[l[k * 2]], f = l[k * 2 + 1], s = k ? -1 : 1, x0 = k ? e.x2 : e.x1, y0 = k ? e.y2 : e.y1, dn = e.uy * s > .45, r = Math.min(dn ? 60 + (d.nom ? 18 : 0) : 40 + 8 * Math.abs(e.ux), e.L * (dn ? .4 : .32)), x = x0 + e.ux * s * r, y = y0 + e.uy * s * r;
+      h += `<circle class="${endUp(l, k) ? (BK[l[k * 2] + ':' + f] ? 'bk' : 'up') : 'dn'}" cx="${x}" cy="${y}" r="6" stroke-width="2"/>`;
+      if (labels && f !== 'nic') { let a = ''; if (d.fw) a = ' ' + S.ZONE[f]; else if (d.kind !== 'pc' && d.ifs[f].ip != null) a = ' .' + (d.ifs[f].ip & 255); t += `<text class="pt${act ? ' s' : ''}" data-e="${i},${k}">${esc(sh(f) + a)}</text>`; LB.push({ i, act, x: x0, y: y0, ux: e.ux * s, uy: e.uy * s, r, L: e.L }); } });
+  });
+  for (const [id, d] of Object.entries(N.devs)) {
+    const p = N.pos[id], k = kd(d), w = S.assoc(N, d); let sub = '';
+    if (labels) sub = d.off ? 'éteint' : w && w.why ? 'pas de Wi-Fi' : d.kind === 'pc' ? (d.ip != null ? n2(d.ip) + '/' + S.plen(d.mask) : 'pas d\'adresse') : k === 'switch' && d.ifs.Vlan1.ip != null ? n2(d.ifs.Vlan1.ip) : k === 'ap' ? (d.ssids.length ? d.ssids.map(s => s.nom).join(', ').slice(0, 26) : 'aucun réseau') : ''; else if (d.off) sub = 'éteint';
+    const y0 = k === 'router' ? 40 : 42;
+    h += `<g class="dv${id === (from ? from.id : sel) ? ' sel' : ''}${d.off ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(`${KIND[k]} ${id}${d.nom ? ' (' + d.nom + ')' : ''}${sub ? ', ' + sub : ''}`)}" transform="translate(${p.x} ${p.y})"><rect class="hal" x="-46" y="-34" width="92" height="${d.nom ? 120 : 102}" rx="10"/>${ICON[k]}<text y="${y0}">${esc(id)}</text>${locked(id) ? '<use href="#i-lock" class="lkx" x="26" y="-36" width="22" height="22"/>' : ''}${d.nom ? `<text class="nm" y="${y0 + 18}">${esc(d.nom)}</text>` : ''}${sub ? `<text class="ad" y="${y0 + (d.nom ? 36 : 18)}">${esc(sub)}</text>` : ''}${k === 'tel' ? '' : '<g class="hd" transform="translate(40 -26)"><circle r="17" class="hdz"/><circle r="9"/><path d="M-4 0h8M0-4v8"/></g>'}</g>`;
+  }
+  if (!Object.keys(N.devs).length) h += '<text class="emp" x="500" y="240">Le plan est vide. Pose ton premier appareil.</text>';
+  svg.innerHTML = h + t; poser(); svg.classList.toggle('del', tool === 'del'); svg.classList.toggle('tz', tool === 'zone'); if (fid) { const g = svg.querySelector(`.dv[data-id="${fid}"]`); if (g) g.focus({ preventScroll: true }); }
+}
+const I2 = { undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', zone: '<rect x="3.500" y="5" width="17" height="14" rx="2.500" stroke-dasharray="3.500 2.800"/>', eti: '<path d="M4 7h16M4 12h10M4 17h13"/>' };
+const ic2 = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I2[k]}</svg>`;
+function tools() {
+  const G = [['Réseau', ['router', 'switch', 'mls', 'fw', 'ap', 'net']], ['Postes', ['pc', 'lap', 'tel', 'srv', 'imp', 'voip']]];
+  q('#nlAdd').innerHTML = G.map(([g, l]) => `<span class="nl-pg" role="group" aria-label="${g}">${l.map(k => `<button class="add" data-k="${k}" title="Poser : ${KIND[k]}"><svg viewBox="-36 -28 72 54" aria-hidden="true">${ICON[k]}</svg><span>${COURT[k] || KIND[k]}</span></button>`).join('')}</span>`).join('');
+  const T = (k, i, t) => `<button class="chip" data-t="${k}" aria-pressed="${k === tool}" title="${t.replace(/<[^>]+>/g, '')}">${i}<span>${t.replace(/<[^>]+>/g, '')}</span></button>`;
+  q('#nlTool').innerHTML = T('sel', svgI('cursor'), 'Sélection') + T('auto', '<svg class="cbl droit" viewBox="0 0 26 8" aria-hidden="true"><path d="M1 4h24"/></svg>', 'Câble')
+    + `<select id="nlCt" class="nl-sel" aria-label="Type de câble">${Object.entries(CAB).map(([k, t]) => `<option value="${k}">${k === 'auto' ? 'Auto' : t[0].toUpperCase() + t.slice(1)}</option>`).join('')}</select>`
+    + T('ping', svgI('send'), 'Tester') + `<select id="nlPro" class="nl-sel" aria-label="Que veux-tu envoyer ?">${TESTS.map((x, i) => `<option value="${i}">${x[2]}</option>`).join('')}</select>` + T('zone', ic2('zone'), '<span>Zone</span>') + T('del', svgI('trash'), '<span>Supprimer</span>');
+  q('#nlHist').innerHTML = `<button class="tb" id="nlUndo" title="Annuler (Ctrl+Z)" aria-label="Annuler">${ic2('undo')}</button><button class="tb" id="nlRedo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">${ic2('redo')}</button><button class="chip" id="nlLab" aria-pressed="${labels}" title="Ports et adresses sur le plan">${ic2('eti')}<span>Étiquettes</span></button>`;
+  q('#nlZoom').innerHTML = `<button class="tb" data-z="0.8" aria-label="Réduire">−</button><span id="nlZv"></span><button class="tb" data-z="1.25" aria-label="Agrandir">+</button><button class="btn mini" id="nlFit" title="Montrer tout le réseau">Ajuster</button>`;
+  q('#nlUndo').onclick = annule; q('#nlRedo').onclick = refait; q('#nlLab').onclick = () => { labels = !labels; q('#nlLab').setAttribute('aria-pressed', labels); draw(); };
+  qa('#nlZoom [data-z]').forEach(b => b.onclick = () => zoom(+b.dataset.z)); q('#nlFit').onclick = () => cadrer(true); boutH();
+  qa('#nlTool .chip').forEach(b => b.onclick = () => setTool(b.dataset.t === 'auto' ? q('#nlCt').value : b.dataset.t));
+  q('#nlCt').onchange = e => setTool(e.target.value); q('#nlPro').onchange = e => { proto = +e.target.value; setTool('ping'); }; q('#nlPro').value = proto = 0;
+  qa('#nlAdd .add').forEach(b => {
+    let st = null, g = null;
+    b.onpointerdown = ev => { st = [ev.clientX, ev.clientY]; b.setPointerCapture(ev.pointerId); };
+    b.onpointermove = ev => { if (!st || Math.hypot(ev.clientX - st[0], ev.clientY - st[1]) < 8) return; if (!g) { g = document.createElement('div'); g.className = 'nl-ghost'; g.textContent = KIND[b.dataset.k]; document.body.appendChild(g); } g.style.left = ev.clientX + 'px'; g.style.top = ev.clientY + 'px'; };
+    b.onpointerup = ev => { if (!g) { st = null; return; } g.remove(); g = null; st = null; b.dataset.skip = 1; setTimeout(() => delete b.dataset.skip, 50); const r = q('#nlCv').getBoundingClientRect(); if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) addDev(b.dataset.k, pt(ev)); };
+    b.onpointercancel = () => { if (g) g.remove(); g = null; st = null; };
+    b.onclick = () => { if (!b.dataset.skip) addDev(b.dataset.k); };
+  });
+}
+const HELP = { sel: 'Clique sur un appareil pour le configurer, fais-le glisser pour le déplacer. Sa poignée ronde tire un câble, le clic droit montre ses actions.', auto: 'Câble automatique : clique sur le premier appareil. Le type de câble et les ports sont choisis pour toi.', zone: 'Trace un rectangle sur le plan : bureau, étage, agence…', droit: 'Câble droit : clique sur le premier appareil.', croise: 'Câble croisé : clique sur le premier appareil.', serie: 'Câble série (entre routeurs) : clique d\'abord sur le côté DCE, celui qui donne l\'horloge.', ping: 'Clique sur l\'appareil qui envoie le ping.', del: 'Clique sur un appareil ou un câble pour le supprimer.' };
+function setTool(t) { tool = t; from = null; pop(); const c = CAB[t] ? 'auto' : t; qa('#nlTool .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === c)); if (CAB[t]) q('#nlCt').value = t; msg(HELP[t]); draw(); }
+function pt(ev) { const s = q('#nlSvg'), p = s.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const r = p.matrixTransform(s.getScreenCTM().inverse()); return { x: Math.max(50, Math.min(W - 50, Math.round(r.x))), y: Math.max(38, Math.min(H - 62, Math.round(r.y))) }; }
+function freeSpot(k) {
+  const Y = INFRA.includes(k) ? (['switch', 'mls', 'ap'].includes(k) ? [225, 70, 320] : [70, 225, 320]) : [395, 300, 150], P = Object.values(N.pos); let best = null, bd = -1;
+  for (const [ys, xs] of [[Y, [200, 500, 800, 350, 650, 90, 910]], [[540, 680, ...Y], [200, 500, 800, 350, 650, 1100, 1300]]]) for (const y of ys) for (const x of xs) { const d = Math.min(999, ...P.map(p => Math.hypot(p.x - x, (p.y - y) * 1.2))); if (d > 125) return { x, y }; if (d > bd) { bd = d; best = { x, y }; } } return best;
+}
+const neuf = k => { let i = 1; while (N.devs[PRE[k] + i]) i++; return PRE[k] + i; };
+const DIT = { router: ' Ses interfaces sont éteintes au départ, comme sur un vrai routeur.', mls: ' Pour qu\'il route entre les VLAN : ip routing, puis une interface vlan par réseau.', fw: ' Trois zones : WAN (Internet), LAN et DMZ. Tout ce qui n\'est pas autorisé est bloqué.', ap: ' Branche-la sur un switch, puis crée un réseau Wi-Fi.', net: ' Relie-y ton routeur ou ton pare-feu.', lap: ' Relie-le au Wi-Fi (onglet « Wi-Fi ») ou avec un câble.', tel: ' Il se connecte seulement en Wi-Fi.', voip: ' Branche-le sur un switch ; un PC peut se brancher derrière lui.' };
+function addDev(k, p) { if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const id = neuf(k); N.devs[id] = X.mk(id, k); N.pos[id] = p || freeSpot(k); delete outs[id]; if (tool !== 'sel') setTool('sel'); sel = id; change(); msg(`${id} est posé.` + (DIT[k] || '')); }
+function copie(id) { if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const k = kd(N.devs[id]), n = neuf(k), p = N.pos[id], x = pack({ devs: { [id]: N.devs[id] } }).devs[id]; x.id = n; x.leases = []; x.startup = null; if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.min(W - 50, p.x + 130), y: Math.min(H - 62, p.y + 30) }; sel = n; change(); msg(`${n} est une copie de ${id}.` + (x.kind === 'pc' ? ' Donne-lui sa propre adresse.' : ' Pense à changer son nom et ses adresses.')); }
+function courant(id) { const d = N.devs[id]; d.off = !d.off; if (!d.off) delete d.off; change(); msg(d.off ? `${id} est éteint : plus rien ne passe par lui.` : `${id} est rallumé.`); }
+function coupe(i) { const l = N.links[i]; if (l[4]) l.length = 4; else l[4] = 1; change(); msg(l[4] ? `Câble ${l[0]}–${l[2]} coupé : tu simules une panne.` : `Câble ${l[0]}–${l[2]} rétabli.`); }
+function delDev(id) { pop(); if (locked(id)) return msg(`${id} appartient au fournisseur d'accès : tu ne peux pas le supprimer.`, 1); keep(`${id} et ses câbles sont supprimés.`); N.links = N.links.filter(l => l[0] !== id && l[2] !== id); for (const d of Object.values(N.devs)) { if (d.leases) d.leases = d.leases.filter(l => l.mac !== N.devs[id].mac); if (d.remote === id) d.remote = null; } delete N.devs[id]; delete N.pos[id]; delete outs[id]; if (sel === id) sel = null; change(); }
+function delLink(i) { const l = N.links[i]; if (!l) return; if (locked(l[0]) && locked(l[2])) return msg('Ce câble appartient au fournisseur d\'accès.', 1); keep(`Câble ${l[0]}–${l[2]} supprimé.`); N.links.splice(i, 1); change(); }
+
+/* ---------- Câblage ---------- */
+const need = (a, b) => { const A = N.devs[a], B = N.devs[b]; if ((A.role === 'voip') !== (B.role === 'voip') && A.kind === 'pc' && B.kind === 'pc') return 'droit'; return (A.kind === 'switch') !== (B.kind === 'switch') ? 'droit' : 'croise'; };
+const used = (id, f) => !!S.linkPeer(N, id, f, true);
+function ports(id) { const d = N.devs[id], k = kd(d); if (d.kind === 'pc') return tool === 'serie' || k === 'tel' ? [] : k === 'voip' ? ['nic', 'pc'] : ['nic']; return Object.keys(d.ifs).filter(n => !/^Vlan|^Loop|\./.test(n) && (n.startsWith('Serial') === (tool === 'serie')) && !(locked(id) && d.ifs[n].ip == null)); }
+/* Port choisi tout seul : postes sur les ports Fa, liaisons entre équipements sur les ports Gi, zones du pare-feu selon ce qu'on y branche */
+function autoPort(id, autre) {
+  const d = N.devs[id], k = kd(d), o = kd(N.devs[autre]), L = (d.kind === 'pc' ? (k === 'tel' ? [] : k === 'voip' ? (INFRA.includes(o) ? ['nic', 'pc'] : ['pc', 'nic']) : ['nic']) : Object.keys(d.ifs).filter(n => !/^Vlan|^Loop|^Serial|\./.test(n) && !(locked(id) && d.ifs[n].ip == null))).filter(f => !used(id, f));
+  if (d.kind === 'switch') { const g = L.filter(f => /^Gig/.test(f)), a = L.filter(f => !/^Gig/.test(f)); return (INFRA.includes(o) && o !== 'ap' ? [...g, ...a.reverse()] : [...a, ...g])[0]; }
+  if (d.fw && o !== 'net' && o !== 'router') return L.filter(f => S.ZONE[f] !== 'WAN')[0]; return L[0];
+}
+function relie(a, b) {
+  from = null; if (a === b) { draw(); return msg('Choisis deux appareils différents.'); } const fa = autoPort(a, b), fb = autoPort(b, a), ko = !fa ? a : !fb ? b : null;
+  if (ko) { draw(); return msg(kd(N.devs[ko]) === 'tel' ? `${ko} n'a pas de prise réseau : il se connecte en Wi-Fi.` : `${ko} n'a plus de port libre.`, 1); }
+  N.links.push([a, fa, b, fb]); change(); const l = N.links[N.links.length - 1], ok = endUp(l, 0) && endUp(l, 1), nm = (i, f) => i + (f === 'nic' ? '' : ' (' + sh(f) + ')');
+  msg(`Câble ${CAB[need(a, b)]} branché : ${nm(a, fa)} ↔ ${nm(b, fb)}. ` + (ok ? 'Les voyants sont verts.' : 'Voyant rouge : une interface est encore éteinte (no shutdown).'));
+}
+function cable(id) {
+  if (from && from.id === id) { from = null; draw(); return msg('Choisis deux appareils différents. ' + HELP[tool]); }
+  if (tool === 'auto') { if (from) return relie(from.id, id); if (!ports(id).some(f => !used(id, f))) return msg(kd(N.devs[id]) === 'tel' ? `${id} n'a pas de prise réseau : il se connecte en Wi-Fi.` : `${id} n'a plus de port libre.`, 1); from = { id }; draw(); return msg(`${id} : clique maintenant sur le deuxième appareil.`); }
+  if (from && tool !== 'serie' && need(from.id, id) !== tool) { const a = KIND[kd(N.devs[from.id])], b = KIND[kd(N.devs[id])], w = CAB[need(from.id, id)]; from = null; draw(); return msg(`Entre ${a} et ${b}, il faut un câble ${w}. Règle : droit entre un switch et un autre type d'appareil, croisé dans les autres cas. (Les appareils récents s'adaptent souvent tout seuls, c'est l'auto-MDIX.)`, 1); }
+  const P = ports(id), free = P.filter(f => !used(id, f));
+  if (!P.length) return msg(kd(N.devs[id]) === 'tel' ? `${id} n'a pas de prise réseau : il se connecte en Wi-Fi.` : tool === 'serie' ? `${id} n'a pas de port série : ce câble relie deux routeurs.` : `${id} n'a pas de port pour ce câble.`, 1);
+  if (!free.length) return msg(`${id} n'a plus de port libre.`, 1);
+  if (P.length === 1) return plug(id, P[0]);
+  pop(id, `<b>Port de ${esc(id)}</b><div class="pp">${P.map(f => `<button class="btn" data-f="${f}"${used(id, f) ? ' disabled title="Déjà utilisé"' : ''}>${esc(sh(f))}</button>`).join('')}</div>`);
+  qa('#nlPop [data-f]').forEach(b => b.onclick = () => plug(id, b.dataset.f)); const b = q('#nlPop [data-f]:not([disabled])'); if (b) b.focus({ preventScroll: true });
+}
+function plug(id, f) { pop(); if (!from) { from = { id, f }; draw(); return msg(`${id}${f === 'nic' ? '' : ' (' + sh(f) + ')'} : clique maintenant sur le deuxième appareil.`); } const a = from; from = null; N.links.push([a.id, a.f, id, f]); change(); const l = N.links[N.links.length - 1], ok = endUp(l, 0) && endUp(l, 1); msg(`Câble branché : ${a.id} ↔ ${id}. ` + (ok ? 'Les voyants sont verts.' : tool === 'serie' ? 'Pour allumer la liaison : no shutdown des deux côtés, et clock rate 64000 côté DCE (' + a.id + ').' : 'Voyant rouge : une interface de routeur est encore éteinte (no shutdown).')); }
+function popXY(x, y, html) { const p = q('#nlPop'), r = q('#nlCv').getBoundingClientRect(); p.innerHTML = html; p.hidden = false; const mx = Math.max(r.width, q('#nlCv').scrollWidth); p.style.left = Math.max(4, Math.min(mx - p.offsetWidth - 4, x)) + 'px'; p.style.top = Math.max(4, Math.min(r.height - p.offsetHeight - 4, y)) + 'px'; }
+function pop(id, html) { const p = q('#nlPop'); if (!id) { p.hidden = true; p.classList.remove('menu'); return; } p.classList.remove('menu'); const s = q('#nlSvg'), m = s.getScreenCTM(), r = q('#nlCv').getBoundingClientRect(), x = N.pos[id].x * m.a + m.e - r.left + q('#nlCv').scrollLeft, y = N.pos[id].y * m.d + m.f - r.top; popXY(x + (x > r.width / 2 ? -320 : 44), y - 60, html); }
+const saisie = (t, v, f) => { const p = q('#nlPop'); p.classList.remove('menu'); p.innerHTML = `<form class="nl-nm"><label>${t}<input type="text" maxlength="24" autocomplete="off" value="${esc(v)}"></label><button class="btn" type="submit">Valider</button></form>`; p.hidden = false; const cv = q('#nlCv'); p.style.top = Math.max(4, Math.min(cv.clientHeight - p.offsetHeight - 6, parseFloat(p.style.top) || 4)) + 'px'; p.style.left = Math.max(4, Math.min(Math.max(cv.clientWidth, cv.scrollWidth) - p.offsetWidth - 6, parseFloat(p.style.left) || 4)) + 'px'; const i = p.querySelector('input'); i.focus({ preventScroll: true }); i.select(); p.querySelector('form').onsubmit = e => { e.preventDefault(); pop(); f(i.value.trim()); }; };
+/* Menu d'un appareil, d'un câble ou d'une zone. L : [texte, fonction] */
+function menu(ev, t, L) { const r = q('#nlCv').getBoundingClientRect(), p = q('#nlPop'); p.classList.add('menu'); popXY(ev.clientX - r.left + q('#nlCv').scrollLeft + 4, ev.clientY - r.top + 4, `<b>${esc(t)}</b>${L.map((x, i) => `<button class="nl-mi" data-i="${i}">${esc(x[0])}</button>`).join('')}`); qa('#nlPop [data-i]').forEach(b => b.onclick = () => { const g = L[+b.dataset.i]; if (!g[2]) pop(); else p.classList.remove('menu'); g[1](); }); const f = p.querySelector('.nl-mi'); if (f) f.focus({ preventScroll: true }); }
+function menuDev(ev, id) {
+  const d = N.devs[id], k = kd(d), v = locked(id), L = [['Ouvrir', () => { if (tool !== 'sel') setTool('sel'); act(id); }]];
+  if (k !== 'tel') L.push(['Tirer un câble', () => { setTool('auto'); cable(id); }]); if (addrs(id).length && k !== 'net') L.push(['Tester depuis ici', () => { setTool('ping'); pingClick(id); }]);
+  L.push(['Donner un nom', () => saisie(`Nom affiché pour ${esc(id)}`, d.nom || '', t => { if (t) d.nom = t; else delete d.nom; change(); }), 1]);
+  if (!v) L.push([d.off ? 'Allumer' : 'Éteindre', () => courant(id)], ['Dupliquer', () => copie(id)], ['Supprimer', () => delDev(id)]); menu(ev, id + ' · ' + KIND[k], L);
+}
+function menuLien(ev, i) { const l = N.links[i], nm = k => l[k * 2] + (l[k * 2 + 1] === 'nic' ? '' : ' ' + sh(l[k * 2 + 1])); menu(ev, nm(0) + ' ↔ ' + nm(1), [[l[4] ? 'Rétablir le câble' : 'Couper le câble (panne)', () => coupe(i)], ['Supprimer le câble', () => delLink(i)]]); }
+function menuZone(ev, i) { const z = N.zones[i]; menu(ev, 'Zone ' + z.t, [['Renommer', () => saisie('Nom de la zone', z.t, t => { z.t = t || 'Zone'; change(); }), 1], ['Supprimer la zone', () => { N.zones.splice(i, 1); change(); keep('Zone supprimée.'); }]]); }
+
+/* ---------- Ping et trajet ---------- */
+const addrs = id => { const d = N.devs[id]; return d.kind === 'pc' ? (d.ip != null ? [['', d.ip]] : []) : kd(d) === 'net' ? [['Site www.exemple.com', S.ip2n('198.51.100.10')], ['DNS public', S.ip2n('8.8.8.8')], ...['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2'].map(f => [sh(f), d.ifs[f].ip])] : Object.entries(d.ifs).filter(([, i]) => i.ip != null).map(([n, i]) => [sh(n), i.ip]); };
+function pingClick(id) {
+  if (!from) { if (kd(N.devs[id]) === 'net') return msg('Lance le test depuis un appareil de ton réseau : Internet ne fait que répondre.', 1); if (!addrs(id).length) return msg(`${id} n'a pas encore d'adresse IP : il ne peut rien envoyer.`, 1); from = { id }; draw(); return msg(`${id} envoie. Clique sur le destinataire.`); }
+  if (from.id === id) return msg('Clique sur un autre appareil que l\'expéditeur.', 1);
+  const A = addrs(id); if (!A.length) { from = null; draw(); return msg(`${id} n'a pas encore d'adresse IP : on ne peut pas l'atteindre.`, 1); }
+  if (A.length === 1) return go(from.id, A[0][1], id);
+  const a = from.id; pop(id, `<b>Quelle adresse de ${esc(id)} ?</b>${A.map(([n, x]) => `<button class="btn" data-a="${x}">${esc(n)} · ${n2(x)}</button>`).join('')}`); qa('#nlPop [data-a]').forEach(b => b.onclick = () => go(a, +b.dataset.a, id));
+}
+const WHO = (key) => { const [d, f] = key.split(':'); return f === 'nic' ? '' : /^v\d/.test(f) ? 'Vlan' + f.slice(1) : sh(f); };
+function macAt(id, key) { const d = N.devs[id]; return d.kind === 'pc' ? d.mac : S.macOf(id + ':' + (/:v\d/.test(key) ? 'Vlan' + key.split(':v')[1] : key.split(':')[1])); }
+function why(r, a, dst) {
+  const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
+  if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
+  if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
+  if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
+  if (d.off) return pre + `${at} est éteint.`;
+  if (w === 'arp') { const x = S.assoc(N, d); if (x && x.why) return pre + wifiWhy(d, x); }
+  if (w === 'noroute' || w === 'drop') { if (d.kind === 'pc') return pre + `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`; if (d.kind === 'switch' && !d.iprt) return pre + `${at} n'a pas de passerelle (ip default-gateway) pour répondre à un autre réseau.`; return pre + `${at} n'a pas de route vers le réseau de ${tgt} : il jette le paquet. Regarde « show ip route » sur ${at}.`; }
+  if (w === 'acl') return pre + `Une liste de contrôle d'accès (ACL) de ${at} bloque ce paquet.`;
+  if (w === 'nat') return pre + `Le NAT de ${at} ne peut pas traduire cette adresse : vérifie l'ACL et la règle « ip nat inside source ».`;
+  if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
+  if (w === 'arp' && st) {
+    const T = Object.values(N.devs).find(x => x.id !== at && (x.kind === 'pc' ? x.ip === st.target : Object.values(x.ifs).some(i => i.ip === st.target))), t = n2(st.target);
+    const gw = d.kind === 'pc' && st.target === d.gw ? `sa passerelle ${t}` : t;
+    if (!T) return pre + `${at} cherche ${gw}, mais aucun appareil n'a cette adresse.`;
+    if (d.off || T.off) return pre + `${T.off ? T.id : at} est éteint.`; for (const x of [d, T]) { const w = S.assoc(N, x); if (w && w.why) return pre + wifiWhy(x, w); }
+    const Lk = S.LK(N); if (!Lk.some(l => l[0] === at || l[2] === at)) return pre + `${at} n'est branché à rien.`; if (!Lk.some(l => l[0] === T.id || l[2] === T.id)) return pre + `${T.id} (${t}) n'est branché à rien.`;
+    if (T.kind !== 'pc') { const e = Object.entries(T.ifs).find(([, i]) => i.ip === st.target), s = S.ifStatus(N, T.id, e[0]); if (s[1] !== 'up') return pre + `${T.id} a bien l'adresse ${t}, mais son interface ${sh(e[0])} est ${T.ifs[e[0]].shut ? 'éteinte (no shutdown)' : '« down » : vérifie le câble et l\'autre extrémité'}.`; }
+    return pre + `${at} cherche ${gw}, qui est sur ${T.id}, mais ils ne sont pas dans le même réseau de niveau 2. Vérifie les câbles, les VLAN des ports et les trunks.`;
+  }
+  return pre + 'Le paquet s\'est perdu en route.';
+}
+function story(L, dst, ret) {
+  return L.map(s => { const f = N.devs[s.from], t = N.devs[s.to], direct = s.nh === s.dst, i = WHO(s.fk); return { seg: s, html: `<b>${ret ? 'Retour' : 'Aller'} : ${esc(s.from)} → ${esc(s.to)}</b>. ${direct ? `${esc(n2(s.dst))} est dans un réseau branché sur ${esc(s.from)} : envoi direct.` : f.kind === 'pc' ? `${esc(n2(s.dst))} est dans un autre réseau : ${esc(s.from)} envoie à sa passerelle ${n2(s.nh)}.` : `La table de routage de ${esc(s.from)} indique le prochain saut ${n2(s.nh)}.`}${i ? ` Sortie par ${esc(i)}.` : ''}<br><code>IP ${s.src != null ? n2(s.src) : '?'} → ${n2(s.dst)} · MAC ${macAt(s.from, s.fk)} → ${macAt(s.to, s.tk)}</code>` }; });
+}
+const wifiWhy = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+function go(a, dst, bId) {
+  pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}; if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true }, o));
+  const F = story(r.trace, dst), B = r.aller && r.at !== a ? story(r.btrace, dst, true) : [];
+  trace = { a, b: bId, dst, ok: r.ok, steps: [...F, ...B], why: r.ok ? '' : why(r, a, dst), nom: te[1] ? 'Test ' + te[2] : '' }; sel = null; draw(); win(); check(); save();
+  const res = () => msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont atteints. Bravo !' : '') : 'Échec : ' + trace.why, !r.ok); play(trace, res);
+}
+function stopAnim() { cancelAnimationFrame(anim); anim = 0; const e = q('#nlSvg .env'); if (e) e.remove(); }
+function play(tr, fin) {
+  stopAnim(); q('.nl-plan').scrollIntoView({ block: 'nearest' }); let over = false; const end = () => { if (over || trace !== tr) return; over = true; clearTimeout(late); fin(); }; let late = 0; const legs = []; let last = tr.a; for (const s of tr.steps) for (const [i, x, y] of S.l2path(N, s.seg.fk, s.seg.tk)) { legs.push([x, y, i]); last = y; }
+  if (!legs.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+  msg('Le paquet circule…'); const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'env'); g.innerHTML = '<rect x="-15" y="-10" width="30" height="20" rx="2"/><path d="M-13-8L0 3L13-8"/>'; q('#nlSvg').appendChild(g);
+  const D = Math.max(260, Math.min(600, 5000 / legs.length)); const t0 = performance.now(); late = setTimeout(() => { if (tr.ok) g.remove(); end(); }, D * legs.length + 1500);
+  const f = now => { const T = trace === tr ? Math.max(0, now - t0) / D : 1e9, k = Math.floor(T); if (T > 1e8 || !g.isConnected) { g.remove(); return; }
+    if (k >= legs.length) { const p = N.pos[last]; if (!tr.ok) { g.classList.add('ko'); g.setAttribute('transform', `translate(${p.x} ${p.y - 34})`); } else g.remove(); return end(); }
+    const [x, y] = legs[k], p = N.pos[x], r = N.pos[y], u = T - k; if (p && r) g.setAttribute('transform', `translate(${p.x + (r.x - p.x) * u} ${p.y + (r.y - p.y) * u})`); anim = requestAnimationFrame(f); };
+  anim = requestAnimationFrame(f);
+}
+
+/* ---------- Fenêtre de l'appareil ---------- */
+const welcome = d => d.kind === 'pc' ? 'Microsoft Windows\n\nTape « help » pour voir les commandes de ce poste.\n\n' : `${d.kind === 'router' ? 'Routeur Cisco 2911' : S.isL3(d) ? 'Switch de couche 3 Cisco 3560' : 'Switch Cisco 2960'}. Tape « enable » pour commencer, « ? » pour l'aide.\n\n`;
+function win() {
+  const Z = q('#nlWin'); Z.hidden = !sel && !trace;
+  if (trace) {
+    Z.innerHTML = `<div class="bar"><b>${trace.nom || 'Trajet du ping'} : ${esc(trace.a)} → ${esc(trace.b)} (${n2(trace.dst)})</b><span><button class="btn" id="nlAgain">Revoir</button> <button class="btn" id="nlClose">Fermer</button></span></div>${trace.ok ? '' : `<div class="nl-tip"><b>Pourquoi ça échoue.</b> ${esc(trace.why)}</div>`}${trace.steps.length ? `<ol class="nl-path">${trace.steps.map(s => `<li>${s.html}</li>`).join('')}</ol><p class="empty" style="margin:0">L'adresse IP reste la même d'un bout à l'autre (sauf avec le NAT). Les adresses MAC changent à chaque saut.</p>` : ''}`;
+    const t = trace; q('#nlAgain').onclick = () => play(t, () => msg(t.ok ? 'Réussi.' : 'Échec : ' + t.why, !t.ok)); q('#nlClose').onclick = () => { trace = null; stopAnim(); win(); }; return;
+  }
+  if (!sel) return; const d = N.devs[sel], k = kd(d);
+  if (k === 'net') { Z.innerHTML = Q_NET(); return tete2(Z); }
+  if (locked(sel)) { Z.innerHTML = `<b>${typo(esc(sel))}</b><p style="margin:0">Cet appareil est sur Internet, géré par le fournisseur d'accès. Il est déjà réglé : ${addrs(sel).map(([n, x]) => (n ? esc(n) + ' ' : '') + n2(x)).join(', ')}.</p>`; return; }
+  const T = { pc: [['ip', 'Configuration IP'], ['cli', 'Invite de commandes']], srv: [['ip', 'Configuration IP'], ['srv', 'Services'], ['cli', 'Invite de commandes']], lap: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP'], ['cli', 'Invite de commandes']], tel: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP']], imp: [['ip', 'Configuration IP']], voip: [['ip', 'Configuration IP']], ap: [['ap', 'Réseaux Wi-Fi'], ['if', 'Interfaces']], fw: [['fwi', 'Interfaces et NAT'], ['fwr', 'Règles'], ['fwn', 'Redirections']] }[k] || [['cli', 'Terminal'], ['if', 'Interfaces']], t = tabOf[sel] || T[0][0];
+  Z.innerHTML = `<div class="bar"><b>${typo(esc(sel + (d.nom ? ' · ' + d.nom : '')))}</b><span class="nl-grp">${T.length > 1 ? T.map(([a, b]) => `<button class="chip" data-tb="${a}" aria-pressed="${a === t}">${b}</button>`).join('') : ''}</span></div>${d.off ? '<div class="nl-tip">Cet appareil est éteint. <button class="link" id="nlOn">Allumer</button></div>' : ''}<div id="nlBody"></div>`;
+  if (d.off) q('#nlOn').onclick = () => courant(sel);
+  qa('#nlWin [data-tb]').forEach(b => b.onclick = () => { tabOf[sel] = b.dataset.tb; win(); q('#nlWin').scrollTop = 0; }); ({ ip: wIp, cli: wCli, srv: wSrv, if: wIf, wifi: wWifi, ap: wAp, fwi: wFwi, fwr: wFwr, fwn: wFwn })[t](q('#nlBody'), d); tete2(Z);
+}
+/* Boutons communs à droite du titre : actions et fermer */
+function tete2(Z) { const b = Z.querySelector('.bar'); if (!b) return; const s = document.createElement('span'); s.className = 'nl-act'; const M = Z.parentNode, gd = () => M.classList.contains('gd'); s.innerHTML = `<button class="btn mini" id="nlGd">${gd() ? 'Revoir le plan' : 'Agrandir'}</button><button class="btn mini" id="nlMore">Actions</button><button class="tb" id="nlShut" aria-label="Fermer" title="Fermer">${svgI('x')}</button>`; b.appendChild(s); q('#nlGd').onclick = () => { M.classList.toggle('gd'); q('#nlGd').textContent = gd() ? 'Revoir le plan' : 'Agrandir'; const i = q('#nlIn'); if (i) i.focus({ preventScroll: true }); }; q('#nlShut').onclick = () => { M.classList.remove('gd'); sel = null; pop(); draw(); win(); }; q('#nlMore').onclick = e => { e.stopPropagation(); if (gd()) q('#nlGd').click(); const p = N.pos[sel], m = q('#nlSvg').getScreenCTM(); menuDev({ clientX: p.x * m.a + m.e + 46, clientY: p.y * m.d + m.f - 40 }, sel); }; }
+const Q_NET = () => `<div class="bar"><b>${esc(sel)} · Internet simulé</b></div><p style="margin:0">Trois accès, un par client du fournisseur. Donne à ton routeur ou ton pare-feu l'adresse indiquée, et la passerelle en route par défaut.</p><div class="nl-tw"><table class="nl-tb"><tr><th>Port</th><th>Ton adresse publique</th><th>Passerelle</th><th>Branché à</th></tr>${[['0/0', 1], ['0/1', 5], ['0/2', 9]].map(([f, x]) => { const p = S.linkPeer(N, sel, 'GigabitEthernet' + f, true); return `<tr><td>Gi${f}</td><td>203.0.113.${x + 1}/30</td><td>203.0.113.${x}</td><td>${p ? esc(p[0]) : '—'}</td></tr>`; }).join('')}</table></div><p style="margin:0">Pour tester : le site www.exemple.com (198.51.100.10) et le DNS public 8.8.8.8. Internet ne connaît pas les adresses privées : sans NAT, aucune réponse ne revient.</p>`;
+const fld = (id, l, v, ph) => `<label>${l}<input type="text" id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="decimal" value="${esc(v)}" placeholder="${ph || ''}"></label>`;
+const s2 = x => x == null ? '' : n2(x);
+function wIp(B, d) {
+  const srv = d.role === 'srv', dh = !srv && d.dhcp;
+  B.innerHTML = `<form class="nl-frm">${srv ? '' : `<div class="nl-rad"><label><input type="radio" name="nlDh" value="1"${dh ? ' checked' : ''}> Automatique (DHCP)</label><label><input type="radio" name="nlDh" value="0"${dh ? '' : ' checked'}> Adresse fixe</label></div>`}<div class="nl-form">${fld('nlIp', 'Adresse IP', s2(d.ip))}${fld('nlMk', 'Masque de sous-réseau', s2(d.mask))}${fld('nlGw', 'Passerelle par défaut', s2(d.gw))}${fld('nlDns', 'Serveur DNS', s2(d.dns))}</div><div class="actions"><button class="btn" type="submit" id="nlOk"></button></div><div class="nl-msg" id="nlErr" role="alert"></div></form>`;
+  const F = ['#nlIp', '#nlMk', '#nlGw', '#nlDns'].map(q), auto = () => { const r = q('input[name=nlDh]:checked'); return !!r && r.value === '1'; };
+  const upd = () => { F.forEach(i => i.disabled = auto()); q('#nlOk').textContent = auto() ? 'Demander une adresse' : 'Appliquer'; }; upd(); qa('input[name=nlDh]').forEach(r => r.onchange = upd);
+  if (q('#nlClr2')) q('#nlClr2').onclick = () => { d.ip = d.mask = d.gw = d.dns = null; change(); };
+  F[0].onblur = () => { const a = i2(F[0].value); if (a != null && !F[1].value.trim() && !auto()) F[1].value = a >>> 24 < 128 ? '255.0.0.0' : a >>> 24 < 192 ? '255.255.0.0' : '255.255.255.0'; };
+  B.querySelector('form').onsubmit = ev => {
+    ev.preventDefault(); const er = t => { q('#nlErr').textContent = t; q('#nlErr').className = 'nl-msg ko'; };
+    if (auto()) { d.dhcp = true; S.exec(N, d.id, 'ipconfig /renew'); const ok = !!d.dhcpSrv; change(); return msg(ok ? `${d.id} a reçu ${n2(d.ip)} du serveur DHCP ${d.dhcpSrv}.` : `Aucun serveur DHCP n'a répondu : ${d.id} s'est donné une adresse ${n2(d.ip)} (APIPA), inutilisable sur le réseau.`, !ok); }
+    const [a, m, g, n] = F.map(i => i.value.trim() ? i2(i.value) : null), bad = F.findIndex((i, k) => i.value.trim() && [a, m, g, n][k] == null);
+    if (bad >= 0) { F[bad].focus(); return er('Cette adresse n\'est pas valide : il faut quatre nombres de 0 à 255, séparés par des points.'); }
+    if (a == null || m == null) return er('Il faut au moins une adresse IP et un masque.');
+    const pl = S.plen(m); if (pl < 1) return er('Ce masque n\'est pas valide : en binaire, tous les 1 doivent être à gauche.');
+    if (pl < 31 && a === S.netOf(a, m)) return er('C\'est l\'adresse du réseau : elle ne se donne pas à un poste.'); if (pl < 31 && a === (S.netOf(a, m) | ~m) >>> 0) return er('C\'est l\'adresse de broadcast : elle ne se donne pas à un poste.');
+    if (d.dhcpSrv) S.exec(N, d.id, 'ipconfig /release');
+    if (!srv) d.dhcp = false; d.dhcpSrv = null; d.ip = a; d.mask = m; d.gw = g; d.dns = n; d.arp = {}; change();
+    const dup = Object.values(N.devs).find(x => x.id !== d.id && (x.kind === 'pc' ? x.ip === a : Object.values(x.ifs).some(i => i.ip === a)));
+    dup ? msg(`Attention : ${dup.id} a déjà l'adresse ${n2(a)}.`, 1) : g != null && S.netOf(g, m) !== S.netOf(a, m) ? msg(`Attention : la passerelle ${n2(g)} n'est pas dans le réseau de ${d.id}. Il ne pourra pas la joindre.`, 1) : msg(`${d.id} est réglé sur ${n2(a)}/${pl}.`);
+  };
+}
+function wSrv(B, d) {
+  const c = d.dhcpC || {}, recs = d.recs || (d.recs = []);
+  B.innerHTML = `<div class="nl-srv"><label class="nl-ck"><input type="checkbox" id="nlWeb"${d.web ? ' checked' : ''}> <b>Web</b> (HTTP 80 et HTTPS 443)</label><label class="nl-ck"><input type="checkbox" id="nlSmb"${d.smb ? ' checked' : ''}> <b>Partage de fichiers</b> (SMB, port 445)</label>
+<div><label class="nl-ck"><input type="checkbox" id="nlDnsOn"${d.dnsOn ? ' checked' : ''}> <b>DNS</b> (port 53)</label>${recs.length ? `<ul class="nl-recs">${recs.map((r, i) => `<li><code>${esc(r[0])} → ${esc(r[1])}</code> <button class="link" data-rm="${i}">Retirer</button></li>`).join('')}</ul>` : ''}
+<form id="nlRec" class="nl-form"><label>Nom (enregistrement A)<input type="text" id="nlRn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="intranet.exemple.local"></label>${fld('nlRa', 'Adresse IPv4', '')}<div class="actions"><button class="btn" type="submit">Ajouter</button></div></form></div>
+<form id="nlDhF"><label class="nl-ck"><input type="checkbox" id="nlDhOn"${d.dhcpOn ? ' checked' : ''}> <b>DHCP</b> (ports 67 et 68)</label><div class="nl-form">${fld('nlDn', 'Réseau distribué', c.net || '')}${fld('nlDm', 'Masque', c.mask || '')}${fld('nlDg', 'Passerelle donnée', c.gw || '')}${fld('nlDd', 'DNS donné', c.dns || '')}${fld('nlDf', 'Première adresse', c.first || '')}</div><div class="actions"><button class="btn" type="submit">Enregistrer le DHCP</button></div></form></div>`;
+  q('#nlWeb').onchange = e => { d.web = e.target.checked; change(); msg(`Service web ${d.web ? 'activé' : 'arrêté'} sur ${d.id}.`); };
+  q('#nlSmb').onchange = e => { d.smb = e.target.checked; change(); msg(`Partage de fichiers ${d.smb ? 'activé' : 'arrêté'} sur ${d.id}.`); };
+  q('#nlDnsOn').onchange = e => { d.dnsOn = e.target.checked; change(); msg(`Service DNS ${d.dnsOn ? 'activé' : 'arrêté'} sur ${d.id}.`); };
+  q('#nlDhOn').onchange = e => { if (!e.target.checked) { d.dhcpOn = false; change(); msg(`Service DHCP arrêté sur ${d.id}.`); } else if (d.dhcpC) { d.dhcpOn = true; change(); msg(`Service DHCP activé sur ${d.id}.`); } else msg('Remplis la plage à distribuer, puis « Enregistrer le DHCP ».'); };
+  qa('[data-rm]').forEach(b => b.onclick = () => { recs.splice(+b.dataset.rm, 1); change(); });
+  q('#nlRec').onsubmit = e => { e.preventDefault(); const n = q('#nlRn').value.trim().toLowerCase(), a = i2(q('#nlRa').value); if (!/^(?=.*[a-z])[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(n)) return msg('Ce nom n\'est pas valide : lettres, chiffres, points et tirets.', 1); if (a == null) return msg('L\'adresse IPv4 n\'est pas valide.', 1); d.recs = recs.filter(r => r[0] !== n).concat([[n, n2(a)]]); change(); msg(`Enregistrement ajouté : ${n} → ${n2(a)}.` + (d.dnsOn ? '' : ' Pense à activer le service DNS.')); };
+  q('#nlDhF').onsubmit = e => { e.preventDefault(); const v = { net: '#nlDn', mask: '#nlDm', gw: '#nlDg', dns: '#nlDd', first: '#nlDf' }, o = {}; for (const k in v) { const s = q(v[k]).value.trim(), x = i2(s); if (s ? x == null : k !== 'dns' && k !== 'gw') return msg('DHCP : vérifie le réseau, le masque et la première adresse.', 1); o[k] = s ? n2(x) : ''; }
+    const m = i2(o.mask); if (S.plen(m) < 1 || i2(o.net) !== S.netOf(i2(o.net), m)) return msg('DHCP : l\'adresse du réseau ne correspond pas au masque.', 1); if (S.netOf(i2(o.first), m) !== i2(o.net)) return msg('DHCP : la première adresse n\'est pas dans ce réseau.', 1);
+    X.setSrv(d, { dhcp: o }); change(); msg(`${d.id} distribue des adresses à partir de ${o.first}.`); };
+}
+function wIf(B, d) {
+  const R = Object.keys(d.ifs).filter(n => used(d.id, n) || d.ifs[n].ip != null || d.ifs[n].encap != null || (d.kind === 'router' && !n.includes('.'))).map(n => { const i = d.ifs[n], p = S.linkPeer(N, d.id, n), s = S.ifStatus(N, d.id, n), sw = d.kind === 'switch' && !/^Vlan|^Loop/.test(n) && !i.routed; return `<tr><td>${typo(esc(sh(n)))}</td><td>${s[1] === 'up' ? 'active' : i.shut ? 'éteinte (shutdown)' : 'sans liaison'}</td><td>${sw ? (i.mode === 'trunk' ? 'trunk' : 'access, VLAN ' + i.vlan) : i.ip != null ? n2(i.ip) + '/' + S.plen(i.mask) + (i.encap != null ? ', VLAN ' + i.encap : '') + (S.ZONE[n] && d.fw ? ' · ' + S.ZONE[n] : '') : '—'}</td><td>${p ? esc(p[0] + (p[1] === 'nic' ? '' : ' ' + sh(p[1]))) : '—'}</td></tr>`; });
+  B.innerHTML = R.length ? `<div class="nl-tw"><table class="nl-tb"><tr><th>Interface</th><th>État</th><th>${d.kind === 'switch' ? 'Mode' : 'Adresse'}</th><th>Branchée à</th></tr>${R.join('')}</table></div>` : '<p class="empty">Aucun câble branché sur ce switch.</p>';
+}
+/* ---------- Wi-Fi ---------- */
+function wWifi(B, d) {
+  const w = S.assoc(N, d), p = N.pos[d.id], V = []; for (const a of Object.values(N.devs)) if (a.kind === 'ap' && !a.off && Math.hypot(p.x - N.pos[a.id].x, p.y - N.pos[a.id].y) <= S.RAYON) for (const s of a.ssids) if (!V.some(v => v.nom === s.nom)) V.push({ nom: s.nom, cle: !!s.cle, ap: a.id });
+  B.innerHTML = `<p style="margin:0">${w == null ? (d.off ? 'Le poste est éteint.' : 'Le câble est branché : il passe avant le Wi-Fi.') : w.ap ? `Connecté à <b>${esc(d.wifi.ssid)}</b> par la borne ${esc(w.ap)}${d.ip != null ? ', adresse ' + n2(d.ip) : ''}.` : esc(wifiWhy(d, w))}</p>${V.length ? `<ul class="nl-wf">${V.map((v, i) => `<li><span>${esc(v.nom)}<small>${v.cle ? 'Protégé (WPA2)' : 'Ouvert'}</small></span><button class="btn" data-w="${i}">${w && w.ap && d.wifi.ssid === v.nom ? 'Reconnecter' : 'Se connecter'}</button></li>`).join('')}</ul>` : '<p class="empty" style="margin:0">Aucun réseau à portée. Il faut une borne allumée, avec un réseau Wi-Fi créé, et le poste dans sa portée : clique sur la borne pour voir le cercle, puis rapproche le poste.</p>'}<form id="nlWk" class="nl-form" hidden><label><span></span><input type="text" id="nlWc" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="actions"><button class="btn" type="submit">Connexion</button></div></form>`;
+  const lie = (v, c) => { if (d.ip != null && d.dhcp) S.execRaw(N, d.id, 'ipconfig /release'); d.wifi = { ssid: v.nom, cle: c }; const x = S.assoc(N, d); if (x && x.ap && d.dhcp) S.execRaw(N, d.id, 'ipconfig /renew'); change(); if (x && x.why) return msg(wifiWhy(d, x), 1); msg(`${d.id} est connecté à « ${v.nom} ».` + (d.dhcp ? (d.dhcpSrv ? ` Il a reçu ${n2(d.ip)} de ${d.dhcpSrv}.` : ' Mais aucun serveur DHCP n\'a répondu.') : ''), d.dhcp && !d.dhcpSrv); };
+  qa('#nlBody [data-w]').forEach(b => b.onclick = () => { const v = V[+b.dataset.w]; if (!v.cle) return lie(v, ''); const f = q('#nlWk'); f.hidden = false; f.querySelector('span').textContent = `Clé de « ${v.nom} »`; q('#nlWc').value = d.wifi && d.wifi.ssid === v.nom ? d.wifi.cle : ''; q('#nlWc').focus({ preventScroll: true }); f.onsubmit = e => { e.preventDefault(); lie(v, q('#nlWc').value); }; });
+}
+function wAp(B, d) {
+  const cl = Object.values(N.devs).filter(x => { const a = S.assoc(N, x); return a && a.ap === d.id; });
+  B.innerHTML = `${d.ssids.length ? `<div class="nl-tw"><table class="nl-tb"><tr><th>Réseau (SSID)</th><th>Sécurité</th><th>VLAN</th><th>Connectés</th><th></th></tr>${d.ssids.map((s, i) => `<tr><td>${esc(s.nom)}</td><td>${s.cle ? 'WPA2, clé ' + esc(s.cle) : 'Ouvert'}</td><td>${s.vlan || 'aucun'}</td><td>${cl.filter(x => S.assoc(N, x).i === i).map(x => esc(x.id)).join(', ') || '—'}</td><td><button class="link" data-mo="${i}">Modifier</button> <button class="link" data-rm="${i}">Retirer</button></td></tr>`).join('')}</table></div>` : '<p style="margin:0">Cette borne ne diffuse encore aucun réseau.</p>'}
+<form id="nlSs" class="nl-form"><label>Nom du réseau (SSID)<input type="text" id="nlSn" maxlength="32" autocomplete="off" spellcheck="false"></label><label>Clé WPA2 (vide : réseau ouvert)<input type="text" id="nlSk" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>VLAN (vide : sans étiquette)<input type="text" id="nlSv" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="actions"><button class="btn" type="submit">Enregistrer le réseau</button></div></form><p class="empty" style="margin:0">Avec un VLAN, le port du switch vers la borne doit être un trunk.</p>`;
+  let ed = -1; qa('#nlBody [data-rm]').forEach(b => b.onclick = () => { d.ssids.splice(+b.dataset.rm, 1); change(); }); qa('#nlBody [data-mo]').forEach(b => b.onclick = () => { ed = +b.dataset.mo; const s = d.ssids[ed]; q('#nlSn').value = s.nom; q('#nlSk').value = s.cle; q('#nlSv').value = s.vlan || ''; q('#nlSn').focus({ preventScroll: true }); });
+  q('#nlSs').onsubmit = e => { e.preventDefault(); const nom = q('#nlSn').value.trim(), cle = q('#nlSk').value, v = q('#nlSv').value.trim(); if (!nom) return msg('Donne un nom au réseau Wi-Fi.', 1); if (cle && cle.length < 8) return msg('Une clé WPA2 a au moins 8 caractères.', 1); if (v && !(/^\d+$/.test(v) && +v >= 1 && +v <= 4094)) return msg('Le VLAN va de 1 à 4094.', 1); const o = { nom, cle, vlan: v ? +v : null }, j = ed >= 0 ? ed : d.ssids.findIndex(s => s.nom === nom); if (j < 0 && d.ssids.length >= 4) return msg('Quatre réseaux au maximum par borne.', 1); if (j >= 0) d.ssids[j] = o; else d.ssids.push(o); change(); msg(`La borne ${d.id} diffuse « ${nom} »${v ? ' dans le VLAN ' + v : ''}.`); };
+}
+/* ---------- Pare-feu ---------- */
+function wFwi(B, d) {
+  const I = z => d.ifs[S.ZIF[z]], g = (d.routes[0] || {}).nh, L = d.dhcp.pools.LAN || {}, ch = (id, l, v) => fld(id, l, v || '');
+  B.innerHTML = `<form class="nl-fw"><div class="nl-tw"><table class="nl-tb"><tr><th>Zone</th><th>Port</th><th>Adresse IP</th><th>Masque</th></tr>${['WAN', 'LAN', 'DMZ'].map(z => `<tr><td><b>${z}</b></td><td>${sh(S.ZIF[z])}</td><td><input type="text" aria-label="Adresse IP ${z}" id="fa${z}" inputmode="decimal" autocomplete="off" value="${s2(I(z).ip)}"></td><td><input type="text" aria-label="Masque ${z}" id="fm${z}" inputmode="decimal" autocomplete="off" value="${s2(I(z).mask)}"></td></tr>`).join('')}</table></div>
+<div class="nl-form">${ch('faG', 'Passerelle Internet (WAN)', s2(g))}${ch('fd1', 'DHCP du LAN : première adresse', L.first)}${ch('fd2', 'DHCP du LAN : dernière adresse', L.last)}${ch('fd3', 'DHCP du LAN : serveur DNS', s2(L.dns))}</div><label class="nl-ck"><input type="checkbox" id="faN"${d.fw.nat ? ' checked' : ''}> NAT sortant : le LAN et la DMZ sortent avec l'adresse WAN</label><div class="actions"><button class="btn" type="submit">Appliquer</button></div></form>`;
+  B.querySelector('form').onsubmit = e => {
+    e.preventDefault(); const o = {}, val = id => q('#' + id).value.trim(); for (const z of ['WAN', 'LAN', 'DMZ']) { const a = val('fa' + z), m = val('fm' + z); if (!a) { I(z).ip = I(z).mask = null; continue; } const x = i2(a), k = m ? i2(m) : i2('255.255.255.0'), p = k == null ? -1 : S.plen(k); if (x == null || p < 1) return msg(`Zone ${z} : l'adresse ou le masque n'est pas valide.`, 1); if (p < 31 && (x === S.netOf(x, k) || x === (S.netOf(x, k) | ~k) >>> 0)) return msg(`Zone ${z} : c'est l'adresse du réseau ou de broadcast.`, 1); o[z.toLowerCase()] = [n2(x), p]; }
+    const gw = val('faG'); if (gw && i2(gw) == null) return msg('La passerelle Internet n\'est pas valide.', 1); if (o.wan) o.wan[2] = gw ? n2(i2(gw)) : null; o.nat = q('#faN').checked; const [a, b, c] = ['fd1', 'fd2', 'fd3'].map(val);
+    if (a || b) { if (i2(a) == null || i2(b) == null || (c && i2(c) == null) || i2(b) < i2(a)) return msg('DHCP : donne une première et une dernière adresse valides.', 1); if (!o.lan) return msg('DHCP : règle d\'abord l\'adresse du LAN.', 1); const k = S.pmask(o.lan[1]), nt = S.netOf(i2(o.lan[0]), k); if (S.netOf(i2(a), k) !== nt || S.netOf(i2(b), k) !== nt) return msg('DHCP : ces adresses ne sont pas dans le réseau du LAN.', 1); o.dhcp = { LAN: [n2(i2(a)), n2(i2(b)), c ? n2(i2(c)) : ''] }; } else o.dhcp = { LAN: null };
+    X.setFw(d, o); change(); msg(`Les interfaces de ${d.id} sont réglées.`);
+  };
+}
+const adrT = s => s === 'any' ? 'tout' : ZN[s] || s, ZN = { WAN: 'réseau WAN', LAN: 'réseau LAN', DMZ: 'réseau DMZ' }, lisA = t => { t = t.trim(); if (!t || /^(any|tout|\*)$/i.test(t)) return 'any'; const z = /^(?:r[ée]seau\s+)?(wan|lan|dmz)$/i.exec(t); if (z) return z[1].toUpperCase(); const m = /^([\d.]+)(?:\/(\d+))?$/.exec(t); if (!m || i2(m[1]) == null || (m[2] && +m[2] > 32)) return null; return m[1] + (m[2] ? '/' + m[2] : ''); };
+let zoneF = 'LAN';
+function wFwr(B, d) {
+  const R = d.fw.rules, L = R.map((r, i) => [r, i]).filter(x => x[0].on === zoneF);
+  B.innerHTML = `<div class="bar"><span class="nl-grp" role="group" aria-label="Zone d'entrée">${['LAN', 'DMZ', 'WAN'].map(z => `<button class="chip" data-zf="${z}" aria-pressed="${z === zoneF}">Entrée ${z}</button>`).join('')}</span></div>
+<div class="nl-tw"><table class="nl-tb nl-rg"><tr><th>Ordre</th><th>Action</th><th>Protocole</th><th>Source</th><th>Destination</th><th>Port</th><th></th></tr>${L.map(([r, i], k) => `<tr><td>${k + 1}</td><td><b class="${r.act === 'pass' ? 'ok' : 'ko'}">${r.act === 'pass' ? 'Autoriser' : 'Bloquer'}</b></td><td>${r.proto === 'any' ? 'tous' : r.proto.toUpperCase()}</td><td>${esc(adrT(r.src))}</td><td>${esc(adrT(r.dst))}</td><td>${r.port || 'tous'}</td><td><button class="link" data-up="${k}"${k ? '' : ' disabled'}>Monter</button> <button class="link" data-rr="${i}">Retirer</button></td></tr>`).join('')}<tr class="dern"><td>—</td><td><b class="ko">Bloquer</b></td><td colspan="4">tout le reste</td><td></td></tr></table></div>
+<form class="nl-form" id="nlRf"><label>Action<select id="rA"><option value="pass">Autoriser</option><option value="block">Bloquer</option></select></label><label>Protocole<select id="rP"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP (ping)</option><option value="any">Tous</option></select></label><label>Source<input type="text" id="rS" list="nlAdr" autocomplete="off" value="tout"></label><label>Destination<input type="text" id="rD" list="nlAdr" autocomplete="off" value="tout"></label><label>Port (vide : tous)<input type="text" id="rO" inputmode="numeric" maxlength="5" autocomplete="off"></label><datalist id="nlAdr"><option value="tout"><option value="réseau LAN"><option value="réseau DMZ"><option value="réseau WAN"></datalist><label>Placer<select id="rX"><option value="fin">à la fin</option><option value="deb">en premier</option></select></label><div class="actions"><button class="btn" type="submit">Ajouter la règle</button></div></form><p class="empty" style="margin:0">La première règle qui correspond décide. Les réponses à une connexion autorisée passent toutes seules.</p>`;
+  qa('#nlBody [data-zf]').forEach(b => b.onclick = () => { zoneF = b.dataset.zf; win(); }); qa('#nlBody [data-rr]').forEach(b => b.onclick = () => { R.splice(+b.dataset.rr, 1); change(); });
+  qa('#nlBody [data-up]').forEach(b => b.onclick = () => { const k = +b.dataset.up, i = L[k][1], j = L[k - 1][1]; [R[i], R[j]] = [R[j], R[i]]; change(); });
+  q('#nlRf').onsubmit = e => { e.preventDefault(); const s = lisA(q('#rS').value), t = lisA(q('#rD').value), o = q('#rO').value.trim(), p = q('#rP').value; if (s == null || t == null) return msg('Source ou destination : écris « tout », « réseau LAN », une adresse (192.168.1.10) ou un réseau (192.168.1.0/24).', 1); if (o && (!/^\d+$/.test(o) || +o < 1 || +o > 65535)) return msg('Le port va de 1 à 65535.', 1); if (o && p !== 'tcp' && p !== 'udp') return msg('Un port ne va qu\'avec TCP ou UDP.', 1); const x = { on: zoneF, act: q('#rA').value, proto: p, src: s, dst: t, port: o }; if (q('#rX').value === 'deb') R.unshift(x); else R.push(x); change(); msg(`Règle ajoutée à l'entrée ${zoneF}.`); };
+}
+function wFwn(B, d) {
+  const F = d.fw.fwd, w = d.ifs[S.ZIF.WAN].ip;
+  B.innerHTML = `<p style="margin:0">Une redirection envoie vers un serveur interne ce qui arrive sur l'adresse publique${w != null ? ' ' + n2(w) : ''}. La règle WAN qui va avec est ajoutée en même temps.</p>${F.length ? `<div class="nl-tw"><table class="nl-tb"><tr><th>Port public</th><th>Serveur interne</th><th>Port interne</th><th></th></tr>${F.map((f, i) => `<tr><td>TCP ${f.port}</td><td>${esc(f.ip)}</td><td>${f.lport}</td><td><button class="link" data-rf="${i}">Retirer</button></td></tr>`).join('')}</table></div>` : ''}<form class="nl-form" id="nlFf"><label>Port public<input type="text" id="fP" inputmode="numeric" maxlength="5" autocomplete="off"></label>${fld('fI', 'Adresse du serveur', '')}<label>Port interne<input type="text" id="fL" inputmode="numeric" maxlength="5" autocomplete="off"></label><div class="actions"><button class="btn" type="submit">Ajouter la redirection</button></div></form>`;
+  qa('#nlBody [data-rf]').forEach(b => b.onclick = () => { const f = F.splice(+b.dataset.rf, 1)[0], j = d.fw.rules.findIndex(r => r.on === 'WAN' && r.act === 'pass' && r.dst === f.ip && r.port === f.lport); if (j >= 0) d.fw.rules.splice(j, 1); S.fwSync(d); change(); });
+  q('#nlFf').onsubmit = e => { e.preventDefault(); const p = q('#fP').value.trim(), a = i2(q('#fI').value), l = q('#fL').value.trim() || p, ok = x => /^\d+$/.test(x) && +x >= 1 && +x <= 65535; if (!ok(p) || !ok(l) || a == null) return msg('Il faut un port public et l\'adresse du serveur.', 1); d.fw.fwd = F.filter(f => f.port !== p).concat({ proto: 'tcp', port: p, ip: n2(a), lport: l }); if (!d.fw.rules.some(r => r.on === 'WAN' && r.act === 'pass' && r.proto === 'tcp' && r.dst === n2(a) && r.port === l)) d.fw.rules.push({ on: 'WAN', act: 'pass', proto: 'tcp', src: 'any', dst: n2(a), port: l }); S.fwSync(d); change(); msg(`Le port ${p} de l'adresse publique mène à ${n2(a)}.`); };
+}
+function eff(d) { return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
+function wCli(B, d) {
+  const id = d.id; if (!outs[id]) outs[id] = welcome(d);
+  B.innerHTML = `<div class="termw"><pre class="term" tabindex="0" aria-label="Terminal de ${esc(id)}"></pre><div class="term-in"><label class="ps" for="nlIn"></label><input type="text" id="nlIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="nl-tip" id="nlTip" hidden></div>`;
+  const out = B.querySelector('.term'), ps = B.querySelector('.ps'), inp = q('#nlIn'), isPc = () => eff(d).kind === 'pc';
+  const paint = () => { LabUI.term(out, outs[id]); ps.textContent = S.prompt(d, N); inp.type = eff(d).pend && eff(d).pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; const t = q('#nlTip'); t.hidden = !tip; t.textContent = tip; };
+  const write = s => { outs[id] = (outs[id] + s).split('\n').slice(-500).join('\n'); };
+  const run = raw => {
+    const e = eff(d), sec = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); write(S.prompt(d, N) + (sec ? '' : raw) + '\n'); if (raw.trim() && !sec) d.hist = (d.hist || []).concat(raw).slice(-50); hpos[id] = (d.hist || []).length;
+    let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
+    for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== id) outs[x.id] = (outs[x.id] || welcome(x)) + x.logq.join('\n') + '\n'; x.logq = []; }
+    tip = ''; try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
+    inp.value = r.keep != null ? r.keep : ''; paint(); draw(); check(); save();
+  };
+  const help = () => { if (isPc()) return run('help'); const v = inp.value.replace(/\?$/, ''); write(S.prompt(d, N) + v + '?\n'); const r = S.exec(N, id, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); };
+  const comp = () => { if (!isPc() && !eff(d).pend) inp.value = S.complete(eff(d), inp.value); inp.focus(); };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(inp.value); } else if (e.key === 'Tab' && !e.shiftKey && inp.value) { e.preventDefault(); comp(); } else if (e.key === '?' && !isPc() && !eff(d).pend) { e.preventDefault(); help(); } else if (/^z$/i.test(e.key) && e.ctrlKey) { e.preventDefault(); inp.value = ''; run('^Z'); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[id] == null ? h.length : hpos[id]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[id] = p; inp.value = h[p] || ''; } };
+  // Coller plusieurs lignes : elles sont exécutées l'une après l'autre
+  inp.onpaste = e => { const t = (e.clipboardData || { getData: () => '' }).getData('text'); if (!/\n/.test(t.trim())) return; e.preventDefault(); t.split(/\r?\n/).filter(x => x.trim()).forEach(run); };
+  out.onclick = () => { if (!String(getSelection())) inp.focus({ preventScroll: true }); };
+  paint(); if (matchMedia('(pointer:fine)').matches) inp.focus({ preventScroll: true });
+}
+
+/* ---------- Souris, doigt et clavier sur le plan ---------- */
+function act(id) { if (tool === 'del') return delDev(id); if (tool === 'ping') return pingClick(id); if (CAB[tool]) return cable(id); if (sel !== id) tip = ''; sel = id; trace = null; stopAnim(); draw(); win(); if (!locked(id)) msg(`${id} est ouvert.`); const w = q('#nlWin'); if (w.getBoundingClientRect().bottom > innerHeight) w.scrollIntoView({ block: 'nearest' }); }
+const svg = q('#nlSvg'), brut = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }, sous = ev => { const e = document.elementFromPoint(ev.clientX, ev.clientY), g = e && e.closest && e.closest('#nlSvg .dv'); return g && g.dataset.id; };
+const borneX = x => Math.max(50, Math.min(W - 50, x)), borneY = y => Math.max(38, Math.min(H - 82, y));
+svg.addEventListener('pointerdown', e => {
+  if (e.button === 2) return; const g = e.target.closest('.dv'), l = e.target.closest('[data-link]'), z = e.target.closest('.zn text'); pop();
+  if (g && e.target.closest('.hd') && !CAB[tool] && tool !== 'del') { drag = { fil: g.dataset.id, mv: true }; const p = N.pos[drag.fil], f = document.createElementNS('http://www.w3.org/2000/svg', 'line'); f.setAttribute('class', 'fil'); for (const k of ['x1', 'x2']) f.setAttribute(k, p.x); for (const k of ['y1', 'y2']) f.setAttribute(k, p.y); svg.appendChild(f); drag.l = f; }
+  else if (g) { const p = brut(e), o = N.pos[g.dataset.id]; drag = { id: g.dataset.id, dx: o.x - p.x, dy: o.y - p.y, x: e.clientX, y: e.clientY, mv: false }; }
+  else if (tool === 'zone') { const p = brut(e); drag = { nz: { x: p.x, y: p.y, w: 0, h: 0 }, ox: p.x, oy: p.y, mv: true }; const f = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); f.setAttribute('class', 'fil'); f.setAttribute('rx', 14); svg.appendChild(f); drag.l = f; }
+  else if (l && tool === 'del') return delLink(+l.dataset.link);
+  else if (l && tool === 'sel') return menuLien(e, +l.dataset.link);
+  else if (z && tool === 'sel') { const p = brut(e), i = +z.closest('.zn').dataset.zone; drag = { z: i, dx: N.zones[i].x - p.x, dy: N.zones[i].y - p.y, x: e.clientX, y: e.clientY, mv: false }; }
+  else if (vue) drag = { fond: true, vx: vue.x, vy: vue.y, x: e.clientX, y: e.clientY, mv: false };
+  if (drag) { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return; if (!drag.mv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; if (!drag.mv) { drag.mv = true; stopAnim(); }
+  if (drag.fond) { vue = { k: vue.k, x: drag.vx - (e.clientX - drag.x) / vue.k, y: drag.vy - (e.clientY - drag.y) / vue.k }; autoV = false; const d = drag; drag = null; cadrer(); drag = d; svg.classList.add('pan'); return; }
+  const p = brut(e);
+  if (drag.fil) { drag.l.setAttribute('x2', p.x); drag.l.setAttribute('y2', p.y); const c = sous(e); svg.querySelectorAll('.dv.cib').forEach(g => g.classList.remove('cib')); if (c && c !== drag.fil) svg.querySelector(`.dv[data-id="${c}"]`).classList.add('cib'); return; }
+  if (drag.nz) { const z = drag.nz; z.x = Math.min(p.x, drag.ox); z.y = Math.min(p.y, drag.oy); z.w = Math.abs(p.x - drag.ox); z.h = Math.abs(p.y - drag.oy); for (const [k, v] of [['x', z.x], ['y', z.y], ['width', z.w], ['height', z.h]]) drag.l.setAttribute(k, v); return; }
+  if (drag.z != null) { const z = N.zones[drag.z]; z.x = Math.round(p.x + drag.dx); z.y = Math.round(p.y + drag.dy); return draw(); }
+  N.pos[drag.id] = { x: Math.round(borneX(p.x + drag.dx)), y: Math.round(borneY(p.y + drag.dy)) }; draw();
+});
+const drop = e => {
+  if (!drag) return; const d = drag; drag = null; svg.classList.remove('pan'); if (d.l) d.l.remove(); const up = e.type === 'pointerup';
+  if (d.fil) { const c = up && sous(e); if (c && c !== d.fil) return relie(d.fil, c); draw(); if (up && !c) return msg('Lâche le câble sur un appareil pour le brancher.'); return; }
+  if (d.nz) { if (up && d.nz.w > 60 && d.nz.h > 50) { const z = {}; for (const k in d.nz) z[k] = Math.round(d.nz[k]); z.t = 'Zone ' + ((N.zones || []).length + 1); (N.zones = N.zones || []).push(z); setTool('sel'); change(); const r = q('#nlCv').getBoundingClientRect(); popXY(e.clientX - r.left - 130, e.clientY - r.top - 60, ''); saisie('Nom de la zone', z.t, t => { z.t = t || z.t; const y = N.zones[N.zones.length - 1]; if (y) y.t = z.t; change(); }); } return; }
+  if (d.z != null) { if (d.mv) save(); else if (up) menuZone(e, d.z); return; }
+  if (d.fond) { if (!d.mv && up && sel) { sel = null; draw(); win(); } return; }
+  if (d.mv) save(); else if (up) act(d.id);
+};
+svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
+svg.addEventListener('contextmenu', e => { const g = e.target.closest('.dv'), l = e.target.closest('[data-link]'), z = e.target.closest('.zn text'); if (!g && !l && !z) return; e.preventDefault(); if (g) menuDev(e, g.dataset.id); else if (l) menuLien(e, +l.dataset.link); else menuZone(e, +z.closest('.zn').dataset.zone); });
+q('#nlCv').addEventListener('wheel', e => { if (!vue || e.target.closest('.nl-pop')) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e); }, { passive: false });
+if (window.ResizeObserver) { let t = 0; new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (N && !q('#nlView').hidden) cadrer(); }); }).observe(q('#nlCv')); }
+svg.addEventListener('keydown', e => { const g = e.target.closest('.dv'); if (!g) return; const id = g.dataset.id, k = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] }[e.key]; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(id); } else if (e.key === 'Delete') { e.preventDefault(); delDev(id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = g.getBoundingClientRect(); menuDev({ clientX: r.right, clientY: r.top }, id); } else if (k) { e.preventDefault(); const p = N.pos[id]; N.pos[id] = { x: borneX(p.x + k[0]), y: borneY(p.y + k[1]) }; draw(); save(); } });
+document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) || e.altKey || !root.offsetParent || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); annule(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); refait(); } });
+q('#nlPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setTool(tool); } });
+
+function back() { stopAnim(); pop(); root.querySelector('.nl-main').classList.remove('gd'); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
+q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { stopAnim(); renderList(); });
+renderList();
+const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
+return { annule, refait, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, get stat() { return stat; } };
+})();

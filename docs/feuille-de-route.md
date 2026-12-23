@@ -18,12 +18,12 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Polices : celles de Windows (Segoe UI, Consolas), rien à télécharger
 - [x] `source/js/modules/qr/qr.js` supprimé (accord de Dimitri)
 - [x] Repris de `main` : schéma dessiné des labs Cisco, prérequis expliqués de la Bibliothèque (`docs/doublons.md`)
-- [ ] Essai à la main par Dimitri, Wi-Fi coupé, puis publication sur accord
+- [x] Essai de Dimitri dans Edge, puis version 2.0.0 publiée avec son accord (23/12/2026)
 - [x] Ancien code repris supprimé : `outils/atelier`, `soirs`, `vmlabs`, `vendor`, `linux_sim.js`, `build_entrainement.py`
 - [x] `outils/cisco_sim.js` et `ciscolib` repris puis supprimés
 - [ ] Supprimer le reste une fois repris : `outils/simu`, `entrainement.frag.html`, `tests/test_simu.js`
 
-En attendant, `entrainement.html`, `js/` et `sw.js` à la racine sont encore ceux de `main`.
+`entrainement.html`, `js/`, `sw-appli.js` et `sw.js` à la racine sont construits : ne pas les modifier à la main.
 
 ## À trancher avec Dimitri
 
