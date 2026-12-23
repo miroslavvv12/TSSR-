@@ -1,0 +1,11 @@
+[
+ "js/modules/labs/1-linux-moteur.js",
+ "js/modules/labs/2-linux-labs.js",
+ "js/modules/labs/4-cisco-moteur.js",
+ "js/modules/labs/5-cisco-labs.js",
+ "js/modules/labs/7-reseau-exercices.js",
+ "js/modules/winsrv/1-annuaire.js",
+ "js/modules/winsrv/2-powershell-analyse.js",
+ "js/modules/winsrv/3-powershell-commandes.js",
+ "js/modules/winsrv/4-missions.js"
+]

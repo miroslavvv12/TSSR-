@@ -2,7 +2,7 @@
 import socket,os,base64,json,struct,subprocess,sys,time,urllib.request
 PORT=int(os.environ.get('TSSR_PORT',9333))   # un port = un Chrome : des tests peuvent tourner en parallèle
 HERE=os.path.dirname(os.path.abspath(__file__))
-CH=r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+CH=os.environ.get('TSSR_CHROME') or r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 def _get(p,m='GET'):
     return json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s'%(PORT,p),method=m),timeout=5))
 def ensure():

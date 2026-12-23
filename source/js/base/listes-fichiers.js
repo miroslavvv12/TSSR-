@@ -45,7 +45,13 @@ window.LabUI=(()=>{
   function term(p,t){t=t||'';const v=p._t;if(v===t)return;if(v===undefined)cale(p);p._t=t;
     if(v&&v.endsWith('\n')&&t.length>v.length&&t.startsWith(v))p.insertAdjacentHTML('beforeend',t.slice(v.length).split('\n').map(lig).join('\n'));
     else p.innerHTML=t.split('\n').map(lig).join('\n')}
-  return{P,niv,carte,prog,tete,liste,term,esc}})();
+  /* Descendre en bas du terminal : une seule fois par image, pour ne pas faire recalculer la page plusieurs fois par commande. */
+  function bas(p){if(p._bas)return;p._bas=1;requestAnimationFrame(()=>{p._bas=0;p.scrollTop=p.scrollHeight})}
+  /* Petit saut de Bip (rien si Windows demande de réduire les animations) */
+  const calme=matchMedia('(prefers-reduced-motion:reduce)');
+  function saut(b){const s=b.querySelector('.bud-face svg');if(!s||calme.matches||!s.animate)return;
+    s.animate([{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(-4deg)',offset:.4},{transform:'translateY(0) rotate(3deg)',offset:.7},{transform:'none'}],{duration:450,easing:'ease'})}
+  return{P,niv,carte,prog,tete,liste,term,bas,saut,esc}})();
 
 /* Une seule porte pour enregistrer. Fermée tant que tu n'as rien touché : ouvrir l'appli n'est pas une progression, et la synchro
    n'a pas à croire que tu as travaillé ici. Refermée quand la progression vient d'être remplacée (synchro, sauvegarde), jusqu'au rechargement :

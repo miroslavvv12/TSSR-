@@ -1,44 +1,55 @@
 """Construit l'appli dans un dossier temporaire et la teste dans un Chrome sans fenêtre (ni Node ni module à installer).
 
     python outils/tests/jouer.py            tout, en parallèle (un Chrome par série), environ une minute
-    python outils/tests/jouer.py pages      une seule série : pages, simulateurs, sauvegarde ou hors_ligne
+    python outils/tests/jouer.py pages      une seule série (voir SERIES)
 
 Les fichiers test_*.js sont écrits pour Node : ici, un faux « require » leur donne les moteurs déjà chargés dans la page.
 """
-import json, os, re, subprocess, sys, tempfile
+import concurrent.futures, json, os, re, subprocess, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
 sys.stdout.reconfigure(encoding='utf-8')
 import cdp
 
-SERIES = ['pages', 'simulateurs', 'sauvegarde', 'hors_ligne']
+SERIES = ['pages', 'simulateurs', 'moteurs', 'construction', 'securite', 'accessibilite', 'sauvegarde', 'dossier', 'hors_ligne']
+SEULS = ('moteurs', 'construction', 'hors_ligne')  # n'ont pas besoin de la page de test
 quoi = sys.argv[1] if len(sys.argv) > 1 else None
 base = os.path.join(tempfile.gettempdir(), 'tssr-essai')
 if not quoi:
-    L = [(s, subprocess.Popen([sys.executable, os.path.abspath(__file__), s], env={**os.environ, 'TSSR_PORT': str(9360 + i), 'PYTHONUTF8': '1'},
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8')) for i, s in enumerate(SERIES)]
-    mal = []
-    for s, pr in L:
-        print('======', s)
-        print(pr.communicate()[0])
-        if pr.returncode: mal.append(s)
+    # Quelques séries à la fois, pour ne pas surcharger le PC ; les plus longues d'abord. « moteurs » calcule beaucoup.
+    A_LA_FOIS = int(os.environ.get('TSSR_A_LA_FOIS') or max(2, min(4, (os.cpu_count() or 4) // 2)))
+    ORDRE = ['hors_ligne', 'securite', 'accessibilite', 'pages', 'moteurs', 'simulateurs', 'sauvegarde', 'dossier', 'construction']
+    assert sorted(ORDRE) == sorted(SERIES)
+
+    def lance(s):
+        t = time.time()
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), s], env={**os.environ, 'TSSR_PORT': str(9360 + SERIES.index(s)), 'PYTHONUTF8': '1'},
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8')
+        return s, r.returncode, r.stdout, time.time() - t
+    with concurrent.futures.ThreadPoolExecutor(A_LA_FOIS) as ex:
+        R = list(ex.map(lance, ORDRE))
+    for s, code, txt, t in R:
+        print('====== %s (%d s)' % (s, t))
+        print(txt)
+        if code and os.environ.get('GITHUB_ACTIONS'):   # la cause s'affiche sur la page du test, sans ouvrir le journal
+            utile = '\n'.join(x for x in txt.splitlines() if not x.startswith('ok '))[-3000:]
+            print('::error title=%s::%s' % (s, utile.replace('%', '%25').replace('\n', '%0A')))
+    mal = [s for s, code, _, _ in R if code]
     print('ÉCHEC : ' + ', '.join(mal) if mal else 'TOUT EST BON')
     sys.exit(1 if mal else 0)
 assert quoi in SERIES, SERIES
-if quoi == 'hors_ligne':
-    sys.exit(subprocess.run([sys.executable, os.path.join(ICI, 'hors_ligne.py')]).returncode)
+if quoi in SEULS:
+    sys.exit(subprocess.run([sys.executable, os.path.join(ICI, quoi + '.py')]).returncode)
 
 d = os.path.join(base, quoi).replace('\\', '/')
 cdp.HERE = d
 os.makedirs(d, exist_ok=True)
 subprocess.run([sys.executable, os.path.join(ICI, '..', 'construire.py'), '--sortie', d], check=True, stdout=subprocess.DEVNULL)
 subprocess.run([sys.executable, os.path.join(ICI, 'page_de_test.py'), d], check=True)
-if quoi == 'sauvegarde':
-    sys.exit(subprocess.run([sys.executable, os.path.join(ICI, 'sauvegarde.py'), d]).returncode)
+if quoi in ('sauvegarde', 'dossier', 'securite', 'accessibilite'):
+    sys.exit(subprocess.run([sys.executable, os.path.join(ICI, quoi + '.py'), d]).returncode)
 
-FAUX = """const S0=Object.assign(Object.create(CiscoSim),{LABS:CiscoLabs.LABS,Labs:CiscoLabs});
-const global={},__dirname='',module={},process={argv:[],exit(){},set exitCode(v){}},console={log:(...a)=>o.push(a.join(' '))};
-const require=f=>f==='path'?{join:(...a)=>a.join('/')}:/cisco_sim/.test(f)?S0:/vmlabs/.test(f)?__T('({VMLABS,VM_ERR})'):{};"""
+FAUX = open(os.path.join(ICI, 'faux_node.js'), encoding='utf-8').read()
 echecs = 0
 p = cdp.Page(new=True)
 try:
@@ -56,6 +67,9 @@ try:
         print('%d de large : %d pages, débordent ou vides : %s, erreurs : %s' % (l, len(r), mal or 'aucune', er or 'aucune'))
     if quoi == 'pages':
         p.size(1366, 768)
+        n, mal = json.loads(p.js('__T(%s)' % json.dumps(open(os.path.join(ICI, 'donnees.js'), encoding='utf-8').read())))
+        echecs += len(mal)
+        print('%d contrôles sur les données, problèmes : %s' % (n, mal[:20] or 'aucun'))
         n, f, mal = json.loads(p.js(open(os.path.join(ICI, 'schemas.js'), encoding='utf-8').read()))
         echecs += len(mal)
         print('%d schémas de labs Cisco, %d fiches Cisco, problèmes : %s' % (n, f, mal or 'aucun'))
@@ -66,7 +80,7 @@ try:
         r = p.js('document.body.innerText.trim()')
         echecs += r.split('\n')[0] != 'Conçue pour PC' or len(r) > 80
         print('téléphone :', r.replace('\n', ' / ')[:120])
-    for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_atelier.js', 'test_exos.js', 'test_natguide.js', 'test_vmlabs.js') if quoi == 'simulateurs' else ():
+    for f in ('test_atelier.js', 'test_exos.js', 'test_natguide.js', 'test_vmlabs.js') if quoi == 'simulateurs' else ():
         t = open(os.path.join(ICI, f), encoding='utf-8').read()
         r = p.js("(()=>{const o=[];try{(()=>{" + FAUX + "\n" + t + "\n})()}catch(e){o.push('ÉCHEC '+e.stack)}return o.join('\\n')})()")
         n = len(re.findall('^ÉCHEC', r, re.M))

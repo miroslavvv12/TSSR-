@@ -2,32 +2,34 @@
   <div id="bilanS"></div>
   <div class="bigr"><div id="bilanA"></div><div id="bilanP"></div><div id="bilanB"></div><div id="bilanE"></div></div>
   <div id="bilanT"></div>
-<div class="card mesd"><div><h3>Mes données</h3><p class="empty" id="autoSyncFoot">Ta progression est enregistrée sur ce PC.</p></div>
+<div class="card mesd"><div><h3 aria-level="2">Mes données</h3><p class="empty" id="autoSyncFoot">Ta progression est enregistrée sur ce PC.</p></div>
   <div class="actions"><button class="btn mini" id="syncOpen"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Sauvegardes</button><button class="btn mini" id="repOpen"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Mes signalements</button><button class="btn mini" id="reset">Remettre les scores à zéro</button><span id="resetConfirm" hidden><button class="btn mini primary" id="resetYes">Confirmer</button></span><button class="btn mini" id="resetAll">Tout remettre à zéro</button></div></div>
 <div class="card sync" id="resetAllBox" hidden>
-  <h3>Tout remettre à zéro</h3>
+  <h3 aria-level="2">Tout remettre à zéro</h3>
   <p>Efface <strong>toute</strong> ta progression : scores, questions à revoir, séances, exercices, carnet d'erreurs, labs Cisco et Linux, bibliothèque Cisco, dossier professionnel, réglages. L'appli redémarre comme au premier jour.</p>
   <p>Une copie de sécurité est faite juste avant : tu peux revenir en arrière depuis « Sauvegardes ».</p>
   <label class="lig"><input type="checkbox" id="resetAllBk"> Effacer aussi les sauvegardes automatiques (aucun retour en arrière possible)</label>
   <div class="actions"><button class="btn" id="resetAllGo">Tout effacer</button><button class="btn" id="resetAllNo">Annuler</button></div>
 </div>
 <div class="card sync" id="repBox" hidden>
-  <h3>Mes signalements</h3>
+  <h3 aria-level="2">Mes signalements</h3>
   <p>Les questions où tu as signalé une erreur. Copie la liste et envoie-la à Claude : il vérifiera chaque question avec ton cours et la corrigera.</p>
   <div id="repList"></div>
   <div class="actions"><button class="btn primary" id="repCopy">Copier la liste</button><button class="btn" id="repClear">Tout effacer</button></div>
   <p class="empty" id="repMsg"></p>
 </div>
 <div class="card sync" id="syncBox" hidden>
-  <h3>Sauvegardes</h3>
+  <h3 aria-level="2">Sauvegardes</h3>
   <p id="autoSyncSt"></p>
   <div class="syg">
-  <div><h4>Mes sauvegardes</h4>
-  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours), et une autre avant chaque mise à jour ou remplacement. Ces copies sont dans le navigateur : pour être protégé même s'il est effacé, enregistre aussi un fichier de temps en temps.</p>
+  <div><h4 aria-level="3">Mes sauvegardes</h4>
+  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours), et une autre avant chaque mise à jour ou remplacement. Ces copies sont dans le navigateur : si on le nettoie, elles disparaissent. La copie dans un dossier, plus bas, t'en protège.</p>
   <div id="bkList"></div>
   <div class="actions"><button class="btn mini" id="bkDl"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Enregistrer un fichier</button></div>
-  <p class="empty" id="bkMsg"></p></div>
-  <div><h4>Remettre une sauvegarde</h4>
+  <p class="empty" id="bkMsg"></p>
+  <h4 aria-level="3">Copie dans un dossier</h4>
+  <div id="bkDos"></div></div>
+  <div><h4 aria-level="3">Remettre une sauvegarde</h4>
   <p>Choisis ton fichier (ou colle un code), puis importe. Il contient tes scores, tes questions à revoir et tes labs.</p>
   <div class="actions"><button class="btn mini" id="syncCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copier mon code</button></div>
   <p class="empty" id="syncMsg"></p>

@@ -23,9 +23,9 @@ function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A
     for(let j=0;j<7;j++){const d=deb+7*s+j;if(d>t){cells+='<i class="f"></i>';continue}const n=d===t?dayN():V[d]||0,q=n?(n>=2*g?4:n>=g?3:n>=g/2?2:1):se[d]?1:0,txt=new Date(d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}),v=n?`${n} réponse${n>1?'s':''}`:se[d]?'séance terminée':'rien';
       if(n||se[d])lignes.push([txt,v]);cells+=`<i data-q="${q}"${d===t?' class="auj"':''} data-tip="${esc(txt)} : ${v}"></i>`}}
   const j30=Array.from({length:30},(_,i)=>t-i).filter(d=>(d===t?dayN():V[d])||se[d]).length;
-  $('#bilanA').innerHTML=`<div class="card"><h3>Régularité</h3><p class="empty">${st?`${st} jour${st>1?'s':''} d'affilée avec l'objectif atteint. `:''}${j30} jour${j30>1?'s':''} travaillé${j30>1?'s':''} sur les 30 derniers.</p>
+  $('#bilanA').innerHTML=`<div class="card"><h3 aria-level="2">Régularité</h3><p class="empty">${st?`${st} jour${st>1?'s':''} d'affilée avec l'objectif atteint. `:''}${j30} jour${j30>1?'s':''} travaillé${j30>1?'s':''} sur les 30 derniers.</p>
      <div class="cal"><div class="calm">${mois}</div><div class="calj"><span>lun.</span><span>mer.</span><span>ven.</span></div><div class="calc">${cells}</div></div>
      <div class="call"><span>Moins</span><i data-q="0"></i><i data-q="1"></i><i data-q="2"></i><i data-q="3"></i><i data-q="4"></i><span>Plus. Objectif : ${g} réponses par jour</span></div>
      <details><summary>Voir les chiffres</summary>${lignes.length?`<div class="calt"><table><tr><th>Jour</th><th>Travail</th></tr>${lignes.reverse().map(([a,b])=>`<tr><td>${typo(esc(a))}</td><td>${b}</td></tr>`).join('')}</table></div>`:'<p class="empty">Pas encore de jour enregistré.</p>'}</details></div>`;
-  $('#bilanP').innerHTML=`<div class="card"><h3>Pratique</h3><div class="jgs">${PR.map(x=>jauge(svgI(navIco(x.k))+esc(navNom(x.k)),100*x.ok/x.n,`${x.ok} sur ${x.n}`,{at:`data-p="${x.k}"`})).join('')}</div></div>`;
+  $('#bilanP').innerHTML=`<div class="card"><h3 aria-level="2">Pratique</h3><div class="jgs">${PR.map(x=>jauge(svgI(navIco(x.k))+esc(navNom(x.k)),100*x.ok/x.n,`${x.ok} sur ${x.n}`,{at:`data-p="${x.k}"`})).join('')}</div></div>`;
   $$('#bilanP [data-p]').forEach(b=>b.onclick=()=>navBtn(b.dataset.p).click())}

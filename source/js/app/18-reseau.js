@@ -94,10 +94,10 @@ function pRender(){
   B.innerHTML=`<div class="card"><span class="eyebrow">Une seule erreur à trouver</span>
     <div class="q">Quelque chose ne communique plus. Trouve le réglage faux et corrige-le.</div><ul class="ctx">${etat}</ul>${schemaP(N)}
     <p class="empty" style="margin:0">Tout doit pouvoir communiquer, et chaque PC doit ouvrir ${NOM}. SRV est aussi le serveur DNS.</p></div>
-   <div class="card"><h3>1. Teste</h3>
+   <div class="card"><h3 aria-level="2">1. Teste</h3>
     <div class="rzfr"><span>Depuis</span><select id="rzSrc" aria-label="Machine d'où part le test">${N.hosts.map(h=>`<option>${h.id}</option>`).join('')}</select><div class="chips" id="rzT"></div></div>
     <pre class="out rzlog" id="rzLog" aria-live="polite">Choisis une machine, puis un test.</pre></div>
-   <div class="card" id="rzCard"><h3>2. Corrige les réglages</h3>
+   <div class="card" id="rzCard"><h3 aria-level="2">2. Corrige les réglages</h3>
     <div class="rzdev">${N.hosts.map((h,i)=>`<fieldset data-h="${i}"><legend>${h.id}</legend>${fld('ip','Adresse IP',ipStr(h.ip))}${fld('p','Masque',dm(h.p))}${fld('gw','Passerelle',ipStr(h.gw))}${fld('dns','Serveur DNS',ipStr(h.dns))}${N.lv==='3'?fld('vlan','Port du switch',h.vlan,V):''}</fieldset>`).join('')}
      ${N.r.map((r,i)=>`<fieldset data-r="${i}"><legend>${r.id} <small>(vers ${N.lans[r.lan].n})</small></legend>${fld('ip','Adresse IP',ipStr(r.ip))}${fld('p','Masque',dm(r.p))}${fld('up','État',r.up?1:0,[[1,'activée (up)'],[0,'désactivée (shutdown)']])}</fieldset>`).join('')}</div>
     <div class="fb" id="rzFb" hidden></div>

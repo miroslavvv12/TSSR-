@@ -368,4 +368,6 @@ svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-wi
 /* ---------- Hors ligne et mises à jour ---------- */
 .hlt{display:flex;align-items:center;gap:10px;margin:0}.hlt .i{flex:none}
 .hld{margin:0;display:grid;gap:0}.hld>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;padding:9px 0;border-top:1px solid var(--line)}.hld dt{color:var(--muted)}.hld dd{margin:0}
-#majE{position:fixed;right:18px;bottom:18px;z-index:80;width:min(380px,calc(100vw - 36px));background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:var(--pop);display:grid;gap:10px}#majE p{margin:0}
+:is(#majE,#dosE){position:fixed;right:18px;bottom:18px;z-index:80;width:min(380px,calc(100vw - 36px));background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:var(--pop);display:grid;gap:10px}:is(#majE,#dosE) p{margin:0}
+
+#bkDos{display:grid;gap:10px}#bkDos p{margin:0}

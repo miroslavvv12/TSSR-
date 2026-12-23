@@ -6,16 +6,19 @@
 3. Met en ligne une version suivante : elle ne s'affiche pas seule, elle est refusée pendant un lab, acceptée ensuite, progression gardée.
 4. Met en ligne une version cassée : l'ancienne reste. 5. Efface un fichier du cache : il est signalé, puis retéléchargé.
 """
-import functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(os.path.dirname(ICI))
 os.environ.setdefault('TSSR_PORT', '9337')
 sys.path.insert(0, ICI)
 sys.stdout.reconfigure(encoding='utf-8', line_buffering=True)
-import cdp
+import cdp, serveur
+from serveur import eteint
+sys.path.insert(0, os.path.dirname(ICI))
+import construire
 
-D = os.path.join(tempfile.gettempdir(), 'tssr-essai-hl', time.strftime('%H%M%S'))
-SITE = os.path.join(D, 'site')
+D = os.path.join(tempfile.gettempdir(), 'tssr-essai-hl', time.strftime('%H%M%S') + '-%d' % cdp.PORT)
+SITE, NEUF = os.path.join(D, 'site'), os.path.join(D, 'neuf')
 os.makedirs(SITE)
 cdp.HERE = D
 PORT = cdp.PORT + 1000
@@ -29,25 +32,7 @@ def bien(nom, ok, detail=''):
     print(('ok    ' if ok else 'ÉCHEC ') + nom + (' : ' + str(detail)[:300] if detail != '' and not ok else ''))
 
 
-class Muet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
-
-
-class Serveur(http.server.ThreadingHTTPServer):
-    allow_reuse_address = True
-    daemon_threads = True
-    def handle_error(self, *a): pass
-
-
-def allume():
-    s = Serveur(('127.0.0.1', PORT), functools.partial(Muet, directory=SITE))
-    threading.Thread(target=s.serve_forever, daemon=True).start()
-    return s
-
-
-def eteint(s):
-    s.shutdown()
-    s.server_close()
+allume = lambda: serveur.allume(SITE, PORT)
 
 
 def ouvre(page='entrainement.html'):
@@ -70,7 +55,7 @@ def attend(p, code, s=30):
 
 
 ETAT = """new Promise(async oui=>{const r=await navigator.serviceWorker.getRegistration('entrainement.html');const w=r&&/entrainement\\.html$/.test(r.scope)&&r.active;if(!w)return oui('null'); /* sans l'appli, le navigateur renvoie le site de cours */
-  const c=new MessageChannel();c.port1.onmessage=e=>oui(JSON.stringify({...e.data,attente:!!r.waiting}));w.postMessage('etat',[c.port2])})"""
+  const c=new MessageChannel();c.port1.onmessage=e=>{if(!r.waiting)return oui(JSON.stringify({...e.data,attente:''}));const d=new MessageChannel();d.port1.onmessage=x=>oui(JSON.stringify({...e.data,attente:x.data.moi.version}));r.waiting.postMessage('etat',[d.port2])};w.postMessage('etat',[c.port2])})"""
 etat = lambda p: json.loads(p.js(ETAT))
 PRET = "(async()=>{const e=JSON.parse(await (%s));return !!e&&!e.manque.length})()" % ETAT
 VERSION = "[...document.scripts].map(s=>(s.textContent.match(/VERSION='([^']+)'/)||[])[1]).find(Boolean)"
@@ -103,15 +88,16 @@ def clic(p, sel):
 
 
 def construit(version=None, casse=False):
-    subprocess.run([sys.executable, os.path.join(RACINE, 'outils', 'construire.py'), '--sortie', SITE], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, os.path.join(RACINE, 'outils', 'construire.py'), '--sortie', NEUF], check=True, stdout=subprocess.DEVNULL)
     if version:
         # une vraie version suivante : le numéro change, donc le contenu et les empreintes aussi
-        f = os.path.join(SITE, 'entrainement.html')
+        f = os.path.join(NEUF, 'entrainement.html')
         t = open(f, encoding='utf-8', newline='').read()
         t = re.sub(r"VERSION='[^']+',EMPREINTE='[^']+'", "VERSION='%s',EMPREINTE='%s'" % (version, version), t, count=1)
+        t = construire.proteger(t)
         open(f, 'w', encoding='utf-8', newline='').write(t)
         import hashlib
-        s = os.path.join(SITE, 'sw-appli.js')
+        s = os.path.join(NEUF, 'sw-appli.js')
         c = open(s, encoding='utf-8', newline='').read()
         m = re.search(r'const V=(\{.*?\});\n', c)
         v = json.loads(m[1])
@@ -120,6 +106,11 @@ def construit(version=None, casse=False):
         if casse:
             v['fichiers']['js/absent-00000000.js'] = '0' * 64
         open(s, 'w', encoding='utf-8', newline='').write(c.replace(m[0], 'const V=' + json.dumps(v) + ';\n'))
+    # Préparée à part, puis posée, sw-appli.js en dernier : le navigateur ne voit jamais une version à moitié écrite
+    L = [os.path.relpath(os.path.join(d, f), NEUF) for d, _, F in os.walk(NEUF) for f in F]
+    for f in sorted(L, key=lambda f: f == 'sw-appli.js'):
+        os.makedirs(os.path.dirname(os.path.join(SITE, f)), exist_ok=True)
+        os.replace(os.path.join(NEUF, f), os.path.join(SITE, f))
 
 
 for f in ('index.html', 'manifest.webmanifest', 'keys.json', 'content.enc'):
@@ -136,6 +127,11 @@ try:
     v1 = p.js(VERSION)
     ext = [e['params']['request']['url'] for e in p.ev if e['method'] == 'Network.requestWillBeSent' and not e['params']['request']['url'].startswith(URL)]
     bien('aucun lien de police ou de script vers un autre site', p.js("[...document.querySelectorAll('link[href],script[src],img[src]')].every(e=>new URL(e.href||e.src).origin===location.origin)") is True and not ext, ext)
+    p.js("window.__csp=[];addEventListener('securitypolicyviolation',e=>__csp.push(e.violatedDirective+' '+e.blockedURI));document.body.insertAdjacentHTML('beforeend','<img id=piege src=x onerror=window.__perce=1>');1")
+    p.js("(()=>{const s=document.createElement('script');s.textContent='window.__perce=2';document.head.append(s);const e=document.createElement('script');e.src='https://exemple.invalid/x.js';document.head.append(e)})()")
+    time.sleep(.5)
+    bien('politique de sécurité : un script glissé dans la page ne s\'exécute pas', p.js("window.__perce===undefined&&__csp.length>=3") is True, p.js("JSON.stringify([window.__perce,__csp])"))
+    p.go(URL + 'entrainement.html')
     bien('manifest valide', not [e for e in p.c('Page.getAppManifest')['errors']], p.c('Page.getAppManifest')['errors'])
     bien('installable', not p.c('Page.getInstallabilityErrors')['installabilityErrors'], p.c('Page.getInstallabilityErrors')['installabilityErrors'])
     bien('progression : un lab Cisco s\'ouvre', lab(p, 'cisco', '#ciLabs .sc[data-v="vlan"]') is True)

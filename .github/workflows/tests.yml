@@ -1,0 +1,39 @@
+# À chaque envoi : construction, puis tous les tests (moteurs sous Node, appli dans Chrome). Rien n'est publié d'ici.
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  moteurs:
+    name: Moteurs seuls, sous Node
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node outils/tests/moteurs.cjs
+  appli:
+    name: Tous les tests dans Chrome
+    runs-on: windows-latest   # comme le PC de Dimitri : mêmes polices, même Chrome
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      TSSR_A_LA_FOIS: '2'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python outils/tests/jouer.py
+      - name: Les fichiers en ligne viennent bien de source/
+        if: github.ref == 'refs/heads/main'
+        run: |
+          python outils/construire.py
+          git status --porcelain
+          git diff --exit-code
+          if (git status --porcelain) { exit 1 }

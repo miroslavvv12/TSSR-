@@ -1,0 +1,56 @@
+"""Accessibilité : chaque page, puis un lab de chaque simulateur, en clair et en sombre ; et l'appli au clavier.
+
+    python outils/tests/accessibilite.py DOSSIER     (DOSSIER contient essai.html, voir page_de_test.py)
+"""
+import collections, json, os, sys
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ICI)
+sys.stdout.reconfigure(encoding='utf-8')
+import cdp
+
+d = os.path.abspath(sys.argv[1]).replace('\\', '/')
+cdp.HERE = d
+JS = open(os.path.join(ICI, 'accessibilite.js'), encoding='utf-8').read()
+total, pb = 0, collections.OrderedDict()
+p = cdp.Page(new=True)
+try:
+    p.size(1366, 768)
+    p.go('file:///' + d + '/essai.html')
+    p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens']).then(()=>1)")
+    p.js("document.head.insertAdjacentHTML('beforeend','<style>*{transition:none!important;animation:none!important}</style>');1")
+    N = p.js("document.querySelectorAll('#navPages [data-tab]').length")
+    for theme in ('light', 'dark'):
+        p.theme(theme)
+        p.js("document.documentElement.dataset.theme=%s;1" % json.dumps(theme))
+        for i in list(range(N)) + ['cisco', 'linux', 'netlab', 'winsrv']:
+            if isinstance(i, int):
+                nom = p.js("(async()=>{const b=document.querySelectorAll('#navPages [data-tab]')[%d];b.click();await new Promise(r=>setTimeout(r,60));return b.dataset.tab+(b.dataset.qm?':'+b.dataset.qm:'')})()" % i)
+            else:
+                nom = 'lab ' + i
+                p.js("(async()=>{document.querySelector('#navPages [data-tab=%s]').click();await new Promise(r=>setTimeout(r,60));document.querySelector('#%s .sc').click();await new Promise(r=>setTimeout(r,250))})()" % (i, i))
+            r = p.js(JS)
+            if not r.startswith('['):
+                pb[r] = [nom]
+                continue
+            n, mal = json.loads(r)
+            total += n
+            for m in mal:
+                pb.setdefault(m, []).append(nom + ('' if theme == 'light' else ' (sombre)'))
+    # Clavier : Tab avance, l'élément actif se voit, Échap ferme le lab ou la fenêtre ouverte
+    p.js("document.querySelector('#navPages [data-tab=home]').click();document.activeElement.blur();1")
+    vus = set()
+    for _ in range(25):
+        p.key('Tab')
+        r = json.loads(p.js("(()=>{const e=document.activeElement,s=getComputedStyle(e);return JSON.stringify([e.id||e.className||e.tagName,(e.textContent||'').trim().slice(0,30),s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0||s.boxShadow!=='none'])})()"))
+        vus.add((r[0], r[1]))
+        if not r[2]:
+            pb.setdefault('élément actif au clavier sans contour : %s « %s »' % (r[0], r[1]), []).append('home')
+    if len(vus) < 20:
+        pb['la touche Tab reste bloquée (%d éléments en 25 appuis)' % len(vus)] = ['home']
+finally:
+    cdp.ferme()
+print('%d contrôles, %d problèmes' % (total, len(pb)))
+for m, ou in list(pb.items())[:60]:
+    print('-', m, '[%s%s]' % (', '.join(ou[:4]), '…' if len(ou) > 4 else ''))
+print('TOUT EST BON' if not pb else '%d ÉCHEC(S)' % len(pb))
+sys.exit(1 if pb else 0)

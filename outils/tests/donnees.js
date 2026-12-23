@@ -1,0 +1,40 @@
+/* Données écrites dans le code (parcours, labs, bibliothèque, examens…) : identifiants uniques, liens vers des choses qui existent, une bonne réponse, une source.
+   Évalué dans l'appli par jouer.py. Renvoie [nombre de contrôles, problèmes]. */
+JSON.stringify((() => {
+  const mal = []; let n = 0; const ok = (c, m) => { n++; if (!c) mal.push(m); };
+  const uniq = (L, nom) => { const v = new Set(); for (const i of L) { ok(i !== undefined && i !== '' && !v.has(i), `${nom} : identifiant « ${i} » vide ou en double`); v.add(i); } return v; };
+  const diff = L => new Set(L.map(String)).size === L.length && L.every(x => String(x).trim());
+  const TH = {}; QUIZ.forEach(x => (TH[x.t] = TH[x.t] || []).push(x));
+  const net = uniq(NetExos.E.map(e => e.id), 'exercices réseau'), ci = uniq(CiscoLabs.LABS.map(l => l.id), 'labs Cisco'), lx = uniq(LinuxLabs.LABS.map(l => l.id), 'labs Linux'),
+    ws = uniq(WsMis.L.map(m => m.id), 'missions Windows'), vm = uniq(VMLABS.map(l => l.id), 'labs sur VM'), dep = uniq(DEP.map(d => d.id), 'dépannages'), cas = uniq(TssrCas.map(c => c.id), 'mises en situation');
+  /* La liste courte de l'accueil (LABT) doit suivre les vrais labs */
+  for (const [k, V, t] of [['cisco', CiscoLabs.LABS, l => l.tasks.length], ['linux', LinuxLabs.LABS, l => l.tasks.length], ['ws', WsMis.L, m => m.T.length], ['net', NetExos.E]]) {
+    ok(LABT[k].length === V.length, `liste courte ${k} : ${LABT[k].length} au lieu de ${V.length}`);
+    for (const x of LABT[k]) { const v = V.find(y => y.id === x.id); ok(v, `liste courte ${k} : ${x.id} n'existe pas`); if (v && t && x.T !== undefined) ok(x.T === t(v), `liste courte ${k} ${x.id} : ${x.T} tâches au lieu de ${t(v)}`); }
+  }
+  /* Parcours */
+  const VA = { net, cisco: ci, linux: lx, ws, vm, dep, cas }, NB = ['sr', 'cartes', 'cmd', 'ports', 'ordre', 'ouv', 'oral', 'exam'];
+  const L = PARC.flatMap(e => e.L), P = PARC.map(e => e.P); uniq([...L, ...P].map(l => l.id), 'leçons');
+  for (const l of [...L, ...P]) for (const k of l.p || []) { const [m, a] = k.split(':'); ok(VA[m] ? VA[m].has(a) : NB.includes(m), `leçon ${l.id} : pratique « ${k} » introuvable`); }
+  for (const l of L) {
+    ok(TH[l.th], `leçon ${l.id} : thème « ${l.th} » inconnu`); ok(l.sais.length && l.b.length && l.ex && l.pro, `leçon ${l.id} : partie manquante`);
+    for (const [t, N] of Object.entries(l.v || {})) for (const i of N) ok(TH[t] && TH[t][i], `leçon ${l.id} : question ${t} n° ${i} introuvable`);
+    for (const [q, o, e] of [...l.q, ...(l.qt || [])]) ok(q && o.length > 1 && diff(o) && e, `leçon ${l.id} : question « ${q} »`);
+  }
+  for (const b of TITRE.blocs) for (const c of b.c) { for (const t of c.t) ok(TH[t], `titre « ${c.n} » : thème « ${t} » inconnu`); for (const g of c.go) ok(document.querySelector(`#navPages [data-tab="${g[0]}"]`), `titre « ${c.n} » : page « ${g[0]} » inconnue`); }
+  OUV.forEach(x => ok(x.r && x.r.trim(), 'question ouverte sans réponse : ' + x.q));
+  /* Bibliothèque Cisco */
+  const F = uniq(CLIB.F.map(f => f.id), 'fiches Cisco');
+  for (const f of CLIB.F) { ok(f.t && f.b && f.s.length, `fiche Cisco ${f.id} : partie manquante`); for (const i of [...(f.see || []), ...(f.pr || [])]) ok(F.has(i), `fiche Cisco ${f.id} : lien vers « ${i} »`); for (const x of f.s) ok(x.length > 2 && CLIB.MODES[x[0]], `fiche Cisco ${f.id} : mode « ${x[0]} »`); }
+  for (const [id, Q] of Object.entries(CLIB.WHY)) { ok(F.has(id), 'pourquoi : fiche ' + id); for (const q of Q) { const o = Array.isArray(q) ? q.slice(1, -1) : q.o; ok(o && diff(o), `pourquoi ${id} : réponses en double ou vides`); } }
+  /* Atelier, examens, labs sur VM */
+  uniq(ECF_DATA.map(s => s.id), 'atelier'); uniq(EXB_DATA.map(s => s.id), 'examens');
+  for (const s of ECF_DATA) uniq((s.steps || s.etapes || []).map(e => e.id), 'atelier ' + s.id);
+  for (const s of EXB_DATA) { uniq(s.tickets.map(t => t.id), 'examen ' + s.id); const pt = s.tickets.reduce((a, t) => a + 4 + t.bareme.reduce((x, b) => x + b[0], 0), 0) + s.ptBareme.reduce((a, b) => a + b[0], 0); ok(pt === 100, `examen ${s.id} : barème de ${pt} points`); }
+  for (const l of VMLABS) ok(l.src && String(l.src).length > 5, `lab sur VM ${l.id} : pas de source`);
+  /* Boutons du menu, icônes et étiquettes de la page */
+  uniq([...document.querySelectorAll('[id]')].map(e => e.id), 'page');
+  for (const u of document.querySelectorAll('use')) { const h = u.getAttribute('href') || ''; ok(/^#/.test(h) && document.getElementById(h.slice(1)), `icône « ${h} » absente`); }
+  for (const l of document.querySelectorAll('label[for]')) ok(document.getElementById(l.htmlFor), `étiquette sans champ : ${l.htmlFor}`);
+  return [n, [...new Set(mal)]];
+})())

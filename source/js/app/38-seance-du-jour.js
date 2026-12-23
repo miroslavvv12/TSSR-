@@ -12,7 +12,8 @@ function planTheme(excl){const now=today(),seen=S.planSeen||{};
    3 Pratique (lab complet Cisco/Linux en alternance, commandes Cisco par niveaux, réseau mélangé, sous-réseaux) ·
    4 Consolidation (10 QCM sur un 2e thème plus faible, puis entretien oral ou ticket de dépannage, en alternance).
    Compteurs dans S.plan.c (planCount, branché sur tally et sur l'entretien oral). */
-const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa'];
+/* dhcp et dep3 : DHCP sur un routeur, hors cours, jamais proposés comme lab suivant */
+const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa','dhcp','dep3'];
 function planLab(n){const st=k=>parcJson(k).labs||{};
   const next=(L,st)=>L.find(l=>l.T&&!PLAN_SKIP.includes(l.id)&&!(st[l.id]&&st[l.id].done));
   const ci=next(LABT.cisco,st('tssr2-cisco')),lx=next(LABT.linux,st('tssr2-linux'));

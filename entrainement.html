@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-LHYzJeoiAxaaoS9jgW5A63atgJ3w2MumkpN58D3JoHE=' 'sha256-QGBGo3uGsGOqFh6+hofezx+Oq/YcYzn0xjrbE+/L5t0=' 'sha256-Uzas7elhidgchd7oxJPxXTiJB4DOGLgCVTK0EZzayWQ=' 'sha256-awm0aB3d3P4HV7DW1SUnpgJ9ITqMzqxeiZ3A85eoaU4=' 'sha256-iE7fr1JYGWUzzjOh0Z0bAlLlMJhx6dXxHHwxJ0rOj68=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-vHHTE+N+eq/9BryAFxUBu9hjpe4uWClODYBXlJWbfv4=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -1059,7 +1060,7 @@ button.jg{cursor:pointer}button.jg:hover{background:var(--hov)}
 .labtools{flex:none;margin-left:auto}
 .ltask{flex:1 1 0;min-width:0;display:flex;align-items:baseline;gap:10px;min-height:38px;padding:7px 14px;border:0;border-radius:10px;background:var(--sel);color:var(--fg);font:500 15.5px/1.45 var(--f-ui);text-align:left;cursor:pointer}
 .ltask[hidden],.lnext[hidden]{display:none}
-.ltask b{flex:none;color:var(--accent);font-weight:600}
+.ltask b{flex:none;color:color-mix(in srgb,var(--accent) 86%,var(--fg));font-weight:600}
 .ltask span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .ltask:hover span{text-decoration:underline;text-underline-offset:3px}
 .ltask.fini{background:var(--okbg)}.ltask.fini b{color:var(--ok)}
@@ -1693,7 +1694,9 @@ svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-wi
 /* ---------- Hors ligne et mises à jour ---------- */
 .hlt{display:flex;align-items:center;gap:10px;margin:0}.hlt .i{flex:none}
 .hld{margin:0;display:grid;gap:0}.hld>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;padding:9px 0;border-top:1px solid var(--line)}.hld dt{color:var(--muted)}.hld dd{margin:0}
-#majE{position:fixed;right:18px;bottom:18px;z-index:80;width:min(380px,calc(100vw - 36px));background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:var(--pop);display:grid;gap:10px}#majE p{margin:0}
+:is(#majE,#dosE){position:fixed;right:18px;bottom:18px;z-index:80;width:min(380px,calc(100vw - 36px));background:var(--surface);color:var(--fg);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:var(--pop);display:grid;gap:10px}:is(#majE,#dosE) p{margin:0}
+
+#bkDos{display:grid;gap:10px}#bkDos p{margin:0}
 /* ---------- 7. Panneau « Demande à Bip », dans le coin ---------- */
 #bipV{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;justify-content:center;padding:0 8px 8px;pointer-events:none}
 .bv-in{pointer-events:auto;width:100%;max-height:78dvh;display:flex;flex-direction:column;gap:12px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:18px;padding:12px 14px 14px;box-shadow:var(--pop);font:15.5px/1.5 var(--f-ui)}
@@ -1772,7 +1775,13 @@ window.LabUI=(()=>{
   function term(p,t){t=t||'';const v=p._t;if(v===t)return;if(v===undefined)cale(p);p._t=t;
     if(v&&v.endsWith('\n')&&t.length>v.length&&t.startsWith(v))p.insertAdjacentHTML('beforeend',t.slice(v.length).split('\n').map(lig).join('\n'));
     else p.innerHTML=t.split('\n').map(lig).join('\n')}
-  return{P,niv,carte,prog,tete,liste,term,esc}})();
+  /* Descendre en bas du terminal : une seule fois par image, pour ne pas faire recalculer la page plusieurs fois par commande. */
+  function bas(p){if(p._bas)return;p._bas=1;requestAnimationFrame(()=>{p._bas=0;p.scrollTop=p.scrollHeight})}
+  /* Petit saut de Bip (rien si Windows demande de réduire les animations) */
+  const calme=matchMedia('(prefers-reduced-motion:reduce)');
+  function saut(b){const s=b.querySelector('.bud-face svg');if(!s||calme.matches||!s.animate)return;
+    s.animate([{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(-4deg)',offset:.4},{transform:'translateY(0) rotate(3deg)',offset:.7},{transform:'none'}],{duration:450,easing:'ease'})}
+  return{P,niv,carte,prog,tete,liste,term,bas,saut,esc}})();
 
 /* Une seule porte pour enregistrer. Fermée tant que tu n'as rien touché : ouvrir l'appli n'est pas une progression, et la synchro
    n'a pas à croire que tu as travaillé ici. Refermée quand la progression vient d'être remplacée (synchro, sauvegarde), jusqu'au rechargement :
@@ -1791,7 +1800,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-41556a0c.js',winsrv:'js/winsrv-691fed1b.js',labs:'js/labs-6f47efab.js',atelier:'js/atelier-8a134397.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-31ae26ef.js',nat:'js/nat-dfd415c2.js',droits:'js/droits-409228a4.js'},P={},OK={};
+  const F={clib:'js/clib-41556a0c.js',winsrv:'js/winsrv-20fb4b68.js',labs:'js/labs-15d8273d.js',atelier:'js/atelier-dea517d2.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-31ae26ef.js',nat:'js/nat-dfd415c2.js',droits:'js/droits-409228a4.js'},P={},OK={};
   const un=n=>P[n]||(P[n]=new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
     s.onload=()=>{OK[n]=true;oui()};s.onerror=()=>{s.remove();delete P[n];non(new Error('Fichier non chargé : '+n))};document.head.appendChild(s)}));
   const charge=L=>Promise.all([].concat(L).map(un)),pret=L=>[].concat(L).every(n=>OK[n]);
@@ -1809,7 +1818,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.0.0',EMPREINTE='c667fdd1',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.1.0',EMPREINTE='e97c4e8e',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -2655,7 +2664,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
     <div class="seg" id="osiLvl" role="group" aria-label="Difficulté"><button data-v="noms">Avec les noms</button><button data-v="num">Numéros seuls</button></div>
   </div>
   <div class="card">
-    <div class="bar"><h3>Glisse chaque étiquette dans sa couche</h3><span class="score" id="osiInfo"></span></div>
+    <div class="bar"><h3 aria-level="2">Glisse chaque étiquette dans sa couche</h3><span class="score" id="osiInfo"></span></div>
     <div class="pool" id="osiPool"></div>
     <div class="layers" id="osiLayers"></div>
     <div class="actions"><button class="btn primary" id="osiCheck" disabled>Vérifier</button><button class="btn" id="osiNew">Nouvelle série</button></div>
@@ -2666,7 +2675,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   <div id="seqWrap" class="exo">
   <div class="bar"><div class="chips" id="oSeq"></div><span class="score" data-score="ordre"></span></div>
   <div class="card">
-    <h3>Touche les étiquettes dans le bon ordre</h3>
+    <h3 aria-level="2">Touche les étiquettes dans le bon ordre</h3>
     <div class="q" id="oQ"></div>
     <div class="placed" id="oPlaced"></div>
     <div class="tiles" id="oTiles"></div>
@@ -2706,32 +2715,34 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   <div id="bilanS"></div>
   <div class="bigr"><div id="bilanA"></div><div id="bilanP"></div><div id="bilanB"></div><div id="bilanE"></div></div>
   <div id="bilanT"></div>
-<div class="card mesd"><div><h3>Mes données</h3><p class="empty" id="autoSyncFoot">Ta progression est enregistrée sur ce PC.</p></div>
+<div class="card mesd"><div><h3 aria-level="2">Mes données</h3><p class="empty" id="autoSyncFoot">Ta progression est enregistrée sur ce PC.</p></div>
   <div class="actions"><button class="btn mini" id="syncOpen"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Sauvegardes</button><button class="btn mini" id="repOpen"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Mes signalements</button><button class="btn mini" id="reset">Remettre les scores à zéro</button><span id="resetConfirm" hidden><button class="btn mini primary" id="resetYes">Confirmer</button></span><button class="btn mini" id="resetAll">Tout remettre à zéro</button></div></div>
 <div class="card sync" id="resetAllBox" hidden>
-  <h3>Tout remettre à zéro</h3>
+  <h3 aria-level="2">Tout remettre à zéro</h3>
   <p>Efface <strong>toute</strong> ta progression : scores, questions à revoir, séances, exercices, carnet d'erreurs, labs Cisco et Linux, bibliothèque Cisco, dossier professionnel, réglages. L'appli redémarre comme au premier jour.</p>
   <p>Une copie de sécurité est faite juste avant : tu peux revenir en arrière depuis « Sauvegardes ».</p>
   <label class="lig"><input type="checkbox" id="resetAllBk"> Effacer aussi les sauvegardes automatiques (aucun retour en arrière possible)</label>
   <div class="actions"><button class="btn" id="resetAllGo">Tout effacer</button><button class="btn" id="resetAllNo">Annuler</button></div>
 </div>
 <div class="card sync" id="repBox" hidden>
-  <h3>Mes signalements</h3>
+  <h3 aria-level="2">Mes signalements</h3>
   <p>Les questions où tu as signalé une erreur. Copie la liste et envoie-la à Claude : il vérifiera chaque question avec ton cours et la corrigera.</p>
   <div id="repList"></div>
   <div class="actions"><button class="btn primary" id="repCopy">Copier la liste</button><button class="btn" id="repClear">Tout effacer</button></div>
   <p class="empty" id="repMsg"></p>
 </div>
 <div class="card sync" id="syncBox" hidden>
-  <h3>Sauvegardes</h3>
+  <h3 aria-level="2">Sauvegardes</h3>
   <p id="autoSyncSt"></p>
   <div class="syg">
-  <div><h4>Mes sauvegardes</h4>
-  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours), et une autre avant chaque mise à jour ou remplacement. Ces copies sont dans le navigateur : pour être protégé même s'il est effacé, enregistre aussi un fichier de temps en temps.</p>
+  <div><h4 aria-level="3">Mes sauvegardes</h4>
+  <p>Chaque jour, l'appli garde une copie de ta progression (7 derniers jours), et une autre avant chaque mise à jour ou remplacement. Ces copies sont dans le navigateur : si on le nettoie, elles disparaissent. La copie dans un dossier, plus bas, t'en protège.</p>
   <div id="bkList"></div>
   <div class="actions"><button class="btn mini" id="bkDl"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Enregistrer un fichier</button></div>
-  <p class="empty" id="bkMsg"></p></div>
-  <div><h4>Remettre une sauvegarde</h4>
+  <p class="empty" id="bkMsg"></p>
+  <h4 aria-level="3">Copie dans un dossier</h4>
+  <div id="bkDos"></div></div>
+  <div><h4 aria-level="3">Remettre une sauvegarde</h4>
   <p>Choisis ton fichier (ou colle un code), puis importe. Il contient tes scores, tes questions à revoir et tes labs.</p>
   <div class="actions"><button class="btn mini" id="syncCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copier mon code</button></div>
   <p class="empty" id="syncMsg"></p>
@@ -3733,7 +3744,7 @@ return [
 <script>
 (()=>{
 /* Liste courte des labs (id, numéro, titre, T = nombre de tâches) : leur contenu est dans des fichiers à part (Mod). */
-const LABT={"cisco":[{"id":"base","n":1,"titre":"Premiers pas sur un routeur","T":10},{"id":"if","n":2,"titre":"Interfaces et adressage","T":8},{"id":"swbase","n":3,"titre":"Configurer un switch (ta fiche)","T":13},{"id":"rtbase","n":4,"titre":"Configurer un routeur (ta fiche)","T":14},{"id":"swdefi","n":5,"titre":"Défi : un switch, valeurs au hasard","T":13},{"id":"rtdefi","n":6,"titre":"Défi : un routeur, valeurs au hasard","T":14},{"id":"vlan","n":7,"titre":"Switch et VLAN","T":10},{"id":"trunk","n":8,"titre":"Trunk entre deux switchs","T":8},{"id":"static","n":9,"titre":"Routage statique","T":8},{"id":"rip","n":10,"titre":"Route par défaut et RIP v2","T":7},{"id":"ros","n":11,"titre":"Router-on-a-stick (routage inter-VLAN)","T":8},{"id":"ospf","n":12,"titre":"OSPF (une seule zone)","T":9},{"id":"eigrp1","n":13,"titre":"EIGRP : deux routeurs voisins","T":7},{"id":"eigrptp","n":14,"titre":"EIGRP : ton TP 2.4.3.4, partie 1 (3 routeurs, 2 switchs, route par défaut)","T":11},{"id":"eigrp4","n":15,"titre":"EIGRP : quatre routeurs en ligne","T":10},{"id":"eigrpdep","n":16,"titre":"Dépannage EIGRP : trois pannes dans un triangle","T":8},{"id":"hsrp","n":17,"titre":"HSRP : passerelle de secours (TP 2.4.3.4, partie 2)","T":10},{"id":"glbp","n":18,"titre":"GLBP : secours et partage de charge (TP 2.4.3.4, partie 3)","T":8},{"id":"acl","n":19,"titre":"Listes de contrôle d'accès (ACL)","T":9},{"id":"nat","n":20,"titre":"NAT et PAT","T":9},{"id":"dhcp","n":21,"titre":"Serveur DHCP et relais","T":9},{"id":"secu","n":22,"titre":"SSH et sécurisation du switch","T":11},{"id":"dep1","n":23,"titre":"Dépannage : PC1 ne joint plus PC2","T":7},{"id":"dep2","n":24,"titre":"Dépannage : VLAN coupé entre deux switchs","T":7},{"id":"dep3","n":25,"titre":"Dépannage : pas d'adresse DHCP","T":7},{"id":"dep4","n":26,"titre":"Dépannage : plus personne n'accède au serveur","T":5},{"id":"dephsrp","n":27,"titre":"Dépannage : HSRP ne joue pas son rôle","T":6},{"id":"depros","n":28,"titre":"Dépannage : routage inter-VLAN en panne","T":7},{"id":"depospf","n":29,"titre":"Dépannage : OSPF sans voisins","T":8},{"id":"eialea","n":30,"titre":"Lab aléatoire EIGRP : construire","T":7},{"id":"eidepa","n":31,"titre":"Lab aléatoire EIGRP : dépanner","T":7},{"id":"defi","n":32,"titre":"Défi du jour : Routage inter-VLAN (router-on-a-stick) (12 min)","T":4},{"id":"libre","n":33,"titre":"Bac à sable","T":0}],"linux":[{"id":"arbo","n":1,"titre":"Se repérer dans l'arborescence","T":7},{"id":"fich","n":2,"titre":"Fichiers et dossiers","T":7},{"id":"droits","n":3,"titre":"Les droits UGO","T":8},{"id":"users","n":4,"titre":"Utilisateurs et groupes","T":8},{"id":"liens","n":5,"titre":"Inodes et liens","T":6},{"id":"proc","n":6,"titre":"Processus","T":7},{"id":"libre","n":7,"titre":"Bac à sable","T":0}],"net":[{"id":"lan","t":"Ton premier réseau local","min":10},{"id":"adr","t":"Choisis toi-même les adresses","min":12},{"id":"swadm","t":"Un switch administrable à distance","min":15},{"id":"rout","t":"Relier deux réseaux avec un routeur","min":15},{"id":"vlan","t":"Séparer deux services avec des VLAN","min":20},{"id":"trunk","t":"Les mêmes VLAN sur deux étages","min":20},{"id":"dhcp","t":"Distribuer les adresses avec DHCP","min":20},{"id":"stat","t":"Relier deux sites (routes statiques)","min":25},{"id":"serv","t":"Un intranet avec serveur DNS et web","min":20},{"id":"ros","t":"Faire communiquer les VLAN (router-on-a-stick)","min":25},{"id":"relais","t":"Un seul serveur DHCP pour deux réseaux (relais)","min":25},{"id":"nat","t":"Donner Internet à tout le réseau (PAT)","min":25},{"id":"ospf","t":"Trois sites en triangle avec OSPF","min":35},{"id":"pme","t":"Projet : le réseau complet d'une PME","min":60},{"id":"l-dhcp","t":"DHCP sur un routeur Cisco","min":15},{"id":"l-ssh","t":"Accès SSH sur un routeur et un switch","min":20},{"id":"l-nat","t":"NAT statique : une adresse publique par serveur","min":20},{"id":"l-eth","t":"EtherChannel entre trois switchs","min":25},{"id":"l-stp","t":"Spanning-tree : choisir le switch racine","min":20},{"id":"l-hsrp","t":"HSRP : deux routeurs, une seule passerelle","min":20},{"id":"l-acl","t":"ACL étendue : filtrer par service","min":20},{"id":"l-ospf","t":"OSPF : trois routeurs et un chemin de secours","min":25},{"id":"l-multi","t":"Lab complet : DHCP, relais et NAT dynamique","min":35},{"id":"agence","t":"Ouvrir une petite agence","min":30},{"id":"voip","t":"Un plateau téléphonique en VoIP","min":35},{"id":"wifi","t":"Le Wi-Fi d'un cabinet : équipe et visiteurs","min":45},{"id":"coeur","t":"Un siège avec un switch de cœur (couche 3)","min":60},{"id":"dmz","t":"Publier un site web derrière un pare-feu","min":45},{"id":"haute","t":"Une passerelle qui ne tombe jamais (HSRP)","min":50},{"id":"t1","t":"Deux tickets : Nadia et l'imprimante","min":20},{"id":"t4","t":"Lundi matin : quatre tickets","min":35},{"id":"wifip","t":"Les visiteurs voient les dossiers","min":30},{"id":"ext","t":"L'entreprise s'agrandit : la comptabilité","min":45},{"id":"secu","t":"Après l'audit de sécurité","min":40},{"id":"lyon","t":"L'agence de Lyon est coupée du siège","min":35},{"id":"migr","t":"Remplacer les routes statiques par OSPF","min":45},{"id":"fwp","t":"Pare-feu : le site ne répond plus","min":35}],"ws":[{"id":"tour","t":"Se repérer dans l'annuaire","T":5,"min":10,"n":1},{"id":"ou","t":"Créer les OU des services","T":6,"min":8,"n":1},{"id":"user","t":"Créer le compte de Léa Martin","T":4,"min":12,"n":1},{"id":"grp","t":"Créer les groupes et y mettre les gens","T":4,"min":10,"n":1},{"id":"verrou","t":"« Je ne peux plus ouvrir ma session »","T":4,"min":10,"n":2},{"id":"depart","t":"Le départ d'un salarié","T":4,"min":10,"n":2},{"id":"mutation","t":"Un changement de service","T":5,"min":10,"n":2},{"id":"agdlp","t":"Préparer les droits avec AGDLP","T":6,"min":12,"n":2},{"id":"protege","t":"Supprimer une OU protégée","T":4,"min":10,"n":2},{"id":"psdeb","t":"Premiers pas en PowerShell","T":6,"min":15,"n":3},{"id":"psq","t":"Chercher et trier en PowerShell","T":5,"min":15,"n":3},{"id":"csv","t":"Créer 6 comptes depuis un fichier CSV","T":4,"min":20,"n":3},{"id":"audit","t":"Contrôler un annuaire mal tenu","T":5,"min":20,"n":4},{"id":"bilan","t":"Bilan : ouvrir l'agence de Lyon","T":5,"min":30,"n":4},{"id":"libre","t":"Bac à sable","T":0,"min":0,"n":0}],"so":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]};
+const LABT={"cisco":[{"id":"base","n":1,"titre":"Premiers pas sur un routeur","T":10},{"id":"if","n":2,"titre":"Interfaces et adressage","T":8},{"id":"swbase","n":3,"titre":"Configurer un switch (ta fiche)","T":13},{"id":"rtbase","n":4,"titre":"Configurer un routeur (ta fiche)","T":14},{"id":"swdefi","n":5,"titre":"Défi : un switch, valeurs au hasard","T":13},{"id":"rtdefi","n":6,"titre":"Défi : un routeur, valeurs au hasard","T":14},{"id":"vlan","n":7,"titre":"Switch et VLAN","T":10},{"id":"trunk","n":8,"titre":"Trunk entre deux switchs","T":8},{"id":"static","n":9,"titre":"Routage statique","T":8},{"id":"rip","n":10,"titre":"Route par défaut et RIP v2","T":7},{"id":"ros","n":11,"titre":"Router-on-a-stick (routage inter-VLAN)","T":8},{"id":"ospf","n":12,"titre":"OSPF (une seule zone)","T":9},{"id":"eigrp1","n":13,"titre":"EIGRP : deux routeurs voisins","T":7},{"id":"eigrptp","n":14,"titre":"EIGRP : ton TP 2.4.3.4, partie 1 (3 routeurs, 2 switchs, route par défaut)","T":11},{"id":"eigrp4","n":15,"titre":"EIGRP : quatre routeurs en ligne","T":10},{"id":"eigrpdep","n":16,"titre":"Dépannage EIGRP : trois pannes dans un triangle","T":8},{"id":"hsrp","n":17,"titre":"HSRP : passerelle de secours (TP 2.4.3.4, partie 2)","T":10},{"id":"glbp","n":18,"titre":"GLBP : secours et partage de charge (TP 2.4.3.4, partie 3)","T":8},{"id":"acl","n":19,"titre":"Listes de contrôle d'accès (ACL)","T":9},{"id":"nat","n":20,"titre":"NAT et PAT","T":9},{"id":"natdyn","n":21,"titre":"NAT dynamique avec un pool","T":10},{"id":"dhcp","n":22,"titre":"Serveur DHCP et relais","T":9},{"id":"secu","n":23,"titre":"SSH et sécurisation du switch","T":11},{"id":"dep1","n":24,"titre":"Dépannage : PC1 ne joint plus PC2","T":7},{"id":"dep2","n":25,"titre":"Dépannage : VLAN coupé entre deux switchs","T":7},{"id":"dep3","n":26,"titre":"Dépannage : pas d'adresse DHCP","T":7},{"id":"dep4","n":27,"titre":"Dépannage : plus personne n'accède au serveur","T":5},{"id":"dephsrp","n":28,"titre":"Dépannage : HSRP ne joue pas son rôle","T":6},{"id":"depros","n":29,"titre":"Dépannage : routage inter-VLAN en panne","T":7},{"id":"depospf","n":30,"titre":"Dépannage : OSPF sans voisins","T":8},{"id":"eialea","n":31,"titre":"Lab aléatoire EIGRP : construire","T":7},{"id":"eidepa","n":32,"titre":"Lab aléatoire EIGRP : dépanner","T":7},{"id":"defi","n":33,"titre":"Défi du jour : Routage inter-VLAN (router-on-a-stick) (12 min)","T":4},{"id":"libre","n":34,"titre":"Bac à sable","T":0}],"linux":[{"id":"arbo","n":1,"titre":"Se repérer dans l'arborescence","T":7},{"id":"fich","n":2,"titre":"Fichiers et dossiers","T":7},{"id":"droits","n":3,"titre":"Les droits UGO","T":8},{"id":"users","n":4,"titre":"Utilisateurs et groupes","T":8},{"id":"liens","n":5,"titre":"Inodes et liens","T":6},{"id":"proc","n":6,"titre":"Processus","T":7},{"id":"libre","n":7,"titre":"Bac à sable","T":0}],"net":[{"id":"lan","t":"Ton premier réseau local","min":10},{"id":"adr","t":"Choisis toi-même les adresses","min":12},{"id":"swadm","t":"Un switch administrable à distance","min":15},{"id":"rout","t":"Relier deux réseaux avec un routeur","min":15},{"id":"vlan","t":"Séparer deux services avec des VLAN","min":20},{"id":"trunk","t":"Les mêmes VLAN sur deux étages","min":20},{"id":"dhcp","t":"Distribuer les adresses avec DHCP","min":20},{"id":"stat","t":"Relier deux sites (routes statiques)","min":25},{"id":"serv","t":"Un intranet avec serveur DNS et web","min":20},{"id":"ros","t":"Faire communiquer les VLAN (router-on-a-stick)","min":25},{"id":"relais","t":"Un seul serveur DHCP pour deux réseaux (relais)","min":25},{"id":"nat","t":"Donner Internet à tout le réseau (PAT)","min":25},{"id":"ospf","t":"Trois sites en triangle avec OSPF","min":35},{"id":"pme","t":"Projet : le réseau complet d'une PME","min":60},{"id":"l-dhcp","t":"DHCP sur un routeur Cisco","min":15},{"id":"l-ssh","t":"Accès SSH sur un routeur et un switch","min":20},{"id":"l-nat","t":"NAT statique : une adresse publique par serveur","min":20},{"id":"l-eth","t":"EtherChannel entre trois switchs","min":25},{"id":"l-stp","t":"Spanning-tree : choisir le switch racine","min":20},{"id":"l-hsrp","t":"HSRP : deux routeurs, une seule passerelle","min":20},{"id":"l-acl","t":"ACL étendue : filtrer par service","min":20},{"id":"l-ospf","t":"OSPF : trois routeurs et un chemin de secours","min":25},{"id":"l-multi","t":"Lab complet : DHCP, relais et NAT dynamique","min":35},{"id":"agence","t":"Ouvrir une petite agence","min":30},{"id":"voip","t":"Un plateau téléphonique en VoIP","min":35},{"id":"wifi","t":"Le Wi-Fi d'un cabinet : équipe et visiteurs","min":45},{"id":"coeur","t":"Un siège avec un switch de cœur (couche 3)","min":60},{"id":"dmz","t":"Publier un site web derrière un pare-feu","min":45},{"id":"haute","t":"Une passerelle qui ne tombe jamais (HSRP)","min":50},{"id":"t1","t":"Deux tickets : Nadia et l'imprimante","min":20},{"id":"t4","t":"Lundi matin : quatre tickets","min":35},{"id":"wifip","t":"Les visiteurs voient les dossiers","min":30},{"id":"ext","t":"L'entreprise s'agrandit : la comptabilité","min":45},{"id":"secu","t":"Après l'audit de sécurité","min":40},{"id":"lyon","t":"L'agence de Lyon est coupée du siège","min":35},{"id":"migr","t":"Remplacer les routes statiques par OSPF","min":45},{"id":"fwp","t":"Pare-feu : le site ne répond plus","min":35}],"ws":[{"id":"tour","t":"Se repérer dans l'annuaire","T":5,"min":10,"n":1},{"id":"ou","t":"Créer les OU des services","T":6,"min":8,"n":1},{"id":"user","t":"Créer le compte de Léa Martin","T":4,"min":12,"n":1},{"id":"grp","t":"Créer les groupes et y mettre les gens","T":4,"min":10,"n":1},{"id":"verrou","t":"« Je ne peux plus ouvrir ma session »","T":4,"min":10,"n":2},{"id":"depart","t":"Le départ d'un salarié","T":4,"min":10,"n":2},{"id":"mutation","t":"Un changement de service","T":5,"min":10,"n":2},{"id":"agdlp","t":"Préparer les droits avec AGDLP","T":6,"min":12,"n":2},{"id":"protege","t":"Supprimer une OU protégée","T":4,"min":10,"n":2},{"id":"psdeb","t":"Premiers pas en PowerShell","T":6,"min":15,"n":3},{"id":"psq","t":"Chercher et trier en PowerShell","T":5,"min":15,"n":3},{"id":"csv","t":"Créer 6 comptes depuis un fichier CSV","T":4,"min":20,"n":3},{"id":"audit","t":"Contrôler un annuaire mal tenu","T":5,"min":20,"n":4},{"id":"bilan","t":"Bilan : ouvrir l'agence de Lyon","T":5,"min":30,"n":4},{"id":"libre","t":"Bac à sable","T":0,"min":0,"n":0}],"so":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -3806,7 +3817,7 @@ document.addEventListener('click',e=>{
     if(sv.classList.contains('repsave')){const note=z.querySelector('textarea').value.trim();S.reports=S.reports.filter(r=>r.k!==k);const [t,...q]=k.split('|');S.reports.push({k,t,q:q.join('|'),note,d:new Date().toISOString().slice(0,10)});save();repRender()}
     const done=S.reports.some(r=>r.k===k);z.innerHTML=`<button class="link repbtn">${done?'✓ Erreur signalée (modifier)':'Signaler une erreur dans cette question'}</button>`}});
 function repRender(){$('#repOpen').textContent=`Mes signalements${S.reports.length?' ('+S.reports.length+')':''}`;
-  $('#repList').innerHTML=S.reports.length?`<ol>${S.reports.map((r,i)=>`<li><strong>${typo(esc(r.t))}</strong> — ${esc(r.q)}<br><span class="empty">${esc(r.note||'(sans commentaire)')} · ${r.d}</span> <button class="link" data-del="${i}">Retirer</button></li>`).join('')}</ol>`:'<p class="empty">Aucun signalement pour l\'instant. Sous chaque correction, un lien « Signaler une erreur » permet d\'en ajouter.</p>';
+  $('#repList').innerHTML=S.reports.length?`<ol>${S.reports.map((r,i)=>`<li><strong>${typo(esc(r.t))}</strong> — ${esc(r.q)}<br><span class="empty">${esc(r.note||'(sans commentaire)')} · ${esc(r.d)}</span> <button class="link" data-del="${i}">Retirer</button></li>`).join('')}</ol>`:'<p class="empty">Aucun signalement pour l\'instant. Sous chaque correction, un lien « Signaler une erreur » permet d\'en ajouter.</p>';
   $$('#repList [data-del]').forEach(b=>b.onclick=()=>{S.reports.splice(+b.dataset.del,1);save();repRender()})}
 const repText=()=>'Erreurs signalées dans mon outil de révision TSSR :\n\n'+S.reports.map((r,i)=>`${i+1}. [${r.t}] ${r.q}\n   Problème : ${r.note||'(non précisé)'}`).join('\n\n');
 $('#repOpen').onclick=()=>{const b=$('#repBox');b.hidden=!b.hidden;repRender();if(!b.hidden)b.scrollIntoView({block:'nearest'})};
@@ -4378,12 +4389,12 @@ const serDone=m=>ser(m).n>=ser(m).len;
 function serRec(m,ok,id){const x=ser(m);x.n++;if(ok)x.ok++;else if(!x.bad.includes(id))x.bad.push(id);save()}
 function serPop(m,find){const r=S.serRev[m];while(r&&r.length){const x=find(r.shift());if(x!=null){save();return x}}return null}
 function serBar(m,el,show){const x=ser(m),e=$(el);e.hidden=!show;if(!show)return;
-  e.innerHTML=`<span>${x.rev?'Revoir mes erreurs':'Série'} · ${Math.min(x.n+1,x.len)}/${x.len}</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*x.n/x.len)}%"></i></span>`}
+  e.innerHTML=`<span>${x.rev?'Revoir mes erreurs':'Série'} · ${Math.min(x.n+1,x.len)}/${+x.len}</span><span class="track" aria-hidden="true"><i style="width:${Math.round(100*x.n/x.len)}%"></i></span>`}
 function serEnd(m,card,end,desc,again){
   const x=ser(m),E=$(end);$(card).hidden=true;E.hidden=false;
   const p=x.ok/Math.max(1,x.n),msg=p>=.8?'Très bien !':p>=.5?'Pas mal. Revois tes erreurs pour bien les retenir.':'Courage : revois tes erreurs, puis relis la fiche du thème (menu Mémo → Fiches).';
   const bad=x.bad.map(desc).filter(Boolean);
-  E.innerHTML=`<span class="eyebrow">${x.rev?'Révision des erreurs terminée':'Série terminée'}</span><div class="cheer" aria-hidden="true">${svgI(p>=.8?'cup':p>=.5?'thumb':'redo')}</div><div class="drend">${x.ok}/${x.n}</div><p style="margin:0">${msg}</p>
+  E.innerHTML=`<span class="eyebrow">${x.rev?'Révision des erreurs terminée':'Série terminée'}</span><div class="cheer" aria-hidden="true">${svgI(p>=.8?'cup':p>=.5?'thumb':'redo')}</div><div class="drend">${+x.ok}/${+x.n}</div><p style="margin:0">${msg}</p>
    ${bad.length?`<div><strong>À retravailler :</strong></div><ol class="serbad">${bad.map(([q,r])=>`<li>${typo(esc(q))}<br><span class="empty">→ ${esc(r)}</span></li>`).join('')}</ol>`:'<p style="margin:0">Aucune erreur sur cette série.</p>'}
    <div class="actions">${bad.length?`<button class="btn primary" data-s="rev">Revoir mes ${bad.length} erreur${bad.length>1?'s':''}</button>`:''}<button class="btn${bad.length?'':' primary'}" data-s="next">Série suivante</button></div>`;
   E.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const r=b.dataset.s==='rev'&&x.bad.length>0;S.serRev[m]=r?x.bad.slice():[];S.ser[m]={n:0,ok:0,bad:[],len:r?x.bad.length:SER_N,rev:r};save();E.hidden=true;$(card).hidden=false;again();vHaut()});
@@ -5174,10 +5185,10 @@ function pRender(){
   B.innerHTML=`<div class="card"><span class="eyebrow">Une seule erreur à trouver</span>
     <div class="q">Quelque chose ne communique plus. Trouve le réglage faux et corrige-le.</div><ul class="ctx">${etat}</ul>${schemaP(N)}
     <p class="empty" style="margin:0">Tout doit pouvoir communiquer, et chaque PC doit ouvrir ${NOM}. SRV est aussi le serveur DNS.</p></div>
-   <div class="card"><h3>1. Teste</h3>
+   <div class="card"><h3 aria-level="2">1. Teste</h3>
     <div class="rzfr"><span>Depuis</span><select id="rzSrc" aria-label="Machine d'où part le test">${N.hosts.map(h=>`<option>${h.id}</option>`).join('')}</select><div class="chips" id="rzT"></div></div>
     <pre class="out rzlog" id="rzLog" aria-live="polite">Choisis une machine, puis un test.</pre></div>
-   <div class="card" id="rzCard"><h3>2. Corrige les réglages</h3>
+   <div class="card" id="rzCard"><h3 aria-level="2">2. Corrige les réglages</h3>
     <div class="rzdev">${N.hosts.map((h,i)=>`<fieldset data-h="${i}"><legend>${h.id}</legend>${fld('ip','Adresse IP',ipStr(h.ip))}${fld('p','Masque',dm(h.p))}${fld('gw','Passerelle',ipStr(h.gw))}${fld('dns','Serveur DNS',ipStr(h.dns))}${N.lv==='3'?fld('vlan','Port du switch',h.vlan,V):''}</fieldset>`).join('')}
      ${N.r.map((r,i)=>`<fieldset data-r="${i}"><legend>${r.id} <small>(vers ${N.lans[r.lan].n})</small></legend>${fld('ip','Adresse IP',ipStr(r.ip))}${fld('p','Masque',dm(r.p))}${fld('up','État',r.up?1:0,[[1,'activée (up)'],[0,'désactivée (shutdown)']])}</fieldset>`).join('')}</div>
     <div class="fb" id="rzFb" hidden></div>
@@ -5931,11 +5942,11 @@ function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A
     for(let j=0;j<7;j++){const d=deb+7*s+j;if(d>t){cells+='<i class="f"></i>';continue}const n=d===t?dayN():V[d]||0,q=n?(n>=2*g?4:n>=g?3:n>=g/2?2:1):se[d]?1:0,txt=new Date(d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}),v=n?`${n} réponse${n>1?'s':''}`:se[d]?'séance terminée':'rien';
       if(n||se[d])lignes.push([txt,v]);cells+=`<i data-q="${q}"${d===t?' class="auj"':''} data-tip="${esc(txt)} : ${v}"></i>`}}
   const j30=Array.from({length:30},(_,i)=>t-i).filter(d=>(d===t?dayN():V[d])||se[d]).length;
-  $('#bilanA').innerHTML=`<div class="card"><h3>Régularité</h3><p class="empty">${st?`${st} jour${st>1?'s':''} d'affilée avec l'objectif atteint. `:''}${j30} jour${j30>1?'s':''} travaillé${j30>1?'s':''} sur les 30 derniers.</p>
+  $('#bilanA').innerHTML=`<div class="card"><h3 aria-level="2">Régularité</h3><p class="empty">${st?`${st} jour${st>1?'s':''} d'affilée avec l'objectif atteint. `:''}${j30} jour${j30>1?'s':''} travaillé${j30>1?'s':''} sur les 30 derniers.</p>
      <div class="cal"><div class="calm">${mois}</div><div class="calj"><span>lun.</span><span>mer.</span><span>ven.</span></div><div class="calc">${cells}</div></div>
      <div class="call"><span>Moins</span><i data-q="0"></i><i data-q="1"></i><i data-q="2"></i><i data-q="3"></i><i data-q="4"></i><span>Plus. Objectif : ${g} réponses par jour</span></div>
      <details><summary>Voir les chiffres</summary>${lignes.length?`<div class="calt"><table><tr><th>Jour</th><th>Travail</th></tr>${lignes.reverse().map(([a,b])=>`<tr><td>${typo(esc(a))}</td><td>${b}</td></tr>`).join('')}</table></div>`:'<p class="empty">Pas encore de jour enregistré.</p>'}</details></div>`;
-  $('#bilanP').innerHTML=`<div class="card"><h3>Pratique</h3><div class="jgs">${PR.map(x=>jauge(svgI(navIco(x.k))+esc(navNom(x.k)),100*x.ok/x.n,`${x.ok} sur ${x.n}`,{at:`data-p="${x.k}"`})).join('')}</div></div>`;
+  $('#bilanP').innerHTML=`<div class="card"><h3 aria-level="2">Pratique</h3><div class="jgs">${PR.map(x=>jauge(svgI(navIco(x.k))+esc(navNom(x.k)),100*x.ok/x.n,`${x.ok} sur ${x.n}`,{at:`data-p="${x.k}"`})).join('')}</div></div>`;
   $$('#bilanP [data-p]').forEach(b=>b.onclick=()=>navBtn(b.dataset.p).click())}
 /* ---------- Mon parcours : du débutant au professionnel (données : PARC) ----------
    S.parc = {cur: étape ouverte, r: {id: {s: onglet, l: leçon lue, q: {i: choix}, qk: 1 = questions réussies, base: compteurs à l'ouverture, t: test en cours,
@@ -6429,7 +6440,7 @@ let fiTheme=QTHEMES.includes(S.pref.fiTheme)?S.pref.fiTheme:(FICHES[0]||{}).t||Q
 function fiRender(){if(S.plan&&S.plan.d===today()&&fiTheme===S.plan.theme&&!S.plan.c.fiche){S.plan.c.fiche=1;save();planCheck()}
   const nav=$('#fiTheme'),sel=$('#fiSel'),va=t=>{fiTheme=S.pref.fiTheme=t;save();fiRender();vHaut()};
   if(!nav.childElementCount){const G=[['Mes cours',[...new Set([...FICHES.map(x=>x.t),...CT])].filter(t=>!HCT.includes(t))],['Hors cours',HCT]];
-    nav.innerHTML=G.map(([g,L])=>`<h3>${g}</h3>${L.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('')}`).join('');
+    nav.innerHTML=G.map(([g,L])=>`<h3 aria-level="2">${g}</h3>${L.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('')}`).join('');
     sel.innerHTML=G.map(([g,L])=>`<optgroup label="${g}">${L.map(t=>`<option>${esc(t)}</option>`).join('')}</optgroup>`).join('');
     $$('#fiTheme button').forEach(b=>b.onclick=()=>va(b.dataset.v));sel.onchange=()=>va(sel.value)}
   sel.value=fiTheme;$$('#fiTheme button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===fiTheme));
@@ -7157,7 +7168,8 @@ function planTheme(excl){const now=today(),seen=S.planSeen||{};
    3 Pratique (lab complet Cisco/Linux en alternance, commandes Cisco par niveaux, réseau mélangé, sous-réseaux) ·
    4 Consolidation (10 QCM sur un 2e thème plus faible, puis entretien oral ou ticket de dépannage, en alternance).
    Compteurs dans S.plan.c (planCount, branché sur tally et sur l'entretien oral). */
-const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa'];
+/* dhcp et dep3 : DHCP sur un routeur, hors cours, jamais proposés comme lab suivant */
+const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa','dhcp','dep3'];
 function planLab(n){const st=k=>parcJson(k).labs||{};
   const next=(L,st)=>L.find(l=>l.T&&!PLAN_SKIP.includes(l.id)&&!(st[l.id]&&st[l.id].done));
   const ci=next(LABT.cisco,st('tssr2-cisco')),lx=next(LABT.linux,st('tssr2-linux'));
@@ -7389,7 +7401,7 @@ function decRender(){const ex=$('#decEx');if(!ex.dataset.ok){ex.dataset.ok=1;ex.
 function decOpen(cmd,k){decK=k||'auto';$('#sideNav button[data-tab="dec"]').click();$('#decIn').value=cmd;decRender()}
 /* ---------- Sauvegardes ----------
    1) une copie par jour dans l'appli (PROG.copie), et une avant chaque remplacement ou mise à jour ;
-   2) rappel hebdomadaire sur l'accueil pour enregistrer un fichier (S.bkFile = jour du dernier fichier) ;
+   2) copie automatique dans un dossier choisi du PC (Dossier, plus bas), et rappel hebdomadaire tant qu'il n'y en a pas (S.bkFile = jour du dernier fichier) ;
    3) demande au navigateur de ne pas effacer les données (navigator.storage.persist). */
 async function bkAuto(){if(!Object.keys(PROG.photo()).length||PROG.copies().some(x=>!x.note&&x.d===today()))return;await PROG.copie()}
 async function bkFile(){const c=await syncExport();const st=await tssrDownload('sauvegarde-tssr-'+new Date().toISOString().slice(0,10)+'.txt',c);
@@ -7403,6 +7415,67 @@ $('#bkDl').onclick=async()=>{const st=await bkFile();$('#bkMsg').textContent=tss
 document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{bkAuto().then(bkRender).catch(()=>{})},1500);
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}});
 
+/* ---------- Copie automatique dans un dossier du PC ----------
+   Le navigateur garde le dossier choisi (base « tssr2-dossier »). On y écrit deux fichiers : la dernière copie, et celle du jour de la semaine :
+   8 fichiers au plus, rien n'est jamais effacé. Une progression vide n'est jamais écrite par-dessus une copie.
+   Si le dossier choisi contient déjà une copie, on demande quoi faire avant d'écrire. */
+const Dossier=(()=>{
+  const DER='progression-tssr-derniere.txt',possible=typeof showDirectoryPicker==='function'&&window.isSecureContext&&!window.claude&&!!window.indexedDB;
+  let h=null,etat='',vu='',quand='',trouve=null,enCours=null;
+  const base=(mode,f)=>new Promise((oui,non)=>{const o=indexedDB.open('tssr2-dossier',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');o.onerror=()=>non(o.error);
+    o.onsuccess=()=>{const b=o.result,t=b.transaction('h',mode),r=f(t.objectStore('h'));t.oncomplete=()=>{b.close();oui(r&&r.result)};t.onerror=t.onabort=()=>{b.close();non(t.error)}}});
+  const permis=async()=>h.queryPermission?h.queryPermission({mode:'readwrite'}):'granted';
+  const lit=async n=>{try{return await (await (await h.getFileHandle(n)).getFile()).text()}catch(e){if(e.name==='NotFoundError')return null;throw e}};
+  /* createWritable écrit à part puis remplace d'un coup : une coupure laisse l'ancien fichier. On relit pour être sûr. */
+  async function pose(n,t){const w=await (await h.getFileHandle(n,{create:true})).createWritable();await w.write(t);await w.close();if(await lit(n)!==t)throw new Error('relecture')}
+  async function copie(force){
+    if(!h||trouve||enCours)return enCours;
+    return enCours=(async()=>{try{
+      if(await permis()!=='granted'){etat='accord';return}
+      const d=PROG.photo(),k=JSON.stringify(d);if(!Object.keys(d).length||k===vu&&!force)return;
+      const c=await PROG.code();await pose(DER,c);await pose('progression-tssr-'+new Date().toLocaleDateString('fr-FR',{weekday:'long'})+'.txt',c);
+      vu=k;etat='ok';quand=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
+      catch(e){etat=e.name==='NotFoundError'?'perdu':'rate'}
+      finally{enCours=null;rend();barre()}})()}
+  async function choisit(){let n;try{n=await showDirectoryPicker({id:'tssr',mode:'readwrite',startIn:'documents'})}catch(e){if(e.name!=='AbortError'){etat='rate';rend()}return}
+    h=n;vu='';etat='';trouve=null;
+    try{const t=await lit(DER);if(t){try{trouve=await PROG.decode(t)}catch(e){trouve={illisible:true}}}
+      await base('readwrite',s=>s.put(h,'dossier'))}catch(e){etat='rate'}
+    if(trouve&&!trouve.illisible&&JSON.stringify(trouve.cles)===JSON.stringify(PROG.photo()))trouve=null;
+    rend();barre();await copie(true)}
+  const FAIT={choisir:choisit,
+    async accord(){try{if(await h.requestPermission({mode:'readwrite'})==='granted'){etat='';await copie(true)}}catch(e){etat='rate'}rend();barre()},
+    async oter(){await base('readwrite',s=>s.delete('dossier')).catch(()=>{});h=null;etat='';trouve=null;rend();barre()},
+    async garder(){try{const t=await lit(DER);if(t)await pose('progression-tssr-avant-remplacement.txt',t)}catch(e){etat='rate';return rend()}trouve=null;await copie(true)},
+    async reprendre(){try{save();await PROG.remplace(trouve,'avant la reprise du dossier')}catch(e){toast(e.message)}},
+    plus(){S.bkRap=today();save();barre()}};
+  const bouton=(a,t,p)=>`<button class="btn mini${p?' primary':''}" data-do="${a}">${t}</button>`;
+  const fr=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const lie=E=>E.querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>FAIT[b.dataset.do]());
+  function rend(){const E=$('#bkDos');if(!E)return;
+    if(!possible){E.innerHTML='';return}
+    const nom=h?`« ${esc(h.name)} »`:'';let t,b;
+    if(!h){t='Choisis un dossier de ton PC, par exemple dans Documents : l\'appli y copie ta progression toute seule. Elle sera protégée même si le navigateur est nettoyé.';b=bouton('choisir','Choisir un dossier',1)}
+    else if(trouve&&trouve.illisible){t=`Le dossier ${nom} contient une copie illisible. Je n'ai rien écrit.`;b=bouton('garder','La mettre de côté et continuer',1)+bouton('choisir','Choisir un autre dossier')}
+    else if(trouve){t=`Le dossier ${nom} contient déjà une copie du ${fr(trouve.date)}. Laquelle garder ?`;b=bouton('reprendre','Reprendre cette copie',1)+bouton('garder','Garder ma progression actuelle')}
+    else if(etat==='accord'){t=`Le navigateur redemande ton accord pour écrire dans ${nom}. Choisis « Autoriser à chaque visite » pour ne plus avoir la question.`;b=bouton('accord','Autoriser',1)+bouton('oter','Arrêter')}
+    else if(etat==='perdu'){t=`Le dossier ${nom} est introuvable : déplacé, renommé, ou clé USB débranchée.`;b=bouton('choisir','Choisir un dossier',1)+bouton('oter','Arrêter')}
+    else if(etat==='rate'){t=`La copie dans ${nom} n'a pas marché. Ta progression reste enregistrée dans l'appli.`;b=bouton('choisir','Choisir un dossier',1)+bouton('oter','Arrêter')}
+    else{t=`Copie automatique dans ${nom}${quand?`, dernière à ${quand}`:''}.`;b=bouton('choisir','Changer de dossier')+bouton('oter','Arrêter')}
+    E.innerHTML=`<p>${t}</p><div class="actions">${b}</div>`;lie(E)}
+  /* Une seule petite barre, jamais pendant un lab ou un examen : accord à redonner, ou rappel de la semaine */
+  function barre(){let e=$('#dosE');const calme=!HL.occupe()&&!$('#majE'),n=Object.keys(S.srs||{}).length;
+    const m=!possible||!calme?'':h&&etat==='accord'&&S.bkRap!==today()?'accord':!h&&n>=20&&today()-Math.max(S.bkFile||0,S.bkRap||0)>=7?'choisir':'';
+    if(!m||e&&e.dataset.m!==m){if(e)e.remove();e=null}if(!m||e)return;
+    e=document.createElement('div');e.id='dosE';e.className='bas';e.dataset.m=m;e.setAttribute('role','status');
+    e.innerHTML=`<p>${m==='accord'?'La copie de ta progression dans ton dossier attend ton accord.':'Ta progression n\'est que dans ce navigateur. Garde-la aussi dans un dossier de ton PC.'}</p><div class="actions">${bouton(m,m==='accord'?'Autoriser':'Choisir un dossier',1)}${bouton('plus','Plus tard')}</div>`;
+    lie(e);document.body.appendChild(e)}
+  async function debut(){if(!possible){rend();return}try{h=await base('readonly',s=>s.get('dossier'))||null}catch(e){}
+    if(h){if(await permis().catch(()=>'')!=='granted')etat='accord';else await copie()}
+    rend();barre();setInterval(()=>{copie();barre()},60000);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)copie()})}
+  return{debut,rend,copie}})();
+document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>Dossier.debut(),2500));
 /* ---------- Rappel quotidien : fichier calendrier (.ics) avec répétition et alerte ---------- */
 function icsMake(time,days){const [h,m]=time.split(':').map(Number),d=new Date();d.setHours(h||18,m||0,0,0);if(d<new Date())d.setDate(d.getDate()+1);
   const p=n=>String(n).padStart(2,'0'),loc=x=>`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`,n=new Date();

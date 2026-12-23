@@ -32,3 +32,11 @@
 - Non simulé : compteurs de trafic (toujours 0), âge des entrées ARP, blocage de `login block-for` (la ligne est seulement gardée dans la configuration), effet d'une vitesse ou d'un duplex différents aux deux bouts.
 - Réponses aux exercices : `tssr2-ecf-rep`. Textes collés, plus lourds : `tssr2-ecf-colle`, hors sauvegarde exportée.
 - **Schéma des labs Cisco (23/12/2026)** : au-dessus du terminal, pas dans la colonne des consignes, où les textes seraient illisibles à 1366 de large. Il se cache, s'agrandit et montre l'état des ports. Un PC seul se dessine à côté de son switch pour laisser la place au terminal.
+
+**23/12/2026, sécurité.** La construction ajoute une politique de sécurité (CSP) avec l'empreinte de chaque script. `blob:` y est autorisé pour la voix de Bip, qui tourne dans un Worker ; les seuls sites joignables sont ceux de cette voix. À retirer si la voix est supprimée. `--apercu` construit sans cette politique, pour un aperçu dans Claude, qui ajoute ses propres scripts.
+
+**23/12/2026, vitesse.** Processeur ralenti 4 fois, médiane de 3 essais alternés. Commande Cisco : 56 ms avant, 40 après. Linux : 40 avant, 27 après. Accueil inchangé, vers 300 ms. Cause : deux mises en page forcées par commande. Ces mesures ne tournent pas sur GitHub, dont les machines varient trop.
+
+**23/12/2026, copie dans un dossier.** Deux fichiers : `progression-tssr-derniere.txt` et un par jour de la semaine, donc 8 au plus, jamais d'effacement. Une progression vide n'est jamais écrite. Un dossier qui contient déjà une copie n'est pas écrasé sans demander. Le navigateur peut redemander l'accord à l'ouverture : l'appli affiche alors une petite barre.
+
+**23/12/2026, séance du jour.** Les labs Cisco `dhcp` et `dep3` (DHCP sur un routeur, hors cours) ne sont plus proposés comme lab suivant. Le lab `natdyn` manquait dans la liste courte `LABT` : ajouté, et un test compare maintenant cette liste aux vrais labs.

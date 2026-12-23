@@ -25,6 +25,21 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 
 `entrainement.html`, `js/`, `sw-appli.js` et `sw.js` à la racine sont construits : ne pas les modifier à la main.
 
+## Chantier 1 : fondations techniques (branche `chantier-1/fondations`)
+
+- [x] Mesures avant et après (`outils/tests/mesures.py`) ; terminaux environ 30 % plus rapides
+- [x] Moteurs séparés de l'interface (`source/moteurs.json`), testés seuls dans un Worker et sous Node
+- [x] Données contrôlées : à la construction (`construire.py`) et dans l'appli (`tests/donnees.js`)
+- [x] Politique de sécurité du contenu ; code piégé tapé et importé sans effet (`tests/securite.py`)
+- [x] Accessibilité (`tests/accessibilite.py`) : noms, étiquettes, contraste, titres, clavier
+- [x] Copie automatique de la progression dans un dossier du PC, rappel hebdomadaire sinon
+- [x] `CLAUDE.md` réduit à 6 Ko ; l'ancien est dans `docs/historique.md`
+- [x] Tests sur GitHub : moteurs sous Node et 9 séries dans Chrome, réussis le 23/12/2026 (commit `e83e902`). Le contrôle « fichiers en ligne = source » ne tourne que sur `main` : pas encore vu
+- [x] Essai de Dimitri dans Edge, le 23/12/2026 : « Tout marche »
+- [x] Publication de la version 2.1.0, le 23/12/2026, avec son accord
+
+Repris du chantier 0 : application installée, hors ligne, page « Hors ligne », mise à jour sur accord.
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : le garder, étiqueté « hors cours » ?
