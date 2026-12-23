@@ -600,7 +600,7 @@ if (typeof document !== 'undefined') (function () {
     LabUI.prog('lxCount', ok, LABS.filter(l => l.tasks.length).length);
     LabUI.liste(q('#lxLabs'), 'linux', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length;
       return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, libre: !T, st: s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
-        m: !T ? 'Terminal libre, sans tâche' : s.done ? 'Réussi' : s.n ? `${s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }));
+        m: !T ? 'Terminal libre, sans tâche' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }));
     qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
   }
   function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
@@ -615,7 +615,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#lxTasks .hb').forEach(b => b.onclick = () => { const p = b.parentElement.querySelector('.hint'); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Indice' : 'Cacher'; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
   }
-  function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; }
+  function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; LabUI.bas(out); }
   function write(s) { screen += s; const L = screen.split('\n'); if (L.length > 600) screen = L.slice(-600).join('\n'); }
   function check() {
     if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; return 0; }
@@ -637,7 +637,7 @@ if (typeof document !== 'undefined') (function () {
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
   const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète les noms de commandes, de fichiers et de dossiers : moins de fautes de frappe.', 'pwd dit où tu es, ls ce qu\'il y a ici : en cas de doute, commence par ces deux-là.', 'Linux fait la différence entre majuscules et minuscules : Fichier.txt et fichier.txt sont deux fichiers différents.', 'ls -l affiche les droits : d = dossier, puis rwx pour le propriétaire, le groupe et les autres.', 'Droits en chiffres : r = 4, w = 2, x = 1. On additionne : 7 = rwx, 5 = r-x, 4 = r--.', '> écrase le fichier, >> ajoute à la fin : attention à ne pas tout effacer avec >.', 'sudo devant une commande l\'exécute en root (l\'administrateur). On l\'utilise seulement quand c\'est nécessaire.', 'Les flèches ↑ et ↓ rappellent tes commandes : pratique pour corriger une faute sans tout retaper.', '~ veut dire ton dossier personnel, . le dossier où tu es, .. le dossier au-dessus.', 'Rien ne s\'affiche quand tu tapes un mot de passe : c\'est normal, tape-le puis Entrée.'];
-  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
+  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; LabUI.saut(bud); }
   const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
   function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; q('#lxBudFace').setAttribute('aria-expanded', 'false');
     say(!lab.tasks.length ? 'Salut, je suis Bip ! Ici c\'est le bac à sable : essaie ce que tu veux (help pour la liste), je t\'explique les erreurs.' : budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : 'Salut, je suis Bip ! Je regarde ce que tu tapes : si une commande échoue, je t\'explique pourquoi. Clique sur moi si tu bloques.', budN ? 'happy' : 'neutral'); }
@@ -3358,7 +3358,7 @@ if (typeof document !== 'undefined') (function () {
       gr = t => G[/^Dépannage/.test(t) ? 5 : /aléatoire|Défi du jour|Bac à sable/.test(t) ? 6 : /VLAN|Trunk/.test(t) ? 1 : /HSRP|GLBP/.test(t) ? 3 : /EIGRP|OSPF|Routage|RIP/.test(t) ? 2 : /ACL|NAT|DHCP|SSH|contrôle/.test(t) ? 4 : 0];
     LabUI.liste(q('#ciLabs'), 'cisco', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length; let vieux = false; if (l.stale) try { vieux = !s.net || l.stale(JSON.parse(s.net)); } catch (e) { vieux = true; }
       return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, g: gr(l.titre), libre: !T, st: vieux ? '' : s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
-        m: !T ? 'Terminal libre, sans tâche' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
+        m: !T ? 'Terminal libre, sans tâche' : vieux ? 'Nouveau défi aujourd\'hui' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }).sort((a, b) => G.indexOf(a.g) - G.indexOf(b.g)));
     qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
   function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
@@ -3413,7 +3413,7 @@ if (typeof document !== 'undefined') (function () {
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
   const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète le mot que tu as commencé : « conf » + Tab → « configure ».', 'Tape ? pour voir les commandes possibles dans le mode où tu es. « show ? » liste tout ce qu\'on peut afficher.', 'En configuration, ajoute « do » devant une commande show ou ping : do show ip interface brief.', 'Lis l\'invite avant de taper : R1> utilisateur, R1# privilégié, R1(config)# configuration, R1(config-if)# interface.', 'end (ou Ctrl+Z) te ramène directement en mode privilégié, d\'où que tu sois.', 'Les flèches ↑ et ↓ rappellent tes commandes précédentes : pratique pour corriger une faute.', 'Les abréviations marchent : conf t, int g0/1, sh ip int br, copy run start.', 'Après chaque étape, vérifie : show ip interface brief, show ip route, show running-config.', 'Un ping qui échoue ? Pense à l\'aller ET au retour : chaque routeur doit connaître les deux réseaux.', 'Sur un PC, ipconfig affiche son adresse et sa passerelle ; tracert montre par où passent les paquets.'];
-  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; bud.classList.remove('hop'); void bud.offsetWidth; bud.classList.add('hop'); }
+  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; LabUI.saut(bud); }
   function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
   function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; if (libBtn) libBtn.hidden = true; q('#ciBudFace').setAttribute('aria-expanded', 'false');
     budN = (ST.labs[lab.id] || {}).n || 0;
@@ -3446,13 +3446,13 @@ if (typeof document !== 'undefined') (function () {
   function renderNotion() {
     const n = L.NOTIONS[lab.id], box = q('#ciNot'); if (!n) { box.hidden = true; return; } box.hidden = false;
     const s = ST.labs[lab.id] || {}; box.open = !s.n && !s.done;
-    q('#ciNotB').innerHTML = `<p><b>Ce que c'est.<\/b> ${esc(n.quoi)}<\/p><p><b>À quoi ça sert.<\/b> ${esc(n.sert)}<\/p><p><b>Exemple concret.<\/b> ${esc(n.ex)}<\/p>` + (n.mots.length ? `<h4>Les mots à connaître<\/h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}<\/dt><dd>${typo(esc(d))}<\/dd>`).join('')}<\/dl>` : '');
+    q('#ciNotB').innerHTML = `<p><b>Ce que c'est.<\/b> ${esc(n.quoi)}<\/p><p><b>À quoi ça sert.<\/b> ${esc(n.sert)}<\/p><p><b>Exemple concret.<\/b> ${esc(n.ex)}<\/p>` + (n.mots.length ? `<h4 aria-level="2">Les mots à connaître<\/h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}<\/dt><dd>${typo(esc(d))}<\/dd>`).join('')}<\/dl>` : '');
   }
   // Récapitulatif de fin de lab
   function renderRecap() {
     const n = L.NOTIONS[lab.id] || {}, R = L.recap(lab), box = q('#ciRecap');
-    box.innerHTML = `<span class="eyebrow">✓ Lab réussi · récapitulatif<\/span>` + (n.learn && n.learn.length ? `<h4>Ce que tu as appris<\/h4><ul>${n.learn.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul>` : '') +
-      `<h4>Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
+    box.innerHTML = `<span class="eyebrow">✓ Lab réussi · récapitulatif<\/span>` + (n.learn && n.learn.length ? `<h4 aria-level="2">Ce que tu as appris<\/h4><ul>${n.learn.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul>` : '') +
+      `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
   }
   function renderDevs() {
@@ -3469,7 +3469,7 @@ if (typeof document !== 'undefined') (function () {
     const d = eff(); const pr = S.prompt(N.devs[dev], N);
     LabUI.term(out, outs[dev]); ps.textContent = pr;
     inp.type = d.pend && d.pend.secret ? 'password' : 'text';
-    out.scrollTop = out.scrollHeight;
+    LabUI.bas(out);
   }
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
@@ -4197,9 +4197,9 @@ function renderBrief() {
     let sure = false; q('#nlDelNet').onclick = ev => { if (!sure) { sure = true; ev.target.textContent = 'Confirmer la suppression'; return; } ST.free = ST.free.filter(f => f !== cur.free); store(); back(); }; return;
   }
   const e = cur.e, [h, ...rows] = DEF.plan;
-  B.innerHTML = `<div class="bar"><span class="eyebrow">${{ lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4>${e.fam === 'lab' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
-<h4>${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
-<h4>Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
+  B.innerHTML = `<div class="bar"><span class="eyebrow">${{ lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 aria-level="2" style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4 aria-level="3">${e.fam === 'lab' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
+<h4 aria-level="3">${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
+<h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
 <p class="empty">Clique sur un objectif pour avoir un indice.</p>
 <div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul><div class="actions"><button class="btn" id="nlNext">Exercice suivant</button></div></div>
 <div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}<button class="btn" id="nlReset">Recommencer</button></div>`;
@@ -4562,7 +4562,7 @@ function wCli(B, d) {
   const id = d.id; if (!outs[id]) outs[id] = welcome(d);
   B.innerHTML = `<div class="termw"><pre class="term" tabindex="0" aria-label="Terminal de ${esc(id)}"></pre><div class="term-in"><label class="ps" for="nlIn"></label><input type="text" id="nlIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="nl-tip" id="nlTip" hidden></div>`;
   const out = B.querySelector('.term'), ps = B.querySelector('.ps'), inp = q('#nlIn'), isPc = () => eff(d).kind === 'pc';
-  const paint = () => { LabUI.term(out, outs[id]); ps.textContent = S.prompt(d, N); inp.type = eff(d).pend && eff(d).pend.secret ? 'password' : 'text'; out.scrollTop = out.scrollHeight; const t = q('#nlTip'); t.hidden = !tip; t.textContent = tip; };
+  const paint = () => { LabUI.term(out, outs[id]); ps.textContent = S.prompt(d, N); inp.type = eff(d).pend && eff(d).pend.secret ? 'password' : 'text'; LabUI.bas(out); const t = q('#nlTip'); t.hidden = !tip; t.textContent = tip; };
   const write = s => { outs[id] = (outs[id] + s).split('\n').slice(-500).join('\n'); };
   const run = raw => {
     const e = eff(d), sec = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); write(S.prompt(d, N) + (sec ? '' : raw) + '\n'); if (raw.trim() && !sec) d.hist = (d.hist || []).concat(raw).slice(-50); hpos[id] = (d.hist || []).length;

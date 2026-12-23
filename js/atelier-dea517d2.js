@@ -3594,17 +3594,17 @@ function planning(s){let t=toMin(s.debut);const rows=[];
 
 function guideHTML(g){
   return `<div class="ecf-guide">
-   <div><h4>1. À quoi ça sert</h4>${g.role}</div>
-   <div><h4>2. Pas à pas : tape chaque commande en même temps dans Packet Tracer</h4>${g.demarche.map(b=>`<h4>${typo(esc(b.h))}</h4>${cmdList(b.c)}`).join('')}</div>
-   <div><h4>3. Vérification : ce que tu dois voir</h4>${cmdList(g.verif)}</div>
+   <div><h4 aria-level="3">1. À quoi ça sert</h4>${g.role}</div>
+   <div><h4 aria-level="3">2. Pas à pas : tape chaque commande en même temps dans Packet Tracer</h4>${g.demarche.map(b=>`<h4 aria-level="3">${typo(esc(b.h))}</h4>${cmdList(b.c)}`).join('')}</div>
+   <div><h4 aria-level="3">3. Vérification : ce que tu dois voir</h4>${cmdList(g.verif)}</div>
    <div class="ecf-doc">${g.doc}</div></div>`}
 
 function cmdList(c){return `<ul class="ecf-cmds">${c.map(([x,e])=>`<li><span class="c">${esc(x)}</span>${e?`<span class="e">${esc(e)}</span>`:''}</li>`).join('')}</ul>`}
 
 function solHTML(s,step){
-  if(step.type==='plan')return `<h4>Exemple corrigé</h4><div class="ecf-wrapt">${step.exemple}</div><h4>Ta réponse est correcte si…</h4><ul class="ecf-crit">${step.criteres.map(c=>`<li>${typo(esc(c))}</li>`).join('')}</ul><p class="ecf-msg">Plusieurs réponses sont possibles : compare la tienne aux critères, pas seulement à l’exemple.</p>`;
-  if(step.panne){const v=variant(s,step);return `<p style="margin:0">${typo(esc(step.solIntro))}</p><h4>Ta panne : ${v.inj.replace(/<code>/g,'').replace(/<\/code>/g,'')}</h4><h4>Correction</h4>${cmdList(v.fix)}`}
-  return step.sol.map(b=>`<h4>${typo(esc(b.h))}</h4>${cmdList(b.c)}`).join('');
+  if(step.type==='plan')return `<h4 aria-level="3">Exemple corrigé</h4><div class="ecf-wrapt">${step.exemple}</div><h4 aria-level="3">Ta réponse est correcte si…</h4><ul class="ecf-crit">${step.criteres.map(c=>`<li>${typo(esc(c))}</li>`).join('')}</ul><p class="ecf-msg">Plusieurs réponses sont possibles : compare la tienne aux critères, pas seulement à l’exemple.</p>`;
+  if(step.panne){const v=variant(s,step);return `<p style="margin:0">${typo(esc(step.solIntro))}</p><h4 aria-level="3">Ta panne : ${v.inj.replace(/<code>/g,'').replace(/<\/code>/g,'')}</h4><h4 aria-level="3">Correction</h4>${cmdList(v.fix)}`}
+  return step.sol.map(b=>`<h4 aria-level="3">${typo(esc(b.h))}</h4>${cmdList(b.c)}`).join('');
 }
 
 function stepHTML(s,step,i,openId){
@@ -3621,13 +3621,13 @@ function stepHTML(s,step,i,openId){
    ${window.ECF_LABSCH&&ECF_LABSCH(s.id)?`<div class="actions"><button class="btn mini" data-a="sch">${svgI('net')}Revoir le schéma</button></div>`:''}
    ${step.bonus?`<p class="ecf-bonus"><b>Bonus.</b> ${esc(step.bonus)}</p>`:''}
    ${step.guide?guideHTML(step.guide):''}
-   <h4>${step.guide?'4. À toi de jouer (seul, avec les indices si besoin)':'Consigne'}</h4><div class="ecf-cons">${step.consigne}</div>
+   <h4 aria-level="3">${step.guide?'4. À toi de jouer (seul, avec les indices si besoin)':'Consigne'}</h4><div class="ecf-cons">${step.consigne}</div>
    ${inj}
    ${ex?'<p class="ecf-lock">Mode examen : ni indice ni solution, comme le jour de l’épreuve.</p>':''}
    ${!ex&&hints?`<div class="ecf-hints">${hints}</div>`:''}
    ${!ex&&(next||solBtn)?`<div class="actions">${next}${solBtn}</div>`:''}
-   ${!ex&&o.sol?`<h4>Solution</h4><div class="ecf-sol">${solHTML(s,step)}</div>`:''}
-   <h4>Test de validation</h4><div class="ecf-test">${step.test}</div>
+   ${!ex&&o.sol?`<h4 aria-level="3">Solution</h4><div class="ecf-sol">${solHTML(s,step)}</div>`:''}
+   <h4 aria-level="3">Test de validation</h4><div class="ecf-test">${step.test}</div>
    ${V.has(s.id,step.id)?V.html(s.id,step,ss(s).pv[step.id]||0,ex):''}
    ${ex?'':`<label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}>Étape réussie</label>`}
    <div class="actions ecf-nav">${i?`<button class="btn" data-a="prevstep">${svgI('left')}Étape précédente</button>`:'<span></span>'}<button class="btn" data-a="nextstep">${i+1<s.steps.length?'Étape suivante':s.lab?'Fin du lab':'Fin de séance'}${svgI('right')}</button></div>
@@ -3702,7 +3702,7 @@ function render(keepOpen){
   <div class="card ecf-end">
    <h3>${s.lab?'Fin du lab':'Fin de séance'}</h3>
    ${st.fin?bilanHTML(s):exOn(s)?`<p class="ecf-lock">Quand tu as fini, termine l’examen : chaque étape est corrigée et tes erreurs vont dans le carnet d’erreurs.</p><div class="actions"><button class="btn primary" data-a="fin">Terminer l’examen et voir le corrigé</button></div>`:`<p class="ecf-lock">Le bilan et la fiche mémo des commandes s’ouvrent à la fin : quand toutes les étapes sont réussies, ou si tu termines toi-même.</p><div class="actions"><button class="btn primary" data-a="fin">${all?'Voir mon bilan':'Terminer maintenant'}</button></div>`}
-   ${st.fin?`<h3>Fiche mémo des commandes</h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4>${typo(esc(b.h))}</h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}</code><br><span>${esc(e)}</span></li>`).join('')}</ul></section>`).join('')}</div>`:''}
+   ${st.fin?`<h3>Fiche mémo des commandes</h3><div class="ecf-memo">${s.memo.map(b=>`<section><h4 aria-level="3">${typo(esc(b.h))}</h4><ul>${b.c.map(([c,e])=>`<li><code>${esc(c)}</code><br><span>${esc(e)}</span></li>`).join('')}</ul></section>`).join('')}</div>`:''}
    <div class="actions">${suiv?`<button class="btn${st.fin?' primary':''}" data-v="${suiv.id}">Lab suivant${svgI('right')}</button>`:''}<button class="btn" data-a="reset">Recommencer ${s.lab?'ce lab':'la séance'}</button></div>
    <p class="ecf-msg" id="ecfMsg"></p>
   </div></div></div>

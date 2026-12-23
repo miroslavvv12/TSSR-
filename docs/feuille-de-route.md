@@ -35,8 +35,8 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Copie automatique de la progression dans un dossier du PC, rappel hebdomadaire sinon
 - [x] `CLAUDE.md` réduit à 6 Ko ; l'ancien est dans `docs/historique.md`
 - [x] Tests sur GitHub : moteurs sous Node et 9 séries dans Chrome, réussis le 23/12/2026 (commit `e83e902`). Le contrôle « fichiers en ligne = source » ne tourne que sur `main` : pas encore vu
-- [ ] Essai de Dimitri dans Edge : mise à jour depuis la version 2.0.0, choix d'un vrai dossier, Wi-Fi coupé
-- [ ] Publication de la version 2.1.0, avec son accord
+- [x] Essai de Dimitri dans Edge, le 23/12/2026 : « Tout marche »
+- [x] Publication de la version 2.1.0, le 23/12/2026, avec son accord
 
 Repris du chantier 0 : application installée, hors ligne, page « Hors ligne », mise à jour sur accord.
 

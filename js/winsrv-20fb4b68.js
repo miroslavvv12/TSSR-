@@ -731,7 +731,7 @@ const isLab=()=>M&&M.id!=='libre';
 /* ===== Liste des missions ===== */
 function pick(){load();const L=WsMis.L,n=L.filter(m=>m.T.length&&ST.done[m.id]).length,N=L.filter(m=>m.T.length).length;
   LabUI.prog('wsCount',n,N);let k0=0;
-  LabUI.liste(q('#wsList'),'winsrv',[1,2,3,4,0].flatMap(v=>L.filter(m=>m.n===v).map(m=>{const k=ST.run[m.id],c=k&&k.ok||0,T=m.T.length;return{at:`data-id="${m.id}"`,n:++k0,ic:T?'':'win',t:m.t,l:0,g:v?WsMis.NV[v]:'Sans consigne',libre:!T,st:ST.done[m.id]?'ok':c?'run':'',p:c/T,
+  LabUI.liste(q('#wsList'),'winsrv',[1,2,3,4,0].flatMap(v=>L.filter(m=>m.n===v).map(m=>{const k=ST.run[m.id],c=+(k&&k.ok)||0,T=m.T.length;return{at:`data-id="${m.id}"`,n:++k0,ic:T?'':'win',t:m.t,l:0,g:v?WsMis.NV[v]:'Sans consigne',libre:!T,st:ST.done[m.id]?'ok':c?'run':'',p:c/T,
     m:!T?'Société déjà en place':(ST.done[m.id]?'Réussie · ':c?`${c} tâche${c>1?'s':''} sur ${T} · `:'')+m.min+' min · '+(m.mode==='ps'?'PowerShell':'souris ou PowerShell')}})));
   qa('#wsList .sc').forEach(b=>b.onclick=()=>open(b.dataset.id))}
 function fresh(){A=D.vide();M.init(A);R={A,q:{},h:{},files:Object.assign({},M.files||{}),ok:0,at:Date.now()}}
