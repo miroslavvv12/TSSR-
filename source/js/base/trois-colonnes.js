@@ -78,6 +78,7 @@ window.Colonnes=(()=>{
       d.body.prepend(d.importNode(document.getElementById('i-menu').closest('svg'),true));
       ext[n]=w;if(n==='cli')ouvert=true;d.querySelector('.labview').append(el);el.hidden=false;pose();habille();attend();if(y)y.scrollTop=haut;
       w.addEventListener('pagehide',()=>ramene(n));
+      w.addEventListener('keydown',Terminal.touche);
       w.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1||e.key===' ')return;const a=d.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const i=[...d.querySelectorAll('.term-in :is(input,textarea)')].find(x=>x.offsetParent);if(i)i.focus()});
       quand(n);w.focus()}
     function ramene(n){

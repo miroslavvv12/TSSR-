@@ -17,6 +17,7 @@ const Pal=(()=>{
   const gn=k=>{const G=navGrp(k);return G?$(`#sideNav .gb[data-grp="${G.g}"] .lb`).textContent:''};
   const page=k=>({k,ic:navIco(k),t:navNom(k),s:gn(k)===navNom(k)?'':gn(k),d:PDESC[k]||'',f:()=>navBtn(k).click(),sec:secOf(k)});
   const actions=()=>[
+    {ic:'keyb',t:'Raccourcis clavier et souris',d:'La liste de tous les raccourcis. Elle s\'ouvre aussi avec F1.',f:()=>Raccourcis.ouvre(),x:1},
     {ic:'full',t:'Plein écran',d:'Le menu et l\'en-tête disparaissent. Échap pour en sortir.',f:()=>Volet.plein(true),x:1},
     Volet.on?{ic:'one',t:'Revenir à une seule page',d:'La page active reste, l\'autre se ferme.',f:()=>Volet.ferme(Volet.act==='a'?'b':'a'),x:1}:{ic:'duo',t:'Afficher deux pages côte à côte',d:'Choisis la page à mettre à côté de celle-ci. Tu peux aussi faire glisser une page depuis le menu.',f:()=>ouvre(true),x:1},
     {ic:'half',t:document.documentElement.dataset.theme==='dark'?'Passer en thème clair':'Passer en thème sombre',d:'Tous les réglages sont dans « Apparence », en bas du menu.',f:()=>{S.pref.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();lookApply()},x:1},

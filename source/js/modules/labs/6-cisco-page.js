@@ -15,8 +15,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
-  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
-  let lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, taille = null, showAll = false, armReset = false;
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].net, fait); };
+  let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
   const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
 
@@ -35,7 +35,7 @@ if (typeof document !== 'undefined') (function () {
     if (N.params && 'p' in lab) lab.p = N.params;
     for (const d of Object.values(N.devs)) d.pend = null;
     outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
-    renderLabs(); renderBrief(); showDev(lab.devs[0]); check(); save();
+    renderLabs(); renderBrief(); showDev(lab.devs[0]); check(); save(); RET.debut(ST.labs[lab.id].net);
   }
   function renderLabs() {
     if (relit()) vieux = true;
@@ -88,6 +88,12 @@ if (typeof document !== 'undefined') (function () {
   }
   function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
     return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${esc(id)}<\/button>`).join('')}${m.inv ? `<span title="${esc(m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
+  /* Annuler, rétablir : l'état du réseau juste avant. Les commandes tapées, le chrono et les preuves de réussite ne reviennent pas en arrière. */
+  function remet(t) {
+    const av = N; N = JSON.parse(t); S.fixup(N); for (const d of Object.values(N.devs)) { d.pend = null; d.hist = (av.devs[d.id] || {}).hist || d.hist; }
+    for (const k of ['pr', 't0', 'tDone']) if (av[k] != null) N[k] = av[k]; if (N.params && 'p' in lab) lab.p = N.params;
+    hpos = {}; inp.value = ''; brouillon = {}; paint(); check(); budN = (ST.labs[lab.id] || {}).n || 0; save();
+  }
   function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); }
   /* La place du schéma est mesurée quand elle change, pas à chaque commande. */
   let attS = 0; if (window.ResizeObserver) new ResizeObserver(L => { const r = L[0].contentRect; if (!r.width || !r.height) return; taille = { w: r.width, h: r.height }; if (!attS) attS = requestAnimationFrame(() => { attS = 0; if (N) drawSch(); }); }).observe(q('#ciSch'));
@@ -125,7 +131,7 @@ if (typeof document !== 'undefined') (function () {
     if (a === 'ia') { if (chronoLocked()) { say(`Défi chronométré : pas d'analyse avant ${fmtT(lab.cur().min * 30000)}. En attendant : « ? » et les commandes show.`, 'think', 'Analyse indisponible'); return; }
       window.tssrBipAI({ kind: 'Cisco IOS (simulateur de type Packet Tracer)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return L.solExplain(T[f]); } catch (e) { return ''; } })() : '',
         done: qa('#ciTasks li.ok .tx').map(e => e.textContent), screen: q('#ciOut').textContent, tip: budTip, say, bubble }); return; }
-    if (a === 'astuce') say(ASTUCES.join('\n'), 'neutral', 'Raccourcis du terminal');
+    if (a === 'astuce') say(ASTUCES.join('\n'), 'neutral', 'Astuces du terminal');
   }
   qa('#ciBudActs button').forEach(b => b.onclick = () => budAct(b.dataset.b));
   // La notion du lab (en tête) : ce que c'est, à quoi ça sert, un exemple, les mots à connaître
@@ -174,7 +180,7 @@ if (typeof document !== 'undefined') (function () {
     return n;
   }
   function run(raw) {
-    const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret);
+    const d = N.devs[dev]; const e = eff(); const pr = S.prompt(d, N); const secret = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); fait = `${dev}, ${secret ? 'mot de passe' : raw.trim()}`;
     write(pr + (secret ? '' : raw) + '\n');
     if (raw.trim() && !secret && d.kind !== 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     if (raw.trim() && !secret && d.kind === 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
@@ -219,12 +225,19 @@ if (typeof document !== 'undefined') (function () {
     if (e.key === 'Enter') { e.preventDefault(); run(inp.value); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (d.kind !== 'pc' && !(d.pend)) inp.value = S.complete(d, inp.value); return; }
     if (e.key === '?' && d.kind !== 'pc' && !d.pend) { e.preventDefault(); help(); return; }
-    if ((e.key === 'z' || e.key === 'Z') && e.ctrlKey) { e.preventDefault(); inp.value = ''; run('^Z'); return; }
+    if ((e.key === 'z' || e.key === 'Z') && e.ctrlKey && d.kind !== 'pc') { e.preventDefault(); inp.value = ''; run('^Z'); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = d.hist || []; let p = hpos[dev] == null ? h.length : hpos[dev]; p = Math.max(0, Math.min(h.length, p + (e.key === 'ArrowUp' ? -1 : 1))); hpos[dev] = p; inp.value = h[p] || ''; }
   });
   inp.addEventListener('input', () => { const d = eff(); if (inp.value.endsWith('?') && d.kind !== 'pc' && !d.pend) help(); });
   out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
-  q('#ciClr').onclick = () => { outs[dev] = ''; paint(); inp.focus(); };
+  const efface = () => { outs[dev] = ''; paint(); inp.focus(); };
+  function stop() { const d = N.devs[dev]; write(S.prompt(d, N) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; hpos[dev] = (d.hist || []).length; const r = S.ctrlC(N, dev); if (r.out) write(r.out.replace(/\n?$/, '\n')); paint(); check(); save(); }
+  q('#ciClr').onclick = efface;
+  RET = Retour.monte(q('#ciView'), { bar: q('#ciSch').parentElement.querySelector('.bar'), hors: Retour.reseau, remet, dit: t => say(`Le réseau est revenu à cet état. Un vrai appareil n'a pas de bouton « Annuler » : on retire une commande avec no.`, 'neutral', t) });
+  Terminal.monte(inp, { out: () => out, hist: () => N.devs[dev].hist, sys: () => eff().kind === 'pc' ? 'cmd' : 'cisco', secret: () => !!eff().pend, run, stop, efface, retour: RET });
+  /* Clic droit sur un appareil du schéma */
+  q('#ciSch').addEventListener('contextmenu', e => { const g = e.target.closest('.dv'); if (!g) return; e.preventDefault(); const id = g.dataset.v;
+    MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
   q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) aide(2); qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
   COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });

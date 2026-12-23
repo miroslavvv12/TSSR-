@@ -46,10 +46,15 @@ Version 2.1.1 publiée, contrôles GitHub réussis (23/12/2026).
 - [ ] Lot 2, prioritaire (demande de Dimitri, 23/12/2026) : disposition des labs en trois colonnes, consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur, jamais sous le schéma.
   - [x] « Monter un réseau » (validé le 23/12/2026).
   - [x] Labs Cisco, Linux et Windows Server, avec `trois-colonnes.js`. Validé le 23/12/2026. L'Assistant remplace Bip dans les labs Linux.
-- [x] Lot 3 : même design et même vocabulaire sur toutes les pages. **À valider par Dimitri.**
+- [x] Lot 3 : même design et même vocabulaire sur toutes les pages. Validé le 23/12/2026.
   - 41 « idées à retenir » réécrites (les 8 projets n'en ont pas), Bip retiré du QCM, encouragements et séries retirés, « Mon parcours » montre les 8 étapes par leur nom.
   - Tailles, arrondis et couleurs ramenés aux jetons. Restent à part : les fenêtres Windows simulées de « Droits et serveurs Windows », reprises au chantier 5.
-- [ ] Lot 4 : bureau et clavier : Ctrl+R, copier-coller, annuler et rétablir, clic droit, raccourcis affichés.
+- [x] Lot 4 : clavier et souris. **À valider par Dimitri.**
+  - Les quatre terminaux : Ctrl+R, copier-coller de plusieurs lignes, Ctrl+C, menu du clic droit.
+  - Annuler et rétablir dans les labs Cisco, Linux et Windows Server (40 pas), comme dans « Monter un réseau ».
+  - « Monter un réseau » : sélection multiple, copier-coller d'appareils avec leurs câbles, clic droit sur le plan.
+  - Liste des raccourcis avec F1. Clic droit sur une page du menu : l'ouvrir à côté ou dans une autre fenêtre.
+  - Pas encore : le bureau Windows simulé de « Droits et serveurs Windows » (chantier 5).
 - [ ] Lot 5 : second écran pour les autres pages. `consignes-autre-ecran.patch` (branche `version-22-12`) n'est plus utile : « Détacher » le remplace.
 - Le chantier 4 ne commence pas avant que Dimitri ait validé toute la refonte.
 

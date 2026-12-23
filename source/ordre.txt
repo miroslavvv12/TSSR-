@@ -57,6 +57,7 @@ page/winsrv.html
 page/linux.html
 <script>
 js/base/cadre-labs.js
+js/base/terminal.js
 js/base/trois-colonnes.js
 </script>
 page/ports.html

@@ -20,7 +20,8 @@ const Ecran=(()=>{
     $$('.ptools a[data-o="ecran"]').forEach(a=>{const c=Volet.cle(a.closest('.pane').dataset.p);if(c)a.href=ici+nom(c);a.title=lien.title;a.setAttribute('aria-label',a.title)})}
   function clic(e){const a=e.target.closest&&e.target.closest('#ecranBtn,.ptools a[data-o="ecran"]');if(!a)return;
     maj();if(!autre||e.ctrlKey||e.shiftKey||e.metaKey)return;   /* le lien s'ouvre normalement */
-    e.preventDefault();const id=autre;dit({t:'va',a:id,h:a.href.slice(a.href.indexOf('#'))});clearTimeout(att);
+    e.preventDefault();envoie(a.href.slice(a.href.indexOf('#')))}
+  function envoie(h){dit({t:'va',a:autre,h});clearTimeout(att);
     att=setTimeout(()=>{autre=null;maj();toast('L’autre fenêtre ne répond plus. Reclique pour en ouvrir une.')},900)}
   document.addEventListener('click',clic,true);
   if(ch)ch.onmessage=({data:m})=>{if(!m||m.de===moi)return;
@@ -35,6 +36,14 @@ const Ecran=(()=>{
   function entre(c){second=true;document.body.classList.add('second','rail');if(Volet.on)Volet.ferme('b');sideEtat();va(c);pose=true;maj();dit({t:'la'})}
   addEventListener('pagehide',()=>{if(second)dit({t:'adieu'})});addEventListener('pageshow',e=>{if(e.persisted&&second)dit({t:'la'})});
   addEventListener('hashchange',()=>{const c=lire(location.hash);if(!c)return;if(!second)entre(c);else if(location.hash!==nom(Volet.cle('a')))va(c)});
-  return{maj,get second(){return second},debut(){const c=lire(location.hash);if(!c){dit({t:'qui'});maj();return false}entre(c);return true}}})();
+  /* depuis le menu du clic droit : même chemin que le lien « Second écran » */
+  function ouvre(k){if(autre)return envoie(nom(k));const a=document.createElement('a');a.href=ici+nom(k);a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()}
+  return{maj,ouvre,get second(){return second},debut(){const c=lire(location.hash);if(!c){dit({t:'qui'});maj();return false}entre(c);return true}}})();
 $('#duoBtn').onclick=()=>{if(Volet.on)Volet.ferme(Volet.act==='a'?'b':'a');else Pal.ouvre(true)};
 $('#fullBtn').onclick=()=>Volet.plein(true);
+$('#racBtn').onclick=()=>Raccourcis.ouvre();
+/* Clic droit sur une page : dans le menu de gauche ou dans les onglets */
+document.addEventListener('contextmenu',e=>{const b=e.target.closest&&e.target.closest('#sideNav .gb[data-grp],.pane [data-p]:is(button,.seul)');if(!b)return;
+  const G=b.dataset.grp&&NAVG.find(x=>x.g===b.dataset.grp),k=G?(S.pref.navp||{})[G.g]||G.p[0]:b.dataset.p;if(!k||k==='search'||!navBtn(k))return;e.preventDefault();
+  const f=()=>navBtn(k).click(),la=navKey()===k;
+  MenuCtx.ouvre(e,navNom(k),[['Ouvrir '+navNom(k),f,'',la],['Ouvrir à côté de cette page',()=>Volet.aCote(f),'',la||!wide.matches],['Ouvrir dans une autre fenêtre',()=>Ecran.ouvre(k),'',Ecran.second]])});

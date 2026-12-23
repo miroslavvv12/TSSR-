@@ -66,3 +66,9 @@
 - Défi chrono : 10 points par adresse juste, sans bonus de série. Les anciens records restent affichés.
 - Fiche proposée après une commande refusée : jamais celle d'un switch sur un routeur, ni l'inverse (`CLIB.match(commande, 'r' ou 'sw')`).
 - « Idée à retenir » : le vrai mécanisme, avec au plus une image courte.
+- Ctrl+R cherche dans l'historique partout. C'est vrai dans bash et PowerShell ; sur Cisco et dans l'invite de commandes Windows, c'est une aide de l'appli, et elle le dit.
+- Coller plusieurs lignes : chacune est lancée, la dernière attend Entrée. Dans PowerShell, tout reste sur la ligne de saisie.
+- Ctrl+C sur Cisco : abandonne la ligne et ramène en mode privilégié, mais ne contourne jamais un mot de passe demandé.
+- « Annuler » dans un lab : n'existe sur aucun vrai système, et le message le rappelle. Tester ou afficher ne crée pas de pas. Une réussite n'est comptée qu'une fois.
+- Dans un terminal, Ctrl+Z garde son vrai rôle (Cisco : fin de configuration). Pour annuler : les boutons, ou Ctrl+Z hors du terminal.
+- Ctrl+W, Ctrl+T et Ctrl+N ne sont pas utilisables : le navigateur les garde pour lui.
