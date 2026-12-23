@@ -33,7 +33,7 @@ if (typeof document !== 'undefined') (function () {
         m: !T ? 'Terminal libre, sans tâche' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }));
     qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
   }
-  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', renderLabs);
 

@@ -75,8 +75,8 @@
 @container plan (max-width:640px){.nl-tools #nlTool .chip>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.nl-tools .chip{padding-inline:9px}}
 @media (max-width:1250px){.top .tl{display:none}}
 /* consignes d'un côté, simulateur de l'autre : le menu et la barre du haut laissent la place */
-body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) :is(.side,.top){display:none!important}
-body:not(.duo,.sanspp):has(#netlab:not([hidden])>#nlView:not([hidden])) .app{grid-template-columns:minmax(0,1fr)}
+body.nlouvert:not(.duo,.sanspp) :is(.side,.top){display:none!important}
+body.nlouvert:not(.duo,.sanspp) .app{grid-template-columns:minmax(0,1fr)}
 @container page (min-width:1000px){
   .nl-main.gd:has(>.nl-win:not([hidden]))>:is(.nl-plan,.nsep){display:none!important}
   .nl-main.gd>.nl-win{flex:1 1 0!important;max-height:none!important}

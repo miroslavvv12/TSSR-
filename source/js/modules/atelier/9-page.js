@@ -202,7 +202,9 @@ function bind(){
 function focusIn(id,sel){const c=root.querySelector(`.ecf-step[data-id="${id}"] ${sel}`);if(c)c.scrollIntoView({block:'nearest',behavior:'smooth'})}
 
 /* Rendu au premier affichage de la rubrique (tab('atelier') appelle ECF_RENDER), pas au chargement de la page. */
-window.ECF_RENDER=()=>render();
+/* Revenir sur une séance inchangée ne la reconstruit pas. Les minutes passées comptent, pas les secondes. */
+const etat=()=>JSON.stringify(ST,(k,v)=>k==='t'&&typeof v==='number'?mn(v):v);let vu='';
+window.ECF_RENDER=()=>{const seance=ST.cur!=='labs'&&!(DR&&DR.modes[ST.cur]);if(seance&&root.childElementCount&&vu===etat())return;render();vu=seance?etat():''};
 /* Depuis le carnet d'erreurs : ouvre une étape d'une séance ou d'un lab */
 window.ECF_OPEN=(sid,id)=>{if(!DATA.some(x=>x.id===sid))return;ST.cur=sid;save();render(id);setTimeout(()=>vaEtape(id),60)};
 if(!root.hidden)render();

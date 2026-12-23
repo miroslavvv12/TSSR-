@@ -172,13 +172,13 @@ body.full #fullOut{display:inline-flex}
 body.full .phead{display:flex!important}
 body.full .app{grid-template-columns:minmax(0,1fr)}body.full .wrap{max-width:1400px}
 
-/* un lab ouvert : toute la largeur, et les outils du volet rejoignent sa barre */
-.wrap:has(> section:not([hidden]) > .labview:not([hidden])){max-width:none}
+/* un lab ouvert (classe « labo », posée par Volet.labo : une règle :has coûtait un quart du temps de chaque changement de page) : toute la largeur, et les outils du volet rejoignent sa barre */
+.pane.labo .wrap{max-width:none}
 .pane{position:relative}
-.wrap:has(> section:not([hidden]) > .labview:not([hidden])){padding:12px 16px 14px}
-.pane:has(.wrap > section:not([hidden]) > .labview:not([hidden])) .phead{position:absolute;right:16px;top:12px;z-index:6;border:0!important;background:none;padding:0}
-.pane:has(.wrap > section:not([hidden]) > .labview:not([hidden])) .subtabs{display:none}
-body:is(.duo,.full) .pane:has(.wrap > section:not([hidden]) > .labview:not([hidden])) .labnav{padding-right:calc(var(--pt,1)*37px + 6px)}
+.pane.labo .wrap{padding:12px 16px 14px}
+.pane.labo .phead{position:absolute;right:16px;top:12px;z-index:6;border:0!important;background:none;padding:0}
+.pane.labo .subtabs{display:none}
+body:is(.duo,.full) .pane.labo .labnav{padding-right:calc(var(--pt,1)*37px + 6px)}
 
 .labtools .lfull{display:none}
 @media (prefers-reduced-motion:reduce){.side,.side *{transition:none!important}}

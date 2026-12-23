@@ -20,7 +20,7 @@ function pick(){load();const L=WsMis.L,n=L.filter(m=>m.T.length&&ST.done[m.id]).
   qa('#wsList .sc').forEach(b=>b.onclick=()=>open(b.dataset.id))}
 function fresh(){A=D.vide();M.init(A);R={A,q:{},h:{},files:Object.assign({},M.files||{}),ok:0,at:Date.now()}}
 function open(id){load();M=WsMis.get(id);if(!M)return;q('#wsView').dataset.lab=id;const k=ST.run[id];if(k&&k.A&&!(ST.done[id]&&M.T.length&&k.ok===M.T.length)){R=k;A=R.A;R.files=R.files||{}}else fresh();
-  start();q('#wsPick').hidden=true;q('#wsView').hidden=false;vHaut()}
+  start();q('#wsPick').hidden=true;q('#wsView').hidden=false;Volet.labo();vHaut()}
 function start(){stopAsk();W={at:1,sel:[],open:{1:1},adv:0,ps:''};CL={s:'login'};newShell();view=M.mode==='ps'?'ps':'gui';dlgs=[];say='';brief();gui();cli();tabs();check(1)}
 function back(){stopAsk();save();M=R=null;closeMenu();q('#wsView').hidden=true;q('#wsPick').hidden=false;pick()}
 

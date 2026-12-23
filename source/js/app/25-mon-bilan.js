@@ -8,6 +8,8 @@ function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('
   add('dep',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);add('cas',TssrCas.filter(x=>((cas[x.id]||{}).n||[]).length).length,TssrCas.length);return R}
 /* Une ligne : nom, jauge, valeur. La jauge et son fond sont de la même couleur ; le texte reste à l'encre. */
 const jauge=(nom,p,val,o)=>{o=o||{};return `<${o.at?'button':'div'} class="jg" ${o.at||''}><span class="jn">${nom}</span><span class="jt"><i style="width:${p||0}%"></i></span><span class="jv">${val}</span></${o.at?'button':'div'}>`};
+/* Un seul format de date pour les 112 cases : en refaire un à chaque case prenait l'essentiel du temps */
+const JourFr=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
 function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,st=dstreak(),nx=parcNext(),fr=n=>n.toLocaleString('fr-FR');
   const seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,PR=pratBilan(),fait=PR.reduce((a,x)=>a+x.ok,0),tot=PR.reduce((a,x)=>a+x.n,0);
   const T=[['parc','Leçons validées',done,`sur ${A.length} · niveau ${esc(parcLvl())}`],
@@ -20,7 +22,7 @@ function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A
   const t=today(),V=S.act||{},g=goal(),se={};(S.planLog||[]).forEach(h=>{if(h.done)se[h.d]=1});
   const jd=new Date(t*864e5).getUTCDay(),lun=t-(jd+6)%7,N=16,deb=lun-7*(N-1);let cells='',mois='',pm=-1;const lignes=[];
   for(let s=0;s<N;s++){const m=new Date((deb+7*s)*864e5);if(m.getUTCMonth()!==pm){pm=m.getUTCMonth();mois+=`<span style="grid-column:${s+1}">${m.toLocaleDateString('fr-FR',{month:'short',timeZone:'UTC'})}</span>`}
-    for(let j=0;j<7;j++){const d=deb+7*s+j;if(d>t){cells+='<i class="f"></i>';continue}const n=d===t?dayN():V[d]||0,q=n?(n>=2*g?4:n>=g?3:n>=g/2?2:1):se[d]?1:0,txt=new Date(d*864e5).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}),v=n?`${n} réponse${n>1?'s':''}`:se[d]?'séance terminée':'rien';
+    for(let j=0;j<7;j++){const d=deb+7*s+j;if(d>t){cells+='<i class="f"></i>';continue}const n=d===t?dayN():V[d]||0,q=n?(n>=2*g?4:n>=g?3:n>=g/2?2:1):se[d]?1:0,txt=JourFr.format(new Date(d*864e5)),v=n?`${n} réponse${n>1?'s':''}`:se[d]?'séance terminée':'rien';
       if(n||se[d])lignes.push([txt,v]);cells+=`<i data-q="${q}"${d===t?' class="auj"':''} data-tip="${esc(txt)} : ${v}"></i>`}}
   const j30=Array.from({length:30},(_,i)=>t-i).filter(d=>(d===t?dayN():V[d])||se[d]).length;
   $('#bilanA').innerHTML=`<div class="card"><h3 aria-level="2">Régularité</h3><p class="empty">${st?`${st} jour${st>1?'s':''} d'affilée avec l'objectif atteint. `:''}${j30} jour${j30>1?'s':''} travaillé${j30>1?'s':''} sur les 30 derniers.</p>
