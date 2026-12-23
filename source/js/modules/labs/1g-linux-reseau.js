@@ -41,7 +41,8 @@ function trajet(st, ip) {
   if (r.via !== '192.168.1.1') return Object.assign(T, { non: 'silence' }); return Object.assign(T, ip in NET ? { ok: 1, loin: 1 } : { non: 'silence', loin: 1 });
 }
 /* Ouvrir une connexion : 'ok' | 'refus' | 'silence' | 'sansroute' | 'injoignable' */
-const connecte = X.connecte = (st, ip, port, pr = 'tcp') => {
+const connecte = X.connecte = (st, ip, port, pr = 'tcp') => { const r = joindre(st, ip, port, pr); if (st.seen) st.seen[`de:${X.hote(st)}:${ip}:${port}`] = r; return r; };   /* un lab peut voir d'où un port a été essayé */
+const joindre = (st, ip, port, pr) => {
   const t = trajet(st, ip); if (t.non === 'sansroute') return t.non; const S = t.ok && X.machineA(st, ip), p = { pr, dport: port, sport: 40122, saddr: t.src, daddr: ip, oif: t.dev, iif: t.moi ? 'lo' : 'enp0s3', ct: 'new' }, ret = { pr, dport: 40122, sport: port, saddr: ip, daddr: t.src, ct: 'established' };
   const sort = filtre(st, 'output', p); if (sort !== 'accept') return sort === 'reject' ? 'refus' : 'silence'; if (t.non) return t.non;
   if (S) { const e = filtre(S, 'input', p); if (e !== 'accept') return e === 'reject' ? 'refus' : 'silence'; if (filtre(S, 'output', Object.assign({}, ret, { oif: t.moi ? 'lo' : 'enp0s3' })) !== 'accept') return 'silence'; }

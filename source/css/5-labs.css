@@ -243,6 +243,23 @@
 .labview .card{padding:16px 18px}
 .ci-brief,.nl-brief{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 
+/* vim, dans le terminal Linux */
+.termw.en-vim>:not(.vim){display:none}
+.vim{position:relative;flex:1 1 0;min-height:320px;display:flex;flex-direction:column;font:calc(var(--t-2)*var(--labz,1))/1.5 var(--f-mono);color:var(--term-fort);cursor:text}
+.vim[hidden]{display:none}
+.vim-t{flex:1 1 0;min-height:0;overflow:hidden;padding:var(--e-2) var(--e-3) 0;tab-size:8}
+.vim-t div{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.5em}
+.vim-t .vim-n{color:var(--term-mut)}.vim-t i{font-style:normal;color:var(--term-mut);user-select:none}
+.vim-c{background:var(--term-fort);color:var(--term)}
+.vim.ins .vim-c{background:none;color:inherit;box-shadow:-2px 0 0 var(--term-ps)}
+.vim:not(:focus-within) .vim-c{background:none;color:inherit;outline:1px solid var(--term-mut)}
+.vim-v{background:var(--term-line);color:var(--term-fort)}
+.vim-s{flex:none;display:flex;gap:var(--e-3);min-height:28px;align-items:center;padding:2px var(--e-3)}
+.vim-s span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}.vim-s .er{color:var(--term-att)}.vim-s b{font-weight:600}.vim-s i{font-style:normal;color:var(--term-fg)}
+.vim-a{flex:none;margin:0;padding:var(--e-1) var(--e-3) var(--e-2);border-top:1px solid var(--term-line);color:var(--term-fg);font-family:var(--f-ui)}
+.vim-a kbd{border:0;background:var(--term-line);color:var(--term-fort);border-radius:2px;padding:0 4px;font:inherit;font-family:var(--f-mono);box-shadow:none}
+.vim-k{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none}
+.seul .vim-a{display:none}
 /* nano, dans le terminal Linux */
 .termw.en-nano>:not(.nano){display:none}
 .nano{flex:1 1 0;min-height:320px;display:flex;flex-direction:column;font:calc(var(--t-2)*var(--labz,1))/1.5 var(--f-mono);color:var(--term-fg)}

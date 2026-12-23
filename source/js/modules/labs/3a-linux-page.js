@@ -16,6 +16,7 @@ if (typeof document !== 'undefined') (function () {
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
   const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: S.sauve(st) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
+  /* NANO : l'éditeur ouvert dans le terminal, nano ou vim */
   let RET = null, NANO = null, fait = '';
   function fresh(l) { const s = S.newSys(); l.setup(s); s.seen = {}; s.hist = []; return s; }
   /* s.k : version du lab (0 = guidée, 1 et plus = variante sans aide). s.h : aide utilisée dans ce passage (0 aucune, 1 une question ou la méthode, 2 la commande, null inconnue). s.vu : ce passage est déjà compté comme preuve. */
@@ -25,7 +26,7 @@ if (typeof document !== 'undefined') (function () {
     if (k !== undefined) s.k = k; lab = LL.version(lab, +s.k || 0); if (lab.k) s.kv = lab.k; ST.cur = lab.id; q('#lxView').dataset.lab = lab.id; st = null;
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = S.charge(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab);
-    if (NANO && NANO.ouvert) { if (NANO.modifie()) toast('Le texte ouvert dans nano n\'avait pas été enregistré.'); NANO.ferme(); }
+    if (NANO && NANO.ouvert) { if (NANO.modifie()) toast('Le texte ouvert dans l\'éditeur n\'avait pas été enregistré.'); NANO.ferme(); }
     screen = `Debian GNU/Linux 12 simulé. Tu es ${st.user} sur ${S.hote(st)} ; ton mot de passe est tssr (sudo le demande).\nhelp : la liste des commandes. Tab complète, ↑ rappelle une commande.\n\n`;
     hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); DV = retours(); save(); RET.debut(ST.labs[lab.id].st); budReset();
   }
@@ -164,7 +165,7 @@ if (typeof document !== 'undefined') (function () {
   out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
   const efface = () => { screen = ''; paint(); inp.focus(); };
   const stop = () => { write(S.prompt(st) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; S.coupe(st); hpos = st.hist.length; paint(); };
-  q('#lxClr').onclick = efface; NANO = Nano.monte(inp.closest('.termw'), repond);
+  q('#lxClr').onclick = efface; NANO = (() => { const N = Nano.monte(inp.closest('.termw'), repond), V = Vim.monte(inp.closest('.termw'), repond), qui = () => V.ouvert ? V : N; return { get ouvert() { return N.ouvert || V.ouvert; }, modifie: () => qui().modifie(), ferme: () => qui().ferme(), focus: () => qui().focus(), ouvre: e => (e.vim ? V : N).ouvre(e) }; })();
   RET = Retour.monte(q('#lxView'), { bar: q('#lxOu').parentElement, hors: Retour.linux, remet, dit: t => say('Le système est revenu à cet état. Un vrai Linux n\'a pas de bouton « Annuler » : un fichier supprimé avec rm est perdu, sauf sauvegarde.', 'neutral', t) });
   Terminal.monte(inp, { out: () => out, hist: () => st.hist, sys: () => 'linux', secret: () => !!st.pend, run, stop, efface, retour: RET });
   q('#lxVarB').onclick = e => { const n = lab.vals.length - 1; change(e.currentTarget, (+ST.labs[lab.id].kv || 0) % n + 1); }; q('#lxGuide').onclick = e => change(e.currentTarget, 0);

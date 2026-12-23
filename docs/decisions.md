@@ -117,3 +117,16 @@
 - Durées des labs : estimées, pas mesurées.
 - Sources : pages de manuel Debian 12 et documentation d'Apache, lues le 23/12/2026. nginx.org et wiki.debian.org n'ont pas pu être consultés.
 - `seq` au-delà de 2 millions de lignes s'arrête en l'annonçant, sans rien afficher. Avant, il donnait un faux résultat.
+
+## Chantier 4, lot 4 : vim et l'exploitation d'un serveur (23/12/2026)
+
+- vim est simulé sans modèle tout fait : `1i-linux-vim.js` traite les touches, `3-linux-vim.js` dessine. Une Debian neuve n'a que `vi` (vim.tiny) : `vim` s'installe, comme en vrai.
+- Le texte obtenu est comparé au vrai vim (celui de Git, version 9) par `vim_vrai.py` : 68 cas écrits et 1500 suites de touches tirées au hasard, toujours les mêmes. Avec d'autres tirages, environ 99,6 % d'accord. Les écarts restants sont des cas rares, surtout la place du curseur après `u`.
+- Non simulés dans vim : fenêtres, macros, registres nommés, extensions, `:g`. Ctrl+W ferme l'onglet du navigateur et ne peut pas être rattrapé.
+- Un texte collé en mode normal est inséré, pas pris pour des commandes : c'est aussi ce que fait un terminal récent.
+- Six labs dans `2b-linux-labs-exploitation.js` : vim, script, tâches planifiées, sauvegarde, LVM, pare-feu. Numéros 12 à 17, à la suite, sans renuméroter les anciens.
+- Le lab 12 exige vim : c'est ce qu'il enseigne. Les autres labs acceptent tout éditeur.
+- Script : le contrôle le lance pour de bon sur une copie (services actifs, un service arrêté, sans argument). Tâches : une heure de cron est jouée sur une copie. Pare-feu : des connexions sont essayées depuis plusieurs adresses, puis après un redémarrage de la copie.
+- Preuve « depuis une autre machine » (lab 17) : le moteur note d'où vient chaque essai de connexion (`st.seen['de:machine:adresse:port']`).
+- Non simulés, dits dans les bilans : `shellcheck`, envoi de courrier par cron, RAID, XFS.
+- Durées des labs : estimées, pas mesurées.

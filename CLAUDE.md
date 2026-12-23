@@ -61,7 +61,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/ordre.txt` | fichiers de la page, dans l'ordre |
 | `source/modules.json` | parties chargées à la demande : labs, bibliothèque, Windows Server… |
 | `source/moteurs.json` | moteurs des simulateurs : **jamais** `document`, `window` ni `localStorage` |
-| `source/js/modules/labs/1*-linux-*.js` | machine Debian 12 simulée (`LinuxSim`) : système, bash, fichiers, texte, comptes, services, paquets, réseau, disques. Nouvelle commande : `X.cmd.nom = io => code`, son nom dans `BIN`, `SBIN` ou `X.PROGS` (ou dans son paquet, `X.PAQUETS`), son aide dans `X.HELP`. Nouveau comportement du shell : un script de plus dans `outils/tests/bash_vrai.txt` |
+| `source/js/modules/labs/1*-linux-*.js` | machine Debian 12 simulée (`LinuxSim`) : système, bash, fichiers, texte, comptes, services, paquets, réseau, disques. Nouvelle commande : `X.cmd.nom = io => code`, son nom dans `BIN`, `SBIN` ou `X.PROGS` (ou dans son paquet, `X.PAQUETS`), son aide dans `X.HELP`. Nouveau comportement du shell : un script de plus dans `outils/tests/bash_vrai.txt`. vim : `1i-linux-vim.js`, comparé au vrai par `outils/tests/vim_vrai.py` (un cas de plus dans `vim_vrai.txt`) |
 | `source/donnees/` | QCM, questions ouvertes, fiches, contrôlés à la construction |
 | `source/page/`, `source/css/` | une page HTML par rubrique, les styles. `0-jetons.css` : toutes les couleurs, tailles et espacements |
 | `source/js/base/` | progression, téléchargements, chargement à la demande, composants communs |
@@ -85,7 +85,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Question ouverte : `{t, s, q, r: modèle, p: [[point attendu, [mots-clés]]], n}`.
 - Fiche : `{t, src, intro, blocs: [[titre, [points]]], pieges}`.
 - Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel, commandes par appareil, constat]` (les trois derniers sont facultatifs ; constat = la phrase affichée quand l'objectif est validé). Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
-- Lab Linux complet (`js/modules/labs/2a-linux-labs-complets.js`, modèle des prochains labs) : contexte, notion, schéma de 33 caractères de large au plus, objectifs en résultat attendu, bilan, sources, et `vals` : trois jeux de valeurs, la version guidée puis deux variantes sans aide. Chaque objectif a en plus `.q` (question qui oriente) et `.d(st)` (ce qui est faux dans l'état de la machine, '' sinon). `outils/tests/test_labs_linux.js` joue dans les trois versions le modèle, une autre solution valable, le lab vide et chaque erreur classique : un nouveau lab y ajoute les siens.
+- Lab Linux complet (`js/modules/labs/2a-…` et `2b-…`, modèle des prochains labs) : contexte, notion, schéma de 33 caractères de large au plus, objectifs en résultat attendu, bilan, sources, et `vals` : trois jeux de valeurs, la version guidée puis deux variantes sans aide. Chaque objectif a en plus `.q` (question qui oriente) et `.d(st)` (ce qui est faux dans l'état de la machine, '' sinon). `outils/tests/test_labs_linux.js` joue dans les trois versions le modèle, une autre solution valable, le lab vide et chaque erreur classique : un nouveau lab y ajoute les siens.
 - Preuve de maîtrise d'un lab Linux : `pr: [{d: jour, h: aide 0, 1, 2 ou null, v: variante}]`. Les compétences prouvées sont dans `c` (`LABT.linux`) et `comp` (le lab).
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`).
 
