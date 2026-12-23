@@ -93,7 +93,7 @@ const MODELE = nom => { if (!MODELE[nom]) { const o = newSys(nom), t = {}; for (
 function sauve(st) {
   /* Une commande attend une réponse (mot de passe, nano) : on enregistre la session qui l'a lancée, jamais celle de root ouverte le temps d'un sudo. */
   if (st.pend && st.av) st = Object.assign({}, st, st.av, { procs: st.procs.filter(p => !p.sc) });
-  const o = ecart(st, st.ici || 'tssr-pc'); if (st.autres) { o.autres = {}; for (const n in st.autres) { o.autres[n] = ecart(st.autres[n], n); for (const c of ['seen', 'dec', 'stack']) delete o.autres[n][c]; } } return JSON.stringify(o);
+  const o = ecart(st, st.ici || 'tssr-pc'); if (st.autres) { o.autres = {}; for (const n in st.autres) { o.autres[n] = ecart(st.autres[n], n); for (const c of ['seen', 'dec', 'stack', 'postes']) delete o.autres[n][c]; } } return JSON.stringify(o);
 }
 function ecart(st, nom) {
   const { o: M, t: T } = MODELE(nom), o = { v: 2, fs: {}, sup: [] };

@@ -103,7 +103,7 @@
 - Internet n'est jamais joint. Quelques noms sont imités, avec des adresses réservées à la documentation (203.0.113.0/24).
 - Une seule horloge pour les deux machines. `sleep` et les attentes réseau la font avancer ; cron et les minuteries rattrapent une heure au plus, trois passages au plus par tâche.
 - Un disque introuvable dans `/etc/fstab` ouvre un shell root pour réparer. Une vraie Debian dont root est verrouillé refuserait ce shell : l'appli le dit.
-- Annoncés comme non simulés : MariaDB, Samba, serveurs DNS et DHCP, PHP, iptables, tunnels SSH, ensembles nommés de nft, réduction d'un volume LVM, partages réseau, formats autres qu'ext4, `vim`, `logrotate`.
+- Annoncés comme non simulés : PHP, iptables, tunnels SSH, ensembles nommés de nft, réduction d'un volume LVM, formats autres qu'ext4, `logrotate`. (`vim` est venu au lot 4 ; MariaDB, Samba, DNS et DHCP au lot 5.)
 - Les messages sont écrits d'après le comportement connu de Debian 12. Ils n'ont pas été comparés ligne à ligne à une vraie machine, sauf pour bash (`bash_vrai.py`).
 - Vitesse, mesurée en alternance avec la 2.3.0 : ouverture identique, moins de 1 ms de plus par commande.
 
@@ -129,4 +129,16 @@
 - Script : le contrôle le lance pour de bon sur une copie (services actifs, un service arrêté, sans argument). Tâches : une heure de cron est jouée sur une copie. Pare-feu : des connexions sont essayées depuis plusieurs adresses, puis après un redémarrage de la copie.
 - Preuve « depuis une autre machine » (lab 17) : le moteur note d'où vient chaque essai de connexion (`st.seen['de:machine:adresse:port']`).
 - Non simulés, dits dans les bilans : `shellcheck`, envoi de courrier par cron, RAID, XFS.
+- Durées des labs : estimées, pas mesurées.
+
+## Chantier 4, lot 5 : les services d'un serveur (23/12/2026)
+
+- Quatre moteurs : `1j-linux-dns.js` (BIND 9.18), `1k-linux-dhcp.js` (ISC DHCP 4.4), `1l-linux-samba.js` (Samba 4.17), `1m-linux-mariadb.js` (MariaDB 10.11). Les messages viennent du code source officiel des mêmes versions, lu le 23/12/2026. Ils n'ont pas été comparés à de vrais serveurs : aucun n'est installé sur ce PC.
+- Un service garde en mémoire ce qu'il a lu au démarrage ou au dernier rechargement. Modifier un fichier ne change donc rien tant qu'il n'est pas relu (Samba le relit seul après trois minutes, comme en vrai).
+- DHCP : le lab se passe sur la deuxième carte, dans le même réseau que les postes. Aucun relais, aucun `ip helper-address`. Le serveur ISC est abandonné par son éditeur au profit de Kea : dit dans le bilan. Les postes redemandent une adresse au redémarrage du service (simplification, dite aussi).
+- DNS : BIND accepte par défaut la copie complète d'une zone. Le lab le montre, puis l'interdit. Un nom en `.lan` obtenu d'un autre serveur est rejeté par DNSSEC, sauf avec `validate-except` ; ce rejet est imité pour les noms privés seulement, le reste de DNSSEC n'est pas simulé.
+- Samba : deux portes séparées, les règles du partage puis les droits Linux. `force group` sans `+` fait entrer tout le monde dans le groupe : le lab le détecte.
+- MariaDB : petit moteur SQL (tables, clés, jointures, regroupements, transactions simples, comptes et droits). Ce qui manque est annoncé au moment où on le tape.
+- Les labs ne vérifient pas un mot de passe choisi par l'élève : ils demandent au moteur d'entrer « avec le bon mot de passe », sur une copie de la machine.
+- Non simulés : zone secondaire, vues, DHCP pour IPv6, domaine Active Directory, imprimantes, sous-requêtes, vues et procédures SQL, réplication, journal binaire.
 - Durées des labs : estimées, pas mesurées.
