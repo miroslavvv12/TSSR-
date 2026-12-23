@@ -24,7 +24,7 @@ function orRender(){const B=$('#orBody');clearInterval(orTimer);
     <h4>Questions sur</h4><div class="chips" id="orScope"><button class="chip" data-v="cours">Mes cours</button><button class="chip" data-v="all">Tout le TSSR</button>${TITRE.blocs.map((b,i)=>`<button class="chip" data-v="bc:${i}">Bloc ${i+1} · ${esc(b.court)}</button>`).join('')}</div>
     <p class="empty">${nL?`Il y aura aussi jusqu'à 2 questions sur tes labs (${nL} lab${nL>1?'s':''} commencé${nL>1?'s':''} ou réussi${nL>1?'s':''}).`:'Fais quelques labs Cisco ou Linux : le jury te demandera aussi de les raconter.'}</p>
     <div class="actions"><button class="btn primary gros" id="orGo">${svgI('mic')}Commencer l'entretien</button></div>
-    ${last?`<p class="empty">Dernier entretien : ${last.p} % des points (${String(last.d).split('-').reverse().join('/')}).</p>`:''}</div>
+    ${last?`<p class="empty">Dernier entretien : ${+last.p} % des points (${esc(String(last.d)).split('-').reverse().join('/')}).</p>`:''}</div>
     <div class="card"><h3>La méthode</h3><ol class="orm"><li>Reformule la question.</li><li>Réponds dans l'ordre : le contexte, ce que tu as fait, comment tu as vérifié.</li><li>Utilise le bon vocabulaire.</li><li>Si tu ne sais pas, dis-le et explique comment tu chercherais (documentation, commande de vérification).</li></ol></div></div>`;
     chips('orScope',orScope,v=>{orScope=S.pref.orScope=v;save()});$('#orGo').onclick=orStart;return}
   if(OR.i>=OR.items.length){const tot=OR.res.reduce((a,r)=>a+r.t,0),got=OR.res.reduce((a,r)=>a+r.n,0),pc=tot?Math.round(100*got/tot):0;

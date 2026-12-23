@@ -22,7 +22,7 @@ function exFinish(auto){const E=S.exam;if(!E||E.done)return;clearInterval(exTime
   S.exams.unshift({d:new Date().toISOString().slice(0,10),note:exNote(),fmt:E.fmt,scope:E.scope});S.exams=S.exams.slice(0,10);save();revCount();exRender();$('#exCard').scrollIntoView({block:'start'})}
 function exNote(){let p=0,m=0;for(const it of S.exam.items){if(!KQ.get(it.k))continue;const r=exPoints(it);p+=r.p;m+=r.max}return m?Math.round(40*p/m)/2:0}
 function exRender(){
-  const B=$('#exBody'),E=S.exam,fr=v=>String(v).replace('.',','),quand=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
+  const B=$('#exBody'),E=S.exam,fr=v=>esc(String(v)).replace('.',','),quand=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
   const answered=i=>i.t==='q'?i.a!=null:!!(i.a||'').trim();
   if(!E||(E.done&&E.closed)){clearInterval(exTimer);
     B.innerHTML=LabUI.tete('Examen blanc','Comme le jour de l\'examen : des questions de tous les thèmes, un chronomètre et aucune correction avant la fin. À la fin : une note sur 20, le détail par thème et la correction complète.')

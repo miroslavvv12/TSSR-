@@ -3,7 +3,7 @@ const depMot=n=>n>=90?'Panne résolue, avec les bons tests':n>=60?'Panne résolu
 function depList(){dep=null;const B=$('#depBox');
   B.innerHTML=LabUI.tete('Dépannage','Un utilisateur t\'appelle. Lance les tests qui t\'aident vraiment, trouve la cause, puis choisis la bonne correction. Tu pars de 100 points : un test inutile en coûte 10, une mauvaise correction 15, une mauvaise cause 25.','depNb','Pannes résolues')+'<div class="lbox" id="depL"></div>';
   LabUI.prog('depNb',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);
-  LabUI.liste($('#depL'),'dep',DEP.map((s,i)=>{const b=S.depBest[s.id];return{at:`data-i="${i}"`,n:i+1,t:s.t,st:b!=null?'ok':'',m:THEMES[s.theme]+(b!=null?` · ${b} points sur 100`:'')}}),{fait:'Résolues',outils:`<button class="btn mini" id="depRnd">${svgI('dice')}Une panne au hasard</button>`});
+  LabUI.liste($('#depL'),'dep',DEP.map((s,i)=>{const b=S.depBest[s.id];return{at:`data-i="${i}"`,n:i+1,t:s.t,st:b!=null?'ok':'',m:THEMES[s.theme]+(b!=null?` · ${+b} points sur 100`:'')}}),{fait:'Résolues',outils:`<button class="btn mini" id="depRnd">${svgI('dice')}Une panne au hasard</button>`});
   $$('#depL .sc').forEach(b=>b.onclick=()=>depStart(+b.dataset.i));
   $('#depRnd').onclick=()=>{const all=DEP.map((s,i)=>i),todo=all.filter(i=>S.depBest[DEP[i].id]==null);depStart(pick(todo.length?todo:all))}}
 const depH=(n,t)=>`<h3 class="dst"><span>${n}</span>${t}</h3>`;

@@ -12,7 +12,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   $('#errF').innerHTML=[['all','Tout',L.length],['q','QCM',n('q')],['cisco','Labs Cisco',n('cisco')],['linux','Labs Linux',n('linux')],['nat','NAT / PAT',n('nat')],['win','Droits et serveurs',n('win')],['ecf','Atelier',n('ecf')]].map(([v,t,c])=>`<button data-v="${v}">${t} <span>${c}</span></button>`).join('');
   chips('errF',errFil,v=>{errFil=v;errRender()});
   const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
-  $('#errList').innerHTML=V.length?V.map((e,i)=>{const meta=(ic,t)=>`<div class="erm">${svgI(ic)}<b>${t}</b><span>${when(e.d)}${e.n>1?` · ${e.n} fois`:''}</span></div>`,ok=`<button class="btn mini" data-eo="${i}">${svgI('check')}Compris</button>`;
+  $('#errList').innerHTML=V.length?V.map((e,i)=>{const meta=(ic,t)=>`<div class="erm">${svgI(ic)}<b>${t}</b><span>${when(e.d)}${e.n>1?` · ${+e.n} fois`:''}</span></div>`,ok=`<button class="btn mini" data-eo="${i}">${svgI('check')}Compris</button>`;
     if(e.k==='q'){const x=e.x,ri=e.r!=null?x.o.indexOf(e.r):-1,why=ri>0&&x.x?x.x[ri-1]:'';
       return`<div class="card errc">${meta('quest',esc(x.t))}<div class="q">${typo(esc(x.q))}</div>
       <div class="erd"><div class="ko"><h4>Ta réponse</h4><p>${e.r!=null&&ri!==0?esc(e.r):'Tu ne savais pas.'}</p>${why?`<small>${typo(esc(why))}</small>`:''}</div><div class="ok"><h4>Bonne réponse</h4><p><strong>${typo(esc(x.o[0]))}</strong></p></div></div>
@@ -22,7 +22,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
     if(F)return`<div class="card errc">${meta(F[0],`${F[1]} · ${esc(e.lt)}`)}
       <div class="q">${typo(esc(e.cmd))}</div><div class="erd"><div class="ko"><h4>Ce qui n'allait pas</h4><p>${typo(esc(e.tip||''))}</p></div>${e.fix?`<div class="ok"><h4>À faire</h4><p>${typo(esc(e.fix))}</p></div>`:''}</div>
       <div class="actions">${ok}<button class="btn mini" data-ew="${i}">Rouvrir l'exercice</button></div></div>`;
-    return`<div class="card errc">${meta(e.k==='cisco'?'router':'linux',`Lab ${e.k==='cisco'?'Cisco':'Linux'} ${e.ln} · ${esc(e.lt)}`)}
+    return`<div class="card errc">${meta(e.k==='cisco'?'router':'linux',`Lab ${e.k==='cisco'?'Cisco':'Linux'} ${esc(e.ln)} · ${esc(e.lt)}`)}
       ${e.task?`<div class="q">${typo(esc(e.task))}</div>`:''}<div class="erd"><div class="ko"><h4>Tu as tapé</h4><p><code>${esc(e.cmd)}</code></p></div><div class="ok"><h4>Conseil</h4><p>${typo(esc(e.tip))}</p></div></div>
       <div class="actions">${ok}<button class="btn mini" data-ed="${i}">Décoder la commande</button><button class="btn mini" data-el="${i}">Rouvrir le lab</button></div></div>`}).join('')
     :`<div class="vide">${svgI(L.length?'search':'award')}<p>${L.length?'Rien dans cette catégorie.':'Aucune erreur pour le moment. Elles arriveront ici toutes seules, au fil des QCM et des labs.'}</p></div>`;

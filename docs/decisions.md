@@ -90,3 +90,7 @@
 - Pas simulés dans bash : `select`, tableaux associatifs, `>(commande)`. Ils l'annoncent aussi. Une boucle s'arrête après 20 000 étapes.
 - Mots de passe des comptes simulés affichés dans l'appli (`tssr`, `alice`) : ils n'existent que dans la simulation.
 - nano : Ctrl+W ferme l'onglet du navigateur, la recherche est donc sur F6, une vraie touche de nano.
+
+**23/12/2026, test de sécurité réparé.** Le test GitHub de la 2.3.0 a échoué alors qu'il passait sur le PC : il donnait un résultat différent selon la vitesse de la machine.
+- Cause : l'import recharge la page, et la page de test se vidait avant la vérification. Chaque passe abîmait aussi les données de la suivante. `securite.py` part maintenant d'une progression propre à chaque passe et vérifie que les pièges sont bien là.
+- Défauts trouvés et corrigés : des nombres et des dates enregistrés étaient affichés sans protection (entretien, bilan, carnet, examen blanc, dossier professionnel, dépannage, dérouler). Il fallait importer soi-même une sauvegarde piégée, et la politique de sécurité empêchait le code de s'exécuter.
