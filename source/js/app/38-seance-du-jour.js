@@ -44,7 +44,7 @@ function planBlock(b,D,used,max,first){const o=parcGet(b.id),r=parcRow(o.id),L=[
   const pr=b.pr.map(k=>Object.assign({key:k},pracInfo(o,k))),tm=b.t0?0:10;
   if(o.proj&&!b.w0&&D>30)pr.push({key:'w',ic:'pen',t:'Livrable : un écrit professionnel',sub:'Tu rédiges, puis tu compares avec un exemple.',min:25,ok:!!(r.lv&&r.lv.v)});
   let put=0;for(const x of pr){const long=D===30&&x.min>30;if((first&&!put&&(long?b.t0||o.proj:sum()+x.min<=D||(b.l0&&!L.length)))||sum()+x.min+tm<=max){add(3,Object.assign({},x,long?{sub:'Plus long que 30 minutes : avance un peu, tu reprendras un autre soir.'}:null,{k:'p:'+x.key+at}));put++}else rest++}
-  if(!b.t0&&(sum()+tm<=max+8||!L.length))add(4,{k:'tes'+at,ic:'award',t:o.proj?'Test de fin d\'étape':'Test de l\'étape',sub:o.proj?'12 questions sur toute l\'étape, 9 bonnes réponses pour valider.':'8 questions, 6 bonnes réponses pour valider.',min:10,ok:!!r.ok});
+  if(!b.t0&&(sum()+tm<=max+8||!L.length))add(4,{k:'tes'+at,ic:'award',t:o.proj?'Test de fin d\'étape':'Test de la leçon',sub:o.proj?'12 questions sur toute l\'étape, 9 bonnes réponses pour valider.':'8 questions, 6 bonnes réponses pour valider.',min:10,ok:!!r.ok});
   return{L,rest}}
 function planParc(P){const c=P.c,D=planDur(),okd=id=>!!(parcS().r[id]||{}).ok,sum=()=>L.reduce((a,x)=>a+x.min,0),max=D===120?104:D===60?52:28,due=Math.min(P.due,D===120?20:10);let L=[],rest=0;
   if(due)L.push({part:1,k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
@@ -67,7 +67,7 @@ function planSteps(){const P=plan();if(P.les&&P.B&&P.B.length)return planParc(P)
   if(long)add(5,P.fin==='oral'?{k:'oral',ic:'mic',t:'Entretien technique : 5 questions',sub:'À voix haute, comme devant le jury.',min:12,ok:c.oral>=5,cnt:`${Math.min(c.oral,5)}/5`}:P.fin==='cas'?{k:'cas',ic:'case',t:'Une mise en situation type TSSR',sub:'Jusqu\'à ta note sur 20.',min:20,ok:c.cas>=1}:{k:'dep',ic:'sos',t:'Un ticket de dépannage',sub:'Diagnostic, cause, correction, puis clôture du ticket.',min:12,ok:c.dep>=1});
   return L}
 function planCheck(){const P=plan(),L=planSteps(),n=L.filter(x=>x.ok).length,e=$('#planCnt');if(e)e.textContent=n===L.length?'✓':`${n}/${L.length}`;
-  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('Séance du soir terminée, bravo ! Repose-toi.')}
+  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('Séance terminée.')}
   return{L,n}}
 function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c,cur=m==='quiz'?qCur:m==='ouv'?oqCur:m==='cartes'?fcCur:null,inc=k=>{c[k]=(c[k]||0)+1};
   if(m==='quiz'&&qMode==='rev')inc('rev');else if(m==='quiz'&&cur&&cur.t===P.theme)inc('qcm');else if((m==='quiz'||m==='cartes')&&cur&&cur.t===P.theme2)inc('qcm2');

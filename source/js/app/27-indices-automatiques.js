@@ -34,7 +34,7 @@ function qNew(){
   const rev=qMode==='rev', all=rev?QUIZ.filter(isDue):QUIZ.filter(x=>tOk(x)&&nivOk(x)), pool=all.length>1?all.filter(x=>x!==qLast):all;
   $('#qcmCard').classList.toggle('vide',!pool.length);if(!pool.length){$('#qSch').innerHTML='';$('#qHint').hidden=true;$('#qHintBox').hidden=true;$('#qQ').textContent=rev?'Rien à revoir aujourd\'hui. Pour découvrir de nouvelles questions, ouvre l\'onglet QCM.':'Aucune question pour ce cours à ce niveau.';$('#qEyebrow').textContent='';$('#qCount').textContent='';$('#qGive').hidden=true;$('#qFb').hidden=true;$('#qOpts').innerHTML='';$('#qLvlB').hidden=true;return}
   qCur=(qMode==='qcm'&&serPop('qcm',k=>QUIZ.find(y=>qKey(y)===k)))||qPick(pool);S.qn++;S.qlast[qKey(qCur)]=S.qn;save();qLast=qCur;qDone=false;$('#qFb').hidden=true;$('#qGive').hidden=false;
-  qHintLvl=0;$('#qHintBox').hidden=true;$('#qHint').hidden=false;$('#qHint').textContent='Indice';qBipNew();
+  qHintLvl=0;$('#qHintBox').hidden=true;$('#qHint').hidden=false;$('#qHint').textContent='Indice';
   $('#qEyebrow').textContent=qCur.t+(isHC(qCur)?' · hors cours':'')+((S.miss[qKey(qCur)]||0)>0?' · à retravailler':'');
   $('#qQ').textContent=qCur.q;$('#qSch').innerHTML=NS.pourQ(qCur.q);$('#qLvlB').hidden=false;$('#qLvlB').innerHTML=lvlHTML(qCur.n);
   $('#qOpts').innerHTML=shuffle(qCur.o.map((o,i)=>[o,i])).map(([o,i],k)=>`<button class="opt" data-i="${i}"><kbd class="k">${k+1}</kbd>${esc(o)}</button>`).join('');
@@ -53,8 +53,7 @@ function qAnswer(btn){
     if(i===0)b.classList.add('ok');else if(b===btn)b.classList.add('ko');
     b.insertAdjacentHTML('beforeend',`<span class="ox">${i===0?'Bonne réponse.':esc((qCur.x||[])[i-1]||'')}</span>`)});
   const fb=$('#qFb');fb.className='fb '+(ok?'ok':btn?'ko':'');fb.hidden=false;
-  fb.innerHTML=`<span class="verdict ${ok?'ok':btn?'ko':''}">${ok?(aid?'Correct, avec indice.':cheer(true)):btn?'Raté.':'Voici la réponse.'}</span>${!ok&&btn?`<div class="empty">${cheer(false)}</div>`:''}${ok&&aid?'<div class="empty">Trouvée avec un indice : elle reviendra demain dans « À revoir aujourd\'hui » pour confirmer.</div>':''}${ok?'':`<div>Bonne réponse : <strong>${typo(esc(qCur.o[0]))}</strong></div>`}<div>${esc(qCur.e)}</div>${vfBox(qCur)}<div class="empty">Source : ${esc(qCur.s)}</div>${repBtn(qCur)}`;
-  qBipAns(ok,!!btn,aid);
+  fb.innerHTML=`<span class="verdict ${ok?'ok':btn?'ko':''}">${ok?(aid?'Correct, avec indice.':'Juste.'):btn?'Faux.':'Réponse donnée.'}</span>${ok&&aid?'<div class="empty">Trouvée avec un indice : elle reviendra demain dans « À revoir aujourd\'hui » pour confirmer.</div>':''}${ok?'':`<div>Bonne réponse : <strong>${typo(esc(qCur.o[0]))}</strong></div>`}<div>${esc(qCur.e)}</div>${vfBox(qCur)}<div class="empty">Source : ${esc(qCur.s)}</div>${repBtn(qCur)}`;
 }
 $('#qNext').onclick=qNew;
 document.addEventListener('pointerdown',e=>{const f=$('#qFiltres');if(f.open&&wide.matches&&!f.contains(e.target))f.open=false});

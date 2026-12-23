@@ -5,19 +5,19 @@
     <h3 class="labh">Mes réseaux libres</h3>
     <div class="sclist" id="nlFree"></div>
   </div>
-  <div class="labview" id="nlView" hidden>
+  <div class="labview trois" id="nlView" hidden>
     <div class="labnav"><button class="btn mini" id="nlBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Tous les exercices</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
-    <div class="nl-grid">
-      <div class="card nl-brief" id="nlBrief"></div>
-      <div class="nl-main">
+    <div class="nl-grid tri">
+      <section class="card col-cons" id="nlCons" aria-label="Consignes"><div class="col-h"><b>Consignes</b><span class="col-o"></span></div><div class="nl-brief" id="nlBrief" tabindex="0" role="group" aria-label="Texte des consignes"></div></section>
+      <div class="nl-main col-main">
         <div class="card nl-plan">
           <div class="nl-pal" id="nlAdd" role="toolbar" aria-label="Appareils à poser"></div>
           <div class="nl-tools" role="toolbar" aria-label="Outils"><span class="nl-grp" id="nlTool"></span><span class="nl-grp" id="nlHist"></span></div>
           <div class="nl-cv" id="nlCv"><svg id="nlSvg" viewBox="0 0 1000 480" role="group" aria-label="Plan du réseau"></svg><div class="nl-pop" id="nlPop" hidden></div></div>
           <div class="nl-bas"><div class="nl-msg" id="nlMsg" role="status" aria-live="polite"></div><div class="nl-zoom" id="nlZoom"></div></div>
         </div>
-        <div class="card nl-win" id="nlWin"></div>
       </div>
+      <section class="card col-cli" id="nlCli" aria-label="Appareils ouverts" hidden><div class="col-h"><div class="col-t" id="nlTabs" role="tablist" aria-label="Appareils ouverts"></div><span class="col-o"></span></div><div class="nl-win" id="nlWin" role="tabpanel"></div></section>
     </div>
   </div>
 </section>

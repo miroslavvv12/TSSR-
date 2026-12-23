@@ -23,7 +23,7 @@ function drRender(){const B=$('#drBody');
   const inp=$('#drIn'),ok=()=>{const v=drNorm(inp.value),t=drNorm(c[2][0]);if(!v)return;
     if(v===t){dr.i++;drRender();return}
     dr.err++;let k=0;while(k<v.length&&v[k]===t[k])k++;inp.classList.add('ko');
-    $('#drMsg').innerHTML=`Pas tout à fait : c'est juste jusqu'à « ${esc(t.slice(0,k))} », la suite attendue est <u>${esc(t.slice(k,k+12)||'(rien de plus)')}</u>. Recommence.`;$('.drill .drtop .empty').textContent=`${dr.err} erreur${dr.err>1?'s':''}`;inp.select()};
+    $('#drMsg').innerHTML=`Commande incorrecte : c'est juste jusqu'à « ${esc(t.slice(0,k))} », la suite attendue est <u>${esc(t.slice(k,k+12)||'(rien de plus)')}</u>. Recommence.`;$('.drill .drtop .empty').textContent=`${dr.err} erreur${dr.err>1?'s':''}`;inp.select()};
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};inp.oninput=()=>inp.classList.remove('ko');
   $('#drOk').onclick=ok;$('#drSkip').onclick=()=>{dr.i++;drRender()};$('#drStop').onclick=()=>{dr=null;drRender()};
   if(matchMedia('(pointer:fine)').matches||dr.i>0)inp.focus()}
@@ -55,7 +55,7 @@ function cnRender(){const B=$('#cnBody');
     cnBind();const inp=$('#cnIn');
     const show=(ok,given)=>{if(cnDone)return;cnDone=true;const k=cnKey(x);S.cn[k]=ok&&!cnHint?(S.cn[k]||0)+1:0;tally('cmd',ok);save();
       cnRecent.push(k);cnRecent=cnRecent.slice(-2);$('#cnCon').className='console '+(ok?'ok':'ko');const fb=$('#cnFb');fb.hidden=false;fb.className='fb '+(ok?'ok':'ko');
-      fb.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?cheer(true):given?'Réponse :':'Pas tout à fait.'}</span><div>Réponse : <code>${esc(x[2][0])}</code>${x[2].length>1?` <span class="empty">(aussi : ${x[2].slice(1).map(esc).join(', ')})</span>`:''}</div><div>${esc(x[3])}</div>${hc?'<div class="empty">Hors cours : syntaxe Cisco IOS standard, à comparer avec ton cours.</div>':''}`;
+      fb.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?'Juste.':given?'Réponse donnée.':'Commande incorrecte.'}</span><div>Réponse : <code>${esc(x[2][0])}</code>${x[2].length>1?` <span class="empty">(aussi : ${x[2].slice(1).map(esc).join(', ')})</span>`:''}</div><div>${esc(x[3])}</div>${hc?'<div class="empty">Hors cours : syntaxe Cisco IOS standard, à comparer avec ton cours.</div>':''}`;
       $('#cnNx').hidden=false;$('#cnOkB').hidden=true;$('#cnGive').hidden=true;$('#cnHi').hidden=true;$('#cnNx').focus()};
     $('#cnOkB').onclick=()=>{const v=inp.value;if(!v.trim())return inp.focus();show(x[2].some(a=>matches(v,a,'cisco')),false)};
     $('#cnGive').onclick=()=>show(false,true);
@@ -68,7 +68,7 @@ function cnRender(){const B=$('#cnBody');
     cnBind();$$('#cnBody .sc').forEach(b=>b.onclick=()=>{const x=CN_SC.find(y=>y.id===b.dataset.id);cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()});return}
   const Z=cnSc,x=Z.x;
   if(Z.i>=x.st.length){const bst=S.cnBest[x.id];if(!Z.saved){Z.saved=1;S.cnBest[x.id]=Math.max(bst||0,Z.good);save()}
-    B.innerHTML=cnHead()+`<span class="eyebrow">Situation terminée</span><div class="cheer" aria-hidden="true">${svgI(Z.good===x.st.length?'cup':Z.good>=x.st.length/2?'thumb':'redo')}</div><div class="drend" style="font:700 36px/1.1 var(--f-ui)">${Z.good}/${x.st.length}</div><p style="margin:0">commandes justes du premier coup.</p>
+    B.innerHTML=cnHead()+`<span class="eyebrow">Situation terminée</span><div class="drend" style="font:700 36px/1.1 var(--f-ui)">${Z.good}/${x.st.length}</div><p style="margin:0">commandes justes du premier coup.</p>
      <div class="cnlog">${Z.log.join('\n')}</div><div class="actions"><button class="btn primary" id="cnAgain">Recommencer</button><button class="btn" id="cnList">Autres situations</button></div>`;
     cnBind();$('#cnAgain').onclick=()=>{cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()};$('#cnList').onclick=()=>{cnSc=null;cnRender()};return}
   const s0=x.st[Z.i],hc=cnHC(s0[2][0]);
@@ -80,7 +80,7 @@ function cnRender(){const B=$('#cnBody');
    <div class="actions"><button class="btn primary" id="cnOkB">Valider</button><button class="btn" id="cnHi">Indice</button><button class="btn" id="cnGive">Je ne sais pas</button></div>`;
   cnBind();$('#cnList').onclick=()=>{cnSc=null;cnRender()};const lg=$('#cnLog');if(lg)lg.scrollTop=lg.scrollHeight;
   const inp=$('#cnIn'),miss=given=>{if(!Z.fail){Z.fail=true;tally('cmd',false)}const fb=$('#cnFb');fb.hidden=false;fb.className='fb ko';$('#cnCon').className='console ko';
-    fb.innerHTML=`<span class="verdict ko">${given?'Voici la commande :':'Pas tout à fait.'}</span><div><code>${esc(s0[2][0])}</code></div>${s0[3]?`<div>${esc(s0[3])}</div>`:''}<div class="empty">Recopie-la pour continuer.</div>`;inp.select()};
+    fb.innerHTML=`<span class="verdict ko">${given?'Réponse donnée.':'Commande incorrecte.'}</span><div><code>${esc(s0[2][0])}</code></div>${s0[3]?`<div>${esc(s0[3])}</div>`:''}<div class="empty">Recopie-la pour continuer.</div>`;inp.select()};
   $('#cnOkB').onclick=()=>{const v=inp.value;if(!v.trim())return inp.focus();
     if(s0[2].some(a=>matches(v,a,'cisco'))){if(!Z.fail){Z.good++;tally('cmd',true)}Z.log.push(`<span class="ps">${esc(s0[1])}</span>${Z.fail?'<span class="bad"></span>':''}${esc(v.trim())}${Z.fail?'  ✗':'  ✓'}`);Z.i++;Z.fail=false;Z.hint=0;cnRender()}
     else miss(false)};
@@ -109,7 +109,7 @@ function cmdShow(ok,given){
   if(!cmdDone){cmdDone=true;tally('cmd',ok);serRec('cmd',ok,cmdCur);S.miss[cmdCur]=ok?Math.max(0,(S.miss[cmdCur]||0)-1):(S.miss[cmdCur]||0)+1;save()}
   $('#cmdConsole').className='console '+(ok?'ok':'ko');
   const fb=$('#cmdFb');fb.className='fb '+(ok?'ok':'ko');fb.hidden=false;
-  fb.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?cheer(true):given?'Réponse :':'Pas tout à fait.'}</span>
+  fb.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?'Juste.':given?'Réponse donnée.':'Commande incorrecte.'}</span>
     <div>Réponse attendue : <code>${esc(ans[0])}</code>${ans.length>1?`<br><span class="empty">Aussi accepté : ${ans.slice(1).map(a=>`<code>${esc(a)}</code>`).join(' ')}</span>`:''}</div>
     ${why?`<div>${esc(why)}</div>`:''}
     ${cat==='cisco'?`<div>Où la taper : ${esc(modeOf(CMDS[cmdCur][4]||CATS.cisco.ps))}. Exemple : <code>${esc((CMDS[cmdCur][4]||CATS.cisco.ps)+' '+ans[0])}</code></div>`:''}

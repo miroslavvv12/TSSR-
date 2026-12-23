@@ -1,0 +1,69 @@
+/* =====================================================================
+   Entraînement TSSR : jetons du design (chantier 2, 23/12/2026)
+   Toutes les valeurs de l'interface partent d'ici. light-dark(clair, sombre) : une seule table pour les deux thèmes.
+   Une seule couleur d'accent. Vert, ambre, rouge et ardoise ne servent qu'à dire réussi, attention, erreur, information,
+   et toujours avec un mot ou une icône.
+   ===================================================================== */
+:root{
+  color-scheme:light dark;padding:0;
+  /* polices */
+  --f-ui:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --f-mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  /* tailles de texte */
+  --t-1:12.5px;--t-2:13.5px;--t-3:14.5px;--t-4:16px;--t-5:18px;--t-6:22px;--t-7:28px;--t-8:40px;
+  /* espacements : multiples de 4 */
+  --e-1:4px;--e-2:8px;--e-3:12px;--e-4:16px;--e-5:20px;--e-6:24px;--e-8:32px;
+  /* rayons */
+  --r-s:4px;--r:6px;--r-l:8px;--r-p:999px;
+  /* mouvements */
+  --d-1:.15s;--d-2:.2s;--ease:cubic-bezier(.2,0,.2,1);
+  /* mesures du cadre */
+  --sidew:236px;--railw:66px;--toph:52px;
+  /* surfaces */
+  --bg:light-dark(#f5f6f8,#111418);
+  --surface:light-dark(#ffffff,#181c21);
+  --sunk:light-dark(#eff1f4,#13171b);
+  --field:light-dark(#ffffff,#111418);
+  --segon:light-dark(#ffffff,#343c46);
+  --hov:light-dark(#e9ecf0,#222830);
+  --line:light-dark(#dfe3e8,#2a3038);
+  --line2:light-dark(#b9c1cb,#4b5563);
+  --trk:light-dark(#dce1e7,#303741);
+  /* textes */
+  --fg:light-dark(#1b2129,#e6e9ed);
+  --muted:light-dark(#535e6b,#a4adb8);
+  /* accent */
+  --accent:light-dark(#1f56b0,#8db4f5);
+  --accent-ink:light-dark(#ffffff,#0e1a2c);
+  /* sens */
+  --ok:light-dark(#1b6e42,#74cd9c);--okbg:light-dark(#e6f3ec,#15291f);
+  --att:light-dark(#855300,#e3b565);--attbg:light-dark(#fbf1dd,#2c2414);
+  --ko:light-dark(#b02a1c,#f0998c);--kobg:light-dark(#fbecea,#311c19);
+  --info:light-dark(#46566a,#a9b8ca);--infobg:light-dark(#ebeef3,#1f262f);
+  /* ombre des éléments posés au-dessus de la page */
+  --pop:0 12px 32px light-dark(rgba(20,28,40,.18),rgba(0,0,0,.6)),0 0 0 1px light-dark(rgba(20,28,40,.06),rgba(255,255,255,.05));
+  /* terminal : sombre dans les deux thèmes, comme une vraie console */
+  --term:light-dark(#14181d,#0b0d10);--term-fg:#e3e7ec;--term-line:light-dark(#2a313a,#252b33);--term-ps:#8fd0ae;--term-mut:#98a2ae;--term-fort:#fff;--term-er:#ff9f8c;--term-att:#f3c56e;
+  /* menu */
+  --side:light-dark(#eaedf1,#0d1013);
+  --side-fg:var(--fg);--side-mut:light-dark(#515c69,#9ba5b1);
+  --side-line:light-dark(#d4d9e0,#262c34);--side-hov:light-dark(#dfe3e9,#1a1f25);
+  --side-on:light-dark(#ffffff,#222932);--side-onfg:var(--fg);--side-acc:var(--accent);
+  /* bouton choisi dans un groupe */
+  --pose:0 1px 3px rgba(0,0,0,.16);
+  /* document imprimé (tickets d'examen) : clair dans les deux thèmes, comme une feuille */
+  --papier:#fff;--papier-fg:#16191d;--papier-line:#a3a9b1;--papier-bg:#eef0f3;
+  /* voile derrière un panneau */
+  --voile:rgba(12,16,22,.5);
+}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+/* Noir et blanc : mêmes jetons, sans teinte. Le sens passe par les mots, les icônes et les traits. */
+:root[data-look="nb"]{
+  --bg:light-dark(#fafafa,#121212);--surface:light-dark(#fff,#1b1b1b);--sunk:light-dark(#f2f2f2,#161616);--field:light-dark(#fff,#141414);--segon:light-dark(#fff,#3c3c3c);
+  --hov:light-dark(#eaeaea,#272727);--line:light-dark(#e0e0e0,#2f2f2f);--line2:light-dark(#bdbdbd,#4f4f4f);--trk:light-dark(#dcdcdc,#373737);
+  --fg:light-dark(#1c1c1c,#ececec);--muted:light-dark(#595959,#a9a9a9);--accent:light-dark(#262626,#ececec);--accent-ink:light-dark(#fff,#111);
+  --ok:var(--fg);--okbg:light-dark(#ededed,#2c2c2c);--att:var(--fg);--attbg:light-dark(#fff,#161616);--ko:var(--fg);--kobg:light-dark(#fff,#161616);--info:var(--muted);--infobg:light-dark(#f2f2f2,#202020);
+  --term:light-dark(#141414,#0b0b0b);--term-fg:#eaeaea;--term-line:#2b2b2b;--term-ps:#fff;--term-mut:#9b9b9b;
+  --side:light-dark(#efefef,#0d0d0d);--side-mut:light-dark(#595959,#a0a0a0);--side-line:light-dark(#d8d8d8,#2a2a2a);--side-hov:light-dark(#e4e4e4,#1e1e1e);--side-on:light-dark(#fff,#303030);
+}

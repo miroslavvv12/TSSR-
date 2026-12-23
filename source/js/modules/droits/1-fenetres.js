@@ -9,7 +9,7 @@
 (function(){
 const KEY='tssr2-drt-win';
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}ST.ok=ST.ok||{};ST.h=ST.h||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['m','W','ex']);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const low=s=>String(s||'').trim().toLowerCase();
@@ -367,7 +367,7 @@ function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>
  ${xr?`<p class="wd-tip">Dernier examen sur cette mission : <b>${xr.ok}/${xr.n}</b> en ${xr.min} min.</p>`:''}
  <p>${esc(M.ctx)}</p>${M.tasks.length?`<ol class="wd-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="wd-st">${r.ok?'✓':'○'}</b> ${t[0]}${!r.ok&&r.msg?`<div class="wd-why">✗ ${r.msg}</div>`:''}
   ${!r.ok&&xr&&xr.fresh?`<div class="wd-hint"><p>🔑 ${esc(t[3])}</p></div>`:''}${!r.ok&&i===cur&&!(xr&&xr.fresh)?`<div class="wd-hint">${h>=1?`<p>💡 ${esc(t[2])}</p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}</p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}</button>`:''}</div>`:''}</li>`}).join('')}</ol>`:''}
- ${done?`<p class="wd-done">🎉 <b>Mission réussie !</b> ${esc(M.fin)}</p>`:''}${M.tasks.length&&(done||xr&&xr.fresh)?fiHtml():''}${flash?`<p class="wd-flash">${esc(flash)}</p>`:''}
+ ${done?`<p class="wd-done">✓ <b>Mission validée.</b> ${esc(M.fin)}</p>`:''}${M.tasks.length&&(done||xr&&xr.fresh)?fiHtml():''}${flash?`<p class="wd-flash">${esc(flash)}</p>`:''}
  ${vmHtml()}</div>`}
 /* « Fais-le en vrai » : mission → lab sur VM (VMLABS, onglet 🖥️ Labs sur VM) */
 const VMMAP={s1:['srv'],s2:['dhcp'],s3:['dhcp'],s6:['dhcp'],s5:['ad','client'],s7:['ou','share']};

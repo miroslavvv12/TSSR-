@@ -2,13 +2,13 @@
    Règles tirées uniquement des cours « Droits NTFS et partage » (fiche et fiches de révision) et « Le partitionnement ».
    5 types : droit effectif NTFS (cumul, refus, explicite/hérité, aucune ACE), partage + NTFS (réseau / local), copier / déplacer,
    construire les droits d'un dossier (groupes, moindre privilège), disques (MBR / GPT, BIOS / UEFI, FAT32).
-   Chaque question : ✓ JUSTE ou ✗ FAUX, la bonne réponse et le raisonnement pas à pas.
+   Chaque question : ✓ juste ou ✗ faux, la bonne réponse et le raisonnement pas à pas.
    Rendu dans <section id="drt"> par tab('drt') → DROITS_RENDER(). État : localStorage 'tssr2-droits' = {ty: type ouvert, s:{type:{ok,n}}}.
    window.DROITS = {gen, eff} pour les tests. */
 (function(){
 const KEY='tssr2-droits';
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}ST.s=ST.s||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['ty']);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=a=>a[Math.floor(Math.random()*a.length)],RI=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -158,15 +158,15 @@ function next(){const ty=ST.ty||'eff';if(ty==='win'){cur=null;draw();return}cons
  ans={};done=false;draw()}
 function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.ty||'eff',tt=cur?cur.ty:ty;
  const tot=Object.values(ST.s).reduce((a,s)=>[a[0]+s.ok,a[1]+s.n],[0,0]);
- const HEAD=ty==='win'?`<div class="card dr-slim"><div class="dr-ty">${TY.map(([k,l,s])=>`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}</button>`).join('')}</div></div>`:`<div class="card"><h2>Utilisateurs, groupes, droits et disques</h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ JUSTE ou ✗ FAUX, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}</p>
+ const HEAD=ty==='win'?`<div class="card dr-slim"><div class="dr-ty">${TY.map(([k,l,s])=>`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}</button>`).join('')}</div></div>`:`<div class="card"><h2>Utilisateurs, groupes, droits et disques</h2><p class="muted">Exercices tirés au hasard à partir de tes cours « Droits NTFS et partage » et « Le partitionnement ». Chaque réponse est corrigée : ✓ juste ou ✗ faux, avec la règle.${tot[1]?` · Exercices réussis : ${tot[0]}/${tot[1]}`:''}</p>
   <div class="dr-ty">${TY.map(([k,l,s])=>{const st=ST.s[k];return`<button class="chip${k===ty?' on':''}" data-ty="${k}" title="${esc(s)}">${l}${st&&st.n?` <small>${st.ok}/${st.n}</small>`:''}</button>`}).join('')}</div></div>`;
  if(ty==='win'){E.innerHTML=HEAD+'<div id="drtWin"></div>';if(window.WINSIM)WINSIM.mount(document.getElementById('drtWin'))}else E.innerHTML=HEAD+`
  <details class="card dr-not"><summary>📘 Les mots et les règles</summary><dl>${(NOT[tt]||[]).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p><b>Règle :</b> ${cur?esc(cur.rule):''}</p></details>
  <div class="card dr-ex"><span class="eyebrow">${esc(cur.t)}</span>${cur.ctx}
   <ol class="dr-qs">${cur.qs.map((q,i)=>{const g=ans[i],ok=g===q.a;return`<li class="${done?(ok?'ok':'ko'):''}"><p>${q.q}</p><div class="dr-o">${q.o.map((o,j)=>`<button class="chip${g===j?' on':''}${done&&j===q.a?' good':''}" data-q="${i}" data-o="${j}"${done?' disabled':''}>${esc(o)}</button>`).join('')}</div>
-   ${done?`<p class="dr-v ${ok?'ok':'ko'}"><b class="dr-b ${ok?'ok':'ko'}">${ok?'✓ JUSTE':'✗ FAUX'}</b> ${ok?'':`Bonne réponse : <b>${esc(q.o[q.a])}</b>. `}${q.why}</p>`:''}</li>`}).join('')}</ol>
+   ${done?`<p class="dr-v ${ok?'ok':'ko'}"><b class="dr-b ${ok?'ok':'ko'}">${ok?'✓ Juste':'✗ Faux'}</b> ${ok?'':`Bonne réponse : <b>${esc(q.o[q.a])}</b>. `}${q.why}</p>`:''}</li>`}).join('')}</ol>
   <div class="actions">${done?`<button class="btn primary" data-nx>Exercice suivant →</button>`:`<button class="btn primary" data-ck${Object.keys(ans).length<cur.qs.length?' disabled':''}>Valider</button><span class="muted">${Object.keys(ans).length}/${cur.qs.length} réponses</span>`}</div>
-  ${done?`<p class="dr-sum">${cur.qs.every((q,i)=>ans[i]===q.a)?'🎉 Tout est juste !':`${cur.qs.filter((q,i)=>ans[i]===q.a).length}/${cur.qs.length} juste(s). Relis la règle :`} <i>${esc(cur.rule)}</i></p>`:''}</div>`;
+  ${done?`<p class="dr-sum">${cur.qs.every((q,i)=>ans[i]===q.a)?'✓ Tout est juste.':`${cur.qs.filter((q,i)=>ans[i]===q.a).length}/${cur.qs.length} juste(s). Relis la règle :`} <i>${esc(cur.rule)}</i></p>`:''}</div>`;
  Traits(E);E.onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ty){ST.ty=b.dataset.ty;save();next();return}
   if(b.dataset.q!=null&&!done){ans[+b.dataset.q]=+b.dataset.o;draw();return}
@@ -174,11 +174,11 @@ function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.
    try{if(typeof tally==='function')tally('drt',ok)}catch(_){}draw();return}
   if(b.hasAttribute('data-nx')){next();window.scrollTo({top:E.offsetTop-10,behavior:'smooth'})}}}
 function css(){if(document.getElementById('drtCss'))return;const s=document.createElement('style');s.id='drtCss';s.textContent=`
-#drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}#drt .dr-slim{padding:8px 10px}#drt .dr-slim .dr-ty{margin:0}#drt .dr-slim .chip{padding:3px 9px;font-size:.88em}#drt .chip.on{outline:2px solid var(--accent);font-weight:700}
-#drt .dr-acl{margin:6px 0 10px;padding-left:20px;font-family:var(--f-mono,monospace);font-size:.95em}#drt .dr-acl li{margin:3px 0}#drt .dr-no{text-decoration:underline}
-#drt .dr-qs{padding-left:20px}#drt .dr-qs>li{margin:12px 0;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line)}#drt .dr-qs>li.ok{border:2px solid var(--ok)}#drt .dr-qs>li.ko{border:2px dashed var(--ko)}
-#drt .dr-o{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#drt .chip.good{outline:2px solid var(--ok)}
-#drt .dr-b{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:800;margin-right:4px}#drt .dr-b.ok{border:2px solid var(--ok)}#drt .dr-b.ko{border:2px dashed var(--ko)}
+#drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}#drt .dr-slim{padding:8px 10px}#drt .dr-slim .dr-ty{margin:0}#drt .dr-slim .chip{padding:3px 9px;font-size:.88em}#drt .chip.on{border-color:var(--accent);background:var(--sel);color:var(--selfg);font-weight:600}
+#drt .dr-acl{margin:0;padding-left:20px;font:var(--t-3)/1.6 var(--f-mono)}#drt .dr-acl li{margin:3px 0}#drt .dr-no{text-decoration:underline}
+#drt .dr-qs{padding-left:20px}#drt .dr-qs>li{margin:12px 0;padding:8px 10px;border-radius:var(--r-l);border:1.5px solid var(--line)}#drt .dr-qs>li.ok{border:2px solid var(--ok);background:var(--okbg)}#drt .dr-qs>li.ko{border:2px dashed var(--ko);background:var(--kobg)}
+#drt .dr-o{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#drt .chip.good{border:2px solid var(--ok);background:var(--okbg)}
+#drt .dr-b{display:inline-block;padding:1px 8px;border-radius:var(--r-s);font-weight:700;margin-right:4px}#drt .dr-b.ok{color:var(--ok)}#drt .dr-b.ko{color:var(--ko)}
 #drt .dr-v{margin:6px 0 0}#drt .dr-sum{margin-top:10px}#drt .dr-mx{border-collapse:collapse;margin:6px 0;font-size:.92em}#drt .dr-mx th,#drt .dr-mx td{border:1px solid var(--line);padding:3px 7px;text-align:left}#drt .dr-not dt{font-weight:700;margin-top:6px}#drt .dr-not dd{margin:0 0 4px 0}`;document.head.appendChild(s)}
 window.DROITS_RENDER=()=>{css();if(!cur)next();else draw()};
 window.DROITS={gen:GEN,eff,LV,SH};

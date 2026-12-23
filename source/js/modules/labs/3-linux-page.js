@@ -4,7 +4,8 @@
 if (typeof document !== 'undefined') (function () {
   const root = document.getElementById('linux'); if (!root) return;
   const S = LinuxSim, LL = LinuxLabs, LABS = LinuxLabs.LABS;
-  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+  let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];   // la CLI ou les consignes peuvent être dans une autre fenêtre
+  const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tssr2-linux'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
   ST.labs = ST.labs || {};
@@ -14,7 +15,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
-  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } };
+  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: JSON.stringify(st, (k, v) => k === 'pend' ? undefined : v) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
+  let RET = null, fait = '';
   function fresh(l) { const s = S.newSys(); l.setup(s); s.seen = {}; s.hist = []; return s; }
   function load(id, reset) {
     relit(); vieux = false;
@@ -22,88 +24,110 @@ if (typeof document !== 'undefined') (function () {
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = JSON.parse(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab); st.pend = null;
     screen = `Terminal Linux simulé (Ubuntu) : connecté en tant que dimitri sur ${'tssr-pc'}.\nTape help pour la liste des commandes. Tab complète, ↑ rappelle les commandes.\n\n`;
-    hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); budReset();
+    hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); save(); RET.debut(ST.labs[lab.id].st); budReset();
   }
+  /* Annuler, rétablir : le système juste avant ; les commandes tapées restent dans l'historique */
+  function remet(t) { const h = st.hist; st = JSON.parse(t); st.hist = h; st.pend = null; hpos = h.length; inp.value = ''; paint(); budN = check(); save(); }
   function renderLabs() {
     if (relit()) vieux = true;
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
     LabUI.prog('lxCount', ok, LABS.filter(l => l.tasks.length).length);
     LabUI.liste(q('#lxLabs'), 'linux', LABS.map(l => { const s = ST.labs[l.id] || {}, T = l.tasks.length;
       return { at: `data-v="${l.id}"`, n: l.n, ic: T ? '' : 'term', t: l.titre, l: T ? l.niv : 0, libre: !T, st: s.done ? 'ok' : s.n ? 'run' : '', p: s.n / T,
-        m: !T ? 'Terminal libre, sans tâche' : s.done ? 'Réussi' : s.n ? `${+s.n} tâche${s.n > 1 ? 's' : ''} sur ${T}` : `${T} tâches` }; }));
+        m: !T ? 'Terminal libre, sans objectif' : s.done ? 'Réussi' : s.n ? `${obj(+s.n)} sur ${T}` : obj(T) }; }));
     qa('#lxLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id) load(b.dataset.v); openLab(); });
   }
-  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
+  function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', renderLabs);
 
   function renderBrief() {
     q('#lxTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
-    q('#lxLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
+    q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5` : '';
     q('#lxIntro').textContent = lab.intro; q('#lxSrc').textContent = lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours)' : '';
-    q('#lxTasks').innerHTML = lab.tasks.map(([t, h], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden>${esc(h)}<\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : essaie ce que tu veux (help pour la liste).<\/li>';
+    q('#lxTasks').innerHTML = lab.tasks.map(([t, h], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden>${esc(h)}<\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : essaie ce que tu veux (help pour la liste).<\/li>';
     qa('#lxTasks .hb').forEach(b => b.onclick = () => { const p = b.parentElement.querySelector('.hint'); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Indice' : 'Cacher'; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
   }
   function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; LabUI.bas(out); }
+  /* Arborescence au centre : elle montre seulement ce que tu connais déjà. Un dossier s'ouvre quand tu l'as listé, créé ou copié ;
+     ton dossier personnel et le chemin jusqu'à toi sont toujours là. Les fichiers cachés arrivent avec ls -a, les droits avec ls -l. */
+  let arbH = '';
+  function arbre() {
+    const V = st.seen, vus = new Set(['/']), ouv = new Set([S.cur(st).home]), add = p => { while (p && p !== '/') { vus.add(p); p = p.replace(/\/[^/]*$/, '') || '/'; } };
+    add(st.cwd); add(S.cur(st).home);
+    for (const k in V) { const m = /^([a-z-]+):(\/.*)$/.exec(k); if (!m) continue; const L = m[2].split('>'); L.forEach(add); if (/^(ls|mkdir)$/.test(m[1])) ouv.add(m[2]); else if (/^(mv|cp)$/.test(m[1]) && L[1]) ouv.add(L[1]); }
+    const T = Object.keys(V).filter(k => k.startsWith('tree:')).map(k => k.slice(5)), ouvert = p => ouv.has(p) || T.some(t => t === '/' || p === t || p.startsWith(t + '/')), droits = V['ls-l'];
+    const ligne = (ino, nom, p, prof) => { const n = st.fs[ino], d = n.t === 'd', la = p === st.cwd, K = d ? Object.keys(n.k) : [];
+      const L = K.filter(k => { const c = (p === '/' ? '' : p) + '/' + k; return vus.has(c) || (ouvert(p) && (V['ls-a'] || !k.startsWith('.'))); }).sort((a, b) => (st.fs[n.k[b]].t === 'd') - (st.fs[n.k[a]].t === 'd') || a.localeCompare(b));
+      return `<li><div class="lx-l${la ? ' ici' : ''}" style="padding-left:${prof * 16 + 6}px">${LabUI.svg(d ? 'folder' : 'doc')}<span class="lx-n">${esc(nom)}${n.t === 'l' ? ' → ' + esc(n.l) : ''}<\/span>${la ? '<b>tu es ici<\/b>' : ''}${droits ? `<code>${S.modeStr(n)}<\/code>` : ''}<\/div>${L.length ? `<ul>${L.map(k => ligne(n.k[k], k, (p === '/' ? '' : p) + '/' + k, prof + 1)).join('')}<\/ul>` : ''}<\/li>`; };
+    const h = `<ul>${ligne(1, '/', '/', 0)}<\/ul>`; if (h === arbH) return; arbH = h; q('#lxArbre').innerHTML = h; q('#lxOu').textContent = `${S.cur(st).n} dans ${st.cwd}`;
+    const l = q('#lxArbre .ici'); if (l) requestAnimationFrame(() => { const b = q('#lxArbre'), r = b.getBoundingClientRect(), a = l.getBoundingClientRect(); if (a.top < r.top || a.bottom > r.bottom) b.scrollTop += a.top - r.top - r.height * .35; });
+  }
   function write(s) { screen += s; const L = screen.split('\n'); if (L.length > 600) screen = L.slice(-600).join('\n'); }
   function check() {
+    arbre();
     if (!lab.tasks.length) { q('#lxProg').textContent = ''; q('#lxDone').hidden = true; return 0; }
     let n = 0; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
-    const all = n === lab.tasks.length; q('#lxProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : ''); q('#lxDone').hidden = !all;
+    const all = n === lab.tasks.length; q('#lxProg').textContent = `${obj(n)} sur ${lab.tasks.length}`; q('#lxDone').hidden = !all;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
   }
   function run(raw) {
-    const secret = st.pend && st.pend.secret; write(S.prompt(st) + (secret ? '' : raw) + '\n');
+    const secret = st.pend && st.pend.secret; fait = secret ? 'mot de passe' : raw.trim(); write(S.prompt(st) + (secret ? '' : raw) + '\n');
     const b = { pend: !!st.pend };
     const r = S.exec(st, raw); if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
     hpos = st.hist.length; inp.value = ''; paint(); const n0 = budN, n1 = check(); save();
     let tip = ''; try { tip = LL.coach(st, b, raw, r.out); } catch (e) { } budAfter(raw, tip, n0, n1);
   }
-  /* ---------- Bip, le coach des labs Linux ---------- */
-  const bud = q('#lxBuddy'), bubble = q('#lxCoach'), acts = q('#lxBudActs');
+  /* ---------- Assistant : le même que dans les labs Cisco ---------- */
+  const bud = q('#lxBuddy'), bubble = q('#lxCoach');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
-  const CHEERS = ['Bien joué !', 'Super !', 'Validé, bravo !', 'Excellent !', 'Parfait !', 'Ça avance bien !'];
   const ASTUCES = ['Tab complète les noms de commandes, de fichiers et de dossiers : moins de fautes de frappe.', 'pwd dit où tu es, ls ce qu\'il y a ici : en cas de doute, commence par ces deux-là.', 'Linux fait la différence entre majuscules et minuscules : Fichier.txt et fichier.txt sont deux fichiers différents.', 'ls -l affiche les droits : d = dossier, puis rwx pour le propriétaire, le groupe et les autres.', 'Droits en chiffres : r = 4, w = 2, x = 1. On additionne : 7 = rwx, 5 = r-x, 4 = r--.', '> écrase le fichier, >> ajoute à la fin : attention à ne pas tout effacer avec >.', 'sudo devant une commande l\'exécute en root (l\'administrateur). On l\'utilise seulement quand c\'est nécessaire.', 'Les flèches ↑ et ↓ rappellent tes commandes : pratique pour corriger une faute sans tout retaper.', '~ veut dire ton dossier personnel, . le dossier où tu es, .. le dossier au-dessus.', 'Rien ne s\'affiche quand tu tapes un mot de passe : c\'est normal, tape-le puis Entrée.'];
-  function say(text, mood) { bubble.classList.remove('ai'); bubble.textContent = text; bud.dataset.mood = mood || 'neutral'; LabUI.saut(bud); }
+  const ASI = { neutral: 'assist', happy: 'check', oops: 'alert', think: 'bulb' }, AST = { neutral: 'Assistant', happy: 'Objectif validé', oops: 'Commande refusée', think: 'Indice' };
+  function say(text, mood, titre) { const m = mood || 'neutral'; bubble.classList.remove('ai'); q('#lxAsT').textContent = titre || AST[m]; q('#lxAsI').setAttribute('href', '#i-' + ASI[m]); bubble.textContent = text; bubble.scrollTop = 0; bud.dataset.mood = m; }
+  function obj(n) { return `${n} objectif${n > 1 ? 's' : ''}`; }
   const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
-  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; acts.hidden = innerWidth < 1000; q('#lxBudFace').setAttribute('aria-expanded', 'false');
-    say(!lab.tasks.length ? 'Salut, je suis Bip ! Ici c\'est le bac à sable : essaie ce que tu veux (help pour la liste), je t\'explique les erreurs.' : budN ? `Re-bonjour ! On reprend le lab ${lab.n} là où tu l'avais laissé.` : 'Salut, je suis Bip ! Je regarde ce que tu tapes : si une commande échoue, je t\'explique pourquoi. Clique sur moi si tu bloques.', budN ? 'happy' : 'neutral'); }
+  function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; const T = lab.tasks.length;
+    if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
+    else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
+    else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord la méthode, puis la commande.'); }
   function budAfter(raw, tip, n0, n1) {
-    budN = n1;
-    if (lab.tasks.length && n1 === lab.tasks.length && n0 < n1) { budOops = false; say('Lab réussi, bravo !' + (tip ? '\n(Et ce refus était voulu : ' + tip + ')' : ''), 'happy'); return; }
-    if (n1 > n0) { budOops = false; const f = curIdx(); say(CHEERS[n1 % CHEERS.length] + (tip ? ' Ce refus était justement voulu : ' + tip : '') + (f >= 0 ? `\nTâche suivante : ${lab.tasks[f][0]}` : ''), 'happy'); return; }
-    if (tip) { budTip = tip; budOops = true; say('Oups ! ' + tip, 'oops'); try { const f = curIdx(); window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && lab.tasks[f] ? lab.tasks[f][0] : '' }); } catch (e) {} return; }
-    if (budOops && raw.trim()) { budOops = false; say('Ça, c\'est passé. Continue.', 'neutral'); }
+    budN = n1; const T = lab.tasks, f = curIdx(), voulu = tip ? `Ce refus était voulu : ${tip}\n` : '';
+    if (T.length && n1 === T.length && n0 < n1) { budOops = false; say(`${voulu}${obj(n1)} sur ${T.length}.`, 'happy', 'Lab réussi'); return; }
+    if (n1 > n0) { budOops = false; say(`${voulu}${n1} sur ${T.length}.${f >= 0 ? ` Suite : ${T[f][0]}` : ''}`, 'happy', n1 - n0 > 1 ? `${n1 - n0} objectifs validés` : 'Objectif validé'); return; }
+    if (tip) { budTip = tip; budOops = true; say(tip, 'oops'); try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
+    if (n1 < n0) { say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T.length}.`, 'oops', 'Objectif perdu'); return; }
+    if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
   }
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
-    if (a === 'bloque') { if (!T.length) { say('Pas de consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Toutes les tâches sont faites ! Tu peux recommencer le lab pour t\'entraîner encore.', 'happy'); return; }
+    if (a === 'bloque') { if (!T.length) { say('Aucune consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.'); return; }
       if (budHT !== f) { budHT = f; budH = 0; } budH = Math.min(2, budH + 1);
-      say(budH === 1 ? `Pas de panique ! ${LL.rappel(T[f])}\n\nSi tu bloques encore, appuie de nouveau sur « Je bloque ».` : `D'accord, voici la commande attendue :\n${LL.solExplain(T[f])}`, 'think'); return; }
-    if (a === 'pourquoi') { say(budTip ? `Ta dernière erreur :\n${budTip}` : 'Pour l\'instant, je n\'ai rien vu de faux. Si une commande ne fait pas ce que tu veux, retape-la : je regarderai.', 'think'); return; }
+      say(budH === 1 ? `${LL.rappel(T[f])}\nClique encore sur « Indice » pour voir la commande.` : LL.solExplain(T[f]), 'think', `Objectif ${f + 1}, ${budH === 1 ? 'la méthode' : 'la commande'}`); return; }
+    if (a === 'pourquoi') { say(budTip || 'Aucune commande refusée pour l\'instant.', budTip ? 'oops' : 'neutral', budTip ? 'Dernière erreur' : 'Assistant'); return; }
     if (a === 'ia') { window.tssrBipAI({ kind: 'Linux (terminal Ubuntu simulé)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return LL.solExplain(T[f]); } catch (e) { return ''; } })() : '',
         done: qa('#lxTasks li.ok .tx').map(e => e.textContent), screen: q('#lxOut').textContent, tip: budTip, say, bubble }); return; }
-    if (a === 'notion') { say(lab.intro + (lab.src ? `\n\n(Notions de ton ${lab.src}.)` : ''), 'neutral'); return; }
-    if (a === 'ou') { if (!T.length) { say('Ici, pas de tâche : c\'est le bac à sable.', 'neutral'); return; } const n = T.length - qa('#lxTasks li[data-i]').filter(li => !li.classList.contains('ok')).length;
-      say(f < 0 ? `Tout est fait : ${n}/${T.length} tâches.` : `Tu as validé ${n} tâche${n > 1 ? 's' : ''} sur ${T.length}. Maintenant, tâche ${f + 1} : ${T[f][0]}`, n ? 'happy' : 'neutral'); return; }
-    if (a === 'astuce') say('Astuce : ' + ASTUCES[Math.floor(Math.random() * ASTUCES.length)], 'happy');
+    if (a === 'astuce') say(ASTUCES.join('\n'), 'neutral', 'Astuces du terminal');
   }
-  q('#lxBudFace').onclick = () => { acts.hidden = !acts.hidden; q('#lxBudFace').setAttribute('aria-expanded', String(!acts.hidden)); if (!acts.hidden) say('Oui ? Qu\'est-ce que je peux faire pour toi ?', 'happy'); };
-  qa('#lxBudActs .chip').forEach(b => b.onclick = () => budAct(b.dataset.b));
+  qa('#lxBudActs button').forEach(b => b.onclick = () => budAct(b.dataset.b));
   inp.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); run(inp.value); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (!st.pend) inp.value = S.complete(st, inp.value); return; }
-    if ((e.key === 'c' || e.key === 'C') && e.ctrlKey) { e.preventDefault(); write(S.prompt(st) + inp.value + '^C\n'); inp.value = ''; st.pend = null; paint(); return; }
     if ((e.key === 'l' || e.key === 'L') && e.ctrlKey) { e.preventDefault(); screen = ''; paint(); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const h = st.hist; hpos = Math.max(0, Math.min(h.length, hpos + (e.key === 'ArrowUp' ? -1 : 1))); inp.value = h[hpos] || ''; }
   });
-  out.addEventListener('click', () => { if (!getSelection().toString()) inp.focus(); });
-  q('#lxClr').onclick = () => { screen = ''; paint(); inp.focus(); };
+  out.addEventListener('click', () => { if (!out.ownerDocument.getSelection().toString()) inp.focus(); });
+  const efface = () => { screen = ''; paint(); inp.focus(); };
+  const stop = () => { write(S.prompt(st) + (inp.type === 'password' ? '' : inp.value) + '^C\n'); inp.value = ''; st.pend = null; hpos = st.hist.length; paint(); };
+  q('#lxClr').onclick = efface;
+  RET = Retour.monte(q('#lxView'), { bar: q('#lxOu').parentElement, hors: Retour.linux, remet, dit: t => say('Le système est revenu à cet état. Un vrai Linux n\'a pas de bouton « Annuler » : un fichier supprimé avec rm est perdu, sauf sauvegarde.', 'neutral', t) });
+  Terminal.monte(inp, { out: () => out, hist: () => st.hist, sys: () => 'linux', secret: () => !!st.pend, run, stop, efface, retour: RET });
   q('#lxSol').onclick = () => { showAll = !showAll; qa('#lxTasks .hint').forEach(p => p.hidden = !showAll); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
+  COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  window.LinuxUI = { cols: COL };
   load(ST.cur || LABS[0].id);
 })();
 

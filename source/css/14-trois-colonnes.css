@@ -1,0 +1,116 @@
+/* ---------- Un lab en trois colonnes : consignes, schéma, CLI (largeurs posées par trois-colonnes.js) ---------- */
+.labview.trois{height:calc(100cqh - 26px);min-height:0}
+.tri{position:relative;flex:1 1 0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);gap:0}
+.tri>*{grid-row:1;min-height:0;min-width:0}
+.tri>.col-cons,.tri>.tri-rail{grid-column:1}.tri>.s-g{grid-column:2}.tri>.col-main{grid-column:3}.tri>.s-d{grid-column:4}.tri>.col-cli{grid-column:5}
+.tri>[hidden],.col-cons[hidden],.col-cli[hidden]{display:none!important}
+.tri>.col-main{display:flex;flex-direction:column}
+.labview .card:is(.col-cons,.col-cli){display:flex;flex-direction:column;gap:0;padding:0;overflow:hidden;border-radius:var(--r-l)}
+/* en-tête d'une colonne */
+.col-h{flex:none;display:flex;align-items:stretch;min-height:42px;border-bottom:1px solid var(--line);background:var(--sunk)}
+.col-h>b{align-self:center;padding-left:var(--e-4);font-size:var(--t-3);font-weight:600}
+.col-o{flex:none;display:flex;align-items:center;gap:2px;margin-left:auto;padding:0 var(--e-1)}
+.col-o .tb{height:32px;min-width:32px;padding:0 7px;border-radius:var(--r);font-size:var(--t-2)}
+.col-cons>:is(.nl-brief,.ci-brief){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-4);overflow:auto}
+.col-cons .nl-brief h3{font-size:calc(var(--t-5)*var(--labz,1))}
+.col-cons .nl-brief :is(p,li,summary){font-size:calc(var(--t-3)*var(--labz,1))}
+/* consignes repliées : une bande à gauche, toujours là */
+.tri-rail{display:flex;flex-direction:column;align-items:center;gap:var(--e-3);padding:var(--e-3) 0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface);color:var(--fg);font:600 var(--t-3)/1 var(--f-ui);cursor:pointer}
+.tri-rail span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.tri-rail:hover{background:var(--hov)}
+.tri>.col-cons.tiroir{grid-column:1/4;position:absolute;left:56px;top:0;bottom:0;z-index:6;box-shadow:var(--pop)}
+/* séparations */
+.tri-sep{position:relative;cursor:col-resize;touch-action:none;outline:none}
+.tri-sep::after{content:"";position:absolute;inset:0;margin:auto;width:4px;height:48px;border-radius:2px;background:var(--line2);transition:background var(--d-1),height var(--d-1)}
+.tri-sep:is(:hover,:focus-visible,.on)::after{background:var(--accent);height:96px}
+/* appareils ouverts : un onglet chacun */
+.col-t{flex:1 1 0;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}
+.ong{flex:none;display:flex;align-items:center;border-right:1px solid var(--line);border-bottom:2px solid transparent}
+.ong button{border:0;background:none;color:var(--muted);font:500 var(--t-3)/1 var(--f-ui);cursor:pointer}
+.ong [role=tab]{display:flex;align-items:center;gap:6px;align-self:stretch;padding:0 2px 0 var(--e-3)}
+.ong .ox{width:26px;height:26px;margin-right:4px;padding:0;border-radius:var(--r-s);display:grid;place-items:center}
+.ong .ox .i{width:14px;height:14px}
+.ong button:hover{color:var(--fg)}.ong .ox:hover{background:var(--hov)}
+.ong.on{background:var(--surface);border-bottom-color:var(--accent)}.ong.on [role=tab]{color:var(--fg);font-weight:600}
+.ong :focus-visible{outline-offset:-3px}
+/* contenu de l'appareil : la ligne de saisie reste en bas du panneau */
+.col-cli>.nl-win{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-3);overflow:auto;scrollbar-width:thin}
+.col-cli>.nl-win:has(.term){overflow:hidden}
+.nl-win:has(.term)>#nlBody{flex:1 1 0;min-height:0}
+.nl-win .termw{flex:1 1 0;min-height:0;border-radius:var(--r-l)}
+.cli-c{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-3)}
+.cli-c>.termw{flex:1 1 0;min-height:0;border-radius:var(--r-l)}
+.ong>b{align-self:center;padding:0 var(--e-4);font-size:var(--t-3);font-weight:600}
+.labview .col-cli .term{min-height:0;height:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--e-3) var(--e-3) 0;font-size:calc(var(--t-2)*var(--labz,1))}
+.col-cli .term .tt{white-space:pre;overflow-wrap:normal}
+.labview .col-cli .term-in{padding:0 var(--e-3) var(--e-2);font-size:calc(var(--t-2)*var(--labz,1))}
+.nl-win .nl-tip{flex:none;margin:0;max-height:34%;overflow:auto;font-size:var(--t-3);border-radius:var(--r)}
+.nl-win>.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px var(--e-3);justify-content:flex-start}
+.nl-win .nl-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.nl-vide{margin:auto;max-width:30ch;text-align:center;color:var(--muted)}
+/* schéma : la barre d'outils s'adapte à la largeur de la colonne */
+.col-main>.nl-plan{flex:1 1 0;min-height:0;gap:var(--e-2);padding:var(--e-3)!important;border-radius:var(--r-l)}
+.nl-plan>.nl-cv{flex:1 1 0;min-height:0}#nlSvg{height:100%;max-height:none}
+.nl-cv{border-radius:var(--r)}
+.tri>.col-cli{container:cli/inline-size}
+@container cli (max-width:440px){.col-cli .col-det{font-size:0;gap:0}.col-cli .col-det span{display:none}}
+.tri-b.dehors{color:var(--accent)}
+/* autre fenêtre */
+body.fen{overflow:hidden;background:var(--bg)}
+body.fen .pane{height:100dvh;display:flex;flex-direction:column}body.fen .pane[hidden]{display:none}
+body.fen .labview{height:100cqh;min-height:0;display:flex;flex-direction:column}
+body.fen .labview>.card{flex:1 1 0;min-height:0;border:0;border-radius:0}
+body.fen .col-x{display:none}
+body.fen .col-cons .nl-brief>*{width:100%;max-width:860px;margin-inline:auto}
+.fen-att{margin:auto;padding:30vh var(--e-6) 0;text-align:center;font-size:var(--t-5);color:var(--muted)}
+/* place comptée : les noms des boutons s'effacent, jamais les boutons */
+@container page (max-width:1180px){.labview.trois :is(.tpp,.lfull){font-size:0;gap:0}.labview.trois .tpp span{display:none}}
+@container page (max-width:899.98px){.labview.trois .ltask{padding-block:4px;min-height:32px}.labview.trois .ltask span{-webkit-line-clamp:1}}
+@container page (max-height:520px){
+  .nl-plan :is(.nl-pal,.nl-pg,.nl-tools,.nl-grp){flex-wrap:nowrap}.nl-plan :is(.nl-pal,.nl-tools){overflow-x:auto;scrollbar-width:none;flex:none}
+  .labview.trois .labnav{gap:6px}.labview.trois{gap:8px}.nl-msg{font-size:var(--t-2);-webkit-line-clamp:1;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+}
+/* barre du schéma dans une colonne étroite : les appareils tiennent sur une ligne, ou deux */
+.nl-pal .add,.nl-tools .chip{position:relative}
+@container plan (max-width:469.98px){
+  .nl-plan .nl-pal{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;overflow:visible}.nl-plan .nl-pg{display:contents}
+  .nl-plan .nl-pal .add{min-width:0;padding:3px 0}.nl-plan .nl-pal .add svg{width:28px;height:21px}
+  .nl-plan .nl-tools .tb{min-width:32px;padding:0 5px}
+}
+@container plan (max-width:359.98px){.nl-plan .nl-pal{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* ---------- Clavier et souris : menu du clic droit, recherche dans l'historique, annuler et rétablir, liste des raccourcis ---------- */
+.ctx button{display:flex;align-items:center;justify-content:space-between;gap:var(--e-4)}
+.ctx button:disabled{color:var(--muted);opacity:.6;cursor:default}
+.ctx kbd{flex:none}
+.term-r{flex:none;display:flex;flex-direction:column;gap:var(--e-1);padding:var(--e-2) var(--e-3);border-top:1px solid var(--term-line);font:var(--t-2)/1.45 var(--f-mono)}
+.term-r[hidden]{display:none}
+.term-r>div{display:flex;gap:var(--e-2);min-width:0}
+.term-r b{color:var(--term-ps);font-weight:600}
+.term-r code{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--term-fort);background:none;padding:0;font:inherit}
+.term-r code.rien,.term-r small{color:var(--term-mut)}
+.term-r small{font:var(--t-2)/1.45 var(--f-ui)}
+.term-r mark{color:inherit;background:none;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--term-ps)}
+.retour{flex:none;display:inline-flex;gap:var(--e-1)}
+.retour .tb{height:32px}
+.ci-plan>.bar .retour{margin-left:auto}
+.ws-tete{flex:none;display:flex;align-items:center;gap:var(--e-3)}.ws-tete .ws-tabs{flex:1;min-width:0}
+.lx-plan>.bar{flex-wrap:nowrap;container-type:inline-size;align-items:center}.lx-plan .lx-ou{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-width:470px){.retour .tb span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+#nlSvg .dv.grp .hal{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4;fill:color-mix(in srgb,var(--accent) 14%,transparent)}
+.rac{width:min(1080px,94vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface);color:var(--fg);box-shadow:var(--pop);overflow:hidden}
+.rac[open]{display:flex;flex-direction:column}
+.rac::backdrop{background:var(--voile)}
+.rac-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--e-3);padding:var(--e-3) var(--e-4);border-bottom:1px solid var(--line)}
+.rac-h h2{margin:0;font-size:var(--t-5)}
+.rac-c{overflow:auto;padding:var(--e-4);columns:2 420px;column-gap:var(--e-5)}
+.rac-c section{break-inside:avoid;margin:0 0 var(--e-3)}
+.rac-c h3{margin:0 0 var(--e-2);font-size:var(--t-3)}
+.rac-c dl{margin:0;display:flex;flex-direction:column;gap:var(--e-1)}
+.rac-c dl>div{display:grid;grid-template-columns:172px minmax(0,1fr);gap:var(--e-3);align-items:baseline}
+.rac-c dt{font-size:var(--t-2)}.rac-c dt i{font-style:normal;color:var(--muted)}
+.rac-c dd{margin:0;font-size:var(--t-3);line-height:1.45}
+body.duo .labtools .b-ecran{display:none}
+/* Second écran : le bouton dit ce que l'autre fenêtre affiche */
+#ecranBtn.la{border-color:var(--line);color:var(--ink)}
+#ecranBtn.la .tl,body.duo .top #ecranBtn.la .tl{display:block;max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

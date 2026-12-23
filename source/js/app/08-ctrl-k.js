@@ -1,5 +1,5 @@
 /* ---------- Ctrl + K : pages, leçons, labs, commandes, définitions. Sert aussi à choisir la page à mettre à côté. ---------- */
-const PDESC={home:'Ta prochaine étape, tes révisions et ton objectif du jour.',parc:'Les étapes, de débutant à professionnel : leçons, exercices et projets.',plan:'Ce que tu fais ce soir, dans l\'ordre et minute par minute.',search:'Tous les résultats dans les leçons, les fiches, les commandes et les questions.',
+const PDESC={home:'Ce que tu fais maintenant, ce que tu dois revoir, où tu en es.',parc:'Les 8 étapes et leurs 50 leçons : cours, exercices et projets.',plan:'Ce que tu fais ce soir, dans l\'ordre et minute par minute.',search:'Tous les résultats dans les leçons, les fiches, les commandes et les questions.',
  'quiz:qcm':'Une question, quatre réponses, une explication.','quiz:cartes':'Une notion d\'un côté, sa réponse de l\'autre.','quiz:ouv':'Tu rédiges, puis tu compares avec la réponse modèle.','quiz:rev':'Les questions qui reviennent aujourd\'hui, au bon moment pour les retenir.',carnet:'Tes réponses ratées, avec la correction.',
  cas:'Des demandes d\'entreprise à traiter de bout en bout, notées comme à l\'examen.',soirs:'Des soirées d\'exercices type ECF, toutes corrigées.',atelier:'Des exercices Packet Tracer guidés.',
  netlab:'Pose les appareils, câble-les, configure-les et regarde passer les paquets.',reseau:'Trouve la panne d\'un réseau, ou suis un paquet saut par saut.',cisco:'Un terminal Cisco simulé : switchs et routeurs, du premier mot de passe au dépannage.',dep:'Un utilisateur t\'appelle : teste, trouve la cause, corrige.',sr:'Masques, plages, diffusion : des calculs corrigés étape par étape.',ports:'Les numéros de port à connaître.',ordre:'Range chaque protocole dans sa couche.',
@@ -17,8 +17,10 @@ const Pal=(()=>{
   const gn=k=>{const G=navGrp(k);return G?$(`#sideNav .gb[data-grp="${G.g}"] .lb`).textContent:''};
   const page=k=>({k,ic:navIco(k),t:navNom(k),s:gn(k)===navNom(k)?'':gn(k),d:PDESC[k]||'',f:()=>navBtn(k).click(),sec:secOf(k)});
   const actions=()=>[
+    {ic:'keyb',t:'Raccourcis clavier et souris',d:'La liste de tous les raccourcis. Elle s\'ouvre aussi avec F1.',f:()=>Raccourcis.ouvre(),x:1},
     {ic:'full',t:'Plein écran',d:'Le menu et l\'en-tête disparaissent. Échap pour en sortir.',f:()=>Volet.plein(true),x:1},
     Volet.on?{ic:'one',t:'Revenir à une seule page',d:'La page active reste, l\'autre se ferme.',f:()=>Volet.ferme(Volet.act==='a'?'b':'a'),x:1}:{ic:'duo',t:'Afficher deux pages côte à côte',d:'Choisis la page à mettre à côté de celle-ci. Tu peux aussi faire glisser une page depuis le menu.',f:()=>ouvre(true),x:1},
+    ...Ecran.actions(),
     {ic:'half',t:document.documentElement.dataset.theme==='dark'?'Passer en thème clair':'Passer en thème sombre',d:'Tous les réglages sont dans « Apparence », en bas du menu.',f:()=>{S.pref.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();lookApply()},x:1},
     {ic:'side',t:sideOpen()?'Réduire le menu aux icônes':'Agrandir le menu',d:'Le menu réduit laisse plus de place aux labs.',f:()=>sideSet(!sideOpen()),x:1}];
   const dispo=k=>{return !!navBtn(k)};

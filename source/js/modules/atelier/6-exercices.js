@@ -3,7 +3,7 @@
 const KEY='tssr2-ecf-drill';
 let D={};try{D=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
 D.b=D.b||{};D.s=D.s||{};D.n=D.n||0;D.th=D.th||'all';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};PROG.partage(KEY,D,['th']);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};

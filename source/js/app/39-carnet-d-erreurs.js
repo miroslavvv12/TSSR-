@@ -1,5 +1,5 @@
 /* ---------- Carnet d'erreurs (PC) : S.errs = [{k:'q', id: qKey, r: réponse choisie, n, d} | {k:'cisco'|'linux', lab, ln, lt, cmd, tip, task, n, d}], le plus récent en premier, 150 maximum.
-   Rempli par qAnswer et les cartes (QCM ratés) et par les labs (window.TSSRErr, commandes refusées par Bip). « Compris ✓ » retire l'erreur. */
+   Rempli par qAnswer et les cartes (QCM ratés) et par les labs (window.TSSRErr, commandes refusées dans les labs). « Compris ✓ » retire l'erreur. */
 function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.lab+'|'+x.cmd.toLowerCase();const k=key(e),o=S.errs.find(x=>key(x)===k);
   if(o){o.n=(o.n||1)+1;o.d=Date.now();if(e.r!==undefined)o.r=e.r;if(e.tip)o.tip=e.tip;S.errs=[o,...S.errs.filter(x=>x!==o)]}else S.errs.unshift(Object.assign(e,{n:1,d:Date.now()}));
   S.errs=S.errs.slice(0,150);save();errCount()}

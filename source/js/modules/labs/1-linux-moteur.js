@@ -217,7 +217,7 @@ function cmd(st, args, input, bg) {
     const p = a[0] || '.'; const r = walk(st, p); const e = need(r, p); if (e) return ko(e);
     const L = [p]; let nd = 0, nf = 0;
     const rec = (ino, pre) => { const n = st.fs[ino]; if (!can(st, n, 4)) return; const ks = Object.keys(n.k).filter(x => !x.startsWith('.')).sort(); ks.forEach((k, i) => { const ch = n.k[k], cn = st.fs[ch], last = i === ks.length - 1; L.push(pre + (last ? '└── ' : '├── ') + k + (cn.t === 'l' ? ' -> ' + cn.l : '')); if (cn.t === 'd') { nd++; rec(ch, pre + (last ? '    ' : '│   ')); } else nf++; }); };
-    if (st.fs[r.ino].t === 'd') rec(r.ino, ''); st.seen['tree'] = true;
+    if (st.fs[r.ino].t === 'd') rec(r.ino, ''); st.seen['tree'] = true; st.seen['tree:' + absOf(st, r.ino)] = true;
     return ok(L.join('\n') + `\n\n${nd} dossiers, ${nf} fichiers`);
   }
   case 'cat': {
@@ -449,7 +449,7 @@ function complete(st, line) {
   let pre = c[0]; for (const x of c) while (!x.startsWith(pre)) pre = pre.slice(0, -1); return before + base + pre;
 }
 function node(st, path, as = 'root') { const save = st.user, sc = st.cwd; st.user = as; const r = walk(st, path, false); st.user = save; st.cwd = sc; return r.ino != null ? st.fs[r.ino] : null; }
-return { newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP, cur: st => cur(st) };
+return { modeStr, newSys, exec, prompt, complete, node, U, G, gidsOf, links, walk, syncEtc, HELP, cur: st => cur(st) };
 })();
 if (typeof module !== 'undefined') module.exports = LinuxSim;
 

@@ -1,5 +1,5 @@
 /* ---------- Dépannage : liste des pannes, enquête, diagnostic, correction, bilan ---------- */
-const depMot=n=>n>=90?'Excellent travail':n>=60?'Bien joué':'À refaire dans quelques jours';
+const depMot=n=>n>=90?'Panne résolue, avec les bons tests':n>=60?'Panne résolue':'Panne résolue, à refaire dans quelques jours';
 function depList(){dep=null;const B=$('#depBox');
   B.innerHTML=LabUI.tete('Dépannage','Un utilisateur t\'appelle. Lance les tests qui t\'aident vraiment, trouve la cause, puis choisis la bonne correction. Tu pars de 100 points : un test inutile en coûte 10, une mauvaise correction 15, une mauvaise cause 25.','depNb','Pannes résolues')+'<div class="lbox" id="depL"></div>';
   LabUI.prog('depNb',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);

@@ -42,3 +42,40 @@
 **23/12/2026, séance du jour.** Les labs Cisco `dhcp` et `dep3` (DHCP sur un routeur, hors cours) ne sont plus proposés comme lab suivant. Le lab `natdyn` manquait dans la liste courte `LABT` : ajouté, et un test compare maintenant cette liste aux vrais labs.
 
 **23/12/2026, changement de rubrique (2.1.1).** Dimitri le trouvait lent, et les mesures du chantier 1 ne le couvraient pas. Edge, processeur ralenti 4 fois : Atelier 230 ms avant, 51 après ; Mon bilan 158, puis 61 ; médiane 43, puis 32. Causes : le clavier envoyé dans un champ hors de l'écran, « Mon bilan » dessiné deux fois, 112 formats de date recréés, l'Atelier reconstruit à chaque visite, des règles `:has()` relues à chaque clic. Le contrôle GitHub « fichiers en ligne = source » échouait à cause des fins de ligne de `index.html` et des `__pycache__` : réglé dans `.gitattributes` et `.gitignore`.
+
+**23/12/2026, design (chantier 2, lot 1).** Accent bleu : c'est la seule teinte qui ne se confond ni avec le vert (réussi), ni avec l'ambre, ni avec le rouge. L'information est en ardoise, pour ne pas ressembler à un lien. `light-dark()` donne les deux thèmes dans une seule table. Terminaux en Cascadia Mono, livrée avec Windows 11, sinon Consolas.
+- Accueil : trois blocs seulement. L'objectif quotidien se règle dans Mon bilan ; les séries de jours ont disparu.
+- Lab : le schéma en texte devient l'alternative au dessin, repliée. L'appareil et le mode de départ ne s'affichent que pour l'objectif en cours. Sur grand écran, l'Assistant a sa colonne.
+- Commande refusée : la fiche proposée est d'abord celle dont la syntaxe correspond en entier (avant, `ip address` menait à la fiche DHCP). Sur un switch, `ip address` renvoie vers l'interface VLAN, plus vers un port.
+
+**23/12/2026, maîtrise.** Règle du cahier : avec indice = Guidé ; sans aide = Autonome ; sans aide, sur un autre cas, à 7 jours d'écart = Confirmé. Une preuve est gardée à chaque lab Cisco terminé (`pr` : jour et aide utilisée). Linux et Windows Server ne notent pas encore l'aide : ils comptent pour Guidé. Limite : une compétence du titre est large (« Réseau IP » couvre 12 thèmes), deux labs faciles suffisent à la confirmer. À affiner par notion au chantier 3.
+
+**23/12/2026, profil Chrome publié par erreur.** `outils/tests/chr9352` (profil vide d'un Chrome de test : ni mot de passe, ni cookie, seulement des chemins de ce PC) est en ligne depuis la 2.1.0. Cause : `cdp.py` rangeait par défaut ce profil à côté des tests. Il va maintenant dans le dossier temporaire, `.gitignore` l'exclut et la série `construction` refuse tout fichier de ce genre. Le retirer de `main` ne l'efface pas de l'historique.
+
+**23/12/2026, labs en trois colonnes (demande de Dimitri).** `js/base/trois-colonnes.js` et `css/14-trois-colonnes.css`, faits pour servir à tous les labs. Remplace l'ancienne règle « appareil ouvert sous le plan ».
+- Largeurs de départ : 22 % et 36 %. Minimums : 240, 300 et 320 pixels. En dessous de 884 pixels, les consignes deviennent une bande à gauche ; on peut les rouvrir par-dessus le schéma, jamais sur la CLI. Réglages dans `tssr2-lab-vue`, clé `c`.
+- « Détacher » déplace le vrai panneau dans une autre fenêtre (`window.open`), au lieu d'en afficher une copie : rien à synchroniser. Fermer la fenêtre le remet à sa place. Le code du simulateur cherche donc ses éléments dans toutes les fenêtres (`q`, `qa`).
+- Avec un second écran, le navigateur demande une fois l'autorisation de le voir ; la fenêtre s'y ouvre ensuite toute seule. Testé avec un second écran simulé seulement.
+- Poser un appareil ne l'ouvre plus : sinon dix appareils posés feraient dix onglets.
+- Un tableau du terminal (`show ip interface brief`) reste sur une ligne et défile, au lieu d'être coupé en deux.
+- Cisco : le schéma se dessine en large ou en hauteur, selon ce qui l'affiche en plus grand (`tourne()` dans `5a-cisco-schema.js`). « Cacher » et « Agrandir » sont retirés : fermer la CLI fait la même chose. L'Assistant est sous le terminal, il suit la CLI quand on la détache.
+- Linux n'a pas de réseau à dessiner : au centre, l'arborescence des dossiers. Elle ne montre que ce qui a été listé (`ls`, `tree`), créé ou copié, pour ne donner aucune réponse.
+- Windows Server : Active Directory et le poste client au centre, PowerShell à droite. Une commande PowerShell met la fenêtre à jour aussitôt. PowerShell s'ouvre seul pour les missions qui le demandent.
+- Largeurs communes à « Monter un réseau » et aux labs Cisco ; Linux et Windows Server ont les leurs. Le menu de l'appli se range dans tous les labs (« Afficher le menu » le remet).
+- QCM : pas d'Assistant sous la question. « Indice », « Je ne sais pas » et la correction faisaient déjà la même chose. Celui de la barre du haut reste.
+- Défi chrono : 10 points par adresse juste, sans bonus de série. Les anciens records restent affichés.
+- Fiche proposée après une commande refusée : jamais celle d'un switch sur un routeur, ni l'inverse (`CLIB.match(commande, 'r' ou 'sw')`).
+- « Idée à retenir » : le vrai mécanisme, avec au plus une image courte.
+- Ctrl+R cherche dans l'historique partout. C'est vrai dans bash et PowerShell ; sur Cisco et dans l'invite de commandes Windows, c'est une aide de l'appli, et elle le dit.
+- Coller plusieurs lignes : chacune est lancée, la dernière attend Entrée. Dans PowerShell, tout reste sur la ligne de saisie.
+- Ctrl+C sur Cisco : abandonne la ligne et ramène en mode privilégié, mais ne contourne jamais un mot de passe demandé.
+- « Annuler » dans un lab : n'existe sur aucun vrai système, et le message le rappelle. Tester ou afficher ne crée pas de pas. Une réussite n'est comptée qu'une fois.
+- Dans un terminal, Ctrl+Z garde son vrai rôle (Cisco : fin de configuration). Pour annuler : les boutons, ou Ctrl+Z hors du terminal.
+- Ctrl+W, Ctrl+T et Ctrl+N ne sont pas utilisables : le navigateur les garde pour lui.
+
+**23/12/2026, second écran.** `js/app/07-second-ecran.js` (les messages entre fenêtres y sont décrits).
+- Une seule seconde fenêtre. Chacune garde sa page, sa leçon et ses réglages d'affichage ; le thème, le style et la progression sont communs.
+- Une leçon affichée dans la seconde fenêtre ouvre ses exercices dans la première : on garde la leçon sous les yeux.
+- Progression : l'Atelier, les examens, la bibliothèque Cisco, NAT et Droits enregistraient tout ce qu'ils avaient en mémoire. Avec deux fenêtres, la dernière effaçait le travail de l'autre. `PROG.partage()` reprend aussitôt ce que l'autre enregistre. Limite : deux enregistrements au même instant, à quelques millièmes de seconde, ne sont pas départagés.
+- Dans Claude, seul un vrai lien ouvre une fenêtre : elle s'y ouvre sans place choisie.
+- L'appli ne rouvre pas la seconde fenêtre toute seule au démarrage : le navigateur bloque une fenêtre ouverte sans clic.

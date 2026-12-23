@@ -29,12 +29,21 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 - Active Directory (missions S5 et S7 des fenêtres Windows) : pas encore vu en cours, rangé dans « Plus tard ».
 - Juste et faux se distinguent aussi par la forme (✓ ✗, trait plein ou pointillé), pas seulement par la couleur.
 
+**Design et ton** (chantier 2)
+- Une seule couleur d'accent. Vert, ambre, rouge et ardoise disent réussi, attention, erreur, information, toujours avec un mot ou une icône. Couleurs, tailles de texte et arrondis viennent de `0-jetons.css` : la série `construction` refuse une valeur en dur.
+- Pas de personnage, pas d'encouragement (« Bravo », « Oups »), pas de série à ne pas casser. Un message dit ce qui s'est passé, puis quoi faire.
+- Une **étape** = un des 8 blocs du parcours. Une **leçon** = une des 50. Un lab a des **objectifs**.
+- Labs : consignes à gauche, schéma au centre, CLI à droite sur toute la hauteur (`js/base/trois-colonnes.js`). La CLI ne passe **jamais** sous le schéma, et la ligne de saisie est toujours visible.
+- Clavier et souris : `js/base/terminal.js` pour **tous** les terminaux et labs. Nouveau terminal : `Terminal.monte()` ; annuler et rétablir : `Retour.monte()` ; clic droit : `MenuCtx.ouvre()`. Un nouveau raccourci s'ajoute à la liste F1 (`Raccourcis`). Un raccourci qui n'existe pas sur le vrai appareil est annoncé « Aide de l'appli ».
+- Second écran : `js/app/07-second-ecran.js`. Un module qui garde sa progression en mémoire appelle `PROG.partage()`, sinon une fenêtre efface ce que l'autre enregistre (série `deux_fenetres`).
+- Maîtrise : Non évalué, Notions, Guidé, Autonome, Confirmé, calculée par des preuves (`js/app/24a-maitrise.js`).
+
 ## Commandes
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
 python outils/tests/jouer.py                   tous les tests, environ une minute
-python outils/tests/jouer.py pages             une seule série (voir SERIES dans jouer.py)
+python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
 ```
@@ -53,7 +62,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/modules.json` | parties chargées à la demande : labs, bibliothèque, Windows Server… |
 | `source/moteurs.json` | moteurs des simulateurs : **jamais** `document`, `window` ni `localStorage` |
 | `source/donnees/` | QCM, questions ouvertes, fiches, contrôlés à la construction |
-| `source/page/`, `source/css/` | une page HTML par rubrique, les styles |
+| `source/page/`, `source/css/` | une page HTML par rubrique, les styles. `0-jetons.css` : toutes les couleurs, tailles et espacements |
 | `source/js/base/` | progression, téléchargements, chargement à la demande, composants communs |
 | `source/js/app/` | une rubrique par fichier |
 | `source/js/parcours/` | leçons et mises en situation |
@@ -68,13 +77,13 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Tout texte tapé, collé ou importé passe par `esc()` avant `innerHTML` ; un nombre enregistré s'affiche avec `+x`.
 - La construction pose une politique de sécurité : pas de script en ligne ajouté après coup, pas d'`eval`, pas de `onclick="…"` dans le HTML, pas de fichier venu d'un autre site.
 
-**Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()` et `LabUI.saut()`. Pas de règle CSS `:has()` sur `body` ou `.pane` : elle ralentit chaque changement de page (`Volet.labo()` pose une classe).
+**Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()`. Pas de règle CSS `:has()` sur `body` ou `.pane` : elle ralentit chaque changement de page (`Volet.labo()` pose une classe).
 
 ## Formats
 - QCM : `{t: thème, s: source, q, o: [bonne réponse, 3 fausses], e: explication, x: [pourquoi chaque fausse], n: niveau 0 à 5}`. Les leçons désignent les questions par leur numéro : ajouter **à la fin** d'un thème.
 - Question ouverte : `{t, s, q, r: modèle, p: [[point attendu, [mots-clés]]], n}`.
 - Fiche : `{t, src, intro, blocs: [[titre, [points]]], pieges}`.
-- Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel]`. Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
+- Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel, commandes par appareil, constat]` (les trois derniers sont facultatifs ; constat = la phrase affichée quand l'objectif est validé). Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`).
 
 ## À lire au besoin

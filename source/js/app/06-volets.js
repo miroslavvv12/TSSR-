@@ -15,7 +15,7 @@ const Volet=(()=>{
   function pose(k,p){const V=P[p],s=SEC(k),n=sec(s);porte(n,V.wrap);for(const x of V.wrap.children)if(x.tagName==='SECTION')x.hidden=x!==n;V.k=k;V.s=s;V.el.dataset.sec=secOf(k);V.el.dataset.pg=k;labo()}
   /* Dit aux styles qu'un lab est ouvert. Appelé à chaque changement de page et à chaque ouverture ou fermeture d'un lab. */
   const vues=$$('.labview');
-  function labo(){let nl=false;const L=new Set();for(const v of vues)if(!v.hidden&&!v.parentNode.hidden){const e=v.closest('.pane');if(e){L.add(e);nl=nl||v.id==='nlView'}}
+  function labo(){let nl=false;const L=new Set();for(const v of vues)if(!v.hidden&&!v.parentNode.hidden){const e=v.closest('.pane');if(e){L.add(e);nl=true}}
     for(const p of ['a','b'])P[p].el.classList.toggle('labo',L.has(P[p].el));B.classList.toggle('nlouvert',nl)}
   const guet=new MutationObserver(labo);vues.forEach(v=>guet.observe(v,{attributes:true,attributeFilter:['hidden']}));
   function vide(p){P[p].k=P[p].s=null}
@@ -122,7 +122,7 @@ const Volet=(()=>{
     /* Au démarrage, on retrouve ses deux pages si on avait laissé l'appli ainsi. */
     reprise(){const d=d0;if(!d||!d.on||!d.a||!d.b||!wide.matches||SEC(d.a)===SEC(d.b)||!navBtn(d.a)||!navBtn(d.b))return false;taille(d.r||.5);navBtn(d.a).click();ouvre(d.b,'b');if(d.act==='a')this.active('a');return true},
     vu:k=>P.a.k===k||(on&&P.b.k===k),ou:G=>on&&G.p.includes(P[autre(act)].k)?autre(act):G.p.includes(P[act].k)?act:null,
-    corps:()=>P[act].corps,cle:p=>P[p].k,get on(){return on},get act(){return act},get full(){return plein_},hist}})();
+    corps:p=>P[p||act].corps,cle:p=>P[p].k,get on(){return on},get act(){return act},get full(){return plein_},hist}})();
 /* Défilement du volet actif */
 const vY=()=>Volet.corps().scrollTop;
 const vHaut=y=>{Volet.corps().scrollTo({top:y||0})};
