@@ -61,7 +61,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/ordre.txt` | fichiers de la page, dans l'ordre |
 | `source/modules.json` | parties chargées à la demande : labs, bibliothèque, Windows Server… |
 | `source/moteurs.json` | moteurs des simulateurs : **jamais** `document`, `window` ni `localStorage` |
-| `source/js/modules/labs/1*-linux-*.js` | machine Debian 12 simulée (`LinuxSim`) : système, bash, fichiers, texte, comptes. Nouvelle commande : `X.cmd.nom = io => code`, son nom dans `BIN` ou `SBIN`, son aide dans `X.HELP`. Nouveau comportement du shell : un script de plus dans `outils/tests/bash_vrai.txt` |
+| `source/js/modules/labs/1*-linux-*.js` | machine Debian 12 simulée (`LinuxSim`) : système, bash, fichiers, texte, comptes, services, paquets, réseau, disques. Nouvelle commande : `X.cmd.nom = io => code`, son nom dans `BIN`, `SBIN` ou `X.PROGS` (ou dans son paquet, `X.PAQUETS`), son aide dans `X.HELP`. Nouveau comportement du shell : un script de plus dans `outils/tests/bash_vrai.txt` |
 | `source/donnees/` | QCM, questions ouvertes, fiches, contrôlés à la construction |
 | `source/page/`, `source/css/` | une page HTML par rubrique, les styles. `0-jetons.css` : toutes les couleurs, tailles et espacements |
 | `source/js/base/` | progression, téléchargements, chargement à la demande, composants communs |

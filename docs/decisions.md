@@ -94,3 +94,15 @@
 **23/12/2026, test de sécurité réparé.** Le test GitHub de la 2.3.0 a échoué alors qu'il passait sur le PC : il donnait un résultat différent selon la vitesse de la machine.
 - Cause : l'import recharge la page, et la page de test se vidait avant la vérification. Chaque passe abîmait aussi les données de la suivante. `securite.py` part maintenant d'une progression propre à chaque passe et vérifie que les pièges sont bien là.
 - Défauts trouvés et corrigés : des nombres et des dates enregistrés étaient affichés sans protection (entretien, bilan, carnet, examen blanc, dossier professionnel, dépannage, dérouler). Il fallait importer soi-même une sauvegarde piégée, et la politique de sécurité empêchait le code de s'exécuter.
+
+## Chantier 4, lot 2 : une machine où tout est lié (23/12/2026)
+
+- Quatre fichiers de plus dans `LinuxSim` : `1e` services et journaux, `1f` paquets et sites web, `1g` réseau, pare-feu et SSH, `1h` disques et tâches planifiées. Un service lit son vrai fichier de configuration au démarrage ; ses ports, ses processus et son journal en découlent.
+- Un paquet non installé n'existe pas : la commande est « introuvable », comme en vrai, et l'Assistant dit quoi installer.
+- Un petit monde fixe : passerelle et DNS 192.168.1.1, poste d'administration 192.168.1.20, `srv-sauve` 192.168.1.30. `srv-sauve` est une vraie deuxième machine simulée (fichiers, services, pare-feu). Les autres adresses ne répondent pas.
+- Internet n'est jamais joint. Quelques noms sont imités, avec des adresses réservées à la documentation (203.0.113.0/24).
+- Une seule horloge pour les deux machines. `sleep` et les attentes réseau la font avancer ; cron et les minuteries rattrapent une heure au plus, trois passages au plus par tâche.
+- Un disque introuvable dans `/etc/fstab` ouvre un shell root pour réparer. Une vraie Debian dont root est verrouillé refuserait ce shell : l'appli le dit.
+- Annoncés comme non simulés : MariaDB, Samba, serveurs DNS et DHCP, PHP, iptables, tunnels SSH, ensembles nommés de nft, réduction d'un volume LVM, partages réseau, formats autres qu'ext4, `vim`, `logrotate`.
+- Les messages sont écrits d'après le comportement connu de Debian 12. Ils n'ont pas été comparés ligne à ligne à une vraie machine, sauf pour bash (`bash_vrai.py`).
+- Vitesse, mesurée en alternance avec la 2.3.0 : ouverture identique, moins de 1 ms de plus par commande.
