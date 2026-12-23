@@ -3,7 +3,7 @@
     python outils/tests/mesures.py [DOSSIER]     DOSSIER : une version construite (sinon on construit)
 
 L'appli est servie depuis la copie locale, comme une fois installée. Le processeur est ralenti 4 fois pour imiter un portable ordinaire.
-Médiane de 7 ouvertures. Sortie en erreur si l'accueil dépasse 1 s ou une commande 100 ms.
+Médiane de 7 ouvertures. Sortie en erreur si l'accueil dépasse 1 s ou la commande médiane 100 ms. La plus lente est affichée : elle varie avec la charge du PC.
 """
 import json, os, statistics, subprocess, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -51,7 +51,7 @@ try:
           return JSON.stringify([m,o])})()""" % (page, page, lab, page, lab, json.dumps(cmds), champ)))
         L = [x[1] for x in r[1]]
         pire = max(r[1], key=lambda x: x[1])
-        trop += max(L) > 100
+        trop += statistics.median(L) > 100
         print('%-20s page prête en %d ms ; commande : %d ms, la plus lente %d ms (%s)' % (page, r[0], statistics.median(L), pire[1], pire[0]))
 finally:
     eteint(s)

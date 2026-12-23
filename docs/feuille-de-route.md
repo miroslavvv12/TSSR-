@@ -25,6 +25,21 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 
 `entrainement.html`, `js/`, `sw-appli.js` et `sw.js` à la racine sont construits : ne pas les modifier à la main.
 
+## Chantier 1 : fondations techniques (branche `chantier-1/fondations`)
+
+- [x] Mesures avant et après (`outils/tests/mesures.py`) ; terminaux environ 30 % plus rapides
+- [x] Moteurs séparés de l'interface (`source/moteurs.json`), testés seuls dans un Worker et sous Node
+- [x] Données contrôlées : à la construction (`construire.py`) et dans l'appli (`tests/donnees.js`)
+- [x] Politique de sécurité du contenu ; code piégé tapé et importé sans effet (`tests/securite.py`)
+- [x] Accessibilité (`tests/accessibilite.py`) : noms, étiquettes, contraste, titres, clavier
+- [x] Copie automatique de la progression dans un dossier du PC, rappel hebdomadaire sinon
+- [x] `CLAUDE.md` réduit à 6 Ko ; l'ancien est dans `docs/historique.md`
+- [ ] Première exécution des tests sur GitHub, dont `moteurs.cjs` (Node), au premier envoi de la branche
+- [ ] Essai de Dimitri dans Edge : mise à jour depuis la version 2.0.0, choix d'un vrai dossier, Wi-Fi coupé
+- [ ] Publication de la version 2.1.0, avec son accord
+
+Repris du chantier 0 : application installée, hors ligne, page « Hors ligne », mise à jour sur accord.
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : le garder, étiqueté « hors cours » ?
