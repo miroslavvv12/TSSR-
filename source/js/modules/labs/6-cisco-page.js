@@ -61,13 +61,37 @@ if (typeof document !== 'undefined') (function () {
     q('#ciLvl').innerHTML = `Niveau ${lab.niv}<span class="d" aria-hidden="true">${'●'.repeat(lab.niv)}${'○'.repeat(5 - lab.niv)}<\/span>`;
     q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo;
     const tasks = lab.tasks; TK = tasks;
-    q('#ciTasks').innerHTML = tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
+    q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0])}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Pas de tâche : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
+    qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => showDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
     q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
   }
   let TK = [];
+  /* Pour chaque tâche : sur quel appareil et dans quel mode commencer, sans donner la commande */
+  function taskMeta(t) {
+    const inTxt = x => lab.devs.filter(id => new RegExp('(^|[^\\w-])' + id.replace(/[-]/g, '\\-') + '(?![\\w-])').test(x));
+    const lead = /^\s*(?:Sur|Depuis|Dans|De)\s+([^,:]+)[,:]/.exec(t[0]);
+    let devs = lead && inTxt(lead[1]).length ? inTxt(lead[1]) : inTxt(t[0]);
+    const net = lab.devs.filter(id => N.devs[id] && N.devs[id].kind !== 'pc');
+    if (!devs.length && net.length === 1) devs = net;
+    else if (!devs.length && !/panne|tous les|chaque/i.test(t[0])) { const k = lab.tasks.findIndex(x => x[0] === t[0]); if (k > 0) devs = taskMeta(lab.tasks[k - 1]).devs; }
+    const skip = /^(enable|en|conf t|configure terminal|end|exit|)$/i, first = String(t[1] || '').split('\n').map(x => x.trim()).find(x => !skip.test(x)) || '';
+    const doc = L.CMD_DOC.find(([re]) => re.test(first)), d0 = devs[0] && N.devs[devs[0]];
+    let mode = d0 && d0.kind === 'pc' ? 'pc' : doc ? doc[1] : null; if (mode === 'any' || mode === 'user') mode = null;
+    const M = mode && L.MODES[mode], name = d0 ? d0.id : '$1';
+    return { devs, inv: M ? (mode === 'pc' ? 'C:\\>' : M[0].replace(/^(R1|S1)/, name)) : null, how: M ? M[1] + ' : ' + M[2].replace(/\b(R1|S1)\b/g, name) : '' };
+  }
+  function metaHtml(t) { const m = taskMeta(t); if (!m.devs.length && !m.inv) return '';
+    return `<span class="ci-tmeta">${m.devs.map(id => `<button class="ci-devb" data-v="${esc(id)}" title="Ouvrir la console de ${esc(id)}">${esc(id)}<\/button>`).join('')}${m.inv ? `<span title="${esc(m.how)}">commence en <code>${esc(m.inv)}<\/code><\/span>` : ''}<\/span>`; }
+  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], id => { grand(false); showDev(id); }); }
+  function grand(on) { q('.ci-schc').classList.toggle('big', on); q('#ciBig').textContent = on ? 'Fermer' : 'Agrandir'; }
+  const voir = () => { q('.ci-schc').classList.toggle('off', !!ST.sansSch); q('#ciVoir').textContent = ST.sansSch ? 'Afficher' : 'Cacher'; };
+  q('#ciVoir').onclick = () => { ST.sansSch = !ST.sansSch; save(); voir(); inp.focus(); }; voir();
+  q('#ciLeg').onclick = () => { const t = q('#ciLegT'); t.hidden = !t.hidden; q('#ciLeg').setAttribute('aria-expanded', String(!t.hidden)); };
+  q('#ciBig').onclick = () => grand(!q('.ci-schc').classList.contains('big'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && q('.ci-schc.big')) { e.stopPropagation(); grand(false); q('#ciBig').focus(); } }, true);
   /* ---------- Bip, le coach : une tête qui réagit et répond quand on la touche ---------- */
   const bud = q('#ciBuddy'), bubble = q('#ciCoach'), acts = q('#ciBudActs');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;
@@ -122,7 +146,7 @@ if (typeof document !== 'undefined') (function () {
   function showDev(id) {
     dev = id; qa('#ciDevs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === id));
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
-    paint(); if (matchMedia('(pointer:fine)').matches) inp.focus();
+    paint(); drawSch(); if (matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function eff() { const d = N.devs[dev]; return (d.kind === 'pc' && d.remote && !d.pend && N.devs[d.remote]) || d; }
   function paint() {
@@ -133,9 +157,10 @@ if (typeof document !== 'undefined') (function () {
   }
   function write(s) { outs[dev] += s; const L = outs[dev].split('\n'); if (L.length > 600) outs[dev] = L.slice(-600).join('\n'); }
   function check() {
-    if (!lab.tasks.length) { q('#ciProg').textContent = ''; return 0; }
+    if (!lab.tasks.length) { q('#ciProg').textContent = ''; drawSch(); return 0; }
     let n = 0;
     lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(N); } catch (e) { } if (r) n++; const li = q(`#ciTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
+    drawSch();
     const all = n === lab.tasks.length;
     q('#ciProg').textContent = `${n}/${lab.tasks.length} tâches` + (all ? ' · Lab réussi ✓' : '');
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });

@@ -21,6 +21,7 @@
   "js/modules/labs/3-linux-page.js",
   "js/modules/labs/4-cisco-moteur.js",
   "js/modules/labs/5-cisco-labs.js",
+  "js/modules/labs/5a-cisco-schema.js",
   "js/modules/labs/6-cisco-page.js",
   "js/modules/labs/7-reseau-exercices.js",
   "js/modules/labs/8-reseau-simulateur.js"

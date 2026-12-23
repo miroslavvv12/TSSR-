@@ -14,6 +14,27 @@
 .ci-brief p,.nl-brief p{margin:0;font-size:calc(16.5px*var(--labz,1));line-height:1.55}
 .ci-brief p.empty,.nl-brief p.empty{font-size:calc(15px*var(--labz,1))}
 .ci-brief .topo{margin:0;font:calc(14px*var(--labz,1))/1.5 var(--f-mono);background:var(--sunk);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
+/* schéma dessiné du lab (5a-cisco-schema.js) : formes différentes en plus des couleurs, pour rester lisible en noir et blanc */
+.ci-schc .bar{justify-content:space-between}
+.ci-sch{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg)}
+.ci-sch svg{display:block;width:100%;height:auto;max-height:33cqh;margin:0 auto;font-family:var(--f-ui)}
+.ci-schc{flex:none}.ci-schc.off:not(.big) :is(.ci-sch,.ci-leg,#ciLeg){display:none}.ci-schc .bar>span:last-child{display:flex;gap:14px}.ci-schc.big #ciVoir{display:none}
+@container page (max-width:787.98px){.ci-schc:not(.big) :is(.ci-sch,.ci-leg,#ciLeg,#ciVoir){display:none}}
+.ci-sch .cb{fill:none;stroke:currentColor;stroke-width:2.2}.ci-sch .cross{stroke-dasharray:8 5}.ci-sch .ser{stroke:var(--ko);stroke-width:2.6}
+.ci-sch .up{fill:var(--ok)}.ci-sch .dn{fill:var(--ko)}
+.ci-sch text{pointer-events:none;text-anchor:middle;fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.ci-sch .pt{font-size:13.5px;font-weight:600}.ci-sch .fd{fill:var(--surface)}.ci-sch .ip{font:500 13.5px var(--f-ui);fill:var(--accent)}.ci-sch .nm{font-size:15.5px;font-weight:700}.ci-sch .md{font-size:12.5px;fill:var(--muted)}
+.ci-sch .dv{cursor:pointer;outline:none}.ci-sch .hit{fill:var(--surface);stroke:transparent;stroke-width:2}
+.ci-sch .dv:hover .hit{fill:var(--hov)}.ci-sch .dv.on .hit{fill:var(--sel);stroke:var(--accent);stroke-dasharray:4 3}.ci-sch .dv.task .hit{stroke:var(--accent);stroke-width:3.5;stroke-dasharray:none}.ci-sch .dv:focus-visible .hit{stroke:var(--fg);stroke-width:3}
+.ci-sch :is(.bd,.sh,.tp,.mon,.scr){stroke:currentColor;stroke-width:1.4;fill:var(--sunk)}.ci-sch .tp{fill:var(--surface)}
+.ci-sch .ar{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ci-sch .ln{stroke:currentColor;stroke-width:1.5}.ci-sch .led{fill:var(--ok)}
+.ci-schc.big{position:fixed;inset:4vh 3vw auto;max-height:92vh;z-index:80;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-l);padding:18px;overflow:auto;box-shadow:var(--pop)}
+.ci-schc.big .ci-sch svg{max-width:none!important;max-height:74vh}
+.ci-leg{margin:8px 0 0;font-size:calc(14.5px*var(--labz,1));line-height:1.5;color:var(--muted)}
+.ci-tmeta{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:calc(14px*var(--labz,1));color:var(--muted)}
+.ci-tmeta code{font-family:var(--f-mono);color:var(--fg)}
+.ci-devb{font:600 calc(13.5px*var(--labz,1))/1 var(--f-ui);padding:5px 10px;border-radius:999px;border:1px solid var(--accent);background:none;color:var(--accent);cursor:pointer}.ci-devb:hover{background:var(--hov)}
+.ci-tasks li.ok .ci-tmeta{display:none}
 .ci-tasks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:calc(16.5px*var(--labz,1));line-height:1.5}
 .ci-tasks li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 11px;align-items:start;padding:8px 10px;border-radius:10px}
 .ci-tasks li.free{display:block;color:var(--muted);padding:0}

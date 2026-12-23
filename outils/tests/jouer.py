@@ -55,6 +55,10 @@ try:
         echecs += len(mal) + bool(er)
         print('%d de large : %d pages, débordent ou vides : %s, erreurs : %s' % (l, len(r), mal or 'aucune', er or 'aucune'))
     if quoi == 'pages':
+        p.size(1366, 768)
+        n, f, mal = json.loads(p.js(open(os.path.join(ICI, 'schemas.js'), encoding='utf-8').read()))
+        echecs += len(mal)
+        print('%d schémas de labs Cisco, %d fiches Cisco, problèmes : %s' % (n, f, mal or 'aucun'))
         # Téléphone : la page dit « Conçue pour PC » et rien d'autre
         p.c('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=3, mobile=True, screenWidth=390, screenHeight=844)
         p.c('Emulation.setTouchEmulationEnabled', enabled=True)

@@ -31,3 +31,4 @@
 - Terminal : `show arp` ne montre un voisin qu'après un échange ; `bandwidth` change la métrique OSPF et EIGRP ; `security passwords min-length` refuse un mot de passe trop court.
 - Non simulé : compteurs de trafic (toujours 0), âge des entrées ARP, blocage de `login block-for` (la ligne est seulement gardée dans la configuration), effet d'une vitesse ou d'un duplex différents aux deux bouts.
 - Réponses aux exercices : `tssr2-ecf-rep`. Textes collés, plus lourds : `tssr2-ecf-colle`, hors sauvegarde exportée.
+- **Schéma des labs Cisco (23/12/2026)** : au-dessus du terminal, pas dans la colonne des consignes, où les textes seraient illisibles à 1366 de large. Il se cache, s'agrandit et montre l'état des ports. Un PC seul se dessine à côté de son switch pour laisser la place au terminal.

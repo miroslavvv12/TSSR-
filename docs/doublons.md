@@ -47,8 +47,10 @@ Pages en ligne et absentes de la version du 22/12 : Fiche J-1, Plan de révision
 
 Supprimé le 23/12/2026 avec l'accord de Dimitri, après comparaison ligne par ligne : `outils/atelier`, `soirs`, `vmlabs`, `vendor`, `linux_sim.js`, `build_entrainement.py` et `source/js/modules/qr`. L'historique Git les garde.
 
+Supprimés ensuite, une fois repris le 23/12/2026 :
+- `outils/cisco_sim.js` : schéma dessiné des labs Cisco (`source/js/modules/labs/5a-cisco-schema.js`), appareil et mode de départ de chaque tâche (`taskMeta`). Toutes ses commandes sont dans le nouveau terminal.
+- `outils/ciscolib/` : 57 explications « pourquoi cette fiche avant » (`prw`) et les prérequis de 47 fiches (`pr`).
+
 Gardé, car pas entièrement repris :
-- `outils/cisco_sim.js` : schéma dessiné des labs Cisco (`drawSch`, `schLayout`), appareil et invite de départ de chaque tâche (`taskMeta`).
-- `outils/ciscolib/` : 57 explications « pourquoi cette fiche avant » (`prw`) et des prérequis plus complets (`pr`).
 - `outils/simu/` et `tests/test_simu.js` : quatre outils à refaire au chantier 6.
 - `outils/entrainement.frag.html` : Fiche J-1, Plan de révision, Mon rythme du soir, à trancher par Dimitri.

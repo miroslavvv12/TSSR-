@@ -131,7 +131,9 @@ SW1(config-if-range)# storm-control action trap`,
 v:['show storm-control broadcast'],
 pg:['action shutdown met le port en err-disabled.'],
 no:'no storm-control broadcast level',
-see:['err-disabled','bpduguard']});
+see:['err-disabled','bpduguard'],
+pr:["err-disabled"],
+prw:{"err-disabled": "L'action shutdown met le port en err-disabled : sache le réactiver."}});
 
 F({id:'ip-source-guard', c:'securite-ports', d:'sw', t:'IP Source Guard et MAC statique',
 k:'ip source guard verify source usurpation ip spoofing mac statique mac address-table static',
@@ -246,7 +248,9 @@ R1(config)# ntp source loopback 0`,
 v:['show running-config | include http|source'],
 pg:['Utiliser une loopback comme source : elle reste joignable même si une interface tombe.'],
 no:'ip http server',
-see:['securiser-acces','loopback']});
+see:['securiser-acces','loopback'],
+pr:["loopback"],
+prw:{"loopback": "Une loopback fait une bonne interface source : elle reste joignable si une interface tombe."}});
 
 F({id:'archive', c:'sauvegarde', d:'both', t:'Archive de configuration et retour arrière',
 k:'archive configure replace rollback retour arriere comparer configuration differences non sauvegarde revert',
@@ -303,7 +307,9 @@ R1(config-if)# ip tcp adjust-mss 1360`,
 v:['show interfaces g0/1 | include MTU','ping 10.0.0.2 size 1500 df-bit'],
 pg:['MTU différent des deux côtés : OSPF bloqué en EXSTART.'],
 no:'no ip mtu',
-see:['gre','ospf-mtu']});
+see:['gre','ospf-mtu'],
+pr:["etat-interfaces"],
+prw:{"etat-interfaces": "show interfaces affiche le MTU actuel : compare les deux côtés du lien."}});
 
 F({id:'dns-client', c:'base', d:'both', t:'Utiliser un serveur DNS (ip name-server)',
 k:'dns serveur resolution nom ip name-server domain lookup ping nom',
@@ -320,7 +326,9 @@ R1(config)# ip host SRV-FICHIERS 192.168.1.20`,
 v:['show hosts','ping srv-fichiers'],
 pg:['Avec la résolution active, une faute de frappe bloque ~30 s : garder logging synchronous et Ctrl+Shift+6.'],
 no:'no ip name-server 192.168.1.10',
-see:['no-domain-lookup']});
+see:['no-domain-lookup'],
+pr:["no-domain-lookup", "ping-traceroute"],
+prw:{"no-domain-lookup": "La résolution doit rester active : pas de no ip domain-lookup.", "ping-traceroute": "Le serveur DNS doit être joignable."}});
 
 F({id:'cpu-memoire', c:'verification', d:'both', t:'CPU, mémoire, matériel (show processes, inventory, tech-support)',
 k:'cpu processeur charge lent memoire show processes cpu sorted history inventory numero de serie tech-support',
@@ -336,7 +344,9 @@ CPU utilization for five seconds: 87%/62%; one minute: 80%; five minutes: 75%`,
 v:['show version','show environment'],
 pg:['87%/62% : le 2e chiffre est la part due aux interruptions (trafic traité par le CPU).','Un debug actif est une cause classique de CPU élevé.'],
 no:'—',
-see:['debug','show-essentiels']});
+see:['debug','show-essentiels'],
+pr:["show-essentiels"],
+prw:{"show-essentiels": "Mêmes commandes show, en mode privilégié."}});
 
 F({id:'licence', c:'maintenance', d:'r', t:'Licences IOS (technology package)',
 k:'licence license securityk9 technology package boot module activer fonctions vpn',
@@ -354,7 +364,9 @@ R1# reload`,
 v:['show license','show version'],
 pg:['Le package ne devient actif qu\'après reload.'],
 no:'no license boot module c1900 technology-package securityk9',
-see:['boot-ios']});
+see:['boot-ios'],
+pr:["copy-run-start"],
+prw:{"copy-run-start": "Le package ne devient actif qu'après reload : sauvegarde la configuration avant."}});
 
 F({id:'iosxe-install', c:'maintenance', d:'both', t:'Mettre à jour IOS-XE en mode install',
 k:'ios xe install mode add activate commit packages.conf catalyst 9000 isr 4000 upgrade',
@@ -404,7 +416,9 @@ R1(config-if)# service-policy output WAN-SORTIE`,
 v:['show policy-map interface g0/1','show class-map','show policy-map'],
 pg:['La QoS n\'agit qu\'en cas de congestion (file pleine).','Les noms de classes sont sensibles à la casse.','La voix utilise DSCP EF (46), la signalisation CS3.'],
 no:'no service-policy output WAN-SORTIE / no policy-map … / no class-map …',
-see:['qos-switch','qos-police-shape']});
+see:['qos-switch','qos-police-shape'],
+pr:["acl-etendue"],
+prw:{"acl-etendue": "Une class-map reconnaît souvent le trafic avec une ACL étendue (match access-group)."}});
 
 F({id:'qos-switch', c:'qos', d:'sw', t:'QoS sur switch : faire confiance au téléphone',
 k:'mls qos trust cos dscp auto qos voip cisco-phone confiance marquage switch telephone',
@@ -537,7 +551,9 @@ ciscoasa(config-network-object)# nat (inside,outside) dynamic interface`,
 v:['show interface ip brief','show nameif','show route','show xlate','show nat'],
 pg:['Le ping de l\'intérieur vers Internet échoue tant que l\'inspection ICMP n\'est pas activée (les réponses sont bloquées).','L\'ASA utilise des masques en décimal et le mot-clé « route », pas « ip route ».','Sauvegarde : write memory.'],
 no:'no nat (inside,outside) dynamic interface / no route outside …',
-see:['asa-acl','asa-dmz','asa-gestion']});
+see:['asa-acl','asa-dmz','asa-gestion'],
+pr:["nat-pat", "route-defaut"],
+prw:{"nat-pat": "L'ASA fait sortir le LAN avec du PAT, même principe que sur un routeur.", "route-defaut": "Même route par défaut vers le FAI, avec le mot-clé route au lieu de ip route."}});
 
 F({id:'asa-acl', c:'asa', d:'asa', t:'ASA : ACL, access-group et inspection ICMP',
 k:'asa acl access-list access-group inspect icmp ping autoriser trafic entrant global_policy',
@@ -684,7 +700,9 @@ WLC(config-policy-tag)# wlan EMPLOYES policy POL-EMPLOYES`,
 v:['show wlan summary','show ap summary','show wireless client summary'],
 pg:['Sans association dans un policy tag appliqué aux AP, le SSID n\'est jamais diffusé.'],
 no:'no wlan EMPLOYES',
-see:['wlc-aireos','wlc-ap-join']});
+see:['wlc-aireos','wlc-ap-join'],
+pr:["wlc-ap-join"],
+prw:{"wlc-ap-join": "Les AP doivent d'abord être joints au contrôleur pour diffuser le SSID."}});
 
 F({id:'wlc-ap-join', c:'wlc', d:'both', t:'Faire rejoindre le contrôleur par les AP (option 43)',
 k:'ap borne point d acces rejoindre controleur join capwap option 43 dhcp cisco-capwap-controller',

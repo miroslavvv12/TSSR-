@@ -19,6 +19,9 @@
       <div class="actions"><button class="btn" id="ciSol">Voir toutes les solutions</button><button class="btn" id="ciReset">Recommencer ce lab</button></div>
     </div>
     <div class="card">
+      <div class="ci-schc"><div class="bar"><span class="eyebrow">Schéma du réseau</span><span><button class="link" id="ciLeg" aria-expanded="false" aria-controls="ciLegT">Légende</button><button class="link" id="ciVoir">Cacher</button><button class="link" id="ciBig">Agrandir</button></span></div>
+        <div class="ci-sch" id="ciSch"></div>
+        <p class="ci-leg" id="ciLegT" hidden>Trait plein : câble droit. Tirets : câble croisé. Zigzag : liaison série. Triangle : port allumé. Carré : port éteint. DCE : côté qui donne l'horloge. Cadre épais : appareil de la tâche en cours. Clique sur un appareil pour ouvrir sa console.</p></div>
       <div class="termw">
         <div class="tbar2"><div class="tdevs" id="ciDevs" role="group" aria-label="Appareils"></div><button class="tclr" id="ciClr">Effacer l'écran</button></div>
         <pre class="term" id="ciOut" role="log" aria-live="polite"></pre>

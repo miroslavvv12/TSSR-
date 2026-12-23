@@ -17,10 +17,11 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Tests hors ligne automatiques, appli et site de cours
 - [x] Polices : celles de Windows (Segoe UI, Consolas), rien à télécharger
 - [x] `source/js/modules/qr/qr.js` supprimé (accord de Dimitri)
-- [ ] Reprendre deux restes de `main` : schéma dessiné des labs Cisco, prérequis expliqués de la Bibliothèque (`docs/doublons.md`)
+- [x] Repris de `main` : schéma dessiné des labs Cisco, prérequis expliqués de la Bibliothèque (`docs/doublons.md`)
 - [ ] Essai à la main par Dimitri, Wi-Fi coupé, puis publication sur accord
 - [x] Ancien code repris supprimé : `outils/atelier`, `soirs`, `vmlabs`, `vendor`, `linux_sim.js`, `build_entrainement.py`
-- [ ] Supprimer le reste une fois repris : `outils/cisco_sim.js`, `ciscolib`, `simu`, `entrainement.frag.html`, `tests/test_simu.js`
+- [x] `outils/cisco_sim.js` et `ciscolib` repris puis supprimés
+- [ ] Supprimer le reste une fois repris : `outils/simu`, `entrainement.frag.html`, `tests/test_simu.js`
 
 En attendant, `entrainement.html`, `js/` et `sw.js` à la racine sont encore ceux de `main`.
 
