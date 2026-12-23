@@ -5,7 +5,7 @@ let fiTheme=QTHEMES.includes(S.pref.fiTheme)?S.pref.fiTheme:(FICHES[0]||{}).t||Q
 function fiRender(){if(S.plan&&S.plan.d===today()&&fiTheme===S.plan.theme&&!S.plan.c.fiche){S.plan.c.fiche=1;save();planCheck()}
   const nav=$('#fiTheme'),sel=$('#fiSel'),va=t=>{fiTheme=S.pref.fiTheme=t;save();fiRender();vHaut()};
   if(!nav.childElementCount){const G=[['Mes cours',[...new Set([...FICHES.map(x=>x.t),...CT])].filter(t=>!HCT.includes(t))],['Hors cours',HCT]];
-    nav.innerHTML=G.map(([g,L])=>`<h3>${g}</h3>${L.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('')}`).join('');
+    nav.innerHTML=G.map(([g,L])=>`<h3 aria-level="2">${g}</h3>${L.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('')}`).join('');
     sel.innerHTML=G.map(([g,L])=>`<optgroup label="${g}">${L.map(t=>`<option>${esc(t)}</option>`).join('')}</optgroup>`).join('');
     $$('#fiTheme button').forEach(b=>b.onclick=()=>va(b.dataset.v));sel.onchange=()=>va(sel.value)}
   sel.value=fiTheme;$$('#fiTheme button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===fiTheme));

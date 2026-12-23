@@ -6,13 +6,16 @@
 3. Met en ligne une version suivante : elle ne s'affiche pas seule, elle est refusée pendant un lab, acceptée ensuite, progression gardée.
 4. Met en ligne une version cassée : l'ancienne reste. 5. Efface un fichier du cache : il est signalé, puis retéléchargé.
 """
-import functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(os.path.dirname(ICI))
 os.environ.setdefault('TSSR_PORT', '9337')
 sys.path.insert(0, ICI)
 sys.stdout.reconfigure(encoding='utf-8', line_buffering=True)
-import cdp
+import cdp, serveur
+from serveur import eteint
+sys.path.insert(0, os.path.dirname(ICI))
+import construire
 
 D = os.path.join(tempfile.gettempdir(), 'tssr-essai-hl', time.strftime('%H%M%S'))
 SITE = os.path.join(D, 'site')
@@ -29,25 +32,7 @@ def bien(nom, ok, detail=''):
     print(('ok    ' if ok else 'ÉCHEC ') + nom + (' : ' + str(detail)[:300] if detail != '' and not ok else ''))
 
 
-class Muet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
-
-
-class Serveur(http.server.ThreadingHTTPServer):
-    allow_reuse_address = True
-    daemon_threads = True
-    def handle_error(self, *a): pass
-
-
-def allume():
-    s = Serveur(('127.0.0.1', PORT), functools.partial(Muet, directory=SITE))
-    threading.Thread(target=s.serve_forever, daemon=True).start()
-    return s
-
-
-def eteint(s):
-    s.shutdown()
-    s.server_close()
+allume = lambda: serveur.allume(SITE, PORT)
 
 
 def ouvre(page='entrainement.html'):
@@ -109,6 +94,7 @@ def construit(version=None, casse=False):
         f = os.path.join(SITE, 'entrainement.html')
         t = open(f, encoding='utf-8', newline='').read()
         t = re.sub(r"VERSION='[^']+',EMPREINTE='[^']+'", "VERSION='%s',EMPREINTE='%s'" % (version, version), t, count=1)
+        t = construire.proteger(t)
         open(f, 'w', encoding='utf-8', newline='').write(t)
         import hashlib
         s = os.path.join(SITE, 'sw-appli.js')
@@ -136,6 +122,11 @@ try:
     v1 = p.js(VERSION)
     ext = [e['params']['request']['url'] for e in p.ev if e['method'] == 'Network.requestWillBeSent' and not e['params']['request']['url'].startswith(URL)]
     bien('aucun lien de police ou de script vers un autre site', p.js("[...document.querySelectorAll('link[href],script[src],img[src]')].every(e=>new URL(e.href||e.src).origin===location.origin)") is True and not ext, ext)
+    p.js("window.__csp=[];addEventListener('securitypolicyviolation',e=>__csp.push(e.violatedDirective+' '+e.blockedURI));document.body.insertAdjacentHTML('beforeend','<img id=piege src=x onerror=window.__perce=1>');1")
+    p.js("(()=>{const s=document.createElement('script');s.textContent='window.__perce=2';document.head.append(s);const e=document.createElement('script');e.src='https://exemple.invalid/x.js';document.head.append(e)})()")
+    time.sleep(.5)
+    bien('politique de sécurité : un script glissé dans la page ne s\'exécute pas', p.js("window.__perce===undefined&&__csp.length>=3") is True, p.js("JSON.stringify([window.__perce,__csp])"))
+    p.go(URL + 'entrainement.html')
     bien('manifest valide', not [e for e in p.c('Page.getAppManifest')['errors']], p.c('Page.getAppManifest')['errors'])
     bien('installable', not p.c('Page.getInstallabilityErrors')['installabilityErrors'], p.c('Page.getInstallabilityErrors')['installabilityErrors'])
     bien('progression : un lab Cisco s\'ouvre', lab(p, 'cisco', '#ciLabs .sc[data-v="vlan"]') is True)

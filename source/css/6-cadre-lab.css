@@ -5,7 +5,7 @@
 .labtools{flex:none;margin-left:auto}
 .ltask{flex:1 1 0;min-width:0;display:flex;align-items:baseline;gap:10px;min-height:38px;padding:7px 14px;border:0;border-radius:10px;background:var(--sel);color:var(--fg);font:500 15.5px/1.45 var(--f-ui);text-align:left;cursor:pointer}
 .ltask[hidden],.lnext[hidden]{display:none}
-.ltask b{flex:none;color:var(--accent);font-weight:600}
+.ltask b{flex:none;color:color-mix(in srgb,var(--accent) 86%,var(--fg));font-weight:600}
 .ltask span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .ltask:hover span{text-decoration:underline;text-underline-offset:3px}
 .ltask.fini{background:var(--okbg)}.ltask.fini b{color:var(--ok)}
