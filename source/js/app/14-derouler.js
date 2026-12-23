@@ -6,7 +6,7 @@ function drRender(){const B=$('#drBody');
   if(!dr){const tot=CMDS.filter(c=>c[0]===drCat).length;B.innerHTML=`<div><h2>Dérouler les commandes</h2><p class="empty">Niveau 0 : la commande est écrite, avec ce qu'elle fait. Tu la recopies, puis la suivante arrive. Recommence la série autant de fois que tu veux, jusqu'à la connaître par cœur.</p></div>
     <div class="chips" id="drCat">${Object.entries(CATS).map(([k,v])=>`<button class="chip" data-v="${k}">${v.n}</button>`).join('')}</div>
     <div class="chips" id="drN">${[10,25,50].filter(n=>n<tot).map(n=>`<button class="chip" data-v="${n}">${n} commandes</button>`).join('')}<button class="chip" data-v="999">Toutes (${tot})</button></div>
-    <div><button class="btn primary" id="drGo">Commencer</button></div>${S.drBest&&S.drBest[drCat]?`<p class="empty" style="margin:0">Meilleure série : ${S.drBest[drCat]}</p>`:''}`;
+    <div><button class="btn primary" id="drGo">Commencer</button></div>${S.drBest&&S.drBest[drCat]?`<p class="empty" style="margin:0">Meilleure série : ${esc(S.drBest[drCat])}</p>`:''}`;
     chips('drCat',drCat,v=>{drCat=S.pref.drCat=v;save();drRender()});chips('drN',drN>=CMDS.filter(c=>c[0]===drCat).length?'999':String(drN),v=>{drN=+v;S.pref.drN=drN;save()});$('#drGo').onclick=drStart;return}
   const n=dr.list.length;
   if(dr.i>=n){const sec=Math.round((Date.now()-dr.t0)/1000),txt=`${n} commandes en ${Math.floor(sec/60)} min ${sec%60} s, ${dr.err} erreur${dr.err>1?'s':''}`;S.drBest=S.drBest||{};S.drBest[drCat]=txt;save();tally('cmd',dr.err===0);
@@ -64,7 +64,7 @@ function cnRender(){const B=$('#cnBody');
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cnDone?$('#cnNx').click():$('#cnOkB').click()}};
     if(matchMedia('(pointer:fine)').matches)inp.focus();return}
   // niveaux 4 et 5 : mises en situation
-  if(!cnSc){B.innerHTML=cnHead()+`<div class="sclist">${cnScen(cnLvl).map(x=>{const bst=S.cnBest[x.id];return `<button class="sc" data-id="${x.id}"><span class="tag">${x.st.length} commandes</span><b>${typo(esc(x.t))}</b><small>${bst==null?'Pas encore fait':bst===x.st.length?'✓ Réussie sans faute':`Meilleur : ${bst}/${x.st.length} du premier coup`}</small></button>`}).join('')}</div>`;
+  if(!cnSc){B.innerHTML=cnHead()+`<div class="sclist">${cnScen(cnLvl).map(x=>{const bst=S.cnBest[x.id];return `<button class="sc" data-id="${x.id}"><span class="tag">${x.st.length} commandes</span><b>${typo(esc(x.t))}</b><small>${bst==null?'Pas encore fait':bst===x.st.length?'✓ Réussie sans faute':`Meilleur : ${+bst}/${x.st.length} du premier coup`}</small></button>`}).join('')}</div>`;
     cnBind();$$('#cnBody .sc').forEach(b=>b.onclick=()=>{const x=CN_SC.find(y=>y.id===b.dataset.id);cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()});return}
   const Z=cnSc,x=Z.x;
   if(Z.i>=x.st.length){const bst=S.cnBest[x.id];if(!Z.saved){Z.saved=1;S.cnBest[x.id]=Math.max(bst||0,Z.good);save()}

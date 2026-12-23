@@ -114,7 +114,7 @@ function val(cx, n) {
 }
 function pose(cx, n, v) { const sh = cx.st.sh; if (sh.ro[n]) { dit(cx, `${n} : variable en lecture seule`); throw new Saut('ligne', 1); } sh.v[n] = v; }
 const ou = cx => cx.nom === 'bash' ? 'bash: ' : `${cx.nom}: ligne ${cx.l}: `;
-const dit = (cx, m) => cx.fd[2].w(ou(cx) + m + '\n');
+const dit = (cx, m) => cx.fd[2].w(ou(cx) + (X.vuRo && m.includes(E.acces) ? m.split(E.acces).join(E.ro) : m) + '\n');
 X.val = val; X.pose = pose; X.shell = shell; X.enfant = enfant;
 
 /* ---------- Développement des mots ---------- */
@@ -285,7 +285,7 @@ function* testDouble(cx, e) {
 }
 
 /* ---------- Exécution ---------- */
-const tampon = X.tampon = () => ({ s: '', w(t) { this.s += t; if (this.s.length > 4e6) throw new Saut('exit', 1); } }), RIEN = { w() { } }, ferme = { w() { } };
+const tampon = X.tampon = ecran => ({ s: '', w(t) { this.s += t; if (this.s.length > 4e6) { if (!ecran) throw new Saut('exit', 1); this.s = this.s.slice(0, 2e4) + '\n'; throw Object.assign(new Saut('arret', 130), { m: 'après 4 millions de caractères produits' }); } } }), RIEN = { w() { } }, ferme = { w() { } };
 const texteEntree = s => ({ s, i: 0, tty: false });
 function compteur(cx) { if (++cx.g.n > MAXI) { cx.g.n = 0; cx.g.stop = true; throw new Saut('arret', 130); } }
 function* joue(cx, L) { let r = 0; for (const x of L) try { r = x.bg ? yield* fond(cx, x) : yield* chaine(cx, x); } catch (e) { if (!cx.script || !(e instanceof Saut) || e.q !== 'ligne') throw e; r = st_(cx, e.n); } return r; }
@@ -377,8 +377,11 @@ function trouve(st, n, chemin) {
 X.trouve = trouve;
 /* io, ce que reçoit une commande : st, cx, a (arguments), n (son nom), out(texte), err(message : « nom : message »), dit (message précédé du script et de la ligne),
    ent (l'entrée : { s, i } ou le clavier { tty }), entree() lit tout, ligne() lit une ligne (null : plus rien) */
+/* Un refus dû à un disque monté en lecture seule a son propre message */
+const ro = m => X.vuRo && String(m).includes(E.acces) ? String(m).split(E.acces).join(E.ro) : m;
 function faitIo(cx, n, a) {
-  const st = cx.st, io = { st, cx, n, a, sh: st.sh, out: s => { if (s) cx.fd[1].w(s); }, err: m => { cx.fd[2].w(`${n}: ${m}\n`); return 1; }, brut: m => { cx.fd[2].w(m + '\n'); return 1; }, dit: m => { dit(cx, m); return 1; }, ent: cx.fd[0], tty: cx.fd[1] === cx.g.tty,
+  X.vuRo = false;
+  const st = cx.st, io = { st, cx, n, a, sh: st.sh, out: s => { if (s) cx.fd[1].w(s); }, err: m => { cx.fd[2].w(`${n}: ${ro(m)}\n`); return 1; }, brut: m => { cx.fd[2].w(ro(m) + '\n'); return 1; }, dit: m => { dit(cx, m); return 1; }, ent: cx.fd[0], tty: cx.fd[1] === cx.g.tty,
     *ligne(q) { const e = cx.fd[0]; if (!e || e.w) return null; if (e.tty) { if (cx.fond) return null; const l = yield Object.assign({ prompt: '' }, q); return l; } if (e.i >= e.s.length) return null; let j = e.s.indexOf('\n', e.i); io.sansFin = j < 0; if (j < 0) j = e.s.length; const l = e.s.slice(e.i, j); e.i = j + 1; return l; },
     /* le mot de passe se tape toujours au clavier, même quand l'entrée vient d'un tube */
     *clavier(q) { return cx.fond ? null : yield Object.assign({ prompt: '' }, q); },
@@ -463,7 +466,7 @@ const I = X.interne = {
   *source(io) { const f = io.a[0]; if (!f) { io.dit(`${io.n} : nom de fichier nécessaire en argument`); return 2; } let x = X.lit(io.st, f); if (x.err && !f.includes('/')) { const t = trouve(io.st, f); if (t && t.ino) x = { d: io.st.fs[t.ino].d }; } if (x.err) return io.dit(`${f}: ${x.err}`); io.st.seen['source:' + X.absPath(io.st, f)] = true; const sh = io.sh, a = sh.a; if (io.a.length > 1) sh.a = io.a.slice(1); try { return yield* source(Object.assign({}, io.cx, { nom: f, script: true, l: 1, l0: 0 }), x.d); } catch (e) { if (e instanceof Saut && e.q === 'return') return e.n; throw e; } finally { sh.a = a; } },
   *exec(io) { const r = yield* appelle(io.cx, io.a, { prog: true }); throw new Saut('exit', r); },
   *command(io) { if (io.a[0] === '-v' || io.a[0] === '-V') { let r = 0; for (const n of io.a.slice(1)) { const q = quoi(io, n)[0]; if (!q) r = 1; else io.out((io.a[0] === '-v' ? q[2] : q[1]) + '\n'); } return r; } if (!io.a.length) return 0; return I[io.a[0]] ? yield* execute(I[io.a[0]], faitIo(io.cx, io.a[0], io.a.slice(1))) : yield* appelle(io.cx, io.a, { prog: true }); },
-  *builtin(io) { return I[io.a[0]] ? yield* execute(I[io.a[0]], faitIo(io.cx, io.a[0], io.a.slice(1))) : io.dit(`builtin : ${io.a[0]} : n'est pas une primitive du shell`); },
+  *builtin(io) { if (!io.a.length) return 0; return I[io.a[0]] ? yield* execute(I[io.a[0]], faitIo(io.cx, io.a[0], io.a.slice(1))) : io.dit(`builtin : ${io.a[0]} : n'est pas une primitive du shell`); },
   type(io) { let r = 0; const t = io.a[0] === '-t', a = /^-a$/.test(io.a[0]); for (const n of io.a.filter(x => !/^-[at]$/.test(x))) { const Q = quoi(io, n); if (!Q.length) { r = 1; if (!t) io.dit(`type: ${n} : non trouvé`); } else for (const q of a ? Q : Q.slice(0, 1)) io.out((t ? q[0] : q[1]) + '\n'); } return r; },
   alias(io) { const A = io.sh.al; let r = 0; if (!io.a.length) for (const n of Object.keys(A).sort()) io.out(`alias ${n}='${A[n]}'\n`); for (const x of io.a) { const i = x.indexOf('='); if (i > 0) { A[x.slice(0, i)] = x.slice(i + 1); io.st.seen['alias:' + x.slice(0, i)] = true; } else if (A[x] != null) io.out(`alias ${x}='${A[x]}'\n`); else r = io.dit(`alias : ${x} : non trouvé`); } return r; },
   unalias(io) { if (io.a[0] === '-a') { io.sh.al = {}; return 0; } let r = 0; for (const n of io.a) if (io.sh.al[n] == null) r = io.dit(`unalias : ${n} : non trouvé`); else delete io.sh.al[n]; return r; },
@@ -511,17 +514,17 @@ const note = (st, h) => { if (!h.trim() || h[0] === ' ' || st.hist[st.hist.lengt
 function avance(st, g, f) {
   g.n = 0; g.tty.s = ''; g.clear = false; let r = null;
   try { r = f(); } catch (e) {
-    if (e instanceof Saut) { if (e.q === 'exit' || e.q === 'return' && 0) quitte(st, g, e.n); else if (e.q === 'arret') { st.jobs = st.jobs.filter(j => j.pid <= g.pid0); st.procs = st.procs.filter(p => p.pid <= g.pid0); g.tty.w(`^C\n(Arrêté par le simulateur ${g.motif || `après ${MAXI} étapes`} : boucle sans fin ? Sur un vrai Linux, on l'arrête avec Ctrl+C.)\n`); st.sh.d = 130; st.seen.boucle = true; } else if (e.q === 'return') g.tty.w('bash: return : possible seulement dans une fonction ou un script appelé avec « source »\n'); else if (e.q === 'ligne') st.sh.d = e.n; else if (e.q === 'break' || e.q === 'continue') g.tty.w(`bash: ${e.q} : utile seulement dans une boucle for, while ou until\n`); }
+    if (e instanceof Saut) { if (e.q === 'exit' || e.q === 'return' && 0) quitte(st, g, e.n); else if (e.q === 'arret') { st.jobs = st.jobs.filter(j => j.pid <= g.pid0); st.procs = st.procs.filter(p => p.pid <= g.pid0); g.tty.w(`^C\n(Arrêté par le simulateur ${e.m || g.motif || `après ${MAXI} étapes`} : boucle sans fin ? Sur un vrai Linux, on l'arrête avec Ctrl+C.)\n`); st.sh.d = 130; st.seen.boucle = true; } else if (e.q === 'return') g.tty.w('bash: return : possible seulement dans une fonction ou un script appelé avec « source »\n'); else if (e.q === 'ligne') st.sh.d = e.n; else if (e.q === 'break' || e.q === 'continue') g.tty.w(`bash: ${e.q} : utile seulement dans une boucle for, while ou until\n`); }
     else if (e instanceof RangeError) { g.tty.w('bash: trop d\'appels imbriqués\n'); st.sh.d = 1; } else throw e; }
   if ((!r || r.done) && g.sub) { const D = X.walk(st, '/dev/fd', true, 0, true).ino; for (const n of g.sub) if (st.fs[D].k[n]) X.unlink(st, D, n); }
   let out = X.montrable(g.tty.s); if (r && !r.done) { const q = r.value, j = out.lastIndexOf('\n') + 1; st.pend = { prompt: (q.prompt || '') && out.slice(j) + (q.prompt || '') || out.slice(j), secret: !!q.secret, g, edit: q.edit, libre: q.libre }; out = out.slice(0, j); } else recolte(st, l => { out = out.replace(/([^\n])$/, '$1\n') + l + '\n'; });
   return { out, clear: g.clear };
 }
-function quitte(st, g, code) { const s = st.stack.pop(); if (!s) { g.tty.w('(C\'est le premier shell du lab : il reste ouvert. Sur une vraie machine, exit fermerait la session.)\n'); st.sh.d = code; return; } if (s.pid) { st.procs = st.procs.filter(p => p.pid !== s.pid); X.orphelins(st, s.pid); } g.tty.w(s.log ? 'déconnexion\n' : 'exit\n'); st.user = s.user; st.cwd = s.cwd; st.sh = s.sh; st.sh.d = code; }
+function quitte(st, g, code) { const s = st.stack.pop(); if (!s) { g.tty.w('(C\'est le premier shell du lab : il reste ouvert. Sur une vraie machine, exit fermerait la session.)\n'); st.sh.d = code; return; } if (s.pid) { st.procs = st.procs.filter(p => p.pid !== s.pid); X.orphelins(st, s.pid); } if (s.ssh) X.quitteSSH(st, s, t => g.tty.w(t)); else g.tty.w(s.log ? 'déconnexion\n' : 'exit\n'); st.user = s.user; st.cwd = s.cwd; st.sh = s.sh; st.sh.d = code; }
 /* Ouvre un shell interactif par-dessus celui-ci (su, sudo -i, bash). Il se ferme avec exit. */
 X.ouvre = function* (io, nom, o) {
   const st = io.st, u = X.U(st, nom), pid = ++st.nextPid; if (io.cx.nom !== 'bash' || io.cx.tube) { io.brut(`(Dans un script ou un tube, ${io.n} ouvrirait un shell interactif. Pour lancer une seule commande : su - ${nom} -c 'commande'.)`); return 1; }
-  st.stack.push({ user: st.user, cwd: st.cwd, sh: st.sh, pid, log: !!o.log }); const base = st.sh; st.user = nom; st.sh = shell(st, nom); if (!o.log) { for (const n in base.x) if (!(n in st.sh.v)) { st.sh.v[n] = base.v[n]; st.sh.x[n] = 1; } if (o.garde) Object.assign(st.sh, { v: Object.assign({}, st.sh.v, Object.fromEntries(Object.keys(base.x).map(n => [n, base.v[n]]))), gr: base.gr }); }
+  st.stack.push(Object.assign({ user: st.user, cwd: st.cwd, sh: st.sh, pid, log: !!o.log }, o.cadre)); const base = st.sh; st.user = nom; st.sh = shell(st, nom); if (!o.log) { for (const n in base.x) if (!(n in st.sh.v)) { st.sh.v[n] = base.v[n]; st.sh.x[n] = 1; } if (o.garde) Object.assign(st.sh, { v: Object.assign({}, st.sh.v, Object.fromEntries(Object.keys(base.x).map(n => [n, base.v[n]]))), gr: base.gr }); }
   st.sh.pid = pid; st.procs.push({ pid, pp: base.pid || 845, u: u.uid, c: o.log ? '-bash' : 'bash', tty: 'pts/0' }); if (o.log) { const w = X.walk(st, u.home); if (w.err || w.ino == null || !X.can(st, st.fs[w.ino], 1)) { io.brut(`su: avertissement : impossible de changer le répertoire vers ${u.home}: ${w.err || E.noent}`); } else st.cwd = X.absOf(st, w.ino); }
   const cx = Object.assign({}, io.cx, { fd: { 0: { tty: true }, 1: io.cx.g.tty, 2: io.cx.g.tty }, script: true });
   for (const f of o.log ? ['/etc/profile', u.home + '/.bash_profile', u.home + '/.profile'] : [u.home + '/.bashrc']) { const x = X.lit(st, f); if (x.err) continue; try { yield* source(Object.assign({}, cx, { nom: f, l: 1, l0: 0 }), x.d); } catch (e) { if (!(e instanceof Saut)) throw e; if (e.q === 'exit' || e.q === 'arret') throw e; } if (/bash_profile/.test(f)) break; }
@@ -530,7 +533,7 @@ X.ouvre = function* (io, nom, o) {
 /* Une ligne tapée dans le terminal ; null = Ctrl+D (fin de l'entrée) */
 X.exec = (st, line) => {
   if (st.pend) { const p = st.pend; st.pend = null; return avance(st, p.g, () => p.g.i.next(line)); }
-  st.av = { user: st.user, sh: st.sh, cwd: st.cwd, stack: st.stack.slice() }; const g = { tty: tampon(), n: 0, pid0: st.nextPid }; if (line == null) line = 'exit'; recolte(st, l => { g.fini = (g.fini || '') + l + '\n'; }); const fini = g.fini || '';
+  st.av = { user: st.user, sh: st.sh, cwd: st.cwd, stack: st.stack.slice() }; const g = { tty: tampon(true), n: 0, pid0: st.nextPid }; if (line == null) line = 'exit'; recolte(st, l => { g.fini = (g.fini || '') + l + '\n'; }); const fini = g.fini || '';
   g.i = terminal(st, g, line); const r = avance(st, g, () => g.i.next()); r.out = fini + r.out; return r;
 };
 /* Ctrl+C */

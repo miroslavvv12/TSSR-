@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-7q386lszU+9KyQcehP7H/vOvlrsSwyITCXOi2jIuIoE=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-IXjalUQkDT1XYMXeS5q2UQGedlf+nxHZ8J0w7+IcLZY=' 'sha256-U0veTvsfiaIDdRyve3Xr3SN7jTfGeoi0/kDJ4J4LcE0=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-AoCfTQGzmicEW4/ZvI9HxtGVcZ02nQK/Mv8gDdicvPg=' 'sha256-GFW9jybSsTpFslvRgvHuW9esJossJW2FtWpGxcxFutY=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zJj7FVo1zusFnthJ0+8BqlB4btZIWXJov5n2BZNXadU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -1917,7 +1917,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-93901b38.js',labs:'js/labs-2261948a.js',atelier:'js/atelier-590d90d4.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-996e08b3.js',nat:'js/nat-880fef6c.js',droits:'js/droits-bd27662c.js'},P={},OK={};
+  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-93901b38.js',labs:'js/labs-56737afb.js',atelier:'js/atelier-2a373685.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-996e08b3.js',nat:'js/nat-880fef6c.js',droits:'js/droits-76662d29.js'},P={},OK={};
   const un=n=>P[n]||(P[n]=new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
     s.onload=()=>{OK[n]=true;oui()};s.onerror=()=>{s.remove();delete P[n];non(new Error('Fichier non chargé : '+n))};document.head.appendChild(s)}));
   const charge=L=>Promise.all([].concat(L).map(un)),pret=L=>[].concat(L).every(n=>OK[n]);
@@ -1935,7 +1935,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.3.0',EMPREINTE='fc187f0e',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.4.0',EMPREINTE='e2014f2d',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -2633,7 +2633,7 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
   <div class="labpick" id="lxPick">
     <div class="phd"><div><h2>Labs Linux</h2><p>Des objectifs à atteindre dans un terminal Linux simulé, du plus simple au plus complet. Chaque commande refusée est expliquée.</p></div><div class="phk"><span><span>Labs réussis</span><b id="lxCount"></b></span><span class="track"><i style="width:0"></i></span></div></div>
     <div class="lbox" id="lxLabs"></div>
-    <p class="foot">Terminal Linux simulé (Debian 12, bash) : arborescence, fichiers, droits, utilisateurs et groupes, sudo et su, liens et inodes, processus, scripts, nano. Pas encore simulés : services, paquets, réseau et disques. Tape help pour la liste des commandes. Les notions viennent de ton cours Initiation à Linux ; les commandes sont des notions générales (hors cours).</p>
+    <p class="foot">Terminal Linux simulé (Debian 12, bash) : arborescence, fichiers, droits, utilisateurs et groupes, sudo et su, liens et inodes, processus, scripts, nano, services et journaux, paquets, réseau, pare-feu, SSH vers une deuxième machine (srv-sauve), disques, LVM et tâches planifiées. Internet n'est pas joint : quelques noms sont imités, avec des adresses d'exemple. Tape help pour la liste des commandes. Les notions viennent de ton cours Initiation à Linux ; les commandes sont des notions générales (hors cours).</p>
   </div>
   <div class="labview trois" id="lxView" hidden>
     <div class="labnav"><button class="btn mini" id="lxBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Tous les labs</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
@@ -2895,7 +2895,7 @@ window.Raccourcis=(()=>{
 /* Ce qui ne compte pas comme un changement. Réseau : ce que les commandes show et ping remplissent, et le mode où l'on est
    (« mode » existe aussi dans une interface : access ou trunk, et là il compte). Linux : le dossier où l'on est, l'utilisateur, les variables du shell, les journaux. Annuaire : les connexions. */
 Retour.reseau=(()=>{const V=new Set(['seen','arp','arpLog','natx','glbpFwd','hist','logq','rsave','remote','pend','pr','t0','tDone']);return(k,o)=>V.has(k)||(k==='mode'||k==='cur')&&!!o.kind})();
-Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|user|stack|nextPid|sh|dec|sudoT|jobs)$/.test(k)||!!o.j&&/^(d|mt)$/.test(k);
+Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|user|stack|nextPid|sh|dec|sudoT|jobs|jr|vus|cronT|cronS|agent)$/.test(k)||!!o.j&&/^(d|mt)$/.test(k);
 Retour.annuaire=(k,o)=>o.c==='user'&&/^(last|bad)$/.test(k);
 /* Un lab en trois colonnes : consignes à gauche, schéma au centre, appareils (CLI) à droite sur toute la hauteur.
    - La CLI ne passe jamais sous le schéma. Si la place manque, les consignes se replient en premier.
@@ -5214,7 +5214,7 @@ function drRender(){const B=$('#drBody');
   if(!dr){const tot=CMDS.filter(c=>c[0]===drCat).length;B.innerHTML=`<div><h2>Dérouler les commandes</h2><p class="empty">Niveau 0 : la commande est écrite, avec ce qu'elle fait. Tu la recopies, puis la suivante arrive. Recommence la série autant de fois que tu veux, jusqu'à la connaître par cœur.</p></div>
     <div class="chips" id="drCat">${Object.entries(CATS).map(([k,v])=>`<button class="chip" data-v="${k}">${v.n}</button>`).join('')}</div>
     <div class="chips" id="drN">${[10,25,50].filter(n=>n<tot).map(n=>`<button class="chip" data-v="${n}">${n} commandes</button>`).join('')}<button class="chip" data-v="999">Toutes (${tot})</button></div>
-    <div><button class="btn primary" id="drGo">Commencer</button></div>${S.drBest&&S.drBest[drCat]?`<p class="empty" style="margin:0">Meilleure série : ${S.drBest[drCat]}</p>`:''}`;
+    <div><button class="btn primary" id="drGo">Commencer</button></div>${S.drBest&&S.drBest[drCat]?`<p class="empty" style="margin:0">Meilleure série : ${esc(S.drBest[drCat])}</p>`:''}`;
     chips('drCat',drCat,v=>{drCat=S.pref.drCat=v;save();drRender()});chips('drN',drN>=CMDS.filter(c=>c[0]===drCat).length?'999':String(drN),v=>{drN=+v;S.pref.drN=drN;save()});$('#drGo').onclick=drStart;return}
   const n=dr.list.length;
   if(dr.i>=n){const sec=Math.round((Date.now()-dr.t0)/1000),txt=`${n} commandes en ${Math.floor(sec/60)} min ${sec%60} s, ${dr.err} erreur${dr.err>1?'s':''}`;S.drBest=S.drBest||{};S.drBest[drCat]=txt;save();tally('cmd',dr.err===0);
@@ -5272,7 +5272,7 @@ function cnRender(){const B=$('#cnBody');
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cnDone?$('#cnNx').click():$('#cnOkB').click()}};
     if(matchMedia('(pointer:fine)').matches)inp.focus();return}
   // niveaux 4 et 5 : mises en situation
-  if(!cnSc){B.innerHTML=cnHead()+`<div class="sclist">${cnScen(cnLvl).map(x=>{const bst=S.cnBest[x.id];return `<button class="sc" data-id="${x.id}"><span class="tag">${x.st.length} commandes</span><b>${typo(esc(x.t))}</b><small>${bst==null?'Pas encore fait':bst===x.st.length?'✓ Réussie sans faute':`Meilleur : ${bst}/${x.st.length} du premier coup`}</small></button>`}).join('')}</div>`;
+  if(!cnSc){B.innerHTML=cnHead()+`<div class="sclist">${cnScen(cnLvl).map(x=>{const bst=S.cnBest[x.id];return `<button class="sc" data-id="${x.id}"><span class="tag">${x.st.length} commandes</span><b>${typo(esc(x.t))}</b><small>${bst==null?'Pas encore fait':bst===x.st.length?'✓ Réussie sans faute':`Meilleur : ${+bst}/${x.st.length} du premier coup`}</small></button>`}).join('')}</div>`;
     cnBind();$$('#cnBody .sc').forEach(b=>b.onclick=()=>{const x=CN_SC.find(y=>y.id===b.dataset.id);cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()});return}
   const Z=cnSc,x=Z.x;
   if(Z.i>=x.st.length){const bst=S.cnBest[x.id];if(!Z.saved){Z.saved=1;S.cnBest[x.id]=Math.max(bst||0,Z.good);save()}
@@ -6087,7 +6087,7 @@ const depMot=n=>n>=90?'Panne résolue, avec les bons tests':n>=60?'Panne résolu
 function depList(){dep=null;const B=$('#depBox');
   B.innerHTML=LabUI.tete('Dépannage','Un utilisateur t\'appelle. Lance les tests qui t\'aident vraiment, trouve la cause, puis choisis la bonne correction. Tu pars de 100 points : un test inutile en coûte 10, une mauvaise correction 15, une mauvaise cause 25.','depNb','Pannes résolues')+'<div class="lbox" id="depL"></div>';
   LabUI.prog('depNb',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);
-  LabUI.liste($('#depL'),'dep',DEP.map((s,i)=>{const b=S.depBest[s.id];return{at:`data-i="${i}"`,n:i+1,t:s.t,st:b!=null?'ok':'',m:THEMES[s.theme]+(b!=null?` · ${b} points sur 100`:'')}}),{fait:'Résolues',outils:`<button class="btn mini" id="depRnd">${svgI('dice')}Une panne au hasard</button>`});
+  LabUI.liste($('#depL'),'dep',DEP.map((s,i)=>{const b=S.depBest[s.id];return{at:`data-i="${i}"`,n:i+1,t:s.t,st:b!=null?'ok':'',m:THEMES[s.theme]+(b!=null?` · ${+b} points sur 100`:'')}}),{fait:'Résolues',outils:`<button class="btn mini" id="depRnd">${svgI('dice')}Une panne au hasard</button>`});
   $$('#depL .sc').forEach(b=>b.onclick=()=>depStart(+b.dataset.i));
   $('#depRnd').onclick=()=>{const all=DEP.map((s,i)=>i),todo=all.filter(i=>S.depBest[DEP[i].id]==null);depStart(pick(todo.length?todo:all))}}
 const depH=(n,t)=>`<h3 class="dst"><span>${n}</span>${t}</h3>`;
@@ -6304,7 +6304,7 @@ function casCheck(q,a){
   return 0}
 const casShow=q=>q.a.map(x=>x.r?x.show:x)[0];
 function casNote(x){const r=casRow(x.id);let p=0,t=0;x.q.forEach((q,i)=>{const w=casW(q);t+=w;p+=w*((r.d||{})[i]||0)});return Math.round(20*p/t*2)/2}
-const casFr=n=>String(n).replace('.',',');
+const casFr=n=>esc(String(n)).replace('.',',');
 function casStart(id){const r=casRow(id);Object.assign(r,{s:rnd(1,9999),x:casS().m,t0:Date.now(),a:{},d:{},c:{},v:{},fin:0});casS().cur=id;save()}
 function casOpen(id){const r=casRow(id);if(!r.t0)casStart(id);casS().cur=id;save();casRender();vHaut()}
 function casValid(x,i){const r=casRow(x.id),q=x.q[i];r.v[i]=1;if(q.k!=='o'){r.d[i]=casCheck(q,r.a[i]);tally('cas',r.d[i]===1)}else{r.d[i]=0;tally('cas',true)}}
@@ -6395,7 +6395,7 @@ function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('
 const jauge=(nom,p,val,o)=>{o=o||{};return `<${o.at?'button':'div'} class="jg" ${o.at||''}><span class="jn">${nom}</span><span class="jt"><i style="width:${p||0}%"></i></span><span class="jv">${val}</span></${o.at?'button':'div'}>`};
 /* Un seul format de date pour les 112 cases : en refaire un à chaque case prenait l'essentiel du temps */
 const JourFr=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
-function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,nx=parcNext(),fr=n=>n.toLocaleString('fr-FR');
+function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,nx=parcNext(),fr=n=>(+n).toLocaleString('fr-FR');
   const seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,PR=pratBilan(),fait=PR.reduce((a,x)=>a+x.ok,0),tot=PR.reduce((a,x)=>a+x.n,0);
   const T=[['parc','Leçons validées',done,`sur ${A.length}`],
    ['quiz:qcm','Réponses justes aux QCM',sc&&sc.n?Math.round(100*sc.ok/sc.n)+' %':'—',sc&&sc.n?`${fr(sc.ok)} sur ${fr(sc.n)} · ${fr(seen)} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${fr(QUIZ.length)}`:`${fr(QUIZ.length)} questions t'attendent`],
@@ -6857,7 +6857,7 @@ function exFinish(auto){const E=S.exam;if(!E||E.done)return;clearInterval(exTime
   S.exams.unshift({d:new Date().toISOString().slice(0,10),note:exNote(),fmt:E.fmt,scope:E.scope});S.exams=S.exams.slice(0,10);save();revCount();exRender();$('#exCard').scrollIntoView({block:'start'})}
 function exNote(){let p=0,m=0;for(const it of S.exam.items){if(!KQ.get(it.k))continue;const r=exPoints(it);p+=r.p;m+=r.max}return m?Math.round(40*p/m)/2:0}
 function exRender(){
-  const B=$('#exBody'),E=S.exam,fr=v=>String(v).replace('.',','),quand=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
+  const B=$('#exBody'),E=S.exam,fr=v=>esc(String(v)).replace('.',','),quand=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
   const answered=i=>i.t==='q'?i.a!=null:!!(i.a||'').trim();
   if(!E||(E.done&&E.closed)){clearInterval(exTimer);
     B.innerHTML=LabUI.tete('Examen blanc','Comme le jour de l\'examen : des questions de tous les thèmes, un chronomètre et aucune correction avant la fin. À la fin : une note sur 20, le détail par thème et la correction complète.')
@@ -6956,7 +6956,7 @@ function orRender(){const B=$('#orBody');clearInterval(orTimer);
     <h4>Questions sur</h4><div class="chips" id="orScope"><button class="chip" data-v="cours">Mes cours</button><button class="chip" data-v="all">Tout le TSSR</button>${TITRE.blocs.map((b,i)=>`<button class="chip" data-v="bc:${i}">Bloc ${i+1} · ${esc(b.court)}</button>`).join('')}</div>
     <p class="empty">${nL?`Il y aura aussi jusqu'à 2 questions sur tes labs (${nL} lab${nL>1?'s':''} commencé${nL>1?'s':''} ou réussi${nL>1?'s':''}).`:'Fais quelques labs Cisco ou Linux : le jury te demandera aussi de les raconter.'}</p>
     <div class="actions"><button class="btn primary gros" id="orGo">${svgI('mic')}Commencer l'entretien</button></div>
-    ${last?`<p class="empty">Dernier entretien : ${last.p} % des points (${String(last.d).split('-').reverse().join('/')}).</p>`:''}</div>
+    ${last?`<p class="empty">Dernier entretien : ${+last.p} % des points (${esc(String(last.d)).split('-').reverse().join('/')}).</p>`:''}</div>
     <div class="card"><h3>La méthode</h3><ol class="orm"><li>Reformule la question.</li><li>Réponds dans l'ordre : le contexte, ce que tu as fait, comment tu as vérifié.</li><li>Utilise le bon vocabulaire.</li><li>Si tu ne sais pas, dis-le et explique comment tu chercherais (documentation, commande de vérification).</li></ol></div></div>`;
     chips('orScope',orScope,v=>{orScope=S.pref.orScope=v;save()});$('#orGo').onclick=orStart;return}
   if(OR.i>=OR.items.length){const tot=OR.res.reduce((a,r)=>a+r.t,0),got=OR.res.reduce((a,r)=>a+r.n,0),pc=tot?Math.round(100*got/tot):0;
@@ -7588,7 +7588,7 @@ function dpRender(){const B=$('#dpBody'),plein=e=>DP_R.filter(([k],j)=>j<4&&(e[k
   const ideas=dpIdeas();
   B.innerHTML=LabUI.tete('Mon dossier professionnel','Le dossier professionnel (DP) fait partie du titre : tu y décris des exemples réels de ton travail pour chaque bloc. Le jury le lit et en parle avec toi à l\'entretien final. Écris au « je » et appuie-toi sur tes propres réalisations (stage, entreprise).')
    +`<div class="tib">${TITRE.blocs.map((b,i)=>{const L=S.dp.filter(e=>e.b===i);return `<div class="card"><div class="bar"><span class="eyebrow">Bloc ${i+1}</span><span class="src">${b.code}</span></div><h3>${typo(esc(b.n))}</h3>
-     ${L.length?`<div class="dpl">${L.map(e=>`<button data-open="${e.id}"><b>${typo(esc(e.titre||'(sans titre)'))}</b><small>${plein(e)} rubrique${plein(e)>1?'s':''} sur 4${e.d?` · ${e.d.split('-').reverse().join('/')}`:''}</small></button>`).join('')}</div>`:'<p class="empty">Aucun exemple pour l\'instant.</p>'}
+     ${L.length?`<div class="dpl">${L.map(e=>`<button data-open="${esc(e.id)}"><b>${typo(esc(e.titre||'(sans titre)'))}</b><small>${plein(e)} rubrique${plein(e)>1?'s':''} sur 4${e.d?` · ${esc(String(e.d)).split('-').reverse().join('/')}`:''}</small></button>`).join('')}</div>`:'<p class="empty">Aucun exemple pour l\'instant.</p>'}
      <div class="actions"><button class="btn mini${L.length?'':' primary'}" data-new="${i}">${svgI('plus')}Nouvel exemple</button></div></div>`}).join('')}</div>
    <p class="empty">Chaque exemple suit les 5 rubriques du modèle officiel. Prépare-les ici, puis copie-les dans le modèle remis par ton centre de formation (vérifie avec lui la version à utiliser).</p>
    ${S.dp.length?`<div class="actions"><button class="btn" id="dpAll">${svgI('copy')}Copier tout mon dossier</button><button class="btn" id="dpDl">${svgI('dl')}Télécharger (.txt)</button></div>`:''}
@@ -7732,7 +7732,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   $('#errF').innerHTML=[['all','Tout',L.length],['q','QCM',n('q')],['cisco','Labs Cisco',n('cisco')],['linux','Labs Linux',n('linux')],['nat','NAT / PAT',n('nat')],['win','Droits et serveurs',n('win')],['ecf','Atelier',n('ecf')]].map(([v,t,c])=>`<button data-v="${v}">${t} <span>${c}</span></button>`).join('');
   chips('errF',errFil,v=>{errFil=v;errRender()});
   const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
-  $('#errList').innerHTML=V.length?V.map((e,i)=>{const meta=(ic,t)=>`<div class="erm">${svgI(ic)}<b>${t}</b><span>${when(e.d)}${e.n>1?` · ${e.n} fois`:''}</span></div>`,ok=`<button class="btn mini" data-eo="${i}">${svgI('check')}Compris</button>`;
+  $('#errList').innerHTML=V.length?V.map((e,i)=>{const meta=(ic,t)=>`<div class="erm">${svgI(ic)}<b>${t}</b><span>${when(e.d)}${e.n>1?` · ${+e.n} fois`:''}</span></div>`,ok=`<button class="btn mini" data-eo="${i}">${svgI('check')}Compris</button>`;
     if(e.k==='q'){const x=e.x,ri=e.r!=null?x.o.indexOf(e.r):-1,why=ri>0&&x.x?x.x[ri-1]:'';
       return`<div class="card errc">${meta('quest',esc(x.t))}<div class="q">${typo(esc(x.q))}</div>
       <div class="erd"><div class="ko"><h4>Ta réponse</h4><p>${e.r!=null&&ri!==0?esc(e.r):'Tu ne savais pas.'}</p>${why?`<small>${typo(esc(why))}</small>`:''}</div><div class="ok"><h4>Bonne réponse</h4><p><strong>${typo(esc(x.o[0]))}</strong></p></div></div>
@@ -7742,7 +7742,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
     if(F)return`<div class="card errc">${meta(F[0],`${F[1]} · ${esc(e.lt)}`)}
       <div class="q">${typo(esc(e.cmd))}</div><div class="erd"><div class="ko"><h4>Ce qui n'allait pas</h4><p>${typo(esc(e.tip||''))}</p></div>${e.fix?`<div class="ok"><h4>À faire</h4><p>${typo(esc(e.fix))}</p></div>`:''}</div>
       <div class="actions">${ok}<button class="btn mini" data-ew="${i}">Rouvrir l'exercice</button></div></div>`;
-    return`<div class="card errc">${meta(e.k==='cisco'?'router':'linux',`Lab ${e.k==='cisco'?'Cisco':'Linux'} ${e.ln} · ${esc(e.lt)}`)}
+    return`<div class="card errc">${meta(e.k==='cisco'?'router':'linux',`Lab ${e.k==='cisco'?'Cisco':'Linux'} ${esc(e.ln)} · ${esc(e.lt)}`)}
       ${e.task?`<div class="q">${typo(esc(e.task))}</div>`:''}<div class="erd"><div class="ko"><h4>Tu as tapé</h4><p><code>${esc(e.cmd)}</code></p></div><div class="ok"><h4>Conseil</h4><p>${typo(esc(e.tip))}</p></div></div>
       <div class="actions">${ok}<button class="btn mini" data-ed="${i}">Décoder la commande</button><button class="btn mini" data-el="${i}">Rouvrir le lab</button></div></div>`}).join('')
     :`<div class="vide">${svgI(L.length?'search':'award')}<p>${L.length?'Rien dans cette catégorie.':'Aucune erreur pour le moment. Elles arriveront ici toutes seules, au fil des QCM et des labs.'}</p></div>`;

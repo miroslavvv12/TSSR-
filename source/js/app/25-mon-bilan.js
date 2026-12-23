@@ -10,7 +10,7 @@ function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('
 const jauge=(nom,p,val,o)=>{o=o||{};return `<${o.at?'button':'div'} class="jg" ${o.at||''}><span class="jn">${nom}</span><span class="jt"><i style="width:${p||0}%"></i></span><span class="jv">${val}</span></${o.at?'button':'div'}>`};
 /* Un seul format de date pour les 112 cases : en refaire un à chaque case prenait l'essentiel du temps */
 const JourFr=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
-function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,nx=parcNext(),fr=n=>n.toLocaleString('fr-FR');
+function bilanTop(){const sc=S.score.quiz,ex=(S.exams||[])[0],A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,nx=parcNext(),fr=n=>(+n).toLocaleString('fr-FR');
   const seen=QUIZ.filter(x=>S.qlast[qKey(x)]!=null).length,PR=pratBilan(),fait=PR.reduce((a,x)=>a+x.ok,0),tot=PR.reduce((a,x)=>a+x.n,0);
   const T=[['parc','Leçons validées',done,`sur ${A.length}`],
    ['quiz:qcm','Réponses justes aux QCM',sc&&sc.n?Math.round(100*sc.ok/sc.n)+' %':'—',sc&&sc.n?`${fr(sc.ok)} sur ${fr(sc.n)} · ${fr(seen)} question${seen>1?'s':''} vue${seen>1?'s':''} sur ${fr(QUIZ.length)}`:`${fr(QUIZ.length)} questions t'attendent`],

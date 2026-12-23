@@ -49,7 +49,7 @@ function solHTML(s,step){
 
 function stepHTML(s,step,i,openId){
   const o=sst(s,step.id), H=step.ind, ex=exOn(s);
-  const meta=[`${step.min} min`,step.guide?'guidé':'',step.skip?'facultative':'',o.h?`${o.h} indice${o.h>1?'s':''} sur 3`:'',o.sol?'solution vue':'',mn(o.t)?`${mn(o.t)} min passées`:''].filter(Boolean).join(' · ');
+  const meta=[`${step.min} min`,step.guide?'guidé':'',step.skip?'facultative':'',o.h?`${+o.h} indice${o.h>1?'s':''} sur 3`:'',o.sol?'solution vue':'',mn(o.t)?`${mn(o.t)} min passées`:''].filter(Boolean).join(' · ');
   const hints=H.slice(0,o.h).map((h,k)=>`<div class="ecf-hint"><b>Indice ${k+1}${k===0?' : la piste':k===1?' : la méthode':' : la structure à compléter'}</b>${h}</div>`).join('');
   const next=o.h<3?`<button class="btn mini ecf-hbtn" data-a="hint">${svgI('bulb')}Ouvrir l’indice ${o.h+1}</button>`:'';
   const solBtn=o.sol?'':`<button class="btn mini ecf-solbtn" data-a="sol" ${o.h<3?'disabled title="Ouvre d’abord les 3 indices"':''}>${o.h<3?`Solution après ${3-o.h} indice${3-o.h>1?'s':''} de plus`:'Voir la solution'}</button>`;

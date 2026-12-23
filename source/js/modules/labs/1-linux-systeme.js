@@ -1,18 +1,20 @@
 /* =====================================================================
    Linux simulé, 1 : le système (Debian 12). Fichiers, droits, comptes, horloge, enregistrement.
-   Les autres fichiers du dossier s'ajoutent à LinuxSim : 2 l'interpréteur bash, 3 les fichiers, 4 le texte, 5 les comptes et les processus.
+   Les autres fichiers du dossier s'ajoutent à LinuxSim : 2 l'interpréteur bash, 3 les fichiers, 4 le texte, 5 les comptes et les processus, 6 les services et les journaux, 7 les paquets et le web, 8 le réseau et SSH, 9 les disques et les tâches planifiées.
    Un moteur ne touche jamais à la page : il se teste seul sous Node.
 
    st, l'état d'une machine :
      fs       inodes : { t: 'd' dossier, 'f' fichier, 'l' lien, 'c'/'b' périphérique ; m droits, u, g, mt date ; k noms et p parent (dossier),
               d texte, l cible du lien, x programme (nom), b taille d'un fichier binaire, ar archive, gz fichier compressé, j journal du système }
      user     l'utilisateur actif ; cwd le dossier ; sh le shell (variables, fonctions, options) ; stack les shells en attente (su, sudo -i, bash)
+     svc      services, jr journal de systemd, net réseau, dsk disques et montages, paq paquets : voir les fichiers 6 à 9
      procs    processus ; jobs tâches de fond ; dec secondes ajoutées à l'horloge par sleep
      seen     ce que l'élève a fait (sert aux objectifs) ; hist l'historique ; pend ce que le terminal attend
    Les comptes sont lus dans /etc/passwd, /etc/shadow et /etc/group : les modifier à la main a donc le même effet que sur une vraie machine.
    ===================================================================== */
 const LinuxSim = (() => {
-const X = { cmd: {}, HELP: {}, PLUS_TARD: {} };
+/* PROGS et NEUF : ce que les fichiers suivants ajoutent à une machine neuve (programmes installés, puis réglages : services, réseau, disques). */
+const X = { cmd: {}, HELP: {}, PLUS_TARD: {}, PROGS: { bin: [], sbin: [] }, NEUF: [], MACHINES: {} };
 const ROOT = 2, NEUF = 131072, JOUR = new Date(2026, 10, 20, 9, 0).getTime();
 const E = X.E = { noent: 'Aucun fichier ou dossier de ce type', acces: 'Permission non accordée', notdir: "N'est pas un dossier", isdir: 'est un dossier', exist: 'Le fichier existe', notempty: "Le dossier n'est pas vide", perm: 'Opération non permise', loop: 'Trop de niveaux de liens symboliques', ro: 'Système de fichiers accessible en lecture seulement' };
 const now = X.now = st => Date.now() + (st.dec || 0) * 1000;
@@ -25,8 +27,8 @@ X.octets = octets;
 
 /* ---------- Création ---------- */
 function mk(st, t, m, u, g, extra) { const ino = st.next++; st.fs[ino] = Object.assign({ t, m, u, g, mt: now(st) }, extra || {}); return ino; }
-function mkdirIn(st, dir, name, m, u, g) { const ino = mk(st, 'd', m, u, g, { k: {}, p: dir }); st.fs[dir].k[name] = ino; st.fs[dir].mt = now(st); return ino; }
-function mkfileIn(st, dir, name, m, u, g, data) { const ino = mk(st, 'f', m, u, g, { d: data || '' }); st.fs[dir].k[name] = ino; st.fs[dir].mt = now(st); return ino; }
+function mkdirIn(st, dir, name, m, u, g) { const ino = mk(st, 'd', m, u, g, { k: {}, p: dir }); st.fs[dir].k[name] = ino; st.fs[dir].mt = now(st); if (st.fs[dir].acl) herite(st, dir, ino); return ino; }
+function mkfileIn(st, dir, name, m, u, g, data) { const ino = mk(st, 'f', m, u, g, { d: data || '' }); st.fs[dir].k[name] = ino; st.fs[dir].mt = now(st); if (st.fs[dir].acl) herite(st, dir, ino); return ino; }
 Object.assign(X, { ROOT, mk, mkdirIn, mkfileIn });
 
 const BIN = 'ls cat cp mv rm ln mkdir rmdir touch pwd echo printf test true false chmod chown chgrp stat file find grep egrep fgrep sed awk sort uniq cut tr tee head tail wc diff cmp nl rev tac seq basename dirname realpath readlink xargs tar gzip gunzip zcat du date uptime who w id whoami groups uname hostname less more man env printenv clear mktemp ps pstree top pgrep pkill killall kill nice nohup sleep su sudo passwd chage chsh gpasswd nano sh bash which sha256sum tree yes paste join column split expr timeout tty arch nproc free';
@@ -65,46 +67,50 @@ const T = X.BASE = [
 /* Empreinte simulée d'un mot de passe : à sens unique, mais sans valeur de sécurité (tout reste dans l'appli). */
 function empreinte(sel, pw) { let h = 0x811c9dc5, s = ''; const A = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', t = sel + '\n' + pw; for (let r = 0; r < 43; r++) { for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i) + r; h = Math.imul(h, 0x01000193) >>> 0; } s += A[h % 64]; } return `$y$j9T$${sel}$${s}`; }
 function numeros() { const pris = new Set(); return p => { let h = 0x811c9dc5; for (let i = 0; i < p.length; i++) { h ^= p.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } let n = 100 + h % 120000; while (pris.has(n)) n++; pris.add(n); return n; }; }
-function vierge() {
+function vierge(nom) {
   const st = { v: 2, fs: { [ROOT]: { t: 'd', m: 0o755, u: 0, g: 0, k: {}, p: ROOT, mt: JOUR } }, next: NEUF, user: 'dimitri', cwd: '/home/dimitri', sh: null, stack: [], seen: {}, hist: [], pend: null, dec: 0, sudoT: {}, jobs: [], nextPid: 1200,
-    procs: [{ pid: 1, pp: 0, u: 0, c: '/sbin/init' }, { pid: 2, pp: 0, u: 0, c: '[kthreadd]' }, { pid: 201, pp: 1, u: 0, c: '/lib/systemd/systemd-journald' }, { pid: 312, pp: 1, u: 0, c: 'sshd: /usr/sbin/sshd -D' }, { pid: 420, pp: 1, u: 0, c: '/usr/sbin/cron -f' },
-      { pid: 610, pp: 1, u: 33, c: '/usr/sbin/apache2 -k start' }, { pid: 611, pp: 610, u: 33, c: '/usr/sbin/apache2 -k start' }, { pid: 845, pp: 1, u: 1000, c: '-bash', tty: 'pts/0' }] };
+    procs: [{ pid: 1, pp: 0, u: 0, c: '/sbin/init' }, { pid: 2, pp: 0, u: 0, c: '[kthreadd]' }] };
   const num = numeros(), par = { '': ROOT };
   const pose = (p, n) => { const i = p.lastIndexOf('/'), dir = par[p.slice(0, i)], ino = num(p); n.mt = JOUR; st.fs[ino] = n; st.fs[dir].k[p.slice(i + 1)] = ino; if (n.t === 'd') { n.p = dir; par[p] = ino; } };
   for (const [p, m, d, u = 0, g = 0] of T) pose(p, d == null && p !== '/etc/shadow' ? { t: 'd', m, u, g, k: {} } : p.startsWith('/var/log/') ? { t: 'f', m, u, g, d, j: 1 } : { t: 'f', m, u, g, d: d || '' });
   for (const l of ['bin', 'sbin', 'lib']) pose('/' + l, { t: 'l', m: 0o777, u: 0, g: 0, l: 'usr/' + l });
-  for (const [L, d] of [[BIN, 'bin'], [SBIN, 'sbin']]) for (const c of new Set(L.split(' '))) pose(`/usr/${d}/${c}`, { t: 'f', m: /^(sudo|su|passwd|chsh|gpasswd)$/.test(c) ? 0o4755 : 0o755, u: 0, g: 0, d: '', x: c, b: 20000 + c.length * 7919 });
+  for (const [L, d] of [[BIN, 'bin'], [SBIN, 'sbin']]) for (const c of new Set(L.split(' ').concat(X.PROGS[d]))) pose(`/usr/${d}/${c}`, { t: 'f', m: /^(sudo|su|passwd|chsh|gpasswd)$/.test(c) ? 0o4755 : 0o755, u: 0, g: 0, d: '', x: c, b: 20000 + c.length * 7919 });
   pose('/usr/sbin/nologin', { t: 'f', m: 0o755, u: 0, g: 0, d: '', x: 'nologin', b: 18664 }); pose('/usr/sbin/init', { t: 'l', m: 0o777, u: 0, g: 0, l: '/lib/systemd/systemd' });
   pose('/usr/lib/systemd', { t: 'd', m: 0o755, u: 0, g: 0, k: {} }); pose('/usr/lib/systemd/systemd', { t: 'f', m: 0o755, u: 0, g: 0, d: '', x: 'systemd', b: 92288 });
   pose('/boot/vmlinuz-6.1.0-28-amd64', { t: 'f', m: 0o644, u: 0, g: 0, d: '', b: 8185792 }); pose('/boot/initrd.img-6.1.0-28-amd64', { t: 'f', m: 0o644, u: 0, g: 0, d: '', b: 39217152 });
   for (const [c, m, g] of [['null', 0o666, 0], ['zero', 0o666, 0], ['random', 0o666, 0], ['urandom', 0o666, 0], ['tty', 0o666, 5], ['tty1', 0o620, 5], ['console', 0o600, 5]]) pose('/dev/' + c, { t: 'c', m, u: 0, g, d: '' });
   for (const c of ['sda', 'sda1', 'sda2', 'sda5']) pose('/dev/' + c, { t: 'b', m: 0o660, u: 0, g: 6, d: '' });
   const pw = { dimitri: 'tssr', alice: 'alice' }; st.fs[walk(st, '/etc/shadow', true, 0, true).ino].d = lignes(st, '/etc/passwd').map(l => { const n = l.split(':')[0]; return `${n}:${pw[n] ? empreinte(n + '1', pw[n]) : n === 'root' ? '!' : '*'}:20777:0:99999:7:::`; }).join('\n') + '\n';
-  st.sh = X.shell(st, 'dimitri'); return st;
+  st.sh = X.shell(st, 'dimitri'); for (const f of X.NEUF) f(st, pose); if (nom !== 'tssr-pc') X.MACHINES[nom](st); st.procs.push({ pid: 845, pp: 312, u: 1000, c: '-bash', tty: 'pts/0' }); return st;
 }
-let modele = null;
-/* Une machine neuve. Le modèle n'est construit qu'une fois. */
-function newSys() { if (!modele) modele = JSON.stringify(vierge()); return JSON.parse(modele); }
+const modele = {};
+/* Une machine neuve. Chaque modèle (tssr-pc, srv-sauve) n'est construit qu'une fois. */
+function newSys(nom) { const n = X.MACHINES[nom] ? nom : 'tssr-pc'; if (!modele[n]) modele[n] = JSON.stringify(vierge(n)); return JSON.parse(modele[n]); }
 
 /* ---------- Enregistrer ----------
    Seulement ce qui diffère du modèle : une machine tient en quelques Ko, et profite des fichiers ajoutés au modèle par une mise à jour. */
-const MODELE = () => { newSys(); if (!MODELE.o) { MODELE.o = JSON.parse(modele); MODELE.t = {}; for (const i in MODELE.o.fs) MODELE.t[i] = JSON.stringify(MODELE.o.fs[i]); } return MODELE.o; };
+const MODELE = nom => { if (!MODELE[nom]) { const o = newSys(nom), t = {}; for (const i in o.fs) t[i] = JSON.stringify(o.fs[i]); MODELE[nom] = { o, t }; } return MODELE[nom]; };
 function sauve(st) {
   /* Une commande attend une réponse (mot de passe, nano) : on enregistre la session qui l'a lancée, jamais celle de root ouverte le temps d'un sudo. */
   if (st.pend && st.av) st = Object.assign({}, st, st.av, { procs: st.procs.filter(p => !p.sc) });
-  const M = MODELE(), o = { v: 2, fs: {}, sup: [] };
-  for (const i in st.fs) { const a = st.fs[i], b = M.fs[i]; if (!b) { o.fs[i] = a; continue; } if (JSON.stringify(a) === MODELE.t[i]) continue;
+  const o = ecart(st, st.ici || 'tssr-pc'); if (st.autres) { o.autres = {}; for (const n in st.autres) { o.autres[n] = ecart(st.autres[n], n); for (const c of ['seen', 'dec', 'stack']) delete o.autres[n][c]; } } return JSON.stringify(o);
+}
+function ecart(st, nom) {
+  const { o: M, t: T } = MODELE(nom), o = { v: 2, fs: {}, sup: [] };
+  for (const i in st.fs) { const a = st.fs[i], b = M.fs[i]; if (!b) { o.fs[i] = a; continue; } if (JSON.stringify(a) === T[i]) continue;
     if (a.t === 'd') { const k = {}; for (const n in a.k) if (a.k[n] !== b.k[n]) k[n] = a.k[n]; for (const n in b.k) if (!(n in a.k)) k[n] = 0; o.fs[i] = Object.assign({}, a, { k }); } else o.fs[i] = a; }
   for (const i in M.fs) if (!st.fs[i]) o.sup.push(+i);
-  for (const c in st) if (!/^(fs|pend|v|av)$/.test(c) && JSON.stringify(st[c]) !== JSON.stringify(M[c])) o[c] = st[c];
-  return JSON.stringify(o);
+  for (const c in st) if (!/^(fs|pend|v|av|autres)$/.test(c) && JSON.stringify(st[c]) !== JSON.stringify(M[c])) o[c] = st[c];
+  for (const c in M) if (!(c in st) && !/^(fs|pend|v|av|autres|seen|dec|stack)$/.test(c)) (o.sans = o.sans || []).push(c);
+  return o;
 }
-function charge(t) {
-  const o = JSON.parse(t), st = newSys(); if (o.v !== 2) return reprise(o, st);
+function charge(t) { const o = JSON.parse(t); if (o.v !== 2) return reprise(o, newSys()); const st = applique(o, newSys(o.ici)); if (o.autres) { st.autres = {}; for (const n in o.autres) if (X.MACHINES[n] || n === 'tssr-pc') st.autres[n] = applique(o.autres[n], newSys(n)); } return st; }
+function applique(o, st) {
   for (const i of o.sup) delete st.fs[i];
   for (const i in o.fs) { const a = o.fs[i], b = st.fs[i]; if (b && a.t === 'd' && b.t === 'd') { const k = Object.assign({}, b.k); for (const n in a.k) if (a.k[n]) k[n] = a.k[n]; else delete k[n]; st.fs[i] = Object.assign({}, a, { k }); } else st.fs[i] = a; }
   for (const i in st.fs) { const n = st.fs[i]; if (n.t === 'd') for (const c in n.k) if (!st.fs[n.k[c]]) delete n.k[c]; }
-  for (const c in o) if (!/^(fs|sup|v)$/.test(c)) st[c] = o[c];
+  for (const c in o) if (!/^(fs|sup|v|autres|sans)$/.test(c)) st[c] = o[c]; for (const c of o.sans || []) delete st[c];
+  if (!o.svc) st.procs = st.procs.filter(p => !/^\/usr\/sbin\/apache2/.test(p.c)); /* jusqu'à la 2.3.0, apache2 tournait sans être installé */
   st.pend = null; return st;
 }
 /* Lab commencé avec l'ancien moteur (jusqu'à la version 2.2.0) : comptes, dossiers personnels, /srv et /tmp sont repris sur une machine neuve. */
@@ -143,7 +149,12 @@ const cur = st => U(st, st.user) || Object.assign({ n: st.user, uid: 65534, gid:
 const gidsLus = (st, u) => [u.gid, ...groups(st).filter(g => g.m.includes(u.n)).map(g => g.gid)].filter((x, i, a) => a.indexOf(x) === i);
 const gidsOf = (st, u) => u.n === st.user && st.sh && st.sh.gr && st.sh.gr[0] === u.n ? st.sh.gr[1] : gidsLus(st, u);
 const uname = (st, i) => (UID(st, i) || { n: String(i) }).n, gname = (st, i) => (GID(st, i) || { n: String(i) }).n;
-function can(st, n, bit, u) { u = u || cur(st); if (u.uid === 0) return bit !== 1 || n.t === 'd' || (n.m & 0o111) !== 0; const sh = n.u === u.uid ? 6 : gidsOf(st, u).includes(n.g) ? 3 : 0; return ((n.m >> sh) & bit) !== 0; }
+function lectureSeule(st, n) { for (const i of st.dsk.ro) if (n === st.fs[i] || n.t === 'd' && (() => { let q = n; while (q && q.p !== ROOT && st.fs[q.p] !== q) { q = st.fs[q.p]; if (q === st.fs[i]) return true; } return false; })()) return true; return false; }
+function can(st, n, bit, u) { u = u || cur(st); if (bit === 2 && st.dsk && st.dsk.ro && lectureSeule(st, n)) { X.vuRo = true; return false; } if (n.acl && u.uid !== 0) return ((acl(st, n, u)) & bit) !== 0; if (u.uid === 0) return bit !== 1 || n.t === 'd' || (n.m & 0o111) !== 0; const sh = n.u === u.uid ? 6 : gidsOf(st, u).includes(n.g) ? 3 : 0; return ((n.m >> sh) & bit) !== 0; }
+/* Les ACL (setfacl) : propriétaire, puis utilisateur nommé, puis groupes, puis les autres. Le masque limite tout sauf le propriétaire et les autres. */
+function acl(st, n, u) { const A = n.acl, m = n.m >> 3 & 7, nm = Object.keys(A.u).length || Object.keys(A.g).length; if (n.u === u.uid) return n.m >> 6 & 7; if (A.u[u.uid] != null) return A.u[u.uid] & m; const G = gidsOf(st, u); let v = null; if (G.includes(n.g)) v = A.go; for (const g in A.g) if (G.includes(+g)) v |= A.g[g]; return v != null ? nm ? v & m : v : n.m & 7; }
+/* Les ACL par défaut d'un dossier passent à ce qu'on y crée */
+function herite(st, dir, ino) { const D = st.fs[dir].acl && st.fs[dir].acl.d; if (!D) return; const n = st.fs[ino], c = n.t === 'd' ? 7 : 6; n.acl = { u: Object.assign({}, D.u), g: Object.assign({}, D.g), go: D.go }; if (n.t === 'd') n.acl.d = JSON.parse(JSON.stringify(D)); const m = Object.values(D.u).concat(Object.values(D.g), [D.go]).reduce((a, b) => a | b, 0); n.m = n.m & ~0o777 | (D.uo & c) << 6 | (m & c) << 3 | D.o & c; }
 /* Peut-on retirer ce nom du dossier ? Avec le sticky bit (/tmp), seulement ses propres fichiers. */
 const peutOter = (st, dir, n) => { const d = st.fs[dir], u = cur(st); return can(st, d, 2) && can(st, d, 1) && (!(d.m & 0o1000) || u.uid === 0 || n.u === u.uid || d.u === u.uid); };
 
@@ -175,7 +186,7 @@ function walk(st, path, follow = true, depth = 0, libre = false) {
 function absPath(st, p) { const r = walk(st, p, false, 0, true); if (r.err) return null; if (r.ino != null && st.fs[r.ino].t === 'd') return absOf(st, r.ino); return absOf(st, r.dir).replace(/\/$/, '') + '/' + r.name; }
 function links(st, ino) { const me = st.fs[ino]; if (me.t === 'd') return 2 + Object.values(me.k).filter(v => st.fs[v] && st.fs[v].t === 'd').length; let n = 0; for (const i in st.fs) { const x = st.fs[i]; if (x.t === 'd') for (const k in x.k) if (x.k[k] === ino) n++; } return n; }
 function unlink(st, dir, name) { const i = st.fs[dir].k[name]; delete st.fs[dir].k[name]; st.fs[dir].mt = now(st); if (i != null && st.fs[i] && st.fs[i].t !== 'd' && links(st, i) === 0) delete st.fs[i]; }
-function effaceArbre(st, dir, name) { const i = st.fs[dir].k[name], n = st.fs[i]; if (n.t === 'd') { for (const k of Object.keys(n.k)) effaceArbre(st, i, k); delete st.fs[dir].k[name]; delete st.fs[i]; st.fs[dir].mt = now(st); } else unlink(st, dir, name); }
+function effaceArbre(st, dir, name) { const i = st.fs[dir].k[name], n = st.fs[i]; if (n.t === 'd') { for (const k of Object.keys(n.k)) effaceArbre(st, i, k); if (st.dsk && st.dsk.m.some(m => m.i === i)) return; delete st.fs[dir].k[name]; delete st.fs[i]; st.fs[dir].mt = now(st); } else unlink(st, dir, name); }
 
 /* ---------- Lire et écrire, avec les droits de l'utilisateur ---------- */
 const BINAIRE = '\u007fELF\u0002\u0001\u0001 (contenu binaire : illisible comme du texte)\n';
@@ -198,7 +209,7 @@ const masque = st => st.sh && st.sh.um != null ? st.sh.um : 0o022;
 /* ---------- Affichage ---------- */
 const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 const d2 = n => String(n).padStart(2, '0');
-function modeStr(n) { const t = { d: 'd', l: 'l', c: 'c', b: 'b' }[n.t] || '-'; let s = ''; for (let i = 0; i < 3; i++) { const v = n.m >> (6 - 3 * i), sp = n.m & [0o4000, 0o2000, 0o1000][i], L = i === 2 ? 'tT' : 'sS'; s += (v & 4 ? 'r' : '-') + (v & 2 ? 'w' : '-') + (sp ? (v & 1 ? L[0] : L[1]) : v & 1 ? 'x' : '-'); } return t + s; }
+function modeStr(n) { const t = { d: 'd', l: 'l', c: 'c', b: 'b' }[n.t] || '-'; let s = ''; for (let i = 0; i < 3; i++) { const v = n.m >> (6 - 3 * i), sp = n.m & [0o4000, 0o2000, 0o1000][i], L = i === 2 ? 'tT' : 'sS'; s += (v & 4 ? 'r' : '-') + (v & 2 ? 'w' : '-') + (sp ? (v & 1 ? L[0] : L[1]) : v & 1 ? 'x' : '-'); } return t + s + (n.acl ? '+' : ''); }
 function dateStr(st, ms) { const d = new Date(ms), vieux = now(st) - ms > 157788e5; return `${String(d.getDate()).padStart(2)} ${MOIS[d.getMonth()].padEnd(5)} ${vieux ? ' ' + d.getFullYear() : d2(d.getHours()) + ':' + d2(d.getMinutes())}`; }
 const sizeOf = n => n.t === 'd' ? 4096 : n.t === 'l' ? octets(n.l) : n.b != null ? n.b : octets(n.d || '');
 const humain = o => { if (o < 1024) return String(o); let i = -1; do { o /= 1024; i++; } while (o >= 1024 && i < 4); return (o < 10 ? (Math.ceil(o * 10) / 10).toFixed(1).replace('.', ',') : String(Math.ceil(o))) + 'KMGTP'[i]; };

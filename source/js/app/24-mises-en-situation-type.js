@@ -13,7 +13,7 @@ function casCheck(q,a){
   return 0}
 const casShow=q=>q.a.map(x=>x.r?x.show:x)[0];
 function casNote(x){const r=casRow(x.id);let p=0,t=0;x.q.forEach((q,i)=>{const w=casW(q);t+=w;p+=w*((r.d||{})[i]||0)});return Math.round(20*p/t*2)/2}
-const casFr=n=>String(n).replace('.',',');
+const casFr=n=>esc(String(n)).replace('.',',');
 function casStart(id){const r=casRow(id);Object.assign(r,{s:rnd(1,9999),x:casS().m,t0:Date.now(),a:{},d:{},c:{},v:{},fin:0});casS().cur=id;save()}
 function casOpen(id){const r=casRow(id);if(!r.t0)casStart(id);casS().cur=id;save();casRender();vHaut()}
 function casValid(x,i){const r=casRow(x.id),q=x.q[i];r.v[i]=1;if(q.k!=='o'){r.d[i]=casCheck(q,r.a[i]);tally('cas',r.d[i]===1)}else{r.d[i]=0;tally('cas',true)}}

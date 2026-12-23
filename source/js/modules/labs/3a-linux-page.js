@@ -51,7 +51,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#lxTasks .hb').forEach(b => b.onclick = () => { const p = b.parentElement.querySelector('.hint'); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Indice' : 'Cacher'; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
   }
-  function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; LabUI.bas(out); }
+  function paint() { LabUI.term(out, screen); ps.textContent = S.prompt(st); const o = q('#lxCli .ong b'); if (o && o.textContent !== S.hote(st)) o.textContent = S.hote(st); inp.type = st.pend && st.pend.secret ? 'password' : 'text'; LabUI.bas(out); }
   /* Arborescence au centre : elle montre seulement ce que tu connais déjà. Un dossier s'ouvre quand tu l'as listé, créé ou copié ;
      ton dossier personnel et le chemin jusqu'à toi sont toujours là. Les fichiers cachés arrivent avec ls -a, les droits avec ls -l. */
   let arbH = '';
