@@ -31,6 +31,19 @@ txt = lambda: p.js("document.querySelector('#bkDos').innerText")
 clic = lambda a: (p.js("document.querySelector('#bkDos [data-do=%s]').click();1" % a), time.sleep(.7))
 
 
+
+def quand(f, s=10):
+    """Attend que f() soit vrai, s secondes au plus : l'écriture sur le disque prend plus de temps quand le PC est chargé."""
+    fin = time.time() + s
+    while time.time() < fin:
+        try:
+            if f():
+                return
+        except (KeyError, TypeError):
+            pass
+        time.sleep(.15)
+
+
 def ouvre(perm='granted'):
     p.go('http://localhost:%d/essai.html?garde' % port)
     p.js("window.__perm='%s';" % perm + CHOIX + '1')
@@ -69,8 +82,10 @@ try:
     p.js("Porte.ouvre();__T('S.goal=20;save()');1")
     p.js("(async()=>{const D=await (await navigator.storage.getDirectory()).getDirectoryHandle('autre',{create:true}),w=await (await D.getFileHandle('progression-tssr-derniere.txt',{create:true})).createWritable();await w.write('abîmé');await w.close();window.__dos='autre'})()")
     clic('choisir')
+    quand(lambda: 'illisible' in txt())
     bien('copie illisible : signalée, pas écrasée', 'illisible' in txt() and lu('autre') == {'progression-tssr-derniere.txt': 'illisible'}, lu('autre'))
     clic('garder')
+    quand(lambda: lu('autre')['progression-tssr-derniere.txt'] == 20)
     f = lu('autre')
     bien('elle est mise de côté, puis la copie se fait', f.get('progression-tssr-avant-remplacement.txt') == 'illisible' and f['progression-tssr-derniere.txt'] == 20, f)
     p.c('Page.addScriptToEvaluateOnNewDocument', source="window.__perm='prompt'")
@@ -86,6 +101,7 @@ try:
     p.js("go('quiz','bilan');document.querySelector('#syncOpen').click();document.querySelector('#bkDos').scrollIntoView({block:'center'});1")
     p.shot(os.path.join(d, 'dossier2.png'))
     clic('oter')
+    quand(lambda: 'Choisis un dossier' in txt())
     bien('« Arrêter » oublie le dossier sans toucher aux fichiers', 'Choisis un dossier' in txt() and len(lu('autre')) >= 2, txt())
     bien('aucune erreur', not p.js('__er.join()'), p.js('__er.join()'))
 finally:

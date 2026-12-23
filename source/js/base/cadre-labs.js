@@ -31,7 +31,7 @@
     return s}
   $$('.labview').forEach(function(v){
     var nav=v.querySelector('.labnav'),grid=v.querySelector('.ci-grid,.nl-grid'),brief=grid.firstElementChild,outils=v.querySelector('.labtools');
-    var t=document.createElement('button');t.type='button';t.className='ltask';t.innerHTML='<b></b><span></span>';t.title='Voir cette tâche dans les consignes';nav.insertBefore(t,outils);
+    var t=document.createElement('button');t.type='button';t.className='ltask';t.innerHTML='<b></b><span></span>';t.title='Voir cet objectif dans les consignes';nav.insertBefore(t,outils);
     var sv=document.createElement('button');sv.type='button';sv.className='btn mini primary lnext';sv.innerHTML='Suivant'+ic('right');sv.hidden=true;nav.insertBefore(sv,outils);
     var c=document.createElement('button');c.type='button';c.className='tb lcons';c.innerHTML=ic('side')+'<span></span>';outils.insertBefore(c,outils.firstChild);
     grid.insertBefore(barre('lsep','Largeur des consignes','b',function(s,e){var r=grid.getBoundingClientRect();return (e.clientX-r.left)/r.width*100}),brief.nextSibling);
@@ -45,7 +45,7 @@
       var T=$$('.ci-tasks>li:not(.free),.nl-goals>li',v),f=T.filter(function(l){return !l.classList.contains('ok')})[0],n=T.filter(function(l){return l.classList.contains('ok')}).length,x='';
       if(f){var e=f.querySelector('.tx,summary');x=(e||f).textContent.replace(/^[○✓\s]+/,'').trim()}
       t.hidden=!T.length;t.classList.toggle('fini',!!T.length&&!f);
-      var a=f?'Tâche '+(T.indexOf(f)+1)+' sur '+T.length:'Réussi',m=f?x:'Toutes les tâches sont validées.',b=t.firstChild,s=t.lastChild;
+      var a=f?'Objectif '+(T.indexOf(f)+1)+' sur '+T.length:'Réussi',m=f?x:'Tous les objectifs sont validés.',b=t.firstChild,s=t.lastChild;
       if(b.textContent!==a)b.textContent=a;if(s.textContent!==m)s.textContent=m;
       sv.hidden=!T.length||!!f||!suivant();
       var id=v.dataset.lab+'/'+T.length;

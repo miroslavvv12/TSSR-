@@ -26,4 +26,4 @@
 .bv-tip{color:var(--muted);margin:8px 0 0;line-height:1.45}
 .bv-nat{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.bv-nat .bv-f{margin-top:9px}
 .bv-nat progress{width:100%;height:10px;accent-color:var(--accent)}
-#bipV{left:auto;right:18px;bottom:18px;padding:0;width:440px}.bv-in{max-height:min(700px,calc(100dvh - 92px))}
+#bipV{left:auto;right:0;top:0;bottom:0;padding:0;width:400px}.bv-in{height:100%;max-height:none;border-width:0 0 0 1px;border-radius:0;padding:var(--e-4)}.bv-log{flex:1}

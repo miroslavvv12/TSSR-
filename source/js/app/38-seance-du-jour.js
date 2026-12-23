@@ -44,7 +44,7 @@ function planBlock(b,D,used,max,first){const o=parcGet(b.id),r=parcRow(o.id),L=[
   const pr=b.pr.map(k=>Object.assign({key:k},pracInfo(o,k))),tm=b.t0?0:10;
   if(o.proj&&!b.w0&&D>30)pr.push({key:'w',ic:'pen',t:'Livrable : un écrit professionnel',sub:'Tu rédiges, puis tu compares avec un exemple.',min:25,ok:!!(r.lv&&r.lv.v)});
   let put=0;for(const x of pr){const long=D===30&&x.min>30;if((first&&!put&&(long?b.t0||o.proj:sum()+x.min<=D||(b.l0&&!L.length)))||sum()+x.min+tm<=max){add(3,Object.assign({},x,long?{sub:'Plus long que 30 minutes : avance un peu, tu reprendras un autre soir.'}:null,{k:'p:'+x.key+at}));put++}else rest++}
-  if(!b.t0&&(sum()+tm<=max+8||!L.length))add(4,{k:'tes'+at,ic:'award',t:o.proj?'Test de fin d\'étape':'Test de l\'étape',sub:o.proj?'12 questions sur toute l\'étape, 9 bonnes réponses pour valider.':'8 questions, 6 bonnes réponses pour valider.',min:10,ok:!!r.ok});
+  if(!b.t0&&(sum()+tm<=max+8||!L.length))add(4,{k:'tes'+at,ic:'award',t:o.proj?'Test de fin d\'étape':'Test de la leçon',sub:o.proj?'12 questions sur toute l\'étape, 9 bonnes réponses pour valider.':'8 questions, 6 bonnes réponses pour valider.',min:10,ok:!!r.ok});
   return{L,rest}}
 function planParc(P){const c=P.c,D=planDur(),okd=id=>!!(parcS().r[id]||{}).ok,sum=()=>L.reduce((a,x)=>a+x.min,0),max=D===120?104:D===60?52:28,due=Math.min(P.due,D===120?20:10);let L=[],rest=0;
   if(due)L.push({part:1,k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});

@@ -1,13 +1,14 @@
 # mini client DevTools : lance / pilote un Chrome sans fenêtre, profil séparé
-import socket,os,base64,json,struct,subprocess,sys,time,urllib.request
+import socket,os,base64,json,struct,subprocess,sys,tempfile,time,urllib.request
 PORT=int(os.environ.get('TSSR_PORT',9333))   # un port = un Chrome : des tests peuvent tourner en parallèle
-HERE=os.path.dirname(os.path.abspath(__file__))
+HERE=os.path.join(tempfile.gettempdir(),'tssr-essai','divers')   # jamais dans le dépôt, qui est public : le profil Chrome contient des chemins de ce PC
 CH=os.environ.get('TSSR_CHROME') or r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 def _get(p,m='GET'):
     return json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s'%(PORT,p),method=m),timeout=5))
 def ensure():
     try: _get('/json/version'); return
     except Exception: pass
+    os.makedirs(HERE,exist_ok=True)
     p=subprocess.Popen([CH,'--headless=new','--disable-gpu','--hide-scrollbars=false','--no-first-run','--no-default-browser-check','--mute-audio','--allow-file-access-from-files','--remote-debugging-port=%d'%PORT,'--remote-allow-origins=*','--user-data-dir='+os.path.join(HERE,'chr%d'%PORT),'about:blank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x00000008|0x00000200)
     open(os.path.join(HERE,'chr%d.pid'%PORT),'w').write(str(p.pid))
     for _ in range(60):

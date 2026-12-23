@@ -311,7 +311,7 @@ const MODES = {
   conf: ['R1(config)#', 'mode de configuration globale', 'depuis R1# : configure terminal (conf t) ; depuis un sous-mode : exit'],
   if: ['R1(config-if)#', "mode de configuration d'une interface", 'depuis R1(config)# : interface <nom>, ex. interface g0/1'],
   swport: ['S1(config-if)#', "mode de configuration d'un port de switch", 'depuis S1(config)# : interface f0/1'],
-  svi: ['S1(config-if)#', "mode de configuration de l'interface VLAN du switch", 'depuis S1(config)# : interface vlan 1'],
+  svi: ['S1(config-if)#', "mode de configuration d'une interface VLAN", 'depuis S1(config)# : interface vlan 1'],
   ifr: ['S1(config-if-range)#', 'mode de configuration de plusieurs ports à la fois', 'depuis S1(config)# : interface range f0/1 - 5'],
   subif: ['R1(config-subif)#', "mode de configuration d'une sous-interface", 'depuis R1(config)# : interface g0/0.10'],
   line: ['R1(config-line)#', "mode de configuration d'une ligne (console ou accès à distance)", 'depuis R1(config)# : line console 0 ou line vty 0 4'],
@@ -581,8 +581,9 @@ function coach(N, b, raw, out, lab) {
     else if (cl === 'enable' && b.mode === 'priv') T.push('Tu es déjà en mode privilégié : l\'invite se termine par #.');
     else if (/^clock rate \d+$/.test(cl)) T.push('Cette vitesse d\'horloge n\'existe pas sur ce routeur. Choisis une valeur de la liste affichée, par exemple 64000 ou 128000.');
     else { const w = whereValid(d, c);
-      if (w.length) { const m = w.includes('priv') && ['conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'].includes(b.mode) ? 'priv' : w[0]; const M = MODES[m] || MODES.conf;
-        T.push(`Cette commande existe, mais pas ici : tu es en ${here}. Elle se tape en ${M[1]} (invite ${promptOf(d, m)}). Pour y aller : ${M[2].replace(/R1|S1/g, d.hostname)}.` + (m === 'priv' && b.mode !== 'user' ? ` Ou, sans quitter la configuration : do ${c}` : '')); }
+      if (w.length) { const m = w.includes('priv') && ['conf', 'if', 'subif', 'swport', 'svi', 'ifr', 'line', 'router', 'ospf', 'eigrp', 'vlan', 'dhcp', 'acl'].includes(b.mode) ? 'priv' : d.kind === 'switch' && w.includes('svi') && !w.includes('swport') ? 'svi' : w[0]; const M = MODES[m] || MODES.conf;
+        const mots = c.split(' '), k = mots.findIndex(x => /[\d./]/.test(x)), nom = mots.slice(0, Math.min(3, k > 0 ? k : mots.length)).join(' ');
+        T.push(`« ${nom} » se tape en ${M[1].replace('mode de configuration', 'configuration')} (${promptOf(d, m)}). Tu es en ${(MODES[b.mode] ? MODES[b.mode][1] : b.mode).replace('mode de configuration', 'configuration')}.` + `\nPour y aller, ${M[2].replace(/R1|S1/g, d.hostname)}.` + (m === 'priv' && b.mode !== 'user' ? ` Ou, sans quitter la configuration : do ${c}` : '')); }
       else { const w0 = cl.split(' ')[0]; const known = MODE_LIST.some(m => (S.CMD[m] || []).some(x => x.p[0].startsWith(w0)));
         T.push(known ? `Le début de la commande est bon, mais le mot ou la valeur à l'endroit du ^ ne va pas. Tape la commande jusqu'avant le ^, un espace, puis ? : IOS affiche ce qu'il attend. Tu es en ${here}.` : `« ${c.split(' ')[0]} » n'est pas une commande Cisco (faute de frappe ?). Tu es en ${here} : tape ? pour voir les commandes possibles ici.`); }
     }
@@ -872,16 +873,16 @@ const LABS = [
  devs: ['SW1', 'PC1', 'PC2', 'PC3'],
  make: () => S.mkNet([S.SW('SW1'), S.newPC('PC1', '192.168.10.1', '255.255.255.0', '192.168.10.254'), S.newPC('PC2', '192.168.10.2', '255.255.255.0', '192.168.10.254'), S.newPC('PC3', '192.168.20.1', '255.255.255.0', '192.168.20.254')], [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW1', 'f0/3']]),
  tasks: [
-  ['Nomme le switch SW1.', 'enable\nconf t\nhostname SW1', N => dv(N, 'SW1').hostname === 'SW1'],
-  ['Crée le VLAN 10 nommé COMPTA.', 'vlan 10\nname COMPTA', N => vlanName(N, 'SW1', 10, 'COMPTA')],
-  ['Crée le VLAN 20 nommé RH.', 'vlan 20\nname RH', N => vlanName(N, 'SW1', 20, 'RH')],
-  ['Mets Fa0/1 et Fa0/2 en mode accès dans le VLAN 10.', 'interface range f0/1-2\nswitchport mode access\nswitchport access vlan 10', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 10)],
-  ['Mets Fa0/3 en mode accès dans le VLAN 20.', 'interface f0/3\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/3', 20)],
-  ['Vérifie les VLAN.', 'do show vlan brief', N => !!dv(N, 'SW1').seen['show vlan brief']],
-  ['Depuis PC1, pingue PC2 (même VLAN : ça doit marcher).', 'Clique sur PC1, puis : ping 192.168.10.2', N => !!dv(N, 'PC1').seen['ping 192.168.10.2']],
-  ['Crée le VLAN 99 ADMIN et donne au switch l\'adresse 192.168.99.2/24 dessus.', 'vlan 99\nname ADMIN\ninterface vlan 99\nip address 192.168.99.2 255.255.255.0\nno shutdown', N => vlanName(N, 'SW1', 99, 'ADMIN') && hasIp(N, 'SW1', 'Vlan99', '192.168.99.2', '255.255.255.0') && !I(N, 'SW1', 'Vlan99').shut],
-  ['Indique la passerelle du switch : 192.168.99.254.', 'ip default-gateway 192.168.99.254', N => dv(N, 'SW1').gw === ip('192.168.99.254')],
-  ['Sauvegarde.', 'end\ncopy run start', N => S.saved(dv(N, 'SW1'))],
+  ['Nomme le switch SW1.', 'enable\nconf t\nhostname SW1', N => dv(N, 'SW1').hostname === 'SW1', '', null, 'L\'invite affiche maintenant le nom SW1.'],
+  ['Crée le VLAN 10 nommé COMPTA.', 'vlan 10\nname COMPTA', N => vlanName(N, 'SW1', 10, 'COMPTA'), '', null, 'Le VLAN 10 COMPTA existe sur SW1.'],
+  ['Crée le VLAN 20 nommé RH.', 'vlan 20\nname RH', N => vlanName(N, 'SW1', 20, 'RH'), '', null, 'Le VLAN 20 RH existe sur SW1.'],
+  ['Mets Fa0/1 et Fa0/2 en mode accès dans le VLAN 10.', 'interface range f0/1-2\nswitchport mode access\nswitchport access vlan 10', N => access(N, 'SW1', 'FastEthernet0/1', 10) && access(N, 'SW1', 'FastEthernet0/2', 10), '', null, 'Fa0/1 et Fa0/2 sont des ports d\'accès du VLAN 10 : PC1 et PC2 sont dans le même domaine de diffusion.'],
+  ['Mets Fa0/3 en mode accès dans le VLAN 20.', 'interface f0/3\nswitchport mode access\nswitchport access vlan 20', N => access(N, 'SW1', 'FastEthernet0/3', 20), '', null, 'Fa0/3 est un port d\'accès du VLAN 20 : PC3 est séparé de la Compta.'],
+  ['Vérifie les VLAN.', 'do show vlan brief', N => !!dv(N, 'SW1').seen['show vlan brief'], '', null, 'show vlan brief liste chaque VLAN avec ses ports d\'accès.'],
+  ['Depuis PC1, pingue PC2 (même VLAN : ça doit marcher).', 'Clique sur PC1, puis : ping 192.168.10.2', N => !!dv(N, 'PC1').seen['ping 192.168.10.2'], '', null, 'PC1 joint PC2 : même VLAN et même réseau IP.'],
+  ['Crée le VLAN 99 ADMIN et donne au switch l\'adresse 192.168.99.2/24 dessus.', 'vlan 99\nname ADMIN\ninterface vlan 99\nip address 192.168.99.2 255.255.255.0\nno shutdown', N => vlanName(N, 'SW1', 99, 'ADMIN') && hasIp(N, 'SW1', 'Vlan99', '192.168.99.2', '255.255.255.0') && !I(N, 'SW1', 'Vlan99').shut, '', null, 'SW1 a son adresse d\'administration sur Vlan99. Sur un vrai switch, cette interface ne monte que si un port actif transporte le VLAN 99.'],
+  ['Indique la passerelle du switch : 192.168.99.254.', 'ip default-gateway 192.168.99.254', N => dv(N, 'SW1').gw === ip('192.168.99.254'), '', null, 'SW1 peut répondre à une machine d\'un autre réseau, par 192.168.99.254.'],
+  ['Sauvegarde.', 'end\ncopy run start', N => S.saved(dv(N, 'SW1')), '', null, 'La configuration est dans startup-config : elle survit à un redémarrage.'],
  ],
 },
 {

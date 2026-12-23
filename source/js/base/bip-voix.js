@@ -4,16 +4,16 @@
 (function(){
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,TTS='speechSynthesis' in window;
 const back=document.getElementById('backApp');if(!back)return;
-const btn=document.createElement('button');btn.id='bipVBtn';btn.className='tb';btn.type='button';btn.innerHTML=svgI('bot')+'<span class="tl">Demander à Bip</span>';btn.title='Poser une question à Bip, au clavier ou au micro';btn.setAttribute('aria-label','Demander à Bip');btn.setAttribute('aria-expanded','false');
+const btn=document.createElement('button');btn.id='bipVBtn';btn.className='tb';btn.type='button';btn.innerHTML=svgI('assist')+'<span class="tl">Assistant</span>';btn.title='Poser une question, au clavier ou au micro';btn.setAttribute('aria-label','Assistant');btn.setAttribute('aria-expanded','false');
 back.parentNode.insertBefore(btn,back);
-const box=document.createElement('div');box.id='bipV';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-label','Question à Bip');
-box.innerHTML=`<div class="bv-in"><div class="bv-h">${svgI('bot')}<b>Demande à Bip</b><button type="button" class="tb bv-x" aria-label="Fermer">${svgI('x')}</button></div>
+const box=document.createElement('div');box.id='bipV';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-label','Assistant');
+box.innerHTML=`<div class="bv-in"><div class="bv-h">${svgI('assist')}<b>Assistant</b><button type="button" class="tb bv-x" aria-label="Fermer">${svgI('x')}</button></div>
 <div class="bv-log" id="bvLog" aria-live="polite"></div>
 <div class="bv-ex" id="bvEx"></div>
-<form class="bv-f" id="bvF"><button type="button" class="btn carre bv-mic" id="bvMic" aria-label="Parler à Bip" title="Parler à Bip">${svgI('mic')}</button><input id="bvQ" autocomplete="off" enterkeyhint="send" placeholder="Ta question (ex. c'est quoi preempt ?)" aria-label="Ta question"><button class="btn primary carre" type="submit" aria-label="Envoyer ma question" title="Envoyer">${svgI('send')}</button></form>
-<label class="bv-o"><input type="checkbox" id="bvSpk"> Bip répond à voix haute</label>
-<details class="bv-set" id="bvSet"><summary>Régler la voix de Bip</summary>
-<div class="bv-ps" id="bvPre"><button type="button" class="chip" data-r="1" data-p="1">Normale</button><button type="button" class="chip" data-r="0.85" data-p="0.9">Calme</button><button type="button" class="chip" data-r="1.15" data-p="1.7">Petit robot</button><button type="button" class="chip" data-r="0.95" data-p="0.6">Grave</button></div>
+<form class="bv-f" id="bvF"><button type="button" class="btn carre bv-mic" id="bvMic" aria-label="Dicter la question" title="Dicter la question">${svgI('mic')}</button><input id="bvQ" autocomplete="off" enterkeyhint="send" placeholder="Ta question (ex. c'est quoi preempt ?)" aria-label="Ta question"><button class="btn primary carre" type="submit" aria-label="Envoyer ma question" title="Envoyer">${svgI('send')}</button></form>
+<label class="bv-o"><input type="checkbox" id="bvSpk"> Lire les réponses à voix haute</label>
+<details class="bv-set" id="bvSet"><summary>Régler la voix</summary>
+<div class="bv-ps" id="bvPre"><button type="button" class="chip" data-r="1" data-p="1">Normale</button><button type="button" class="chip" data-r="0.85" data-p="0.9">Calme</button><button type="button" class="chip" data-r="1.15" data-p="1.7">Aiguë</button><button type="button" class="chip" data-r="0.95" data-p="0.6">Grave</button></div>
 <label>Voix <select id="bvVoice"></select></label>
 <label>Vitesse <input type="range" id="bvRate" min="0.6" max="1.6" step="0.05"><output id="bvRateO"></output></label>
 <label>Hauteur <input type="range" id="bvPitch" min="0.2" max="2" step="0.05"><output id="bvPitchO"></output></label>
@@ -22,7 +22,7 @@ box.innerHTML=`<div class="bv-in"><div class="bv-h">${svgI('bot')}<b>Demande à 
 <p class="bv-tip" id="bvNatInfo"></p>
 <div class="bv-f" id="bvNatDl"><button type="button" class="btn primary" data-q="medium">Télécharger (≈ 93 Mo)</button><button type="button" class="btn" data-q="low">Version légère (≈ 58 Mo)</button></div>
 <div id="bvNatProg" hidden><progress max="1" value="0"></progress> <span></span> <button type="button" class="btn" id="bvNatStop">Annuler</button></div>
-<div id="bvNatOk" hidden><label><input type="checkbox" id="bvNatUse"> Bip parle avec la voix naturelle</label><div class="bv-f"><button type="button" class="btn" id="bvNatDel">Supprimer la voix</button></div></div></div>
+<div id="bvNatOk" hidden><label><input type="checkbox" id="bvNatUse"> Utiliser la voix naturelle</label><div class="bv-f"><button type="button" class="btn" id="bvNatDel">Supprimer la voix</button></div></div></div>
 <p class="bv-tip">Plus belle voix : Paramètres Windows → Heure et langue → Voix. Les voix marquées « en ligne » ont besoin d'Internet.</p></details></div>`;
 document.body.appendChild(box);
 const $b=id=>document.getElementById(id),log=$b('bvLog'),inp=$b('bvQ'),mic=$b('bvMic'),spk=$b('bvSpk');
@@ -135,8 +135,8 @@ const hush=()=>{if(TTS)speechSynthesis.cancel();NAT.hush()};
 function speak(txt){if(P.nat){NAT.say(txt,P.nat,num(P.r,1)).catch(e=>{natFail(e);sysSpeak(txt)});return}sysSpeak(txt)}
 function sysSpeak(txt){if(!TTS)return;const u=new SpeechSynthesisUtterance(txt);u.lang=voice?voice.lang:'fr-FR';if(voice)u.voice=voice;u.rate=num(P.r,1);u.pitch=num(P.p,1);speechSynthesis.speak(u)}
 function say(t){if((!TTS&&!P.nat)||!spk.checked)return;hush();speak(String(t).replace(/→/g,'').replace(/•/g,'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').slice(0,450))}
-const test=()=>{hush();speak("Salut, c'est Bip ! Voilà ma nouvelle voix. Le VLAN 10, c'est la compta.")};
-let natWarned=false;function natFail(e){if(natWarned)return;natWarned=true;add('bv-bip',esc("La voix naturelle n'a pas pu démarrer sur cet appareil ("+(e&&e.message||e)+"). J'utilise la voix du système. Tu peux réessayer plus tard, ou essayer l'autre version dans « Régler la voix de Bip »."))}
+const test=()=>{hush();speak("Voici la voix choisie. Le VLAN 10 est réservé à la comptabilité.")};
+let natWarned=false;function natFail(e){if(natWarned)return;natWarned=true;add('bv-bip',esc("La voix naturelle n'a pas pu démarrer sur cet appareil ("+(e&&e.message||e)+"). J'utilise la voix du système. Tu peux réessayer plus tard, ou essayer l'autre version dans « Régler la voix »."))}
 /* Panneau « Voix naturelle » */
 async function natUI(){const info=$b('bvNatInfo');if(!NAT.ok){$b('bvNat').hidden=true;return}
  const q=(await NAT.have('medium'))?'medium':(await NAT.have('low'))?'low':null;
@@ -144,7 +144,7 @@ async function natUI(){const info=$b('bvNatInfo');if(!NAT.ok){$b('bvNat').hidden
  $b('bvNatDl').hidden=!!q;$b('bvNatOk').hidden=!q;$b('bvNatUse').checked=!!P.nat;$b('bvNatUse').dataset.q=q||'';
  pitch.disabled=!!P.nat;
  info.textContent=q?`Voix « Siwis »${q==='low'?' (version légère)':''} installée sur cet appareil : elle marche sans Internet. La première phrase peut prendre quelques secondes. La hauteur ne s'applique pas à cette voix.`
-  :"Une vraie voix française, calculée dans ton appareil (moteur Piper, voix « Siwis »). À télécharger une fois avec Internet (de préférence en Wi-Fi), ensuite elle marche hors ligne. Bip met 1 à 3 secondes de plus à parler."}
+  :"Une vraie voix française, calculée dans ton appareil (moteur Piper, voix « Siwis »). À télécharger une fois avec Internet (de préférence en Wi-Fi), ensuite elle marche hors ligne. La lecture commence 1 à 3 secondes plus tard."}
 $b('bvNatDl').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const q=b.dataset.q,pg=$b('bvNatProg'),bar=pg.querySelector('progress'),lb=pg.querySelector('span');
  if(!navigator.onLine){$b('bvNatInfo').textContent='Ce téléchargement a besoin d\'Internet, et tu es hors ligne.';return}
  NAT.unlock();$b('bvNatDl').hidden=true;pg.hidden=false;
@@ -177,14 +177,14 @@ mic.onclick=()=>{if(!SR){add('bv-bip',esc("Le micro direct n'est pas disponible 
  if(rec){stopRec();return}hush();heard='';rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.maxAlternatives=1;
  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;heard=t;inp.value=t};
  rec.onerror=e=>{const m=e.error==='not-allowed'||e.error==='service-not-allowed'?"Le micro est refusé. Autorise-le dans les réglages du navigateur, ou appuie sur Windows + H pour dicter.":e.error==='network'?"La reconnaissance vocale de ce navigateur a besoin d'Internet. Hors ligne, écris ta question.":e.error==='no-speech'?"Je n'ai rien entendu. Réessaie en parlant près du micro.":"";if(m)add('bv-bip',esc(m))};
- rec.onend=()=>{mic.classList.remove('on');mic.setAttribute('aria-label','Parler à Bip');rec=null;if(heard.trim())ask(heard)};
+ rec.onend=()=>{mic.classList.remove('on');mic.setAttribute('aria-label','Dicter la question');rec=null;if(heard.trim())ask(heard)};
  try{rec.start();mic.classList.add('on');mic.setAttribute('aria-label','Arrêter l\'écoute')}catch(e){rec=null}};
 /* ----- Ouverture ----- */
 function examples(){const C=window.CiscoUI&&CiscoUI.ctx?CiscoUI.ctx():{open:false};
  const L=C.open?['Je bloque','Pourquoi ça ne marche pas ?','C\'est quoi le VLAN natif ?','Pourquoi preempt ?']:['C\'est quoi un trunk ?','Comment configurer OSPF ?','Pourquoi un relais DHCP ?','C\'est quoi preempt ?'];
  $b('bvEx').innerHTML=L.map(x=>`<button class="chip" type="button">${esc(x)}</button>`).join('');$b('bvEx').querySelectorAll('button').forEach(b=>b.onclick=()=>ask(b.textContent))}
 function open(){box.hidden=false;btn.setAttribute('aria-expanded','true');examples();if(P.nat){NAT.unlock();NAT.start(P.nat).catch(()=>{})}
- if(!log.children.length)add('bv-bip',esc("Salut ! Pose-moi ta question au micro ou au clavier. Je réponds avec ce que contient l'appli : notions, commandes, « pourquoi ». En lab, dis « je bloque » ou « pourquoi ça ne marche pas »."));
+ if(!log.children.length)add('bv-bip',esc("Pose ta question au clavier ou au micro. La réponse vient du contenu de l’appli : notions, commandes, « pourquoi ». En lab, dis « je bloque » ou « pourquoi ça ne marche pas »."));
  if(matchMedia('(pointer:fine)').matches)inp.focus()}
 function close(){box.hidden=true;btn.setAttribute('aria-expanded','false');stopRec();hush()}
 btn.onclick=()=>box.hidden?open():close();

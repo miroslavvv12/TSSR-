@@ -135,7 +135,7 @@ const QZ=[];for(const L of LINES){if(/…|\.\.\.|\/ | \/|\bpuis\b|\bou\b|\+|\(|,
  try{L.rx=new RegExp('^\\s*'+seqRe(L.c,true)+'\\s*$','i');QZ.push(L)}catch(e){}}
 /* ----- Lien avec le simulateur Cisco ----- */
 // Fiche la plus proche d'une commande tapée (même début de mots, abréviations comprises), pour le lien « Revoir la fiche » des labs.
-function match(raw){const w=String(raw||'').trim().replace(/^(do|no)\s+/i,'').split(/\s+/).filter(Boolean);if(!w.length)return null;let best=null,bs=0;
+function match(raw){const w=String(raw||'').trim().replace(/^(do|no)\s+/i,'').split(/\s+/).filter(Boolean);if(!w.length)return null;const juste=QZ.find(L=>L.rx.test(w.join(' ')));if(juste)return{id:juste.f.id,t:juste.f.t,c:juste.c};let best=null,bs=0;
  for(const L of LINES){const lw=L.c.replace(/^no\s+/,'').split(/\s+/);let k=0;
   while(k<w.length&&k<lw.length&&/^[a-z][\w\-]*$/i.test(lw[k])&&w[k].length>=(k?1:2)&&lw[k].toLowerCase().startsWith(w[k].toLowerCase()))k++;
   let pc=0;if(k<w.length&&k<lw.length){const a=w[k].toLowerCase(),b=lw[k].toLowerCase();while(pc<a.length&&a[pc]===b[pc])pc++}

@@ -29,12 +29,18 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 - Active Directory (missions S5 et S7 des fenêtres Windows) : pas encore vu en cours, rangé dans « Plus tard ».
 - Juste et faux se distinguent aussi par la forme (✓ ✗, trait plein ou pointillé), pas seulement par la couleur.
 
+**Design et ton** (chantier 2)
+- Une seule couleur d'accent. Vert, ambre, rouge et ardoise disent réussi, attention, erreur, information, toujours avec un mot ou une icône. Toute valeur vient de `0-jetons.css`.
+- Pas de personnage, pas d'encouragement (« Bravo », « Oups »), pas de série à ne pas casser. Un message dit ce qui s'est passé, puis quoi faire.
+- Une **étape** = un des 8 blocs du parcours. Une **leçon** = une des 50. Un lab a des **objectifs**.
+- Maîtrise : Non évalué, Notions, Guidé, Autonome, Confirmé, calculée par des preuves (`js/app/24a-maitrise.js`).
+
 ## Commandes
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
 python outils/tests/jouer.py                   tous les tests, environ une minute
-python outils/tests/jouer.py pages             une seule série (voir SERIES dans jouer.py)
+python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
 ```
@@ -53,7 +59,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/modules.json` | parties chargées à la demande : labs, bibliothèque, Windows Server… |
 | `source/moteurs.json` | moteurs des simulateurs : **jamais** `document`, `window` ni `localStorage` |
 | `source/donnees/` | QCM, questions ouvertes, fiches, contrôlés à la construction |
-| `source/page/`, `source/css/` | une page HTML par rubrique, les styles |
+| `source/page/`, `source/css/` | une page HTML par rubrique, les styles. `0-jetons.css` : toutes les couleurs, tailles et espacements |
 | `source/js/base/` | progression, téléchargements, chargement à la demande, composants communs |
 | `source/js/app/` | une rubrique par fichier |
 | `source/js/parcours/` | leçons et mises en situation |
@@ -74,7 +80,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - QCM : `{t: thème, s: source, q, o: [bonne réponse, 3 fausses], e: explication, x: [pourquoi chaque fausse], n: niveau 0 à 5}`. Les leçons désignent les questions par leur numéro : ajouter **à la fin** d'un thème.
 - Question ouverte : `{t, s, q, r: modèle, p: [[point attendu, [mots-clés]]], n}`.
 - Fiche : `{t, src, intro, blocs: [[titre, [points]]], pieges}`.
-- Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel]`. Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
+- Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel, commandes par appareil, constat]` (les trois derniers sont facultatifs ; constat = la phrase affichée quand l'objectif est validé). Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`).
 
 ## À lire au besoin

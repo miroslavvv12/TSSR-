@@ -7,7 +7,7 @@ const PARC = [
 {n: 1, t: 'Le poste de travail', niv: 'Curieux', but: 'Comprendre la machine et le système sur lesquels tu vas intervenir tous les jours.', L: [
 {id: 'pc', t: 'Ce qu\'il y a dans un PC et comment il démarre', th: 'Hardware', m: 40,
  sais: ['Nommer les composants d\'un PC et leur rôle', 'Raconter le démarrage, du bouton à Windows', 'Savoir où chercher quand un PC ne démarre pas'],
- img: 'Un PC, c\'est une cuisine. Le processeur est le cuisinier, la mémoire vive (RAM) est le plan de travail, le disque est le placard. Un petit plan de travail oblige à faire des allers-retours au placard : c\'est exactement ce qui ralentit un PC qui manque de RAM.',
+ img: 'Le **processeur** exécute les instructions, la **RAM** garde ce qui est en cours, le **disque** conserve tout le reste. La RAM est comme un plan de travail : rapide d\'accès, mais limité. Quand elle est pleine, Windows écrit une partie de son contenu sur le disque, dans le fichier d\'échange [[pagefile.sys]]. Le disque est bien plus lent : voilà pourquoi un PC qui manque de RAM ralentit.',
  b: [{h: 'Les composants à connaître'},
   {t: [['Composant', 'Rôle', 'S\'il est en panne ou trop faible'], ['Processeur (CPU)', 'Exécute les calculs', 'Lenteur, arrêt s\'il chauffe trop'], ['RAM', 'Garde ce qui est en cours, s\'efface à l\'arrêt', 'Bips au démarrage, lenteurs'], ['Disque (SSD, HDD)', 'Garde les données, même éteint', 'Système introuvable, fichiers perdus'], ['Carte mère', 'Relie tout le reste', 'Plus rien ne fonctionne'], ['Alimentation', 'Fournit le courant', 'Aucun voyant, coupures']]},
   'On distingue trois mots : le **hardware** est le matériel, le **software** les logiciels, et le **firmware** le petit logiciel gravé dans le matériel.',

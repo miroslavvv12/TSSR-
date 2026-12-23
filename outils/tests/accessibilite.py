@@ -45,9 +45,10 @@ try:
     vus = set()
     for _ in range(25):
         p.key('Tab')
-        r = json.loads(p.js("(()=>{const e=document.activeElement,s=getComputedStyle(e);return JSON.stringify([e.id||e.className||e.tagName,(e.textContent||'').trim().slice(0,30),s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0||s.boxShadow!=='none'])})()"))
+        r = json.loads(p.js("(()=>{const e=document.activeElement,s=getComputedStyle(e);return JSON.stringify([e.id||e.className||e.tagName,(e.textContent||'').trim().slice(0,30),s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0||s.boxShadow!=='none',e.tagName])})()"))
         vus.add((r[0], r[1]))
-        if not r[2]:
+        # après le dernier élément, le clavier repasse par la page elle-même (body) avant de revenir au menu
+        if not r[2] and r[3] != 'BODY':
             pb.setdefault('élément actif au clavier sans contour : %s « %s »' % (r[0], r[1]), []).append('home')
     if len(vus) < 20:
         pb['la touche Tab reste bloquée (%d éléments en 25 appuis)' % len(vus)] = ['home']

@@ -5,3 +5,6 @@ cours_prives/
 *.docx
 *.pptx
 __pycache__/
+# Profils Chrome des tests
+chr[0-9]*/
+chr[0-9]*.pid

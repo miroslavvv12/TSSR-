@@ -2,7 +2,7 @@
 
     python outils/tests/construction.py
 """
-import json, os, sys
+import json, os, re, subprocess, sys
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 sys.stdout.reconfigure(encoding='utf-8')
@@ -51,5 +51,14 @@ for nom, fichier, f, attendu in CAS:
     ok = any(attendu in e for e in err)
     mal += not ok
     print(('ok    ' if ok else 'ÉCHEC ') + nom + ('' if ok else ' : %s' % err[:3]))
+# Le dépôt est public : ni profil Chrome des tests, ni chemin d'un dossier personnel de ce PC.
+RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+g = lambda *a: subprocess.run(['git', '-C', RACINE, *a], capture_output=True, encoding='utf-8', errors='replace')
+suivis = g('ls-files').stdout.splitlines()
+perso = [f for f in suivis if re.search(r'(^|/)chr\d+(/|\.pid$)|\.(db|sqlite|log|pid)$', f)]
+perso += g('grep', '-lIiE', r'[a-z]:[\\/]+users[\\/]+dimit').stdout.splitlines()
+ok = len(suivis) > 50 and not perso
+mal += not ok
+print('ok    aucun fichier personnel suivi par Git' if ok else 'ÉCHEC fichiers personnels suivis par Git : %d suivis, %s' % (len(suivis), perso[:5]))
 print('TOUT EST BON' if not mal else '%d ÉCHEC(S)' % mal)
 sys.exit(1 if mal else 0)

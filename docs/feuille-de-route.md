@@ -40,6 +40,13 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 
 Repris du chantier 0 : application installée, hors ligne, page « Hors ligne », mise à jour sur accord.
 
+## Chantier 2 : refonte visuelle (branche `chantier-2/design`)
+Version 2.1.1 publiée, contrôles GitHub réussis (23/12/2026).
+- [x] Lot 1 : jetons du design, accueil, une leçon (« Ce qu'il y a dans un PC »), un lab (« Switch et VLAN »), Assistant à la place de Bip sur ces écrans. **À valider par Dimitri avant de généraliser.**
+- [ ] Lot 2 : généraliser à toutes les pages : labs Linux, Windows Server et réseau, QCM, examens, mémo. Réécrire « L'idée à retenir » des 49 autres leçons, retirer les derniers « Bip », « Bravo » et les niveaux « Curieux », « Initié ».
+- [ ] Lot 3 : bureau et clavier : plusieurs terminaux, Ctrl+R, copier-coller, annuler et rétablir, clic droit, raccourcis affichés.
+- [ ] Lot 4 : second écran, avec `consignes-autre-ecran.patch` (branche `version-22-12`).
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : le garder, étiqueté « hors cours » ?

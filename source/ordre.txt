@@ -1,5 +1,6 @@
 page/tete.html
 <style>
+css/0-jetons.css
 css/1-socle.css
 css/2-ancien.css
 css/3-composants.css
@@ -10,6 +11,9 @@ css/7-simulateur.css
 css/8-exercices.css
 css/9-memo.css
 css/10-bip.css
+css/11-accueil.css
+css/12-lecon.css
+css/13-lab-en-cours.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -95,6 +99,7 @@ js/app/21-quiz-des-cours.js
 js/app/22-cours-ou-realite.js
 js/app/23-titre-professionnel-tssr-rncp.js
 js/app/24-mises-en-situation-type.js
+js/app/24a-maitrise.js
 js/app/25-mon-bilan.js
 js/app/26-mon-parcours.js
 js/app/26a-schemas-reseau.js
