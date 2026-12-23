@@ -142,3 +142,18 @@
 - Les labs ne vérifient pas un mot de passe choisi par l'élève : ils demandent au moteur d'entrer « avec le bon mot de passe », sur une copie de la machine.
 - Non simulés : zone secondaire, vues, DHCP pour IPv6, domaine Active Directory, imprimantes, sous-requêtes, vues et procédures SQL, réplication, journal binaire.
 - Durées des labs : estimées, pas mesurées.
+
+## Chantier 4, lot 6 : GLPI, sécurité et pannes (23/12/2026)
+
+- Quatre moteurs : `1n-linux-glpi.js` (PHP et GLPI), `1o-linux-tls.js` (openssl, certificats), `1p-linux-fail2ban.js`, `1q-linux-journaux.js` (truncate, logrotate, journal qui grossit). Messages tirés des documentations et du code source officiels, lus le 23/12/2026. Pas comparés à de vrais serveurs.
+- GLPI 11.0.14 et non 12 : la version 12 demande PHP 8.3, Debian 12 fournit PHP 8.2.
+- GLPI : la page de connexion, les pages d'erreur et de maintenance, et la console (`bin/console`). Les écrans après connexion ne sont pas simulés : c'est dit dans l'appli. L'archive ne contient que les fichiers utiles, et la base 22 tables.
+- PHP n'exécute que GLPI, `phpinfo()` et un `echo` simple. Le reste est annoncé comme non simulé.
+- Certificats : clés RSA seulement, factices. Un certificat fabriqué ici ne vaut rien sur une vraie machine. Les sites d'Internet n'en ont pas.
+- fail2ban : le réglage d'origine de Debian 12 appelle `iptables`, absent d'une installation minimale. L'adresse est alors comptée comme bloquée sans l'être. Le lab 25 le fait découvrir, et demande `banaction = nftables-multiport`. Seule la prison `sshd` lit vraiment son journal ; `fail2ban-regex` n'est pas simulé.
+- Les robots qui essaient des mots de passe sont joués par le simulateur : une tentative à chaque commande tapée. Aucun outil d'attaque n'est montré ni simulé.
+- Disque plein : un fichier effacé mais encore ouvert garde sa place, comme en vrai. Une copie, une redirection ou un démarrage de MariaDB échouent quand il n'y a plus de place.
+- Labs dans `2d-linux-labs-securite.js` (23 à 26) et `2e-linux-labs-pannes.js` (27 à 30). Les pannes rejoignent le groupe « Dépanner ». Le bac à sable passe au numéro 31.
+- Les pannes ne disent pas la cause : l'énoncé donne le symptôme, comme un utilisateur au téléphone.
+- Non simulés : `.htaccess`, ECDSA, commande `iptables`, `lsof`, `truncate` pour agrandir un fichier.
+- Durées des labs : estimées, pas mesurées.

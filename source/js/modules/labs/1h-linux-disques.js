@@ -23,10 +23,11 @@ const monte1 = (st, d) => st.dsk.m.find(m => m.d === d), pris = (st, d) => { con
 /* Le montage dont dépend un chemin */
 const sous = (st, p) => { let r = st.dsk.m[0]; for (const m of st.dsk.m) if ((p === m.p || p.startsWith(m.p.replace(/\/?$/, '/'))) && m.p.length >= r.p.length) r = m; return r; }, montageDe = X.montageDe = (st, p) => sous(st, X.absPath(st, p) || st.cwd);
 /* Espace occupé : ce que contiennent les fichiers, plus une part fixe (système déjà installé) */
-function occupe(st, m) { let t = m.p === '/' ? 2.1 * Gi : 24576; const M = new Set(st.dsk.m.filter(x => x !== m).map(x => x.i)), vus = new Set(); const va = i => { const n = st.fs[i]; if (!n || vus.has(i)) return; vus.add(i); if (n.t === 'd') { t += 4096; for (const k in n.k) if (!M.has(n.k[k])) va(n.k[k]); } else if (n.t === 'f') t += Math.ceil(X.sizeOf(n) / 4096) * 4096; }; va(m.i); return t; }
+function occupe(st, m) { let t = m.p === '/' ? 2.1 * Gi : 24576; const M = new Set(st.dsk.m.filter(x => x !== m).map(x => x.i)), vus = new Set(); const va = i => { const n = st.fs[i]; if (!n || vus.has(i)) return; vus.add(i); if (n.t === 'd') { t += 4096; for (const k in n.k) if (!M.has(n.k[k])) va(n.k[k]); } else if (n.t === 'f') t += Math.ceil(X.sizeOf(n) / 4096) * 4096; }; va(m.i); return t + (m.p === '/' && st.fantome || 0); }
 const capacite = (st, m) => { const c = st.dsk.c[m.d], sz = Math.round(c.sz * .984 - Math.min(66 * Mi, c.sz * .013)); return { t: sz, res: Math.round(c.sz * .05) }; };
-const libreD = (st, m) => { const c = capacite(st, m); return c.t - occupe(st, m) - (root(st) ? 0 : c.res); };
-X.plein = (st, p, n) => !!st.dsk && libreD(st, montageDe(st, p)) < n;
+const libreD = (st, m, simple) => { const c = capacite(st, m); return c.t - occupe(st, m) - (root(st) && !simple ? 0 : c.res); };
+/* Reste-t-il moins de n octets ? simple : pour un compte qui n'a pas droit aux 5 % réservés à root */
+X.plein = (st, p, n, simple) => !!st.dsk && libreD(st, montageDe(st, p), simple) < n;
 const NOSPC = E.nospc = 'Aucun espace disponible sur le périphérique';
 /* Écrire : refusé si le disque est plein. Contrôlé seulement pour ce qui est gros, ou si le disque est presque plein. */
 const ecrit0 = X.ecrit; X.ecrit = (st, p, d, aj) => { if (st.dsk && (d.length > 65536 || st.dsk.serre) && !/^\/(dev|proc|sys)\//.test(X.absPath(st, p) || '')) { const m = montageDe(st, p), l = libreD(st, m); st.dsk.serre = st.dsk.m.some(x => libreD(st, x) < 2 * Mi) || undefined; if (d && l < X.octets(d)) { const e = ecrit0(st, p, '', aj); return e || NOSPC; } } return ecrit0(st, p, d, aj); };

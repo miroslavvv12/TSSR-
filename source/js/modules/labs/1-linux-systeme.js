@@ -200,7 +200,7 @@ function lit(st, p) {
 /* Écrit ou ajoute. Rend null, ou le message d'erreur. */
 function ecrit(st, p, d, ajout) {
   const r = walk(st, p); if (r.err) return r.err;
-  if (r.ino != null) { const n = st.fs[r.ino]; if (n.t === 'd') return E.isdir; if (!can(st, n, 2)) return E.acces; if (n.t === 'c' || n.t === 'b') return null; const av = ajout && !n.x && !n.ar ? n.d : ''; for (const c of ['x', 'ar', 'gz', 'b']) delete n[c]; Object.assign(n, deflux(av + d)); n.mt = now(st); return null; }
+  if (r.ino != null) { const n = st.fs[r.ino]; if (n.t === 'd') return E.isdir; if (!can(st, n, 2)) return E.acces; if (n.t === 'c' || n.t === 'b') return null; const av = ajout && !n.x && !n.ar ? n.d : ''; for (const c of ['x', 'ar', 'gz', 'b']) delete n[c]; if (!ajout) delete n.gros; Object.assign(n, deflux(av + d)); n.mt = now(st); return null; }
   const D = st.fs[r.dir]; if (!can(st, D, 2) || !can(st, D, 1)) return E.acces; const u = cur(st);
   mkfileIn(st, r.dir, r.name, 0o666 & ~masque(st), u.uid, D.m & 0o2000 ? D.g : u.gid, ''); Object.assign(st.fs[D.k[r.name]], deflux(d)); return null;
 }
@@ -211,7 +211,7 @@ const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août
 const d2 = n => String(n).padStart(2, '0');
 function modeStr(n) { const t = { d: 'd', l: 'l', c: 'c', b: 'b' }[n.t] || '-'; let s = ''; for (let i = 0; i < 3; i++) { const v = n.m >> (6 - 3 * i), sp = n.m & [0o4000, 0o2000, 0o1000][i], L = i === 2 ? 'tT' : 'sS'; s += (v & 4 ? 'r' : '-') + (v & 2 ? 'w' : '-') + (sp ? (v & 1 ? L[0] : L[1]) : v & 1 ? 'x' : '-'); } return t + s + (n.acl ? '+' : ''); }
 function dateStr(st, ms) { const d = new Date(ms), vieux = now(st) - ms > 157788e5; return `${String(d.getDate()).padStart(2)} ${MOIS[d.getMonth()].padEnd(5)} ${vieux ? ' ' + d.getFullYear() : d2(d.getHours()) + ':' + d2(d.getMinutes())}`; }
-const sizeOf = n => n.t === 'd' ? 4096 : n.t === 'l' ? octets(n.l) : n.b != null ? n.b : octets(n.d || '');
+const sizeOf = n => n.t === 'd' ? 4096 : n.t === 'l' ? octets(n.l) : n.b != null ? n.b : octets(n.d || '') + (n.gros || 0);
 const humain = o => { if (o < 1024) return String(o); let i = -1; do { o /= 1024; i++; } while (o >= 1024 && i < 4); return (o < 10 ? (Math.ceil(o * 10) / 10).toFixed(1).replace('.', ',') : String(Math.ceil(o))) + 'KMGTP'[i]; };
 /* /etc/hostname n'est lu qu'au démarrage : le modifier ne change pas le nom en cours */
 const hote = st => st.hn || 'tssr-pc';

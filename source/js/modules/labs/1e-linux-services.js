@@ -48,7 +48,7 @@ X.arriere = (st, qui, texte, o = {}) => {
   finally { Object.assign(st, o.service ? av : { user: av.user, sh: av.sh, cwd: av.cwd }); }
   return { code, out: out.s, vit };
 };
-const dort = C.sleep; C.sleep = io => { const g = io.cx.g; if (g.service && ++g.som >= 2) { g.vit = true; throw new X.Saut('coupe', 0); } return dort(io); };
+const dort = C.sleep; C.sleep = io => { const g = io.cx.g; if (g.service && (++g.som >= 2 || /^(inf(inity)?|\d{3,}|\d+[mhd])$/i.test(io.a[0]))) { g.vit = true; throw new X.Saut('coupe', 0); } return dort(io); };
 
 /* ---------- Les fichiers d'unité ---------- */
 const LIB = '/lib/systemd/system/', ETC = '/etc/systemd/system/';

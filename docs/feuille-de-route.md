@@ -68,7 +68,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 3, publié en 2.5.0 le 23/12/2026 : cinq labs complets (site Apache, dossier partagé, clé SSH, disque, service en panne), chacun avec notion, trois niveaux d'aide comptés dans la maîtrise, retour précis, bilan et deux variantes sans aide.
 - [x] Lot 4, publié en 2.6.0 le 23/12/2026 : `vim` dans le terminal, et six labs complets (vim, script, tâches planifiées, sauvegarde, LVM, pare-feu). 17 labs sur les 30 prévus.
 - [x] Lot 5, publié en 2.7.0 le 23/12/2026 : serveurs DNS, DHCP, Samba et MariaDB simulés, et cinq labs complets (serveur de noms, distribution des adresses, partage pour PC Windows, base d'une application, récupération d'une table effacée). 22 labs sur les 30 prévus.
-- [ ] Lots suivants : au moins 30 labs, GLPI, durcissement, dépannage.
+- [ ] Lot 6, fait et testé le 23/12/2026, pas encore publié : GLPI, HTTPS, fail2ban et rotation des journaux simulés, et huit labs complets (installer GLPI, site en HTTPS, bloquer les essais de mots de passe, serveur négligé à remettre au propre, puis quatre pannes : disque plein, réseau coupé, compte bloqué, GLPI en panne). 30 labs sur les 30 prévus.
 
 ## À trancher avec Dimitri
 
