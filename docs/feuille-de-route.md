@@ -63,7 +63,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 
 ## Chantier 4 : Linux (branche `chantier-4/linux`)
 
-- [x] Lot 1 : le moteur. Machine Debian 12 simulée, vrai interpréteur bash (variables, guillemets, tubes, redirections, `if`, `for`, `while`, `case`, fonctions, scripts), 120 commandes environ, comptes lus dans `/etc/passwd`, `sudo` avec mot de passe et `/etc/sudoers`, processus, éditeur nano. Les 6 labs d'avant marchent dessus, les labs commencés sont repris. À valider par Dimitri.
+- [x] Lot 1 : le moteur. Machine Debian 12 simulée, vrai interpréteur bash (variables, guillemets, tubes, redirections, `if`, `for`, `while`, `case`, fonctions, scripts), 150 commandes environ, comptes lus dans `/etc/passwd`, `sudo` avec mot de passe et `/etc/sudoers`, processus, éditeur nano. Les 6 labs d'avant marchent dessus, les labs commencés sont repris. À valider par Dimitri.
 - [ ] Lot 2 : services (`systemctl`), journaux, paquets, réseau, disques, reliés entre eux : une faute dans un fichier de configuration empêche le service de démarrer, le journal donne la ligne, le port disparaît de `ss`.
 - [ ] Lot 3 : cinq premiers labs complets (section 5 du cahier des charges), avec aide en trois niveaux comptée dans la maîtrise.
 - [ ] Lots suivants : au moins 30 labs, bases de vim, LVM, `rsync`, `nft`, DNS, DHCP, Samba, MariaDB, GLPI, durcissement, dépannage.
