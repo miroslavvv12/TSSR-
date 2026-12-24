@@ -13,7 +13,7 @@ function parcJson(k){let t=null,v={};try{t=localStorage.getItem(k)}catch(e){}con
 function parcCount(m){return m==='oral'?(S.orals||[]).length:m==='exam'?(S.exams||[]).length:(S.score[m]||{n:0}).n}
 function parcBase(o){const r=parcRow(o.id);r.base=r.base||{};(o.x.p||[]).forEach(k=>{const m=k.split(':')[0];if(['sr','cartes','cmd','ouv','ordre','ports','oral','exam'].includes(m)&&r.base[m]==null)r.base[m]=parcCount(m)});return r}
 /* Une activité de pratique : nom, durée, faite ou non, ouverture */
-function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=parcRow(o.id),b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
+function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
     nav=(t,qm)=>$(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click(),sc=(box,at)=>Mod.quand('labs',()=>{const e=$(`#${box} .sc[data-${at}="${a}"]`);if(e)e.click()});
   const cnt=(ic,t,sub,min,go)=>({ic,t,sub,min,ok:did>=n,cnt:n>1?`${Math.min(did,n)}/${n}`:'',go});
   if(m==='net'){const e=LABT.net.find(x=>x.id===a);return{ic:'net',t:e?'Monter un réseau : '+e.t:'Exercice sur le simulateur de réseau',sub:'Sur le simulateur : tu poses, tu branches, tu configures.',min:e?e.min:25,ok:!!((parcJson('tssr2-netlab').ex||{})[a]||{}).done,go:()=>{nav('netlab');sc('nlList','id')}}}

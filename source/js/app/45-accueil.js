@@ -28,13 +28,13 @@ function hoRevoir(){const due={};let n=0;revCount();QUIZ.forEach(x=>{if(isDue(x)
    ${faible?`<p class="ac-fa">Thème le moins sûr : <b>${esc(faible.t)}</b>, ${faible.s.p} % de réussite sur ${faible.s.v} questions.</p>`:''}
    ${n||faible?`<div class="ac-go">${n?'<button class="btn" data-r="rev">Réviser</button>':''}${faible?`<button class="btn" data-r="fa">Travailler ce thème</button>`:''}</div>`:''}`;
   $$('#hoRev [data-r]').forEach(b=>b.onclick=()=>b.dataset.r==='rev'?navBtn('quiz:rev').click():goQuiz(faible.t,'qcm'))}
-/* 3. Les 10 compétences du titre, par bloc */
-function hoComp(){const M=maitrise(),ev=M.filter(m=>m.niv).length;
-  $('#hoCmp').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoCmpT">Où j'en suis</h2><span class="ac-d">${ev} compétence${ev>1?'s':''} évaluée${ev>1?'s':''} sur ${M.length}</span></header>
-   <table class="ac-tb"><thead><tr><th scope="col">Compétence du titre</th><th scope="col">Maîtrise</th><th scope="col" class="nb">Questions</th></tr></thead>
-   ${TITRE.blocs.map((b,i)=>`<tbody><tr class="bl"><th colspan="3" scope="rowgroup">Bloc ${i+1} : ${esc(b.court.toLowerCase())}</th></tr>${M.filter(m=>m.b===i).map(m=>`<tr><th scope="row"><button data-cp="${m.i}" title="${esc(m.long)}">${esc(m.n)}</button></th><td>${mJauge(m.niv)}</td><td class="nb">${m.st.v?`${m.st.p} %<small>sur ${m.st.v}</small>`:'<span class="nul">aucune</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table>
-   <details class="ac-reg"><summary>Comment le niveau est calculé</summary><dl><dt>Notions</dt><dd>5 questions ou plus, avec au moins 50 % de réussite</dd><dt>Guidé</dt><dd>une pratique réussie avec un indice</dd><dt>Autonome</dt><dd>une pratique réussie sans aide</dd><dt>Confirmé</dt><dd>deux pratiques différentes sans aide, à 7 jours d'écart</dd></dl><p>L'aide est notée dans les labs Cisco. Les labs Linux et Windows Server comptent pour « Guidé » en attendant.</p></details>`;
-  $$('#hoCmp [data-cp]').forEach(b=>b.onclick=()=>goQuiz('cp:'+b.dataset.cp,'qcm'))}
+/* 3. Les 10 compétences du titre, par bloc : combien de savoir-faire en autonomie */
+function hoComp(){const L=savoirs(),M=maitrise(L),ev=L.filter(m=>m.niv).length;
+  $('#hoCmp').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoCmpT">Où j'en suis</h2><span class="ac-d">${ev} savoir-faire évalué${ev>1?'s':''} sur ${L.length}</span></header>
+   <table class="ac-tb"><thead><tr><th scope="col">Compétence du titre</th><th scope="col">Savoir-faire en autonomie</th><th scope="col" class="nb">Questions</th></tr></thead>
+   ${TITRE.blocs.map((b,i)=>`<tbody><tr class="bl"><th colspan="3" scope="rowgroup">Bloc ${i+1} : ${esc(b.court.toLowerCase())}</th></tr>${M.filter(m=>m.b===i).map(m=>`<tr><th scope="row"><button data-cp="${m.i}" title="${esc(m.long)}">${esc(m.n)}</button></th><td title="${esc(mRepTxt(m))}">${mRep(m)}</td><td class="nb">${m.st.v?`${m.st.p} %<small>sur ${m.st.v}</small>`:'<span class="nul">aucune</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table>
+   <p class="ac-leg"><span class="mrb" aria-hidden="true"><i data-n="4"></i><i data-n="3"></i><i data-n="2"></i><i data-n="1"></i><i data-n="0"></i></span>De « Confirmé », le plus foncé, à « Non évalué ». <button class="link" data-cpt>Voir mes compétences</button></p>`;
+  $$('#hoCmp [data-cp]').forEach(b=>b.onclick=()=>compOuvre(+b.dataset.cp));$('#hoCmp [data-cpt]').onclick=()=>navBtn('comp').click()}
 /* Missions Windows Server ajoutées au parcours : les étapes déjà maîtrisées avant ne repassent pas « à faire ». */
 if((parcS().v||0)<2){parcAll().forEach(o=>{const r=S.parc.r[o.id];if(r&&r.ok&&(o.x.p||[]).every(k=>k.startsWith('ws:')||pracInfo(o,k).ok))r.f=1});S.parc.v=2}
 // À chaque ouverture : la page d'accueil (« Reprendre » ramène à la dernière rubrique).

@@ -26,7 +26,7 @@ const PROC = [['dns', 'dns'], ['explorer', 'explorer'], ['lsass', 'lsass'], ['po
 const SERV = ['ADWS', 'Dhcp', 'DNS', 'Dnscache', 'EventLog', 'LanmanServer', 'LanmanWorkstation', 'Netlogon', 'NTDS', 'Schedule', 'Spooler', 'TermService', 'W32Time', 'WinRM', 'wuauserv'];
 const nomme = (L, n) => L.some(l => new RegExp('(^|[^\\w.])' + n.replace(/\./g, '\\.') + '(?![\\w])', 'i').test(l));
 N.push({
-  id: 'psobjet', t: 'L\'état du serveur avant une maintenance', min: 30, comp: [7, 4], pre: ['psdeb'],
+  id: 'psobjet', t: 'L\'état du serveur avant une maintenance', min: 30, pre: ['psdeb'],
   but: 'Lire, filtrer et trier des objets avec le pipeline, puis garder le résultat dans un fichier.',
   notion: {
     p: ['Sous Linux, une commande rend du texte. Sous PowerShell, elle rend des objets : chaque service, chaque processus est une fiche avec des cases (Name, Status, StartType…). Ce que tu vois à l\'écran n\'est qu\'une partie de la fiche.',
@@ -69,7 +69,7 @@ N.push({
 const GENS = [['Garnier', 'Léa', 'Compta', 'Lyon', 12], ['Moreau', 'Noémie', 'RH', 'Lyon', 9], ['Fontaine', 'Hugo', 'Commercial', 'Paris', 25], ['Lemoine', 'Zoé', 'Commercial', 'Lyon', 31], ['Perrin', 'Anaïs', 'Informatique', 'Lille', 7], ['Dupuis', 'Karim', 'Commercial', 'Lille', 18], ['Chevalier', 'Inès', 'Compta', 'Paris', 4], ['Barbier', 'Loïc', 'Informatique', 'Lyon', 22], ['Renaud', 'Sofia', 'Commercial', 'Paris', 10], ['Colin', 'Jérôme', 'RH', 'Lille', 28], ['Masson', 'Théo', 'Commercial', 'Lyon', 5], ['Rolland', 'Aïcha', 'Informatique', 'Paris', 16]].map(([Nom, Prenom, Service, Site, Conges]) => ({ Nom, Prenom, Service, Site, Conges: String(Conges) }));
 const COL = ['Nom', 'Prenom', 'Service', 'Site', 'Conges'];
 N.push({
-  id: 'pscsv', t: 'Le fichier du service RH', min: 35, comp: [7], pre: ['psobjet'],
+  id: 'pscsv', t: 'Le fichier du service RH', min: 35, pre: ['psobjet'],
   but: 'Lire un fichier CSV, en tirer des listes propres et les rendre lisibles dans un tableur.',
   notion: {
     p: ['Un fichier CSV est un tableau écrit en texte : une ligne par personne, un séparateur entre les colonnes. Import-Csv en fait des objets : chaque ligne devient une fiche, chaque titre de colonne une propriété.',
@@ -106,7 +106,7 @@ N.push({
 
 /* ---------- 3. Script et paramètres ---------- */
 N.push({
-  id: 'psscript', t: 'Un script pour les dossiers de service', min: 35, comp: [7, 4], pre: ['psobjet'],
+  id: 'psscript', t: 'Un script pour les dossiers de service', min: 35, pre: ['psobjet'],
   but: 'Autoriser les scripts sans ouvrir la porte à tout, puis écrire un script avec un paramètre, que l\'on peut relancer sans risque.',
   notion: {
     p: ['Un script est un fichier texte .ps1 qui contient des commandes. Un paramètre lui donne une valeur au moment de le lancer : le même script sert pour la Compta et pour les RH.',
@@ -149,7 +149,7 @@ N.push({
 /* ---------- 4. Fonctions ---------- */
 const PS = ['Compta', 'Informatique', 'RH', 'Commercial'];
 N.push({
-  id: 'psfonction', t: 'Une fonction pour toute l\'équipe', min: 35, comp: [7, 4], pre: ['psscript', 'pscsv'],
+  id: 'psfonction', t: 'Une fonction pour toute l\'équipe', min: 35, pre: ['psscript', 'pscsv'],
   but: 'Écrire une fonction qui rend des objets, avec une valeur par défaut et une option, et la réutiliser.',
   notion: {
     p: ['Une fonction est une commande que tu inventes : un nom, des paramètres, un travail. Range tes fonctions dans un fichier .ps1, et charge-le avec un point et un espace devant son chemin. Sans ce point, elles disparaissent à la fin du script.',
@@ -188,7 +188,7 @@ N.push({
 
 /* ---------- 5. Gestion d'erreurs ---------- */
 N.push({
-  id: 'pserreur', t: 'La copie qui échoue en silence', min: 40, comp: [7, 8], pre: ['psscript'],
+  id: 'pserreur', t: 'La copie qui échoue en silence', min: 40, pre: ['psscript'],
   but: 'Attraper une erreur, la noter, continuer le travail et rendre un code que la supervision peut lire.',
   notion: {
     p: ['Par défaut, une erreur de PowerShell s\'affiche en rouge et le script continue. C\'est une erreur non bloquante. Le bloc catch ne la voit pas.',
@@ -231,7 +231,7 @@ N.push({
 
 /* ---------- 6. Journal d'exécution, avec l'annuaire ---------- */
 N.push({
-  id: 'psjournal', t: 'Les départs du mois, avec une trace', min: 45, comp: [7, 6], pre: ['pserreur', 'depart'],
+  id: 'psjournal', t: 'Les départs du mois, avec une trace', min: 45, pre: ['pserreur', 'depart'],
   but: 'Traiter une liste de comptes par script, et garder la preuve de ce qui a été fait.',
   notion: {
     p: ['Un journal d\'exécution répond à trois questions : quoi, quand, avec quel résultat. Une ligne par action suffit, écrite au moment où elle se produit.',

@@ -249,3 +249,14 @@
 - Le compte d'un ordinateur s'active et se désactive maintenant par le clic droit. L'indice à la souris du lab `wsenquete` le demandait, et c'était impossible.
 - Un fichier lu par le réseau est noté comme ouvert par la personne (`WsDr.vuPar`), pas seulement le dossier.
 - Non simulés : mot de passe d'ordinateur désynchronisé, `Set-DnsServerResourceRecord`, début différé et récupération d'un service.
+
+## 24/12/2026, chantier 3, lot 1 (référentiel de compétences)
+
+- Deux mots : une **compétence** est une des 10 du titre, un **savoir-faire** est une des 81 parties découpées par l'appli. Ce découpage n'est pas officiel, et la page le dit.
+- Le niveau se calcule par savoir-faire. Avant, un seul lab sans aide mettait « Serveurs Windows et Linux » entier à « Autonome ». Une compétence du titre affiche maintenant « x sur n » savoir-faire en autonomie.
+- « Notions » demande 70 % de réponses justes (50 % avant), sur 5 questions, ou toutes s'il y en a 3 ou 4.
+- Chaque genre d'activité a un plafond : question et leçon « Notions » ; dépannage à choix, mise en situation, NAT, VM « Guidé » ; seuls les labs où l'on fait tout soi-même vont plus haut.
+- Une preuve sans aide notée compte comme « Guidé » : on n'invente pas une réussite sans aide.
+- La fiche d'une panne ne nomme pas ses savoir-faire, et « Mes compétences » ne la propose sous le nom de sa cause que s'il ne reste rien d'autre : ce serait donner la réponse.
+- Les listes `c` (`LABT`) et `comp` (labs) sont supprimées : `source/donnees/competences.json` est la seule déclaration.
+- « Mes compétences » ne propose que des activités qui peuvent vraiment faire monter d'un niveau (`portee()`, table `GLU`). Un genre dont l'aide n'est pas notée ne va pas au-dessus de « Guidé ».

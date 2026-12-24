@@ -9,7 +9,7 @@ const cli = A => N.net(A).cli, rep = (A, q, t = 'A') => N.repond(A, q, t), der =
 
 /* ---------- 1. Zone DNS ---------- */
 L6.push({
-  id: 'wsdns', t: 'Un nom pour l\'intranet', min: 30, comp: [4, 3], pre: ['psdeb'], vues: ['dns', 'cli'],
+  id: 'wsdns', t: 'Un nom pour l\'intranet', min: 30, pre: ['psdeb'], vues: ['dns', 'cli'],
   but: 'Créer des enregistrements DNS dans les deux sens et régler le chemin vers Internet.',
   notion: {
     p: ['Le DNS est l\'annuaire des noms du réseau : on lui donne un nom, il rend une adresse. Dans un domaine Windows, le contrôleur de domaine fait aussi serveur DNS, et tout le monde lui pose ses questions.',
@@ -55,7 +55,7 @@ L6.push({
 /* ---------- 2. DHCP ---------- */
 const MACI = '00-1B-A9-4C-20-17';
 L6.push({
-  id: 'wsdhcp', t: 'Des adresses pour les postes', min: 35, comp: [4, 3], pre: ['wsdns'], vues: ['dhcp', 'cli'],
+  id: 'wsdhcp', t: 'Des adresses pour les postes', min: 35, pre: ['wsdns'], vues: ['dhcp', 'cli'],
   but: 'Installer le rôle DHCP, l\'autoriser, préparer une étendue et vérifier sur un poste.',
   notion: {
     p: ['Sans DHCP, il faut taper l\'adresse, le masque, la passerelle et le DNS sur chaque poste. Un serveur DHCP les distribue tout seul, pour une durée limitée : le bail.',
@@ -104,7 +104,7 @@ L6.push({
 
 /* ---------- 3. Jonction au domaine ---------- */
 L6.push({
-  id: 'wsjoint', t: 'Un poste neuf rejoint le domaine', min: 35, comp: [1, 4, 6], pre: ['wsdns', 'user'], vues: ['cli', 'gui', 'dns'],
+  id: 'wsjoint', t: 'Un poste neuf rejoint le domaine', min: 35, pre: ['wsdns', 'user'], vues: ['cli', 'gui', 'dns'],
   but: 'Joindre un poste au domaine, le ranger dans la bonne OU et vérifier avec la session d\'une utilisatrice ou d\'un utilisateur.',
   notion: {
     p: ['Un poste neuf est dans un groupe de travail : il ne connaît que ses propres comptes. Une fois joint au domaine, il fait confiance au contrôleur de domaine. Toute personne qui a un compte dans l\'annuaire peut alors y ouvrir sa session.',

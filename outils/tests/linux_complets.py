@@ -22,7 +22,7 @@ txt = lambda s: p.js("(document.querySelector('%s')||{}).textContent||''" % s)
 vu = lambda s: p.js("(e=>!!e&&e.getClientRects().length>0)(document.querySelector('%s'))" % s)
 clic = lambda s: p.js("document.querySelector(%s).click();1" % json.dumps(s))
 lab = lambda i: p.js("(JSON.parse(localStorage.getItem('tssr2-linux')).labs[%s])" % json.dumps(i)) or {}
-niveau = lambda i, c: T("(()=>{const P=mPreuves(%d);return P.filter(x=>x.id.startsWith('tssr2-linux%s')).map(x=>x.id.replace('tssr2-linux','')+':'+x.h).join(' ')})()" % (c, i))
+niveau = lambda i, s: T("preuves()['%s'].filter(x=>x.g==='linux'&&x.id==='%s').map(x=>x.id+(x.v?'#'+x.v:'')+':'+x.h).join(' ')" % (s, i))
 
 
 def tape(*L):
@@ -46,7 +46,7 @@ try:
     p.size(1366, 768)
     ouvre('web')
     ok('titre, difficulté, durée', txt('#lxTitle') == 'Lab 7 · Un site interne avec Apache' and 'environ 30 min' in txt('#lxLvl'), txt('#lxTitle') + txt('#lxLvl'))
-    ok('compétence et prérequis', 'Serveurs Windows et Linux' in txt('#lxSrc') and 'lab 2 (Fichiers et dossiers)' in txt('#lxSrc'), txt('#lxSrc'))
+    ok('compétence et prérequis', 'Savoir-faire travaillés : publier un site web' in txt('#lxSrc') and 'lab 2 (Fichiers et dossiers)' in txt('#lxSrc'), txt('#lxSrc'))
     ok('la notion est ouverte au premier passage, avec ses sources', p.js("document.querySelector('#lxNot').open") and vu('#lxNot dl') and 'Sources lues le' in txt('#lxNotB'))
     ok('pas de bilan avant la fin', not vu('#lxRecap') and not vu('#lxDone'))
     ok('au départ, l’Assistant ne reproche rien', txt('#lxAsT') == 'Assistant', txt('#lxAsT') + txt('#lxCoach'))
@@ -79,7 +79,7 @@ try:
     tape(*WEB('intranet', 'intranet.tssr.lan', 8080, 'Intranet')[4:], 'sudo systemctl reload apache2')
     ok('tous les objectifs, bilan affiché', txt('#lxProg') == '5 objectifs sur 5' and vu('#lxDone') and vu('#lxRecap') and 'piège' in txt('#lxRecap'), txt('#lxProg') + txt('#lxCoach'))
     ok('le bilan dit Guidé', 'Guidé' in txt('#lxRecap') and 'Guidé' in txt('#lxCoach'), txt('#lxRecap')[-200:])
-    ok('preuve de maîtrise avec aide', niveau('web', 4) == 'web:2' and niveau('web', 6) == '', niveau('web', 4))
+    ok('preuve de maîtrise avec aide', niveau('web', 'lxweb') == 'web:2' and niveau('web', 'lxreseau') == '', niveau('web', 'lxweb'))
     ouvre('web', '?garde')
     ok('après rechargement : réussi, une seule preuve', txt('#lxProg') == '5 objectifs sur 5' and len(lab('web')['pr']) == 1 and vu('#lxRecap'), lab('web').get('pr'))
 
@@ -95,8 +95,8 @@ try:
     ok('variante reprise après rechargement', '8081' in txt('#lxIntro') and vu('#lxVar') and not vu('#lxTasks .hb'))
     tape(*WEB('vitrine', 'www.tssr.lan', 8081, 'Vitrine'), 'sudo systemctl restart apache2')
     ok('variante réussie : Autonome', txt('#lxAsT') == 'Variante réussie' and 'Autonome' in txt('#lxRecap'), txt('#lxProg') + txt('#lxAsT') + txt('#lxCoach'))
-    ok('deux preuves différentes', niveau('web', 4) == 'web:2 web#1:0', niveau('web', 4))
-    ok('Confirmé seulement si 7 jours les séparent', T("[mNiveau([{id:'a',d:1,h:0},{id:'a#1',d:3,h:0}],{v:0,p:0}),mNiveau([{id:'a',d:1,h:0},{id:'a#1',d:8,h:0}],{v:0,p:0})].join()") == '3,4')
+    ok('deux preuves différentes', niveau('web', 'lxweb') == 'web:2 web#1:0', niveau('web', 'lxweb'))
+    ok('Confirmé seulement si 7 jours les séparent', T("(f=>[f(3),f(8)].join())(d=>mNiveau([{g:'linux',id:'web',v:0,d:1,h:0},{g:'linux',id:'web',v:1,d:d,h:0}],{n:0,v:0,p:null}))") == '3,4')
     clic('#lxVarB')
     ok('une autre variante', '8000' in txt('#lxIntro'), txt('#lxIntro'))
     tape('sudo apt install -y apache2', 'tssr')
@@ -123,10 +123,10 @@ try:
     # ---------- les anciens labs : l'aide compte aussi, sans rien inventer pour ceux déjà réussis
     ouvre('arbo')
     tape('pwd', 'ls /', 'cd /etc', 'ls', 'cat /etc/passwd', 'ls /dev', 'cd', 'ls -a', 'tree /home')
-    ok('ancien lab réussi sans aide', niveau('arbo', 4) == 'arbo:0' and 'Autonome' in txt('#lxCoach'), niveau('arbo', 4) + txt('#lxCoach'))
+    ok('ancien lab réussi sans aide', niveau('arbo', 'lxfichiers') == 'arbo:0' and 'Autonome' in txt('#lxCoach'), niveau('arbo', 'lxfichiers') + txt('#lxCoach'))
     p.js("""(()=>{const o=JSON.parse(localStorage.getItem('tssr2-linux')),l=o.labs.arbo;for(const k of ['h','vu','pr','k'])delete l[k];localStorage.setItem('tssr2-linux',JSON.stringify(o));return 1})()""")
     ouvre('arbo', '?garde')
-    ok('lab réussi avant la 2.5.0 : aide inconnue, donc Guidé', niveau('arbo', 4) == 'arbo:null' and lab('arbo').get('done') is True, niveau('arbo', 4))
+    ok('lab réussi avant la 2.5.0 : aide inconnue, donc Guidé', niveau('arbo', 'lxfichiers') == 'arbo:null' and lab('arbo').get('done') is True, niveau('arbo', 'lxfichiers'))
     ouvre('libre')
     ok('bac à sable : ni notion, ni variante', txt('#lxTitle') == 'Bac à sable' and not vu('#lxNot') and not vu('#lxVarB') and not vu('#lxRecap'), txt('#lxTitle'))
     ok('aucune erreur', p.js('__er.length') == 0, p.js('__er.join(" / ")'))

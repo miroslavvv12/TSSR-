@@ -3140,7 +3140,7 @@ const PROC = [['dns', 'dns'], ['explorer', 'explorer'], ['lsass', 'lsass'], ['po
 const SERV = ['ADWS', 'Dhcp', 'DNS', 'Dnscache', 'EventLog', 'LanmanServer', 'LanmanWorkstation', 'Netlogon', 'NTDS', 'Schedule', 'Spooler', 'TermService', 'W32Time', 'WinRM', 'wuauserv'];
 const nomme = (L, n) => L.some(l => new RegExp('(^|[^\\w.])' + n.replace(/\./g, '\\.') + '(?![\\w])', 'i').test(l));
 N.push({
-  id: 'psobjet', t: 'L\'état du serveur avant une maintenance', min: 30, comp: [7, 4], pre: ['psdeb'],
+  id: 'psobjet', t: 'L\'état du serveur avant une maintenance', min: 30, pre: ['psdeb'],
   but: 'Lire, filtrer et trier des objets avec le pipeline, puis garder le résultat dans un fichier.',
   notion: {
     p: ['Sous Linux, une commande rend du texte. Sous PowerShell, elle rend des objets : chaque service, chaque processus est une fiche avec des cases (Name, Status, StartType…). Ce que tu vois à l\'écran n\'est qu\'une partie de la fiche.',
@@ -3183,7 +3183,7 @@ N.push({
 const GENS = [['Garnier', 'Léa', 'Compta', 'Lyon', 12], ['Moreau', 'Noémie', 'RH', 'Lyon', 9], ['Fontaine', 'Hugo', 'Commercial', 'Paris', 25], ['Lemoine', 'Zoé', 'Commercial', 'Lyon', 31], ['Perrin', 'Anaïs', 'Informatique', 'Lille', 7], ['Dupuis', 'Karim', 'Commercial', 'Lille', 18], ['Chevalier', 'Inès', 'Compta', 'Paris', 4], ['Barbier', 'Loïc', 'Informatique', 'Lyon', 22], ['Renaud', 'Sofia', 'Commercial', 'Paris', 10], ['Colin', 'Jérôme', 'RH', 'Lille', 28], ['Masson', 'Théo', 'Commercial', 'Lyon', 5], ['Rolland', 'Aïcha', 'Informatique', 'Paris', 16]].map(([Nom, Prenom, Service, Site, Conges]) => ({ Nom, Prenom, Service, Site, Conges: String(Conges) }));
 const COL = ['Nom', 'Prenom', 'Service', 'Site', 'Conges'];
 N.push({
-  id: 'pscsv', t: 'Le fichier du service RH', min: 35, comp: [7], pre: ['psobjet'],
+  id: 'pscsv', t: 'Le fichier du service RH', min: 35, pre: ['psobjet'],
   but: 'Lire un fichier CSV, en tirer des listes propres et les rendre lisibles dans un tableur.',
   notion: {
     p: ['Un fichier CSV est un tableau écrit en texte : une ligne par personne, un séparateur entre les colonnes. Import-Csv en fait des objets : chaque ligne devient une fiche, chaque titre de colonne une propriété.',
@@ -3220,7 +3220,7 @@ N.push({
 
 /* ---------- 3. Script et paramètres ---------- */
 N.push({
-  id: 'psscript', t: 'Un script pour les dossiers de service', min: 35, comp: [7, 4], pre: ['psobjet'],
+  id: 'psscript', t: 'Un script pour les dossiers de service', min: 35, pre: ['psobjet'],
   but: 'Autoriser les scripts sans ouvrir la porte à tout, puis écrire un script avec un paramètre, que l\'on peut relancer sans risque.',
   notion: {
     p: ['Un script est un fichier texte .ps1 qui contient des commandes. Un paramètre lui donne une valeur au moment de le lancer : le même script sert pour la Compta et pour les RH.',
@@ -3263,7 +3263,7 @@ N.push({
 /* ---------- 4. Fonctions ---------- */
 const PS = ['Compta', 'Informatique', 'RH', 'Commercial'];
 N.push({
-  id: 'psfonction', t: 'Une fonction pour toute l\'équipe', min: 35, comp: [7, 4], pre: ['psscript', 'pscsv'],
+  id: 'psfonction', t: 'Une fonction pour toute l\'équipe', min: 35, pre: ['psscript', 'pscsv'],
   but: 'Écrire une fonction qui rend des objets, avec une valeur par défaut et une option, et la réutiliser.',
   notion: {
     p: ['Une fonction est une commande que tu inventes : un nom, des paramètres, un travail. Range tes fonctions dans un fichier .ps1, et charge-le avec un point et un espace devant son chemin. Sans ce point, elles disparaissent à la fin du script.',
@@ -3302,7 +3302,7 @@ N.push({
 
 /* ---------- 5. Gestion d'erreurs ---------- */
 N.push({
-  id: 'pserreur', t: 'La copie qui échoue en silence', min: 40, comp: [7, 8], pre: ['psscript'],
+  id: 'pserreur', t: 'La copie qui échoue en silence', min: 40, pre: ['psscript'],
   but: 'Attraper une erreur, la noter, continuer le travail et rendre un code que la supervision peut lire.',
   notion: {
     p: ['Par défaut, une erreur de PowerShell s\'affiche en rouge et le script continue. C\'est une erreur non bloquante. Le bloc catch ne la voit pas.',
@@ -3345,7 +3345,7 @@ N.push({
 
 /* ---------- 6. Journal d'exécution, avec l'annuaire ---------- */
 N.push({
-  id: 'psjournal', t: 'Les départs du mois, avec une trace', min: 45, comp: [7, 6], pre: ['pserreur', 'depart'],
+  id: 'psjournal', t: 'Les départs du mois, avec une trace', min: 45, pre: ['pserreur', 'depart'],
   but: 'Traiter une liste de comptes par script, et garder la preuve de ce qui a été fait.',
   notion: {
     p: ['Un journal d\'exécution répond à trois questions : quoi, quand, avec quel résultat. Une ligne par action suffit, écrite au moment où elle se produit.',
@@ -3400,7 +3400,7 @@ const cli = A => N.net(A).cli, rep = (A, q, t = 'A') => N.repond(A, q, t), der =
 
 /* ---------- 1. Zone DNS ---------- */
 L6.push({
-  id: 'wsdns', t: 'Un nom pour l\'intranet', min: 30, comp: [4, 3], pre: ['psdeb'], vues: ['dns', 'cli'],
+  id: 'wsdns', t: 'Un nom pour l\'intranet', min: 30, pre: ['psdeb'], vues: ['dns', 'cli'],
   but: 'Créer des enregistrements DNS dans les deux sens et régler le chemin vers Internet.',
   notion: {
     p: ['Le DNS est l\'annuaire des noms du réseau : on lui donne un nom, il rend une adresse. Dans un domaine Windows, le contrôleur de domaine fait aussi serveur DNS, et tout le monde lui pose ses questions.',
@@ -3446,7 +3446,7 @@ L6.push({
 /* ---------- 2. DHCP ---------- */
 const MACI = '00-1B-A9-4C-20-17';
 L6.push({
-  id: 'wsdhcp', t: 'Des adresses pour les postes', min: 35, comp: [4, 3], pre: ['wsdns'], vues: ['dhcp', 'cli'],
+  id: 'wsdhcp', t: 'Des adresses pour les postes', min: 35, pre: ['wsdns'], vues: ['dhcp', 'cli'],
   but: 'Installer le rôle DHCP, l\'autoriser, préparer une étendue et vérifier sur un poste.',
   notion: {
     p: ['Sans DHCP, il faut taper l\'adresse, le masque, la passerelle et le DNS sur chaque poste. Un serveur DHCP les distribue tout seul, pour une durée limitée : le bail.',
@@ -3495,7 +3495,7 @@ L6.push({
 
 /* ---------- 3. Jonction au domaine ---------- */
 L6.push({
-  id: 'wsjoint', t: 'Un poste neuf rejoint le domaine', min: 35, comp: [1, 4, 6], pre: ['wsdns', 'user'], vues: ['cli', 'gui', 'dns'],
+  id: 'wsjoint', t: 'Un poste neuf rejoint le domaine', min: 35, pre: ['wsdns', 'user'], vues: ['cli', 'gui', 'dns'],
   but: 'Joindre un poste au domaine, le ranger dans la bonne OU et vérifier avec la session d\'une utilisatrice ou d\'un utilisateur.',
   notion: {
     p: ['Un poste neuf est dans un groupe de travail : il ne connaît que ses propres comptes. Une fois joint au domaine, il fait confiance au contrôleur de domaine. Toute personne qui a un compte dans l\'annuaire peut alors y ouvrir sa session.',
@@ -3554,7 +3554,7 @@ const SMB = W + 'powershell/module/smbshare/new-smbshare', IC = W + 'windows-ser
 
 /* ---------- 1. Un dossier de service partagé ---------- */
 L7.push({
-  id: 'wspartage', t: 'Le dossier partagé d\'un service', min: 40, comp: [4, 6], pre: ['agdlp', 'psdeb'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
+  id: 'wspartage', t: 'Le dossier partagé d\'un service', min: 40, pre: ['agdlp', 'psdeb'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
   but: 'Partager un dossier avec les bons droits, par des groupes, et le prouver depuis un poste.',
   notion: {
     p: ['Un partage rend un dossier du serveur accessible par le réseau, sous un nom : \\\\serveur\\partage. Pour y entrer, il faut passer deux portes. La première est l\'autorisation du partage. La seconde est l\'autorisation NTFS, posée sur le dossier lui-même.',
@@ -3606,7 +3606,7 @@ L7.push({
 
 /* ---------- 2. Droits qui se contredisent ---------- */
 L7.push({
-  id: 'wsacces', t: 'Quatre problèmes d\'accès', min: 40, comp: [2, 6], pre: ['wspartage'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
+  id: 'wsacces', t: 'Quatre problèmes d\'accès', min: 40, pre: ['wspartage'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
   but: 'Trouver la cause d\'un accès refusé, ou trop large, et corriger sans ouvrir le dossier à d\'autres.',
   notion: {
     p: ['Quand une personne ouvre un fichier, Windows lit la liste des droits de haut en bas et s\'arrête dès qu\'il a la réponse. L\'ordre est toujours le même : les refus posés sur l\'objet, les autorisations posées sur l\'objet, puis les refus hérités et les autorisations héritées.',
@@ -3649,7 +3649,7 @@ L7.push({
 
 /* ---------- 3. Lecteur réseau et énumération ---------- */
 L7.push({
-  id: 'wslecteur', t: 'Un seul lecteur pour toute la société', min: 40, comp: [4, 6], pre: ['wspartage'], vues: ['fic', 'cli', 'gui'], expl: 1, dos: 'C:\\', lu: LU,
+  id: 'wslecteur', t: 'Un seul lecteur pour toute la société', min: 40, pre: ['wspartage'], vues: ['fic', 'cli', 'gui'], expl: 1, dos: 'C:\\', lu: LU,
   but: 'Réunir les dossiers des services dans un seul partage, où chacun ne voit que le sien.',
   notion: {
     p: ['Un partage par service, c\'est vite dix lecteurs à connecter. On préfère un seul partage, avec un dossier par service à l\'intérieur. Tout le monde entre dans la racine, puis chacun ouvre seulement son dossier.',
@@ -3716,7 +3716,7 @@ const S = { ordre: ['Ordre d\'application', LGP + 'group-policy-processing'], po
 
 /* ---------- 1. Première GPO : un lecteur, puis des règles ---------- */
 L8.push({
-  id: 'wsgpo', t: 'Un lecteur réseau et des règles pour un service', min: 40, comp: [1, 4], pre: ['wspartage'], vues: ['gpo', 'cli', 'gui', 'fic'], lu: LU,
+  id: 'wsgpo', t: 'Un lecteur réseau et des règles pour un service', min: 40, pre: ['wspartage'], vues: ['gpo', 'cli', 'gui', 'fic'], lu: LU,
   but: 'Régler les postes d\'un service depuis le serveur, sans passer sur chaque poste, et prouver le résultat.',
   notion: {
     p: ['Une stratégie de groupe, ou GPO, est une liste de réglages gardée sur le serveur. Les postes du domaine viennent la lire et l\'appliquent. Un seul réglage suffit alors pour cent personnes.',
@@ -3763,7 +3763,7 @@ L8.push({
 
 /* ---------- 2. Ordinateurs et filtrage ---------- */
 L8.push({
-  id: 'wsfiltre', t: 'Viser les bons postes et les bonnes personnes', min: 40, comp: [4, 6], pre: ['wsgpo'], vues: ['gpo', 'gui', 'cli'], lu: LU,
+  id: 'wsfiltre', t: 'Viser les bons postes et les bonnes personnes', min: 40, pre: ['wsgpo'], vues: ['gpo', 'gui', 'cli'], lu: LU,
   but: 'Appliquer une GPO à des ordinateurs, puis une autre à un groupe précis, sans que personne d\'autre ne la reçoive.',
   notion: {
     p: ['Un ordinateur qui rejoint le domaine arrive dans « Computers ». Ce n\'est pas une OU : on ne peut rien y lier. On le range donc dans une OU, et on lie la GPO à cette OU.',
@@ -3813,7 +3813,7 @@ L8.push({
 
 /* ---------- 3. Pannes ---------- */
 L8.push({
-  id: 'wsgpopanne', t: 'Cinq stratégies qui ne s\'appliquent pas', min: 45, comp: [2, 4], pre: ['wsgpo', 'wsfiltre'], vues: ['gpo', 'cli', 'gui'], lu: LU,
+  id: 'wsgpopanne', t: 'Cinq stratégies qui ne s\'appliquent pas', min: 45, pre: ['wsgpo', 'wsfiltre'], vues: ['gpo', 'cli', 'gui'], lu: LU,
   but: 'Trouver pourquoi une GPO n\'a pas l\'effet prévu, avec gpresult, et corriger sans casser le reste.',
   notion: {
     p: ['Les GPO s\'appliquent dans un ordre fixe : locale, site, domaine, puis les OU, de la plus haute à la plus proche du compte. Si deux GPO règlent la même chose, la dernière gagne : la plus proche du compte.',
@@ -3874,7 +3874,7 @@ const SRC = { rec: ['wbadmin start recovery', W + 'windows-server/administration
 
 /* ---------- 1. Sauvegarder et récupérer ---------- */
 L9.push({
-  id: 'wssauve', t: 'Le dossier qui disparaît dans la nuit', min: 45, comp: [8, 4], pre: ['wspartage', 'psobjet'], vues: ['sav', 'fic', 'tac', 'evt'], dos: 'C:\\Partages', lu: LU, heure: 1,
+  id: 'wssauve', t: 'Le dossier qui disparaît dans la nuit', min: 45, pre: ['wspartage', 'psobjet'], vues: ['sav', 'fic', 'tac', 'evt'], dos: 'C:\\Partages', lu: LU, heure: 1,
   but: 'Mettre en place une sauvegarde quotidienne, prouver qu\'elle se relit, puis récupérer un dossier effacé.',
   notion: {
     p: ['Une sauvegarde est une copie rangée ailleurs, qui garde l\'état des fichiers à un moment donné. Elle sert contre la panne d\'un disque, l\'erreur humaine et le rançongiciel. Une copie sur le même disque ne protège de presque rien.',
@@ -3913,7 +3913,7 @@ L9.push({
 
 /* ---------- 2. Une tâche qui travaille la nuit ---------- */
 L9.push({
-  id: 'wstache', t: 'Un script qui travaille la nuit', min: 40, comp: [7, 9], pre: ['psscript', 'pserreur'], vues: ['tac', 'fic', 'evt'], dos: 'C:\\Scripts', lu: LU, heure: 1,
+  id: 'wstache', t: 'Un script qui travaille la nuit', min: 40, pre: ['psscript', 'pserreur'], vues: ['tac', 'fic', 'evt'], dos: 'C:\\Scripts', lu: LU, heure: 1,
   but: 'Confier un script au Planificateur de tâches, et savoir le matin s\'il a réussi.',
   notion: {
     p: ['Le Planificateur de tâches lance un programme à une heure donnée, ou quand quelque chose arrive : démarrage, ouverture de session. Une tâche réunit une action (quoi lancer), un déclencheur (quand) et un compte (au nom de qui).',
@@ -3950,7 +3950,7 @@ L9.push({
 
 /* ---------- 3. Enquête ---------- */
 L9.push({
-  id: 'wsenquete', t: 'Que s\'est-il passé cette nuit ?', min: 45, comp: [9, 6], pre: ['psq', 'pscsv'], vues: ['evt', 'gui', 'tac', 'fic'], dos: 'C:\\Enquete', lu: LU,
+  id: 'wsenquete', t: 'Que s\'est-il passé cette nuit ?', min: 45, pre: ['psq', 'pscsv'], vues: ['evt', 'gui', 'tac', 'fic'], dos: 'C:\\Enquete', lu: LU,
   but: 'Lire les journaux d\'un contrôleur de domaine, reconstituer un incident et y répondre sans détruire les preuves.',
   notion: {
     p: ['Windows note ce qui se passe dans des journaux d\'événements. Chaque événement a une date, une source et un numéro, l\'ID. Le journal Sécurité répond à la question « qui a fait quoi ». Il est tenu par l\'audit.',
@@ -4003,7 +4003,7 @@ const HV = W + 'windows-server/virtualization/hyper-v/', WS = W + 'windows-serve
 
 /* ---------- 1. WSUS et le groupe pilote ---------- */
 L10.push({
-  id: 'wswsus', t: 'Les mises à jour, mais pas toutes en même temps', min: 50, comp: [9, 4, 1], pre: ['wsgpo', 'wsgpopanne'], vues: ['maj', 'gpo', 'cli', 'gui'], lu: LU, heure: 1,
+  id: 'wswsus', t: 'Les mises à jour, mais pas toutes en même temps', min: 50, pre: ['wsgpo', 'wsgpopanne'], vues: ['maj', 'gpo', 'cli', 'gui'], lu: LU, heure: 1,
   but: 'Installer un serveur de mises à jour, essayer une mise à jour sur un poste pilote, puis la donner à tout le parc.',
   notion: {
     p: ['Par défaut, chaque poste Windows demande ses mises à jour à Microsoft. Personne ne choisit lesquelles, et chaque poste les télécharge de son côté.',
@@ -4042,7 +4042,7 @@ L10.push({
 
 /* ---------- 2. Une machine Linux dans Hyper-V ---------- */
 L10.push({
-  id: 'wshyperv', t: 'Une machine virtuelle pour les essais', min: 40, comp: [5, 4], pre: ['wsdns'], vues: ['hyp', 'dns', 'cli'], lu: LU,
+  id: 'wshyperv', t: 'Une machine virtuelle pour les essais', min: 40, pre: ['wsdns'], vues: ['hyp', 'dns', 'cli'], lu: LU,
   but: 'Transformer un serveur en hôte Hyper-V, y créer une machine Debian, et la rendre joignable par son nom.',
   notion: {
     p: ['Une machine virtuelle est un ordinateur fait de logiciel. Elle a un processeur, de la mémoire, un disque et une carte réseau, empruntés à un vrai serveur : l\'hôte.',
@@ -4073,7 +4073,7 @@ L10.push({
 
 /* ---------- 3. Le point de contrôle ---------- */
 L10.push({
-  id: 'wspoint', t: 'Une mise à jour qui casse tout', min: 35, comp: [5, 8], pre: ['wshyperv', 'wssauve'], vues: ['hyp', 'fic'], dos: 'E:\\VM', lu: LU,
+  id: 'wspoint', t: 'Une mise à jour qui casse tout', min: 35, pre: ['wshyperv', 'wssauve'], vues: ['hyp', 'fic'], dos: 'E:\\VM', lu: LU,
   but: 'Protéger une machine avant un changement risqué, revenir en arrière, puis remettre les disques au propre.',
   notion: {
     p: ['Un point de contrôle garde l\'état d\'une machine virtuelle à un instant donné. Si le changement qui suit tourne mal, on applique le point, et la machine redevient comme avant.',
@@ -4128,7 +4128,7 @@ const CAUSE = {
   plein: { z: 105, pose(A, e) { const d = N.net(A).dhcp; PRIS.forEach((k, i) => { const ip = p10(99 + k), mac = `00-15-5D-0A-0C-0${k}`, n = `PC-ATELIER-0${k}`; N.net(A).hot.push({ n, ip, mac }); d.b.push({ ip, sc: e.id, mac, n: n + '.tssr.lan', d: D.now() - JOUR - i * 6e5, f: D.now() + 7 * JOUR }); }); }, m: 'Le service tourne et l\'étendue est active. Compte les adresses : combien sont prêtées, combien restent ?', g: 'Onglet DHCP → Étendue → Baux d\'adresses. Puis clic droit sur l\'étendue → Propriétés → adresse de fin 192.168.10.200.', L: `Get-DhcpServerv4ScopeStatistics\nSet-DhcpServerv4Scope ${ID} -EndRange ${p10(200)}`, x: 'Six adresses pour toute la société : les six premiers postes les ont prises. On agrandit la plage, sans toucher aux baux de ceux qui travaillent.', d: A => PRIS.some(k => !N.net(A).dhcp.b.some(b => b.mac === `00-15-5D-0A-0C-0${k}` && !b.mal)) ? 'Un bail d\'un poste en service a disparu. Ce poste garde son adresse : tu n\'as pas gagné de place. Clique sur Annuler, puis agrandis la plage.' : '' },
   aut: { z: 200, pose(A) { N.net(A).dhcp.aut = 0; }, m: 'Le service tourne et l\'étendue est active. Il manque un accord, donné par Active Directory.', g: 'Onglet DHCP → clic droit sur srv-dc1.tssr.lan → Autoriser.', L: `Get-DhcpServerInDC\nAdd-DhcpServerInDC -DnsName srv-dc1.tssr.lan -IPAddress ${SRV}`, x: 'Dans un domaine, un serveur DHCP Windows qui n\'est pas dans la liste des serveurs autorisés se tait. Le service a l\'air normal.', d: () => '' } };
 L11.push({
-  id: 'wsmatin', t: 'Ce matin, plus rien ne marche', min: 45, comp: [2, 3, 4], pre: ['wsdns', 'wsdhcp'], vues: ['cli', 'dhcp', 'dns', 'svc'], lu: LU,
+  id: 'wsmatin', t: 'Ce matin, plus rien ne marche', min: 45, pre: ['wsdns', 'wsdhcp'], vues: ['cli', 'dhcp', 'dns', 'svc'], lu: LU,
   but: 'Remonter une panne de réseau étape par étape, du câble jusqu\'à la session, et la réparer pour tous les postes.',
   notion: {
     p: ['« Rien ne marche » n\'est pas une panne, c\'est un symptôme. Pour ouvrir une page, un poste a besoin de tout ceci, dans l\'ordre : une adresse, un serveur DNS, un nom bien enregistré, puis le serveur lui-même.',
@@ -4160,7 +4160,7 @@ L11.push({
 
 /* ---------- 2. Les ouvertures de session ---------- */
 L11.push({
-  id: 'wssession', t: 'Cinq tickets, cinq messages', min: 40, comp: [2, 6], pre: ['wsjoint', 'verrou'], vues: ['gui', 'cli', 'evt'], lu: LU, heure: 1,
+  id: 'wssession', t: 'Cinq tickets, cinq messages', min: 40, pre: ['wsjoint', 'verrou'], vues: ['gui', 'cli', 'evt'], lu: LU, heure: 1,
   but: 'Reconnaître la cause d\'une session refusée à son message, et réparer sans affaiblir la sécurité.',
   notion: {
     p: ['Ouvrir une session, c\'est passer deux contrôles. D\'abord le poste prouve au domaine que c\'est bien lui. Ensuite la personne prouve que c\'est bien elle.',
@@ -4195,7 +4195,7 @@ L11.push({
 /* ---------- 3. Le lendemain d'une coupure ---------- */
 const joue = (A, c) => new WsSh.Shell(() => A, { vite: 1, out() { }, clear() { }, gui() { } }).joue(c), ecr = (A, p, t, quand) => { B.dossier(A, B.parent(p)); B.ecris(A, p, t, 'utf8bom'); if (quand) B.trouve(A, p).t = quand; };
 L11.push({
-  id: 'wscoupure', t: 'Après la coupure de courant', min: 55, comp: [8, 9, 4], pre: ['wssauve', 'wstache', 'wsmatin'], vues: ['evt', 'svc', 'tac', 'sav', 'fic', 'dhcp', 'cli'], dos: 'C:\\Incident', lu: LU, heure: 1,
+  id: 'wscoupure', t: 'Après la coupure de courant', min: 55, pre: ['wssauve', 'wstache', 'wsmatin'], vues: ['evt', 'svc', 'tac', 'sav', 'fic', 'dhcp', 'cli'], dos: 'C:\\Incident', lu: LU, heure: 1,
   but: 'Remettre un serveur d\'aplomb après un arrêt brutal : comprendre, relancer, récupérer, puis prouver.',
   notion: {
     p: ['Un serveur qui perd le courant ne ferme rien proprement. Au retour, il note dans le journal Système qu\'il s\'est arrêté sans prévenir : événements 41 et 6008. Le 6008 donne l\'heure de l\'arrêt, pas celle du redémarrage.',
@@ -4989,7 +4989,7 @@ function briefL(B){const m=M,n=m.notion,pre=m.pre.map(p=>WsMis.get(p)).filter(Bo
   B.innerHTML=`<header class="lb-h"><h2 class="q">${typo(esc(m.t))}</h2><p class="lb-m"><span>Environ ${+m.min} min</span><span id="wsProg"></span></p></header>${m.k?`<p class="lx-var">${svgI('timer')}Variante sans aide : le même travail, avec d'autres valeurs.</p>`:''}${m.ctx.split('\n').map(x=>`<p>${typo(esc(x))}</p>`).join('')}
    <details class="ci-notion" id="wsNot"${R.ok||m.k||ST.done[m.id]?'':' open'}><summary>${svgI('book')}<span>La notion de ce lab</span></summary>${n.p.map(x=>`<p>${typo(esc(x))}</p>`).join('')}<pre class="topo">${esc(n.schema)}</pre><h4 aria-level="3">Les mots à connaître</h4><dl>${n.mots.map(([t,d])=>`<dt>${typo(esc(t))}</dt><dd>${typo(esc(d))}</dd>`).join('')}</dl><p class="empty">Hors cours. Sources lues le ${m.lu||'23/12/2026'} : ${m.sources.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${typo(esc(t))}</a>`).join(' · ')}</p></details>
    <ol class="ci-tasks" id="wsTasks">${m.T.map((t,i)=>`<li data-i="${i}"><span class="mk" aria-hidden="true">○</span><div class="tx">${typo(esc(t.t))}<div class="ws-ct"></div><div class="ws-dv" role="status"></div></div><button class="link hb">Indice</button><div class="hint texte" hidden></div></li>`).join('')}</ol>
-   <div class="ci-recap" id="wsFin"></div><p class="empty" style="margin:0">${typo(esc(m.but))} Compétence${m.comp.length>1?'s':''} du titre : ${m.comp.map(i=>esc(window.COMPETENCES[i])).join(', ')}. À faire avant : ${esc(pre.join(', '))}.</p>
+   <div class="ci-recap" id="wsFin"></div><p class="empty" style="margin:0">${typo(esc(m.but+' '+window.SAVOIRS_TXT('ws',m.id)))} À faire avant : ${esc(pre.join(', '))}.</p>
    <div class="actions"><button class="btn" id="wsVar">${m.k?'Autre variante':'Faire la variante sans aide'}</button>${m.k?'<button class="btn" id="wsGuide">Version guidée</button>':''}<button class="btn" id="wsSol">Voir toutes les solutions</button><button class="btn" id="wsReset">Recommencer ce lab</button></div>`;
   let tout=false;const L=qa('#wsTasks li'),montre=(li,k)=>{const b=q('.hint',li),h=q('.hb',li),t=m.T[+li.dataset.i];b.hidden=!k;if(k)b.innerHTML=`<b>${AIDES[k-1][0]}</b>${AIDES[k-1][1](t)}`;h.textContent=k&&k<3?AIDES[k][2]:k?'Cacher':'Indice';li.dataset.k=k};
   L.forEach(li=>q('.hb',li).onclick=()=>{const k=((+li.dataset.k||0)+1)%4;if(k)aide(k);montre(li,k)});

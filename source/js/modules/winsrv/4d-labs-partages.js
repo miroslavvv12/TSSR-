@@ -16,7 +16,7 @@ const SMB = W + 'powershell/module/smbshare/new-smbshare', IC = W + 'windows-ser
 
 /* ---------- 1. Un dossier de service partagé ---------- */
 L7.push({
-  id: 'wspartage', t: 'Le dossier partagé d\'un service', min: 40, comp: [4, 6], pre: ['agdlp', 'psdeb'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
+  id: 'wspartage', t: 'Le dossier partagé d\'un service', min: 40, pre: ['agdlp', 'psdeb'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
   but: 'Partager un dossier avec les bons droits, par des groupes, et le prouver depuis un poste.',
   notion: {
     p: ['Un partage rend un dossier du serveur accessible par le réseau, sous un nom : \\\\serveur\\partage. Pour y entrer, il faut passer deux portes. La première est l\'autorisation du partage. La seconde est l\'autorisation NTFS, posée sur le dossier lui-même.',
@@ -68,7 +68,7 @@ L7.push({
 
 /* ---------- 2. Droits qui se contredisent ---------- */
 L7.push({
-  id: 'wsacces', t: 'Quatre problèmes d\'accès', min: 40, comp: [2, 6], pre: ['wspartage'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
+  id: 'wsacces', t: 'Quatre problèmes d\'accès', min: 40, pre: ['wspartage'], vues: ['fic', 'gui', 'cli'], expl: 1, dos: 'C:\\Partages', lu: LU,
   but: 'Trouver la cause d\'un accès refusé, ou trop large, et corriger sans ouvrir le dossier à d\'autres.',
   notion: {
     p: ['Quand une personne ouvre un fichier, Windows lit la liste des droits de haut en bas et s\'arrête dès qu\'il a la réponse. L\'ordre est toujours le même : les refus posés sur l\'objet, les autorisations posées sur l\'objet, puis les refus hérités et les autorisations héritées.',
@@ -111,7 +111,7 @@ L7.push({
 
 /* ---------- 3. Lecteur réseau et énumération ---------- */
 L7.push({
-  id: 'wslecteur', t: 'Un seul lecteur pour toute la société', min: 40, comp: [4, 6], pre: ['wspartage'], vues: ['fic', 'cli', 'gui'], expl: 1, dos: 'C:\\', lu: LU,
+  id: 'wslecteur', t: 'Un seul lecteur pour toute la société', min: 40, pre: ['wspartage'], vues: ['fic', 'cli', 'gui'], expl: 1, dos: 'C:\\', lu: LU,
   but: 'Réunir les dossiers des services dans un seul partage, où chacun ne voit que le sien.',
   notion: {
     p: ['Un partage par service, c\'est vite dix lecteurs à connecter. On préfère un seul partage, avec un dossier par service à l\'intérieur. Tout le monde entre dans la racine, puis chacun ouvre seulement son dossier.',

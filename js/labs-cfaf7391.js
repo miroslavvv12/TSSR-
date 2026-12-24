@@ -3995,7 +3995,7 @@ const DOC = 'https://manpages.debian.org/bookworm/', actif = (st, n) => L.active
 const N = [];
 
 /* ---------- Un site interne avec Apache ---------- */
-N.push({ id: 'web', n: 7, niv: 3, titre: 'Un site interne avec Apache', g: 'Administrer un serveur', min: 30, comp: [4], pre: ['fich', 'users'],
+N.push({ id: 'web', n: 7, niv: 3, titre: 'Un site interne avec Apache', g: 'Administrer un serveur', min: 30, pre: ['fich', 'users'],
   but: 'Installer un service, le configurer, le recharger et vérifier qu\'il répond.',
   notion: { p: ['Un serveur web attend des demandes sur un port, puis renvoie une page. Apache est un des plus répandus. Il peut porter plusieurs sites à la fois : chacun a son fichier de configuration.',
       'Apache ne relit pas ses fichiers tout seul. Tant que tu n\'as pas rechargé le service, il garde l\'ancienne configuration.'],
@@ -4032,7 +4032,7 @@ N.push({ id: 'web', n: 7, niv: 3, titre: 'Un site interne avec Apache', g: 'Admi
 /* ---------- Un service qui ne démarre plus ---------- */
 const APA = (v, faux) => `<VirtualHost *:80>\n    ServerName catalogue.tssr.lan\n    ${faux === 'mot' ? 'DocumentRot' : 'DocumentRoot'} ${v.d}\n    ErrorLog \${APACHE_LOG_DIR}/catalogue.log\n${faux === 'fin' ? '' : '</VirtualHost>\n'}`;
 const NGX = v => `server {\n    listen 80 default_server\n    root ${v.d};\n    index index.html;\n}\n`;
-N.push({ id: 'panne', n: 11, niv: 4, titre: 'Un service qui ne démarre plus', g: 'Dépanner', min: 25, comp: [4, 9], pre: ['web'],
+N.push({ id: 'panne', n: 11, niv: 4, titre: 'Un service qui ne démarre plus', g: 'Dépanner', min: 25, pre: ['web'],
   but: 'Lire un journal, trouver la ligne fautive, réparer, puis vérifier et rendre compte.',
   notion: { p: ['Un service qui ne démarre pas laisse toujours une trace. Le dépannage suit un ordre : constater, lire le journal, corriger une seule chose, relancer, vérifier.', 'Une panne peut en cacher une autre. « Le service tourne » ne veut pas dire « l\'utilisateur a sa page » : il faut tester comme lui.'],
     mots: [['systemd', 'le programme qui lance et surveille les services. On lui parle avec systemctl.'], ['Journal', 'l\'historique des messages du système et des services. On le lit avec journalctl.'], ['Service activé (enabled)', 'il démarre tout seul quand la machine s\'allume. Ce n\'est pas la même chose que « actif » (en marche maintenant).'], ['Code 403', 'le serveur web a compris la demande, mais n\'a pas le droit de lire la page.']],
@@ -4066,7 +4066,7 @@ N.push({ id: 'panne', n: 11, niv: 4, titre: 'Un service qui ne démarre plus', g
     piege: 'Mettre les droits à 777 pour que « ça marche ». La panne disparaît, mais tout le monde peut modifier le site.', vrai: 'Sur un vrai serveur, garde une copie du fichier avant de le modifier, et préviens les utilisateurs du début et de la fin de la panne. Les messages réels peuvent être plus longs ou en anglais.' } });
 
 /* ---------- Le dossier partagé d'une équipe ---------- */
-N.push({ id: 'partage', n: 8, niv: 4, titre: 'Le dossier partagé d\'une équipe', g: 'Administrer un serveur', min: 35, comp: [4, 6], pre: ['droits', 'users'],
+N.push({ id: 'partage', n: 8, niv: 4, titre: 'Le dossier partagé d\'une équipe', g: 'Administrer un serveur', min: 35, pre: ['droits', 'users'],
   but: 'Donner à chacun le droit dont il a besoin, et pas plus.',
   notion: { p: ['Règle du moindre privilège : chacun reçoit les droits utiles à son travail, rien de plus. On donne les droits à un groupe, pas à des personnes une par une.', 'Un fichier créé appartient d\'habitude au groupe principal de son auteur, et le groupe ne peut pas l\'écrire. Pour travailler à plusieurs, il faut donc régler aussi les futurs fichiers.'],
     mots: [['setgid', 'un droit spécial posé sur un dossier (le 2 de 2770, le s de rws). Les nouveaux fichiers prennent le groupe du dossier.'], ['umask', 'ce qui est retiré aux droits des nouveaux fichiers. Avec 022, le groupe perd l\'écriture.'], ['ACL', 'une liste de droits en plus des trois groupes rwx, pour une personne ou un groupe précis. Commandes setfacl et getfacl, paquet acl.'], ['ACL par défaut', 'celle d\'un dossier qui s\'applique aux fichiers créés ensuite (setfacl -d).']],
@@ -4098,7 +4098,7 @@ N.push({ id: 'partage', n: 8, niv: 4, titre: 'Le dossier partagé d\'une équipe
     piege: 'usermod -G sans -a : le compte perd tous ses autres groupes secondaires. Il peut perdre sudo, par exemple.', vrai: 'Une personne déjà connectée garde ses anciens groupes : elle doit fermer sa session et la rouvrir. Pour des postes Windows, ce dossier serait partagé avec Samba, qui n\'est pas encore simulé ici.' } });
 
 /* ---------- SSH : entrer avec une clé ---------- */
-N.push({ id: 'cles', n: 9, niv: 4, titre: 'SSH : une clé à la place du mot de passe', g: 'Administrer un serveur', min: 30, comp: [6], pre: ['droits', 'web'],
+N.push({ id: 'cles', n: 9, niv: 4, titre: 'SSH : une clé à la place du mot de passe', g: 'Administrer un serveur', min: 30, pre: ['droits', 'web'],
   but: 'Se connecter avec une clé et fermer les entrées inutiles, sans s\'enfermer dehors.',
   notion: { p: ['SSH permet d\'administrer une machine à distance, dans une liaison chiffrée. Un mot de passe peut être deviné à force d\'essais. Une clé, non : elle est bien trop longue.', 'Une paire de clés a deux moitiés. La clé privée reste sur ton poste et ne se donne jamais. La clé publique se copie sur les serveurs où tu as le droit d\'entrer.'],
     mots: [['Clé privée', 'le fichier secret, sans extension. S\'il est lisible par d\'autres, SSH refuse de s\'en servir.'], ['Clé publique', 'le fichier .pub. Il ne révèle rien.'], ['authorized_keys', 'sur le serveur, dans ~/.ssh : la liste des clés publiques acceptées pour ce compte.'], ['sshd', 'le service SSH du serveur. Ses réglages : /etc/ssh/sshd_config.'], ['~/.ssh/config', 'sur ton poste : des raccourcis (nom, compte, clé avec IdentityFile) pour chaque serveur.']],
@@ -4128,7 +4128,7 @@ N.push({ id: 'cles', n: 9, niv: 4, titre: 'SSH : une clé à la place du mot de 
     piege: 'Couper les mots de passe sans avoir testé la clé. Il faut alors aller devant la machine.', vrai: 'En entreprise, on protège la clé privée par une phrase secrète et on retire les clés des personnes qui partent. Sur une vraie Debian, regarde aussi /etc/ssh/sshd_config.d : un fichier de ce dossier est lu avant le reste et l\'emporte.' } });
 
 /* ---------- Ajouter un disque ---------- */
-N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 'Administrer un serveur', min: 30, comp: [4], pre: ['users'],
+N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 'Administrer un serveur', min: 30, pre: ['users'],
   but: 'Rendre un disque neuf utilisable, et s\'assurer qu\'il revient après un redémarrage.',
   notion: { p: ['Un disque neuf ne sert à rien tel quel. Il faut le découper (partition), le préparer (système de fichiers), puis l\'attacher à un dossier (montage).', 'Un montage fait à la main disparaît au redémarrage. Le fichier /etc/fstab liste ceux que le système refait à chaque démarrage. Une erreur dans ce fichier peut bloquer le démarrage du serveur.'],
     mots: [['Partition', 'une zone du disque. Sur sdb, la première s\'appelle sdb1.'], ['Système de fichiers', 'la façon de ranger les fichiers sur la partition. ext4 est l\'habituel sous Debian.'], ['Point de montage', 'le dossier par lequel on accède au disque.'], ['UUID', 'l\'identifiant unique d\'un système de fichiers. sdb peut devenir sdc si on ajoute un disque ; l\'UUID, lui, ne change pas.'], ['nofail', 'une option de fstab : le serveur démarre même si ce disque manque.']],
@@ -4160,7 +4160,7 @@ N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 
 /* ---------- Rangement ---------- */
 /* Un lab dans une de ses versions : 0 = guidée, 1 et plus = variante */
 LinuxLabs.version = (l, k) => l.vals ? Object.assign({}, l, l.fait(l.vals[k] || l.vals[0]), { k: l.vals[k] ? k : 0 }) : l;
-const T = LinuxLabs.LABS, libre = T.pop(); for (const l of T) { l.g = 'Les bases'; l.comp = [4]; } for (const l of N.sort((a, b) => a.n - b.n)) T.push(LinuxLabs.version(l, 0)); libre.n = T.length + 1; libre.g = 'Sans consigne'; libre.comp = []; T.push(libre);
+const T = LinuxLabs.LABS, libre = T.pop(); for (const l of T) { l.g = 'Les bases'; } for (const l of N.sort((a, b) => a.n - b.n)) T.push(LinuxLabs.version(l, 0)); libre.n = T.length + 1; libre.g = 'Sans consigne'; libre.comp = []; T.push(libre);
 Object.assign(LinuxLabs, { essai, copie, outils: { M, nd, lis, O, root, DOC, actif } });
 })();
 /* =====================================================================
@@ -4179,7 +4179,7 @@ const brut = (S, p) => { const n = L.noeud(S, p); if (!n || n.t !== 'f') return 
 const pareil = (a, b) => { if (!a || !b) return false; const A = Object.keys(a), B = Object.keys(b); return A.length > 0 && A.length === B.length && A.every(k => a[k] === b[k]); };
 
 /* ---------- vim ---------- */
-N.push({ id: 'vim', niv: 2, titre: 'Modifier un fichier avec vim', g: 'Éditer et automatiser', min: 20, comp: [4], pre: ['fich', 'users'],
+N.push({ id: 'vim', niv: 2, titre: 'Modifier un fichier avec vim', g: 'Éditer et automatiser', min: 20, pre: ['fich', 'users'],
   but: 'Ouvrir, modifier, enregistrer et quitter vim, l\'éditeur présent sur presque tous les serveurs.',
   notion: { p: ['vim est un éditeur de texte pour le terminal. Il surprend au début, car il a des modes : la même touche n\'a pas le même effet selon le mode.', 'Au départ, tu es en mode normal : les touches sont des ordres. La touche i passe en mode insertion : tu écris. Échap ramène au mode normal. Les deux-points ouvrent la ligne de commande, tout en bas.'],
     mots: [['Mode normal', 'chaque touche agit : dd coupe une ligne, u annule, x efface un caractère.'], ['Mode insertion', 'on écrit du texte. « -- INSERTION -- » s\'affiche en bas.'], [':w', 'enregistrer (write).'], [':q', 'quitter (quit). :wq fait les deux ; :q! quitte en abandonnant les modifications.'], ['vi', 'l\'ancêtre de vim. Debian fournit au départ une version réduite, vim.tiny, sous ce nom.']],
@@ -4206,7 +4206,7 @@ N.push({ id: 'vim', niv: 2, titre: 'Modifier un fichier avec vim', g: 'Éditer e
     piege: 'Taper :wq en mode insertion : la commande s\'écrit dans le fichier. Toujours Échap d\'abord.', vrai: 'Pour modifier un fichier protégé, beaucoup d\'administrateurs préfèrent sudoedit : il ouvre une copie, puis la remet en place. L\'appli simule l\'essentiel de vim, pas ses fenêtres, ses macros ni ses extensions. La commande vimtutor, sur une vraie machine, est une bonne leçon de 30 minutes.' } });
 
 /* ---------- Un script ---------- */
-N.push({ id: 'script', niv: 4, titre: 'Un script qui surveille des services', g: 'Éditer et automatiser', min: 40, comp: [7, 9], pre: ['proc', 'vim'],
+N.push({ id: 'script', niv: 4, titre: 'Un script qui surveille des services', g: 'Éditer et automatiser', min: 40, pre: ['proc', 'vim'],
   but: 'Écrire un script Bash fiable : arguments, boucle, codes de retour, journal.',
   notion: { p: ['Un script est un fichier texte qui contient des commandes. Il évite de retaper, et surtout il fait toujours la même chose.', 'Un bon script parle à l\'humain (un message clair) et aux autres programmes (un code de retour). 0 veut dire « tout va bien ». Un autre nombre signale un problème.'],
     mots: [['Shebang', 'la première ligne, #!/bin/bash : elle dit quel programme lit le script.'], ['"$@"', 'tous les arguments donnés au script. $# est leur nombre.'], ['Code de retour', 'un nombre rendu à la fin par exit. $? le montre juste après la commande.'], ['Sortie d\'erreur', 'un deuxième canal pour les messages d\'erreur. >&2 y envoie un texte.'], ['logger', 'la commande qui écrit une ligne dans le journal du système.']],
@@ -4236,7 +4236,7 @@ N.push({ id: 'script', niv: 4, titre: 'Un script qui surveille des services', g:
     piege: 'Mettre exit 1 dans la boucle : le script s\'arrête à la première panne et cache les suivantes.', vrai: 'En entreprise, la surveillance passe par un outil dédié (Zabbix, Centreon, Nagios…), qui lance souvent des scripts comme celui-ci et lit leur code de retour. L\'outil shellcheck, non simulé ici, repère beaucoup d\'erreurs dans un script.' } });
 
 /* ---------- Tâches planifiées ---------- */
-N.push({ id: 'planif', niv: 3, titre: 'Des tâches qui partent toutes seules', g: 'Éditer et automatiser', min: 25, comp: [4, 7], pre: ['fich', 'vim'],
+N.push({ id: 'planif', niv: 3, titre: 'Des tâches qui partent toutes seules', g: 'Éditer et automatiser', min: 25, pre: ['fich', 'vim'],
   but: 'Planifier une commande avec cron, et prouver qu\'elle a bien tourné.',
   notion: { p: ['cron est un service qui regarde chaque minute s\'il a une commande à lancer. Chaque compte a sa propre liste, la crontab.', 'cron travaille sans écran et avec très peu de réglages. Une commande qui marche dans ton terminal peut donc échouer avec lui. Il faut écrire les chemins complets et garder une trace du résultat.'],
     mots: [['crontab -e', 'ouvre ta liste dans un éditeur. sudo crontab -e ouvre celle de root.'], ['Les cinq champs', 'minute, heure, jour du mois, mois, jour de la semaine. * veut dire « tous ».'], ['*/10', 'toutes les 10 unités : dans le champ des minutes, 0, 10, 20…'], ['PATH', 'la liste des dossiers où le système cherche une commande. Dans une crontab : /usr/bin et /bin seulement.'], ['2>&1', 'envoie les erreurs au même endroit que les résultats.']],
@@ -4267,7 +4267,7 @@ N.push({ id: 'planif', niv: 3, titre: 'Des tâches qui partent toutes seules', g
     piege: 'Écrire * 2 * * * pour « à 2 h » : la commande part 60 fois, de 2 h 00 à 2 h 59.', vrai: 'cron envoie normalement la sortie par courrier au compte ; sans serveur de courrier, elle est perdue. Sur les serveurs récents, les minuteries systemd (systemctl list-timers) remplacent souvent cron. Dans l\'appli, sleep saute le temps : sur un vrai serveur, il faut attendre.' } });
 
 /* ---------- Sauvegarder et restaurer ---------- */
-N.push({ id: 'sauve', niv: 4, titre: 'Sauvegarder, et savoir restaurer', g: 'Éditer et automatiser', min: 40, comp: [8], pre: ['cles', 'planif'],
+N.push({ id: 'sauve', niv: 4, titre: 'Sauvegarder, et savoir restaurer', g: 'Éditer et automatiser', min: 40, pre: ['cles', 'planif'],
   but: 'Récupérer un fichier perdu, faire une sauvegarde, la mettre à l\'abri et vérifier qu\'elle marche.',
   notion: { p: ['Une sauvegarde sert le jour où un fichier est effacé, un disque tombe en panne ou un rançongiciel chiffre le serveur. Une sauvegarde jamais testée n\'est qu\'un espoir : il faut essayer de la restaurer.', 'La règle 3-2-1 : 3 copies des données, sur 2 supports différents, dont 1 ailleurs. Une copie gardée sur le même serveur disparaît avec lui.'],
     mots: [['Archive', 'un seul fichier qui en contient beaucoup. tar la crée ; .gz veut dire compressée.'], ['Restaurer', 'remettre en place des fichiers depuis une sauvegarde.'], ['Rétention', 'la durée pendant laquelle on garde les sauvegardes.'], ['Empreinte', 'une suite de caractères calculée sur un fichier (sha256sum). Deux fichiers identiques ont la même.'], ['scp, rsync', 'deux commandes qui copient des fichiers vers une autre machine, par SSH.']],
@@ -4297,7 +4297,7 @@ N.push({ id: 'sauve', niv: 4, titre: 'Sauvegarder, et savoir restaurer', g: 'Éd
     piege: 'Garder les sauvegardes sur le même serveur que les données. La panne ou le rançongiciel emporte les deux.', vrai: 'Contre un rançongiciel, au moins une copie doit rester hors ligne ou impossible à modifier : ici, qui tient tssr-pc peut aussi effacer les archives de srv-sauve. En entreprise, on planifie la sauvegarde, on surveille son résultat, et une base de données se sauvegarde avec son propre outil, pas en copiant ses fichiers.' } });
 
 /* ---------- LVM ---------- */
-N.push({ id: 'lvm', niv: 5, titre: 'Agrandir un volume sans arrêter le service', g: 'Stockage et sécurité', min: 30, comp: [4], pre: ['disque'],
+N.push({ id: 'lvm', niv: 5, titre: 'Agrandir un volume sans arrêter le service', g: 'Stockage et sécurité', min: 30, pre: ['disque'],
   but: 'Donner de la place à un dossier plein, en ajoutant un disque, sans rien démonter.',
   notion: { p: ['Une partition classique a une taille fixe. Avec LVM, on met plusieurs disques en commun, puis on y découpe des volumes qui peuvent grandir pendant que le serveur travaille.', 'Agrandir se fait en deux temps : le volume d\'abord, puis le système de fichiers qui est dedans. Oublier le second est l\'erreur classique : df ne montre aucun changement.'],
     mots: [['LVM', 'Logical Volume Manager : le gestionnaire de volumes de Linux.'], ['PV', 'volume physique : un disque ou une partition confié à LVM.'], ['VG', 'groupe de volumes : la réserve commune, faite d\'un ou plusieurs PV.'], ['LV', 'volume logique : la part découpée dans le groupe. Il s\'utilise comme une partition.'], ['resize2fs', 'la commande qui étend un système de fichiers ext4 à la taille de son volume.']],
@@ -4323,7 +4323,7 @@ N.push({ id: 'lvm', niv: 5, titre: 'Agrandir un volume sans arrêter le service'
     piege: 'Lancer mkfs sur le volume agrandi : tous les fichiers sont effacés.', vrai: 'Un groupe étalé sur deux disques perd des données si un seul tombe en panne. En entreprise, LVM repose donc sur du RAID, et on sauvegarde avant de toucher aux volumes. XFS, courant sur Red Hat, s\'agrandit avec xfs_growfs et ne se réduit pas du tout.' } });
 
 /* ---------- Pare-feu ---------- */
-N.push({ id: 'parefeu', niv: 4, titre: 'N\'ouvrir que le nécessaire', g: 'Stockage et sécurité', min: 30, comp: [6], pre: ['web', 'cles'],
+N.push({ id: 'parefeu', niv: 4, titre: 'N\'ouvrir que le nécessaire', g: 'Stockage et sécurité', min: 30, pre: ['web', 'cles'],
   but: 'Protéger un serveur avec un pare-feu, sans couper ton propre accès, et prouver que les règles marchent.',
   notion: { p: ['Un pare-feu décide quelles connexions peuvent entrer. La bonne méthode : tout refuser au départ, puis ouvrir seulement ce qui sert. C\'est le moindre privilège, appliqué au réseau.', 'Sur Debian, le filtrage est fait par le noyau. ufw est une commande simple pour écrire ses règles. Elles sont lues dans l\'ordre : la première qui correspond décide.'],
     mots: [['Port', 'le numéro qui désigne un service sur la machine : 22 pour SSH, 80 pour un site web.'], ['Règle par défaut', 'ce qui arrive à une connexion qui ne correspond à aucune règle.'], ['deny, reject', 'deny jette la demande sans répondre ; reject répond « refusé ».'], ['192.168.1.0/24', 'tout le réseau local : les adresses de 192.168.1.1 à 192.168.1.254.'], ['nftables', 'l\'autre façon d\'écrire les règles, plus complète. Une seule des deux à la fois.']],
@@ -4363,7 +4363,7 @@ const memo = f => { let c, r; return (st, cle) => { const k = JSON.stringify(cle
 const PC = '192.168.1.20', MOI = '192.168.1.10';
 
 /* ---------- DNS ---------- */
-N.push({ id: 'dns', niv: 4, titre: 'Le serveur de noms d\'une agence', g: G, min: 45, comp: [3, 4], pre: ['web', 'panne'],
+N.push({ id: 'dns', niv: 4, titre: 'Le serveur de noms d\'une agence', g: G, min: 45, pre: ['web', 'panne'],
   but: 'Donner des noms aux machines d\'un réseau avec BIND, dans les deux sens, sans livrer la liste complète à n\'importe qui.',
   notion: { p: ['Le DNS (Domain Name System) est l\'annuaire du réseau : il traduit un nom, comme intranet.agence.lan, en adresse IP. BIND est le serveur DNS le plus connu. Sur Debian, son paquet s\'appelle bind9 et son programme named.', 'Il faut deux choses : déclarer la zone dans /etc/bind/named.conf.local, puis écrire son fichier de zone, qui contient les noms.'],
     mots: [['Zone', 'la partie des noms dont ce serveur est responsable : ici tout ce qui finit par le nom de l\'agence.'], ['A, CNAME, PTR', 'A : un nom vers une adresse. CNAME : un surnom qui renvoie vers un autre nom. PTR : une adresse vers un nom.'], ['SOA, NS', 'les deux premières lignes d\'une zone : ses réglages (dont le numéro de série), puis le serveur qui en est responsable.'], ['Le point final', 'dans un fichier de zone, un nom sans point à la fin est complété par le nom de la zone. Avec un point, il est complet.'], ['Transfert de zone', 'la copie de toute la zone d\'un coup. Utile à un serveur de secours, précieux aussi pour un curieux.']],
@@ -4399,7 +4399,7 @@ N.push({ id: 'dns', niv: 4, titre: 'Le serveur de noms d\'une agence', g: G, min
     piege: 'Oublier le point final. La zone se charge sans erreur, mais le serveur répond intranet.agence.lan.agence.lan.', vrai: 'Une entreprise a au moins deux serveurs DNS : sans DNS, presque plus rien ne marche. Le nom .lan n\'est réservé par aucun texte ; beaucoup d\'entreprises prennent plutôt un sous-domaine d\'un nom qu\'elles possèdent (interne.exemple.fr), ou .internal, réservé à cet usage depuis 2024. Ici, le serveur de secours, DNSSEC (la signature des réponses) et les mises à jour automatiques ne sont pas simulés.' } });
 
 /* ---------- DHCP ---------- */
-N.push({ id: 'adresses', niv: 4, titre: 'Distribuer les adresses d\'un réseau', g: G, min: 35, comp: [3, 4], pre: ['web', 'panne'],
+N.push({ id: 'adresses', niv: 4, titre: 'Distribuer les adresses d\'un réseau', g: G, min: 35, pre: ['web', 'panne'],
   but: 'Faire donner leurs réglages réseau aux postes par un serveur DHCP, et par lui seul.',
   notion: { p: ['DHCP donne à chaque poste qui s\'allume une adresse IP, un masque, une passerelle et un serveur DNS. Sans lui, il faudrait tout régler à la main sur chaque machine.', 'La demande est un cri dans le réseau (une diffusion) : elle ne passe pas les routeurs. Le serveur doit donc être dans le même réseau que les postes. Et le premier serveur qui répond gagne : un deuxième, branché par erreur, coupe tout le monde.'],
     mots: [['Étendue', 'les adresses que le serveur peut donner, de la première à la dernière.'], ['Bail', 'le prêt d\'une adresse pour une durée limitée. Le poste le renouvelle à la moitié.'], ['Réservation', 'une adresse toujours donnée à la même carte, reconnue par son adresse MAC. On la prend hors de l\'étendue.'], ['Adresse MAC', 'le numéro gravé dans une carte réseau, par exemple 08:00:27:10:00:03.'], ['enp0s3, enp0s8', 'les deux cartes de tssr-pc. enp0s3 : le réseau de l\'entreprise. enp0s8 : le réseau de l\'agence.']],
@@ -4432,7 +4432,7 @@ N.push({ id: 'adresses', niv: 4, titre: 'Distribuer les adresses d\'un réseau',
     piege: 'Oublier le point-virgule après range. dhcpd montre alors la ligne d\'après, qui est juste.', vrai: 'Rien ne protège DHCP : n\'importe quel serveur branché peut répondre. Les switchs d\'entreprise bloquent les réponses venues d\'une prise non autorisée (DHCP snooping). L\'éditeur (ISC) ne fait plus évoluer ce logiciel depuis fin 2022 et conseille Kea, son remplaçant ; Debian 12 fournit les deux, et le principe est le même. Dans ce simulateur, les postes redemandent leur adresse dès que le service redémarre ; en vrai, ils attendent la fin de leur bail ou leur prochain démarrage.' } });
 
 /* ---------- Samba ---------- */
-N.push({ id: 'samba', niv: 4, titre: 'Un dossier Linux ouvert aux PC Windows', g: G, min: 35, comp: [4, 6], pre: ['partage', 'web'],
+N.push({ id: 'samba', niv: 4, titre: 'Un dossier Linux ouvert aux PC Windows', g: G, min: 35, pre: ['partage', 'web'],
   but: 'Partager un dossier du serveur avec des postes Windows, en écriture pour une équipe et pour elle seule.',
   notion: { p: ['Samba fait parler à Linux le langage des partages Windows, SMB. Depuis un PC, le dossier s\'ouvre dans l\'explorateur de fichiers avec \\\\serveur\\partage.', 'Pour entrer, il faut passer deux portes. La première est celle de Samba : le compte et les règles du partage. La deuxième est celle de Linux : les droits du dossier. Si une des deux est fermée, l\'accès est refusé.'],
     mots: [['Partage', 'un bloc de /etc/samba/smb.conf : un nom entre crochets, puis le dossier (path) et ses règles.'], ['smbd', 'le programme qui sert les fichiers, sur le port 445.'], ['Mot de passe Samba', 'il est distinct de celui de Linux. Le compte Linux doit exister, puis smbpasswd -a lui ajoute un accès Samba.'], ['testparm', 'contrôle smb.conf. Un réglage mal écrit y est signalé, alors que Samba l\'ignore en silence.'], ['create mask', 'les droits Linux que peuvent avoir les fichiers créés depuis Windows.']],
@@ -4463,7 +4463,7 @@ N.push({ id: 'samba', niv: 4, titre: 'Un dossier Linux ouvert aux PC Windows', g
     piege: 'Tout ouvrir en 777 quand un accès est refusé. Le refus vient souvent de Samba, pas de Linux : regarde les deux portes, dans l\'ordre.', vrai: 'Dans une entreprise, les comptes viennent en général d\'Active Directory : Samba peut rejoindre le domaine, et chacun garde son mot de passe Windows. Un PC sans domaine demande le compte à l\'ouverture. L\'ancienne version du protocole, SMB1, est désactivée : le rançongiciel WannaCry s\'en servait en 2017. Un partage ne s\'ouvre jamais sur Internet. Ici, le domaine, les imprimantes et l\'explorateur de Windows ne sont pas simulés.' } });
 
 /* ---------- MariaDB ---------- */
-N.push({ id: 'base', niv: 3, titre: 'La base de données d\'une application', g: G, min: 35, comp: [4, 6], pre: ['web', 'droits'],
+N.push({ id: 'base', niv: 3, titre: 'La base de données d\'une application', g: G, min: 35, pre: ['web', 'droits'],
   but: 'Créer une base MariaDB, sa table et ses données, et un compte qui n\'a que les droits nécessaires.',
   notion: { p: ['Une base de données range des informations dans des tables, et répond à des questions posées en SQL. MariaDB est le serveur de bases le plus courant sur Debian. Un site, un outil de tickets comme GLPI ou une boutique en ligne y gardent leurs données.', 'Chaque application a sa base et son compte. Si l\'application est piratée, le voleur n\'a que les droits de ce compte : c\'est le moindre privilège.'],
     mots: [['Table', 'un tableau : des colonnes fixes, et autant de lignes que l\'on veut.'], ['Clé primaire', 'la colonne qui désigne une ligne sans erreur possible, souvent un numéro (id).'], ['SELECT, INSERT, UPDATE, DELETE', 'lire, ajouter, modifier, supprimer des lignes.'], ['GRANT', 'donner des droits à un compte, sur une base (stock.*) ou sur tout (*.*).'], ['\'nom\'@\'localhost\'', 'un compte MariaDB : un nom, et l\'endroit d\'où il a le droit de se connecter. Il est distinct des comptes Linux.']],
@@ -4491,7 +4491,7 @@ N.push({ id: 'base', niv: 3, titre: 'La base de données d\'une application', g:
 
 /* ---------- Sauvegarde d'une base ---------- */
 const NOMS = ['Durand', 'Moreau', 'Petit', 'Roux', 'Fabre', 'Lemoine', 'Garnier', 'Chevalier'], VILLES = ['Lyon', 'Nantes', 'Lille', 'Brest', 'Dijon', 'Tours', 'Metz', 'Reims'];
-N.push({ id: 'bsauve', niv: 5, titre: 'Récupérer une table effacée', g: G, min: 45, comp: [8, 4], pre: ['base', 'sauve', 'planif'],
+N.push({ id: 'bsauve', niv: 5, titre: 'Récupérer une table effacée', g: G, min: 45, pre: ['base', 'sauve', 'planif'],
   but: 'Réparer une base abîmée à partir de la sauvegarde de la nuit, sans perdre le travail du matin, puis automatiser la suite.',
   notion: { p: ['On ne copie pas les fichiers d\'une base pendant qu\'elle tourne : la copie serait incohérente. mariadb-dump demande au serveur d\'écrire tout le contenu sous forme d\'instructions SQL. Restaurer, c\'est rejouer ces instructions.', 'Un fichier de sauvegarde recrée chaque table à neuf : il commence par DROP TABLE. Rejoué sur la base en service, il remplace tout ce qui a été ajouté depuis. On le rejoue donc d\'abord à côté, dans une base d\'essai.'],
     mots: [['Dump', 'le fichier texte produit par mariadb-dump : CREATE TABLE, puis INSERT.'], ['--single-transaction', 'prend une photo de la base sans bloquer ceux qui travaillent (tables InnoDB).'], ['Base d\'essai', 'une base vide où l\'on rejoue une sauvegarde pour la contrôler.'], ['RPO', 'le travail que l\'on accepte de perdre : une sauvegarde par nuit, c\'est jusqu\'à une journée.'], ['.gz', 'fichier compressé par gzip. zcat le lit sans le décompresser sur le disque.']],
@@ -4542,7 +4542,7 @@ const ap = st => { const s = M(st).svc['apache2.service']; return s && s.a === '
 const arretApa = st => (M(st).svc['apache2.service'] || {}).a === 'failed' ? 'Apache est arrêté : il refuse sa configuration. sudo apache2ctl configtest donne le fichier et la ligne ; si tout y est correct, lis sudo tail /var/log/apache2/error.log.' : 'Apache est arrêté : sudo systemctl start apache2.';
 
 /* ---------- GLPI ---------- */
-N.push({ id: 'glpi', niv: 5, titre: 'Installer GLPI, l\'outil de tickets', g: 'Services d\'un serveur', min: 60, comp: [4, 2, 6], pre: ['web', 'base'],
+N.push({ id: 'glpi', niv: 5, titre: 'Installer GLPI, l\'outil de tickets', g: 'Services d\'un serveur', min: 60, pre: ['web', 'base'],
   but: 'Mettre en service une vraie application web : PHP, une base, des droits justes, un site, et des comptes sûrs.',
   notion: { p: ['GLPI est un logiciel libre très répandu dans les services informatiques : les utilisateurs y ouvrent leurs tickets, et les techniciens y tiennent l\'inventaire du parc. C\'est une application web : Apache reçoit la demande, PHP fabrique la page, MariaDB garde les données.', 'Seul le dossier public doit être visible depuis un navigateur. Le reste contient la configuration, avec le mot de passe de la base, et les documents joints aux tickets.'],
     mots: [['PHP', 'le langage dans lequel GLPI est écrit. Le programme tourne sur le serveur, et le navigateur ne reçoit que la page finie.'], ['Extension PHP', 'un module en plus : php-mysql pour la base, php-gd pour les images… GLPI refuse de démarrer s\'il en manque une.'], ['www-data', 'le compte Linux d\'Apache, et donc de GLPI. Il ne doit écrire que là où c\'est utile.'], ['bin/console', 'la commande de GLPI : installer, mettre à jour, gérer les comptes sans navigateur.'], ['Réécriture d\'adresses', 'Apache envoie toutes les demandes à public/index.php, qui choisit la page (module rewrite).']],
@@ -4579,7 +4579,7 @@ N.push({ id: 'glpi', niv: 5, titre: 'Installer GLPI, l\'outil de tickets', g: 'S
     piege: 'Donner tout le dossier à www-data, ou mettre 777, pour que « ça marche ». GLPI fonctionne, mais une seule faille suffit alors pour modifier le programme.', vrai: `Ici, les écrans de GLPI après la connexion ne sont pas simulés, et la base ne contient que 22 tables au lieu de plusieurs centaines. Sur un vrai serveur : passer en HTTPS (lab suivant), sauvegarder la base et le dossier avant chaque mise à jour, relier GLPI à Active Directory pour les comptes, et programmer ses tâches avec cron. Une nouvelle version peut exiger un PHP plus récent : la page des prérequis se lit avant de télécharger. Versions relevées le 23/12/2026.` } });
 
 /* ---------- HTTPS ---------- */
-N.push({ id: 'https', niv: 5, titre: 'Un site interne en HTTPS', g: 'Rendre un serveur plus sûr', min: 40, comp: [6, 4], pre: ['web', 'cles'],
+N.push({ id: 'https', niv: 5, titre: 'Un site interne en HTTPS', g: 'Rendre un serveur plus sûr', min: 40, pre: ['web', 'cles'],
   but: 'Chiffrer un site interne avec un certificat, et faire reconnaître ce certificat par une autre machine.',
   notion: { p: ['En HTTP, tout circule en clair : les mots de passe aussi. HTTPS chiffre l\'échange, et prouve au visiteur qu\'il parle au bon serveur.', 'Le serveur montre un certificat : son nom, sa clé publique, ses dates, et la signature de celui qui s\'en porte garant. Le visiteur ne l\'accepte que s\'il connaît ce garant. Pour un site interne, on peut signer soi-même, puis dire à chaque machine de l\'entreprise de faire confiance à ce certificat.'],
     mots: [['Clé privée', 'le secret du serveur. Celui qui la copie peut se faire passer pour lui.'], ['Certificat', 'un fichier public, que le serveur montre à tout le monde.'], ['Autosigné', 'signé par sa propre clé : personne d\'autre ne s\'en porte garant.'], ['Autorité de certification', 'un organisme reconnu d\'avance par les navigateurs, qui signe les certificats des autres.'], ['subjectAltName', 'la liste des noms pour lesquels le certificat est valable. C\'est elle que les navigateurs lisent.']],
@@ -4609,7 +4609,7 @@ N.push({ id: 'https', niv: 5, titre: 'Un site interne en HTTPS', g: 'Rendre un s
 
 /* ---------- fail2ban ---------- */
 const DUREE = s => s % 86400 === 0 ? `${s / 86400} jour${s > 86400 ? 's' : ''}` : s % 3600 === 0 ? `${s / 3600} heure${s > 3600 ? 's' : ''}` : `${s / 60} minutes`;
-N.push({ id: 'bannir', niv: 4, titre: 'Bloquer les essais de mots de passe', g: 'Rendre un serveur plus sûr', min: 35, comp: [6, 9], pre: ['cles', 'parefeu'],
+N.push({ id: 'bannir', niv: 4, titre: 'Bloquer les essais de mots de passe', g: 'Rendre un serveur plus sûr', min: 35, pre: ['cles', 'parefeu'],
   but: 'Faire bloquer automatiquement les adresses qui essaient des mots de passe, sans se bloquer soi-même.',
   notion: { p: ['Un serveur SSH visible d\'Internet reçoit des essais de mots de passe jour et nuit, faits par des robots. Chaque échec laisse une ligne dans le journal.', 'fail2ban lit ce journal. Quand une adresse échoue trop souvent en peu de temps, il ajoute une règle au pare-feu pour la bloquer un moment, puis la retire. C\'est lui qui décide, mais c\'est le pare-feu qui bloque : si les deux ne se comprennent pas, il croit bloquer et rien ne se passe.'],
     mots: [['Prison (jail)', 'une surveillance : quel journal lire, combien d\'échecs accepter, combien de temps bloquer. Celle de SSH s\'appelle sshd.'], ['maxretry, findtime', 'tant d\'échecs, pendant telle durée : l\'adresse est bloquée.'], ['bantime', 'la durée du blocage.'], ['ignoreip', 'les adresses qui ne sont jamais bloquées.'], ['banaction', 'le programme de pare-feu à utiliser : nftables-multiport, iptables-multiport…'], ['jail.local', 'le fichier de tes réglages. jail.conf appartient au paquet : une mise à jour peut le remplacer.']],
@@ -4634,7 +4634,7 @@ N.push({ id: 'bannir', niv: 4, titre: 'Bloquer les essais de mots de passe', g: 
     piege: 'Croire « Currently banned: 1 » sur parole. fail2ban compte l\'adresse comme bloquée même si la commande du pare-feu a échoué.', vrai: 'fail2ban ralentit les robots, il ne remplace pas une vraie protection : la connexion par clé seulement (lab « Se connecter par clé ») rend ces essais inutiles. Un accès d\'administration passe de préférence par un VPN, sans port SSH visible d\'Internet. Sur un Debian 12 installé au minimum, auth.log peut ne pas exister : ajoute alors backend = systemd dans [sshd], pour lire le journal de systemd. Ici, seule la prison sshd surveille vraiment.' } });
 
 /* ---------- Un serveur négligé ---------- */
-N.push({ id: 'audit', niv: 5, titre: 'Remettre au propre un serveur négligé', g: 'Rendre un serveur plus sûr', min: 50, comp: [6, 4], pre: ['users', 'droits', 'cles', 'planif'],
+N.push({ id: 'audit', niv: 5, titre: 'Remettre au propre un serveur négligé', g: 'Rendre un serveur plus sûr', min: 50, pre: ['users', 'droits', 'cles', 'planif'],
   but: 'Passer un serveur en revue, trouver ce qu\'un attaquant pourrait utiliser, et le retirer sans rien casser.',
   notion: { p: ['Durcir un serveur, c\'est retirer tout ce qui ne sert pas et resserrer le reste. Moins il y a de comptes, de services et de droits, moins il y a de façons d\'entrer.', 'Un attaquant entre souvent par une petite porte, un compte oublié par exemple, puis cherche à devenir root. Les deux se ferment : l\'entrée, et la montée en droits.'],
     mots: [['UID 0', 'le numéro de root. Un compte qui porte ce numéro est root, quel que soit son nom.'], ['SUID', 'un droit spécial (s à la place du x) : le programme tourne avec les droits de son propriétaire. Normal pour passwd ou sudo, dangereux ailleurs.'], ['NOPASSWD', 'dans sudo, une commande acceptée sans mot de passe.'], ['Surface d\'attaque', 'tout ce qu\'un attaquant peut essayer : ports ouverts, comptes, programmes.'], ['Moindre privilège', 'chacun a ce qu\'il lui faut, rien de plus.']],
@@ -4683,7 +4683,7 @@ const RAP = '/home/dimitri/incident.txt', PART = [['cause', /cause/i], ['correct
 const rapD = st => { const t = lis(st, RAP), X = PART.filter(x => !x[1].test(t)).map(x => x[0]); return !t.trim() ? '' : X.length ? `Il manque dans le compte rendu : ${X.join(', ')}. L'appli contrôle la présence des trois parties, pas la qualité de tes phrases.` : t.trim().length <= 80 ? 'Les trois parties sont là, mais c\'est trop court pour servir à un collègue. Donne les noms des fichiers et ce que tu as changé.' : ''; };
 
 /* ---------- Disque plein ---------- */
-N.push({ id: 'plein', niv: 4, titre: 'Le disque est plein', g: G, min: 40, comp: [4, 9], pre: ['disque', 'panne', 'base'],
+N.push({ id: 'plein', niv: 4, titre: 'Le disque est plein', g: G, min: 40, pre: ['disque', 'panne', 'base'],
   but: 'Trouver ce qui remplit un disque, rendre la place sans perdre de données, et éviter que ça recommence.',
   notion: { p: ['Un disque plein provoque des pannes qui n\'ont l\'air d\'avoir aucun lien : une base qui ne démarre plus, un site en erreur, un fichier impossible à enregistrer. df est donc une des premières commandes d\'un dépannage.', 'Le plus souvent, un journal a grossi sans limite. Le vider rend la place, mais ne répare rien : il faut trouver pourquoi il grossit, puis faire tourner les journaux.'],
     mots: [['df', 'la place libre de chaque disque monté.'], ['du', 'la place prise par un dossier. On descend de dossier en dossier, en suivant le plus gros.'], ['Mode debug', 'un réglage qui fait tout écrire dans le journal. Utile une heure, dangereux un mois.'], ['Rotation', 'chaque jour, le journal est rangé sous un autre nom et compressé, et les plus vieux sont supprimés. C\'est le travail de logrotate.'], ['Fichier ouvert', 'un fichier effacé garde sa place sur le disque tant qu\'un programme l\'a ouvert.']],
@@ -4713,7 +4713,7 @@ N.push({ id: 'plein', niv: 4, titre: 'Le disque est plein', g: G, min: 40, comp:
     piege: 'Effacer au hasard ce qui paraît gros. /var/lib/mysql est gros aussi, et c\'est la base de l\'entreprise.', vrai: 'Sur un vrai serveur, la supervision prévient avant : une alerte à 80 %, une autre à 90 %. Les journaux et les bases ont souvent leur propre disque, pour qu\'un journal fou ne bloque pas tout. sudo lsof +L1 (non simulé ici) liste les fichiers effacés mais encore ouverts. journalctl --vacuum-size limite aussi le journal de systemd.' } });
 
 /* ---------- Plus de réseau ---------- */
-N.push({ id: 'coupure', niv: 4, titre: 'Le serveur ne répond plus sur le réseau', g: G, min: 35, comp: [3, 4], pre: ['parefeu', 'panne'],
+N.push({ id: 'coupure', niv: 4, titre: 'Le serveur ne répond plus sur le réseau', g: G, min: 35, pre: ['parefeu', 'panne'],
   but: 'Dépanner le réseau d\'un serveur, étage par étage, et rendre la réparation durable.',
   notion: { p: ['Une panne de réseau se cherche dans l\'ordre, du plus proche au plus lointain : la carte et l\'adresse, la passerelle, Internet par son adresse IP, les noms, puis le service. Le premier étage qui échoue contient la panne. Inutile de regarder plus haut avant de l\'avoir réparé.', 'Sur Debian, les réglages sont dans des fichiers, lus au démarrage. Une commande ip corrige tout de suite, mais sa correction disparaît au redémarrage.'],
     mots: [['Adresse et masque', 'le masque dit quelles machines sont dans le même réseau. /24 : les 254 adresses qui commencent pareil. /30 : deux seulement.'], ['Passerelle', 'le routeur, par où passe tout ce qui n\'est pas dans le réseau.'], ['resolv.conf', 'la liste des serveurs DNS à interroger.'], ['networking', 'le service qui applique /etc/network/interfaces.']],
@@ -4738,7 +4738,7 @@ N.push({ id: 'coupure', niv: 4, titre: 'Le serveur ne répond plus sur le résea
     piege: 'Tout changer en même temps. Si ça remarche, tu ne sais pas pourquoi, et une des modifications est peut-être mauvaise.', vrai: 'À distance, une erreur sur la carte ou le pare-feu coupe ta propre session : prévois un accès par la console de la VM, ou un retour automatique. Un Debian 12 avec bureau utilise plutôt NetworkManager (nmcli), et d\'autres serveurs systemd-networkd. Garde une copie de chaque fichier avant de le modifier. Ici, le câble et la carte ne tombent jamais en panne : en vrai, commence par regarder les voyants.' } });
 
 /* ---------- Un compte refusé ---------- */
-N.push({ id: 'entree', niv: 5, titre: 'Claire n\'arrive plus à se connecter', g: G, min: 35, comp: [2, 6], pre: ['cles', 'users', 'panne'],
+N.push({ id: 'entree', niv: 5, titre: 'Claire n\'arrive plus à se connecter', g: G, min: 35, pre: ['cles', 'users', 'panne'],
   but: 'Trouver pourquoi un serveur refuse une personne, et lui rendre l\'accès sans affaiblir la sécurité.',
   notion: { p: ['Avant d\'ouvrir une session SSH, le serveur pose plusieurs questions : ce compte a-t-il le droit de venir ? sa clé est-elle la bonne, et bien protégée ? le compte est-il encore valable ? a-t-il un shell ?', 'Chez l\'utilisateur, le message est presque toujours le même : Permission denied. C\'est voulu, pour ne pas aider un pirate. La vraie raison est écrite dans le journal du serveur, jamais chez le client.'],
     mots: [['AllowUsers', 'si cette ligne existe, seuls les comptes nommés peuvent entrer en SSH.'], ['StrictModes', 'sshd refuse une clé si quelqu\'un d\'autre peut modifier le fichier, son dossier ou le dossier personnel.'], ['Date de fin de compte', 'après ce jour, le compte est fermé, même avec le bon mot de passe. Pratique pour un contrat court.'], ['nologin', 'un faux shell qui refuse poliment. Normal pour un compte de service, pas pour une personne.']],
@@ -4766,7 +4766,7 @@ N.push({ id: 'entree', niv: 5, titre: 'Claire n\'arrive plus à se connecter', g
     piege: 'Remettre les mots de passe « juste pour aujourd\'hui ». Le provisoire reste, et les robots le trouvent.', vrai: 'Avant de rouvrir un compte, vérifie la demande : est-ce bien Claire, et son responsable est-il d\'accord ? Un appel urgent pour « juste débloquer un compte » est une ruse classique. Dans une entreprise, les comptes et leurs dates viennent souvent d\'un annuaire, comme Active Directory. ssh -v, côté client, montre quelles clés sont essayées.' } });
 
 /* ---------- GLPI en panne ---------- */
-N.push({ id: 'incident', niv: 5, titre: 'GLPI ne répond plus', g: G, min: 45, comp: [4, 2, 9], pre: ['glpi', 'panne'],
+N.push({ id: 'incident', niv: 5, titre: 'GLPI ne répond plus', g: G, min: 45, pre: ['glpi', 'panne'],
   but: 'Dépanner une application à plusieurs étages, sans perdre une donnée, et rendre compte.',
   notion: { p: ['Une application web a plusieurs étages : Apache, PHP, les fichiers, la base. L\'utilisateur ne voit que le dernier message. On remonte alors la chaîne : qui répond, qui ne répond pas ?', 'Après chaque correction, on refait le test de l\'utilisateur. Le message change : c\'est un progrès, même si ce n\'est pas encore fini.'],
     mots: [['Code 500', 'l\'application a planté. Son journal dit pourquoi.'], ['Mode maintenance', 'GLPI affiche une page d\'attente à tout le monde. On l\'active avant une mise à jour, et on le retire après.'], ['config_db.php', 'le fichier où GLPI garde le nom de sa base, son compte et son mot de passe.'], ['Compte rendu', 'ce qui s\'est passé, ce qui a été fait, comment on a vérifié.']],
@@ -4936,7 +4936,7 @@ if (typeof document !== 'undefined') (function () {
     q('#lxTitle').textContent = lab.niv ? `Lab ${lab.n} · ${lab.titre}` : lab.titre;
     q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5${lab.min ? `, environ ${lab.min} min` : ''}` : '';
     q('#lxVar').hidden = !lab.k; renderNotion(); q('#lxRecap').hidden = true; versions(); seul();
-    q('#lxIntro').textContent = typo(lab.intro); q('#lxSrc').textContent = lab.vals ? `${lab.but} Compétence${lab.comp.length > 1 ? 's' : ''} du titre : ${lab.comp.map(i => window.COMPETENCES[i]).join(', ')}. À faire avant : ${lab.pre.map(p => { const x = LABS.find(l => l.id === p); return `lab ${x.n} (${x.titre})`; }).join(', ')}.` : lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours)' : '';
+    q('#lxIntro').textContent = typo(lab.intro); q('#lxSrc').textContent = lab.vals ? `${lab.but} ${window.SAVOIRS_TXT('linux', lab.id)} À faire avant : ${lab.pre.map(p => { const x = LABS.find(l => l.id === p); return `lab ${x.n} (${x.titre})`; }).join(', ')}.` : lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours). ' + window.SAVOIRS_TXT('linux', lab.id) : '';
     q('#lxTasks').innerHTML = lab.tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : essaie ce que tu veux (help pour la liste).<\/li>';
     qa('#lxTasks .hb').forEach(b => { let k = 0; b.onclick = () => { const A = aides(lab.tasks[+b.dataset.i]), p = b.parentElement.querySelector('.hint'); k = showAll ? 0 : (k + 1) % (A.length + 1); if (k) { aide(k, A.length); p.textContent = A[k - 1][0] + '\n' + A[k - 1][1]; p.classList.toggle('texte', k < A.length); } p.hidden = !k; b.textContent = !k ? 'Indice' : k < A.length ? A[k][2] : 'Cacher'; }; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
@@ -7789,7 +7789,7 @@ if (typeof document !== 'undefined') (function () {
   function renderBrief() {
     q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
     q('#ciLvl').innerHTML = `Difficulté ${lab.niv} sur 5`;
-    q('#ciIntro').textContent = lab.intro || ''; q('#ciTopo').textContent = lab.topo;
+    q('#ciIntro').textContent = lab.intro || ''; q('#ciSav').textContent = window.SAVOIRS_TXT('cisco', lab.id); q('#ciTopo').textContent = lab.topo;
     const tasks = lab.tasks; TK = tasks;
     q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0]).replace(/ (?=[:;!?»])/g, '\u00a0')}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); }; });
@@ -8630,7 +8630,7 @@ function renderBrief() {
   }
   const e = cur.e, [h, ...rows] = DEF.plan;
   B.innerHTML = `<div class="bar"><span class="eyebrow">${{ lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 aria-level="2" style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4 aria-level="3">${e.fam === 'lab' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
-<h4 aria-level="3">${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
+<p class="empty">${typo(esc(window.SAVOIRS_TXT('net', e.id)))}</p><h4 aria-level="3">${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
 <h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
 <p class="empty">Clique sur un objectif pour avoir un indice.</p>
 <div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul><div class="actions"><button class="btn" id="nlNext">Exercice suivant</button></div></div>

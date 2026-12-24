@@ -252,7 +252,7 @@ try:
 
     pr = p.js("JSON.parse(localStorage.getItem('tssr2-winsrv'))")
     ok('trois réussites sans aide enregistrées', all(pr['pr'][i][0]['h'] == 0 for i in ('wsdns', 'wsdhcp', 'wsjoint')), pr.get('pr'))
-    ok('Réseau IP et Serveurs passent à Autonome', json.loads(p.js('__T(%s)' % j('JSON.stringify([maitrise()[3].niv,maitrise()[4].niv])'))) == [3, 3])
+    ok('DNS, DHCP et entrée dans le domaine passent à Autonome', json.loads(p.js('__T(%s)' % j("JSON.stringify(['dns','dhcp','domaine'].map(k=>savoirs().find(m=>m.s.id===k).niv))"))) == [3, 3, 3])
     p.js("document.querySelector('#wsVar').click();1")
     time.sleep(.15)
     ok('variante : autres valeurs, sans indice', 'DESKTOP-M81TZ5' in txt('#wsBrief') and vu('#wsTasks .hb') is False, txt('#wsBrief')[:300])

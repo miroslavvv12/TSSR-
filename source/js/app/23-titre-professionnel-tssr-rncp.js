@@ -20,11 +20,12 @@ const TITRE={blocs:[
  ]},
 ]};
 const TCOMP=TITRE.blocs.flatMap((b,i)=>b.c.map(c=>Object.assign({b:i},c)));
-const selThemes=v=>typeof v!=='string'?null:v.startsWith('bc:')?TITRE.blocs[+v.slice(3)].c.flatMap(c=>c.t):v.startsWith('cp:')?TCOMP[+v.slice(3)].t:null;
-const selName=v=>v.startsWith('bc:')?`Bloc ${+v.slice(3)+1} · ${TITRE.blocs[+v.slice(3)].court}`:v.startsWith('cp:')?TCOMP[+v.slice(3)].n:v;
+/* « sv:id » : les questions d'un seul savoir-faire (voir 24a) */
+const selThemes=v=>typeof v!=='string'?null:v.startsWith('sv:')?[...new Set(SAVI[v.slice(3)].Q.map(x=>x.t))]:v.startsWith('bc:')?TITRE.blocs[+v.slice(3)].c.flatMap(c=>c.t):v.startsWith('cp:')?TCOMP[+v.slice(3)].t:null;
+const selName=v=>v.startsWith('bc:')?`Bloc ${+v.slice(3)+1} · ${TITRE.blocs[+v.slice(3)].court}`:v.startsWith('cp:')?TCOMP[+v.slice(3)].n:v.startsWith('sv:')?SAVI[v.slice(3)].n:v;
 const validSel=v=>/^(bc:[0-2]|cp:\d+)$/.test(v||'')&&(v[0]==='b'||!!TCOMP[+v.slice(3)])&&selThemes(v).length>0;
-const tOk=x=>{if(qTheme==='all')return true;if(qTheme==='cours')return !isHC(x);const L=selThemes(qTheme);return L?L.includes(x.t):x.t===qTheme};
-const tLabel=()=>qTheme==='all'?'tout le TSSR':qTheme==='cours'?'tes cours':qTheme.startsWith('bc:')?'ce bloc':qTheme.startsWith('cp:')?'cette compétence':'ce thème';
+const tOk=x=>{if(qTheme==='all')return true;if(qTheme==='cours')return !isHC(x);if(qTheme.startsWith('sv:'))return SAVI[qTheme.slice(3)].Q.includes(x);const L=selThemes(qTheme);return L?L.includes(x.t):x.t===qTheme};
+const tLabel=()=>qTheme==='all'?'tout le TSSR':qTheme==='cours'?'tes cours':qTheme.startsWith('bc:')?'ce bloc':qTheme.startsWith('cp:')?'cette compétence':qTheme.startsWith('sv:')?'ce savoir-faire':'ce thème';
 let qTheme=(QTHEMES.includes(S.pref.qTheme)||S.pref.qTheme==='cours'||validSel(S.pref.qTheme))?S.pref.qTheme:'all', qCur=null, qLast=null, qDone=false;
 const chipH=([k,n])=>`<button class="chip" data-v="${esc(k)}">${esc(n)}</button>`;
 $('#qTheme').innerHTML=[['all','Tout le TSSR'],['cours','Mes cours seulement']].map(chipH).join('')+'<span class="nivlab">Blocs du titre</span>'+TITRE.blocs.map((b,i)=>chipH(['bc:'+i,`Bloc ${i+1} · ${b.court}`])).join('')+'<span class="nivlab">Thèmes de tes cours</span>'+CT.map(t=>chipH([t,t])).join('')+'<span class="nivlab">Hors cours</span>'+HCT.map(t=>chipH([t,t])).join('');

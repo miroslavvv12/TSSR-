@@ -172,7 +172,7 @@ Object.assign(C, {
 });
 for (const l0 of WsMis.L.filter(l => l.vals)) {
   ok(C[l0.id], `${l0.id} : pas de test`); if (!C[l0.id]) continue; ok(l0.vals.length === 3, l0.id + ' : trois jeux de valeurs');
-  for (const k of ['but', 'notion', 'sources', 'bilan', 'min', 'comp', 'pre']) ok(l0[k], `${l0.id} : ${k} manque`); ok(l0.pre.every(p => WsMis.get(p)), l0.id + ' : prérequis inconnu');
+  for (const k of ['but', 'notion', 'sources', 'bilan', 'min', 'pre']) ok(l0[k], `${l0.id} : ${k} manque`); ok(l0.pre.every(p => WsMis.get(p)), l0.id + ' : prérequis inconnu');
   ok(!l0.vues || l0.vues.length > 1, l0.id + ' : fenêtres'); ok(l0.notion.schema.split('\n').every(x => x.length <= 33), l0.id + ' : schéma trop large'); ok(l0.bilan.retenir.length && l0.bilan.piege && l0.bilan.vrai, l0.id + ' : bilan');
   l0.vals.forEach((v, k) => { const l = WsMis.version(l0, k), nom = `${l0.id} (version ${k})`, c = C[l0.id](v); let m = monte(l);
     for (const [i, t] of l.T.entries()) for (const q of ['t', 'qu', 'm', 'x', 'c']) ok(t[q], `${nom} ${i + 1} : ${q} manque`);

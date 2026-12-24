@@ -12,7 +12,7 @@ const HV = W + 'windows-server/virtualization/hyper-v/', WS = W + 'windows-serve
 
 /* ---------- 1. WSUS et le groupe pilote ---------- */
 L10.push({
-  id: 'wswsus', t: 'Les mises à jour, mais pas toutes en même temps', min: 50, comp: [9, 4, 1], pre: ['wsgpo', 'wsgpopanne'], vues: ['maj', 'gpo', 'cli', 'gui'], lu: LU, heure: 1,
+  id: 'wswsus', t: 'Les mises à jour, mais pas toutes en même temps', min: 50, pre: ['wsgpo', 'wsgpopanne'], vues: ['maj', 'gpo', 'cli', 'gui'], lu: LU, heure: 1,
   but: 'Installer un serveur de mises à jour, essayer une mise à jour sur un poste pilote, puis la donner à tout le parc.',
   notion: {
     p: ['Par défaut, chaque poste Windows demande ses mises à jour à Microsoft. Personne ne choisit lesquelles, et chaque poste les télécharge de son côté.',
@@ -51,7 +51,7 @@ L10.push({
 
 /* ---------- 2. Une machine Linux dans Hyper-V ---------- */
 L10.push({
-  id: 'wshyperv', t: 'Une machine virtuelle pour les essais', min: 40, comp: [5, 4], pre: ['wsdns'], vues: ['hyp', 'dns', 'cli'], lu: LU,
+  id: 'wshyperv', t: 'Une machine virtuelle pour les essais', min: 40, pre: ['wsdns'], vues: ['hyp', 'dns', 'cli'], lu: LU,
   but: 'Transformer un serveur en hôte Hyper-V, y créer une machine Debian, et la rendre joignable par son nom.',
   notion: {
     p: ['Une machine virtuelle est un ordinateur fait de logiciel. Elle a un processeur, de la mémoire, un disque et une carte réseau, empruntés à un vrai serveur : l\'hôte.',
@@ -82,7 +82,7 @@ L10.push({
 
 /* ---------- 3. Le point de contrôle ---------- */
 L10.push({
-  id: 'wspoint', t: 'Une mise à jour qui casse tout', min: 35, comp: [5, 8], pre: ['wshyperv', 'wssauve'], vues: ['hyp', 'fic'], dos: 'E:\\VM', lu: LU,
+  id: 'wspoint', t: 'Une mise à jour qui casse tout', min: 35, pre: ['wshyperv', 'wssauve'], vues: ['hyp', 'fic'], dos: 'E:\\VM', lu: LU,
   but: 'Protéger une machine avant un changement risqué, revenir en arrière, puis remettre les disques au propre.',
   notion: {
     p: ['Un point de contrôle garde l\'état d\'une machine virtuelle à un instant donné. Si le changement qui suit tourne mal, on applique le point, et la machine redevient comme avant.',
