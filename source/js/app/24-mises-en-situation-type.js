@@ -18,7 +18,7 @@ function casStart(id){const r=casRow(id);Object.assign(r,{s:rnd(1,9999),x:casS()
 function casOpen(id){const r=casRow(id);if(!r.t0)casStart(id);casS().cur=id;save();casRender();vHaut()}
 function casValid(x,i){const r=casRow(x.id),q=x.q[i];r.v[i]=1;if(q.k!=='o'){r.d[i]=casCheck(q,r.a[i]);tally('cas',r.d[i]===1)}else{r.d[i]=0;tally('cas',true)}}
 function casEnd(x){const r=casRow(x.id);if(r.fin)return;r.fin=1;r.t1=Date.now();save()}
-function casSaveNote(x){const r=casRow(x.id);r.fin=2;r.n=[[today(),casNote(x)],...(r.n||[])].slice(0,10);if(S.plan&&S.plan.d===today())S.plan.c.cas=1;save();planCheck()}
+function casSaveNote(x){const r=casRow(x.id);r.fin=2;if(casNote(x)<12)BLOQUE.note('cas',x.id);r.n=[[today(),casNote(x)],...(r.n||[])].slice(0,10);if(S.plan&&S.plan.d===today())S.plan.c.cas=1;save();planCheck()}
 function casRender(){const B=$('#casBody');if(!B||typeof TssrCas==='undefined')return;const C=casS(),x=C.cur&&TssrCas.find(y=>y.id===C.cur);x?casOne(B,x):casList(B)}
 function casNext(){return TssrCas.find(x=>{const r=casS().r[x.id];return r&&r.t0&&!r.fin})||parcAll().flatMap(o=>(o.x.p||[]).filter(k=>k.startsWith('cas:')).map(k=>TssrCas.find(x=>x.id===k.slice(4)))).find(x=>x&&!((casS().r[x.id]||{}).n||[]).length)||TssrCas.find(x=>!(casS().r[x.id]||{}).n?.length)||null}
 function casList(B){const C=casS();

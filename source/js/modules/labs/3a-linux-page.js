@@ -52,12 +52,13 @@ if (typeof document !== 'undefined') (function () {
     q('#lxVar').hidden = !lab.k; renderNotion(); q('#lxRecap').hidden = true; versions(); seul();
     q('#lxIntro').textContent = typo(lab.intro); q('#lxSrc').textContent = lab.vals ? `${lab.but} ${window.SAVOIRS_TXT('linux', lab.id)} À faire avant : ${lab.pre.map(p => { const x = LABS.find(l => l.id === p); return `lab ${x.n} (${x.titre})`; }).join(', ')}.` : lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours). ' + window.SAVOIRS_TXT('linux', lab.id) : '';
     q('#lxTasks').innerHTML = lab.tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : essaie ce que tu veux (help pour la liste).<\/li>';
-    qa('#lxTasks .hb').forEach(b => { let k = 0; b.onclick = () => { const A = aides(lab.tasks[+b.dataset.i]), p = b.parentElement.querySelector('.hint'); k = showAll ? 0 : (k + 1) % (A.length + 1); if (k) { aide(k, A.length); p.textContent = A[k - 1][0] + '\n' + A[k - 1][1]; p.classList.toggle('texte', k < A.length); } p.hidden = !k; b.textContent = !k ? 'Indice' : k < A.length ? A[k][2] : 'Cacher'; }; });
+    qa('#lxTasks .hb').forEach(b => { let k = 0; b.onclick = () => { const A = aides(lab.tasks[+b.dataset.i]), p = b.parentElement.querySelector('.hint'); k = showAll ? 0 : (k + 1) % (A.length + 1); if (k) { aide(k, A.length); p.textContent = A[k - 1][0] + '\n' + A[k - 1][1]; p.classList.toggle('texte', k < A.length); if (k === A.length) bloque(+b.dataset.i); } p.hidden = !k; b.textContent = !k ? 'Indice' : k < A.length ? A[k][2] : 'Cacher'; }; });
     q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
   }
   /* Les niveaux d'aide d'un objectif : [titre, texte, bouton qui y mène]. Un lab complet en a trois, les six premiers labs en ont deux. */
   const aides = t => [...(t.q ? [['Question pour t\'orienter', t.q, 'Indice'], ['Méthode', t[3], 'Voir la méthode']] : [['Méthode', LL.rappel(t).replace(/^Méthode.*\n/, ''), 'Indice']]), ['Commande expliquée', LL.solExplain(t), 'Voir la commande']];
   /* L'aide utilisée compte dans le niveau de maîtrise */
+  const bloque = i => BLOQUE.aide('linux', lab.id, i, qa('#lxTasks li[data-i]').map(li => li.classList.contains('ok')), n => q(`#lxTasks li[data-i="${n}"]`));
   function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
   /* Variante : aucune aide, sauf si on a demandé les solutions (elle compte alors comme aidée) */
   const sansAide = () => !!lab.k && !ST.labs[lab.id].h, seul = () => q('#lxView').classList.toggle('seul', sansAide());
@@ -96,7 +97,7 @@ if (typeof document !== 'undefined') (function () {
     let n = 0; FAIT0 = FAIT; FAIT = []; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; FAIT[i] = r; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     const all = n === lab.tasks.length, s = ST.labs[lab.id]; q('#lxProg').textContent = `${obj(n)} sur ${lab.tasks.length}`; q('#lxDone').hidden = !all; if (!all) q('#lxRecap').hidden = true;
-    if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); renderLabs(); }
+    if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); BLOQUE.fin('linux', lab.id, q('#lxTasks').lastElementChild); renderLabs(); }
     if (all) renderRecap();
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
@@ -147,7 +148,7 @@ if (typeof document !== 'undefined') (function () {
     const f = curIdx(), T = lab.tasks;
     if (sansAide() && a !== 'astuce') { say('Cette variante se fait sans aide. Si tu es bloqué, « Voir toutes les solutions » est sous les consignes : la variante comptera alors comme aidée.', 'neutral', 'Variante sans aide'); return; }
     if (a === 'bloque') { if (!T.length) { say('Aucune consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.'); return; }
-      if (budHT !== f) { budHT = f; budH = 0; } const A = aides(T[f]); budH = Math.min(A.length, budH + 1); aide(budH, A.length); const x = A[budH - 1];
+      if (budHT !== f) { budHT = f; budH = 0; } const A = aides(T[f]); budH = Math.min(A.length, budH + 1); aide(budH, A.length); if (budH === A.length) bloque(f); const x = A[budH - 1];
       say(x[1] + (budH < A.length ? `\nClique encore sur « Indice » pour ${A[budH][2].replace('Voir', 'voir')}.` : ''), 'think', `Objectif ${f + 1} : ${x[0].toLowerCase()}`); return; }
     if (a === 'pourquoi') { say(budTip || 'Aucune commande refusée pour l\'instant.', budTip ? 'oops' : 'neutral', budTip ? 'Dernière erreur' : 'Assistant'); return; }
     if (a === 'ia') { window.tssrBipAI({ kind: 'Linux (terminal Debian 12 simulé)', lab, task: f >= 0 ? T[f][0] : '', sol: f >= 0 ? (() => { try { return LL.solExplain(T[f]); } catch (e) { return ''; } })() : '',
@@ -170,7 +171,7 @@ if (typeof document !== 'undefined') (function () {
   Terminal.monte(inp, { out: () => out, hist: () => st.hist, sys: () => 'linux', secret: () => !!st.pend, run, stop, efface, retour: RET });
   q('#lxVarB').onclick = e => { const n = lab.vals.length - 1; change(e.currentTarget, (+ST.labs[lab.id].kv || 0) % n + 1); }; q('#lxGuide').onclick = e => change(e.currentTarget, 0);
   let armSol = false;
-  q('#lxSol').onclick = () => { if (sansAide() && !armSol) { armSol = true; q('#lxSol').textContent = 'Confirmer : la variante comptera comme aidée'; return; } armSol = false; showAll = !showAll; if (showAll) aide(2, 2); qa('#lxTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.remove('texte'); p.textContent = 'Commande expliquée\n' + LL.solExplain(lab.tasks[i]); }); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
+  q('#lxSol').onclick = () => { if (sansAide() && !armSol) { armSol = true; q('#lxSol').textContent = 'Confirmer : la variante comptera comme aidée'; return; } armSol = false; showAll = !showAll; if (showAll) { aide(2, 2); bloque(qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'))); } qa('#lxTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.remove('texte'); p.textContent = 'Commande expliquée\n' + LL.solExplain(lab.tasks[i]); }); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
   COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) curseur(); } } });
   window.LinuxUI = { cols: COL };

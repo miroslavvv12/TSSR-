@@ -43,7 +43,7 @@ const garde=L=>{const P={},c=p=>(p.v||0)+'|'+p.h+'|'+(p.m||'');L.forEach(p=>(P[c
 /* Recopier une réponse lue dans la journée n'est pas savoir faire : AIDE note le jour où une aide a été ouverte, et une réussite « sans aide » du même exercice ce jour-là s'arrête à « Guidé » */
 const cleA=(g,id,v)=>g+':'+id+'#'+(v||0);
 window.AIDE=(g,id,v)=>{const c=cleA(g,id,v);if(S.ai[c]!==PROG.jour()){S.ai[c]=PROG.jour();save()}};
-const ajoute=(g,id,L,p)=>garde([...(L||[]),p.h===0&&S.ai[cleA(g,id,p.v)]===p.d?Object.assign({},p,{m:2}):p]);
+const ajoute=(g,id,L,p)=>(bloqFin(g,id),garde([...(L||[]),p.h===0&&S.ai[cleA(g,id,p.v)]===p.d?Object.assign({},p,{m:2}):p]));
 /* Un module appelle PREUVE(genre, id, aide, {v, m, k}) une fois par passage réussi. Renvoie la phrase à afficher. */
 window.PREUVE=(g,id,h,x)=>{const c=g+':'+id;S.pr[c]=ajoute(g,id,S.pr[c],Object.assign({d:PROG.jour(),h:h===undefined?null:h},x));save();return PREUVE.txt(g,id,S.pr[c][S.pr[c].length-1])};
 PREUVE.garde=garde;PREUVE.ajoute=ajoute;

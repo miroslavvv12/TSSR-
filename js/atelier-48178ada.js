@@ -3615,6 +3615,9 @@ function solHTML(s,step){
   return step.sol.map(b=>`<h4 aria-level="3">${typo(esc(b.h))}</h4>${cmdList(b.c)}`).join('');
 }
 
+/* Ce qui bloque : après la solution, ou après trois vérifications fausses */
+let bq=null;
+const bloque=(s,id)=>{bq={s:s.id,id,h:BLOQUE.aide('atelier',s.id,s.steps.findIndex(x=>x.id===id),s.steps.map(x=>!!sst(s,x.id).ok))}};
 function stepHTML(s,step,i,openId){
   const o=sst(s,step.id), H=step.ind, ex=exOn(s);
   const meta=[`${step.min} min`,step.guide?'guidé':'',step.skip?'facultative':'',o.h?`${+o.h} indice${o.h>1?'s':''} sur 3`:'',o.sol?'solution vue':'',mn(o.t)?`${mn(o.t)} min passées`:''].filter(Boolean).join(' · ');
@@ -3635,6 +3638,7 @@ function stepHTML(s,step,i,openId){
    ${!ex&&hints?`<div class="ecf-hints">${hints}</div>`:''}
    ${!ex&&(next||solBtn)?`<div class="actions">${next}${solBtn}</div>`:''}
    ${!ex&&o.sol?`<h4 aria-level="3">Solution</h4><div class="ecf-sol">${solHTML(s,step)}</div>`:''}
+   ${!ex&&!o.ok&&bq&&bq.s===s.id&&bq.id===step.id?bq.h:''}
    <h4 aria-level="3">Test de validation</h4><div class="ecf-test">${step.test}</div>
    ${V.has(s.id,step.id)?V.html(s.id,step,ss(s).pv[step.id]||0,ex):''}
    ${ex?'':`<label class="ecf-done"><input type="checkbox" data-a="ok" ${o.ok?'checked':''}>Étape réussie</label>`}
@@ -3748,7 +3752,7 @@ function bind(){
       const id=card&&card.dataset.id;
       if(a==='vfclr'){V.clear(s.id,id);render(id);return}
       if(a==='vf'){const ex=exOn(s),r=V.check(s.id,s.steps.find(x=>x.id===id),ss(s).pv[id]||0,card,ex);
-        if(!ex&&r.ok){sst(s,id).ok=sst(s,id).vf=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save();preuve(s)}
+        if(!ex&&r.ok){sst(s,id).ok=sst(s,id).vf=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save();preuve(s)}else if(!ex&&!sst(s,id).ok&&V.stat(s.id,id).n>2)bloque(s,id);
         render(id);focusIn(id,'.ecf-res');return}
       if(a==='sch'){NS.zoom(root.querySelector('svg.ns'));return}
       if(a==='voirfin'){vaFin();return}
@@ -3757,9 +3761,9 @@ function bind(){
         armReset=false;s.steps.forEach(x=>V.clear(s.id,x.id));ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};save();render();root.scrollIntoView({block:'start'});return}
       if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;ss(s).ex.end=Date.now();const res=V.grade(s.id,s.steps,ss(s).pv);
-        s.steps.forEach(x=>{const o=sst(s,x.id);o.ok=o.vf=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();preuve(s);render(null);vaFin();return}
+        s.steps.forEach(x=>{const o=sst(s,x.id);o.ok=o.vf=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();preuve(s);BLOQUE.note('atelier',s.id,s.steps.map((x,i)=>sst(s,x.id).ok?null:objSav('atelier',s.id,i)).filter(Boolean));render(null);vaFin();return}
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save();AIDE('atelier',s.id)}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
-      else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
+      else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();bloque(s,card.dataset.id);render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);
         if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}
         armFin=false;ss(s).fin=true;save();render(null);root.querySelector('.ecf-end').scrollIntoView({block:'start'})}

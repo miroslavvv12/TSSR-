@@ -29,6 +29,11 @@ JSON.stringify((() => {
     for (const g of Object.keys(REF.genres)) { if (g === 'question') continue; ok(VRAI[g], `référentiel : genre ${g} sans activité`); if (!VRAI[g]) continue; const A = new Set([...VRAI[g]].map(String)), D = REF.activites[g] || {};
       ok(A.size > 3, `référentiel : ${g}, liste vide`); for (const i of A) ok(D[i] || REF.sans[g + ':' + i], `référentiel : ${g}:${i} ne déclare aucun savoir-faire`); for (const i of [...Object.keys(D), ...Object.keys(REF.sans).filter(k => k.startsWith(g + ':')).map(k => k.slice(g.length + 1))]) ok(A.has(i), `référentiel : ${g}:${i} n'existe pas`);
       for (const i in D) ok(actNom(g, i) && !/undefined/.test(actNom(g, i)), `référentiel : nom de ${g}:${i}`); }
+    /* Chaque objectif d'un lab est relié à un savoir-faire, dans toutes les versions de l'exercice */
+    const NB = { cisco: i => [CiscoLabs.LABS.find(x => x.id === i).tasks.length], linux: i => [LinuxLabs.LABS.find(x => x.id === i).tasks.length], ws: i => [WsMis.get(i).T.length], atelier: i => [ECF_DATA.find(x => x.id === i).steps.length], fenetres: i => [WINSIM_EXT.MISS.find(x => x.id === i).tasks.length],
+      net: i => { const e = NetExos.E.find(x => x.id === i); return [0, 1, 2, 3, 4].map(k => e.f(NetExos.vals(e, k > 0)).goals.length); } };
+    for (const g in NB) for (const i in REF.activites[g]) { const t = REF.objectifs[g + ':' + i], D = REF.activites[g][i].filter(k => k !== 'diag');
+      if (t) ok(NB[g](i).every(n => n === t.split(' ').length), `référentiel : objectifs de ${g}:${i}, ${t.split(' ').length} au lieu de ${NB[g](i)}`); else ok(D.length === 1, `référentiel : ${g}:${i} prouve plusieurs savoir-faire, il faut dire lequel pour chaque objectif`); }
     for (const x of [...QUIZ, ...OUV]) ok(SAV.filter(s => s.Q.includes(x)).length === 1, `question sans savoir-faire : ${x.q}`);
     for (const s of SAV) ok(!s.pre.length || savHaut(s) > 0, `savoir-faire ${s.id} : rien ne le prouve`); }
   /* Bibliothèque Cisco */
