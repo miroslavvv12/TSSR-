@@ -28,7 +28,7 @@ function largeurs(T, R, W) { const w = T.map((t, i) => Math.max(t.length, ...R.m
 const enTete = (T, w, d) => [T.slice(0, w.length).map((t, i) => cale(t, w[i], d[i])).join(' '), T.slice(0, w.length).map((t, i) => cale('-'.repeat(Math.min(t.length, w[i])), w[i], d[i])).join(' ')];
 const rang = (r, w, d) => w.map((x, i) => cale(r[i], x, d[i])).join(' ').replace(/\s+$/, '');
 function coupe(t, w) { const L = []; for (let l of t.split(/\r?\n/)) { while (l.length > w) { let k = l.lastIndexOf(' ', w - 1); if (k <= 0) k = w; L.push(l.slice(0, k)); l = l.slice(l[k] === ' ' ? k + 1 : k); } L.push(l); } return L; }
-function fiche(o, C, W) { const P = C || Object.keys(o.p), n = Math.max(0, ...P.map(k => k.length)); return P.map(k => { const v = o.p[k]; return k.padEnd(n) + ' : ' + coupe(cell(v), Math.max(10, W - n - 3)).join('\n' + ' '.repeat(n + 3)); }); }
+function fiche(o, C, W) { const sp = !C && VUES[o.t] && VUES[o.t].L; if (sp) o = new Obj(Object.fromEntries(sp(o))); const P = C || Object.keys(o.p), n = Math.max(0, ...P.map(k => k.length)); return P.map(k => { const v = o.p[k]; return k.padEnd(n) + ' : ' + coupe(cell(v), Math.max(10, W - n - 3)).join('\n' + ' '.repeat(n + 3)); }); }
 const enObj = v => v instanceof Obj ? v : new Obj(props(v));
 
 class Ecran {

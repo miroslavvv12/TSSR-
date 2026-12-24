@@ -15,7 +15,7 @@ cdp.HERE = os.path.join(tempfile.gettempdir(), 'tssr-essai', 'moteurs')
 os.makedirs(cdp.HERE, exist_ok=True)
 moteurs = '\n'.join(lire(os.path.join(SRC, f)) for f in json.loads(lire(os.path.join(SRC, 'moteurs.json'))))
 faux = lire(os.path.join(ICI, 'faux_node.js'))
-suites = ''.join('suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js'))
+suites = ''.join('suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js'))
 code = moteurs + '\n' + lire(os.path.join(ICI, 'moteurs.js')) + """
 let o;const T=[];const suite=(nom,f)=>{o=[];const t=Date.now();try{f()}catch(e){o.push('ÉCHEC '+e.stack)}T.push([nom,Date.now()-t,o.join('\\n')])};
 """ + suites + "testeMoteurs().then(r=>postMessage(JSON.stringify([T,r])),e=>postMessage(JSON.stringify([T,{n:{},mal:[e.stack]}])));"

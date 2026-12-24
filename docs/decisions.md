@@ -183,3 +183,18 @@
 - Une adresse de site Internet donnée par le DNS simulé est inventée (203.0.113.x, réservé aux exemples).
 - Non simulés : IPv6, NetBIOS, fichier hosts, basculement DHCP, cache des réponses négatives, horloge du poste, jonction hors connexion.
 - Durées des labs : estimées, pas mesurées.
+
+## Chantier 5, lot 3 : partages et droits (24/12/2026)
+
+- Les droits ne sont pas recopiés de dossier en dossier : `WsDr` (`2d-windows-droits.js`) garde les lignes posées et calcule les lignes héritées à la lecture. Seule exception : un fichier déplacé garde ses anciennes lignes, jusqu'au prochain changement de droits au-dessus de lui.
+- Ordre de lecture : refus posé, autorisation posée, refus hérité, autorisation héritée. Par le réseau, partage et NTFS sont calculés à part, puis le plus strict gagne. Sources : Microsoft Learn, lues le 24/12/2026.
+- La règle du fichier déplacé vient d'un article écrit pour Windows XP et Server 2003. C'est dit dans le bilan du lab.
+- Les groupes d'une personne sont fixés à l'ouverture de sa session sur le poste. « Accès effectif », lui, prend les groupes du moment, et le dit.
+- La personne connectée a sa propre console, avec ses droits. Le poste n'a pas de partage à lui.
+- Chaque geste des fenêtres affiche sa commande. `droits_page.py` rejoue cette commande sur une copie de l'état d'avant et exige le même résultat.
+- Ce qu'une personne a réussi à ouvrir est noté par le poste (`WsDr.vuPar`) : les labs demandent une preuve, pas seulement un réglage.
+- Noms des groupes : `GG_` (global) et `DL_` (domaine local), comme dans la mission AGDLP.
+- L'énumération basée sur l'accès se règle dans les propriétés du partage. Sur un vrai serveur, elle est dans le Gestionnaire de serveur : l'indice le dit.
+- Pas comparé à un vrai Windows : les textes de `net use` et `net share`, les tableaux du module SmbShare, les erreurs de partage et celles de `Set-Acl`. Ils suivent la documentation ou sont supposés.
+- Non simulés : audit, quotas, clichés instantanés, fichiers hors connexion, DFS.
+- Durées des labs : estimées, pas mesurées.
