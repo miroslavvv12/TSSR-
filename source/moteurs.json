@@ -35,6 +35,8 @@
  "js/modules/winsrv/2d-windows-droits.js",
  "js/modules/winsrv/2e-windows-gpo.js",
  "js/modules/winsrv/2f-windows-exploitation.js",
+ "js/modules/winsrv/2g-windows-maj.js",
+ "js/modules/winsrv/2h-windows-hyperv.js",
  "js/modules/winsrv/3-powershell-moteur.js",
  "js/modules/winsrv/3a-powershell-applets.js",
  "js/modules/winsrv/3b-powershell-annuaire.js",
@@ -42,10 +44,13 @@
  "js/modules/winsrv/3d-powershell-droits.js",
  "js/modules/winsrv/3e-powershell-gpo.js",
  "js/modules/winsrv/3f-powershell-exploitation.js",
+ "js/modules/winsrv/3g-powershell-maj.js",
+ "js/modules/winsrv/3h-powershell-hyperv.js",
  "js/modules/winsrv/4-missions.js",
  "js/modules/winsrv/4a-powershell-labs.js",
  "js/modules/winsrv/4c-labs-reseau.js",
  "js/modules/winsrv/4d-labs-partages.js",
  "js/modules/winsrv/4e-labs-gpo.js",
- "js/modules/winsrv/4f-labs-exploitation.js"
+ "js/modules/winsrv/4f-labs-exploitation.js",
+ "js/modules/winsrv/4g-labs-virtu.js"
 ]

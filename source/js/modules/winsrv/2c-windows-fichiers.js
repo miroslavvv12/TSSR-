@@ -21,7 +21,7 @@ const HAUT = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’�
 const ansi = s => s.replace(/[^\u0000-\u00ff]/g, c => HAUT.includes(c) ? c : '?'), ascii = s => s.replace(/[^\u0000-\u007f]/g, '?'), abime = s => s.replace(/[^\u0000-\u007f]/g, '\ufffd'), mojibake = s => s.replace(/[^\u0000-\u007f]+/g, x => [...new TextEncoder().encode(x)].map(b => b >= 128 && b < 160 ? HAUT[b - 128] : String.fromCharCode(b)).join(''));
 const ENC = { utf8: 'utf8bom', utf8nobom: 'utf8', unicode: 'utf16', bigendianunicode: 'utf16', utf32: 'utf16', ascii: 'ascii', default: 'ansi', oem: 'ansi', string: 'utf16' };
 const enc = v => v == null ? null : ENC[lc(v)] || 'ansi';
-const taille = f => { const n = (f.c.match(/\n/g) || []).length; return f.e === 'utf16' ? 2 + 2 * (f.c.length + n) : (f.e === 'utf8bom' ? 3 : 0) + n + (/^utf8/.test(f.e) ? new TextEncoder().encode(f.c).length : f.c.length); };
+const taille = f => { if (f.sz != null) return f.sz; const n = (f.c.match(/\n/g) || []).length; return f.e === 'utf16' ? 2 + 2 * (f.c.length + n) : (f.e === 'utf8bom' ? 3 : 0) + n + (/^utf8/.test(f.e) ? new TextEncoder().encode(f.c).length : f.c.length); };
 /* lit un fichier ; e : encodage demandé pour un fichier sans marque */
 function lis(A, p, e) { const f = trouve(A, p); if (!f || f.d) return null; if (f.e === 'utf16' || f.e === 'utf8bom') return f.c; if (f.e === 'utf8') return e === 'utf8' ? f.c : mojibake(f.c); return e === 'utf8' ? abime(f.c) : f.c; }
 const dirErr = (p, x) => new PsErr(`Impossible de trouver une partie du chemin d'accès '${p}'.`, 'Le dossier n\'existe pas. Crée-le d\'abord : New-Item -ItemType Directory.', Object.assign({ cat: 'OpenError', id: 'FileOpenFailure', r: 'DirectoryNotFoundException' }, x));

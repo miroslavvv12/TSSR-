@@ -223,3 +223,18 @@
 - Pas comparé à un vrai serveur : les textes de `wbadmin`, le module WindowsServerBackup, `Backup-GPO`, `Restore-GPO` et la corbeille Active Directory. Ils suivent la documentation. Les objets du module ScheduledTasks sont comparés au vrai PowerShell du PC, sans rien y enregistrer.
 - Le lab d'enquête reste défensif : garder les preuves, isoler, désactiver, chercher ce qui permettrait de revenir. La tâche posée par l'intrus n'agit que sur l'annuaire simulé.
 - Non simulés : sauvegarde vers le réseau, restauration de l'état du système (mode DSRM), abonnements d'événements, déclencheur sur événement.
+
+## 24/12/2026, chantier 5, lot 5, partie B (WSUS et Hyper-V)
+
+- WSUS est enseigné, bien que Microsoft ne le développe plus : il reste pris en charge, présent dans Windows Server 2025 et demandé dans le cahier des charges. Le bilan du lab `wswsus` le dit.
+- WSUS et Hyper-V tournent sur SRV-DC1, le seul serveur du labo. En vrai, ils vont sur des serveurs dédiés : c'est dit dans les bilans et en bas de la rubrique.
+- Numéros KB et versions : ceux de Microsoft, lus le 24/12/2026. Le catalogue s'arrête aux mises à jour mensuelles de septembre à décembre 2026.
+- « Approuvée après l'essai » se juge à l'approbation : elle garde le nombre de postes qui avaient déjà installé la mise à jour (`dj`). Approuver pour tout le monde trop tôt se corrige : on retire, puis on approuve de nouveau.
+- Un poste mal rangé, dans Computers, ne reçoit pas la GPO et n'apparaît jamais dans WSUS : c'est le piège du lab `wswsus`.
+- L'écran d'une machine virtuelle est un formulaire. Les gestes faits dedans n'ont pas de commande Hyper-V : l'appli le dit au lieu d'en inventer une.
+- Un disque virtuel est un fichier du serveur. Un point de contrôle fige le disque et ouvre un `.avhdx`. Supprimer un point fusionne. Effacer un `.avhdx` à la main casse la machine, comme en vrai.
+- Le lab `wshyperv` refuse la solution qui désactive le démarrage sécurisé : changer de modèle suffit, et la protection reste.
+- Gestock, Paie Simple et Planéo sont des logiciels imaginaires. Aucune vraie mise à jour n'est accusée de casser quelque chose.
+- Le serveur redémarre maintenant pour de bon (`Restart-Computer`, ou le bouton après un rôle qui le demande).
+- Pas comparé à un vrai serveur : modules UpdateServices et Hyper-V, `wsusutil`, noms français des fenêtres. Ils suivent la documentation.
+- Non simulés : HTTPS et serveurs WSUS en cascade, rapports, mises à jour hors calendrier, mémoire dynamique, réplication, migration, VLAN, virtualisation imbriquée.
