@@ -26,7 +26,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 - QCM : expliquer la bonne réponse et chaque mauvaise. Un schéma ne donne jamais la réponse.
 - Dire dans l'appli ce qui n'est pas simulé. Une vraie commande non simulée est annoncée comme telle.
 - **DHCP** : un exercice ne demande jamais `ip dhcp pool` ni `ip helper-address`. Le DHCP se règle dans la fenêtre Services d'un serveur placé dans le même réseau (ou VLAN) que les PC. Les labs qui les utilisent (`dhcp`, `dep3`, lab 13 de l'Atelier) sont « hors cours » et jamais proposés comme lab suivant.
-- Active Directory (missions S5 et S7 des fenêtres Windows) : pas encore vu en cours, rangé dans « Plus tard ».
+- Active Directory (mission S5 des fenêtres Windows) : pas encore vu en cours, rangé dans « Plus tard ».
 - Juste et faux se distinguent aussi par la forme (✓ ✗, trait plein ou pointillé), pas seulement par la couleur.
 
 **Design et ton** (chantier 2)

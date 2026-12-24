@@ -287,6 +287,14 @@ try:
     p.js("document.querySelector('#wsVar').click();1")
     time.sleep(.15)
     ok('variante : autres valeurs, sans indice', 'primes.csv' in txt('#wsBrief') and vu('#wsTasks .hb') is False, txt('#wsBrief')[:300])
+
+    # ---- 4. la mission S7, retirée des anciennes fenêtres : une progression qui s'arrêtait dessus s'ouvre quand même
+    p.js("Mod.charge(['droits']).then(()=>1)")
+    ok('S7 retirée, les autres sont là et démarrent', p.js("(L=>L.map(m=>{m.start();return m.id}).join())(WINSIM_EXT.MISS.filter(m=>m.srv))") == 's1,s2,s3,s4,s5,s6,s8', p.js("WINSIM_EXT.MISS.map(m=>m.id).join()"))
+    p.js("(()=>{const S=WINSIM_EXT.ST();S.m='s7';S.W={vieux:1};S.ok.s7=1;WINSIM.mount(document.body.appendChild(document.createElement('div')))})();1")
+    ok('elle s\'ouvre sur la première mission, sans l\'ancien bureau', p.js("(S=>S.m+' '+!!S.W.vieux+' '+S.ok.s7+' '+WINSIM_EXT.M().id)(WINSIM_EXT.ST())") == 'm1 false 1 m1', p.js("(S=>S.m+' '+!!S.W.vieux+' '+S.ok.s7)(WINSIM_EXT.ST())"))
+    p.js("WINSIM_OPEN('s7');1")
+    ok('rouvrir une erreur de S7 : on dit où aller', 'a été retirée' in p.js("document.body.innerText") and p.js("WINSIM_EXT.ST().m") == 'm1')
     ok('aucune erreur de script', p.js("window.__wsbug?String(window.__wsbug.stack):''") == '', p.js("window.__wsbug?String(window.__wsbug.stack):''"))
 finally:
     cdp.ferme()

@@ -47,7 +47,7 @@ Comparaison du 24/12/2026, à la fin du chantier 5 :
 | S7 droits du dossier Compta | groupes (`agdlp`), droits NTFS, partage et essai depuis le poste (`wspartage`), accès donné par un groupe (`wsacces`) | rien | retirer |
 | S8 journée de technicien | non | tout enchaîner, avec des comptes locaux | garder |
 
-Rien n'est retiré sans l'accord de Dimitri. Les missions 1 à 9 portent sur un poste sans domaine : elles ne font pas double emploi.
+S7 retirée le 24/12/2026, avec l'accord de Dimitri (code dans l'historique Git). Les résultats déjà enregistrés ne sont pas effacés. Les missions 1 à 9 portent sur un poste sans domaine : elles ne font pas double emploi.
 
 ## Oublié lors de la fusion de `main` : repris le 23/12/2026
 
