@@ -10,7 +10,7 @@ const inOu=(A,o,n)=>!!(o&&top(A,n)&&o.p===top(A,n).i);
 const glob=g=>!!g&&g.scope==='Global'&&g.cat==='Security',loc=g=>!!g&&g.scope==='DomainLocal'&&g.cat==='Security';
 /* Société de départ */
 const mkOu=(A,n,p=1,x={})=>D.op.ou(A,Object.assign({n,p,prot:1},x));
-const mkU=(A,pr,no,sam,ou,x={})=>{const o=D.op.user(A,{n:`${pr} ${no}`,given:pr,sur:no,disp:`${pr} ${no}`,sam,upn:sam+'@tssr.lan',p:typeof ou==='number'?ou:top(A,ou).i,dep:typeof ou==='string'?ou:x.dep,pw:'Bienvenue2026!',en:1});o.last=Date.now()-2*day;o.pwd=Date.now()-9*day;return Object.assign(o,x)};
+const mkU=(A,pr,no,sam,ou,x={})=>{const o=D.op.user(A,{n:`${pr} ${no}`,given:pr,sur:no,disp:`${pr} ${no}`,sam,upn:sam+'@tssr.lan',p:typeof ou==='number'?ou:top(A,ou).i,dep:typeof ou==='string'?ou:x.dep,pw:'Bienvenue2026!',en:1});o.last=WsAD.now()-2*day;o.pwd=WsAD.now()-9*day;return Object.assign(o,x)};
 const mkG=(A,n,ou,m=[],scope='Global',desc)=>{const g=D.op.group(A,{n,p:top(A,ou).i,scope,desc});g.m=m.map(s=>D.bySam(A,s).i);return g};
 const SV=['Commercial','Compta','Informatique','RH'];
 function soc(A,sansG){SV.forEach(n=>mkOu(A,n));mkOu(A,'Groupes',1,{desc:'Groupes de domaine local (droits)'});
@@ -19,7 +19,7 @@ function soc(A,sansG){SV.forEach(n=>mkOu(A,n));mkOu(A,'Groupes',1,{desc:'Groupes
   ['Nadia','Roux','nroux','RH',{title:'Responsable RH'}],['Marc','Dubois','mdubois','RH',{title:'Chargé de recrutement',en:0,desc:'Congé longue durée'}],
   ['Julie','Bernard','jbernard','Commercial',{title:'Commerciale'}],['Thomas','Leroy','tleroy','Commercial',{title:'Commercial'}],['Inès','Faure','ifaure','Commercial',{title:'Commerciale'}],['Omar','Haddad','ohaddad','Commercial',{title:'Chef des ventes'}]];
  L.forEach(x=>mkU(A,...x));if(!sansG)SV.forEach(s=>mkG(A,'GG_'+s,s,L.filter(x=>x[3]===s).map(x=>x[2]),'Global','Personnel du service '+s));
- const c=++A.n;A.o[c]={i:c,c:'computer',p:3,n:'CLI-W11',sam:'CLI-W11$',en:1,os:'Windows 11 Professionnel',cr:Date.now(),last:Date.now()-day};A.o[500].last=Date.now()-day}
+ const c=++A.n;A.o[c]={i:c,c:'computer',p:3,n:'CLI-W11',sam:'CLI-W11$',en:1,os:'Windows 11 Professionnel',cr:WsAD.now(),last:WsAD.now()-day};A.o[500].last=WsAD.now()-day}
 const mdp='(Read-Host -AsSecureString "Mot de passe")';
 const NV=['','Prendre en main la fenêtre','Les demandes du support','PowerShell','Comme au travail'];
 const L=[
@@ -115,7 +115,7 @@ const L=[
  fin:{ret:'Dans une chaîne entre guillemets, écris $($_.Nom), pas $_.Nom : sans les parenthèses, PowerShell n\'affiche pas la propriété. Teste d\'abord sur une ligne, ou avec -WhatIf.',jury:'Comment crées-tu 50 comptes d\'un coup ?',rep:'Je pars d\'un fichier CSV validé par les RH, je le lis avec Import-Csv et je boucle avec ForEach-Object sur New-ADUser. Je teste avec -WhatIf, puis je contrôle le résultat avec Get-ADUser.'}},
 
 {id:'audit',n:4,t:'Contrôler un annuaire mal tenu',min:20,mode:'',ctx:'Tu reprends l\'annuaire d\'un collègue. Voici les règles de la société ; trouve et corrige chaque écart, sans toucher au reste. Souris ou PowerShell, à toi de choisir.',fiche:[['Admins du domaine','seulement le compte Administrateur'],['Mot de passe qui n\'expire jamais','réservé aux comptes de service svc_'],['Compte sans connexion depuis 90 jours','désactivé'],['Conteneur Users','aucun compte de salarié'],['Groupes DL_','des groupes GG_, jamais une personne']],
- init(A){soc(A);mkU(A,'Tom','Rey','trey','Informatique',{title:'Stagiaire'});G(A,'GG_Informatique').m.push(U(A,'trey').i);A.o[512].m.push(U(A,'trey').i);U(A,'spetit').never=1;U(A,'tleroy').last=Date.now()-143*day;mkU(A,'Clara','Noël','cnoel',5,{dep:'RH'});G(A,'GG_RH').m.push(U(A,'cnoel').i);
+ init(A){soc(A);mkU(A,'Tom','Rey','trey','Informatique',{title:'Stagiaire'});G(A,'GG_Informatique').m.push(U(A,'trey').i);A.o[512].m.push(U(A,'trey').i);U(A,'spetit').never=1;U(A,'tleroy').last=WsAD.now()-143*day;mkU(A,'Clara','Noël','cnoel',5,{dep:'RH'});G(A,'GG_RH').m.push(U(A,'cnoel').i);
   mkG(A,'DL_Compta_M','Groupes',['GG_Compta','ohaddad'],'DomainLocal','Dossier Compta, modification');mkU(A,'Service','Sauvegarde','svc_sauvegarde','Informatique',{never:1,desc:'Compte de service de la sauvegarde',dep:undefined})},
  T:[{t:'Admins du domaine ne contient plus que le compte Administrateur.',ck:A=>A.o[512].m.length===1&&A.o[512].m[0]===500,h:'Le groupe Admins du domaine est dans le conteneur Users.',g:'Users → Admins du domaine → Propriétés → Membres.',p:'Get-ADGroupMember "Admins du domaine" | Select-Object Name\nRemove-ADGroupMember -Identity "Admins du domaine" -Members trey -Confirm:$false'},
   {t:'Plus aucun salarié n\'a un mot de passe qui n\'expire jamais (les comptes svc_ gardent ce réglage).',ck:A=>!D.all(A).some(o=>o.c==='user'&&!o.sys&&o.never&&!/^svc_/.test(o.sam))&&!!(U(A,'svc_sauvegarde')||{}).never,h:'Une seule commande Search-ADAccount les montre tous.',g:'Propriétés → Compte → Options de compte. La recherche PowerShell est bien plus rapide.',p:'Search-ADAccount -PasswordNeverExpires | Select-Object Name\nSet-ADUser spetit -PasswordNeverExpires $false'},

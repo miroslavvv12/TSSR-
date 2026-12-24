@@ -420,3 +420,25 @@ Get-Process -Id $PID | Get-Member -MemberType AliasProperty, ScriptProperty
 ====
 1..2 | ForEach-Object { [pscustomobject]@{ a = $_; b = 'x' } } | Format-Table | Export-Csv t.csv -Delimiter ';' -NoTypeInformation
 Get-Content t.csv -TotalCount 1
+====
+# tâches planifiées : objets préparés, rien n'est enregistré
+$a = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -File C:\Scripts\a.ps1"
+$a
+$d = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Friday -At 2026-12-28T20:30
+$d.DaysOfWeek; $d.WeeksInterval; $d.StartBoundary
+(New-ScheduledTaskTrigger -Daily -At 2026-12-28T03:00).DaysInterval
+(New-ScheduledTaskSettingsSet).ExecutionTimeLimit
+(New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances Queue).StartWhenAvailable
+(New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount).LogonType
+====
+# tâches planifiées : ce qui est refusé
+try { New-ScheduledTaskTrigger -Daily -At 25:00 -ErrorAction Stop } catch { $_.FullyQualifiedErrorId }
+try { New-ScheduledTaskTrigger -Daily -At '31/12/2026 03:00' } catch { $_.CategoryInfo.Reason }
+try { Get-ScheduledTask -TaskName TacheQuiNExistePas -ErrorAction Stop } catch { $_.Exception.Message; $_.FullyQualifiedErrorId }
+try { Start-ScheduledTask -TaskName TacheQuiNExistePas -ErrorAction Stop } catch { $_.Exception.Message }
+====
+# journaux : ce qui est refusé
+try { Get-WinEvent -LogName JournalAbsent -ErrorAction Stop } catch { $_.Exception.Message; $_.FullyQualifiedErrorId }
+try { Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 65001 } -ErrorAction Stop } catch { $_.Exception.Message; $_.FullyQualifiedErrorId }
+try { Get-WinEvent -FilterHashtable @{ Id = 1 } -ErrorAction Stop } catch { $_.FullyQualifiedErrorId }
+try { Get-EventLog -LogName JournalAbsent -ErrorAction Stop } catch { $_.Exception.Message }

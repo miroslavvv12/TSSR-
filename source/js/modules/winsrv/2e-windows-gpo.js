@@ -34,14 +34,14 @@ const ACT = { C: 'Créer', R: 'Remplacer', U: 'Mettre à jour', D: 'Supprimer' }
 
 /* ---------- État de départ : les deux GPO que tout domaine possède ---------- */
 const F0 = () => [{ q: 'ua', p: 'GpoApply' }, { q: 512, p: 'GpoEditDeleteModifySecurity' }, { q: 519, p: 'GpoEditDeleteModifySecurity' }, { q: 'edc', p: 'GpoRead' }, { q: 'sys', p: 'GpoEditDeleteModifySecurity' }];
-const neuf = (i, n, x) => Object.assign({ i, n, cr: Date.now(), mo: Date.now(), st: 0, vu: 0, vc: 0, r: {}, s: {}, l: [], f: F0() }, x);
+const neuf = (i, n, x) => Object.assign({ i, n, cr: WsAD.now(), mo: WsAD.now(), st: 0, vu: 0, vc: 0, r: {}, s: {}, l: [], f: F0() }, x);
 function pose(A) { A = V(A); if (!A.gp) { A.gp = { o: { [DDP]: neuf(DDP, 'Default Domain Policy', { s: Object.assign({}, PW), vc: 3 }), [DDC]: neuf(DDC, 'Default Domain Controllers Policy', { vc: 1, base: 1 }) }, n: 0 }; A.o[1].gl = [{ g: DDP, on: 1, en: 0 }, ...(A.o[1].gl || [])]; if (A.o[4]) A.o[4].gl = [{ g: DDC, on: 1, en: 0 }]; }
   if (!A.gp.pw) serveur(A); const c = N.net(A).cli; if (c.dom && !c.gp) demarre(A); return A.gp; }
 const gp = A => { A = V(A); return A.gp || pose(A); };
 const tous = A => Object.values(gp(A).o).sort((a, b) => a.n.localeCompare(b.n, 'fr')), get = (A, i) => gp(A).o[lc(i).replace(/[{}]/g, '')] || null, nomme = (A, n) => tous(A).find(g => lc(g.n) === lc(String(n).trim())) || null;
 const liable = o => !!o && (o.c === 'ou' || o.c === 'dom'), liens = (A, o) => (o.gl || []).filter(l => get(A, l.g));
 const lieux = (A, g) => D.all(V(A)).filter(liable).filter(o => (o.gl || []).some(l => l.g === g.i));
-const note = (g, s) => { g.mo = Date.now(); if (s) g['v' + s]++; };
+const note = (g, s) => { g.mo = WsAD.now(); if (s) g['v' + s]++; };
 /* ce que contient chaque moitié d'une GPO */
 const plein = (g, s) => Object.values(g.r).some(x => (x.k.slice(0, 4) === 'HKCU') === (s === 'u')) || (s === 'u' ? g.l.length > 0 : Object.keys(g.s).length > 0 || !!g.base);
 
@@ -96,7 +96,7 @@ function resultat(A, s, o, J, JC) { A = V(A); const L = [], X = [], vu = new Set
   for (const e of ordre(A, cible)) { if (e.co || vu.has(e.g.i)) continue; const g = e.g, non = !e.on ? 'lien' : !lit(g, JC || J) ? 'illisible' : g.st & (s === 'u' ? 1 : 2) ? 'gpo' : !plein(g, s) ? 'vide' : !app(g, J) ? 'secu' : ''; if (non !== 'lien') vu.add(g.i); if (non) X.push({ g: g.i, n: non === 'illisible' ? `{${g.i.toUpperCase()}}` : g.n, w: non, c: e.c.i }); else L.push({ g: g.i, n: g.n, c: e.c.i, en: e.en }); }
   /* de la moins prioritaire à la plus prioritaire : la dernière écrite gagne */
   for (const e of L.slice().reverse()) { const g = get(A, e.g); for (const [k, x] of Object.entries(g.r)) if ((x.k.slice(0, 4) === 'HKCU') === (s === 'u')) r[k] = { n: x.n, v: x.v, g: g.i }; if (s === 'u') l.push(...g.l.filter(x => !x.cib || J.has(x.cib)).map(x => Object.assign({}, x, { g: g.i }))); else if (e.c === 1) Object.assign(pw, g.s); }
-  return { L, X: X.filter(x => !L.some(y => y.g === x.g)), r, l, pw, t: Date.now() }; }
+  return { L, X: X.filter(x => !L.some(y => y.g === x.g)), r, l, pw, t: WsAD.now() }; }
 
 /* ---------- Application ---------- */
 const groupesO = (A, i) => { A = V(A); return i && A.o[i] ? [i, ...D.allGroups(A, A.o[i]).map(g => g.i)] : [515]; };

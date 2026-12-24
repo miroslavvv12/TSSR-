@@ -316,3 +316,7 @@
 #wsGpo .ws-list td:first-child{white-space:normal}
 .ws-corps{padding:12px 14px;min-height:0}.ws-corps :is(h3,p){margin:0;font-size:1em}.ws-corps h3:not(:first-child){margin-top:6px}.ws-corps .ws-tw{max-height:none}.ws-corps .ws-gl div{grid-template-columns:minmax(120px,1fr) minmax(0,3fr)}
 .ws-corps select{min-width:0;font:var(--t-3) var(--f-ui);padding:7px 10px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--field);color:var(--fg)}
+/* Événements, tâches, sauvegarde */
+.ws-tabs.serre{gap:1px;flex-wrap:wrap}.ws-tabs.serre button{padding-inline:5px}
+.ws-hor{flex:none;white-space:nowrap}.ws-evm{max-height:300px;overflow:auto;tab-size:4}
+.ws-jours{display:flex;flex-wrap:wrap;gap:7px 16px}.ws-dlg :is(.ws-quand,.ws-tous,.ws-jours,.ws-mdp)[hidden]{display:none}.ws-quand{display:grid;grid-template-columns:1fr 1fr;gap:12px}
