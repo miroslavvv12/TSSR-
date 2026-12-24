@@ -179,6 +179,8 @@
 @container wsps (max-width:600px){#wsCls{display:none}.col-o .col-det span{display:none}}
 @container wsc (max-width:520px){.ws-win :is(.ws-f,.ws-2){grid-template-columns:1fr;gap:5px}.ws-win .ws-tb .i{display:none}}
 .ws-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,2.4fr)}
+/* Services : un seul nœud dans l'arbre, la place va à la liste */
+:where(#wsSvc) .ws-body{grid-template-columns:200px minmax(0,1fr)}
 .ws-tree,.ws-tree ul{list-style:none;margin:0;padding:0}
 .ws-tree{overflow:auto;border-right:1px solid var(--line);padding:8px 6px}
 .ws-n{display:flex;align-items:center;border-radius:var(--r)}
