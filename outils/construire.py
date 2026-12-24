@@ -106,7 +106,8 @@ def charger_competences(donnees):
             cites.update({k: '%s:%s' % (g, i) for k in L})
     err += ['savoir-faire inconnu « %s », cité par %s' % (k, v) for k, v in cites.items() if k not in pre]
     err += ['savoir-faire que rien ne prouve : ' + i for i in ids if i not in cites]
-    err += ['activité inconnue : ' + k for k in list(R['plafonds']) + R['jamais'] if k.split(':')[1] not in R['activites'].get(k.split(':')[0], {})]
+    err += ['activité inconnue : ' + k for k in list(R['plafonds']) + R['jamais'] if k.split(':', 1)[1] not in R['activites'].get(k.split(':')[0], {})]
+    err += ['série inconnue : ' + k for k in R['series'] if k not in R['genres'] and k.split(':', 1)[-1] not in R['activites'].get(k.split(':')[0], {})]
     err += ['à la fois déclarée et sans savoir-faire : ' + k for k in R['sans'] if k.split(':')[1] in R['activites'].get(k.split(':')[0], {})]
     return R, err
 

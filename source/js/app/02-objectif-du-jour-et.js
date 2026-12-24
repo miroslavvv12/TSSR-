@@ -13,7 +13,7 @@ $('#resetAll').onclick=()=>{const b=$('#resetAllBox');b.hidden=!b.hidden;if(!b.h
 $('#resetAllNo').onclick=()=>{$('#resetAllBox').hidden=true;const g=$('#resetAllGo');g.textContent='Tout effacer';delete g.dataset.arm};
 $('#resetAllGo').onclick=async()=>{const g=$('#resetAllGo');if(!g.dataset.arm){g.dataset.arm=1;g.textContent='Confirmer : tout effacer maintenant';return}
   try{save();await PROG.efface($('#resetAllBk').checked)}catch(e){toast(e.message)}};
-$('#resetYes').onclick=()=>{S.score={};S.miss={};S.chrono={};S.qlast={};S.qdue={};S.qn=0;S.srs={};save();['quiz','ouv','sr','cmd','ports','ordre','dep','reseau'].forEach(renderScore);$('#resetConfirm').hidden=true;if(srMode==='chrono')crReset();S.depBest={};S.osiBest={};save();depList();osiNew();if(typeof revCount==='function')revCount()};
+$('#resetYes').onclick=()=>{S.score={};S.miss={};S.chrono={};S.qlast={};S.qdue={};S.qn=0;S.srs={};save();['quiz','ouv','sr','cmd','ports','ordre','dep','reseau'].forEach(renderScore);$('#resetConfirm').hidden=true;if(srMode==='chrono')crReset();S.depBest={};S.osiBest={};S.su={};for(const k in S.pr)if(/^(dep|jeux|cmd):/.test(k))delete S.pr[k];S.cnBest={};save();depList();osiNew();if(typeof revCount==='function')revCount()};
 
 /* Sauvegarde dans un code ou un fichier (format : progression.js) */
 const syncExport=()=>{save();return PROG.code()};

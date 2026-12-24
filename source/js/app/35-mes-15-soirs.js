@@ -2,7 +2,7 @@
    Données : outils/soirs/soirs.js (SOIRS), injectées par build_entrainement.py entre les marqueurs SOIRS (début et fin),
    générées depuis cours_prives/sessions_soir (moteur.py + export_app.py) : même contenu que les PDF.
    Un soir = parties (Échauffement, Blocs 1 à 4) ; éléments : qcm, vf, def, ouv, court, ex (exercice avec corrigé), h (titre), p (consigne).
-   État : S.so = {cur: n° du soir ouvert, d: {n: {a: {i: réponse ou auto-évaluation 1/0}, w: {i: texte}, c: {i: corrigé affiché}, t0, done}}}. */
+   État : S.so = {cur: n° du soir ouvert, d: {n: {a: {i: réponse ou auto-évaluation 1/0}, w: {i: texte}, c: {i: corrigé affiché}, t0, done, ok: % de réponses justes}}}. */
 S.so=S.so||{d:{}};S.so.d=S.so.d||{};
 const soSt=n=>S.so.d[n]||(S.so.d[n]={a:{},w:{},c:{}});
 const soQ=it=>['qcm','vf','def','ouv','court','ex'].includes(it.k);
@@ -59,7 +59,7 @@ function soSoir(B,s){const st=soSt(s.n),P=soParts(s),T=soTot(s),k=soN(s);
   if($('#soNx'))$('#soNx').onclick=()=>{S.so.cur=s.n+1;save();soRender();vHaut()};
   $$('#soBody [data-go]').forEach(b=>b.onclick=()=>{const d=B.querySelector(`.pas[data-p="${b.dataset.go}"]`);d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})});
   const rer=()=>{const sc=vY(),op=[...$$('#soBody .pas')].map(d=>d.open);soSoir(B,s);const N=[...$$('#soBody .pas')];if(N.length===op.length)N.forEach((d,i)=>d.open=op[i]);vHaut(sc)};
-  const fin=()=>{if(!st.done&&soN(s)===T){st.done=today();save();soCount();toast('Soir '+s.n+' terminé.')}};
+  const fin=()=>{if(!st.done&&soN(s)===T){st.done=today();const Q=s.A.map((it,i)=>[it,i]).filter(([it])=>soQ(it));st.ok=Math.round(100*Q.filter(([it,i])=>it.k==='qcm'||it.k==='vf'?soOk(it,i,st):st.a[i]).length/Q.length);save();soCount();toast('Soir '+s.n+' terminé.')}};
   $$('#soBody .soit').forEach(E=>{const i=+E.dataset.i,it=s.A[i],q=x=>E.querySelector(x);
     const w=q('[data-w]');if(w)w.oninput=()=>{st.w[i]=w.value.slice(0,6000);save()};
     E.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{if(st.a[i]!=null)return;const j=+b.dataset.o;st.a[i]=j;const ok=soOk(it,i,st);

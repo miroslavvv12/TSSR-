@@ -129,7 +129,7 @@ function pValid(){
   P.tries++;say('Pas encore.',`Il reste un problème : ${esc(L[0])}${L.length>1?` (et ${L.length-1} autre${L.length>2?'s':''})`:''}. Si ta modification n'a rien changé, remets la valeur d'avant.`);
 }
 function pEnd(ok){
-  if(P.done)return;P.done=true;const first=ok&&P.tries===0;tally('reseau',first);
+  if(P.done)return;P.done=true;const first=ok&&P.tries===0;tally('reseau',first);SERIE('jeux','reseau',first);
   const n=snap(P.N).filter((v,i)=>v!==P.init[i]).length,fb=$('#rzFb');
   $$('#rzCard [data-f]').forEach(e=>e.disabled=true);fb.hidden=false;fb.className='fb '+(ok?'ok':'');
   fb.innerHTML=`<span class="verdict ${ok?'ok':''}">${first?'Panne réparée du premier coup.':ok?`Panne réparée en ${P.tries+1} essais.`:'Voici la réponse.'}</span>
@@ -199,7 +199,7 @@ function tStep(){
       $$('#rzTi .tile').forEach(b=>b.onclick=()=>{T.pl.push(+b.dataset.i);if(T.pl.length===s.o.length){const ok=T.pl.every((v,i)=>v===i);T.ans=true;dr();$('#rzUn').hidden=true;T.ans=false;tDone(ok,ok?'':`<div>Bon ordre : ${s.o.map(esc).join(' → ')}</div>`)}else dr()})};
     $('#rzUn').onclick=()=>{T.pl.pop();dr()};dr()}
 }
-function tDone(ok,x){T.ans=true;if(ok)T.ok++;tally('reseau',ok);const f=$('#rzTf');f.hidden=false;f.className='fb '+(ok?'ok':'ko');f.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?'Exact.':'Raté.'}</span>${x||''}<div>${esc(T.Q[T.i].w)}</div>`;const n=$('#rzTs');n.hidden=false;if(T.i===T.Q.length-1)n.textContent='Voir le bilan →'}
+function tDone(ok,x){T.ans=true;if(ok)T.ok++;tally('reseau',ok);SERIE('jeux','reseau',ok);const f=$('#rzTf');f.hidden=false;f.className='fb '+(ok?'ok':'ko');f.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?'Exact.':'Raté.'}</span>${x||''}<div>${esc(T.Q[T.i].w)}</div>`;const n=$('#rzTs');n.hidden=false;if(T.i===T.Q.length-1)n.textContent='Voir le bilan →'}
 
 function apply(){$('#rzDesc').textContent=mode==='panne'?({1:'Facile : l\'erreur est sur un poste.',2:'Moyen : sous-réseaux plus petits, erreur sur un poste ou sur le routeur.',3:'Difficile : l\'erreur peut être sur un poste, le serveur, le routeur ou le VLAN.'})[lvl]:({1:'Facile : dans le même réseau.',2:'Moyen : vers un autre réseau, avec un routeur.',3:'Difficile : avec deux routeurs.'})[lvl];mode==='panne'?pNew():tNew()}
 let on=false;

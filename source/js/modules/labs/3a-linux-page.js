@@ -58,7 +58,7 @@ if (typeof document !== 'undefined') (function () {
   /* Les niveaux d'aide d'un objectif : [titre, texte, bouton qui y mène]. Un lab complet en a trois, les six premiers labs en ont deux. */
   const aides = t => [...(t.q ? [['Question pour t\'orienter', t.q, 'Indice'], ['Méthode', t[3], 'Voir la méthode']] : [['Méthode', LL.rappel(t).replace(/^Méthode.*\n/, ''), 'Indice']]), ['Commande expliquée', LL.solExplain(t), 'Voir la commande']];
   /* L'aide utilisée compte dans le niveau de maîtrise */
-  function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
+  function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
   /* Variante : aucune aide, sauf si on a demandé les solutions (elle compte alors comme aidée) */
   const sansAide = () => !!lab.k && !ST.labs[lab.id].h, seul = () => q('#lxView').classList.toggle('seul', sansAide());
   function versions() { const V = lab.vals; q('#lxVarB').hidden = !V; q('#lxGuide').hidden = !lab.k; q('#lxVarB').textContent = lab.k ? 'Autre variante' : 'Faire la variante sans aide'; q('#lxGuide').textContent = 'Version guidée'; armV = null; }
@@ -96,7 +96,7 @@ if (typeof document !== 'undefined') (function () {
     let n = 0; FAIT0 = FAIT; FAIT = []; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; FAIT[i] = r; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     const all = n === lab.tasks.length, s = ST.labs[lab.id]; q('#lxProg').textContent = `${obj(n)} sur ${lab.tasks.length}`; q('#lxDone').hidden = !all; if (!all) q('#lxRecap').hidden = true;
-    if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = (s.pr || []).concat(Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})).slice(-10); renderLabs(); }
+    if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); renderLabs(); }
     if (all) renderRecap();
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;

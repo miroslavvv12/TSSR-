@@ -350,6 +350,8 @@ const copy=(txt,done)=>{const fb=()=>{const t=document.createElement('textarea')
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,fb);else fb()};
 
 function finish(s,tout){const e=ex(s.id);if(e.end)return;e.end=Math.min(Date.now(),e.t0+DUR*60000);e.tout=!!tout;delete e.arm2;
+ /* Seuls la qualification, la priorité et l'escalade sont vérifiées par l'appli : les tickets ne prouvent que cela, si 75 % des points automatiques y sont */
+ if(autoS(s)>=.75*4*s.tickets.length)s.tickets.forEach(t=>{if(autoT(t,e.ans[t.id]).pts===4)PREUVE('exb',s.id+':'+t.id,0)});
  ST.h.unshift({id:s.id,ts:Date.now(),d:new Date().toLocaleDateString('fr-FR'),t:'Sujet '+s.num+' · '+s.titre,min:minUsed(e),a:autoS(s),m:s.tickets.length*4,er:tkErr(s,e),nt:s.tickets.length});ST.h=ST.h.slice(0,30);save();render();window.scrollTo(0,0)}
 
 function startTimer(s){const e=ex(s.id);timer=setInterval(()=>{if(!root.isConnected||root.hidden&&false)return;const l=left(e);if(l<=0){stopTimer();finish(s,true);return}const c=document.getElementById('exbClk');if(c&&!e.hide)c.textContent=hm(l)},1000)}
@@ -366,7 +368,9 @@ root.addEventListener('click',ev=>{
  else if(a==='redo'){if(!e.arm3){e.arm3=1;save();render();return}ST.e[s.id]={ans:{},cap:{},notes:''};save();render();window.scrollTo(0,0)}
  else if(a==='unarm3'){delete e.arm3;save();render()}
  else if(a==='clocmp'){const y=window.scrollY;render();window.scrollTo(0,y)}
- else if(a==='ptgo'){e.ptDone=1;ptHist(s,e);save();const y=window.scrollY;render();window.scrollTo(0,y)}
+ else if(a==='ptgo'){e.ptDone=1;ptHist(s,e);
+  /* Le corrigé est déjà affiché : la partie réseau prouve « Guidé » au plus, à 90 % des points automatiques */
+  {const R=autoPT(s,e);if(R&&!e.prPt&&R.got>=.9*R.auto){e.prPt=1;PREUVE('exb',s.id+':pt',null)}}save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='copyans'){copy(answersText(s),()=>{const p=document.getElementById('exbCopied');if(p)p.textContent='✓ Copié. Colle-le dans la conversation avec Claude, puis ajoute tes sorties de commandes et tes captures.'})}
  else if(a==='cpscript'){const x=s.pt.scripts[+b.dataset.i];copy(x[1],()=>{b.textContent='✓ Copié';setTimeout(()=>b.textContent='Copier',1500)})}
 });

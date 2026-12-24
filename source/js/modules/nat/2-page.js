@@ -245,7 +245,8 @@ function record(q,ok,why,given){const s=qst(q.id),first=!s.n&&!s.ok,was=!!s.ok;s
   if(ok&&!s.ok){s.ok=1;if(first&&!s.h)s.f=1}
   if(first){try{if(typeof tally==='function')tally('natg',ok,q.id)}catch(e){}}else if(ok&&!was){try{window.TSSRRes&&TSSRRes(true,'natg:'+q.id)}catch(e){}}
   if(!ok){try{window.TSSRErrAdd&&window.TSSRErrAdd({k:'nat',lab:q.id,cmd:q.q,tip:(given?'Ta réponse : '+given+'. ':'')+(why||q.e),fix:q.k==='q'?q.o[0]:q.k==='b'?q.sol.join(' ⏎ '):q.a[0],ln:'NAT / PAT pas à pas',lt:q.c.titre})}catch(e){}}
-  save()}
+  save();
+  if(ok&&!was&&q.c.qs.every(x=>qst(x.id).ok))try{const t=PREUVE('nat',q.c.id,q.c.qs.every(x=>qst(x.id).f)?0:1);toast(`Partie « ${q.c.titre} » terminée. ${t}`)}catch(e){}}
 function answer(q,val){const L=live[q.id]=live[q.id]||{};
   if(q.k==='q'){L.pick=val;const ok=val===0;L.res={ok};record(q,ok,ok?'':q.x[val-1],q.o[val])}
   else if(q.k==='b'){L.v=val;const r=runBloc(val,q);if(!r){L.res={ok:false,L:[],C:null};return}L.res=r;record(q,r.ok,r.C.filter(x=>!x.ok).map(x=>x.w).join(' '),'')}

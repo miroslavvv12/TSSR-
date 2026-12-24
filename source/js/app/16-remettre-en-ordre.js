@@ -21,7 +21,7 @@ function oRender(){
   $('#oFb').hidden=!oDone;$('#oUndo').disabled=oDone||!oPlaced.length;
 }
 function oFinish(){
-  oDone=true;const items=SEQS[oKey][1];const ok=oPlaced.every((v,i)=>v===i);tally('ordre',ok);oRender();
+  oDone=true;const items=SEQS[oKey][1];const ok=oPlaced.every((v,i)=>v===i);tally('ordre',ok);if(oKey==='osi'||oKey==='tcpip')SERIE('jeux','ordre',ok);oRender();
   const fb=$('#oFb');fb.className='fb '+(ok?'ok':'ko');
   fb.innerHTML=`<span class="verdict ${ok?'ok':'ko'}">${ok?'Ordre correct.':'Pas dans le bon ordre.'}</span>${ok?'':`<div>Bon ordre : ${items.map(x=>esc(x[0])).join(' → ')}</div>`}`;
 }

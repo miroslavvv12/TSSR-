@@ -38,7 +38,7 @@ function depAsk(w){const s=dep.s,list=w==='C'?s.cause:s.fix,box=$('#dep'+w);
   box.scrollIntoView({behavior:'smooth',block:'start'})}
 function depEnd(){
   const s=dep.s,pts=Math.max(0,dep.pts),prev=S.depBest[s.id],rec=prev==null||pts>prev;
-  if(rec)S.depBest[s.id]=pts;save();
+  if(rec)S.depBest[s.id]=pts;save();if(pts>=60)PREUVE('dep',s.id,0);
   tally('dep',dep.errC===0&&dep.errF===0);
   const useless=[...dep.used].filter(k=>!s.tests[k][3]).length;
   const e=$('#depE');e.hidden=false;

@@ -64,6 +64,24 @@ try:
         ('un QCM parfait ne monte pas au-dessus de Notions', niv('[]', q(40, 40, 100)), 1),
     ):
         ok('niveau : ' + nom, vu_ == attendu, vu_)
+    s3, s9 = ("[{g:'jeux',id:'sr',v:0,d:%s,h:0%s}]" % (x, m) for x, m in ((100, ''), (100, ',m:2')))
+    ok('niveau : une série de calculs juste, Autonome', niv(s3) == 3)
+    ok('niveau : série « Facile », Guidé au plus', niv(s9) == 2)
+    ok('niveau : deux séries à 7 jours sont deux cas', niv(J(A('jeux', 'sr', 100, 0), A('jeux', 'sr', 107, 0))) == 4 and niv(J(A('jeux', 'sr', 100, 0), A('jeux', 'sr', 104, 0))) == 3)
+    # ---- « à vérifier » : 30 jours, 90 pour « Confirmé »
+    age = lambda n, *P: T("mAge(%s,%d)" % (J(*P).replace('J-', 'today()-'), n))
+    for nom, vu_, attendu in (
+        ('Autonome prouvé il y a 30 jours : rien', age(3, A('cisco', 'vlan', 'J-30', 0)), 0),
+        ('Autonome prouvé il y a 31 jours : à vérifier', age(3, A('cisco', 'vlan', 'J-31', 0)), 31),
+        ('refait hier avec un indice : ne vérifie pas « Autonome »', age(3, A('cisco', 'vlan', 'J-40', 0), A('cisco', 'vlan', 'J-1', 1)), 40),
+        ('refait hier sans aide : vérifié', age(3, A('cisco', 'vlan', 'J-40', 0), A('cisco', 'vlan', 'J-1', 0)), 0),
+        ('Guidé il y a 45 jours', age(2, A('dep', 'dns', 'J-45', 0)), 45),
+        ('Confirmé il y a 90 jours : rien', age(4, A('cisco', 'vlan', 'J-120', 0), A('net', 'vlan', 'J-90', 0)), 0),
+        ('Confirmé il y a 91 jours : à vérifier', age(4, A('cisco', 'vlan', 'J-120', 0), A('net', 'vlan', 'J-91', 0)), 91),
+        ('réussite sans date : comptée à partir de la mise à jour', age(2, A('net', 'vlan', 'null', 'null')), 0),
+        ('Notions : jamais à vérifier ici', age(1, A('parc', 'vlan', 'J-400', 0)), 0),
+    ):
+        ok('à vérifier : ' + nom, vu_ == attendu, vu_)
     # ---- 2. les preuves lues dans ce que chaque simulateur enregistre
     p.js("""(()=>{const t=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),w=(k,v)=>localStorage.setItem('tssr2-'+k,JSON.stringify(v));
       w('cisco',{labs:{vlan:{done:true,pr:[{d:t-20,h:0}]},trunk:{done:true,pr:[{d:t-2,h:0}]},ros:{n:3}}});
@@ -84,7 +102,7 @@ try:
     ouvre = lambda k: p.js("(d=>{if(!d.open)d.querySelector('summary').click()})(document.querySelector('#cpBody [data-s=%s]'));new Promise(r=>setTimeout(()=>r(1),60))" % k)
     ouvre('vlan')
     t = txt('#cpBody [data-s=vlan]')
-    ok('VLAN : preuve, date, aide, et ce qui manque', all(x in t for x in ('plus que « Autonome » ici', 'un deuxième cas', 'Lab Cisco : Switch et VLAN', 'sans aide', 'Prouve « Autonome »', 'Régler la base d')), t)
+    ok('VLAN : preuve, date, aide, et ce qui manque', all(x in t for x in ('Pour « Confirmé »', 'dès maintenant', 'Lab Cisco : Switch et VLAN', 'sans aide', 'Prouve « Autonome »', 'Régler la base d')), t)
     photo('detail')
     ouvre('trunk')
     t = txt('#cpBody [data-s=trunk]')
@@ -106,7 +124,7 @@ try:
     ok('à chaque niveau, ce qui est proposé permet vraiment de monter', r == [], r)
     ouvre('trunk')
     b = p.js("[...document.querySelectorAll('#cpBody [data-s=trunk] [data-act]')].map(b=>b.dataset.act).join()")
-    ok('trunk déjà « Autonome » : seulement des labs qui notent l’aide', b != '' and all(x.split('|')[0] in ('cisco', 'linux', 'ws') for x in b.split(',')) and 'cisco|trunk' not in b.split(','), b)
+    ok('trunk déjà « Autonome » : d’autres cas, capables de confirmer', b != '' and all(T("plafond('%s','%s')" % tuple(x.split('|'))) == 4 for x in b.split(',')) and 'cisco|trunk' not in b.split(','), b)
     ok('chaque savoir-faire a sa phrase « pour monter »', T("savoirs().every(m=>savManque(m).length>30&&!/undefined|NaN|null/.test(cpDetail(m,Object.fromEntries(savoirs().map(x=>[x.s.id,x])))))") is True)
     # prérequis cliquable, bouton des questions, ouverture d'un lab
     ouvre('trunk')
@@ -129,6 +147,20 @@ try:
         T("actOuvre('%s','%s');1" % (g, i))
         ok('ouvre ' + g, T('S.pref.tab') == page and not p.errs(), [T('S.pref.tab'), p.errs()])
         p.js("new Promise(r=>setTimeout(()=>r(1),120))")
+    # un niveau ancien : dit sur l'accueil et sur la page, avec de quoi le vérifier
+    p.js("(()=>{const k='tssr2-cisco',o=JSON.parse(localStorage.getItem(k)),t=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);o.labs.vlan.pr=[{d:t-50,h:0}];localStorage.setItem(k,JSON.stringify(o))})();1")
+    T("S.pr['vm:srv']=[{d:today()-40,h:1}];S.pr['dep:dns']=[{d:today()-40,h:0}];S.vm.srv.done=today()-40;go('home');1")
+    ok('accueil : combien sont à vérifier', 'à vérifier' in txt('#hoCmp .ac-d'), txt('#hoCmp .ac-d'))
+    photo('accueil-a-verifier')
+    T("compVoir('vlan');1")
+    att_ = p.js("new Promise(r=>setTimeout(()=>r(1),80))")
+    t = txt('#cpBody [data-s=vlan]')
+    ok('un niveau ancien est gardé, avec « à vérifier »', 'à vérifier' in t and 'Autonome' in t and 'a 50 jours' in t, t)
+    b = p.js("[...document.querySelectorAll('#cpBody [data-s=vlan] [data-act]')].map(b=>b.dataset.act).join()")
+    ok('et ce qui est proposé peut le vérifier', b != '' and all(T("plafond('%s','%s')" % tuple(x.split('|'))) >= 3 for x in b.split(',')), b)
+    r = json.loads(T('''JSON.stringify(SAV.flatMap(s=>[2,3,4].filter(n=>n<=savHaut(s)).map(n=>{const A=s.A.filter(a=>!actJamais(a)&&portee(a)>=Math.min(n,3)).slice(0,1).map(a=>({g:a.g,id:a.id,v:0,d:today()-200,h:0})),L=savSuite({s,st:savQuest(s),P:A,niv:n,age:200});return L.length&&L.every(a=>portee(a)>=Math.min(n,3))?0:s.id+n})).filter(Boolean))'''))
+    ok('tout niveau ancien a de quoi être vérifié', r == [], r)
+    photo('a-verifier')
     # clavier, largeur, page vierge
     T("compOuvre(4);1")
     p.js("document.querySelector('#cpBody .cp-s summary').focus();1")

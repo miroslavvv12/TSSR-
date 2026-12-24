@@ -260,3 +260,17 @@
 - La fiche d'une panne ne nomme pas ses savoir-faire, et « Mes compétences » ne la propose sous le nom de sa cause que s'il ne reste rien d'autre : ce serait donner la réponse.
 - Les listes `c` (`LABT`) et `comp` (labs) sont supprimées : `source/donnees/competences.json` est la seule déclaration.
 - « Mes compétences » ne propose que des activités qui peuvent vraiment faire monter d'un niveau (`portee()`, table `GLU`). Un genre dont l'aide n'est pas notée ne va pas au-dessus de « Guidé ».
+
+## 24/12/2026, chantier 3, lot 2 (journal de preuves)
+
+- Un seul journal, `S.pr`, dans la progression existante : pas de nouvelle clé ni de nouveau format. Cisco, Linux et Windows Server gardent leurs preuves avec le lab. La table `GLU` du lot 1 disparaît : tous les genres notent l'aide.
+- Pour chaque version et chaque aide, on garde la première et la dernière réussite. Avant, seules les 10 dernières restaient : une preuve ancienne, donc « Confirmé », pouvait se perdre.
+- Une réussite d'avant le journal reste « Guidé » : on ne sait pas si une aide a servi, et rouvrir l'exercice n'ajoute rien.
+- **Aide le même jour** : si une aide d'un exercice a été ouverte dans la journée, le refaire « sans aide » s'arrête à « Guidé ». Sinon, recopier la réponse lue cinq minutes plus tôt donnait « Autonome ». Une autre version du lab n'est pas concernée.
+- **À vérifier** : 30 jours sans preuve du même niveau, 90 pour « Confirmé ». Choix de l'appli, pas une règle officielle. Le niveau n'est jamais baissé.
+- Exercices tirés au hasard : une série juste d'affilée fait une preuve (3 calculs, 3 exercices de droits, 10 ports, 5 pannes ou trajets), et deux séries sont deux cas. Sous-réseaux « Facile » : « Guidé » au plus.
+- Dépannage : une preuve seulement à 60 points ou plus. En dessous, l'appli dit elle-même de le refaire.
+- Examen blanc : l'appli ne vérifie que la qualification, la priorité et l'escalade des tickets. Ils ne prouvent donc que « traiter un ticket », si 75 % de ces points y sont. La partie Packet Tracer prouve « Guidé » au plus, à 90 %, car le corrigé est déjà affiché.
+- Atelier : une étape cochée à la main, sans vérification, laisse l'aide inconnue, donc « Guidé ».
+- Défaut ancien corrigé : en rouvrant un exercice de « Monter un réseau », les objectifs déjà atteints ne s'affichaient plus avant la première action.
+- Le test de sauvegarde Windows échouait après 21 h, parce que la sauvegarde de 21 h était déjà passée : il utilise maintenant 3 h.
