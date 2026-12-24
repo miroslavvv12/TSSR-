@@ -274,3 +274,15 @@
 - Atelier : une étape cochée à la main, sans vérification, laisse l'aide inconnue, donc « Guidé ».
 - Défaut ancien corrigé : en rouvrant un exercice de « Monter un réseau », les objectifs déjà atteints ne s'affichaient plus avant la première action.
 - Le test de sauvegarde Windows échouait après 21 h, parce que la sauvegarde de 21 h était déjà passée : il utilise maintenant 3 h.
+
+## 24/12/2026, chantier 3, lot 3 (ce qui bloque)
+
+- Un blocage est un **fait** : la réponse d'un objectif a été ouverte, un test échoue alors qu'un objectif a été sauté (un suivant est déjà atteint), une réponse est ratée à un examen ou à un dépannage. Un indice ou une méthode ne suffit pas.
+- La cause est le savoir-faire de cet objectif (`objectifs` dans `competences.json`). On remonte à un prérequis seulement s'il a lui-même un blocage actif, ou moins de 70 % aux questions. « Jamais pratiqué » n'est pas une preuve : sinon, l'appli renverrait toujours un débutant au modèle OSI.
+- Un objectif « résultat » (« PC1 joint PC2 ») n'a pas de savoir-faire à lui : il renvoie au premier objectif non atteint.
+- Rien ne s'affiche si la cause est le sujet même du lab : on y est déjà. Le blocage est noté quand même.
+- **Panne** : la cause n'est nommée qu'une fois la panne réparée. Avant, seul « trouver une cause avec une méthode » est noté.
+- Un blocage tombe avec une réussite sans aide du même savoir-faire ou du même exercice, quand l'objectif sauté est fait sans ouvrir la réponse, ou après 30 jours.
+- La pratique proposée n'est jamais une panne ni un exercice à éviter.
+- Examen blanc, partie réseau : une ligne du barème sous la moitié de ses points compte. Les lignes « Tests » et « Panne cachée » dépendent de tout le reste : on ne devine pas.
+- Non fait : un ping qui échoue dans Linux ou Windows Server ne déclenche rien (la phrase « À corriger » de l'objectif le fait déjà) ; les commandes en situation, le NAT pas à pas, les leçons et les labs sur VM ne notent pas de blocage.

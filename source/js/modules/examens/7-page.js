@@ -153,6 +153,9 @@ function tkErr(s,e){const r={q:0,p:0,esc:0,imp:[0,0],urg:[0,0],clo:0,t:[]};
   if(a.i&&!x.i)r.imp[ORD[a.i]<ORD[t.ans.i]?0:1]++;if(a.u&&!x.u)r.urg[ORD[a.u]<ORD[t.ans.u]?0:1]++;if(!String(a.clo||'').trim())r.clo++;
   if(!x.q||!x.p||!x.esc)r.t.push(t.id)});return r}
 const PTCAT=[['Tests',/^tests?\b/i],['Panne cachée',/panne/i],['NAT / PAT',/NAT|PAT/],['DNS',/DNS/],['Liaison série',/série/i],['Sous-interfaces (router-on-a-stick)',/sous-interface/i],['SVI et passerelle du switch',/SVI/i],['Trunk',/trunk/i],['VLAN et ports',/VLAN|ports? access/i],['Routage (statique, RIP, OSPF, route par défaut)',/route|RIP|OSPF|voisin/i],['DHCP et serveurs',/DHCP|serveur|postes/i],['Configuration de base et mots de passe',/base|vty|distance/i]];
+/* Savoir-faire d'une ligne du barème réseau. Un test ou la panne cachée dépend de tout le reste : on ne devine pas. */
+const PTSAV={'NAT / PAT':'nat',DNS:'dns','Liaison série':'ios','Sous-interfaces (router-on-a-stick)':'intervlan','SVI et passerelle du switch':'ios',Trunk:'trunk','VLAN et ports':'vlan','DHCP et serveurs':'dhcp','Configuration de base et mots de passe':'ios'};
+const ptSav=l=>/^Routage/.test(ptCat(l))?/OSPF|voisin/i.test(l)?'ospf':/RIP/.test(l)?'rip':'routage':PTSAV[ptCat(l)];
 const ptCat=l=>{const c=PTCAT.find(c=>c[1].test(l));return c?c[0]:'Autre'};
 function ptHist(s,e){const R=autoPT(s,e);if(!R)return;const h=ST.h.find(x=>x.id===s.id);if(!h)return;h.pg=R.got;h.pm=R.auto;h.pc={};
  R.rows.forEach(r=>{if(r.man)return;const c=ptCat(r.b[1]),o=h.pc[c]||(h.pc[c]=[0,0]);o[0]+=r.b[0]-r.pts;o[1]+=r.b[0]})}
@@ -370,7 +373,7 @@ root.addEventListener('click',ev=>{
  else if(a==='clocmp'){const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='ptgo'){e.ptDone=1;ptHist(s,e);
   /* Le corrigé est déjà affiché : la partie réseau prouve « Guidé » au plus, à 90 % des points automatiques */
-  {const R=autoPT(s,e);if(R&&!e.prPt&&R.got>=.9*R.auto){e.prPt=1;PREUVE('exb',s.id+':pt',null)}}save();const y=window.scrollY;render();window.scrollTo(0,y)}
+  {const R=autoPT(s,e);if(R)BLOQUE.note('exb',s.id+':pt',[...new Set(R.rows.filter(r=>!r.man&&r.pts<r.b[0]/2).map(r=>ptSav(r.b[1])).filter(Boolean))]);if(R&&!e.prPt&&R.got>=.9*R.auto){e.prPt=1;PREUVE('exb',s.id+':pt',null)}}save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='copyans'){copy(answersText(s),()=>{const p=document.getElementById('exbCopied');if(p)p.textContent='✓ Copié. Colle-le dans la conversation avec Claude, puis ajoute tes sorties de commandes et tes captures.'})}
  else if(a==='cpscript'){const x=s.pt.scripts[+b.dataset.i];copy(x[1],()=>{b.textContent='✓ Copié';setTimeout(()=>b.textContent='Copier',1500)})}
 });
