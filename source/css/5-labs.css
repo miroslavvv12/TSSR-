@@ -170,7 +170,7 @@
   .ws-win .ws-tb{padding-inline:6px}.ws-ttl span{display:none}
 }
 @container wsc (max-width:640px){
-  .ws-tabs button{padding-inline:7px}
+  .ws-tabs{gap:2px}.ws-tabs button{padding-inline:5px}
   .ws-win .ws-list.tout :is(th,td){padding-inline:9px}.ws-win .ws-list.tout :is(th,td):nth-child(3){display:table-cell}
   .ws-tete [data-r]{position:relative}.ws-tete [data-r] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
@@ -312,3 +312,7 @@
 .nano-k button:hover{text-decoration:underline}
 .nano-k button:focus-visible{outline:2px solid var(--term-ps);outline-offset:2px}
 .nano-k kbd{border:0;background:var(--term-fg);color:var(--term);border-radius:2px;padding:0 4px;font:inherit;box-shadow:none}
+/* gestion des stratégies de groupe : le contenu d'une GPO */
+#wsGpo .ws-list td:first-child{white-space:normal}
+.ws-corps{padding:12px 14px;min-height:0}.ws-corps :is(h3,p){margin:0;font-size:1em}.ws-corps h3:not(:first-child){margin-top:6px}.ws-corps .ws-tw{max-height:none}.ws-corps .ws-gl div{grid-template-columns:minmax(120px,1fr) minmax(0,3fr)}
+.ws-corps select{min-width:0;font:var(--t-3) var(--f-ui);padding:7px 10px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--field);color:var(--fg)}

@@ -5,7 +5,9 @@
    Messages d'erreur : textes de Windows en français ; « aide » = explication ajoutée par l'appli.
    ===================================================================== */
 const WsAD=(()=>{
-const ROOT='DC=tssr,DC=lan',DOM='tssr.lan',LOCK=5;
+const ROOT='DC=tssr,DC=lan',DOM='tssr.lan';
+/* Règles des comptes du domaine au départ (Default Domain Policy). Le verrouillage à 5 essais est déjà réglé dans ce labo : sur un domaine neuf, il vaut 0. Ensuite, elles viennent des GPO (2e-). */
+const PW={len:7,cplx:1,hist:24,max:42,min:1,lock:5,dur:30,ret:30},pol=A=>(A.gp&&A.gp.pw)||PW;
 class AdErr extends Error{constructor(m,aide,id){super(m);this.aide=aide||'';this.id=id||'ActiveDirectoryServer'}}
 const lc=s=>String(s==null?'':s).toLowerCase();
 const noAcc=s=>lc(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -69,8 +71,9 @@ function chkCn(A,n,p,me){n=String(n==null?'':n).trim();if(!n)throw new AdErr('Le
   if(n.length>64)throw new AdErr('La syntaxe du nom de l’objet est incorrecte','64 caractères au maximum.');
   if(kids(A,p).some(o=>lc(o.n)===lc(n)&&o.i!==me))throw new AdErr(M.nom,`Il y a déjà un objet nommé « ${n} » dans ce conteneur.`);return n}
 function chkUpn(A,u,me){if(!u)return'';u=String(u).trim();const d=all(A).find(o=>o.upn&&lc(o.upn)===lc(u)&&o.i!==me);if(d)throw new AdErr('L’opération a échoué, car la valeur UPN fournie pour ajout/modification n’est pas unique à l’échelle de la forêt',`« ${u} » est déjà le nom UPN de « ${d.n} ».`);return u}
-function pwBad(A,o,p){p=String(p||'');const k=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/].filter(r=>r.test(p)).length,w=[];
-  if(p.length<7)w.push(`il fait ${p.length} caractère${p.length>1?'s':''} (7 au minimum)`);
+function pwBad(A,o,p){p=String(p||'');const k=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/].filter(r=>r.test(p)).length,w=[],Z=pol(A);
+  if(p.length<Z.len)w.push(`il fait ${p.length} caractère${p.length>1?'s':''} (${Z.len} au minimum)`);
+  if(!Z.cplx)return w;
   if(k<3)w.push(`il n'a que ${k} type${k>1?'s':''} de caractères sur 4 (il en faut 3 parmi minuscules, majuscules, chiffres, symboles)`);
   if(o.sam&&o.sam.length>2&&lc(p).includes(lc(o.sam)))w.push('il contient le nom d\'ouverture de session');
   else for(const t of String(o.disp||'').split(/[\s,.\-_#]+/))if(t.length>2&&lc(p).includes(lc(t))){w.push(`il contient le nom de la personne (« ${t} »)`);break}
@@ -124,11 +127,11 @@ const op={
 
 /* ---------- Ouverture de session sur le poste CLI-W11 ---------- */
 function logon(A,who,p,neu){let w=String(who||'').trim().replace(/^tssr\\/i,'');const o=w.includes('@')?all(A).find(x=>x.upn&&lc(x.upn)===lc(w))||bySam(A,w.replace(/@tssr\.lan$/i,''),'user'):bySam(A,w,'user');
-  const faux={ok:0,k:'faux',m:'Le nom d\'utilisateur ou le mot de passe est incorrect. Réessayez.'};
+  const LOCK=pol(A).lock,faux={ok:0,k:'faux',m:'Le nom d\'utilisateur ou le mot de passe est incorrect. Réessayez.'};
   if(!o)return Object.assign({aide:'Aucun compte ne porte ce nom d\'ouverture de session.'},faux);
   if(o.lock)return{ok:0,k:'lock',o,m:'Le compte référencé est actuellement verrouillé et il se peut qu\'il ne soit pas possible de s\'y connecter.',aide:'Il faut déverrouiller le compte dans Active Directory.'};
-  if(o.pw==null||o.pw!==p){if(o.i!==500)o.bad=(o.bad||0)+1;if(o.bad>=LOCK){o.lock=1;return{ok:0,k:'lock',o,ch:1,m:'Le compte référencé est actuellement verrouillé et il se peut qu\'il ne soit pas possible de s\'y connecter.',aide:`${LOCK} mots de passe faux : la stratégie de ce domaine vient de verrouiller le compte.`}}
-   return Object.assign({o,ch:1,aide:`Essai ${o.bad||1} sur ${LOCK} avant le verrouillage.`},faux)}
+  if(o.pw==null||o.pw!==p){if(o.i!==500)o.bad=(o.bad||0)+1;if(LOCK&&o.bad>=LOCK){o.lock=1;return{ok:0,k:'lock',o,ch:1,m:'Le compte référencé est actuellement verrouillé et il se peut qu\'il ne soit pas possible de s\'y connecter.',aide:`${LOCK} mots de passe faux : la stratégie de ce domaine vient de verrouiller le compte.`}}
+   return Object.assign({o,ch:1,aide:LOCK?`Essai ${o.bad||1} sur ${LOCK} avant le verrouillage.`:'Dans ce domaine, aucun nombre d\'essais ne verrouille un compte : quelqu\'un peut essayer des mots de passe sans fin.'},faux)}
   if(!o.en)return{ok:0,k:'dis',o,m:'Votre compte a été désactivé. Contactez votre administrateur système.',aide:'Le mot de passe est bon, mais le compte est désactivé.'};
   if(o.exp&&o.exp<Date.now())return{ok:0,k:'exp',o,m:'Le compte de l\'utilisateur a expiré.',aide:'La date d\'expiration du compte est passée.'};
   if(o.must){if(neu==null)return{ok:0,k:'must',o,m:'Vous devez changer le mot de passe de l\'utilisateur avant de vous connecter.'};
@@ -136,4 +139,4 @@ function logon(A,who,p,neu){let w=String(who||'').trim().replace(/^tssr\\/i,'');
    setPw(A,o,neu);o.must=0;o.chg=Date.now()}
   o.bad=0;o.last=Date.now();return{ok:1,k:'ok',o,ch:1,m:'Session ouverte.'}}
 
-return{ROOT,DOM,LOCK,AdErr,M,SC,CL,lc,noAcc,vide,all,get,kids,isBox,dn,canon,byDn,nDn,sid,guid,bySam,under,members,direct,allGroups,op,logon,pwBad}})();
+return{ROOT,DOM,PW,pol,AdErr,M,SC,CL,lc,noAcc,vide,all,get,kids,isBox,dn,canon,byDn,nDn,sid,guid,bySam,under,members,direct,allGroups,op,logon,pwBad}})();
