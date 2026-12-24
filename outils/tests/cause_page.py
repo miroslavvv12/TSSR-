@@ -192,6 +192,29 @@ try:
     photo('atelier')
 
     # ---- 6. hors des labs
+    # examen blanc : un trunk raté dans ce qui est collé compte ; ce qui n'est pas collé ne prouve rien
+    T("S.bl=[];S.pr={};1")
+    va('exb', 'e1:pt')
+    p.js("""(()=>{const q=s=>document.querySelector('#exb '+s);if(q('[data-a=back]'))q('[data-a=back]').click();q('[data-a=open][data-id=e1]').click();for(const a of ['start','start','end','end'])q('[data-a='+a+']').click();q('[data-a=ptgo]').click()})();1""")
+    ok('examen, rien de collé : aucun blocage inventé', bl() == [], bl())
+    p.js("""(()=>{const q=s=>document.querySelector('#exb '+s);document.querySelectorAll('#exb .exb-pta').forEach(e=>{e.value='hostname X\\ninterface GigabitEthernet0/1\\n switchport mode access\\n';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))});q('[data-a=ptgo]').click()})();1""")
+    r = bl()
+    ok('examen, configuration fausse collée : le trunk et les sous-interfaces sont notés', 'trunk exb:e1:pt' in r and 'intervlan exb:e1:pt' in r, r)
+    # examen de l'atelier, rendu avec une seule réponse fausse
+    T("S.bl=[];1")
+    va('atelier', 'l3')
+    p.js("(()=>{const q=s=>document.querySelector('#atelier '+s);q('.ecf-exo').open=true;q('[data-a=exam]').click();q('[data-a=exam]').click();q('[data-a=fin]').click();q('[data-a=fin]').click()})();1"); att(150)
+    ok('examen de l’atelier rendu vide : aucun blocage inventé', bl() == [], bl())
+    ok('examen de l’atelier : il se termine et montre son bilan', 'Examen terminé en' in txt('#atelier').replace('\u2019', "'"), txt('#atelier')[:300])
+    p.js("(()=>{const q=s=>document.querySelector('#atelier '+s);const r=q('[data-a=reset]');r.click();q('[data-a=reset]').click();q('.ecf-exo').open=true;q('[data-a=exam]').click();q('[data-a=exam]').click()})();ECF_OPEN('l3','trunk');1"); att(200)
+    p.js("(()=>{const c=document.querySelector('.ecf-step[data-id=trunk]');c.querySelectorAll('textarea,input[type=text]').forEach(e=>{e.value='interface g0/1\\nswitchport mode access';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))});c.querySelector('[data-a=vf]').click();const q=s=>document.querySelector('#atelier '+s);q('[data-a=fin]').click();q('[data-a=fin]').click()})();1"); att(150)
+    ok('examen de l’atelier, trunk faux : seul le trunk est noté', bl() == ['trunk atelier:l3'], bl())
+    T("S.bl=[];1")
+    # examen d'une mission Windows rendu sans rien faire
+    va('fenetres', 'm6')
+    for a_ in ('exgo', 'exgo', 'exend'):
+        p.js("document.querySelector('#drt [data-%s]').click();1" % a_); att(80)
+    ok('examen d’une mission rendu : les tâches fausses sont notées une seule fois', bl() == ['partage fenetres:m6'] and 'Examen terminé' in txt('#drt'), bl())
     T("S.bl=[];S.pr={};1")
     T("(b=>{go('dep');depStart(DEP.findIndex(x=>x.id==='dns'));dep.pts=b;depEnd()})(45);1")
     ok('dépannage à 45 points : blocage noté', bl() == ['dns dep:dns'], bl())

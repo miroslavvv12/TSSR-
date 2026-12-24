@@ -198,7 +198,7 @@ function bind(){
         armReset=false;s.steps.forEach(x=>V.clear(s.id,x.id));ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};save();render();root.scrollIntoView({block:'start'});return}
       if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;ss(s).ex.end=Date.now();const res=V.grade(s.id,s.steps,ss(s).pv);
-        s.steps.forEach(x=>{const o=sst(s,x.id);o.ok=o.vf=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();preuve(s);BLOQUE.note('atelier',s.id,s.steps.map((x,i)=>sst(s,x.id).ok?null:objSav('atelier',s.id,i)).filter(Boolean));render(null);vaFin();return}
+        s.steps.forEach(x=>{const o=sst(s,x.id);o.ok=o.vf=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();preuve(s);BLOQUE.note('atelier',s.id,s.steps.map((x,i)=>res[x.id]&&!res[x.id].ok?BLOQUE.sav('atelier',s.id,i):null).filter(Boolean));render(null);vaFin();return}
       if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save();AIDE('atelier',s.id)}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();bloque(s,card.dataset.id);render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);

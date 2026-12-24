@@ -284,5 +284,5 @@
 - **Panne** : la cause n'est nommée qu'une fois la panne réparée. Avant, seul « trouver une cause avec une méthode » est noté.
 - Un blocage tombe avec une réussite sans aide du même savoir-faire ou du même exercice, quand l'objectif sauté est fait sans ouvrir la réponse, ou après 30 jours.
 - La pratique proposée n'est jamais une panne ni un exercice à éviter.
-- Examen blanc, partie réseau : une ligne du barème sous la moitié de ses points compte. Les lignes « Tests » et « Panne cachée » dépendent de tout le reste : on ne devine pas.
+- Examen blanc, partie réseau : une ligne du barème sous la moitié de ses points compte. Ce qui n'a pas été collé ne compte pas : l'appli n'en sait rien. Les lignes « Tests » et « Panne cachée » dépendent de tout le reste : on ne devine pas.
 - Non fait : un ping qui échoue dans Linux ou Windows Server ne déclenche rien (la phrase « À corriger » de l'objectif le fait déjà) ; les commandes en situation, le NAT pas à pas, les leçons et les labs sur VM ne notent pas de blocage.

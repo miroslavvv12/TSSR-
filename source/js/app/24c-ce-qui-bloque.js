@@ -43,6 +43,8 @@ window.BLOQUE={
   /* Une panne vient d'être réparée avec la réponse : la cause peut être nommée. el = où poser le message */
   fin(g,id,el){const u=BLOQUE.du;if(!u||u.c!==g+':'+id)return'';BLOQUE.du=null;const L=u.L.filter(k=>k!=='ios'||u.L.length<2);if(!L.length)return'';const x=bloqPrat(L[0],g,id);
     return bloqPose(el,`<div class="bq bqf"><p><b>Tu as eu besoin de la réponse sur : ${typo(esc(L.map(k=>bMin(SAVI[k].n)).join(' ; ')))}.</b></p><p>Travaille ce point avant la prochaine panne.</p>${bloqBt(x)}</div>`)},
+  /* Le savoir-faire de l'objectif i, pour un module */
+  sav:objSav,
   /* Hors d'un lab : examen, dépannage, mise en situation */
   note(g,id,L){(L||savDe(g,id).map(s=>s.id).filter(k=>k!=='diag').slice(0,1)).forEach(k=>{if(SAVI[k])bloqNote(g,id,k)})}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bq],[data-bqq],[data-bqs]');if(!b)return;const D=b.dataset;
