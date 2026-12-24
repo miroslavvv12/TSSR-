@@ -35,7 +35,7 @@ function pCheck(btn,give){
   if(give){ok=false;if(pCur.type==='num')$('#pIn').readOnly=true;else $$('#pBody .opt').forEach(b=>{if(b.dataset.n===e[0])b.classList.add('ok')})}
   else if(pCur.type==='num'){const v=$('#pIn').value;const nums=(v.match(/\d+/g)||[]).map(Number);if(!nums.length)return;ok=nums.every(n=>e[1].includes(n));$('#pCon').className='console '+(ok?'ok':'ko')}
   else{ok=btn.dataset.n===e[0];$$('#pBody .opt').forEach(b=>{if(b.dataset.n===e[0])b.classList.add('ok');else if(b===btn)b.classList.add('ko')})}
-  pDone=true;tally('ports',ok);$('#pGive').hidden=true;
+  pDone=true;tally('ports',ok);SERIE('jeux','ports',ok);$('#pGive').hidden=true;
   const fb=$('#pFb');fb.className='fb '+(ok?'ok':give?'':'ko');fb.hidden=false;
   fb.innerHTML=`<span class="verdict ${ok?'ok':give?'':'ko'}">${ok?'Correct.':give?'Voici la réponse.':'Raté.'}</span><div><strong>${typo(esc(e[0]))}</strong> : ${e[2]} <code>${e[1].join(' / ')}</code>. ${esc(e[3])}.</div>`;
 }

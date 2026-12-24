@@ -106,11 +106,11 @@ function srCheck(){
   let all=true;
   srEx.fields.forEach(f=>{const inp=$('#sr_'+f.id),h=$('#srh_'+f.id),ok=inp.value.trim()!==''&&f.check(inp.value);all=all&&ok;
     inp.className=ok?'ok':'ko';h.hidden=ok;h.className='hint ko';h.textContent='→ '+f.answer});
-  if(!srDone){tally('sr',all);srDone=true}
+  if(!srDone){tally('sr',all);srDone=true;SERIE('jeux','sr',all,srLvl==='1'?{m:2}:undefined)}
   srReveal();$('#srFb').classList.add(all?'ok':'ko');
   $('#srFb').insertAdjacentHTML('afterbegin',`<span class="verdict ${all?'ok':'ko'}">${all?'Tout est juste.':'Il y a des erreurs, regarde la correction.'}</span>`);
 }
 $('#srCheck').onclick=srCheck;
-$('#srShow').onclick=()=>{if(!srDone){tally('sr',false);srDone=true}srEx.fields.forEach(f=>{const h=$('#srh_'+f.id);h.hidden=false;h.className='hint';h.textContent='→ '+f.answer});srReveal()};
+$('#srShow').onclick=()=>{if(!srDone){tally('sr',false);srDone=true;SERIE('jeux','sr',false,srLvl==='1'?{m:2}:undefined)}srEx.fields.forEach(f=>{const h=$('#srh_'+f.id);h.hidden=false;h.className='hint';h.textContent='→ '+f.answer});srReveal()};
 $('#srNext').onclick=srNew;
 

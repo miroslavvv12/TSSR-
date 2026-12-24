@@ -42,7 +42,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
-python outils/tests/jouer.py                   tous les tests, environ cinq minutes (27 séries)
+python outils/tests/jouer.py                   tous les tests, environ cinq minutes (28 séries)
 python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
@@ -95,6 +95,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Lab de mises à jour ou de virtualisation (`winsrv/4g-labs-virtu.js`) : pareil. `['vm', [geste, machine, …], phrase]` dans `L` est un geste fait dans la machine virtuelle (`WsMis.vm`) : il n'a pas de commande Hyper-V, et l'appli le dit. Ce qui s'est passé dans une machine se lit dans son journal `jl`. `WsMaj.ajoutePC` ajoute un poste au parc. Tests : `test_virtu.js` (règles) et `virtu_page.py` (à la souris, chaque geste comparé à sa commande).
 - Lab de panne Windows (`winsrv/4h-labs-pannes.js`) : pareil. `CAUSE` change la panne, l'aide et la réparation d'une version à l'autre. Un service se lit et se règle par `WsEx.services`, jamais en touchant `svc`. Test : `pannes_page.py` (à la souris, chaque geste comparé à sa commande).
 - Preuve de maîtrise d'un lab Linux ou PowerShell : `pr: [{d: jour, h: aide 0, 1, 2 ou null, v: variante}]`. Les savoir-faire prouvés sont dans `competences.json`, nulle part ailleurs.
+- Preuve d'une autre activité : `PREUVE(genre, id, aide, {v, m, k})`, une fois par passage réussi (`m` = niveau au plus, `k` = seuls savoir-faire prouvés). Exercice tiré au hasard : `SERIE(genre, id, juste)`, longueur dans `series` de `competences.json`. Chaque aide ouverte appelle `AIDE(genre, id, variante)` : le même exercice refait le jour même s'arrête à « Guidé ». Un niveau ancien est « à vérifier » (`MVIEUX`), jamais baissé. Tests : `preuves_page.py` joue chaque activité.
 - Référentiel (`source/donnees/competences.json`) : `savoirs` (`id`, `n` nom, `c` compétences du titre 0 à 9, la principale d'abord, `pre` prérequis directs), `genres` et `plafonds` (niveau le plus haut qu'une activité peut prouver), `themes` (savoir-faire par défaut d'un thème de questions), `activites`, `sans` (activité sans savoir-faire, et pourquoi), `jamais` (jamais proposées). Une question d'un autre savoir-faire que son thème porte `k`. Une panne déclare aussi `diag` : sa fiche ne nomme alors pas la cause.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`, `v: 1` s'il a des variantes) et `activites`.
 

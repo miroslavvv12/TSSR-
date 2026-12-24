@@ -382,7 +382,7 @@ const vmSt=id=>S.vm[id]||(S.vm[id]={ok:{}});
 const vmN=l=>{const o=(S.vm[l.id]||{}).ok||{};return l.etapes.filter((_,i)=>o[i]).length};
 function vmCheck(st,txt){const res=st.v.chk.map(([r,m])=>[r.test(txt),m]);const pass=!!txt.trim()&&res.every(x=>x[0]);
   return {pass,res,glob:pass?[]:VM_ERR.filter(([r])=>r.test(txt)).map(x=>x[1])}}
-function vmMark(l,i){const st=vmSt(l.id);if(st.ok[i])return;st.ok[i]=1;st.d=today();if(vmN(l)===l.etapes.length&&!st.done)st.done=today();tally('vm',true);save()}
+function vmMark(l,i){const st=vmSt(l.id);if(st.ok[i])return;st.ok[i]=1;st.d=today();if(vmN(l)===l.etapes.length&&!st.done){st.done=today();PREUVE('vm',l.id,st.h||0)}tally('vm',true);save()}
 /* Pour les missions Windows : « Fais-le en vrai » ouvre le lab sur VM correspondant */
 window.VM_LABS=()=>VMLABS;window.VM_OPEN=id=>{vmCur=id;$('#navPages button[data-tab="vm"]').click()};
 function vmRender(){const B=$('#vmBody');if(!B||typeof VMLABS==='undefined')return;
@@ -428,8 +428,9 @@ function vmLab(B,l){const idx=VMLABS.indexOf(l),st=vmSt(l.id),n=vmN(l),T=l.etape
   $('#vmBack').onclick=()=>{vmCur=null;vmRender();vHaut()};
   $$('#vmBody [data-go]').forEach(b=>b.onclick=()=>{const d=B.querySelector(`.vmstep[data-i="${b.dataset.go}"]`);d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})});
   $$('#vmBody .vmstep').forEach(D=>{const i=+D.dataset.i,e=l.etapes[i],q=x=>D.querySelector(x);
-    q('[data-h1]').onclick=()=>{q('[data-b1]').hidden=false};
-    if(q('[data-h2]'))q('[data-h2]').onclick=()=>{q('[data-b1]').hidden=false;q('[data-b2]').hidden=false};
+    const aide=k=>{if(!st.done&&(st.h||0)<k){st.h=k;save()}};
+    q('[data-h1]').onclick=()=>{aide(1);q('[data-b1]').hidden=false};
+    if(q('[data-h2]'))q('[data-h2]').onclick=()=>{aide(2);q('[data-b1]').hidden=false;q('[data-b2]').hidden=false};
     D.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const t=b.dataset.cp==='ps'?e.ps:e.v.cmd;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(x){}if(ok)b.innerHTML=svgI('check')+'Copié';else toast('Copie impossible ici : sélectionne le texte à la main.')});
     const done=()=>{vmMark(l,i);const sc=vY();vmRender();vHaut(sc);toast(vmSt(l.id).done&&vmN(l)===l.etapes.length?'Lab terminé : toutes les étapes sont validées.':'Étape validée')};
     const ta=q('[data-out]');

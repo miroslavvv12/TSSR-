@@ -105,7 +105,7 @@ if (typeof document !== 'undefined') (function () {
   const ASI = { neutral: 'assist', happy: 'check', oops: 'alert', think: 'bulb' }, AST = { neutral: 'Assistant', happy: 'Objectif validé', oops: 'Commande refusée', think: 'Indice' };
   function say(text, mood, titre) { const m = mood || 'neutral'; bubble.classList.remove('ai'); q('#ciAsT').textContent = titre || AST[m]; q('#ciAsI').setAttribute('href', '#i-' + ASI[m]); bubble.textContent = text; bubble.scrollTop = 0; bud.dataset.mood = m; }
   /* Aide utilisée dans ce lab : 0 aucune, 1 la méthode, 2 la commande. Elle compte dans le niveau de maîtrise. */
-  function aide(k) { const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; if ((s.h || 0) < k) { s.h = k; save(); } }
+  function aide(k) { const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; AIDE('cisco', lab.id); if ((s.h || 0) < k) { s.h = k; save(); } }
   const obj = n => `${n} objectif${n > 1 ? 's' : ''}`;
   function curIdx() { return qa('#ciTasks li[data-i]').findIndex(li => !li.classList.contains('ok')); }
   function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; if (libBtn) libBtn.hidden = true;
@@ -174,7 +174,7 @@ if (typeof document !== 'undefined') (function () {
     q('#ciProg').textContent = `${obj(n)} sur ${lab.tasks.length}`;
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
-    if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = (s.pr || []).concat({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }).slice(-10); }
+    if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = PREUVE.ajoute('cisco', lab.id, s.pr, { d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }); }
     q('#ciDone').hidden = !all; if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;

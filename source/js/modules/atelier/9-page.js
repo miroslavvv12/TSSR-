@@ -10,6 +10,11 @@ const sess=()=>DATA.find(s=>s.id===ST.cur)||DATA[0];
 const ss=s=>ST[s.id]||(ST[s.id]={st:{},fin:false,pv:{}});
 const sst=(s,id)=>{const o=ss(s).st;return o[id]||(o[id]={h:0,sol:false,ok:false})};
 const LABS=DATA.filter(x=>x.lab), V=window.ECF_VERIF;
+/* Preuve : toutes les étapes non facultatives réussies. o.vf = vérifiée par l'appli ; une étape seulement cochée ne dit rien de l'aide reçue. Une fois par passage (pr). */
+function preuve(s){const E=ss(s),L=s.steps.filter(x=>!x.skip).map(x=>sst(s,x.id));if(E.pr||!L.every(o=>o.ok))return;
+  E.pr=PREUVE('atelier',s.id,L.every(o=>o.vf)?Math.max(...L.map(o=>o.sol||o.h>2?2:o.h?1:0)):null);save();toast(`${s.lab?'Lab':'Séance'} : ${E.pr}`)}
+/* Séances finies avant le journal : leur preuve n'a ni jour ni aide connus */
+if(!ST.j){ST.j=1;for(const s of DATA)if(ST[s.id]&&s.steps.filter(x=>!x.skip).every(x=>(ST[s.id].st[x.id]||{}).ok)){ST[s.id].pr='Réussi avant que l\'appli note l\'aide.';PREUVE('atelier',s.id,null,{d:null})}save()}
 const labDone=s=>{const o=ST[s.id];return !!(o&&(o.fin||s.steps.every(x=>o.st[x.id]&&o.st[x.id].ok)))};
 const labOk=s=>{const o=ST[s.id];return o?s.steps.filter(x=>o.st[x.id]&&o.st[x.id].ok).length:0};
 const nextLab=()=>LABS.find(l=>!l.hc&&!labDone(l));  /* les labs hors cours (hc) ne sont jamais proposés */
@@ -172,7 +177,7 @@ function bind(){
   root.querySelectorAll('[data-a]').forEach(el=>{
     const a=el.dataset.a, card=el.closest('.ecf-step'), s=sess();
     if(a==='ok'){el.onchange=()=>{const o=sst(s,card.dataset.id);o.ok=el.checked;
-      if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save();
+      if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save();preuve(s);
       const idx=s.steps.findIndex(x=>x.id===card.dataset.id), nx=s.steps.slice(idx+1).find(x=>!sst(s,x.id).ok);
       render(el.checked?(nx||{}).id:card.dataset.id);
       if(el.checked&&nx){const c=root.querySelector(`.ecf-step[data-id="${nx.id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'})}};return}
@@ -180,7 +185,7 @@ function bind(){
       const id=card&&card.dataset.id;
       if(a==='vfclr'){V.clear(s.id,id);render(id);return}
       if(a==='vf'){const ex=exOn(s),r=V.check(s.id,s.steps.find(x=>x.id===id),ss(s).pv[id]||0,card,ex);
-        if(!ex&&r.ok){sst(s,id).ok=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save()}
+        if(!ex&&r.ok){sst(s,id).ok=sst(s,id).vf=true;if(s.steps.every(x=>sst(s,x.id).ok))ss(s).fin=true;save();preuve(s)}
         render(id);focusIn(id,'.ecf-res');return}
       if(a==='sch'){NS.zoom(root.querySelector('svg.ns'));return}
       if(a==='voirfin'){vaFin();return}
@@ -189,8 +194,8 @@ function bind(){
         armReset=false;s.steps.forEach(x=>V.clear(s.id,x.id));ST[s.id]={st:{},fin:false,pv:{},ex:{t0:Date.now()}};save();render();root.scrollIntoView({block:'start'});return}
       if(a==='fin'&&exOn(s)){if(!armFin){armFin=true;el.textContent='Confirmer : terminer l’examen';root.querySelector('#ecfMsg').textContent='Tu ne pourras plus modifier tes réponses de cet examen.';return}
         armFin=false;ss(s).ex.end=Date.now();const res=V.grade(s.id,s.steps,ss(s).pv);
-        s.steps.forEach(x=>{sst(s,x.id).ok=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();render(null);vaFin();return}
-      if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save()}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
+        s.steps.forEach(x=>{const o=sst(s,x.id);o.ok=o.vf=!!(res[x.id]&&res[x.id].ok)});ss(s).fin=true;save();preuve(s);render(null);vaFin();return}
+      if(a==='hint'){const o=sst(s,card.dataset.id);if(o.h<3){o.h++;save();AIDE('atelier',s.id)}render(card.dataset.id);focusIn(card.dataset.id,'.ecf-hint:last-of-type')}
       else if(a==='sol'){const o=sst(s,card.dataset.id);if(o.h<3)return;o.sol=true;save();render(card.dataset.id);focusIn(card.dataset.id,'.ecf-sol')}
       else if(a==='fin'){const all=s.steps.every(x=>sst(s,x.id).ok);
         if(!all&&!armFin){armFin=true;el.textContent='Confirmer : terminer sans tout valider';root.querySelector('#ecfMsg').textContent='Les étapes non cochées compteront comme « non validées » dans le bilan.';return}

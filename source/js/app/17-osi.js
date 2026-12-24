@@ -109,7 +109,7 @@ function osiCheck(){
   if(!osi||osi.done)return;
   osi.done=true;osi.t1=Date.now();osiSel=null;
   const L=osiNames(),bad=osi.items.filter(i=>osi.place[i]!==osiT(i)),ok=!bad.length;
-  tally('ordre',ok);
+  tally('ordre',ok);SERIE('jeux','ordre',ok);
   const sec=Math.round((osi.t1-osi.t0)/1000),k=osiKey(),prev=S.osiBest[k];let rec=false;
   if(ok&&(prev==null||sec<prev)){S.osiBest[k]=sec;rec=true;save()}
   osiRender();osiClock();

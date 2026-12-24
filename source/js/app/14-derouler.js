@@ -67,7 +67,7 @@ function cnRender(){const B=$('#cnBody');
   if(!cnSc){B.innerHTML=cnHead()+`<div class="sclist">${cnScen(cnLvl).map(x=>{const bst=S.cnBest[x.id];return `<button class="sc" data-id="${x.id}"><span class="tag">${x.st.length} commandes</span><b>${typo(esc(x.t))}</b><small>${bst==null?'Pas encore fait':bst===x.st.length?'✓ Réussie sans faute':`Meilleur : ${+bst}/${x.st.length} du premier coup`}</small></button>`}).join('')}</div>`;
     cnBind();$$('#cnBody .sc').forEach(b=>b.onclick=()=>{const x=CN_SC.find(y=>y.id===b.dataset.id);cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()});return}
   const Z=cnSc,x=Z.x;
-  if(Z.i>=x.st.length){const bst=S.cnBest[x.id];if(!Z.saved){Z.saved=1;S.cnBest[x.id]=Math.max(bst||0,Z.good);save()}
+  if(Z.i>=x.st.length){const bst=S.cnBest[x.id];if(!Z.saved){Z.saved=1;S.cnBest[x.id]=Math.max(bst||0,Z.good);save();if(Z.good===x.st.length)PREUVE('cmd',x.id,Z.aide?1:0)}
     B.innerHTML=cnHead()+`<span class="eyebrow">Situation terminée</span><div class="drend" style="font:700 36px/1.1 var(--f-ui)">${Z.good}/${x.st.length}</div><p style="margin:0">commandes justes du premier coup.</p>
      <div class="cnlog">${Z.log.join('\n')}</div><div class="actions"><button class="btn primary" id="cnAgain">Recommencer</button><button class="btn" id="cnList">Autres situations</button></div>`;
     cnBind();$('#cnAgain').onclick=()=>{cnSc={x,i:0,good:0,fail:false,log:[],hint:0};cnRender()};$('#cnList').onclick=()=>{cnSc=null;cnRender()};return}
@@ -85,7 +85,7 @@ function cnRender(){const B=$('#cnBody');
     if(s0[2].some(a=>matches(v,a,'cisco'))){if(!Z.fail){Z.good++;tally('cmd',true)}Z.log.push(`<span class="ps">${esc(s0[1])}</span>${Z.fail?'<span class="bad"></span>':''}${esc(v.trim())}${Z.fail?'  ✗':'  ✓'}`);Z.i++;Z.fail=false;Z.hint=0;cnRender()}
     else miss(false)};
   $('#cnGive').onclick=()=>miss(true);
-  $('#cnHi').onclick=()=>{Z.hint=Math.min(2,Z.hint+1);cnHint=Z.hint;const h=$('#cnHB');h.hidden=false;h.textContent=cnHintTxt(s0[2][0]);inp.focus()};
+  $('#cnHi').onclick=()=>{Z.aide=1;Z.hint=Math.min(2,Z.hint+1);cnHint=Z.hint;const h=$('#cnHB');h.hidden=false;h.textContent=cnHintTxt(s0[2][0]);inp.focus()};
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#cnOkB').click()}};
   if(matchMedia('(pointer:fine)').matches||Z.i>0)inp.focus()}
 function cmdModeApply(){$('#drCard').hidden=cmdMode!=='drill';$('#cnCard').hidden=cmdMode!=='niv';$('#cmdMem').hidden=cmdMode!=='mem';if(cmdMode==='drill')drRender();if(cmdMode==='niv')cnRender()}

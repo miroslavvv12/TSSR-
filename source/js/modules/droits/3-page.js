@@ -171,7 +171,7 @@ function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.
   if(b.dataset.ty){ST.ty=b.dataset.ty;save();next();return}
   if(b.dataset.q!=null&&!done){ans[+b.dataset.q]=+b.dataset.o;draw();return}
   if(b.hasAttribute('data-ck')){done=true;const ok=cur.qs.every((q,i)=>ans[i]===q.a);const s=stat(cur.ty);s.n++;if(ok)s.ok++;save();
-   try{if(typeof tally==='function')tally('drt',ok)}catch(_){}draw();return}
+   try{if(typeof tally==='function')tally('drt',ok);SERIE('droits',cur.ty,ok)}catch(_){}draw();return}
   if(b.hasAttribute('data-nx')){next();window.scrollTo({top:E.offsetTop-10,behavior:'smooth'})}}}
 function css(){if(document.getElementById('drtCss'))return;const s=document.createElement('style');s.id='drtCss';s.textContent=`
 #drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}#drt .dr-slim{padding:8px 10px}#drt .dr-slim .dr-ty{margin:0}#drt .dr-slim .chip{padding:3px 9px;font-size:.88em}#drt .chip.on{border-color:var(--accent);background:var(--sel);color:var(--selfg);font-weight:600}

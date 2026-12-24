@@ -59,7 +59,7 @@ function crCheck(skip){
     const inp=$('#cr_'+f.id);inp.className=ok?'ok':'ko';inp.readOnly=true;
     const h=$('#crh_'+f.id);h.hidden=ok;h.className='hint ko';h.textContent='→ '+f.answer});
   cr.fOk+=good;cr.fN+=cr.fields.length;
-  const all=good===cr.fields.length;tally('sr',all);
+  const all=good===cr.fields.length;tally('sr',all);SERIE('jeux','sr',all,srLvl==='1'?{m:2}:undefined);
   const fb=$('#crFb');
   if(all){
     cr.perfect++;cr.pts+=10;

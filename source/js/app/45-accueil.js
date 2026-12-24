@@ -29,8 +29,8 @@ function hoRevoir(){const due={};let n=0;revCount();QUIZ.forEach(x=>{if(isDue(x)
    ${n||faible?`<div class="ac-go">${n?'<button class="btn" data-r="rev">Réviser</button>':''}${faible?`<button class="btn" data-r="fa">Travailler ce thème</button>`:''}</div>`:''}`;
   $$('#hoRev [data-r]').forEach(b=>b.onclick=()=>b.dataset.r==='rev'?navBtn('quiz:rev').click():goQuiz(faible.t,'qcm'))}
 /* 3. Les 10 compétences du titre, par bloc : combien de savoir-faire en autonomie */
-function hoComp(){const L=savoirs(),M=maitrise(L),ev=L.filter(m=>m.niv).length;
-  $('#hoCmp').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoCmpT">Où j'en suis</h2><span class="ac-d">${ev} savoir-faire évalué${ev>1?'s':''} sur ${L.length}</span></header>
+function hoComp(){const L=savoirs(),M=maitrise(L),ev=L.filter(m=>m.niv).length,vf=L.filter(m=>m.age).length;
+  $('#hoCmp').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoCmpT">Où j'en suis</h2><span class="ac-d">${ev} savoir-faire évalué${ev>1?'s':''} sur ${L.length}${vf?`, ${vf} à vérifier`:''}</span></header>
    <table class="ac-tb"><thead><tr><th scope="col">Compétence du titre</th><th scope="col">Savoir-faire en autonomie</th><th scope="col" class="nb">Questions</th></tr></thead>
    ${TITRE.blocs.map((b,i)=>`<tbody><tr class="bl"><th colspan="3" scope="rowgroup">Bloc ${i+1} : ${esc(b.court.toLowerCase())}</th></tr>${M.filter(m=>m.b===i).map(m=>`<tr><th scope="row"><button data-cp="${m.i}" title="${esc(m.long)}">${esc(m.n)}</button></th><td title="${esc(mRepTxt(m))}">${mRep(m)}</td><td class="nb">${m.st.v?`${m.st.p} %<small>sur ${m.st.v}</small>`:'<span class="nul">aucune</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table>
    <p class="ac-leg"><span class="mrb" aria-hidden="true"><i data-n="4"></i><i data-n="3"></i><i data-n="2"></i><i data-n="1"></i><i data-n="0"></i></span>De « Confirmé », le plus foncé, à « Non évalué ». <button class="link" data-cpt>Voir mes compétences</button></p>`;
