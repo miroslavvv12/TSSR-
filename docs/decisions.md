@@ -210,3 +210,16 @@
 - Phrases de `gpupdate`, de `gpresult` et des accès bloqués : celles d'un vrai Windows 11 en français. Pas comparé à un vrai domaine : la mise en page de `gpresult`, les noms des Modèles d'administration, les erreurs du module GroupPolicy.
 - Non simulés : actualisation automatique, sites, GPO locales, bouclage, filtres WMI, GPO Starter, stratégies de mot de passe affinées, historique des mots de passe. C'est dit en bas de la rubrique.
 - Les anciennes fenêtres sur les GPO (S5, S7, module Droits) restent en place : le rangement est au lot 6.
+
+## 24/12/2026, chantier 5, lot 5, partie A (exploitation)
+
+- Le lot 5 est coupé en deux : journaux, tâches et sauvegarde d'abord, WSUS et Hyper-V ensuite. Chaque partie s'essaie seule.
+- Le serveur a une horloge à lui (`A.dec`, lue par `WsAD.now()`). « Avancer d'une heure » et « Passer la nuit » sont annoncés « Aide de l'appli ». La nuit ferme la session de l'administrateur : une tâche réglée sur « si l'utilisateur est connecté » ne part donc pas. Dans un lab, cette horloge s'arrête quand on quitte le lab.
+- Un geste est noté dans les journaux là où il est fait dans l'annuaire (`WsAD.op`), donc de la même façon à la souris et en PowerShell. La création de la société de départ n'est pas notée.
+- Textes des événements : ceux de Windows 11 en français. Certains champs manquent, et c'est dit en bas de la rubrique. Un échec de session (4625) est noté sur la machine visée, un verrouillage (4740) sur le contrôleur de domaine.
+- Une tâche ne fait tourner que PowerShell et wbadmin. Pour un autre programme, le simulateur dit qu'il n'a rien lancé.
+- La fenêtre des tâches et celle de la sauvegarde ont un seul formulaire, à la place des onglets et des assistants de Windows.
+- La sauvegarde va seulement sur E:, garde six versions et dure trois minutes à l'horloge du labo. Un fichier récupéré garde le numéro de sa version (`rv`) : un simple copier-coller ne valide pas le test de restauration.
+- Pas comparé à un vrai serveur : les textes de `wbadmin`, le module WindowsServerBackup, `Backup-GPO`, `Restore-GPO` et la corbeille Active Directory. Ils suivent la documentation. Les objets du module ScheduledTasks sont comparés au vrai PowerShell du PC, sans rien y enregistrer.
+- Le lab d'enquête reste défensif : garder les preuves, isoler, désactiver, chercher ce qui permettrait de revenir. La tâche posée par l'intrus n'agit que sur l'annuaire simulé.
+- Non simulés : sauvegarde vers le réseau, restauration de l'état du système (mode DSRM), abonnements d'événements, déclencheur sur événement.

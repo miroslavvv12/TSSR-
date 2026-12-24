@@ -9,6 +9,8 @@ const ROOT='DC=tssr,DC=lan',DOM='tssr.lan';
 /* Règles des comptes du domaine au départ (Default Domain Policy). Le verrouillage à 5 essais est déjà réglé dans ce labo : sur un domaine neuf, il vaut 0. Ensuite, elles viennent des GPO (2e-). */
 const PW={len:7,cplx:1,hist:24,max:42,min:1,lock:5,dur:30,ret:30},pol=A=>(A.gp&&A.gp.pw)||PW;
 class AdErr extends Error{constructor(m,aide,id){super(m);this.aide=aide||'';this.id=id||'ActiveDirectoryServer'}}
+/* l'heure du labo : celle du PC, plus l'avance donnée par A.dec (2f-) */
+let DEC=0;const now=()=>Date.now()+DEC,cale=A=>{const v=A&&(A.vrai||A);DEC=v&&v.dec||0;if(v&&v.nv)delete v.nv};
 const lc=s=>String(s==null?'':s).toLowerCase();
 const noAcc=s=>lc(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const M={
@@ -23,7 +25,8 @@ const SC={Global:'Globale',DomainLocal:'Domaine local',Universal:'Universelle'};
 const CL={ou:'Unité d\'organisation',user:'Utilisateur',group:'Groupe',computer:'Ordinateur',cont:'Conteneur',dom:'Domaine'};
 
 /* ---------- Création de l'annuaire de départ ---------- */
-function vide(){const A={n:1100,o:{}};
+/* nv : labo en préparation, rien n'est noté dans les journaux avant le premier geste (cale) */
+function vide(){const A={n:1100,o:{}};Object.defineProperty(A,'nv',{value:1,configurable:true});
   const put=(i,o)=>{A.o[i]=Object.assign({i},o);return i};
   put(1,{c:'dom',n:DOM});
   put(2,{c:'cont',p:1,n:'Builtin',sys:1});put(3,{c:'cont',p:1,n:'Computers',sys:1});put(4,{c:'ou',p:1,n:'Domain Controllers',sys:1,prot:0});put(5,{c:'cont',p:1,n:'Users',sys:1});
@@ -78,9 +81,9 @@ function pwBad(A,o,p){p=String(p||'');const k=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9
   if(o.sam&&o.sam.length>2&&lc(p).includes(lc(o.sam)))w.push('il contient le nom d\'ouverture de session');
   else for(const t of String(o.disp||'').split(/[\s,.\-_#]+/))if(t.length>2&&lc(p).includes(lc(t))){w.push(`il contient le nom de la personne (« ${t} »)`);break}
   return w}
-function setPw(A,o,p){const w=pwBad(A,o,p);if(w.length)throw new AdErr(M.mdp,'Mot de passe refusé : '+w.join(', et ')+'.','ADPasswordComplexity');o.pw=String(p);o.pwd=Date.now();o.bad=0}
+function setPw(A,o,p){const w=pwBad(A,o,p);if(w.length)throw new AdErr(M.mdp,'Mot de passe refusé : '+w.join(', et ')+'.','ADPasswordComplexity');o.pw=String(p);o.pwd=now();o.bad=0}
 const box=(A,p)=>{const o=A.o[p];if(!o||!isBox(o))throw new AdErr(M.absent,'Ce conteneur n\'existe pas.');return o};
-function add(A,o){o.i=++A.n;o.cr=Date.now();A.o[o.i]=o;return o}
+function add(A,o){o.i=++A.n;o.cr=now();A.o[o.i]=o;return o}
 
 /* ---------- Opérations ---------- */
 const op={
@@ -133,10 +136,10 @@ function logon(A,who,p,neu){let w=String(who||'').trim().replace(/^tssr\\/i,'');
   if(o.pw==null||o.pw!==p){if(o.i!==500)o.bad=(o.bad||0)+1;if(LOCK&&o.bad>=LOCK){o.lock=1;return{ok:0,k:'lock',o,ch:1,m:'Le compte référencé est actuellement verrouillé et il se peut qu\'il ne soit pas possible de s\'y connecter.',aide:`${LOCK} mots de passe faux : la stratégie de ce domaine vient de verrouiller le compte.`}}
    return Object.assign({o,ch:1,aide:LOCK?`Essai ${o.bad||1} sur ${LOCK} avant le verrouillage.`:'Dans ce domaine, aucun nombre d\'essais ne verrouille un compte : quelqu\'un peut essayer des mots de passe sans fin.'},faux)}
   if(!o.en)return{ok:0,k:'dis',o,m:'Votre compte a été désactivé. Contactez votre administrateur système.',aide:'Le mot de passe est bon, mais le compte est désactivé.'};
-  if(o.exp&&o.exp<Date.now())return{ok:0,k:'exp',o,m:'Le compte de l\'utilisateur a expiré.',aide:'La date d\'expiration du compte est passée.'};
+  if(o.exp&&o.exp<now())return{ok:0,k:'exp',o,m:'Le compte de l\'utilisateur a expiré.',aide:'La date d\'expiration du compte est passée.'};
   if(o.must){if(neu==null)return{ok:0,k:'must',o,m:'Vous devez changer le mot de passe de l\'utilisateur avant de vous connecter.'};
    const b=pwBad(A,o,neu);if(b.length||neu===o.pw)return{ok:0,k:'must',o,m:M.mdp+'.',aide:neu===o.pw?'Le nouveau mot de passe doit être différent de l\'ancien.':'Refusé : '+b.join(', et ')+'.'};
-   setPw(A,o,neu);o.must=0;o.chg=Date.now()}
-  o.bad=0;o.last=Date.now();return{ok:1,k:'ok',o,ch:1,m:'Session ouverte.'}}
+   setPw(A,o,neu);o.must=0;o.chg=now()}
+  o.bad=0;o.last=now();return{ok:1,k:'ok',o,ch:1,m:'Session ouverte.'}}
 
-return{ROOT,DOM,PW,pol,AdErr,M,SC,CL,lc,noAcc,vide,all,get,kids,isBox,dn,canon,byDn,nDn,sid,guid,bySam,under,members,direct,allGroups,op,logon,pwBad}})();
+return{now,cale,ROOT,DOM,PW,pol,AdErr,M,SC,CL,lc,noAcc,vide,all,get,kids,isBox,dn,canon,byDn,nDn,sid,guid,bySam,under,members,direct,allGroups,op,logon,pwBad}})();

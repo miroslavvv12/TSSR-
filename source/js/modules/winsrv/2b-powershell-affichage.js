@@ -19,7 +19,7 @@ const VUES = {
   'System.Management.Automation.PathInfo': { c: [col('Path')], auto: 1 },
   psvar: { c: [col('Name', 30), col('Value', 0)] }, hist: { c: [col('Id', -4), col('CommandLine', 0)] },
   service: { c: [col('Status', 8), col('Name', 18), col('DisplayName', 0)] }, process: { c: [['Handles', -7, o => scr(o.get('Handles'))], ['NPM(K)', -7, o => scr(Math.round(o.get('NPM') / 1024))], ['PM(K)', -8, o => scr(Math.round(o.get('PM') / 1024))], ['WS(K)', -10, o => scr(Math.round(o.get('WS') / 1024))], ['CPU(s)', -10, o => scr(o.get('CPU'))], ['Id', -7, o => scr(o.get('Id'))], ['SI', -3, o => scr(o.get('SI'))], ['ProcessName', 0, o => o.get('Name')]] } };
-const LISTES = /^Gp(o|Link|Perm)$|^(measure|ADPolicy)$/;
+const LISTES = /^Gp(o|Link|Perm|Bk)$|^(measure|ADPolicy|ADOpt|AdDel)$|^(Tsk|WB)/;
 const vueDe = v => v instanceof Hash ? 'hash' : v instanceof Obj ? v.t === 'dir' ? 'file' : v.t === 'entry' ? 'hash' : v.t === 'func' || v.t === 'alias' ? 'cmdlet' : v.t === 'group' && !v.h ? 'group' : VUES[v.t] ? v.t : '' : '';
 const droite = v => typeof v === 'number' || typeof v === 'boolean';
 const cale = (t, w, d) => { if (t.length > w) t = w > 3 ? t.slice(0, w - 3) + '...' : t.slice(0, w); return d ? t.padStart(w) : t.padEnd(w); };
