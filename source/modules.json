@@ -36,6 +36,7 @@
   "js/modules/winsrv/4e-labs-gpo.js",
   "js/modules/winsrv/4f-labs-exploitation.js",
   "js/modules/winsrv/4g-labs-virtu.js",
+  "js/modules/winsrv/4h-labs-pannes.js",
   "js/modules/winsrv/4b-editeur-script.js",
   "js/modules/winsrv/5a-fenetres-reseau.js",
   "js/modules/winsrv/5b-fenetres-partages.js",

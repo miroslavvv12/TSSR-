@@ -106,7 +106,7 @@ const op={
   if(o.c==='ou'&&(under(A,t,o.i)||t.c==='cont'))throw new AdErr('Le serveur n’effectuera pas l’opération demandée','Une OU ne peut aller ni dans elle-même, ni dans un conteneur système.');
   if(o.p!==p){chkCn(A,o.n,p,o.i);o.p=p}},
  rename(A,o,n){if(o.sys)throw new AdErr(M.refus,`« ${o.n} » fait partie du système.`);o.n=chkCn(A,n,o.p,o.i)},
- enable(A,o){if(o.pw==null)throw new AdErr(M.mdp,'Ce compte n\'a pas de mot de passe : donne-lui en un avant de l\'activer.','ADPasswordComplexity');o.en=1},
+ enable(A,o){if(o.c==='user'&&o.pw==null)throw new AdErr(M.mdp,'Ce compte n\'a pas de mot de passe : donne-lui en un avant de l\'activer.','ADPasswordComplexity');o.en=1},
  disable(A,o){if(o.i===500)throw new AdErr(M.refus,'Ne désactive pas le compte Administrateur du labo : tu ne pourrais plus rien faire.');o.en=0},
  unlock(A,o){o.lock=0;o.bad=0},
  pw(A,o,p){setPw(A,o,p)},

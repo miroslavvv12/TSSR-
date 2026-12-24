@@ -108,7 +108,7 @@ function installe(A, x = ici(A)) { const m = x.m, L = m.tr.map(k => U[k]).filter
 function termine(A, x) { const m = x.m, L = m.att.map(k => U[k]); for (const u of L) { m.inst[u.i] = now(); if (u.m && u.m > m.lcu) m.lcu = u.m; note(A, x, 'y19', [u.t]); } m.att = []; if (L.length) rapport(A, x); return L; }
 const red0 = N.cli.redemarre; N.cli.redemarre = A => { red0(A); const c = N.net(A).cli; if (c.maj) termine(A, poste(A)); };
 /* redémarrage du serveur : ses services automatiques repartent, puis les rôles qui l'attendaient se terminent (WsHv) */
-const AUSSI = []; function redemarre(A) { const v = V(A), m = X.pose(v); X.note(v, 'y6006', []); m.bt = now(); X.note(v, 'y6009', []); X.note(v, 'y6005', []); for (const k in m.svc || {}) if (m.svc[k].m !== 'Disabled' && m.svc[k].m !== 'Manual') m.svc[k].r = 1; if (v.maj && v.maj.srv) termine(v, serveur(v)); for (const f of AUSSI) f(v); if (v.gp) G.actualise(v); X.taches.auDemarrage(v); }
+const AUSSI = []; function redemarre(A) { const v = V(A), m = X.pose(v); X.note(v, 'y6006', []); m.bt = now(); X.note(v, 'y6009', []); X.note(v, 'y6005', []); X.services.auDemarrage(v); if (v.maj && v.maj.srv) termine(v, serveur(v)); for (const f of AUSSI) f(v); if (v.gp) G.actualise(v); X.taches.auDemarrage(v); }
 
 /* ---------- Ce qui se passe tout seul quand l'horloge du labo avance ---------- */
 const auto = (A, x) => { const c = conf(A, x); if (c.non) return null; if (c.opt == null) return x.k === 'srv' || !c.url && x.k !== 'cli' ? null : { opt: 4, jour: 0, h: 3, c }; return { opt: c.opt, jour: c.jour, h: c.h, c }; };

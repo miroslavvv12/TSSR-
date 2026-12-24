@@ -33,7 +33,21 @@ Non repris : guides (la Bibliothèque Cisco couvre les commandes Cisco ; command
 | S5 | Créer l'OU, le compte, le groupe global (missions `ou`, `user`, `grp`) | Installer AD DS et promouvoir le serveur, autoriser le DHCP, joindre CLI-W11 au domaine |
 | S7 | Groupes GG et DL (mission `agdlp`) | Droits NTFS et partage du dossier, puis test avec un nouveau compte |
 
-Décision : garder S5 et S7 jusqu'au chantier 5, qui doit intégrer la jonction au domaine, le DHCP, le DNS et les droits NTFS à la page Windows Server. Ne les retirer qu'une fois leur partie unique reprise.
+Décision du 22/12/2026 : garder S5 et S7 jusqu'au chantier 5. Ne les retirer qu'une fois leur partie unique reprise.
+
+Comparaison du 24/12/2026, à la fin du chantier 5 :
+
+| Ancienne mission | Repris dans la page Windows Server | Encore unique | Proposition |
+|---|---|---|---|
+| S1 Préparer le serveur | non | nommer un serveur neuf, lui donner une adresse fixe | garder |
+| S2 DHCP, S3 réservation | lab `wsdhcp` | dans le cours, sur un serveur sans domaine | garder |
+| S4 DNS | lab `wsdns` | installer le rôle DNS, partir de zéro | garder |
+| S5 Active Directory | OU, compte et groupe (`ou`, `user`, `grp`), DHCP autorisé (`wsdhcp`), jonction (`wsjoint`) | installer AD DS et promouvoir le serveur | garder jusqu'à la reprise de la promotion |
+| S6 dépannage | lab `wsmatin`, plus complet | une panne tirée au hasard | garder |
+| S7 droits du dossier Compta | groupes (`agdlp`), droits NTFS, partage et essai depuis le poste (`wspartage`), accès donné par un groupe (`wsacces`) | rien | retirer |
+| S8 journée de technicien | non | tout enchaîner, avec des comptes locaux | garder |
+
+S7 retirée le 24/12/2026, avec l'accord de Dimitri (code dans l'historique Git). Les résultats déjà enregistrés ne sont pas effacés. Les missions 1 à 9 portent sur un poste sans domaine : elles ne font pas double emploi.
 
 ## Oublié lors de la fusion de `main` : repris le 23/12/2026
 

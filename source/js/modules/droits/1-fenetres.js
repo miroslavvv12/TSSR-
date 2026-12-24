@@ -151,7 +151,8 @@ const MISS=[
 
 /* ---------- interface ---------- */
 const EXT_ACTS=[];let CB=null,W=null,M=null,wins=[],zc=10,root=null,flash='';
-const mis=()=>MISS.find(x=>x.id===ST.m)||MISS[0];
+/* mission enregistrée mais retirée depuis : on repart de la première, sans garder son bureau */
+const mis=()=>{const m=MISS.find(x=>x.id===ST.m);if(m)return m;ST.m=MISS[0].id;ST.W=null;ST.ex=null;return MISS[0]};
 function load(){M=mis();W=ST.W||M.start();ST.W=W}
 function reset(){M=mis();ST.W=W=M.start();wins=[];for(const k of M.open)openW(k);save()}
 function openW(k,data={}){const ex=wins.find(w=>w.k===k&&JSON.stringify(w.d)===JSON.stringify(data));if(ex){ex.z=++zc;return ex}
@@ -441,7 +442,7 @@ body.wdplein .wrap{max-width:none!important}body.wdplein #drt>.card:first-child{
 .wd-parts{flex:1;display:flex;gap:2px;min-width:0}.wd-p{background:#fff;border:1px solid #8a8a8a;border-top:8px solid #1f5fa8;padding:4px;font-size:12px;cursor:pointer;min-width:0;overflow:hidden}.wd-p.hid{border-top-color:#777;font-size:11px}.wd-p.un{border-top-color:#222;background:repeating-linear-gradient(45deg,#fff,#fff 6px,#eee 6px,#eee 12px)}
 @media (max-width:700px){.wd-desk{height:auto;min-height:520px}.wd-win{position:relative;left:0!important;top:0!important;width:auto!important;max-width:none;margin:6px}.wd-split{flex-direction:column}.wd-body{max-height:none}}`;document.head.appendChild(s)}
 function mount(el){root=el;css();if(!W){load();if(!wins.length)for(const k of M.open)openW(k)}wire();render()}
-window.WINSIM_OPEN=id=>{if(ST.m!==id){ST.m=id;ST.W=null;W=null;wins=[];ST.ex=null;save()}try{const b=document.querySelector('#drt [data-ty="win"]');if(b)b.click()}catch(_){}};
+window.WINSIM_OPEN=id=>{if(!MISS.some(m=>m.id===id)){if(typeof toast==='function')toast('Cette mission a été retirée. Son contenu est repris dans « Windows Server ».');return}if(ST.m!==id){ST.m=id;ST.W=null;W=null;wins=[];ST.ex=null;save()}try{const b=document.querySelector('#drt [data-ty="win"]');if(b)b.click()}catch(_){}};
 window.WINSIM_EXT={aclFull,par,nm,tick,IMP,base,addDisk,rootAcl,tick,can,canNet,why,princ,fold,VIEWS,MISS,EXT_ACTS,openW,close,msg,btn,chk,esc,low,clone,R,val,flash:t=>{flash=t},W:()=>W,wins:()=>wins,M:()=>M,ST:()=>ST,save};
 window.WINSIM={mount,eff,can,canNet,decide,M:MISS,base,addUsers,addDisk,addMatrix,get W(){return W},set W(x){W=x}};
 })();

@@ -238,3 +238,14 @@
 - Le serveur redémarre maintenant pour de bon (`Restart-Computer`, ou le bouton après un rôle qui le demande).
 - Pas comparé à un vrai serveur : modules UpdateServices et Hyper-V, `wsusutil`, noms français des fenêtres. Ils suivent la documentation.
 - Non simulés : HTTPS et serveurs WSUS en cascade, rapports, mises à jour hors calendrier, mémoire dynamique, réplication, migration, VLAN, virtualisation imbriquée.
+
+## 24/12/2026, chantier 5, lot 6 (pannes et doublons)
+
+- Dans `wsmatin`, la panne DHCP change d'une version à l'autre : étendue inactive, étendue pleine, serveur non autorisé. Les indices suivent la panne. Une réparation faite à la main sur le poste est refusée : tous les postes sont touchés.
+- `wssession` juge chaque ticket par une session vraiment ouverte après 9 h, pas par un réglage. Changer un mot de passe qui n'était pas en cause est accepté s'il n'empêche rien, mais le retour le signale tant que la session n'est pas ouverte.
+- `wscoupure` : le Spouleur est désactivé exprès, sur le conseil de Microsoft pour un contrôleur de domaine. Le relancer est une erreur.
+- Services : au redémarrage, seuls les services « Automatique » repartent. Un service « Désactivé » refuse de démarrer. Avant ce lot, un service « Manuel » restait en marche après un redémarrage, et un service désactivé démarrait quand même.
+- Date de fin d'un compte : la fenêtre donne le dernier jour, l'annuaire garde le lendemain à 0 h (Microsoft Learn, « Account Expiration »). Avant ce lot, la commande affichée par la fenêtre faisait perdre un jour.
+- Le compte d'un ordinateur s'active et se désactive maintenant par le clic droit. L'indice à la souris du lab `wsenquete` le demandait, et c'était impossible.
+- Un fichier lu par le réseau est noté comme ouvert par la personne (`WsDr.vuPar`), pas seulement le dossier.
+- Non simulés : mot de passe d'ordinateur désynchronisé, `Set-DnsServerResourceRecord`, début différé et récupération d'un service.

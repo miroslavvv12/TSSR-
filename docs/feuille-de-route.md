@@ -80,7 +80,8 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 5 : exploitation, en deux parties.
   - [x] Partie A, publiée en 2.13.0 le 24/12/2026 : journaux d'événements, planificateur de tâches, Sauvegarde Windows Server, sauvegarde des GPO, corbeille Active Directory, horloge du labo. Trois labs complets (`wssauve`, `wstache`, `wsenquete`).
   - [x] Partie B, publiée en 2.14.0 le 24/12/2026 : WSUS, page Windows Update du poste, Hyper-V (commutateurs, machines, points de contrôle, export). Trois labs complets (`wswsus`, `wshyperv`, `wspoint`). Vitesse comparée à la 2.13.0 sur un PC chargé : pas plus lente. La mesure sur un PC au repos reste à faire.
-- [ ] Lot 6 : pannes, et rangement des doublons avec les anciennes fenêtres (missions S5 et S7 : retrait seulement avec l'accord de Dimitri).
+- [x] Lot 6, publié en 2.15.0 le 24/12/2026 : pannes et rangement des doublons, fenêtre « Services », trois labs de panne en trois versions (`wsmatin`, `wssession`, `wscoupure`), 26e série de tests `pannes_page`.
+  - Mission S7 retirée avec l'accord de Dimitri. S5 reste jusqu'à la reprise de la promotion en contrôleur de domaine (voir `docs/doublons.md`).
 
 ## À trancher avec Dimitri
 
