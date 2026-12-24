@@ -19,7 +19,7 @@ const VUES = {
   'System.Management.Automation.PathInfo': { c: [col('Path')], auto: 1 },
   psvar: { c: [col('Name', 30), col('Value', 0)] }, hist: { c: [col('Id', -4), col('CommandLine', 0)] },
   service: { c: [col('Status', 8), col('Name', 18), col('DisplayName', 0)] }, process: { c: [['Handles', -7, o => scr(o.get('Handles'))], ['NPM(K)', -7, o => scr(Math.round(o.get('NPM') / 1024))], ['PM(K)', -8, o => scr(Math.round(o.get('PM') / 1024))], ['WS(K)', -10, o => scr(Math.round(o.get('WS') / 1024))], ['CPU(s)', -10, o => scr(o.get('CPU'))], ['Id', -7, o => scr(o.get('Id'))], ['SI', -3, o => scr(o.get('SI'))], ['ProcessName', 0, o => o.get('Name')]] } };
-const LISTES = /^(measure|ADPolicy)$/;
+const LISTES = /^Gp(o|Link|Perm)$|^(measure|ADPolicy)$/;
 const vueDe = v => v instanceof Hash ? 'hash' : v instanceof Obj ? v.t === 'dir' ? 'file' : v.t === 'entry' ? 'hash' : v.t === 'func' || v.t === 'alias' ? 'cmdlet' : v.t === 'group' && !v.h ? 'group' : VUES[v.t] ? v.t : '' : '';
 const droite = v => typeof v === 'number' || typeof v === 'boolean';
 const cale = (t, w, d) => { if (t.length > w) t = w > 3 ? t.slice(0, w - 3) + '...' : t.slice(0, w); return d ? t.padStart(w) : t.padEnd(w); };
@@ -51,7 +51,7 @@ class Ecran {
     if (v instanceof Hash) { this.debut(v, 'hash'); for (const [k, x] of v.list()) this.suite(entree(k, x), 'hash'); return; }
     if (v instanceof Obj && v.L) { for (const x of v.L) this.push(x); return; }
     if (v instanceof Obj && v.t === 'match') { this.lignes(); if (!this.m || !this.m.mt) { this.ecrit(''); this.m = this.m || { k: 'L', mt: 1 }; } return this.ecrit(str(v)); }
-    if (v instanceof Obj && v.s != null && !vueDe(v) && !/Version$|\.Guid$/.test(v.t)) { this.lignes(); return this.ecrit(str(v)); }
+    if (v instanceof Obj && v.s != null && !vueDe(v) && !LISTES.test(v.t) && !/Version$|\.Guid$/.test(v.t)) { this.lignes(); return this.ecrit(str(v)); }
     this.suite(v, vueDe(v)); }
   debut(v, n) { if (!this.m && n) this.m = { k: 'T', v: VUES[n], n, R: [] }; }
   suite(v, n) { if (!this.m) { if (n) this.debut(v, n); else { const o = enObj(v), C = Object.keys(o.p); if (!C.length) return; if (C.length > 4 || LISTES.test(o.t)) { this.m = { k: 'L', n: '' }; this.ecrit('', ''); } else this.m = { k: 'T', n: '', C, d: C.map(k => droite(o.p[k])), R: [] }; } }

@@ -198,3 +198,15 @@
 - Pas comparé à un vrai Windows : les textes de `net use` et `net share`, les tableaux du module SmbShare, les erreurs de partage et celles de `Set-Acl`. Ils suivent la documentation ou sont supposés.
 - Non simulés : audit, quotas, clichés instantanés, fichiers hors connexion, DFS.
 - Durées des labs : estimées, pas mesurées.
+
+## 24/12/2026, chantier 5, lot 4 (stratégies de groupe)
+
+- Une GPO est un objet de `WsGpo` (`2e-windows-gpo.js`). Ses liens sont portés par le domaine et les OU, comme dans un vrai annuaire. `resultat()` calcule ce qu'un compte reçoit ; le poste garde ce qu'il a vraiment appliqué (`cli.gp`), jusqu'au prochain `gpupdate`, démarrage ou ouverture de session.
+- Règles suivies, lues sur Microsoft Learn le 24/12/2026 : ordre d'application, « Appliqué », blocage, filtrage, lecture par l'ordinateur (MS16-072), préférences qui restent, mots de passe du domaine à la racine seulement.
+- Les règles de mots de passe de l'annuaire viennent maintenant de Default Domain Policy. Son seuil de verrouillage est à 5, comme avant dans le simulateur. Sur un domaine neuf il vaut 0 : c'est dit dans le bilan du lab `wsgpopanne`.
+- L'éditeur ne montre que les paramètres dont le simulateur montre l'effet. Une valeur de registre inconnue posée en PowerShell est gardée, et un conseil le dit.
+- Les lecteurs mappés, les règles de comptes et le refus d'appliquer n'ont pas de commande : la fenêtre le dit au lieu d'en inventer une. Pour tous les autres gestes, `gpo_page.py` rejoue la commande affichée et exige le même résultat.
+- Une GPO se voit à l'ouverture de session dès la première fois. Un vrai poste peut en demander deux (ouverture rapide) : c'est dit dans le bilan du lab `wsgpo`.
+- Phrases de `gpupdate`, de `gpresult` et des accès bloqués : celles d'un vrai Windows 11 en français. Pas comparé à un vrai domaine : la mise en page de `gpresult`, les noms des Modèles d'administration, les erreurs du module GroupPolicy.
+- Non simulés : actualisation automatique, sites, GPO locales, bouclage, filtres WMI, GPO Starter, stratégies de mot de passe affinées, historique des mots de passe. C'est dit en bas de la rubrique.
+- Les anciennes fenêtres sur les GPO (S5, S7, module Droits) restent en place : le rangement est au lot 6.

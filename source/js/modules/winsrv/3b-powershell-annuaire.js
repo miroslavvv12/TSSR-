@@ -124,7 +124,7 @@ def('Search-ADAccount','LockedOut:w AccountDisabled:w AccountInactive:w AccountE
   if(K[0]==='AccountInactive')c.sh.tip('La dernière connexion peut avoir 9 à 14 jours de retard dans AD, et un compte jamais utilisé sort aussi dans la liste.');
   return D.all(A).filter(o=>(o.c==='user'&&!a.ComputersOnly)||(o.c==='computer'&&!a.UsersOnly)).filter(o=>(!b||D.under(A,o,b.i))&&T(o)).map(o=>acct(A,o))});
 def('Get-ADDomain','Identity:o0<',(a,c)=>new Obj({DistinguishedName:D.ROOT,DNSRoot:D.DOM,DomainControllersContainer:'OU=Domain Controllers,'+D.ROOT,DomainMode:'Windows2025Domain',Forest:D.DOM,InfrastructureMaster:'SRV-DC1.tssr.lan',Name:'tssr',NetBIOSName:'TSSR',PDCEmulator:'SRV-DC1.tssr.lan',RIDMaster:'SRV-DC1.tssr.lan',UsersContainer:'CN=Users,'+D.ROOT},'ADDomain'));
-def('Get-ADDefaultDomainPasswordPolicy','Identity:o0<',()=>new Obj({ComplexityEnabled:true,DistinguishedName:D.ROOT,LockoutDuration:new Span(18e5),LockoutObservationWindow:new Span(18e5),LockoutThreshold:D.LOCK,MaxPasswordAge:new Span(42*day),MinPasswordAge:new Span(day),MinPasswordLength:7,PasswordHistoryCount:24,ReversibleEncryptionEnabled:false},'ADPolicy'));
+def('Get-ADDefaultDomainPasswordPolicy','Identity:o0<',(a,c)=>{const P=D.pol(c.A);return new Obj({ComplexityEnabled:!!P.cplx,DistinguishedName:D.ROOT,LockoutDuration:new Span(P.dur*6e4),LockoutObservationWindow:new Span(P.ret*6e4),LockoutThreshold:P.lock,MaxPasswordAge:new Span(P.max*day),MinPasswordAge:new Span(P.min*day),MinPasswordLength:P.len,PasswordHistoryCount:P.hist,ReversibleEncryptionEnabled:false},'ADPolicy')});
 
 
 /* Colonne vide parce que la propriété n'est pas chargée d'office */

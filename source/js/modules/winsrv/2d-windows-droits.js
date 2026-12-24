@@ -22,12 +22,12 @@ const nomM = m => { const x = SIMPLES.find(s => (s[2] | SYNC) === (m | SYNC)); r
 
 /* ---------- Qui ---------- */
 const V = A => A.vrai || A, surCli = A => N.surPoste(A), ERR = N.E;
-const MOTS = { tlm: 'Tout le monde', ua: 'AUTORITE NT\\Utilisateurs authentifiés', sys: 'AUTORITE NT\\Système', cp: 'CREATEUR PROPRIETAIRE', la: 'BUILTIN\\Administrateurs', lu: 'BUILTIN\\Utilisateurs' };
-const SID = { tlm: 'S-1-1-0', ua: 'S-1-5-11', sys: 'S-1-5-18', cp: 'S-1-3-0', la: 'S-1-5-32-544', lu: 'S-1-5-32-545', adm: 'S-1-5-21-2718281828-314159265-1414213562-1001' };
+const MOTS = { tlm: 'Tout le monde', ua: 'AUTORITE NT\\Utilisateurs authentifiés', sys: 'AUTORITE NT\\Système', edc: 'AUTORITE NT\\ENTERPRISE DOMAIN CONTROLLERS', cp: 'CREATEUR PROPRIETAIRE', la: 'BUILTIN\\Administrateurs', lu: 'BUILTIN\\Utilisateurs' };
+const SID = { tlm: 'S-1-1-0', ua: 'S-1-5-11', sys: 'S-1-5-18', edc: 'S-1-5-9', cp: 'S-1-3-0', la: 'S-1-5-32-544', lu: 'S-1-5-32-545', adm: 'S-1-5-21-2718281828-314159265-1414213562-1001' };
 function nomP(A, q) { if (q === 'adm') return N.net(A).cli.nom + '\\admin'; if (MOTS[q]) return MOTS[q]; const o = V(A).o[q]; return !o ? sidP(A, q) : o.p === 2 ? 'BUILTIN\\' + o.n : 'TSSR\\' + o.sam; }
 const sidP = (A, q) => SID[q] || D.sid(V(A).o[q] || { i: +q });
 const court = (A, q) => { const n = nomP(A, q); return n.split('\\').pop(); };
-const ANGLAIS = { everyone: 'Tout le monde', administrators: 'Administrateurs', users: 'Utilisateurs', 'domain users': 'Utilisateurs du domaine', 'domain admins': 'Admins du domaine', 'authenticated users': 'Utilisateurs authentifiés', system: 'Système', 'creator owner': 'CREATEUR PROPRIETAIRE' };
+const ANGLAIS = { everyone: 'Tout le monde', administrators: 'Administrateurs', users: 'Utilisateurs', 'domain users': 'Utilisateurs du domaine', 'domain admins': 'Admins du domaine', 'domain computers': 'Ordinateurs du domaine', 'authenticated users': 'Utilisateurs authentifiés', system: 'Système', 'creator owner': 'CREATEUR PROPRIETAIRE' };
 /* le compte désigné par un texte : nom, DOMAINE\nom, nom@domaine ou SID */
 function cherche(A, t) { const v = V(A), s = lc(String(t == null ? '' : t).trim()).replace(/’/g, '\''), P = surCli(A), sid = s.replace(/^\*/, ''); if (!s) return null;
   if (/^s-1-/.test(sid)) { for (const k in SID) if (lc(SID[k]) === sid && (P || !/^(la|lu|adm)$/.test(k))) return k; const o = D.all(v).find(x => x.sam && lc(D.sid(x)) === sid); return o ? o.i : null; }
