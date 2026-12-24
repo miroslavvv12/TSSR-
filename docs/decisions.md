@@ -259,3 +259,4 @@
 - Une preuve sans aide notée compte comme « Guidé » : on n'invente pas une réussite sans aide.
 - La fiche d'une panne ne nomme pas ses savoir-faire, et « Mes compétences » ne la propose sous le nom de sa cause que s'il ne reste rien d'autre : ce serait donner la réponse.
 - Les listes `c` (`LABT`) et `comp` (labs) sont supprimées : `source/donnees/competences.json` est la seule déclaration.
+- « Mes compétences » ne propose que des activités qui peuvent vraiment faire monter d'un niveau (`portee()`, table `GLU`). Un genre dont l'aide n'est pas notée ne va pas au-dessus de « Guidé ».

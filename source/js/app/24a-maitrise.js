@@ -20,12 +20,15 @@ for(const g in REF.activites)for(const id in REF.activites[g])REF.activites[g][i
 SAV.forEach(s=>{s.hc=s.Q.length>0&&s.Q.every(isHC)});
 const savDe=(g,id)=>((REF.activites[g]||{})[id]||[]).map(k=>SAVI[k]);
 const plafond=(g,id)=>REF.plafonds[g+':'+id]||REF.genres[g][0];
-const savPrat=s=>s.A.filter(a=>plafond(a.g,a.id)>1);
+/* Ce qu'une réussite prouve vraiment aujourd'hui. 2 : jour et aide notés. 1 : réussite lue, aide non notée, donc « Guidé » au plus. Absent : pas encore lu (chantier 3, lot 2). */
+const GLU={cisco:2,linux:2,ws:2,net:1,fenetres:1,vm:1,dep:1,cas:1,parc:1};
+const portee=a=>GLU[a.g]?Math.min(plafond(a.g,a.id),GLU[a.g]>1?4:2):0;
+const savPrat=s=>s.A.filter(a=>portee(a)>1);
 const actJamais=a=>REF.jamais.includes(a.g+':'+a.id);
 /* Nombre de cas différents où tout faire seul. Un lab avec variantes (v dans LABT) en compte deux. */
-const savCas=s=>s.A.filter(a=>plafond(a.g,a.id)>3&&!actJamais(a)).reduce((n,a)=>n+(((LABT[a.g]||[]).find(l=>l.id===a.id)||{}).v?2:1),0);
+const savCas=s=>s.A.filter(a=>portee(a)>3&&!actJamais(a)).reduce((n,a)=>n+(((LABT[a.g]||[]).find(l=>l.id===a.id)||{}).v?2:1),0);
 /* Le plus haut niveau que l'appli sait prouver aujourd'hui */
-const savHaut=s=>{const n=savCas(s);return n>1?4:n?3:Math.max(s.Q.length>=MQMIN?1:0,...s.A.map(a=>plafond(a.g,a.id)).filter(x=>x<3))};
+const savHaut=s=>{const n=savCas(s);return n>1?4:n?3:Math.max(s.Q.length>=MQMIN?1:0,...s.A.filter(a=>!actJamais(a)).map(portee).filter(x=>x<3))};
 /* Une panne : nommer ses savoir-faire avant la réussite donnerait la cause */
 const actPanne=a=>savDe(a.g,a.id).some(s=>s.id==='diag');
 /* Phrase affichée dans la fiche d'un lab */

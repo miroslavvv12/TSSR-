@@ -10,16 +10,17 @@ function actOuvre(g,id){const va=(t,m,f)=>{navBtn(t).click();if(f)Mod.quand(m,()
   if(g==='fenetres')return va('drt','droits',()=>WINSIM_OPEN(id));if(g==='droits')return va('drt');if(g==='nat')return va('natg');if(g==='exb')return va('exb');if(g==='cmd')return planGo('cn');
   if(g==='atelier')return va('atelier','atelier',()=>ECF_OPEN(id));if(g==='soirs'){S.so.cur=+id;save();return va('soirs')}if(g==='jeux')return va(id);
   pracInfo(null,g+':'+id).go()}
-/* Ordre dans lequel proposer les pratiques : ce qui peut prouver le plus, puis ce qui n'a jamais été réussi, puis l'ordre du référentiel */
-function savSuite(m){const fait=a=>m.P.some(p=>p.g===a.g&&p.id===a.id),T=savPrat(m.s).filter(a=>!actJamais(a)&&a.g!=='exb'),
+/* Seulement les pratiques qui peuvent faire monter d'un niveau. Ordre : ce qui peut prouver le plus, puis ce qui n'a jamais été réussi, puis l'ordre du référentiel */
+function savSuite(m){const fait=a=>m.P.some(p=>p.g===a.g&&p.id===a.id),vrt=a=>(LABT[a.g].find(l=>l.id===a.id)||{}).v,
+    T=savPrat(m.s).filter(a=>!actJamais(a)&&(m.niv<2||portee(a)>3)&&!(m.niv>2&&fait(a)&&!vrt(a))),
     /* Proposer une panne sous le nom de sa cause la gâcherait : seulement s'il ne reste rien d'autre à faire */
     C=m.s.id==='diag'?T:T.filter(a=>!actPanne(a)),L=C.some(a=>!fait(a))?C:T;
-  return L.map((a,i)=>[plafond(a.g,a.id)>3?0:1,fait(a)?1:0,i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]).map(x=>x[3])}
+  return L.map((a,i)=>[portee(a)>3?0:1,fait(a)?1:0,i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]).map(x=>x[3])}
 const cpJour=d=>new Date(d*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 /* Une phrase : ce qui manque pour le niveau suivant */
 function savManque(m){const {s,st,niv}=m,haut=savHaut(s),prat=savSuite(m).length;
   if(niv===4)return'Prouvé deux fois, sur des cas différents, à plusieurs jours d\'écart.';
-  if(niv>=haut)return`L'appli ne sait pas encore prouver plus que « ${MNIV[haut]} » ici : il lui manque ${haut<2?'un exercice pratique':haut<3?'un lab où tu fais tout toi-même':'un deuxième cas à résoudre'}.`;
+  if(niv>=haut)return`L'appli ne sait pas encore prouver plus que « ${MNIV[haut]} » ici : il lui manque ${haut<2?'un exercice pratique':haut<3?'un lab où tu fais tout toi-même et où l\'aide est notée':'un deuxième cas où l\'aide est notée'}.`;
   if(niv===3){const A=m.P.filter(p=>p.h===0&&p.d!=null&&plafond(p.g,p.id)>3),d=A.length?Math.min(...A.map(p=>p.d))+MJOURS:null;
     return`Pour « Confirmé » : réussis un autre cas sans aide${d==null?'':d>today()?`, à partir du ${cpJour(d)}`:', dès maintenant'}. Un autre lab ou une variante conviennent.`}
   if(niv===2)return'Pour « Autonome » : réussis un lab sans ouvrir aucun indice.';
@@ -43,7 +44,7 @@ function compRender(){const B=$('#cpBody');if(!B)return;const L=savoirs(),par={}
    <dl><dt>Notions</dt><dd>${MQN} questions ou plus avec ${MQP} % de réponses justes, ou le test de la leçon réussi.</dd><dt>Guidé</dt><dd>Une pratique réussie avec un indice, ou sans que l'aide soit notée.</dd><dt>Autonome</dt><dd>Un lab réussi sans ouvrir d'aide.</dd><dt>Confirmé</dt><dd>Deux cas différents réussis sans aide, à ${MJOURS} jours d'écart au moins.</dd></dl>
    <p>Un QCM ne prouve jamais plus que « Notions ». Un dépannage à choix, une mise en situation ou un lab où les commandes sont données ne prouvent jamais plus que « Guidé ».</p>
    <p>Les 10 compétences sont celles du titre (RNCP 42463). Leur découpage en savoir-faire est celui de l'appli, pas un document officiel. « Hors cours » : aucune question ne vient de tes cours.</p>
-   <p>Pas encore pris en compte : l'Atelier, les examens blancs ECF, la NAT pas à pas, les soirées, les commandes et les calculs.</p></details>`;
+   <p>« Monter un réseau », les fenêtres Windows et les labs sur VM ne notent pas encore l'aide : ils s'arrêtent à « Guidé ». Pas encore pris en compte : l'Atelier, les examens blancs ECF, la NAT pas à pas, les soirées, les commandes et les calculs.</p></details>`;
   const remplit=d=>{const e=d.querySelector('.cp-d');if(!e.firstChild){e.innerHTML=cpDetail(par[d.dataset.s],par);
     e.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>actOuvre(...b.dataset.act.split('|')));e.querySelectorAll('[data-qs]').forEach(b=>b.onclick=()=>goQuiz('sv:'+b.dataset.qs,'qcm'));
     e.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>compVoir(b.dataset.sv))}};

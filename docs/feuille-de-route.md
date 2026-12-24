@@ -86,7 +86,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 ## Chantier 3 : moteur de compétences (branche `chantier-3/competences`)
 
 - [ ] Lot 1, prêt, à publier avec son accord : référentiel de 81 savoir-faire reliés aux 10 compétences du titre, avec prérequis ; chaque question et activité déclare ce qu'elle prouve ; niveau calculé par savoir-faire ; page « Mes compétences » ; accueil corrigé ; 27e série de tests `competences_page`.
-- [ ] Lot 2 : un seul journal de preuves. Atelier, ECF, NAT, soirées, commandes, calculs, « Monter un réseau », VM et dépannages notent le jour et l'aide. Un niveau ancien passe « à vérifier ».
+- [ ] Lot 2 : un seul journal de preuves. Atelier, ECF, NAT, soirées, commandes, calculs, « Monter un réseau », VM et dépannages notent le jour et l'aide. Un niveau ancien passe « à vérifier ». Aujourd'hui, l'appli peut prouver « Confirmé » pour 42 savoir-faire sur 81, « Autonome » au plus pour 4, « Guidé » pour 15, « Notions » pour 20.
 - [ ] Lot 3 : diagnostic de la cause (prérequis, objectifs ratés).
 - [ ] Lot 4 : séance du jour calculée à partir des compétences, expliquée en une phrase.
 - [ ] Lot 5 : test de positionnement facultatif.
