@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-06dEgNuczLHFvx0iQUpnyDFUhKaVvWZ1VsG1U24myTg=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-a4PXEmtIfwYkm0A5U3fqRkP21St8Bbh7810/2b292LM=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xBT9fa4sAqPWbm7Jg8ACSd4AuxXQc3eRaLRGs0Izcb8=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-06dEgNuczLHFvx0iQUpnyDFUhKaVvWZ1VsG1U24myTg=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-9kBt+67rHqSp9esoGQby6GzbW3IK8SHE52luW7SY9Hc=' 'sha256-DOjREIGb2GIlII+i+vsFIEksueqL830DIiqj8g1P368=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -1642,6 +1642,8 @@ svg.ns text{fill:currentColor;paint-order:stroke;stroke:var(--surface);stroke-wi
 .card .ac-t{font-size:var(--t-4);font-weight:600;line-height:1.3}
 .ac-d{color:var(--muted);font-size:var(--t-3);font-variant-numeric:tabular-nums}
 .ac-les h3{font-size:var(--t-6);line-height:1.25;letter-spacing:-.01em}
+.plt>:first-child{flex:1 1 420px}
+.ac-les .ac-pq,.ac-pq{margin-top:var(--e-2);max-width:75ch;color:var(--fg);font-size:var(--t-4);line-height:1.5}
 .ac-les p{margin-top:var(--e-1);color:var(--muted);font-size:var(--t-3);font-variant-numeric:tabular-nums}
 .pt{display:inline-block;width:3px;height:3px;margin:0 9px;border-radius:50%;background:currentColor;vertical-align:middle}
 .ac-go{display:flex;flex-wrap:wrap;gap:var(--e-2);align-items:center}
@@ -2065,7 +2067,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.18.1',EMPREINTE='00111a17',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.19.0',EMPREINTE='866e5420',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -6686,7 +6688,9 @@ function bloqActifs(){const R={},t=today();if(!S.bl.length)return R;const P=preu
 function bloqRacine(k,A){let w=null;for(const vu=[k];;){const f=SAVI[k].pre.filter(p=>!vu.includes(p)).map(p=>({p,b:(A[p]||{}).b,q:savQuest(SAVI[p])})).find(x=>x.b||x.q.v>=MQMIN&&x.q.p<MQP);if(!f)return{k,w};w=f;k=f.p;vu.push(k)}}
 /* La pratique à proposer : d'abord un exercice dont c'est le sujet principal, puis, à égalité, un exercice du même genre que celui où l'on bloque */
 function bloqPrat(k,g,id){const m=savoirs().find(x=>x.s.id===k),autre=a=>!(a.g===g&&a.id===id),rang=a=>(savDe(a.g,a.id)[0].id===k?0:2)+(a.g===g?0:1);
-  let L=savSuite(m).filter(a=>autre(a)&&(k==='diag'||!actPanne(a)));if(!L.length)L=savPrat(m.s).filter(a=>autre(a)&&!actJamais(a)&&!actPanne(a));return{m,a:L.map((a,i)=>[rang(a),i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2])[0]}}
+  let L=savSuite(m).filter(a=>autre(a)&&(k==='diag'||!actPanne(a)));if(!L.length)L=savPrat(m.s).filter(a=>autre(a)&&!actJamais(a)&&!actPanne(a));L=L.map((a,i)=>[rang(a),i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]);return{m,L,a:L[0]}}
+/* Hors de l'exercice : un autre exercice que celui qui a bloqué, ou celui-là s'il n'y en a pas d'autre */
+const bloqAutre=(k,b)=>{const x=bloqPrat(k,b.g,b.id);return x.a?x:bloqPrat(k)};
 const bloqBt=(x,cl)=>`<div class="actions">${x.a?`<button class="btn${cl||''}" data-bq="${x.a.g}|${esc(x.a.id)}">${typo(esc(actNom(x.a.g,x.a.id)))}</button>`:x.m.st.n?`<button class="btn${cl||''}" data-bqq="${x.m.s.id}">${plur(x.m.st.n,'question')}</button>`:''}<button class="link" data-bqs="${x.m.s.id}">Voir ce savoir-faire</button></div>`;
 const bloqQuand=b=>b.d===today()?'aujourd\'hui':'le '+cpJour(b.d);
 /* Le message affiché dans l'exercice. Rien si la cause est le sujet même de l'exercice : on y est déjà. */
@@ -6694,7 +6698,7 @@ function bloqHtml(g,id,i,k,test){const D=savDe(g,id).map(s=>s.id).filter(x=>x!==
   if(D.includes(r.k)&&(D.length<2||!SAVI[r.k].A.some(a=>savDe(a.g,a.id).length<2&&portee(a)>3&&!actJamais(a)&&!(a.g===g&&a.id===id))))return'';
   const x=bloqPrat(r.k,g,id);if(!x.a&&!x.m.st.n)return'';const c=D.find(y=>bAvant(y).includes(k));
   return`<div class="bq"><p><b>Ce qui bloque : ${typo(esc(bMin(SAVI[r.k].n)))}.</b></p><p>${typo(esc((test?`Le test échoue, et l'objectif ${i+1} n'est pas atteint. `:'')+(r.k===k?(c?`Il faut savoir le faire avant de « ${bMin(SAVI[c].n)} ».`:test?'':`L'objectif ${i+1} le demande.`):
-    `L'objectif ${i+1} demande de « ${bMin(SAVI[k].n)} ». Mais il faut d'abord savoir « ${bMin(SAVI[r.k].n)} », et ${r.w.b?`tu as eu besoin de la réponse ${bloqQuand(r.w.b)} (${actNom(r.w.b.g,r.w.b.id)})`:`tu n'as que ${r.w.q.p} % de réponses justes aux questions`}.`)))} Travaille ce point, puis reviens : ton travail ici est gardé.</p>${bloqBt(x)}</div>`}
+    `L'objectif ${i+1} demande de « ${bMin(SAVI[k].n)} ». Mais il faut d'abord savoir « ${bMin(SAVI[r.k].n)} », et ${r.w.b?`ce point t'a déjà bloqué ${bloqQuand(r.w.b)} (${actNom(r.w.b.g,r.w.b.id)})`:`tu n'as que ${r.w.q.p} % de réponses justes aux questions`}.`)))} Travaille ce point, puis reviens : ton travail ici est gardé.</p>${bloqBt(x)}</div>`}
 const bloqPose=(el,h)=>{if(!el)return h;const V=el.parentElement;V.querySelectorAll('.bq').forEach(e=>e.remove());if(h){el.insertAdjacentHTML('beforeend',h);const e=el.lastElementChild;e.setAttribute('role','status');requestAnimationFrame(()=>e.scrollIntoView({block:'nearest'}))}return h};
 /* ok = la liste des objectifs, atteints ou non ; ou(i) = l'élément de l'objectif i, où poser le message. Renvoie le message. */
 window.BLOQUE={
@@ -6719,7 +6723,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 /* En tête de « Mes compétences » : les blocages actifs, le plus simple à débloquer d'abord (celui qui a le moins de prérequis) */
 function bloqListe(){const A=bloqActifs(),K=Object.keys(A).sort((a,b)=>bAvant(a).length-bAvant(b).length||A[b].n-A[a].n);if(!K.length)return'';
   return`<section class="card cp-bq"><h3>Ce qui te bloque</h3><ul>${K.slice(0,3).map((k,i)=>{const {n,b}=A[k],suite=K.filter(x=>x!==k&&bAvant(x).includes(k));
-    return`<li><p><b>${typo(esc(SAVI[k].n))}</b><br><span>${n>1?`Bloqué ${n} fois, la dernière `:'Bloqué '}${typo(esc(bloqQuand(b)+' : '+actNom(b.g,b.id)))}.${suite.length?` À débloquer avant « ${typo(esc(bMin(SAVI[suite[0]].n)))} ».`:''}</span></p>${bloqBt(bloqPrat(k),i?'':' primary')}</li>`}).join('')}</ul>${K.length>3?`<p class="empty">Et ${K.length-3} autre${K.length>4?'s':''}, à voir après ceux-là.</p>`:''}</section>`}
+    return`<li><p><b>${typo(esc(SAVI[k].n))}</b><br><span>${n>1?`Bloqué ${n} fois, la dernière `:'Bloqué '}${typo(esc(bloqQuand(b)+' : '+actNom(b.g,b.id)))}.${suite.length?` À débloquer avant « ${typo(esc(bMin(SAVI[suite[0]].n)))} ».`:''}</span></p>${bloqBt(bloqAutre(k,b),i?'':' primary')}</li>`}).join('')}</ul>${K.length>3?`<p class="empty">Et ${K.length-3} autre${K.length>4?'s':''}, à voir après ceux-là.</p>`:''}</section>`}
 /* ---------- Mon bilan ----------
    S.act = {jour : réponses de ce jour}, noté par dayCount(). Les séances d'avant cette mesure viennent de S.planLog. */
 const labsFaitsK=k=>{const L=parcJson(k).labs||{};return Object.keys(L).filter(i=>L[i]&&L[i].done)};
@@ -6769,6 +6773,8 @@ const JLU={};
 function parcJson(k){let t=null,v={};try{t=localStorage.getItem(k)}catch(e){}const c=JLU[k];if(c&&c[0]===t)return c[1];try{v=JSON.parse(t||'{}')||{}}catch(e){}JLU[k]=[t,v];return v}
 function parcCount(m){return m==='oral'?(S.orals||[]).length:m==='exam'?(S.exams||[]).length:(S.score[m]||{n:0}).n}
 function parcBase(o){const r=parcRow(o.id);r.base=r.base||{};(o.x.p||[]).forEach(k=>{const m=k.split(':')[0];if(['sr','cartes','cmd','ouv','ordre','ports','oral','exam'].includes(m)&&r.base[m]==null)r.base[m]=parcCount(m)});return r}
+/* Les pratiques qui comptent pour finir l'étape : pas celles que l'appli ne propose jamais (DHCP réglé sur un routeur, hors cours) */
+const parcPr=o=>(o.x.p||[]).filter(k=>!REF.jamais.includes(k));
 /* Une activité de pratique : nom, durée, faite ou non, ouverture */
 function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
     nav=(t,qm)=>$(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click(),sc=(box,at)=>Mod.quand('labs',()=>{const e=$(`#${box} .sc[data-${at}="${a}"]`);if(e)e.click()});
@@ -6791,11 +6797,11 @@ function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(
 function pracGo(o,k){if(Ecran.pratique(o.id,k))return;parcBase(o);S.parc.back=o.id;save();pracInfo(o,k).go();parcBack()}
 /* Bouton « Revenir à ma leçon » dans l'en-tête, pendant un exercice ouvert depuis le parcours */
 function parcBack(){const b=$('#parcBack');if(!b)return;const o=S.parc&&S.parc.back&&parcGet(S.parc.back),on=!!o&&!['parc','plan','home'].includes(S.pref.tab)&&!Volet.vu('parc');b.hidden=!on;if(on)b.title=o.x.t}
-function parcSt(o){const r=parcS().r[o.id]||{},P=(o.x.p||[]),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=pd===P.length;return{r,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
+function parcSt(o){const r=parcS().r[o.id]||{},P=parcPr(o),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=pd===P.length;return{r,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
 function parcNext(){return parcAll().find(o=>parcSt(o).go)||null}
 /* Nombre d'étapes terminées à la suite, depuis la première */
 function parcFin(){let n=0;for(const E of (typeof PARC==='undefined'?[]:PARC)){if(parcAll().filter(o=>o.E===E).every(o=>parcSt(o).full))n++;else break}return n}
-function parcMin(o){const s=parcSt(o);let m=s.ok?0:s.r.l?15:(o.proj?40:o.x.m);if(!s.r.sk&&!s.r.f)(o.x.p||[]).forEach(k=>{const i=pracInfo(o,k);if(!i.ok)m+=i.min});return m}
+function parcMin(o){const s=parcSt(o);let m=s.ok?0:s.r.l?15:(o.proj?40:o.x.m);if(!s.r.sk&&!s.r.f)parcPr(o).forEach(k=>{const i=pracInfo(o,k);if(!i.ok)m+=i.min});return m}
 /* Mise en forme des leçons */
 function pf(t){return esc(t).split(/(\[\[.+?\]\])/).map((x,i)=>i%2?'<code>'+x.slice(2,-2)+'</code>':typo(x)).join('').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}
 function pBlk(L){return L.map(b=>typeof b==='string'?`<p>${pf(b)}</p>`:Array.isArray(b)?`<ul>${b.map(x=>`<li>${pf(x)}</li>`).join('')}</ul>`:b.h?`<h3>${pf(b.h)}</h3>`:b.c?`<pre class="pcode" tabindex="0">${esc(b.c)}</pre>`:b.n?`<ol>${b.n.map(x=>`<li>${pf(x)}</li>`).join('')}</ol>`:b.f?`<div class="pflow">${b.f.map(x=>`<span>${pf(x)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`:b.t?`<div class="ptab"><table><thead><tr>${b.t[0].map(x=>`<th>${pf(x)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r=>`<tr>${r.map(x=>`<td>${pf(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'').join('')}
@@ -6834,7 +6840,7 @@ function parcOne(B,o){const r=parcBase(o),St=parcSteps(o);if(!St.some(x=>x[0]===
   if(k==='l')h=`<div class="pimg"><b>L'idée à retenir</b><p>${pf(o.x.img)}</p></div>${pBlk(o.x.b)}`;
   else if(k==='e')h=`<h3>${pf(o.x.ex[0])}</h3>${pBlk(o.x.ex[1])}<h3>Les pièges</h3><div class="ppie">${o.x.pie.map(([a,b])=>`<div><p class="a">${pf(a)}</p><p class="b">${pf(b)}</p></div>`).join('')}</div><div class="pimg pro"><b>Au travail</b><p>${pf(o.x.pro)}</p></div>`;
   else if(k==='q')h=`<p>Réponds de tête. En cas d'erreur, lis l'explication et réessaie : ici, rien n'est noté.</p>${o.x.q.map((q,j)=>parcQH(q,j,(r.q||{})[j],pOrd(j+n*5+1,q[1].length),true)).join('')}`;
-  else if(k==='p')h=`${o.proj?`<p>${pf(o.x.d)}</p>`:'<p>C\'est ici que tu progresses le plus. Fais ces exercices dans l\'ordre, puis reviens passer le test.</p>'}<div class="plsuite">${o.x.p.map(p=>{const x=pracInfo(o,p);return`<div class="plstep${x.ok?' ok':''}"><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}</b><span>${esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} </span></span><span class="mn">${x.min} min</span><button class="btn" data-pp="${p}">${x.ok?'Refaire':'Ouvrir'}</button></div>`}).join('')}</div>`;
+  else if(k==='p')h=`${o.proj?`<p>${pf(o.x.d)}</p>`:'<p>C\'est ici que tu progresses le plus. Fais ces exercices dans l\'ordre, puis reviens passer le test.</p>'}<div class="plsuite">${o.x.p.map(p=>{const x=pracInfo(o,p);return`<div class="plstep${x.ok?' ok':''}"><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}</b><span>${REF.jamais.includes(p)?'Hors cours, facultatif : le DHCP s\'y règle sur un routeur.':esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} </span></span><span class="mn">${x.min} min</span><button class="btn" data-pp="${p}">${x.ok?'Refaire':'Ouvrir'}</button></div>`}).join('')}</div>`;
   else if(k==='w')h=parcLiv(o,r);
   else h=parcTestH(o,r);
   const talk=parcTalk.id===o.id&&$('#paOut');
@@ -7967,46 +7973,60 @@ function fcAns(ok){if(!fcCur||!fcBack)return;const k=qKey(fcCur);S.miss[k]=ok?Ma
 function toastLite(t){if(typeof toast==='function')toast(t)}
 $('#fcFace').onclick=()=>{fcBack?null:fcFlip()};
 
-/* ---------- Séance du jour : un programme différent chaque jour ----------
-   S.plan = {d: jour, theme, prat: {k, id, label}, due: nb à revoir au départ, c: compteurs {rev, fiche, qcm, ouv, dep, sr, cmd}, done}
-   S.planLog = [{d, theme, prat, done}] (60 derniers) ; S.planSeen[theme] = dernier jour travaillé en séance ; S.planN = nb de séances créées.
-   Thème : jamais travaillé en séance d'abord, puis réussite faible, puis le plus ancien ; les thèmes de cours passent avant les hors cours.
-   Pratique : tourne sur 4 jours (lab Cisco, dépannage, sous-réseaux, lab Linux ou commandes). */
-function planTheme(excl){const now=today(),seen=S.planSeen||{};
-  const sc=t=>{const st=tStats([t]),last=seen[t],age=last==null?60:Math.min(60,now-last),fresh=last==null&&!st.v?25:0;
-    return age+fresh+(st.p==null?10:(100-st.p)/4)+(HCT.includes(t)?-20:0)+Math.random()*3};
-  const L=QTHEMES.filter(t=>t!==excl&&t!=='Anglais technique');return L.sort((a,b)=>sc(b)-sc(a))[0]}
-/* Séance du soir (v2, 08/12/2026) : 1 h 30 ou 2 h (S.pref.planDur = '90' | '120'), en 4 parties avec une pause.
-   1 Échauffement (révisions dues) · 2 Cours du jour, thème A (fiche, QCM, questions ouvertes ou cartes) · ☕ pause ·
-   3 Pratique (lab complet Cisco/Linux en alternance, commandes Cisco par niveaux, réseau mélangé, sous-réseaux) ·
-   4 Consolidation (10 QCM sur un 2e thème plus faible, puis entretien oral ou ticket de dépannage, en alternance).
-   Compteurs dans S.plan.c (planCount, branché sur tally et sur l'entretien oral). */
-/* dhcp et dep3 : DHCP sur un routeur, hors cours, jamais proposés comme lab suivant */
-const PLAN_SKIP=['libre','defi','swdefi','rtdefi','eialea','eidepa','dhcp','dep3'];
-function planLab(n){const st=k=>parcJson(k).labs||{};
-  const next=(L,st)=>L.find(l=>l.T&&!PLAN_SKIP.includes(l.id)&&!(st[l.id]&&st[l.id].done));
-  const ci=next(LABT.cisco,st('tssr2-cisco')),lx=next(LABT.linux,st('tssr2-linux'));
-  const C=ci&&{k:'cisco',id:ci.id,label:`Lab Cisco ${ci.n} · ${ci.titre}`},L=lx&&{k:'linux',id:lx.id,label:`Lab Linux ${lx.n} · ${lx.titre}`};
-  return (n%2?(L||C):(C||L))||{k:'cisco',id:'defi',label:'Défi du jour (lab chronométré)'}}
-function planTheme2(a){const R=QTHEMES.filter(t=>t!==a&&t!=='Anglais technique').map(t=>({t,st:tStats([t])})).filter(x=>x.st.v>=3).sort((x,y)=>x.st.p-y.st.p);
-  return R.length&&R[0].st.p<80?R[0].t:planTheme(a)}
-/* Séance du soir (v3, 22/12/2026) : elle suit « Mon parcours ». S.plan = {v:3, d: jour, les: étape du parcours (ou null si tout est fini), lt: son nom, theme, theme2,
-   B: étape du soir et suivantes [{id, pr: pratiques à faire au départ, l0 / t0 / w0: leçon, test, livrable déjà faits au départ}], due, fin, c: compteurs, done}.
-   Trois durées (S.pref.planDur) : 120, 60 ou 30 minutes. Sans étape restante, on garde l'ancien programme (thème le plus faible). */
-const PLAN_C=()=>({rev:0,fiche:0,qcm:0,ouv:0,fc:0,cn:0,sr:0,mix:0,qcm2:0,dep:0,oral:0});
-function planWeak(a){const R=QTHEMES.filter(t=>t!==a&&t!=='Anglais technique').map(t=>({t,st:tStats([t])})).filter(x=>x.st.v>=3&&x.st.p<80).sort((x,y)=>x.st.p-y.st.p);return R.length?R[0].t:null}
-function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:(o.x.p||[]).filter(k=>!pracInfo(o,k).ok)}}
-function planSet(P,o){P.les=o?o.id:null;P.lt=o?o.x.t:null;P.theme=o?o.x.th:planTheme();P.theme2=o?planWeak(P.theme):planTheme2(P.theme);
-P.B=[];if(o){const A=parcAll(),i=A.indexOf(o);P.B=[o,...A.slice(i+1).filter(x=>parcSt(x).go).slice(0,2)].map(planBlk)}return P}
-function plan(){const t=today(),o=S.plan;if(o&&o.d===t&&o.v===3)return o;const same=o&&o.d===t;
-  if(o&&!same&&!o.logged){S.planLog=S.planLog||[];S.planLog.unshift({d:o.d,theme:o.lt||o.theme,prat:'',done:!!o.done});S.planLog=S.planLog.slice(0,60)}
+/* ---------- Séance du jour : calculée à partir des savoir-faire, et expliquée en une phrase ----------
+   1 Échauffement : les questions à revoir.
+   2 Reprendre : les savoir-faire qui passent avant la suite (priorites), dans cet ordre :
+     bl  il a bloqué dans un exercice ; celui dont dépend la leçon du jour d'abord, puis celui qui a le moins de prérequis
+     qu  il a bloqué, mais c'est un de ses prérequis qui n'est pas su (moins de 70 % aux questions) : on fait les questions du prérequis
+     vf  son niveau est ancien, il est à vérifier
+     cf  réussi sans aide il y a 7 jours ou plus : un autre cas suffit pour « Confirmé »
+     mo  réussi avec de l'aide il y a 3 jours ou plus : à refaire sans aide
+     nv  jamais pratiqué, et ses prérequis sont là (seulement quand le parcours est fini)
+   3 La suite de « Mon parcours » : leçon, pratique, test.
+   4 En 2 h, de quoi entretenir le reste.
+   Quand la reprise ne laisse pas la place à la leçon, la leçon ou sa pratique est repoussée (att), et la séance suivante commence par elle (alt) : sinon, un élève qui bloque souvent n'avancerait plus.
+   Un savoir-faire pratiqué aujourd'hui n'est pas proposé une deuxième fois : c'est à distance dans le temps qu'il se confirme. Une activité « jamais » n'est jamais proposée.
+   S.plan = {v:4, d: jour, les: étape du parcours (null si tout est fini), lt: son nom, theme, B: étape du jour et suivantes [{id, pr: pratiques à faire au départ, l0 / t0 / w0: leçon, test, livrable déjà faits au départ}],
+     cp: [{k: savoir-faire, r: raison, a: 'genre|id' ou null pour des questions, min, w: la raison en mots}], pl: phrase quand la séance commence par la leçon, sv2: savoir-faire le moins sûr aux questions, vu: déjà proposés aujourd'hui,
+     due, fin, ti: titre affiché, att: leçon ou pratique repoussée, c: compteurs (planCount), done}
+   S.planLog = [{d, theme, done}] (60 derniers) ; S.planN = nombre de séances créées. Trois durées (S.pref.planDur) : 120, 60 ou 30 minutes. */
+const PLAN_C=()=>({rev:0,fiche:0,qcm:0,ouv:0,fc:0,cn:0,sr:0,mix:0,qcm2:0,dep:0,oral:0,sq:{}});
+const PRMIN={atelier:30,fenetres:15,jeux:8,droits:8,nat:10,cmd:8},PRQ=10,PRMO=3;
+const prMin=a=>PRMIN[a.g]||pracInfo(null,a.g+':'+a.id).min;
+/* Jour de la dernière pratique réussie (0 si le jour n'est pas connu) */
+const prJour=m=>Math.max(0,...m.P.filter(p=>plafond(p.g,p.id)>1).map(p=>p.d||0));
+const planLu=o=>{const r=parcRow(o.id);return!!r.l||parcSt(o).ok};
+/* Les savoir-faire à reprendre avant d'avancer. o = l'étape du parcours qui vient, vu = ceux déjà proposés aujourd'hui. Renvoie {L: la liste, lb: le blocage que la leçon du jour travaille elle-même} */
+function priorites(o,vu){const S1=savoirs(),M={},t=today(),A=bloqActifs(),L=[],pris=new Set(vu||[]),K=o&&REF.activites.parc[o.id]||[],avant=new Set(K.flatMap(bAvant));let lb=null;S1.forEach(m=>M[m.s.id]=m);
+  const court=T=>T.filter(a=>a.g!=='exb').sort((a,b)=>(prMin(a)>45)-(prMin(b)>45))[0],
+    mets=(k,r,T,w)=>{const m=M[k];if(pris.has(k)||L.length>2||prJour(m)===t)return;const a=T&&court(T),c=a&&a.g+'|'+a.id;if(a?L.some(x=>x.a===c):r!=='bl'&&r!=='qu'||!m.st.n)return;pris.add(k);L.push({k,r,a:c||null,min:a?prMin(a):6,w})},
+    suite=m=>savSuite(m).filter(a=>m.s.id==='diag'||!actPanne(a)).map((a,i)=>[savDe(a.g,a.id)[0]===m.s?0:1,i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]);
+  const tot=k=>K.includes(k)||avant.has(k);Object.keys(A).sort((a,b)=>tot(b)-tot(a)||bAvant(a).length-bAvant(b).length||A[b].n-A[a].n).forEach(k=>{if(L.length>2)return;const r=bloqRacine(k,A),b=(A[r.k]||A[k]).b,dep=avant.has(r.k)?', et la prochaine leçon en dépend':'';
+    if(K.includes(r.k)&&!planLu(o)){lb=lb||{k:r.k,b};pris.add(r.k);return}
+    if(r.k===k||r.w.b)mets(r.k,'bl',bloqAutre(r.k,b).L,`tu as bloqué dessus ${bloqQuand(b)}, dans « ${actNom(b.g,b.id)} »${dep}`);
+    else mets(r.k,'qu',null,`tu n'as que ${r.w.q.p} % de réponses justes, et il faut le savoir avant de « ${bMin(SAVI[k].n)} », qui t'a bloqué ${bloqQuand(b)}`)});
+  S1.filter(m=>m.age).sort((a,b)=>b.age-a.age).forEach(m=>mets(m.s.id,'vf',suite(m),`ta dernière réussite de ce niveau a ${m.age} jours`));
+  const seul=m=>Math.min(...m.P.filter(p=>mPreuve(p)>2&&p.d!=null&&plafond(p.g,p.id)>3).map(p=>p.d));
+  S1.filter(m=>m.niv===3&&!m.age&&savHaut(m.s)>3&&seul(m)+MJOURS<=t).sort((a,b)=>seul(a)-seul(b)).forEach(m=>mets(m.s.id,'cf',suite(m),'tu l\'as déjà réussi sans aide, et un autre cas suffit maintenant pour « Confirmé »'));
+  S1.filter(m=>m.niv===2&&!m.age&&savHaut(m.s)>2&&t-prJour(m)>=PRMO).sort((a,b)=>prJour(a)-prJour(b)).forEach(m=>mets(m.s.id,'mo',suite(m),'tu l\'as réussi, mais pas encore sans aide'));
+  if(!o)S1.filter(m=>m.niv<2&&savHaut(m.s)>1&&m.s.pre.every(k=>M[k].niv||savHaut(SAVI[k])<1)).sort((a,b)=>!!a.s.hc-!!b.s.hc||a.niv-b.niv).forEach(m=>mets(m.s.id,'nv',suite(m),'tu ne l\'as pas encore pratiqué, et tu as ses prérequis'));
+  return{L,lb}}
+function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcPr(o).filter(k=>!pracInfo(o,k).ok)}}
+function planSet(P,o){const {L,lb}=priorites(o,P.vu),nu=!Object.keys(S.pr).length&&savoirs().every(m=>!m.niv);
+  P.les=o?o.id:null;P.lt=o?o.x.t:null;P.cp=L;P.vu=[...(P.vu||[]),...L.map(x=>x.k)];
+  const fa=savoirs().filter(m=>m.st.v>=MQMIN&&m.st.p<MQP&&!L.some(x=>x.k===m.s.id)).sort((a,b)=>a.st.p-b.st.p)[0];P.sv2=fa?fa.s.id:null;
+  const q=[...L.map(x=>x.k),P.sv2].filter(Boolean).map(k=>SAVI[k].Q[0]).find(Boolean);P.theme=o?o.x.th:q?q.t:QTHEMES[S.planN%QTHEMES.length];
+  P.pl=lb?`La leçon du jour porte sur « ${bMin(SAVI[lb.k].n)} », qui t'a bloqué ${bloqQuand(lb.b)}.`:!o?'Ton parcours est fini et aucun savoir-faire n\'est à reprendre : tu entretiens ce que tu sais.':nu?'Tu n\'as encore rien prouvé : tu commences par la première leçon du parcours.':'Aucun savoir-faire à reprendre aujourd\'hui : tu avances dans ton parcours.';
+  P.B=[];if(o){const A=parcAll(),i=A.indexOf(o);P.B=[o,...A.slice(i+1).filter(x=>parcSt(x).go).slice(0,2)].map(planBlk)}return P}
+function plan(){const t=today(),o=S.plan;if(o&&o.d===t&&o.v===4)return o;const same=o&&o.d===t;
+  if(o&&!same&&!o.logged){S.planLog=S.planLog||[];S.planLog.unshift({d:o.d,theme:o.ti||o.lt||o.theme,prat:'',done:!!o.done});S.planLog=S.planLog.slice(0,60)}
   if(!same)S.planN=(S.planN||0)+1;
-  S.plan=planSet({v:3,d:t,lab:null,fin:['cas','oral','dep'][(S.planN||0)%3],due:Math.min(20,QUIZ.filter(isDue).length),c:Object.assign(PLAN_C(),same?o.c:{})},parcNext());save();return S.plan}
-/* Après une séance finie, ou si l'étape est terminée : continuer avec la suite, le même soir */
-function planMore(){const P=S.plan;planSet(P,parcNext());P.done=false;P.due=0;P.more=(P.more||0)+1;P.c=PLAN_C();save()}
+  S.plan=planSet({v:4,d:t,alt:!!(o&&!same&&o.done&&o.att),fin:['cas','oral','dep'][(S.planN||0)%3],due:Math.min(20,QUIZ.filter(isDue).length),c:Object.assign(PLAN_C(),same?o.c:{})},parcNext());save();return S.plan}
+/* Après une séance finie, ou si l'étape est terminée : continuer avec la suite, le même jour */
+function planMore(){const P=S.plan;P.alt=!!P.att;P.done=false;P.due=0;P.more=(P.more||0)+1;P.c=PLAN_C();planSet(P,parcNext());save()}
 function labDone(key,id){const x=(parcJson(key).labs||{})[id];return !!(x&&x.done)}
 const planDur=()=>({30:30,60:60})[S.pref.planDur]||120;
-/* Une étape du parcours dans la soirée : leçon, questions, pratique, test. max = minutes à ne pas dépasser ; first = première étape de la soirée */
+/* Une étape du parcours dans la séance : leçon, questions, pratique, test. max = minutes à ne pas dépasser ; first = première étape, et rien n'est à reprendre avant */
 function planBlock(b,D,used,max,first){const o=parcGet(b.id),r=parcRow(o.id),L=[],add=(part,x)=>L.push(Object.assign({part,oid:o.id},x)),sum=()=>used+L.reduce((a,x)=>a+x.min,0),at='@'+o.id;let rest=0;
   if(!o.proj&&!b.l0){add(2,{k:'les'+at,ic:'book',t:`Leçon : ${o.x.t}`,sub:'La leçon, puis l\'exemple. Prends ton temps.',min:Math.round(o.x.m*.6),ok:!!r.l&&!!r.e});
     add(2,{k:'ver'+at,ic:'quest',t:'Quatre questions pour vérifier',sub:'Tu peux te tromper et réessayer.',min:5,ok:!!r.qk})}
@@ -8015,47 +8035,52 @@ function planBlock(b,D,used,max,first){const o=parcGet(b.id),r=parcRow(o.id),L=[
   let put=0;for(const x of pr){const long=D===30&&x.min>30;if((first&&!put&&(long?b.t0||o.proj:sum()+x.min<=D||(b.l0&&!L.length)))||sum()+x.min+tm<=max){add(3,Object.assign({},x,long?{sub:'Plus long que 30 minutes : avance un peu, tu reprendras un autre soir.'}:null,{k:'p:'+x.key+at}));put++}else rest++}
   if(!b.t0&&(sum()+tm<=max+8||!L.length))add(4,{k:'tes'+at,ic:'award',t:o.proj?'Test de fin d\'étape':'Test de la leçon',sub:o.proj?'12 questions sur toute l\'étape, 9 bonnes réponses pour valider.':'8 questions, 6 bonnes réponses pour valider.',min:10,ok:!!r.ok});
   return{L,rest}}
-function planParc(P){const c=P.c,D=planDur(),okd=id=>!!(parcS().r[id]||{}).ok,sum=()=>L.reduce((a,x)=>a+x.min,0),max=D===120?104:D===60?52:28,due=Math.min(P.due,D===120?20:10);let L=[],rest=0;
+/* Un savoir-faire à reprendre. un = le premier : sa raison est déjà dans la phrase. Fait quand une pratique de ce savoir-faire est réussie ce jour-là, ou quand ses questions sont faites */
+function planCp(x,i,P,T,un){const s=SAVI[x.k],nom=s.n,W=un?'':' '+x.w.replace(/^./,c=>c.toUpperCase())+'.';if(!x.a){const n=Math.min(PRQ,s.Q.length),c=(P.c.sq||{})[x.k]||0;return{part:6,k:'cp:'+i,ic:'quest',t:`${n} questions : ${'savoir-faire à reprendre'}`,sub:`${nom}.${W}`,min:x.min,ok:c>=n,cnt:`${Math.min(c,n)}/${n}`}}
+  const [g,id]=x.a.split('|'),fait=(L,f)=>L.some(p=>p.d!=null&&p.d>=P.d&&f(p));
+  return{part:x.r==='nv'?3:6,k:'cp:'+i,ic:'tools',t:actNom(g,id),sub:`${nom}.${W}${x.r==='cf'||x.r==='mo'?' N\'ouvre aucune aide.':''}`,min:x.min,
+    ok:fait(T[x.k],p=>plafond(p.g,p.id)>1)||savDe(g,id).some(y=>fait(T[y.id],p=>p.g===g&&p.id===id))}}
+function planSteps(){const P=plan(),c=P.c,D=planDur(),long=D===120,max=long?104:D===60?52:28,due=Math.min(P.due,long?20:10),okd=id=>!!(parcS().r[id]||{}).ok,sum=()=>L.reduce((a,x)=>a+x.min,0),T=preuves(),les=!!(P.les&&P.B.length);let L=[],rest=0,att='',pas=false;
+  const cps=lim=>{for(const [i,x] of P.cp.entries()){const n=L.filter(y=>y.k.startsWith('cp:')).length;if(n>=(les?1:2)*(long?2:1)||lim&&sum()+x.min>lim||n&&sum()+x.min>max*.65)continue;const y=planCp(x,i,P,T,!n);if(D===30&&x.min>30)y.sub+=' Plus long que 30 minutes : avance un peu, tu reprendras un autre jour.';L.push(y)}},
+    lecon=()=>{P.B.forEach((b,i)=>{const o=parcGet(b.id),seul=!i&&!L.some(x=>x.k.startsWith('cp:')),m=b.l0?10:o.proj?25:Math.round(o.x.m*.6)+5;
+      if(i&&(rest||att||!long||o.proj||max-sum()<(b.l0?15:m+10)))return;if(!i&&!seul&&sum()+m>max+8){att=o.x.t;return}
+      const vus=L.filter(x=>x.k.startsWith('cp:')).map(x=>P.cp[+x.k.slice(3)].a),x=planBlock(Object.assign({},b,{pr:b.pr.filter(k=>!vus.includes(k.replace(':','|')))}),D,sum(),max,seul);if(!i){rest=x.rest;pas=!seul&&rest>0&&!x.L.some(y=>y.part===3);if(!x.L.length){att=o.x.t;rest=0;return}}L=L.concat(x.L)})};
   if(due)L.push({part:1,k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
-  P.B.forEach((b,i)=>{const o=parcGet(b.id);if(i&&(rest||D<120||o.proj||max-sum()<(b.l0?15:Math.round(o.x.m*.6)+15)))return;const x=planBlock(b,D,sum(),max,!i);L=L.concat(x.L);if(!i)rest=x.rest});
-  if(D===120){const ex=[];if(OUV.some(x=>x.t===P.theme)&&!P.B[0].pr.some(k=>k.startsWith('ouv')))ex.push({k:'ouv',ic:'pen',t:'Une question ouverte, comme à l\'examen',sub:'Rédige vraiment, puis compare avec la réponse modèle.',min:8,ok:c.ouv>=1});
-    if(okd('ios'))ex.push({k:'cn',ic:'term',t:'8 commandes Cisco',sub:'Pour garder la main.',min:6,ok:c.cn>=8,cnt:`${Math.min(c.cn,8)}/8`});
-    if(okd('sr'))ex.push({k:'sr',ic:'calc',t:'5 calculs de sous-réseaux',sub:'Un peu chaque soir, jusqu\'à l\'automatisme.',min:6,ok:c.sr>=5,cnt:`${Math.min(c.sr,5)}/5`});
-    if(P.theme2)ex.push({k:'qcm2',ic:'target',t:`10 QCM sur ton point faible : ${P.theme2}`,sub:'Lis chaque explication.',min:9,ok:c.qcm2>=10,cnt:`${Math.min(c.qcm2,10)}/10`});
-    for(const x of ex)if(sum()+x.min<=114)L.push(Object.assign({part:5},x))}
-  return Object.assign(L,{rest})}
-function planSteps(){const P=plan();if(P.les&&P.B&&P.B.length)return planParc(P);
-  if(!P.lab){P.lab=planLab(S.planN-1);save()}
-  const c=P.c,D=planDur(),long=D===120,court=D===30,hasO=OUV.some(x=>x.t===P.theme),lab=P.lab||{k:'wait',label:'en préparation…'},due=Math.min(P.due,long?20:10),nq=long?20:10,L=[],add=(part,o)=>L.push(Object.assign({part},o));
-  if(due)add(1,{k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
-  add(2,{k:'qcm',ic:'pen',t:`${nq} QCM : ${P.theme}`,sub:'Lis chaque explication, surtout quand tu as juste par hasard.',min:long?18:9,ok:c.qcm>=nq,cnt:`${Math.min(c.qcm,nq)}/${nq}`});
-  if(hasO&&!court)add(2,{k:'ouv',ic:'pen',t:`Une question ouverte : ${P.theme}`,sub:'Rédige vraiment, puis compare avec la réponse modèle.',min:8,ok:c.ouv>=1});
-  if(!court)add(3,{k:'lab',ic:'tools',t:lab.label,sub:'Jusqu\'au bout, toutes les tâches.',min:30,ok:lab.k==='cisco'||lab.k==='linux'?labDone(PROG.nom(lab.k),lab.id):false});
-  if(long)add(3,{k:'sr',ic:'calc',t:'8 calculs de sous-réseaux',sub:'Réseau, broadcast, plage, nombre d\'hôtes.',min:9,ok:c.sr>=8,cnt:`${Math.min(c.sr,8)}/8`});
-  if(long&&P.theme2)add(5,{k:'qcm2',ic:'target',t:`10 QCM : ${P.theme2}`,sub:'Un thème à consolider.',min:10,ok:c.qcm2>=10,cnt:`${Math.min(c.qcm2,10)}/10`});
-  if(long)add(5,P.fin==='oral'?{k:'oral',ic:'mic',t:'Entretien technique : 5 questions',sub:'À voix haute, comme devant le jury.',min:12,ok:c.oral>=5,cnt:`${Math.min(c.oral,5)}/5`}:P.fin==='cas'?{k:'cas',ic:'case',t:'Une mise en situation type TSSR',sub:'Jusqu\'à ta note sur 20.',min:20,ok:c.cas>=1}:{k:'dep',ic:'sos',t:'Un ticket de dépannage',sub:'Diagnostic, cause, correction, puis clôture du ticket.',min:12,ok:c.dep>=1});
-  return L}
+  const alt=les&&P.alt;if(alt){lecon();cps(max+4)}else{cps();if(les)lecon()}
+  const ex=[],hasO=OUV.some(x=>x.t===P.theme);
+  if(!les){const nq=long?20:10;ex.push({k:'qcm',ic:'pen',t:`${nq} QCM : ${P.theme}`,sub:'Lis chaque explication, surtout quand tu as juste par hasard.',min:long?18:9,ok:c.qcm>=nq,cnt:`${Math.min(c.qcm,nq)}/${nq}`})}
+  if(hasO&&D>(les?60:30)&&!(les&&P.B[0].pr.some(k=>k.startsWith('ouv'))))ex.push({k:'ouv',ic:'pen',t:les?'Une question ouverte, comme à l\'examen':`Une question ouverte : ${P.theme}`,sub:'Rédige vraiment, puis compare avec la réponse modèle.',min:8,ok:c.ouv>=1});
+  if(long){if(okd('ios'))ex.push({k:'cn',ic:'term',t:'8 commandes Cisco',sub:'Pour garder la main.',min:6,ok:c.cn>=8,cnt:`${Math.min(c.cn,8)}/8`});
+    if(okd('sr'))ex.push({k:'sr',ic:'calc',t:'5 calculs de sous-réseaux',sub:'Un peu à chaque séance, jusqu\'à l\'automatisme.',min:6,ok:c.sr>=5,cnt:`${Math.min(c.sr,5)}/5`});
+    if(P.sv2){const n=Math.min(PRQ,SAVI[P.sv2].Q.length);ex.push({k:'qcm2',ic:'target',t:`${n} questions sur ton point faible`,sub:`${SAVI[P.sv2].n}. Lis chaque explication.`,min:9,ok:c.qcm2>=n,cnt:`${Math.min(c.qcm2,n)}/${n}`})}
+    if(!les)ex.push(P.fin==='oral'?{k:'oral',ic:'mic',t:'Entretien technique : 5 questions',sub:'À voix haute, comme devant le jury.',min:12,ok:c.oral>=5,cnt:`${Math.min(c.oral,5)}/5`}:P.fin==='cas'?{k:'cas',ic:'case',t:'Une mise en situation type TSSR',sub:'Jusqu\'à ta note sur 20.',min:20,ok:c.cas>=1}:{k:'dep',ic:'sos',t:'Un ticket de dépannage',sub:'Diagnostic, cause, correction, puis clôture du ticket.',min:12,ok:c.dep>=1})}
+  for(const x of ex)if(sum()+x.min<=(long?114:max)||!L.length)L.push(Object.assign({part:5},x));
+  /* La phrase : elle parle de ce qui vient en premier, et c'est la seule explication à lire */
+  const p=L.find(x=>x.k.startsWith('cp:')),x=p&&P.cp[+p.k.slice(3)],lec=les&&!att;
+  return Object.assign(L,{rest,att,rep:!!att||pas,ti:lec?P.lt:x?SAVI[x.k].n:P.theme,pq:alt&&P.cp.length?`La séance précédente était une reprise : aujourd'hui, tu avances d'abord dans ton parcours.`:!x?P.pl:`${lec?'Avant la leçon, tu':'Tu'} ${x.r==='nv'?'apprends à':'reprends'} « ${bMin(SAVI[x.k].n)} » : ${x.w}.`})}
 function planCheck(){const P=plan(),L=planSteps(),n=L.filter(x=>x.ok).length,e=$('#planCnt');if(e)e.textContent=n===L.length?'✓':`${n}/${L.length}`;
-  if(n===L.length&&!P.done){P.done=true;(S.planSeen=S.planSeen||{})[P.theme]=today();save();toast('Séance terminée.')}
+  if(P.ti!==L.ti||P.att!==L.rep){P.ti=L.ti;P.att=L.rep;save()}
+  if(n===L.length&&!P.done){P.done=true;save();toast('Séance terminée.')}
   return{L,n}}
 function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c,cur=m==='quiz'?qCur:m==='ouv'?oqCur:m==='cartes'?fcCur:null,inc=k=>{c[k]=(c[k]||0)+1};
-  if(m==='quiz'&&qMode==='rev')inc('rev');else if(m==='quiz'&&cur&&cur.t===P.theme)inc('qcm');else if((m==='quiz'||m==='cartes')&&cur&&cur.t===P.theme2)inc('qcm2');
+  const sv=(m==='quiz'||m==='cartes')&&cur?cur.k||REF.themes[cur.t]:null;
+  if(m==='quiz'&&qMode==='rev')inc('rev');else if(m==='quiz'&&cur&&cur.t===P.theme)inc('qcm');
+  if(sv){if(sv===P.sv2)inc('qcm2');const q=c.sq=c.sq||{};if((P.cp||[]).some(x=>!x.a&&x.k===sv))q[sv]=(q[sv]||0)+1}
   if(m==='cartes'&&cur){if(cur.t===P.theme){inc('fc');inc('qcm')}else if(isDue(cur))inc('rev')}
   if(m==='ouv'&&cur&&cur.t===P.theme)inc('ouv');if(m==='dep')inc('dep');if(m==='mix')inc('mix');if(m==='sr')inc('sr');if(m==='cmd')inc('cn');if(m==='oral')inc('oral');
-  if(c.qcm||c.ouv)(S.planSeen=S.planSeen||{})[P.theme]=today();save();planCheck()}
+  save();planCheck()}
 function planGo(k){const P=plan(),nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
   if(k==='rev')return nav('quiz','rev');
   if(k==='fiche'){fiTheme=S.pref.fiTheme=P.theme;save();nav('quiz','fiche');return fiRender()}
   if(k==='mix'){nav('clib');return Mod.quand('clib',()=>CLIB.view('mix'))}
-  if(k==='qcm')return goQuiz(P.theme,'qcm');if(k==='ouv')return goQuiz(P.theme,'ouv');if(k==='fc')return goQuiz(P.theme,'cartes');if(k==='qcm2')return goQuiz(P.theme2,'qcm');
+  if(k==='qcm')return goQuiz(P.theme,'qcm');if(k==='ouv')return goQuiz(P.theme,'ouv');if(k==='fc')return goQuiz(P.theme,'cartes');if(k==='qcm2')return goQuiz('sv:'+P.sv2,'qcm');
+  if(k.startsWith('cp:')){const x=P.cp[+k.slice(3)];return x.a?actOuvre(...x.a.split('|')):goQuiz('sv:'+x.k,'qcm')}
   if(k==='oral'){orScope=S.pref.orScope='cours';save();return nav('quiz','oral')}
-  if(k==='dep'){nav('dep');const i=DEP.findIndex(x=>S.depBest[x.id]==null);return depStart(i<0?Math.floor(Math.random()*DEP.length):i)}
+  if(k==='dep'){nav('dep');const i=DEP.findIndex(x=>S.depBest[x.id]==null&&!actJamais({g:'dep',id:x.id}));return depStart(i<0?0:i)}
   const [kk,oid]=k.split('@');if(oid){const o=parcGet(oid);if(kk==='les')return parcOpen(oid,parcRow(oid).l?'e':'l');if(kk==='ver')return parcOpen(oid,'q');if(kk==='tes')return parcOpen(oid,'t');return kk==='p:w'?parcOpen(oid,'w'):pracGo(o,kk.slice(2))}
   if(k==='sr')return nav('sr');
   if(k==='cas'){nav('cas');const x=casNext();return x&&casOpen(x.id)}
-  if(k==='cn'){nav('cmd');const m=$('#cmdMode [data-v="niv"]');return m&&m.click()}
-  if(k==='lab'){const lab=P.lab;if(!lab)return;nav(lab.k);return Mod.quand('labs',()=>{const b=$(`#${lab.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${lab.id}"]`);b&&b.click()})}}
-
+  if(k==='cn'){nav('cmd');const m=$('#cmdMode [data-v="niv"]');return m&&m.click()}}
 /* ---------- Carnet d'erreurs (PC) : S.errs = [{k:'q', id: qKey, r: réponse choisie, n, d} | {k:'cisco'|'linux', lab, ln, lt, cmd, tip, task, n, d}], le plus récent en premier, 150 maximum.
    Rempli par qAnswer et les cartes (QCM ratés) et par les labs (window.TSSRErr, commandes refusées dans les labs). « Compris ✓ » retire l'erreur. */
 function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.lab+'|'+x.cmd.toLowerCase();const k=key(e),o=S.errs.find(x=>key(x)===k);
@@ -8308,8 +8333,8 @@ function remBind(){chips('remD',S.pref.remD||'tous',v=>{S.pref.remD=v;save()});$
     const st=await tssrDownload('rappel-seance-tssr.ics',ics,'text/calendar;charset=utf-8');
     if(st!=='saved'){$('#remMsg').textContent=tssrDlMsg(st,'');return}
     $('#remMsg').textContent=`Fichier créé : séance à ${t}, ${S.pref.remD==='sem'?'du lundi au vendredi':'tous les jours'}. Ouvre-le, puis clique sur « Enregistrer » dans Outlook ou ton agenda.`}}
-function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0),nx=L.find(x=>!x.ok),D=planDur(),fini=n===L.length,o=P.les&&parcGet(P.les),log=(S.planLog||[]).slice(0,14),A=parcAll();
-  const PARTS={1:'Échauffement',2:P.les?'Apprendre':`Thème : ${P.theme}`,3:'Pratiquer',4:'Valider',5:'Entretenir'};
+function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0),nx=L.find(x=>!x.ok),D=planDur(),fini=n===L.length,o=P.les&&!L.att&&parcGet(P.les),log=(S.planLog||[]).slice(0,14),A=parcAll();
+  const PARTS={1:'Échauffement',2:'Apprendre',3:'Pratiquer',4:'Valider',5:'Entretenir',6:'Reprendre'};
   const step=(x,t)=>`<div class="plstep${x.ok?' ok':x===nx?' nx':''}"><span class="hr">${t}</span><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}${x.ok?'<span class="sr-only"> (fait)</span>':''}</b><span>${esc(x.sub)}${x.cnt?` ${x.cnt}.`:''}</span></span><span class="mn">${x.min} min</span>${x.ok?'':`<button class="btn${x===nx?' primary':''}" data-pg="${esc(x.k)}">${x===nx?'Commencer':'Ouvrir'}</button>`}</div>`;
   /* Heures prévues : on part de maintenant pour ce qui reste à faire */
   let t=Date.now(),cum=0,pz=false,oid=P.les,last='',body='';const hm=()=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
@@ -8317,14 +8342,14 @@ function planRender(){const P=plan(),{L,n}=planCheck(),min=L.filter(x=>!x.ok).re
     if(x.oid&&x.oid!==oid){oid=x.oid;last='';body+=`<h3 class="plnext">Ensuite : ${esc(parcGet(oid).x.t)}</h3>`}if(x.part!==last){body+=`<div class="plpart">${esc(PARTS[x.part])}</div>`;last=x.part}
     body+=step(x,x.ok?'':hm());cum+=x.min;if(!x.ok)t+=x.min*6e4}
   const tmOn=S.tm&&!S.tm.end,nom={120:'2 h',60:'1 h',30:'30 min'}[D],more=fini&&(!P.les||parcNext());
-  $('#plBody').innerHTML=`<div class="plgrid"><div class="card plcard"><div class="plt"><div><span class="eyebrow">Séance de ce soir</span><h2 class="ptitle">${typo(esc(P.lt||P.theme))}</h2>${o?`<p class="empty">Leçon ${A.findIndex(x=>x.id===o.id)+1} sur ${A.length}, étape ${o.E.n} : ${esc(o.E.t)}</p>`:''}</div>
-      <div class="hodur"><span class="empty" id="plDurL">Ce soir, j'ai</span><div class="seg" id="plDur" role="group" aria-labelledby="plDurL">${[['120','2 h'],['60','1 h'],['30','30 min']].map(([v,t])=>`<button data-v="${v}" aria-pressed="${v===String(D)}">${t}</button>`).join('')}</div></div></div>
+  $('#plBody').innerHTML=`<div class="plgrid"><div class="card plcard"><div class="plt"><div><span class="eyebrow">Séance du jour</span><h2 class="ptitle">${typo(esc(L.ti))}</h2>${o?`<p class="empty">Leçon ${A.findIndex(x=>x.id===o.id)+1} sur ${A.length}, étape ${o.E.n} : ${esc(o.E.t)}</p>`:''}<p class="ac-pq">${typo(esc(L.pq))}</p></div>
+      <div class="hodur"><span class="empty" id="plDurL">Aujourd'hui, j'ai</span><div class="seg" id="plDur" role="group" aria-labelledby="plDurL">${[['120','2 h'],['60','1 h'],['30','30 min']].map(([v,t])=>`<button data-v="${v}" aria-pressed="${v===String(D)}">${t}</button>`).join('')}</div></div></div>
      <div class="serbar"><span class="track" aria-hidden="true"><i style="width:${Math.round(100*n/L.length)}%"></i></span><span>${n} sur ${L.length}</span></div>
      <div class="plsteps">${body}</div>
-     <p class="empty">${fini?'Séance terminée. La suivante sera prête demain.':`Encore ${minTxt(min)} environ, fin vers ${hm()}. Si tu t'arrêtes avant, tu reprendras ici.`}${L.rest?` ${L.rest} exercice${L.rest>1?'s':''} de cette leçon reste${L.rest>1?'nt':''} pour un prochain soir.`:''}</p>
+     <p class="empty">${fini?'Séance terminée. La suivante sera prête demain.':`Encore ${minTxt(min)} environ, fin vers ${hm()}. Si tu t'arrêtes avant, tu reprendras ici.`}${L.rest?` ${L.rest} exercice${L.rest>1?'s':''} de cette leçon reste${L.rest>1?'nt':''} pour une prochaine séance.`:''}${L.att?` La leçon « ${typo(esc(L.att))} » attend la prochaine séance : le temps d'aujourd'hui va à ce qui bloque la suite ou se perd.`:''}</p>
      ${more?'<div class="actions"><button class="btn" id="plMore">Continuer avec la suite</button></div>':''}</div>
     <div class="plcol"><div class="card"><span class="eyebrow">${svgI('timer')}Minuteur</span><p>${tmOn?'Il tourne : le temps restant s\'affiche en bas de l\'écran.':`Il compte ${nom} et te prévient pour la pause et la fin.`}</p><div class="actions"><button class="btn" id="plTm"${tmOn?' disabled':''}>${tmOn?'Minuteur en cours':`Lancer (${nom})`}</button></div></div>
-     ${log.length?`<div class="card"><span class="eyebrow">${svgI('cal')}Mes dernières soirées</span><ul class="plhist">${log.slice(0,8).map(h=>`<li class="${h.done?'ok':''}">${svgI(h.done?'check':'clock')}<span>${esc(h.theme)}</span><small>${new Date(h.d*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})}</small></li>`).join('')}</ul></div>`:''}${remCard()}</div></div>`;
+     ${log.length?`<div class="card"><span class="eyebrow">${svgI('cal')}Mes dernières séances</span><ul class="plhist">${log.slice(0,8).map(h=>`<li class="${h.done?'ok':''}">${svgI(h.done?'check':'clock')}<span>${esc(h.theme)}</span><small>${new Date(h.d*864e5).toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'})}</small></li>`).join('')}</ul></div>`:''}${remCard()}</div></div>`;
   remBind();
   $$('#plDur button').forEach(b=>b.onclick=()=>{S.pref.planDur=b.dataset.v;save();planRender()});
   $('#plTm').onclick=()=>{if(!(S.tm&&!S.tm.end))tmStart(planDur());planRender()};
@@ -8466,14 +8491,14 @@ const minTxt=m=>m<60?m+' min':`${Math.floor(m/60)} h${m%60?' '+String(m%60).padS
 const plur=(n,m)=>`${n} ${m}${n>1?'s':''}`;
 function homeRender(){if(!$('#hoSea'))return;hoNow();hoRevoir();hoComp()}
 /* 1. Maintenant : la séance préparée, dans l'ordre */
-function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&&parcGet(P.les),A=parcAll(),D=planDur(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0);
+function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&&!L.att&&parcGet(P.les),A=parcAll(),D=planDur(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0);
   const lt=S.pref.lastTab,rb=lt&&!['plan','parc','home','search'].includes(lt)&&navBtn(lt==='quiz'?'quiz:'+qMode:lt);
   /* fenêtre de 6 lignes autour de l'activité en cours ; le grand écran les montre toutes */
   const deb=Math.max(0,Math.min(L.length-6,(nx?L.indexOf(nx):0)-1));
   $('#hoSea').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoSeaT">${nx?'Maintenant':'Séance terminée'}</h2><span class="ac-d">${hoDate()}</span></header>
-   <div class="ac-les"><h3>${typo(esc(P.lt||P.theme))}</h3>
-    ${o?`<p>Leçon ${A.indexOf(o)+1} sur ${A.length}<span class="pt" aria-hidden="true"></span>Étape ${o.E.n} sur ${PARC.length} : ${typo(esc(o.E.t))}</p>`:''}</div>
-   ${nx?`<div class="ac-go"><button class="btn primary" data-h="go">${k?'Continuer':'Commencer'} : ${esc(nx.t.split(' : ')[0].toLowerCase())}</button><button class="btn" data-h="plan">Toute la séance</button>${rb?`<button class="link" data-h="go2">Reprendre : ${esc(rb.querySelector('.lb').textContent)}</button>`:''}</div>`
+   <div class="ac-les"><h3>${typo(esc(L.ti))}</h3>
+    ${o?`<p>Leçon ${A.indexOf(o)+1} sur ${A.length}<span class="pt" aria-hidden="true"></span>Étape ${o.E.n} sur ${PARC.length} : ${typo(esc(o.E.t))}</p>`:''}${nx?`<p class="ac-pq">${typo(esc(L.pq))}</p>`:''}</div>
+   ${nx?`<div class="ac-go"><button class="btn primary" data-h="go">${k?'Continuer':'Commencer'} : ${esc(bMin(nx.t.split(' : ')[0]))}</button><button class="btn" data-h="plan">Toute la séance</button>${rb?`<button class="link" data-h="go2">Reprendre : ${esc(rb.querySelector('.lb').textContent)}</button>`:''}</div>`
     :`<p class="ac-vide">Les ${plur(L.length,'activité')} de la séance sont faites. La suivante sera prête demain.</p><div class="ac-go"><button class="btn" data-h="plan">Revoir la séance</button></div>`}
    <ol class="ac-ord" aria-label="Déroulé de la séance">${L.map((x,i)=>`<li${i<deb||i>=deb+6?' class="loin"':''}><button data-hs="${esc(x.k)}" class="${x.ok?'ok':x===nx?'nx':''}"${x===nx?' aria-current="step"':''}><span class="mk" aria-hidden="true">${x.ok?svgI('check'):''}</span><span class="t">${esc(x.t)}${x.ok?'<span class="sr-only"> (fait)</span>':''}</span><span class="c">${x.cnt&&!x.ok?x.cnt:''}</span><span class="m">${x.ok?'fait':x.min+' min'}</span></button></li>`).join('')}</ol>
    <footer class="ac-f">${nx?`<span>${L.length-k} activité${L.length-k>1?'s':''} à faire, ${minTxt(min)}</span><div class="ac-du"><span id="hoDurL">Temps disponible</span><div class="seg" role="group" aria-labelledby="hoDurL">${[[30,'30 min'],[60,'1 h'],[120,'2 h']].map(([v,t])=>`<button data-du="${v}" aria-pressed="${v===D}">${t}</button>`).join('')}</div></div>`:''}</footer>`;
