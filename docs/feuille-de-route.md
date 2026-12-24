@@ -75,7 +75,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 1, publié en 2.9.0 le 23/12/2026 : PowerShell 5.1 complet (objets, pipeline, CSV, fonctions, erreurs, journal), comparé au vrai PowerShell du PC ; éditeur de script, onglet Fichiers, six labs complets.
 - [x] Lot 2, publié en 2.10.0 le 24/12/2026 : DNS, DHCP et jonction au domaine, avec le poste client. Fenêtres DNS, DHCP et poste, deux consoles (serveur et poste), trois labs complets.
   - La console de la personne connectée, qui manquait ici, est arrivée au lot 3 (utile pour `gpresult`, lot 4).
-- [x] Lot 3, terminé en local le 24/12/2026, pas encore publié : partages, droits NTFS, accès effectif, lecteurs réseau. Fenêtre Fichiers du serveur, Explorateur et console de la personne connectée sur le poste, trois labs complets (`wspartage`, `wsacces`, `wslecteur`).
+- [x] Lot 3, publié en 2.11.0 le 24/12/2026 : partages, droits NTFS, accès effectif, lecteurs réseau. Fenêtre Fichiers du serveur, Explorateur et console de la personne connectée sur le poste, trois labs complets (`wspartage`, `wsacces`, `wslecteur`).
 - [ ] Lot 4 : GPO (liens, héritage, filtrage, ordre d'application, `gpupdate`, `gpresult`).
 - [ ] Lot 5 : sauvegarde et restauration, WSUS, observateur d'événements, planificateur, Hyper-V.
 - [ ] Lot 6 : pannes, et rangement des doublons avec les anciennes fenêtres (missions S5 et S7 : retrait seulement avec l'accord de Dimitri).
