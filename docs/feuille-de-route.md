@@ -76,7 +76,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 2, publié en 2.10.0 le 24/12/2026 : DNS, DHCP et jonction au domaine, avec le poste client. Fenêtres DNS, DHCP et poste, deux consoles (serveur et poste), trois labs complets.
   - La console de la personne connectée, qui manquait ici, est arrivée au lot 3 (utile pour `gpresult`, lot 4).
 - [x] Lot 3, publié en 2.11.0 le 24/12/2026 : partages, droits NTFS, accès effectif, lecteurs réseau. Fenêtre Fichiers du serveur, Explorateur et console de la personne connectée sur le poste, trois labs complets (`wspartage`, `wsacces`, `wslecteur`).
-- [ ] Lot 4, fini le 24/12/2026, pas encore publié : stratégies de groupe. Liens, ordre, héritage, blocage, « Appliqué », filtrage, délégation, `gpupdate`, `gpresult`, module PowerShell GroupPolicy. Fenêtres de gestion et éditeur, effets visibles sur le poste, lecteur réseau par GPO, trois labs complets (`wsgpo`, `wsfiltre`, `wsgpopanne`).
+- [x] Lot 4, publié en 2.12.0 le 24/12/2026 : stratégies de groupe. Liens, ordre, héritage, blocage, « Appliqué », filtrage, délégation, `gpupdate`, `gpresult`, module PowerShell GroupPolicy. Fenêtres de gestion et éditeur, effets visibles sur le poste, lecteur réseau par GPO, trois labs complets (`wsgpo`, `wsfiltre`, `wsgpopanne`).
   - Reste pour le lot 5 : `Backup-GPO` et `Restore-GPO`, avec la sauvegarde.
 - [ ] Lot 5 : sauvegarde et restauration, WSUS, observateur d'événements, planificateur, Hyper-V.
 - [ ] Lot 6 : pannes, et rangement des doublons avec les anciennes fenêtres (missions S5 et S7 : retrait seulement avec l'accord de Dimitri).
