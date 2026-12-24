@@ -286,3 +286,15 @@
 - La pratique proposée n'est jamais une panne ni un exercice à éviter.
 - Examen blanc, partie réseau : une ligne du barème sous la moitié de ses points compte. Ce qui n'a pas été collé ne compte pas : l'appli n'en sait rien. Les lignes « Tests » et « Panne cachée » dépendent de tout le reste : on ne devine pas.
 - Non fait : un ping qui échoue dans Linux ou Windows Server ne déclenche rien (la phrase « À corriger » de l'objectif le fait déjà) ; les commandes en situation, le NAT pas à pas, les leçons et les labs sur VM ne notent pas de blocage.
+
+## 25/12/2026, chantier 3, lot 4 (séance du jour)
+
+- La séance garde « Mon parcours » comme fil. Avant la leçon, elle reprend au plus deux savoir-faire (un seul en 1 h ou 30 min), dans cet ordre : ce qui bloque, ce qui est à vérifier, ce qui peut passer « Confirmé », ce qui a été réussi avec de l'aide il y a 3 jours ou plus.
+- Entre deux blocages, celui dont dépend la prochaine leçon passe devant. Si la leçon du jour porte elle-même sur ce qui bloque, elle suffit : pas de reprise en double.
+- Un savoir-faire pratiqué aujourd'hui n'est pas reproposé le jour même : c'est à distance dans le temps qu'il se confirme.
+- **Une séance sur deux au pire** : si la reprise n'a pas laissé de place à la leçon ou à sa pratique, la séance suivante commence par elle. Sans cette règle, un élève simulé qui bloque souvent, à 1 h par jour, n'avançait plus.
+- La séance est calculée une fois par jour et ne bouge plus. Un blocage de la journée compte le lendemain, ou avec « Continuer avec la suite ».
+- Parcours fini : la séance propose les savoir-faire jamais pratiqués dont les prérequis sont là. L'ancien choix par thème, en partie au hasard, est retiré.
+- `net:dhcp`, `net:pme` et `dep:dhcp-relais` (DHCP sur un routeur) restent dans les leçons, marqués « Hors cours, facultatif », mais ne sont plus proposés par la séance ni exigés pour finir une étape. Les réécrire avec un serveur reste à trancher.
+- Durées, 3 jours et 65 % du temps au plus pour les reprises : choix de l'appli, pas des règles officielles.
+- Le test `pages` ne compare plus le nombre de tâches du défi du jour : il change avec la date.

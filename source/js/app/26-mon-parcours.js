@@ -12,6 +12,8 @@ const JLU={};
 function parcJson(k){let t=null,v={};try{t=localStorage.getItem(k)}catch(e){}const c=JLU[k];if(c&&c[0]===t)return c[1];try{v=JSON.parse(t||'{}')||{}}catch(e){}JLU[k]=[t,v];return v}
 function parcCount(m){return m==='oral'?(S.orals||[]).length:m==='exam'?(S.exams||[]).length:(S.score[m]||{n:0}).n}
 function parcBase(o){const r=parcRow(o.id);r.base=r.base||{};(o.x.p||[]).forEach(k=>{const m=k.split(':')[0];if(['sr','cartes','cmd','ouv','ordre','ports','oral','exam'].includes(m)&&r.base[m]==null)r.base[m]=parcCount(m)});return r}
+/* Les pratiques qui comptent pour finir l'étape : pas celles que l'appli ne propose jamais (DHCP réglé sur un routeur, hors cours) */
+const parcPr=o=>(o.x.p||[]).filter(k=>!REF.jamais.includes(k));
 /* Une activité de pratique : nom, durée, faite ou non, ouverture */
 function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
     nav=(t,qm)=>$(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click(),sc=(box,at)=>Mod.quand('labs',()=>{const e=$(`#${box} .sc[data-${at}="${a}"]`);if(e)e.click()});
@@ -34,11 +36,11 @@ function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(
 function pracGo(o,k){if(Ecran.pratique(o.id,k))return;parcBase(o);S.parc.back=o.id;save();pracInfo(o,k).go();parcBack()}
 /* Bouton « Revenir à ma leçon » dans l'en-tête, pendant un exercice ouvert depuis le parcours */
 function parcBack(){const b=$('#parcBack');if(!b)return;const o=S.parc&&S.parc.back&&parcGet(S.parc.back),on=!!o&&!['parc','plan','home'].includes(S.pref.tab)&&!Volet.vu('parc');b.hidden=!on;if(on)b.title=o.x.t}
-function parcSt(o){const r=parcS().r[o.id]||{},P=(o.x.p||[]),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=pd===P.length;return{r,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
+function parcSt(o){const r=parcS().r[o.id]||{},P=parcPr(o),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=pd===P.length;return{r,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
 function parcNext(){return parcAll().find(o=>parcSt(o).go)||null}
 /* Nombre d'étapes terminées à la suite, depuis la première */
 function parcFin(){let n=0;for(const E of (typeof PARC==='undefined'?[]:PARC)){if(parcAll().filter(o=>o.E===E).every(o=>parcSt(o).full))n++;else break}return n}
-function parcMin(o){const s=parcSt(o);let m=s.ok?0:s.r.l?15:(o.proj?40:o.x.m);if(!s.r.sk&&!s.r.f)(o.x.p||[]).forEach(k=>{const i=pracInfo(o,k);if(!i.ok)m+=i.min});return m}
+function parcMin(o){const s=parcSt(o);let m=s.ok?0:s.r.l?15:(o.proj?40:o.x.m);if(!s.r.sk&&!s.r.f)parcPr(o).forEach(k=>{const i=pracInfo(o,k);if(!i.ok)m+=i.min});return m}
 /* Mise en forme des leçons */
 function pf(t){return esc(t).split(/(\[\[.+?\]\])/).map((x,i)=>i%2?'<code>'+x.slice(2,-2)+'</code>':typo(x)).join('').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}
 function pBlk(L){return L.map(b=>typeof b==='string'?`<p>${pf(b)}</p>`:Array.isArray(b)?`<ul>${b.map(x=>`<li>${pf(x)}</li>`).join('')}</ul>`:b.h?`<h3>${pf(b.h)}</h3>`:b.c?`<pre class="pcode" tabindex="0">${esc(b.c)}</pre>`:b.n?`<ol>${b.n.map(x=>`<li>${pf(x)}</li>`).join('')}</ol>`:b.f?`<div class="pflow">${b.f.map(x=>`<span>${pf(x)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`:b.t?`<div class="ptab"><table><thead><tr>${b.t[0].map(x=>`<th>${pf(x)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r=>`<tr>${r.map(x=>`<td>${pf(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'').join('')}
@@ -77,7 +79,7 @@ function parcOne(B,o){const r=parcBase(o),St=parcSteps(o);if(!St.some(x=>x[0]===
   if(k==='l')h=`<div class="pimg"><b>L'idée à retenir</b><p>${pf(o.x.img)}</p></div>${pBlk(o.x.b)}`;
   else if(k==='e')h=`<h3>${pf(o.x.ex[0])}</h3>${pBlk(o.x.ex[1])}<h3>Les pièges</h3><div class="ppie">${o.x.pie.map(([a,b])=>`<div><p class="a">${pf(a)}</p><p class="b">${pf(b)}</p></div>`).join('')}</div><div class="pimg pro"><b>Au travail</b><p>${pf(o.x.pro)}</p></div>`;
   else if(k==='q')h=`<p>Réponds de tête. En cas d'erreur, lis l'explication et réessaie : ici, rien n'est noté.</p>${o.x.q.map((q,j)=>parcQH(q,j,(r.q||{})[j],pOrd(j+n*5+1,q[1].length),true)).join('')}`;
-  else if(k==='p')h=`${o.proj?`<p>${pf(o.x.d)}</p>`:'<p>C\'est ici que tu progresses le plus. Fais ces exercices dans l\'ordre, puis reviens passer le test.</p>'}<div class="plsuite">${o.x.p.map(p=>{const x=pracInfo(o,p);return`<div class="plstep${x.ok?' ok':''}"><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}</b><span>${esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} </span></span><span class="mn">${x.min} min</span><button class="btn" data-pp="${p}">${x.ok?'Refaire':'Ouvrir'}</button></div>`}).join('')}</div>`;
+  else if(k==='p')h=`${o.proj?`<p>${pf(o.x.d)}</p>`:'<p>C\'est ici que tu progresses le plus. Fais ces exercices dans l\'ordre, puis reviens passer le test.</p>'}<div class="plsuite">${o.x.p.map(p=>{const x=pracInfo(o,p);return`<div class="plstep${x.ok?' ok':''}"><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}</b><span>${REF.jamais.includes(p)?'Hors cours, facultatif : le DHCP s\'y règle sur un routeur.':esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} </span></span><span class="mn">${x.min} min</span><button class="btn" data-pp="${p}">${x.ok?'Refaire':'Ouvrir'}</button></div>`}).join('')}</div>`;
   else if(k==='w')h=parcLiv(o,r);
   else h=parcTestH(o,r);
   const talk=parcTalk.id===o.id&&$('#paOut');

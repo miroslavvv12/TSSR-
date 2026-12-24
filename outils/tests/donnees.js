@@ -10,7 +10,7 @@ JSON.stringify((() => {
   /* La liste courte de l'accueil (LABT) doit suivre les vrais labs */
   for (const [k, V, t] of [['cisco', CiscoLabs.LABS, l => l.tasks.length], ['linux', LinuxLabs.LABS, l => l.tasks.length], ['ws', WsMis.L, m => m.T.length], ['net', NetExos.E]]) {
     ok(LABT[k].length === V.length, `liste courte ${k} : ${LABT[k].length} au lieu de ${V.length}`);
-    for (const x of LABT[k]) { const v = V.find(y => y.id === x.id); ok(v, `liste courte ${k} : ${x.id} n'existe pas`); if (v && t && x.T !== undefined) ok(x.T === t(v), `liste courte ${k} ${x.id} : ${x.T} tâches au lieu de ${t(v)}`); if (v && k === 'net') ok(!!x.v === !v.fam, `liste courte net ${x.id} : autres adresses`); if (v && k !== 'net') { ok(x.n === v.n, `liste courte ${k} ${x.id} : numéro`); ok(!!x.v === !!v.vals, `liste courte ${k} ${x.id} : variantes`); } }
+    for (const x of LABT[k]) { const v = V.find(y => y.id === x.id); ok(v, `liste courte ${k} : ${x.id} n'existe pas`); if (v && t && x.T !== undefined) ok(x.id === 'defi' ? t(v) > 0 : x.T === t(v), /* le défi change chaque jour, et son nombre de tâches avec lui */ `liste courte ${k} ${x.id} : ${x.T} tâches au lieu de ${t(v)}`); if (v && k === 'net') ok(!!x.v === !v.fam, `liste courte net ${x.id} : autres adresses`); if (v && k !== 'net') { ok(x.n === v.n, `liste courte ${k} ${x.id} : numéro`); ok(!!x.v === !!v.vals, `liste courte ${k} ${x.id} : variantes`); } }
   }
   /* Parcours */
   const VA = { net, cisco: ci, linux: lx, ws, vm, dep, cas }, NB = ['sr', 'cartes', 'cmd', 'ports', 'ordre', 'ouv', 'oral', 'exam'];

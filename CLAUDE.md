@@ -42,7 +42,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
-python outils/tests/jouer.py                   tous les tests, environ cinq minutes (29 séries)
+python outils/tests/jouer.py                   tous les tests, environ cinq minutes (30 séries)
 python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
@@ -98,6 +98,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Preuve d'une autre activité : `PREUVE(genre, id, aide, {v, m, k})`, une fois par passage réussi (`m` = niveau au plus, `k` = seuls savoir-faire prouvés). Exercice tiré au hasard : `SERIE(genre, id, juste)`, longueur dans `series` de `competences.json`. Chaque aide ouverte appelle `AIDE(genre, id, variante)` : le même exercice refait le jour même s'arrête à « Guidé ». Un niveau ancien est « à vérifier » (`MVIEUX`), jamais baissé. Tests : `preuves_page.py` joue chaque activité.
 - Référentiel (`source/donnees/competences.json`) : `savoirs` (`id`, `n` nom, `c` compétences du titre 0 à 9, la principale d'abord, `pre` prérequis directs), `genres` et `plafonds` (niveau le plus haut qu'une activité peut prouver), `themes` (savoir-faire par défaut d'un thème de questions), `activites`, `sans` (activité sans savoir-faire, et pourquoi), `jamais` (jamais proposées). Une question d'un autre savoir-faire que son thème porte `k`. Une panne déclare aussi `diag` : sa fiche ne nomme alors pas la cause.
 - Ce qui bloque (`js/app/24c-ce-qui-bloque.js`) : `objectifs` de `competences.json` donne le savoir-faire de chaque objectif d'un lab, dans l'ordre, `-` pour un résultat ; sans cette ligne, tous valent le premier savoir-faire déclaré. Un lab appelle `BLOQUE.aide(genre, id, objectif, atteints, élément)` quand la réponse est ouverte, `BLOQUE.teste` quand un test échoue, `BLOQUE.leve` à chaque vérification, `BLOQUE.fin` après la preuve. Ailleurs : `BLOQUE.note(genre, id, savoir-faire)`. Une panne ne nomme jamais sa cause avant d'être réparée. Test : `cause_page.py`.
+- Séance du jour (`js/app/38-seance-du-jour.js`) : `priorites()` choisit les savoir-faire à reprendre, `planSteps()` répartit le temps et écrit la phrase (`pq`). Toute modification passe par `seance_page.py` : son élève simulé doit finir le parcours en 30 min, 1 h et 2 h par jour.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`, `v: 1` s'il a des variantes), `activites` et `objectifs`.
 
 ## À lire au besoin
