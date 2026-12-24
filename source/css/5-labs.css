@@ -203,7 +203,7 @@
 .ws-menu hr{width:auto;margin:4px 6px;border:0;border-top:1px solid var(--line)}
 .ws-menu button{font:var(--t-3) var(--f-ui);text-align:left;color:var(--fg);background:none;border:0;border-radius:var(--r);padding:8px 12px;cursor:pointer}
 .ws-ov{position:absolute;inset:0;background:var(--voile);display:flex;padding:10px;overflow:auto}
-.ws-dlg{margin:auto;width:min(490px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--pop)}.ws-dlg.ws-big{width:min(580px,100%)}
+.ws-dlg{margin:auto;width:min(490px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--pop)}.ws-dlg.ws-big{width:min(580px,100%)}.ws-dlg.ws-xl{width:min(760px,100%)}
 .ws-dt{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;padding:9px 8px 9px 16px;border-bottom:1px solid var(--line)}
 .ws-cx{border:0;background:none;color:var(--fg);font-size:var(--t-3);padding:6px 10px;border-radius:var(--r);cursor:pointer}.ws-cx:hover{background:var(--hov)}
 .ws-db{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px 16px}.ws-db>*{flex:none}
@@ -259,6 +259,14 @@
 .ws-pan{border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:8px}.ws-pan h3{margin:0;font-size:1em}.ws-pan .actions{margin:2px 0 0}
 .ws-pan dl{margin:0;display:grid;gap:3px}.ws-pan dl div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px}.ws-pan dt{color:var(--muted)}.ws-pan dd{margin:0;overflow-wrap:anywhere}
 .ws-dit{color:var(--muted)}.ws-dit code{font:.95em/1.5 var(--f-mono);color:var(--fg);overflow-wrap:anywhere}
+.ws-ses{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}.ws-sh{flex:none;display:flex;gap:10px;align-items:flex-end;justify-content:space-between}.ws-sh .ws-pt{flex:1}.ws-sh .btn{min-height:36px;padding:5px 13px}
+.ws-expl{flex:1 1 0;min-height:260px;height:auto}.ws-expl .ws-list{flex:1 1 0}.ws-expl td:first-child{white-space:normal;overflow-wrap:anywhere}
+.ws-adr{flex:none;display:flex;gap:6px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--line)}.ws-adr input{flex:1;min-width:0;font:var(--t-3) var(--f-ui);padding:6px 10px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--field);color:var(--fg)}
+.ws-dlg select{width:100%;min-width:0;font:var(--t-4) var(--f-ui);padding:7px 10px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--field);color:var(--fg)}
+.ws-gr{width:100%;border-collapse:collapse}.ws-gr th{text-align:left;font-weight:500;color:var(--muted);padding:4px 8px}.ws-gr td{padding:5px 8px;border-top:1px solid var(--line)}.ws-gr:not(.ws-ace):not(.ws-eff) :is(th,td):nth-child(n+2){width:78px;text-align:center}.ws-gr input{width:17px;height:17px;margin:0;accent-color:var(--accent);vertical-align:middle}.ws-her{color:var(--muted);opacity:.65}
+.ws-tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-l);background:var(--field)}.ws-tw th{position:sticky;top:0;background:var(--sunk)}.ws-ace{font-size:.95em}.ws-ace tr[data-l]{cursor:default}.ws-ace tr.on td{background:color-mix(in srgb,var(--accent) 18%,transparent)}.ws-ace td{overflow-wrap:anywhere}.ws-ace td:first-child,.ws-eff td:first-child{white-space:nowrap}.ws-eff .non td{color:var(--ko)}
+.ws-mem .ws-nn{width:100%;padding:6px 8px;white-space:normal}.ws-mem .ws-nn.on{background:color-mix(in srgb,var(--accent) 18%,transparent)}.ws-qui{max-height:132px}.ws-ch0{max-height:190px}
+.ws-gl{margin:0;display:grid;gap:6px}.ws-gl div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px}.ws-gl dt{color:var(--muted)}.ws-gl dd{margin:0;overflow-wrap:anywhere}.ws-u b{overflow-wrap:anywhere;min-width:0}.ws-autre{display:flex;flex-direction:column;gap:10px}.ws-autre[hidden]{display:none}
 .ws-desk{margin:auto;width:min(520px,100%);display:flex;flex-direction:column;gap:10px}.ws-desk p{margin:0}.ws-desk ul{margin:0;padding-left:20px}
 @media (prefers-reduced-motion:no-preference){.ws-new .mk{animation:wsok .5s ease-out}@keyframes wsok{0%{transform:scale(.4)}60%{transform:scale(1.25)}}}
 

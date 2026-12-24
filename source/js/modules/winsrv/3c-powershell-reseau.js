@@ -16,7 +16,11 @@ const obj = (p, t, h, s) => { const o = new Obj(p, t); if (h) o.h = h; if (s != 
 const ms = v => v instanceof Span ? v.ms : null;
 /* pas d'outils sur le poste, pas de module DHCP avant son installation */
 WsSh.absente = (c, A) => { if (N.surPoste(A) && (c.ad || c.srv)) return 'Cette commande fait partie des outils d\'administration du serveur (RSAT), qui ne sont pas installés sur le poste. Lance-la dans l\'onglet SRV-DC1.'; if (c.mod === 'DhcpServer' && !N.net(A).dhcp.outils) return N.net(A).dhcp.on ? 'Le rôle est installé, mais pas ses outils de gestion. Ajoute-les : Install-WindowsFeature RSAT-DHCP' : 'Le module DhcpServer arrive avec le rôle : Install-WindowsFeature DHCP -IncludeManagementTools'; return ''; };
-WsSh.posteEnv = A => { if (!N.surPoste(A)) return null; const c = N.net(A).cli, h = 'C:\\Users\\admin'; return { username: 'admin', computername: c.nom, userdomain: c.nom, userdnsdomain: null, logonserver: '\\\\' + c.nom, userprofile: h, homepath: '\\Users\\admin', temp: h + '\\AppData\\Local\\Temp', tmp: h + '\\AppData\\Local\\Temp' }; };
+WsSh.posteEnv = A => { if (!N.surPoste(A)) return null; const c = N.net(A).cli, o = A.qui ? A.o[A.qui] : null, u = o ? o.sam : 'admin', h = 'C:\\Users\\' + u; return { username: u, computername: c.nom, userdomain: o ? 'TSSR' : c.nom, userdnsdomain: o ? 'TSSR.LAN' : null, logonserver: '\\\\' + (o ? 'SRV-DC1' : c.nom), userprofile: h, homepath: '\\Users\\' + u, temp: h + '\\AppData\\Local\\Temp', tmp: h + '\\AppData\\Local\\Temp' }; };
+
+/* sur le poste, une personne sans droit d'administrateur ne change pas les réglages de la machine */
+const REGL = /^(Set|New|Remove|Restart|Disable|Enable|Rename)-(Net|DnsClient)|^(Add|Remove|Rename)-Computer$/;
+WsSh.interdit = (c, A) => N.surPoste(A) && A.qui && REGL.test(c.n) && !WsDr.admin(A) ? E('Accès refusé.', 'Ce réglage de la machine demande un administrateur du poste. Utilise l\'onglet du compte admin.', 'PermissionDenied', 'Windows System Error 5', 'CimException', { fq: 'Windows System Error 5,' + c.n }) : null;
 
 /* ---------- Tableaux ---------- */
 const col = (t, w, k) => [t, w, o => WsAff.cell(o.get(k || t))];
@@ -43,7 +47,7 @@ Object.assign(VUES, {
 /* ---------- Programmes : hostname, whoami, ipconfig, ping, nslookup ---------- */
 const nat = (n, f) => { def(n, '', f, { nat: 1 }); def(n + '.exe', '', f, { nat: 1 }); };
 const sortie = (c, k) => c.sh.g.v.set('lastexitcode', { n: 'LASTEXITCODE', v: k });
-nat('hostname', (a, c) => N.surPoste(c.A) ? N.net(c.A).cli.nom : 'SRV-DC1'); nat('whoami', (a, c) => N.surPoste(c.A) ? lc(N.net(c.A).cli.nom) + '\\admin' : 'tssr\\administrateur');
+nat('hostname', (a, c) => N.surPoste(c.A) ? N.net(c.A).cli.nom : 'SRV-DC1');
 const J = t => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(' à ', ' ').replace(',', '');
 function ipc(A, tout) { const p = N.surPoste(A), m = N.moi(A), dom = p ? m.dom : 1, L = ['', 'Configuration IP de Windows', '']; if (tout) L.push(`   Nom de l’hôte . . . . . . . . . . : ${N.nomDe(A)}`, `   Suffixe DNS principal . . . . . . : ${dom ? DOM : ''}`, '   Type de noeud. . . . . . . . . .  : Hybride', '   Routage IP activé . . . . . . . . : Non', '   Proxy WINS activé . . . . . . . . : Non', ...(N.suffixes(A).length ? [`   Liste de recherche du suffixe DNS.: ${N.suffixes(A).join('\n' + ' '.repeat(39))}`] : []));
   L.push('', 'Carte Ethernet Ethernet :', '', `   Suffixe DNS propre à la connexion. . . : ${p && m.suf || ''}`); if (tout) L.push('   Description. . . . . . . . . . . . . . : Microsoft Hyper-V Network Adapter', `   Adresse physique . . . . . . . . . . . : ${m.mac}`, `   DHCP activé. . . . . . . . . . . . . . : ${m.dhcp ? 'Oui' : 'Non'}`, '   Configuration automatique activée. . . : Oui');
