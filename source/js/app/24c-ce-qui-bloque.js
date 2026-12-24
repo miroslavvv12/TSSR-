@@ -19,7 +19,9 @@ function bloqActifs(){const R={},t=today();if(!S.bl.length)return R;const P=preu
 function bloqRacine(k,A){let w=null;for(const vu=[k];;){const f=SAVI[k].pre.filter(p=>!vu.includes(p)).map(p=>({p,b:(A[p]||{}).b,q:savQuest(SAVI[p])})).find(x=>x.b||x.q.v>=MQMIN&&x.q.p<MQP);if(!f)return{k,w};w=f;k=f.p;vu.push(k)}}
 /* La pratique à proposer : d'abord un exercice dont c'est le sujet principal, puis, à égalité, un exercice du même genre que celui où l'on bloque */
 function bloqPrat(k,g,id){const m=savoirs().find(x=>x.s.id===k),autre=a=>!(a.g===g&&a.id===id),rang=a=>(savDe(a.g,a.id)[0].id===k?0:2)+(a.g===g?0:1);
-  let L=savSuite(m).filter(a=>autre(a)&&(k==='diag'||!actPanne(a)));if(!L.length)L=savPrat(m.s).filter(a=>autre(a)&&!actJamais(a)&&!actPanne(a));return{m,a:L.map((a,i)=>[rang(a),i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2])[0]}}
+  let L=savSuite(m).filter(a=>autre(a)&&(k==='diag'||!actPanne(a)));if(!L.length)L=savPrat(m.s).filter(a=>autre(a)&&!actJamais(a)&&!actPanne(a));L=L.map((a,i)=>[rang(a),i,a]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]);return{m,L,a:L[0]}}
+/* Hors de l'exercice : un autre exercice que celui qui a bloqué, ou celui-là s'il n'y en a pas d'autre */
+const bloqAutre=(k,b)=>{const x=bloqPrat(k,b.g,b.id);return x.a?x:bloqPrat(k)};
 const bloqBt=(x,cl)=>`<div class="actions">${x.a?`<button class="btn${cl||''}" data-bq="${x.a.g}|${esc(x.a.id)}">${typo(esc(actNom(x.a.g,x.a.id)))}</button>`:x.m.st.n?`<button class="btn${cl||''}" data-bqq="${x.m.s.id}">${plur(x.m.st.n,'question')}</button>`:''}<button class="link" data-bqs="${x.m.s.id}">Voir ce savoir-faire</button></div>`;
 const bloqQuand=b=>b.d===today()?'aujourd\'hui':'le '+cpJour(b.d);
 /* Le message affiché dans l'exercice. Rien si la cause est le sujet même de l'exercice : on y est déjà. */
@@ -27,7 +29,7 @@ function bloqHtml(g,id,i,k,test){const D=savDe(g,id).map(s=>s.id).filter(x=>x!==
   if(D.includes(r.k)&&(D.length<2||!SAVI[r.k].A.some(a=>savDe(a.g,a.id).length<2&&portee(a)>3&&!actJamais(a)&&!(a.g===g&&a.id===id))))return'';
   const x=bloqPrat(r.k,g,id);if(!x.a&&!x.m.st.n)return'';const c=D.find(y=>bAvant(y).includes(k));
   return`<div class="bq"><p><b>Ce qui bloque : ${typo(esc(bMin(SAVI[r.k].n)))}.</b></p><p>${typo(esc((test?`Le test échoue, et l'objectif ${i+1} n'est pas atteint. `:'')+(r.k===k?(c?`Il faut savoir le faire avant de « ${bMin(SAVI[c].n)} ».`:test?'':`L'objectif ${i+1} le demande.`):
-    `L'objectif ${i+1} demande de « ${bMin(SAVI[k].n)} ». Mais il faut d'abord savoir « ${bMin(SAVI[r.k].n)} », et ${r.w.b?`tu as eu besoin de la réponse ${bloqQuand(r.w.b)} (${actNom(r.w.b.g,r.w.b.id)})`:`tu n'as que ${r.w.q.p} % de réponses justes aux questions`}.`)))} Travaille ce point, puis reviens : ton travail ici est gardé.</p>${bloqBt(x)}</div>`}
+    `L'objectif ${i+1} demande de « ${bMin(SAVI[k].n)} ». Mais il faut d'abord savoir « ${bMin(SAVI[r.k].n)} », et ${r.w.b?`ce point t'a déjà bloqué ${bloqQuand(r.w.b)} (${actNom(r.w.b.g,r.w.b.id)})`:`tu n'as que ${r.w.q.p} % de réponses justes aux questions`}.`)))} Travaille ce point, puis reviens : ton travail ici est gardé.</p>${bloqBt(x)}</div>`}
 const bloqPose=(el,h)=>{if(!el)return h;const V=el.parentElement;V.querySelectorAll('.bq').forEach(e=>e.remove());if(h){el.insertAdjacentHTML('beforeend',h);const e=el.lastElementChild;e.setAttribute('role','status');requestAnimationFrame(()=>e.scrollIntoView({block:'nearest'}))}return h};
 /* ok = la liste des objectifs, atteints ou non ; ou(i) = l'élément de l'objectif i, où poser le message. Renvoie le message. */
 window.BLOQUE={
@@ -52,4 +54,4 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 /* En tête de « Mes compétences » : les blocages actifs, le plus simple à débloquer d'abord (celui qui a le moins de prérequis) */
 function bloqListe(){const A=bloqActifs(),K=Object.keys(A).sort((a,b)=>bAvant(a).length-bAvant(b).length||A[b].n-A[a].n);if(!K.length)return'';
   return`<section class="card cp-bq"><h3>Ce qui te bloque</h3><ul>${K.slice(0,3).map((k,i)=>{const {n,b}=A[k],suite=K.filter(x=>x!==k&&bAvant(x).includes(k));
-    return`<li><p><b>${typo(esc(SAVI[k].n))}</b><br><span>${n>1?`Bloqué ${n} fois, la dernière `:'Bloqué '}${typo(esc(bloqQuand(b)+' : '+actNom(b.g,b.id)))}.${suite.length?` À débloquer avant « ${typo(esc(bMin(SAVI[suite[0]].n)))} ».`:''}</span></p>${bloqBt(bloqPrat(k),i?'':' primary')}</li>`}).join('')}</ul>${K.length>3?`<p class="empty">Et ${K.length-3} autre${K.length>4?'s':''}, à voir après ceux-là.</p>`:''}</section>`}
+    return`<li><p><b>${typo(esc(SAVI[k].n))}</b><br><span>${n>1?`Bloqué ${n} fois, la dernière `:'Bloqué '}${typo(esc(bloqQuand(b)+' : '+actNom(b.g,b.id)))}.${suite.length?` À débloquer avant « ${typo(esc(bMin(SAVI[suite[0]].n)))} ».`:''}</span></p>${bloqBt(bloqAutre(k,b),i?'':' primary')}</li>`}).join('')}</ul>${K.length>3?`<p class="empty">Et ${K.length-3} autre${K.length>4?'s':''}, à voir après ceux-là.</p>`:''}</section>`}

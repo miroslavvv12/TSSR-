@@ -4,14 +4,14 @@ const minTxt=m=>m<60?m+' min':`${Math.floor(m/60)} h${m%60?' '+String(m%60).padS
 const plur=(n,m)=>`${n} ${m}${n>1?'s':''}`;
 function homeRender(){if(!$('#hoSea'))return;hoNow();hoRevoir();hoComp()}
 /* 1. Maintenant : la séance préparée, dans l'ordre */
-function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&&parcGet(P.les),A=parcAll(),D=planDur(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0);
+function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&&!L.att&&parcGet(P.les),A=parcAll(),D=planDur(),min=L.filter(x=>!x.ok).reduce((a,x)=>a+x.min,0);
   const lt=S.pref.lastTab,rb=lt&&!['plan','parc','home','search'].includes(lt)&&navBtn(lt==='quiz'?'quiz:'+qMode:lt);
   /* fenêtre de 6 lignes autour de l'activité en cours ; le grand écran les montre toutes */
   const deb=Math.max(0,Math.min(L.length-6,(nx?L.indexOf(nx):0)-1));
   $('#hoSea').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoSeaT">${nx?'Maintenant':'Séance terminée'}</h2><span class="ac-d">${hoDate()}</span></header>
-   <div class="ac-les"><h3>${typo(esc(P.lt||P.theme))}</h3>
-    ${o?`<p>Leçon ${A.indexOf(o)+1} sur ${A.length}<span class="pt" aria-hidden="true"></span>Étape ${o.E.n} sur ${PARC.length} : ${typo(esc(o.E.t))}</p>`:''}</div>
-   ${nx?`<div class="ac-go"><button class="btn primary" data-h="go">${k?'Continuer':'Commencer'} : ${esc(nx.t.split(' : ')[0].toLowerCase())}</button><button class="btn" data-h="plan">Toute la séance</button>${rb?`<button class="link" data-h="go2">Reprendre : ${esc(rb.querySelector('.lb').textContent)}</button>`:''}</div>`
+   <div class="ac-les"><h3>${typo(esc(L.ti))}</h3>
+    ${o?`<p>Leçon ${A.indexOf(o)+1} sur ${A.length}<span class="pt" aria-hidden="true"></span>Étape ${o.E.n} sur ${PARC.length} : ${typo(esc(o.E.t))}</p>`:''}${nx?`<p class="ac-pq">${typo(esc(L.pq))}</p>`:''}</div>
+   ${nx?`<div class="ac-go"><button class="btn primary" data-h="go">${k?'Continuer':'Commencer'} : ${esc(bMin(nx.t.split(' : ')[0]))}</button><button class="btn" data-h="plan">Toute la séance</button>${rb?`<button class="link" data-h="go2">Reprendre : ${esc(rb.querySelector('.lb').textContent)}</button>`:''}</div>`
     :`<p class="ac-vide">Les ${plur(L.length,'activité')} de la séance sont faites. La suivante sera prête demain.</p><div class="ac-go"><button class="btn" data-h="plan">Revoir la séance</button></div>`}
    <ol class="ac-ord" aria-label="Déroulé de la séance">${L.map((x,i)=>`<li${i<deb||i>=deb+6?' class="loin"':''}><button data-hs="${esc(x.k)}" class="${x.ok?'ok':x===nx?'nx':''}"${x===nx?' aria-current="step"':''}><span class="mk" aria-hidden="true">${x.ok?svgI('check'):''}</span><span class="t">${esc(x.t)}${x.ok?'<span class="sr-only"> (fait)</span>':''}</span><span class="c">${x.cnt&&!x.ok?x.cnt:''}</span><span class="m">${x.ok?'fait':x.min+' min'}</span></button></li>`).join('')}</ol>
    <footer class="ac-f">${nx?`<span>${L.length-k} activité${L.length-k>1?'s':''} à faire, ${minTxt(min)}</span><div class="ac-du"><span id="hoDurL">Temps disponible</span><div class="seg" role="group" aria-labelledby="hoDurL">${[[30,'30 min'],[60,'1 h'],[120,'2 h']].map(([v,t])=>`<button data-du="${v}" aria-pressed="${v===D}">${t}</button>`).join('')}</div></div>`:''}</footer>`;
