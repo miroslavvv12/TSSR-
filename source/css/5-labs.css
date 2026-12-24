@@ -317,6 +317,15 @@
 .ws-corps{padding:12px 14px;min-height:0}.ws-corps :is(h3,p){margin:0;font-size:1em}.ws-corps h3:not(:first-child){margin-top:6px}.ws-corps .ws-tw{max-height:none}.ws-corps .ws-gl div{grid-template-columns:minmax(120px,1fr) minmax(0,3fr)}
 .ws-corps select{min-width:0;font:var(--t-3) var(--f-ui);padding:7px 10px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--field);color:var(--fg)}
 /* Événements, tâches, sauvegarde */
-.ws-tabs.serre{gap:1px;flex-wrap:wrap}.ws-tabs.serre button{padding-inline:5px}
+.ws-tabs.serre{gap:1px;flex-wrap:wrap}.ws-tabs.serre button{padding-inline:5px;flex-grow:0}
 .ws-hor{flex:none;white-space:nowrap}.ws-evm{max-height:300px;overflow:auto;tab-size:4}
 .ws-jours{display:flex;flex-wrap:wrap;gap:7px 16px}.ws-dlg :is(.ws-quand,.ws-tous,.ws-jours,.ws-mdp)[hidden]{display:none}.ws-quand{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* WSUS, Windows Update du poste, Gestionnaire Hyper-V */
+.ws-post{display:flex;flex-direction:column;gap:10px;align-self:stretch}.ws-post .btn{align-self:flex-start}
+.ws-wu{width:min(620px,100%)}.ws-maj{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.ws-desk .ws-maj{padding:0}.ws-maj li{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)}.ws-maj small{color:var(--muted);flex:none}.ws-ko b{color:var(--ko)}
+.ws-tw2{width:100%;border-collapse:collapse}.ws-tw2 :is(th,td){text-align:left;padding:6px 10px 6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;vertical-align:top}.ws-tw2 th{color:var(--muted);font-weight:500;border-top:0}
+.ws-vme{border-radius:var(--r-l);padding:20px;min-height:220px;display:flex;flex-direction:column;gap:10px;justify-content:center;align-items:center;text-align:center;background:var(--term);color:var(--term-fg)}
+.ws-vme.clair{background:var(--surface);color:var(--fg);border:1px solid var(--line2);align-items:stretch;text-align:left;justify-content:flex-start}
+.ws-vmf{display:flex;flex-direction:column;gap:9px}.ws-vmf>.btn{align-self:flex-start}.ws-vmf.ligne{flex-direction:row;align-items:center}.ws-vmf.ligne .ws-f{flex:1;margin:0}.ws-vmip{display:flex;flex-direction:column;gap:9px}.ws-vmip[hidden]{display:none}
+.ws-pcs,.ws-pcs ul{list-style:none;margin:0;padding:0}.ws-pc{display:flex;gap:8px;align-items:center;width:100%;max-width:100%;text-align:left;padding:7px 9px;border:1px solid transparent;border-radius:var(--r-l);background:none;color:inherit;font:inherit;cursor:pointer}.ws-pc:hover{background:var(--sunk)}.ws-pc.on{background:var(--sunk);border-color:var(--accent)}.ws-pc small{color:var(--muted);margin-left:auto}.ws-ici{display:flex;gap:8px;align-items:center;padding:6px 9px;font-weight:600}
+#wsMaj .ws-list.tout td:first-child{white-space:normal;min-width:250px;overflow:visible}

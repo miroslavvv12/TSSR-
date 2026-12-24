@@ -52,7 +52,7 @@ function machine(A, ip) { const N = net(A); if (/^127\./.test(ip)) return { k: '
 /* le masque du poste compte aussi : une machine d'un autre réseau ne reçoit rien */
 const touche = (A, ip) => { const c = chemin(A, ip); if (!c) return null; if (c === 'soi') return { k: 'soi' }; const m = machine(A, ip); if (!m || c === 'local' && m.k === 'pub' || c === 'passerelle' && m.k !== 'pub') return null; return m; };
 /* ping : 'ok', 'delai' (personne, ou pare-feu), 'hote' (même réseau, personne), 'reseau' (pas de chemin) */
-function ping(A, ip) { const c = chemin(A, ip); if (!c) return { r: 'reseau' }; const m = touche(A, ip); if (!m) return { r: c === 'local' ? 'hote' : 'delai' }; if (m.k === 'cli' && !surPoste(A)) return { r: 'delai', pf: 1 }; return { r: 'ok', ttl: m.k === 'pub' ? 54 : m.k === 'box' || m.h && m.h.linux ? 64 : 128 }; }
+function ping(A, ip) { const c = chemin(A, ip); if (!c) return { r: 'reseau' }; const m = touche(A, ip); if (!m) return { r: c === 'local' ? 'hote' : 'delai' }; if (m.k === 'cli' && !surPoste(A) || m.h && m.h.pf) return { r: 'delai', pf: 1 }; return { r: 'ok', ttl: m.k === 'pub' ? 54 : m.k === 'box' || m.h && m.h.linux ? 64 : 128 }; }
 
 /* ---------- Serveur DNS ---------- */
 const fq = (h, z) => h === '@' ? z.n : `${h}.${z.n}`;
