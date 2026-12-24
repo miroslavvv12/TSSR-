@@ -15,6 +15,7 @@ css/11-accueil.css
 css/12-lecon.css
 css/13-lab-en-cours.css
 css/14-trois-colonnes.css
+css/15-competences.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -68,6 +69,7 @@ page/qzExam.html
 page/qzOral.html
 page/qzFiche.html
 page/qzBilan.html
+page/comp.html
 page/hors.html
 page/volet-b-et-pied.html
 <script>
@@ -103,6 +105,7 @@ js/app/22-cours-ou-realite.js
 js/app/23-titre-professionnel-tssr-rncp.js
 js/app/24-mises-en-situation-type.js
 js/app/24a-maitrise.js
+js/app/24b-mes-competences.js
 js/app/25-mon-bilan.js
 js/app/26-mon-parcours.js
 js/app/26a-schemas-reseau.js

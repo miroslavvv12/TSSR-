@@ -111,7 +111,8 @@ try:
     ok('lab réussi, bilan affiché', txt('#wsProg') == 'Lab réussi' and 'Le piège classique' in txt('#wsFin'), [txt('#wsProg'), txt('#wsTasks')[-300:]])
     pr = p.js("JSON.parse(localStorage.getItem('tssr2-winsrv'))")
     ok('réussite et preuve « aide 2 » enregistrées', pr['pr']['psscript'][0]['h'] == 2 and 'psscript' in pr['done'], pr)
-    ok('la compétence Scripts passe à Guidé', T('maitrise()[7].niv') == 2, T('JSON.stringify(maitrise().map(x=>x.niv))'))
+    niv = lambda k: T('savoirs().find(m=>m.s.id==="%s").niv' % k)
+    ok('« Écrire un script PowerShell fiable » passe à Guidé', niv('poshscript') == 2 and niv('posh') == 0, niv('poshscript'))
 
     clic('#wsVar')
     time.sleep(.15)
@@ -124,7 +125,7 @@ try:
     touche('s', ctrl=True)
     tape("'Juridique','Atelier' | % { .\\New-Espace.ps1 $_ }")
     pr = p.js("JSON.parse(localStorage.getItem('tssr2-winsrv')).pr.psscript")
-    ok('variante réussie sans aide : preuve et niveau Autonome', len(pr) == 2 and pr[1]['h'] == 0 and pr[1]['v'] == 1 and T('maitrise()[7].niv') == 3, [pr, txt('#wsTasks')[-300:]])
+    ok('variante réussie sans aide : preuve et niveau Autonome', len(pr) == 2 and pr[1]['h'] == 0 and pr[1]['v'] == 1 and niv('poshscript') == 3, [pr, txt('#wsTasks')[-300:]])
     clic('#wsBack')
     ok('la liste dit « variante comprise »', 'variante comprise' in txt('#wsList .sc[data-id=psscript]'), txt('#wsList .sc[data-id=psscript]'))
     p.js("document.querySelector('#wsList .sc[data-id=tour]').click();1")

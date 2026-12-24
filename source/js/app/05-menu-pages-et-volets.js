@@ -32,7 +32,7 @@ const NAVG=[
  {g:'sys',s:'prat',p:['winsrv','drt','linux','vm','cmd']},
  {g:'memo',s:'memo',p:['quiz:fiche','verif','glo','clib','dec']},
  {g:'exam',s:'cours',p:['quiz:exam','exb','quiz:oral','titre','dp']},
- {g:'bilan',s:'titre',p:['quiz:bilan','hors']},
+ {g:'bilan',s:'titre',p:['quiz:bilan','comp','hors']},
  {g:'search',s:'titre',p:['search']}];
 const navBtn=k=>{const [t,qm]=k.split(':');return $(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''))};
 const navKey=()=>S.pref.tab==='quiz'?'quiz:'+(S.pref.qMode||'qcm'):S.pref.tab;

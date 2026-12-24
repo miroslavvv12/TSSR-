@@ -42,7 +42,7 @@ try:
     # Accueil
     p.js("go('home');1")
     ok('accueil : trois blocs, rien d’autre', p.js("[...document.querySelectorAll('#home h2')].map(e=>e.textContent).join('|')") == "Maintenant|À revoir|Où j'en suis")
-    ok('accueil : les 10 compétences, avec leur niveau écrit', p.js("[...document.querySelectorAll('#hoCmp .mjt')].map(e=>e.textContent).join('|')") == '|'.join(['Non évalué'] * 10))
+    ok('accueil : les 10 compétences, avec leurs savoir-faire en autonomie', p.js("(L=>L.length===10&&L.every(e=>/^0 sur [1-9]\\d*$/.test(e.textContent)))([...document.querySelectorAll('#hoCmp .mrt')])") is True)
     ok('accueil : « Leçon 1 sur 50 », « Étape 1 sur 8 »', p.js("/Leçon 1 sur 50.*Étape 1 sur 8/s.test(document.querySelector('#hoSea').textContent)"))
     for w, h in ((1366, 768), (1920, 1080)):
         p.size(w, h)
@@ -106,7 +106,7 @@ try:
     FIN = [['vlan 10', 'name COMPTA', 'vlan 20', 'name RH', 'interface range f0/1-2', 'switchport mode access', 'switchport access vlan 10', 'interface f0/3', 'switchport mode access', 'switchport access vlan 20', 'do show vlan brief',
             'vlan 99', 'name ADMIN', 'interface vlan 99', 'ip address 192.168.99.2 255.255.255.0', 'no shutdown', 'exit', 'ip default-gateway 192.168.99.254', 'end', 'copy run start', '']]
     preuves = lambda: p.js("JSON.stringify((JSON.parse(localStorage.getItem('tssr2-cisco')).labs.vlan.pr||[]).map(x=>x.h))")
-    niveau = lambda: p.js("(()=>{go('home');return document.querySelector('#hoCmp [data-cp=\"3\"]').closest('tr').querySelector('.mjt').textContent})()")
+    niveau = lambda: p.js("(()=>{go('home');const n=document.querySelector('#hoCmp [data-cp=\"3\"]').closest('tr').querySelector('.mrt').textContent;document.querySelector('#hoCmp [data-cp=\"3\"]').click();return n.split(' ')[0]+' '+document.querySelector('#cpBody [data-s=vlan] .mjt').textContent})()")
 
     def finir():
         tape(*FIN[0])
@@ -114,7 +114,7 @@ try:
         tape('ping 192.168.10.2')
     finir()
     ok('lab réussi sans aide : preuve gardée', preuves() == '[0]' and dit().startswith('Lab réussi / 10 objectifs sur 10. Réussi sans aide'), preuves() + dit())
-    ok('la compétence passe à « Autonome »', niveau() == 'Autonome', niveau())
+    ok('« Séparer un réseau avec des VLAN » passe à « Autonome »', niveau() == '1 Autonome', niveau())
     # Recommencer en demandant un indice
     zero = lambda: p.js("go('cisco');document.querySelector('#ciReset').click();document.querySelector('#ciReset').click();1")
     zero()
@@ -128,14 +128,8 @@ try:
     tape('enable', 'conf t', 'hostname SW1')
     finir()
     ok('refait ensuite sans aide : l’indice d’avant ne compte plus', preuves() == '[0,1,0]', preuves())
-    ok('un indice ne fait pas perdre le niveau acquis', niveau() == 'Autonome', niveau())
+    ok('un indice ne fait pas perdre le niveau acquis', niveau() == '1 Autonome', niveau())
     # Règle de calcul
-    N = lambda P, v=0, r=None: p.js("__T(%s)" % json.dumps('mNiveau(%s,{v:%d,p:%s})' % (json.dumps(P), v, 'null' if r is None else r)))
-    ok('règle : rien = Non évalué, 4 questions aussi', N([]) == 0 and N([], 4, 100) == 0)
-    ok('règle : 5 questions à 50 % = Notions, en dessous non', N([], 5, 50) == 1 and N([], 30, 49) == 0)
-    ok('règle : avec indice, ou aide inconnue = Guidé', N([{'id': 'a', 'd': 1, 'h': 1}]) == 2 and N([{'id': 'a', 'd': None, 'h': None}]) == 2)
-    ok('règle : deux fois le même lab = Autonome', N([{'id': 'a', 'd': 1, 'h': 0}, {'id': 'a', 'd': 30, 'h': 0}]) == 3)
-    ok('règle : deux labs à 6 jours = Autonome, à 7 = Confirmé', N([{'id': 'a', 'd': 1, 'h': 0}, {'id': 'b', 'd': 7, 'h': 0}]) == 3 and N([{'id': 'a', 'd': 1, 'h': 0}, {'id': 'b', 'd': 8, 'h': 0}]) == 4)
     ok('un nom court pour chaque compétence du titre', p.js("__T('MCOURT.length===TCOMP.length')"))
     ok('aucune erreur', p.js('__er.length') == 0, p.js('__er.join(" / ")'))
 finally:

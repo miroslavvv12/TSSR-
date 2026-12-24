@@ -10,7 +10,7 @@ JSON.stringify((() => {
   /* La liste courte de l'accueil (LABT) doit suivre les vrais labs */
   for (const [k, V, t] of [['cisco', CiscoLabs.LABS, l => l.tasks.length], ['linux', LinuxLabs.LABS, l => l.tasks.length], ['ws', WsMis.L, m => m.T.length], ['net', NetExos.E]]) {
     ok(LABT[k].length === V.length, `liste courte ${k} : ${LABT[k].length} au lieu de ${V.length}`);
-    for (const x of LABT[k]) { const v = V.find(y => y.id === x.id); ok(v, `liste courte ${k} : ${x.id} n'existe pas`); if (v && t && x.T !== undefined) ok(x.T === t(v), `liste courte ${k} ${x.id} : ${x.T} tâches au lieu de ${t(v)}`); if (v && x.c) ok(x.c.join() === (v.comp || []).join() && x.n === v.n, `liste courte ${k} ${x.id} : compétences ou numéro`); }
+    for (const x of LABT[k]) { const v = V.find(y => y.id === x.id); ok(v, `liste courte ${k} : ${x.id} n'existe pas`); if (v && t && x.T !== undefined) ok(x.T === t(v), `liste courte ${k} ${x.id} : ${x.T} tâches au lieu de ${t(v)}`); if (v && k !== 'net') { ok(x.n === v.n, `liste courte ${k} ${x.id} : numéro`); ok(!!x.v === !!v.vals, `liste courte ${k} ${x.id} : variantes`); } }
   }
   /* Parcours */
   const VA = { net, cisco: ci, linux: lx, ws, vm, dep, cas }, NB = ['sr', 'cartes', 'cmd', 'ports', 'ordre', 'ouv', 'oral', 'exam'];
@@ -23,6 +23,14 @@ JSON.stringify((() => {
   }
   for (const b of TITRE.blocs) for (const c of b.c) { for (const t of c.t) ok(TH[t], `titre « ${c.n} » : thème « ${t} » inconnu`); for (const g of c.go) ok(document.querySelector(`#navPages [data-tab="${g[0]}"]`), `titre « ${c.n} » : page « ${g[0]} » inconnue`); }
   OUV.forEach(x => ok(x.r && x.r.trim(), 'question ouverte sans réponse : ' + x.q));
+  /* Référentiel de compétences : chaque activité de l'appli y déclare ce qu'elle prouve, ou y dit pourquoi elle ne prouve rien */
+  { const VRAI = { cisco: ci, linux: lx, net, ws, vm, dep, cas, parc: [...L, ...P].map(l => l.id), soirs: SOIRS.map(s => s.n), atelier: ECF_DATA.map(s => s.id), fenetres: WINSIM_EXT.MISS.map(m => m.id), nat: NATG_DATA.chap.map(c => c.id),
+      exb: EXB_DATA.flatMap(s => [...s.tickets.map(t => s.id + ':' + t.id), s.id + ':pt']), droits: [...document.querySelectorAll('#drt [data-ty]')].map(b => b.dataset.ty).filter(x => x !== 'win' && x !== 'mix'), cmd: CN_SC.map(x => x.id), jeux: ['sr', 'ports', 'ordre', 'reseau'] };
+    for (const g of Object.keys(REF.genres)) { if (g === 'question') continue; ok(VRAI[g], `référentiel : genre ${g} sans activité`); if (!VRAI[g]) continue; const A = new Set([...VRAI[g]].map(String)), D = REF.activites[g] || {};
+      ok(A.size > 3, `référentiel : ${g}, liste vide`); for (const i of A) ok(D[i] || REF.sans[g + ':' + i], `référentiel : ${g}:${i} ne déclare aucun savoir-faire`); for (const i of [...Object.keys(D), ...Object.keys(REF.sans).filter(k => k.startsWith(g + ':')).map(k => k.slice(g.length + 1))]) ok(A.has(i), `référentiel : ${g}:${i} n'existe pas`);
+      for (const i in D) ok(actNom(g, i) && !/undefined/.test(actNom(g, i)), `référentiel : nom de ${g}:${i}`); }
+    for (const x of [...QUIZ, ...OUV]) ok(SAV.filter(s => s.Q.includes(x)).length === 1, `question sans savoir-faire : ${x.q}`);
+    for (const s of SAV) ok(!s.pre.length || savHaut(s) > 0, `savoir-faire ${s.id} : rien ne le prouve`); }
   /* Bibliothèque Cisco */
   const F = uniq(CLIB.F.map(f => f.id), 'fiches Cisco');
   for (const f of CLIB.F) { ok(f.t && f.b && f.s.length, `fiche Cisco ${f.id} : partie manquante`); for (const i of [...(f.see || []), ...(f.pr || [])]) ok(F.has(i), `fiche Cisco ${f.id} : lien vers « ${i} »`); for (const x of f.s) ok(x.length > 2 && CLIB.MODES[x[0]], `fiche Cisco ${f.id} : mode « ${x[0]} »`); }

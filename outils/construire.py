@@ -26,8 +26,8 @@ def ecrire(f, t):
         h.write(t)
 
 
-CHAMPS = {'qcm': ({'t', 's', 'q', 'o', 'e', 'x', 'n'}, {'vf'}),
-          'ouvertes': ({'t', 's', 'q', 'r', 'p', 'n'}, {'vf'}),
+CHAMPS = {'qcm': ({'t', 's', 'q', 'o', 'e', 'x', 'n'}, {'vf', 'k'}),
+          'ouvertes': ({'t', 's', 'q', 'r', 'p', 'n'}, {'vf', 'k'}),
           'fiches': ({'t', 'src', 'intro', 'blocs', 'pieges'}, set())}
 
 
@@ -64,6 +64,51 @@ def charger(genre):
         if genre == 'ouvertes' and not (x['p'] and all(len(p) == 2 and p[1] for p in x['p'])):
             err.append(nom + ' : points attendus')
     return L, err
+
+
+def charger_competences(donnees):
+    """Le référentiel : savoir-faire, prérequis, et ce que chaque activité prouve. Tout doit se répondre."""
+    R = json.loads(lire(os.path.join(SRC, 'donnees', 'competences.json')))
+    ids = [s['id'] for s in R['savoirs']]
+    pre = {s['id']: s['pre'] for s in R['savoirs']}
+    err = ['savoir-faire en double : ' + i for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for s in R['savoirs']:
+        if set(s) != {'id', 'n', 'c', 'pre'} or not s['n'] or not s['c'] or not all(c in range(10) for c in s['c']):
+            err.append('savoir-faire mal rempli : ' + s['id'])
+        err += ['prérequis inconnu : %s demande %s' % (s['id'], p) for p in s['pre'] if p not in pre]
+    if err:
+        return R, err
+
+    def anciens(i, chemin):
+        if i in chemin:
+            raise ValueError(' > '.join(chemin + (i,)))
+        return {i}.union(*[anciens(p, chemin + (i,)) for p in pre[i]])
+    for i in ids:
+        try:
+            loin = [p for p in pre[i] if any(p in anciens(q, ()) for q in pre[i] if q != p)]
+            err += ['prérequis inutile, déjà demandé par un autre : %s demande %s' % (i, p) for p in loin]
+        except ValueError as e:
+            err.append('prérequis en boucle : ' + str(e))
+            break
+    themes = {x['t'] for x in donnees['qcm'] + donnees['ouvertes']}
+    err += ['thème sans savoir-faire : ' + t for t in sorted(themes - set(R['themes']))]
+    err += ['thème inconnu : ' + t for t in sorted(set(R['themes']) - themes)]
+    cites = {k: 'thème ' + t for t, k in R['themes'].items()}
+    for g in ('qcm', 'ouvertes'):
+        cites.update({x['k']: 'question ' + x['q'] for x in donnees[g] if 'k' in x})
+        err += ['savoir-faire répété, c\'est déjà celui du thème : ' + x['q'] for x in donnees[g] if x.get('k') == R['themes'].get(x['t'])]
+    for g, A in R['activites'].items():
+        if g not in R['genres']:
+            err.append('genre inconnu : ' + g)
+        for i, L in A.items():
+            if not L or len(set(L)) != len(L):
+                err.append('activité %s:%s : savoir-faire vides ou en double' % (g, i))
+            cites.update({k: '%s:%s' % (g, i) for k in L})
+    err += ['savoir-faire inconnu « %s », cité par %s' % (k, v) for k, v in cites.items() if k not in pre]
+    err += ['savoir-faire que rien ne prouve : ' + i for i in ids if i not in cites]
+    err += ['activité inconnue : ' + k for k in list(R['plafonds']) + R['jamais'] if k.split(':')[1] not in R['activites'].get(k.split(':')[0], {})]
+    err += ['à la fois déclarée et sans savoir-faire : ' + k for k in R['sans'] if k.split(':')[1] in R['activites'].get(k.split(':')[0], {})]
+    return R, err
 
 
 def controler_page(page, js):
@@ -159,6 +204,8 @@ def tout_controler():
         err += e
     themes = {x['t'] for x in donnees['qcm']}
     err += ['fiche sans question : ' + x['t'] for x in donnees['fiches'] if x['t'] not in themes]
+    if not err:
+        donnees['competences'], err = charger_competences(donnees)
     if err:
         return donnees, None, err
     r = assembler(donnees)

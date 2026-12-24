@@ -20,7 +20,7 @@ const CAUSE = {
   plein: { z: 105, pose(A, e) { const d = N.net(A).dhcp; PRIS.forEach((k, i) => { const ip = p10(99 + k), mac = `00-15-5D-0A-0C-0${k}`, n = `PC-ATELIER-0${k}`; N.net(A).hot.push({ n, ip, mac }); d.b.push({ ip, sc: e.id, mac, n: n + '.tssr.lan', d: D.now() - JOUR - i * 6e5, f: D.now() + 7 * JOUR }); }); }, m: 'Le service tourne et l\'étendue est active. Compte les adresses : combien sont prêtées, combien restent ?', g: 'Onglet DHCP → Étendue → Baux d\'adresses. Puis clic droit sur l\'étendue → Propriétés → adresse de fin 192.168.10.200.', L: `Get-DhcpServerv4ScopeStatistics\nSet-DhcpServerv4Scope ${ID} -EndRange ${p10(200)}`, x: 'Six adresses pour toute la société : les six premiers postes les ont prises. On agrandit la plage, sans toucher aux baux de ceux qui travaillent.', d: A => PRIS.some(k => !N.net(A).dhcp.b.some(b => b.mac === `00-15-5D-0A-0C-0${k}` && !b.mal)) ? 'Un bail d\'un poste en service a disparu. Ce poste garde son adresse : tu n\'as pas gagné de place. Clique sur Annuler, puis agrandis la plage.' : '' },
   aut: { z: 200, pose(A) { N.net(A).dhcp.aut = 0; }, m: 'Le service tourne et l\'étendue est active. Il manque un accord, donné par Active Directory.', g: 'Onglet DHCP → clic droit sur srv-dc1.tssr.lan → Autoriser.', L: `Get-DhcpServerInDC\nAdd-DhcpServerInDC -DnsName srv-dc1.tssr.lan -IPAddress ${SRV}`, x: 'Dans un domaine, un serveur DHCP Windows qui n\'est pas dans la liste des serveurs autorisés se tait. Le service a l\'air normal.', d: () => '' } };
 L11.push({
-  id: 'wsmatin', t: 'Ce matin, plus rien ne marche', min: 45, comp: [2, 3, 4], pre: ['wsdns', 'wsdhcp'], vues: ['cli', 'dhcp', 'dns', 'svc'], lu: LU,
+  id: 'wsmatin', t: 'Ce matin, plus rien ne marche', min: 45, pre: ['wsdns', 'wsdhcp'], vues: ['cli', 'dhcp', 'dns', 'svc'], lu: LU,
   but: 'Remonter une panne de réseau étape par étape, du câble jusqu\'à la session, et la réparer pour tous les postes.',
   notion: {
     p: ['« Rien ne marche » n\'est pas une panne, c\'est un symptôme. Pour ouvrir une page, un poste a besoin de tout ceci, dans l\'ordre : une adresse, un serveur DNS, un nom bien enregistré, puis le serveur lui-même.',
@@ -52,7 +52,7 @@ L11.push({
 
 /* ---------- 2. Les ouvertures de session ---------- */
 L11.push({
-  id: 'wssession', t: 'Cinq tickets, cinq messages', min: 40, comp: [2, 6], pre: ['wsjoint', 'verrou'], vues: ['gui', 'cli', 'evt'], lu: LU, heure: 1,
+  id: 'wssession', t: 'Cinq tickets, cinq messages', min: 40, pre: ['wsjoint', 'verrou'], vues: ['gui', 'cli', 'evt'], lu: LU, heure: 1,
   but: 'Reconnaître la cause d\'une session refusée à son message, et réparer sans affaiblir la sécurité.',
   notion: {
     p: ['Ouvrir une session, c\'est passer deux contrôles. D\'abord le poste prouve au domaine que c\'est bien lui. Ensuite la personne prouve que c\'est bien elle.',
@@ -87,7 +87,7 @@ L11.push({
 /* ---------- 3. Le lendemain d'une coupure ---------- */
 const joue = (A, c) => new WsSh.Shell(() => A, { vite: 1, out() { }, clear() { }, gui() { } }).joue(c), ecr = (A, p, t, quand) => { B.dossier(A, B.parent(p)); B.ecris(A, p, t, 'utf8bom'); if (quand) B.trouve(A, p).t = quand; };
 L11.push({
-  id: 'wscoupure', t: 'Après la coupure de courant', min: 55, comp: [8, 9, 4], pre: ['wssauve', 'wstache', 'wsmatin'], vues: ['evt', 'svc', 'tac', 'sav', 'fic', 'dhcp', 'cli'], dos: 'C:\\Incident', lu: LU, heure: 1,
+  id: 'wscoupure', t: 'Après la coupure de courant', min: 55, pre: ['wssauve', 'wstache', 'wsmatin'], vues: ['evt', 'svc', 'tac', 'sav', 'fic', 'dhcp', 'cli'], dos: 'C:\\Incident', lu: LU, heure: 1,
   but: 'Remettre un serveur d\'aplomb après un arrêt brutal : comprendre, relancer, récupérer, puis prouver.',
   notion: {
     p: ['Un serveur qui perd le courant ne ferme rien proprement. Au retour, il note dans le journal Système qu\'il s\'est arrêté sans prévenir : événements 41 et 6008. Le 6008 donne l\'heure de l\'arrêt, pas celle du redémarrage.',

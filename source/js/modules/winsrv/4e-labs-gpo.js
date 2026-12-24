@@ -20,7 +20,7 @@ const S = { ordre: ['Ordre d\'application', LGP + 'group-policy-processing'], po
 
 /* ---------- 1. Première GPO : un lecteur, puis des règles ---------- */
 L8.push({
-  id: 'wsgpo', t: 'Un lecteur réseau et des règles pour un service', min: 40, comp: [1, 4], pre: ['wspartage'], vues: ['gpo', 'cli', 'gui', 'fic'], lu: LU,
+  id: 'wsgpo', t: 'Un lecteur réseau et des règles pour un service', min: 40, pre: ['wspartage'], vues: ['gpo', 'cli', 'gui', 'fic'], lu: LU,
   but: 'Régler les postes d\'un service depuis le serveur, sans passer sur chaque poste, et prouver le résultat.',
   notion: {
     p: ['Une stratégie de groupe, ou GPO, est une liste de réglages gardée sur le serveur. Les postes du domaine viennent la lire et l\'appliquent. Un seul réglage suffit alors pour cent personnes.',
@@ -67,7 +67,7 @@ L8.push({
 
 /* ---------- 2. Ordinateurs et filtrage ---------- */
 L8.push({
-  id: 'wsfiltre', t: 'Viser les bons postes et les bonnes personnes', min: 40, comp: [4, 6], pre: ['wsgpo'], vues: ['gpo', 'gui', 'cli'], lu: LU,
+  id: 'wsfiltre', t: 'Viser les bons postes et les bonnes personnes', min: 40, pre: ['wsgpo'], vues: ['gpo', 'gui', 'cli'], lu: LU,
   but: 'Appliquer une GPO à des ordinateurs, puis une autre à un groupe précis, sans que personne d\'autre ne la reçoive.',
   notion: {
     p: ['Un ordinateur qui rejoint le domaine arrive dans « Computers ». Ce n\'est pas une OU : on ne peut rien y lier. On le range donc dans une OU, et on lie la GPO à cette OU.',
@@ -117,7 +117,7 @@ L8.push({
 
 /* ---------- 3. Pannes ---------- */
 L8.push({
-  id: 'wsgpopanne', t: 'Cinq stratégies qui ne s\'appliquent pas', min: 45, comp: [2, 4], pre: ['wsgpo', 'wsfiltre'], vues: ['gpo', 'cli', 'gui'], lu: LU,
+  id: 'wsgpopanne', t: 'Cinq stratégies qui ne s\'appliquent pas', min: 45, pre: ['wsgpo', 'wsfiltre'], vues: ['gpo', 'cli', 'gui'], lu: LU,
   but: 'Trouver pourquoi une GPO n\'a pas l\'effet prévu, avec gpresult, et corriger sans casser le reste.',
   notion: {
     p: ['Les GPO s\'appliquent dans un ordre fixe : locale, site, domaine, puis les OU, de la plus haute à la plus proche du compte. Si deux GPO règlent la même chose, la dernière gagne : la plus proche du compte.',

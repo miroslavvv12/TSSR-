@@ -83,7 +83,19 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 - [x] Lot 6, publié en 2.15.0 le 24/12/2026 : pannes et rangement des doublons, fenêtre « Services », trois labs de panne en trois versions (`wsmatin`, `wssession`, `wscoupure`), 26e série de tests `pannes_page`.
   - Mission S7 retirée avec l'accord de Dimitri. S5 reste jusqu'à la reprise de la promotion en contrôleur de domaine (voir `docs/doublons.md`).
 
+## Chantier 3 : moteur de compétences (branche `chantier-3/competences`)
+
+- [ ] Lot 1, prêt, à publier avec son accord : référentiel de 81 savoir-faire reliés aux 10 compétences du titre, avec prérequis ; chaque question et activité déclare ce qu'elle prouve ; niveau calculé par savoir-faire ; page « Mes compétences » ; accueil corrigé ; 27e série de tests `competences_page`.
+- [ ] Lot 2 : un seul journal de preuves. Atelier, ECF, NAT, soirées, commandes, calculs, « Monter un réseau », VM et dépannages notent le jour et l'aide. Un niveau ancien passe « à vérifier ».
+- [ ] Lot 3 : diagnostic de la cause (prérequis, objectifs ratés).
+- [ ] Lot 4 : séance du jour calculée à partir des compétences, expliquée en une phrase.
+- [ ] Lot 5 : test de positionnement facultatif.
+
+Savoir-faire sans pratique dans l'appli (questions seulement) : réseaux, matériel, IPv6, numération, cloud, Entra ID, téléphonie, veille, IA, messagerie, registre… La page le dit.
+
 ## À trancher avec Dimitri
+
+- Dix exercices de « Monter un réseau » (`dhcp`, `relais`, `pme`, `l-dhcp`, `l-multi`, `agence`, `voip`, `wifi`, `coeur`, `ext`) et le scénario de commandes `relais` demandent `ip dhcp pool` ou `ip helper-address`, ce que la règle DHCP interdit. `net:dhcp` et `net:pme` sont dans le parcours. En attendant, la page « Mes compétences » ne les propose jamais. Les réécrire avec un serveur DHCP dans le même réseau ?
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : le garder, étiqueté « hors cours » ?
 - Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ?

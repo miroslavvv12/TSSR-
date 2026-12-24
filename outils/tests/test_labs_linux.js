@@ -142,7 +142,7 @@ const S = {
 for (const l0 of LL.LABS.filter(l => l.vals)) {
   if (!S[l0.id]) { dit(false, `lab ${l0.id} : pas de test`); continue; }
   /* Les points obligatoires d'un lab complet */
-  dit(l0.intro.length > 60 && l0.min >= 5 && l0.comp.length && l0.but && l0.pre.every(p => LL.LABS.some(x => x.id === p)), `${l0.id} : contexte, durée, compétences, prérequis`);
+  dit(l0.intro.length > 60 && l0.min >= 5 && l0.but && l0.pre.every(p => LL.LABS.some(x => x.id === p)), `${l0.id} : contexte, durée, prérequis`);
   dit(l0.notion.p.length && l0.notion.mots.length > 2 && l0.sources.every(s => /^https:\/\//.test(s[1])) && l0.sources.length, `${l0.id} : notion et sources`);
   dit(l0.bilan.retenir.length > 1 && l0.bilan.piege && l0.bilan.vrai && l0.vals.length > 2, `${l0.id} : bilan et deux variantes au moins`);
   l0.vals.forEach((v, k) => {

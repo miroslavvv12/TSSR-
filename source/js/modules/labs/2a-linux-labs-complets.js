@@ -16,7 +16,7 @@ const DOC = 'https://manpages.debian.org/bookworm/', actif = (st, n) => L.active
 const N = [];
 
 /* ---------- Un site interne avec Apache ---------- */
-N.push({ id: 'web', n: 7, niv: 3, titre: 'Un site interne avec Apache', g: 'Administrer un serveur', min: 30, comp: [4], pre: ['fich', 'users'],
+N.push({ id: 'web', n: 7, niv: 3, titre: 'Un site interne avec Apache', g: 'Administrer un serveur', min: 30, pre: ['fich', 'users'],
   but: 'Installer un service, le configurer, le recharger et vérifier qu\'il répond.',
   notion: { p: ['Un serveur web attend des demandes sur un port, puis renvoie une page. Apache est un des plus répandus. Il peut porter plusieurs sites à la fois : chacun a son fichier de configuration.',
       'Apache ne relit pas ses fichiers tout seul. Tant que tu n\'as pas rechargé le service, il garde l\'ancienne configuration.'],
@@ -53,7 +53,7 @@ N.push({ id: 'web', n: 7, niv: 3, titre: 'Un site interne avec Apache', g: 'Admi
 /* ---------- Un service qui ne démarre plus ---------- */
 const APA = (v, faux) => `<VirtualHost *:80>\n    ServerName catalogue.tssr.lan\n    ${faux === 'mot' ? 'DocumentRot' : 'DocumentRoot'} ${v.d}\n    ErrorLog \${APACHE_LOG_DIR}/catalogue.log\n${faux === 'fin' ? '' : '</VirtualHost>\n'}`;
 const NGX = v => `server {\n    listen 80 default_server\n    root ${v.d};\n    index index.html;\n}\n`;
-N.push({ id: 'panne', n: 11, niv: 4, titre: 'Un service qui ne démarre plus', g: 'Dépanner', min: 25, comp: [4, 9], pre: ['web'],
+N.push({ id: 'panne', n: 11, niv: 4, titre: 'Un service qui ne démarre plus', g: 'Dépanner', min: 25, pre: ['web'],
   but: 'Lire un journal, trouver la ligne fautive, réparer, puis vérifier et rendre compte.',
   notion: { p: ['Un service qui ne démarre pas laisse toujours une trace. Le dépannage suit un ordre : constater, lire le journal, corriger une seule chose, relancer, vérifier.', 'Une panne peut en cacher une autre. « Le service tourne » ne veut pas dire « l\'utilisateur a sa page » : il faut tester comme lui.'],
     mots: [['systemd', 'le programme qui lance et surveille les services. On lui parle avec systemctl.'], ['Journal', 'l\'historique des messages du système et des services. On le lit avec journalctl.'], ['Service activé (enabled)', 'il démarre tout seul quand la machine s\'allume. Ce n\'est pas la même chose que « actif » (en marche maintenant).'], ['Code 403', 'le serveur web a compris la demande, mais n\'a pas le droit de lire la page.']],
@@ -87,7 +87,7 @@ N.push({ id: 'panne', n: 11, niv: 4, titre: 'Un service qui ne démarre plus', g
     piege: 'Mettre les droits à 777 pour que « ça marche ». La panne disparaît, mais tout le monde peut modifier le site.', vrai: 'Sur un vrai serveur, garde une copie du fichier avant de le modifier, et préviens les utilisateurs du début et de la fin de la panne. Les messages réels peuvent être plus longs ou en anglais.' } });
 
 /* ---------- Le dossier partagé d'une équipe ---------- */
-N.push({ id: 'partage', n: 8, niv: 4, titre: 'Le dossier partagé d\'une équipe', g: 'Administrer un serveur', min: 35, comp: [4, 6], pre: ['droits', 'users'],
+N.push({ id: 'partage', n: 8, niv: 4, titre: 'Le dossier partagé d\'une équipe', g: 'Administrer un serveur', min: 35, pre: ['droits', 'users'],
   but: 'Donner à chacun le droit dont il a besoin, et pas plus.',
   notion: { p: ['Règle du moindre privilège : chacun reçoit les droits utiles à son travail, rien de plus. On donne les droits à un groupe, pas à des personnes une par une.', 'Un fichier créé appartient d\'habitude au groupe principal de son auteur, et le groupe ne peut pas l\'écrire. Pour travailler à plusieurs, il faut donc régler aussi les futurs fichiers.'],
     mots: [['setgid', 'un droit spécial posé sur un dossier (le 2 de 2770, le s de rws). Les nouveaux fichiers prennent le groupe du dossier.'], ['umask', 'ce qui est retiré aux droits des nouveaux fichiers. Avec 022, le groupe perd l\'écriture.'], ['ACL', 'une liste de droits en plus des trois groupes rwx, pour une personne ou un groupe précis. Commandes setfacl et getfacl, paquet acl.'], ['ACL par défaut', 'celle d\'un dossier qui s\'applique aux fichiers créés ensuite (setfacl -d).']],
@@ -119,7 +119,7 @@ N.push({ id: 'partage', n: 8, niv: 4, titre: 'Le dossier partagé d\'une équipe
     piege: 'usermod -G sans -a : le compte perd tous ses autres groupes secondaires. Il peut perdre sudo, par exemple.', vrai: 'Une personne déjà connectée garde ses anciens groupes : elle doit fermer sa session et la rouvrir. Pour des postes Windows, ce dossier serait partagé avec Samba, qui n\'est pas encore simulé ici.' } });
 
 /* ---------- SSH : entrer avec une clé ---------- */
-N.push({ id: 'cles', n: 9, niv: 4, titre: 'SSH : une clé à la place du mot de passe', g: 'Administrer un serveur', min: 30, comp: [6], pre: ['droits', 'web'],
+N.push({ id: 'cles', n: 9, niv: 4, titre: 'SSH : une clé à la place du mot de passe', g: 'Administrer un serveur', min: 30, pre: ['droits', 'web'],
   but: 'Se connecter avec une clé et fermer les entrées inutiles, sans s\'enfermer dehors.',
   notion: { p: ['SSH permet d\'administrer une machine à distance, dans une liaison chiffrée. Un mot de passe peut être deviné à force d\'essais. Une clé, non : elle est bien trop longue.', 'Une paire de clés a deux moitiés. La clé privée reste sur ton poste et ne se donne jamais. La clé publique se copie sur les serveurs où tu as le droit d\'entrer.'],
     mots: [['Clé privée', 'le fichier secret, sans extension. S\'il est lisible par d\'autres, SSH refuse de s\'en servir.'], ['Clé publique', 'le fichier .pub. Il ne révèle rien.'], ['authorized_keys', 'sur le serveur, dans ~/.ssh : la liste des clés publiques acceptées pour ce compte.'], ['sshd', 'le service SSH du serveur. Ses réglages : /etc/ssh/sshd_config.'], ['~/.ssh/config', 'sur ton poste : des raccourcis (nom, compte, clé avec IdentityFile) pour chaque serveur.']],
@@ -149,7 +149,7 @@ N.push({ id: 'cles', n: 9, niv: 4, titre: 'SSH : une clé à la place du mot de 
     piege: 'Couper les mots de passe sans avoir testé la clé. Il faut alors aller devant la machine.', vrai: 'En entreprise, on protège la clé privée par une phrase secrète et on retire les clés des personnes qui partent. Sur une vraie Debian, regarde aussi /etc/ssh/sshd_config.d : un fichier de ce dossier est lu avant le reste et l\'emporte.' } });
 
 /* ---------- Ajouter un disque ---------- */
-N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 'Administrer un serveur', min: 30, comp: [4], pre: ['users'],
+N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 'Administrer un serveur', min: 30, pre: ['users'],
   but: 'Rendre un disque neuf utilisable, et s\'assurer qu\'il revient après un redémarrage.',
   notion: { p: ['Un disque neuf ne sert à rien tel quel. Il faut le découper (partition), le préparer (système de fichiers), puis l\'attacher à un dossier (montage).', 'Un montage fait à la main disparaît au redémarrage. Le fichier /etc/fstab liste ceux que le système refait à chaque démarrage. Une erreur dans ce fichier peut bloquer le démarrage du serveur.'],
     mots: [['Partition', 'une zone du disque. Sur sdb, la première s\'appelle sdb1.'], ['Système de fichiers', 'la façon de ranger les fichiers sur la partition. ext4 est l\'habituel sous Debian.'], ['Point de montage', 'le dossier par lequel on accède au disque.'], ['UUID', 'l\'identifiant unique d\'un système de fichiers. sdb peut devenir sdc si on ajoute un disque ; l\'UUID, lui, ne change pas.'], ['nofail', 'une option de fstab : le serveur démarre même si ce disque manque.']],
@@ -181,6 +181,6 @@ N.push({ id: 'disque', n: 10, niv: 4, titre: 'Ajouter un disque au serveur', g: 
 /* ---------- Rangement ---------- */
 /* Un lab dans une de ses versions : 0 = guidée, 1 et plus = variante */
 LinuxLabs.version = (l, k) => l.vals ? Object.assign({}, l, l.fait(l.vals[k] || l.vals[0]), { k: l.vals[k] ? k : 0 }) : l;
-const T = LinuxLabs.LABS, libre = T.pop(); for (const l of T) { l.g = 'Les bases'; l.comp = [4]; } for (const l of N.sort((a, b) => a.n - b.n)) T.push(LinuxLabs.version(l, 0)); libre.n = T.length + 1; libre.g = 'Sans consigne'; libre.comp = []; T.push(libre);
+const T = LinuxLabs.LABS, libre = T.pop(); for (const l of T) { l.g = 'Les bases'; } for (const l of N.sort((a, b) => a.n - b.n)) T.push(LinuxLabs.version(l, 0)); libre.n = T.length + 1; libre.g = 'Sans consigne'; libre.comp = []; T.push(libre);
 Object.assign(LinuxLabs, { essai, copie, outils: { M, nd, lis, O, root, DOC, actif } });
 })();
