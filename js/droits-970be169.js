@@ -9,6 +9,8 @@
 (function(){
 const KEY='tssr2-drt-win';
 let ST={};try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}ST.ok=ST.ok||{};ST.h=ST.h||{};
+/* ST.h : indices ouverts par tâche dans ce passage. ST.vu[mission] : ce passage a déjà donné sa preuve (ou date d'avant le journal). */
+if(!ST.vu){ST.vu={};for(const k in ST.ok)ST.vu[k]=1}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};PROG.partage(KEY,ST,['m','W','ex']);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -153,8 +155,9 @@ const MISS=[
 const EXT_ACTS=[];let CB=null,W=null,M=null,wins=[],zc=10,root=null,flash='';
 /* mission enregistrée mais retirée depuis : on repart de la première, sans garder son bureau */
 const mis=()=>{const m=MISS.find(x=>x.id===ST.m);if(m)return m;ST.m=MISS[0].id;ST.W=null;ST.ex=null;return MISS[0]};
-function load(){M=mis();W=ST.W||M.start();ST.W=W}
-function reset(){M=mis();ST.W=W=M.start();wins=[];for(const k of M.open)openW(k);save()}
+function load(){M=mis();if(!ST.W){ST.vu[M.id]=0;M.tasks.forEach((t,i)=>delete ST.h[M.id+i])}W=ST.W||M.start();ST.W=W}
+function preuve(){if(ST.vu[M.id])return;ST.vu[M.id]=1;const h=Math.min(2,Math.max(0,...M.tasks.map((t,i)=>ST.h[M.id+i]||0)));ST.pt=ST.pt||{};ST.pt[M.id]=PREUVE('fenetres',M.id,h)}
+function reset(){M=mis();ST.vu[M.id]=0;M.tasks.forEach((t,i)=>delete ST.h[M.id+i]);ST.W=W=M.start();wins=[];for(const k of M.open)openW(k);save()}
 function openW(k,data={}){const ex=wins.find(w=>w.k===k&&JSON.stringify(w.d)===JSON.stringify(data));if(ex){ex.z=++zc;return ex}
  const n=wins.length,w={id:'w'+Date.now()+Math.random().toString(36).slice(2,6),k,d:data,x:20+n*26,y:16+n*22,z:++zc};wins.push(w);return w}
 const close=id=>{wins=wins.filter(w=>w.id!==id)};
@@ -331,8 +334,8 @@ function act0(w,a,el,v,box){const d=w.d;
 const strip=x=>String(x).replace(/<[^>]+>/g,'');
 function errLog(i,why){try{const t=M.tasks[i];window.TSSRErrAdd&&window.TSSRErrAdd({k:'win',lab:M.id,cmd:strip(t[0]),tip:(why?strip(why)+' ':'')+t[2],fix:t[3],lt:M.t})}catch(_){}}
 function exEnd(){const res=M.tasks.map(t=>t[1](W)),ok=res.filter(r=>r.ok).length,min=Math.max(1,Math.round((Date.now()-ST.ex.t0)/60000));
- ST.exr=ST.exr||{};ST.exr[M.id]={ok,n:res.length,min,fresh:1,d:Date.now()};ST.ex=null;res.forEach((r,i)=>{if(!r.ok)errLog(i,r.msg)});
- if(ok===res.length)ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',ok===res.length)}catch(_){}
+ ST.exr=ST.exr||{};ST.exr[M.id]={ok,n:res.length,min,fresh:1,d:Date.now()};ST.ex=null;res.forEach((r,i)=>{if(!r.ok){errLog(i,r.msg);ST.h[M.id+i]=2;AIDE('fenetres',M.id)}});
+ if(ok===res.length){ST.ok[M.id]=1;preuve()}save();try{if(typeof tally==='function')tally('drt',ok===res.length)}catch(_){}
  flash=`Examen terminé : ${ok}/${res.length} tâches justes en ${min} min.${ok<res.length?' Les tâches fausses sont dans ton Carnet d’erreurs, avec la solution ci-dessous.':''}`}
 let exArm=0;
 /* 📝 Fiche d'intervention (15/12/2026, demande de Dimitri) : rédigée après la mission (traçabilité de l'ECF), comparée à une fiche modèle.
@@ -362,13 +365,14 @@ function missionHtml(){const ex=ST.ex&&ST.ex.id===M.id;const res=M.tasks.map(t=>
  <p>${esc(M.ctx)}</p><ol class="wd-tasks">${M.tasks.map(t=>`<li class="ko"><b class="wd-st">•</b> ${t[0]}</li>`).join('')}</ol>
  <div class="wd-acts"><button class="btn" data-exend>✅ Terminer et corriger</button></div>${flash?`<p class="wd-flash">${esc(flash)}</p>`:''}
  </div>`;
+ if(done&&!ST.vu[M.id]){preuve();save()}
  if(done&&!ST.ok[M.id]){ST.ok[M.id]=1;save();try{if(typeof tally==='function')tally('drt',true)}catch(_){}}
  const cur=res.findIndex(r=>!r.ok);
  return`<div class="card wd-mis"><div class="wd-mtop"><select data-mis>${[['Poste MDM-GA (droits, disques)',MISS.filter(m=>!m.srv)],['Serveurs (DHCP, DNS)',MISS.filter(m=>m.srv&&!m.later)],['Plus tard : Active Directory (pas encore vu en cours)',MISS.filter(m=>m.later)]].filter(g=>g[1].length).map(([g,L])=>`<optgroup label="${g}">${L.map(m=>`<option value="${m.id}"${m.id===M.id?' selected':''}>${ST.ok[m.id]?'✓ ':''}${esc(m.t)}</option>`).join('')}</optgroup>`).join('')}</select> <button class="btn" data-reset>↺ Recommencer</button> <button class="btn" data-exgo>${exArm?'Confirmer : la mission repart de zéro':'🎓 Mode examen'}</button></div>
  ${xr?`<p class="wd-tip">Dernier examen sur cette mission : <b>${xr.ok}/${xr.n}</b> en ${xr.min} min.</p>`:''}
  <p>${esc(M.ctx)}</p>${M.tasks.length?`<ol class="wd-tasks">${M.tasks.map((t,i)=>{const r=res[i],h=ST.h[M.id+i]||0;return`<li class="${r.ok?'ok':'ko'}"><b class="wd-st">${r.ok?'✓':'○'}</b> ${t[0]}${!r.ok&&r.msg?`<div class="wd-why">✗ ${r.msg}</div>`:''}
   ${!r.ok&&xr&&xr.fresh?`<div class="wd-hint"><p>🔑 ${esc(t[3])}</p></div>`:''}${!r.ok&&i===cur&&!(xr&&xr.fresh)?`<div class="wd-hint">${h>=1?`<p>💡 ${esc(t[2])}</p>`:''}${h>=2?`<p>🔑 ${esc(t[3])}</p>`:''}${h<2?`<button class="btn" data-hint="${i}">${h?'Montre-moi comment':'Indice'}</button>`:''}</div>`:''}</li>`}).join('')}</ol>`:''}
- ${done?`<p class="wd-done">✓ <b>Mission validée.</b> ${esc(M.fin)}</p>`:''}${M.tasks.length&&(done||xr&&xr.fresh)?fiHtml():''}${flash?`<p class="wd-flash">${esc(flash)}</p>`:''}
+ ${done?`<p class="wd-done">✓ <b>Mission validée.</b> ${esc(M.fin)} ${esc((ST.pt||{})[M.id]||'')}</p>`:''}${M.tasks.length&&(done||xr&&xr.fresh)?fiHtml():''}${flash?`<p class="wd-flash">${esc(flash)}</p>`:''}
  ${vmHtml()}</div>`}
 /* « Fais-le en vrai » : mission → lab sur VM (VMLABS, onglet 🖥️ Labs sur VM) */
 const VMMAP={s1:['srv'],s2:['dhcp'],s3:['dhcp'],s6:['dhcp'],s5:['ad','client'],s7:['ou','share']};
@@ -391,7 +395,7 @@ function wire(){root.onclick=e=>{const t=e.target;
   if(t.closest('[data-reset]')){reset();if(ST.exr&&ST.exr[M.id])ST.exr[M.id].fresh=0;save();render();return}
   if(t.closest('[data-exgo]')){if(!exArm){exArm=1;render();return}exArm=0;reset();ST.ex={id:M.id,t0:Date.now()};save();render();return}
   if(t.closest('[data-exend]')){exEnd();render();return}
-  const hb=t.closest('[data-hint]');if(hb){const k=M.id+hb.dataset.hint;ST.h[k]=(ST.h[k]||0)+1;if(ST.h[k]===2)errLog(+hb.dataset.hint,(M.tasks[+hb.dataset.hint][1](W)||{}).msg);save();render();return}
+  const hb=t.closest('[data-hint]');if(hb){const k=M.id+hb.dataset.hint;ST.h[k]=(ST.h[k]||0)+1;AIDE('fenetres',M.id);if(ST.h[k]===2)errLog(+hb.dataset.hint,(M.tasks[+hb.dataset.hint][1](W)||{}).msg);save();render();return}
   const winEl=t.closest('.wd-win');if(!winEl)return;const w=wins.find(x=>x.id===winEl.dataset.w);if(!w)return;
   if(w.z!==zc){w.z=++zc;winEl.style.zIndex=w.z}
   const a=t.closest('[data-act]');if(!a||a.tagName==='INPUT'&&a.type!=='checkbox'||a.tagName==='SELECT')return;
@@ -1021,7 +1025,7 @@ function draw(){const E=document.getElementById('drt');if(!E)return;const ty=ST.
   if(b.dataset.ty){ST.ty=b.dataset.ty;save();next();return}
   if(b.dataset.q!=null&&!done){ans[+b.dataset.q]=+b.dataset.o;draw();return}
   if(b.hasAttribute('data-ck')){done=true;const ok=cur.qs.every((q,i)=>ans[i]===q.a);const s=stat(cur.ty);s.n++;if(ok)s.ok++;save();
-   try{if(typeof tally==='function')tally('drt',ok)}catch(_){}draw();return}
+   try{if(typeof tally==='function')tally('drt',ok);SERIE('droits',cur.ty,ok)}catch(_){}draw();return}
   if(b.hasAttribute('data-nx')){next();window.scrollTo({top:E.offsetTop-10,behavior:'smooth'})}}}
 function css(){if(document.getElementById('drtCss'))return;const s=document.createElement('style');s.id='drtCss';s.textContent=`
 #drt .dr-ty{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}#drt .dr-slim{padding:8px 10px}#drt .dr-slim .dr-ty{margin:0}#drt .dr-slim .chip{padding:3px 9px;font-size:.88em}#drt .chip.on{border-color:var(--accent);background:var(--sel);color:var(--selfg);font-weight:600}
