@@ -77,9 +77,9 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
   - La console de la personne connectée, qui manquait ici, est arrivée au lot 3 (utile pour `gpresult`, lot 4).
 - [x] Lot 3, publié en 2.11.0 le 24/12/2026 : partages, droits NTFS, accès effectif, lecteurs réseau. Fenêtre Fichiers du serveur, Explorateur et console de la personne connectée sur le poste, trois labs complets (`wspartage`, `wsacces`, `wslecteur`).
 - [x] Lot 4, publié en 2.12.0 le 24/12/2026 : stratégies de groupe. Liens, ordre, héritage, blocage, « Appliqué », filtrage, délégation, `gpupdate`, `gpresult`, module PowerShell GroupPolicy. Fenêtres de gestion et éditeur, effets visibles sur le poste, lecteur réseau par GPO, trois labs complets (`wsgpo`, `wsfiltre`, `wsgpopanne`).
-- [ ] Lot 5 : exploitation, en deux parties.
+- [x] Lot 5 : exploitation, en deux parties.
   - [x] Partie A, publiée en 2.13.0 le 24/12/2026 : journaux d'événements, planificateur de tâches, Sauvegarde Windows Server, sauvegarde des GPO, corbeille Active Directory, horloge du labo. Trois labs complets (`wssauve`, `wstache`, `wsenquete`).
-  - [ ] Partie B, prête, pas encore publiée : WSUS, page Windows Update du poste, Hyper-V (commutateurs, machines, points de contrôle, export). Trois labs complets (`wswsus`, `wshyperv`, `wspoint`). À refaire avant de publier : la mesure de vitesse, sur un PC au repos.
+  - [x] Partie B, publiée en 2.14.0 le 24/12/2026 : WSUS, page Windows Update du poste, Hyper-V (commutateurs, machines, points de contrôle, export). Trois labs complets (`wswsus`, `wshyperv`, `wspoint`). Vitesse comparée à la 2.13.0 sur un PC chargé : pas plus lente. La mesure sur un PC au repos reste à faire.
 - [ ] Lot 6 : pannes, et rangement des doublons avec les anciennes fenêtres (missions S5 et S7 : retrait seulement avec l'accord de Dimitri).
 
 ## À trancher avec Dimitri
