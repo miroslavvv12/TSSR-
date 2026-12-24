@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-06dEgNuczLHFvx0iQUpnyDFUhKaVvWZ1VsG1U24myTg=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-coNQG4hUkBYto5BizuAmLoNw8ac8rkedglhDuQAeAcc=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-y/hdCsrKhN1zZCgTAW/MeT1VOM6vbLfzJBKH1eJim8w=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-06dEgNuczLHFvx0iQUpnyDFUhKaVvWZ1VsG1U24myTg=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-a4PXEmtIfwYkm0A5U3fqRkP21St8Bbh7810/2b292LM=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xBT9fa4sAqPWbm7Jg8ACSd4AuxXQc3eRaLRGs0Izcb8=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -2047,7 +2047,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-01364186.js',labs:'js/labs-716668d0.js',atelier:'js/atelier-48178ada.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-87b048b9.js',nat:'js/nat-309a3a3b.js',droits:'js/droits-06cff13a.js'},P={},OK={};
+  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-01364186.js',labs:'js/labs-716668d0.js',atelier:'js/atelier-7fd5ee72.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-c45262eb.js',nat:'js/nat-309a3a3b.js',droits:'js/droits-8a0a23fa.js'},P={},OK={};
   const un=n=>P[n]||(P[n]=new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
     s.onload=()=>{OK[n]=true;oui()};s.onerror=()=>{s.remove();delete P[n];non(new Error('Fichier non chargé : '+n))};document.head.appendChild(s)}));
   const charge=L=>Promise.all([].concat(L).map(un)),pret=L=>[].concat(L).every(n=>OK[n]);
@@ -2065,7 +2065,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.18.0',EMPREINTE='0544b352',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.18.1',EMPREINTE='00111a17',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -6710,6 +6710,8 @@ window.BLOQUE={
   /* Une panne vient d'être réparée avec la réponse : la cause peut être nommée. el = où poser le message */
   fin(g,id,el){const u=BLOQUE.du;if(!u||u.c!==g+':'+id)return'';BLOQUE.du=null;const L=u.L.filter(k=>k!=='ios'||u.L.length<2);if(!L.length)return'';const x=bloqPrat(L[0],g,id);
     return bloqPose(el,`<div class="bq bqf"><p><b>Tu as eu besoin de la réponse sur : ${typo(esc(L.map(k=>bMin(SAVI[k].n)).join(' ; ')))}.</b></p><p>Travaille ce point avant la prochaine panne.</p>${bloqBt(x)}</div>`)},
+  /* Le savoir-faire de l'objectif i, pour un module */
+  sav:objSav,
   /* Hors d'un lab : examen, dépannage, mise en situation */
   note(g,id,L){(L||savDe(g,id).map(s=>s.id).filter(k=>k!=='diag').slice(0,1)).forEach(k=>{if(SAVI[k])bloqNote(g,id,k)})}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bq],[data-bqq],[data-bqs]');if(!b)return;const D=b.dataset;

@@ -335,7 +335,7 @@ function act0(w,a,el,v,box){const d=w.d;
 const strip=x=>String(x).replace(/<[^>]+>/g,'');
 function errLog(i,why){try{const t=M.tasks[i];window.TSSRErrAdd&&window.TSSRErrAdd({k:'win',lab:M.id,cmd:strip(t[0]),tip:(why?strip(why)+' ':'')+t[2],fix:t[3],lt:M.t})}catch(_){}}
 function exEnd(){const res=M.tasks.map(t=>t[1](W)),ok=res.filter(r=>r.ok).length,min=Math.max(1,Math.round((Date.now()-ST.ex.t0)/60000));
- ST.exr=ST.exr||{};ST.exr[M.id]={ok,n:res.length,min,fresh:1,d:Date.now()};ST.ex=null;res.forEach((r,i)=>{if(!r.ok){errLog(i,r.msg);ST.h[M.id+i]=2;AIDE('fenetres',M.id);const k=objSav('fenetres',M.id,i);if(k)BLOQUE.note('fenetres',M.id,[k])}});
+ ST.exr=ST.exr||{};ST.exr[M.id]={ok,n:res.length,min,fresh:1,d:Date.now()};ST.ex=null;res.forEach((r,i)=>{if(!r.ok){errLog(i,r.msg);ST.h[M.id+i]=2;AIDE('fenetres',M.id);const k=BLOQUE.sav('fenetres',M.id,i);if(k)BLOQUE.note('fenetres',M.id,[k])}});
  if(ok===res.length){ST.ok[M.id]=1;preuve()}save();try{if(typeof tally==='function')tally('drt',ok===res.length)}catch(_){}
  flash=`Examen terminé : ${ok}/${res.length} tâches justes en ${min} min.${ok<res.length?' Les tâches fausses sont dans ton Carnet d’erreurs, avec la solution ci-dessous.':''}`}
 let exArm=0;

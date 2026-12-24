@@ -87,7 +87,7 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 
 - [x] Lot 1, publié en 2.16.0 le 24/12/2026 : référentiel de 81 savoir-faire reliés aux 10 compétences du titre, avec prérequis ; chaque question et activité déclare ce qu'elle prouve ; niveau calculé par savoir-faire ; page « Mes compétences » ; accueil corrigé ; 27e série de tests `competences_page`.
 - [x] Lot 2, publié en 2.17.0 le 24/12/2026 : toutes les activités notent le jour et l'aide (journal `S.pr`), un niveau ancien passe « à vérifier » (30 jours, 90 pour « Confirmé »). L'appli peut prouver « Confirmé » pour 50 savoir-faire sur 81, « Autonome » au plus pour 5, « Guidé » pour 9, « Notions » pour 17. Pas testé en vrai : la preuve de la partie Packet Tracer d'un examen blanc.
-- [x] Lot 3, publié en 2.18.0 le 24/12/2026 : chaque objectif de lab est relié à un savoir-faire ; quand un exercice coince, l'appli nomme le savoir-faire en cause et renvoie vers une pratique ; « Ce qui te bloque » en tête de « Mes compétences » ; 29e série de tests (`cause_page`).
+- [x] Lot 3, publié en 2.18.0 le 24/12/2026 : chaque objectif de lab est relié à un savoir-faire ; quand un exercice coince, l'appli nomme le savoir-faire en cause et renvoie vers une pratique ; « Ce qui te bloque » en tête de « Mes compétences » ; 29e série de tests (`cause_page`). Correctif 2.18.1, publié le 24/12/2026 : terminer un examen de l'Atelier ou d'une mission Windows provoquait une erreur, et un examen blanc sans rien de collé notait des blocages.
 - [ ] Lot 4 : séance du jour calculée à partir des compétences, expliquée en une phrase.
 - [ ] Lot 5 : test de positionnement facultatif.
 

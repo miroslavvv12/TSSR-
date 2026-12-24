@@ -373,7 +373,7 @@ root.addEventListener('click',ev=>{
  else if(a==='clocmp'){const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='ptgo'){e.ptDone=1;ptHist(s,e);
   /* Le corrigé est déjà affiché : la partie réseau prouve « Guidé » au plus, à 90 % des points automatiques */
-  {const R=autoPT(s,e);if(R)BLOQUE.note('exb',s.id+':pt',[...new Set(R.rows.filter(r=>!r.man&&r.pts<r.b[0]/2).map(r=>ptSav(r.b[1])).filter(Boolean))]);if(R&&!e.prPt&&R.got>=.9*R.auto){e.prPt=1;PREUVE('exb',s.id+':pt',null)}}save();const y=window.scrollY;render();window.scrollTo(0,y)}
+  {const R=autoPT(s,e);if(R)BLOQUE.note('exb',s.id+':pt',[...new Set(R.rows.filter(r=>!r.man&&r.R.every(x=>x.r!==null)&&r.pts<r.b[0]/2).map(r=>ptSav(r.b[1])).filter(Boolean))]);if(R&&!e.prPt&&R.got>=.9*R.auto){e.prPt=1;PREUVE('exb',s.id+':pt',null)}}save();const y=window.scrollY;render();window.scrollTo(0,y)}
  else if(a==='copyans'){copy(answersText(s),()=>{const p=document.getElementById('exbCopied');if(p)p.textContent='✓ Copié. Colle-le dans la conversation avec Claude, puis ajoute tes sorties de commandes et tes captures.'})}
  else if(a==='cpscript'){const x=s.pt.scripts[+b.dataset.i];copy(x[1],()=>{b.textContent='✓ Copié';setTimeout(()=>b.textContent='Copier',1500)})}
 });
