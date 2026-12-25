@@ -30,6 +30,7 @@ function rapport(r, R) {
   if (r.non.length) X.push(`<details><summary>${nb(r.non.length, 'ligne')} non prise${r.non.length > 1 ? 's' : ''} en compte</summary><ul>${r.non.map(x => `<li><button type="button" class="link" data-n="${+x.n}">Ligne ${+x.n}</button> <code>${esc(x.l)}</code> : ${esc(x.pourquoi)}</li>`).join('')}</ul></details>`);
   const V = ['Les autres appareils du lab sont supposés bien réglés.'];
   if (r.note.mdp) V.push(`Mots de passe chiffrés (${esc(r.note.mdp.join(', '))}) : je vois qu'ils existent, pas s'ils sont les bons.`);
+  if (r.note.snmp) V.push('Les utilisateurs SNMP version 3 n\'apparaissent jamais dans show running-config. Vérifie-les avec « show snmp user ».');
   if (r.note.rsa) V.push('La clé de SSH n\'apparaît jamais dans show running-config. Vérifie-la avec « show ip ssh ».');
   if (r.note.vlan) V.push(`VLAN ${esc(r.note.vlan.join(', '))} : un switch les garde dans un autre fichier (vlan.dat). Vérifie avec « show vlan brief », ou colle aussi sa sortie ici.`);
   if (r.sauve) V.push('Ce texte ne dit pas si la configuration est enregistrée. Compare avec « show startup-config ».');

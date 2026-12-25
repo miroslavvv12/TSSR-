@@ -56,7 +56,7 @@ const kOk = (c, d) => !c.kind || c.kind === d.kind || (isL3(d) && (c.kind === 'l
 // d.plus : réglages ajoutés après coup (CDP, LLDP, lignes gardées sans effet…). Enregistrés à la fin et seulement s'il y en a : les anciennes sauvegardes restent valables.
 const aPlus = d => d.plus && Object.keys(d.plus).length > 0;
 const snap = d => JSON.stringify(CFG.map(k => d[k]).concat(aPlus(d) ? [d.iprt ? 1 : 0, d.plus] : d.iprt ? [1] : []));
-function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; fixDev(d); d.natx = []; }
+function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; delete d.adm; fixDev(d); d.natx = []; }
 // Complète un appareil enregistré avec une version plus ancienne du simulateur.
 function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
@@ -266,7 +266,7 @@ function eigrpAll(C) {
 function eigrpNbKeys(N) { if (!Object.values(N.devs).some(d => isRt(d) && d.eigrp)) return []; const C = build(N); const out = []; for (const [id, l] of Object.entries(C.eigrp.nb)) for (const x of l) out.push([id, x.as, n2ip(x.ip), x.ifn].join('|')); return out; }
 
 /* ---------- ACL ---------- */
-const PORTS = { www: 80, http: 80, telnet: 23, ftp: 21, ssh: 22, domain: 53, smtp: 25, pop3: 110 };
+const PORTS = { www: 80, http: 80, telnet: 23, ftp: 21, ssh: 22, domain: 53, smtp: 25, pop3: 110, tftp: 69, ntp: 123, snmp: 161, snmptrap: 162, syslog: 514 };
 function parseAddr(t, i) { // any | host A | A W | A (standard)
   const w = (t[i] || '').toLowerCase();
   if (w === 'any') return { a: { any: true }, n: 1 };
@@ -553,6 +553,8 @@ function complete(d, raw) {
 const HORS = { dit: () => '', pc: () => null };   // rempli par 4a-cisco-complements.js
 /* Rempli par 4b-securite-switch.js */
 const SEC = { trame: () => null, dhcp: () => ({ ko: null, lie: () => {} }), relais: () => true, surveille: () => {}, cfg: () => [], cfgIf: () => [], port: () => '', nbViol: () => 0, secu: () => [], edge: () => false, err: () => null };
+/* Rempli par 4c-administrer.js : heure, journal, SNMP, TFTP */
+const ADM = { zone: () => 0, horloge: null, regleHeure: null, passe: () => {}, cfg: () => [] };
 const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#', arpacl: '(config-arp-nacl)#' };
 /* Appareil où arrive vraiment ce qui est tapé : on suit les sessions SSH et Telnet ouvertes, d'appareil en appareil. */
 const effectif = (N, d) => { let e = d, k = 0; while (e.remote && !e.pend && N.devs[e.remote] && k++ < 8) e = N.devs[e.remote]; return e; };
@@ -565,7 +567,7 @@ function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => isRt(d
   return out; }
 function execTop(N, devId, raw) {
   let before = null, fb = {}; try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
-  const r = exec(N, devId, raw); SEC.surveille(N);
+  const ici = effectif(N, N.devs[devId]), avant = ici.mode, r = exec(N, devId, raw); SEC.surveille(N);
   try { const fa = fhKeys(N);
     for (const k of new Set([...Object.keys(fb), ...Object.keys(fa)])) { const o = fb[k], n = fa[k] || 'Init'; if (o === n || (!o && n === 'Init')) continue; const [pr, dev, ifn, grp, fw] = k.split('|'); const d = N.devs[dev]; if (!d) continue;
       const old = o || (n === 'Listen' ? 'Init' : 'Speak'); (d.logq = d.logq || []).push(pr === 'fwd' ? `%GLBP-6-FWDSTATECHANGE: ${ifn} Grp ${grp} Fwd ${fw} state ${old === 'Speak' ? 'Init' : old} -> ${n}` : `%${pr.toUpperCase()}-6-STATECHANGE: ${ifn} Grp ${grp} state ${old} -> ${n}`); }
@@ -575,6 +577,7 @@ function execTop(N, devId, raw) {
     for (const k of after) if (!before.includes(k)) msg(k, true);
     for (const k of before) if (!after.includes(k)) { const [id, , , ifn] = k.split('|'); const d = N.devs[id]; msg(k, d && d.ifs[ifn] && d.ifs[ifn].shut ? false : null); }
   }
+  ADM.passe(N, ici, r, raw, avant);
   const d = N.devs[devId]; if (d.kind !== 'pc' && d.logq && d.logq.length) { r.out = (r.out ? r.out.replace(/\n?$/, '\n') : '') + d.logq.join('\n'); d.logq = []; }
   return r;
 }
@@ -611,7 +614,7 @@ function exec(N, devId, raw) {
   const r = m.c.fn(N, d, m.args, raw); d.seen['cmd:' + m.c.p.filter(p => !isParam(p) && p !== 'LINE').join(' ')] = true;
   return typeof r === 'string' ? { out: r } : (r || { out: '' });
 }
-function ifMsgs(N, d, n, wasUp) { const up = ifStatus(N, d.id, n)[1] === 'up'; if (up === wasUp) return ''; const st = up ? 'up' : 'down'; return `%LINK-5-CHANGED: Interface ${n}, changed state to ${up ? 'up' : 'administratively down'}\n` + (up || wasUp ? `%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to ${st}` : ''); }
+function ifMsgs(N, d, n, wasUp) { const up = ifStatus(N, d.id, n)[1] === 'up'; if (up === wasUp) return ''; const st = up ? 'up' : 'down'; return `${up ? '%LINK-3-UPDOWN' : '%LINK-5-CHANGED'}: Interface ${n}, changed state to ${up ? 'up' : 'administratively down'}\n` + (up || wasUp ? `%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to ${st}` : ''); }
 function curIfs(d) { return Array.isArray(d.cur) ? d.cur : [d.cur]; }
 function forIfs(N, d, f) { const out = []; for (const n of curIfs(d)) { const r = f(d.ifs[n], n); if (r) out.push(r); } return out.join('\n'); }
 function logout(N, d) {
@@ -672,7 +675,7 @@ const SHOWS = [
   ['show port-security', (N, d) => 'Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action\n                (Count)       (Count)          (Count)\n---------------------------------------------------------------------------\n' + Object.keys(d.ifs).filter(n => d.ifs[n].ps && d.ifs[n].ps.on).sort(ifSort).map(n => { const p = d.ifs[n].ps; return shortIf(n).padEnd(13) + String(p.max).padStart(9) + String(SEC.secu(d, n).length).padStart(14) + String(SEC.nbViol(d, n)).padStart(17) + '         ' + p.viol[0].toUpperCase() + p.viol.slice(1); }).join('\n'), 'switch'],
   ['show spanning-tree', (N, d) => sStp(N, d), 'switch'],
   ['show etherchannel summary', (N, d) => sEth(N, d), 'switch'],
-  ['show access-lists', (N, d) => sAcl(N, d), 'router'],
+  ['show access-lists', (N, d) => sAcl(N, d)],
   ['show ip nat translations', (N, d) => sNat(N, d), 'router'],
 ];
 for (const [p, f, k] of SHOWS) { add(p === 'show users' ? 'user priv' : 'priv', p, (N, d) => { d.seen[p] = true; return f(N, d); }, k); }
@@ -702,12 +705,12 @@ add('priv', 'show mac address-table dynamic', (N, d) => { d.seen['show mac addre
 add('priv', 'show running-config interface IF', (N, d, [x]) => { const p = parseIf(x); const n = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!n || !d.ifs[n]) return '% Invalid input detected at \'^\' marker.'; d.seen['show running-config'] = true;
   const L = runCfg(N, d).split('\n'), k = L.indexOf('interface ' + n); const B = []; if (k >= 0) { B.push(L[k]); for (let j = k + 1; j < L.length && L[j] !== '!'; j++) B.push(L[j]); }
   return ['Building configuration...', '', `Current configuration : ${B.join('\n').length + 6} bytes`, '!', ...B, 'end'].join('\n'); });
-const clockNow = d => new Date(Date.now() + (d.clkOff || 0));
-add('user priv', 'show clock', (N, d) => { const t = clockNow(d), z = x => String(x).padStart(2, '0'), D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getDay()], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()];
-  return `${d.clkOff != null ? '' : '*'}${z(t.getHours())}:${z(t.getMinutes())}:${z(t.getSeconds())}.${String(t.getMilliseconds()).padStart(3, '0')} UTC ${D} ${M} ${t.getDate()} ${t.getFullYear()}`; });
+/* L'heure affichée par l'appareil, avec son fuseau (UTC d'origine). Les getters locaux de cette date (getHours…) la donnent. */
+const clockNow = d => { const u = new Date(Date.now() + (d.clkOff || 0) + ADM.zone(d) * 6e4); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds(), u.getUTCMilliseconds()); };
+add('user priv', 'show clock', (N, d) => { d.seen['show clock'] = true; return ADM.horloge(d); });
 add('priv', 'clock set LINE', (N, d, [l]) => { const m = /^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\s+([a-z]{3})\w*\s+(\d{4})$/i.exec(l.trim()) || /^(\d{1,2}):(\d{2}):(\d{2})\s+([a-z]{3})\w*\s+(\d{1,2})\s+(\d{4})$/i.exec(l.trim());
   if (!m) return '% Incomplete command.'; const mi = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], a = /^\d/.test(m[4]) ? [m[4], m[5]] : [m[5], m[4]], mo = mi.indexOf(a[1].toLowerCase()); if (mo < 0) return '% Invalid input detected at \'^\' marker.';
-  d.clkOff = new Date(+m[6], mo, +a[0], +m[1], +m[2], +m[3]).getTime() - Date.now(); return ''; });
+  ADM.regleHeure(d, Date.UTC(+m[6], mo, +a[0], +m[1], +m[2], +m[3])); return ''; });
 add('priv', 'show flash', (N, d) => d.kind === 'router' ? 'System flash directory:\nFile  Length   Name/status\n  3   33591768 c1900-universalk9-mz.SPA.151-4.M4.bin\n  2   28282    sigdef-category.xml\n  1   227537   sigdef-default.xml\n[33847587 bytes used, 221896413 available, 255744000 total]\n249856K bytes of processor board System flash (Read/Write)' : 'Directory of flash:/\n\n    1  -rw-     4670455          <no date>  2960-lanbasek9-mz.150-2.SE4.bin\n\n64016384 bytes total (59345929 bytes free)');
 /* Table ARP : comme en vrai, un voisin n'y est qu'après un échange avec lui (ping, traceroute). L'âge n'est pas simulé : 0. */
 function arpNote(N, tr) { for (const h of tr || []) { const f = N.devs[h.from], t = N.devs[h.to]; if (!f || !t) continue;
@@ -914,12 +917,12 @@ add('eigrp', 'eigrp router-id A.B.C.D', (N, d, [r]) => { d.eigrp.rid = ip2n(r); 
 add('eigrp', 'passive-interface IF', (N, d, [n]) => { const p = parseIf(n); const nm = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!nm || !d.ifs[nm]) return '% Invalid input detected at \'^\' marker.'; if (!d.eigrp.passive.includes(nm)) d.eigrp.passive.push(nm); return ''; });
 add('eigrp', 'no passive-interface IF', (N, d, [n]) => { const p = parseIf(n); const nm = p && (p.sub != null ? p.base + '.' + p.sub : p.base); d.eigrp.passive = d.eigrp.passive.filter(x => x !== nm); return ''; });
 /* --- ACL --- */
-add('conf', 'access-list N LINE', (N, d, [n, line]) => { if (!isStdNum(n) && !isExtNum(n)) return '% Invalid input detected at \'^\' marker.'; const ext = isExtNum(n); const p = parseRule(ext, line); if (p.err) return p.err; if (!d.acls[n]) d.acls[n] = { ext, rules: [] }; d.acls[n].rules.push(p.remark != null ? { remark: p.remark } : p.r); return ''; }, 'router');
-add('conf', 'no access-list N', (N, d, [n]) => { delete d.acls[n]; return ''; }, 'router');
-add('conf', 'ip access-list standard WORD', (N, d, [n]) => { if (isExtNum(n)) return '% Invalid input detected at \'^\' marker.'; if (!d.acls[n]) d.acls[n] = { ext: false, rules: [], named: !/^\d+$/.test(n) }; d.cur = n; setMode(d, 'acl'); return ''; }, 'router');
-add('conf', 'ip access-list extended WORD', (N, d, [n]) => { if (isStdNum(n)) return '% Invalid input detected at \'^\' marker.'; if (!d.acls[n]) d.acls[n] = { ext: true, rules: [], named: !/^\d+$/.test(n) }; d.cur = n; setMode(d, 'acl'); return ''; }, 'router');
-add('conf', 'no ip access-list standard WORD', (N, d, [n]) => { delete d.acls[n]; return ''; }, 'router');
-add('conf', 'no ip access-list extended WORD', (N, d, [n]) => { delete d.acls[n]; return ''; }, 'router');
+add('conf', 'access-list N LINE', (N, d, [n, line]) => { if (!isStdNum(n) && !isExtNum(n)) return '% Invalid input detected at \'^\' marker.'; const ext = isExtNum(n); const p = parseRule(ext, line); if (p.err) return p.err; if (!d.acls[n]) d.acls[n] = { ext, rules: [] }; d.acls[n].rules.push(p.remark != null ? { remark: p.remark } : p.r); return ''; });
+add('conf', 'no access-list N', (N, d, [n]) => { delete d.acls[n]; return ''; });
+add('conf', 'ip access-list standard WORD', (N, d, [n]) => { if (isExtNum(n)) return '% Invalid input detected at \'^\' marker.'; if (!d.acls[n]) d.acls[n] = { ext: false, rules: [], named: !/^\d+$/.test(n) }; d.cur = n; setMode(d, 'acl'); return ''; });
+add('conf', 'ip access-list extended WORD', (N, d, [n]) => { if (isStdNum(n)) return '% Invalid input detected at \'^\' marker.'; if (!d.acls[n]) d.acls[n] = { ext: true, rules: [], named: !/^\d+$/.test(n) }; d.cur = n; setMode(d, 'acl'); return ''; });
+add('conf', 'no ip access-list standard WORD', (N, d, [n]) => { delete d.acls[n]; return ''; });
+add('conf', 'no ip access-list extended WORD', (N, d, [n]) => { delete d.acls[n]; return ''; });
 for (const w of ['permit', 'deny', 'remark']) add('acl', w + ' LINE', (N, d, [line]) => { const acl = d.acls[d.cur]; const p = parseRule(acl.ext, w + ' ' + line); if (p.err) return p.err; acl.rules.push(p.remark != null ? { remark: p.remark } : p.r); return ''; });
 add('if subif', 'ip access-group WORD in', (N, d, [n]) => { d.ifs[d.cur].acin = n; return ''; });
 add('if subif', 'ip access-group WORD out', (N, d, [n]) => { d.ifs[d.cur].acout = n; return ''; });
@@ -1057,7 +1060,7 @@ add('if subif svi', 'no ip address', (N, d) => { const i = d.ifs[d.cur]; i.ip = 
 add('if subif svi', 'no ip address A.B.C.D MASK', (N, d, [a]) => { const i = d.ifs[d.cur]; if (i.ip === ip2n(a)) { if (i.sec) return 'Must delete secondary before deleting primary'; i.ip = i.mask = null; } return ''; });
 add('if subif svi', 'no ip address A.B.C.D MASK secondary', (N, d, [a]) => { const i = d.ifs[d.cur], L = (i.sec || []).filter(x => x.ip !== ip2n(a)); if (L.length) i.sec = L; else delete i.sec; return ''; });
 add('if subif svi swport ifr', 'shutdown', (N, d) => forIfs(N, d, (i, n) => { const was = ifStatus(N, d.id, n)[1] === 'up'; i.shut = true; if (enErr(d, n)) delete d.sec.err[n]; return `%LINK-5-CHANGED: Interface ${n}, changed state to administratively down` + (was ? `\n%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to down` : ''); }));
-add('if subif svi swport ifr', 'no shutdown', (N, d) => forIfs(N, d, (i, n) => { if (!i.shut) return ''; i.shut = false; const st = ifStatus(N, d.id, n); return `%LINK-5-CHANGED: Interface ${n}, changed state to ${st[0] === 'up' ? 'up' : 'down'}` + (st[1] === 'up' ? `\n%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to up` : ''); }));
+add('if subif svi swport ifr', 'no shutdown', (N, d) => forIfs(N, d, (i, n) => { if (!i.shut) return ''; i.shut = false; const st = ifStatus(N, d.id, n); return `%LINK-3-UPDOWN: Interface ${n}, changed state to ${st[0] === 'up' ? 'up' : 'down'}` + (st[1] === 'up' ? `\n%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to up` : ''); }));
 add('if subif svi swport ifr', 'description LINE', (N, d, [t]) => { forIfs(N, d, i => { i.desc = t.trim(); }); return ''; });
 add('if subif svi swport ifr', 'no description', (N, d) => { forIfs(N, d, i => { i.desc = ''; }); return ''; });
 add('if subif svi', 'ip helper-address A.B.C.D', (N, d, [a]) => { d.ifs[d.cur].helper = ip2n(a); return ''; });
@@ -1092,7 +1095,7 @@ for (const pr of ['ospf', 'rip', 'eigrp']) for (const c of CMD.conf) if (c.p[0] 
 function runCfg(N, d, startup) {
   const L = []; const p = s => L.push(s);
   p(startup ? 'Using 1 bytes' : 'Building configuration...'); p(''); p(startup ? '' : 'Current configuration : 1 bytes'); p('!'); p('version ' + (d.kind === 'router' ? '15.1' : '15.0')); const X = d.plus || {}, GL = X.L || []; for (const l of GL) if (/^(no )?service /.test(l)) p(l);
-  p(d.pwenc ? 'service password-encryption' : 'no service password-encryption'); if (d.minlen != null) p('security passwords min-length ' + d.minlen); p('!'); p('hostname ' + d.hostname); p('!');
+  ADM.cfg(d, 'service').forEach(p); p(d.pwenc ? 'service password-encryption' : 'no service password-encryption'); if (d.minlen != null) p('security passwords min-length ' + d.minlen); p('!'); p('hostname ' + d.hostname); p('!'); { const h = ADM.cfg(d, 'haut'); h.forEach(p); if (h.length) p('!'); }
   if (d.secret) p('enable secret ' + pSec(d.secret));
   if (d.enpw) p('enable password ' + pPwd(d, d.enpw));
   p('!'); if (!d.dl) { p('no ip domain-lookup'); p('!'); }
@@ -1141,12 +1144,13 @@ function runCfg(N, d, startup) {
   if (d.kind === 'router' && d.nat) { for (const [n, pl] of Object.entries(d.nat.pools)) p('ip nat pool ' + n + ' ' + n2ip(pl.start) + ' ' + n2ip(pl.end) + ' netmask ' + n2ip(pl.mask)); for (const r of d.nat.dyn) p('ip nat inside source list ' + r.acl + ' ' + (r.ifn ? 'interface ' + r.ifn : 'pool ' + r.pool) + (r.overload ? ' overload' : '')); for (const st of d.nat.statics) p('ip nat inside source static ' + (st.proto ? st.proto + ' ' + n2ip(st.local) + ' ' + st.lport + ' ' + n2ip(st.global) + ' ' + st.gport : n2ip(st.local) + ' ' + n2ip(st.global))); }
   for (const l of GL) if (!/^(no )?service |^ip classless/.test(l)) p(l); SEC.cfg(d, 'arp').forEach(p);
   if (d.kind === 'router' || isL3(d)) { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + [r.ifn, r.nh != null ? n2ip(r.nh) : null, r.ad].filter(x => x != null).join(' ')); p('!'); }
-  if (d.kind === 'router' && d.acls) { for (const [n, a] of Object.entries(d.acls)) { const rl = r => r.remark != null ? 'remark ' + r.remark : r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : (r.src.any ? 'any' : r.src.w === 0 ? 'host ' + n2ip(r.src.ip) : n2ip(r.src.ip) + ' ' + n2ip(r.src.w))); if (/^\d+$/.test(n) && !a.named) { for (const r of a.rules) p('access-list ' + n + ' ' + rl(r)); } else { p('ip access-list ' + (a.ext ? 'extended ' : 'standard ') + n); for (const r of a.rules) p(' ' + rl(r)); } } p('!'); }
+  if (d.acls) { for (const [n, a] of Object.entries(d.acls)) { const rl = r => r.remark != null ? 'remark ' + r.remark : r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : (r.src.any ? 'any' : r.src.w === 0 ? 'host ' + n2ip(r.src.ip) : n2ip(r.src.ip) + ' ' + n2ip(r.src.w))); if (/^\d+$/.test(n) && !a.named) { for (const r of a.rules) p('access-list ' + n + ' ' + rl(r)); } else { p('ip access-list ' + (a.ext ? 'extended ' : 'standard ') + n); for (const r of a.rules) p(' ' + rl(r)); } } p('!'); }
+  ADM.cfg(d, 'bas').forEach(p);
   if (X.bl) p('banner login ^C' + X.bl + '^C');
   if (d.banner) p('banner motd ^C' + d.banner + '^C'); if (X.bl || d.banner) p('!');
   const line = (name, l) => { p(name); if (l.acl) p(' access-class ' + l.acl + ' in'); if (l.pw) p(' password ' + pPwd(d, l.pw)); if (l.et) p(' exec-timeout ' + l.et); if (l.sync) p(' logging synchronous'); if (l.hs) p(' history size ' + l.hs); if (l.login) p(l.login === 'local' ? ' login local' : ' login'); if (l.transport && l.transport !== 'all' && name.startsWith('line vty')) p(' transport input ' + l.transport); };
-  line('line con 0', d.con); p('!'); if (d.kind === 'router') { p('line aux 0'); p('!'); } line('line vty 0 ' + (d.vty.last != null ? d.vty.last : (d.kind === 'switch' ? 15 : 4)), d.vty); p('!'); p('end');
-  return L.join('\n').replace('Current configuration : 1 bytes', 'Current configuration : ' + (L.join('\n').length) + ' bytes');
+  line('line con 0', d.con); p('!'); if (d.kind === 'router') { p('line aux 0'); p('!'); } line('line vty 0 ' + (d.vty.last != null ? d.vty.last : (d.kind === 'switch' ? 15 : 4)), d.vty); p('!'); ADM.cfg(d, 'fin').forEach(p); p('end');
+  /* La taille est celle du fichier copié par TFTP : à partir du « ! » avant « version » */ const n = L.slice(3).join('\n').length + 1; return L.join('\n').replace(/^(Using|Current configuration :) 1 bytes$/m, `$1 ${n} bytes`);
 }
 function sipib(N, d) {
   const L = ['Interface              IP-Address      OK? Method Status                Protocol'];
@@ -1228,7 +1232,7 @@ function seN(N, d) {
   return L.join('\n');
 }
 function fmtAddr(a, std) { if (a.any) return 'any'; if (a.w === 0) return std ? n2ip(a.ip) : 'host ' + n2ip(a.ip); return std ? n2ip(a.ip) + ', wildcard bits ' + n2ip(a.w) : n2ip(a.ip) + ' ' + n2ip(a.w); }
-const PNAME = { 80: 'www', 23: 'telnet', 21: 'ftp', 22: '22', 53: 'domain', 25: 'smtp', 110: 'pop3' };
+const PNAME = { 80: 'www', 23: 'telnet', 21: 'ftp', 22: '22', 53: 'domain', 25: 'smtp', 110: 'pop3', 69: 'tftp', 123: 'ntp', 161: 'snmp', 162: 'snmptrap', 514: 'syslog' };
 function sAcl(N, d) {
   const L = [];
   for (const [n, a] of Object.entries(d.acls)) { L.push((a.ext ? 'Extended' : 'Standard') + ' IP access list ' + n); let k = 0; for (const r of a.rules) { if (r.remark != null) continue; k += 10; L.push('    ' + k + ' ' + r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : fmtAddr(r.src, true))); } }
@@ -1413,7 +1417,7 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
 return { surveille: () => {}, l2graph, echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { SEC, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+  _: { SEC, ADM, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 

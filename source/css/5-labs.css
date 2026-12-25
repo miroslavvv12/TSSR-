@@ -136,6 +136,7 @@
 .nl-goals .nl-nu{display:flex;gap:11px;line-height:1.45}.nl-goals .nl-sol .nl-sol{margin:8px 0 0}.nl-goals .nl-sol>p{margin:0 0 6px}
 .nl-sol pre{margin:0;font:var(--t-2)/1.55 var(--f-mono);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .nl-done{border-radius:var(--r-l);padding:14px 16px;background:var(--okbg)}.nl-done>b{color:var(--ok)}.nl-done ul{margin:8px 0 12px;padding-left:20px;line-height:1.55}
+.nl-fich{margin:0;padding:var(--e-3);max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk);font:var(--t-2)/1.5 var(--f-mono);white-space:pre}.nl-ko{color:var(--ko)}.nl-srv td code.nl-ip{white-space:nowrap;overflow-wrap:normal}.nl-srv form .actions{margin-top:var(--e-3)}.nl-srv h4{margin:var(--e-2) 0 0;font-size:var(--t-4)}.nl-srv td code{overflow-wrap:anywhere}
 .nl-frm,.nl-srv{display:flex;flex-direction:column;gap:12px}.nl-srv form{margin-top:8px}.nl-srv .actions{align-self:end}.nl-recs{margin:6px 0;padding-left:20px}
 .nl-ghost{position:fixed;z-index:99;transform:translate(-50%,-50%);background:var(--accent);color:var(--accent-ink);border-radius:var(--r-l);padding:8px 14px;font:600 var(--t-3) var(--f-ui);pointer-events:none;box-shadow:var(--pop)}
 

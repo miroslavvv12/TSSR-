@@ -107,7 +107,7 @@ Découpage :
 - [x] Lot 2, publié en 2.22.0 le 25/12/2026 : bouton « Comparer une vraie configuration » dans les labs Cisco et « Monter un réseau ». On colle un `show running-config`, l'appli dit quels objectifs tiennent, explique chaque écart et donne la correction.
 - [x] Lot 3, publié en 2.23.0 le 25/12/2026 : inspecteur de paquets. Dans « Monter un réseau » et les labs Cisco, on arrête le temps et on suit un paquet d'un appareil à l'autre : ce que chacun lit, décide et change, avec la ligne de la table utilisée. L'échec s'arrête là où il se produit.
 - [x] Lot 4, publié en 2.24.0 le 25/12/2026 : sécurité des switchs. DHCP snooping, inspection ARP, BPDU guard, port-security complétée, ports coupés et reprise automatique ; quatre labs complets (notion, trois niveaux d'aide, retour précis, variante sans aide) ; six questions ; un savoir-faire « Protéger les prises d'un switch ».
-- [ ] Lot 5 : administrer (NTP, Syslog, SNMP, sauvegarde TFTP), avec ses labs.
+- [ ] Lot 5, prêt en 2.25.0, pas encore publié : administrer. NTP, Syslog, SNMP (versions 2c et 3) et sauvegarde TFTP sur routeurs, switchs et serveurs ; quatre labs complets ; six questions ; un savoir-faire « Suivre et sauvegarder les appareils du réseau » ; comparaison de configuration étendue à ces réglages ; 36e série de tests `admin_page`.
 - [ ] Lot 6 : IPv6 (SLAAC, DHCPv6, routage, OSPFv3), avec ses labs.
 - [ ] Lot 7 : VPN site à site et accès distant, avec ses labs.
 - [ ] Lot 8 : pannes réalistes et combinées, puis rangement des doublons.

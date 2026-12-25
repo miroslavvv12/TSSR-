@@ -389,3 +389,17 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - Une question ARP jetée par un switch efface l'ancienne réponse de la table du poste. En vrai, elle y reste quelques minutes.
 - **Sources Cisco lues le 25/12/2026** : guide du Catalyst 2960, 15.0(2)SE, chapitres DHCP (`swdhcp82`), Dynamic ARP Inspection (`swdynarp`, licence LAN Base), Optional Spanning-Tree Features (`swstpopt`), Port-Based Traffic Control (`swtrafc`) ; référence des commandes du 2960 (`cli1`, `cli2`) ; documents 69980 (ports err-disabled) et 72846 (sécurité de couche 2).
 - **Pas vérifié mot à mot pour un 2960** : le texte des messages `%DHCP_SNOOPING-5-…`, `%SW_DAI-4-…`, `%PM-4-ERR_RECOVER`, `%SPANTREE-2-BLOCK_BPDUGUARD` (lu pour un autre modèle), la première ligne « (err-disabled) » de `show interfaces`, et l'effet de `spanning-tree bpduguard disable` face au réglage global. La page « Ce qui est simulé » le dit.
+
+## 25/12/2026, chantier 6, lot 5 : administrer le réseau (2.25.0)
+
+- **Quatre labs** (`l-ntp`, `l-syslog`, `l-snmp`, `l-tftp`), hors cours, avec leur source, au même format que ceux du lot 4. Un seul savoir-faire, `admreseau`, relié aux compétences 3 et 9 du titre.
+- **Un serveur du plan rend ces services** : quatre cases dans sa fenêtre « Services », et un onglet par service qui reçoit quelque chose. C'est un serveur neutre, pas la copie d'un logiciel de supervision.
+- **Vérification par l'état** : l'appli provoque un message, coupe un câble ou interroge un appareil depuis un autre poste, dans une copie du réseau. Dans cette copie, le lien vers l'agence est d'abord rétabli : couper le câble pour essayer n'annule plus un objectif.
+- **SNMP** : le lab retire « public » et « private », puis passe en version 3 avec chiffrement, limitée au serveur. Rien ne permet d'écrire dans un appareil par SNMP.
+- **TFTP** : deux façons justes de restaurer (fusion puis `no shutdown`, ou startup-config puis `reload`). Le lab demande une configuration identique à la sauvegarde.
+- **ACL sur les switchs** : `access-list` est maintenant acceptée sur un 2960, pour protéger SNMP et l'accès à distance.
+- **Messages d'interface** : une interface qui s'allume écrit `%LINK-3-UPDOWN`, une interface éteinte à la main `%LINK-5-CHANGED`. Avant, le simulateur écrivait `%LINK-5-CHANGED` dans les deux cas. Un câble coupé écrit maintenant un message sur l'appareil, dans tous les labs.
+- **Comparer une vraie configuration** : les réglages d'heure, de journal et de SNMP sont comparés et expliqués. Les utilisateurs SNMP version 3 n'apparaissent pas dans `show running-config` : la fenêtre le dit.
+- **Sources Cisco lues le 25/12/2026** : référence des commandes NTP (`bsm-cr-n1`), documents 116161 et 220303 (NTP), guide du Catalyst 2960, 15.0(2)SE, chapitres `swadmin`, `swlog`, `swsnmp`, `swiosfs` ; référence SNMP (`nm-snmp-cr-s1`, `-s5`), document 46741 (sauvegarde) ; RFC 1350 (TFTP).
+- **Pas confirmé chez Cisco** : le texte des erreurs TFTP « (Timed out) » et « (No such file or directory) » ; la phrase exacte de `show ntp status` quand l'heure n'est pas synchronisée (vue sur le forum seulement) ; la règle d'heure d'été européenne écrite mot à mot (la syntaxe, elle, est confirmée).
+- **Pas simulé** : le temps que prend une synchronisation, l'authentification NTP, `debug`, la copie du système. La page « Ce qui est simulé » le dit.
