@@ -152,6 +152,6 @@ window.Raccourcis=(()=>{
   return{ouvre,get on(){return !!D}}})();
 /* Ce qui ne compte pas comme un changement. Réseau : ce que les commandes show et ping remplissent, et le mode où l'on est
    (« mode » existe aussi dans une interface : access ou trunk, et là il compte). Linux : le dossier où l'on est, l'utilisateur, les variables du shell, les journaux. Annuaire : les connexions. */
-Retour.reseau=(()=>{const V=new Set(['seen','arp','arpLog','natx','glbpFwd','hist','logq','rsave','remote','sec','refus','pend','pr','t0','tDone','adm','jour','alertes','clkOff','clkBoot']);return(k,o)=>V.has(k)||(k==='mode'||k==='cur')&&!!o.kind})();
+Retour.reseau=(()=>{const V=new Set(['seen','arp','nd6','arpLog','natx','glbpFwd','hist','logq','rsave','remote','sec','refus','pend','pr','t0','tDone','adm','jour','alertes','clkOff','clkBoot']);return(k,o)=>V.has(k)||(k==='mode'||k==='cur')&&!!o.kind})();
 Retour.linux=(k,o)=>!!o.fs&&/^(seen|hist|cwd|user|stack|nextPid|sh|dec|sudoT|jobs|jr|vus|cronT|cronS|agent)$/.test(k)||!!o.j&&/^(d|mt)$/.test(k);
 Retour.annuaire=(k,o)=>o.c==='user'&&/^(last|bad)$/.test(k);
