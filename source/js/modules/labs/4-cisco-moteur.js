@@ -52,11 +52,11 @@ function defaults(kind, model) {
 }
 // Routage : un routeur (ou un pare-feu, ou Internet), et un switch de couche 3 dont « ip routing » est activé
 const isRt = d => d.kind === 'router' || (d.kind === 'switch' && !!d.iprt), isL3 = d => d.kind === 'switch' && d.model === '3560';
-const kOk = (c, d) => !c.kind || c.kind === d.kind || (isL3(d) && (c.kind === 'l3' || (c.kind === 'router' && !c.p.includes('nat'))));
+const kOk = (c, d) => !c.kind || c.kind === d.kind || (c.kind === 'r6' && d.kind === 'router' && !d.fw && d.role !== 'net') || (isL3(d) && (c.kind === 'l3' || (c.kind === 'router' && !c.p.includes('nat'))));
 // d.plus : réglages ajoutés après coup (CDP, LLDP, lignes gardées sans effet…). Enregistrés à la fin et seulement s'il y en a : les anciennes sauvegardes restent valables.
 const aPlus = d => d.plus && Object.keys(d.plus).length > 0;
 const snap = d => JSON.stringify(CFG.map(k => d[k]).concat(aPlus(d) ? [d.iprt ? 1 : 0, d.plus] : d.iprt ? [1] : []));
-function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; delete d.adm; fixDev(d); d.natx = []; }
+function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; delete d.adm; delete d.nd6; fixDev(d); d.natx = []; }
 // Complète un appareil enregistré avec une version plus ancienne du simulateur.
 function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
@@ -475,7 +475,7 @@ const HELP = {
   'LINE': 'Text', 'N': 'Number', 'VLIST': 'VLAN IDs of the allowed VLANs', 'IF': 'Interface name (ex. g0/0)', 'IFR': 'Interface range (ex. f0/1-5)', 'NH': 'Forwarding router\'s address or interface',
 };
 const CMD = {}; const add = (modes, pat, fn, kind) => { for (const m of modes.split(' ')) (CMD[m] = CMD[m] || []).push({ p: pat.split(' '), fn, kind }); };
-const CFGM = 'conf if subif swport svi ifr router ospf eigrp vlan line acl dhcp arpacl';
+const CFGM = 'conf if subif swport svi ifr router ospf ospf6 eigrp vlan line acl dhcp arpacl';
 const IFM = { if: 1, subif: 1, swport: 1, svi: 1, ifr: 1 };
 
 function tokenize(raw) {
@@ -497,10 +497,12 @@ function okParam(p, s) {
     case 'N': return /^\d+$/.test(s);
     case 'VLIST': return parseVlist(s) != null;
     case 'NH': return ip2n(s) != null || parseIf(s) != null;
+    case 'X:X:X:X::X': return !!V6.lis(s);
+    case 'X:X:X:X::X/N': return !!V6.lisP(s);
   }
   return false;
 }
-const isParam = p => /^[A-Z.]+$/.test(p) && p !== 'LINE' || p === 'A.B.C.D';
+const isParam = p => /^[A-Z.:/]+$/.test(p) && p !== 'LINE' || p === 'A.B.C.D';
 function match(d, raw) {
   const mode = d.mode; const list = (CMD[mode] || []).filter(c => kOk(c, d));
   const toks = tokenize(raw); if (!toks.length) return { empty: true };
@@ -555,7 +557,9 @@ const HORS = { dit: () => '', pc: () => null };   // rempli par 4a-cisco-complem
 const SEC = { trame: () => null, dhcp: () => ({ ko: null, lie: () => {} }), relais: () => true, surveille: () => {}, cfg: () => [], cfgIf: () => [], port: () => '', nbViol: () => 0, secu: () => [], edge: () => false, err: () => null };
 /* Rempli par 4c-administrer.js : heure, journal, SNMP, TFTP */
 const ADM = { zone: () => 0, horloge: null, regleHeure: null, passe: () => {}, cfg: () => [] };
-const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#', arpacl: '(config-arp-nacl)#' };
+/* Rempli par 4d-ipv6.js */
+const V6 = { lis: () => null, lisP: () => null, cfg: () => [], cfgIf: () => [], avant: () => null, apres: () => {}, pc: () => null, ipc: () => ({ adr: [], ll: null, gw: [], dns: [] }) };
+const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', ospf6: '(config-rtr)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#', arpacl: '(config-arp-nacl)#' };
 /* Appareil où arrive vraiment ce qui est tapé : on suit les sessions SSH et Telnet ouvertes, d'appareil en appareil. */
 const effectif = (N, d) => { let e = d, k = 0; while (e.remote && !e.pend && N.devs[e.remote] && k++ < 8) e = N.devs[e.remote]; return e; };
 function prompt(d, N) { if (d.pend && d.pend.prompt != null) return d.pend.prompt; if (d.remote && N && N.devs[d.remote]) return prompt(N.devs[d.remote], N); if (d.kind === 'pc') return 'C:\\>'; if (d.mode === 'acl' && d.acls[d.cur] && d.acls[d.cur].ext) return d.hostname + '(config-ext-nacl)#'; return d.hostname + PROMPT[d.mode]; }
@@ -566,7 +570,7 @@ function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => isRt(d
   for (const g of C.fhrp) for (const m of g.members) { out[[g.proto, m.dev, m.ifn, g.grp].join('|')] = g.state(m); if (g.proto === 'glbp' && m.up) for (const fw of g.fwd || []) out[['fwd', m.dev, m.ifn, g.grp, fw.n].join('|')] = fw.actual === m.dev ? 'Active' : 'Listen'; }
   return out; }
 function execTop(N, devId, raw) {
-  let before = null, fb = {}; try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
+  let before = null, fb = {}; const a6 = V6.avant(N); try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
   const ici = effectif(N, N.devs[devId]), avant = ici.mode, r = exec(N, devId, raw); SEC.surveille(N);
   try { const fa = fhKeys(N);
     for (const k of new Set([...Object.keys(fb), ...Object.keys(fa)])) { const o = fb[k], n = fa[k] || 'Init'; if (o === n || (!o && n === 'Init')) continue; const [pr, dev, ifn, grp, fw] = k.split('|'); const d = N.devs[dev]; if (!d) continue;
@@ -577,7 +581,7 @@ function execTop(N, devId, raw) {
     for (const k of after) if (!before.includes(k)) msg(k, true);
     for (const k of before) if (!after.includes(k)) { const [id, , , ifn] = k.split('|'); const d = N.devs[id]; msg(k, d && d.ifs[ifn] && d.ifs[ifn].shut ? false : null); }
   }
-  ADM.passe(N, ici, r, raw, avant);
+  V6.apres(N, a6); ADM.passe(N, ici, r, raw, avant);
   const d = N.devs[devId]; if (d.kind !== 'pc' && d.logq && d.logq.length) { r.out = (r.out ? r.out.replace(/\n?$/, '\n') : '') + d.logq.join('\n'); d.logq = []; }
   return r;
 }
@@ -1099,7 +1103,7 @@ function runCfg(N, d, startup) {
   if (d.secret) p('enable secret ' + pSec(d.secret));
   if (d.enpw) p('enable password ' + pPwd(d, d.enpw));
   p('!'); if (!d.dl) { p('no ip domain-lookup'); p('!'); }
-  if (d.dom) { p('ip domain-name ' + d.dom); p('!'); } for (const a of X.ns || []) p('ip name-server ' + n2ip(a)); if (X.cdp === 0) p('no cdp run'); if (X.lldp) p('lldp run'); SEC.cfg(d, 'ip').forEach(p);
+  if (d.dom) { p('ip domain-name ' + d.dom); p('!'); } for (const a of X.ns || []) p('ip name-server ' + n2ip(a)); if (X.cdp === 0) p('no cdp run'); if (X.lldp) p('lldp run'); SEC.cfg(d, 'ip').forEach(p); V6.cfg(d, 'haut').forEach(p);
   if (d.dhcp && (d.dhcp.excl.length || Object.keys(d.dhcp.pools).length)) { for (const [a, b] of d.dhcp.excl) p('ip dhcp excluded-address ' + n2ip(a) + (b !== a ? ' ' + n2ip(b) : '')); p('!'); for (const [n, pl] of Object.entries(d.dhcp.pools)) { p('ip dhcp pool ' + n); if (pl.net != null) p(' network ' + n2ip(pl.net) + ' ' + n2ip(pl.mask)); if (pl.gw != null) p(' default-router ' + n2ip(pl.gw)); if (pl.dns != null) p(' dns-server ' + n2ip(pl.dns)); if (pl.domain) p(' domain-name ' + pl.domain); p('!'); } }
   for (const [u, x] of Object.entries(d.users || {})) p('username ' + u + (x.priv != null ? ' privilege ' + x.priv : '') + (x.pw == null ? '' : x.secret ? ' secret ' + pSec(x.pw) : ' password ' + pPwd(d, x.pw)));
   if (d.ssh && d.ssh.v) { p('!'); p('ip ssh version ' + d.ssh.v); }
@@ -1132,18 +1136,19 @@ function runCfg(N, d, startup) {
       if (i.hv) p(' standby version ' + i.hv); if (i.nocdp) p(' no cdp enable');
       for (const [g, c] of Object.entries(i.hsrp || {})) { if (c.ip != null) p(' standby ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' standby ' + g + ' priority ' + c.prio); if (c.pre) p(' standby ' + g + ' preempt'); for (const [n, x] of Object.entries(c.tr || {})) p(' standby ' + g + ' track ' + n + (x !== 10 ? ' ' + x : '')); }
       for (const [g, c] of Object.entries(i.glbp || {})) { if (c.ip != null) p(' glbp ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' glbp ' + g + ' priority ' + c.prio); if (c.pre) p(' glbp ' + g + ' preempt'); if (c.lb) p(' glbp ' + g + ' load-balancing ' + c.lb); }
-      if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && !n.startsWith('Serial') && d.kind === 'router') p(' duplex ' + (i.duplex || 'auto') + '\n speed ' + (i.speed || 'auto'));
+      if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && !n.startsWith('Serial') && d.kind === 'router') p(' duplex ' + (i.duplex || 'auto') + '\n speed ' + (i.speed || 'auto')); V6.cfgIf(i).forEach(p);
       if (i.clock) p(' clock rate ' + i.clock);
     }
     if (i.shut) p(' shutdown'); p('!');
   }
   if (d.rip) { p('router rip'); if (d.rip.v) p(' version ' + d.rip.v); for (const pi of d.rip.passive) p(' passive-interface ' + pi); for (const n of d.rip.nets) p(' network ' + n2ip(n)); if (d.rip.noauto) p(' no auto-summary'); p('!'); }
   if (d.ospf) { p('router ospf ' + d.ospf.pid); if (d.ospf.rid != null) p(' router-id ' + n2ip(d.ospf.rid)); p(' log-adjacency-changes'); if (d.ospf.ref) p(' auto-cost reference-bandwidth ' + d.ospf.ref); if (d.ospf.pdef) { p(' passive-interface default'); for (const x of d.ospf.act || []) p(' no passive-interface ' + x); } else for (const pi of d.ospf.passive) p(' passive-interface ' + pi); for (const n of d.ospf.nets) p(' network ' + n2ip(n.a) + ' ' + n2ip(n.w) + ' area ' + n.area); if (d.ospf.dio) p(' default-information originate'); p('!'); }
+  V6.cfg(d, 'ospf').forEach(p);
   if (d.eigrp) { p('router eigrp ' + d.eigrp.as); if (d.eigrp.rid != null) p(' eigrp router-id ' + n2ip(d.eigrp.rid)); for (const pi of d.eigrp.passive) p(' passive-interface ' + pi); if (d.eigrp.redist) p(' redistribute static'); for (const n of d.eigrp.nets) p(' network ' + n2ip(n.a) + (n.cls ? '' : ' ' + n2ip(n.w))); if (d.eigrp.auto === true) p(' auto-summary'); if (d.eigrp.auto === false) p(' no auto-summary'); p('!'); }
   if (d.gw != null) { p('ip default-gateway ' + n2ip(d.gw)); p('!'); }
   if (d.kind === 'router' && d.nat) { for (const [n, pl] of Object.entries(d.nat.pools)) p('ip nat pool ' + n + ' ' + n2ip(pl.start) + ' ' + n2ip(pl.end) + ' netmask ' + n2ip(pl.mask)); for (const r of d.nat.dyn) p('ip nat inside source list ' + r.acl + ' ' + (r.ifn ? 'interface ' + r.ifn : 'pool ' + r.pool) + (r.overload ? ' overload' : '')); for (const st of d.nat.statics) p('ip nat inside source static ' + (st.proto ? st.proto + ' ' + n2ip(st.local) + ' ' + st.lport + ' ' + n2ip(st.global) + ' ' + st.gport : n2ip(st.local) + ' ' + n2ip(st.global))); }
   for (const l of GL) if (!/^(no )?service |^ip classless/.test(l)) p(l); SEC.cfg(d, 'arp').forEach(p);
-  if (d.kind === 'router' || isL3(d)) { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + [r.ifn, r.nh != null ? n2ip(r.nh) : null, r.ad].filter(x => x != null).join(' ')); p('!'); }
+  if (d.kind === 'router' || isL3(d)) { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + [r.ifn, r.nh != null ? n2ip(r.nh) : null, r.ad].filter(x => x != null).join(' ')); V6.cfg(d, 'rt').forEach(p); p('!'); }
   if (d.acls) { for (const [n, a] of Object.entries(d.acls)) { const rl = r => r.remark != null ? 'remark ' + r.remark : r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : (r.src.any ? 'any' : r.src.w === 0 ? 'host ' + n2ip(r.src.ip) : n2ip(r.src.ip) + ' ' + n2ip(r.src.w))); if (/^\d+$/.test(n) && !a.named) { for (const r of a.rules) p('access-list ' + n + ' ' + rl(r)); } else { p('ip access-list ' + (a.ext ? 'extended ' : 'standard ') + n); for (const r of a.rules) p(' ' + rl(r)); } } p('!'); }
   ADM.cfg(d, 'bas').forEach(p);
   if (X.bl) p('banner login ^C' + X.bl + '^C');
@@ -1373,11 +1378,13 @@ function pcExec(N, d, raw) {
   if (/^ssh\b/.test(tl)) return { out: 'usage: ssh -l <utilisateur> <adresse IP>   (ou ssh utilisateur@adresse)' };
   const tm = /^telnet\s+(\S+)$/.exec(tl); if (tm) return remoteLogin(N, d, tm[1], 'telnet');
   if (!t) return { out: '' };
-  if (/^ipconfig(\s+\/all)?$/.test(tl)) { const tout = /all$/.test(tl), ap = d.ip != null && d.ip >>> 16 === 0xA9FE, v = x => x != null ? n2ip(x) : '', L = ['', 'Configuration IP de Windows', '', ...(tout ? ['   Nom de l\'hôte . . . . . . . . . . : ' + d.id, ''] : []), 'Carte Ethernet Ethernet :', '', '   Suffixe DNS propre à la connexion. . . :'];
+  { const h = V6.pc(N, d, t, tl); if (h) return h; }
+  if (/^ipconfig(\s+\/all)?$/.test(tl)) { const tout = /all$/.test(tl), v6 = V6.ipc(N, d), ap = d.ip != null && d.ip >>> 16 === 0xA9FE, v = x => x != null ? n2ip(x) : '', L = ['', 'Configuration IP de Windows', '', ...(tout ? ['   Nom de l\'hôte . . . . . . . . . . : ' + d.id, ''] : []), 'Carte Ethernet Ethernet :', '', '   Suffixe DNS propre à la connexion. . . :'];
     if (tout) L.push(`   Adresse physique . . . . . . . . . . . : ${d.mac.replace(/\./g, '').replace(/(..)(?!$)/g, '$1-').toUpperCase()}`, `   DHCP activé. . . . . . . . . . . . . . : ${d.dhcp && d.role !== 'srv' ? 'Oui' : 'Non'}`);
+    const pr = tout ? '(préféré)' : ''; for (const a of v6.adr) L.push('   Adresse IPv6. . . . . . . . . . . . . .: ' + a + pr); if (v6.ll) L.push('   Adresse IPv6 de liaison locale. . . . .: ' + v6.ll + pr);
     if (d.ip != null) L.push(`   ${ap ? 'Adresse d\'autoconfiguration IPv4 . . . ' : 'Adresse IPv4. . . . . . . . . . . . . .'}: ${n2ip(d.ip)}${tout ? '(préféré)' : ''}`, '   Masque de sous-réseau. . . . . . . . . : ' + v(d.mask));
-    L.push('   Passerelle par défaut. . . . . . . . . : ' + v(d.gw)); if (tout) { if (d.dhcpSrv) L.push('   Serveur DHCP . . . . . . . . . . . . . : ' + srvIp(N, d)); L.push('   Serveurs DNS. . . . . . . . . . . . . .: ' + v(d.dns)); }
-    if (d.ip == null) L.push('', '(Ce PC n\'a pas encore d\'adresse IP.)'); return { out: L.join('\n') + '\n' }; }
+    const suite = (T, x) => { const G = T.concat(x != null ? n2ip(x) : []); return (G.length ? G : ['']).join('\n' + ' '.repeat(44)); }; L.push('   Passerelle par défaut. . . . . . . . . : ' + suite(v6.gw, d.gw)); if (tout) { if (d.dhcpSrv) L.push('   Serveur DHCP . . . . . . . . . . . . . : ' + srvIp(N, d)); L.push('   Serveurs DNS. . . . . . . . . . . . . .: ' + suite(v6.dns, d.dns)); }
+    if (d.ip == null) L.push('', v6.adr.length ? '(Ce PC n\'a pas d\'adresse IPv4.)' : '(Ce PC n\'a pas encore d\'adresse IP.)'); return { out: L.join('\n') + '\n' }; }
   // Changer l'adresse (et la passerelle) du PC : netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>
   const ns = /^netsh\s+interface\s+ip(?:v4)?\s+set\s+address\s+(?:name=)?"?[^"]+?"?\s+(?:source=)?static\s+(?:address=)?(\S+)\s+(?:mask=)?(\S+)(?:\s+(?:gateway=)?(\S+))?$/i.exec(t);
   if (ns) { const a = ip2n(ns[1]), mk = ip2n(ns[2]), g = ns[3] ? ip2n(ns[3]) : null; if (a == null || mk == null || plen(mk) < 0 || (ns[3] && g == null)) return { out: 'Le paramètre est incorrect.' }; d.ip = a; d.mask = mk; d.gw = g; if (d.role !== 'srv') d.dhcp = false; d.arp = {}; d.seen['netsh'] = true; return { out: '' }; }
@@ -1403,7 +1410,7 @@ function pcExec(N, d, raw) {
   if (c) { if (ip2n(c[1]) == null) return { out: 'curl: (6) Could not resolve host: ' + c[1] }; const r = ping(N, d.id, c[1], { proto: 'tcp', dport: 80, record: true }); d.seen['curl ' + c[1]] = r.ok; return { out: r.ok ? '<html><body><h1>Serveur web TSSR<\/h1><p>La page s\'affiche : HTTP (TCP 80) passe.<\/p><\/body><\/html>' : 'curl: (28) Failed to connect to ' + c[1] + ' port 80: Timed out' }; }
   const tn = /^(?:test-netconnection|tnc)\s+(\S+)\s+-port\s+(\d+)$/.exec(tl);
   if (tn) { let a = tn[1]; if (ip2n(a) == null) { const R = dnsAsk(N, d, a); if (!R || R.ip == null) return { out: `AVERTISSEMENT : la résolution du nom ${a} a échoué` }; a = n2ip(R.ip); } const r = ping(N, d.id, a, { proto: 'tcp', dport: +tn[2], record: true }); d.seen['tnc ' + a + ' ' + tn[2]] = r.ok; return { out: `\nComputerName     : ${tn[1]}\nRemoteAddress    : ${a}\nRemotePort       : ${tn[2]}\nSourceAddress    : ${d.ip != null ? n2ip(d.ip) : ''}\nTcpTestSucceeded : ${r.ok ? 'True' : 'False'}\n` }; }
-  if (tl === 'help' || tl === '?') return { out: 'Commandes disponibles sur ce PC : Test-NetConnection <IP ou nom> -Port <port>, ipconfig, ipconfig /renew, ipconfig /release, ipconfig /all, ping <IP> (ou ping -t <IP>, ping -n <nombre> <IP>), tracert <IP>, route print, netstat -an, getmac, hostname, arp -a, arp -d, nslookup <nom>, curl http://<IP ou nom>, ssh -l <utilisateur> <IP>, telnet <IP>, netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>' };
+  if (tl === 'help' || tl === '?') return { out: 'Commandes disponibles sur ce PC : Test-NetConnection <IP ou nom> -Port <port>, ipconfig, ipconfig /renew, ipconfig /release, ipconfig /all, ping <IP> (ou ping -t <IP>, ping -n <nombre> <IP>), tracert <IP>, route print, netstat -an, getmac, hostname, arp -a, arp -d, nslookup <nom>, curl http://<IP ou nom>, ssh -l <utilisateur> <IP>, telnet <IP>, netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>\nEn IPv6 : ping <adresse IPv6>, tracert <adresse IPv6>, curl http://[<adresse IPv6>]/, ipconfig /renew6, netsh interface ipv6 show addresses, netsh interface ipv6 show neighbors, netsh interface ipv6 add address "Ethernet" <adresse>/<longueur>, netsh interface ipv6 add route ::/0 "Ethernet" <passerelle>' };
   { const h = HORS.pc(N, d, t); if (h != null) return { out: h }; }
   return { out: `'${t.split(/\s+/)[0]}' n'est pas reconnu en tant que commande interne\nou externe, un programme exécutable ou un fichier de commandes.` };
 }
@@ -1417,7 +1424,7 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
 return { surveille: () => {}, l2graph, echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { SEC, ADM, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+  _: { SEC, ADM, V6, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 

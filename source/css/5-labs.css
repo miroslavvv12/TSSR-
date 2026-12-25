@@ -99,7 +99,7 @@
 .env{pointer-events:none}.env .env-r{fill:var(--accent);stroke:var(--bg);stroke-width:2}.env path{fill:none;stroke:var(--accent-ink);stroke-width:2}.env.ko .env-r{fill:var(--ko)}.env .env-h{fill:none;stroke:var(--accent);stroke-width:2.5}.env.ko .env-h{stroke:var(--ko);stroke-dasharray:6 4}
 .nl-pop{position:absolute;z-index:5;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-l);box-shadow:var(--pop);padding:12px;max-height:250px;overflow:auto;width:270px;display:flex;flex-direction:column;gap:7px}
 .nl-pop .pp{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.nl-pop .btn{padding:6px 4px;font:500 var(--t-2) var(--f-mono);min-height:34px}
+.nl-pop .btn{white-space:normal;overflow-wrap:anywhere;padding:6px 4px;font:500 var(--t-2) var(--f-mono);min-height:34px}
 .nl-msg{font-size:var(--t-4);min-height:1.6em}.nl-msg.ko{font-weight:600;color:var(--ko)}.nl-msg .link{margin-left:8px}
 .nl-brief h3{font-size:calc(var(--t-6)*var(--labz,1))}.nl-brief h4{margin:4px 0 -6px;font-size:var(--t-4)}
 .nl-tw{overflow-x:auto}

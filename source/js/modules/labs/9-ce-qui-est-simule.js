@@ -3,8 +3,8 @@
 if (typeof document !== 'undefined') (() => {
 const S = CiscoSim, $q = s => document.querySelector('#simule ' + s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 if (!document.getElementById('simule')) return;
-const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée', arpacl: 'liste ARP (inspection ARP)' };
-const PAR = { 'A.B.C.D': '‹adresse›', MASK: '‹masque›', IF: '‹interface›', IFR: '‹plage de ports›', WORD: '‹nom›', LINE: '‹texte›', N: '‹nombre›', VLIST: '‹VLAN›', NH: '‹adresse ou interface›' };
+const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', ospf6: 'OSPFv3 (IPv6)', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée', arpacl: 'liste ARP (inspection ARP)' };
+const PAR = { 'A.B.C.D': '‹adresse›', MASK: '‹masque›', IF: '‹interface›', IFR: '‹plage de ports›', WORD: '‹nom›', LINE: '‹texte›', N: '‹nombre›', VLIST: '‹VLAN›', NH: '‹adresse ou interface›', 'X:X:X:X::X': '‹adresse IPv6›', 'X:X:X:X::X/N': '‹préfixe IPv6›' };
 const joli = c => c.p.map(w => PAR[w] || w).join(' ');
 /* Ce qui diffère d'un vrai appareil alors que la commande marche */
 const ECARTS = [
@@ -26,7 +26,12 @@ const ECARTS = [
   ['SNMP', 'Le serveur interroge un appareil quand tu le demandes : son nom, son lieu et l\'état de ses interfaces, rien de plus. Alertes simulées : lien perdu, lien revenu, configuration modifiée, port coupé par le switch, machine inconnue sur une prise, mauvaise communauté. Les autres types sont acceptés, mais n\'envoient rien. Personne ne peut modifier un appareil par SNMP ici. Un mot de passe de moins de 8 caractères est accepté, ce qu\'un vrai appareil peut refuser.'],
   ['TFTP', 'Le transfert réussit toujours du premier coup. Le texte exact des erreurs (« Timed out », « No such file or directory ») n\'a pas été trouvé dans la documentation de Cisco : il peut être un peu différent sur un vrai appareil. Seule la configuration se copie, pas le système.'],
   ['Une ACL sur un switch 2960', 'Elle protège l\'administration du switch : SNMP et accès à distance. La poser sur une prise n\'est pas simulé.'],
-  ['Le PC', 'Une seule carte réseau, en IPv4. Il ne comprend que les commandes réseau de la liste.'],
+  ['IPv6 : où ça marche', 'Sur les routeurs, les PC et les serveurs. Un switch transmet l\'IPv6 sans avoir lui-même d\'adresse. Le pare-feu et l\'Internet simulé restent en IPv4. Pas d\'ACL IPv6 : rien n\'est filtré. L\'inspecteur de paquets ne suit pas l\'IPv6 ; le ping dit quand même où et pourquoi un paquet s\'arrête.'],
+  ['IPv6 : les adresses', 'Une annonce de routeur agit tout de suite, et ce qu\'elle a donné disparaît avec elle. En vrai, un poste garde son adresse jusqu\'à la fin de sa durée de vie. L\'adresse temporaire de Windows n\'est pas montrée. Un vrai Windows peut appeler un serveur DHCPv6 sans annonce de routeur ; ici, il attend l\'annonce. Quand deux appareils ont la même adresse, c\'est le dernier posé sur le plan qui la perd. Pas de nom de machine en IPv6 (enregistrement AAAA).'],
+  ['DHCPv6', 'Il se règle dans la fenêtre « Services » d\'un serveur du même réseau. Le routeur ne fait que l\'annonce : ni « ipv6 dhcp pool », ni relais. ipconfig /release6 n\'a pas d\'effet durable.'],
+  ['IPv6 : les affichages', 'Plusieurs textes n\'ont pas été trouvés mot à mot chez Cisco : la dernière ligne de « show ipv6 interface » quand un drapeau DHCPv6 est mis ou quand les annonces sont coupées, « % Interface has to be specified for a link-local nexthop », « % No valid route for destination », l\'alerte sur l\'identifiant OSPFv3 absent, la question de « clear ipv6 ospf process » et le détail de « show ipv6 ospf interface ». Sur le PC, le tableau de « netsh interface ipv6 show addresses » est écrit de mémoire.'],
+  ['OSPFv3', 'Mêmes limites qu\'OSPF : voisins immédiats, un seul chemin, un seul processus. Pas d\'authentification entre voisins.'],
+  ['Le PC', 'Une seule carte réseau. Il ne comprend que les commandes réseau de la liste.'],
   ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
 ];
 const B = 'https://www.cisco.com/c/en/us/td/docs/';
@@ -52,6 +57,12 @@ const DOCS = [
   ['SNMP sur un switch', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, SNMP', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swsnmp.html'],
   ['Copie TFTP', 'Back Up and Restore Configuration Files', 'https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-software-releases-122-mainline/46741-backup-config.html'],
   ['TFTP, ni mot de passe ni chiffrement', 'RFC 1350, The TFTP Protocol', 'https://www.rfc-editor.org/rfc/rfc1350.txt', 'IETF'],
+  ['IPv6, adresses et annonces', 'IPv6 Command Reference', B + 'ios-xml/ios/ipv6/command/ipv6-cr-book/ipv6-i1.html'],
+  ['show ipv6 interface', 'IPv6 Command Reference', B + 'ios-xml/ios/ipv6/command/ipv6-cr-book/ipv6-s2.html'],
+  ['Attribution des adresses IPv6, DHCPv6', 'Troubleshoot IPv6 Dynamic Address Assignment', 'https://www.cisco.com/c/en/us/support/docs/ip/ip-version-6-ipv6/213272-troubleshoot-ipv6-dynamic-address-assign.html'],
+  ['OSPFv3, show ipv6 route', 'OSPFv3 Configuration Example', 'https://www.cisco.com/c/en/us/support/docs/ip/ip-version-6-ipv6/112100-ospfv3-config-guide.html'],
+  ['Adresses IPv6 lien-local', 'Understand IPv6 Link-Local Address', 'https://www.cisco.com/c/en/us/support/docs/ip/ip-version-6-ipv6/113328-ipv6-lla.html'],
+  ['Adresse fabriquée par le poste (SLAAC)', 'RFC 4862, IPv6 Stateless Address Autoconfiguration', 'https://www.rfc-editor.org/rfc/rfc4862.txt', 'IETF'],
   ['Inspecteur, ordre du NAT et du routage', 'Understand the NAT Order of Operation', 'https://www.cisco.com/c/en/us/support/docs/ip/network-address-translation-nat/6209-5.html'],
   ['Inspecteur, lecture d\'une ACL', 'Configure Commonly Used IP ACLs', 'https://www.cisco.com/c/en/us/support/docs/ip/access-lists/26448-ACLsamples.html'],
   ['Inspecteur, étiquettes et VLAN natif', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, VLAN', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swvlan.html'],
@@ -60,18 +71,18 @@ const DOCS = [
 ];
 let K = 'router';
 const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
-const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan|arpacl)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
-const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address'];
+const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan|arpacl)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|ospf6|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
+const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address', 'ping ‹adresse IPv6›', 'tracert ‹adresse IPv6›', 'curl http://[‹adresse IPv6›]/', 'netsh interface ipv6 add address', 'netsh interface ipv6 add route', 'netsh interface ipv6 show addresses', 'netsh interface ipv6 show neighbors'];
 /* Réponse à « cette commande marche-t-elle ici ? » : [oui | sans | non | inconnue, phrase] */
 function verifie(raw, k) {
   const t = raw.trim().replace(/\s+/g, ' ').replace(/^\S+(\([a-z-]+\))?[#>] ?/i, ''), l = t.toLowerCase(); if (!l) return null;
   if (k === 'pc') { const w = l.split(' ')[0]; if (PC.some(p => { const f = p.replace(/ ‹.*/, '').toLowerCase(); return l === f || l.startsWith(f + ' ') && / ‹|-t|address$/.test(p); }) || /^(tnc|help)\b/.test(l) || /^ssh \S+@\S+$/.test(l)) return ['oui', 'Cette commande marche sur les PC du simulateur.']; return S.VRAI_PC.includes(w) ? ['non', 'Vraie commande de Windows, mais les PC du simulateur ne la font pas.'] : ['inconnue', 'Commande inconnue sur un PC. Vérifie l\'orthographe, ou choisis Routeur ou Switch.']; }
   const u = l.replace(/^do /, ''), sans = S.SANS.find(([p]) => { const d = p.split(' ').filter(w => !PAR[w]).join(' '); return u === d || u.startsWith(d + ' ') || u === 'no ' + d || u.startsWith('no ' + d + ' '); }); if (sans) return ['sans', `Acceptée et gardée dans la configuration, mais sans effet ici. En vrai, « ${sans[0].split(' ').filter(w => !PAR[w]).join(' ')} » ${sans[1]}.`];
   const M = Object.keys(MOD).filter(m => liste(k, m).length || liste(k, m === 'user' ? 'priv' : m).length).map(m => [m, S.match({ mode: m, kind: k }, u)]), bon = M.filter(([, r]) => r && !r.err && !r.empty).map(x => x[0]);
-  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan|arpacl)$/.test(m) : !/^(if|subif|router|ospf|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
+  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan|arpacl)$/.test(m) : !/^(if|subif|router|ospf|ospf6|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
   if (k === 'switch' && Object.keys(MOD).some(m => { const r = S.match({ mode: m, kind: k, model: '3560' }, u); return r && !r.err && !r.empty; })) return ['oui', 'Elle marche sur un switch de niveau 3 (le 3560 de « Monter un réseau »), pas sur un 2960.'];
   if (M.some(([, r]) => r && r.err === 'incomplete')) return ['oui', 'Le début est bon, mais il manque la fin de la commande. Dans un lab, tape un espace puis ? pour voir ce qui est attendu.'];
-  const v = S.vraie(u); if (v) return ['non', `Vraie commande Cisco, mais le simulateur ne la fait pas${v.q === 'bientôt' ? ' encore : elle est prévue' : ''}. Thème : ${v.t}.`];
+  const v = S.vraie(u, { kind: k }); if (v) return ['non', `Vraie commande Cisco, mais le simulateur ne la fait pas${v.q === 'bientôt' ? ' encore : elle est prévue' : ''}. Thème : ${v.t}.`];
   const a = k === 'router' ? 'switch' : 'router', o = Object.keys(MOD).map(m => S.match({ mode: m, kind: a }, u)).some(r => r && !r.err && !r.empty); return ['inconnue', o ? `Elle n'existe pas sur un ${k === 'router' ? 'routeur' : 'switch'} du simulateur, mais elle marche sur un ${k === 'router' ? 'switch' : 'routeur'}.` : 'Commande inconnue du simulateur. Vérifie l\'orthographe. Si elle est dans ton cours ou dans Packet Tracer, elle manque ici.'];
 }
 const ETAT = { oui: ['Simulée', 'check', 'ok'], sans: ['Sans effet', 'info', 'info'], non: ['Pas simulée', 'x', 'warn'], inconnue: ['Inconnue', 'info', 'info'] };

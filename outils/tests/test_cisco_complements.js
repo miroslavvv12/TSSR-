@@ -100,7 +100,7 @@ x('SW1', 'reload'); { let k = 0; while (N.devs.SW1.pend && k++ < 5) x('SW1', /ye
 x('SW1', 'delete flash:vlan.dat'); x('SW1', ''); x('SW1', ''); x('SW1', 'reload'); { let k = 0; while (N.devs.SW1.pend && k++ < 5) x('SW1', /yes\/no/.test(S.prompt(N.devs.SW1, N)) ? 'no' : ''); } x('SW1', 'enable'); veut('SW1', 'show vlan brief', /default/, /COMPTA/);
 
 /* --- Vraies commandes non simulées : jamais « faute de frappe » ; et l'inverse --- */
-x('R1', 'conf t'); for (const c of ['snmp-server view V iso included', 'ntp peer 10.0.0.1', 'ipv6 unicast-routing', 'crypto isakmp policy 10', 'aaa new-model', 'router bgp 1']) veut('R1', c, /existe sur un vrai Cisco/); for (const c of ['hostnam', 'ip rout 1', 'interfce g0/0', 'zzz']) veut('R1', c, null, /existe sur un vrai Cisco/); x('R1', 'end');
+x('R1', 'conf t'); for (const c of ['snmp-server view V iso included', 'ntp peer 10.0.0.1', 'ipv6 dhcp pool X', 'crypto isakmp policy 10', 'aaa new-model', 'router bgp 1']) veut('R1', c, /existe sur un vrai Cisco/); for (const c of ['hostnam', 'ip rout 1', 'interfce g0/0', 'zzz']) veut('R1', c, null, /existe sur un vrai Cisco/); x('R1', 'end');
 for (const [q, t, L, w] of S.VRAI) { vrai('groupe connu : ' + t, q === 'bientôt' || q === 'non'); vrai('explication : ' + t, w.length > 10); }
 
 /* --- Rejouer une configuration : l'affichage du simulateur se relit lui-même, sans rien perdre --- */
