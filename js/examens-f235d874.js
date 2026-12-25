@@ -1749,7 +1749,7 @@ function drawSch(S){
 function runChk(c,txt){
  const t=String(txt||'').replace(/\r/g,'');if(!t.trim())return null;
  let src=t;
- if(c.h){const L=t.split('\n'),h=c.h.toLowerCase();const i=L.findIndex(x=>x.trim().toLowerCase()===h);if(i<0)return c.neg?false:false;const out=[];for(let j=i+1;j<L.length&&/^\s+\S/.test(L[j]);j++)out.push(L[j]);src=out.join('\n');}
+ if(c.h){const L=LectureIOS.bloc(t,c.h);if(!L)return false;src=L.join('\n')}
  const f=new RegExp(c.re,'im').test(src);return c.neg?!f:f;
 }
 function autoPT(s,e){
