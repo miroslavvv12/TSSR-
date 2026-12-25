@@ -147,11 +147,11 @@ try:
         else if(g1==='ws'){const c=PROG.nom('winsrv'),x=parcJson(c);x.done=x.done||{};x.pr=x.pr||{};x.done[i1]=1;x.pr[i1]=PREUVE.ajoute(g1,i1,x.pr[i1],{d:today(),h});localStorage.setItem(c,JSON.stringify(x))}
         else{PREUVE(g1,i1,h);if(g1==='net'){const c=PROG.nom('netlab'),x=parcJson(c);x.ex=x.ex||{};x.ex[i1]={done:1};localStorage.setItem(c,JSON.stringify(x))}if(g1==='vm')(S.vm=S.vm||{})[i1]={done:today()};if(g1==='dep')S.depBest[i1]=100;if(g1==='cas')(casS().r[i1]=casS().r[i1]||{}).n=[[today(),15]]}}
       return JSON.stringify({n,fini:!parcNext(),pb:pb.slice(0,5),npb:pb.length,pire,long,rep,lec,aut:savoirs().filter(m=>m.niv>2).length})})(DUR,BLOQUE)"""
-    for dur, b in ((120, .3), (60, .3), (30, .3), (30, .7)):
-        etat('', dur)
+    for dur, b, po in ((120, .3, 0), (60, .3, 0), (30, .3, 0), (30, .7, 0), (60, .3, 1)):
+        etat("parcAll().filter(o=>o.E.n<5).forEach(o=>{const r=parcRow(o.id);r.ok=r.po=t0})" if po else '', dur)
         T("S.vm={};S.depBest={};casS().r={};S.score={};1")
         r = json.loads(T(SIM.replace('DUR', str(dur)).replace('BLOQUE)', '%s)' % b)))
-        ok('élève simulé, %d min, bloque %d %% du temps : le parcours va au bout en %s jours, %s reprises, jamais plus de %s jours sans avancer' % (dur, b * 100, r['n'], r['rep'], r['pire']), r['fini'] and r['npb'] == 0 and r['pire'] <= (8 if dur > 30 else 15), r)
+        ok(('étapes 1 à 4 validées au positionnement : ' if po else '') + 'élève simulé, %d min, bloque %d %% du temps : le parcours va au bout en %s jours, %s reprises, jamais plus de %s jours sans avancer' % (dur, b * 100, r['n'], r['rep'], r['pire']), r['fini'] and r['npb'] == 0 and r['pire'] <= (8 if dur > 30 else 15), r)
 
     ok('aucune erreur de script', not (p.js('__er.join(" / ")') or p.errs()), [p.js('__er.join(" / ")'), p.errs()])
 finally:

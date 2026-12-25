@@ -298,3 +298,15 @@
 - `net:dhcp`, `net:pme` et `dep:dhcp-relais` (DHCP sur un routeur) restent dans les leçons, marqués « Hors cours, facultatif », mais ne sont plus proposés par la séance ni exigés pour finir une étape. Les réécrire avec un serveur reste à trancher.
 - Durées, 3 jours et 65 % du temps au plus pour les reprises : choix de l'appli, pas des règles officielles.
 - Le test `pages` ne compare plus le nombre de tâches du défi du jour : il change avec la date.
+
+## 25/12/2026, chantier 3, lot 5 (test de positionnement)
+
+- Facultatif : un lien sur l'accueil tant qu'aucune leçon n'est validée, une ligne dans « Mon parcours » ensuite. On choisit les étapes qu'on pense connaître, on peut s'arrêter et reprendre.
+- Une leçon est validée à 4 réponses justes, avant 2 fausses (5 questions au plus, les plus difficiles d'abord). En devinant tout, elle passe 1 à 2 fois sur 100. « Je ne sais pas » compte comme une erreur et évite de deviner.
+- Elle prouve « Notions », jamais plus : un QCM ne montre pas qu'on sait faire. Ses exercices de mémoire (cartes, questions ouvertes) tombent. Une pratique réussie sans aide par savoir-faire suffit pour la terminer, au lieu de toutes.
+- Quand toutes les leçons d'une étape sont validées ainsi, son test final l'est aussi : il pose les mêmes questions. Sa mission reste à faire.
+- Une erreur ne note rien : ni carnet, ni révision, ni blocage. Ce n'est pas une notion oubliée, elle n'a pas encore été apprise. Les corrections sont montrées à la fin.
+- Une leçon ratée peut être retestée 7 jours plus tard. Une leçon validée peut être remise à faire (« La refaire quand même »).
+- La séance du jour est refaite dès la fin du test. Elle garde l'ordre du parcours : une étape validée plus loin attend son tour.
+- Les seuils (4 sur 5, 7 jours) sont des choix de l'appli.
+- Le test `test_virtu.js` échouait entre 1 h et 8 h du matin : « Passer la nuit » s'arrête à 8 h le jour même. L'appli est juste, le test part maintenant toujours d'une nuit entière.
