@@ -64,7 +64,7 @@ try:
     n = p.js("document.querySelectorAll('#smBody .smc li').length")
     ok('les listes sont remplies depuis le simulateur (%s commandes)' % n, n > 300, n)
     ok('rien ne dépasse en largeur', p.js("(e=>e.scrollWidth-e.clientWidth)(document.querySelector('#simule'))") <= 0)
-    ok('les sources sont des pages de cisco.com', p.js("[...document.querySelectorAll('#simule .smo a')].every(a=>a.href.startsWith('https://www.cisco.com/')&&a.rel.includes('noopener'))"))
+    ok('les sources sont des pages de Cisco ou des normes de l’IETF', p.js("[...document.querySelectorAll('#simule .smo a')].every(a=>/^https:\\/\\/www\\.(cisco\\.com|rfc-editor\\.org)\\//.test(a.href)&&a.rel.includes('noopener'))"))
     p.js("document.querySelectorAll('#smBody .card')[1].scrollIntoView();1")
     photo('simule-3')
 finally:

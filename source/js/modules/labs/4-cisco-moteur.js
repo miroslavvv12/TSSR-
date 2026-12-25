@@ -61,7 +61,8 @@ function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defau
 function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
 const saved = d => d.startup != null && d.startup === snap(d);
-function macOf(k) { let h = 0x811c9dc5; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } const x = h.toString(16).padStart(8, '0'); return '0050.79' + x.slice(0, 2) + '.' + x.slice(2, 6); }
+/* Une sous-interface (Gi0/0.10) a la même adresse MAC que son interface. */
+function macOf(k) { k = k.replace(/(Ethernet[\d/]+)\.\d+$/, '$1'); let h = 0x811c9dc5; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } const x = h.toString(16).padStart(8, '0'); return '0050.79' + x.slice(0, 2) + '.' + x.slice(2, 6); }
 function newPC(id, ip, mask, gw, web) { return { id, kind: 'pc', ip: ip ? ip2n(ip) : null, mask: mask ? ip2n(mask) : null, gw: gw ? ip2n(gw) : null, web: !!web, seen: {}, mac: macOf(id + ':nic'), dhcp: !ip, dns: null, dhcpSrv: null }; }
 const isSwPort = (d, n) => d.kind === 'switch' && !/^Vlan|^Loop/.test(n) && !(d.ifs[n] && d.ifs[n].routed);
 const allowedHas = (al, v) => al == null || al.includes(v);
@@ -90,9 +91,11 @@ function fwAdr(d, s, a) {
   if (!s || s === 'any') return true; if (ZIF[s]) { const i = d.ifs[ZIF[s]]; return i.ip != null && netOf(a, i.mask) === netOf(i.ip, i.mask); }
   const [x, p] = String(s).split('/'), n = ip2n(x), k = pmask(p == null ? 32 : +p); return n != null && netOf(a, k) === netOf(n, k);
 }
-function fwPass(d, inIf, k) {
-  for (const r of d.fw.rules) { if (r.on !== ZONE[inIf]) continue; if (r.proto !== 'any' && r.proto !== k.proto) continue; if (r.port && +r.port !== k.dport) continue; if (!fwAdr(d, r.src, k.src) || !fwAdr(d, r.dst, k.dst)) continue; return r.act === 'pass'; }
-  return false;
+const fwPass = (d, inIf, k) => fwRegle(d, inIf, k).ok;
+/* i : numéro de la règle qui décide, -1 si aucune (tout est alors bloqué) */
+function fwRegle(d, inIf, k) {
+  for (const [n, r] of d.fw.rules.entries()) { if (r.on !== ZONE[inIf]) continue; if (r.proto !== 'any' && r.proto !== k.proto) continue; if (r.port && +r.port !== k.dport) continue; if (!fwAdr(d, r.src, k.src) || !fwAdr(d, r.dst, k.dst)) continue; return { ok: r.act === 'pass', i: n }; }
+  return { ok: false, i: -1 };
 }
 function fwSync(d) {
   const W = d.ifs[ZIF.WAN]; W.nat = 'outside'; d.ifs[ZIF.LAN].nat = d.ifs[ZIF.DMZ].nat = 'inside';
@@ -282,17 +285,19 @@ function parseRule(ext, line) {
   return { r: { act, proto, src: s.a, dst: d.a, port } };
 }
 const addrOk = (a, ip) => a.any || ((ip & ~a.w) >>> 0) === ((a.ip & ~a.w) >>> 0);
-function aclPermit(d, name, pkt) {
-  const acl = d.acls[name]; if (!acl) return true; // une ACL appliquée mais inexistante laisse tout passer
-  for (const r of acl.rules) {
+const aclPermit = (d, name, pkt) => aclRegle(d, name, pkt).ok;
+/* i : numéro de la ligne qui décide, -1 pour le « deny any » implicite ; sans : l'ACL n'existe pas */
+function aclRegle(d, name, pkt) {
+  const acl = d.acls[name]; if (!acl) return { ok: true, i: -1, sans: true }; // une ACL appliquée mais inexistante laisse tout passer
+  for (const [n, r] of acl.rules.entries()) {
     if (r.remark != null) continue;
-    if (!acl.ext) { if (addrOk(r.src, pkt.src)) return r.act === 'permit'; continue; }
+    if (!acl.ext) { if (addrOk(r.src, pkt.src)) return { ok: r.act === 'permit', i: n }; continue; }
     if (r.proto !== 'ip' && r.proto !== pkt.proto) continue;
     if (!addrOk(r.src, pkt.src) || !addrOk(r.dst, pkt.dst)) continue;
     if (r.port != null && pkt.dport !== r.port) continue;
-    return r.act === 'permit';
+    return { ok: r.act === 'permit', i: n };
   }
-  return false; // deny any implicite
+  return { ok: false, i: -1 }; // deny any implicite
 }
 const isStdNum = n => /^\d+$/.test(n) && ((+n >= 1 && +n <= 99) || (+n >= 1300 && +n <= 1999));
 const isExtNum = n => /^\d+$/.test(n) && ((+n >= 100 && +n <= 199) || (+n >= 2000 && +n <= 2699));
@@ -358,30 +363,34 @@ function hop(C, dev, dst) {
 }
 function deliver(C, from, pkt) {
   let dev = from, inIf = null, hops = 0, origin = true; const path = pkt.path = [];
+  /* pkt.notes : ce que chaque appareil décide, pour l'inspecteur de paquets (5c-inspecteur.js) */
+  const vu = () => ({ src: pkt.src, dst: pkt.dst, sport: pkt.sport, dport: pkt.dport }), note = pkt.notes ? (t, o) => { pkt.notes.push({ t, dev, inIf, p: vu(), ...o }); } : () => {};
   for (let i = 0; i < 24; i++) {
-    const d = C.N.devs[dev];
+    const d = C.N.devs[dev]; note('arrive');
     if (isRt(d) && inIf) {
       const ii = d.ifs[inIf];
-      if (ii && ii.acin && !aclPermit(d, ii.acin, pkt)) return { ok: false, why: 'acl', dev };
-      if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt); if (t) Object.assign(pkt, t); }
-      if (d.fw && !pkt.ret && !fwPass(d, inIf, pkt)) return { ok: false, why: 'fw', dev, path };
+      if (ii && ii.acin) { const r = aclRegle(d, ii.acin, pkt); note('acl', { sens: 'in', ifn: inIf, nom: ii.acin, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
+      if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt), av = vu(); if (t) { Object.assign(pkt, t); note('nat', { sens: 'out', av }); } }
+      if (d.fw) { const r = pkt.ret ? { ok: true, i: -1, etat: true } : fwRegle(d, inIf, pkt); note('fw', { r }); if (!r.ok) return { ok: false, why: 'fw', dev, path }; }
     }
-    if (owns(C, dev, pkt.dst)) return { ok: true, dev, pkt, hops, path };
-    if (inIf && !isRt(d)) return { ok: false, why: 'l2', dev, path };
-    const h = hop(C, dev, pkt.dst); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
+    if (owns(C, dev, pkt.dst)) { note('moi'); return { ok: true, dev, pkt, hops, path }; }
+    if (inIf && !isRt(d)) { note('l2'); return { ok: false, why: 'l2', dev, path }; }
+    const h = hop(C, dev, pkt.dst); note('route', { h, e: isRt(d) ? lookup(C.rt[dev], pkt.dst) : null, rt: C.rt[dev] }); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
     if (pkt.src == null) pkt.src = h.src;
     if (isRt(d) && !origin) {
-      if (inIf && d.ifs[inIf] && d.ifs[inIf].nat === 'inside' && d.ifs[h.ifn].nat === 'outside') { const t = natTrans(C, d, pkt); if (t && t.fail) return { ok: false, why: 'nat', dev }; if (t) Object.assign(pkt, t); }
-      const oi = d.ifs[h.ifn]; if (oi && oi.acout && !aclPermit(d, oi.acout, pkt)) return { ok: false, why: 'acl', dev };
+      if (inIf && d.ifs[inIf] && d.ifs[inIf].nat === 'inside' && d.ifs[h.ifn].nat === 'outside') { const av = vu(), t = natTrans(C, d, pkt); if (t && !t.fail) Object.assign(pkt, t); note('nat', { sens: 'in', av, ko: t && t.fail, rien: !t }); if (t && t.fail) return { ok: false, why: 'nat', dev }; }
+      const oi = d.ifs[h.ifn]; if (oi && oi.acout) { const r = aclRegle(d, oi.acout, pkt); note('acl', { sens: 'out', ifn: h.ifn, nom: oi.acout, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
     }
     const seg = C.find(h.key);
-    let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev);
+    let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev), mac = null;
+    if (nx && nx.fhrp) { const g = fhrpOf(C, h.target, seg); mac = g && (g.vmac || (g.fwd && g.fwd.length ? g.fwd[(d.glbpFwd && d.glbpFwd[h.target] || 1) - 1] || g.fwd[0] : {}).mac) || null; }
     // GLBP : le PC envoie à l'adresse MAC du forwarder que la passerelle virtuelle lui a donnée (round-robin)
     if (nx && nx.fhrp && d.kind === 'pc' && d.glbpFwd && d.glbpFwd[h.target] != null) { const g = fhrpOf(C, h.target, seg); const fw = g && g.fwd && g.fwd[d.glbpFwd[h.target] - 1]; const who = fw ? fw.actual : g && g.active; const o2 = who && C.owners.find(o => o.dev === who && !o.virt && C.find(o.key) === seg); if (o2) nx = o2; }
-    if (!nx) { pkt.stop = { dev, key: h.key, target: h.target }; return { ok: false, why: 'arp', dev, path }; }
+    if (!nx) { pkt.stop = { dev, key: h.key, target: h.target }; note('arpko', { h }); return { ok: false, why: 'arp', dev, path }; }
     if (isRt(C.N.devs[nx.dev])) { const ri = C.N.devs[nx.dev].ifs[nx.ifn]; path.push(owns(C, nx.dev, pkt.dst) ? pkt.dst : ri && ri.ip != null ? ri.ip : nx.ip); }
     if (isRt(C.N.devs[nx.dev]) && !owns(C, nx.dev, pkt.dst)) hops++;
     (pkt.trace = pkt.trace || []).push({ from: dev, fk: h.key, to: nx.dev, tk: nx.key, src: pkt.src, dst: pkt.dst, nh: h.target });
+    note('envoi', { h, vers: nx.dev, vk: nx.key, vifn: nx.ifn, mac: mac || (C.N.devs[nx.dev].kind === 'pc' ? C.N.devs[nx.dev].mac : macOf(nx.dev + ':' + nx.ifn)), virt: !!mac });
     dev = nx.dev; inIf = nx.ifn; origin = false;
   }
   return { ok: false, why: 'loop' };
@@ -391,23 +400,37 @@ function ping(N, from, dstIp, opt = {}) {
   const dst = typeof dstIp === 'number' ? dstIp : ip2n(dstIp); if (dst == null) return { ok: false };
   const C = build(N); C.natLog = []; C.natFlow = [];
   const proto = opt.proto || 'icmp';
-  const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null };
+  const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null }; if (opt.notes) pkt.notes = [];
   const a = deliver(C, from, pkt); let ok = a.ok, bp = null, back = null;
   if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!svc(t, opt.dport)) { ok = false; a.why = 'svc'; } }
-  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; back = deliver(C, a.dev, bp); ok = back.ok; }
+  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; if (opt.notes) bp.notes = []; back = deliver(C, a.dev, bp); ok = back.ok; }
   if (opt.record) for (const l of C.natLog) { const r = N.devs[l.dev]; if (!r.natx) r.natx = []; if (!l.stat) { r.natx.push(l); r.natx = r.natx.slice(-12); } }
   if (opt.record) { arpNote(N, pkt.trace); arpNote(N, bp && bp.trace); }
-  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], entree: (pkt.path || []).slice(-1)[0], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop };
+  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], entree: (pkt.path || []).slice(-1)[0], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop, notes: pkt.notes, bnotes: bp && bp.notes };
 }
 
-// Chemin de couche 2 entre deux points (clés de build) : liste de [n° du lien, appareil de départ, appareil d'arrivée]
-function l2path(N, k1, k2) {
-  const E = {}, add = (a, b, i, x, y) => { (E[a] = E[a] || []).push([b, i, x, y]); (E[b] = E[b] || []).push([a, i, y, x]); };
+/* Le réseau de couche 2, point par point (clés de build) : { clé: [[clé voisine, n° du lien, départ, arrivée, port de départ, port d'arrivée]] }.
+   Un port bloqué par le spanning-tree ne transporte rien : tous = true pour l'ignorer. */
+function l2graph(N, tous) {
+  const E = {}, B = {}, add = (a, b, i, x, y, px, py) => { (E[a] = E[a] || []).push([b, i, x, y, px, py]); (E[b] = E[b] || []).push([a, i, y, x, py, px]); };
+  /* Sans boucle entre les switchs, aucun port n'est bloqué : pas de calcul */
+  const G = {}, g = x => { while (G[x]) x = G[x]; return x; }; let boucle = false; for (const [a, , b] of N.links) if (N.devs[a].kind === 'switch' && N.devs[b].kind === 'switch') { const x = g(a), y = g(b); if (x === y) boucle = true; else G[x] = y; } if (!boucle) tous = true;
+  const sw = id => N.devs[id].kind === 'switch', blk = (k, ifn) => { const m = /:v(\d+)$/.exec(k); if (!m) return false; return !!(B[m[1]] = B[m[1]] || stpV(N, +m[1]).blk)[k.slice(0, m.index) + ':' + ifn]; };
   for (const d of Object.values(N.devs)) if (d.role === 'voip' && !voixDe(N, d.id)) add(d.id + ':nic', d.id + ':pt', -1, d.id, d.id);
-  LK(N).forEach(([a, ia, b, ib], i) => { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) return; if (sa.untag && sb.untag) add(sa.untag, sb.untag, i, a, b); for (const v in sa.tag) if (sb.tag[v]) add(sa.tag[v], sb.tag[v], i, a, b); });
-  const prev = { [k1]: null }, Q = [k1]; while (Q.length) { const k = Q.shift(); if (k === k2) break; for (const e of E[k] || []) if (!(e[0] in prev)) { prev[e[0]] = [k, e]; Q.push(e[0]); } }
-  if (!(k2 in prev)) return []; const out = []; for (let k = k2; prev[k]; k = prev[k][0]) { const e = prev[k][1]; if (e[1] >= 0) out.unshift([e[1], e[2], e[3]]); } return out;
+  LK(N).forEach(([a, ia, b, ib], i) => { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) return; const un = (x, y) => { if (tous || !sw(a) || !sw(b) || !(blk(x, ia) || blk(y, ib))) add(x, y, i, a, b, ia, ib); };
+    if (sa.untag && sb.untag) un(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) un(sa.tag[v], sb.tag[v]); });
+  return E;
 }
+// Chemin de couche 2 entre deux points : liste de [n° du lien, départ, arrivée, clé de départ, clé d'arrivée, port de départ, port d'arrivée]
+function l2path(N, k1, k2) {
+  for (const E of [l2graph(N), l2graph(N, true)]) {
+    const prev = { [k1]: null }, Q = [k1]; while (Q.length) { const k = Q.shift(); if (k === k2) break; for (const e of E[k] || []) if (!(e[0] in prev)) { prev[e[0]] = [k, e]; Q.push(e[0]); } }
+    if (!(k2 in prev)) continue; const out = []; for (let k = k2; prev[k]; k = prev[k][0]) { const [p, e] = prev[k]; if (e[1] >= 0) out.unshift([e[1], e[2], e[3], p, k, e[4], e[5]]); } return out;
+  }
+  return [];
+}
+// Tous les points qu'une diffusion (une demande ARP par exemple) atteint en partant de k
+function l2flood(N, k) { const E = l2graph(N), vu = new Set([k]), Q = [k]; while (Q.length) for (const e of E[Q.shift()] || []) if (!vu.has(e[0])) { vu.add(e[0]); Q.push(e[0]); } return [...vu]; }
 // Résolution DNS : le serveur configuré sur le poste doit être joignable, avoir le service DNS activé et connaître le nom
 function dnsAsk(N, d, name) {
   if (d.dns == null) return null; const q53 = (a, x) => ping(N, a, x, { proto: 'udp', dport: 53 }).ok, pub = ip2n('8.8.8.8'), nom = name.toLowerCase().replace(/\.$/, '');
@@ -678,7 +701,7 @@ add('priv', 'clock set LINE', (N, d, [l]) => { const m = /^(\d{1,2}):(\d{2}):(\d
 add('priv', 'show flash', (N, d) => d.kind === 'router' ? 'System flash directory:\nFile  Length   Name/status\n  3   33591768 c1900-universalk9-mz.SPA.151-4.M4.bin\n  2   28282    sigdef-category.xml\n  1   227537   sigdef-default.xml\n[33847587 bytes used, 221896413 available, 255744000 total]\n249856K bytes of processor board System flash (Read/Write)' : 'Directory of flash:/\n\n    1  -rw-     4670455          <no date>  2960-lanbasek9-mz.150-2.SE4.bin\n\n64016384 bytes total (59345929 bytes free)');
 /* Table ARP : comme en vrai, un voisin n'y est qu'après un échange avec lui (ping, traceroute). L'âge n'est pas simulé : 0. */
 function arpNote(N, tr) { for (const h of tr || []) { const f = N.devs[h.from], t = N.devs[h.to]; if (!f || !t) continue;
-  const nic = (dev, k) => { const n = k.slice(dev.id.length + 1); return dev.kind === 'pc' ? [dev.ip, dev.mac] : [dev.ifs[n] && dev.ifs[n].ip, macOf(dev.id + ':' + n)]; };
+  const nic = (dev, k) => { const n = k.slice(dev.id.length + 1).replace(/^v(?=\d)/, 'Vlan'); return dev.kind === 'pc' ? [dev.ip, dev.mac] : [dev.ifs[n] && dev.ifs[n].ip, macOf(dev.id + ':' + n)]; };
   const [fi, fm] = nic(f, h.fk), [, tm] = nic(t, h.tk);
   if (f.kind !== 'pc') (f.arpc = f.arpc || {})[h.nh] = tm;
   if (t.kind !== 'pc' && fi != null) (t.arpc = t.arpc || {})[fi] = fm; } }
@@ -1213,16 +1236,17 @@ function sCdp(N, d) {
   for (const n of Object.keys(d.ifs).sort(ifSort)) { const p = linkPeer(N, d.id, n); if (!p || !physUp(N, d.id, n)) continue; const pd = N.devs[p[0]]; if (pd.kind === 'pc' || !cdpOk(d, n) || !cdpOk(pd, p[1])) continue; const sh = x => shortIf(x).replace(/^([A-Z][a-z])/, m => ({ Gi: 'Gig ', Fa: 'Fas ', Se: 'Ser ' }[m] || m)); L.push(pd.hostname.padEnd(17) + sh(n).padEnd(18) + '160'.padEnd(11) + (pd.kind === 'router' ? 'R' : 'S I').padEnd(13) + (pd.kind === 'router' ? 'C1941' : '2960').padEnd(12) + sh(p[1])); }
   return L.join('\n');
 }
-function portMacs(N, d, n, depth) {
-  const p = linkPeer(N, d.id, n); if (!p || !physUp(N, d.id, n)) return []; const pd = N.devs[p[0]]; const i = d.ifs[n]; const out = [];
-  if (pd.kind === 'pc') out.push([i.mode === 'trunk' ? i.native : i.vlan, pd.mac]);
-  else if (pd.kind === 'router') { out.push([i.mode === 'trunk' ? i.native : i.vlan, macOf(p[0] + ':' + p[1])]); if (i.mode === 'trunk') for (const [sn, si] of Object.entries(pd.ifs)) if (sn.startsWith(p[1] + '.') && si.encap != null && !si.shut) out.push([si.encap, macOf(p[0] + ':' + p[1])]); }
-  else if (depth > 0) for (const m of Object.keys(pd.ifs).filter(x => isSwPort(pd, x) && x !== p[1])) for (const [v, mac] of portMacs(N, pd, m, depth - 1)) { const ok = i.mode === 'trunk' ? allowedHas(i.allowed, v) && allowedHas(pd.ifs[p[1]].allowed, v) : v === i.vlan; if (ok) out.push([v, mac]); }
-  return out;
+/* Une adresse n'est apprise que sur un seul port : celui par où ses trames arrivent, une fois les ports bloqués par le spanning-tree écartés. Un agrégat compte pour un port (Po1). */
+const portVu = (N, d, n) => d.ifs[n].cg && cgOk(N, d, n) ? 'Po' + d.ifs[n].cg.n : shortIf(n);
+function macVues(N, d) {
+  const E = l2graph(N), R = []; for (const v of Object.keys(d.vlans)) { const k0 = d.id + ':v' + v, vu = new Set([k0]), Q = [[k0, null]];
+    while (Q.length) { const [k, port] = Q.shift(); for (const e of E[k] || []) { if (vu.has(e[0])) continue; vu.add(e[0]); const p = port || e[4], x = N.devs[e[0].split(':')[0]], f = e[0].slice(x.id.length + 1); Q.push([e[0], p]);
+      if (x.kind === 'pc') { if (f === 'nic') R.push([+v, x.mac, p]); } else if (x.kind === 'router') R.push([+v, macOf(e[0]), p]); else if (isRt(x) && /^v\d/.test(f) && x.ifs['Vlan' + f.slice(1)] && x.ifs['Vlan' + f.slice(1)].ip != null) R.push([+v, macOf(x.id + ':Vlan' + f.slice(1)), p]); } } }
+  return R;
 }
 function sMac(N, d) {
   const L = ['          Mac Address Table', '-------------------------------------------', '', 'Vlan    Mac Address       Type        Ports', '----    -----------       --------    -----'];
-  const rows = []; for (const n of Object.keys(d.ifs).filter(x => isSwPort(d, x))) for (const [v, mac] of portMacs(N, d, n, 2)) rows.push([v, mac, (d.ifs[n].ps && d.ifs[n].ps.sticky && d.ifs[n].ps.macs.includes(mac)) ? 'STATIC' : 'DYNAMIC', shortIf(n)]);
+  const rows = macVues(N, d).map(([v, mac, n]) => [v, mac, (d.ifs[n].ps && d.ifs[n].ps.sticky && d.ifs[n].ps.macs.includes(mac)) ? 'STATIC' : 'DYNAMIC', portVu(N, d, n)]);
   rows.sort((a, b) => a[0] - b[0] || (a[3] < b[3] ? -1 : 1)); for (const r of rows) L.push(String(r[0]).padStart(4) + '    ' + r[1].padEnd(18) + r[2].padEnd(12) + r[3]);
   return L.join('\n');
 }
@@ -1375,8 +1399,8 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
-return { echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+return { echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
+  _: { side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 

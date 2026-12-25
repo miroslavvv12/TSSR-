@@ -79,6 +79,7 @@
   "js/modules/labs/5-cisco-labs.js",
   "js/modules/labs/5a-cisco-schema.js",
   "js/modules/labs/5b-cisco-modeles.js",
+  "js/modules/labs/5c-inspecteur.js", "js/modules/labs/5d-fenetre-inspecteur.js",
   "js/modules/labs/6-cisco-page.js",
   "js/modules/labs/7-reseau-exercices.js",
   "js/modules/labs/7a-comparer-configuration.js",

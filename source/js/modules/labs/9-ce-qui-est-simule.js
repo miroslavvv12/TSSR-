@@ -16,6 +16,7 @@ const ECARTS = [
   ['Les mots de passe', 'L\'empreinte de enable secret est inventée, elle ne se compare pas à une vraie. Une empreinte copiée d\'un vrai appareil est gardée, mais ton mot de passe habituel ne l\'ouvrira pas ici.'],
   ['Les compteurs', 'Les octets et les erreurs de show interfaces, les numéros de série, l\'âge et la somme de contrôle de la base OSPF ne sont pas calculés.'],
   ['Le ping', 'ping -t s\'arrête tout seul. Les temps de réponse sont inventés. Le reste est comme en vrai : premier paquet perdu le temps de la demande ARP (.!!!!), routeur qui refuse (U), PC qui dit « Impossible de joindre l\'hôte de destination ».'],
+  ['L\'inspecteur de paquets', 'Il suit un ping, ou la première demande d\'une connexion TCP, puis la réponse. La demande ARP est expliquée, mais pas suivie comme un paquet à part. DHCP, DNS, OSPF, EIGRP et le spanning-tree ne se suivent pas. Les sommes de contrôle ne sont pas montrées. Le TTL de départ est la valeur habituelle : 128 pour un PC Windows, 255 pour un appareil Cisco, 64 pour une imprimante ou un téléphone.'],
   ['Les baux DHCP', 'Un bail ne se termine jamais tout seul.'],
   ['Le PC', 'Une seule carte réseau, en IPv4. Il ne comprend que les commandes réseau de la liste.'],
   ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
@@ -29,7 +30,12 @@ const DOCS = [
   ['CDP', 'Cisco Discovery Protocol Command Reference', B + 'ios-xml/ios/cdp/command/cdp-cr-book/cdp-cr-a1.html'],
   ['DHCP, show ip interface', 'IP Addressing Services Command Reference', B + 'ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html'],
   ['VLAN et trunk', 'LAN Switching Command Reference', B + 'ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s1.html'],
-  ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html']
+  ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html'],
+  ['Inspecteur, ordre du NAT et du routage', 'Understand the NAT Order of Operation', 'https://www.cisco.com/c/en/us/support/docs/ip/network-address-translation-nat/6209-5.html'],
+  ['Inspecteur, lecture d\'une ACL', 'Configure Commonly Used IP ACLs', 'https://www.cisco.com/c/en/us/support/docs/ip/access-lists/26448-ACLsamples.html'],
+  ['Inspecteur, étiquettes et VLAN natif', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, VLAN', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swvlan.html'],
+  ['Inspecteur, TTL et paquet jeté', 'RFC 1812, Requirements for IP Version 4 Routers', 'https://www.rfc-editor.org/rfc/rfc1812.txt', 'IETF'],
+  ['Inspecteur, demande ARP', 'RFC 826, An Ethernet Address Resolution Protocol', 'https://www.rfc-editor.org/rfc/rfc826.txt', 'IETF']
 ];
 let K = 'router';
 const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
@@ -58,7 +64,7 @@ function rend() {
   <div class="card"><h3>Accepté, mais sans effet</h3><p>Ces lignes viennent souvent d'une configuration copiée. Le simulateur les garde sans rien changer.</p><dl class="sme">${S.SANS.map(([p, w]) => `<div><dt><code>${esc(p.split(' ').map(x => PAR[x] || x).join(' '))}</code></dt><dd>En vrai, elle ${esc(w)}.</dd></div>`).join('')}</dl></div>
   <div class="card"><h3>Pas encore simulé, prévu</h3>${vr('bientôt')}</div>
   <div class="card"><h3>Pas simulé, et pas prévu</h3><p>Dans un lab, ces commandes affichent un message clair : ce n'est pas une faute de frappe.</p>${vr('non')}</div>
-  <div class="card"><h3>Sources des affichages</h3><ul class="smo">${DOCS.map(([a, t, u]) => `<li>${esc(a)} : <a href="${u}" target="_blank" rel="noopener noreferrer">Cisco, ${esc(t)}</a></li>`).join('')}</ul><p class="empty">Hors cours. Pages consultées le 25 décembre 2026. Les messages du PC sont ceux de Windows 11 en français.</p></div>`;
+  <div class="card"><h3>Sources des affichages</h3><ul class="smo">${DOCS.map(([a, t, u, o]) => `<li>${esc(a)} : <a href="${u}" target="_blank" rel="noopener noreferrer">${o || 'Cisco'}, ${esc(t)}</a></li>`).join('')}</ul><p class="empty">Hors cours. Pages consultées le 25 décembre 2026. Les messages du PC sont ceux de Windows 11 en français.</p></div>`;
   repond();
 }
 document.querySelectorAll('#smK button').forEach(b => b.onclick = () => { K = b.dataset.v; document.querySelectorAll('#smK button').forEach(x => x.setAttribute('aria-pressed', x === b)); rend(); });

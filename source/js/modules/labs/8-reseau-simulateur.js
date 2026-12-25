@@ -15,7 +15,7 @@ let TXT = null; try { TXT = localStorage.getItem(KEY); } catch (e) { }
 const relit = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
   n.ex = n.ex || {}; if (cur && cur.e && ST.ex[cur.e.id]) n.ex[cur.e.id] = ST.ex[cur.e.id]; ST.ex = n.ex; if (!(cur && cur.free)) ST.free = n.free || []; TXT = t; };
 const ecrit = () => { const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; };
-let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, vt = false, ouverts = [], brouillon = {}, joue = 0, tip = '', anim = 0, drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '', gr = new Set(), clip = null, souris = null;
+let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, vt = false, ouverts = [], brouillon = {}, tip = '', drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '', gr = new Set(), clip = null, souris = null;
 const KIND = { router: 'Routeur', switch: 'Switch', mls: 'Switch couche 3', fw: 'Pare-feu', ap: 'Borne Wi-Fi', net: 'Internet', pc: 'PC', lap: 'Portable', tel: 'Smartphone', srv: 'Serveur', imp: 'Imprimante', voip: 'Téléphone IP' };
 const COURT = { mls: 'Switch L3', ap: 'Wi-Fi', voip: 'Tél. IP', tel: 'Mobile' };
 const PRE = { router: 'R', switch: 'SW', mls: 'MLS', fw: 'FW', ap: 'AP', net: 'NET', pc: 'PC', lap: 'LAP', tel: 'TEL', srv: 'SRV', imp: 'IMP', voip: 'VOIP' };
@@ -59,13 +59,13 @@ function renderList() {
   qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
 }
-function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; trace = null; tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); stopAnim(); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
+function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
 /* s.h : aide ouverte dans ce passage (0 aucune, 1 indice, 2 réponse, null inconnue). s.vu : ce passage a déjà donné sa preuve. */
 const autres = () => cur.e && N.v && JSON.stringify(N.v) !== JSON.stringify(X.vals(cur.e));
 function aide(k) { const s = ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}; AIDE('net', cur.e.id, autres() ? 1 : 0); if (s.vu || (s.h || 0) >= k) return; s.h = k; store(); }
 function openEx(id) { { const s = ST.ex[id] = ST.ex[id] || {}; if (s.h === undefined) { s.h = s.net ? null : 0; s.vu = s.done ? 1 : 0; } } q('#nlView').dataset.lab = id; const e = X.E.find(x => x.id === id), s = ST.ex[id] || {}; N = s.net ? unpack(s.net) : X.start(e, X.vals(e)); cur = { e }; DEF = e.f(N.v || X.vals(e)); openView(); }
 function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }; DEF = null; N = unpack(ST.free[i].net); openView(); }
-function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); trace = null; outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
+function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
 
 /* ---------- Consignes ---------- */
 function renderBrief() {
@@ -97,7 +97,7 @@ function check() {
   if (all) { s.done = true; if (!s.vu) { s.vu = 1; s.t = PREUVE('net', cur.e.id, s.h, autres() ? { v: 1 } : {}); BLOQUE.fin('net', cur.e.id, ouLi(stat.length - 1)); } q('#nlPr').textContent = s.t || ''; }
   if (old !== stat.join()) { const B = q('#nlBrief'), t = all ? q('#nlDone') : q('.nl-goals li.now'); if (t && B.scrollHeight > B.clientHeight + 4) B.scrollTop += t.getBoundingClientRect().top - B.getBoundingClientRect().top - B.clientHeight / 3; }
 }
-function change() { trace = null; draw(); win(); check(); save(); if (hors()) cadrer(true); }
+function change() { oublie(); draw(); win(); check(); save(); if (hors()) cadrer(true); }
 
 /* ---------- Messages et annulation ---------- */
 function msg(t, bad, un) { const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
@@ -193,7 +193,7 @@ function draw() {
     h += `<g class="dv${id === (from ? from.id : sel) ? ' sel' : ''}${gr.has(id) ? ' grp' : ''}${d.off ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(`${KIND[k]} ${id}${d.nom ? ' (' + d.nom + ')' : ''}${sub ? ', ' + sub : ''}${gr.has(id) ? ', sélectionné' : ''}`)}" transform="translate(${p.x} ${p.y})"><rect class="hal" x="-46" y="-34" width="92" height="${d.nom ? 120 : 102}" rx="10"/>${ICON[k]}<text y="${y0}">${esc(id)}</text>${locked(id) ? '<use href="#i-lock" class="lkx" x="26" y="-36" width="22" height="22"/>' : ''}${d.nom ? `<text class="nm" y="${y0 + 18}">${esc(d.nom)}</text>` : ''}${sub ? `<text class="ad" y="${y0 + (d.nom ? 36 : 18)}">${esc(sub)}</text>` : ''}${k === 'tel' ? '' : '<g class="hd" transform="translate(40 -26)"><circle r="17" class="hdz"/><circle r="9"/><path d="M-4 0h8M0-4v8"/></g>'}</g>`;
   }
   if (!Object.keys(N.devs).length) h += '<text class="emp" x="500" y="240">Le plan est vide. Pose ton premier appareil.</text>';
-  svg.innerHTML = h + t; poser(); svg.classList.toggle('del', tool === 'del'); svg.classList.toggle('tz', tool === 'zone'); if (fid) { const g = svg.querySelector(`.dv[data-id="${fid}"]`); if (g) g.focus({ preventScroll: true }); }
+  svg.innerHTML = h + t; if (vt) INSP.replace(); poser(); svg.classList.toggle('del', tool === 'del'); svg.classList.toggle('tz', tool === 'zone'); if (fid) { const g = svg.querySelector(`.dv[data-id="${fid}"]`); if (g) g.focus({ preventScroll: true }); }
 }
 const I2 = { undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', zone: '<rect x="3.500" y="5" width="17" height="14" rx="2.500" stroke-dasharray="3.500 2.800"/>', eti: '<path d="M4 7h16M4 12h10M4 17h13"/>' };
 const ic2 = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I2[k]}</svg>`;
@@ -312,50 +312,15 @@ function pingClick(id) {
   if (A.length === 1) return go(from.id, A[0][1], id);
   const a = from.id; pop(id, `<b>Quelle adresse de ${esc(id)} ?</b>${A.map(([n, x]) => `<button class="btn" data-a="${x}">${esc(n)} · ${n2(x)}</button>`).join('')}`); qa('#nlPop [data-a]').forEach(b => b.onclick = () => go(a, +b.dataset.a, id));
 }
-const WHO = (key) => { const [d, f] = key.split(':'); return f === 'nic' ? '' : /^v\d/.test(f) ? 'Vlan' + f.slice(1) : sh(f); };
-function macAt(id, key) { const d = N.devs[id]; return d.kind === 'pc' ? d.mac : S.macOf(id + ':' + (/:v\d/.test(key) ? 'Vlan' + key.split(':v')[1] : key.split(':')[1])); }
-function why(r, a, dst) {
-  const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
-  if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
-  if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
-  if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
-  if (d.off) return pre + `${at} est éteint.`;
-  if (w === 'arp') { const x = S.assoc(N, d); if (x && x.why) return pre + wifiWhy(d, x); }
-  if (w === 'noroute' || w === 'drop') { if (d.kind === 'pc') return pre + `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`; if (d.kind === 'switch' && !d.iprt) return pre + `${at} n'a pas de passerelle (ip default-gateway) pour répondre à un autre réseau.`; return pre + `${at} n'a pas de route vers le réseau de ${tgt} : il jette le paquet. Regarde « show ip route » sur ${at}.`; }
-  if (w === 'acl') return pre + `Une liste de contrôle d'accès (ACL) de ${at} bloque ce paquet.`;
-  if (w === 'nat') return pre + `Le NAT de ${at} ne peut pas traduire cette adresse : vérifie l'ACL et la règle « ip nat inside source ».`;
-  if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
-  if (w === 'arp' && st) {
-    const T = Object.values(N.devs).find(x => x.id !== at && (x.kind === 'pc' ? x.ip === st.target : Object.values(x.ifs).some(i => i.ip === st.target))), t = n2(st.target);
-    const gw = d.kind === 'pc' && st.target === d.gw ? `sa passerelle ${t}` : t;
-    if (!T) return pre + `${at} cherche ${gw}, mais aucun appareil n'a cette adresse.`;
-    if (d.off || T.off) return pre + `${T.off ? T.id : at} est éteint.`; for (const x of [d, T]) { const w = S.assoc(N, x); if (w && w.why) return pre + wifiWhy(x, w); }
-    const Lk = S.LK(N); if (!Lk.some(l => l[0] === at || l[2] === at)) return pre + `${at} n'est branché à rien.`; if (!Lk.some(l => l[0] === T.id || l[2] === T.id)) return pre + `${T.id} (${t}) n'est branché à rien.`;
-    if (T.kind !== 'pc') { const e = Object.entries(T.ifs).find(([, i]) => i.ip === st.target), s = S.ifStatus(N, T.id, e[0]); if (s[1] !== 'up') return pre + `${T.id} a bien l'adresse ${t}, mais son interface ${sh(e[0])} est ${T.ifs[e[0]].shut ? 'éteinte (no shutdown)' : '« down » : vérifie le câble et l\'autre extrémité'}.`; }
-    return pre + `${at} cherche ${gw}, qui est sur ${T.id}, mais ils ne sont pas dans le même réseau de niveau 2. Vérifie les câbles, les VLAN des ports et les trunks.`;
-  }
-  return pre + 'Le paquet s\'est perdu en route.';
-}
-function story(L, dst, ret) {
-  return L.map(s => { const f = N.devs[s.from], t = N.devs[s.to], direct = s.nh === s.dst, i = WHO(s.fk); return { seg: s, html: `<b>${ret ? 'Retour' : 'Aller'} : ${esc(s.from)} → ${esc(s.to)}</b>. ${direct ? `${esc(n2(s.dst))} est dans un réseau branché sur ${esc(s.from)} : envoi direct.` : f.kind === 'pc' ? `${esc(n2(s.dst))} est dans un autre réseau : ${esc(s.from)} envoie à sa passerelle ${n2(s.nh)}.` : `La table de routage de ${esc(s.from)} indique le prochain saut ${n2(s.nh)}.`}${i ? ` Sortie par ${esc(i)}.` : ''}<br><code>IP ${s.src != null ? n2(s.src) : '?'} → ${n2(s.dst)} · MAC ${macAt(s.from, s.fk)} → ${macAt(s.to, s.tk)}</code>` }; });
-}
-const wifiWhy = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+const wifiWhy = InspecteurIOS.wifi;
+/* Le trajet du paquet, pas à pas (5c et 5d) */
+const INSP = InspecteurUI.monte({ svg: () => q('#nlSvg'), pos: id => N && N.pos[id] }), oublie = () => { trace = null; INSP.ferme(); };
 function go(a, dst, bId) {
-  pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}; if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true }, o));
-  const F = story(r.trace, dst), B = r.aller && r.at !== a ? story(r.btrace, dst, true) : [];
-  trace = { a, b: bId, dst, ok: r.ok, steps: [...F, ...B], why: r.ok ? '' : why(r, a, dst), nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre(); draw(); win(); check(); save();
-  const res = () => msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); if (!r.ok) rate(); play(trace, res);
-}
-function stopAnim() { joue++; cancelAnimationFrame(anim); anim = 0; const e = q('#nlSvg .env'); if (e) e.remove(); }
-function play(tr, fin) {
-  stopAnim(); const moi = joue; let over = false; const end = () => { if (over || trace !== tr || joue !== moi) return; over = true; clearTimeout(late); fin(); }; let late = 0; const legs = []; let last = tr.a; for (const s of tr.steps) for (const [i, x, y] of S.l2path(N, s.seg.fk, s.seg.tk)) { legs.push([x, y, i]); last = y; }
-  if (!legs.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
-  msg('Le paquet circule…'); const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'env'); g.innerHTML = '<rect x="-15" y="-10" width="30" height="20" rx="2"/><path d="M-13-8L0 3L13-8"/>'; q('#nlSvg').appendChild(g);
-  const D = Math.max(260, Math.min(600, 5000 / legs.length)); const t0 = performance.now(); late = setTimeout(() => { if (tr.ok) g.remove(); end(); }, D * legs.length + 1500);
-  const f = now => { const T = trace === tr ? Math.max(0, now - t0) / D : 1e9, k = Math.floor(T); if (T > 1e8 || !g.isConnected) { g.remove(); return; }
-    if (k >= legs.length) { const p = N.pos[last]; if (!tr.ok) { g.classList.add('ko'); g.setAttribute('transform', `translate(${p.x} ${p.y - 34})`); } else g.remove(); return end(); }
-    const [x, y] = legs[k], p = N.pos[x], r = N.pos[y], u = T - k; if (p && r) g.setAttribute('transform', `translate(${p.x + (r.x - p.x) * u} ${p.y + (r.y - p.y) * u})`); anim = requestAnimationFrame(f); };
-  anim = requestAnimationFrame(f);
+  pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}, avant = InspecteurIOS.arp(N); if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true, notes: true }, o));
+  const t = InspecteurIOS.suit(N, a, dst, { ...o, avant, r }); INSP.ferme();
+  trace = { a, b: bId, dst, ok: r.ok, t, why: t.pourquoi, nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre();
+  const res = () => { if (trace && trace.t === t) msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); };
+  draw(); check(); save(); if (!r.ok) rate(); msg('Le paquet circule…'); INSP.charge(t, { vite: true, fin: res, tete: `<div class="bar"><b>${esc(trace.nom || 'Trajet du ping')} : ${esc(a)} → ${esc(bId)} (${n2(dst)})</b></div>` }); win();
 }
 
 /* ---------- Fenêtre de l'appareil ---------- */
@@ -364,10 +329,7 @@ function win() {
   const Z = q('#nlWin'); ouverts = ouverts.filter(id => N.devs[id]); if (sel && !N.devs[sel]) sel = null; if (!trace) vt = false;
   if (sel && !ouverts.includes(sel)) ouverts.push(sel); if (!sel && ouverts.length) sel = ouverts[ouverts.length - 1];
   onglets(); if (!COL.ouvert) return;
-  if (vt) {
-    Z.innerHTML = `<div class="bar"><b>${trace.nom || 'Trajet du ping'} : ${esc(trace.a)} → ${esc(trace.b)} (${n2(trace.dst)})</b><span class="nl-act"><button class="btn mini" id="nlAgain">Revoir</button></span></div>${trace.ok ? '' : `<div class="nl-tip"><b>Pourquoi ça échoue.</b> ${esc(trace.why)}</div>`}${trace.steps.length ? `<ol class="nl-path">${trace.steps.map(s => `<li>${s.html}</li>`).join('')}</ol><p class="empty" style="margin:0">L'adresse IP reste la même d'un bout à l'autre (sauf avec le NAT). Les adresses MAC changent à chaque saut.</p>` : ''}`;
-    const t = trace; q('#nlAgain').onclick = () => play(t, () => msg(t.ok ? 'Réussi.' : 'Échec : ' + t.why, !t.ok)); return;
-  }
+  if (vt) { INSP.dessine(Z); return INSP.replace(); }
   if (!sel) { Z.innerHTML = '<p class="nl-vide">Clique sur un appareil du schéma pour l\'ouvrir ici.</p>'; return; }
   const d = N.devs[sel], k = kd(d);
   if (k === 'net') { Z.innerHTML = Q_NET(); return tete2(Z); }
@@ -381,11 +343,11 @@ function win() {
 let ongH = '';
 function onglets() {
   const T = q('#nlTabs'), un = (k, t, titre) => { const on = vt ? k === '*' : k === sel; return `<span class="ong${on ? ' on' : ''}" role="presentation"><button role="tab" data-o="${esc(k)}" aria-selected="${on}" aria-controls="nlWin" tabindex="${on ? 0 : -1}" title="${esc(titre)}">${esc(t)}</button><button class="ox" data-x="${esc(k)}" tabindex="-1" aria-label="Fermer ${esc(t)}" title="Fermer ${esc(t)}">${svgI('x')}</button></span>`; };
-  const h = ouverts.map(id => un(id, id, KIND[kd(N.devs[id])] + (N.devs[id].nom ? ' · ' + N.devs[id].nom : ''))).join('') + (trace ? un('*', 'Trajet', 'Trajet du dernier paquet') : ''); if (h === ongH && T.firstChild) return; ongH = h; T.innerHTML = h;
+  const h = ouverts.map(id => un(id, id, KIND[kd(N.devs[id])] + (N.devs[id].nom ? ' · ' + N.devs[id].nom : ''))).join('') + (trace ? un('*', 'Trajet', 'Le dernier paquet envoyé, pas à pas') : ''); if (h === ongH && T.firstChild) return; ongH = h; T.innerHTML = h;
   const a = T.querySelector('.on'); if (a && T.scrollWidth > T.clientWidth) T.scrollLeft = a.offsetLeft - T.offsetLeft - 20;
 }
 function fermeOnglet(k) {
-  if (k === '*') { trace = null; vt = false; stopAnim(); } else { const i = ouverts.indexOf(k); ouverts.splice(i, 1); if (sel === k) { sel = ouverts[i] || ouverts[i - 1] || null; tip = ''; if (!sel && trace) vt = true; } }
+  if (k === '*') { oublie(); vt = false; } else { const i = ouverts.indexOf(k); ouverts.splice(i, 1); if (sel === k) { sel = ouverts[i] || ouverts[i - 1] || null; tip = ''; if (!sel && trace) vt = true; } }
   if (!ouverts.length && !trace) COL.ferme(); draw(); win();
 }
 { const T = q('#nlTabs');
@@ -508,7 +470,7 @@ function wCli(B, d) {
 
 /* ---------- Souris, doigt et clavier sur le plan ---------- */
 function act(id) { if (tool === 'del') return delDev(id); if (tool === 'ping') return pingClick(id); if (CAB[tool]) return cable(id); montre(id); COL.devant(); if (!locked(id)) msg(`${id} est ouvert.`); }
-function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; stopAnim(); COL.ouvre(); draw(); win(); }
+function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; INSP.arrete(); COL.ouvre(); draw(); win(); }
 const svg = q('#nlSvg'), brut = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }, sous = ev => { const e = document.elementFromPoint(ev.clientX, ev.clientY), g = e && e.closest && e.closest('#nlSvg .dv'); return g && g.dataset.id; };
 const borneX = x => Math.max(50, Math.min(W - 50, x)), borneY = y => Math.max(38, Math.min(H - 82, y));
 svg.addEventListener('pointerdown', e => {
@@ -525,7 +487,7 @@ svg.addEventListener('pointerdown', e => {
   if (drag) { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
 });
 svg.addEventListener('pointermove', e => {
-  if (!drag) return; if (!drag.mv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; if (!drag.mv) { drag.mv = true; stopAnim(); }
+  if (!drag) return; if (!drag.mv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; if (!drag.mv) { drag.mv = true; INSP.arrete(); }
   if (drag.fond) { vue = { k: vue.k, x: drag.vx - (e.clientX - drag.x) / vue.k, y: drag.vy - (e.clientY - drag.y) / vue.k }; autoV = false; const d = drag; drag = null; cadrer(); drag = d; svg.classList.add('pan'); return; }
   const p = brut(e);
   if (drag.fil) { drag.l.setAttribute('x2', p.x); drag.l.setAttribute('y2', p.y); const c = sous(e); svg.querySelectorAll('.dv.cib').forEach(g => g.classList.remove('cib')); if (c && c !== drag.fil) svg.querySelector(`.dv[data-id="${c}"]`).classList.add('cib'); return; }
@@ -557,10 +519,10 @@ document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) 
 svg.addEventListener('pointermove', e => { souris = e.target === svg || !e.target.closest('.dv') ? brut(e) : null; }); svg.addEventListener('pointerleave', () => { souris = null; });
 q('#nlPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setTool(tool); } });
 
-function back() { stopAnim(); pop(); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
-q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { stopAnim(); renderList(); });
+function back() { oublie(); pop(); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
+q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { INSP.arrete(); renderList(); });
 COL = Colonnes.monte(q('#nlView'), { quand: n => { if (N && n === 'cli') { draw(); win(); } } });
 renderList();
 const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
-return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
+return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
 })();

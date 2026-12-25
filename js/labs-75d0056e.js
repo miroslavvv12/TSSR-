@@ -5127,7 +5127,8 @@ function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defau
 function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
 const saved = d => d.startup != null && d.startup === snap(d);
-function macOf(k) { let h = 0x811c9dc5; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } const x = h.toString(16).padStart(8, '0'); return '0050.79' + x.slice(0, 2) + '.' + x.slice(2, 6); }
+/* Une sous-interface (Gi0/0.10) a la même adresse MAC que son interface. */
+function macOf(k) { k = k.replace(/(Ethernet[\d/]+)\.\d+$/, '$1'); let h = 0x811c9dc5; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } const x = h.toString(16).padStart(8, '0'); return '0050.79' + x.slice(0, 2) + '.' + x.slice(2, 6); }
 function newPC(id, ip, mask, gw, web) { return { id, kind: 'pc', ip: ip ? ip2n(ip) : null, mask: mask ? ip2n(mask) : null, gw: gw ? ip2n(gw) : null, web: !!web, seen: {}, mac: macOf(id + ':nic'), dhcp: !ip, dns: null, dhcpSrv: null }; }
 const isSwPort = (d, n) => d.kind === 'switch' && !/^Vlan|^Loop/.test(n) && !(d.ifs[n] && d.ifs[n].routed);
 const allowedHas = (al, v) => al == null || al.includes(v);
@@ -5156,9 +5157,11 @@ function fwAdr(d, s, a) {
   if (!s || s === 'any') return true; if (ZIF[s]) { const i = d.ifs[ZIF[s]]; return i.ip != null && netOf(a, i.mask) === netOf(i.ip, i.mask); }
   const [x, p] = String(s).split('/'), n = ip2n(x), k = pmask(p == null ? 32 : +p); return n != null && netOf(a, k) === netOf(n, k);
 }
-function fwPass(d, inIf, k) {
-  for (const r of d.fw.rules) { if (r.on !== ZONE[inIf]) continue; if (r.proto !== 'any' && r.proto !== k.proto) continue; if (r.port && +r.port !== k.dport) continue; if (!fwAdr(d, r.src, k.src) || !fwAdr(d, r.dst, k.dst)) continue; return r.act === 'pass'; }
-  return false;
+const fwPass = (d, inIf, k) => fwRegle(d, inIf, k).ok;
+/* i : numéro de la règle qui décide, -1 si aucune (tout est alors bloqué) */
+function fwRegle(d, inIf, k) {
+  for (const [n, r] of d.fw.rules.entries()) { if (r.on !== ZONE[inIf]) continue; if (r.proto !== 'any' && r.proto !== k.proto) continue; if (r.port && +r.port !== k.dport) continue; if (!fwAdr(d, r.src, k.src) || !fwAdr(d, r.dst, k.dst)) continue; return { ok: r.act === 'pass', i: n }; }
+  return { ok: false, i: -1 };
 }
 function fwSync(d) {
   const W = d.ifs[ZIF.WAN]; W.nat = 'outside'; d.ifs[ZIF.LAN].nat = d.ifs[ZIF.DMZ].nat = 'inside';
@@ -5348,17 +5351,19 @@ function parseRule(ext, line) {
   return { r: { act, proto, src: s.a, dst: d.a, port } };
 }
 const addrOk = (a, ip) => a.any || ((ip & ~a.w) >>> 0) === ((a.ip & ~a.w) >>> 0);
-function aclPermit(d, name, pkt) {
-  const acl = d.acls[name]; if (!acl) return true; // une ACL appliquée mais inexistante laisse tout passer
-  for (const r of acl.rules) {
+const aclPermit = (d, name, pkt) => aclRegle(d, name, pkt).ok;
+/* i : numéro de la ligne qui décide, -1 pour le « deny any » implicite ; sans : l'ACL n'existe pas */
+function aclRegle(d, name, pkt) {
+  const acl = d.acls[name]; if (!acl) return { ok: true, i: -1, sans: true }; // une ACL appliquée mais inexistante laisse tout passer
+  for (const [n, r] of acl.rules.entries()) {
     if (r.remark != null) continue;
-    if (!acl.ext) { if (addrOk(r.src, pkt.src)) return r.act === 'permit'; continue; }
+    if (!acl.ext) { if (addrOk(r.src, pkt.src)) return { ok: r.act === 'permit', i: n }; continue; }
     if (r.proto !== 'ip' && r.proto !== pkt.proto) continue;
     if (!addrOk(r.src, pkt.src) || !addrOk(r.dst, pkt.dst)) continue;
     if (r.port != null && pkt.dport !== r.port) continue;
-    return r.act === 'permit';
+    return { ok: r.act === 'permit', i: n };
   }
-  return false; // deny any implicite
+  return { ok: false, i: -1 }; // deny any implicite
 }
 const isStdNum = n => /^\d+$/.test(n) && ((+n >= 1 && +n <= 99) || (+n >= 1300 && +n <= 1999));
 const isExtNum = n => /^\d+$/.test(n) && ((+n >= 100 && +n <= 199) || (+n >= 2000 && +n <= 2699));
@@ -5424,30 +5429,34 @@ function hop(C, dev, dst) {
 }
 function deliver(C, from, pkt) {
   let dev = from, inIf = null, hops = 0, origin = true; const path = pkt.path = [];
+  /* pkt.notes : ce que chaque appareil décide, pour l'inspecteur de paquets (5c-inspecteur.js) */
+  const vu = () => ({ src: pkt.src, dst: pkt.dst, sport: pkt.sport, dport: pkt.dport }), note = pkt.notes ? (t, o) => { pkt.notes.push({ t, dev, inIf, p: vu(), ...o }); } : () => {};
   for (let i = 0; i < 24; i++) {
-    const d = C.N.devs[dev];
+    const d = C.N.devs[dev]; note('arrive');
     if (isRt(d) && inIf) {
       const ii = d.ifs[inIf];
-      if (ii && ii.acin && !aclPermit(d, ii.acin, pkt)) return { ok: false, why: 'acl', dev };
-      if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt); if (t) Object.assign(pkt, t); }
-      if (d.fw && !pkt.ret && !fwPass(d, inIf, pkt)) return { ok: false, why: 'fw', dev, path };
+      if (ii && ii.acin) { const r = aclRegle(d, ii.acin, pkt); note('acl', { sens: 'in', ifn: inIf, nom: ii.acin, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
+      if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt), av = vu(); if (t) { Object.assign(pkt, t); note('nat', { sens: 'out', av }); } }
+      if (d.fw) { const r = pkt.ret ? { ok: true, i: -1, etat: true } : fwRegle(d, inIf, pkt); note('fw', { r }); if (!r.ok) return { ok: false, why: 'fw', dev, path }; }
     }
-    if (owns(C, dev, pkt.dst)) return { ok: true, dev, pkt, hops, path };
-    if (inIf && !isRt(d)) return { ok: false, why: 'l2', dev, path };
-    const h = hop(C, dev, pkt.dst); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
+    if (owns(C, dev, pkt.dst)) { note('moi'); return { ok: true, dev, pkt, hops, path }; }
+    if (inIf && !isRt(d)) { note('l2'); return { ok: false, why: 'l2', dev, path }; }
+    const h = hop(C, dev, pkt.dst); note('route', { h, e: isRt(d) ? lookup(C.rt[dev], pkt.dst) : null, rt: C.rt[dev] }); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
     if (pkt.src == null) pkt.src = h.src;
     if (isRt(d) && !origin) {
-      if (inIf && d.ifs[inIf] && d.ifs[inIf].nat === 'inside' && d.ifs[h.ifn].nat === 'outside') { const t = natTrans(C, d, pkt); if (t && t.fail) return { ok: false, why: 'nat', dev }; if (t) Object.assign(pkt, t); }
-      const oi = d.ifs[h.ifn]; if (oi && oi.acout && !aclPermit(d, oi.acout, pkt)) return { ok: false, why: 'acl', dev };
+      if (inIf && d.ifs[inIf] && d.ifs[inIf].nat === 'inside' && d.ifs[h.ifn].nat === 'outside') { const av = vu(), t = natTrans(C, d, pkt); if (t && !t.fail) Object.assign(pkt, t); note('nat', { sens: 'in', av, ko: t && t.fail, rien: !t }); if (t && t.fail) return { ok: false, why: 'nat', dev }; }
+      const oi = d.ifs[h.ifn]; if (oi && oi.acout) { const r = aclRegle(d, oi.acout, pkt); note('acl', { sens: 'out', ifn: h.ifn, nom: oi.acout, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
     }
     const seg = C.find(h.key);
-    let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev);
+    let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev), mac = null;
+    if (nx && nx.fhrp) { const g = fhrpOf(C, h.target, seg); mac = g && (g.vmac || (g.fwd && g.fwd.length ? g.fwd[(d.glbpFwd && d.glbpFwd[h.target] || 1) - 1] || g.fwd[0] : {}).mac) || null; }
     // GLBP : le PC envoie à l'adresse MAC du forwarder que la passerelle virtuelle lui a donnée (round-robin)
     if (nx && nx.fhrp && d.kind === 'pc' && d.glbpFwd && d.glbpFwd[h.target] != null) { const g = fhrpOf(C, h.target, seg); const fw = g && g.fwd && g.fwd[d.glbpFwd[h.target] - 1]; const who = fw ? fw.actual : g && g.active; const o2 = who && C.owners.find(o => o.dev === who && !o.virt && C.find(o.key) === seg); if (o2) nx = o2; }
-    if (!nx) { pkt.stop = { dev, key: h.key, target: h.target }; return { ok: false, why: 'arp', dev, path }; }
+    if (!nx) { pkt.stop = { dev, key: h.key, target: h.target }; note('arpko', { h }); return { ok: false, why: 'arp', dev, path }; }
     if (isRt(C.N.devs[nx.dev])) { const ri = C.N.devs[nx.dev].ifs[nx.ifn]; path.push(owns(C, nx.dev, pkt.dst) ? pkt.dst : ri && ri.ip != null ? ri.ip : nx.ip); }
     if (isRt(C.N.devs[nx.dev]) && !owns(C, nx.dev, pkt.dst)) hops++;
     (pkt.trace = pkt.trace || []).push({ from: dev, fk: h.key, to: nx.dev, tk: nx.key, src: pkt.src, dst: pkt.dst, nh: h.target });
+    note('envoi', { h, vers: nx.dev, vk: nx.key, vifn: nx.ifn, mac: mac || (C.N.devs[nx.dev].kind === 'pc' ? C.N.devs[nx.dev].mac : macOf(nx.dev + ':' + nx.ifn)), virt: !!mac });
     dev = nx.dev; inIf = nx.ifn; origin = false;
   }
   return { ok: false, why: 'loop' };
@@ -5457,23 +5466,37 @@ function ping(N, from, dstIp, opt = {}) {
   const dst = typeof dstIp === 'number' ? dstIp : ip2n(dstIp); if (dst == null) return { ok: false };
   const C = build(N); C.natLog = []; C.natFlow = [];
   const proto = opt.proto || 'icmp';
-  const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null };
+  const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null }; if (opt.notes) pkt.notes = [];
   const a = deliver(C, from, pkt); let ok = a.ok, bp = null, back = null;
   if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!svc(t, opt.dport)) { ok = false; a.why = 'svc'; } }
-  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; back = deliver(C, a.dev, bp); ok = back.ok; }
+  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; if (opt.notes) bp.notes = []; back = deliver(C, a.dev, bp); ok = back.ok; }
   if (opt.record) for (const l of C.natLog) { const r = N.devs[l.dev]; if (!r.natx) r.natx = []; if (!l.stat) { r.natx.push(l); r.natx = r.natx.slice(-12); } }
   if (opt.record) { arpNote(N, pkt.trace); arpNote(N, bp && bp.trace); }
-  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], entree: (pkt.path || []).slice(-1)[0], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop };
+  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], entree: (pkt.path || []).slice(-1)[0], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop, notes: pkt.notes, bnotes: bp && bp.notes };
 }
 
-// Chemin de couche 2 entre deux points (clés de build) : liste de [n° du lien, appareil de départ, appareil d'arrivée]
-function l2path(N, k1, k2) {
-  const E = {}, add = (a, b, i, x, y) => { (E[a] = E[a] || []).push([b, i, x, y]); (E[b] = E[b] || []).push([a, i, y, x]); };
+/* Le réseau de couche 2, point par point (clés de build) : { clé: [[clé voisine, n° du lien, départ, arrivée, port de départ, port d'arrivée]] }.
+   Un port bloqué par le spanning-tree ne transporte rien : tous = true pour l'ignorer. */
+function l2graph(N, tous) {
+  const E = {}, B = {}, add = (a, b, i, x, y, px, py) => { (E[a] = E[a] || []).push([b, i, x, y, px, py]); (E[b] = E[b] || []).push([a, i, y, x, py, px]); };
+  /* Sans boucle entre les switchs, aucun port n'est bloqué : pas de calcul */
+  const G = {}, g = x => { while (G[x]) x = G[x]; return x; }; let boucle = false; for (const [a, , b] of N.links) if (N.devs[a].kind === 'switch' && N.devs[b].kind === 'switch') { const x = g(a), y = g(b); if (x === y) boucle = true; else G[x] = y; } if (!boucle) tous = true;
+  const sw = id => N.devs[id].kind === 'switch', blk = (k, ifn) => { const m = /:v(\d+)$/.exec(k); if (!m) return false; return !!(B[m[1]] = B[m[1]] || stpV(N, +m[1]).blk)[k.slice(0, m.index) + ':' + ifn]; };
   for (const d of Object.values(N.devs)) if (d.role === 'voip' && !voixDe(N, d.id)) add(d.id + ':nic', d.id + ':pt', -1, d.id, d.id);
-  LK(N).forEach(([a, ia, b, ib], i) => { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) return; if (sa.untag && sb.untag) add(sa.untag, sb.untag, i, a, b); for (const v in sa.tag) if (sb.tag[v]) add(sa.tag[v], sb.tag[v], i, a, b); });
-  const prev = { [k1]: null }, Q = [k1]; while (Q.length) { const k = Q.shift(); if (k === k2) break; for (const e of E[k] || []) if (!(e[0] in prev)) { prev[e[0]] = [k, e]; Q.push(e[0]); } }
-  if (!(k2 in prev)) return []; const out = []; for (let k = k2; prev[k]; k = prev[k][0]) { const e = prev[k][1]; if (e[1] >= 0) out.unshift([e[1], e[2], e[3]]); } return out;
+  LK(N).forEach(([a, ia, b, ib], i) => { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) return; const un = (x, y) => { if (tous || !sw(a) || !sw(b) || !(blk(x, ia) || blk(y, ib))) add(x, y, i, a, b, ia, ib); };
+    if (sa.untag && sb.untag) un(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) un(sa.tag[v], sb.tag[v]); });
+  return E;
 }
+// Chemin de couche 2 entre deux points : liste de [n° du lien, départ, arrivée, clé de départ, clé d'arrivée, port de départ, port d'arrivée]
+function l2path(N, k1, k2) {
+  for (const E of [l2graph(N), l2graph(N, true)]) {
+    const prev = { [k1]: null }, Q = [k1]; while (Q.length) { const k = Q.shift(); if (k === k2) break; for (const e of E[k] || []) if (!(e[0] in prev)) { prev[e[0]] = [k, e]; Q.push(e[0]); } }
+    if (!(k2 in prev)) continue; const out = []; for (let k = k2; prev[k]; k = prev[k][0]) { const [p, e] = prev[k]; if (e[1] >= 0) out.unshift([e[1], e[2], e[3], p, k, e[4], e[5]]); } return out;
+  }
+  return [];
+}
+// Tous les points qu'une diffusion (une demande ARP par exemple) atteint en partant de k
+function l2flood(N, k) { const E = l2graph(N), vu = new Set([k]), Q = [k]; while (Q.length) for (const e of E[Q.shift()] || []) if (!vu.has(e[0])) { vu.add(e[0]); Q.push(e[0]); } return [...vu]; }
 // Résolution DNS : le serveur configuré sur le poste doit être joignable, avoir le service DNS activé et connaître le nom
 function dnsAsk(N, d, name) {
   if (d.dns == null) return null; const q53 = (a, x) => ping(N, a, x, { proto: 'udp', dport: 53 }).ok, pub = ip2n('8.8.8.8'), nom = name.toLowerCase().replace(/\.$/, '');
@@ -5744,7 +5767,7 @@ add('priv', 'clock set LINE', (N, d, [l]) => { const m = /^(\d{1,2}):(\d{2}):(\d
 add('priv', 'show flash', (N, d) => d.kind === 'router' ? 'System flash directory:\nFile  Length   Name/status\n  3   33591768 c1900-universalk9-mz.SPA.151-4.M4.bin\n  2   28282    sigdef-category.xml\n  1   227537   sigdef-default.xml\n[33847587 bytes used, 221896413 available, 255744000 total]\n249856K bytes of processor board System flash (Read/Write)' : 'Directory of flash:/\n\n    1  -rw-     4670455          <no date>  2960-lanbasek9-mz.150-2.SE4.bin\n\n64016384 bytes total (59345929 bytes free)');
 /* Table ARP : comme en vrai, un voisin n'y est qu'après un échange avec lui (ping, traceroute). L'âge n'est pas simulé : 0. */
 function arpNote(N, tr) { for (const h of tr || []) { const f = N.devs[h.from], t = N.devs[h.to]; if (!f || !t) continue;
-  const nic = (dev, k) => { const n = k.slice(dev.id.length + 1); return dev.kind === 'pc' ? [dev.ip, dev.mac] : [dev.ifs[n] && dev.ifs[n].ip, macOf(dev.id + ':' + n)]; };
+  const nic = (dev, k) => { const n = k.slice(dev.id.length + 1).replace(/^v(?=\d)/, 'Vlan'); return dev.kind === 'pc' ? [dev.ip, dev.mac] : [dev.ifs[n] && dev.ifs[n].ip, macOf(dev.id + ':' + n)]; };
   const [fi, fm] = nic(f, h.fk), [, tm] = nic(t, h.tk);
   if (f.kind !== 'pc') (f.arpc = f.arpc || {})[h.nh] = tm;
   if (t.kind !== 'pc' && fi != null) (t.arpc = t.arpc || {})[fi] = fm; } }
@@ -6279,16 +6302,17 @@ function sCdp(N, d) {
   for (const n of Object.keys(d.ifs).sort(ifSort)) { const p = linkPeer(N, d.id, n); if (!p || !physUp(N, d.id, n)) continue; const pd = N.devs[p[0]]; if (pd.kind === 'pc' || !cdpOk(d, n) || !cdpOk(pd, p[1])) continue; const sh = x => shortIf(x).replace(/^([A-Z][a-z])/, m => ({ Gi: 'Gig ', Fa: 'Fas ', Se: 'Ser ' }[m] || m)); L.push(pd.hostname.padEnd(17) + sh(n).padEnd(18) + '160'.padEnd(11) + (pd.kind === 'router' ? 'R' : 'S I').padEnd(13) + (pd.kind === 'router' ? 'C1941' : '2960').padEnd(12) + sh(p[1])); }
   return L.join('\n');
 }
-function portMacs(N, d, n, depth) {
-  const p = linkPeer(N, d.id, n); if (!p || !physUp(N, d.id, n)) return []; const pd = N.devs[p[0]]; const i = d.ifs[n]; const out = [];
-  if (pd.kind === 'pc') out.push([i.mode === 'trunk' ? i.native : i.vlan, pd.mac]);
-  else if (pd.kind === 'router') { out.push([i.mode === 'trunk' ? i.native : i.vlan, macOf(p[0] + ':' + p[1])]); if (i.mode === 'trunk') for (const [sn, si] of Object.entries(pd.ifs)) if (sn.startsWith(p[1] + '.') && si.encap != null && !si.shut) out.push([si.encap, macOf(p[0] + ':' + p[1])]); }
-  else if (depth > 0) for (const m of Object.keys(pd.ifs).filter(x => isSwPort(pd, x) && x !== p[1])) for (const [v, mac] of portMacs(N, pd, m, depth - 1)) { const ok = i.mode === 'trunk' ? allowedHas(i.allowed, v) && allowedHas(pd.ifs[p[1]].allowed, v) : v === i.vlan; if (ok) out.push([v, mac]); }
-  return out;
+/* Une adresse n'est apprise que sur un seul port : celui par où ses trames arrivent, une fois les ports bloqués par le spanning-tree écartés. Un agrégat compte pour un port (Po1). */
+const portVu = (N, d, n) => d.ifs[n].cg && cgOk(N, d, n) ? 'Po' + d.ifs[n].cg.n : shortIf(n);
+function macVues(N, d) {
+  const E = l2graph(N), R = []; for (const v of Object.keys(d.vlans)) { const k0 = d.id + ':v' + v, vu = new Set([k0]), Q = [[k0, null]];
+    while (Q.length) { const [k, port] = Q.shift(); for (const e of E[k] || []) { if (vu.has(e[0])) continue; vu.add(e[0]); const p = port || e[4], x = N.devs[e[0].split(':')[0]], f = e[0].slice(x.id.length + 1); Q.push([e[0], p]);
+      if (x.kind === 'pc') { if (f === 'nic') R.push([+v, x.mac, p]); } else if (x.kind === 'router') R.push([+v, macOf(e[0]), p]); else if (isRt(x) && /^v\d/.test(f) && x.ifs['Vlan' + f.slice(1)] && x.ifs['Vlan' + f.slice(1)].ip != null) R.push([+v, macOf(x.id + ':Vlan' + f.slice(1)), p]); } } }
+  return R;
 }
 function sMac(N, d) {
   const L = ['          Mac Address Table', '-------------------------------------------', '', 'Vlan    Mac Address       Type        Ports', '----    -----------       --------    -----'];
-  const rows = []; for (const n of Object.keys(d.ifs).filter(x => isSwPort(d, x))) for (const [v, mac] of portMacs(N, d, n, 2)) rows.push([v, mac, (d.ifs[n].ps && d.ifs[n].ps.sticky && d.ifs[n].ps.macs.includes(mac)) ? 'STATIC' : 'DYNAMIC', shortIf(n)]);
+  const rows = macVues(N, d).map(([v, mac, n]) => [v, mac, (d.ifs[n].ps && d.ifs[n].ps.sticky && d.ifs[n].ps.macs.includes(mac)) ? 'STATIC' : 'DYNAMIC', portVu(N, d, n)]);
   rows.sort((a, b) => a[0] - b[0] || (a[3] < b[3] ? -1 : 1)); for (const r of rows) L.push(String(r[0]).padStart(4) + '    ' + r[1].padEnd(18) + r[2].padEnd(12) + r[3]);
   return L.join('\n');
 }
@@ -6441,8 +6465,8 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
-return { echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+return { echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
+  _: { side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 
@@ -8120,6 +8144,285 @@ const fiche = (L) => { const p = L.p, sw = L.id.startsWith('sw'), id = sw ? 'S1'
 CiscoLabs.modele = L => { const T = L.tasks; return !T.length ? null : T.every(t => t[4]) ? T.flatMap(t => t[4]) : L.id === 'defi' ? DEFI_SOL[L.p] : /^(sw|rt)(defi|base)$/.test(L.id) ? fiche(L) : SOL[L.id] || null; };
 })();
 /* =====================================================================
+   Inspecteur de paquets, sans page : le trajet d'un paquet, appareil par appareil.
+   Les décisions ne sont pas recalculées ici : CiscoSim les note pendant qu'il transporte le paquet (option notes de ping). L'inspecteur ne peut donc pas dire autre chose que le ping.
+   InspecteurIOS.suit(N, de, adresse, { proto, dport, avant }) → { ok, r, de, vers, dst, etapes, pourquoi }
+   Une étape = un appareil : lit (ce qu'il lit), decide (ses décisions, chacune avec la table consultée), change (ce qu'il modifie), entree et sortie (la trame), fin ('ok', 'ko' ou null).
+   Tout le texte rendu est brut : la page l'échappe.
+   ===================================================================== */
+const InspecteurIOS = (() => {
+const S = CiscoSim, X = S._, n2 = S.n2ip, sh = n => S.shortIf(n), DIFF = 'ffff.ffff.ffff';
+const portNom = (d, p) => p === 'nic' ? 'carte réseau' : p === 'pc' ? 'prise du PC' : /^wl/.test(p) ? 'Wi-Fi' : sh(p);
+const ttl0 = d => d.kind !== 'pc' ? 255 : /^(imp|tel|voip)$/.test(d.role || '') ? 64 : 128;
+const base = ifn => ifn.split('.')[0], vlanDe = k => { const m = /:v(\d+)$/.exec(k); return m ? +m[1] : null; };
+const ifDe = (d, k) => { const n = k.slice(d.id.length + 1); return d.kind === 'pc' ? 'nic' : n.replace(/^v(?=\d)/, 'Vlan'); };
+const macDe = (d, k) => d.kind === 'pc' ? d.mac : X.macOf(d.id + ':' + ifDe(d, k));
+const serie = p => /^Serial/.test(p || ''), sansFil = p => /^wl/.test(p || '');
+/* Étiquette 802.1Q portée sur un câble : null si la trame n'en a pas */
+function etiq(N, dev, port, cle) { const s = X.side(N, dev, port); if (!s.up || s.untag === cle) return null; for (const v in s.tag) if (s.tag[v] === cle) return +v; return null; }
+
+/* ---------- Ce que chacun sait avant l'envoi ---------- */
+/* { appareil: { adresse IP: adresse MAC } } : à prendre avant de lancer le vrai ping, qui remplit ces tables */
+function arp(N) { const o = {}; for (const d of Object.values(N.devs)) { const t = o[d.id] = {}, L = d.kind === 'pc' ? d.arp : d.arpc; for (const [ip, m] of Object.entries(L || {})) t[d.kind === 'pc' ? ip : n2(+ip)] = m; } return o; }
+
+/* ---------- Tables ---------- */
+const tab = (titre, cmd, tetes, lignes, ix, note) => ({ titre, cmd, tetes, lignes, ix, note });
+function tRoute(d, n) {
+  const L = (n.rt || []).filter(r => r.code !== 'L').sort((a, b) => a.net - b.net || a.len - b.len), e = n.e;
+  return tab(`Table de routage de ${d.id}`, 'show ip route', ['Code', 'Réseau', 'Passe par', 'Sortie'], L.map(r => [r.code, `${n2(r.net)}/${r.len}`, r.nh != null ? n2(r.nh) : 'branché directement', sh(r.ifn)]), e ? L.indexOf(e) : -1);
+}
+function tAcl(d, nom, i) {
+  const a = d.acls[nom], L = X.sAcl(null, { acls: { [nom]: a } }).split('\n').slice(1).map(l => { const m = /^\s*(\d+) (.*)$/.exec(l); return [m[1], m[2]]; });
+  L.push(['', a.ext ? 'deny ip any any (ligne cachée, toujours à la fin)' : 'deny any (ligne cachée, toujours à la fin)']);
+  return tab(`ACL ${nom} de ${d.id}`, 'show access-lists', ['Ligne', 'Règle'], L, i < 0 ? L.length - 1 : a.rules.slice(0, i).filter(r => r.remark == null).length);
+}
+const NZ = { any: 'tout', WAN: 'réseau WAN', LAN: 'réseau LAN', DMZ: 'réseau DMZ' }, nz = x => NZ[x || 'any'] || x;
+function tFw(d, zone, i) {
+  const R = d.fw.rules.map((r, k) => [r, k]).filter(([r]) => r.on === zone), L = R.map(([r]) => [r.act === 'pass' ? 'autorise' : 'bloque', r.proto === 'any' ? 'tout' : r.proto.toUpperCase(), nz(r.src), nz(r.dst), r.port || 'tous']);
+  L.push(['bloque', 'tout', 'tout', 'tout', 'tous']); return tab(`Règles de ${d.id}, entrée ${zone}`, '', ['Action', 'Protocole', 'Source', 'Destination', 'Port'], L, i < 0 ? L.length - 1 : R.findIndex(x => x[1] === i), 'La dernière ligne est cachée : ce qui n\'est pas autorisé est bloqué.');
+}
+function tMac(N, d, v, mac, port, src, ps) {
+  const L = X.sMac(N, d).split('\n').slice(5).map(l => l.trim().split(/\s+/)).filter(c => +c[0] === v && c[1] !== mac && c[1] !== src).map(c => [c[0], c[1], c[3]]);
+  L.push([String(v), src, ps]); if (port) L.push([String(v), mac, port]); L.sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : a[1] < b[1] ? -1 : 1);
+  return tab(`Table des adresses MAC de ${d.id}, VLAN ${v}`, 'show mac address-table', ['VLAN', 'Adresse MAC', 'Port'], L, port ? L.findIndex(l => l[1] === mac) : -1);
+}
+const tArp = (d, T, ip) => { const L = Object.entries(T).sort((a, b) => S.ip2n(a[0]) - S.ip2n(b[0])); return tab(`Table ARP de ${d.id}`, d.kind === 'pc' ? 'arp -a' : 'show ip arp', ['Adresse IP', 'Adresse MAC'], L, L.findIndex(l => l[0] === ip)); };
+const tPc = (d, ix) => tab(`Réglages IP de ${d.id}`, 'ipconfig', ['Réglage', 'Valeur'], [['Adresse IP', d.ip != null ? n2(d.ip) : 'aucune'], ['Masque', d.mask != null ? `${n2(d.mask)} (/${S.plen(d.mask)})` : 'aucun'], ['Passerelle', d.gw != null ? n2(d.gw) : 'aucune']], ix);
+const NP = { 22: 'SSH', 23: 'Telnet', 80: 'HTTP', 443: 'HTTPS', 445: 'SMB', 9100: 'impression' };
+function tSvc(d, port) { const L = [22, 23, 80, 443, 445, 9100].filter(p => S.svc(d, p)); return tab(`Ports ouverts sur ${d.id}`, d.kind === 'pc' ? 'netstat -an' : '', ['Port TCP', 'Service'], L.map(p => [String(p), NP[p]]), L.indexOf(port)); }
+
+/* ---------- Pourquoi le test échoue ---------- */
+const wifi = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi && d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi && d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+function pourquoi(N, r, a, dst) {
+  const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
+  if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
+  if (!d) return pre + 'Le paquet s\'est perdu en route.';
+  if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
+  if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
+  if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
+  if (d.off) return pre + `${at} est éteint.`;
+  if (w === 'arp') { const x = S.assoc(N, d); if (x && x.why) return pre + wifi(d, x); }
+  if (w === 'noroute' || w === 'drop') {
+    if (d.kind === 'pc') return pre + (d.ip == null ? `${at} n'a pas d'adresse IP.` : `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`);
+    if (d.kind === 'switch' && !d.iprt) return pre + `${at} n'a pas de passerelle (ip default-gateway) pour répondre à un autre réseau.`; return pre + `${at} n'a pas de route vers le réseau de ${tgt} : il jette le paquet. Regarde « show ip route » sur ${at}.`; }
+  if (w === 'acl') return pre + `Une liste de contrôle d'accès (ACL) de ${at} bloque ce paquet.`;
+  if (w === 'nat') return pre + `Le NAT de ${at} ne peut pas traduire cette adresse : vérifie l'ACL et la règle « ip nat inside source ».`;
+  if (w === 'arp' && st) {
+    const T = Object.values(N.devs).find(x => x.id !== at && (x.kind === 'pc' ? x.ip === st.target : Object.values(x.ifs).some(i => i.ip === st.target))), t = n2(st.target);
+    const gw = d.kind === 'pc' && st.target === d.gw ? `sa passerelle ${t}` : t;
+    if (!T) return pre + `${at} cherche ${gw}, mais aucun appareil n'a cette adresse.`;
+    if (d.off || T.off) return pre + `${T.off ? T.id : at} est éteint.`; for (const x of [d, T]) { const z = S.assoc(N, x); if (z && z.why) return pre + wifi(x, z); }
+    const Lk = S.LK(N); if (!Lk.some(l => l[0] === at || l[2] === at)) return pre + `${at} n'est branché à rien.`; if (!Lk.some(l => l[0] === T.id || l[2] === T.id)) return pre + `${T.id} (${t}) n'est branché à rien.`;
+    if (T.kind !== 'pc') { const e = Object.entries(T.ifs).find(([, i]) => i.ip === st.target), s = S.ifStatus(N, T.id, e[0]); if (s[1] !== 'up') return pre + `${T.id} a bien l'adresse ${t}, mais son interface ${sh(e[0])} est ${T.ifs[e[0]].shut ? 'éteinte (no shutdown)' : '« down » : vérifie le câble et l\'autre extrémité'}.`; }
+    return pre + `${at} cherche ${gw}, qui est sur ${T.id}, mais ils ne sont pas dans le même réseau de niveau 2. Vérifie les câbles, les VLAN des ports et les trunks.`;
+  }
+  return pre + 'Le paquet s\'est perdu en route.';
+}
+
+/* ---------- Les étapes ---------- */
+/* Adresses d'un paquet, avec les ports si c'est une connexion TCP */
+const adr = (ip, port) => ip == null ? '?' : n2(ip) + (port ? ':' + port : '');
+function suit(N, de, dst, o = {}) {
+  const r = o.r || S.ping(N, de, dst, { proto: o.proto, dport: o.dport, notes: true }), sait = o.avant || arp(N), tcp = o.proto === 'tcp', E = [];
+  const quoi = ret => tcp ? ret ? 'accord de connexion (SYN-ACK)' : `demande de connexion (SYN) au port ${o.dport}` : ret ? 'réponse au ping (echo reply)' : 'demande de ping (echo request)';
+  const trame = (p, ttl, ms, md, qs, qd, tag, port, ret) => ({ serie: serie(port), sansFil: sansFil(port), ms, md, qs, qd, tag, src: adr(p.src, tcp && p.sport), dst: adr(p.dst, tcp && p.dport), ttl, quoi: quoi(ret) });
+
+  function trajet(L, ret) {
+    if (!L || !L.length) return; const V = []; for (const n of L) { if (n.t === 'arrive') V.push({ dev: n.dev, inIf: n.inIf, p: n.p, L: [] }); else V[V.length - 1].L.push(n); }
+    let ttl = ttl0(N.devs[V[0].dev]), prec = null; const passe = new Set();
+    for (const [k, v] of V.entries()) {
+      const d = N.devs[v.dev], rt = X.isRt(d), internet = d.role === 'net', un = t => v.L.find(n => n.t === t), env = un('envoi'), route = un('route'), moi = un('moi'), ko = un('arpko');
+      const e = { sens: ret ? 'retour' : 'aller', dev: d.id, genre: moi ? 'destination' : !k ? 'depart' : d.fw ? 'parefeu' : internet ? 'internet' : 'routeur', titre: '', lit: [], decide: [], change: [], entree: null, sortie: null, fin: null, leg: prec && prec.leg };
+      const dit = (t, table, x) => e.decide.push({ t, table: table || null, ...x }), mod = (q, a, b) => e.change.push([q, a, b]);
+      if (prec) {
+        e.entree = prec.trame; const f = prec.trame, vl = d.kind === 'switch' ? vlanDe(prec.cle) : null;
+        e.lit.push(f.serie ? ['Liaison série', 'pas d\'adresse MAC : il n\'y a que deux appareils sur ce câble'] : ['MAC destination', `${f.md}${f.md === macDe(d, prec.cle) ? ` : c'est la sienne` : ' : adresse virtuelle dont il a la charge'}`]);
+        if (vl != null) e.lit.push(['VLAN', `${vl}, il arrive sur ${ifDe(d, prec.cle)}`]); else if (f.tag != null) e.lit.push(['Étiquette 802.1Q', `VLAN ${f.tag} : c'est pour la sous-interface ${sh(ifDe(d, prec.cle))}`]);
+        e.lit.push(['IP destination', f.dst]); if (rt && !moi) e.lit.push(['TTL', String(f.ttl)]);
+      }
+      /* boucle : même appareil, même entrée, même destination */
+      const sig = v.dev + '|' + v.inIf + '|' + v.p.dst;
+      if (passe.has(sig) && !moi) { e.titre = `${d.id} revoit le même paquet`; e.fin = 'ko'; dit(`Ce paquet est déjà passé par ${d.id}. Il repart sur le même chemin, encore et encore.`, route && route.rt ? tRoute(d, route) : null);
+        dit(`À chaque routeur, le TTL baisse de 1. Il est à ${ttl}. Quand il arrive à 0, le routeur jette le paquet et prévient l'expéditeur (ICMP « temps dépassé »).`); E.push(e); return; }
+      passe.add(sig);
+
+      if (!prec) {
+        e.titre = ret ? `${d.id} répond` : `${d.id} prépare le paquet`;
+        if (!ret) e.lit.push(['À envoyer', quoi(false)], ['IP destination', adr(v.p.dst, tcp && v.p.dport)]); else e.lit.push(['Il répond à', adr(v.p.dst, tcp && v.p.dport)], ['À envoyer', quoi(true)]);
+      } else e.titre = moi ? `${d.id} reçoit le paquet` : d.fw ? `${d.id} filtre et transmet` : internet ? 'Internet transmet' : `${d.id} route le paquet`;
+
+      for (const n of v.L) {
+        if (n.t === 'acl') { const ou = n.sens === 'in' ? `à l'entrée de ${sh(n.ifn)}` : `à la sortie de ${sh(n.ifn)}`;
+          if (n.r.sans) dit(`L'ACL ${n.nom} est posée ${ou}, mais elle n'existe pas : tout passe.`);
+          else dit(`ACL ${n.nom} ${ou}. Les lignes sont lues de haut en bas, la première qui correspond décide : ${n.r.ok ? 'le paquet passe' : 'le paquet est jeté'}.`, tAcl(d, n.nom, n.r.i), { ko: !n.r.ok });
+          if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } }
+        else if (n.t === 'fw') { if (n.r.etat) dit(`Ce paquet répond à une connexion déjà autorisée : ${d.id} s'en souvient et le laisse passer sans relire ses règles (filtrage à états).`);
+          else { const z = S.ZONE[v.inIf]; dit(`Règles à l'entrée ${z}, lues de haut en bas : ${n.r.ok ? 'le paquet est autorisé' : 'le paquet est bloqué'}.`, tFw(d, z, n.r.i), { ko: !n.r.ok }); if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } } }
+        else if (n.t === 'nat') {
+          if (n.ko) { e.fin = 'ko'; e.titre = `${d.id} ne peut pas traduire l'adresse`; dit('NAT : une règle correspond, mais aucune adresse publique n\'est disponible.', null, { ko: 1 }); }
+          else if (n.rien) dit(`Le paquet va d'une interface « inside » vers une interface « outside », mais aucune règle de NAT ne le concerne : il sort avec son adresse ${n2(n.p.src)}.`);
+          else { const s = n.sens === 'in', a = s ? adr(n.av.src, tcp && n.av.sport) : adr(n.av.dst, tcp && n.av.dport), b = s ? adr(n.p.src, tcp && n.p.sport) : adr(n.p.dst, tcp && n.p.dport), [loc, glo] = s ? [a, b] : [b, a];
+            dit(s ? `NAT : le paquet sort vers l'extérieur, ${d.id} remplace l'adresse privée par l'adresse publique.` : `NAT : ${d.id} retrouve à qui appartient cette adresse publique et remet l'adresse privée.`, tab(`Traduction NAT de ${d.id}`, d.fw ? '' : 'show ip nat translations', ['Inside global (publique)', 'Inside local (privée)'], [[glo, loc]], 0));
+            mod(s ? 'IP source' : 'IP destination', a, b); } }
+        else if (n.t === 'l2') { e.fin = 'ko'; e.titre = `${d.id} reçoit un paquet qui n'est pas pour lui`; dit(`L'adresse IP de destination n'est pas la sienne, et ${d.id} ne sait pas router : il jette le paquet.`, null, { ko: 1 }); }
+        else if (n.t === 'moi') {
+          dit(`L'adresse IP de destination est la sienne : le paquet est arrivé${n.p.dst !== v.p.dst ? ', une fois l\'adresse traduite' : ''}.`);
+          if (!ret && tcp) { const ouvert = r.why !== 'svc'; dit(ouvert ? `Un service écoute sur le port ${v.p.dport === n.p.dport ? o.dport : n.p.dport} : il accepte la connexion.` : `Aucun service n'écoute sur le port ${o.dport} : la connexion est refusée.`, tSvc(d, n.p.dport), { ko: !ouvert }); if (!ouvert) { e.fin = 'ko'; e.titre = `${d.id} refuse la connexion`; } }
+          if (ret) { e.fin = 'ok'; e.titre = `${d.id} reçoit la réponse`; } }
+        else if (n.t === 'route') choixRoute(d, n, dit, e, k, ttl);
+      }
+      if (rt && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
+      const h = (env || ko || {}).h;
+      if (h) liaison(d, h, env, e, dit, v);
+      if (!env) { E.push(e); return; }
+
+      /* le chemin de couche 2 jusqu'au prochain appareil qui lit l'adresse IP */
+      const P = S.l2path(N, h.key, env.vk), ms = macDe(d, h.key), md = env.mac, der = v.L[v.L.length - 1].p;
+      if (!P.length) { E.push(e); return; }
+      const px = P[0][5], t0 = trame(der, ttl, serie(px) ? null : ms, serie(px) ? null : md, d.id, env.vers, etiq(N, P[0][1], px, P[0][3]), px, ret);
+      if (d.kind === 'switch') dit(`Pour trouver le port, ${d.id} cherche l'adresse MAC ${md} dans le VLAN ${vlanDe(h.key)}.`, tMac(N, d, vlanDe(h.key), md, X.portVu(N, d, px), ms, 'CPU'));
+      if (prec && !t0.serie) { if (prec.trame.serie) mod('Adresses MAC', 'aucune (liaison série)', `${ms} → ${md}`); else { mod('MAC source', prec.trame.ms, ms); mod('MAC destination', prec.trame.md, md); } } else if (prec && !prec.trame.serie) mod('Adresses MAC', `${prec.trame.ms} → ${prec.trame.md}`, 'aucune (liaison série)');
+      if (!prec) { mod('IP source → destination', '', `${t0.src} → ${t0.dst}`); mod('TTL', '', String(ttl)); if (!t0.serie) mod('MAC source → destination', '', `${ms} → ${md}`); }
+      const tg = prec ? prec.trame.tag : null; if (tg !== t0.tag) mod('Étiquette 802.1Q', tg == null ? prec ? 'aucune' : '' : `VLAN ${tg}`, t0.tag == null ? 'aucune' : `VLAN ${t0.tag}`);
+      e.sortie = { port: portNom(d, px), trame: t0 }; if (prec) e.entree = { ...prec.trame, port: portNom(d, prec.port) }; E.push(e);
+      let f = t0;
+      for (const [j, l] of P.entries()) {
+        const leg = [l[1], l[2]], n = P[j + 1]; if (!n) { prec = { leg, trame: f, cle: l[4], port: l[6] }; break; }
+        f = passage(N.devs[l[2]], l, n, f, leg, ret);
+      }
+    }
+  }
+
+  /* Où envoyer : même réseau, passerelle ou table de routage */
+  function choixRoute(d, n, dit, e, k, ttl) {
+    const dst = n.p.dst, h = n.h, rate = t => { e.fin = 'ko'; e.titre = k ? `${d.id} jette le paquet` : `${d.id} ne peut pas envoyer`; return t; };
+    if (d.kind === 'pc') {
+      if (d.ip == null) return dit(rate(`${d.id} n'a pas d'adresse IP.`), tPc(d, 0), { ko: 1 }); const m = S.plen(d.mask), a = `${n2(S.netOf(d.ip, d.mask))}/${m}`, b = `${n2(S.netOf(dst, d.mask))}/${m}`;
+      if (a === b) return dit(`Avec son masque /${m}, ${d.id} est dans le réseau ${a}, et ${n2(dst)} aussi : il l'envoie directement.`, tPc(d, 1));
+      const t = `Avec son masque /${m}, ${d.id} est dans le réseau ${a}. ${n2(dst)} est dans ${b} : c'est un autre réseau.`;
+      return h ? dit(`${t} Il passe par sa passerelle, ${n2(h.target)}.`, tPc(d, 2)) : dit(rate(`${t} Il faudrait une passerelle, et ${d.id} n'en a pas.`), tPc(d, 2), { ko: 1 });
+    }
+    if (!X.isRt(d)) { const L = [['Interface', h ? sh(ifDe(d, h.key)) : 'aucune adresse IP'], ['Passerelle', d.gw != null ? n2(d.gw) : 'aucune']], T = tab(`Réglages IP de ${d.id}`, 'show running-config', ['Réglage', 'Valeur'], L, h && h.target === dst ? 0 : 1);
+      return h ? dit(h.target === dst ? `${n2(dst)} est dans le réseau de ${d.id} : il l'envoie directement.` : `${n2(dst)} est dans un autre réseau : ${d.id} passe par sa passerelle, ${n2(h.target)} (ip default-gateway).`, T) : dit(rate(`${n2(dst)} est dans un autre réseau, et ${d.id} n'a pas de passerelle (ip default-gateway).`), T, { ko: 1 }); }
+    if (d.role === 'net') return h ? dit('Internet est simulé par un seul appareil. Il connaît les adresses publiques, jamais les adresses privées.') : dit(rate(`Internet ne connaît pas de chemin vers ${n2(dst)}${prive(dst) ? ', une adresse privée' : ''} : le paquet est jeté.`), null, { ko: 1 });
+    const T = tRoute(d, n), x = n.e;
+    if (!h) return dit(rate(`Aucune ligne de la table ne correspond à ${n2(dst)} : ${d.id} jette le paquet${k ? ' et prévient l\'expéditeur (ICMP « destination inaccessible »)' : ''}.`), T, { ko: 1 });
+    const C = (n.rt || []).filter(r => r.code !== 'L' && S.netOf(dst, S.pmask(r.len)) === r.net).length, net = `${n2(x.net)}/${x.len}`;
+    dit(`${x.len ? `${n2(dst)} est dans ${net}` : `Aucune ligne plus précise pour ${n2(dst)} : c'est la route par défaut`}${C > 1 && x.len ? '. Plusieurs lignes correspondent, la plus précise (le plus grand /) gagne' : ''}. ${x.nh != null ? `Prochain routeur : ${n2(x.nh)}, par ${sh(x.ifn)}` : `Ce réseau est branché sur ${sh(x.ifn)} : envoi direct`}.`, T);
+  }
+
+  /* L'adresse MAC du prochain appareil : table ARP, ou demande ARP */
+  function liaison(d, h, env, e, dit, v) {
+    const ip = n2(h.target), T = sait[d.id] = sait[d.id] || {}; if (env) { const P = S.l2path(N, h.key, env.vk); if (P.length && serie(P[0][5])) return dit('Liaison série : pas d\'adresse MAC à chercher, il n\'y a que deux appareils sur ce câble.'); }
+    if (env) {
+      const su = T[ip] === env.mac; T[ip] = env.mac; const A = N.devs[env.vers]; if (h.src != null) { const t = sait[A.id] = sait[A.id] || {}; if (!t[n2(h.src)]) t[n2(h.src)] = macDe(d, h.key); }
+      return dit(su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
+    }
+    const vus = [...new Set(S.l2flood(N, h.key).map(k => k.split(':')[0]))].filter(i => i !== d.id), ser = d.kind !== 'pc' && serie(ifDe(d, h.key)); e.fin = 'ko'; e.titre = `${d.id} n'obtient pas de réponse`; e.vus = vus;
+    dit(ser ? `${d.id} envoie sur sa liaison série, mais ${ip} n'est pas à l'autre bout.` : `${d.id} demande l'adresse MAC de ${ip} à tout son réseau local (requête ARP, envoyée à ${DIFF}). Personne ne répond : le paquet ne part pas.`, tArp(d, T, ip), { ko: 1 });
+    if (!ser) dit(vus.length ? `Sa demande arrive jusqu'à : ${vus.join(', ')}.` : 'Sa demande n\'arrive à aucun appareil.');
+  }
+
+  /* Un appareil de couche 2 entre deux : switch, borne Wi-Fi, téléphone IP */
+  function passage(d, l, n, f, leg, ret) {
+    const ps = l[6], pd = n[5], v = vlanDe(l[4]), tag = etiq(N, d.id, pd, n[3]), g = { ...f, tag, sansFil: sansFil(pd), serie: false };
+    const e = { sens: ret ? 'retour' : 'aller', dev: d.id, genre: d.kind === 'switch' ? 'switch' : d.kind === 'ap' ? 'borne' : 'tel', titre: '', lit: [], decide: [], change: [], fin: null, leg, entree: { ...f, port: portNom(d, ps) }, sortie: { port: portNom(d, pd), trame: g } };
+    if (d.kind === 'switch') {
+      const i = d.ifs[ps], o = d.ifs[pd];
+      e.titre = `${d.id} commute la trame`; e.lit.push(['Port d\'arrivée', `${sh(ps)}, ${i.mode === 'trunk' ? 'trunk' : 'access'}`], ['VLAN', f.tag != null ? `${v}, lu dans l'étiquette 802.1Q` : i.mode === 'trunk' ? `${v}, le VLAN natif du trunk (trame sans étiquette)` : `${v}, celui du port`], ['MAC source', `${f.ms} (${f.qs})`], ['MAC destination', `${f.md} (${f.qd})`]);
+      const a = X.portVu(N, d, ps), b = X.portVu(N, d, pd);
+      e.decide.push({ t: `${d.id} retient que ${f.ms} est derrière ${a}. Puis il cherche ${f.md} dans le VLAN ${v} : elle est derrière ${b}.${b !== sh(pd) ? ` ${b} est un agrégat (EtherChannel) : la trame prend un de ses câbles, ici ${sh(pd)}.` : ''}`, table: tMac(N, d, v, f.md, b, f.ms, a) });
+      e.decide.push({ t: o.mode !== 'trunk' ? tag != null ? `${sh(pd)} porte aussi le VLAN voix ${tag} : la trame sort avec son étiquette.` : `${sh(pd)} est un port access du VLAN ${v} : la trame sort sans étiquette.` : tag != null ? `${sh(pd)} est un trunk qui transporte le VLAN ${v} : la trame sort avec son étiquette.` : `${sh(pd)} est un trunk et le VLAN ${v} est son VLAN natif : la trame sort sans étiquette.`, table: null });
+    } else if (d.kind === 'ap') {
+      const w = d.ssids[+((sansFil(ps) ? ps : pd).slice(2))] || {}; e.titre = `${d.id} fait le pont`; e.lit.push(['Arrive par', sansFil(ps) ? `le Wi-Fi « ${w.nom} »` : 'le câble'], ['MAC destination', `${f.md} (${f.qd})`]);
+      e.decide.push({ t: `Le Wi-Fi « ${w.nom} » ${v != null ? `est lié au VLAN ${v}` : 'n\'a pas de VLAN'} : ${d.id} fait passer la trame ${sansFil(pd) ? sansFil(ps) ? 'entre ses postes' : 'du câble vers le Wi-Fi' : 'du Wi-Fi vers le câble'}.`, table: null });
+    } else { e.titre = `${d.id} laisse passer`; e.lit.push(['Arrive par', portNom(d, ps)]); e.decide.push({ t: `Le téléphone contient un petit switch : la trame du PC le traverse sans changer.`, table: null }); }
+    if (f.tag !== tag) e.change.push(['Étiquette 802.1Q', f.tag == null ? 'aucune' : `VLAN ${f.tag}`, tag == null ? 'aucune' : `VLAN ${tag}`]);
+    E.push(e); return g;
+  }
+
+  trajet(r.notes, false); if (r.aller && r.at !== de) trajet(r.bnotes, true);
+  const der = E[E.length - 1]; if (der && !der.fin) der.fin = r.ok ? 'ok' : 'ko';
+  return { ok: r.ok, r, de, vers: r.aller || r.why === 'svc' ? r.at : null, dst: typeof dst === 'number' ? dst : S.ip2n(dst), proto: o.proto || 'icmp', dport: o.dport || 0, etapes: E, pourquoi: r.ok ? '' : pourquoi(N, r, de, typeof dst === 'number' ? dst : S.ip2n(dst)) };
+}
+const prive = a => [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]].some(([n, l]) => S.netOf(a, S.pmask(l)) === S.ip2n(n));
+
+return { suit, arp, pourquoi, wifi };
+})();
+if (typeof module !== 'undefined') module.exports = InspecteurIOS;
+/* =====================================================================
+   Inspecteur de paquets, l'affichage : arrêter le temps, avancer d'un appareil à l'autre, lire ce que chacun fait. Le calcul est dans 5c-inspecteur.js.
+   InspecteurUI.monte({ svg: () => le schéma, pos: id => {x, y}, dit(texte, échec) }) → un lecteur pour ce schéma :
+     charge(t, { vite, fin, tete, bloc })   prend un trajet ; vite : le parcourt d'abord sans s'arrêter, puis fin()
+     dessine(zone)                          affiche l'étape dans la zone (onglet « Trajet »)
+     replace()                              à appeler quand le schéma vient d'être redessiné
+     ferme()                                enlève l'enveloppe et oublie le trajet
+   ===================================================================== */
+const InspecteurUI = (() => {
+const esc = s => LabUI.esc(String(s)), ty = s => esc(s).replace(/ (?=[:;!?»])/g, '\u00a0').replace(/« /g, '«\u00a0'), ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`, NS = 'http://www.w3.org/2000/svg';
+const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const table = t => `<div class="nl-tw"><table class="nl-tb in-t"><caption>${ty(t.titre)}${t.cmd ? ` <code>${esc(t.cmd)}</code>` : ''}</caption><thead><tr><th class="in-m"><span class="sr-only">Ligne utilisée</span></th>${t.tetes.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${t.lignes.length ? t.lignes.map((l, i) => `<tr${i === t.ix ? ' class="ici"' : ''}><td class="in-m">${i === t.ix ? ic('right') + '<span class="sr-only">Ligne utilisée</span>' : ''}</td>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') : `<tr><td class="in-m"></td><td colspan="${t.tetes.length}">Table vide</td></tr>`}</tbody></table></div>${t.note ? `<p class="in-n">${ty(t.note)}</p>` : ''}`;
+const change = L => L.length ? `<div class="nl-tw"><table class="nl-tb in-c"><thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead><tbody>${L.map(([q, a, b]) => `<tr><td>${esc(q)}</td><td>${a ? `<s>${esc(a)}</s>` : '—'}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</tbody></table></div>` : '<p>Rien : la trame ressort telle qu\'elle est entrée.</p>';
+
+function monte(o) {
+  let t = null, k = 0, u = 0, joue = false, vite = false, fin = null, opt = {}, raf = 0, last = 0, pause = 0, Z = null, env = null, vuP = false, durV = 500;
+  const n = () => t.etapes.length;
+
+  /* ---------- Sur le schéma ---------- */
+  function replace() {
+    const s = o.svg(); if (!t || !s) return retire(); if (!env || env.parentNode !== s) { retire(); env = document.createElementNS(NS, 'g'); env.setAttribute('class', 'env'); env.innerHTML = '<rect class="env-h" x="-40" y="-33" width="80" height="60" rx="10"/><g><rect class="env-r" x="-15" y="-10" width="30" height="20" rx="2"/><path d="M-13-8L0 3L13-8"/></g>'; s.append(env); }
+    const e = t.etapes[k], a = o.pos(e.dev), f = u > 0 && t.etapes[k + 1], b = f && o.pos(f.dev); env.style.display = a ? '' : 'none'; if (!a) return;
+    const v = b ? u : 0, x = b ? a.x + (b.x - a.x) * v : a.x, y = b ? a.y + (b.y - a.y) * v : a.y, h = 34 * Math.max(0, 1 - 4 * Math.min(v, 1 - v)), ko = e.fin === 'ko' && !v;
+    env.classList.toggle('ko', ko); env.firstChild.setAttribute('transform', `translate(${a.x} ${a.y})`); env.firstChild.style.display = v ? 'none' : ''; env.lastChild.setAttribute('transform', `translate(${x.toFixed(1)} ${(y - h).toFixed(1)})`);
+  }
+  function retire() { if (env) env.remove(); env = null; }
+
+  /* ---------- Le temps ---------- */
+  function tic(now) {
+    if (!joue || !t) return; const s = o.svg(); if (!s || !s.isConnected) return arrete(); const d = Math.min(100, now - last); last = now; let pas = false;
+    if (pause > 0) pause -= d; else { const f = t.etapes[k + 1]; if (!f) return bout(); u += d / (f.leg ? vite ? durV : 900 : 1); if (u >= 1) { u = 0; k++; pas = true; pause = vite ? 0 : 1400; } }
+    replace(); if (pas) peint(); if (pas && k === n() - 1 && vite) return bout(); raf = requestAnimationFrame(tic);
+  }
+  function lance() { if (!t || joue) return; if (k >= n() - 1) { k = 0; u = 0; } if (calme()) return va(k + 1); joue = true; last = performance.now(); pause = 0; peint(); raf = requestAnimationFrame(tic); }
+  /* fin du parcours rapide : un échec reste ouvert là où il se produit, une réussite revient au départ */
+  function bout() { const f = fin, v = vite; joue = vite = false; fin = null; cancelAnimationFrame(raf); u = 0; if (v) k = t.ok ? 0 : n() - 1; replace(); peint(); if (f) f(); }
+  function arrete() { if (!joue) return; joue = false; cancelAnimationFrame(raf); const f = vite && fin; vite = false; fin = null; peint(); if (f) f(); }
+  function va(i) { if (!t) return; const f = joue && vite && fin; joue = vite = false; fin = null; cancelAnimationFrame(raf); k = Math.max(0, Math.min(n() - 1, i)); u = 0; replace(); peint(); if (f) f(); }
+  /* Si l'écran ne dessine plus (fenêtre cachée), le résultat du test arrive quand même */
+  let tard = 0;
+  function charge(x, p = {}) {
+    arreteNet(); t = x; opt = p; k = 0; u = 0; vuP = false; if (!n()) { t = null; if (p.fin) p.fin(); return; }
+    if (p.vite && !calme() && n() > 1) { vite = joue = true; fin = p.fin || null; durV = Math.max(200, Math.min(520, 4200 / n())); last = performance.now(); pause = 0; raf = requestAnimationFrame(tic); tard = setTimeout(() => { if (vite && t === x) bout(); }, durV * n() + 1500); }
+    else { k = x.ok ? 0 : n() - 1; if (p.fin) p.fin(); }
+    replace(); peint();
+  }
+  function arreteNet() { joue = vite = false; fin = null; cancelAnimationFrame(raf); clearTimeout(tard); }
+  function ferme() { arreteNet(); t = null; Z = null; retire(); }
+
+  /* ---------- Le panneau ---------- */
+  function dessine(z) {
+    if (!t) return; const chip = (e, i) => `<li><button type="button" data-k="${i}" title="Étape ${i + 1} : ${esc(e.titre)}">${e.fin ? ic(e.fin === 'ok' ? 'check' : 'x') : ''}${esc(e.dev)}</button></li>`, L = t.etapes.map((e, i) => [e, i]), R = L.filter(x => x[0].sens === 'retour');
+    z.innerHTML = '<div class="in"></div>'; Z = z = z.firstChild; z.innerHTML = `${opt.tete || ''}<div class="in-top"><ol class="nl-path" aria-label="Aller">${'<li class="in-s">Aller</li>' + L.filter(x => x[0].sens === 'aller').map(x => chip(...x)).join('')}</ol>${R.length ? `<ol class="nl-path" aria-label="Retour"><li class="in-s">Retour</li>${R.map(x => chip(...x)).join('')}</ol>` : ''}
+<div class="in-cmd" role="group" aria-label="Avancer dans le temps"><button type="button" class="btn mini" data-c="av">${ic('left')}Précédent</button><button type="button" class="btn mini" data-c="jeu"></button><button type="button" class="btn mini" data-c="ap">Suivant${ic('right')}</button><span class="in-no"></span></div></div>
+<div class="in-pq"></div><article class="in-e" aria-live="polite"></article><p class="foot"><button type="button" class="link" data-simule>Ce que l'inspecteur ne montre pas</button></p>`;
+    z.onclick = ev => { if (ev.target.closest('[data-simule]') && z.ownerDocument !== document) { window.focus(); return document.querySelector('#navPages [data-tab=simule],[data-tab=simule]').click(); } const b = ev.target.closest('[data-k],[data-c],[data-pq]'); if (!b || !z.contains(b)) return; if (b.dataset.k) return va(+b.dataset.k); if (b.dataset.pq) { vuP = true; if (opt.aide) opt.aide(); return peint(); } b.dataset.c === 'jeu' ? joue ? arrete() : lance() : va(k + (b.dataset.c === 'av' ? u > 0 ? 0 : -1 : 1)); };
+    z.onkeydown = ev => { if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return; const f = { ArrowRight: () => va(k + 1), ArrowLeft: () => va(u > 0 ? k : k - 1), Home: () => va(0), End: () => va(n() - 1) }[ev.key]; if (f) { ev.preventDefault(); f(); } };
+    peint();
+  }
+  function peint() {
+    if (!t || !Z || !Z.isConnected) return; const e = t.etapes[k], q = s => Z.querySelector(s), J = q('[data-c=jeu]');
+    Z.querySelectorAll('[data-k]').forEach((b, i) => { +b.dataset.k === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+    J.innerHTML = joue ? ic('pause') + 'Arrêter le temps' : ic('play') + 'Lecture'; J.disabled = n() < 2; q('[data-c=av]').disabled = !k; q('[data-c=ap]').disabled = k === n() - 1; q('.in-no').textContent = `Étape ${k + 1} sur ${n()}`;
+    q('.in-e').hidden = q('.in-pq').hidden = vite; if (vite) return;
+    q('.in-pq').innerHTML = t.ok ? '' : opt.panne && !vuP ? '<button type="button" class="btn mini" data-pq="1">Voir l\'explication de l\'échec</button><span class="in-n">Elle compte comme une aide.</span>' : `<div class="nl-tip"><b>Pourquoi ça échoue.</b> ${ty(t.pourquoi)}</div>`;
+    const B = q('.in-e'); B.classList.toggle('ko', e.fin === 'ko');
+    B.innerHTML = `<h3>${e.fin ? ic(e.fin === 'ok' ? 'check' : 'x') : ''}${ty(e.titre)}</h3>${e.lit.length ? `<h4>${e.genre === 'depart' ? 'Ce qu\'il doit envoyer' : 'Ce qu\'il lit'}</h4><dl>${e.lit.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${ty(b)}</dd></div>`).join('')}</dl>` : ''}<h4>Ce qu'il décide</h4><ol class="in-d">${e.decide.map(d => `<li${d.ko ? ' class="ko"' : ''}><p>${ty(d.t)}</p>${d.table ? table(d.table) : ''}</li>`).join('')}</ol>${e.sortie ? `<h4>${e.genre === 'depart' ? 'Ce qu\'il écrit' : 'Ce qu\'il change'}</h4>${change(e.change)}<p class="in-n">${ty(`La trame sort par ${e.sortie.port}.`)}</p>` : ''}`;
+  }
+  return { charge, dessine, replace, ferme, va, lance, arrete, get t() { return t; }, get k() { return k; }, get u() { return u; }, get joue() { return joue; } };
+}
+return { monte };
+})();
+/* =====================================================================
    Interface : terminal, appareils, panneau du lab (section #cisco)
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
@@ -8137,7 +8440,7 @@ if (typeof document !== 'undefined') (function () {
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
   const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].net, fait); };
-  let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, taille = null, showAll = false, armReset = false;
+  let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, TR = null, vt = false, der = null, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
   const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
 
@@ -8155,7 +8458,7 @@ if (typeof document !== 'undefined') (function () {
     if (!N) N = lab.make(); else { try { S.fixup(N); } catch (e) { N = lab.make(); } }
     if (N.params && 'p' in lab) lab.p = N.params;
     for (const d of Object.values(N.devs)) d.pend = null;
-    outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
+    oublie(); der = null; outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
     renderLabs(); renderBrief(); showDev(lab.devs[0]); check(); save(); RET.debut(ST.labs[lab.id].net);
   }
   function renderLabs() {
@@ -8213,9 +8516,41 @@ if (typeof document !== 'undefined') (function () {
   function remet(t) {
     const av = N; N = JSON.parse(t); S.fixup(N); for (const d of Object.values(N.devs)) { d.pend = null; d.hist = (av.devs[d.id] || {}).hist || d.hist; }
     for (const k of ['pr', 't0', 'tDone']) if (av[k] != null) N[k] = av[k]; if (N.params && 'p' in lab) lab.p = N.params;
-    hpos = {}; inp.value = ''; brouillon = {}; paint(); check(); budN = (ST.labs[lab.id] || {}).n || 0; save();
+    hpos = {}; inp.value = ''; brouillon = {}; paint(); check(); if (vt && q('#ciTrV')) q('#ciTrV').hidden = sigN() === TR.sig; budN = (ST.labs[lab.id] || {}).n || 0; save();
   }
-  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); }
+  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, vt ? null : dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); if (vt) INSP.replace(); }
+  /* ---------- Inspecteur de paquets (5c, 5d) : l'onglet « Trajet » ----------
+     TR : le paquet choisi { de, dst, port }. Suivre un paquet ne change rien au réseau : aucun objectif n'est validé par là. */
+  const INSP = InspecteurUI.monte({ svg: () => q('#ciSch svg'), pos: id => { const g = q(`#ciSch .dv[data-v="${id}"]`), m = g && /translate\(([-\d.]+)[ ,]+([-\d.]+)/.exec(g.getAttribute('transform')); return m && { x: +m[1], y: +m[2] }; } });
+  const oublie = () => { TR = null; vt = false; INSP.ferme(); vueT(); }, PORTS = [[0, 'Ping'], [80, 'Web (80)'], [443, 'Web sécurisé (443)'], [22, 'SSH (22)'], [23, 'Telnet (23)']];
+  const adrs = id => { const d = N.devs[id]; return d.kind === 'pc' ? d.ip != null ? [['', d.ip]] : [] : Object.entries(d.ifs).filter(([, i]) => i.ip != null).map(([n, i]) => [S.shortIf(n), i.ip]); }, ids = () => Object.keys(N.devs);
+  /* Le terminal et le trajet partagent la colonne de droite */
+  function vueT() { q('#ciTr').hidden = !vt; q('#ciCli .cli-c').hidden = vt; q('#ciClr').hidden = vt; }
+  /* p : { de, dst, port, avant } ; avant = ce que les tables ARP contenaient avant la commande tapée */
+  function suivre(p) {
+    if (chronoLocked()) { say(`Défi chronométré : l'inspecteur est disponible à ${fmtT(lab.cur().min * 30000)}. En attendant : ping, tracert et les commandes show.`, 'think', 'Inspecteur indisponible'); return; }
+    const pcs = ids().filter(i => N.devs[i].kind === 'pc' && N.devs[i].ip != null), de = p && p.de || TR && N.devs[TR.de] && TR.de || pcs[0] || lab.devs[0], loin = pcs.filter(i => i !== de).pop() || ids().find(i => i !== de && adrs(i).length);
+    TR = { de, dst: p && p.dst != null ? p.dst : TR && TR.dst != null ? TR.dst : loin ? adrs(loin)[0][1] : null, port: p ? p.port || 0 : TR ? TR.port : 0 };
+    vt = true; renderDevs(); COL.ouvre(); COL.devant(); envoie(p && p.avant); if (matchMedia('(pointer:fine)').matches) { const b = q('#ciTr [data-c=jeu]'); if (b) b.focus({ preventScroll: true }); }
+  }
+  function choix() {
+    const A = ids().flatMap(id => adrs(id).map(([n, x]) => [x, `${id}${n ? ' ' + n : ''} · ${S.n2ip(x)}`])), op = (v, t, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(t)}</option>`; if (TR.dst != null && !A.some(a => a[0] === TR.dst)) A.push([TR.dst, S.n2ip(TR.dst) + ' (aucun appareil)']);
+    return `<form class="in-f"><label>De<select data-f="de">${ids().filter(i => N.devs[i].kind !== 'ap').map(i => op(i, i, i === TR.de)).join('')}</select></label><label>Vers<select data-f="dst">${A.map(([x, t]) => op(x, t, x === TR.dst)).join('')}</select></label><label>Envoi<select data-f="port">${PORTS.map(([x, t]) => op(x, t, x === TR.port)).join('')}</select></label><button class="btn mini" type="submit">Envoyer</button></form>`;
+  }
+  function envoie(avant) {
+    const Z = q('#ciTr'); vueT(); INSP.ferme(); const o = TR.port ? { proto: 'tcp', dport: TR.port } : {}, moi = TR.dst != null && adrs(TR.de).some(a => a[1] === TR.dst), seul = t => { Z.innerHTML = choix() + `<p class="empty">${esc(t)}</p>`; ecoute(); drawSch(); };
+    if (TR.dst == null) return seul('Aucun autre appareil n\'a encore d\'adresse IP : il n\'y a rien à joindre.'); if (moi) return seul('Choisis un autre appareil que l\'expéditeur.');
+    TR.sig = sigN(); INSP.charge(InspecteurIOS.suit(N, TR.de, TR.dst, { ...o, avant }), { vite: true, tete: choix() + '<p class="in-n" id="ciTrV" hidden>Le réseau a changé depuis : clique sur « Envoyer » pour refaire le trajet.</p>', panne: EST_PANNE('cisco', lab.id), aide: () => aide(1) }); INSP.dessine(Z); ecoute(); drawSch();
+  }
+  function ecoute() { const F = q('#ciTr .in-f'); F.onsubmit = e => { e.preventDefault(); const v = n => F.querySelector(`[data-f=${n}]`).value; if (chronoLocked()) return suivre(); TR = { de: v('de'), dst: v('dst') ? +v('dst') : null, port: +v('port') }; envoie(); }; }
+  const sigN = () => Retour.signe(JSON.stringify(N, strip), (k, o) => k === 'fhrp' || k === 'leases' || Retour.reseau(k, o));   /* HSRP et baux DHCP : calculés, pas réglés */
+  function retourT() { vt = true; renderDevs(); vueT(); INSP.dessine(q('#ciTr')); if (!INSP.t) return envoie(); ecoute(); q('#ciTrV').hidden = sigN() === TR.sig; drawSch(); }
+  /* Le dernier test tapé dans un terminal : « Suivre un paquet » le reprend */
+  function testTape(raw, d, avant) {
+    const m = /^\s*(?:do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh)\b(.*)$/i.exec(raw), ip = m && /\b(\d+\.\d+\.\d+\.\d+)\b/.exec(m[2]), dst = ip && S.ip2n(ip[1]); if (!m || dst == null) return;
+    const c = m[1].toLowerCase(), po = /-port\s+(\d+)/i.exec(m[2]); der = { de: d.id, dst, port: po ? +po[1] : { curl: /https:/i.test(m[2]) ? 443 : 80, telnet: 23, ssh: 22 }[c] || 0, avant }; if (!PORTS.some(p => p[0] === der.port)) der.port = 0; q('#ciInsp').title = `Reprendre le dernier test : ${d.id} vers ${ip[1]}`;
+  }
+  q('#ciInsp').onclick = () => { const p = der; der = null; q('#ciInsp').title = ''; suivre(p); };
   /* La place du schéma est mesurée quand elle change, pas à chaque commande. */
   let attS = 0; if (window.ResizeObserver) new ResizeObserver(L => { const r = L[0].contentRect; if (!r.width || !r.height) return; taille = { w: r.width, h: r.height }; if (!attS) attS = requestAnimationFrame(() => { attS = 0; if (N) drawSch(); }); }).observe(q('#ciSch'));
   q('#ciLeg').onclick = () => { const t = q('#ciLegT'); t.hidden = !t.hidden; q('#ciLeg').setAttribute('aria-expanded', String(!t.hidden)); };
@@ -8271,12 +8606,15 @@ if (typeof document !== 'undefined') (function () {
       `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
   }
-  function renderDevs() { Colonnes.onglets(q('#ciDevs'), ouverts.map(id => ({ k: id, t: id, titre: kindName[N.devs[id].kind] })), dev, { choisit: showDev, ferme: fermeDev }); }
-  function fermeDev(id) { const i = ouverts.indexOf(id); if (i < 0) return; ouverts.splice(i, 1); delete brouillon[id]; if (id !== dev) return renderDevs(); const n = ouverts[i] || ouverts[i - 1]; dev = null; inp.value = '';
+  function renderDevs() { Colonnes.onglets(q('#ciDevs'), ouverts.map(id => ({ k: id, t: id, titre: kindName[N.devs[id].kind] })).concat(TR ? [{ k: '*', t: 'Trajet', titre: 'Le dernier paquet suivi, pas à pas' }] : []), vt ? '*' : dev, { choisit: k => k === '*' ? retourT() : showDev(k), ferme: fermeDev }); }
+  function fermeDev(id) { if (id === '*') { oublie(); if (dev) return showDev(dev); renderDevs(); drawSch(); return COL.ferme(); }
+    const i = ouverts.indexOf(id); if (i < 0) return; ouverts.splice(i, 1); delete brouillon[id]; if (id !== dev || vt) { if (id === dev) dev = ouverts[i] || ouverts[i - 1] || null; return renderDevs(); } const n = ouverts[i] || ouverts[i - 1]; dev = null; inp.value = '';
+    if (!n && TR) return retourT();
     if (n) return showDev(n); renderDevs(); drawSch(); COL.ferme(); }
   /* Depuis le schéma ou les consignes : ouvre l'onglet, et la CLI si elle était fermée */
   function ouvreDev(id) { showDev(id); COL.ouvre(); COL.devant(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   function showDev(id) {
+    if (vt) { vt = false; INSP.arrete(); vueT(); }
     if (dev && dev !== id) { brouillon[dev] = inp.value; inp.value = brouillon[id] || ''; } dev = id; if (!ouverts.includes(id)) ouverts.push(id); renderDevs();
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
     paint(); drawSch(); if (matchMedia('(pointer:fine)').matches) inp.focus();
@@ -8310,7 +8648,7 @@ if (typeof document !== 'undefined') (function () {
     if (raw.trim() && !secret && d.kind !== 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     if (raw.trim() && !secret && d.kind === 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     hpos[dev] = (d.hist || []).length;
-    const b = L.before(N, dev);
+    const b = L.before(N, dev), avant = InspecteurIOS.arp(N), ou = e;
     const r = S.exec(N, dev, raw);
     if (r.out) write(r.out.replace(/\n?$/, '\n'));
     // Messages %DUAL… arrivés sur la console des autres appareils
@@ -8319,7 +8657,7 @@ if (typeof document !== 'undefined') (function () {
     inp.value = r.keep != null ? r.keep : '';
     const ouv = qa('#ciTasks li[data-i]:not(.ok)').map(li => +li.dataset.i);
     paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
-    if (S.echec(raw, r.out)) BLOQUE.teste('cisco', lab.id, faits(), ouLi);
+    if (!secret) testTape(raw, ou, avant); if (S.echec(raw, r.out)) BLOQUE.teste('cisco', lab.id, faits(), ouLi);
     libLink(raw, /%\s*(Invalid|Incomplete|Ambiguous|Unrecognized)/.test(r.out || '') || !!tip);
   }
   // Commande refusée : lien vers la fiche de la Bibliothèque Cisco (onglet Bibliothèque, window.CLIB) qui l'explique
@@ -8363,12 +8701,12 @@ if (typeof document !== 'undefined') (function () {
   Terminal.monte(inp, { out: () => out, hist: () => N.devs[dev].hist, sys: () => eff().kind === 'pc' ? 'cmd' : 'cisco', secret: () => !!eff().pend, run, stop, efface, retour: RET });
   /* Clic droit sur un appareil du schéma */
   q('#ciSch').addEventListener('contextmenu', e => { const g = e.target.closest('.dv'); if (!g) return; e.preventDefault(); const id = g.dataset.v;
-    MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
+    MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Suivre un paquet depuis ' + id, () => suivre({ de: id })], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
   q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) { aide(2); bloque(curIdx()); } qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'cisco:' + lab.id, lab: () => CompareIOS.cisco(lab, N), panne: EST_PANNE('cisco', lab.id), aide, bloque });
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
-  COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
-  window.CiscoUI.cols = COL;
+  COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert && !vt) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  window.CiscoUI.cols = COL; window.CiscoUI.insp = INSP; window.CiscoUI.suivre = suivre;
   loadLab(ST.cur || LABS[0].id);
 })();
 
@@ -9392,7 +9730,7 @@ let TXT = null; try { TXT = localStorage.getItem(KEY); } catch (e) { }
 const relit = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
   n.ex = n.ex || {}; if (cur && cur.e && ST.ex[cur.e.id]) n.ex[cur.e.id] = ST.ex[cur.e.id]; ST.ex = n.ex; if (!(cur && cur.free)) ST.free = n.free || []; TXT = t; };
 const ecrit = () => { const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; };
-let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, vt = false, ouverts = [], brouillon = {}, joue = 0, tip = '', anim = 0, drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '', gr = new Set(), clip = null, souris = null;
+let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, vt = false, ouverts = [], brouillon = {}, tip = '', drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '', gr = new Set(), clip = null, souris = null;
 const KIND = { router: 'Routeur', switch: 'Switch', mls: 'Switch couche 3', fw: 'Pare-feu', ap: 'Borne Wi-Fi', net: 'Internet', pc: 'PC', lap: 'Portable', tel: 'Smartphone', srv: 'Serveur', imp: 'Imprimante', voip: 'Téléphone IP' };
 const COURT = { mls: 'Switch L3', ap: 'Wi-Fi', voip: 'Tél. IP', tel: 'Mobile' };
 const PRE = { router: 'R', switch: 'SW', mls: 'MLS', fw: 'FW', ap: 'AP', net: 'NET', pc: 'PC', lap: 'LAP', tel: 'TEL', srv: 'SRV', imp: 'IMP', voip: 'VOIP' };
@@ -9436,13 +9774,13 @@ function renderList() {
   qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
 }
-function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; trace = null; tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); stopAnim(); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
+function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
 /* s.h : aide ouverte dans ce passage (0 aucune, 1 indice, 2 réponse, null inconnue). s.vu : ce passage a déjà donné sa preuve. */
 const autres = () => cur.e && N.v && JSON.stringify(N.v) !== JSON.stringify(X.vals(cur.e));
 function aide(k) { const s = ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}; AIDE('net', cur.e.id, autres() ? 1 : 0); if (s.vu || (s.h || 0) >= k) return; s.h = k; store(); }
 function openEx(id) { { const s = ST.ex[id] = ST.ex[id] || {}; if (s.h === undefined) { s.h = s.net ? null : 0; s.vu = s.done ? 1 : 0; } } q('#nlView').dataset.lab = id; const e = X.E.find(x => x.id === id), s = ST.ex[id] || {}; N = s.net ? unpack(s.net) : X.start(e, X.vals(e)); cur = { e }; DEF = e.f(N.v || X.vals(e)); openView(); }
 function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }; DEF = null; N = unpack(ST.free[i].net); openView(); }
-function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); trace = null; outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
+function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
 
 /* ---------- Consignes ---------- */
 function renderBrief() {
@@ -9474,7 +9812,7 @@ function check() {
   if (all) { s.done = true; if (!s.vu) { s.vu = 1; s.t = PREUVE('net', cur.e.id, s.h, autres() ? { v: 1 } : {}); BLOQUE.fin('net', cur.e.id, ouLi(stat.length - 1)); } q('#nlPr').textContent = s.t || ''; }
   if (old !== stat.join()) { const B = q('#nlBrief'), t = all ? q('#nlDone') : q('.nl-goals li.now'); if (t && B.scrollHeight > B.clientHeight + 4) B.scrollTop += t.getBoundingClientRect().top - B.getBoundingClientRect().top - B.clientHeight / 3; }
 }
-function change() { trace = null; draw(); win(); check(); save(); if (hors()) cadrer(true); }
+function change() { oublie(); draw(); win(); check(); save(); if (hors()) cadrer(true); }
 
 /* ---------- Messages et annulation ---------- */
 function msg(t, bad, un) { const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
@@ -9570,7 +9908,7 @@ function draw() {
     h += `<g class="dv${id === (from ? from.id : sel) ? ' sel' : ''}${gr.has(id) ? ' grp' : ''}${d.off ? ' off' : ''}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(`${KIND[k]} ${id}${d.nom ? ' (' + d.nom + ')' : ''}${sub ? ', ' + sub : ''}${gr.has(id) ? ', sélectionné' : ''}`)}" transform="translate(${p.x} ${p.y})"><rect class="hal" x="-46" y="-34" width="92" height="${d.nom ? 120 : 102}" rx="10"/>${ICON[k]}<text y="${y0}">${esc(id)}</text>${locked(id) ? '<use href="#i-lock" class="lkx" x="26" y="-36" width="22" height="22"/>' : ''}${d.nom ? `<text class="nm" y="${y0 + 18}">${esc(d.nom)}</text>` : ''}${sub ? `<text class="ad" y="${y0 + (d.nom ? 36 : 18)}">${esc(sub)}</text>` : ''}${k === 'tel' ? '' : '<g class="hd" transform="translate(40 -26)"><circle r="17" class="hdz"/><circle r="9"/><path d="M-4 0h8M0-4v8"/></g>'}</g>`;
   }
   if (!Object.keys(N.devs).length) h += '<text class="emp" x="500" y="240">Le plan est vide. Pose ton premier appareil.</text>';
-  svg.innerHTML = h + t; poser(); svg.classList.toggle('del', tool === 'del'); svg.classList.toggle('tz', tool === 'zone'); if (fid) { const g = svg.querySelector(`.dv[data-id="${fid}"]`); if (g) g.focus({ preventScroll: true }); }
+  svg.innerHTML = h + t; if (vt) INSP.replace(); poser(); svg.classList.toggle('del', tool === 'del'); svg.classList.toggle('tz', tool === 'zone'); if (fid) { const g = svg.querySelector(`.dv[data-id="${fid}"]`); if (g) g.focus({ preventScroll: true }); }
 }
 const I2 = { undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', zone: '<rect x="3.500" y="5" width="17" height="14" rx="2.500" stroke-dasharray="3.500 2.800"/>', eti: '<path d="M4 7h16M4 12h10M4 17h13"/>' };
 const ic2 = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I2[k]}</svg>`;
@@ -9689,50 +10027,15 @@ function pingClick(id) {
   if (A.length === 1) return go(from.id, A[0][1], id);
   const a = from.id; pop(id, `<b>Quelle adresse de ${esc(id)} ?</b>${A.map(([n, x]) => `<button class="btn" data-a="${x}">${esc(n)} · ${n2(x)}</button>`).join('')}`); qa('#nlPop [data-a]').forEach(b => b.onclick = () => go(a, +b.dataset.a, id));
 }
-const WHO = (key) => { const [d, f] = key.split(':'); return f === 'nic' ? '' : /^v\d/.test(f) ? 'Vlan' + f.slice(1) : sh(f); };
-function macAt(id, key) { const d = N.devs[id]; return d.kind === 'pc' ? d.mac : S.macOf(id + ':' + (/:v\d/.test(key) ? 'Vlan' + key.split(':v')[1] : key.split(':')[1])); }
-function why(r, a, dst) {
-  const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
-  if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
-  if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
-  if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
-  if (d.off) return pre + `${at} est éteint.`;
-  if (w === 'arp') { const x = S.assoc(N, d); if (x && x.why) return pre + wifiWhy(d, x); }
-  if (w === 'noroute' || w === 'drop') { if (d.kind === 'pc') return pre + `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`; if (d.kind === 'switch' && !d.iprt) return pre + `${at} n'a pas de passerelle (ip default-gateway) pour répondre à un autre réseau.`; return pre + `${at} n'a pas de route vers le réseau de ${tgt} : il jette le paquet. Regarde « show ip route » sur ${at}.`; }
-  if (w === 'acl') return pre + `Une liste de contrôle d'accès (ACL) de ${at} bloque ce paquet.`;
-  if (w === 'nat') return pre + `Le NAT de ${at} ne peut pas traduire cette adresse : vérifie l'ACL et la règle « ip nat inside source ».`;
-  if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
-  if (w === 'arp' && st) {
-    const T = Object.values(N.devs).find(x => x.id !== at && (x.kind === 'pc' ? x.ip === st.target : Object.values(x.ifs).some(i => i.ip === st.target))), t = n2(st.target);
-    const gw = d.kind === 'pc' && st.target === d.gw ? `sa passerelle ${t}` : t;
-    if (!T) return pre + `${at} cherche ${gw}, mais aucun appareil n'a cette adresse.`;
-    if (d.off || T.off) return pre + `${T.off ? T.id : at} est éteint.`; for (const x of [d, T]) { const w = S.assoc(N, x); if (w && w.why) return pre + wifiWhy(x, w); }
-    const Lk = S.LK(N); if (!Lk.some(l => l[0] === at || l[2] === at)) return pre + `${at} n'est branché à rien.`; if (!Lk.some(l => l[0] === T.id || l[2] === T.id)) return pre + `${T.id} (${t}) n'est branché à rien.`;
-    if (T.kind !== 'pc') { const e = Object.entries(T.ifs).find(([, i]) => i.ip === st.target), s = S.ifStatus(N, T.id, e[0]); if (s[1] !== 'up') return pre + `${T.id} a bien l'adresse ${t}, mais son interface ${sh(e[0])} est ${T.ifs[e[0]].shut ? 'éteinte (no shutdown)' : '« down » : vérifie le câble et l\'autre extrémité'}.`; }
-    return pre + `${at} cherche ${gw}, qui est sur ${T.id}, mais ils ne sont pas dans le même réseau de niveau 2. Vérifie les câbles, les VLAN des ports et les trunks.`;
-  }
-  return pre + 'Le paquet s\'est perdu en route.';
-}
-function story(L, dst, ret) {
-  return L.map(s => { const f = N.devs[s.from], t = N.devs[s.to], direct = s.nh === s.dst, i = WHO(s.fk); return { seg: s, html: `<b>${ret ? 'Retour' : 'Aller'} : ${esc(s.from)} → ${esc(s.to)}</b>. ${direct ? `${esc(n2(s.dst))} est dans un réseau branché sur ${esc(s.from)} : envoi direct.` : f.kind === 'pc' ? `${esc(n2(s.dst))} est dans un autre réseau : ${esc(s.from)} envoie à sa passerelle ${n2(s.nh)}.` : `La table de routage de ${esc(s.from)} indique le prochain saut ${n2(s.nh)}.`}${i ? ` Sortie par ${esc(i)}.` : ''}<br><code>IP ${s.src != null ? n2(s.src) : '?'} → ${n2(s.dst)} · MAC ${macAt(s.from, s.fk)} → ${macAt(s.to, s.tk)}</code>` }; });
-}
-const wifiWhy = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+const wifiWhy = InspecteurIOS.wifi;
+/* Le trajet du paquet, pas à pas (5c et 5d) */
+const INSP = InspecteurUI.monte({ svg: () => q('#nlSvg'), pos: id => N && N.pos[id] }), oublie = () => { trace = null; INSP.ferme(); };
 function go(a, dst, bId) {
-  pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}; if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true }, o));
-  const F = story(r.trace, dst), B = r.aller && r.at !== a ? story(r.btrace, dst, true) : [];
-  trace = { a, b: bId, dst, ok: r.ok, steps: [...F, ...B], why: r.ok ? '' : why(r, a, dst), nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre(); draw(); win(); check(); save();
-  const res = () => msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); if (!r.ok) rate(); play(trace, res);
-}
-function stopAnim() { joue++; cancelAnimationFrame(anim); anim = 0; const e = q('#nlSvg .env'); if (e) e.remove(); }
-function play(tr, fin) {
-  stopAnim(); const moi = joue; let over = false; const end = () => { if (over || trace !== tr || joue !== moi) return; over = true; clearTimeout(late); fin(); }; let late = 0; const legs = []; let last = tr.a; for (const s of tr.steps) for (const [i, x, y] of S.l2path(N, s.seg.fk, s.seg.tk)) { legs.push([x, y, i]); last = y; }
-  if (!legs.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
-  msg('Le paquet circule…'); const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'env'); g.innerHTML = '<rect x="-15" y="-10" width="30" height="20" rx="2"/><path d="M-13-8L0 3L13-8"/>'; q('#nlSvg').appendChild(g);
-  const D = Math.max(260, Math.min(600, 5000 / legs.length)); const t0 = performance.now(); late = setTimeout(() => { if (tr.ok) g.remove(); end(); }, D * legs.length + 1500);
-  const f = now => { const T = trace === tr ? Math.max(0, now - t0) / D : 1e9, k = Math.floor(T); if (T > 1e8 || !g.isConnected) { g.remove(); return; }
-    if (k >= legs.length) { const p = N.pos[last]; if (!tr.ok) { g.classList.add('ko'); g.setAttribute('transform', `translate(${p.x} ${p.y - 34})`); } else g.remove(); return end(); }
-    const [x, y] = legs[k], p = N.pos[x], r = N.pos[y], u = T - k; if (p && r) g.setAttribute('transform', `translate(${p.x + (r.x - p.x) * u} ${p.y + (r.y - p.y) * u})`); anim = requestAnimationFrame(f); };
-  anim = requestAnimationFrame(f);
+  pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}, avant = InspecteurIOS.arp(N); if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true, notes: true }, o));
+  const t = InspecteurIOS.suit(N, a, dst, { ...o, avant, r }); INSP.ferme();
+  trace = { a, b: bId, dst, ok: r.ok, t, why: t.pourquoi, nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre();
+  const res = () => { if (trace && trace.t === t) msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); };
+  draw(); check(); save(); if (!r.ok) rate(); msg('Le paquet circule…'); INSP.charge(t, { vite: true, fin: res, tete: `<div class="bar"><b>${esc(trace.nom || 'Trajet du ping')} : ${esc(a)} → ${esc(bId)} (${n2(dst)})</b></div>` }); win();
 }
 
 /* ---------- Fenêtre de l'appareil ---------- */
@@ -9741,10 +10044,7 @@ function win() {
   const Z = q('#nlWin'); ouverts = ouverts.filter(id => N.devs[id]); if (sel && !N.devs[sel]) sel = null; if (!trace) vt = false;
   if (sel && !ouverts.includes(sel)) ouverts.push(sel); if (!sel && ouverts.length) sel = ouverts[ouverts.length - 1];
   onglets(); if (!COL.ouvert) return;
-  if (vt) {
-    Z.innerHTML = `<div class="bar"><b>${trace.nom || 'Trajet du ping'} : ${esc(trace.a)} → ${esc(trace.b)} (${n2(trace.dst)})</b><span class="nl-act"><button class="btn mini" id="nlAgain">Revoir</button></span></div>${trace.ok ? '' : `<div class="nl-tip"><b>Pourquoi ça échoue.</b> ${esc(trace.why)}</div>`}${trace.steps.length ? `<ol class="nl-path">${trace.steps.map(s => `<li>${s.html}</li>`).join('')}</ol><p class="empty" style="margin:0">L'adresse IP reste la même d'un bout à l'autre (sauf avec le NAT). Les adresses MAC changent à chaque saut.</p>` : ''}`;
-    const t = trace; q('#nlAgain').onclick = () => play(t, () => msg(t.ok ? 'Réussi.' : 'Échec : ' + t.why, !t.ok)); return;
-  }
+  if (vt) { INSP.dessine(Z); return INSP.replace(); }
   if (!sel) { Z.innerHTML = '<p class="nl-vide">Clique sur un appareil du schéma pour l\'ouvrir ici.</p>'; return; }
   const d = N.devs[sel], k = kd(d);
   if (k === 'net') { Z.innerHTML = Q_NET(); return tete2(Z); }
@@ -9758,11 +10058,11 @@ function win() {
 let ongH = '';
 function onglets() {
   const T = q('#nlTabs'), un = (k, t, titre) => { const on = vt ? k === '*' : k === sel; return `<span class="ong${on ? ' on' : ''}" role="presentation"><button role="tab" data-o="${esc(k)}" aria-selected="${on}" aria-controls="nlWin" tabindex="${on ? 0 : -1}" title="${esc(titre)}">${esc(t)}</button><button class="ox" data-x="${esc(k)}" tabindex="-1" aria-label="Fermer ${esc(t)}" title="Fermer ${esc(t)}">${svgI('x')}</button></span>`; };
-  const h = ouverts.map(id => un(id, id, KIND[kd(N.devs[id])] + (N.devs[id].nom ? ' · ' + N.devs[id].nom : ''))).join('') + (trace ? un('*', 'Trajet', 'Trajet du dernier paquet') : ''); if (h === ongH && T.firstChild) return; ongH = h; T.innerHTML = h;
+  const h = ouverts.map(id => un(id, id, KIND[kd(N.devs[id])] + (N.devs[id].nom ? ' · ' + N.devs[id].nom : ''))).join('') + (trace ? un('*', 'Trajet', 'Le dernier paquet envoyé, pas à pas') : ''); if (h === ongH && T.firstChild) return; ongH = h; T.innerHTML = h;
   const a = T.querySelector('.on'); if (a && T.scrollWidth > T.clientWidth) T.scrollLeft = a.offsetLeft - T.offsetLeft - 20;
 }
 function fermeOnglet(k) {
-  if (k === '*') { trace = null; vt = false; stopAnim(); } else { const i = ouverts.indexOf(k); ouverts.splice(i, 1); if (sel === k) { sel = ouverts[i] || ouverts[i - 1] || null; tip = ''; if (!sel && trace) vt = true; } }
+  if (k === '*') { oublie(); vt = false; } else { const i = ouverts.indexOf(k); ouverts.splice(i, 1); if (sel === k) { sel = ouverts[i] || ouverts[i - 1] || null; tip = ''; if (!sel && trace) vt = true; } }
   if (!ouverts.length && !trace) COL.ferme(); draw(); win();
 }
 { const T = q('#nlTabs');
@@ -9885,7 +10185,7 @@ function wCli(B, d) {
 
 /* ---------- Souris, doigt et clavier sur le plan ---------- */
 function act(id) { if (tool === 'del') return delDev(id); if (tool === 'ping') return pingClick(id); if (CAB[tool]) return cable(id); montre(id); COL.devant(); if (!locked(id)) msg(`${id} est ouvert.`); }
-function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; stopAnim(); COL.ouvre(); draw(); win(); }
+function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; INSP.arrete(); COL.ouvre(); draw(); win(); }
 const svg = q('#nlSvg'), brut = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }, sous = ev => { const e = document.elementFromPoint(ev.clientX, ev.clientY), g = e && e.closest && e.closest('#nlSvg .dv'); return g && g.dataset.id; };
 const borneX = x => Math.max(50, Math.min(W - 50, x)), borneY = y => Math.max(38, Math.min(H - 82, y));
 svg.addEventListener('pointerdown', e => {
@@ -9902,7 +10202,7 @@ svg.addEventListener('pointerdown', e => {
   if (drag) { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
 });
 svg.addEventListener('pointermove', e => {
-  if (!drag) return; if (!drag.mv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; if (!drag.mv) { drag.mv = true; stopAnim(); }
+  if (!drag) return; if (!drag.mv && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; if (!drag.mv) { drag.mv = true; INSP.arrete(); }
   if (drag.fond) { vue = { k: vue.k, x: drag.vx - (e.clientX - drag.x) / vue.k, y: drag.vy - (e.clientY - drag.y) / vue.k }; autoV = false; const d = drag; drag = null; cadrer(); drag = d; svg.classList.add('pan'); return; }
   const p = brut(e);
   if (drag.fil) { drag.l.setAttribute('x2', p.x); drag.l.setAttribute('y2', p.y); const c = sous(e); svg.querySelectorAll('.dv.cib').forEach(g => g.classList.remove('cib')); if (c && c !== drag.fil) svg.querySelector(`.dv[data-id="${c}"]`).classList.add('cib'); return; }
@@ -9934,12 +10234,12 @@ document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) 
 svg.addEventListener('pointermove', e => { souris = e.target === svg || !e.target.closest('.dv') ? brut(e) : null; }); svg.addEventListener('pointerleave', () => { souris = null; });
 q('#nlPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setTool(tool); } });
 
-function back() { stopAnim(); pop(); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
-q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { stopAnim(); renderList(); });
+function back() { oublie(); pop(); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
+q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { INSP.arrete(); renderList(); });
 COL = Colonnes.monte(q('#nlView'), { quand: n => { if (N && n === 'cli') { draw(); win(); } } });
 renderList();
 const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
-return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
+return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
 })();
 /* Page « Ce qui est simulé, ce qui ne l'est pas » (#simule). Les listes viennent du simulateur lui-même :
    commandes reconnues (CiscoSim.CMD), lignes gardées sans effet (SANS), vraies commandes non simulées (VRAI). Seuls ECARTS et DOCS sont écrits à la main. */
@@ -9959,6 +10259,7 @@ const ECARTS = [
   ['Les mots de passe', 'L\'empreinte de enable secret est inventée, elle ne se compare pas à une vraie. Une empreinte copiée d\'un vrai appareil est gardée, mais ton mot de passe habituel ne l\'ouvrira pas ici.'],
   ['Les compteurs', 'Les octets et les erreurs de show interfaces, les numéros de série, l\'âge et la somme de contrôle de la base OSPF ne sont pas calculés.'],
   ['Le ping', 'ping -t s\'arrête tout seul. Les temps de réponse sont inventés. Le reste est comme en vrai : premier paquet perdu le temps de la demande ARP (.!!!!), routeur qui refuse (U), PC qui dit « Impossible de joindre l\'hôte de destination ».'],
+  ['L\'inspecteur de paquets', 'Il suit un ping, ou la première demande d\'une connexion TCP, puis la réponse. La demande ARP est expliquée, mais pas suivie comme un paquet à part. DHCP, DNS, OSPF, EIGRP et le spanning-tree ne se suivent pas. Les sommes de contrôle ne sont pas montrées. Le TTL de départ est la valeur habituelle : 128 pour un PC Windows, 255 pour un appareil Cisco, 64 pour une imprimante ou un téléphone.'],
   ['Les baux DHCP', 'Un bail ne se termine jamais tout seul.'],
   ['Le PC', 'Une seule carte réseau, en IPv4. Il ne comprend que les commandes réseau de la liste.'],
   ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
@@ -9972,7 +10273,12 @@ const DOCS = [
   ['CDP', 'Cisco Discovery Protocol Command Reference', B + 'ios-xml/ios/cdp/command/cdp-cr-book/cdp-cr-a1.html'],
   ['DHCP, show ip interface', 'IP Addressing Services Command Reference', B + 'ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html'],
   ['VLAN et trunk', 'LAN Switching Command Reference', B + 'ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s1.html'],
-  ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html']
+  ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html'],
+  ['Inspecteur, ordre du NAT et du routage', 'Understand the NAT Order of Operation', 'https://www.cisco.com/c/en/us/support/docs/ip/network-address-translation-nat/6209-5.html'],
+  ['Inspecteur, lecture d\'une ACL', 'Configure Commonly Used IP ACLs', 'https://www.cisco.com/c/en/us/support/docs/ip/access-lists/26448-ACLsamples.html'],
+  ['Inspecteur, étiquettes et VLAN natif', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, VLAN', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swvlan.html'],
+  ['Inspecteur, TTL et paquet jeté', 'RFC 1812, Requirements for IP Version 4 Routers', 'https://www.rfc-editor.org/rfc/rfc1812.txt', 'IETF'],
+  ['Inspecteur, demande ARP', 'RFC 826, An Ethernet Address Resolution Protocol', 'https://www.rfc-editor.org/rfc/rfc826.txt', 'IETF']
 ];
 let K = 'router';
 const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
@@ -10001,7 +10307,7 @@ function rend() {
   <div class="card"><h3>Accepté, mais sans effet</h3><p>Ces lignes viennent souvent d'une configuration copiée. Le simulateur les garde sans rien changer.</p><dl class="sme">${S.SANS.map(([p, w]) => `<div><dt><code>${esc(p.split(' ').map(x => PAR[x] || x).join(' '))}</code></dt><dd>En vrai, elle ${esc(w)}.</dd></div>`).join('')}</dl></div>
   <div class="card"><h3>Pas encore simulé, prévu</h3>${vr('bientôt')}</div>
   <div class="card"><h3>Pas simulé, et pas prévu</h3><p>Dans un lab, ces commandes affichent un message clair : ce n'est pas une faute de frappe.</p>${vr('non')}</div>
-  <div class="card"><h3>Sources des affichages</h3><ul class="smo">${DOCS.map(([a, t, u]) => `<li>${esc(a)} : <a href="${u}" target="_blank" rel="noopener noreferrer">Cisco, ${esc(t)}</a></li>`).join('')}</ul><p class="empty">Hors cours. Pages consultées le 25 décembre 2026. Les messages du PC sont ceux de Windows 11 en français.</p></div>`;
+  <div class="card"><h3>Sources des affichages</h3><ul class="smo">${DOCS.map(([a, t, u, o]) => `<li>${esc(a)} : <a href="${u}" target="_blank" rel="noopener noreferrer">${o || 'Cisco'}, ${esc(t)}</a></li>`).join('')}</ul><p class="empty">Hors cours. Pages consultées le 25 décembre 2026. Les messages du PC sont ceux de Windows 11 en français.</p></div>`;
   repond();
 }
 document.querySelectorAll('#smK button').forEach(b => b.onclick = () => { K = b.dataset.v; document.querySelectorAll('#smK button').forEach(x => x.setAttribute('aria-pressed', x === b)); rend(); });

@@ -2,7 +2,7 @@
 
     python outils/tests/moteurs.py
 """
-import json, os, re, sys, tempfile
+import json, os, re, sys, tempfile, time
 ICI = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(os.path.dirname(ICI)), 'source')
 os.environ.setdefault('TSSR_PORT', '9347')
@@ -15,19 +15,29 @@ cdp.HERE = os.path.join(tempfile.gettempdir(), 'tssr-essai', 'moteurs')
 os.makedirs(cdp.HERE, exist_ok=True)
 moteurs = '\n'.join(lire(os.path.join(SRC, f)) for f in json.loads(lire(os.path.join(SRC, 'moteurs.json'))))
 faux = lire(os.path.join(ICI, 'faux_node.js'))
-suites = ''.join('suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_cisco_complements.js', 'test_lecture.js', 'test_comparer.js', 'test_dhcp_reseau.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js', 'test_gpo.js', 'test_exploit.js', 'test_virtu.js'))
-code = moteurs + '\n' + lire(os.path.join(ICI, 'moteurs.js')) + """
+suites = ['suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_cisco_complements.js', 'test_lecture.js', 'test_comparer.js', 'test_inspecteur.js', 'test_dhcp_reseau.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js', 'test_gpo.js', 'test_exploit.js', 'test_virtu.js')]
+# chaque suite dans son Worker, quatre à la fois : elles ne dépendent pas les unes des autres
+avant = moteurs + '\n' + lire(os.path.join(ICI, 'moteurs.js')) + """
 let o;const T=[];const suite=(nom,f)=>{o=[];const t=Date.now();try{f()}catch(e){o.push('ÉCHEC '+e.stack)}T.push([nom,Date.now()-t,o.join('\\n')])};
-""" + suites + "testeMoteurs().then(r=>postMessage(JSON.stringify([T,r])),e=>postMessage(JSON.stringify([T,{n:{},mal:[e.stack]}])));"
+"""
+fin = "postMessage(JSON.stringify([T,{n:{},mal:[]}]));"
+codes = [s + fin for s in suites] + ["testeMoteurs().then(r=>postMessage(JSON.stringify([T,r])),e=>postMessage(JSON.stringify([T,{n:{},mal:[e.stack]}])));"]
 mal = 0
 p = cdp.Page(new=True)
 try:
     p.go('about:blank')
-    r = p.js("new Promise(oui=>{const w=new Worker(URL.createObjectURL(new Blob([%s],{type:'text/javascript'})));w.onmessage=e=>oui(e.data);w.onerror=e=>oui('PANNE '+e.message+' ligne '+e.lineno)})" % json.dumps(code))
-    if not r.startswith('['):
-        print(r)
-        mal += 1
-    else:
+    p.js("""(()=>{const A=%s,C=%s,R=window.R=C.map(()=>null);let k=0;
+      const suivant=()=>{const i=k++;if(i>=C.length)return;const w=new Worker(URL.createObjectURL(new Blob([A,C[i]],{type:'text/javascript'}))),fin=x=>{if(R[i]!==null)return;R[i]=x;w.terminate();suivant()};
+        w.onmessage=e=>fin(e.data);w.onerror=e=>fin('PANNE '+e.message+' ligne '+e.lineno)};
+      for(let i=0;i<4;i++)suivant();return 1})()""" % (json.dumps(avant), json.dumps(codes)))
+    limite = time.time() + 260
+    while time.time() < limite and p.js("R.includes(null)"):
+        time.sleep(.5)
+    for i, r in enumerate(json.loads(p.js("JSON.stringify(R)"))):
+        if not r or not r.startswith('['):
+            print(r or 'ÉCHEC : trop long, partie %d' % (i + 1))
+            mal += 1
+            continue
         T, r = json.loads(r)
         for nom, ms, txt in T:
             n = txt.count('ÉCHEC')
@@ -36,7 +46,8 @@ try:
             if n:
                 print(txt[:3000])
         mal += len(r['mal'])
-        print(', '.join('%d %s' % (v, k) for k, v in r['n'].items()), '; problèmes :', '\n'.join(sorted({re.sub(r' \{.*', '', x.split(chr(10))[0]) for x in r['mal']})) or 'aucun')
+        if r['n'] or r['mal']:
+            print(', '.join('%d %s' % (v, k) for k, v in r['n'].items()), '; problèmes :', '\n'.join(sorted({re.sub(r' \{.*', '', x.split(chr(10))[0]) for x in r['mal']})) or 'aucun')
 finally:
     cdp.ferme()
 print('TOUT EST BON' if not mal else '%d ÉCHEC(S)' % mal)

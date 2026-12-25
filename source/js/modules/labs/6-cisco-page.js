@@ -16,7 +16,7 @@ if (typeof document !== 'undefined') (function () {
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
   const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].net, fait); };
-  let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, taille = null, showAll = false, armReset = false;
+  let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, TR = null, vt = false, der = null, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
   const kindName = { router: 'Routeur', switch: 'Switch', pc: 'PC' };
 
@@ -34,7 +34,7 @@ if (typeof document !== 'undefined') (function () {
     if (!N) N = lab.make(); else { try { S.fixup(N); } catch (e) { N = lab.make(); } }
     if (N.params && 'p' in lab) lab.p = N.params;
     for (const d of Object.values(N.devs)) d.pend = null;
-    outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
+    oublie(); der = null; outs = {}; hpos = {}; ouverts = []; brouillon = {}; dev = null; inp.value = ''; showAll = false; armReset = false;
     renderLabs(); renderBrief(); showDev(lab.devs[0]); check(); save(); RET.debut(ST.labs[lab.id].net);
   }
   function renderLabs() {
@@ -92,9 +92,41 @@ if (typeof document !== 'undefined') (function () {
   function remet(t) {
     const av = N; N = JSON.parse(t); S.fixup(N); for (const d of Object.values(N.devs)) { d.pend = null; d.hist = (av.devs[d.id] || {}).hist || d.hist; }
     for (const k of ['pr', 't0', 'tDone']) if (av[k] != null) N[k] = av[k]; if (N.params && 'p' in lab) lab.p = N.params;
-    hpos = {}; inp.value = ''; brouillon = {}; paint(); check(); budN = (ST.labs[lab.id] || {}).n || 0; save();
+    hpos = {}; inp.value = ''; brouillon = {}; paint(); check(); if (vt && q('#ciTrV')) q('#ciTrV').hidden = sigN() === TR.sig; budN = (ST.labs[lab.id] || {}).n || 0; save();
   }
-  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); }
+  function drawSch() { const f = curIdx(); CiscoSchema.draw(q('#ciSch'), N, lab, vt ? null : dev, f >= 0 && lab.tasks[f] ? taskMeta(lab.tasks[f]).devs : [], ouvreDev, taille); if (vt) INSP.replace(); }
+  /* ---------- Inspecteur de paquets (5c, 5d) : l'onglet « Trajet » ----------
+     TR : le paquet choisi { de, dst, port }. Suivre un paquet ne change rien au réseau : aucun objectif n'est validé par là. */
+  const INSP = InspecteurUI.monte({ svg: () => q('#ciSch svg'), pos: id => { const g = q(`#ciSch .dv[data-v="${id}"]`), m = g && /translate\(([-\d.]+)[ ,]+([-\d.]+)/.exec(g.getAttribute('transform')); return m && { x: +m[1], y: +m[2] }; } });
+  const oublie = () => { TR = null; vt = false; INSP.ferme(); vueT(); }, PORTS = [[0, 'Ping'], [80, 'Web (80)'], [443, 'Web sécurisé (443)'], [22, 'SSH (22)'], [23, 'Telnet (23)']];
+  const adrs = id => { const d = N.devs[id]; return d.kind === 'pc' ? d.ip != null ? [['', d.ip]] : [] : Object.entries(d.ifs).filter(([, i]) => i.ip != null).map(([n, i]) => [S.shortIf(n), i.ip]); }, ids = () => Object.keys(N.devs);
+  /* Le terminal et le trajet partagent la colonne de droite */
+  function vueT() { q('#ciTr').hidden = !vt; q('#ciCli .cli-c').hidden = vt; q('#ciClr').hidden = vt; }
+  /* p : { de, dst, port, avant } ; avant = ce que les tables ARP contenaient avant la commande tapée */
+  function suivre(p) {
+    if (chronoLocked()) { say(`Défi chronométré : l'inspecteur est disponible à ${fmtT(lab.cur().min * 30000)}. En attendant : ping, tracert et les commandes show.`, 'think', 'Inspecteur indisponible'); return; }
+    const pcs = ids().filter(i => N.devs[i].kind === 'pc' && N.devs[i].ip != null), de = p && p.de || TR && N.devs[TR.de] && TR.de || pcs[0] || lab.devs[0], loin = pcs.filter(i => i !== de).pop() || ids().find(i => i !== de && adrs(i).length);
+    TR = { de, dst: p && p.dst != null ? p.dst : TR && TR.dst != null ? TR.dst : loin ? adrs(loin)[0][1] : null, port: p ? p.port || 0 : TR ? TR.port : 0 };
+    vt = true; renderDevs(); COL.ouvre(); COL.devant(); envoie(p && p.avant); if (matchMedia('(pointer:fine)').matches) { const b = q('#ciTr [data-c=jeu]'); if (b) b.focus({ preventScroll: true }); }
+  }
+  function choix() {
+    const A = ids().flatMap(id => adrs(id).map(([n, x]) => [x, `${id}${n ? ' ' + n : ''} · ${S.n2ip(x)}`])), op = (v, t, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(t)}</option>`; if (TR.dst != null && !A.some(a => a[0] === TR.dst)) A.push([TR.dst, S.n2ip(TR.dst) + ' (aucun appareil)']);
+    return `<form class="in-f"><label>De<select data-f="de">${ids().filter(i => N.devs[i].kind !== 'ap').map(i => op(i, i, i === TR.de)).join('')}</select></label><label>Vers<select data-f="dst">${A.map(([x, t]) => op(x, t, x === TR.dst)).join('')}</select></label><label>Envoi<select data-f="port">${PORTS.map(([x, t]) => op(x, t, x === TR.port)).join('')}</select></label><button class="btn mini" type="submit">Envoyer</button></form>`;
+  }
+  function envoie(avant) {
+    const Z = q('#ciTr'); vueT(); INSP.ferme(); const o = TR.port ? { proto: 'tcp', dport: TR.port } : {}, moi = TR.dst != null && adrs(TR.de).some(a => a[1] === TR.dst), seul = t => { Z.innerHTML = choix() + `<p class="empty">${esc(t)}</p>`; ecoute(); drawSch(); };
+    if (TR.dst == null) return seul('Aucun autre appareil n\'a encore d\'adresse IP : il n\'y a rien à joindre.'); if (moi) return seul('Choisis un autre appareil que l\'expéditeur.');
+    TR.sig = sigN(); INSP.charge(InspecteurIOS.suit(N, TR.de, TR.dst, { ...o, avant }), { vite: true, tete: choix() + '<p class="in-n" id="ciTrV" hidden>Le réseau a changé depuis : clique sur « Envoyer » pour refaire le trajet.</p>', panne: EST_PANNE('cisco', lab.id), aide: () => aide(1) }); INSP.dessine(Z); ecoute(); drawSch();
+  }
+  function ecoute() { const F = q('#ciTr .in-f'); F.onsubmit = e => { e.preventDefault(); const v = n => F.querySelector(`[data-f=${n}]`).value; if (chronoLocked()) return suivre(); TR = { de: v('de'), dst: v('dst') ? +v('dst') : null, port: +v('port') }; envoie(); }; }
+  const sigN = () => Retour.signe(JSON.stringify(N, strip), (k, o) => k === 'fhrp' || k === 'leases' || Retour.reseau(k, o));   /* HSRP et baux DHCP : calculés, pas réglés */
+  function retourT() { vt = true; renderDevs(); vueT(); INSP.dessine(q('#ciTr')); if (!INSP.t) return envoie(); ecoute(); q('#ciTrV').hidden = sigN() === TR.sig; drawSch(); }
+  /* Le dernier test tapé dans un terminal : « Suivre un paquet » le reprend */
+  function testTape(raw, d, avant) {
+    const m = /^\s*(?:do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh)\b(.*)$/i.exec(raw), ip = m && /\b(\d+\.\d+\.\d+\.\d+)\b/.exec(m[2]), dst = ip && S.ip2n(ip[1]); if (!m || dst == null) return;
+    const c = m[1].toLowerCase(), po = /-port\s+(\d+)/i.exec(m[2]); der = { de: d.id, dst, port: po ? +po[1] : { curl: /https:/i.test(m[2]) ? 443 : 80, telnet: 23, ssh: 22 }[c] || 0, avant }; if (!PORTS.some(p => p[0] === der.port)) der.port = 0; q('#ciInsp').title = `Reprendre le dernier test : ${d.id} vers ${ip[1]}`;
+  }
+  q('#ciInsp').onclick = () => { const p = der; der = null; q('#ciInsp').title = ''; suivre(p); };
   /* La place du schéma est mesurée quand elle change, pas à chaque commande. */
   let attS = 0; if (window.ResizeObserver) new ResizeObserver(L => { const r = L[0].contentRect; if (!r.width || !r.height) return; taille = { w: r.width, h: r.height }; if (!attS) attS = requestAnimationFrame(() => { attS = 0; if (N) drawSch(); }); }).observe(q('#ciSch'));
   q('#ciLeg').onclick = () => { const t = q('#ciLegT'); t.hidden = !t.hidden; q('#ciLeg').setAttribute('aria-expanded', String(!t.hidden)); };
@@ -150,12 +182,15 @@ if (typeof document !== 'undefined') (function () {
       `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
   }
-  function renderDevs() { Colonnes.onglets(q('#ciDevs'), ouverts.map(id => ({ k: id, t: id, titre: kindName[N.devs[id].kind] })), dev, { choisit: showDev, ferme: fermeDev }); }
-  function fermeDev(id) { const i = ouverts.indexOf(id); if (i < 0) return; ouverts.splice(i, 1); delete brouillon[id]; if (id !== dev) return renderDevs(); const n = ouverts[i] || ouverts[i - 1]; dev = null; inp.value = '';
+  function renderDevs() { Colonnes.onglets(q('#ciDevs'), ouverts.map(id => ({ k: id, t: id, titre: kindName[N.devs[id].kind] })).concat(TR ? [{ k: '*', t: 'Trajet', titre: 'Le dernier paquet suivi, pas à pas' }] : []), vt ? '*' : dev, { choisit: k => k === '*' ? retourT() : showDev(k), ferme: fermeDev }); }
+  function fermeDev(id) { if (id === '*') { oublie(); if (dev) return showDev(dev); renderDevs(); drawSch(); return COL.ferme(); }
+    const i = ouverts.indexOf(id); if (i < 0) return; ouverts.splice(i, 1); delete brouillon[id]; if (id !== dev || vt) { if (id === dev) dev = ouverts[i] || ouverts[i - 1] || null; return renderDevs(); } const n = ouverts[i] || ouverts[i - 1]; dev = null; inp.value = '';
+    if (!n && TR) return retourT();
     if (n) return showDev(n); renderDevs(); drawSch(); COL.ferme(); }
   /* Depuis le schéma ou les consignes : ouvre l'onglet, et la CLI si elle était fermée */
   function ouvreDev(id) { showDev(id); COL.ouvre(); COL.devant(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
   function showDev(id) {
+    if (vt) { vt = false; INSP.arrete(); vueT(); }
     if (dev && dev !== id) { brouillon[dev] = inp.value; inp.value = brouillon[id] || ''; } dev = id; if (!ouverts.includes(id)) ouverts.push(id); renderDevs();
     if (!outs[id]) outs[id] = welcome(N.devs[id]);
     paint(); drawSch(); if (matchMedia('(pointer:fine)').matches) inp.focus();
@@ -189,7 +224,7 @@ if (typeof document !== 'undefined') (function () {
     if (raw.trim() && !secret && d.kind !== 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     if (raw.trim() && !secret && d.kind === 'pc') { d.hist = (d.hist || []).concat(raw).slice(-50); }
     hpos[dev] = (d.hist || []).length;
-    const b = L.before(N, dev);
+    const b = L.before(N, dev), avant = InspecteurIOS.arp(N), ou = e;
     const r = S.exec(N, dev, raw);
     if (r.out) write(r.out.replace(/\n?$/, '\n'));
     // Messages %DUAL… arrivés sur la console des autres appareils
@@ -198,7 +233,7 @@ if (typeof document !== 'undefined') (function () {
     inp.value = r.keep != null ? r.keep : '';
     const ouv = qa('#ciTasks li[data-i]:not(.ok)').map(li => +li.dataset.i);
     paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
-    if (S.echec(raw, r.out)) BLOQUE.teste('cisco', lab.id, faits(), ouLi);
+    if (!secret) testTape(raw, ou, avant); if (S.echec(raw, r.out)) BLOQUE.teste('cisco', lab.id, faits(), ouLi);
     libLink(raw, /%\s*(Invalid|Incomplete|Ambiguous|Unrecognized)/.test(r.out || '') || !!tip);
   }
   // Commande refusée : lien vers la fiche de la Bibliothèque Cisco (onglet Bibliothèque, window.CLIB) qui l'explique
@@ -242,12 +277,12 @@ if (typeof document !== 'undefined') (function () {
   Terminal.monte(inp, { out: () => out, hist: () => N.devs[dev].hist, sys: () => eff().kind === 'pc' ? 'cmd' : 'cisco', secret: () => !!eff().pend, run, stop, efface, retour: RET });
   /* Clic droit sur un appareil du schéma */
   q('#ciSch').addEventListener('contextmenu', e => { const g = e.target.closest('.dv'); if (!g) return; e.preventDefault(); const id = g.dataset.v;
-    MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
+    MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Suivre un paquet depuis ' + id, () => suivre({ de: id })], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
   q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) { aide(2); bloque(curIdx()); } qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#ciCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'cisco:' + lab.id, lab: () => CompareIOS.cisco(lab, N), panne: EST_PANNE('cisco', lab.id), aide, bloque });
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
-  COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
-  window.CiscoUI.cols = COL;
+  COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert && !vt) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
+  window.CiscoUI.cols = COL; window.CiscoUI.insp = INSP; window.CiscoUI.suivre = suivre;
   loadLab(ST.cur || LABS[0].id);
 })();
 
