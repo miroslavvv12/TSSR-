@@ -227,13 +227,15 @@ X.HORS.pc = (N, d, t) => { const k = t.toLowerCase().replace(/\s+/g, ' ').trim()
 /* ---------- Rejouer une configuration ----------
    Lit un « show running-config » ligne par ligne sur l'appareil id. Quand l'en-tête d'un bloc est refusé, tout son bloc est sauté :
    sinon ses lignes s'appliqueraient à l'interface d'avant. Renvoie { ok : lignes acceptées, non : [{ l, n, bloc, pourquoi, genre }] }. */
-const TETE = /^(interface|router|vlan \d|line|ip access-list|ip dhcp pool|crypto (isakmp|map|ipsec)|class-map|policy-map|ipv6 (router|dhcp)|key chain|control-plane|archive)\b/i;
-const BRUIT = /^(!|building configuration|current configuration|using \d|version \d|end$|exit$|exit-address-family|\S+[>#])/i;
+const TETE = /^(interface|router (?:rip|ospf|eigrp|bgp|isis|odr)|vlan \d|line|ip access-list|ip dhcp pool|crypto (isakmp|map|ipsec)|class-map|policy-map|ipv6 (router|dhcp)|key chain|control-plane|archive)\b/i;
+const BRUIT = /^(!|building configuration|current configuration|using \d|version 1\d\.|end$|exit$|exit-address-family|\S+[>#])/i;
 function charge(N, id, texte) {
   const d = N.devs[id], ok = [], non = []; d.pend = null; d.cur = null; setMode(d, 'conf');
   const L = String(texte).replace(/\r/g, '').split('\n'), run = L.some(l => /^(building|current) configuration|^version \d/i.test(l.trim())); let saute = '', bloc = '', ban = null;
-  L.forEach((brut, k) => {
-    const l = brut.trim(), n = k + 1;
+  /* show running-config écrit les Port-channel avant leurs ports : ici, un Port-channel n'existe qu'une fois ses ports groupés. On le relit à la fin. */
+  const suite = [], tard = []; let po = false; L.forEach((l, k) => { if (/^\S/.test(l)) po = /^interface port-channel/i.test(l); (po ? tard : suite).push(k); });
+  suite.concat(tard).forEach(k => {
+    const brut = L[k], l = brut.trim(), n = k + 1;
     if (ban) { ban.t += '\n' + brut; const e = ban.t.indexOf(ban.c); if (e >= 0) { const t = ban.t.slice(0, e).trim(); if (ban.q === 'motd') d.banner = t; else plus(d).bl = t; ok.push(`banner ${ban.q}`); ban = null; } return; }
     if (!l || BRUIT.test(l)) { if (l[0] === '!') { saute = ''; bloc = ''; if (d.mode !== 'conf') { d.cur = null; setMode(d, 'conf'); } } return; }
     const b = /^banner (motd|login) (\^C|\S)(.*)$/i.exec(l); if (b) { const e = b[3].indexOf(b[2]); if (e < 0) { ban = { q: b[1].toLowerCase(), c: b[2], t: b[3] }; return; } const t = b[3].slice(0, e).trim(); if (/motd/i.test(b[1])) d.banner = t; else plus(d).bl = t; ok.push(l); return; }

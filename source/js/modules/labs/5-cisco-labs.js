@@ -15,7 +15,10 @@ const vlanName = (N, id, v, name) => norm(dv(N, id).vlans && dv(N, id).vlans[v])
 const access = (N, id, n, v) => I(N, id, n).mode === 'access' && I(N, id, n).vlan === v;
 const trunk = (N, id, n) => I(N, id, n).mode === 'trunk';
 const allSaved = (N, ids) => ids.every(id => S.saved(dv(N, id)));
-const ospfNet = (N, id, a, w, area) => { const o = dv(N, id).ospf; return !!o && o.nets.some(n => n.a === ip(a) && n.w === ip(w) && n.area === area); };
+/* L'interface de ce réseau est-elle dans cette zone OSPF ? On juge le résultat : « network » avec un autre masque générique, ou « ip ospf 1 area 0 » sur l'interface, conviennent aussi. */
+const ospfNet = (N, id, a, w, area) => { const d = dv(N, id), o = d.ospf; if (!o) return false; const m = ~ip(w) >>> 0, L = Object.values(d.ifs).filter(i => i.ip != null && i.mask === m && ((i.ip & m) >>> 0) === ip(a));
+  const zone = i => { if (i.oa != null) return i.oa; const n = o.nets.find(n => ((i.ip & ~n.w) >>> 0) === ((n.a & ~n.w) >>> 0)); return n && n.area; };
+  return L.length ? L.some(i => zone(i) === area) : o.nets.some(n => n.a === ip(a) && n.w === ip(w) && n.area === area); };
 const rid = (N, id, r) => !!dv(N, id).ospf && dv(N, id).ospf.rid === ip(r);
 const rules = (N, id, n) => (dv(N, id).acls[n] || { rules: [] }).rules.filter(r => r.remark == null);
 const isHost = (a, x) => a && !a.any && a.w === 0 && a.ip === ip(x);
@@ -121,7 +124,8 @@ function eiLines(c, sp) {
   L.push('end'); return L;
 }
 // Vérifications
-const eiHasNet = (N, r, i) => { const e = dv(N, r).eigrp; const a = ip(net2s(i.ip, i.p)), w = (~S.pmask(i.p)) >>> 0; return !!e && e.nets.some(n => n.a === a && n.w === w); };
+const eiHasNet = (N, r, i) => { const e = dv(N, r).eigrp; const a = ip(net2s(i.ip, i.p)), w = (~S.pmask(i.p)) >>> 0; return !!e && e.nets.some(n => n.a === a && n.w === w); };   // la consigne demande le masque générique exact
+const eiDedans = (N, r, i) => { const e = dv(N, r).eigrp; return !!e && e.nets.some(n => S._.eMatch(n, ip(i.ip))); };   // dépannage : toute ligne network qui prend l'interface convient
 const eiEigrpOk = (N, sp, r) => { const e = dv(N, r).eigrp; return !!e && e.as === sp.as && e.auto === false && eiAnn(sp, r).every(i => eiHasNet(N, r, i)); };
 const eiIfOk = (N, r, i) => { const x = I(N, r, i.ifn); return x.ip === ip(i.ip) && x.mask === S.pmask(i.p) && !x.shut && (!i.dce || !!x.clock); };
 const eiNbs = (N, r) => (S.build(N).eigrp.nb[r] || []).length;
@@ -198,11 +202,11 @@ const FAULTS = {
     clue: (f, sp) => `Un routeur n'a aucun voisin. Compare sur chaque routeur la 1re ligne de show ip protocols : Routing Protocol is "eigrp …". Deux routeurs EIGRP ne deviennent voisins que si ce numéro (l'AS) est identique.`,
     sol: (f, sp) => `Cause : ${f.r} est dans l'AS ${f.bad} ; les autres routeurs sont dans l'AS ${sp.as}. Avec des AS différents, aucune relation de voisinage.\nÉtapes, sur ${f.r} :\n1) conf t\n2) no router eigrp ${f.bad}      ← supprime le mauvais processus (et ses lignes network)\n3) router eigrp ${sp.as}\n` + eiAnn(sp, f.r).map(i => `   network ${net2s(i.ip, i.p)} ${w2s(i.p)}      (${i.ip}/${i.p})`).join('\n') + `\n   no auto-summary` + eiPassive(sp, f.r).map(i => `\n   passive-interface ${SH(i.ifn).toLowerCase()}`).join('') + (sp.inet && sp.inet.r === f.r ? '\n   redistribute static' : '') + `\n4) Vérifie : le message %DUAL-5-NBRCHANGE … is up s'affiche, et show ip eigrp neighbors liste les voisins.`,
     fix: (f, sp) => ['no router eigrp ' + f.bad, ...eiEigrpCmds(sp, f.r).slice(0, -1), ...eiPassive(sp, f.r).map(i => 'passive-interface ' + SH(i.ifn).toLowerCase()), ...(sp.inet && sp.inet.r === f.r ? ['redistribute static'] : []), 'exit'] },
-  net: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); const k = e.nets.findIndex(x => x[0] === a); const sz = 2 ** (32 - i.p); e.nets[k] = [S.n2ip((ip(a) + sz) >>> 0), w2s(i.p)]; }, ok: (N, f, sp) => eiHasNet(N, f.r, ifOf(sp, f)),
+  net: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); const k = e.nets.findIndex(x => x[0] === a); const sz = 2 ** (32 - i.p); e.nets[k] = [S.n2ip((ip(a) + sz) >>> 0), w2s(i.p)]; }, ok: (N, f, sp) => eiDedans(N, f.r, ifOf(sp, f)),
     clue: (f, sp) => `Un réseau n'est pas annoncé. Sur chaque routeur, compare les lignes « network » de show running-config (ou de show ip protocols) avec les adresses de show ip interface brief. Recalcule l'adresse du réseau de chaque interface.`,
     sol: (f, sp) => { const i = ifOf(sp, f), sz = 2 ** (32 - i.p), bad = S.n2ip((ip(net2s(i.ip, i.p)) + sz) >>> 0); return `Cause : sur ${f.r}, la ligne « network ${bad} ${w2s(i.p)} » ne correspond pas à ${SH(i.ifn)} (${i.ip}/${i.p}) : ce n'est pas le bon réseau, donc l'interface n'est pas annoncée.\nCalcul : ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}.\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) no network ${bad} ${w2s(i.p)}      ← retire la ligne fausse\n4) network ${net2s(i.ip, i.p)} ${w2s(i.p)}\n5) Vérifie : show ip protocols (Routing for Networks) puis show ip route sur un autre routeur.`; },
     fix: (f, sp) => { const i = ifOf(sp, f); return ['router eigrp ' + sp.as, 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p), 'exit']; } },
-  miss: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); e.nets = e.nets.filter(x => x[0] !== a); }, ok: (N, f, sp) => eiHasNet(N, f.r, ifOf(sp, f)),
+  miss: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); e.nets = e.nets.filter(x => x[0] !== a); }, ok: (N, f, sp) => eiDedans(N, f.r, ifOf(sp, f)),
     clue: (f, sp) => `Il manque une ligne « network » quelque part. Pour chaque routeur, liste ses interfaces (show ip interface brief) et vérifie que chaque réseau est dans show ip protocols, partie « Routing for Networks ».`,
     sol: (f, sp) => { const i = ifOf(sp, f); return `Cause : sur ${f.r}, le réseau de ${SH(i.ifn)} (${i.ip}/${i.p}) n'est pas annoncé : aucune ligne network ne le couvre.${i.role === 'link' ? ' Pas d\'annonce = pas de Hello sur ce lien = pas de voisin ' + i.peer + '.' : ' Les autres routeurs ne connaissent donc pas ce réseau.'}\nCalcul : ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}.\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) network ${net2s(i.ip, i.p)} ${w2s(i.p)}\n4) Vérifie avec show ip protocols et show ip eigrp neighbors.`; },
     fix: (f, sp) => { const i = ifOf(sp, f); return ['router eigrp ' + sp.as, 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p), 'exit']; } },
@@ -968,7 +972,7 @@ const LABS = [
  tasks: [
   ['Sur R1 : OSPF processus 1, router-id 1.1.1.1, annonce ses deux réseaux dans la zone 0.', 'router ospf 1\nrouter-id 1.1.1.1\nnetwork 192.168.1.0 0.0.0.255 area 0\nnetwork 10.0.0.0 0.0.0.3 area 0\n(le 2e nombre est un masque inversé : 255.255.255.252 → 0.0.0.3)', N => rid(N, 'R1', '1.1.1.1') && ospfNet(N, 'R1', '192.168.1.0', '0.0.0.255', 0) && ospfNet(N, 'R1', '10.0.0.0', '0.0.0.3', 0)],
   ['Sur R2 : router-id 2.2.2.2 et ses trois réseaux dans la zone 0.', 'router ospf 1\nrouter-id 2.2.2.2\nnetwork 10.0.0.0 0.0.0.3 area 0\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.2.0 0.0.0.255 area 0', N => rid(N, 'R2', '2.2.2.2') && ospfNet(N, 'R2', '10.0.0.0', '0.0.0.3', 0) && ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R2', '192.168.2.0', '0.0.0.255', 0)],
-  ['Sur R3 : router-id 3.3.3.3, annonce 10.0.0.4/30 et 192.168.3.0/24 (pas le lien vers le FAI).', 'router ospf 1\nrouter-id 3.3.3.3\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.3.0 0.0.0.255 area 0', N => rid(N, 'R3', '3.3.3.3') && ospfNet(N, 'R3', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R3', '192.168.3.0', '0.0.0.255', 0)],
+  ['Sur R3 : router-id 3.3.3.3, annonce 10.0.0.4/30 et 192.168.3.0/24 (pas le lien vers le FAI).', 'router ospf 1\nrouter-id 3.3.3.3\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.3.0 0.0.0.255 area 0', N => rid(N, 'R3', '3.3.3.3') && ospfNet(N, 'R3', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R3', '192.168.3.0', '0.0.0.255', 0) && !ospfNet(N, 'R3', '203.0.113.0', '0.0.0.3', 0)],
   ['Sur R2, vérifie qu\'il a deux voisins OSPF (état FULL).', 'do show ip ospf neighbor', N => !!dv(N, 'R2').seen['show ip ospf neighbor'] && (S.build(N).ospf.nb.R2 || []).length === 2],
   ['Sur R1, vérifie que 192.168.3.0 est appris par OSPF (lettre O).', 'do show ip route', N => !!dv(N, 'R1').seen['show ip route'] && S.build(N).rt.R1.some(r => r.code === 'O' && r.net === ip('192.168.3.0'))],
   ['Depuis PC1, pingue PC3.', 'Clique sur PC1 : ping 192.168.3.1', N => dv(N, 'PC1').seen['ping 192.168.3.1'] === true],
@@ -1228,7 +1232,9 @@ LABS.forEach((l, i) => { l.n = i + 1; });
 // La tâche finale « Sauvegarde » ne compte que si toutes les autres tâches sont réussies
 // (sinon elle paraîtrait validée dès le départ : la configuration de départ est déjà sauvegardée).
 for (const L of LABS) { const T = L.tasks, last = T[T.length - 1]; if (last && /copy run start/.test(last[1])) { const ok = last[2], prev = T.slice(0, -1); last[2] = N => ok(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } }); } }
-return { LABS, eiRandom, eiNet, eiTasks, EI_FIX, netTxt, wildTxt, NOTIONS, MODES, CMD_DOC, cmdsOf, autoRappel, solExplain, recap, coach, before };
+/* Le réseau de départ d'un lab, avec les mêmes valeurs que le réseau N en cours (certains labs tirent leurs valeurs au hasard) */
+function depart(L, N) { const p = N && N.params; return !p ? L.make() : L.id === 'defi' ? DEFIS.find(d => d.id === p).make() : L.eigrp ? eiNet(p) : L.id.startsWith('sw') ? swNet(p) : L.id.startsWith('rt') ? rtNet(p) : L.make(); }
+return { LABS, depart, eiRandom, eiNet, eiTasks, EI_FIX, netTxt, wildTxt, NOTIONS, MODES, CMD_DOC, cmdsOf, autoRappel, solExplain, recap, coach, before };
 })();
 if (typeof module !== 'undefined') { module.exports.LABS = CiscoLabs.LABS; module.exports.Labs = CiscoLabs; }
 

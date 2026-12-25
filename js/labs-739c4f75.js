@@ -5622,7 +5622,7 @@ function exec(N, devId, raw) {
   if (d.pend) { const p = d.pend; d.pend = null; return p.fn(raw); }
   if (d.remote) { const x = parSession(N, d, raw); if (x) return x; }
   if (d.kind === 'pc') return pcExec(N, d, raw);
-  if (/^\s*\^z\s*$/i.test(raw)) raw = 'end';
+  if (/^\s*\^z\s*$/i.test(raw)) raw = 'end'; raw = String(raw).replace(/^(\s*(?:do |no )?int\w* port-channel)(\d+)/i, '$1 $2');   // « Port-channel1 », comme l'écrit show running-config
   if (/^\s*!/.test(raw)) return { out: '' };   // une ligne qui commence par ! est un commentaire
   { const pm = /^(.*?\S)\s*\|\s*(\S+)\s+(.+)$/.exec(raw); if (pm && !/\?\s*$/.test(raw) && /^\s*(do\s+)?(sh|sho|show|more)\b/i.test(pm[1])) {
     const fk = ['include', 'exclude', 'begin', 'section'].find(k => k.startsWith(pm[2].toLowerCase()));
@@ -5729,7 +5729,7 @@ add('priv', 'show interfaces IF', (N, d, [x]) => { const p = parseIf(x); const n
 add('priv', 'show interfaces description', (N, d) => { d.seen['show interfaces description'] = true; return ['Interface                      Status         Protocol Description', ...physIfs(d).map(n => { const [a, l] = ifStatus(N, d.id, n); return shortIf(n).padEnd(31) + (a === 'administratively down' ? 'admin down' : a).padEnd(15) + l.padEnd(9) + (d.ifs[n].desc || ''); })].join('\n'); });
 add('priv', 'show interfaces IF switchport', (N, d, [x]) => { const p = parseIf(x); const n = p && p.base, i = n && d.ifs[n]; if (!i || !isSwPort(d, n)) return '% Invalid input detected at \'^\' marker.'; d.seen['show interfaces switchport'] = true;
   const tr = i.mode === 'trunk', up = ifStatus(N, d.id, n)[1] === 'up', vn = v => `${v} (${d.vlans[v] || (v === 1 ? 'default' : 'Inactive')})`;
-  return [`Name: ${shortIf(n)}`, 'Switchport: Enabled', `Administrative Mode: ${tr ? 'trunk' : i.mset || i.vlan !== 1 ? 'static access' : 'dynamic auto'}`, `Operational Mode: ${!up ? 'down' : tr ? 'trunk' : 'static access'}`, 'Administrative Trunking Encapsulation: dot1q', `Operational Trunking Encapsulation: ${tr && up ? 'dot1q' : 'native'}`, `Negotiation of Trunking: ${i.nonego ? 'Off' : tr ? 'On' : 'Off'}`, `Access Mode VLAN: ${vn(i.vlan)}`, `Trunking Native Mode VLAN: ${vn(i.native)}`, `Voice VLAN: ${i.voice || 'none'}`, `Trunking VLANs Enabled: ${i.allowed ? fmtVlist(i.allowed) : 'ALL'}`, 'Pruning VLANs Enabled: 2-1001', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled'].join('\n'); }, 'switch');
+  return [`Name: ${shortIf(n)}`, 'Switchport: Enabled', `Administrative Mode: ${tr ? 'trunk' : i.mset ? 'static access' : 'dynamic auto'}`, `Operational Mode: ${!up ? 'down' : tr ? 'trunk' : 'static access'}`, 'Administrative Trunking Encapsulation: dot1q', `Operational Trunking Encapsulation: ${tr && up ? 'dot1q' : 'native'}`, `Negotiation of Trunking: ${i.nonego ? 'Off' : tr ? 'On' : 'Off'}`, `Access Mode VLAN: ${vn(i.vlan)}`, `Trunking Native Mode VLAN: ${vn(i.native)}`, `Voice VLAN: ${i.voice || 'none'}`, `Trunking VLANs Enabled: ${i.allowed ? fmtVlist(i.allowed) : 'ALL'}`, 'Pruning VLANs Enabled: 2-1001', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled'].join('\n'); }, 'switch');
 add('priv', 'show vlan id N', (N, d, [v]) => { v = +v; if (!d.vlans[v]) return `VLAN id ${v} not found in current VLAN database`; d.seen['show vlan brief'] = true; const L = svb(N, d).split('\n'); const k = L.findIndex(x => new RegExp('^' + v + '\\s').test(x)); const O = L.slice(0, 2); if (k >= 0) { O.push(L[k]); for (let j = k + 1; j < L.length && /^\s/.test(L[j]); j++) O.push(L[j]); } return O.join('\n'); }, 'switch');
 add('priv', 'show mac address-table dynamic', (N, d) => { d.seen['show mac address-table'] = true; return sMac(N, d).split('\n').filter(x => !/STATIC/.test(x)).join('\n'); }, 'switch');
 add('priv', 'show running-config interface IF', (N, d, [x]) => { const p = parseIf(x); const n = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!n || !d.ifs[n]) return '% Invalid input detected at \'^\' marker.'; d.seen['show running-config'] = true;
@@ -6144,7 +6144,7 @@ function runCfg(N, d, startup) {
       if (i.duplex) p(' duplex ' + i.duplex); if (i.speed) p(' speed ' + i.speed);
       if (i.mode === 'access' && i.vlan !== 1) p(' switchport access vlan ' + i.vlan);
       if (i.mode === 'trunk') { if (i.tenc) p(' switchport trunk encapsulation dot1q'); if (i.native !== 1) p(' switchport trunk native vlan ' + i.native); if (i.allowed) p(' switchport trunk allowed vlan ' + fmtVlist(i.allowed)); }
-      if (i.mode === 'trunk') p(' switchport mode trunk'); else if (i.vlan !== 1 || i.voice || i.mset) p(' switchport mode access');
+      if (i.mode === 'trunk') p(' switchport mode trunk'); else if (i.mset) p(' switchport mode access');
       if (i.voice) p(' switchport voice vlan ' + i.voice); if (i.nonego) p(' switchport nonegotiate');
       if (i.ps && i.ps.on) { p(' switchport port-security'); if (i.ps.max !== 1) p(' switchport port-security maximum ' + i.ps.max); if (i.ps.viol !== 'shutdown') p(' switchport port-security violation ' + i.ps.viol); if (i.ps.sticky) { p(' switchport port-security mac-address sticky'); for (const m of i.ps.macs) p(' switchport port-security mac-address sticky ' + m); } }
       if (i.cg) p(' channel-group ' + i.cg.n + ' mode ' + i.cg.mode);
@@ -6442,7 +6442,7 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
 return { echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+  _: { pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 
@@ -6675,13 +6675,15 @@ X.HORS.pc = (N, d, t) => { const k = t.toLowerCase().replace(/\s+/g, ' ').trim()
 /* ---------- Rejouer une configuration ----------
    Lit un « show running-config » ligne par ligne sur l'appareil id. Quand l'en-tête d'un bloc est refusé, tout son bloc est sauté :
    sinon ses lignes s'appliqueraient à l'interface d'avant. Renvoie { ok : lignes acceptées, non : [{ l, n, bloc, pourquoi, genre }] }. */
-const TETE = /^(interface|router|vlan \d|line|ip access-list|ip dhcp pool|crypto (isakmp|map|ipsec)|class-map|policy-map|ipv6 (router|dhcp)|key chain|control-plane|archive)\b/i;
-const BRUIT = /^(!|building configuration|current configuration|using \d|version \d|end$|exit$|exit-address-family|\S+[>#])/i;
+const TETE = /^(interface|router (?:rip|ospf|eigrp|bgp|isis|odr)|vlan \d|line|ip access-list|ip dhcp pool|crypto (isakmp|map|ipsec)|class-map|policy-map|ipv6 (router|dhcp)|key chain|control-plane|archive)\b/i;
+const BRUIT = /^(!|building configuration|current configuration|using \d|version 1\d\.|end$|exit$|exit-address-family|\S+[>#])/i;
 function charge(N, id, texte) {
   const d = N.devs[id], ok = [], non = []; d.pend = null; d.cur = null; setMode(d, 'conf');
   const L = String(texte).replace(/\r/g, '').split('\n'), run = L.some(l => /^(building|current) configuration|^version \d/i.test(l.trim())); let saute = '', bloc = '', ban = null;
-  L.forEach((brut, k) => {
-    const l = brut.trim(), n = k + 1;
+  /* show running-config écrit les Port-channel avant leurs ports : ici, un Port-channel n'existe qu'une fois ses ports groupés. On le relit à la fin. */
+  const suite = [], tard = []; let po = false; L.forEach((l, k) => { if (/^\S/.test(l)) po = /^interface port-channel/i.test(l); (po ? tard : suite).push(k); });
+  suite.concat(tard).forEach(k => {
+    const brut = L[k], l = brut.trim(), n = k + 1;
     if (ban) { ban.t += '\n' + brut; const e = ban.t.indexOf(ban.c); if (e >= 0) { const t = ban.t.slice(0, e).trim(); if (ban.q === 'motd') d.banner = t; else plus(d).bl = t; ok.push(`banner ${ban.q}`); ban = null; } return; }
     if (!l || BRUIT.test(l)) { if (l[0] === '!') { saute = ''; bloc = ''; if (d.mode !== 'conf') { d.cur = null; setMode(d, 'conf'); } } return; }
     const b = /^banner (motd|login) (\^C|\S)(.*)$/i.exec(l); if (b) { const e = b[3].indexOf(b[2]); if (e < 0) { ban = { q: b[1].toLowerCase(), c: b[2], t: b[3] }; return; } const t = b[3].slice(0, e).trim(); if (/motd/i.test(b[1])) d.banner = t; else plus(d).bl = t; ok.push(l); return; }
@@ -6715,7 +6717,10 @@ const vlanName = (N, id, v, name) => norm(dv(N, id).vlans && dv(N, id).vlans[v])
 const access = (N, id, n, v) => I(N, id, n).mode === 'access' && I(N, id, n).vlan === v;
 const trunk = (N, id, n) => I(N, id, n).mode === 'trunk';
 const allSaved = (N, ids) => ids.every(id => S.saved(dv(N, id)));
-const ospfNet = (N, id, a, w, area) => { const o = dv(N, id).ospf; return !!o && o.nets.some(n => n.a === ip(a) && n.w === ip(w) && n.area === area); };
+/* L'interface de ce réseau est-elle dans cette zone OSPF ? On juge le résultat : « network » avec un autre masque générique, ou « ip ospf 1 area 0 » sur l'interface, conviennent aussi. */
+const ospfNet = (N, id, a, w, area) => { const d = dv(N, id), o = d.ospf; if (!o) return false; const m = ~ip(w) >>> 0, L = Object.values(d.ifs).filter(i => i.ip != null && i.mask === m && ((i.ip & m) >>> 0) === ip(a));
+  const zone = i => { if (i.oa != null) return i.oa; const n = o.nets.find(n => ((i.ip & ~n.w) >>> 0) === ((n.a & ~n.w) >>> 0)); return n && n.area; };
+  return L.length ? L.some(i => zone(i) === area) : o.nets.some(n => n.a === ip(a) && n.w === ip(w) && n.area === area); };
 const rid = (N, id, r) => !!dv(N, id).ospf && dv(N, id).ospf.rid === ip(r);
 const rules = (N, id, n) => (dv(N, id).acls[n] || { rules: [] }).rules.filter(r => r.remark == null);
 const isHost = (a, x) => a && !a.any && a.w === 0 && a.ip === ip(x);
@@ -6821,7 +6826,8 @@ function eiLines(c, sp) {
   L.push('end'); return L;
 }
 // Vérifications
-const eiHasNet = (N, r, i) => { const e = dv(N, r).eigrp; const a = ip(net2s(i.ip, i.p)), w = (~S.pmask(i.p)) >>> 0; return !!e && e.nets.some(n => n.a === a && n.w === w); };
+const eiHasNet = (N, r, i) => { const e = dv(N, r).eigrp; const a = ip(net2s(i.ip, i.p)), w = (~S.pmask(i.p)) >>> 0; return !!e && e.nets.some(n => n.a === a && n.w === w); };   // la consigne demande le masque générique exact
+const eiDedans = (N, r, i) => { const e = dv(N, r).eigrp; return !!e && e.nets.some(n => S._.eMatch(n, ip(i.ip))); };   // dépannage : toute ligne network qui prend l'interface convient
 const eiEigrpOk = (N, sp, r) => { const e = dv(N, r).eigrp; return !!e && e.as === sp.as && e.auto === false && eiAnn(sp, r).every(i => eiHasNet(N, r, i)); };
 const eiIfOk = (N, r, i) => { const x = I(N, r, i.ifn); return x.ip === ip(i.ip) && x.mask === S.pmask(i.p) && !x.shut && (!i.dce || !!x.clock); };
 const eiNbs = (N, r) => (S.build(N).eigrp.nb[r] || []).length;
@@ -6898,11 +6904,11 @@ const FAULTS = {
     clue: (f, sp) => `Un routeur n'a aucun voisin. Compare sur chaque routeur la 1re ligne de show ip protocols : Routing Protocol is "eigrp …". Deux routeurs EIGRP ne deviennent voisins que si ce numéro (l'AS) est identique.`,
     sol: (f, sp) => `Cause : ${f.r} est dans l'AS ${f.bad} ; les autres routeurs sont dans l'AS ${sp.as}. Avec des AS différents, aucune relation de voisinage.\nÉtapes, sur ${f.r} :\n1) conf t\n2) no router eigrp ${f.bad}      ← supprime le mauvais processus (et ses lignes network)\n3) router eigrp ${sp.as}\n` + eiAnn(sp, f.r).map(i => `   network ${net2s(i.ip, i.p)} ${w2s(i.p)}      (${i.ip}/${i.p})`).join('\n') + `\n   no auto-summary` + eiPassive(sp, f.r).map(i => `\n   passive-interface ${SH(i.ifn).toLowerCase()}`).join('') + (sp.inet && sp.inet.r === f.r ? '\n   redistribute static' : '') + `\n4) Vérifie : le message %DUAL-5-NBRCHANGE … is up s'affiche, et show ip eigrp neighbors liste les voisins.`,
     fix: (f, sp) => ['no router eigrp ' + f.bad, ...eiEigrpCmds(sp, f.r).slice(0, -1), ...eiPassive(sp, f.r).map(i => 'passive-interface ' + SH(i.ifn).toLowerCase()), ...(sp.inet && sp.inet.r === f.r ? ['redistribute static'] : []), 'exit'] },
-  net: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); const k = e.nets.findIndex(x => x[0] === a); const sz = 2 ** (32 - i.p); e.nets[k] = [S.n2ip((ip(a) + sz) >>> 0), w2s(i.p)]; }, ok: (N, f, sp) => eiHasNet(N, f.r, ifOf(sp, f)),
+  net: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); const k = e.nets.findIndex(x => x[0] === a); const sz = 2 ** (32 - i.p); e.nets[k] = [S.n2ip((ip(a) + sz) >>> 0), w2s(i.p)]; }, ok: (N, f, sp) => eiDedans(N, f.r, ifOf(sp, f)),
     clue: (f, sp) => `Un réseau n'est pas annoncé. Sur chaque routeur, compare les lignes « network » de show running-config (ou de show ip protocols) avec les adresses de show ip interface brief. Recalcule l'adresse du réseau de chaque interface.`,
     sol: (f, sp) => { const i = ifOf(sp, f), sz = 2 ** (32 - i.p), bad = S.n2ip((ip(net2s(i.ip, i.p)) + sz) >>> 0); return `Cause : sur ${f.r}, la ligne « network ${bad} ${w2s(i.p)} » ne correspond pas à ${SH(i.ifn)} (${i.ip}/${i.p}) : ce n'est pas le bon réseau, donc l'interface n'est pas annoncée.\nCalcul : ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}.\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) no network ${bad} ${w2s(i.p)}      ← retire la ligne fausse\n4) network ${net2s(i.ip, i.p)} ${w2s(i.p)}\n5) Vérifie : show ip protocols (Routing for Networks) puis show ip route sur un autre routeur.`; },
     fix: (f, sp) => { const i = ifOf(sp, f); return ['router eigrp ' + sp.as, 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p), 'exit']; } },
-  miss: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); e.nets = e.nets.filter(x => x[0] !== a); }, ok: (N, f, sp) => eiHasNet(N, f.r, ifOf(sp, f)),
+  miss: { apply: (c, f, sp) => { const i = ifOf(sp, f), e = c[f.r].e, a = net2s(i.ip, i.p); e.nets = e.nets.filter(x => x[0] !== a); }, ok: (N, f, sp) => eiDedans(N, f.r, ifOf(sp, f)),
     clue: (f, sp) => `Il manque une ligne « network » quelque part. Pour chaque routeur, liste ses interfaces (show ip interface brief) et vérifie que chaque réseau est dans show ip protocols, partie « Routing for Networks ».`,
     sol: (f, sp) => { const i = ifOf(sp, f); return `Cause : sur ${f.r}, le réseau de ${SH(i.ifn)} (${i.ip}/${i.p}) n'est pas annoncé : aucune ligne network ne le couvre.${i.role === 'link' ? ' Pas d\'annonce = pas de Hello sur ce lien = pas de voisin ' + i.peer + '.' : ' Les autres routeurs ne connaissent donc pas ce réseau.'}\nCalcul : ${netTxt(i.ip, i.p)} ; ${wildTxt(i.p)}.\nÉtapes, sur ${f.r} :\n1) conf t\n2) router eigrp ${sp.as}\n3) network ${net2s(i.ip, i.p)} ${w2s(i.p)}\n4) Vérifie avec show ip protocols et show ip eigrp neighbors.`; },
     fix: (f, sp) => { const i = ifOf(sp, f); return ['router eigrp ' + sp.as, 'network ' + net2s(i.ip, i.p) + ' ' + w2s(i.p), 'exit']; } },
@@ -7668,7 +7674,7 @@ const LABS = [
  tasks: [
   ['Sur R1 : OSPF processus 1, router-id 1.1.1.1, annonce ses deux réseaux dans la zone 0.', 'router ospf 1\nrouter-id 1.1.1.1\nnetwork 192.168.1.0 0.0.0.255 area 0\nnetwork 10.0.0.0 0.0.0.3 area 0\n(le 2e nombre est un masque inversé : 255.255.255.252 → 0.0.0.3)', N => rid(N, 'R1', '1.1.1.1') && ospfNet(N, 'R1', '192.168.1.0', '0.0.0.255', 0) && ospfNet(N, 'R1', '10.0.0.0', '0.0.0.3', 0)],
   ['Sur R2 : router-id 2.2.2.2 et ses trois réseaux dans la zone 0.', 'router ospf 1\nrouter-id 2.2.2.2\nnetwork 10.0.0.0 0.0.0.3 area 0\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.2.0 0.0.0.255 area 0', N => rid(N, 'R2', '2.2.2.2') && ospfNet(N, 'R2', '10.0.0.0', '0.0.0.3', 0) && ospfNet(N, 'R2', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R2', '192.168.2.0', '0.0.0.255', 0)],
-  ['Sur R3 : router-id 3.3.3.3, annonce 10.0.0.4/30 et 192.168.3.0/24 (pas le lien vers le FAI).', 'router ospf 1\nrouter-id 3.3.3.3\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.3.0 0.0.0.255 area 0', N => rid(N, 'R3', '3.3.3.3') && ospfNet(N, 'R3', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R3', '192.168.3.0', '0.0.0.255', 0)],
+  ['Sur R3 : router-id 3.3.3.3, annonce 10.0.0.4/30 et 192.168.3.0/24 (pas le lien vers le FAI).', 'router ospf 1\nrouter-id 3.3.3.3\nnetwork 10.0.0.4 0.0.0.3 area 0\nnetwork 192.168.3.0 0.0.0.255 area 0', N => rid(N, 'R3', '3.3.3.3') && ospfNet(N, 'R3', '10.0.0.4', '0.0.0.3', 0) && ospfNet(N, 'R3', '192.168.3.0', '0.0.0.255', 0) && !ospfNet(N, 'R3', '203.0.113.0', '0.0.0.3', 0)],
   ['Sur R2, vérifie qu\'il a deux voisins OSPF (état FULL).', 'do show ip ospf neighbor', N => !!dv(N, 'R2').seen['show ip ospf neighbor'] && (S.build(N).ospf.nb.R2 || []).length === 2],
   ['Sur R1, vérifie que 192.168.3.0 est appris par OSPF (lettre O).', 'do show ip route', N => !!dv(N, 'R1').seen['show ip route'] && S.build(N).rt.R1.some(r => r.code === 'O' && r.net === ip('192.168.3.0'))],
   ['Depuis PC1, pingue PC3.', 'Clique sur PC1 : ping 192.168.3.1', N => dv(N, 'PC1').seen['ping 192.168.3.1'] === true],
@@ -7928,7 +7934,9 @@ LABS.forEach((l, i) => { l.n = i + 1; });
 // La tâche finale « Sauvegarde » ne compte que si toutes les autres tâches sont réussies
 // (sinon elle paraîtrait validée dès le départ : la configuration de départ est déjà sauvegardée).
 for (const L of LABS) { const T = L.tasks, last = T[T.length - 1]; if (last && /copy run start/.test(last[1])) { const ok = last[2], prev = T.slice(0, -1); last[2] = N => ok(N) && prev.every(t => { try { return !!t[2](N); } catch (e) { return false; } }); } }
-return { LABS, eiRandom, eiNet, eiTasks, EI_FIX, netTxt, wildTxt, NOTIONS, MODES, CMD_DOC, cmdsOf, autoRappel, solExplain, recap, coach, before };
+/* Le réseau de départ d'un lab, avec les mêmes valeurs que le réseau N en cours (certains labs tirent leurs valeurs au hasard) */
+function depart(L, N) { const p = N && N.params; return !p ? L.make() : L.id === 'defi' ? DEFIS.find(d => d.id === p).make() : L.eigrp ? eiNet(p) : L.id.startsWith('sw') ? swNet(p) : L.id.startsWith('rt') ? rtNet(p) : L.make(); }
+return { LABS, depart, eiRandom, eiNet, eiTasks, EI_FIX, netTxt, wildTxt, NOTIONS, MODES, CMD_DOC, cmdsOf, autoRappel, solExplain, recap, coach, before };
 })();
 if (typeof module !== 'undefined') { module.exports.LABS = CiscoLabs.LABS; module.exports.Labs = CiscoLabs; }
 
@@ -8067,6 +8075,51 @@ const CiscoSchema = (() => {
   return { draw };
 })();
 /* =====================================================================
+   Labs Cisco : une solution complète de chaque lab, [appareil, commandes].
+   Sert aux tests (test_cisco.js) et de modèle quand on compare une vraie configuration au lab (7a-comparer-configuration.js).
+   ===================================================================== */
+(() => {
+const W = c => ['enable', 'conf t', ...c.split(';').map(x => x.trim()), 'end'];
+const P = c => c.split(';').map(x => x.trim());
+// Solutions des labs « classiques » : [appareil, commandes]
+const SOL = {
+  base: [['R1', ['', 'enable', 'conf t', 'hostname R1', 'enable secret cisco', 'no ip domain-lookup', 'banner motd #Acces reserve au personnel autorise#', 'line console 0', 'password class', 'login', 'exit', 'service password-encryption', 'end', 'show running-config', 'copy running-config startup-config', '']]],
+  if: [['R1', W('int g0/0;ip address 192.168.1.254 255.255.255.0;description LAN;no shutdown;int g0/1;ip address 10.0.0.1 255.0.0.0;no shutdown;do show ip interface brief')], ['R1', P('ping 192.168.1.1;ping 10.0.0.2;copy run start;')]],
+  vlan: [['SW1', W('hostname SW1;vlan 10;name COMPTA;vlan 20;name RH;interface range f0/1-2;switchport mode access;switchport access vlan 10;int f0/3;switchport mode access;switchport access vlan 20;do show vlan brief')], ['PC1', ['ping 192.168.10.2']], ['SW1', W('vlan 99;name ADMIN;interface vlan 99;ip address 192.168.99.2 255.255.255.0;no shutdown;exit;ip default-gateway 192.168.99.254')], ['SW1', ['copy run start', '']]],
+  trunk: [['PC1', ['ping 192.168.10.3']], ...['SW1', 'SW2'].map(s => [s, W('vlan 99;name NATIF;int g0/1;switchport mode trunk;switchport trunk native vlan 99;switchport trunk allowed vlan 10,20,99;do show interfaces trunk')]), ['PC1', ['ping 192.168.10.3']], ['SW1', ['copy run start', '']], ['SW2', ['copy run start', '']]],
+  static: [['R1', W('hostname R1;int g0/0;ip address 192.168.1.254 255.255.255.0;no shut;int g0/1;ip address 10.0.0.1 255.0.0.0;no shut')], ['R2', W('hostname R2;int g0/0;ip address 192.168.2.254 255.255.255.0;no shut;int g0/1;ip address 10.0.0.2 255.0.0.0;no shut')], ['R1', W('do show ip route;ip route 192.168.2.0 255.255.255.0 10.0.0.2')], ['R2', W('ip route 192.168.1.0 255.255.255.0 10.0.0.1')], ['PC1', ['ping 192.168.2.1']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
+  rip: [['R1', W('router rip;version 2;network 192.168.1.0;network 10.0.0.0;no auto-summary')], ['R2', W('router rip;version 2;network 10.0.0.0;network 192.168.2.0;no auto-summary')], ['R3', W('router rip;version 2;network 10.0.0.0;network 192.168.3.0;no auto-summary;ip route 0.0.0.0 0.0.0.0 10.0.0.5')], ['R1', P('show ip route')], ['PC1', ['ping 192.168.3.1']], ...['R1', 'R2', 'R3'].map(r => [r, ['copy run start', '']])],
+  ros: [['SW1', W('vlan 10;vlan 20;int f0/1;switchport mode access;switchport access vlan 10;int f0/2;switchport mode access;switchport access vlan 20;int g0/1;switchport mode trunk')], ['R1', W('int g0/0;no shutdown;int g0/0.10;encapsulation dot1q 10;ip address 192.168.10.254 255.255.255.0;int g0/0.20;encapsulation dot1q 20;ip address 192.168.20.254 255.255.255.0;do show ip route')], ['PC1', ['ping 192.168.20.1']], ['R1', ['copy run start', '']], ['SW1', ['copy run start', '']]],
+  ospf: [['R1', W('router ospf 1;router-id 1.1.1.1;network 192.168.1.0 0.0.0.255 area 0;network 10.0.0.0 0.0.0.3 area 0;passive-interface g0/0')], ['R2', W('router ospf 1;router-id 2.2.2.2;network 10.0.0.0 0.0.0.3 area 0;network 10.0.0.4 0.0.0.3 area 0;network 192.168.2.0 0.0.0.255 area 0;do show ip ospf neighbor')], ['R3', W('router ospf 1;router-id 3.3.3.3;network 10.0.0.4 0.0.0.3 area 0;network 192.168.3.0 0.0.0.255 area 0;passive-interface g0/0;default-information originate')], ['R1', P('show ip route')], ['PC1', ['ping 192.168.3.1', 'ping 8.8.8.8']], ...['R1', 'R2', 'R3'].map(r => [r, ['copy run start', '']])],
+  acl: [['PC2', ['ping 192.168.2.100']], ['R1', W('access-list 10 deny host 192.168.1.20;access-list 10 permit any;interface g0/1;ip access-group 10 out')], ['PC2', ['ping 192.168.2.100']], ['PC1', ['ping 192.168.2.100']], ['R1', W('access-list 110 deny tcp host 192.168.1.10 host 192.168.2.100 eq 80;access-list 110 permit ip any any;interface g0/0;ip access-group 110 in;do show access-lists')], ['PC1', ['curl http://192.168.2.100', 'ping 192.168.2.100']], ['R1', ['copy run start', '']]],
+  natdyn: [['R1', W('interface g0/0;ip nat inside;interface g0/1;ip nat outside;exit;access-list 1 permit 192.168.1.0 0.0.0.255;ip nat pool PUBLIC 203.0.113.10 203.0.113.11 netmask 255.255.255.0;ip nat inside source list 1 pool PUBLIC')], ['PC1', ['ping 198.51.100.10']], ['PC2', ['ping 198.51.100.10']], ['R1', P('show ip nat translations')], ['PC3', ['ping 198.51.100.10']], ['R1', W('ip nat inside source list 1 pool PUBLIC overload;do clear ip nat translation *')], ['PC3', ['ping 198.51.100.10']], ['R1', ['copy run start', '']]],
+  nat: [['PC1', ['ping 8.8.8.8']], ['R1', W('interface g0/0;ip nat inside;interface g0/1;ip nat outside;exit;access-list 1 permit 192.168.1.0 0.0.0.255;ip nat inside source list 1 interface g0/1 overload')], ['PC1', ['ping 8.8.8.8']], ['R1', W('do show ip nat translations;ip nat inside source static 192.168.1.100 203.0.113.10')], ['NET', ['curl http://203.0.113.10']], ['R1', ['copy run start', '']]],
+  dhcp: [['PC1', ['ipconfig /renew']], ['R1', W('ip dhcp excluded-address 192.168.10.1 192.168.10.10;ip dhcp pool LAN10;network 192.168.10.0 255.255.255.0;default-router 192.168.10.254;dns-server 8.8.8.8')], ['PC1', ['ipconfig /renew']], ['R1', W('do show ip dhcp binding;ip dhcp pool LAN20;network 192.168.20.0 255.255.255.0;default-router 192.168.20.254;dns-server 8.8.8.8')], ['R2', W('interface g0/0;ip helper-address 10.0.0.1')], ['PC3', ['ipconfig /renew', 'ping 192.168.10.11']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
+  secu: [['R1', W('ip domain-name tssr.lan;username admin secret Cisco123;crypto key generate rsa modulus 1024;ip ssh version 2;line vty 0 4;login local;transport input ssh')], ['PC1', ['ssh -l admin 192.168.1.254', 'Cisco123', 'enable', 'show users', 'exit']], ['PC2', ['telnet 192.168.1.254']], ['R1', W('access-list 5 permit host 192.168.1.10;line vty 0 4;access-class 5 in')], ['SW1', W('interface range fa0/3 - 24;shutdown;interface range fa0/1 - 2;switchport mode access;switchport port-security;switchport port-security maximum 1;switchport port-security mac-address sticky;switchport port-security violation shutdown;spanning-tree portfast;spanning-tree bpduguard enable;do show port-security;do show mac address-table')], ['R1', ['copy run start', '']], ['SW1', ['copy run start', '']]],
+  dep1: [['PC1', ['ping 192.168.2.1']], ['R1', W('do show ip interface brief;interface g0/1;no shutdown;do ping 10.0.0.2')], ['R2', W('do show ip route;no ip route 192.168.1.0 255.255.255.0 10.0.0.3;ip route 192.168.1.0 255.255.255.0 10.0.0.1')], ['PC1', ['ping 192.168.2.1']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
+  dep2: [['PC1', ['ping 192.168.10.3']], ['PC2', ['ping 192.168.20.3']], ['SW2', W('do show vlan brief;interface f0/1;switchport access vlan 10')], ['SW1', W('do show interfaces trunk;interface g0/1;switchport trunk allowed vlan add 10')], ['PC1', ['ping 192.168.10.3']], ['SW1', ['copy run start', '']], ['SW2', ['copy run start', '']]],
+  dep3: [['PC3', ['ipconfig /renew']], ['R2', W('do show running-config;interface g0/0;no ip helper-address;ip helper-address 10.0.0.1')], ['PC3', ['ipconfig /renew', 'ping 192.168.10.10']], ['R1', W('ip dhcp pool LAN20;default-router 192.168.20.254')], ['PC3', ['ipconfig /renew', 'ping 192.168.10.10']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
+  dep4: [['PC1', ['ping 192.168.2.100']], ['R1', W('do show access-lists;access-list 10 permit any')], ['PC1', ['ping 192.168.2.100', 'curl http://192.168.2.100']], ['PC2', ['ping 192.168.2.100']], ['R1', ['copy run start', '']]],
+  dephsrp: [['R1', ['enable', 'show standby brief', ...W('interface g0/1;standby 1 preempt').slice(1)]], ['PC-C', ['ipconfig', 'netsh interface ip set address "Ethernet" static 192.168.1.33 255.255.255.0 192.168.1.254']], ['S1', W('interface f0/5;shutdown')], ['PC-A', ['ping 209.165.200.225']], ['PC-C', ['ping 209.165.200.225']], ['S1', W('interface f0/5;no shutdown')], ['R1', ['show standby brief', 'copy run start', '']]],
+  depros: [['PC1', ['ping 192.168.10.254']], ['R1', ['enable', 'show ip interface brief', ...W('interface g0/0;no shutdown').slice(1)]], ['PC2', ['ping 192.168.20.254']], ['R1', ['show running-config', ...W('interface g0/0.20;encapsulation dot1q 20').slice(1)]], ['PC1', ['ping 192.168.20.1']], ['R1', ['copy run start', '']]],
+  depospf: [['PC1', ['ping 192.168.3.1']], ['R2', ['enable', 'show ip ospf neighbor']], ['R1', ['enable', 'show ip protocols', ...W('router ospf 1;no passive-interface g0/1').slice(1)]], ['R2', ['show ip protocols']], ['R3', ['enable', 'show ip protocols']], ['R2', [...W('router ospf 1;no network 10.0.0.4 0.0.0.3 area 1;network 10.0.0.4 0.0.0.3 area 0').slice(1), 'show ip ospf neighbor']], ['PC1', ['ping 192.168.3.1', 'ping 8.8.8.8']], ['R1', ['copy run start', '']], ['R2', ['copy run start', '']]],
+};
+// Défi du jour : une solution par défi (le défi change avec le jour)
+const DEFI_SOL = {
+  vt: [...['SW1', 'SW2'].map(s => [s, W('vlan 10;name COMPTA;vlan 20;name RH;interface f0/1;switchport mode access;switchport access vlan 10;interface f0/2;switchport mode access;switchport access vlan 20;interface g0/1;switchport mode trunk')]), ['PC1', ['ping 192.168.10.3']], ['PC2', ['ping 192.168.20.3']]],
+  roas: [['SW1', W('vlan 10;vlan 20;interface f0/1;switchport mode access;switchport access vlan 10;interface f0/2;switchport mode access;switchport access vlan 20;interface g0/1;switchport mode trunk')], ['R1', W('interface g0/0;no shutdown;interface g0/0.10;encapsulation dot1q 10;ip address 192.168.10.254 255.255.255.0;interface g0/0.20;encapsulation dot1q 20;ip address 192.168.20.254 255.255.255.0')], ['PC1', ['ping 192.168.20.1']]],
+  stat: [['R1', W('interface g0/0;ip address 192.168.1.254 255.255.255.0;no shutdown;interface g0/1;ip address 10.0.0.1 255.0.0.0;no shutdown;exit;ip route 192.168.2.0 255.255.255.0 10.0.0.2')], ['R2', W('interface g0/0;ip address 192.168.2.254 255.255.255.0;no shutdown;interface g0/1;ip address 10.0.0.2 255.0.0.0;no shutdown;exit;ip route 192.168.1.0 255.255.255.0 10.0.0.1')], ['PC1', ['ping 192.168.2.1']]],
+  ospf: [['R1', W('router ospf 1;network 192.168.1.0 0.0.0.255 area 0;network 10.0.0.0 0.0.0.3 area 0;passive-interface g0/0')], ['R2', W('router ospf 1;network 10.0.0.0 0.0.0.3 area 0;network 10.0.0.4 0.0.0.3 area 0;network 192.168.2.0 0.0.0.255 area 0')], ['R3', W('router ospf 1;network 10.0.0.4 0.0.0.3 area 0;network 192.168.3.0 0.0.0.255 area 0;passive-interface g0/0;default-information originate')], ['PC1', ['ping 192.168.3.1', 'ping 8.8.8.8']]],
+  hsrp: [['R1', W('interface g0/1;standby 1 ip 192.168.1.254;standby 1 priority 150;standby 1 preempt')], ['R3', W('interface g0/1;standby 1 ip 192.168.1.254')], ['S1', W('interface f0/5;shutdown')], ['PC-A', ['ping 209.165.200.225']], ['S1', W('interface f0/5;no shutdown')]],
+  dhcp: [['R1', W('interface g0/0;ip address 192.168.1.254 255.255.255.0;no shutdown;exit;ip dhcp excluded-address 192.168.1.1 192.168.1.10;ip dhcp pool LAN;network 192.168.1.0 255.255.255.0;default-router 192.168.1.254;dns-server 8.8.8.8')], ['PC1', ['ipconfig /renew', 'ping 192.168.1.254']]],
+};
+// Labs de la fiche (valeurs dans lab.p)
+const fiche = (L) => { const p = L.p, sw = L.id.startsWith('sw'), id = sw ? 'S1' : 'R1', last = sw ? 15 : 4;
+  const mid = sw ? `interface vlan 1;ip address ${p.ip} ${p.mask};no shutdown;exit;ip default-gateway ${p.gw}` : `interface g0/1;ip address ${p.lan} ${p.lmask};no shutdown;exit;interface s0/0/0;ip address ${p.ser} ${p.smask};clock rate ${p.clock};no shutdown;exit`;
+  return [[id, ['', ...W(`hostname ${p.name};no ip domain-lookup;${mid};enable secret ${p.en};line console 0;password ${p.con};login;logging synchronous;exit;line vty 0 ${last};password ${p.vty};login;logging synchronous;exit;service password-encryption`), 'copy running-config startup-config', '', 'show ip interface brief', 'show running-config', ...(sw ? [`ping ${p.gw}`] : ['show controllers s0/0/0', `ping ${p.peer}`])]], ['PC1', [`telnet ${sw ? p.ip : p.lan}`, p.vty, 'exit']]]; };
+CiscoLabs.modele = L => { const T = L.tasks; return !T.length ? null : T.every(t => t[4]) ? T.flatMap(t => t[4]) : L.id === 'defi' ? DEFI_SOL[L.p] : /^(sw|rt)(defi|base)$/.test(L.id) ? fiche(L) : SOL[L.id] || null; };
+})();
+/* =====================================================================
    Interface : terminal, appareils, panneau du lab (section #cisco)
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
@@ -8136,7 +8189,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); if (k === 2) bloque(+b.dataset.i); }; });
     qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => ouvreDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
-    q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
+    q('#ciSol').hidden = q('#ciCmp').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
   }
   let TK = [];
@@ -8312,6 +8365,7 @@ if (typeof document !== 'undefined') (function () {
   q('#ciSch').addEventListener('contextmenu', e => { const g = e.target.closest('.dv'); if (!g) return; e.preventDefault(); const id = g.dataset.v;
     MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
   q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) { aide(2); bloque(curIdx()); } qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
+  q('#ciCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'cisco:' + lab.id, lab: () => CompareIOS.cisco(lab, N), panne: EST_PANNE('cisco', lab.id), aide, bloque });
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
   COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
   window.CiscoUI.cols = COL;
@@ -8910,6 +8964,418 @@ function start(e, v) { const N = { devs: {}, links: [], pos: {}, v }, d = e.f(v)
 return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf };
 })();
 /* =====================================================================
+   Comparer une vraie configuration (show running-config) à l'objectif d'un lab. Sans page.
+   Le principe : le lab est résolu dans une copie, l'appareil choisi y est remplacé par la configuration collée, et on regarde quels objectifs tiennent.
+   Un écart n'est une erreur que s'il empêche un objectif : on remet les écarts un par un, et ceux qui ne gênent rien sont annoncés « sans conséquence ».
+   - CompareIOS.cisco(lab, N) et CompareIOS.reseau(exercice, valeurs) : le lab résolu, ses objectifs, ses appareils ;
+   - CompareIOS.compare(lab résolu, appareil, texte) : le rapport.
+   Les phrases sont dans 7b-expliquer-un-ecart.js.
+   ===================================================================== */
+const CompareIOS = (() => {
+const S = CiscoSim, { ip2n, n2ip } = S, X = S._;
+const sansPend = (k, v) => k === 'pend' ? undefined : v, copie = N => { const c = JSON.parse(JSON.stringify(N, sansPend)); S.fixup(c); return c; };
+const essai = (f, N) => { try { return !!f(N); } catch (e) { return false; } };
+const reglable = d => (d.kind === 'router' && !d.fw && d.role !== 'net') || d.kind === 'switch';
+
+/* ---------- Le lab résolu ---------- */
+/* Les pings, telnet et curl des postes sont refaits : leur ancien résultat ne prouve rien sur la nouvelle configuration. */
+function rejoue(N, postes) {
+  for (const d of Object.values(N.devs)) { const s = d.seen || {}, K = Object.keys(s).filter(k => /^(ping|curl|telnet|ssh|via|pingKO) /.test(k)); if (d.kind === 'pc') for (const k of K) delete s[k];
+    else for (const k of K) if (/^ping \d/.test(k) && s[k]) { const m = d.mode, c = d.cur; d.mode = 'priv'; S.exec(N, d.id, k); d.pend = null; d.mode = m; d.cur = c; } }
+  for (const [id, L] of postes) if (L.some(l => /renew/.test(l)) && N.devs[id].dhcp) S.exec(N, id, 'ipconfig /release');   // chacun redemande une adresse, comme au départ
+  for (const [id, L] of postes) for (const l of L) S.exec(N, id, l);
+  for (const d of Object.values(N.devs)) d.pend = null;
+}
+function cisco(lab, N0) {
+  const sol = CiscoLabs.modele(lab), T = lab.tasks; if (!sol || !T.length) return null;
+  const N = CiscoLabs.depart(lab, N0), av = {}; for (const id of lab.devs) av[id] = N.devs[id] && S.snap(N.devs[id]);
+  for (const [id, L] of sol) for (const l of L) { S.exec(N, id, l); T.forEach(t => essai(t[2], N)); }
+  const postes = sol.filter(([id]) => N.devs[id].kind === 'pc');
+  return fini({ N, postes, buts: T.map(t => ({ t: t[0], ok: t[2] })) }, lab.devs, id => av[id]);
+}
+/* Un objectif de « Monter un réseau » qui se tape (afficher, tester) : ses commandes sont dans sa réponse, « (PC1) ping … ». Rend celles des postes. */
+function geste(N, g) {
+  const o = [], L = s => (s.match(/\b[A-Z]+\d+\b/g) || []).filter(x => N.devs[x]); let ou = L(g[0]);
+  for (const l of g[3].split('\n')) { const m = /^\(([^)]*)\)\s*(.*)$/.exec(l), c = m ? m[2] : l; if (m) ou = L(m[1]); if (!c.trim()) continue;
+    for (const id of ou) { const d = N.devs[id], K = [c]; if (/^copy run/.test(c)) K.push(''); if (/^ssh /.test(c)) K.push('Tssr-2026', 'exit'); if (d.kind !== 'pc') d.mode = 'priv'; else o.push([id, K]); for (const x of K) S.exec(N, id, x); } }
+  return o;
+}
+function reseau(e, v) {
+  const E = NetExos, d = e.f(v), N0 = E.start(e, v), N = E.start(e, v); E.apply(N, d.sol);
+  const postes = Object.values(N.devs).filter(p => p.kind === 'pc' && p.role !== 'srv' && p.dhcp).map(p => [p.id, ['ipconfig /renew']]);
+  for (const g of d.goals) if (!essai(g[1], N)) postes.push(...geste(N, g));
+  return fini({ N, postes, buts: d.goals.map(g => ({ t: g[0], ok: g[1] })) }, Object.keys(N.devs).filter(i => !(N.lock || []).includes(i)), id => N0.devs[id] ? S.snap(N0.devs[id]) : '');
+}
+/* Les appareils à comparer : ceux dont dépend un objectif, d'abord ceux que le lab demande de régler */
+function fini(R, ids, avant) {
+  R.base = R.buts.map(b => essai(b.ok, R.N)); R.appareils = [];
+  for (const id of ids) { const d = R.N.devs[id]; if (!d || !reglable(d)) continue; const vide = evalue(R, installe(R, id, 'version 15.1').N), tient = vide.map((x, i) => R.base[i] && !x); if (tient.some(Boolean)) R.appareils.push({ id, kind: d.kind, nom: d.hostname, regle: avant(id) !== S.snap(d), tient }); }
+  R.appareils.sort((a, b) => b.regle - a.regle); return R;
+}
+
+/* ---------- Installer une configuration dans une copie du lab résolu ---------- */
+function installe(R, id, texte) {
+  const N = copie(R.N), m = N.devs[id], d = S.newDev(m.kind, id, m.model); d.seen = m.seen; if (m.nom) d.nom = m.nom; N.devs[id] = d; const note = {}; if (m.rsa) { d.rsa = m.rsa; note.rsa = !/crypto key generate/i.test(texte); } const r = S.charge(N, id, texte); d.seen = Object.assign({}, m.seen);
+  /* Ce qu'une configuration ne montre pas : les mots de passe chiffrés, la clé RSA, les adresses MAC apprises */
+  const cache = (o, k, w, quoi) => { const p = o && o[k]; if (!p || !X.dejaCh(p)) return; const x = w && w[k]; if (x && X.pwOk(p, x)) { o[k] = x; return; } if (/Qb5LzN9Xm0$/.test(p)) return; if (x) o[k] = x; (note.mdp = note.mdp || []).push(quoi); };
+  cache(d, 'secret', m, 'enable secret'); cache(d, 'enpw', m, 'enable password'); cache(d.con, 'pw', m.con, 'console'); cache(d.vty, 'pw', m.vty, 'lignes vty'); for (const u of Object.keys(d.users || {})) cache(d.users[u], 'pw', (m.users || {})[u] || {}, 'utilisateur ' + u);
+  for (const [n, i] of Object.entries(d.ifs)) if (i.ps && i.ps.macs && i.ps.macs.length) { const j = (m.ifs[n] || {}).ps; i.ps.macs = j ? j.macs.slice() : []; }
+  d.startup = S.snap(d); return { N, d, r, note };
+}
+function evalue(R, N) { rejoue(N, R.postes); return R.buts.map(b => essai(b.ok, N)); }
+
+/* ---------- Découper une configuration en éléments : un réglage = une clé, ses lignes ---------- */
+const VIDE = /^(version|building|current|using|!|end$|no service |service timestamps|ip classless|no ip address|duplex auto|speed auto|log-adjacency|description$|line aux)/i;
+const SEUL = [/^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
+  /^ip address \S+ \S+ secondary/, /^ip address/, /^encapsulation/, /^switchport (?:access vlan|mode|trunk native vlan|trunk allowed vlan|voice vlan|port-security (?:maximum|violation|mac-address sticky)|port-security)/, /^ip access-group \S+ (?:in|out)/, /^ip nat (?=inside|outside)/, /^standby \d+ (?:ip|priority|preempt|track \S+)/, /^standby version/, /^glbp \d+ (?:ip|priority|preempt|load-balancing)/, /^(?:clock rate|bandwidth|description|duplex|speed|channel-group|name)/, /^ip ospf (?:cost|priority|hello-interval|dead-interval|\d+ area)/, /^ip helper-address/,
+  /^version/, /^router-id/, /^eigrp router-id/, /^network \S+/, /^(?:password|login|logging synchronous|exec-timeout|history size|transport input|access-class)/];
+const cle = l => { if (/^ip access-group/.test(l)) return 'ip access-group ' + l.split(' ')[3]; if (/^ip nat (inside|outside)$/.test(l)) return 'ip nat'; if (/^switchport port-security mac-address sticky \S/.test(l)) return ''; for (const r of SEUL) { const m = r.exec(l); if (m) return m[0].trim(); } return l; };
+const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|ip access-list \S+ \S+|ip dhcp pool \S+)$/;
+/* clé → { b : bloc, h : ligne d'en-tête, k : réglage, L : lignes } */
+function elements(N, d) {
+  const clair = Object.assign({}, d, { pwenc: false }), T = X.runCfg(N, clair).split('\n'), M = new Map(); let b = '', h = '', ent = null;
+  const met = (k, l) => { const c = b + '|' + k; if (!M.has(c)) M.set(c, { c, b, h, k, L: [] }); M.get(c).L.push(l); };
+  if (d.pwenc) met('service password-encryption', 'service password-encryption');
+  for (const brut of T) {
+    let l = brut.trim(); if (!l || l === '!') continue; const ind = brut[0] === ' ';
+    if (!ind) { b = h = ''; ent = null; const t = TETES.find(([r]) => r.test(l)); if (t) { b = t[1](t[0].exec(l)); h = l; const phys = /^interface (Gig|Fast|Ser)[^.]*$|^interface Vlan1$|^line con/.test(l); if (!phys) met('#', l); continue; } if (ENTIER.test(l)) { ent = l; met(l, l); continue; } }
+    else if (ent) { const b0 = b; b = ''; met(ent, ' ' + l); b = b0; continue; }
+    if (VIDE.test(l) && !(b && /^version/.test(l)) || /^line aux/.test(h)) continue;
+    if (d.secret && /^enable secret/.test(l) && !X.dejaCh(d.secret)) l = 'enable secret ' + d.secret;
+    const u = /^username (\S+)(.*) secret 5 /.exec(l); if (u && d.users[u[1]] && !X.dejaCh(d.users[u[1]].pw)) l = `username ${u[1]}${u[2]} secret ${d.users[u[1]].pw}`;
+    const k = cle(l); if (k) met(k, l);
+  }
+  return M;
+}
+/* L'inverse : un texte que le simulateur peut relire. Une interface de routeur est éteinte d'origine : son en-tête suffit à dire qu'elle est allumée. */
+const RB = [/^\|/, /^interface /, /^router rip/, /^router ospf/, /^router eigrp/, /^line con/, /^line vty/], APRES = /^\|(ip (default-gateway|route|nat|access-list)|access-list|banner|login|ip routing)/;
+const RI = [/^encapsulation/, /^no switchport/, /^ip address (?!.*secondary)/, /^ip address/, /^switchport trunk/, /^switchport access/, /^switchport mode/, /^switchport port-security$/, /^switchport/, /^standby version/, /^standby \d+ ip/, /^glbp \d+ ip/, /^(?!shutdown|channel-group)/, /^channel-group/, /^shutdown/];
+const RG = [/^hostname/, /^ip routing/, /^vlan /, /^(?!ip nat|ip route|access-list|ip access-list)/, /^ip nat pool/, /^ip route/, /^ip access-list|^access-list/, /^ip nat/];
+const rang = (R, x) => { const k = R.findIndex(r => r.test(x)); return k < 0 ? R.length : k; };
+function compose(M, d) {
+  const E = [...M.values()], blocs = [...new Set(E.map(e => e.b))]; if (d) for (const n of Object.keys(d.ifs)) if (/^(Gig|Ser)[^.]*$/.test(n) && d.kind === 'router' && !blocs.includes('interface ' + n) || n === 'Vlan1' && !blocs.includes('interface Vlan1')) blocs.push('interface ' + n);
+  blocs.sort((a, b) => rang(RB, a ? a : '|') - rang(RB, b ? b : '|') || (/^interface/.test(a) && /^interface/.test(b) ? X.ifSort(a.slice(10), b.slice(10)) : 0)); const o = ['version 15.1'], fin = [];
+  for (const b of blocs) { const L = E.filter(e => e.b === b).sort((x, y) => (x.k === '#' ? -1 : 0) - (y.k === '#' ? -1 : 0) || rang(b ? RI : RG, x.k) - rang(b ? RI : RG, y.k)); if (!b) { for (const e of L) (APRES.test('|' + e.k) ? fin : o).push(...e.L); continue; } if (/^line/.test(b)) { o.push('!', ...fin.splice(0)); } const t = L.find(e => e.k === '#'); o.push('!', t ? t.L[0] : /^line con/.test(b) ? 'line con 0' : b, ...L.filter(e => e.k !== '#').flatMap(e => e.L.map(x => ' ' + x))); }
+  return o.concat(fin.length ? ['!', ...fin] : [], 'end').join('\n');
+}
+
+/* ---------- Le texte collé ---------- */
+const ENT_VLAN = /^VLAN\s+Name\s+Status/i, LIG_VLAN = /^\s*(\d{1,4})\s+(\S+)\s+(active|act\/|suspended|sus\/)/i;
+/* « show vlan brief » collé avec la configuration : ses VLAN deviennent des lignes de configuration */
+function nettoie(texte) {
+  const out = [], vl = []; let tab = false; for (const l of String(texte).replace(/\r/g, '').replace(/ *--More-- *(?:[\b]+ *[\b]*)?/gi, '').split('\n')) { if (ENT_VLAN.test(l.trim())) { tab = true; out.push(''); continue; } const m = LIG_VLAN.exec(l); if (m) { if (+m[1] > 1 && +m[1] < 1002) vl.push([+m[1], m[2]]); tab = true; out.push(''); continue; }
+    if (tab && (/^[\s-]*$/.test(l) || /^\s+(Fa|Gi|Po|Et)/.test(l))) { out.push(''); continue; } tab = false; out.push(l); }
+  return { L: out, vl };
+}
+/* Le vrai appareil n'a pas toujours les mêmes noms de ports que celui du lab (Fa0/0, Gi0/0/0, Gi1/0/1…) : si le lab a le port de même numéro, on le lit comme lui. Rend [[préfixe lu, préfixe du lab]]. */
+const PREF = { router: [[/^(?:Ethernet0\/|FastEthernet0\/|GigabitEthernet0\/0\/)$/, 'GigabitEthernet0/'], [/^Serial(?:\d\/|\d\/\d\/)$/, 'Serial0/0/']], switch: [[/^(?:Ethernet0\/|FastEthernet1\/0\/|GigabitEthernet1\/0\/)$/, 'FastEthernet0/'], [/^(?:GigabitEthernet1\/1\/|TenGigabitEthernet1\/1\/)$/, 'GigabitEthernet0/']] };
+const ligneIf = l => { const m = /^\s*interface\s+([a-z]+)\s*([\d\/]+?)(\d+)(?:\.\d+)?\s*$/i.exec(l); if (!m) return null; const t = ['Ethernet', 'FastEthernet', 'GigabitEthernet', 'TenGigabitEthernet', 'Serial'].filter(x => x.toLowerCase().startsWith(m[1].toLowerCase())); return t.length === 1 && /\/$/.test(m[2]) ? { p: t[0] + m[2], n: m[3] } : null; };
+function adapte(L, m) {
+  L = L.map(l => /^\s*(enable|username)\b/i.test(l) ? l.replace(/\bsecret [489] \S+/i, 'secret 5 $1$0000$0000000000000000000000') : l);   // chiffrement récent : illisible lui aussi
+  const P = {}; for (const l of L) { const i = ligneIf(l); if (i) (P[i.p] = P[i.p] || []).push(i.n); } const o = [];
+  for (const p of Object.keys(P)) { if (P[p].some(n => m.ifs[p + n])) continue; const x = PREF[m.kind].find(([re]) => re.test(p)); if (x && !P[x[1]] && !o.some(y => y[1] === x[1]) && P[p].some(n => m.ifs[x[1] + n])) o.push([p, x[1]]); }
+  if (!o.length) return { L, noms: o };
+  const COURT = { Ethernet: 'e(?:thernet)?', FastEthernet: 'f(?:a(?:stethernet)?)?', GigabitEthernet: 'g(?:i(?:gabitethernet)?)?', TenGigabitEthernet: 'te(?:ngigabitethernet)?', Serial: 's(?:e(?:rial)?)?' }, re = o.map(([a, b]) => { const k = /^(\D+)(.*)$/.exec(a); return [new RegExp('\\b' + COURT[k[1]] + '\\s*' + k[2].replace(/\//g, '\\/') + '(?=\\d+(?:\\.\\d+)?(?:\\s|$))', 'gi'), b]; });
+  return { L: L.map(l => /^\s*(description|banner|hostname|remark|name)\b/i.test(l) ? l : re.reduce((t, [x, b]) => t.replace(x, b), l)), noms: o };
+}
+const estRun = L => L.some(l => /^(building|current) configuration|^version \d/i.test(l.trim())), nomDe = L => { const m = L.map(l => /^\s*(?:\S+[>#]\s*)?hostname\s+(\S+)/i.exec(l)).filter(Boolean); return m.map(x => x[1]); };
+/* Quel appareil du lab est-ce ? D'après son nom, sinon d'après le genre de ses ports */
+function devine(R, texte) {
+  const L = nettoie(texte).L, n = nomDe(L)[0], A = R.appareils; if (n) { const a = A.find(a => a.nom.toLowerCase() === n.toLowerCase() || a.id.toLowerCase() === n.toLowerCase()); if (a) return { id: a.id, sur: 1 }; }
+  const g = genre(L), a = A.find(a => a.kind === g) || A[0]; return a ? { id: a.id, sur: 0 } : null;
+}
+const genre = L => L.some(l => /^\s*(switchport|spanning-tree portfast|interface (fa|fastethernet) ?0\/([5-9]|[12]\d))/i.test(l)) ? 'switch' : L.some(l => /^\s*(router (rip|ospf|eigrp)|ip nat|encapsulation|clock rate|interface ser)/i.test(l)) ? 'router' : '';
+/* Numéro de la ligne collée qui a donné ce réglage */
+function situe(L, b, l) {
+  const nu = x => x.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^\S+[>#] ?/, ''), v = nu(l), can = x => { const m = /^interface (.+)$/.exec(nu(x)); return m ? 'interface ' + LectureIOS.canonIf(m[1]) : nu(x).replace(/^line con(sole)? 0.*/, 'line con').replace(/^line vty.*/, 'line vty').replace(/^(router \w+).*/, '$1'); }, B = b ? can(b.replace(/^line con$/, 'line con 0')) : ''; let c = '';
+  for (let k = 0; k < L.length; k++) { const x = L[k]; if (!x.trim()) continue; if (/^\s*!/.test(x)) { c = ''; continue; } const t = nu(x); if (/^(interface|router|line|vlan \d+|ip access-list|ip dhcp pool)(?: |$)/.test(t)) c = can(x); else if (!/^\s/.test(x) && L.some(y => /^\s+\S/.test(y))) c = ''; if (t === v && (!B || c === B)) return k + 1; }
+  return 0;
+}
+
+/* ---------- Comparer ---------- */
+function ecarts(A, B) {   // A : le modèle, B : la configuration collée. Un bloc absent d'un côté = un seul écart.
+  const o = [], vus = new Set(), aBloc = (M, b) => [...M.values()].some(e => e.b === b);
+  for (const c of new Set([...A.keys(), ...B.keys()])) { if (vus.has(c)) continue; const a = A.get(c), b = B.get(c), e = a || b; if (a && b && a.L.join('\n') === b.L.join('\n')) continue;
+    if (e.k === '#' && !(a && b)) { const K = [...(a ? A : B).keys()].filter(x => (a ? A : B).get(x).b === e.b); K.forEach(x => vus.add(x)); o.push({ K, bloc: e.b, k: '#', type: a ? 'manque' : 'trop', a: K.map(x => A.get(x)).filter(Boolean), b: K.map(x => B.get(x)).filter(Boolean) }); continue; }
+    vus.add(c); o.push({ K: [c], bloc: e.b, k: e.k, type: !b ? 'manque' : !a ? 'trop' : 'change', a: a ? [a] : [], b: b ? [b] : [] }); }
+  return o;
+}
+function compare(R, id, texte) {
+  const { L: L0, vl } = nettoie(texte), { L, noms } = adapte(L0, R.N.devs[id]), ap = R.appareils.find(a => a.id === id), m = R.N.devs[id]; if (!L.join('').trim()) return { vide: 1 };
+  if (new Set(nomDe(L)).size > 1) return { plusieurs: nomDe(L) }; const g = genre(L); if (g && g !== m.kind) return { genre: g, attendu: m.kind };
+  const run = estRun(L), src = L.concat(vl.length ? ['!', ...vl.flatMap(([v, n]) => ['vlan ' + v, ' name ' + n, '!'])] : []).join('\n');
+  const P = installe(R, id, src), A = elements(R.N, m), B = elements(P.N, P.d), note = P.note;
+  if (!P.r.ok.length) return { illisible: 1, non: P.r.non };
+  /* Un vrai switch garde ses VLAN dans vlan.dat : absents de show running-config, ils ne sont pas jugés */
+  if (m.kind === 'switch' && run && !L.some(l => /^\s*vlan \d/i.test(l)) && !vl.length) { const V = [...A.values()].filter(e => /^vlan /.test(e.k)); if (V.length) { for (const k of [...B.keys()]) if (/^\|vlan /.test(k)) B.delete(k); for (const e of V) B.set(e.c, e); note.vlan = V.map(e => +e.k.slice(5)); } }
+  const E = ecarts(A, B), avec = G => { const M = new Map(A); for (const e of G) for (const c of e.K) { const b = B.get(c); if (b) M.set(c, b); else M.delete(c); } return M; }, juge = G => { const N = installe(R, id, compose(avec(G), m)).N; return evalue(R, N); }, tient = r => r.every((x, i) => x || !base[i]);
+  const base = juge([]), final = juge(E); let ok = [], ko = [];
+  /* On garde les écarts tant que les objectifs tiennent. Ce qui reste est à corriger. */
+  const trie = G => { if (!G.length) return; if (tient(juge(ok.concat(G)))) { ok = ok.concat(G); return; } if (G.length === 1) { ko.push(G[0]); return; } const k = G.length >> 1; trie(G.slice(0, k)); trie(G.slice(k)); };
+  const ordre = { trop: 0, change: 1, manque: 2 }; trie(E.slice().sort((a, b) => ordre[a.type] - ordre[b.type]));
+  for (let k = 0; k < ko.length && ko.length > 1 && ko.length < 9; k++) for (let j = k + 1; j < ko.length; j++) if (tient(juge(ok.concat([ko[k], ko[j]])))) { ok.push(ko[k], ko[j]); ko.splice(j, 1); ko.splice(k, 1); k = -1; break; }   // deux écarts qui vont ensemble : une ACL renommée et son emploi
+  /* Une adresse différente du plan se dit toujours, même quand aucun objectif du lab ne la teste */
+  let plan = ok.filter(e => e.k === 'ip address' && e.type !== 'trop'); ok = ok.filter(e => !plan.includes(e));
+  /* Deux appareils avec la même adresse : le simulateur ne reproduit pas ce conflit, un vrai réseau en souffre. C'est toujours une erreur. */
+  const double = plan.filter(e => e.b.length && ExpliqueIOS.chezQui({ M: R.N, id }, e.b[0].L[0].split(' ')[2])); double.forEach(e => { e.conflit = 1; }); plan = plan.filter(e => !e.conflit); ko.push(...double);
+  for (const e of ko.concat(plan)) { const r = juge(ok.concat([e])); e.buts = r.map((x, i) => base[i] && !x ? i : -1).filter(i => i >= 0); e.lignes = e.b.flatMap(x => x.L.map(l => { const n = situe(L, x.k === '#' || !x.b ? '' : x.b, l); return { l: n ? L0[n - 1].trim() : l, n }; })); }
+  const tout = [...B.values()], C = { R, id, m, M: R.N, B: tout, A: [...A.values()], brut: L, non: P.r.non.filter(x => x.genre === 'refus') };
+  /* Les explications reprennent les noms de ports de l'appareil collé */
+  const rend = t => noms.reduce((t, [a, b]) => t.split(b).join(a).replace(new RegExp('\\b' + ExpliqueIOS.nomCourt(b).replace(/\//g, '\\/') + '(?=\\d)', 'g'), ExpliqueIOS.nomCourt(a)), t);
+  const habille = e => { const x = ExpliqueIOS.ecart(e, C); for (const k of ['t', 'p', 'v']) x[k] = rend(x[k]); x.att = x.att.map(rend); x.cor = x.cor.map(rend); e.lignes.forEach(l => { if (!l.n) l.l = rend(l.l); }); return Object.assign(e, x); };
+  const non = P.r.non.map(x => { const l = L0[x.n - 1]; return Object.assign({}, x, { l: l && l.trim() || x.l, pourquoi: rend(x.pourquoi) }); });
+  return { id, run, coupe: run && !L.some(l => /^\s*end\s*$/i.test(l)), noms, buts: R.buts.map((b, i) => ({ i, t: b.t, ici: ap ? ap.tient[i] : false, ok: final[i] || !base[i] })).filter(b => b.ici || !b.ok), ko: groupe(ko.sort((a, b) => a.buts[0] - b.buts[0])).map(habille), plan: groupe(plan).map(habille), sans: groupe(ok).map(e => Object.assign(e, { t: rend(ExpliqueIOS.court(e)) })), non, lues: P.r.ok.length, note, sauve: R.buts.some(b => /sauvegarde/i.test(b.t)) };
+}
+/* Le même écart sur plusieurs ports : une seule explication */
+function groupe(E) {
+  const o = []; for (const e of E) { const v = JSON.stringify([e.k, e.type, e.a.map(x => x.L), e.b.map(x => x.L)]), g = /^interface (Fast|Gigabit)/.test(e.bloc) && !/\./.test(e.bloc) && e.k !== '#' && o.find(x => x.v === v && x.f === e.bloc.replace(/\d+$/, '')); if (g) { g.ports.push(e.bloc.slice(10)); g.K.push(...e.K); g.buts = [...new Set([...(g.buts || []), ...(e.buts || [])])]; } else o.push(Object.assign(e, { v, f: e.bloc.replace(/\d+$/, ''), ports: /^interface /.test(e.bloc) ? [e.bloc.slice(10)] : [] })); }
+  o.forEach(e => e.ports.sort(X.ifSort)); return o;
+}
+return { cisco, reseau, geste, compare, devine, elements, compose, installe, evalue, _: { nettoie, situe, ecarts, adapte } };
+})();
+/* =====================================================================
+   Expliquer un écart entre une configuration collée et l'objectif d'un lab : ce qui est différent, ce que ça provoque,
+   comment le voir soi-même, et les commandes qui corrigent. Sans page.
+   Un écart = { bloc, k : réglage, type : manque | trop | change, a : éléments attendus, b : éléments collés, ports }.
+   Nouveau réglage : une ligne dans REGLES, [motif du bloc, motif du réglage, (c) => ({ t, p, v })].
+   ===================================================================== */
+const ExpliqueIOS = (() => {
+const S = CiscoSim, { ip2n, n2ip, netOf, plen } = S;
+const court = n => S.shortIf ? String(n).replace(/^GigabitEthernet/, 'G').replace(/^FastEthernet/, 'Fa').replace(/^Serial/, 'S') : n;
+const pl = m => '/' + plen(ip2n(m)), mots = (l, k) => String(l || '').trim().split(/\s+/)[k];
+/* Fa0/3, Fa0/4, Fa0/5 → « Fa0/3 à Fa0/5 » ; pour les commandes : f0/3 - 5 */
+function suites(P) { const o = []; for (const p of P) { const m = /^(.*\/)(\d+)$/.exec(p), d = o[o.length - 1]; if (m && d && d.r === m[1] && d.z === +m[2] - 1) d.z = +m[2]; else o.push(m ? { r: m[1], a: +m[2], z: +m[2] } : { r: p, a: null }); } return o; }
+const ports = P => suites(P).map(s => s.a == null ? court(s.r) : s.a === s.z ? court(s.r + s.a) : `${court(s.r + s.a)} à ${court(s.r + s.z)}`).join(', ');
+const plage = P => P.length < 2 ? 'interface ' + P[0] : 'interface range ' + suites(P).map(s => s.a == null ? s.r : s.a === s.z ? s.r + s.a : `${s.r}${s.a} - ${s.z}`).join(', ');
+const liste = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1];
+
+/* ---------- Ce que le lab sait des autres appareils ---------- */
+const passerellePour = (c, a) => Object.values(c.M.devs).filter(d => d.kind === 'pc' && d.gw === ip2n(a)).map(d => d.id);
+const sautPour = (c, a) => Object.values(c.M.devs).filter(d => d.id !== c.id && (d.routes || []).some(r => r.nh === ip2n(a))).map(d => d.id);
+function chezQui(c, a) { const n = ip2n(a); for (const d of Object.values(c.M.devs)) { if (d.id === c.id) continue; if (d.kind === 'pc' ? d.ip === n : Object.values(d.ifs || {}).some(i => i.ip === n && !i.shut)) return d.id; } return ''; }
+function enFace(c, ifn) { for (const [a, ia, b, ib] of c.M.links) { if (a === c.id && ia === ifn) return { id: b, p: ib }; if (b === c.id && ib === ifn) return { id: a, p: ia }; } return null; }
+const versQui = (c, P) => { const V = [...new Set(P.map(p => (enFace(c, p.replace(/\..*/, '')) || {}).id).filter(Boolean))]; return V.length ? ` (vers ${liste(V)})` : ''; };
+const nomReseau = (net, m) => plen(ip2n(m)) === 0 ? 'tout le reste (route par défaut)' : `${net}${pl(m)}`;
+const ailleurs = (c, l) => { const x = c.B.find(e => e.k === 'ip address' && e.b !== c.e.bloc && e.L[0] === l); return x ? x.b.slice(10) : ''; };
+
+const V = { ib: 'show ip interface brief', run: 'show running-config', rt: 'show ip route', vl: 'show vlan brief', tr: 'show interfaces trunk', acl: 'show access-lists', nat: 'show ip nat statistics', on: 'show ip ospf neighbor', en: 'show ip eigrp neighbors', pr: 'show ip protocols', hs: 'show standby brief', gl: 'show glbp brief', ps: 'show port-security', st: 'show spanning-tree', ec: 'show etherchannel summary', ssh: 'show ip ssh' };
+
+/* ---------- Réglages d'une interface ---------- */
+function adresse(c) {
+  const at = c.a[0], eu = c.b[0], I = c.ou, A = at && mots(at, 2), ma = at && mots(at, 3), B = eu && mots(eu, 2), mb = eu && mots(eu, 3);
+  if (!at) return { t: `${I} : une adresse en trop, ${B}${pl(mb)}`, p: 'Le lab ne met pas d\'adresse ici. Une interface qui a une adresse crée un réseau de plus dans la table de routage, et il peut prendre la place du vrai.', v: V.rt };
+  if (!eu) { const x = ailleurs(c, at); return x ? { t: `${I} : l'adresse ${A} est sur ${court(x)}`, p: `Le câble de ce réseau arrive sur ${I}${versQui(c, c.e.ports)}. L'adresse doit être sur l'interface où arrive le câble, sinon personne ne répond.`, v: V.ib } : { t: `${I} : pas d'adresse IP`, p: `Sans adresse, ${c.id} n'est pas présent dans le réseau ${n2ip(netOf(ip2n(A), ip2n(ma)))}${pl(ma)} : il ne peut ni y répondre, ni y envoyer un paquet.${sert(c, A)}`, v: V.ib }; }
+  if (A === B) { const g = plen(ip2n(mb)) < plen(ip2n(ma)); return { t: `${I} : masque faux, ${pl(mb)} au lieu de ${pl(ma)}`, p: g ? `Avec ${mb}, ${c.id} croit que des adresses d'un autre réseau sont ses voisines directes. Sans route plus précise, il les appelle sur ce câble, et personne ne répond.` : `Avec ${mb}, ${c.id} croit son réseau plus petit qu'il ne l'est : une partie des machines branchées dessus lui paraît ailleurs, et il ne sait pas les joindre.`, v: V.run + ' (show ip interface brief ne montre pas le masque)' }; }
+  const x = ailleurs(c, at), q = chezQui(c, B);
+  if (x) return { t: `${I} et ${court(x)} : adresses échangées`, p: `${A} est sur ${court(x)}, alors que le câble de ce réseau arrive sur ${I}${versQui(c, c.e.ports)}. Chaque interface parle donc dans le mauvais réseau.`, v: V.ib };
+  if (q) return { t: `${I} : ${B} est déjà l'adresse de ${q}`, p: `Deux appareils avec la même adresse se gênent : les réponses partent tantôt vers l'un, tantôt vers l'autre. Le lab attend ${A} ici.${sert(c, A)}`, v: V.ib };
+  const hors = netOf(ip2n(B), ip2n(ma)) !== netOf(ip2n(A), ip2n(ma)), f = enFace(c, c.e.ports[0]);
+  return { t: `${I} : ${B} au lieu de ${A}`, p: (hors ? `${B} n'est pas dans le réseau ${n2ip(netOf(ip2n(A), ip2n(ma)))}${pl(ma)}${f ? ', celui de ' + f.id + ' au bout du câble' : ''}. Deux appareils reliés doivent être dans le même réseau pour se parler.` : 'Le réseau est le bon, mais les autres appareils cherchent une autre adresse.') + sert(c, A), v: V.ib };
+}
+const sert = (c, a) => { const p = passerellePour(c, a), r = sautPour(c, a); return p.length ? ` ${a} est la passerelle de ${liste(p)}.` : r.length ? ` ${liste(r)} ${r.length > 1 ? 'envoient' : 'envoie'} ses paquets à ${a} : c'est le prochain saut de sa route.`.replace(/envoient ses/, 'envoient leurs').replace(/saut de sa route/, r.length > 1 ? 'saut de leur route' : 'saut de sa route') : ''; };
+const IF = /^interface /, VLN = l => mots(l, 0) === 'vlan' ? mots(l, 1) : '';
+
+const REGLES = [
+[IF, /^ip address$/, adresse],
+[IF, /^ip address .*secondary/, c => ({ t: `${c.ou} : seconde adresse ${c.a.length ? 'absente' : 'en trop'}`, p: 'Une adresse secondaire place l\'interface dans un second réseau.', v: V.run })],
+[IF, /^shutdown$/, c => c.e.type === 'trop' ? { t: `${c.ou} : ${c.pl ? 'éteints' : 'éteinte'}`, p: `La ligne « shutdown » coupe le port${versQui(c, c.e.ports)} : rien ne passe, même si tout le reste est juste. Une interface de routeur est éteinte d'origine, il faut l'allumer une fois.`, v: V.ib + ' : elle affiche « administratively down »' } : { t: `${c.ou} : ${c.pl ? 'devraient être éteints' : 'devrait être éteinte'}`, p: 'Un port inutilisé qui reste allumé est une prise ouverte : quelqu\'un peut s\'y brancher et entrer dans le réseau.', v: V.ib }],
+[IF, /^switchport trunk encapsulation/, c => ({ t: `${c.ou} : méthode de trunk pas choisie`, p: 'Certains switchs connaissent deux façons de numéroter les VLAN (ISL, l\'ancienne, et 802.1Q). Tant que tu n\'as pas choisi dot1q, ils refusent « switchport mode trunk ».', v: V.tr })],
+[IF, /^encapsulation/, c => ({ t: c.b.length ? `${c.ou} : VLAN ${mots(c.b[0], 2)} au lieu de ${mots(c.a[0], 2)}` : `${c.ou} : numéro de VLAN absent`, p: `Une sous-interface ne reçoit que les trames qui portent son numéro de VLAN. ${c.b.length ? `Celles du VLAN ${mots(c.a[0], 2)} arrivent sur le câble, mais aucune sous-interface ne les prend.` : 'Sans encapsulation dot1Q, elle ne reçoit rien et refuse même une adresse.'} Le numéro après le point (${c.ou}) n'est qu'un nom : c'est la ligne encapsulation qui compte.`, v: V.run })],
+[IF, /^switchport mode$/, c => { const t = /trunk/.test(c.a[0] || ''); return { t: `${c.ou} : ${t ? 'pas en trunk' : 'pas en mode accès'}`, p: t ? `Ce lien${versQui(c, c.e.ports)} doit porter plusieurs VLAN. En mode accès, il n'en laisse passer qu'un seul : les autres VLAN sont coupés à cet endroit.` : 'Un port vers un poste se met en mode accès : il appartient à un seul VLAN, et ne peut pas devenir un trunk par négociation.', v: t ? V.tr + ' : le port doit être dans la liste' : V.vl }; }],
+[IF, /^switchport access vlan$/, c => { const x = mots(c.a[0], 3) || '1', y = mots(c.b[0], 3) || '1'; return { t: `${c.ou} : VLAN ${y} au lieu du VLAN ${x}`, p: `${c.pl ? 'Ces ports sont' : `Ce port${versQui(c, c.e.ports)} est`} dans le VLAN ${y}${y === '1' ? ', celui d\'origine' : ''}. Deux VLAN sont comme deux switchs séparés : la machine branchée ne voit pas les autres du VLAN ${x}, ni sa passerelle.`, v: V.vl }; }],
+[IF, /^switchport trunk native vlan$/, c => { const x = mots(c.a[0], 4) || '1', y = mots(c.b[0], 4) || '1', f = enFace(c, c.e.ports[0]); return { t: `${c.ou} : VLAN natif ${y} au lieu de ${x}`, p: `Le VLAN natif circule sans numéro sur le trunk. S'il n'est pas le même des deux côtés${f ? ` (${f.id} attend le ${x})` : ''}, les trames d'un VLAN arrivent dans l'autre : panne, et fuite entre deux VLAN.`, v: V.tr + ', à comparer des deux côtés' }; }],
+[IF, /^switchport trunk allowed vlan$/, c => { const f = l => l ? S._.court ? String(l).replace(/^.*vlan /, '') : l : 'tous'; return { t: `${c.ou} : VLAN autorisés ${f(c.b[0])}, attendu ${f(c.a[0])}`, p: 'Un VLAN absent de cette liste ne traverse pas le trunk, même s\'il existe sur les deux switchs. Attention au piège : « allowed vlan 30 » remplace toute la liste, « allowed vlan add 30 » en ajoute un.', v: V.tr + ' : ligne « Vlans allowed on trunk »' }; }],
+[IF, /^switchport voice vlan$/, c => ({ t: `${c.ou} : VLAN de la voix ${c.b.length ? mots(c.b[0], 3) + ' au lieu de ' + (mots(c.a[0], 3) || 'aucun') : 'absent'}`, p: 'Le téléphone IP apprend son VLAN par cette ligne. Sans elle, ses appels passent dans le VLAN des PC, ou il n\'a pas d\'adresse.', v: V.run })],
+[IF, /^switchport port-security$/, c => ({ t: `${c.ou} : sécurité des ports ${c.a.length ? 'pas activée' : 'activée en trop'}`, p: c.a.length ? 'La ligne « switchport port-security » seule est l\'interrupteur. Sans elle, le maximum, la violation et le sticky sont écrits mais ne servent à rien.' : 'Le port n\'accepte plus qu\'un nombre limité de machines, ce que le lab ne demande pas ici.', v: V.ps })],
+[IF, /^switchport port-security/, c => ({ t: `${c.ou} : ${/maximum/.test(c.e.k) ? 'nombre de machines autorisées' : /violation/.test(c.e.k) ? 'réaction à une machine inconnue' : 'apprentissage des adresses MAC'} différent${/réaction/.test(c.e.k) ? 'e' : ''}`, p: /maximum/.test(c.e.k) ? 'Le maximum dit combien d\'adresses MAC le port accepte (1 d\'origine). Trop haut, on peut brancher un switch pirate ; trop bas, un poste normal bloque le port.' : /violation/.test(c.e.k) ? '« shutdown » (d\'origine) éteint le port, « restrict » bloque et compte, « protect » bloque sans rien dire.' : '« sticky » retient l\'adresse MAC de la première machine branchée et l\'écrit dans la configuration.', v: V.ps })],
+[IF, /^channel-group/, c => ({ t: `${c.ou} : agrégat ${c.b.length ? 'différent' : 'absent'}`, p: 'Les liens d\'un EtherChannel doivent avoir le même numéro de groupe d\'un côté, et des modes compatibles des deux côtés (active avec active ou passive ; desirable avec desirable ou auto ; on avec on). Sinon le spanning-tree bloque les liens en trop.', v: V.ec })],
+[IF, /^spanning-tree portfast/, c => ({ t: `${c.ou} : PortFast ${c.a.length ? 'absent' : 'en trop'}`, p: c.a.length ? 'Sans PortFast, un poste attend environ 30 secondes avant que le port ne laisse passer ses trames.' : 'PortFast est réservé aux ports des postes. Sur un lien entre switchs, il peut créer une boucle.', v: V.run })],
+[IF, /^spanning-tree bpduguard/, c => ({ t: `${c.ou} : BPDU guard ${c.a.length ? 'absent' : 'en trop'}`, p: 'BPDU guard éteint le port si un switch y est branché. Il se met sur les ports des postes, jamais entre deux switchs.', v: V.run })],
+[IF, /^no switchport/, c => ({ t: `${c.ou} : ${c.a.length ? 'toujours un port de switch' : 'port routé en trop'}`, p: 'Sur un switch de couche 3, « no switchport » transforme le port en interface de routeur. C\'est nécessaire avant de lui donner une adresse IP.', v: V.ib })],
+[IF, /^ip nat$/, c => { const x = mots(c.a[0], 2), y = mots(c.b[0], 2); return { t: x && y ? `${c.ou} : NAT ${y} au lieu de ${x}` : `${c.ou} : ip nat ${x || y} ${x ? 'absent' : 'en trop'}`, p: 'Le NAT ne traduit que les paquets qui entrent par une interface « inside » (côté privé) et sortent par une interface « outside » (côté Internet). S\'il manque un côté, ou s\'ils sont inversés, rien n\'est traduit et Internet ne sait pas répondre.', v: V.nat + ' : lignes « Outside interfaces » et « Inside interfaces »' }; }],
+[IF, /^ip access-group/, c => { const s = mots(c.e.k, 2), x = mots(c.a[0], 2), y = mots(c.b[0], 2), autre = c.B.find(e => /^ip access-group/.test(e.k) && e.L[0].split(' ')[2] === x && (e.b !== c.e.bloc || e.k !== c.e.k)); return { t: x && y ? `${c.ou} : ACL ${y} au lieu de ${x}` : x ? `${c.ou} : ACL ${x} pas appliquée en « ${s} »` : `${c.ou} : ACL ${y} appliquée en trop`, p: !x ? 'Cette liste filtre un trafic que le lab veut laisser passer. Et une ACL qui n\'autorise rien refuse tout : elle finit toujours par un « deny any » invisible.' : autre ? `L'ACL ${x} est bien écrite, mais posée sur ${court(autre.b.slice(10))} en « ${autre.k.split(' ')[2]} ». « in » filtre ce qui entre dans le routeur par cette interface, « out » ce qui en sort.` : `Une ACL écrite mais appliquée nulle part ne filtre rien. « in » filtre ce qui entre dans le routeur par cette interface, « out » ce qui en sort.`, v: 'show ip interface ' + court(c.e.ports[0] || '') }; }],
+[IF, /^clock rate/, c => ({ t: `${c.ou} : horloge ${c.b.length ? mots(c.b[0], 2) + ' au lieu de ' + (mots(c.a[0], 2) || 'aucune') : 'absente'}`, p: 'Sur un câble série, le côté DCE donne le rythme. Sans clock rate de ce côté, le lien reste coupé (« line protocol is down »).', v: 'show controllers ' + court(c.e.ports[0] || '') })],
+[IF, /^standby \d+ ip/, c => ({ t: `${c.ou} : adresse virtuelle ${c.b.length ? mots(c.b[0], 3) + ' au lieu de ' + (mots(c.a[0], 3) || 'aucune') : 'HSRP absente'}`, p: 'Les postes ont cette adresse virtuelle comme passerelle, et les deux routeurs la partagent. Même groupe et même adresse des deux côtés, sinon il n\'y a pas de secours.', v: V.hs })],
+[IF, /^(standby|glbp) \d+ priority/, c => ({ t: `${c.ou} : priorité ${mots(c.b[0], 3) || '100 (d\'origine)'} au lieu de ${mots(c.a[0], 3) || '100 (d\'origine)'}`, p: 'Le routeur qui a la plus grande priorité devient actif. À égalité, c\'est la plus grande adresse IP qui gagne : rarement le routeur voulu.', v: /^glbp/.test(c.e.k) ? V.gl : V.hs })],
+[IF, /^(standby|glbp) \d+ preempt/, c => ({ t: `${c.ou} : preempt ${c.a.length ? 'absent' : 'en trop'}`, p: 'Avec preempt, le routeur le plus prioritaire reprend son rôle quand il revient après une panne. Sans lui, il reste en attente alors qu\'il a la meilleure priorité.', v: /^glbp/.test(c.e.k) ? V.gl : V.hs })],
+[IF, /^standby \d+ track/, c => ({ t: `${c.ou} : suivi d'interface ${c.a.length ? 'absent ou différent' : 'en trop'}`, p: 'track baisse la priorité quand l\'interface surveillée tombe. Sans lui, un routeur coupé d\'Internet reste actif et les postes n\'ont plus d\'accès.', v: 'show standby' })],
+[IF, /^standby version/, c => ({ t: `${c.ou} : version de HSRP différente`, p: 'Les deux routeurs doivent parler la même version, sinon chacun se croit seul et devient actif.', v: 'show standby' })],
+[IF, /^glbp/, c => ({ t: `${c.ou} : réglage GLBP ${c.b.length ? 'différent' : 'absent'}`, p: 'Les routeurs d\'un groupe GLBP partagent la même adresse virtuelle et se répartissent les postes.', v: V.gl })],
+[IF, /^ip ospf \d+ area/, c => ({ t: `${c.ou} : OSPF ${c.b.length ? 'dans la mauvaise zone' : 'pas activé'}`, p: 'Deux routeurs ne deviennent voisins que si les deux bouts du câble sont dans la même zone OSPF.', v: V.on })],
+[IF, /^ip ospf (hello|dead)/, c => ({ t: `${c.ou} : minuterie OSPF différente`, p: 'Les temps « hello » et « dead » doivent être les mêmes aux deux bouts du câble, sinon les routeurs ne deviennent pas voisins.', v: 'show ip ospf interface ' + court(c.e.ports[0] || '') })],
+[IF, /^ip ospf/, c => ({ t: `${c.ou} : ${/cost/.test(c.e.k) ? 'coût' : 'priorité'} OSPF ${mots(c.b[0], 3) || 'd\'origine'} au lieu de ${mots(c.a[0], 3) || 'celui d\'origine'}`, p: /cost/.test(c.e.k) ? 'OSPF prend le chemin dont le coût total est le plus petit : ce réglage change la route choisie.' : 'La priorité décide quel routeur devient DR (routeur désigné) sur ce réseau.', v: 'show ip ospf interface ' + court(c.e.ports[0] || '') })],
+[IF, /^ip helper-address/, c => ({ t: `${c.ou} : relais DHCP ${c.b.length && c.a.length ? `vers ${mots(c.b[0], 2)} au lieu de ${mots(c.a[0], 2)}` : c.a.length ? 'absent' : 'en trop'}`, p: 'La demande DHCP d\'un poste ne traverse pas un routeur. Cette ligne, posée sur l\'interface côté postes, la transmet au serveur.', v: V.run })],
+[IF, /^description/, c => ({ t: `${c.ou} : description ${c.b.length ? 'différente' : 'absente'}`, p: 'Elle ne change rien au fonctionnement, mais elle dit au collègue à quoi sert le port.', v: V.run })],
+[IF, /^#$/, c => { const n = c.e.bloc.slice(10), so = /\./.test(n), vl = /^Vlan/.test(n), ad = (c.e.a.concat(c.e.b).find(x => x.k === 'ip address') || { L: [''] }).L[0]; return { t: `${so ? 'Sous-interface' : 'Interface'} ${court(n)} ${c.e.type === 'manque' ? 'absente' : 'en trop'}`, p: c.e.type === 'trop' ? 'Le lab n\'en a pas besoin, et elle gêne un objectif : son réseau ou son VLAN est déjà pris.' : so ? `Chaque VLAN a besoin de sa sous-interface sur le routeur : c'est sa passerelle. Sans elle, ce VLAN reste isolé.${ad ? sert(c, mots(ad, 2)) : ''}` : vl ? `Un switch n'a pas d'adresse sur ses ports : elle se met sur une interface VLAN. Sans elle, on ne peut pas joindre le switch${ad ? ' à l\'adresse ' + mots(ad, 2) : ''}.${ad ? sert(c, mots(ad, 2)) : ''}` : 'Le lab s\'appuie sur l\'adresse de cette interface.', v: V.ib }; }],
+
+/* ---------- VLAN et spanning-tree ---------- */
+[/^$/, /^vlan \d/, c => { const n = mots(c.e.k, 1); return c.e.type === 'manque' ? { t: `VLAN ${n} absent`, p: `Un VLAN doit exister sur chaque switch qu'il traverse. Sans lui, les ports du VLAN ${n} sont inactifs et ses trames ne passent pas.`, v: V.vl } : c.e.type === 'trop' ? { t: `VLAN ${n} en trop`, p: 'Le lab ne prévoit pas ce VLAN.', v: V.vl } : { t: `VLAN ${n} : nom différent`, p: `Le lab demande le nom « ${mots(c.a[1], 1)} ». Le nom n'agit pas sur le trafic, mais il évite de se tromper de VLAN.`, v: V.vl }; }],
+[/^$/, /^spanning-tree vlan/, c => ({ t: `Spanning-tree : priorité ${mots(c.b[0], 4) || '32768 (d\'origine)'} au lieu de ${mots(c.a[0], 4) || '32768 (d\'origine)'} pour le VLAN ${mots(c.e.k, 2)}`, p: 'Le switch qui a la plus petite priorité devient la racine. À égalité, c\'est la plus petite adresse MAC, donc souvent le plus vieux switch.', v: V.st })],
+[/^$/, /^spanning-tree mode/, c => ({ t: 'Spanning-tree : mode différent', p: 'rapid-pvst rétablit le réseau en quelques secondes après une panne, pvst en 30 à 50 secondes.', v: V.st })],
+[/^$/, /^ip routing/, c => ({ t: `Routage ${c.a.length ? 'pas activé' : 'activé en trop'} sur le switch`, p: 'Un switch de couche 3 ne route pas d\'origine. Sans « ip routing », les VLAN ont chacun leur passerelle mais ne communiquent pas.', v: V.rt })],
+[/^$/, /^ip default-gateway/, c => ({ t: `Passerelle du switch ${c.b.length ? mots(c.b[0], 2) + ' au lieu de ' + (mots(c.a[0], 2) || 'aucune') : 'absente'}`, p: 'Un switch de couche 2 l\'utilise pour répondre à un poste d\'un autre réseau. Sans elle, on ne l\'administre que depuis son propre réseau.', v: V.run })],
+
+/* ---------- Routage ---------- */
+[/^$/, /^ip route/, c => { const [, , net, m] = (c.a[0] || c.b[0]).split(' '), R = nomReseau(net, m), s = l => l.split(' ').slice(4).join(' '); if (c.e.type === 'manque') { const x = c.B.find(e => /^ip route/.test(e.k) && e.k.split(' ')[2] === net); return { t: `Route vers ${R} absente`, p: x ? `La route collée vers ${net} a un autre masque (${pl(mots(x.L[0], 3))}) : elle ne couvre pas les mêmes adresses.` : `${c.id} ne connaît que les réseaux branchés sur lui. Sans cette route, il jette les paquets vers ${R}. Pense aussi au retour : une réponse a besoin d'une route, comme une demande.`, v: V.rt }; }
+  if (c.e.type === 'trop') return { t: `Route vers ${R} en trop`, p: 'Elle envoie des paquets au mauvais endroit. Le routeur choisit toujours la route la plus précise : une seule ligne fausse suffit à détourner un réseau.', v: V.rt };
+  const y = mots(c.b[0], 4), moi = c.m && Object.values(c.m.ifs).some(i => i.ip === ip2n(y)); return { t: `Route vers ${R} : ${c.b.map(s).join(' et ')} au lieu de ${c.a.map(s).join(' et ')}`, p: moi ? `${y} est une adresse de ${c.id} lui-même. Le prochain saut est l'adresse du routeur d'en face.` : c.a.length > 1 || c.b.length > 1 || mots(c.a[0], 4) === y ? 'Le nombre de routes ou leur distance n\'est pas celui attendu. La distance, écrite à la fin, sert à une route de secours : la plus petite est utilisée, l\'autre attend.' : `Le prochain saut est l'adresse du routeur suivant, sur le câble qui vous relie. ${ip2n(y) != null && !chezQui(c, y) ? `Personne n'a l'adresse ${y} : les paquets sont perdus.` : 'Celui-ci ne mène pas à ce réseau.'}`, v: V.rt }; }],
+[/^router ospf/, /^network/, c => reseauAnnonce(c, 'OSPF')],
+[/^router eigrp/, /^network/, c => reseauAnnonce(c, 'EIGRP')],
+[/^router rip/, /^network/, c => reseauAnnonce(c, 'RIP')],
+[/^router/, /^(no )?passive-interface/, c => { const i = court(mots(c.a[0] || c.b[0], /^no/.test(c.e.k) ? 2 : 1)), f = enFace(c, mots(c.a[0] || c.b[0], /^no/.test(c.e.k) ? 2 : 1)); const coupe = c.e.type === 'trop' && !/^no/.test(c.e.k); return { t: `${i} : interface passive ${c.e.type === 'trop' ? 'en trop' : 'absente'}`, p: coupe ? `Une interface passive n'envoie plus de messages de routage. Ici, elle mène à ${f ? f.id : 'un autre routeur'} : les deux routeurs ne deviennent pas voisins et n'échangent aucune route.` : 'Côté postes, une interface passive annonce son réseau mais n\'envoie pas de messages de routage : personne n\'y répondrait, et un pirate pourrait s\'en servir.', v: V.pr }; }],
+[/^router/, /^(eigrp )?router-id/, c => ({ t: `Router-id ${c.b.length ? 'différent' : 'absent'}`, p: 'C\'est le nom du routeur dans le protocole de routage. Il doit être unique : deux routeurs avec le même ne deviennent pas voisins. Un changement ne prend effet qu\'après « clear ip ospf process ».', v: V.pr })],
+[/^router/, /^default-information/, c => ({ t: `Route par défaut ${c.a.length ? 'pas annoncée' : 'annoncée en trop'}`, p: 'Le routeur relié à Internet connaît la sortie, mais ne la dit pas aux autres. « default-information originate » la leur transmet.', v: V.rt + ' sur un autre routeur : ligne O*E2' })],
+[/^router/, /^redistribute/, c => ({ t: `Redistribution ${c.a.length ? 'absente' : 'en trop'}`, p: 'Les routes statiques, dont la route par défaut, ne sont pas annoncées aux voisins EIGRP sans cette ligne.', v: V.rt })],
+[/^router/, /^(no )?auto-summary/, c => ({ t: 'Résumé automatique des réseaux', p: 'Avec auto-summary, le routeur annonce 10.0.0.0/8 au lieu de 10.1.1.0/30. Deux morceaux d\'un même grand réseau, séparés, deviennent injoignables. On écrit « no auto-summary ».', v: V.pr })],
+[/^router rip/, /^version/, c => ({ t: 'RIP : version 2 attendue', p: 'RIP version 1 n\'envoie pas les masques : il ne marche pas avec des sous-réseaux.', v: V.pr })],
+[/^router/, /^#$/, c => { const p = c.e.bloc.slice(7).toUpperCase(); return c.e.type === 'manque' ? { t: `${p} pas configuré`, p: `${c.id} n'annonce rien et n'apprend rien : les autres routeurs ne connaissent pas ses réseaux.`, v: V.pr } : c.e.type === 'trop' ? { t: `${p} en trop`, p: 'Le lab n\'utilise pas ce protocole de routage ici, et ses routes prennent la place des bonnes.', v: V.pr } : { t: `${p} : numéro ${mots(c.b[0], 2)} au lieu de ${mots(c.a[0], 2)}`, p: p === 'EIGRP' ? 'Ce numéro est celui du système autonome (AS). Il doit être le même sur tous les routeurs, sinon ils ne deviennent pas voisins.' : 'Le numéro de processus OSPF est local : il n\'a pas besoin d\'être le même partout.', v: p === 'EIGRP' ? V.en : V.on }; }],
+
+/* ---------- ACL, NAT, DHCP ---------- */
+[/^$/, /^(ip )?access-list/, acl],
+[/^$/, /^ip nat inside source list/, c => { const x = c.a[0] || '', y = c.b[0] || ''; if (c.e.type !== 'change') return { t: `Règle de NAT ${c.a.length ? 'absente' : 'en trop'}`, p: c.a.length ? 'Cette ligne relie les trois morceaux : qui a le droit de sortir (la liste), par où (l\'interface ou le pool), et le partage de l\'adresse (overload).' : 'Une règle de NAT en trop peut prendre les paquets à la place de la bonne.', v: V.nat }; const o = /overload/.test(x) && !/overload/.test(y); return { t: o ? 'NAT : « overload » absent' : 'NAT : règle différente', p: o ? 'Sans overload, une adresse publique ne sert qu\'à un seul poste à la fois : le premier sort, les suivants non. Avec overload (PAT), tous la partagent grâce aux numéros de port.' : 'L\'interface doit être celle du côté Internet, et le numéro celui de la liste qui autorise le réseau privé.', v: V.nat }; }],
+[/^$/, /^ip nat inside source static/, c => ({ t: `NAT statique ${c.e.type === 'manque' ? 'absent' : c.e.type === 'trop' ? 'en trop' : 'différent'}`, p: 'L\'ordre est : adresse privée du serveur, puis adresse publique. Cette règle permet à Internet d\'entrer vers ce serveur.', v: 'show ip nat translations' })],
+[/^$/, /^ip nat pool/, c => ({ t: `Pool NAT ${mots(c.e.k, 3)} ${c.e.type === 'manque' ? 'absent' : c.e.type === 'trop' ? 'en trop' : 'différent'}`, p: 'Le pool est la réserve d\'adresses publiques. La règle de NAT le cherche par son nom : une lettre différente, et elle ne trouve rien.', v: V.nat })],
+[/^$/, /^ip dhcp/, c => ({ t: `DHCP du routeur : ${/^ip dhcp pool/.test(c.e.k) ? 'pool ' + mots(c.e.k, 3) : 'adresses exclues'} ${c.e.type === 'manque' ? 'absent' + (/pool/.test(c.e.k) ? '' : 'es') : c.e.type === 'trop' ? 'en trop' : 'différent' + (/pool/.test(c.e.k) ? '' : 'es')}`, p: /^ip dhcp pool/.test(c.e.k) ? 'Le pool donne aux postes leur réseau, leur passerelle et leur DNS. Une valeur fausse ici se retrouve sur tous les postes. (Hors cours.)' : 'Les adresses exclues ne sont jamais distribuées : elles évitent un doublon avec la passerelle ou un serveur. (Hors cours.)', v: 'show ip dhcp binding' })],
+
+/* ---------- Nom, mots de passe, accès à distance ---------- */
+[/^$/, /^hostname/, c => ({ t: `Nom ${mots(c.b[0], 1) || 'd\'origine'} au lieu de ${mots(c.a[0], 1) || 'celui d\'origine'}`, p: 'Le nom apparaît dans l\'invite : il évite de taper une commande sur le mauvais appareil.', v: V.run })],
+[/^$/, /^enable/, c => ({ t: `${c.e.k} ${c.b.length ? 'différent' : 'absent'}`, p: 'Sans enable secret, n\'importe qui connecté à l\'appareil passe en mode privilégié. « secret » est chiffré, « password » se lit dans la configuration.', v: V.run })],
+[/^$/, /^no ip domain-lookup/, c => ({ t: 'Recherche DNS toujours active', p: 'À chaque faute de frappe, l\'appareil cherche un serveur qui porte ce nom et bloque le terminal quelques secondes.', v: V.run })],
+[/^$/, /^service password-encryption/, c => ({ t: 'Mots de passe des lignes en clair', p: 'Sans « service password-encryption », les mots de passe console et vty se lisent dans show running-config. Ce chiffrement est faible : il protège d\'un regard, pas d\'un pirate.', v: V.run })],
+[/^$/, /^username/, c => ({ t: `Utilisateur ${mots(c.e.k, 1)} ${c.e.type === 'manque' ? 'absent' : c.e.type === 'trop' ? 'en trop' : 'différent'}`, p: '« login local » et SSH demandent un compte créé sur l\'appareil. Sans lui, personne ne peut se connecter.', v: V.run })],
+[/^$/, /^ip domain-name/, c => ({ t: 'Nom de domaine absent ou différent', p: 'La clé RSA de SSH porte le nom « appareil.domaine ». Sans domaine, on ne peut pas créer la clé, donc pas de SSH.', v: V.ssh })],
+[/^$/, /^ip ssh/, c => ({ t: 'Version de SSH', p: 'La version 1 a des failles connues. « ip ssh version 2 » l\'interdit.', v: V.ssh })],
+[/^$/, /^banner/, c => ({ t: `Bannière ${c.b.length ? 'différente' : 'absente'}`, p: 'Elle prévient que l\'accès est réservé : c\'est utile en cas de plainte.', v: V.run })],
+[/^$/, /^login block-for/, c => ({ t: 'Blocage après plusieurs échecs', p: 'Cette ligne ferme la connexion un moment après plusieurs mots de passe faux : elle freine celui qui les essaie tous.', v: 'show login' })],
+[/^$/, /^security passwords/, c => ({ t: 'Longueur minimale des mots de passe', p: 'L\'appareil refuse alors un mot de passe plus court. Elle ne s\'applique qu\'aux mots de passe créés après.', v: V.run })],
+[/^line/, /^password/, c => ({ t: `${ligne(c)} : mot de passe ${c.b.length ? 'différent' : 'absent'}`, p: c.b.length ? 'Ce n\'est pas le mot de passe demandé par le lab. Ton collègue, qui suit la consigne, reste dehors.' : /con/.test(c.e.bloc) ? 'Sans mot de passe, « login » n\'a rien à demander : la console n\'est pas protégée comme prévu.' : '« login » sans mot de passe refuse toute connexion à distance (« Password required, but none set »).', v: V.run })],
+[/^line/, /^login/, c => ({ t: `${ligne(c)} : « ${c.a[0] || 'login'} » ${c.b.length && c.a.length ? 'attendu, « ' + c.b[0] + ' » trouvé' : c.a.length ? 'absent' : 'en trop'}`, p: /local/.test(c.a[0] || '') ? '« login local » demande un nom et un mot de passe créés avec username. SSH en a besoin.' : 'Sans « login », le mot de passe est écrit mais jamais demandé : la porte reste ouverte.', v: V.run })],
+[/^line/, /^logging/, c => ({ t: `${ligne(c)} : logging synchronous absent`, p: 'Sans lui, les messages du système coupent la commande que tu es en train de taper.', v: V.run })],
+[/^line/, /^exec-timeout/, c => ({ t: `${ligne(c)} : délai d'inactivité différent`, p: 'Il ferme une session oubliée. « 0 0 » veut dire jamais : à éviter sur un vrai appareil.', v: V.run })],
+[/^line/, /^transport/, c => ({ t: `${ligne(c)} : ${/ssh$/.test(c.a[0] || '') ? 'Telnet encore accepté' : 'protocoles acceptés différents'}`, p: 'Telnet envoie tout en clair, mot de passe compris. « transport input ssh » n\'accepte que SSH.', v: V.run })],
+[/^line/, /^access-class/, c => ({ t: `${ligne(c)} : filtre d'accès ${c.a.length ? c.b.length ? 'différent' : 'absent' : 'en trop'}`, p: 'access-class n\'accepte à distance que les adresses de la liste. Sans elle, tout le réseau peut essayer de se connecter.', v: V.run })],
+[/^line/, /^#$/, c => ({ t: `Lignes vty ${mots(c.b[0], 2)} à ${mots(c.b[0], 3)}, attendu ${mots(c.a[0], 2)} à ${mots(c.a[0], 3)}`, p: 'Un routeur a 5 lignes (0 à 4), un switch 2960 en a 16 (0 à 15). Une ligne oubliée garde ses réglages d\'origine : c\'est une entrée sans tes protections.', v: V.run })]
+];
+const ligne = c => /con/.test(c.e.bloc) ? 'Console' : 'Accès à distance (vty)';
+
+function reseauAnnonce(c, P) {
+  const net = mots(c.a[0] || c.b[0], 1), w = l => l ? mots(l, 2) : '', z = l => mots(l, 4), v = P === 'OSPF' ? V.on : P === 'EIGRP' ? V.en : V.pr;
+  if (c.e.type === 'manque') { const x = P === 'OSPF' && c.B.find(e => /^interface/.test(e.b) && /^ip ospf \d+ area/.test(e.k)); return { t: `${P} : réseau ${net} pas annoncé`, p: `Sans cette ligne, l'interface de ce réseau ne participe pas à ${P} : ${P === 'RIP' ? 'ses routes ne sont pas envoyées' : 'pas de voisin de ce côté'}, et les autres routeurs ne connaissent pas ${net}.${x ? ' (Une interface est pourtant activée directement avec « ip ospf … area ».)' : ''}`, v: V.pr }; }
+  if (c.e.type === 'trop') return { t: `${P} : réseau ${net} annoncé en trop`, p: 'Le routeur annonce un réseau que le lab ne veut pas partager.', v: V.pr };
+  const wa = w(c.a[0]), wb = w(c.b[0]);
+  if (P === 'OSPF' && wa === wb) return { t: `OSPF : ${net} en zone ${z(c.b[0])} au lieu de ${z(c.a[0])}`, p: 'Les deux bouts d\'un câble doivent être dans la même zone. Sinon les routeurs se voient mais refusent de devenir voisins.', v: v };
+  return { t: `${P} : masque générique ${wb || 'absent'} au lieu de ${wa || 'aucun'}`, p: 'Le masque générique est l\'inverse du masque : 255.255.255.0 donne 0.0.0.255, un /30 donne 0.0.0.3. Il dit quelles adresses sont concernées ; faux, il oublie une interface ou en prend une de trop.', v: V.pr };
+}
+function acl(c) {
+  const nom = /^ip /.test(c.e.k) ? mots(c.e.k, 3) : mots(c.e.k, 1), nu = l => l.trim().replace(/^access-list \S+ /, ''), corps = L => L.map(nu).filter(l => !/^ip access-list|^remark/.test(l)), A = corps(c.a), B = corps(c.b);
+  if (c.e.type === 'manque') { const x = c.B.find(e => /access-list/.test(e.k) && corps(e.L).join() === A.join()); return { t: `ACL ${nom} absente`, p: x ? `La même liste existe sous un autre nom (${x.k.replace(/^.* /, '')}), mais ce qui l'utilise cherche « ${nom} ».` : 'Ce qui s\'appuie sur cette liste (interface, NAT, lignes vty) ne trouve rien. Sur une interface, une liste vide laisse tout passer.', v: V.acl }; }
+  if (c.e.type === 'trop') return { t: `ACL ${nom} en trop`, p: 'Le lab n\'utilise pas cette liste, et elle bloque un trafic utile.', v: V.acl };
+  const m = A.filter(l => !B.includes(l)), t = B.filter(l => !A.includes(l)), ordre = !m.length && !t.length, inv = t.find(l => / 255\.255\.\d+\.\d+/.test(l)), tous = m.length === 1 && /any( any)?$/.test(m[0]) && /^permit/.test(m[0]) && !t.length;
+  return { t: ordre ? `ACL ${nom} : les lignes ne sont pas dans le bon ordre` : tous ? `ACL ${nom} : la ligne « ${m[0]} » manque` : `ACL ${nom} : ${m.length && t.length ? 'lignes différentes' : m.length ? `il manque ${m.length} ligne${m.length > 1 ? 's' : ''} « ${mots(m[0], 0)} »` : `« ${t[0]} » en trop`}`,
+    p: ordre ? 'Le routeur lit la liste de haut en bas et s\'arrête à la première ligne qui correspond. Un « permit any » placé trop tôt cache toutes les lignes suivantes.' : tous ? 'Une ACL finit toujours par un « deny any » invisible : tout ce qui n\'est pas autorisé est refusé. Sans cette ligne, elle bloque tout le reste du trafic.' : inv ? 'Une ACL veut un masque générique (0.0.0.255), pas un masque de sous-réseau (255.255.255.0). Écrit à l\'endroit, il vise d\'autres adresses.' : 'Chaque ligne compte : une adresse, un port ou un sens différent change ce qui passe. Et ce qui n\'est autorisé par aucune ligne est refusé.', v: V.acl + ' : le nombre de « matches » montre quelle ligne sert' };
+}
+
+/* ---------- Commandes qui corrigent ---------- */
+const NUM = l => l.trim();
+const annule = l => /^no /.test(l) ? l.slice(3) : /^switchport mode/.test(l) ? 'switchport mode access' : /^switchport trunk allowed/.test(l) ? 'switchport trunk allowed vlan all' : /^switchport trunk native/.test(l) ? 'switchport trunk native vlan 1' : /^switchport access vlan/.test(l) ? 'switchport access vlan 1' : /^transport input/.test(l) ? 'transport input all' : /^ip nat pool/.test(l) ? 'no ' + l.split(' ').slice(0, 4).join(' ') : /^hostname/.test(l) ? 'hostname Router' : /^(description|password|login|banner \S+|enable \S+|username \S+|ip default-gateway|ip domain-name)/.test(l) ? 'no ' + (/^(description|password|login)/.exec(l) || /^(banner \S+|enable \S+|username \S+)/.exec(l) || [l])[0] : 'no ' + l;
+function corrige(e, c) {
+  const at = e.a.flatMap(x => x.L.map(l => l)), eu = e.b.flatMap(x => x.L), tete = /^interface/.test(e.bloc) ? plage(e.ports) : e.bloc === 'line con' ? 'line console 0' : '', enTete = x => (c.A.find(y => y.b === e.bloc && y.k === '#') || c.B.find(y => y.b === e.bloc && y.k === '#') || { L: [x] }).L[0], o = ['configure terminal'];
+  if (/^banner/.test(e.k)) o.push(...(at.length ? [at[0].replace(/\^C/g, '#')] : ['no ' + e.k]));
+  else if (/^(vlan \d|ip access-list|ip dhcp pool)/.test(e.k)) { if (eu.length && !(at.length && /^vlan/.test(e.k))) o.push('no ' + e.k); o.push(...at.map(NUM)); if (at.length) o.push('exit'); }
+  else if (/^access-list/.test(e.k)) { if (eu.length) o.push('no ' + e.k); o.push(...at); }
+  else if (e.k === '#') { if (e.type === 'trop') o.push('no ' + eu[0]); else { const T = e.type === 'change' ? c.A.filter(x => x.b === e.bloc).flatMap(x => x.L) : at; if (e.type === 'change' && /^router/.test(e.bloc)) o.push('no ' + eu[0]); o.push(...T); if (/^interface/.test(e.bloc) && !T.includes('shutdown')) o.push('no shutdown'); } }
+  else {
+    const seul = /^(ip address$|hostname|switchport|encapsulation|clock rate|description|standby|glbp|ip access-group|ip nat$|ip helper|ip ospf|router-id|eigrp router-id|password|login|exec-timeout|transport|access-class|enable|ip domain-name|ip default-gateway|ip ssh|spanning-tree|channel-group|version|bandwidth|duplex|speed|security|service|username)/.test(e.k);
+    if (e.bloc) o.push(tete || (/^line vty/.test(e.bloc) ? enTete('line vty 0 4') : enTete(e.bloc)));
+    if (!at.length || !seul) o.push(...eu.filter(l => !at.includes(l)).map(annule));
+    o.push(...at.filter(l => seul || !eu.includes(l)));
+  }
+  return o.concat('end');
+}
+function ecart(e, C) {
+  const c = Object.assign({}, C, { e, a: e.a.flatMap(x => x.L), b: e.b.flatMap(x => x.L), pl: e.ports.length > 1, ou: e.ports.length ? ports(e.ports) : '' }), r = REGLES.find(([b, k]) => b.test(e.bloc) && k.test(e.k));
+  const x = r ? r[2](c) : { t: `${e.bloc ? e.bloc + ' : ' : ''}« ${(c.a[0] || c.b[0]).trim()} » ${e.type === 'manque' ? 'absent' : e.type === 'trop' ? 'en trop' : 'différent'}`, p: 'Ce réglage empêche un objectif du lab.', v: V.run };
+  /* La ligne attendue est dans le texte collé, mais l'appareil la refuse : c'est la vraie explication */
+  const nu = l => l.trim().toLowerCase().replace(/\s+/g, ' '), non = e.type !== 'trop' && C.non.find(n => c.a.some(l => nu(l) === nu(n.l)) && (!e.ports.length || !n.bloc || /^interface/.test(n.bloc) && e.ports.some(p => LectureIOS.canonIf(p) === LectureIOS.canonIf(n.bloc.slice(10)))));
+  const hors = non && /Invalid input/.test(non.pourquoi) && (e.k === '#' || /^(vlan \d|ip dhcp pool|ip access-list)/.test(e.k)) && nu(non.l) !== nu(c.a[0]);
+  if (hors) x.p = `La ligne « ${non.l} » est dans ton texte, mais pas sous « ${c.a[0].trim()} ». Sans cette ligne au-dessus, l'appareil ne sait pas à quoi la rattacher, et la refuse.`;
+  else if (non) { const m = /overlaps with (\S+)/.exec(non.pourquoi); x.p = `La ligne « ${non.l} » est bien dans ton texte, mais l'appareil la refuse : ${m ? `son réseau est déjà compris dans celui de ${court(m[1])}, dont le masque est trop large. Corrige d'abord ${court(m[1])}.` : `« ${non.pourquoi} »`}`; e.lignes = [{ l: non.l, n: non.n }]; }
+  return { t: x.t, p: x.p, v: x.v, att: c.a, cor: corrige(e, C) };
+}
+/* Un écart sans conséquence, en une ligne */
+function courtE(e) { const l = L => L.flatMap(x => x.L).map(x => x.trim()).slice(0, 2).join(' ; '), ou = e.ports.length ? ports(e.ports) + ' : ' : e.bloc && e.k !== '#' ? e.bloc + ' : ' : ''; return ou + (e.type === 'manque' ? `pas de « ${l(e.a)} »` : e.type === 'trop' ? `« ${l(e.b)} » en plus` : `« ${l(e.b)} » au lieu de « ${l(e.a)} »`); }
+return { ecart, chezQui, court: courtE, nomCourt: court, ports, plage };
+})();
+/* =====================================================================
+   Fenêtre « Comparer une vraie configuration » : le texte collé à gauche, le rapport à droite. Le calcul est dans 7a, les phrases dans 7b.
+   CompareUI.ouvre({ doc, cle, lab: () => lab résolu, panne, aide(k), bloque(objectif) }). Le texte collé n'est jamais enregistré.
+   ===================================================================== */
+const CompareUI = (() => {
+const esc = s => LabUI.esc(String(s)), nb = (n, x) => `${n} ${x}${n > 1 ? 's' : ''}`, ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const code = L => `<pre>${L.map(l => esc(l.trim())).join('\n')}</pre>`;
+const voir = v => { const m = /^(.*?)(?: : | (?=\())(.*)$/.exec(v); return m ? `<code>${esc(m[1])}</code>${m[2][0] === '(' ? ' ' : ', '}${esc(m[2])}` : `<code>${esc(v)}</code>`; };
+const garde = {};   // le texte collé pour chaque lab, en mémoire seulement : perdu quand l'appli se ferme
+let D = null;
+
+function rapport(r, R) {
+  const dit = (t, x) => `<div class="cmp-r warn">${ic('alert')}<div><b>${t}</b><p>${x}</p></div></div>`;
+  if (r.vide) return dit('Rien à comparer', 'Colle d\'abord le texte de ta configuration dans la zone de gauche.');
+  if (r.plusieurs) return dit('Plusieurs appareils dans ce texte', `J'y lis ${r.plusieurs.map(n => `« ${esc(n)} »`).join(', ')}. Colle un seul appareil à la fois.`);
+  if (r.genre) return dit(`Ce texte vient d'un ${r.genre === 'switch' ? 'switch' : 'routeur'}`, `L'appareil choisi est un ${r.attendu === 'switch' ? 'switch' : 'routeur'}. Choisis le bon appareil, ou colle l'autre configuration.`);
+  if (r.illisible) return dit('Aucune ligne de configuration reconnue', 'Il faut le texte donné par la commande « show running-config », copié en entier.');
+  const n = r.ko.length, rates = r.buts.filter(b => !b.ok).length, nom = `<b>${esc(r.id)}</b>`, X = [];
+  X.push(n || rates ? `<div class="cmp-r ko">${ic('x')}<div><b>${nb(n, 'écart')} à corriger sur ${esc(r.id)}</b><p>${rates ? `${n > 1 ? 'Ils empêchent' : 'Il empêche'} ${nb(rates, 'objectif')} du lab.` : 'Le simulateur ne reproduit pas un conflit d\'adresses, mais un vrai réseau marcherait mal.'}</p></div></div>`
+    : `<div class="cmp-r ok">${ic('check')}<div><b>${r.plan.length ? 'Objectifs atteints' : 'Aucun écart à corriger'}</b><p>Avec cette configuration, ${nom} fait ce que le lab demande.</p></div></div>`);
+  if (r.coupe) X.push(dit('Texte sans doute coupé', 'Il manque la ligne « end » qui termine toujours une configuration. Appuie sur Espace jusqu\'à la fin de l\'affichage, puis recopie tout.'));
+  if (r.noms.length) X.push(`<p class="cmp-n">Ton appareil n'a pas les mêmes ports que celui du lab. ${r.noms.map(([a, b]) => `J'ai lu ${esc(a)}… comme ${esc(b)}…`).join(' ; ')}.</p>`);
+  const T = r.ko.concat(r.plan), pareil = (e, k) => { const i = T.findIndex(x => x.p === e.p); return i < k ? `Même explication que l'écart ${i + 1}.` : esc(e.p); }, fiche = (e, k) => X.push(`<article class="cmp-e"><h4>${k + 1}. ${esc(e.t)}</h4>${e.lignes.length ? `<div class="cmp-l"><span>${e.lignes[0].n ? `<button type="button" class="link" data-n="${+e.lignes[0].n}">Ta ligne ${+e.lignes[0].n}</button>` : 'Chez toi'}</span>${code(e.lignes.map(x => x.l))}</div>` : ''}
+<p>${pareil(e, k)}</p><p class="cmp-v">Pour le voir toi-même : ${voir(e.v)}</p>${e.buts.length ? `<p class="cmp-v">Objectif${e.buts.length > 1 ? 's' : ''} ${e.buts.map(i => i + 1).join(', ')}</p>` : ''}
+<details data-k="${k}"><summary>Voir la correction</summary>${e.att.length ? `<p>Attendu :</p>${code(e.att)}` : ''}<p>À taper :</p>${code(e.cor)}</details></article>`);
+  r.ko.forEach(fiche);
+  if (r.plan.length) X.push(dit('Différent du plan d\'adressage', 'Les objectifs de ce lab ne le testent pas, mais dans une entreprise ce serait une erreur.')), T.slice(n).forEach((e, k) => fiche(e, n + k));
+  X.push(`<h4>Objectifs qui dépendent de ${esc(r.id)}</h4><ul class="cmp-b">${r.buts.map(b => { const v = b.ok && /sauvegarde/i.test(b.t); return `<li class="${v ? 'nv' : b.ok ? 'ok' : 'ko'}">${ic(v ? 'info' : b.ok ? 'check' : 'x')}<span>${b.i + 1}. ${esc(b.t)}${v ? ' <i>Sauvegarde à vérifier sur l\'appareil.</i>' : `<span class="sr-only">${b.ok ? ' (atteint)' : ' (pas atteint)'}</span>`}</span></li>`; }).join('')}</ul>`);
+  if (r.sans.length) X.push(`<details><summary>${nb(r.sans.length, 'différence')} sans conséquence pour ce lab</summary><ul>${r.sans.map(e => `<li>${esc(e.t)}</li>`).join('')}</ul></details>`);
+  if (r.non.length) X.push(`<details><summary>${nb(r.non.length, 'ligne')} non prise${r.non.length > 1 ? 's' : ''} en compte</summary><ul>${r.non.map(x => `<li><button type="button" class="link" data-n="${+x.n}">Ligne ${+x.n}</button> <code>${esc(x.l)}</code> : ${esc(x.pourquoi)}</li>`).join('')}</ul></details>`);
+  const V = ['Les autres appareils du lab sont supposés bien réglés.'];
+  if (r.note.mdp) V.push(`Mots de passe chiffrés (${esc(r.note.mdp.join(', '))}) : je vois qu'ils existent, pas s'ils sont les bons.`);
+  if (r.note.rsa) V.push('La clé de SSH n\'apparaît jamais dans show running-config. Vérifie-la avec « show ip ssh ».');
+  if (r.note.vlan) V.push(`VLAN ${esc(r.note.vlan.join(', '))} : un switch les garde dans un autre fichier (vlan.dat). Vérifie avec « show vlan brief », ou colle aussi sa sortie ici.`);
+  if (r.sauve) V.push('Ce texte ne dit pas si la configuration est enregistrée. Compare avec « show startup-config ».');
+  X.push(`<h4>Ce que ce texte ne prouve pas</h4><ul>${V.map(v => `<li>${v}</li>`).join('')}</ul>`);
+  return X.join('');
+}
+
+function ouvre(o) {
+  const doc = o.doc || document; if (D) D.close();
+  const R = o.lab(), rend = doc.activeElement; if (!R || !R.appareils.length) return;
+  const d = D = doc.createElement('dialog'); d.className = 'rac cmp'; d.setAttribute('aria-labelledby', 'cmpT');
+  const g = garde[o.cle] || { t: '', id: R.appareils[0].id };
+  d.innerHTML = `<div class="rac-h"><h2 id="cmpT">Comparer une vraie configuration</h2><button type="button" class="tb cmp-x" aria-label="Fermer">${ic('x')}</button></div>
+<div class="cmp-c"><section class="cmp-g" aria-label="Ta configuration">
+<p>Sur ton appareil (réel, Packet Tracer ou GNS3), tape <code>show running-config</code>, copie tout le texte et colle-le ici.${R.appareils.some(a => a.kind === 'switch') ? ' Pour un switch, ajoute la sortie de <code>show vlan brief</code> en dessous.' : ''}</p>
+<label for="cmpI">Texte copié</label><textarea id="cmpI" spellcheck="false" autocomplete="off" wrap="off" placeholder="Building configuration…"></textarea>
+<div class="cmp-a"><label for="cmpD">Appareil du lab</label><select id="cmpD">${R.appareils.map(a => `<option value="${esc(a.id)}">${esc(a.id)} (${a.kind === 'switch' ? 'switch' : 'routeur'})</option>`).join('')}</select><button type="button" class="btn primary" id="cmpGo">Comparer</button></div>
+<p class="cmp-n" id="cmpS" role="status"></p>
+<p class="cmp-n">${o.panne ? 'Lab de dépannage : voir les écarts donne la cause. Ça compte comme voir la réponse.' : 'Voir les écarts compte comme un indice, ouvrir une correction comme voir la réponse. Sans écart, rien n\'est compté.'} Ton texte n'est ni enregistré ni envoyé.</p>
+</section><section class="cmp-d" id="cmpR" tabindex="0" aria-label="Résultat de la comparaison"><p class="cmp-n">Le résultat s'affichera ici : les objectifs atteints, chaque écart, pourquoi il gêne et comment le corriger.</p></section></div>`;
+  const q = s => d.querySelector(s), I = q('#cmpI'), A = q('#cmpD'), Z = q('#cmpR'), dit = t => { q('#cmpS').textContent = t; };
+  doc.body.append(d); I.value = g.t; A.value = g.id; if (!A.value) A.value = R.appareils[0].id;
+  I.oninput = () => { const x = I.value.trim() && CompareIOS.devine(R, I.value); if (x) A.value = x.id; dit(!x ? '' : x.sur ? `Appareil reconnu à son nom : ${x.id}.` : 'Le nom de l\'appareil ne dit pas lequel c\'est : vérifie le choix ci-dessus.'); };
+  const va = n => { const L = I.value.split('\n'), a = L.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0); I.focus(); I.setSelectionRange(a, a + (L[n - 1] || '').length); I.scrollTop = Math.max(0, (n - 4) * I.scrollHeight / Math.max(1, L.length)); I.scrollLeft = 0; };
+  q('#cmpGo').onclick = () => {
+    const r = CompareIOS.compare(R, A.value, I.value); Z.innerHTML = rapport(r, R); Z.scrollTop = 0; Z.focus({ preventScroll: true });
+    if (r.ko && r.ko.length) { o.aide(o.panne ? 2 : 1); if (o.panne) o.bloque(r.ko[0].buts[0] || 0); }
+    Z.querySelectorAll('[data-n]').forEach(b => b.onclick = () => va(+b.dataset.n));
+    Z.querySelectorAll('.cmp-e details').forEach(x => x.addEventListener('toggle', () => { if (!x.open) return; o.aide(2); const e = r.ko.concat(r.plan)[+x.dataset.k]; if (e.buts.length) o.bloque(e.buts[0]); }));
+  };
+  q('.cmp-x').onclick = () => d.close();
+  for (const t of ['keydown', 'paste', 'contextmenu']) d.addEventListener(t, ev => { if (t === 'keydown' && ev.key === 'Enter' && ev.ctrlKey) { ev.preventDefault(); q('#cmpGo').click(); } ev.stopPropagation(); });
+  d.onclose = () => { garde[o.cle] = { t: I.value, id: A.value }; d.remove(); if (D === d) D = null; if (rend && rend.isConnected) rend.focus({ preventScroll: true }); };
+  d.showModal(); I.focus();
+}
+return { ouvre, rapport, get on() { return !!D; } };
+})();
+/* =====================================================================
    Constructeur de réseau : plan (poser, câbler, supprimer), réglages, trajet des paquets
    ===================================================================== */
 const NetLab = (() => {
@@ -8992,8 +9458,9 @@ function renderBrief() {
 <h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
 <p class="empty">Clique sur un objectif pour avoir un indice. Un indice ouvert compte : l'exercice prouve alors le niveau « Guidé ».</p>
 <div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul><p class="empty" id="nlPr"></p><div class="actions"><button class="btn" id="nlNext">Exercice suivant</button></div></div>
-<div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}<button class="btn" id="nlReset">Recommencer</button></div>`;
+<div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}${DEF.sol.cli ? '<button class="btn" id="nlCmp">Comparer une vraie configuration</button>' : ''}<button class="btn" id="nlReset">Recommencer</button></div>`;
   B.querySelectorAll('.nl-goals details').forEach(d => d.addEventListener('toggle', () => { if (!d.open) return; const r = d.classList.contains('nl-sol'); aide(r ? 2 : 1); if (r) BLOQUE.aide('net', cur.e.id, +d.closest('li').dataset.i, stat, ouLi); }));
+  if (q('#nlCmp')) q('#nlCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'net:' + e.id, lab: () => X && CompareIOS.reseau(e, N.v || X.vals(e)), panne: EST_PANNE('net', e.id), aide, bloque: i => BLOQUE.aide('net', e.id, i, stat, ouLi) });
   q('#nlReset').onclick = () => reset(N.v || X.vals(e)); if (q('#nlNew')) q('#nlNew').onclick = () => reset(X.vals(e, true));
   const nx = X.E[X.E.indexOf(e) + 1]; if (nx) q('#nlNext').onclick = () => openEx(nx.id); else q('#nlNext').hidden = true;
 }

@@ -353,3 +353,15 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - Le dépannage `dhcp-relais` a une autre cause : le port du serveur est resté dans le VLAN 1. Les commandes à taper sur le relais sont remplacées par la mise du port du serveur dans le VLAN des postes.
 - Ces exercices sont de nouveau proposés et comptés dans le parcours. Il ne reste dans `jamais` que `cisco:dhcp`, `cisco:dep3` et `atelier:l13`.
 - La page `virtu_page.py` échouait entre 1 h 30 et 8 h du matin, pour la même raison que `test_virtu.js` : elle démarre maintenant toujours à 14 h.
+
+## 25/12/2026, chantier 6, lot 2 : coller une vraie configuration (2.22.0)
+
+- **Comment on juge** : le lab est résolu dans une copie, l'appareil choisi y est remplacé par la configuration collée, et on regarde quels objectifs tiennent. Un écart n'est « à corriger » que s'il empêche un objectif ; les autres sont « sans conséquence pour ce lab ». Une autre solution juste est donc acceptée.
+- Deux exceptions : une adresse IP ou un masque différent du plan est toujours signalé ; une adresse déjà prise par un autre appareil du lab est toujours une erreur, car le simulateur ne reproduit pas ce conflit (prévu au lot 8).
+- **Aide comptée** : voir des écarts = un indice ; ouvrir une correction = la réponse ; dans un dépannage, voir l'écart = la réponse, puisqu'il donne la cause. Une configuration juste ne compte rien. Comparer ne prouve aucun savoir-faire : l'appli ne sait pas qui a écrit le texte.
+- **Le texte collé n'est jamais enregistré** : il peut contenir des mots de passe. Il reste en mémoire jusqu'à la fermeture de l'appli. Un mot de passe chiffré n'est jamais déchiffré : on dit qu'il n'est pas vérifié.
+- Ce qu'une configuration ne montre pas est annoncé : clé RSA, sauvegarde, VLAN d'un switch (fichier `vlan.dat` ; on peut coller aussi `show vlan brief`), état des autres appareils.
+- Les ports nommés autrement (`Fa0/0`, `Gi0/0/0`, `Gi1/0/1`) sont lus comme ceux du lab qui ont le même numéro. Les explications et les corrections reprennent les noms collés.
+- Les solutions des labs Cisco étaient dans les tests seulement : elles sont maintenant dans l'appli (`5b-cisco-modeles.js`), et les tests s'en servent.
+- Les objectifs OSPF des labs Cisco jugent maintenant la zone de l'interface, pas le texte de la ligne `network` : `ip ospf 1 area 0` et un autre masque générique conviennent.
+- L'Atelier garde son bouton « Vérifier ma réponse » : il juge déjà un texte collé.
