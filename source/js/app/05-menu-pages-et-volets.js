@@ -30,7 +30,7 @@ const NAVG=[
  {g:'quest',s:'cours',p:['quiz:qcm','quiz:cartes','quiz:ouv','quiz:rev','carnet']},
  {g:'res',s:'prat',p:['netlab','reseau','cisco','natg','dep','sr','ports','ordre']},
  {g:'sys',s:'prat',p:['winsrv','drt','linux','vm','cmd']},
- {g:'memo',s:'memo',p:['quiz:fiche','verif','glo','clib','dec']},
+ {g:'memo',s:'memo',p:['quiz:fiche','verif','glo','clib','dec','simule']},
  {g:'exam',s:'cours',p:['quiz:exam','exb','quiz:oral','titre','dp']},
  {g:'bilan',s:'titre',p:['quiz:bilan','comp','hors']},
  {g:'search',s:'titre',p:['search']}];

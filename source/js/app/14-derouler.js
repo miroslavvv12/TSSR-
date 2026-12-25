@@ -28,7 +28,7 @@ function drRender(){const B=$('#drBody');
   $('#drOk').onclick=ok;$('#drSkip').onclick=()=>{dr.i++;drRender()};$('#drStop').onclick=()=>{dr=null;drRender()};
   if(matchMedia('(pointer:fine)').matches||dr.i>0)inp.focus()}
 
-const CN_DESC={1:'Les indispensables : changer de mode, afficher, sauvegarder.',2:'Configurer et sécuriser : adresse, mots de passe, lignes, vérifications.',3:'Switch, VLAN, trunk, routage statique, RIP, relais DHCP.',4:'Mises en situation courtes : 4 à 6 commandes à enchaîner.',5:'Mises en situation complètes : 7 à 17 commandes, comme en lab.'};
+const CN_DESC={1:'Les indispensables : changer de mode, afficher, sauvegarder.',2:'Configurer et sécuriser : adresse, mots de passe, lignes, vérifications.',3:'Switch, VLAN, trunk, routage statique, RIP.',4:'Mises en situation courtes : 4 à 6 commandes à enchaîner.',5:'Mises en situation complètes : 7 à 17 commandes, comme en lab.'};
 const cnShape=a=>{const t=norm(a,'cisco').split(' ');const k=[];for(const w of t){if(!/^[a-z-]+$/.test(w))break;k.push(w)}return k.join(' ')};
 const CN_COURS=new Set(['exit','end','interface',...CMDS.filter(c=>c[0]==='cisco'&&!c[5]).flatMap(c=>c[2].map(cnShape))]);
 const cnHC=a=>!CN_COURS.has(cnShape(a));

@@ -1,4 +1,5 @@
 [
+ "js/base/lecture-config.js",
  "js/modules/labs/1-linux-systeme.js",
  "js/modules/labs/1a-linux-bash.js",
  "js/modules/labs/1b-linux-fichiers.js",
@@ -24,6 +25,7 @@
  "js/modules/labs/2d-linux-labs-securite.js",
  "js/modules/labs/2e-linux-labs-pannes.js",
  "js/modules/labs/4-cisco-moteur.js",
+ "js/modules/labs/4a-cisco-complements.js",
  "js/modules/labs/5-cisco-labs.js",
  "js/modules/labs/7-reseau-exercices.js",
  "js/modules/winsrv/1-annuaire.js",

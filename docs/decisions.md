@@ -310,3 +310,46 @@
 - La séance du jour est refaite dès la fin du test. Elle garde l'ordre du parcours : une étape validée plus loin attend son tour.
 - Les seuils (4 sur 5, 7 jours) sont des choix de l'appli.
 - Le test `test_virtu.js` échouait entre 1 h et 8 h du matin : « Passer la nuit » s'arrête à 8 h le jour même. L'appli est juste, le test part maintenant toujours d'une nuit entière.
+
+## 25/12/2026, chantier 6, constat de départ
+
+Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur deux routeurs, deux switchs et un PC reliés. « Comprise » = pas refusée par l'analyse ; cela ne dit pas que la sortie est exacte.
+
+| Contexte | Comprises |
+|---|---|
+| Routeur, mode privilégié | 36 sur 79 |
+| Routeur, configuration globale | 32 sur 81 |
+| Routeur, interface | 16 sur 41 |
+| Switch, mode privilégié | 15 sur 37 |
+| Switch, configuration globale | 10 sur 30 |
+| Switch, port | 20 sur 35 |
+| PC | 13 sur 21 |
+
+- La liste contient des commandes au-dessus du niveau TSSR (VRF, pare-feu par zones, qualité de service). Elles ne seront pas simulées : la page du lot 1 le dira.
+- Quand une ligne `interface …` est refusée, les lignes suivantes s'appliquent à l'interface d'avant. Au clavier c'est le comportement normal ; en collant une configuration entière, c'est un piège. Le lecteur du lot 1 doit l'éviter.
+- Le simulateur calcule en IPv4 seulement (adresses sur 32 bits). IPv6 demande un second calcul à côté, d'où un lot à part.
+
+## 25/12/2026, chantier 6, lot 1 : la base (2.21.0)
+
+**Le simulateur**
+- Même mesure, après : routeur en mode privilégié 58 sur 79 (avant 36), configuration globale 44 sur 81 (32), interface 23 sur 41 (16) ; switch en mode privilégié 25 sur 37 (15), configuration globale 11 sur 30 (10), port 21 sur 35 (20) ; PC 21 sur 21 (13). Le reste est prévu aux lots 4 à 7, ou annoncé comme non simulé.
+- Trois réponses possibles à une commande : elle marche ; elle est acceptée, gardée dans la configuration, mais sans effet (`SANS`) ; c'est une vraie commande que le simulateur ne fait pas (`VRAI`, `VRAI_PC`). Seule une commande inconnue reçoit « % Invalid input ».
+- Les affichages ont été comparés aux exemples de la documentation Cisco, lue le 25/12/2026 : IP Routing Protocol-Independent (page `iri-cr-s1`, 23/07/2014), OSPF (`ospf-s1`, 08/10/2014), EIGRP (`ire-s1`, 15/12/2019), CDP (`cdp-cr-a1`, 28/09/2011), HSRP (`fhp-s1`, 18/08/2014), RIP (`irr-cr-rip`), adressage et DHCP (`ipaddr-r1`), LAN Switching (`lsw-s1`, `lsw-s2`), Catalyst 2960 15.0(2)SE (`cli2`). Comparé à la documentation, pas à un vrai routeur : il peut rester des écarts d'espaces ou de lignes.
+- Les VLAN survivent à un redémarrage sans sauvegarde, comme en vrai (fichier `vlan.dat`).
+- Un prochain saut égal à l'adresse du routeur lui-même est refusé, comme sur IOS. Une panne de l'Atelier reposait dessus : elle a été changée.
+- `d.plus` garde les réglages ajoutés dans ce lot. Il n'est enregistré que s'il contient quelque chose : les réseaux déjà enregistrés restent lisibles.
+
+**Un seul lecteur de configuration** (`js/base/lecture-config.js`)
+- L'Atelier, le module NAT et les examens blancs l'utilisent. Un défaut corrigé : « Réponse de … : Impossible de joindre l'hôte » comptait comme un ping réussi.
+- `CiscoSim.charge()` rejoue une configuration entière. Si l'en-tête d'un bloc est refusé, tout son bloc est sauté, pour ne pas régler l'interface d'avant. Les interfaces sans `shutdown` sont allumées, car un `show running-config` n'écrit jamais `no shutdown`. Le lot 2 s'en servira.
+
+**Page « Ce qui est simulé »** (rubrique Mémo)
+- Ses listes viennent du simulateur : elles ne peuvent pas être en retard sur lui. Seuls les écarts de comportement et les sources sont écrits à la main.
+
+**DHCP : un serveur dans chaque réseau**
+- Un serveur du simulateur n'a qu'une étendue : il y a donc un serveur DHCP par VLAN. En entreprise, un seul serveur relayé est plus courant ; l'exercice `relais` le dit.
+- `relais` devient « Deux réseaux, un serveur DHCP dans chacun », `l-dhcp` « DHCP : un serveur de trop », `l-multi` garde le routage et le NAT sans relais. `coeur` passe en adresses fixes : son sujet est le routage dans un switch. Les identifiants ne changent pas, pour garder la progression.
+- Un exercice commencé avant la 2.21.0 garde son réseau, mais ses objectifs ont changé : il faut le recommencer.
+- Le dépannage `dhcp-relais` a une autre cause : le port du serveur est resté dans le VLAN 1. Les commandes à taper sur le relais sont remplacées par la mise du port du serveur dans le VLAN des postes.
+- Ces exercices sont de nouveau proposés et comptés dans le parcours. Il ne reste dans `jamais` que `cisco:dhcp`, `cisco:dep3` et `atelier:l13`.
+- La page `virtu_page.py` échouait entre 1 h 30 et 8 h du matin, pour la même raison que `test_virtu.js` : elle démarre maintenant toujours à 14 h.

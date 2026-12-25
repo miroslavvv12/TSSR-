@@ -132,6 +132,8 @@ try:
     p.size(L, H)
     p.go('file:///' + d + '/essai.html')
     p.js("Porte.ouvre();Mod.charge(['winsrv']).then(()=>1)")
+    # il est toujours 14 h : la nuit doit passer par 1 h 30, même si le test est lancé à 2 h du matin
+    p.js("(()=>{const v=Date.now,d=(38-new Date().getHours())%24*36e5;Date.now=()=>v()+d})();1")
     p.js("go('winsrv');document.querySelector('#wsList .sc[data-id=libre]').click();1")
     time.sleep(.2)
     J = lambda e: p.js("(()=>{const A=WinSrv._t.A;return %s})()" % e)
