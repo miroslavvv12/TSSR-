@@ -48,18 +48,7 @@ function runBloc(text,q){const S=typeof CiscoSim!=='undefined'?CiscoSim:(window.
 
 /* ---------- Vérification de ce qu'on colle (étape Packet Tracer) ---------- */
 const ipRe=/^\d{1,3}(\.\d{1,3}){3}$/;
-function parseRun(t){const R={ifs:{},acl:{},pools:{},dyn:[],st:[],routes:[],any:false};let cur=null;
-  for(const raw of String(t||'').split(/\r?\n/)){const l=raw.replace(/\s+$/,''),s=l.trim();let m;
-    if(!s||s==='!')continue;
-    if((m=/^interface\s+(\S+)/i.exec(s))){cur=R.ifs[m[1]]={n:m[1],ip:null,nat:null};R.any=true;continue}
-    if(/^\s/.test(l)&&cur){if((m=/^ip address (\S+) (\S+)/i.exec(s)))cur.ip=m[1];else if((m=/^ip nat (inside|outside)$/i.exec(s)))cur.nat=m[1].toLowerCase();continue}
-    cur=null;
-    if((m=/^access-list (\d+) (permit|deny) (\S+)(?: (\S+))?/i.exec(s))){(R.acl[m[1]]=R.acl[m[1]]||[]).push({act:m[2].toLowerCase(),net:m[3],w:m[4]||null});R.any=true}
-    else if((m=/^ip nat pool (\S+) (\S+) (\S+) (?:netmask (\S+)|prefix-length (\d+))/i.exec(s))){R.pools[m[1]]={a:m[2],b:m[3],mask:m[4]||null,pl:m[5]||null};R.any=true}
-    else if((m=/^ip nat inside source list (\S+) (?:interface (\S+)|pool (\S+))( overload)?/i.exec(s))){R.dyn.push({acl:m[1],ifn:m[2]||null,pool:m[3]||null,ov:!!m[4]});R.any=true}
-    else if((m=/^ip nat inside source static (?:(tcp|udp) )?(\S+) (?:(\d+) )?(\S+)/i.exec(s))){R.st.push({p:m[1]||null,l:m[2],g:m[4]});R.any=true}
-    else if((m=/^ip route 0\.0\.0\.0 0\.0\.0\.0 (\S+)/i.exec(s))){R.routes.push(m[1]);R.any=true}}
-  return R}
+const parseRun=t=>LectureIOS.nat(t);
 const in24=(a,net)=>a&&a.split('.').slice(0,3).join('.')===net.split('.').slice(0,3).join('.');
 function checkRun(text,P){P=P||D.pt;const R=parseRun(text),I=[];const add=(s,t,w,fix)=>I.push({s,t,w:w||'',fix:fix||''});
   if(!R.any)return{unk:true,I:[{s:2,t:"Je ne reconnais pas un show running-config",w:"Sur R1, en mode privilégié (R1#), tape show running-config, appuie sur Espace jusqu'à la fin, puis copie tout le texte et colle-le ici."}]};

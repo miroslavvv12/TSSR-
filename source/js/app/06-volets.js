@@ -139,9 +139,9 @@ function navMark(){const k=navKey(),G=navGrp(k),o=Volet.on&&navGrp(Volet.cle(Vol
   $$('#sideNav .gb').forEach(b=>{G&&b.dataset.grp===G.g?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');b.classList.toggle('aussi',!!o&&o!==G&&b.dataset.grp===o.g)});
   const gb=G&&$(`#sideNav .gb[data-grp="${G.g}"] .lb`);$('#curTitle').textContent=gb?gb.textContent:'';Volet.maj();parcBack();Ecr&&Ecr.maj()}
 /* Pages dont le contenu est dans un fichier à part */
-const PMOD={cisco:['labs'],linux:['labs'],netlab:['labs'],clib:['clib'],dec:['clib','labs'],winsrv:['winsrv'],atelier:['atelier'],soirs:['soirs'],exb:['examens'],natg:['nat'],drt:['droits']};
+const PMOD={cisco:['labs'],linux:['labs'],netlab:['labs'],clib:['clib'],dec:['clib','labs'],winsrv:['winsrv'],atelier:['atelier'],soirs:['soirs'],exb:['examens'],natg:['nat'],drt:['droits'],simule:['labs']};
 /* Pages qui se dessinent elles-mêmes à chaque ouverture */
-const PREND={exb:()=>EXB_RENDER(),natg:()=>NATG_RENDER(),drt:()=>DROITS_RENDER()};
+const PREND={exb:()=>EXB_RENDER(),natg:()=>NATG_RENDER(),drt:()=>DROITS_RENDER(),simule:()=>SIMULE_RENDER()};
 function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.querySelector('button'))return;
   if(!b){b=document.createElement('div');b.className='modw';E.append(b)}
   b.innerHTML='<p role="status">Chargement…</p>';E.classList.add('charge');
@@ -161,3 +161,4 @@ function tab(t,frais){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k
 $$('#navPages button').forEach(b=>b.onclick=()=>{
   /* Une seule page affichée : on remonte avant de la changer. Après, le navigateur devrait recalculer toute la mise en page pour rien. */
   const seule=!Volet.on;if(seule)vHaut();const frais=!!b.dataset.qm&&b.dataset.qm!==qMode;if(frais)setQMode(b.dataset.qm);tab(b.dataset.tab,frais);if(!seule||Volet.on)vHaut()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-simule]'))navBtn('simule').click()});

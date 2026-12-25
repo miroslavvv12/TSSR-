@@ -40,40 +40,37 @@ Cache de résolution DNS vidé.`,false,"Vider le cache DNS ne sert à rien quand
 
 {id:'dhcp-relais',theme:'dhcp',t:"Le nouvel étage n'obtient pas d'adresse",
  user:"On vient d'installer les PC du 2e étage : aucun n'a de réseau. Au 1er étage, tout marche.",who:"Responsable des services généraux",
- ctx:["1er étage : 192.168.10.0/24, serveur DHCP SRV-DC01 en 192.168.10.5.","2e étage : 192.168.20.0/24, relié au 1er par le routeur R1 (G0/1 côté 2e étage, en 192.168.20.254).","Hier, tu as créé l'étendue 192.168.20.0 sur le serveur."],
+ ctx:["1er étage : VLAN 10, 192.168.10.0/24, serveur DHCP SRV-DHCP1 en 192.168.10.5.","2e étage : VLAN 20, 192.168.20.0/24, relié au 1er par le routeur R1.","Hier, tu as installé SRV-DHCP2 (192.168.20.5) pour le 2e étage, sur le port Fa0/12 du switch SW2."],
  tests:[
   ["ipconfig sur un PC du 2e étage","C:\\> ipconfig",`   Adresse d'autoconfiguration IPv4 . . . : 169.254.112.7(préféré)
    Masque de sous-réseau. . . . . . . . . : 255.255.0.0
    Passerelle par défaut. . . . . . . . . :`,true,"APIPA : la demande DHCP du poste n'a reçu aucune réponse."],
-  ["Étendues dans la console DHCP","dhcpmgmt.msc → SRV-DC01 → IPv4",`Étendue [192.168.10.0] 1er étage    Active
-   Plage : 192.168.10.50 – 192.168.10.200
-   003 Routeur : 192.168.10.254
-Étendue [192.168.20.0] 2e étage     Active
+  ["Étendue dans la console DHCP de SRV-DHCP2","dhcpmgmt.msc → SRV-DHCP2 → IPv4",`Étendue [192.168.20.0] 2e étage     Active
    Plage : 192.168.20.50 – 192.168.20.200
    003 Routeur : 192.168.20.254
-   Baux d'adresses : (aucun)`,true,"L'étendue du 2e étage existe et est active, mais n'a aucun bail : le serveur ne reçoit jamais les demandes du 2e étage."],
-  ["Configuration de l'interface G0/1 de R1","R1# show running-config interface g0/1",`interface GigabitEthernet0/1
- description 2e etage
- ip address 192.168.20.254 255.255.255.0
- duplex auto
- speed auto
-!`,true,"Il manque la ligne ip helper-address : R1 n'est pas configuré en agent de relais DHCP."],
+   Baux d'adresses : (aucun)`,true,"L'étendue est bonne et active, mais n'a aucun bail : le serveur ne reçoit jamais les demandes du 2e étage."],
+  ["VLAN du switch SW2","SW2# show vlan brief",`VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/9, Fa0/10, Fa0/11, Fa0/12
+                                                Gi0/2
+20   ETAGE2                           active    Fa0/1, Fa0/2, Fa0/3, Fa0/4
+                                                Fa0/5, Fa0/6, Fa0/7, Fa0/8`,true,"Les PC sont dans le VLAN 20. Le port du serveur, Fa0/12, est resté dans le VLAN 1."],
   ["ping 192.168.20.254 depuis le 1er étage","C:\\> ping 192.168.20.254",`Réponse de 192.168.20.254 : octets=32 temps<1ms TTL=255
 Réponse de 192.168.20.254 : octets=32 temps<1ms TTL=255
 (4 envoyés, 4 reçus, 0 perdu)`,false,"Le routeur répond, mais ça ne dit rien sur le DHCP du 2e étage."],
-  ["Get-Service DHCPServer","PS C:\\> Get-Service DHCPServer",`Status   Name         DisplayName
+  ["État du service sur SRV-DHCP1","PS C:\\> Get-Service DHCPServer",`Status   Name         DisplayName
 ------   ----         -----------
-Running  DHCPServer   Serveur DHCP`,false,"Le 1er étage reçoit déjà ses adresses : on savait que le service tournait."]],
- cause:[["Le routeur R1 ne relaie pas les demandes DHCP du 2e étage.",true,"Oui : le Discover est un broadcast, et un routeur ne laisse pas passer les broadcasts. Sans agent de relais, la demande n'arrive jamais au serveur."],
+Running  DHCPServer   Serveur DHCP`,false,"C'est le serveur du 1er étage, et le 1er étage reçoit ses adresses : on savait qu'il tournait."]],
+ cause:[["Le serveur DHCP du 2e étage n'est pas dans le même VLAN que les postes.",true,"Oui : le Discover est un broadcast, et un broadcast reste dans son VLAN. Fa0/12 est dans le VLAN 1, les postes dans le VLAN 20 : la demande n'arrive jamais au serveur."],
   ["Il manque l'étendue du 2e étage sur le serveur.",false,"Non : la console montre l'étendue 192.168.20.0, active."],
-  ["Le service DHCP est arrêté.",false,"Non : le 1er étage reçoit ses adresses, donc le service tourne."],
+  ["Le service DHCP est arrêté sur SRV-DHCP1.",false,"Non : le 1er étage reçoit ses adresses. Et ce n'est pas ce serveur qui sert le 2e étage."],
   ["Les câbles du 2e étage sont mal branchés.",false,"Les PC prennent une adresse APIPA : le lien physique marche, c'est le DHCP qui ne répond pas."]],
- fix:[["Sur R1, interface G0/1 : ip helper-address 192.168.10.5",true,"R1 devient agent de relais : il transmet les demandes au serveur, qui répond avec l'étendue 192.168.20.0."],
-  ["Ajouter un 2e serveur DHCP avec la même étendue que le premier.",false,"Deux serveurs avec des plages qui se chevauchent créent des conflits d'adresses (exercice DHCP, question 3)."],
+ fix:[["Sur SW2, port Fa0/12 : switchport mode access, puis switchport access vlan 20",true,"Le serveur est maintenant dans le VLAN des postes : il entend leurs demandes et répond avec son étendue."],
+  ["Ajouter l'étendue 192.168.20.0 sur SRV-DHCP1.",false,"Ce serveur est dans le VLAN 10 : il n'entend pas non plus les demandes du 2e étage."],
   ["Sur R1 : ip route 192.168.20.0 255.255.255.0 192.168.10.5",false,"Ce réseau est déjà directement connecté à R1. Et une route ne fait pas passer un broadcast."],
-  ["Mettre le helper-address sur G0/0 (côté 1er étage).",false,"Le relais se configure sur l'interface qui reçoit les broadcasts des clients, donc côté 2e étage (G0/1)."]],
- lesson:"Un routeur est une frontière pour les broadcasts. Un seul serveur DHCP pour plusieurs sous-réseaux = une étendue par sous-réseau + un agent de relais (ip helper-address) sur l'interface du routeur côté clients.",
- src:"Exercices DHCP – corrigés, question 4 (agent de relais)"},
+  ["Mettre les PC du 2e étage dans le VLAN 1.",false,"Ils recevraient une adresse, mais dans le VLAN par défaut, sans passerelle : le découpage du réseau serait cassé."]],
+ lesson:"Un broadcast ne sort ni de son VLAN ni de son réseau. Un serveur DHCP doit donc être dans le VLAN des postes qu'il sert. Aucun bail dans une étendue active = les demandes n'arrivent pas : vérifie d'abord le VLAN du port du serveur.",
+ src:"Exercices DHCP – corrigés, question 4 (broadcast et réseaux séparés) · Cours VLAN"},
 
 {id:'passerelle',theme:'ip',t:"Le serveur de fichiers marche, Internet non",
  user:"J'ai bien mes dossiers partagés, mais aucun site web ne s'ouvre.",who:"Julie, nouvelle arrivée, poste PC-ACCUEIL-02",

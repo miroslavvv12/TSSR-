@@ -16,14 +16,8 @@ PROG.partage(KEY,R,[],avec);addEventListener('storage',e=>{if(e.key===KB&&e.newV
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cap=s=>s.charAt(0)+s.slice(1).toLowerCase();
 
-/* ---------- adresses IPv4 (nombres entiers, sans opérateurs binaires) ---------- */
-const T32=4294967296;
-const ipN=s=>{const m=/^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*$/.exec(String(s==null?'':s));if(!m)return null;const a=m.slice(1).map(Number);if(a.some(x=>x>255))return null;return a[0]*16777216+a[1]*65536+a[2]*256+a[3]};
-const ipS=n=>[Math.floor(n/16777216)%256,Math.floor(n/65536)%256,Math.floor(n/256)%256,n%256].join('.');
-const pm=p=>p<=0?0:T32-2**(32-p);
-const mp=m=>{if(m==null)return null;for(let p=0;p<=32;p++)if(pm(p)===m)return p;return null};
-const wp=w=>w==null?null:mp(T32-1-w);
-const pMask=s=>{s=String(s==null?'':s).trim();const m=/^\/?\s*(\d{1,2})$/.exec(s);if(m)return +m[1]<=32?+m[1]:null;return mp(ipN(s))};
+/* ---------- adresses IPv4 (nombres entiers, sans opérateurs binaires) et lecture d'un texte collé : base/lecture-config.js ---------- */
+const {T32,ipN,ipS,pm,mp,wp,pMask,P,canonIf,fIf,parse}=LectureIOS;
 const netOf=(ip,p)=>ip-ip%2**(32-p);
 const bcOf=(n,p)=>n+2**(32-p)-1;
 const inS=(ip,S)=>ip!=null&&!!S&&netOf(ip,S.p)===S.net;
@@ -42,101 +36,6 @@ const PORTS={10:['fa0/1','fa0/2'],20:['fa0/11','fa0/12'],30:['fa0/21','fa0/22']}
 const PCN={10:'PC-ADM',20:'PC-PROD',30:'PC-COM'};
 const SITE={S:'Siège',E:'Entrepôt',A:'Agence'};
 const POOLN={S:'SIEGE',E:'ENTREPOT',A:'AGENCE'};
-
-/* ---------- lecture d'un texte collé : configuration, sorties show, PC ---------- */
-const P=(u,w,min)=>{if(!u)return false;min=min||2;return u.length>=Math.min(min,w.length)&&w.startsWith(u)};
-const IFK={f:'fa',g:'g',s:'s',l:'lo',v:'vlan',e:'e'};
-function canonIf(x){x=String(x||'').toLowerCase().replace(/\s+/g,'');const m=/^(fastethernet|fastether|fast|fa|f|gigabitethernet|gigabit|gig|gi|g|serial|ser|se|s|loopback|loop|lo|vlan|vl|ethernet|eth|e)(\d+(?:\/\d+)*(?:\.\d+)?)$/.exec(x);return m?IFK[m[1][0]]+m[2]:null}
-const IFN={fa:'Fa',g:'G',s:'S',lo:'Loopback',vlan:'Vlan',e:'E'};
-const fIf=c=>{const m=/^(fa|g|s|lo|vlan|e)(.*)$/.exec(c||'');return m?IFN[m[1]]+m[2]:c};
-function expandRange(x){const out=[];String(x).toLowerCase().replace(/\s+/g,'').split(',').forEach(p=>{const m=/^([a-z]+)(\d+\/(?:\d+\/)?)(\d+)(?:-(?:[a-z]+\d+\/(?:\d+\/)?)?(\d+))?$/.exec(p);if(!m)return;const a=+m[3],b=m[4]!=null?+m[4]:a;for(let i=a;i<=b&&i-a<48;i++){const c=canonIf(m[1]+m[2]+i);if(c)out.push(c)}});return out}
-const ports=x=>String(x).split(/[,\s]+/).map(canonIf).filter(Boolean);
-function isGlobal(t){const f=t[0];
- if([['hostname',3],['enable',2],['service',3],['banner',3],['copy',2],['write',3],['access-list',3],['username',3],['version',4],['spanning-tree',4]].some(([w,n])=>P(f,w,n)))return true;
- const u=f==='no'?t.slice(1):t,g=u[0]||'';
- if(f==='no'&&(P(g,'router',3)||P(g,'vlan',2)&&/^\d/.test(u[1]||'')||P(g,'interface',3)||P(g,'access-list',3)||P(g,'service',3)||P(g,'banner',3)||P(g,'hostname',3)))return true;
- if(g==='ip'){const h=u[1]||'';
-  if(P(h,'route',3)||P(h,'domain-lookup',3)||P(h,'domain',3)||P(h,'default-gateway',3)||P(h,'name-server',3)||P(h,'routing',4)||P(h,'cef',3)||P(h,'ssh',3)||P(h,'http',3)||P(h,'dhcp',2))return true;
-  if(P(h,'nat',2)&&u[3]&&P(u[3],'source',2))return true}
- return false}
-const IP='\\d{1,3}(?:\\.\\d{1,3}){3}';
-const RE={
- vb:/^(\d{1,4})\s+(\S+)\s+(active|act\/unsup|act\/lshut|suspended|sus\/lshut)\b\s*(.*)$/i,
- vbc:/^(?:(?:fa|gi|gig|po|eth?)\d[\d\/]*\s*,?\s*)+$/i,
- ib:new RegExp('^(\\S+)\\s+('+IP+'|unassigned)\\s+(?:YES|NO)\\s+\\S+\\s+(administratively down|up|down)\\s+(up|down)\\s*$','i'),
- rt:new RegExp('^(C|L|S\\*?|R\\*?|O(?:\\s?\\*?(?:IA|E1|E2))?\\*?|D\\*?(?:\\s?EX)?)\\s+('+IP+')(?:\\/(\\d{1,2}))?\\s+(?:\\[(\\d+)\\/(\\d+)\\]\\s+via\\s+('+IP+')(?:,.*?,\\s*(\\S+))?|is directly connected,?\\s*(\\S+)?)'),
- man:new RegExp('^('+IP+')\\s*[ /]\\s*('+IP+'|\\/?\\d{1,2})\\s*[ /]\\s*(?:passerelle\\s*:?\\s*|gw\\s*:?\\s*)?('+IP+')$','i'),
- sb:/^(gi|fa|se|g|f|s)\S*\s+(\d+)\s+(\d+)\s+(P\s+)?(active|standby|speak|init|listen)\b/i,
- eig:new RegExp('^\\d+\\s+('+IP+')\\s+(?:se|gi|fa|g|s)\\S*','i')
-};
-function parse(text){
- const C={host:null,ph:null,g:[],ifs:{},rtr:{},ln:{},pool:{},vl:{},vb:null,ib:{},rt:[],pc:[],ping:[],nat:[],ctl:{},sb:[],eig:[],full:0,saved:false,run:false,banner:false,cfg:false};
- const lines=String(text||'').replace(/\r/g,'').replace(/\s*--More--\s*/g,' ').split('\n');
- let ctx=null,ban=null,pc=null,pg=null,vbLast=null,ctl=null,wait=null;
- const ifo=c=>C.ifs[c]||(C.ifs[c]={l:[]});
- for(let k=0;k<lines.length;k++){
-  const raw=lines[k];
-  if(ban){if(raw.includes(ban))ban=null;continue}
-  let s=raw.trim();if(!s)continue;
-  let ind=/^[ \t]/.test(raw),m;
-  if(s==='!'){ctx=null;C.run=true;continue}
-  if((m=/^[A-Za-z]:\\>\s*(.*)$/.exec(s))){s=m[1];ind=false;if(!s)continue}
-  else if((m=/^([A-Za-z][\w.\-]*)(?:\((?:config[\w\-]*)\))?[#>]\s*(.*)$/.exec(s))){C.ph=m[1];s=m[2];ind=false;if(!s)continue}
-  /* sorties des commandes (switch, routeur, PC) */
-  if(/^(Current configuration|Building configuration)/i.test(s)){C.run=true;continue}
-  if(/^\[OK\]/.test(s)||/^Destination filename/i.test(s)||/^Using \d+ (?:out of \d+ )?bytes/i.test(s)){C.saved=true;continue}
-  if(vbLast&&ind&&RE.vbc.test(s)){vbLast.ports.push(...ports(s));continue}
-  vbLast=null;
-  if((m=RE.vb.exec(s))){C.vb=C.vb||{};vbLast=C.vb[+m[1]]={name:m[2],ports:ports(m[4]||'')};continue}
-  if((m=RE.ib.exec(s))){const c=canonIf(m[1]);if(c)C.ib[c]={ip:ipN(m[2]),st:m[3].toLowerCase(),pr:m[4].toLowerCase()};continue}
-  if((m=RE.rt.exec(s))){C.rt.push({code:m[1].replace(/\s/g,''),net:ipN(m[2]),p:m[3]!=null?+m[3]:null,via:m[6]?ipN(m[6]):null,ifc:canonIf(m[7]||m[8]||'')});continue}
-  if((m=/^Interface (Serial\S+)/.exec(s))&&/Hardware is/i.test(lines[k+1]||'')){ctl=canonIf(m[1]);continue}
-  if(ctl&&(m=/^(DCE|DTE) V\.35/i.exec(s))){C.ctl[ctl]={t:m[1].toUpperCase(),clk:/clock rate \d+/i.test(s)};continue}
-  if(/^\S+ Connection:/.test(s)){pc=null;wait=null;continue}
-  if((m=/^(?:Autoconfiguration )?(?:IPv4 Address|IP Address|IP-Address|Adresse IPv4)[\s.]*:\s*(\S*)/i.exec(s))){pc={ip:ipN(m[1].replace(/\(.*$/,'')),mask:null,gw:null,dns:null};C.pc.push(pc);wait=null;continue}
-  if(pc&&(m=/^(?:Subnet Mask|Masque de sous-r[ée]seau)[\s.]*:\s*(\S*)/i.exec(s))){pc.mask=ipN(m[1]);continue}
-  if(pc&&(m=/^(?:Default Gateway|Passerelle par d[ée]faut)[\s.]*:\s*(\S*)/i.exec(s))){const v=ipN(m[1]);if(v!=null)pc.gw=v;else wait='gw';continue}
-  if(pc&&(m=/^(?:DNS Servers?|Serveurs? DNS)[\s.]*:\s*(\S*)/i.exec(s))){const v=ipN(m[1]);if(v!=null)pc.dns=v;else wait='dns';continue}
-  if(wait&&pc&&ipN(s)!=null){pc[wait]=ipN(s);wait=null;continue}
-  wait=null;
-  if((m=RE.man.exec(s))){const p=pMask(m[2]);pc={ip:ipN(m[1]),mask:p!=null?pm(p):null,gw:ipN(m[3]),dns:null,man:true};C.pc.push(pc);continue}
-  if((m=/^(?:Pinging|Envoi d.une requ[êe]te .Ping.)\s+(\S+)/i.exec(s))){pg={dst:ipN(m[1]),ok:0,ko:0,src:pc?pc.ip:null};C.ping.push(pg);continue}
-  if((m=/^Sending \d+, \d+-byte ICMP Echos to (\S+?),/i.exec(s))){pg={dst:ipN(m[1]),ok:0,ko:0,src:null,rt:true};C.ping.push(pg);continue}
-  if(pg&&/^(?:Reply from|R[ée]ponse de)/i.test(s)){if(/unreachable|expired/i.test(s))pg.ko++;else pg.ok++;continue}
-  if(pg&&/^(Request timed out|Destination host unreachable|D[ée]lai d.attente|Impossible de joindre)/i.test(s)){pg.ko++;continue}
-  if(pg&&(m=/^Success rate is (\d+) percent/i.exec(s))){const r=+m[1];pg.ok=r>0?1:0;pg.ko=r<100?1:0;continue}
-  if(/^(Packets:|Paquets\s*:|Statistiques Ping|Configuration IP de Windows|Carte Ethernet|Adresse physique|DHCP activ|Serveur DHCP|Ping statistics|Approximate round trip|Minimum =|Type escape sequence)/i.test(s)||/^[!.U]{2,}$/.test(s))continue;
-  if(/^(icmp|tcp|udp|---)\s+\d/i.test(s)){C.nat.push((s.match(new RegExp(IP,'g'))||[]).map(ipN));continue}
-  if(/\bFULL\//.test(s)){C.full++;continue}
-  if((m=RE.sb.exec(s))){C.sb.push({grp:+m[2],pri:+m[3],pre:!!m[4],st:m[5].toLowerCase()});continue}
-  if((m=RE.eig.exec(s))){C.eig.push(ipN(m[1]));continue}
-  /* commandes */
-  let t=s.split(/\s+/),tl=t.map(x=>x.toLowerCase());const f=tl[0];
-  if(f==='do'){if(/^(wr|write|copy)/.test(tl[1]||''))C.saved=true;continue}
-  if(tl.length>1&&(f==='sh'||P(f,'show',3))||P(f,'ping',4)||P(f,'ipconfig',4)||P(f,'tracert',4)||P(f,'terminal',3)||(tl.length===1&&(P(f,'enable',2)||P(f,'disable',4)||P(f,'configure',4)))||(P(f,'configure',4)&&tl.length===2))continue;
-  if(f==='end'||P(f,'exit',3)){ctx=null;continue}
-  const L={t:tl,r:t};
-  if(P(f,'interface',3)&&tl[1]){C.cfg=true;if(P(tl[1],'range',2)){const a=expandRange(t.slice(2).join(''));a.forEach(ifo);ctx={k:'if',a}}else{const c=canonIf(t.slice(1).join(''));if(c){ifo(c);ctx={k:'if',a:[c]}}else ctx=null}continue}
-  if(P(f,'router',3)&&tl[1]){C.cfg=true;const p=P(tl[1],'rip',2)?'rip':P(tl[1],'ospf',2)?'ospf':P(tl[1],'eigrp',2)?'eigrp':tl[1];const key=p==='rip'?'rip':p+' '+(tl[2]||'');C.rtr[key]=C.rtr[key]||[];ctx={k:'rtr',key};continue}
-  if(P(f,'line',2)&&tl[1]&&/^(c|v|a)/.test(tl[1])){C.cfg=true;const key=tl[1][0]==='c'?'con':tl[1][0]==='v'?'vty':'aux';C.ln[key]=C.ln[key]||[];ctx={k:'ln',key};continue}
-  if(f==='ip'&&P(tl[1],'dhcp',2)&&P(tl[2],'pool',2)&&t[3]){C.cfg=true;const key=t[3].toUpperCase();C.pool[key]=C.pool[key]||{name:t[3],l:[]};ctx={k:'pool',key};continue}
-  if(P(f,'vlan',2)&&tl.length===2&&/^\d+$/.test(tl[1])){C.cfg=true;const id=+tl[1];C.vl[id]=C.vl[id]||{name:null};ctx={k:'vlan',id};continue}
-  if(P(f,'banner',3)){C.cfg=true;C.banner=true;const w=tl[1]||'',i=s.toLowerCase().indexOf(w);const rest=s.slice(i+w.length).trim();const d=rest.startsWith('^C')?'^C':rest[0];if(d&&rest.slice(d.length).indexOf(d)<0)ban=d;ctx=null;continue}
-  if(P(f,'hostname',3)){C.cfg=true;C.host=t[1]||null;ctx=null;continue}
-  if(P(f,'copy',2)&&tl[1]&&P(tl[1],'running-config',3)||f==='wr'||P(f,'write',3)){C.saved=true;continue}
-  if(!/^[a-z]/.test(f))continue;
-  if(ctx&&(ind||!isGlobal(tl)||(ctx.k==='rtr'&&P(f,'version',3)&&/^[12]$/.test(tl[1]||'')))){C.cfg=true;
-   if(ctx.k==='if')ctx.a.forEach(c=>C.ifs[c].l.push(L));
-   else if(ctx.k==='rtr')C.rtr[ctx.key].push(L);
-   else if(ctx.k==='ln')C.ln[ctx.key].push(L);
-   else if(ctx.k==='pool')C.pool[ctx.key].l.push(L);
-   else if(ctx.k==='vlan'&&P(f,'name',2))C.vl[ctx.id].name=t[1]||null;
-   continue}
-  ctx=null;
-  if(isGlobal(tl)){C.cfg=true;C.g.push(L)}
- }
- C.host=C.host||C.ph;
- return C}
 
 /* ---------- accès à la configuration lue ---------- */
 const mt=(t,pat)=>{const e=pat.split(' ');return t.length>=e.length&&e.every((w,i)=>w==='*'||(/^[\d.]+$/.test(w)?t[i]===w:P(t[i],w)))};

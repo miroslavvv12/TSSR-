@@ -18,7 +18,7 @@ const CMDS=[
  ['cisco','Protéger le mode privilégié par le mot de passe chiffré « cisco ».',['enable secret cisco'],'« enable secret » est haché, contrairement à « enable password ».','R1(config)#'],
  ['cisco','Chiffrer tous les mots de passe affichés en clair dans la configuration.',['service password-encryption'],'Chiffrement faible (type 7), mais évite la lecture par-dessus l\'épaule.','R1(config)#'],
  ['cisco','Empêcher le routeur de chercher un serveur DNS quand tu tapes une commande inconnue.',['no ip domain-lookup'],'Évite l\'attente « Translating… » après une faute de frappe.','R1(config)#'],
- ['cisco','Relayer les requêtes DHCP de ce réseau vers le serveur 192.168.10.5.',['ip helper-address 192.168.10.5'],'Sur l\'interface côté clients. Le broadcast DHCP ne traverse pas un routeur sans relais.','R1(config-if)#'],
+ ['cisco','Affecter le port du serveur DHCP au VLAN 20, celui des postes qu\'il sert.',['switchport access vlan 20'],'Une demande DHCP est un broadcast : elle ne sort pas de son VLAN.','SW1(config-if)#'],
  ['cisco','Afficher la liste des VLAN du switch et leurs ports.',['show vlan brief'],'Abrégé « sh vlan br ».','SW1#'],
  ['cisco','Créer le VLAN 10.',['vlan 10'],'Ensuite « name COMPTA » pour le nommer.','SW1(config)#'],
  ['cisco','Mettre le port en mode accès.',['switchport mode access'],'Un port d\'accès appartient à un seul VLAN (poste, imprimante…).','SW1(config-if)#'],

@@ -89,8 +89,8 @@ const X=[
   notion:'Diagnostic de routage : show ip interface brief, show ip route, ipconfig',
   obj:'Trouver la cause en suivant le paquet.',
   pannes:[
-   {inj:'Sur R-SIEGE : <code>no ip route 10.50.0.128 255.255.255.192 10.50.0.194</code> puis <code>ip route 10.50.0.128 255.255.255.192 10.50.0.193</code>.',fix:[['no ip route 10.50.0.128 255.255.255.192 10.50.0.193','Retire la mauvaise route (prochain saut = sa propre adresse).'],['ip route 10.50.0.128 255.255.255.192 10.50.0.194','Le prochain saut est le VOISIN.']],
-    v:{b:[cB('rs','R-SIEGE (après correction)',[rte('10.50.0.128','255.255.255.192','10.50.0.194'),ln('g','ip route 10.50.0.128 255.255.255.192 10.50.0.193',{no:true,lab:'Mauvaise route encore présente',w:'Retire-la : le prochain saut ne peut pas être ta propre adresse.'})])]}},
+   {inj:'Sur R-SIEGE : <code>no ip route 10.50.0.128 255.255.255.192 10.50.0.194</code> puis <code>ip route 10.50.0.128 255.255.255.192 10.50.0.100</code>.',fix:[['no ip route 10.50.0.128 255.255.255.192 10.50.0.100','Retire la mauvaise route (aucun routeur n’a l’adresse 10.50.0.100).'],['ip route 10.50.0.128 255.255.255.192 10.50.0.194','Le prochain saut est le VOISIN.']],
+    v:{b:[cB('rs','R-SIEGE (après correction)',[rte('10.50.0.128','255.255.255.192','10.50.0.194'),ln('g','ip route 10.50.0.128 255.255.255.192 10.50.0.100',{no:true,lab:'Mauvaise route encore présente',w:'Retire-la : aucun routeur n’a l’adresse 10.50.0.100. Le prochain saut est le voisin, de l’autre côté de la liaison.'})])]}},
    {inj:'Sur R-SIEGE : <code>interface s0/0/0</code> puis <code>no clock rate</code>.',fix:[['interface s0/0/0','Côté DCE.'],['clock rate 64000','Sans horloge, la liaison reste down.']],
     v:{b:[cB('rs','R-SIEGE (après correction)',[RS[3],up('s0/0/0')])]}},
    {inj:'Sur PC-DEPOT : masque <code>255.255.255.0</code>.',fix:[['PC-DEPOT › IP Configuration','Masque 255.255.255.192 (/26).']],

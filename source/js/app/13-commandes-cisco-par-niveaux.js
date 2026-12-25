@@ -50,7 +50,7 @@ const CN1=[
  [3,'Active le protocole de routage RIP.',['router rip'],'Le prompt devient (config-router)#.','R1(config)#'],
  [3,'Passe RIP en version 2.',['version 2'],'La version 1 ne gère que les masques par classe (/8, /16, /24).','R1(config-router)#'],
  [3,'Annonce le réseau 192.168.1.0 dans RIP.',['network 192.168.1.0'],'On déclare chaque réseau directement connecté que RIP doit annoncer.','R1(config-router)#'],
- [3,'Relaie les requêtes DHCP de ce réseau vers le serveur 10.0.0.1.',['ip helper-address 10.0.0.1'],'Sur l\'interface côté clients : un routeur ne laisse pas passer les broadcasts DHCP sans relais.','R2(config-if)#'],
+ [3,'Place le port du serveur DHCP dans le VLAN 20, celui des postes qu\'il sert.',['switchport access vlan 20'],'Une demande DHCP est un broadcast : elle ne sort pas de son VLAN.','S1(config-if)#'],
 ];
 const S_ON='Router>',CN_SC=[
  {n:4,id:'demarrage',t:'Premier démarrage : nommer et sauvegarder',ctx:'Un routeur neuf vient d\'être branché sur le câble console.',st:[
@@ -88,11 +88,13 @@ const S_ON='Router>',CN_SC=[
   ['Reviens en mode privilégié.','R1(config)#',['end'],'end.'],
   ['Vérifie la table de routage.','R1#',['show ip route'],'La route apparaît avec S.'],
   ['Teste PC2 (192.168.2.1).','R1#',['ping 192.168.2.1'],'Pense aussi à la route de retour sur R2.']]},
- {n:4,id:'relais',t:'Relais DHCP',ctx:'Les postes derrière G0/0 de R2 doivent obtenir une adresse du serveur 10.0.0.1.',st:[
-  ['Entre dans G0/0.','R2(config)#',['interface g0/0'],'Côté clients.'],
-  ['Relaie le DHCP vers 10.0.0.1.','R2(config-if)#',['ip helper-address 10.0.0.1'],'Le broadcast devient un envoi direct au serveur.'],
-  ['Reviens en mode privilégié.','R2(config-if)#',['end'],'end.'],
-  ['Sauvegarde.','R2#',['copy running-config startup-config','write memory','write'],'copy run start.']]},
+ {n:4,id:'relais',t:'Un serveur DHCP dans le VLAN des postes',ctx:'Le serveur DHCP des postes du VLAN 10 est branché sur F0/12 de S1. Il n\'entend leurs demandes que s\'il est dans leur VLAN.',st:[
+  ['Entre dans F0/12.','S1(config)#',['interface f0/12'],'int f0/12.'],
+  ['Mets le port en mode accès.','S1(config-if)#',['switchport mode access'],'Un seul VLAN sur ce port.'],
+  ['Place-le dans le VLAN 10.','S1(config-if)#',['switchport access vlan 10'],'Le même VLAN que les postes.'],
+  ['Reviens en mode privilégié.','S1(config-if)#',['end'],'end.'],
+  ['Vérifie le VLAN du port.','S1#',['show vlan brief'],'F0/12 est sur la ligne du VLAN 10.'],
+  ['Sauvegarde.','S1#',['copy running-config startup-config','write memory','write'],'copy run start.']]},
  {n:5,id:'fiche-switch',t:'Ta fiche switch, de A à Z',ctx:'Switch 2960 neuf. Nom S1, adresse de gestion 192.168.1.11 /24, passerelle 192.168.1.1, mots de passe class (privilégié) et cisco (console et vty).',st:[
   ['Passe en mode privilégié.','Switch>',['enable'],''],
   ['Entre en configuration globale.','Switch#',['configure terminal'],''],

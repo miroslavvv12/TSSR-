@@ -111,7 +111,7 @@ try:
     ok('l\'historique garde le vrai titre de la veille', '(trunk)' in T("S.planLog[0].theme"), T("JSON.stringify(S.planLog)"))
     r = etat("lu(99)", 60)
     ok('parcours fini, rien de pratiqué : des savoir-faire jamais pratiqués, prérequis compris', r['cp'] and all(x.startswith('nv ') for x in r['cp']) and 'Tu apprends à' in r['pq'], r)
-    ok('leçon DHCP : l\'exercice sur un routeur n\'est ni proposé ni exigé', 'net:dhcp' not in T("etatDhcp=(()=>{S.parc.r={};lu(12);delete S.plan;planCheck();return JSON.stringify(S.plan.B)})()") and T("parcAll().find(o=>o.id==='dhcp')&&!parcPr(parcGet('dhcp')).includes('net:dhcp')"))
+    ok('leçon DHCP : l\'exercice avec un serveur est exigé pour la finir', T("parcPr(parcGet('dhcp')).includes('net:dhcp')"))
 
     # ---- 2. Un lab fait pour de vrai, depuis la séance
     etat("lu(20);" + BL)

@@ -20,6 +20,7 @@ css/15-competences.css
 <script>
 js/base/listes-fichiers.js
 js/base/progression.js
+js/base/lecture-config.js
 </script>
 <script>
 js/base/telechargements.js
@@ -32,6 +33,7 @@ page/parc.html
 page/plan.html
 page/carnet.html
 page/dec.html
+page/simule.html
 page/search.html
 page/verif.html
 page/glo.html

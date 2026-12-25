@@ -1,0 +1,67 @@
+/* Page « Ce qui est simulé, ce qui ne l'est pas » (#simule). Les listes viennent du simulateur lui-même :
+   commandes reconnues (CiscoSim.CMD), lignes gardées sans effet (SANS), vraies commandes non simulées (VRAI). Seuls ECARTS et DOCS sont écrits à la main. */
+if (typeof document !== 'undefined') (() => {
+const S = CiscoSim, $q = s => document.querySelector('#simule ' + s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+if (!document.getElementById('simule')) return;
+const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée' };
+const PAR = { 'A.B.C.D': '‹adresse›', MASK: '‹masque›', IF: '‹interface›', IFR: '‹plage de ports›', WORD: '‹nom›', LINE: '‹texte›', N: '‹nombre›', VLIST: '‹VLAN›', NH: '‹adresse ou interface›' };
+const joli = c => c.p.map(w => PAR[w] || w).join(' ');
+/* Ce qui diffère d'un vrai appareil alors que la commande marche */
+const ECARTS = [
+  ['Le temps', 'OSPF, EIGRP, RIP et le spanning-tree se mettent d\'accord tout de suite. Sur un vrai réseau, compte jusqu\'à 30 secondes pour un port de switch, 40 secondes pour un voisin OSPF perdu. Les durées affichées (Dead Time, âge d\'une route) sont des exemples.'],
+  ['Les chemins', 'OSPF et EIGRP gardent un seul chemin, même si deux chemins sont aussi bons. Un vrai routeur partage le trafic entre les deux.'],
+  ['OSPF', 'Un seul processus par routeur. Une zone qui ne touche pas la zone 0 n\'est pas signalée comme une erreur, alors qu\'elle devrait l\'être.'],
+  ['Les VLAN d\'un switch', 'show running-config montre les VLAN. Sur un vrai switch réglé d\'origine, ils se voient avec show vlan brief : ils sont dans le fichier vlan.dat.'],
+  ['Les trunks', 'Pas de négociation automatique (DTP) : un trunk se règle des deux côtés avec switchport mode trunk.'],
+  ['Les mots de passe', 'L\'empreinte de enable secret est inventée, elle ne se compare pas à une vraie. Une empreinte copiée d\'un vrai appareil est gardée, mais ton mot de passe habituel ne l\'ouvrira pas ici.'],
+  ['Les compteurs', 'Les octets et les erreurs de show interfaces, les numéros de série, l\'âge et la somme de contrôle de la base OSPF ne sont pas calculés.'],
+  ['Le ping', 'ping -t s\'arrête tout seul. Les temps de réponse sont inventés. Le reste est comme en vrai : premier paquet perdu le temps de la demande ARP (.!!!!), routeur qui refuse (U), PC qui dit « Impossible de joindre l\'hôte de destination ».'],
+  ['Les baux DHCP', 'Un bail ne se termine jamais tout seul.'],
+  ['Le PC', 'Une seule carte réseau, en IPv4. Il ne comprend que les commandes réseau de la liste.'],
+  ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
+];
+const B = 'https://www.cisco.com/c/en/us/td/docs/';
+const DOCS = [
+  ['show ip route', 'IP Routing: Protocol-Independent Command Reference', B + 'ios-xml/ios/iproute_pi/command/iri-cr-book/iri-cr-s1.html'],
+  ['OSPF', 'IP Routing: OSPF Command Reference', B + 'ios-xml/ios/iproute_ospf/command/iro-cr-book/ospf-s1.html'],
+  ['EIGRP', 'IP Routing: EIGRP Command Reference', B + 'ios-xml/ios/iproute_eigrp/command/ire-cr-book/ire-s1.html'],
+  ['HSRP', 'First Hop Redundancy Protocols Command Reference', B + 'ios-xml/ios/ipapp_fhrp/command/fhp-cr-book/fhp-s1.html'],
+  ['CDP', 'Cisco Discovery Protocol Command Reference', B + 'ios-xml/ios/cdp/command/cdp-cr-book/cdp-cr-a1.html'],
+  ['DHCP, show ip interface', 'IP Addressing Services Command Reference', B + 'ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html'],
+  ['VLAN et trunk', 'LAN Switching Command Reference', B + 'ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s1.html'],
+  ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html']
+];
+let K = 'router';
+const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
+const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
+const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address'];
+/* Réponse à « cette commande marche-t-elle ici ? » : [oui | sans | non | inconnue, phrase] */
+function verifie(raw, k) {
+  const t = raw.trim().replace(/\s+/g, ' ').replace(/^\S+(\([a-z-]+\))?[#>] ?/i, ''), l = t.toLowerCase(); if (!l) return null;
+  if (k === 'pc') { const w = l.split(' ')[0]; if (PC.some(p => { const f = p.replace(/ ‹.*/, '').toLowerCase(); return l === f || l.startsWith(f + ' ') && / ‹|-t|address$/.test(p); }) || /^(tnc|help)\b/.test(l) || /^ssh \S+@\S+$/.test(l)) return ['oui', 'Cette commande marche sur les PC du simulateur.']; return S.VRAI_PC.includes(w) ? ['non', 'Vraie commande de Windows, mais les PC du simulateur ne la font pas.'] : ['inconnue', 'Commande inconnue sur un PC. Vérifie l\'orthographe, ou choisis Routeur ou Switch.']; }
+  const u = l.replace(/^do /, ''), sans = S.SANS.find(([p]) => { const d = p.split(' ').filter(w => !PAR[w]).join(' '); return u === d || u.startsWith(d + ' ') || u === 'no ' + d || u.startsWith('no ' + d + ' '); }); if (sans) return ['sans', `Acceptée et gardée dans la configuration, mais sans effet ici. En vrai, « ${sans[0].split(' ').filter(w => !PAR[w]).join(' ')} » ${sans[1]}.`];
+  const M = Object.keys(MOD).filter(m => liste(k, m).length || liste(k, m === 'user' ? 'priv' : m).length).map(m => [m, S.match({ mode: m, kind: k }, u)]), bon = M.filter(([, r]) => r && !r.err && !r.empty).map(x => x[0]);
+  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan)$/.test(m) : !/^(if|subif|router|ospf|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
+  if (k === 'switch' && Object.keys(MOD).some(m => { const r = S.match({ mode: m, kind: k, model: '3560' }, u); return r && !r.err && !r.empty; })) return ['oui', 'Elle marche sur un switch de niveau 3 (le 3560 de « Monter un réseau »), pas sur un 2960.'];
+  if (M.some(([, r]) => r && r.err === 'incomplete')) return ['oui', 'Le début est bon, mais il manque la fin de la commande. Dans un lab, tape un espace puis ? pour voir ce qui est attendu.'];
+  const v = S.vraie(u); if (v) return ['non', `Vraie commande Cisco, mais le simulateur ne la fait pas${v.q === 'bientôt' ? ' encore : elle est prévue' : ''}. Thème : ${v.t}.`];
+  const a = k === 'router' ? 'switch' : 'router', o = Object.keys(MOD).map(m => S.match({ mode: m, kind: a }, u)).some(r => r && !r.err && !r.empty); return ['inconnue', o ? `Elle n'existe pas sur un ${k === 'router' ? 'routeur' : 'switch'} du simulateur, mais elle marche sur un ${k === 'router' ? 'switch' : 'routeur'}.` : 'Commande inconnue du simulateur. Vérifie l\'orthographe. Si elle est dans ton cours ou dans Packet Tracer, elle manque ici.'];
+}
+const ETAT = { oui: ['Simulée', 'check', 'ok'], sans: ['Sans effet', 'info', 'info'], non: ['Pas simulée', 'x', 'warn'], inconnue: ['Inconnue', 'info', 'info'] };
+function repond() { const r = verifie($q('#smIn').value, K), z = $q('#smRep'); if (!r) { z.innerHTML = '<p class="empty">Tape une commande : tu sauras si elle marche dans les labs, et dans quel mode.</p>'; return; } const e = ETAT[r[0]]; z.innerHTML = `<p class="smr ${e[2]}"><svg class="i" aria-hidden="true"><use href="#i-${e[1]}"/></svg><span><b>${e[0]}.</b> ${esc(r[1])}</span></p>`; }
+function rend() {
+  const nb = k => k === 'pc' ? PC.length : modes(k).reduce((n, m) => n + liste(k, m).length, 0), cmd = L => `<ul class="smc">${L.map(c => `<li><code>${esc(c)}</code></li>`).join('')}</ul>`;
+  const bloc = (t, n, h) => `<details class="smd"><summary><span>${esc(t)}</span><span class="n">${n}</span></summary>${h}</details>`;
+  const vr = q => S.VRAI.filter(x => x[0] === q).map(([, t, L, w]) => bloc(t, L.length, `<p>${esc(w[0].toUpperCase() + w.slice(1))}.</p>${cmd(L.map(l => l.replace(/\bN\b/g, '‹nombre›').replace('A.B.C.D', '‹adresse›')))}`)).join('');
+  $q('#smBody').innerHTML = `<div class="card"><h3>Ce qui marche</h3><p>Chaque commande peut être abrégée, comme sur un vrai appareil. La forme « no … » existe pour la plupart.</p>${K === 'pc' ? cmd(PC) : modes(K).map(m => bloc(MOD[m][0].toUpperCase() + MOD[m].slice(1), liste(K, m).length, cmd(liste(K, m)))).join('')}<p class="empty">${nb(K)} commandes pour ${K === 'pc' ? 'le PC' : K === 'router' ? 'le routeur' : 'le switch'}. Le choix de l'appareil se fait plus haut.</p></div>
+  <div class="card"><h3>Ce qui marche un peu différemment d'un vrai appareil</h3><dl class="sme">${ECARTS.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>
+  <div class="card"><h3>Accepté, mais sans effet</h3><p>Ces lignes viennent souvent d'une configuration copiée. Le simulateur les garde sans rien changer.</p><dl class="sme">${S.SANS.map(([p, w]) => `<div><dt><code>${esc(p.split(' ').map(x => PAR[x] || x).join(' '))}</code></dt><dd>En vrai, elle ${esc(w)}.</dd></div>`).join('')}</dl></div>
+  <div class="card"><h3>Pas encore simulé, prévu</h3>${vr('bientôt')}</div>
+  <div class="card"><h3>Pas simulé, et pas prévu</h3><p>Dans un lab, ces commandes affichent un message clair : ce n'est pas une faute de frappe.</p>${vr('non')}</div>
+  <div class="card"><h3>Sources des affichages</h3><ul class="smo">${DOCS.map(([a, t, u]) => `<li>${esc(a)} : <a href="${u}" target="_blank" rel="noopener noreferrer">Cisco, ${esc(t)}</a></li>`).join('')}</ul><p class="empty">Hors cours. Pages consultées le 25 décembre 2026. Les messages du PC sont ceux de Windows 11 en français.</p></div>`;
+  repond();
+}
+document.querySelectorAll('#smK button').forEach(b => b.onclick = () => { K = b.dataset.v; document.querySelectorAll('#smK button').forEach(x => x.setAttribute('aria-pressed', x === b)); rend(); });
+$q('#smIn').oninput = repond;
+let fait = false; window.SIMULE_RENDER = () => { if (!fait) { fait = true; rend(); } }; window.SIMULE = { verifie, liste, modes, ECARTS, PC };
+})();
