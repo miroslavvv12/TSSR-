@@ -93,6 +93,25 @@ Validée en entier par Dimitri le 23/12/2026 et publiée en version 2.2.0.
 
 Savoir-faire sans pratique dans l'appli (questions seulement) : réseaux, matériel, IPv6, numération, cloud, Entra ID, téléphonie, veille, IA, messagerie, registre… La page le dit.
 
+## Chantier 6 : réseau, la référence (branche `chantier-6/reseau`)
+
+Constat du 25/12/2026, avant de commencer (détail dans `docs/decisions.md`) :
+
+- Un seul simulateur Cisco (`4-cisco-moteur.js`) sert déjà aux labs Cisco, à « Monter un réseau » et au module NAT. Il reste trois lecteurs de configuration différents : le simulateur, l'Atelier avec les examens blancs, le module NAT.
+- 324 commandes essayées sur un petit réseau : 142 comprises. Il manque surtout IPv6, NTP, Syslog, SNMP, TFTP, VPN, DHCP snooping, inspection ARP, mais aussi des commandes courantes : `show ip access-lists`, `show ip interface g0/0`, `username … privilege 15`, une route statique avec sa distance.
+- Un `show running-config` dans la forme de Packet Tracer, rejoué dans le simulateur, est refusé sur 17 lignes.
+
+Découpage proposé, à valider :
+
+- [ ] Lot 1 : la base. Un seul lecteur de configuration pour toute l'appli ; commandes courantes manquantes ; sorties comparées à la documentation Cisco ; page « Ce qui est simulé, ce qui ne l'est pas » ; un message clair quand une vraie commande n'est pas simulée.
+- [ ] Lot 2 : coller un vrai `show running-config`, le comparer à l'objectif du lab, expliquer chaque écart.
+- [ ] Lot 3 : inspecteur de paquets (arrêter le temps, suivre une trame, table consultée par chaque appareil).
+- [ ] Lot 4 : sécurité des switchs (DHCP snooping, inspection ARP, BPDU guard, ports désactivés), avec ses labs.
+- [ ] Lot 5 : administrer (NTP, Syslog, SNMP, sauvegarde TFTP), avec ses labs.
+- [ ] Lot 6 : IPv6 (SLAAC, DHCPv6, routage, OSPFv3), avec ses labs.
+- [ ] Lot 7 : VPN site à site et accès distant, avec ses labs.
+- [ ] Lot 8 : pannes réalistes et combinées, puis rangement des doublons.
+
 ## À trancher avec Dimitri
 
 - Dix exercices de « Monter un réseau » (`dhcp`, `relais`, `pme`, `l-dhcp`, `l-multi`, `agence`, `voip`, `wifi`, `coeur`, `ext`) et le scénario de commandes `relais` demandent `ip dhcp pool` ou `ip helper-address`, ce que la règle DHCP interdit. `net:dhcp` et `net:pme` sont dans le parcours. En attendant, la page « Mes compétences » ne les propose jamais. Les réécrire avec un serveur DHCP dans le même réseau ?

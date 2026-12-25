@@ -310,3 +310,21 @@
 - La séance du jour est refaite dès la fin du test. Elle garde l'ordre du parcours : une étape validée plus loin attend son tour.
 - Les seuils (4 sur 5, 7 jours) sont des choix de l'appli.
 - Le test `test_virtu.js` échouait entre 1 h et 8 h du matin : « Passer la nuit » s'arrête à 8 h le jour même. L'appli est juste, le test part maintenant toujours d'une nuit entière.
+
+## 25/12/2026, chantier 6, constat de départ
+
+Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur deux routeurs, deux switchs et un PC reliés. « Comprise » = pas refusée par l'analyse ; cela ne dit pas que la sortie est exacte.
+
+| Contexte | Comprises |
+|---|---|
+| Routeur, mode privilégié | 36 sur 79 |
+| Routeur, configuration globale | 32 sur 81 |
+| Routeur, interface | 16 sur 41 |
+| Switch, mode privilégié | 15 sur 37 |
+| Switch, configuration globale | 10 sur 30 |
+| Switch, port | 20 sur 35 |
+| PC | 13 sur 21 |
+
+- La liste contient des commandes au-dessus du niveau TSSR (VRF, pare-feu par zones, qualité de service). Elles ne seront pas simulées : la page du lot 1 le dira.
+- Quand une ligne `interface …` est refusée, les lignes suivantes s'appliquent à l'interface d'avant. Au clavier c'est le comportement normal ; en collant une configuration entière, c'est un piège. Le lecteur du lot 1 doit l'éviter.
+- Le simulateur calcule en IPv4 seulement (adresses sur 32 bits). IPv6 demande un second calcul à côté, d'où un lot à part.
