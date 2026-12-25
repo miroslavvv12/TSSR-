@@ -109,6 +109,7 @@ js/app/24b-mes-competences.js
 js/app/24c-ce-qui-bloque.js
 js/app/25-mon-bilan.js
 js/app/26-mon-parcours.js
+js/app/26a-positionnement.js
 js/app/26a-schemas-reseau.js
 js/app/27-indices-automatiques.js
 js/app/28-questions-ouvertes.js

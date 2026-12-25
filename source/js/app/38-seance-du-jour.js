@@ -36,12 +36,12 @@ function priorites(o,vu){const S1=savoirs(),M={},t=today(),A=bloqActifs(),L=[],p
   S1.filter(m=>m.niv===2&&!m.age&&savHaut(m.s)>2&&t-prJour(m)>=PRMO).sort((a,b)=>prJour(a)-prJour(b)).forEach(m=>mets(m.s.id,'mo',suite(m),'tu l\'as réussi, mais pas encore sans aide'));
   if(!o)S1.filter(m=>m.niv<2&&savHaut(m.s)>1&&m.s.pre.every(k=>M[k].niv||savHaut(SAVI[k])<1)).sort((a,b)=>!!a.s.hc-!!b.s.hc||a.niv-b.niv).forEach(m=>mets(m.s.id,'nv',suite(m),'tu ne l\'as pas encore pratiqué, et tu as ses prérequis'));
   return{L,lb}}
-function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcPr(o).filter(k=>!pracInfo(o,k).ok)}}
+function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcReste(o)}}
 function planSet(P,o){const {L,lb}=priorites(o,P.vu),nu=!Object.keys(S.pr).length&&savoirs().every(m=>!m.niv);
   P.les=o?o.id:null;P.lt=o?o.x.t:null;P.cp=L;P.vu=[...(P.vu||[]),...L.map(x=>x.k)];
   const fa=savoirs().filter(m=>m.st.v>=MQMIN&&m.st.p<MQP&&!L.some(x=>x.k===m.s.id)).sort((a,b)=>a.st.p-b.st.p)[0];P.sv2=fa?fa.s.id:null;
   const q=[...L.map(x=>x.k),P.sv2].filter(Boolean).map(k=>SAVI[k].Q[0]).find(Boolean);P.theme=o?o.x.th:q?q.t:QTHEMES[S.planN%QTHEMES.length];
-  P.pl=lb?`La leçon du jour porte sur « ${bMin(SAVI[lb.k].n)} », qui t'a bloqué ${bloqQuand(lb.b)}.`:!o?'Ton parcours est fini et aucun savoir-faire n\'est à reprendre : tu entretiens ce que tu sais.':nu?'Tu n\'as encore rien prouvé : tu commences par la première leçon du parcours.':'Aucun savoir-faire à reprendre aujourd\'hui : tu avances dans ton parcours.';
+  P.pl=lb?`La leçon du jour porte sur « ${bMin(SAVI[lb.k].n)} », qui t'a bloqué ${bloqQuand(lb.b)}.`:!o?'Ton parcours est fini et aucun savoir-faire n\'est à reprendre : tu entretiens ce que tu sais.':nu?'Tu n\'as encore rien prouvé : tu commences par la première leçon du parcours.':parcPo(o)?'Tu as validé cette leçon au test de positionnement : il te reste à la prouver en pratique.':'Aucun savoir-faire à reprendre aujourd\'hui : tu avances dans ton parcours.';
   P.B=[];if(o){const A=parcAll(),i=A.indexOf(o);P.B=[o,...A.slice(i+1).filter(x=>parcSt(x).go).slice(0,2)].map(planBlk)}return P}
 function plan(){const t=today(),o=S.plan;if(o&&o.d===t&&o.v===4)return o;const same=o&&o.d===t;
   if(o&&!same&&!o.logged){S.planLog=S.planLog||[];S.planLog.unshift({d:o.d,theme:o.ti||o.lt||o.theme,prat:'',done:!!o.done});S.planLog=S.planLog.slice(0,60)}
