@@ -81,8 +81,9 @@ function renderBrief() {
 <h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
 <p class="empty">Clique sur un objectif pour avoir un indice. Un indice ouvert compte : l'exercice prouve alors le niveau « Guidé ».</p>
 <div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul><p class="empty" id="nlPr"></p><div class="actions"><button class="btn" id="nlNext">Exercice suivant</button></div></div>
-<div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}<button class="btn" id="nlReset">Recommencer</button></div>`;
+<div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}${DEF.sol.cli ? '<button class="btn" id="nlCmp">Comparer une vraie configuration</button>' : ''}<button class="btn" id="nlReset">Recommencer</button></div>`;
   B.querySelectorAll('.nl-goals details').forEach(d => d.addEventListener('toggle', () => { if (!d.open) return; const r = d.classList.contains('nl-sol'); aide(r ? 2 : 1); if (r) BLOQUE.aide('net', cur.e.id, +d.closest('li').dataset.i, stat, ouLi); }));
+  if (q('#nlCmp')) q('#nlCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'net:' + e.id, lab: () => X && CompareIOS.reseau(e, N.v || X.vals(e)), panne: EST_PANNE('net', e.id), aide, bloque: i => BLOQUE.aide('net', e.id, i, stat, ouLi) });
   q('#nlReset').onclick = () => reset(N.v || X.vals(e)); if (q('#nlNew')) q('#nlNew').onclick = () => reset(X.vals(e, true));
   const nx = X.E[X.E.indexOf(e) + 1]; if (nx) q('#nlNext').onclick = () => openEx(nx.id); else q('#nlNext').hidden = true;
 }

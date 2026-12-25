@@ -78,8 +78,11 @@
   "js/modules/labs/4a-cisco-complements.js",
   "js/modules/labs/5-cisco-labs.js",
   "js/modules/labs/5a-cisco-schema.js",
+  "js/modules/labs/5b-cisco-modeles.js",
   "js/modules/labs/6-cisco-page.js",
   "js/modules/labs/7-reseau-exercices.js",
+  "js/modules/labs/7a-comparer-configuration.js",
+  "js/modules/labs/7b-expliquer-un-ecart.js", "js/modules/labs/7c-fenetre-comparaison.js",
   "js/modules/labs/8-reseau-simulateur.js",
   "js/modules/labs/9-ce-qui-est-simule.js"
  ],

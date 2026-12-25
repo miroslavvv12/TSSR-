@@ -68,7 +68,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); if (k === 2) bloque(+b.dataset.i); }; });
     qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => ouvreDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
-    q('#ciSol').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
+    q('#ciSol').hidden = q('#ciCmp').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
     q('#ciReset').textContent = 'Recommencer ce lab';
   }
   let TK = [];
@@ -244,6 +244,7 @@ if (typeof document !== 'undefined') (function () {
   q('#ciSch').addEventListener('contextmenu', e => { const g = e.target.closest('.dv'); if (!g) return; e.preventDefault(); const id = g.dataset.v;
     MenuCtx.ouvre(e, id, [['Ouvrir ' + id, () => ouvreDev(id)], ['Fermer son onglet', () => fermeDev(id), '', !ouverts.includes(id)], [COL.ext.cli ? 'Ramener la CLI ici' : 'Mettre la CLI dans une autre fenêtre', () => { showDev(id); if (COL.ext.cli) COL.ramene('cli'); else { COL.ouvre(); COL.detache('cli'); } }], '-', ['Annuler le dernier changement', RET.annule, 'Ctrl+Z', !RET.peut], ['Rétablir', RET.refait, 'Ctrl+Y', !RET.peutR]]); });
   q('#ciSol').onclick = () => { showAll = !showAll; if (showAll) { aide(2); bloque(curIdx()); } qa('#ciTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.add('h2'); p.textContent = 'Commande attendue\n' + L.solExplain(TK[i]); }); qa('#ciTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#ciSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
+  q('#ciCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'cisco:' + lab.id, lab: () => CompareIOS.cisco(lab, N), panne: EST_PANNE('cisco', lab.id), aide, bloque });
   q('#ciReset').onclick = () => { if (!armReset) { armReset = true; q('#ciReset').textContent = 'Confirmer : tout effacer'; return; } loadLab(lab.id, true); };
   COL = Colonnes.monte(q('#ciView'), { quand: n => { if (n === 'cli' && N && COL && COL.ouvert) { if (!dev) showDev(lab.devs[0]); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); } } });
   window.CiscoUI.cols = COL;

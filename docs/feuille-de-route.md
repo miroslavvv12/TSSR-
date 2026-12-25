@@ -104,7 +104,7 @@ Constat du 25/12/2026, avant de commencer (détail dans `docs/decisions.md`) :
 Découpage :
 
 - [x] Lot 1 (2.21.0) : la base. Un seul lecteur de configuration pour toute l'appli ; commandes courantes manquantes ; sorties comparées à la documentation Cisco ; page « Ce qui est simulé, ce qui ne l'est pas » ; un message clair quand une vraie commande n'est pas simulée ; les dix exercices de DHCP réécrits avec un serveur dans le réseau des postes.
-- [ ] Lot 2 : coller un vrai `show running-config`, le comparer à l'objectif du lab, expliquer chaque écart.
+- [x] Lot 2, prêt en 2.22.0 le 25/12/2026 (publication à valider) : bouton « Comparer une vraie configuration » dans les labs Cisco et « Monter un réseau ». On colle un `show running-config`, l'appli dit quels objectifs tiennent, explique chaque écart et donne la correction.
 - [ ] Lot 3 : inspecteur de paquets (arrêter le temps, suivre une trame, table consultée par chaque appareil).
 - [ ] Lot 4 : sécurité des switchs (DHCP snooping, inspection ARP, BPDU guard, ports désactivés), avec ses labs.
 - [ ] Lot 5 : administrer (NTP, Syslog, SNMP, sauvegarde TFTP), avec ses labs.

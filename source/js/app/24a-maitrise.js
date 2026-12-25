@@ -34,6 +34,7 @@ const savHaut=s=>{const n=savCas(s);return n>1?4:n?3:Math.max(s.Q.length>=MQMIN?
 /* Une panne : nommer ses savoir-faire avant la réussite donnerait la cause */
 const actPanne=a=>savDe(a.g,a.id).some(s=>s.id==='diag');
 /* Phrase affichée dans la fiche d'un lab */
+window.EST_PANNE=(g,id)=>actPanne({g,id});
 window.SAVOIRS_TXT=(g,id)=>{const L=savDe(g,id);if(L.length>1&&actPanne({g,id}))return'Savoir-faire travaillé : '+SAVI.diag.n.replace(/^./,x=>x.toLowerCase())+'. Les autres ne sont pas dits ici : ils donneraient la cause.';return L.length?`Savoir-faire travaillé${L.length>1?'s':''} : ${L.map(s=>s.n.charAt(0).toLowerCase()+s.n.slice(1)).join(' ; ')}.`:''};
 
 /* ---------- Le journal ---------- */

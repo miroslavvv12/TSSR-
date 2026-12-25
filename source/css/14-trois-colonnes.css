@@ -111,6 +111,26 @@ body.fen .col-cons .nl-brief>*{width:100%;max-width:860px;margin-inline:auto}
 .rac-c dl>div{display:grid;grid-template-columns:172px minmax(0,1fr);gap:var(--e-3);align-items:baseline}
 .rac-c dt{font-size:var(--t-2)}.rac-c dt i{font-style:normal;color:var(--muted)}
 .rac-c dd{margin:0;font-size:var(--t-3);line-height:1.45}
+/* Comparer une vraie configuration : le texte à gauche, le rapport à droite */
+.cmp{width:min(1280px,96vw);height:90vh}
+.cmp-c{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.cmp-g{display:flex;flex-direction:column;gap:var(--e-2);padding:var(--e-4);min-height:0;border-right:1px solid var(--line)}
+.cmp-g p,.cmp-d p{margin:0;font-size:var(--t-3);line-height:1.5}.cmp-g>label{font-size:var(--t-3);font-weight:600}
+.cmp-g :is(textarea,select){border:1px solid var(--line2);border-radius:var(--r-s);background:var(--field);color:var(--fg);padding:var(--e-2)}.cmp-g select{height:36px;font:var(--t-3) var(--f-ui)}
+.cmp-g textarea{flex:1;min-height:120px;width:100%;resize:none;font:var(--t-2)/1.5 var(--f-mono);white-space:pre;overflow:auto}
+.cmp-a{display:flex;align-items:center;gap:var(--e-2);font-size:var(--t-3)}.cmp-a select{flex:1;min-width:0}
+.cmp .cmp-n{color:var(--muted);font-size:var(--t-2)}.cmp #cmpS:empty{display:none}
+.cmp-d{overflow:auto;padding:var(--e-4);display:flex;flex-direction:column;gap:var(--e-3)}.cmp-d>*{flex:none}
+.cmp h4{margin:0;font-size:var(--t-4)}.cmp-d ul{margin:0;padding-left:var(--e-4);font-size:var(--t-3);line-height:1.5}
+.cmp code{font:var(--t-2) var(--f-mono);overflow-wrap:anywhere}
+.cmp-d pre{margin:0;padding:var(--e-2) var(--e-3);border-radius:var(--r-s);background:var(--sunk);font:var(--t-2)/1.5 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.cmp-r{display:flex;gap:var(--e-2);padding:var(--e-3);border-radius:var(--r)}.cmp-r .i{flex:none}
+.cmp-r.ok{background:var(--okbg)}.cmp-r.ok .i{color:var(--ok)}.cmp-r.ko{background:var(--kobg)}.cmp-r.ko .i{color:var(--ko)}.cmp-r.warn{background:var(--attbg)}.cmp-r.warn .i{color:var(--att)}
+.cmp-e{display:flex;flex-direction:column;gap:var(--e-2);padding:var(--e-3);border:1px solid var(--line);border-radius:var(--r)}
+.cmp-l{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--e-3);align-items:baseline;font-size:var(--t-3)}
+.cmp .cmp-v{color:var(--muted)}.cmp .cmp-v code{color:var(--fg)}
+.cmp-d summary{cursor:pointer;font-size:var(--t-3);font-weight:600}.cmp-d details>:not(summary){margin-top:var(--e-2)}
+.cmp-d .cmp-b{list-style:none;padding:0;display:flex;flex-direction:column;gap:var(--e-1)}.cmp-b li{display:flex;gap:var(--e-2)}.cmp-b .i{flex:none;margin-top:var(--e-1)}.cmp-b .ok .i{color:var(--ok)}.cmp-b .ko .i{color:var(--ko)}.cmp-b .nv .i{color:var(--info)}
 body.duo .labtools .b-ecran{display:none}
 /* Second écran : le bouton dit ce que l'autre fenêtre affiche */
 #ecranBtn.la{border-color:var(--line);color:var(--ink)}
