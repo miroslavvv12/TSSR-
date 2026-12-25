@@ -365,3 +365,14 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - Les solutions des labs Cisco étaient dans les tests seulement : elles sont maintenant dans l'appli (`5b-cisco-modeles.js`), et les tests s'en servent.
 - Les objectifs OSPF des labs Cisco jugent maintenant la zone de l'interface, pas le texte de la ligne `network` : `ip ospf 1 area 0` et un autre masque générique conviennent.
 - L'Atelier garde son bouton « Vérifier ma réponse » : il juge déjà un texte collé.
+
+## 25/12/2026, chantier 6, lot 3 : inspecteur de paquets (2.23.0)
+
+- **Une seule vérité** : le simulateur note ses décisions pendant qu'il transporte le paquet, l'inspecteur les raconte. Il ne peut pas dire autre chose que le ping.
+- **Où** : l'onglet « Trajet » de « Monter un réseau » (il remplace l'ancienne liste) et le bouton « Suivre un paquet » des labs Cisco, qui reprend le dernier test tapé. Une réussite revient à la première étape, un échec reste ouvert là où il se produit.
+- **Suivre un paquet ne valide aucun objectif** et ne remplit aucune table dans un lab Cisco : il faut toujours taper son ping.
+- **Aide** : ce que lit et décide un appareil est un fait, visible librement, comme avec les commandes show. Dans un dépannage Cisco, la phrase qui explique l'échec se demande et compte comme un indice. Dans un défi chronométré, l'inspecteur ouvre en même temps que les indices. « Monter un réseau » disait déjà la cause d'un test raté : rien ne change.
+- Ordre des décisions d'un routeur vérifié chez Cisco (document 6209) : vers l'extérieur, ACL d'entrée, routage, NAT, ACL de sortie ; vers l'intérieur, ACL d'entrée, NAT, routage. TTL et paquet jeté : RFC 1812. Table ARP : RFC 826. VLAN natif sans étiquette : guide du Catalyst 2960. Le TTL de départ (128, 255, 64) est la valeur habituelle, sans page officielle trouvée.
+- Pas montré, et annoncé : la demande ARP comme paquet à part, DHCP, DNS, OSPF, EIGRP, spanning-tree, sommes de contrôle.
+- **Défauts du simulateur trouvés et corrigés** : dans une boucle de switchs, `show mac address-table` montrait la même adresse sur deux ports, et l'enveloppe pouvait passer par un port bloqué ; une sous-interface (Gi0/0.10) n'avait pas la même adresse MAC que son interface ; un agrégat s'affiche maintenant `Po1` dans la table MAC.
+- **Tests** : la série `moteurs` joue ses suites quatre à la fois (99 s au lieu de plus de 180). `deux_fenetres` attend maintenant que l'autre fenêtre soit prévenue : sur un PC très chargé, elle écrivait trop tôt et échouait parfois. Limite connue : deux fenêtres qui enregistrent la même chose au même instant, avant d'être prévenues l'une de l'autre, ne gardent que le dernier enregistrement.

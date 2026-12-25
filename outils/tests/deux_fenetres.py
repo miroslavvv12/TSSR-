@@ -135,6 +135,9 @@ try:
     # La réussite se voit dans la leçon
     fait = "!!document.querySelector('#parcBody .plstep.ok')"
     avant = q.js(fait)
+    # le lab s'enregistre en s'ouvrant : on attend qu'il ait fini, sinon il remet son propre état par-dessus celui du test
+    quand(p, "!!(JSON.parse(localStorage.getItem('tssr2-cisco')||'{}').labs||{})[%s]" % json.dumps(k.split(':')[1]))
+    time.sleep(.5)
     p.js("(()=>{const o=JSON.parse(localStorage.getItem('tssr2-cisco'));o.labs[%s].done=true;o.labs[%s].pr=[{d:1,h:0}];localStorage.setItem('tssr2-cisco',JSON.stringify(o))})();1" % ((json.dumps(k.split(':')[1]),) * 2))
     ok('lab réussi ici : la leçon l’affiche là-bas', avant is False and quand(q, fait), avant)
     # Progression : aucune n'efface l'autre
@@ -167,8 +170,9 @@ try:
         p.js("go('%s');1" % page)
         q.js("go('%s');1" % page)
         time.sleep(.2)
+        q.js("window.__recu=false;addEventListener('storage',e=>{if(e.key==='tssr2-%s'&&(e.newValue||'').includes('zz'))window.__recu=true});1" % cle)
         p.js("(()=>{const o=JSON.parse(localStorage.getItem('tssr2-%s')||'{}');o.zz={v:1};localStorage.setItem('tssr2-%s',JSON.stringify(o))})();1" % (cle, cle))
-        time.sleep(.3)
+        ok('%s : l’autre fenêtre est prévenue' % page, quand(q, 'window.__recu'))
         if cle == 'natg':
             q.js("[...document.querySelectorAll('#natg [data-ch]')].pop().click();1")
         else:

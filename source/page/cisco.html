@@ -21,7 +21,7 @@
     </div></section>
     <div class="col-main">
       <div class="card ci-plan">
-        <div class="bar"><b>Schéma du réseau</b><button class="link" id="ciLeg" aria-expanded="false" aria-controls="ciLegT">Légende</button></div>
+        <div class="bar"><b class="sr-only">Schéma du réseau</b><button class="btn mini" id="ciInsp"><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg>Suivre un paquet</button><button class="link" id="ciLeg" aria-expanded="false" aria-controls="ciLegT">Légende</button></div>
         <p class="ci-leg" id="ciLegT" hidden>Trait plein : câble droit. Tirets : câble croisé. Zigzag : liaison série. Triangle : port allumé. Carré : port éteint. DCE : côté qui donne l'horloge. Cadre épais : appareil de l'objectif en cours. Clique sur un appareil pour ouvrir sa console.</p>
         <div class="ci-sch" id="ciSch"></div>
       </div>
@@ -43,6 +43,7 @@
           </div>
         </aside>
       </div>
+      <div class="nl-win" id="ciTr" hidden></div>
     </section>
   </div>
   </div>

@@ -28,6 +28,7 @@
  "js/modules/labs/4a-cisco-complements.js",
  "js/modules/labs/5-cisco-labs.js",
  "js/modules/labs/5b-cisco-modeles.js",
+ "js/modules/labs/5c-inspecteur.js",
  "js/modules/labs/7-reseau-exercices.js",
  "js/modules/labs/7a-comparer-configuration.js",
  "js/modules/labs/7b-expliquer-un-ecart.js",
