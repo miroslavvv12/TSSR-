@@ -9,7 +9,7 @@ const num = (d, re) => { const i = d.goals.findIndex(g => re.test(g[0])); if (i 
 const joue = (id, f, apres) => { const e = ex(id), v = X.vals(e), d = e.f(v), N = X.start(e, v), s = JSON.parse(JSON.stringify(d.sol)); if (f) f(s); X.apply(N, s); if (apres) { apres(N); for (const p of Object.values(N.devs)) if (p.kind === 'pc' && p.role !== 'srv' && p.dhcp) S.execRaw(N, p.id, 'ipconfig /renew'); } return [d, N]; };
 
 /* 1. Règle : jamais de DHCP réglé dans un routeur, ni en consigne, ni en indice, ni en solution */
-for (const e of X.E) { const t = JSON.stringify(e.f(X.vals(e)), (k, v) => typeof v === 'function' ? String(v) : v); vrai(e.id + ' : ni ip dhcp pool ni ip helper-address', !/ip dhcp|helper-address/.test(t)); }
+for (const e of X.E) { const t = JSON.stringify(e.f(X.vals(e)), (k, v) => typeof v === 'function' ? String(v) : v); vrai(e.id + ' : ni ip dhcp pool ni ip helper-address', !/ip dhcp (?!snooping)|helper-address/.test(t)); }
 
 /* 2. dhcp */
 {

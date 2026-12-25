@@ -580,11 +580,15 @@ function apply(N, o) {
   for (const [id, c] of Object.entries(o.srv || {})) setSrv(N.devs[id], c); for (const [id, c] of Object.entries(o.fw || {})) setFw(N.devs[id], c);
   for (const [id, c] of Object.entries(o.ap || {})) N.devs[id].ssids = c.map(([nom, cle, vlan]) => ({ nom, cle: cle || '', vlan: vlan || null })); for (const [id, c] of Object.entries(o.wifi || {})) N.devs[id].wifi = { ssid: c[0], cle: c[1] || '' };
   for (const [id, c] of Object.entries(o.nom || {})) N.devs[id].nom = c; if (o.zones) N.zones = o.zones.map(([x, y, w, h, t]) => ({ x, y, w, h, t })); if (o.unlink) N.links = N.links.filter(l => !o.unlink.some(([a, b]) => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)));
-  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = {}; d.startup = S.snap(d); }
+  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = Object.fromEntries(Object.entries(d.seen || {}).filter(([k]) => /^violation /.test(k))); d.startup = S.snap(d); }
+  for (const [id, l] of Object.entries(o.ment || {})) N.devs[id].ment = l.slice();   // poste qui répond à la place d'un autre
+  S.surveille(N); for (const d of Object.values(N.devs)) d.logq = [];
   for (const d of Object.values(N.devs)) if (d.kind === 'pc' && d.role !== 'srv' && d.dhcp) S.execRaw(N, d.id, 'ipconfig /renew');
-  if (o.lock) N.lock = o.lock.slice(); return errs;
+  S.surveille(N); for (const id of Object.keys(o.cli || {})) N.devs[id].startup = S.snap(N.devs[id]);   // les adresses MAC apprises en route
+  if (o.lock) N.lock = o.lock.slice(); for (const p of o.puis || []) errs.push(...apply(N, p)); return errs;
 }
 const vals = (e, rnd) => rnd ? (e.rnd ? e.rnd() : abc()) : Object.assign({}, e.def);
 function start(e, v) { const N = { devs: {}, links: [], pos: {}, v }, d = e.f(v); if (d.start) apply(N, d.start); return N; }
-return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf };
+const range = () => E.sort((x, y) => FAM.indexOf(x.fam || 'app') - FAM.indexOf(y.fam || 'app') || x.niv - y.niv);
+return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf, ajoute: L => { E.push(...L); range(); }, _: { D, port, lk, ping, pingIp, sav, deSrv, fin, int, accs, trunk, dh, P, st, si, n, M24 } };
 })();

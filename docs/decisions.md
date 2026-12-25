@@ -376,3 +376,16 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - Pas montré, et annoncé : la demande ARP comme paquet à part, DHCP, DNS, OSPF, EIGRP, spanning-tree, sommes de contrôle.
 - **Défauts du simulateur trouvés et corrigés** : dans une boucle de switchs, `show mac address-table` montrait la même adresse sur deux ports, et l'enveloppe pouvait passer par un port bloqué ; une sous-interface (Gi0/0.10) n'avait pas la même adresse MAC que son interface ; un agrégat s'affiche maintenant `Po1` dans la table MAC.
 - **Tests** : la série `moteurs` joue ses suites quatre à la fois (99 s au lieu de plus de 180). `deux_fenetres` attend maintenant que l'autre fenêtre soit prévenue : sur un PC très chargé, elle écrivait trop tôt et échouait parfois. Limite connue : deux fenêtres qui enregistrent la même chose au même instant, avant d'être prévenues l'une de l'autre, ne gardent que le dernier enregistrement.
+
+## 25/12/2026, chantier 6, lot 4 : sécurité des switchs (2.24.0)
+
+- **Défensif seulement** : le poste qui se fait passer pour la passerelle est posé par le lab. Aucune commande de l'appli ne permet de le faire, et copier l'appareil ne copie pas ce comportement.
+- **Quatre labs** (`l-snoop`, `l-dai`, `l-bpdu`, `l-psec`), hors cours, avec leur source. Ce sont les premiers au format complet du cahier : la notion d'abord, puis pour chaque objectif une question, la méthode, la réponse. Les deux premières aides comptent comme un indice, la réponse compte plus.
+- **Retour précis** : il s'affiche sous l'objectif en cours quand l'état du réseau montre une erreur connue. Il dit ce qui se passe, pourquoi, et la commande pour le voir. Il ne donne pas la commande qui corrige et ne compte pas comme une aide. Rien ne s'affiche si l'élève n'a encore rien fait.
+- **Variante sans aide** : autres VLAN, adresses et prises, aucun indice. Demander les aides reste possible, et compte.
+- **Vérification par l'état** : une liste ARP ou un port sûr pour la passerelle, « bpduguard » par prise ou par défaut, adresse MAC apprise ou écrite à la main conviennent.
+- Le DHCP de ces labs vient d'un serveur du même VLAN : la règle « ni `ip dhcp pool` ni `ip helper-address` » tient. Son test accepte maintenant `ip dhcp snooping`.
+- Un seul savoir-faire par lab (`secuswitch`) : sinon « Ce qui bloque » renvoyait du premier lab vers un lab plus difficile qui le demande déjà.
+- Une question ARP jetée par un switch efface l'ancienne réponse de la table du poste. En vrai, elle y reste quelques minutes.
+- **Sources Cisco lues le 25/12/2026** : guide du Catalyst 2960, 15.0(2)SE, chapitres DHCP (`swdhcp82`), Dynamic ARP Inspection (`swdynarp`, licence LAN Base), Optional Spanning-Tree Features (`swstpopt`), Port-Based Traffic Control (`swtrafc`) ; référence des commandes du 2960 (`cli1`, `cli2`) ; documents 69980 (ports err-disabled) et 72846 (sécurité de couche 2).
+- **Pas vérifié mot à mot pour un 2960** : le texte des messages `%DHCP_SNOOPING-5-…`, `%SW_DAI-4-…`, `%PM-4-ERR_RECOVER`, `%SPANTREE-2-BLOCK_BPDUGUARD` (lu pour un autre modèle), la première ligne « (err-disabled) » de `show interfaces`, et l'effet de `spanning-tree bpduguard disable` face au réglage global. La page « Ce qui est simulé » le dit.

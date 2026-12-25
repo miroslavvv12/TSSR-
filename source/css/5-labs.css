@@ -132,6 +132,8 @@
 .nl-goals summary{display:flex;gap:11px;line-height:1.45;list-style:none;font-weight:inherit}.nl-goals summary::-webkit-details-marker{display:none}
 .nl-goals p{margin:8px 0 6px 33px;font-size:inherit}
 .nl-goals .nl-sol{margin-left:33px}.nl-goals .nl-sol>summary{align-items:center;color:var(--muted);font-size:var(--t-3);font-weight:500;margin-bottom:6px}
+.nl-goals .nl-ret{margin:8px 0 4px 33px;padding:8px 12px;border-left:3px solid var(--att);border-radius:var(--r);background:var(--surface);line-height:1.5}.nl-goals .nl-ret[hidden]{display:none}
+.nl-goals .nl-nu{display:flex;gap:11px;line-height:1.45}.nl-goals .nl-sol .nl-sol{margin:8px 0 0}.nl-goals .nl-sol>p{margin:0 0 6px}
 .nl-sol pre{margin:0;font:var(--t-2)/1.55 var(--f-mono);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .nl-done{border-radius:var(--r-l);padding:14px 16px;background:var(--okbg)}.nl-done>b{color:var(--ok)}.nl-done ul{margin:8px 0 12px;padding-left:20px;line-height:1.55}
 .nl-frm,.nl-srv{display:flex;flex-direction:column;gap:12px}.nl-srv form{margin-top:8px}.nl-srv .actions{align-self:end}.nl-recs{margin:6px 0;padding-left:20px}
