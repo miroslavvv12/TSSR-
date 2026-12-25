@@ -72,7 +72,8 @@ class Page:
                 return r['result']
             if 'method' in r: s.ev.append(r)
     def size(s,w=1440,h=900,dpr=1,mob=False): s.c('Emulation.setDeviceMetricsOverride',width=w,height=h,deviceScaleFactor=dpr,mobile=mob)
-    def theme(s,t): s.c('Emulation.setEmulatedMedia',features=[{'name':'prefers-color-scheme','value':t}])
+    # calme : le réglage Windows « Effets d'animation » coupé, comme sur les machines de GitHub. Fixé ici pour avoir le même résultat partout.
+    def theme(s,t,calme=False): s.c('Emulation.setEmulatedMedia',features=[{'name':'prefers-color-scheme','value':t},{'name':'prefers-reduced-motion','value':'reduce' if calme else 'no-preference'}])
     def go(s,u,wait=60):
         s.ev=[];s.c('Page.navigate',url=u);t=time.time()
         while time.time()-t<wait:
