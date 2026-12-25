@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-06dEgNuczLHFvx0iQUpnyDFUhKaVvWZ1VsG1U24myTg=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-9kBt+67rHqSp9esoGQby6GzbW3IK8SHE52luW7SY9Hc=' 'sha256-DOjREIGb2GIlII+i+vsFIEksueqL830DIiqj8g1P368=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/mZoza9DfVaPYYhn49dTQTjSD0Wqz3u+FVpUFq+jtMI=' 'sha256-06dEgNuczLHFvx0iQUpnyDFUhKaVvWZ1VsG1U24myTg=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-AMIbVZNJGDLxeptHR2VqFli0RvpbR+raDVD7cOz71y4=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-iYmRs8kIshM+9EKE3T2MVWKHk1g3ehqCYF2oO9JaBz4=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -1977,6 +1977,16 @@ li.ok>.bq:not(.bqf){display:none}
 .cp-bq li:first-child{border-top:0}
 .cp-bq li p{margin:0}.cp-bq li span{color:var(--muted);font-size:var(--t-2)}
 .cp-bq .actions{flex:none;margin:0}
+
+/* Test de positionnement */
+.po{display:flex;flex-direction:column;gap:var(--e-4)}.po>p{margin:0;max-width:75ch}
+.po h3{margin:var(--e-2) 0 0;font-size:var(--t-4)}
+.po-l{display:flex;flex-wrap:wrap;align-items:center;gap:var(--e-2) var(--e-4);margin-top:var(--e-3);padding-top:var(--e-3);border-top:1px solid var(--line)}.po-l p{margin:0;flex:1 1 320px;max-width:75ch}
+.po-e{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--e-2)}.po-e legend{padding:0;margin-bottom:var(--e-2);font-weight:600}
+.po-e label{display:flex;flex-direction:row;gap:var(--e-3);align-items:flex-start;padding:var(--e-3);border:1px solid var(--line);border-radius:var(--r-l);cursor:pointer}.po-e label:hover{background:var(--hov)}.po-e label:has(:checked){border-color:var(--accent);background:var(--sel)}
+.po-e b,.po-r b{display:block;font-weight:500}.po-e small,.po-r small{color:var(--muted);font-size:var(--t-3)}
+.po-r{list-style:none;margin:0;padding:0}.po-r li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:var(--e-3);align-items:center;padding:var(--e-2) 0;border-top:1px solid var(--line)}.po-r .i{color:var(--muted)}.po-r .ok .i{color:var(--ok)}
+.po-c .pq{margin:var(--e-3) 0;padding-top:var(--e-3);border-top:1px solid var(--line)}.po-c .pq p{margin:0 0 var(--e-2);max-width:75ch}
 </style>
 <script>
 /* Commun à toutes les pages : icônes au trait (le sprite est en haut du corps de la page) et listes de labs. */
@@ -2067,7 +2077,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.19.0',EMPREINTE='866e5420',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.20.0',EMPREINTE='a8640ec1',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -6774,7 +6784,11 @@ function parcJson(k){let t=null,v={};try{t=localStorage.getItem(k)}catch(e){}con
 function parcCount(m){return m==='oral'?(S.orals||[]).length:m==='exam'?(S.exams||[]).length:(S.score[m]||{n:0}).n}
 function parcBase(o){const r=parcRow(o.id);r.base=r.base||{};(o.x.p||[]).forEach(k=>{const m=k.split(':')[0];if(['sr','cartes','cmd','ouv','ordre','ports','oral','exam'].includes(m)&&r.base[m]==null)r.base[m]=parcCount(m)});return r}
 /* Les pratiques qui comptent pour finir l'étape : pas celles que l'appli ne propose jamais (DHCP réglé sur un routeur, hors cours) */
-const parcPr=o=>(o.x.p||[]).filter(k=>!REF.jamais.includes(k));
+const parcPr=o=>(o.x.p||[]).filter(k=>!REF.jamais.includes(k)&&!(parcPo(o)&&!poAct(k)));
+/* Leçon validée au test de positionnement (26a) */
+const parcPo=o=>!o.proj&&!!(parcS().r[o.id]||{}).po;
+/* Les pratiques encore à faire pour finir l'étape */
+const parcReste=o=>parcPo(o)?poReste(o):parcPr(o).filter(k=>!pracInfo(o,k).ok);
 /* Une activité de pratique : nom, durée, faite ou non, ouverture */
 function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
     nav=(t,qm)=>$(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click(),sc=(box,at)=>Mod.quand('labs',()=>{const e=$(`#${box} .sc[data-${at}="${a}"]`);if(e)e.click()});
@@ -6797,11 +6811,11 @@ function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(
 function pracGo(o,k){if(Ecran.pratique(o.id,k))return;parcBase(o);S.parc.back=o.id;save();pracInfo(o,k).go();parcBack()}
 /* Bouton « Revenir à ma leçon » dans l'en-tête, pendant un exercice ouvert depuis le parcours */
 function parcBack(){const b=$('#parcBack');if(!b)return;const o=S.parc&&S.parc.back&&parcGet(S.parc.back),on=!!o&&!['parc','plan','home'].includes(S.pref.tab)&&!Volet.vu('parc');b.hidden=!on;if(on)b.title=o.x.t}
-function parcSt(o){const r=parcS().r[o.id]||{},P=parcPr(o),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=pd===P.length;return{r,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
+function parcSt(o){const r=parcS().r[o.id]||{},P=parcPr(o),po=parcPo(o),pd=P.filter(k=>pracInfo(o,k).ok).length,pr=po?!poReste(o).length:pd===P.length;return{r,po,pr,pd,pn:P.length,ok:!!r.ok,full:!!r.ok&&(pr||!!r.f),go:!r.ok||(!pr&&!r.sk&&!r.f),beg:!!(r.l||r.b!=null||pd)}}
 function parcNext(){return parcAll().find(o=>parcSt(o).go)||null}
 /* Nombre d'étapes terminées à la suite, depuis la première */
 function parcFin(){let n=0;for(const E of (typeof PARC==='undefined'?[]:PARC)){if(parcAll().filter(o=>o.E===E).every(o=>parcSt(o).full))n++;else break}return n}
-function parcMin(o){const s=parcSt(o);let m=s.ok?0:s.r.l?15:(o.proj?40:o.x.m);if(!s.r.sk&&!s.r.f)parcPr(o).forEach(k=>{const i=pracInfo(o,k);if(!i.ok)m+=i.min});return m}
+function parcMin(o){const s=parcSt(o);let m=s.ok?0:s.r.l?15:(o.proj?40:o.x.m);if(!s.r.sk&&!s.r.f)parcReste(o).forEach(k=>{m+=pracInfo(o,k).min});return m}
 /* Mise en forme des leçons */
 function pf(t){return esc(t).split(/(\[\[.+?\]\])/).map((x,i)=>i%2?'<code>'+x.slice(2,-2)+'</code>':typo(x)).join('').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}
 function pBlk(L){return L.map(b=>typeof b==='string'?`<p>${pf(b)}</p>`:Array.isArray(b)?`<ul>${b.map(x=>`<li>${pf(x)}</li>`).join('')}</ul>`:b.h?`<h3>${pf(b.h)}</h3>`:b.c?`<pre class="pcode" tabindex="0">${esc(b.c)}</pre>`:b.n?`<ol>${b.n.map(x=>`<li>${pf(x)}</li>`).join('')}</ol>`:b.f?`<div class="pflow">${b.f.map(x=>`<span>${pf(x)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`:b.t?`<div class="ptab"><table><thead><tr>${b.t[0].map(x=>`<th>${pf(x)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r=>`<tr>${r.map(x=>`<td>${pf(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'').join('')}
@@ -6814,17 +6828,17 @@ function parcPool(o){const one=l=>{const R=[];for(const [t,L] of Object.entries(
 function parcTest(o){const r=parcRow(o.id),old=(r.t&&r.t.L)||[],w=x=>{const k=x.slice(2);return(S.miss[k]>0?-2:0)+(old.includes(x)?1:0)+Math.random()},n=o.proj?12:8;
   r.t={L:parcPool(o).map(x=>[w(x),x]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]).sort(()=>Math.random()-.5),s:rnd(1,9999),a:{}};save()}
 function parcOpen(id,s){const o=parcGet(id);if(!o)return;const r=parcBase(o);if(s)r.s=s;else if(!r.s)r.s='l';const C=parcS();C.cur=id;C.back=id;save();$('#navPages button[data-tab="parc"]').click()}
-function parcRender(){const B=$('#parcBody');if(!B||typeof PARC==='undefined')return;const o=S.parc&&S.parc.cur&&parcGet(S.parc.cur);o?parcOne(B,o):parcHome(B)}
+function parcRender(){const B=$('#parcBody');if(!B||typeof PARC==='undefined')return;const o=S.parc&&S.parc.cur&&parcGet(S.parc.cur);o?parcOne(B,o):S.po&&S.po.v?poRender(B):parcHome(B)}
 /* Ouvre la page du parcours à une étape donnée (depuis la baie de l'accueil) */
 function parcEtape(n){parcS().cur=null;save();navBtn('parc').click();const e=$(`#parcBody .pst[data-n="${n}"]`);if(e){e.open=true;e.scrollIntoView({block:'start'})}}
 const PSEM=['2','3','4','5'];
 function parcHome(B){const A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,nx=parcNext(),sem=PSEM.includes(S.pref.parcSem)?S.pref.parcSem:'4',min=A.reduce((a,o)=>a+(parcSt(o).go?parcMin(o):0),0),soirs=Math.ceil(min*1.3/105),wk=Math.ceil(soirs/+sem),EC=nx?nx.E:PARC[PARC.length-1];
   const sk=A.filter(o=>parcSt(o).ok).flatMap(o=>o.x.sais.map(t=>[t,parcSt(o).full])),tot=A.reduce((a,o)=>a+o.x.sais.length,0);
-  const row=(o,i)=>{const s=parcSt(o),cur=nx&&nx.id===o.id,st=s.full?'Maîtrisé':s.ok?'Test réussi, pratique à faire':s.beg?'En cours':cur?'À faire maintenant':minTxt(parcMin(o));
-    return`<button class="pcrow${cur?' cur':''}${s.full?' full':s.ok?' ok':''}${o.proj?' proj':''}" data-pc="${o.id}"><span class="mk">${s.full?svgI('check'):o.proj?svgI('flag'):i+1}</span><span class="tx"><b>${typo(esc(o.x.t))}</b><small>${st}${s.pn&&!s.full&&(s.pd||s.ok)?` · pratique ${s.pd}/${s.pn}`:''}</small></span>${cur?`<span class="go">${svgI('right')}</span>`:''}</button>`};
+  const row=(o,i)=>{const s=parcSt(o),cur=nx&&nx.id===o.id,st=s.po?(s.pn?s.full?'Validée au positionnement, et prouvée en pratique':'Validée au positionnement, à prouver en pratique':'Validée au positionnement'):s.full?'Maîtrisé':s.ok?'Test réussi, pratique à faire':s.beg?'En cours':cur?'À faire maintenant':minTxt(parcMin(o));
+    return`<button class="pcrow${cur?' cur':''}${s.full?' full':s.ok?' ok':''}${o.proj?' proj':''}" data-pc="${o.id}"><span class="mk">${s.full?svgI('check'):o.proj?svgI('flag'):i+1}</span><span class="tx"><b>${typo(esc(o.x.t))}</b><small>${st}${s.pn&&!s.full&&!s.po&&(s.pd||s.ok)?` · pratique ${s.pd}/${s.pn}`:''}</small></span>${cur?`<span class="go">${svgI('right')}</span>`:''}</button>`};
   B.innerHTML=`<div class="card pcht"><div class="pch1"><div><span class="eyebrow">${nx?`Étape ${EC.n} sur ${PARC.length}`:'Parcours terminé'}</span><h2 class="ptitle">${typo(esc(nx?EC.t:'Les '+PARC.length+' étapes sont faites'))}</h2></div>${nx?`<div class="pcnx"><span class="empty">${parcSt(nx).beg?'En cours':'Prochaine leçon'} · ${minTxt(parcMin(nx))}</span><button class="btn primary gros" id="pcGo">${svgI('play')}<span>${esc(nx.x.t)}</span></button></div>`:''}</div>
       <ol class="pniv" aria-label="Les étapes du parcours">${PARC.map(E=>{const L=A.filter(o=>o.E===E),d=L.filter(o=>parcSt(o).ok).length;return`<li class="${d===L.length?'ok':nx&&nx.E===E?'cur':''}" style="--av:${Math.round(100*d/L.length)}%"${nx&&nx.E===E?' aria-current="step"':''}><span>${E.n}. ${typo(esc(E.t))}</span></li>`}).join('')}</ol>
-      <p class="pcres"><strong>${done} leçon${done>1?'s':''} sur ${A.length}</strong>${nx?`. Encore ${soirs} soirée${soirs>1?'s':''} de 2 h : environ ${wk} semaine${wk>1?'s':''} à raison de</p><div class="pcrs"><div class="seg" id="pcSem" role="group" aria-label="Soirées par semaine">${PSEM.map(v=>`<button data-v="${v}" aria-pressed="${v===sem}">${v}</button>`).join('')}</div><span class="empty">soirées par semaine, révisions comprises. Un soir sauté ne change pas l'ordre des leçons.</span></div>`:`. ${A.every(o=>parcSt(o).full)?'':'Il te reste des pratiques à faire. '}Continue avec la séance du jour, les examens blancs et tes machines virtuelles.</p>`}</div>
+      <p class="pcres"><strong>${done} leçon${done>1?'s':''} sur ${A.length}</strong>${nx?`. Encore ${soirs} soirée${soirs>1?'s':''} de 2 h : environ ${wk} semaine${wk>1?'s':''} à raison de</p><div class="pcrs"><div class="seg" id="pcSem" role="group" aria-label="Soirées par semaine">${PSEM.map(v=>`<button data-v="${v}" aria-pressed="${v===sem}">${v}</button>`).join('')}</div><span class="empty">soirées par semaine, révisions comprises. Un soir sauté ne change pas l'ordre des leçons.</span></div>`:`. ${A.every(o=>parcSt(o).full)?'':'Il te reste des pratiques à faire. '}Continue avec la séance du jour, les examens blancs et tes machines virtuelles.</p>`}${poLien()}</div>
     <div class="ptime">${PARC.map(E=>{const L=A.filter(o=>o.E===E),s=L.map(parcSt),d=s.filter(x=>x.ok).length,fl=s.every(x=>x.full),open=nx?nx.E===E:false;
       return`<details class="pst${fl?' full':open?' cur':''}" data-n="${E.n}"${open?' open':''}><summary><span class="pcn">${fl?svgI('check'):E.n}</span><span class="tx"><b>${typo(esc(E.t))}</b><small>${typo(esc(E.but))}</small></span><span class="pcd">${fl?'Terminée':d===L.length?'Pratique à terminer':`${d} sur ${L.length}`}</span><span class="fl">${svgI('down')}</span></summary><div class="pcrows">${L.map(row).join('')}</div></details>`}).join('')}</div>
     <details class="card pcsk"><summary><b>Mes compétences acquises</b> <span class="empty">${sk.length} sur ${tot}</span></summary>${sk.length?`<ul>${sk.map(([t,f])=>`<li class="${f?'ok':''}">${svgI(f?'check':'half')}<span>${esc(t)}</span></li>`).join('')}</ul><p class="empty legico">${svgI('check')} apprise et pratiquée, ${svgI('half')} apprise, pratique à terminer. Elles t'aideront à remplir ton dossier professionnel.</p>`:'<p class="empty">Elles s\'ajoutent ici à chaque test réussi. Tu pourras t\'en servir pour ton dossier professionnel.</p>'}</details>
@@ -6833,14 +6847,14 @@ function parcHome(B){const A=parcAll(),done=A.filter(o=>parcSt(o).ok).length,nx=
   $$('#pcSem button').forEach(b=>b.onclick=()=>{S.pref.parcSem=b.dataset.v;save();parcRender()});
   $$('#parcBody [data-pc]').forEach(b=>b.onclick=()=>parcOpen(b.dataset.pc))}
 function parcSteps(o){return o.proj?[['p','Mission'],['w','Livrable'],['t','Test']]:[['l','Leçon'],['e','Exemple'],['q','Vérifier'],['p','Pratiquer'],['t','Test']]}
-function parcDone(o,k){const r=parcRow(o.id),s=parcSt(o);return k==='l'?!!r.l:k==='e'?!!r.e:k==='q'?!!r.qk:k==='p'?s.pd===s.pn:k==='w'?!!(r.lv&&r.lv.v):!!r.ok}
+function parcDone(o,k){const r=parcRow(o.id),s=parcSt(o);return k==='l'?!!r.l:k==='e'?!!r.e:k==='q'?!!r.qk:k==='p'?s.pr:k==='w'?!!(r.lv&&r.lv.v):!!r.ok}
 function parcGoS(o,k){parcRow(o.id).s=k;save();parcRender();vHaut()}
 function parcOne(B,o){const r=parcBase(o),St=parcSteps(o);if(!St.some(x=>x[0]===r.s))r.s=St[0][0];const k=r.s,i=St.findIndex(x=>x[0]===k),A=parcAll(),n=A.findIndex(x=>x.id===o.id)+1,nx=St[i+1];
   const nb=(id,t,pri)=>`<button class="btn${pri?' primary':''}" id="${id}">${t}</button>`;let h='';
   if(k==='l')h=`<div class="pimg"><b>L'idée à retenir</b><p>${pf(o.x.img)}</p></div>${pBlk(o.x.b)}`;
   else if(k==='e')h=`<h3>${pf(o.x.ex[0])}</h3>${pBlk(o.x.ex[1])}<h3>Les pièges</h3><div class="ppie">${o.x.pie.map(([a,b])=>`<div><p class="a">${pf(a)}</p><p class="b">${pf(b)}</p></div>`).join('')}</div><div class="pimg pro"><b>Au travail</b><p>${pf(o.x.pro)}</p></div>`;
   else if(k==='q')h=`<p>Réponds de tête. En cas d'erreur, lis l'explication et réessaie : ici, rien n'est noté.</p>${o.x.q.map((q,j)=>parcQH(q,j,(r.q||{})[j],pOrd(j+n*5+1,q[1].length),true)).join('')}`;
-  else if(k==='p')h=`${o.proj?`<p>${pf(o.x.d)}</p>`:'<p>C\'est ici que tu progresses le plus. Fais ces exercices dans l\'ordre, puis reviens passer le test.</p>'}<div class="plsuite">${o.x.p.map(p=>{const x=pracInfo(o,p);return`<div class="plstep${x.ok?' ok':''}"><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}</b><span>${REF.jamais.includes(p)?'Hors cours, facultatif : le DHCP s\'y règle sur un routeur.':esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} </span></span><span class="mn">${x.min} min</span><button class="btn" data-pp="${p}">${x.ok?'Refaire':'Ouvrir'}</button></div>`}).join('')}</div>`;
+  else if(k==='p')h=`${o.proj?`<p>${pf(o.x.d)}</p>`:parcPo(o)?'<p>Tu as validé cette leçon au test de positionnement. Pour la prouver, une seule de ces pratiques suffit par savoir-faire, si tu la réussis sans aide.</p>':'<p>C\'est ici que tu progresses le plus. Fais ces exercices dans l\'ordre, puis reviens passer le test.</p>'}<div class="plsuite">${o.x.p.map(p=>{const x=pracInfo(o,p);return`<div class="plstep${x.ok?' ok':''}"><span class="mk" aria-hidden="true">${svgI(x.ok?'check':x.ic)}</span><span class="tx"><b>${typo(esc(x.t))}</b><span>${REF.jamais.includes(p)?'Hors cours, facultatif : le DHCP s\'y règle sur un routeur.':esc(x.sub)}${x.cnt?` · ${x.cnt}`:''} </span></span><span class="mn">${x.min} min</span><button class="btn" data-pp="${p}">${x.ok?'Refaire':'Ouvrir'}</button></div>`}).join('')}</div>`;
   else if(k==='w')h=parcLiv(o,r);
   else h=parcTestH(o,r);
   const talk=parcTalk.id===o.id&&$('#paOut');
@@ -6951,6 +6965,72 @@ function qPick(pool){
   const old=pool.slice().sort((a,b)=>S.qlast[qKey(a)]-S.qlast[qKey(b)]);
   return pick(old.slice(0,Math.max(1,Math.ceil(old.length/4))));
 }
+/* ---------- Test de positionnement (facultatif) : ne pas refaire ce qui est déjà su ----------
+   On choisit les étapes qu'on pense connaître. Pour chaque leçon pas encore validée : POJ réponses justes la valident, avant POF fausses (« Je ne sais pas » compte faux). Cinq questions au plus, les plus difficiles d'abord.
+   Au hasard, une leçon passe 1 à 2 fois sur 100. Les corrections n'arrivent qu'à la fin.
+   Une leçon validée ainsi (r.po = jour) prouve « Notions », comme le test de la leçon, et pas plus : un QCM ne montre pas qu'on sait faire. Ses exercices de mémoire tombent, et une seule pratique sans aide par savoir-faire suffit pour la terminer (poReste).
+   Une leçon ratée ne note rien : elle n'a pas encore été apprise. Ni carnet d'erreurs, ni révision, ni blocage. Elle peut être retestée après POT jours, pour ne pas mesurer la mémoire des questions.
+   Quand toutes les leçons d'une étape sont validées ainsi, le test de fin d'étape l'est aussi : il pose les mêmes questions. Sa mission reste à faire.
+   S.po = {v: page ouverte, L: [leçons], i: leçon en cours, q: [questions], a: [réponses : 0 juste, 1 à 3 fausse, -1 ne sait pas], s: tirage, R: {leçon: {q, a, ok}}, fin, t: {leçon: jour du dernier essai}} */
+const POJ=4,POF=2,POT=7;
+const poS=()=>S.po=S.po||{t:{}};
+const poLibre=E=>parcAll().filter(o=>o.E===E&&!o.proj&&!parcSt(o).ok&&!(poS().t[o.id]>today()-POT));
+const poCours=()=>!!(S.po&&S.po.L&&!S.po.fin);
+const poPlur=(n,s,p)=>`${n} ${n>1?p:s}`;
+/* ---- Ce qu'il reste à pratiquer dans une leçon validée au positionnement ---- */
+const poAct=k=>{const [m,a]=k.split(':');return m==='sr'?['jeux','sr']:(REF.activites[m]||{})[a]?[m,a]:null};
+const poPreuves=(g,id)=>g==='cisco'||g==='linux'?((parcJson(PROG.nom(g)).labs||{})[id]||{}).pr:g==='ws'?(parcJson(PROG.nom('winsrv')).pr||{})[id]:S.pr[g+':'+id];
+const poSeul=a=>(poPreuves(...a)||[]).some(p=>p.h===0&&p.m!==2);
+/* Par savoir-faire de la leçon : rien si une de ses pratiques est réussie sans aide, ou si toutes sont faites ; sinon la première qui reste */
+function poReste(o){const P=parcPr(o),R=[];(REF.activites.parc[o.id]||[]).forEach(s=>{const C=P.filter(k=>savDe(...poAct(k)).some(x=>x.id===s)),r=C.filter(k=>!pracInfo(o,k).ok);if(r.length&&!C.some(k=>poSeul(poAct(k)))&&!R.includes(r[0]))R.push(r[0])});return R}
+/* ---- Le test ---- */
+function poLecon(){const P=S.po,o=parcGet(P.L[P.i]),n=x=>{const z=x[0]==='z'&&QUIZ.find(y=>qKey(y)===x.slice(2));return z?z.n:1};
+  P.q=[...new Set(parcPool(o))].map(x=>[Math.random()*2-n(x),x]).sort((a,b)=>a[0]-b[0]).slice(0,POJ+POF-1).map(x=>x[1]);P.a=[];P.s=rnd(1,9999)}
+function poDebut(E){const P=poS();Object.assign(P,{v:1,L:PARC.filter(x=>E.includes(x.n)).flatMap(poLibre).map(o=>o.id),i:0,R:{},fin:0});if(!P.L.length)return;poLecon();save()}
+function poRep(z){const P=S.po,o=parcGet(P.L[P.i]);P.a.push(z);const j=P.a.filter(x=>x===0).length,f=P.a.length-j;
+  if(j>=POJ||f>=POF){P.R[o.id]={q:P.q.slice(0,P.a.length),a:P.a,ok:j>=POJ};P.t[o.id]=today();if(j>=POJ){const r=parcRow(o.id);if(!r.ok)r.ok=r.po=today();poEtape(o.E)}
+    P.i++;if(P.i<P.L.length)poLecon();else poFin()}
+  save()}
+function poEtape(E){const A=parcAll().filter(o=>o.E===E),p=A.find(o=>o.proj),r=p&&parcRow(p.id);if(p&&!r.ok&&A.every(o=>o.proj||parcRow(o.id).po))r.ok=r.po=today()}
+/* Fini, ou arrêté avant la fin : les leçons terminées comptent, celle en cours non. La séance du jour est refaite tout de suite. */
+function poFin(){S.po.fin=1;delete S.po.q;poSeance()}
+function poSeance(){const P=S.plan;if(P&&P.d===today()&&P.v===4){P.vu=[];P.done=false;planSet(P,parcNext())}save();planCheck()}
+/* « La refaire quand même » : la leçon redevient à faire, et le test de fin d'étape avec elle */
+function poAnnule(id){const o=parcGet(id),p=parcAll().find(x=>x.E===o.E&&x.proj);[o,p].forEach(x=>{const r=x&&parcRow(x.id);if(r&&r.po){delete r.ok;delete r.po}});S.po.R[id].non=1;poSeance()}
+function poOuvre(){const P=poS();if(P.fin||!P.L){delete P.L;P.fin=0}P.v=1;S.parc.cur=null;save();if(S.pref.tab==='parc')parcRender();else navBtn('parc').click();vHaut()}
+const poPeut=()=>PARC.some(E=>poLibre(E).length);
+/* La ligne de « Mon parcours » qui y mène */
+const poLien=()=>poCours()?`<div class="po-l"><p>Test de positionnement en cours : ${S.po.i} leçon${S.po.i>1?'s':''} sur ${S.po.L.length}.</p><button class="btn" data-po>Reprendre le test</button></div>`
+  :poPeut()?`<div class="po-l"><p>Tu connais déjà une partie du programme ? Un test facultatif valide les leçons que tu sais, pour ne pas les refaire.</p><button class="btn" data-po>Test de positionnement</button></div>`:'';
+/* Une mise à jour de l'appli a pu retirer une leçon ou une question du test en cours */
+function poSain(){const P=S.po;if(!P.L)return;if(P.fin){P.L=P.L.filter(parcGet);return}const o=parcGet(P.L[P.i]);if(!o||!P.q||!P.q[P.a.length]||!parcQ(o,P.q[P.a.length])){P.L=P.L.filter((id,i)=>i<P.i||parcGet(id));if(P.i<P.L.length)poLecon();else poFin();save()}}
+function poRender(B){poSain();const P=S.po,sort=()=>{P.v=0;save();parcRender();vHaut()},
+    tete=(t,s)=>`<header class="le-h"><nav class="le-fil" aria-label="Fil d'Ariane"><button class="link" id="poBack">Parcours</button><span aria-hidden="true">/</span><span>Test de positionnement</span></nav><div class="le-t"><h2 class="ptitle" id="poT" tabindex="-1">${t}</h2>${s?`<span class="le-n">${s}</span>`:''}</div></header>`;
+  if(!P.L){const D=PARC.map(E=>({E,L:poLibre(E)})).filter(x=>x.L.length),min=n=>Math.max(1,Math.round(n*1.8));
+    B.innerHTML=`${tete('Quelles étapes penses-tu déjà connaître ?')}<div class="card po"><p>Pour chaque leçon, ${POJ} réponses justes suffisent. À la ${POF}<sup>e</sup> erreur, on passe à la leçon suivante. Si tu ne sais pas, dis-le : deviner te ferait sauter une leçon utile.</p>
+      <p>Une leçon validée ici ne te sera plus proposée. Ses exercices pratiques restent à faire, car des questions ne prouvent pas que tu sais faire : une réussite sans aide suffira.</p>
+      ${D.length?`<fieldset class="po-e"><legend>Étapes à tester</legend>${D.map(({E,L})=>`<label><input type="checkbox" value="${E.n}"><span><b>${E.n}. ${typo(esc(E.t))}</b><small>${poPlur(L.length,'leçon','leçons')}, environ ${minTxt(min(L.length))}</small></span></label>`).join('')}</fieldset>
+      <div class="actions"><button class="btn primary" id="poGo" disabled>Commencer</button><span class="empty" id="poN">Choisis au moins une étape.</span></div>`:`<p>Aucune leçon à tester pour l'instant. Une leçon ratée ici peut être retestée ${POT} jours plus tard.</p>`}</div>`;
+    const C=()=>[...B.querySelectorAll('.po-e input:checked')].map(e=>+e.value);
+    B.querySelectorAll('.po-e input').forEach(e=>e.onchange=()=>{const n=C().reduce((a,x)=>a+D.find(d=>d.E.n===x).L.length,0);$('#poGo').disabled=!n;$('#poN').textContent=n?`${poPlur(n,'leçon','leçons')}, environ ${minTxt(min(n))}. Tu peux t'arrêter et reprendre.`:'Choisis au moins une étape.'});
+    if($('#poGo'))$('#poGo').onclick=()=>{poDebut(C());parcRender();vHaut();$('#poT').focus({preventScroll:true})}}
+  else if(!P.fin){const o=parcGet(P.L[P.i]),q=parcQ(o,P.q[P.a.length]),j=P.a.filter(x=>x===0).length;
+    B.innerHTML=`${tete(typo(esc(o.x.t)),`Leçon ${P.i+1} sur ${P.L.length}`)}<div class="card po"><div class="serbar"><span class="track" aria-hidden="true"><i style="width:${Math.round(100*P.i/P.L.length)}%"></i></span><span>${j} juste${j>1?'s':''} sur ${POJ}</span></div>
+      <p class="casqt">${pf(q.q)}</p><div class="casops">${pOrd(P.s+P.a.length*31,q.o.length).map(z=>`<button class="opt casop" data-z="${z}"><span>${pf(q.o[z])}</span></button>`).join('')}</div>
+      <div class="actions"><button class="btn" data-z="-1">Je ne sais pas</button><button class="link" id="poStop">Arrêter le test ici</button></div><p class="empty">Les corrections sont à la fin.</p></div>`;
+    /* Un double-clic ne doit pas répondre aussi à la question suivante */
+    B.querySelectorAll('[data-z]').forEach(b=>b.onclick=e=>{if(e.detail>1)return;poRep(+b.dataset.z);parcRender();vHaut();$('#poT').focus({preventScroll:true})});
+    $('#poStop').onclick=()=>{poFin();parcRender();vHaut();$('#poT').focus({preventScroll:true})}}
+  else{const F=P.L.filter(id=>P.R[id]),ok=F.filter(id=>P.R[id].ok&&!P.R[id].non),E=[...new Set(F.map(id=>parcGet(id).E))],faux=F.map(id=>[parcGet(id),P.R[id].q.map((x,i)=>[x,P.R[id].a[i]]).filter(x=>x[1]!==0)]).filter(x=>x[1].length),nf=faux.reduce((a,x)=>a+x[1].length,0);
+    B.innerHTML=`${tete(F.length?`${poPlur(ok.length,'leçon validée','leçons validées')} sur ${F.length}`:'Aucune leçon testée jusqu\'au bout')}<div class="card po">
+      ${ok.length?`<p>${ok.length>1?'Ces leçons ne te seront plus proposées. Leur niveau est':'Cette leçon ne te sera plus proposée. Son niveau est'} « Notions ». Quand ton parcours y arrivera, tu iras droit à l\'exercice pratique.</p>`:F.length?'<p>Rien n\'est noté contre toi : tu apprendras ces leçons dans l\'ordre du parcours.</p>':''}
+      ${E.map(e=>`<h3>${e.n}. ${typo(esc(e.t))}</h3><ul class="po-r">${F.filter(id=>parcGet(id).E===e).map(id=>{const R=P.R[id],n=R.a.filter(x=>x===0).length,v=R.ok&&!R.non;return`<li class="${v?'ok':''}">${svgI(v?'check':'book')}<span><b>${typo(esc(parcGet(id).x.t))}</b><small>${v?'Validée':R.non?'À refaire, comme demandé':'À apprendre'}, ${poPlur(n,'juste','justes')} sur ${R.a.length}</small></span>${v?`<button class="link" data-non="${id}">La refaire quand même</button>`:''}</li>`}).join('')}</ul>`).join('')}
+      <div class="actions"><button class="btn primary" id="poPlan">Voir ma séance du jour</button><button class="btn" id="poRet">Retour au parcours</button></div></div>
+      ${nf?`<details class="card po-c"><summary><b>Corrections</b> <span class="empty">${poPlur(nf,'question','questions')}</span></summary>${faux.map(([o,L])=>`<h3>${typo(esc(o.x.t))}</h3>${L.map(([x,a])=>{const q=parcQ(o,x);return q?`<div class="pq"><p class="casqt">${pf(q.q)}</p><p>${a>0?`Ta réponse : ${pf(q.o[a])}`:'Tu as répondu « Je ne sais pas ».'}${a>0&&q.why&&q.why[a-1]?`<br>${pf(q.why[a-1])}`:''}</p><p><b>Bonne réponse : ${pf(q.o[0])}</b><br>${pf(q.x||'')}</p></div>`:''}).join('')}`).join('')}</details>`:''}`;
+    B.querySelectorAll('[data-non]').forEach(b=>b.onclick=()=>{const y=vY();poAnnule(b.dataset.non);parcRender();vHaut(y)});
+    $('#poPlan').onclick=()=>{P.v=0;save();navBtn('plan').click()};$('#poRet').onclick=sort}
+  $('#poBack').onclick=sort}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-po]'))poOuvre()});
 /* ---------- Schémas de réseau (labs et exercices de l'atelier, QCM, examen blanc) ----------
    Dessin original en SVG. Le schéma montre le réseau décrit par la question, jamais la réponse.
    Spec : {n:[[id, colonne, ligne, type r|s|p|v|i, [lignes de texte]]], l:[[a, b, {a: texte côté a, b: texte côté b, m: texte au milieu, k: 'ser'|'trunk'}]]} */
@@ -8011,12 +8091,12 @@ function priorites(o,vu){const S1=savoirs(),M={},t=today(),A=bloqActifs(),L=[],p
   S1.filter(m=>m.niv===2&&!m.age&&savHaut(m.s)>2&&t-prJour(m)>=PRMO).sort((a,b)=>prJour(a)-prJour(b)).forEach(m=>mets(m.s.id,'mo',suite(m),'tu l\'as réussi, mais pas encore sans aide'));
   if(!o)S1.filter(m=>m.niv<2&&savHaut(m.s)>1&&m.s.pre.every(k=>M[k].niv||savHaut(SAVI[k])<1)).sort((a,b)=>!!a.s.hc-!!b.s.hc||a.niv-b.niv).forEach(m=>mets(m.s.id,'nv',suite(m),'tu ne l\'as pas encore pratiqué, et tu as ses prérequis'));
   return{L,lb}}
-function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcPr(o).filter(k=>!pracInfo(o,k).ok)}}
+function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcReste(o)}}
 function planSet(P,o){const {L,lb}=priorites(o,P.vu),nu=!Object.keys(S.pr).length&&savoirs().every(m=>!m.niv);
   P.les=o?o.id:null;P.lt=o?o.x.t:null;P.cp=L;P.vu=[...(P.vu||[]),...L.map(x=>x.k)];
   const fa=savoirs().filter(m=>m.st.v>=MQMIN&&m.st.p<MQP&&!L.some(x=>x.k===m.s.id)).sort((a,b)=>a.st.p-b.st.p)[0];P.sv2=fa?fa.s.id:null;
   const q=[...L.map(x=>x.k),P.sv2].filter(Boolean).map(k=>SAVI[k].Q[0]).find(Boolean);P.theme=o?o.x.th:q?q.t:QTHEMES[S.planN%QTHEMES.length];
-  P.pl=lb?`La leçon du jour porte sur « ${bMin(SAVI[lb.k].n)} », qui t'a bloqué ${bloqQuand(lb.b)}.`:!o?'Ton parcours est fini et aucun savoir-faire n\'est à reprendre : tu entretiens ce que tu sais.':nu?'Tu n\'as encore rien prouvé : tu commences par la première leçon du parcours.':'Aucun savoir-faire à reprendre aujourd\'hui : tu avances dans ton parcours.';
+  P.pl=lb?`La leçon du jour porte sur « ${bMin(SAVI[lb.k].n)} », qui t'a bloqué ${bloqQuand(lb.b)}.`:!o?'Ton parcours est fini et aucun savoir-faire n\'est à reprendre : tu entretiens ce que tu sais.':nu?'Tu n\'as encore rien prouvé : tu commences par la première leçon du parcours.':parcPo(o)?'Tu as validé cette leçon au test de positionnement : il te reste à la prouver en pratique.':'Aucun savoir-faire à reprendre aujourd\'hui : tu avances dans ton parcours.';
   P.B=[];if(o){const A=parcAll(),i=A.indexOf(o);P.B=[o,...A.slice(i+1).filter(x=>parcSt(x).go).slice(0,2)].map(planBlk)}return P}
 function plan(){const t=today(),o=S.plan;if(o&&o.d===t&&o.v===4)return o;const same=o&&o.d===t;
   if(o&&!same&&!o.logged){S.planLog=S.planLog||[];S.planLog.unshift({d:o.d,theme:o.ti||o.lt||o.theme,prat:'',done:!!o.done});S.planLog=S.planLog.slice(0,60)}
@@ -8498,7 +8578,7 @@ function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&
   $('#hoSea').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoSeaT">${nx?'Maintenant':'Séance terminée'}</h2><span class="ac-d">${hoDate()}</span></header>
    <div class="ac-les"><h3>${typo(esc(L.ti))}</h3>
     ${o?`<p>Leçon ${A.indexOf(o)+1} sur ${A.length}<span class="pt" aria-hidden="true"></span>Étape ${o.E.n} sur ${PARC.length} : ${typo(esc(o.E.t))}</p>`:''}${nx?`<p class="ac-pq">${typo(esc(L.pq))}</p>`:''}</div>
-   ${nx?`<div class="ac-go"><button class="btn primary" data-h="go">${k?'Continuer':'Commencer'} : ${esc(bMin(nx.t.split(' : ')[0]))}</button><button class="btn" data-h="plan">Toute la séance</button>${rb?`<button class="link" data-h="go2">Reprendre : ${esc(rb.querySelector('.lb').textContent)}</button>`:''}</div>`
+   ${nx?`<div class="ac-go"><button class="btn primary" data-h="go">${k?'Continuer':'Commencer'} : ${esc(bMin(nx.t.split(' : ')[0]))}</button><button class="btn" data-h="plan">Toute la séance</button>${rb?`<button class="link" data-h="go2">Reprendre : ${esc(rb.querySelector('.lb').textContent)}</button>`:''}${A.some(x=>parcSt(x).ok)||S.po&&S.po.fin?'':`<button class="link" data-po>${poCours()?'Reprendre le test de positionnement':'Test de positionnement, si tu ne pars pas de zéro'}</button>`}</div>`
     :`<p class="ac-vide">Les ${plur(L.length,'activité')} de la séance sont faites. La suivante sera prête demain.</p><div class="ac-go"><button class="btn" data-h="plan">Revoir la séance</button></div>`}
    <ol class="ac-ord" aria-label="Déroulé de la séance">${L.map((x,i)=>`<li${i<deb||i>=deb+6?' class="loin"':''}><button data-hs="${esc(x.k)}" class="${x.ok?'ok':x===nx?'nx':''}"${x===nx?' aria-current="step"':''}><span class="mk" aria-hidden="true">${x.ok?svgI('check'):''}</span><span class="t">${esc(x.t)}${x.ok?'<span class="sr-only"> (fait)</span>':''}</span><span class="c">${x.cnt&&!x.ok?x.cnt:''}</span><span class="m">${x.ok?'fait':x.min+' min'}</span></button></li>`).join('')}</ol>
    <footer class="ac-f">${nx?`<span>${L.length-k} activité${L.length-k>1?'s':''} à faire, ${minTxt(min)}</span><div class="ac-du"><span id="hoDurL">Temps disponible</span><div class="seg" role="group" aria-labelledby="hoDurL">${[[30,'30 min'],[60,'1 h'],[120,'2 h']].map(([v,t])=>`<button data-du="${v}" aria-pressed="${v===D}">${t}</button>`).join('')}</div></div>`:''}</footer>`;
