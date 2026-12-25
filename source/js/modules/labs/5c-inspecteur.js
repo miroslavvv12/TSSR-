@@ -46,6 +46,13 @@ const tPc = (d, ix) => tab(`Réglages IP de ${d.id}`, 'ipconfig', ['Réglage', '
 const NP = { 22: 'SSH', 23: 'Telnet', 80: 'HTTP', 443: 'HTTPS', 445: 'SMB', 9100: 'impression' };
 function tSvc(d, port) { const L = [22, 23, 80, 443, 445, 9100].filter(p => S.svc(d, p)); return tab(`Ports ouverts sur ${d.id}`, d.kind === 'pc' ? 'netstat -an' : '', ['Port TCP', 'Service'], L.map(p => [String(p), NP[p]]), L.indexOf(port)); }
 
+/* ---------- Un switch a jeté le message ARP ou la trame ---------- */
+function protege(N, z) {
+  const q = Object.values(N.devs).find(d => d.mac === z.mac) || Object.values(N.devs).find(d => d.ifs && Object.keys(d.ifs).some(n => S.macOf(d.id + ':' + n) === z.mac)), qui = q ? q.id : 'un appareil inconnu', ou = `${z.sw} (port ${sh(z.port)})`;
+  if (z.type === 'ps') return `${ou} jette les trames de ${qui} : la sécurité des ports n'autorise pas son adresse MAC. Regarde « show port-security interface » sur ${z.sw}.`;
+  return `${ou} jette ${z.rep ? 'la réponse' : 'la question'} ARP de ${qui} : ${z.motif === 'acl' ? `la liste ARP n'autorise pas ${n2(z.ip)} avec cette adresse MAC. Regarde « show arp access-list »` : `${n2(z.ip)} n'est pas liée à cette adresse MAC dans la table des baux. Regarde « show ip dhcp snooping binding »`} sur ${z.sw}.`;
+}
+
 /* ---------- Pourquoi le test échoue ---------- */
 const wifi = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi && d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi && d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
 function pourquoi(N, r, a, dst) {
@@ -56,6 +63,7 @@ function pourquoi(N, r, a, dst) {
   if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
   if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
   if (d.off) return pre + `${at} est éteint.`;
+  if (w === 'arp' && st && st.sec) return pre + protege(N, st.sec);
   if (w === 'arp') { const x = S.assoc(N, d); if (x && x.why) return pre + wifi(d, x); }
   if (w === 'noroute' || w === 'drop') {
     if (d.kind === 'pc') return pre + (d.ip == null ? `${at} n'a pas d'adresse IP.` : `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`);
@@ -119,6 +127,7 @@ function suit(N, de, dst, o = {}) {
           else { const s = n.sens === 'in', a = s ? adr(n.av.src, tcp && n.av.sport) : adr(n.av.dst, tcp && n.av.dport), b = s ? adr(n.p.src, tcp && n.p.sport) : adr(n.p.dst, tcp && n.p.dport), [loc, glo] = s ? [a, b] : [b, a];
             dit(s ? `NAT : le paquet sort vers l'extérieur, ${d.id} remplace l'adresse privée par l'adresse publique.` : `NAT : ${d.id} retrouve à qui appartient cette adresse publique et remet l'adresse privée.`, tab(`Traduction NAT de ${d.id}`, d.fw ? '' : 'show ip nat translations', ['Inside global (publique)', 'Inside local (privée)'], [[glo, loc]], 0));
             mod(s ? 'IP source' : 'IP destination', a, b); } }
+        else if (n.t === 'relais') { e.titre = `${d.id} intercepte le paquet`; dit(`L'adresse IP de destination n'est pas la sienne. Le paquet lui arrive parce qu'il a répondu à la place d'un autre à la question ARP. Il peut le lire, puis il l'envoie au vrai destinataire : personne ne remarque rien.`, null, { ko: 1 }); }
         else if (n.t === 'l2') { e.fin = 'ko'; e.titre = `${d.id} reçoit un paquet qui n'est pas pour lui`; dit(`L'adresse IP de destination n'est pas la sienne, et ${d.id} ne sait pas router : il jette le paquet.`, null, { ko: 1 }); }
         else if (n.t === 'moi') {
           dit(`L'adresse IP de destination est la sienne : le paquet est arrivé${n.p.dst !== v.p.dst ? ', une fois l\'adresse traduite' : ''}.`);
@@ -126,9 +135,9 @@ function suit(N, de, dst, o = {}) {
           if (ret) { e.fin = 'ok'; e.titre = `${d.id} reçoit la réponse`; } }
         else if (n.t === 'route') choixRoute(d, n, dit, e, k, ttl);
       }
-      if (rt && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
+      if ((rt || un('relais')) && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
       const h = (env || ko || {}).h;
-      if (h) liaison(d, h, env, e, dit, v);
+      if (h) liaison(d, h, env, e, dit, v, ko && ko.sec);
       if (!env) { E.push(e); return; }
 
       /* le chemin de couche 2 jusqu'au prochain appareil qui lit l'adresse IP */
@@ -167,12 +176,13 @@ function suit(N, de, dst, o = {}) {
   }
 
   /* L'adresse MAC du prochain appareil : table ARP, ou demande ARP */
-  function liaison(d, h, env, e, dit, v) {
+  function liaison(d, h, env, e, dit, v, sec) {
     const ip = n2(h.target), T = sait[d.id] = sait[d.id] || {}; if (env) { const P = S.l2path(N, h.key, env.vk); if (P.length && serie(P[0][5])) return dit('Liaison série : pas d\'adresse MAC à chercher, il n\'y a que deux appareils sur ce câble.'); }
     if (env) {
       const su = T[ip] === env.mac; T[ip] = env.mac; const A = N.devs[env.vers]; if (h.src != null) { const t = sait[A.id] = sait[A.id] || {}; if (!t[n2(h.src)]) t[n2(h.src)] = macDe(d, h.key); }
-      return dit(su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
+      return dit(env.ment ? `${d.id} cherche l'adresse MAC de ${ip}. ${env.ment} répond, mais ${env.vers} répond aussi, avec sa propre adresse MAC : ${d.id} croit ${env.vers}. C'est une usurpation ARP.` : su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
     }
+    if (sec) { delete T[ip]; e.fin = 'ko'; e.titre = `${sec.sw} jette le message ARP`; dit(`${d.id} demande l'adresse MAC de ${ip} à son réseau local (requête ARP, envoyée à ${DIFF}).`, tArp(d, T, ip)); return dit(protege(N, sec), null, { ko: 1 }); }
     const vus = [...new Set(S.l2flood(N, h.key).map(k => k.split(':')[0]))].filter(i => i !== d.id), ser = d.kind !== 'pc' && serie(ifDe(d, h.key)); e.fin = 'ko'; e.titre = `${d.id} n'obtient pas de réponse`; e.vus = vus;
     dit(ser ? `${d.id} envoie sur sa liaison série, mais ${ip} n'est pas à l'autre bout.` : `${d.id} demande l'adresse MAC de ${ip} à tout son réseau local (requête ARP, envoyée à ${DIFF}). Personne ne répond : le paquet ne part pas.`, tArp(d, T, ip), { ko: 1 });
     if (!ser) dit(vus.length ? `Sa demande arrive jusqu'à : ${vus.join(', ')}.` : 'Sa demande n\'arrive à aucun appareil.');

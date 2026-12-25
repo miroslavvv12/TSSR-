@@ -15,7 +15,7 @@ cdp.HERE = os.path.join(tempfile.gettempdir(), 'tssr-essai', 'moteurs')
 os.makedirs(cdp.HERE, exist_ok=True)
 moteurs = '\n'.join(lire(os.path.join(SRC, f)) for f in json.loads(lire(os.path.join(SRC, 'moteurs.json'))))
 faux = lire(os.path.join(ICI, 'faux_node.js'))
-suites = ['suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_cisco_complements.js', 'test_lecture.js', 'test_comparer.js', 'test_inspecteur.js', 'test_dhcp_reseau.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js', 'test_gpo.js', 'test_exploit.js', 'test_virtu.js')]
+suites = ['suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_cisco_complements.js', 'test_securite_switch.js', 'test_labs_switch.js', 'test_lecture.js', 'test_comparer.js', 'test_inspecteur.js', 'test_dhcp_reseau.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js', 'test_gpo.js', 'test_exploit.js', 'test_virtu.js')]
 # chaque suite dans son Worker, quatre à la fois : elles ne dépendent pas les unes des autres
 avant = moteurs + '\n' + lire(os.path.join(ICI, 'moteurs.js')) + """
 let o;const T=[];const suite=(nom,f)=>{o=[];const t=Date.now();try{f()}catch(e){o.push('ÉCHEC '+e.stack)}T.push([nom,Date.now()-t,o.join('\\n')])};

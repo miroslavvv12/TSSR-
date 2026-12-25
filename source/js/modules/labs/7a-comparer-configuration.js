@@ -55,17 +55,17 @@ function installe(R, id, texte) {
   const cache = (o, k, w, quoi) => { const p = o && o[k]; if (!p || !X.dejaCh(p)) return; const x = w && w[k]; if (x && X.pwOk(p, x)) { o[k] = x; return; } if (/Qb5LzN9Xm0$/.test(p)) return; if (x) o[k] = x; (note.mdp = note.mdp || []).push(quoi); };
   cache(d, 'secret', m, 'enable secret'); cache(d, 'enpw', m, 'enable password'); cache(d.con, 'pw', m.con, 'console'); cache(d.vty, 'pw', m.vty, 'lignes vty'); for (const u of Object.keys(d.users || {})) cache(d.users[u], 'pw', (m.users || {})[u] || {}, 'utilisateur ' + u);
   for (const [n, i] of Object.entries(d.ifs)) if (i.ps && i.ps.macs && i.ps.macs.length) { const j = (m.ifs[n] || {}).ps; i.ps.macs = j ? j.macs.slice() : []; }
-  d.startup = S.snap(d); return { N, d, r, note };
+  S.surveille(N); d.startup = S.snap(d); return { N, d, r, note };
 }
 function evalue(R, N) { rejoue(N, R.postes); return R.buts.map(b => essai(b.ok, N)); }
 
 /* ---------- Découper une configuration en éléments : un réglage = une clé, ses lignes ---------- */
 const VIDE = /^(version|building|current|using|!|end$|no service |service timestamps|ip classless|no ip address|duplex auto|speed auto|log-adjacency|description$|line aux)/i;
-const SEUL = [/^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
+const SEUL = [/^ip dhcp snooping (?:vlan|limit rate)/, /^ip arp inspection (?:vlan|validate|filter \S+|limit)/, /^errdisable recovery interval/, /^spanning-tree portfast (?:bpduguard )?default/, /^spanning-tree (?:portfast|bpduguard)/, /^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
   /^ip address \S+ \S+ secondary/, /^ip address/, /^encapsulation/, /^switchport (?:access vlan|mode|trunk native vlan|trunk allowed vlan|voice vlan|port-security (?:maximum|violation|mac-address sticky)|port-security)/, /^ip access-group \S+ (?:in|out)/, /^ip nat (?=inside|outside)/, /^standby \d+ (?:ip|priority|preempt|track \S+)/, /^standby version/, /^glbp \d+ (?:ip|priority|preempt|load-balancing)/, /^(?:clock rate|bandwidth|description|duplex|speed|channel-group|name)/, /^ip ospf (?:cost|priority|hello-interval|dead-interval|\d+ area)/, /^ip helper-address/,
   /^version/, /^router-id/, /^eigrp router-id/, /^network \S+/, /^(?:password|login|logging synchronous|exec-timeout|history size|transport input|access-class)/];
 const cle = l => { if (/^ip access-group/.test(l)) return 'ip access-group ' + l.split(' ')[3]; if (/^ip nat (inside|outside)$/.test(l)) return 'ip nat'; if (/^switchport port-security mac-address sticky \S/.test(l)) return ''; for (const r of SEUL) { const m = r.exec(l); if (m) return m[0].trim(); } return l; };
-const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|ip access-list \S+ \S+|ip dhcp pool \S+)$/;
+const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|arp access-list \S+|ip access-list \S+ \S+|ip dhcp pool \S+)$/;
 /* clé → { b : bloc, h : ligne d'en-tête, k : réglage, L : lignes } */
 function elements(N, d) {
   const clair = Object.assign({}, d, { pwenc: false }), T = X.runCfg(N, clair).split('\n'), M = new Map(); let b = '', h = '', ent = null;
@@ -123,7 +123,7 @@ const genre = L => L.some(l => /^\s*(switchport|spanning-tree portfast|interface
 /* Numéro de la ligne collée qui a donné ce réglage */
 function situe(L, b, l) {
   const nu = x => x.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^\S+[>#] ?/, ''), v = nu(l), can = x => { const m = /^interface (.+)$/.exec(nu(x)); return m ? 'interface ' + LectureIOS.canonIf(m[1]) : nu(x).replace(/^line con(sole)? 0.*/, 'line con').replace(/^line vty.*/, 'line vty').replace(/^(router \w+).*/, '$1'); }, B = b ? can(b.replace(/^line con$/, 'line con 0')) : ''; let c = '';
-  for (let k = 0; k < L.length; k++) { const x = L[k]; if (!x.trim()) continue; if (/^\s*!/.test(x)) { c = ''; continue; } const t = nu(x); if (/^(interface|router|line|vlan \d+|ip access-list|ip dhcp pool)(?: |$)/.test(t)) c = can(x); else if (!/^\s/.test(x) && L.some(y => /^\s+\S/.test(y))) c = ''; if (t === v && (!B || c === B)) return k + 1; }
+  for (let k = 0; k < L.length; k++) { const x = L[k]; if (!x.trim()) continue; if (/^\s*!/.test(x)) { c = ''; continue; } const t = nu(x); if (/^(interface|router|line|vlan \d+|ip access-list|arp access-list|ip dhcp pool)(?: |$)/.test(t)) c = can(x); else if (!/^\s/.test(x) && L.some(y => /^\s+\S/.test(y))) c = ''; if (t === v && (!B || c === B)) return k + 1; }
   return 0;
 }
 

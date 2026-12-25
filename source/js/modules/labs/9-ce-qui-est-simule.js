@@ -3,7 +3,7 @@
 if (typeof document !== 'undefined') (() => {
 const S = CiscoSim, $q = s => document.querySelector('#simule ' + s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 if (!document.getElementById('simule')) return;
-const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée' };
+const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée', arpacl: 'liste ARP (inspection ARP)' };
 const PAR = { 'A.B.C.D': '‹adresse›', MASK: '‹masque›', IF: '‹interface›', IFR: '‹plage de ports›', WORD: '‹nom›', LINE: '‹texte›', N: '‹nombre›', VLIST: '‹VLAN›', NH: '‹adresse ou interface›' };
 const joli = c => c.p.map(w => PAR[w] || w).join(' ');
 /* Ce qui diffère d'un vrai appareil alors que la commande marche */
@@ -18,6 +18,9 @@ const ECARTS = [
   ['Le ping', 'ping -t s\'arrête tout seul. Les temps de réponse sont inventés. Le reste est comme en vrai : premier paquet perdu le temps de la demande ARP (.!!!!), routeur qui refuse (U), PC qui dit « Impossible de joindre l\'hôte de destination ».'],
   ['L\'inspecteur de paquets', 'Il suit un ping, ou la première demande d\'une connexion TCP, puis la réponse. La demande ARP est expliquée, mais pas suivie comme un paquet à part. DHCP, DNS, OSPF, EIGRP et le spanning-tree ne se suivent pas. Les sommes de contrôle ne sont pas montrées. Le TTL de départ est la valeur habituelle : 128 pour un PC Windows, 255 pour un appareil Cisco, 64 pour une imprimante ou un téléphone.'],
   ['Les baux DHCP', 'Un bail ne se termine jamais tout seul.'],
+  ['La sécurité des switchs', 'Les réglages agissent tout de suite. En vrai, un poste garde sa table ARP quelques minutes : une coupure ou une réparation se voit plus tard. La limite de messages par seconde (limit rate) est gardée, mais jamais atteinte. Les compteurs avancent de 1 par échange. Le contrôle « validate » de l\'inspection ARP s\'affiche, mais aucun poste du simulateur ne l\'enfreint. Pas de fichier pour garder la table des liaisons (ip dhcp snooping database).'],
+  ['Un port coupé par le switch', 'La reprise automatique (errdisable recovery) attend le vrai délai, puis le port se rallume à ton action suivante. Le texte exact des messages %DHCP_SNOOPING, %SW_DAI et %SPANTREE vient de documents Cisco sur des switchs voisins : il peut changer d\'un modèle à l\'autre.'],
+  ['Un poste qui se fait passer pour un autre', 'Il est posé par un lab, pour apprendre à s\'en protéger. Aucune commande du simulateur ne permet de le faire.'],
   ['Le PC', 'Une seule carte réseau, en IPv4. Il ne comprend que les commandes réseau de la liste.'],
   ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
 ];
@@ -31,6 +34,12 @@ const DOCS = [
   ['DHCP, show ip interface', 'IP Addressing Services Command Reference', B + 'ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html'],
   ['VLAN et trunk', 'LAN Switching Command Reference', B + 'ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s1.html'],
   ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html'],
+  ['DHCP snooping, option 82', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, DHCP', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swdhcp82.html'],
+  ['Inspection ARP', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, Dynamic ARP Inspection', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swdynarp.html'],
+  ['PortFast et BPDU guard', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, Optional Spanning-Tree Features', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swstpopt.html'],
+  ['Sécurité des ports', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, Port-Based Traffic Control', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swtrafc.html'],
+  ['Ports désactivés (err-disabled)', 'Recover Errdisable Port State on Cisco IOS Platforms', 'https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/69980-errdisable-recovery.html'],
+  ['Affichages de la sécurité des switchs', 'Layer 2 Security Features on Cisco Catalyst Layer 3 Fixed Configuration Switches', 'https://www.cisco.com/c/en/us/support/docs/switches/catalyst-3750-series-switches/72846-layer2-secftrs-catl3fixed.html'],
   ['Inspecteur, ordre du NAT et du routage', 'Understand the NAT Order of Operation', 'https://www.cisco.com/c/en/us/support/docs/ip/network-address-translation-nat/6209-5.html'],
   ['Inspecteur, lecture d\'une ACL', 'Configure Commonly Used IP ACLs', 'https://www.cisco.com/c/en/us/support/docs/ip/access-lists/26448-ACLsamples.html'],
   ['Inspecteur, étiquettes et VLAN natif', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, VLAN', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swvlan.html'],
@@ -39,7 +48,7 @@ const DOCS = [
 ];
 let K = 'router';
 const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
-const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
+const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan|arpacl)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
 const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address'];
 /* Réponse à « cette commande marche-t-elle ici ? » : [oui | sans | non | inconnue, phrase] */
 function verifie(raw, k) {
@@ -47,7 +56,7 @@ function verifie(raw, k) {
   if (k === 'pc') { const w = l.split(' ')[0]; if (PC.some(p => { const f = p.replace(/ ‹.*/, '').toLowerCase(); return l === f || l.startsWith(f + ' ') && / ‹|-t|address$/.test(p); }) || /^(tnc|help)\b/.test(l) || /^ssh \S+@\S+$/.test(l)) return ['oui', 'Cette commande marche sur les PC du simulateur.']; return S.VRAI_PC.includes(w) ? ['non', 'Vraie commande de Windows, mais les PC du simulateur ne la font pas.'] : ['inconnue', 'Commande inconnue sur un PC. Vérifie l\'orthographe, ou choisis Routeur ou Switch.']; }
   const u = l.replace(/^do /, ''), sans = S.SANS.find(([p]) => { const d = p.split(' ').filter(w => !PAR[w]).join(' '); return u === d || u.startsWith(d + ' ') || u === 'no ' + d || u.startsWith('no ' + d + ' '); }); if (sans) return ['sans', `Acceptée et gardée dans la configuration, mais sans effet ici. En vrai, « ${sans[0].split(' ').filter(w => !PAR[w]).join(' ')} » ${sans[1]}.`];
   const M = Object.keys(MOD).filter(m => liste(k, m).length || liste(k, m === 'user' ? 'priv' : m).length).map(m => [m, S.match({ mode: m, kind: k }, u)]), bon = M.filter(([, r]) => r && !r.err && !r.empty).map(x => x[0]);
-  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan)$/.test(m) : !/^(if|subif|router|ospf|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
+  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan|arpacl)$/.test(m) : !/^(if|subif|router|ospf|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
   if (k === 'switch' && Object.keys(MOD).some(m => { const r = S.match({ mode: m, kind: k, model: '3560' }, u); return r && !r.err && !r.empty; })) return ['oui', 'Elle marche sur un switch de niveau 3 (le 3560 de « Monter un réseau »), pas sur un 2960.'];
   if (M.some(([, r]) => r && r.err === 'incomplete')) return ['oui', 'Le début est bon, mais il manque la fin de la commande. Dans un lab, tape un espace puis ? pour voir ce qui est attendu.'];
   const v = S.vraie(u); if (v) return ['non', `Vraie commande Cisco, mais le simulateur ne la fait pas${v.q === 'bientôt' ? ' encore : elle est prévue' : ''}. Thème : ${v.t}.`];

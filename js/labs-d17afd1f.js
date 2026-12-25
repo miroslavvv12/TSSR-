@@ -5122,7 +5122,7 @@ const kOk = (c, d) => !c.kind || c.kind === d.kind || (isL3(d) && (c.kind === 'l
 // d.plus : réglages ajoutés après coup (CDP, LLDP, lignes gardées sans effet…). Enregistrés à la fin et seulement s'il y en a : les anciennes sauvegardes restent valables.
 const aPlus = d => d.plus && Object.keys(d.plus).length > 0;
 const snap = d => JSON.stringify(CFG.map(k => d[k]).concat(aPlus(d) ? [d.iprt ? 1 : 0, d.plus] : d.iprt ? [1] : []));
-function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; fixDev(d); d.natx = []; }
+function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; fixDev(d); d.natx = []; }
 // Complète un appareil enregistré avec une version plus ancienne du simulateur.
 function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
@@ -5175,6 +5175,8 @@ function svc(t, port) {
 }
 function linkPeer(N, dev, ifn, tous) { for (const [a, ia, b, ib] of tous ? N.links : LK(N)) { if (a === dev && ia === ifn) return [b, ib]; if (b === dev && ib === ifn) return [a, ia]; } return null; }
 function voixDe(N, dev) { const l = N.links.find(x => !x[4] && ((x[0] === dev && x[1] === 'nic') || (x[2] === dev && x[3] === 'nic'))); if (!l) return 0; const [o, f] = l[0] === dev ? [l[2], l[3]] : [l[0], l[1]], i = N.devs[o].kind === 'switch' && N.devs[o].ifs[f]; return i && i.mode === 'access' && i.voice && N.devs[o].vlans[i.voice] ? i.voice : 0; }
+/* Port coupé par le switch lui-même (err-disabled) : voir 4b-securite-switch.js */
+const enErr = (d, n) => !!(d.sec && d.sec.err && d.sec.err[n]);
 function side(N, dev, ifn) {
   const d = N.devs[dev];
   if (d.off) return { up: false };
@@ -5182,13 +5184,13 @@ function side(N, dev, ifn) {
   if (d.role === 'voip') { if (ifn === 'pc') return { up: true, untag: dev + ':pt', tag: {} }; const v = voixDe(N, dev); return v ? { up: true, untag: dev + ':pt', tag: { [v]: dev + ':nic' } } : { up: true, untag: dev + ':nic', tag: {} }; }
   if (d.kind === 'pc') return { up: true, untag: dev + ':nic', tag: {} };
   if (d.kind === 'ap') { const cle = s => dev + (s.vlan ? ':v' + s.vlan : ':br'); if (/^wl/.test(ifn)) { const s = d.ssids[+ifn.slice(2)]; return s ? { up: true, untag: cle(s), tag: {} } : { up: false }; } const tag = {}; for (const s of d.ssids) if (s.vlan) tag[s.vlan] = cle(s); return { up: true, untag: dev + ':br', tag }; }
-  const i = d.ifs[ifn]; if (!i || i.shut) return { up: false };
+  const i = d.ifs[ifn]; if (!i || i.shut || enErr(d, ifn)) return { up: false };
   if (i.routed) return { up: true, untag: dev + ':' + ifn, tag: {} };
   if (d.kind === 'router') { const tag = {}; for (const [n, s] of Object.entries(d.ifs)) if (s.encap != null && n.startsWith(ifn + '.') && !s.shut) tag[s.encap] = dev + ':' + n; return { up: true, untag: dev + ':' + ifn, tag }; }
   if (i.mode === 'trunk') { const tag = {}; for (const v of Object.keys(d.vlans).map(Number)) { if (v >= 1002 || v === i.native) continue; if (allowedHas(i.allowed, v)) tag[v] = dev + ':v' + v; } return { up: true, untag: d.vlans[i.native] && allowedHas(i.allowed, i.native) ? dev + ':v' + i.native : null, tag }; }
   return { up: true, untag: d.vlans[i.vlan] ? dev + ':v' + i.vlan : null, tag: i.voice && d.vlans[i.voice] ? { [i.voice]: dev + ':v' + i.voice } : {} };
 }
-function physUp(N, dev, ifn) { const d = N.devs[dev]; const i = d.ifs[ifn]; if (!i || i.shut) return false; const p = linkPeer(N, dev, ifn); return !!p && side(N, p[0], p[1]).up; }
+function physUp(N, dev, ifn) { const d = N.devs[dev]; const i = d.ifs[ifn]; if (!i || i.shut || enErr(d, ifn)) return false; const p = linkPeer(N, dev, ifn); return !!p && side(N, p[0], p[1]).up; }
 function ifStatus(N, dev, ifn) {
   const d = N.devs[dev], i = d.ifs[ifn];
   if (d.off) return ['down', 'down'];
@@ -5440,7 +5442,8 @@ function deliver(C, from, pkt) {
       if (d.fw) { const r = pkt.ret ? { ok: true, i: -1, etat: true } : fwRegle(d, inIf, pkt); note('fw', { r }); if (!r.ok) return { ok: false, why: 'fw', dev, path }; }
     }
     if (owns(C, dev, pkt.dst)) { note('moi'); return { ok: true, dev, pkt, hops, path }; }
-    if (inIf && !isRt(d)) { note('l2'); return { ok: false, why: 'l2', dev, path }; }
+    if (inIf && !isRt(d) && d.ment && pkt.par === dev) note('relais');
+    else if (inIf && !isRt(d)) { note('l2'); return { ok: false, why: 'l2', dev, path }; }
     const h = hop(C, dev, pkt.dst); note('route', { h, e: isRt(d) ? lookup(C.rt[dev], pkt.dst) : null, rt: C.rt[dev] }); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
     if (pkt.src == null) pkt.src = h.src;
     if (isRt(d) && !origin) {
@@ -5452,11 +5455,16 @@ function deliver(C, from, pkt) {
     if (nx && nx.fhrp) { const g = fhrpOf(C, h.target, seg); mac = g && (g.vmac || (g.fwd && g.fwd.length ? g.fwd[(d.glbpFwd && d.glbpFwd[h.target] || 1) - 1] || g.fwd[0] : {}).mac) || null; }
     // GLBP : le PC envoie à l'adresse MAC du forwarder que la passerelle virtuelle lui a donnée (round-robin)
     if (nx && nx.fhrp && d.kind === 'pc' && d.glbpFwd && d.glbpFwd[h.target] != null) { const g = fhrpOf(C, h.target, seg); const fw = g && g.fwd && g.fwd[d.glbpFwd[h.target] - 1]; const who = fw ? fw.actual : g && g.active; const o2 = who && C.owners.find(o => o.dev === who && !o.virt && C.find(o.key) === seg); if (o2) nx = o2; }
+    if (nx) {
+      const z = SEC.trame(C, dev, h, nx, mac || (C.N.devs[nx.dev].kind === 'pc' ? C.N.devs[nx.dev].mac : macOf(nx.dev + ':' + nx.ifn)));
+      if (z && z.ko) { pkt.stop = { dev, key: h.key, target: h.target, sec: z.ko }; note('arpko', { h, sec: z.ko }); return { ok: false, why: 'arp', dev, path }; }
+      if (z && z.par) { pkt.par = z.par.dev; pkt.pour = nx.dev; nx = z.par; mac = null; }
+    }
     if (!nx) { pkt.stop = { dev, key: h.key, target: h.target }; note('arpko', { h }); return { ok: false, why: 'arp', dev, path }; }
     if (isRt(C.N.devs[nx.dev])) { const ri = C.N.devs[nx.dev].ifs[nx.ifn]; path.push(owns(C, nx.dev, pkt.dst) ? pkt.dst : ri && ri.ip != null ? ri.ip : nx.ip); }
     if (isRt(C.N.devs[nx.dev]) && !owns(C, nx.dev, pkt.dst)) hops++;
     (pkt.trace = pkt.trace || []).push({ from: dev, fk: h.key, to: nx.dev, tk: nx.key, src: pkt.src, dst: pkt.dst, nh: h.target });
-    note('envoi', { h, vers: nx.dev, vk: nx.key, vifn: nx.ifn, mac: mac || (C.N.devs[nx.dev].kind === 'pc' ? C.N.devs[nx.dev].mac : macOf(nx.dev + ':' + nx.ifn)), virt: !!mac });
+    note('envoi', { h, vers: nx.dev, vk: nx.key, vifn: nx.ifn, mac: mac || (C.N.devs[nx.dev].kind === 'pc' ? C.N.devs[nx.dev].mac : macOf(nx.dev + ':' + nx.ifn)), virt: !!mac, ment: pkt.par === nx.dev ? pkt.pour : null });
     dev = nx.dev; inIf = nx.ifn; origin = false;
   }
   return { ok: false, why: 'loop' };
@@ -5464,7 +5472,7 @@ function deliver(C, from, pkt) {
 // opt : { proto: 'icmp' | 'tcp', dport, record (garde les traductions NAT pour show ip nat translations) }
 function ping(N, from, dstIp, opt = {}) {
   const dst = typeof dstIp === 'number' ? dstIp : ip2n(dstIp); if (dst == null) return { ok: false };
-  const C = build(N); C.natLog = []; C.natFlow = [];
+  const C = build(N); C.natLog = []; C.natFlow = []; C.note = !!opt.record;
   const proto = opt.proto || 'icmp';
   const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null }; if (opt.notes) pkt.notes = [];
   const a = deliver(C, from, pkt); let ok = a.ok, bp = null, back = null;
@@ -5533,7 +5541,7 @@ const HELP = {
   'LINE': 'Text', 'N': 'Number', 'VLIST': 'VLAN IDs of the allowed VLANs', 'IF': 'Interface name (ex. g0/0)', 'IFR': 'Interface range (ex. f0/1-5)', 'NH': 'Forwarding router\'s address or interface',
 };
 const CMD = {}; const add = (modes, pat, fn, kind) => { for (const m of modes.split(' ')) (CMD[m] = CMD[m] || []).push({ p: pat.split(' '), fn, kind }); };
-const CFGM = 'conf if subif swport svi ifr router ospf eigrp vlan line acl dhcp';
+const CFGM = 'conf if subif swport svi ifr router ospf eigrp vlan line acl dhcp arpacl';
 const IFM = { if: 1, subif: 1, swport: 1, svi: 1, ifr: 1 };
 
 function tokenize(raw) {
@@ -5609,7 +5617,9 @@ function complete(d, raw) {
 
 /* ---------- Exécution ---------- */
 const HORS = { dit: () => '', pc: () => null };   // rempli par 4a-cisco-complements.js
-const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#' };
+/* Rempli par 4b-securite-switch.js */
+const SEC = { trame: () => null, dhcp: () => ({ ko: null, lie: () => {} }), relais: () => true, surveille: () => {}, cfg: () => [], cfgIf: () => [], port: () => '', nbViol: () => 0, secu: () => [], edge: () => false, err: () => null };
+const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#', arpacl: '(config-arp-nacl)#' };
 /* Appareil où arrive vraiment ce qui est tapé : on suit les sessions SSH et Telnet ouvertes, d'appareil en appareil. */
 const effectif = (N, d) => { let e = d, k = 0; while (e.remote && !e.pend && N.devs[e.remote] && k++ < 8) e = N.devs[e.remote]; return e; };
 function prompt(d, N) { if (d.pend && d.pend.prompt != null) return d.pend.prompt; if (d.remote && N && N.devs[d.remote]) return prompt(N.devs[d.remote], N); if (d.kind === 'pc') return 'C:\\>'; if (d.mode === 'acl' && d.acls[d.cur] && d.acls[d.cur].ext) return d.hostname + '(config-ext-nacl)#'; return d.hostname + PROMPT[d.mode]; }
@@ -5621,7 +5631,7 @@ function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => isRt(d
   return out; }
 function execTop(N, devId, raw) {
   let before = null, fb = {}; try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
-  const r = exec(N, devId, raw);
+  const r = exec(N, devId, raw); SEC.surveille(N);
   try { const fa = fhKeys(N);
     for (const k of new Set([...Object.keys(fb), ...Object.keys(fa)])) { const o = fb[k], n = fa[k] || 'Init'; if (o === n || (!o && n === 'Init')) continue; const [pr, dev, ifn, grp, fw] = k.split('|'); const d = N.devs[dev]; if (!d) continue;
       const old = o || (n === 'Listen' ? 'Init' : 'Speak'); (d.logq = d.logq || []).push(pr === 'fwd' ? `%GLBP-6-FWDSTATECHANGE: ${ifn} Grp ${grp} Fwd ${fw} state ${old === 'Speak' ? 'Init' : old} -> ${n}` : `%${pr.toUpperCase()}-6-STATECHANGE: ${ifn} Grp ${grp} state ${old} -> ${n}`); }
@@ -5725,7 +5735,7 @@ const SHOWS = [
   ['show cdp neighbors', (N, d) => sCdp(N, d)],
   ['show mac address-table', (N, d) => sMac(N, d), 'switch'],
   ['show interfaces status', (N, d) => sIfSt(N, d), 'switch'],
-  ['show port-security', (N, d) => 'Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action\n                (Count)       (Count)          (Count)\n---------------------------------------------------------------------------\n' + Object.keys(d.ifs).filter(n => d.ifs[n].ps && d.ifs[n].ps.on).sort(ifSort).map(n => { const p = d.ifs[n].ps; return shortIf(n).padEnd(13) + String(p.max).padStart(9) + String(p.macs.length).padStart(14) + String(p.count).padStart(17) + '         ' + p.viol[0].toUpperCase() + p.viol.slice(1); }).join('\n'), 'switch'],
+  ['show port-security', (N, d) => 'Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action\n                (Count)       (Count)          (Count)\n---------------------------------------------------------------------------\n' + Object.keys(d.ifs).filter(n => d.ifs[n].ps && d.ifs[n].ps.on).sort(ifSort).map(n => { const p = d.ifs[n].ps; return shortIf(n).padEnd(13) + String(p.max).padStart(9) + String(SEC.secu(d, n).length).padStart(14) + String(SEC.nbViol(d, n)).padStart(17) + '         ' + p.viol[0].toUpperCase() + p.viol.slice(1); }).join('\n'), 'switch'],
   ['show spanning-tree', (N, d) => sStp(N, d), 'switch'],
   ['show etherchannel summary', (N, d) => sEth(N, d), 'switch'],
   ['show access-lists', (N, d) => sAcl(N, d), 'router'],
@@ -5735,13 +5745,13 @@ for (const [p, f, k] of SHOWS) { add(p === 'show users' ? 'user priv' : 'priv', 
 add('priv', 'show controllers IF', (N, d, [n]) => { const pf = parseIf(n); const nm = pf && pf.base; const i = nm && d.ifs[nm]; if (!i || !nm.startsWith('Serial')) return '% Invalid input detected at \'^\' marker.'; d.seen['show controllers'] = true;
   const l = N.links.find(([a, ia, b, ib]) => (a === d.id && ia === nm) || (b === d.id && ib === nm)); if (!l) return `Interface ${nm}\nHardware is GT96K\nNo serial cable attached`;
   const dce = l[0] === d.id; return `Interface ${nm}\nHardware is GT96K\n${dce ? 'DCE' : 'DTE'} V.35, ${dce ? (i.clock ? 'clock rate ' + i.clock : 'no clock') : 'clocks stopped (l\'horloge vient du côté DCE)'}`; }, 'router');
-add('priv', 'show port-security interface IF', (N, d, [n]) => { const pf = parseIf(n); const nm = pf && pf.base; const i = nm && d.ifs[nm]; if (!i) return '% Invalid input detected at \'^\' marker.'; d.seen['show port-security interface'] = true; const p = i.ps; if (!p || !p.on) return 'Port Security              : Disabled\nPort Status                : Secure-down'; return `Port Security              : Enabled\nPort Status                : ${physUp(N, d.id, nm) ? 'Secure-up' : 'Secure-down'}\nViolation Mode             : ${p.viol[0].toUpperCase() + p.viol.slice(1)}\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : ${p.max}\nTotal MAC Addresses        : ${p.macs.length}\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : ${p.sticky ? p.macs.length : 0}\nLast Source Address:Vlan   : ${p.macs[0] || '0000.0000.0000'}:${i.vlan}\nSecurity Violation Count   : ${p.count}`; }, 'switch');
+add('priv', 'show port-security interface IF', (N, d, [n]) => { const pf = parseIf(n); const nm = pf && pf.base; const i = nm && d.ifs[nm]; if (!i) return '% Invalid input detected at \'^\' marker.'; d.seen['show port-security interface'] = true; return SEC.port(N, d, nm); }, 'switch');
 add('priv', 'show spanning-tree vlan N', (N, d, [v]) => { d.seen['show spanning-tree'] = true; return sStp(N, d, +v); }, 'switch');
 for (const [p, f, k] of SHOWS.filter(s => /ip interface brief|version|history/.test(s[0]))) add('user', p, (N, d) => { d.seen[p] = true; return f(N, d); }, k);
 /* --- Commandes courantes : interfaces, table ARP, horloge, traceroute (compteurs de trafic à 0 : pas de trafic simulé) --- */
 function sIf1(N, d, n) { const i = d.ifs[n]; if (!i) return null; const [a, l] = ifStatus(N, d.id, n); const mac = macOf(d.id + ':' + n), ser = n.startsWith('Serial'), lo = n.startsWith('Loopback'), vl = n.startsWith('Vlan');
   const [bw, dly0] = ifBwDly(n, i);
-  const L = [`${n} is ${a}, line protocol is ${l}${isSwPort(d, n) ? (l === 'up' ? ' (connected)' : i.shut ? ' (disabled)' : ' (notconnect)') : ''}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo ? '' : `, address is ${mac} (bia ${mac})`}`];
+  const L = [`${n} is ${a}, line protocol is ${l}${isSwPort(d, n) ? (l === 'up' ? ' (connected)' : i.shut ? ' (disabled)' : enErr(d, n) ? ' (err-disabled)' : ' (notconnect)') : ''}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo ? '' : `, address is ${mac} (bia ${mac})`}`];
   if (i.desc) L.push(`  Description: ${i.desc}`); if (i.ip != null) L.push(`  Internet address is ${n2ip(i.ip)}/${plen(i.mask)}`);
   L.push(`  MTU 1500 bytes, BW ${bw} Kbit/sec, DLY ${dly0} usec,`, '     reliability 255/255, txload 1/255, rxload 1/255', `  Encapsulation ${ser ? 'HDLC' : i.encap != null ? '802.1Q Virtual LAN, Vlan ID  ' + i.encap : 'ARPA'}, loopback not set`);
   if (!ser && !lo && !vl) L.push(`  ${i.duplex === 'half' ? 'Half' : i.duplex === 'full' || l === 'up' ? 'Full' : 'Auto'}-duplex, ${i.speed ? i.speed + 'Mb/s' : l === 'up' ? (n.startsWith('Fast') ? '100Mb/s' : '1Gbps') : 'Auto-speed'}, media type is RJ45`);
@@ -6045,13 +6055,14 @@ function allocate(N, C, srv, giaddr, pc) {
 }
 const srvDh = r => r.kind === 'router' || isL3(r) || !!r.dhcpOn;
 function dhcpRequest(N, pc) {
-  if (pc.off) return null;
+  delete pc.refus; if (pc.off) return null;
   const C = build(N); const seg = C.find(pc.id + ':nic');
   for (const o of C.owners.filter(x => !x.virt && C.find(x.key) === seg)) {
     const r = N.devs[o.dev]; if (!srvDh(r)) { if (!r.ifs || r.ifs[o.ifn].helper == null) continue; }
-    let l = allocate(N, C, r, o.ip, pc); if (l) return l;
-    const h = r.ifs ? r.ifs[o.ifn].helper : null;
-    if (h != null) { const so = C.owners.find(x => x.ip === h && !x.virt); if (!so || !srvDh(N.devs[so.dev])) continue; if (!ping(N, r.id, h).ok) continue; l = allocate(N, C, N.devs[so.dev], o.ip, pc); if (l) return l; }
+    const h = r.ifs ? r.ifs[o.ifn].helper : null, offre = srvDh(r) && Object.values(r.dhcp.pools).some(x => x.net != null && netOf(o.ip, x.mask) === x.net); if (!offre && h == null) continue;
+    const z = SEC.dhcp(N, C, pc, o); if (z.ko) { pc.refus = z.ko; continue; }
+    let l = offre ? allocate(N, C, r, o.ip, pc) : null; if (l) { z.lie(l); return l; }
+    if (h != null) { const so = C.owners.find(x => x.ip === h && !x.virt); if (!so || !srvDh(N.devs[so.dev])) continue; const rp = ping(N, r.id, h); if (!rp.ok || !SEC.relais(N, rp)) continue; l = allocate(N, C, N.devs[so.dev], o.ip, pc); if (l) { z.lie(l); return l; } }
   }
   return null;
 }
@@ -6094,7 +6105,7 @@ add('swport ifr', 'no switchport port-security', (N, d) => forIfs(N, d, i => { i
 add('swport ifr', 'switchport port-security maximum N', (N, d, [m]) => forIfs(N, d, (i, n) => { const e = psOn(N, d, i, n); if (e) return e; i.ps.max = Math.max(1, +m); return ''; }));
 add('swport ifr', 'switchport port-security mac-address sticky', (N, d) => forIfs(N, d, (i, n) => { const e = psOn(N, d, i, n); if (e) return e; i.ps.sticky = true; if (i.ps.on) learnSticky(N, d, i, n); return ''; }));
 for (const v of ['shutdown', 'restrict', 'protect']) add('swport ifr', 'switchport port-security violation ' + v, (N, d) => forIfs(N, d, (i, n) => { const e = psOn(N, d, i, n); if (e) return e; i.ps.viol = v; return ''; }));
-add('swport ifr', 'spanning-tree bpduguard enable', (N, d) => { forIfs(N, d, i => { i.bpdug = true; }); return ''; });
+add('swport ifr', 'spanning-tree bpduguard enable', (N, d) => { forIfs(N, d, i => { i.bpdug = true; delete i.bpno; }); return ''; });
 
 /* --- Interfaces --- */
 function setIp(N, d, n, a, m, sec) {
@@ -6111,7 +6122,7 @@ add('if subif svi', 'ip address A.B.C.D MASK secondary', (N, d, [a, m]) => setIp
 add('if subif svi', 'no ip address', (N, d) => { const i = d.ifs[d.cur]; i.ip = i.mask = null; delete i.sec; return ''; });
 add('if subif svi', 'no ip address A.B.C.D MASK', (N, d, [a]) => { const i = d.ifs[d.cur]; if (i.ip === ip2n(a)) { if (i.sec) return 'Must delete secondary before deleting primary'; i.ip = i.mask = null; } return ''; });
 add('if subif svi', 'no ip address A.B.C.D MASK secondary', (N, d, [a]) => { const i = d.ifs[d.cur], L = (i.sec || []).filter(x => x.ip !== ip2n(a)); if (L.length) i.sec = L; else delete i.sec; return ''; });
-add('if subif svi swport ifr', 'shutdown', (N, d) => forIfs(N, d, (i, n) => { const was = ifStatus(N, d.id, n)[1] === 'up'; i.shut = true; return `%LINK-5-CHANGED: Interface ${n}, changed state to administratively down` + (was ? `\n%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to down` : ''); }));
+add('if subif svi swport ifr', 'shutdown', (N, d) => forIfs(N, d, (i, n) => { const was = ifStatus(N, d.id, n)[1] === 'up'; i.shut = true; if (enErr(d, n)) delete d.sec.err[n]; return `%LINK-5-CHANGED: Interface ${n}, changed state to administratively down` + (was ? `\n%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to down` : ''); }));
 add('if subif svi swport ifr', 'no shutdown', (N, d) => forIfs(N, d, (i, n) => { if (!i.shut) return ''; i.shut = false; const st = ifStatus(N, d.id, n); return `%LINK-5-CHANGED: Interface ${n}, changed state to ${st[0] === 'up' ? 'up' : 'down'}` + (st[1] === 'up' ? `\n%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to up` : ''); }));
 add('if subif svi swport ifr', 'description LINE', (N, d, [t]) => { forIfs(N, d, i => { i.desc = t.trim(); }); return ''; });
 add('if subif svi swport ifr', 'no description', (N, d) => { forIfs(N, d, i => { i.desc = ''; }); return ''; });
@@ -6132,7 +6143,7 @@ add('swport ifr', 'switchport trunk allowed vlan all', (N, d) => { forIfs(N, d, 
 add('swport ifr', 'switchport trunk encapsulation dot1q', (N, d) => { forIfs(N, d, i => { i.tenc = true; }); return ''; });
 add('swport ifr', 'switchport nonegotiate', (N, d) => { forIfs(N, d, i => { i.nonego = true; }); return ''; });
 add('swport ifr', 'switchport voice vlan N', (N, d, [v]) => { forIfs(N, d, i => { i.voice = +v; }); return ''; });
-add('swport ifr', 'spanning-tree portfast', (N, d) => { forIfs(N, d, i => { i.portfast = true; }); return '%Warning: portfast should only be enabled on ports connected to a single\n host. Connecting hubs, concentrators, switches, bridges, etc... to this\n interface  when portfast is enabled, can cause temporary bridging loops.\n Use with CAUTION'; });
+add('swport ifr', 'spanning-tree portfast', (N, d) => { forIfs(N, d, i => { i.portfast = true; delete i.pfno; }); return '%Warning: portfast should only be enabled on ports connected to a single\n host. Connecting hubs, concentrators, switches, bridges, etc... to this\n interface  when portfast is enabled, can cause temporary bridging loops.\n Use with CAUTION'; });
 
 /* --- Switch de couche 3 (3560) --- */
 add('conf', 'ip routing', (N, d) => { d.iprt = true; return ''; }, 'l3');
@@ -6151,13 +6162,13 @@ function runCfg(N, d, startup) {
   if (d.secret) p('enable secret ' + pSec(d.secret));
   if (d.enpw) p('enable password ' + pPwd(d, d.enpw));
   p('!'); if (!d.dl) { p('no ip domain-lookup'); p('!'); }
-  if (d.dom) { p('ip domain-name ' + d.dom); p('!'); } for (const a of X.ns || []) p('ip name-server ' + n2ip(a)); if (X.cdp === 0) p('no cdp run'); if (X.lldp) p('lldp run');
+  if (d.dom) { p('ip domain-name ' + d.dom); p('!'); } for (const a of X.ns || []) p('ip name-server ' + n2ip(a)); if (X.cdp === 0) p('no cdp run'); if (X.lldp) p('lldp run'); SEC.cfg(d, 'ip').forEach(p);
   if (d.dhcp && (d.dhcp.excl.length || Object.keys(d.dhcp.pools).length)) { for (const [a, b] of d.dhcp.excl) p('ip dhcp excluded-address ' + n2ip(a) + (b !== a ? ' ' + n2ip(b) : '')); p('!'); for (const [n, pl] of Object.entries(d.dhcp.pools)) { p('ip dhcp pool ' + n); if (pl.net != null) p(' network ' + n2ip(pl.net) + ' ' + n2ip(pl.mask)); if (pl.gw != null) p(' default-router ' + n2ip(pl.gw)); if (pl.dns != null) p(' dns-server ' + n2ip(pl.dns)); if (pl.domain) p(' domain-name ' + pl.domain); p('!'); } }
   for (const [u, x] of Object.entries(d.users || {})) p('username ' + u + (x.priv != null ? ' privilege ' + x.priv : '') + (x.pw == null ? '' : x.secret ? ' secret ' + pSec(x.pw) : ' password ' + pPwd(d, x.pw)));
   if (d.ssh && d.ssh.v) { p('!'); p('ip ssh version ' + d.ssh.v); }
   if (d.blockfor) { p('!'); p('login block-for ' + d.blockfor.replace(/^(\S+) (\S+) (\S+)$/, '$1 attempts $2 within $3')); }
   if (d.iprt) { p('!'); p('ip routing'); }
-  if (d.kind === 'switch') { p('!'); p('spanning-tree mode ' + d.stp.mode); for (const [v, pr] of Object.entries(d.stp.prio)) p('spanning-tree vlan ' + v + ' priority ' + pr); }
+  if (d.kind === 'switch') { p('!'); p('spanning-tree mode ' + d.stp.mode); for (const [v, pr] of Object.entries(d.stp.prio)) p('spanning-tree vlan ' + v + ' priority ' + pr); SEC.cfg(d, 'stp').forEach(p); }
   p('!');
   if (d.kind === 'switch') { const vs = Object.keys(d.vlans).map(Number).filter(v => v > 1 && v < 1002); for (const v of vs) { p('vlan ' + v); p(' name ' + d.vlans[v]); p('!'); } }
   if (d.kind === 'switch') for (const g of [...new Set(Object.values(d.ifs).filter(i => i.cg).map(i => i.cg.n))].sort((a, b) => a - b)) { const i = d.ifs[cgPorts(d, g)[0]]; p('interface Port-channel' + g); if (i.mode === 'trunk') { if (i.native !== 1) p(' switchport trunk native vlan ' + i.native); if (i.allowed) p(' switchport trunk allowed vlan ' + fmtVlist(i.allowed)); p(' switchport mode trunk'); } else if (i.vlan !== 1) p(' switchport access vlan ' + i.vlan); p('!'); }
@@ -6169,9 +6180,9 @@ function runCfg(N, d, startup) {
       if (i.mode === 'trunk') { if (i.tenc) p(' switchport trunk encapsulation dot1q'); if (i.native !== 1) p(' switchport trunk native vlan ' + i.native); if (i.allowed) p(' switchport trunk allowed vlan ' + fmtVlist(i.allowed)); }
       if (i.mode === 'trunk') p(' switchport mode trunk'); else if (i.mset) p(' switchport mode access');
       if (i.voice) p(' switchport voice vlan ' + i.voice); if (i.nonego) p(' switchport nonegotiate');
-      if (i.ps && i.ps.on) { p(' switchport port-security'); if (i.ps.max !== 1) p(' switchport port-security maximum ' + i.ps.max); if (i.ps.viol !== 'shutdown') p(' switchport port-security violation ' + i.ps.viol); if (i.ps.sticky) { p(' switchport port-security mac-address sticky'); for (const m of i.ps.macs) p(' switchport port-security mac-address sticky ' + m); } }
+      if (i.ps && i.ps.on) { p(' switchport port-security'); if (i.ps.max !== 1) p(' switchport port-security maximum ' + i.ps.max); if (i.ps.viol !== 'shutdown') p(' switchport port-security violation ' + i.ps.viol); if (i.ps.sticky) { p(' switchport port-security mac-address sticky'); for (const m of i.ps.macs) p(' switchport port-security mac-address sticky ' + m); } for (const m of i.ps.fix || []) p(' switchport port-security mac-address ' + m); }
       if (i.cg) p(' channel-group ' + i.cg.n + ' mode ' + i.cg.mode);
-      if (i.portfast) p(' spanning-tree portfast'); if (i.bpdug) p(' spanning-tree bpduguard enable');
+      SEC.cfgIf(i).forEach(p);
     } else {
       if (i.bw) p(' bandwidth ' + i.bw);
       if (i.encap != null) p(' encapsulation dot1Q ' + i.encap);
@@ -6194,7 +6205,7 @@ function runCfg(N, d, startup) {
   if (d.eigrp) { p('router eigrp ' + d.eigrp.as); if (d.eigrp.rid != null) p(' eigrp router-id ' + n2ip(d.eigrp.rid)); for (const pi of d.eigrp.passive) p(' passive-interface ' + pi); if (d.eigrp.redist) p(' redistribute static'); for (const n of d.eigrp.nets) p(' network ' + n2ip(n.a) + (n.cls ? '' : ' ' + n2ip(n.w))); if (d.eigrp.auto === true) p(' auto-summary'); if (d.eigrp.auto === false) p(' no auto-summary'); p('!'); }
   if (d.gw != null) { p('ip default-gateway ' + n2ip(d.gw)); p('!'); }
   if (d.kind === 'router' && d.nat) { for (const [n, pl] of Object.entries(d.nat.pools)) p('ip nat pool ' + n + ' ' + n2ip(pl.start) + ' ' + n2ip(pl.end) + ' netmask ' + n2ip(pl.mask)); for (const r of d.nat.dyn) p('ip nat inside source list ' + r.acl + ' ' + (r.ifn ? 'interface ' + r.ifn : 'pool ' + r.pool) + (r.overload ? ' overload' : '')); for (const st of d.nat.statics) p('ip nat inside source static ' + (st.proto ? st.proto + ' ' + n2ip(st.local) + ' ' + st.lport + ' ' + n2ip(st.global) + ' ' + st.gport : n2ip(st.local) + ' ' + n2ip(st.global))); }
-  for (const l of GL) if (!/^(no )?service |^ip classless/.test(l)) p(l);
+  for (const l of GL) if (!/^(no )?service |^ip classless/.test(l)) p(l); SEC.cfg(d, 'arp').forEach(p);
   if (d.kind === 'router' || isL3(d)) { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + [r.ifn, r.nh != null ? n2ip(r.nh) : null, r.ad].filter(x => x != null).join(' ')); p('!'); }
   if (d.kind === 'router' && d.acls) { for (const [n, a] of Object.entries(d.acls)) { const rl = r => r.remark != null ? 'remark ' + r.remark : r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : (r.src.any ? 'any' : r.src.w === 0 ? 'host ' + n2ip(r.src.ip) : n2ip(r.src.ip) + ' ' + n2ip(r.src.w))); if (/^\d+$/.test(n) && !a.named) { for (const r of a.rules) p('access-list ' + n + ' ' + rl(r)); } else { p('ip access-list ' + (a.ext ? 'extended ' : 'standard ') + n); for (const r of a.rules) p(' ' + rl(r)); } } p('!'); }
   if (X.bl) p('banner login ^C' + X.bl + '^C');
@@ -6318,7 +6329,7 @@ function sMac(N, d) {
 }
 function sIfSt(N, d) {
   const L = ['Port      Name               Status       Vlan       Duplex  Speed  Type'];
-  for (const n of Object.keys(d.ifs).filter(x => isSwPort(d, x)).sort(ifSort)) { const i = d.ifs[n]; const st = i.shut ? 'disabled' : physUp(N, d.id, n) ? 'connected' : 'notconnect'; L.push(shortIf(n).padEnd(10) + (i.desc || '').slice(0, 18).padEnd(19) + st.padEnd(13) + (i.mode === 'trunk' ? 'trunk' : String(i.vlan)).padEnd(11) + (st === 'connected' ? 'a-full' : 'auto').padEnd(8) + (st === 'connected' ? (n.startsWith('Gig') ? 'a-1000' : 'a-100') : 'auto').padEnd(7) + (n.startsWith('Gig') ? '10/100/1000BaseTX' : '10/100BaseTX')); }
+  for (const n of Object.keys(d.ifs).filter(x => isSwPort(d, x)).sort(ifSort)) { const i = d.ifs[n]; const st = i.shut ? 'disabled' : enErr(d, n) ? 'err-disabled' : physUp(N, d.id, n) ? 'connected' : 'notconnect'; L.push(shortIf(n).padEnd(10) + (i.desc || '').slice(0, 18).padEnd(19) + st.padEnd(13) + (i.mode === 'trunk' ? 'trunk' : String(i.vlan)).padEnd(11) + (st === 'connected' ? 'a-full' : 'auto').padEnd(8) + (st === 'connected' ? (n.startsWith('Gig') ? 'a-1000' : 'a-100') : 'auto').padEnd(7) + (n.startsWith('Gig') ? '10/100/1000BaseTX' : '10/100BaseTX')); }
   return L.join('\n');
 }
 const TPS = '             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec';
@@ -6334,7 +6345,7 @@ function sStp(N, d, only) {
     const ports = Object.keys(d.ifs).filter(n => isSwPort(d, n) && physUp(N, d.id, n) && (d.ifs[n].mode === 'trunk' ? allowedHas(d.ifs[n].allowed, v) : d.ifs[n].vlan === v)).sort(ifSort);
     L.push(isRoot ? '             This bridge is the root' : '             Cost        ' + me.d + '\n             Port        ' + (cgn(rp[0]) ? 55 + cgn(rp[0]) : Object.keys(d.ifs).indexOf(rp[0]) + 1) + ' (' + nom(rp[0]) + ')', TPS);
     L.push('  Bridge ID  Priority    ' + prio(d.id) + '  (priority ' + (prio(d.id) - v) + ' sys-id-ext ' + v + ')', '             Address     ' + base, TPS, '             Aging Time  300 sec', '', 'Interface           Role Sts Cost      Prio.Nbr Type', '------------------- ---- --- --------- -------- --------------------------------');
-    const vu = {}; for (const n of ports) { const g = cgn(n); if (g) { if (vu[g]) continue; vu[g] = 1; } const gig = n.startsWith('Gig'), q = g ? cgPorts(d, g).filter(x => cgOk(N, d, x)).length : 1, c = gig ? (q > 1 ? 3 : 4) : q > 3 ? 8 : [19, 12, 9][q - 1]; L.push((g ? 'Po' + g : shortIf(n)).padEnd(20) + (rp && rp.includes(n) ? 'Root FWD ' : blk[d.id + ':' + n] ? 'Altn BLK ' : 'Desg FWD ') + String(c).padEnd(10) + ('128.' + (g ? 55 + g : Object.keys(d.ifs).indexOf(n) + 1)).padEnd(9) + (d.ifs[n].portfast ? 'P2p Edge' : 'P2p')); }
+    const vu = {}; for (const n of ports) { const g = cgn(n); if (g) { if (vu[g]) continue; vu[g] = 1; } const gig = n.startsWith('Gig'), q = g ? cgPorts(d, g).filter(x => cgOk(N, d, x)).length : 1, c = gig ? (q > 1 ? 3 : 4) : q > 3 ? 8 : [19, 12, 9][q - 1]; L.push((g ? 'Po' + g : shortIf(n)).padEnd(20) + (rp && rp.includes(n) ? 'Root FWD ' : blk[d.id + ':' + n] ? 'Altn BLK ' : 'Desg FWD ') + String(c).padEnd(10) + ('128.' + (g ? 55 + g : Object.keys(d.ifs).indexOf(n) + 1)).padEnd(9) + (d.ifs[n].portfast || SEC.edge(d, n) ? 'P2p Edge' : 'P2p')); }
     L.push('');
   }
   return L.join('\n');
@@ -6389,6 +6400,8 @@ function remoteLogin(N, pc, ip, proto, user) {
 function pcArp(N, d, dst) {
   if (d.ip == null) return; const tgt = netOf(dst, d.mask) === netOf(d.ip, d.mask) ? dst : d.gw; if (tgt == null) return;
   const C = build(N), seg = C.find(d.id + ':nic'); d.arp = d.arp || {}; d.glbpFwd = d.glbpFwd || {};
+  { const nx = C.owners.find(x => x.ip === tgt && C.find(x.key) === seg && x.dev !== d.id), z = nx && SEC.trame(C, d.id, { key: d.id + ':nic', target: tgt, src: d.ip }, nx, (fhrpOf(C, tgt, seg) || {}).vmac || (N.devs[nx.dev].kind === 'pc' ? N.devs[nx.dev].mac : macOf(nx.dev + ':' + nx.ifn)));
+    if (z && z.ko) { delete d.arp[n2ip(tgt)]; return; } if (z && z.par) { d.arp[n2ip(tgt)] = N.devs[z.par.dev].mac; return; } }
   const g = fhrpOf(C, tgt, seg);
   if (g && g.active) { if (g.proto === 'hsrp') { d.arp[n2ip(tgt)] = g.vmac; return; }
     const st = N.fhrp[g.key], n = (g.fwd || []).length; if (!n) return; st.rr = (st.rr || 0) + 1; const k = g.lb === 'round-robin' || !g.lb ? ((st.rr - 1) % n) + 1 : 1; d.glbpFwd[n2ip(tgt)] = k; d.glbpFwd[tgt] = k; d.arp[n2ip(tgt)] = g.fwd[k - 1].mac; return; }
@@ -6417,7 +6430,7 @@ function pcExec(N, d, raw) {
     if (R && R.ip != null) { const a = n2ip(R.ip), x = pcExec(N, d, nm[1] + ' ' + a), k = nm[1].replace(/\s+-t/, ''); d.seen[k + ' ' + nm[2]] = d.seen[k + ' ' + a]; x.out = x.out.replace(`Envoi d'une requête 'Ping'  ${a} avec`, `Envoi d'une requête 'ping' sur ${nm[2]} [${a}] avec`).replace(`l'itinéraire vers ${a} avec`, `l'itinéraire vers ${nm[2]} [${a}] avec`); return x; }
     if (nm[1] === 'curl') return { out: 'curl: (6) Could not resolve host: ' + nm[2] }; }
   if (/^ipconfig\s+\/renew$/.test(tl)) { if (!d.dhcp || d.role === 'srv') return { out: "L'opération a échoué : cette carte a une adresse IP fixe (DHCP désactivé)." }; const l = dhcpRequest(N, d); if (l) { d.ip = l.ip; d.mask = l.mask; d.gw = l.gw; d.dns = l.dns; d.dhcpSrv = l.srv; d.seen.renewOk = true; } else { d.ip = ip2n('169.254.' + (17 + d.id.length * 13 % 200) + '.' + (20 + d.id.charCodeAt(d.id.length - 1) % 200)); d.mask = ip2n('255.255.0.0'); d.gw = null; d.dns = null; d.dhcpSrv = null; d.seen.renewOk = false; } const x = pcExec(N, d, 'ipconfig'); if (!l) x.out = '\nConfiguration IP de Windows\n\nUne erreur s\'est produite lors du renouvellement de l\'interface Ethernet :\nImpossible de contacter votre serveur DHCP.\nLe délai d\'attente de la demande a expiré.\n' + x.out.replace(/^\nConfiguration IP de Windows\n/, ''); return x; }
-  if (/^ipconfig\s+\/release$/.test(tl)) { if (d.dhcp && d.role !== 'srv') { for (const r of Object.values(N.devs)) if (r.leases) r.leases = r.leases.filter(l => l.mac !== d.mac); d.ip = d.mask = d.gw = d.dns = null; d.dhcpSrv = null; } return pcExec(N, d, 'ipconfig'); }
+  if (/^ipconfig\s+\/release$/.test(tl)) { if (d.dhcp && d.role !== 'srv') { for (const r of Object.values(N.devs)) { if (r.leases) r.leases = r.leases.filter(l => l.mac !== d.mac); if (r.sec && r.sec.lie) r.sec.lie = r.sec.lie.filter(l => l.mac !== d.mac); } d.ip = d.mask = d.gw = d.dns = null; d.dhcpSrv = null; } return pcExec(N, d, 'ipconfig'); }
   const sm = /^ssh\s+(?:-l\s+(\S+)\s+(\S+)|(\S+)@(\S+))$/.exec(t); if (sm) return remoteLogin(N, d, sm[2] || sm[4], 'ssh', sm[1] || sm[3]);
   if (/^ssh\b/.test(tl)) return { out: 'usage: ssh -l <utilisateur> <adresse IP>   (ou ssh utilisateur@adresse)' };
   const tm = /^telnet\s+(\S+)$/.exec(tl); if (tm) return remoteLogin(N, d, tm[1], 'telnet');
@@ -6465,8 +6478,8 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
-return { echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+return { surveille: () => {}, l2graph, echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
+  _: { SEC, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 
@@ -6640,15 +6653,15 @@ add('priv', 'show spanning-tree summary', (N, d) => { vu(d, 'show spanning-tree'
 add('priv', 'show spanning-tree interface IF', (N, d, [x]) => { const n = nomIf(x); if (!n || !d.ifs[n] || !isSwPort(d, n)) return MAL; vu(d, 'show spanning-tree'); const L = [], t = X.sStp(N, d).split('\n'); let v = ''; for (const l of t) { if (/^VLAN\d{4}$/.test(l)) v = l; if (l.startsWith(shortIf(n) + ' ')) L.push(v.padEnd(20) + l.slice(20)); }
   return L.length ? ['Vlan                Role Sts Cost      Prio.Nbr Type', '------------------- ---- --- --------- -------- --------------------------------', ...L].join('\n') : `no spanning tree info available for ${n}`; }, 'switch');
 add('priv', 'show spanning-tree root', (N, d) => ['Vlan             Root ID              Cost  Root Port', '---------------- -------------------- ----- ------------', ...Object.keys(d.vlans).map(Number).filter(v => v < 1002).flatMap(v => { const R = S.stpV(N, v).R, m = R[d.id]; return m ? ['VLAN' + String(v).padStart(4, '0').padEnd(13) + (String(+m.bid[m.root].slice(0, 6)).padStart(5) + ' ' + macOf(m.root + ':bridge')).padEnd(21) + String(m.d).padStart(5) + ' ' + (m.root === d.id ? '' : shortIf(m.rp[0]))] : []; })].join('\n'), 'switch');
-add('priv', 'show port-security address', (N, d) => { vu(d, 'show port-security address'); const L = ifs(d).flatMap(n => { const p = d.ifs[n].ps; return p && p.on ? p.macs.map(m => String(d.ifs[n].vlan).padStart(4) + '    ' + m.padEnd(18) + (p.sticky ? 'SecureSticky' : 'SecureDynamic').padEnd(29) + shortIf(n).padEnd(12) + '-') : []; }), T = '-----------------------------------------------------------------------------'; return ['               Secure Mac Address Table', T, 'Vlan    Mac Address       Type                         Ports       Remaining Age', '                                                                      (mins)', '----    -----------       ----                         -----       -------------', ...L, T].join('\n'); }, 'switch');
+add('priv', 'show port-security address', (N, d) => { vu(d, 'show port-security address'); const L = ifs(d).flatMap(n => { const p = d.ifs[n].ps; return p && p.on ? X.SEC.secu(d, n).map(m => String(d.ifs[n].vlan).padStart(4) + '    ' + m.padEnd(18) + ((p.fix || []).includes(m) ? 'SecureConfigured' : p.sticky ? 'SecureSticky' : 'SecureDynamic').padEnd(29) + shortIf(n).padEnd(12) + '-') : []; }), T = '-----------------------------------------------------------------------------'; return ['               Secure Mac Address Table', T, 'Vlan    Mac Address       Type                         Ports       Remaining Age', '                                                                      (mins)', '----    -----------       ----                         -----       -------------', ...L, T].join('\n'); }, 'switch');
 add('swport ifr', 'switchport trunk allowed vlan remove VLIST', (N, d, [l]) => { const v = new Set(liste(l)); forIfs(N, d, i => { const L = i.allowed || Array.from({ length: 4094 }, (_, k) => k + 1); i.allowed = L.filter(x => !v.has(x)); }); return ''; });
 add('swport ifr', 'switchport trunk allowed vlan except VLIST', (N, d, [l]) => { const v = new Set(liste(l)); forIfs(N, d, i => { i.allowed = Array.from({ length: 4094 }, (_, k) => k + 1).filter(x => !v.has(x)); }); return ''; });
 add('swport ifr', 'no switchport trunk allowed vlan', (N, d) => { forIfs(N, d, i => { i.allowed = null; }); return ''; });
 add('swport ifr', 'no switchport trunk native vlan', (N, d) => { forIfs(N, d, i => { i.native = 1; }); return ''; });
 add('swport ifr', 'no switchport mode', (N, d) => { forIfs(N, d, i => { i.mode = 'access'; i.mset = false; }); return ''; });
 add('swport ifr', 'no switchport voice vlan', (N, d) => { forIfs(N, d, i => { i.voice = null; }); return ''; });
-add('swport ifr', 'no spanning-tree portfast', (N, d) => { forIfs(N, d, i => { i.portfast = false; }); return ''; });
-add('swport ifr', 'no spanning-tree bpduguard', (N, d) => { forIfs(N, d, i => { i.bpdug = false; }); return ''; });
+add('swport ifr', 'no spanning-tree portfast', (N, d) => { forIfs(N, d, i => { i.portfast = false; delete i.pfno; }); return ''; });
+add('swport ifr', 'no spanning-tree bpduguard', (N, d) => { forIfs(N, d, i => { i.bpdug = false; delete i.bpno; }); return ''; });
 add('conf', 'no spanning-tree vlan N priority', (N, d, [v]) => { delete d.stp.prio[v]; return ''; }, 'switch');
 const liste = l => l.split(',').flatMap(p => { const [a, b] = p.split('-').map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, k) => a + k); });
 /* Sur un vrai switch, les VLAN sont dans le fichier vlan.dat : effacer startup-config ne les efface pas. */
@@ -6660,7 +6673,7 @@ Object.assign(HELP, { 'detail': 'Detailed information', 'database': 'Database su
    [groupe, débuts de commande (mots abrégés acceptés), à quoi elles servent]. Groupes : bientôt (prévu dans cette rubrique), non (pas prévu). */
 const VRAI = [
   ['bientôt', 'IPv6', ['ipv6', 'show ipv6', 'ping ipv6', 'router ospfv3', 'show ospfv3'], 'adresses, routage et OSPF en IPv6'],
-  ['bientôt', 'Sécurité des switchs', ['ip dhcp snooping', 'show ip dhcp snooping', 'ip arp inspection', 'show ip arp inspection', 'errdisable', 'show errdisable', 'spanning-tree portfast default', 'spanning-tree portfast bpduguard', 'spanning-tree guard', 'spanning-tree bpdufilter', 'storm-control', 'show storm-control', 'switchport protected', 'switchport port-security aging', 'switchport port-security mac-address', 'switchport mode dynamic', 'mac address-table static'], 'faux serveur DHCP, usurpation ARP, ports désactivés après une erreur, négociation des trunks (DTP)'],
+  ['non', 'Protections rares d\'un switch', ['spanning-tree guard', 'spanning-tree bpdufilter', 'spanning-tree portfast bpdufilter', 'spanning-tree loopguard', 'spanning-tree uplinkfast', 'spanning-tree backbonefast', 'storm-control', 'show storm-control', 'switchport protected', 'switchport port-security aging', 'switchport port-security violation shutdown vlan', 'switchport mode dynamic', 'mac address-table static', 'ip verify source', 'show ip verify', 'ip source binding', 'show ip source', 'ip dhcp snooping database', 'ip dhcp snooping binding', 'show ip dhcp snooping database', 'clear ip dhcp snooping', 'ip arp inspection log-buffer', 'ip arp inspection vlan N logging', 'show ip arp inspection log', 'clear ip arp', 'errdisable detect', 'show errdisable detect', 'show errdisable flap-values', 'clear errdisable'], 'racine du spanning-tree protégée, tempêtes de diffusion, adresses IP vérifiées port par port, négociation des trunks (DTP)'],
   ['bientôt', 'Administrer : heure, journal, supervision, copie', ['ntp', 'show ntp', 'clock timezone', 'clock summer-time', 'logging host', 'logging trap', 'logging buffered', 'logging on', 'logging console', 'logging A.B.C.D', 'show logging', 'snmp-server', 'show snmp', 'tftp-server', 'copy tftp', 'copy running-config tftp', 'copy startup-config', 'copy flash'], 'NTP, Syslog, SNMP, sauvegarde TFTP'],
   ['bientôt', 'VPN', ['crypto isakmp', 'crypto ipsec', 'crypto map', 'crypto ikev2', 'show crypto', 'interface tunnel', 'tunnel'], 'VPN site à site et accès distant'],
   ['non', 'Comptes centralisés et droits par commande', ['aaa', 'show aaa', 'radius', 'radius-server', 'tacacs', 'tacacs-server', 'privilege', 'dot1x', 'show dot1x', 'authentication'], 'authentification par un serveur RADIUS ou TACACS+, 802.1X'],
@@ -6723,6 +6736,214 @@ function charge(N, id, texte) {
   delete d.saut; d.cur = null; setMode(d, 'user'); d.pend = null; return { ok, non };
 }
 Object.assign(S, { VRAI, VRAI_PC, SANS, vraie, charge });
+})();
+/* =====================================================================
+   Simulateur Cisco : sécurité des switchs, sans document ni page.
+   DHCP snooping, inspection ARP (DAI), BPDU guard, sécurité des ports, ports désactivés après une erreur (err-disabled).
+   Règles et affichages comparés à la documentation Cisco le 25/12/2026 (sources : docs/decisions.md et page « Ce qui est simulé »).
+   Réglages : d.plus.sn (snooping), d.plus.da (inspection ARP), d.plus.aa (listes ARP), d.plus.ed (errdisable recovery),
+     d.plus.pfd et d.plus.bgd (PortFast et BPDU guard par défaut) ; par port : snt, snr, dat, dal, bpno, pfno, ps.fix.
+   Mémoire de l'appareil, perdue au redémarrage : d.sec = { err, lie, dyn, bad, nb, last, sn, da }.
+   Le moteur (4-cisco-moteur.js) appelle SEC : trame() à chaque passage d'un appareil au suivant, dhcp() pour un bail, surveille() après chaque commande.
+   Un poste qui se fait passer pour une autre adresse (pc.ment) est posé par un exercice : aucune commande ne le fait.
+   ===================================================================== */
+(() => {
+'use strict';
+const S = CiscoSim, X = S._, { add, HELP, SEC, forIfs, isSwPort, physUp, setMode, fmtVlist } = X, { ip2n, n2ip, shortIf, macOf, l2path, l2graph, linkPeer } = S;
+const MAL = '% Invalid input detected at \'^\' marker.', SW = 'switch', HM = /^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$/i;
+const plus = d => (d.plus = d.plus || {}), vu = (d, k) => { d.seen[k] = true; }, tri = L => [...new Set(L)].sort((a, b) => a - b);
+const range = (d, k, v) => { const x = plus(d); if (v == null || v === false || (typeof v === 'object' && !Object.values(v).some(y => y != null && y !== false && !(Array.isArray(y) && !y.length)))) delete x[k]; else x[k] = v; if (!Object.keys(x).length) delete d.plus; return ''; };
+const lit = (d, k) => (d.plus && d.plus[k]) || {}, regle = (d, k, o) => { const n = Object.assign({}, lit(d, k), o); for (const c of Object.keys(n)) if (n[c] == null || n[c] === false || (Array.isArray(n[c]) && !n[c].length)) delete n[c]; return range(d, k, n); };
+const liste = l => l.split(',').flatMap(p => { const [a, b] = p.split('-').map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, k) => a + k); });
+const vlanDe = k => { const m = /:v(\d+)$/.exec(k); return m ? +m[1] : null; };
+const sec = (d, k) => { const s = d.sec = d.sec || {}; return s[k] = s[k] || (k === 'lie' ? [] : {}); }, voir = (d, k) => (d.sec && d.sec[k]) || (k === 'lie' ? [] : {});
+const log = (d, ...l) => { d.logq = (d.logq || []).concat(l).slice(-12); };
+const ports = d => Object.keys(d.ifs).filter(n => isSwPort(d, n)).sort(X.ifSort);
+const heure = d => { const t = X.clockNow(d), z = x => String(x).padStart(2, '0'); return `${z(t.getHours())}:${z(t.getMinutes())}:${z(t.getSeconds())} UTC ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getDay()]} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()]} ${t.getDate()} ${t.getFullYear()}`; };
+
+/* ---------- DHCP snooping ---------- */
+const snoop = (d, v) => { const s = lit(d, 'sn'); return !!s.on && (s.vl || []).includes(v); };
+/* Le poste pc demande une adresse, l'appareil o (serveur ou relais) répond. Rend { ko : pourquoi, lie(bail) : écrit la table }. */
+SEC.dhcp = (N, C, pc, o) => {
+  const P = l2path(N, pc.id + ':nic', o.key), tables = [], r = { ko: null, lie: () => {} }; let o82 = false;
+  for (const l of P) {
+    const d = N.devs[l[2]], v = vlanDe(l[4]), n = l[6]; if (d.kind !== 'switch' || v == null) continue;
+    if ((voir(d, 'bad')[n] || []).includes(pc.mac)) { compte(d, n, pc.mac); r.ko = { type: 'ps', sw: d.id, port: n }; return r; }
+    if (!snoop(d, v)) continue; const s = lit(d, 'sn'), sn = sec(d, 'sn');
+    if (!d.ifs[n].snt) {
+      if (o82 && !s.allow) { sn.d = (sn.d || 0) + 1; r.ko = { type: 'opt82', sw: d.id, port: n, v }; return r; }
+      tables.push([d, v, n]); if (!s.noopt) o82 = true;
+    }
+    sn.f = (sn.f || 0) + 1;
+  }
+  const srv = N.devs[o.dev]; if (o82 && srv.kind !== 'pc' && !(srv.plus && srv.plus.o82)) { r.ko = { type: 'opt82srv', sw: srv.id }; return r; }
+  for (const l of P.slice().reverse()) {
+    const d = N.devs[l[1]], v = vlanDe(l[3]), n = l[5]; if (d.kind !== 'switch' || v == null || !snoop(d, v)) continue; const sn = sec(d, 'sn');
+    if (!d.ifs[n].snt) { sn.d = (sn.d || 0) + 1; sn.u = (sn.u || 0) + 1; log(d, `%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: ${srv.kind === 'pc' ? srv.mac : macOf(o.dev + ':' + o.ifn)}`); r.ko = { type: 'offre', sw: d.id, port: n, v, srv: o.dev }; return r; }
+    sn.f = (sn.f || 0) + 1;
+  }
+  r.lie = b => { for (const [d, v, n] of tables) { d.sec.lie = voir(d, 'lie').filter(x => !(x.mac === pc.mac && x.v === v)).concat({ mac: pc.mac, ip: b.ip, v, n, t: Date.now(), j: b.j || 1 }); } };
+  return r;
+};
+/* Entre un relais et son serveur : chaque port d'entrée d'un VLAN surveillé doit être sûr */
+SEC.relais = (N, p) => [...p.trace, ...p.btrace].every(h => l2path(N, h.fk, h.tk).every(l => { const d = N.devs[l[2]], v = vlanDe(l[4]); if (d.kind !== 'switch' || v == null || !snoop(d, v) || d.ifs[l[6]].snt) return true; const sn = sec(d, 'sn'); sn.d = (sn.d || 0) + 1; sn.u = (sn.u || 0) + 1; return false; }));
+
+/* ---------- Inspection ARP ---------- */
+/* Ce que dit le switch d de la paire adresse IP / adresse MAC vue dans le VLAN v : null = bonne, sinon le motif du refus */
+function juge(d, v, ip, mac) {
+  const f = (lit(d, 'da').f || {})[v], L = f && lit(d, 'aa')[f.n];
+  if (L) for (const r of L) if ((r.ip == null || r.ip === ip) && (r.mac == null || r.mac === mac)) return r.act === 'permit' ? null : 'acl';
+  if (f && f.s) return 'acl'; return voir(d, 'lie').some(l => l.v === v && l.ip === ip && l.mac === mac) ? null : 'bail';
+}
+/* Un message ARP (ip est à mac) va de k1 à k2 : le premier switch qui le refuse, ou null */
+function inspecte(N, k1, k2, ip, mac, rep) {
+  for (const l of l2path(N, k1, k2)) {
+    const d = N.devs[l[2]], v = vlanDe(l[4]), n = l[6]; if (d.kind !== 'switch' || v == null) continue;
+    if ((voir(d, 'bad')[n] || []).includes(mac)) return { type: 'ps', sw: d.id, port: n, v, ip, mac };
+    if (!(lit(d, 'da').vl || []).includes(v) || d.ifs[n].dat) continue;
+    const m = juge(d, v, ip, mac); if (m) return { type: 'dai', motif: m, sw: d.id, port: n, v, ip, mac, rep };
+  }
+  return null;
+}
+/* Écrit le refus sur le switch : compteur et message */
+function compte(d, n, mac) { const nb = sec(d, 'nb'); nb[n] = (nb[n] || 0) + 1; d.seen['violation ' + n] = true; sec(d, 'last')[n] = mac; const p = d.ifs[n].ps; if (p && p.viol === 'restrict') log(d, viol(n, mac)); }
+function refus(N, z, vers) {
+  const d = N.devs[z.sw]; if (z.type === 'ps') return compte(d, z.port, z.mac);
+  const a = sec(d, 'da')[z.v] = voir(d, 'da')[z.v] || { f: 0, b: 0, a: 0, p: 0, q: 0 }; a[z.motif === 'acl' ? 'a' : 'b']++;
+  log(d, `%SW_DAI-4-${z.motif === 'acl' ? 'ACL_DENY' : 'DHCP_SNOOPING_DENY'}: 1 Invalid ARPs (${z.rep ? 'Res' : 'Req'}) on ${shortIf(z.port)}, vlan ${z.v}.([${z.mac}/${n2ip(z.ip)}/${z.rep ? vers.mac : '0000.0000.0000'}/${n2ip(vers.ip)}/${heure(d)}])`);
+}
+function admis(N, k1, k2, ip, mac) { for (const l of l2path(N, k1, k2)) { const d = N.devs[l[2]], v = vlanDe(l[4]); if (d.kind !== 'switch' || v == null || !(lit(d, 'da').vl || []).includes(v)) continue; const a = sec(d, 'da')[v] = voir(d, 'da')[v] || { f: 0, b: 0, a: 0, p: 0, q: 0 }; a.f++; if (!d.ifs[l[6]].dat) { const f = (lit(d, 'da').f || {})[v], L = f && lit(d, 'aa')[f.n]; a[L && L.some(r => r.ip === ip && r.mac === mac) ? 'q' : 'p']++; } } }
+/* L'appareil dev cherche h.target et trouve nx. Rend null (rien à dire), { ko } (demande ou réponse ARP jetée) ou { par } (un autre poste a répondu à sa place). */
+SEC.trame = (C, dev, h, nx, macNx) => {
+  const N = C.N; if (C.sec == null) C.sec = Object.values(N.devs).some(d => (d.ment && !d.off) || (d.kind === 'switch' && !d.off && (lit(d, 'da').vl || (d.sec && d.sec.bad && Object.keys(d.sec.bad).length)))); if (!C.sec) return null;
+  const d = N.devs[dev], ifn = h.key.slice(dev.length + 1).replace(/^v(?=\d)/, 'Vlan'), mac = d.kind === 'pc' ? d.mac : macOf(dev + ':' + ifn), src = h.src != null ? h.src : d.ip, seg = C.find(h.key);
+  const L = Object.values(N.devs).filter(x => x.ment && !x.off && x.id !== dev && x.id !== nx.dev && x.ment.some(a => ip2n(a) === h.target) && C.find(x.id + ':nic') === seg);
+  for (const x of L) { const z = inspecte(N, x.id + ':nic', h.key, h.target, x.mac, true); if (z) { if (C.note) refus(N, z, { ip: src, mac }); continue; } const o = C.owners.find(q => q.dev === x.id); if (o) return { par: o }; }
+  const q = inspecte(N, h.key, nx.key, src, mac, false); if (q) { if (C.note) refus(N, q, { ip: h.target }); return { ko: q }; }
+  const p = inspecte(N, nx.key, h.key, h.target, macNx, true); if (p) { if (C.note) refus(N, p, { ip: src, mac }); return { ko: p }; }
+  if (C.note) { admis(N, h.key, nx.key, src, mac); admis(N, nx.key, h.key, h.target, macNx); } return null;
+};
+
+/* ---------- Ports désactivés ---------- */
+const viol = (n, mac) => `%PORT_SECURITY-2-PSECURE_VIOLATION: Security violation occurred, caused by MAC address ${mac} on port ${n}.`;
+const bas = n => [`%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to down`, `%LINK-3-UPDOWN: Interface ${n}, changed state to down`];
+function coupe(d, n, r, avant) { sec(d, 'err')[n] = { r, t: Date.now() }; const e = `%PM-4-ERR_DISABLE: ${r} error detected on ${shortIf(n)}, putting ${shortIf(n)} in err-disable state`; if (r === 'psecure-violation') log(d, e, avant, ...bas(n)); else log(d, avant, e, ...bas(n)); }
+/* PortFast en service : réglé sur le port, ou par défaut sur un port qui n'est pas un trunk */
+const edge = (d, n) => { const i = d.ifs[n]; if (i.pfno) return false; return i.mode === 'trunk' ? i.portfast === 'trunk' : !!i.portfast || !!(d.plus && d.plus.pfd); };
+const garde = (d, n) => { const i = d.ifs[n]; return i.bpdug || (!!(d.plus && d.plus.bgd) && !i.bpno && edge(d, n)); };
+/* Les adresses MAC qui parlent derrière le port n */
+function derriere(N, d, n) {
+  const E = l2graph(N), Q = [], pas = new Set(), moi = d.id + ':'; for (const k in E) if (k.startsWith(moi)) for (const e of E[k]) if (e[4] === n && e[2] === d.id && !e[0].startsWith(moi)) Q.push(e[0]);
+  const M = []; while (Q.length) { const k = Q.shift(); if (pas.has(k)) continue; pas.add(k); const id = k.split(':')[0], x = N.devs[id], f = k.slice(id.length + 1).replace(/^v(?=\d)/, 'Vlan');
+    if (x.kind === 'pc') { if (f === 'nic') M.push(x.mac); } else if (x.ifs[f] && (x.kind === 'router' || x.ifs[f].ip != null)) M.push(macOf(id + ':' + f)); for (const e of E[k] || []) if (!e[0].startsWith(moi)) Q.push(e[0]); }
+  return [...new Set(M)];
+}
+const secu = (d, n) => { const p = d.ifs[n].ps; return p ? [...(p.fix || []), ...(p.sticky ? p.macs : []), ...(voir(d, 'dyn')[n] || [])] : []; };
+function psec(N, d) {
+  const L = ports(d).filter(n => d.ifs[n].ps && d.ifs[n].ps.on), B = voir(d, 'bad'), D = voir(d, 'dyn'); for (const n of Object.keys(B)) if (!L.includes(n) || !physUp(N, d.id, n)) delete B[n]; for (const n of Object.keys(D)) if (!L.includes(n) || !physUp(N, d.id, n)) delete D[n];
+  for (const n of L) {
+    if (!physUp(N, d.id, n)) continue; const p = d.ifs[n].ps, mal = []; if (p.sticky && D[n]) { p.macs = [...new Set([...p.macs, ...D[n]])]; delete D[n]; }   // « sticky » garde aussi les adresses déjà apprises
+    for (const m of derriere(N, d, n)) { const T = secu(d, n); if (T.includes(m)) continue;
+      if (L.some(o => o !== n && d.ifs[o].vlan === d.ifs[n].vlan && secu(d, o).includes(m))) { mal.push(m); continue; }
+      if (T.length < p.max) { if (p.sticky) p.macs.push(m); else { const y = sec(d, 'dyn'); y[n] = (y[n] || []).concat(m); } } else mal.push(m); }
+    const T = secu(d, n); if (T.length && !mal.length) sec(d, 'last')[n] = voir(d, 'last')[n] || T[T.length - 1];
+    if (!mal.length) { if (voir(d, 'bad')[n]) delete d.sec.bad[n]; continue; }
+    if (p.viol === 'shutdown') { compte(d, n, mal[0]); if (voir(d, 'dyn')[n]) delete d.sec.dyn[n]; if (voir(d, 'bad')[n]) delete d.sec.bad[n]; coupe(d, n, 'psecure-violation', viol(n, mal[0])); }
+    else { const neuf = mal.filter(m => !(voir(d, 'bad')[n] || []).includes(m)); sec(d, 'bad')[n] = mal; for (const m of neuf) compte(d, n, m); }
+  }
+}
+function bpdu(N, d) {
+  for (const n of ports(d)) { if (!garde(d, n) || !physUp(N, d.id, n)) continue; const p = linkPeer(N, d.id, n), o = N.devs[p[0]]; if (o.kind !== 'switch' || !isSwPort(o, p[1])) continue;
+    coupe(d, n, 'bpduguard', `%SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port ${n} with BPDU Guard enabled. Disabling port.`); }
+}
+/* Après chaque commande et chaque changement de câble : un port doit-il se couper, ou se rallumer tout seul ? */
+SEC.surveille = N => {
+  for (const d of Object.values(N.devs)) { if (d.kind !== 'switch' || d.off) continue;
+    const E = voir(d, 'err'), R = lit(d, 'ed'); for (const n of Object.keys(E)) { if (!d.ifs[n] || d.ifs[n].shut) { delete E[n]; continue; } if ((R.c || []).includes(E[n].r) && Date.now() - E[n].t >= (R.i || 300) * 1000) { log(d, `%PM-4-ERR_RECOVER: Attempting to recover from ${E[n].r} err-disable state on ${shortIf(n)}`); delete E[n]; } }
+    bpdu(N, d); psec(N, d); }
+};
+S.surveille = SEC.surveille;
+
+/* ---------- Commandes ---------- */
+const G = (c, f) => add('conf', c, f, SW), P = (c, f) => add('swport ifr', c, (N, d, a) => forIfs(N, d, (i, n) => f(i, a, d, n, N)) || '', SW), V = (c, f) => add('priv', c, f, SW);
+G('ip dhcp snooping', (N, d) => regle(d, 'sn', { on: 1 })); G('no ip dhcp snooping', (N, d) => regle(d, 'sn', { on: null }));
+const vlans = (d, k, l, non) => { const a = lit(d, k).vl || [], v = liste(l); return regle(d, k, { vl: non ? a.filter(x => !v.includes(x)) : tri(a.concat(v)) }); };
+G('ip dhcp snooping vlan VLIST', (N, d, [l]) => vlans(d, 'sn', l)); G('no ip dhcp snooping vlan VLIST', (N, d, [l]) => vlans(d, 'sn', l, 1));
+G('ip dhcp snooping information option', (N, d) => regle(d, 'sn', { noopt: null })); G('no ip dhcp snooping information option', (N, d) => regle(d, 'sn', { noopt: 1 }));
+G('ip dhcp snooping information option allow-untrusted', (N, d) => regle(d, 'sn', { allow: 1 })); G('no ip dhcp snooping information option allow-untrusted', (N, d) => regle(d, 'sn', { allow: null }));
+G('ip dhcp snooping verify mac-address', (N, d) => regle(d, 'sn', { nover: null })); G('no ip dhcp snooping verify mac-address', (N, d) => regle(d, 'sn', { nover: 1 }));
+const met = (i, k, v) => { if (v == null) delete i[k]; else i[k] = v; return ''; };
+P('ip dhcp snooping trust', i => met(i, 'snt', 1)); P('no ip dhcp snooping trust', i => met(i, 'snt'));
+P('ip dhcp snooping limit rate N', (i, [r]) => +r < 1 || +r > 2048 ? MAL : met(i, 'snr', +r)); P('no ip dhcp snooping limit rate', i => met(i, 'snr')); P('no ip dhcp snooping limit rate N', i => met(i, 'snr'));
+/* Routeur, serveur DHCP ou relais : il refuse une demande qui porte l'option 82 sans adresse de relais, sauf avec cette commande */
+add('conf', 'ip dhcp relay information trust-all', (N, d) => range(d, 'o82', 1), 'router'); add('conf', 'no ip dhcp relay information trust-all', (N, d) => range(d, 'o82', null), 'router');
+G('ip arp inspection vlan VLIST', (N, d, [l]) => vlans(d, 'da', l)); G('no ip arp inspection vlan VLIST', (N, d, [l]) => vlans(d, 'da', l, 1));
+P('ip arp inspection trust', i => met(i, 'dat', 1)); P('no ip arp inspection trust', i => met(i, 'dat'));
+P('ip arp inspection limit rate N', (i, [r]) => +r > 2048 ? MAL : met(i, 'dal', +r)); P('ip arp inspection limit none', i => met(i, 'dal', 'none')); P('no ip arp inspection limit', i => met(i, 'dal'));
+G('ip arp inspection validate LINE', (N, d, [l]) => { const O = ['src-mac', 'dst-mac', 'ip'], w = l.trim().toLowerCase().split(/\s+/); return w.every(x => O.includes(x)) ? regle(d, 'da', { val: O.filter(x => w.includes(x)) }) : MAL; });
+G('no ip arp inspection validate', (N, d) => regle(d, 'da', { val: null })); G('no ip arp inspection validate LINE', (N, d, [l]) => regle(d, 'da', { val: (lit(d, 'da').val || []).filter(x => !l.toLowerCase().split(/\s+/).includes(x)) }));
+const filtre = (d, n, l, s) => { const f = Object.assign({}, lit(d, 'da').f); for (const v of liste(l)) { if (n) f[v] = s ? { n, s: 1 } : { n }; else delete f[v]; } return regle(d, 'da', { f: Object.keys(f).length ? f : null }); };
+G('ip arp inspection filter WORD vlan VLIST', (N, d, [n, l]) => filtre(d, n, l)); G('ip arp inspection filter WORD vlan VLIST static', (N, d, [n, l]) => filtre(d, n, l, 1));
+G('no ip arp inspection filter WORD vlan VLIST', (N, d, [, l]) => filtre(d, null, l)); G('no ip arp inspection filter WORD vlan VLIST static', (N, d, [n, l]) => filtre(d, n, l));
+G('arp access-list WORD', (N, d, [n]) => { const a = plus(d).aa = lit(d, 'aa'); a[n] = a[n] || []; d.cur = n; setMode(d, 'arpacl'); return ''; });
+G('no arp access-list WORD', (N, d, [n]) => { const a = Object.assign({}, lit(d, 'aa')); delete a[n]; return range(d, 'aa', Object.keys(a).length ? a : null); });
+const regleArp = (act, ip, mac) => { if (mac && !HM.test(mac)) return null; return { act, ip: ip == null ? null : ip2n(ip), mac: mac ? mac.toLowerCase() : null }; }, meme = (a, b) => a.act === b.act && a.ip === b.ip && a.mac === b.mac;
+for (const act of ['permit', 'deny']) for (const [c, f] of [['ip host A.B.C.D mac host WORD', a => a], ['ip host A.B.C.D mac any', ([i]) => [i, null]], ['ip any mac host WORD', ([m]) => [null, m]], ['ip any mac any', () => [null, null]]]) {
+  add('arpacl', `${act} ${c}`, (N, d, a) => { const r = regleArp(act, ...f(a)), L = d.plus.aa[d.cur]; if (!r) return MAL; if (!L.some(x => meme(x, r))) L.push(r); return ''; }, SW);
+  add('arpacl', `no ${act} ${c}`, (N, d, a) => { const r = regleArp(act, ...f(a)); if (!r) return MAL; d.plus.aa[d.cur] = d.plus.aa[d.cur].filter(x => !meme(x, r)); return ''; }, SW);
+}
+add('arpacl', 'exit', (N, d) => { d.cur = null; setMode(d, 'conf'); return ''; }, SW); add('arpacl', 'end', (N, d) => { d.cur = null; setMode(d, 'priv'); return ''; }, SW);
+const CAUSES = ['arp-inspection', 'bpduguard', 'channel-misconfig', 'dhcp-rate-limit', 'dtp-flap', 'gbic-invalid', 'inline-power', 'link-flap', 'loopback', 'pagp-flap', 'psecure-violation', 'security-violation', 'sfp-config-mismatch', 'storm-control', 'udld', 'vmps'];
+for (const c of ['all', ...CAUSES]) { const L = c === 'all' ? CAUSES : [c]; G('errdisable recovery cause ' + c, (N, d) => regle(d, 'ed', { c: CAUSES.filter(x => L.includes(x) || (lit(d, 'ed').c || []).includes(x)) })); G('no errdisable recovery cause ' + c, (N, d) => regle(d, 'ed', { c: (lit(d, 'ed').c || []).filter(x => !L.includes(x)) })); }
+G('errdisable recovery interval N', (N, d, [s]) => +s < 30 || +s > 86400 ? MAL : regle(d, 'ed', { i: +s === 300 ? null : +s })); G('no errdisable recovery interval', (N, d) => regle(d, 'ed', { i: null }));
+G('spanning-tree portfast default', (N, d) => { range(d, 'pfd', 1); return '%Warning: this command enables portfast by default on all interfaces. You\n should now disable portfast explicitly on switched ports leading to hubs,\n switches and bridges as they may create temporary bridging loops.'; }); G('no spanning-tree portfast default', (N, d) => range(d, 'pfd', null));
+G('spanning-tree portfast bpduguard default', (N, d) => range(d, 'bgd', 1)); G('no spanning-tree portfast bpduguard default', (N, d) => range(d, 'bgd', null));
+P('spanning-tree portfast disable', i => { i.portfast = false; return met(i, 'pfno', 1); }); P('spanning-tree portfast trunk', i => { i.portfast = 'trunk'; return met(i, 'pfno'); });
+P('spanning-tree bpduguard disable', i => { i.bpdug = false; return met(i, 'bpno', 1); });
+P('switchport port-security mac-address WORD', (i, [m], d, n, N) => { if (!HM.test(m)) return MAL; m = m.toLowerCase(); const e = X.psOn(N, d, i, n); if (e) return e; const p = i.ps; if ((p.fix || []).includes(m)) return ''; const ap = (voir(d, 'dyn')[n] || []).filter(x => x !== m); if ((p.fix || []).length + (p.sticky ? p.macs.length : 0) + ap.length >= p.max) return `Total secure mac-addresses on interface ${n} has reached maximum limit.`; p.fix = (p.fix || []).concat(m); if (voir(d, 'dyn')[n]) d.sec.dyn[n] = ap; return ''; });
+P('no switchport port-security mac-address WORD', (i, [m]) => { const p = i.ps; if (p && p.fix) { p.fix = p.fix.filter(x => x !== m.toLowerCase()); if (!p.fix.length) delete p.fix; } return ''; });
+P('switchport port-security mac-address sticky WORD', (i, [m], d, n) => { if (!HM.test(m)) return MAL; const p = i.ps; if (!p || !p.sticky) return MAL; m = m.toLowerCase(); if (!p.macs.includes(m)) { if (p.macs.length + (p.fix || []).length >= p.max) return `Total secure mac-addresses on interface ${n} has reached maximum limit.`; p.macs.push(m); } return ''; });
+P('no switchport port-security mac-address sticky WORD', (i, [m]) => { if (i.ps) i.ps.macs = i.ps.macs.filter(x => x !== m.toLowerCase()); return ''; });
+P('no switchport port-security mac-address sticky', i => { if (i.ps) { i.ps.sticky = false; i.ps.macs = []; } return ''; });
+P('no switchport port-security maximum', i => { if (i.ps) i.ps.max = 1; return ''; }); P('no switchport port-security violation', i => { if (i.ps) i.ps.viol = 'shutdown'; return ''; });
+const oublie = (d, L, q) => { for (const n of L) { const p = d.ifs[n] && d.ifs[n].ps; if (!p) continue; if (q !== 'dynamic' && q !== 'configured') p.macs = []; if (q === 'all' || q === 'configured') delete p.fix; if (q === 'all' || q === 'dynamic') { if (voir(d, 'dyn')[n]) delete d.sec.dyn[n]; } } return ''; };
+for (const q of ['all', 'configured', 'dynamic', 'sticky']) { V('clear port-security ' + q, (N, d) => oublie(d, ports(d), q)); V(`clear port-security ${q} interface IF`, (N, d, [x]) => { const p = S.parseIf(x); return p && d.ifs[p.base] ? oublie(d, [p.base], q) : MAL; }); }
+
+/* ---------- Affichages ---------- */
+const oui = b => b ? 'enabled' : 'disabled', mac6 = m => m.replace(/\./g, '').replace(/(..)(?!$)/g, '$1:').toUpperCase(), D = (x, n) => String(x).padStart(n);
+V('show ip dhcp snooping', (N, d) => { vu(d, 'show ip dhcp snooping'); const s = lit(d, 'sn'), L = ports(d).filter(n => d.ifs[n].snt || d.ifs[n].snr);
+  return [`Switch DHCP snooping is ${oui(s.on)}`, 'DHCP snooping is configured on following VLANs:', s.vl ? fmtVlist(s.vl) : 'none', `Insertion of option 82 is ${oui(!s.noopt)}`, `Option 82 on untrusted port is ${s.allow ? '' : 'not '}allowed`, `Verification of hwaddr field is ${oui(!s.nover)}`, 'Interface                    Trusted     Rate limit (pps)', '------------------------     -------     ----------------', ...L.map(n => n.padEnd(29) + (d.ifs[n].snt ? 'yes' : 'no').padEnd(12) + (d.ifs[n].snr || 'unlimited'))].join('\n'); });
+V('show ip dhcp snooping binding', (N, d) => { vu(d, 'show ip dhcp snooping binding'); const L = voir(d, 'lie').slice().sort((a, b) => a.ip - b.ip);
+  return ['MacAddress          IpAddress        Lease(sec)  Type           VLAN  Interface', '------------------  ---------------  ----------  -------------  ----  --------------------', ...L.map(l => mac6(l.mac).padEnd(20) + n2ip(l.ip).padEnd(17) + String(Math.max(0, Math.round(l.j * 86400 - (Date.now() - l.t) / 1000))).padEnd(12) + 'dhcp-snooping'.padEnd(15) + String(l.v).padEnd(6) + l.n), `Total number of bindings: ${L.length}`].join('\n'); });
+V('show ip dhcp snooping statistics', (N, d) => { vu(d, 'show ip dhcp snooping statistics'); const s = voir(d, 'sn'), l = (t, v) => ' ' + t.padEnd(54) + '= ' + (v || 0); return [l('Packets Forwarded', s.f), l('Packets Dropped', s.d), l('Packets Dropped From untrusted ports', s.u)].join('\n'); });
+const daV = (d, L) => { const a = lit(d, 'da'), f = a.f || {}, val = a.val || [], E = k => val.includes(k) ? 'Enabled' : 'Disabled';
+  return ['', `Source Mac Validation      : ${E('src-mac')}`, `Destination Mac Validation : ${E('dst-mac')}`, `IP Address Validation      : ${E('ip')}`, '', ' Vlan     Configuration    Operation   ACL Match          Static ACL', ' ----     -------------    ---------   ---------          ----------',
+    ...L.map(v => { const on = (a.vl || []).includes(v); return D(v, 5) + '     ' + (on ? 'Enabled' : 'Disabled').padEnd(17) + (on && d.vlans[v] ? 'Active' : 'Inactive').padEnd(12) + (f[v] ? f[v].n : '').padEnd(19) + (f[v] ? f[v].s ? 'Yes' : 'No' : ''); }), '', ' Vlan     ACL Logging      DHCP Logging', ' ----     -----------      ------------', ...L.map(v => D(v, 5) + '     ' + 'Deny'.padEnd(17) + 'Deny')]; };
+const daS = (d, L) => { const s = v => voir(d, 'da')[v] || {}; return ['', ' Vlan      Forwarded        Dropped     DHCP Drops      ACL Drops', ' ----      ---------        -------     ----------      ---------', ...L.map(v => { const x = s(v); return D(v, 5) + D(x.f || 0, 15) + D((x.a || 0) + (x.b || 0), 15) + D(x.b || 0, 15) + D(x.a || 0, 15); }), '', ' Vlan   DHCP Permits    ACL Permits   Source MAC Failures', ' ----   ------------    -----------   -------------------', ...L.map(v => D(v, 5) + D(s(v).p || 0, 15) + D(s(v).q || 0, 15) + D(0, 22)), '', ' Vlan   Dest MAC Failures   IP Validation Failures   Invalid Protocol Data', ' ----   -----------------   ----------------------   ---------------------', ...L.map(v => D(v, 5) + D(0, 20) + D(0, 25) + D(0, 24))]; };
+const daL = d => tri([...(lit(d, 'da').vl || []), ...Object.keys(lit(d, 'da').f || {}).map(Number)]);
+V('show ip arp inspection', (N, d) => { vu(d, 'show ip arp inspection'); return [...daV(d, daL(d)), ...daS(d, daL(d))].join('\n'); });
+V('show ip arp inspection vlan VLIST', (N, d, [l]) => { vu(d, 'show ip arp inspection'); return daV(d, liste(l)).join('\n'); });
+V('show ip arp inspection statistics', (N, d) => { vu(d, 'show ip arp inspection statistics'); return daS(d, daL(d)).join('\n'); }); V('show ip arp inspection statistics vlan VLIST', (N, d, [l]) => { vu(d, 'show ip arp inspection statistics'); return daS(d, liste(l)).join('\n'); });
+const daI = (d, L) => ['', ' Interface        Trust State     Rate (pps)    Burst Interval', ' ---------------  -----------     ----------    --------------', ...L.map(n => { const i = d.ifs[n], sans = i.dal === 'none' || (i.dat && i.dal == null); return ' ' + shortIf(n).padEnd(17) + (i.dat ? 'Trusted' : 'Untrusted').padEnd(12) + D(sans ? 'None' : i.dal != null ? i.dal : 15, 14) + D(sans ? 'N/A' : 1, 18); })].join('\n');
+V('show ip arp inspection interfaces', (N, d) => { vu(d, 'show ip arp inspection interfaces'); return daI(d, ports(d)); }); V('show ip arp inspection interfaces IF', (N, d, [x]) => { const p = S.parseIf(x); if (!p || !isSwPort(d, p.base) || !d.ifs[p.base]) return MAL; vu(d, 'show ip arp inspection interfaces'); return daI(d, [p.base]); });
+const ligneArp = r => `${r.act} ip ${r.ip == null ? 'any' : 'host ' + n2ip(r.ip)} mac ${r.mac == null ? 'any' : 'host ' + r.mac}`;
+V('show arp access-list', (N, d) => { vu(d, 'show arp access-list'); return Object.entries(lit(d, 'aa')).map(([n, L]) => [`ARP access list ${n}`, ...L.map(r => '    ' + ligneArp(r))].join('\n')).join('\n'); });
+V('show errdisable recovery', (N, d) => { vu(d, 'show errdisable recovery'); const e = lit(d, 'ed'), C = e.c || [], i = e.i || 300, E = Object.entries(voir(d, 'err')).filter(([, x]) => C.includes(x.r));
+  return ['ErrDisable Reason            Timer Status', '-----------------            --------------', ...CAUSES.map(c => c.padEnd(29) + (C.includes(c) ? 'Enabled' : 'Disabled')), '', `Timer interval: ${i} seconds`, '', 'Interfaces that will be enabled at the next timeout:', ...(E.length ? ['', 'Interface       Errdisable reason       Time left(sec)', '---------       -----------------       --------------', ...E.map(([n, x]) => shortIf(n).padEnd(16) + x.r.padEnd(24) + D(Math.max(0, Math.round(i - (Date.now() - x.t) / 1000)), 5))] : [])].join('\n'); });
+V('show interfaces status err-disabled', (N, d) => { vu(d, 'show interfaces status err-disabled'); return ['', 'Port      Name               Status       Reason', ...Object.entries(voir(d, 'err')).sort((a, b) => X.ifSort(a[0], b[0])).map(([n, x]) => shortIf(n).padEnd(10) + (d.ifs[n].desc || '').slice(0, 18).padEnd(19) + 'err-disabled'.padEnd(13) + x.r)].join('\n'); });
+SEC.port = (N, d, n) => { const p = d.ifs[n].ps, on = !!p && !!p.on, q = p || { max: 1, viol: 'shutdown', macs: [] }, f = (p && p.fix || []).length, s = p && p.sticky ? p.macs.length : 0, T = secu(d, n), l = voir(d, 'last')[n] || (T.length ? T[T.length - 1] : null);
+  return [`Port Security              : ${on ? 'Enabled' : 'Disabled'}`, `Port Status                : ${on && (voir(d, 'err')[n] || {}).r === 'psecure-violation' ? 'Secure-shutdown' : on && physUp(N, d.id, n) ? 'Secure-up' : 'Secure-down'}`, `Violation Mode             : ${q.viol[0].toUpperCase() + q.viol.slice(1)}`, 'Aging Time                 : 0 mins', 'Aging Type                 : Absolute', 'SecureStatic Address Aging : Disabled', `Maximum MAC Addresses      : ${q.max}`, `Total MAC Addresses        : ${T.length}`, `Configured MAC Addresses   : ${f}`, `Sticky MAC Addresses       : ${s}`, `Last Source Address:Vlan   : ${on && l ? l + ':' + d.ifs[n].vlan : '0000.0000.0000:0'}`, `Security Violation Count   : ${voir(d, 'nb')[n] || 0}`].join('\n'); };
+SEC.nbViol = (d, n) => voir(d, 'nb')[n] || 0; SEC.secu = secu; SEC.edge = edge; SEC.garde = garde; SEC.err = (d, n) => (voir(d, 'err')[n] || {}).r || null; SEC.lit = lit;
+
+/* ---------- show running-config ---------- */
+SEC.cfg = (d, ou) => { const L = [], s = lit(d, 'sn'), a = lit(d, 'da'), e = lit(d, 'ed'), x = d.plus || {};
+  if (ou === 'ip') { if (x.o82) L.push('ip dhcp relay information trust-all'); if (s.vl) L.push('ip dhcp snooping vlan ' + fmtVlist(s.vl)); if (s.noopt) L.push('no ip dhcp snooping information option'); if (s.allow) L.push('ip dhcp snooping information option allow-untrusted'); if (s.nover) L.push('no ip dhcp snooping verify mac-address'); if (s.on) L.push('ip dhcp snooping');
+    if (a.vl) L.push('ip arp inspection vlan ' + fmtVlist(a.vl)); if (a.val) L.push('ip arp inspection validate ' + a.val.join(' ')); for (const [v, f] of Object.entries(a.f || {})) L.push(`ip arp inspection filter ${f.n} vlan ${v}${f.s ? ' static' : ''}`); }
+  if (ou === 'stp') { if (x.pfd) L.push('spanning-tree portfast default'); if (x.bgd) L.push('spanning-tree portfast bpduguard default'); for (const c of e.c || []) L.push('errdisable recovery cause ' + c); if (e.i) L.push('errdisable recovery interval ' + e.i); }
+  if (ou === 'arp') for (const [n, R] of Object.entries(lit(d, 'aa'))) { L.push('arp access-list ' + n, ...R.map(r => ' ' + ligneArp(r)), '!'); } return L; };
+SEC.cfgIf = i => [i.pfno && ' spanning-tree portfast disable', i.portfast && ' spanning-tree portfast' + (i.portfast === 'trunk' ? ' trunk' : ''), i.bpdug && ' spanning-tree bpduguard enable', i.bpno && ' spanning-tree bpduguard disable', i.dat && ' ip arp inspection trust', i.dal != null && ' ip arp inspection limit ' + (i.dal === 'none' ? 'none' : 'rate ' + i.dal), i.snr && ' ip dhcp snooping limit rate ' + i.snr, i.snt && ' ip dhcp snooping trust'].filter(Boolean);
+
+Object.assign(HELP, { 'snooping': 'DHCP Snooping', 'trust': 'Configure Trust state', 'limit': 'Configure rate limit', 'information': 'DHCP Snooping information', 'option': 'DHCP Snooping information option', 'allow-untrusted': 'DHCP Snooping information option allow-untrusted', 'verify': 'DHCP snooping verify', 'inspection': 'Arp Inspection configuration', 'arp': 'IP ARP configuration', 'validate': 'Validate addresses', 'filter': 'Specify ARP acl to be applied', 'errdisable': 'Error disable', 'recovery': 'Error disable recovery', 'cause': 'Enable error disable recovery for application', 'interval': 'Error disable recovery timer value', 'bpduguard': 'Don\'t accept BPDUs on this interface', 'psecure-violation': 'Enable timer to recover from psecure violation error', 'arp-inspection': 'Enable timer to recover from arp inspection error disable state', 'dhcp-rate-limit': 'Enable timer to recover from dhcp-rate-limit error', 'default': 'Enable by default on all access ports', 'disable': 'Disable for this interface', 'err-disabled': 'Show interface error disabled state', 'statistics': 'Show statistics', 'mac': 'Sender MAC address', 'host': 'Single sender host', 'port-security': 'Security related command', 'violation': 'Security violation mode', 'maximum': 'Max secure addresses', 'sticky': 'Configure dynamic secure addresses as sticky', 'restrict': 'Security violation restrict mode', 'protect': 'Security violation protect mode' });
 })();
 /* =====================================================================
    Labs : tâches vérifiées automatiquement sur l'état du réseau simulé
@@ -8191,6 +8412,13 @@ const tPc = (d, ix) => tab(`Réglages IP de ${d.id}`, 'ipconfig', ['Réglage', '
 const NP = { 22: 'SSH', 23: 'Telnet', 80: 'HTTP', 443: 'HTTPS', 445: 'SMB', 9100: 'impression' };
 function tSvc(d, port) { const L = [22, 23, 80, 443, 445, 9100].filter(p => S.svc(d, p)); return tab(`Ports ouverts sur ${d.id}`, d.kind === 'pc' ? 'netstat -an' : '', ['Port TCP', 'Service'], L.map(p => [String(p), NP[p]]), L.indexOf(port)); }
 
+/* ---------- Un switch a jeté le message ARP ou la trame ---------- */
+function protege(N, z) {
+  const q = Object.values(N.devs).find(d => d.mac === z.mac) || Object.values(N.devs).find(d => d.ifs && Object.keys(d.ifs).some(n => S.macOf(d.id + ':' + n) === z.mac)), qui = q ? q.id : 'un appareil inconnu', ou = `${z.sw} (port ${sh(z.port)})`;
+  if (z.type === 'ps') return `${ou} jette les trames de ${qui} : la sécurité des ports n'autorise pas son adresse MAC. Regarde « show port-security interface » sur ${z.sw}.`;
+  return `${ou} jette ${z.rep ? 'la réponse' : 'la question'} ARP de ${qui} : ${z.motif === 'acl' ? `la liste ARP n'autorise pas ${n2(z.ip)} avec cette adresse MAC. Regarde « show arp access-list »` : `${n2(z.ip)} n'est pas liée à cette adresse MAC dans la table des baux. Regarde « show ip dhcp snooping binding »`} sur ${z.sw}.`;
+}
+
 /* ---------- Pourquoi le test échoue ---------- */
 const wifi = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi && d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi && d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
 function pourquoi(N, r, a, dst) {
@@ -8201,6 +8429,7 @@ function pourquoi(N, r, a, dst) {
   if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
   if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
   if (d.off) return pre + `${at} est éteint.`;
+  if (w === 'arp' && st && st.sec) return pre + protege(N, st.sec);
   if (w === 'arp') { const x = S.assoc(N, d); if (x && x.why) return pre + wifi(d, x); }
   if (w === 'noroute' || w === 'drop') {
     if (d.kind === 'pc') return pre + (d.ip == null ? `${at} n'a pas d'adresse IP.` : `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`);
@@ -8264,6 +8493,7 @@ function suit(N, de, dst, o = {}) {
           else { const s = n.sens === 'in', a = s ? adr(n.av.src, tcp && n.av.sport) : adr(n.av.dst, tcp && n.av.dport), b = s ? adr(n.p.src, tcp && n.p.sport) : adr(n.p.dst, tcp && n.p.dport), [loc, glo] = s ? [a, b] : [b, a];
             dit(s ? `NAT : le paquet sort vers l'extérieur, ${d.id} remplace l'adresse privée par l'adresse publique.` : `NAT : ${d.id} retrouve à qui appartient cette adresse publique et remet l'adresse privée.`, tab(`Traduction NAT de ${d.id}`, d.fw ? '' : 'show ip nat translations', ['Inside global (publique)', 'Inside local (privée)'], [[glo, loc]], 0));
             mod(s ? 'IP source' : 'IP destination', a, b); } }
+        else if (n.t === 'relais') { e.titre = `${d.id} intercepte le paquet`; dit(`L'adresse IP de destination n'est pas la sienne. Le paquet lui arrive parce qu'il a répondu à la place d'un autre à la question ARP. Il peut le lire, puis il l'envoie au vrai destinataire : personne ne remarque rien.`, null, { ko: 1 }); }
         else if (n.t === 'l2') { e.fin = 'ko'; e.titre = `${d.id} reçoit un paquet qui n'est pas pour lui`; dit(`L'adresse IP de destination n'est pas la sienne, et ${d.id} ne sait pas router : il jette le paquet.`, null, { ko: 1 }); }
         else if (n.t === 'moi') {
           dit(`L'adresse IP de destination est la sienne : le paquet est arrivé${n.p.dst !== v.p.dst ? ', une fois l\'adresse traduite' : ''}.`);
@@ -8271,9 +8501,9 @@ function suit(N, de, dst, o = {}) {
           if (ret) { e.fin = 'ok'; e.titre = `${d.id} reçoit la réponse`; } }
         else if (n.t === 'route') choixRoute(d, n, dit, e, k, ttl);
       }
-      if (rt && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
+      if ((rt || un('relais')) && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
       const h = (env || ko || {}).h;
-      if (h) liaison(d, h, env, e, dit, v);
+      if (h) liaison(d, h, env, e, dit, v, ko && ko.sec);
       if (!env) { E.push(e); return; }
 
       /* le chemin de couche 2 jusqu'au prochain appareil qui lit l'adresse IP */
@@ -8312,12 +8542,13 @@ function suit(N, de, dst, o = {}) {
   }
 
   /* L'adresse MAC du prochain appareil : table ARP, ou demande ARP */
-  function liaison(d, h, env, e, dit, v) {
+  function liaison(d, h, env, e, dit, v, sec) {
     const ip = n2(h.target), T = sait[d.id] = sait[d.id] || {}; if (env) { const P = S.l2path(N, h.key, env.vk); if (P.length && serie(P[0][5])) return dit('Liaison série : pas d\'adresse MAC à chercher, il n\'y a que deux appareils sur ce câble.'); }
     if (env) {
       const su = T[ip] === env.mac; T[ip] = env.mac; const A = N.devs[env.vers]; if (h.src != null) { const t = sait[A.id] = sait[A.id] || {}; if (!t[n2(h.src)]) t[n2(h.src)] = macDe(d, h.key); }
-      return dit(su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
+      return dit(env.ment ? `${d.id} cherche l'adresse MAC de ${ip}. ${env.ment} répond, mais ${env.vers} répond aussi, avec sa propre adresse MAC : ${d.id} croit ${env.vers}. C'est une usurpation ARP.` : su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
     }
+    if (sec) { delete T[ip]; e.fin = 'ko'; e.titre = `${sec.sw} jette le message ARP`; dit(`${d.id} demande l'adresse MAC de ${ip} à son réseau local (requête ARP, envoyée à ${DIFF}).`, tArp(d, T, ip)); return dit(protege(N, sec), null, { ko: 1 }); }
     const vus = [...new Set(S.l2flood(N, h.key).map(k => k.split(':')[0]))].filter(i => i !== d.id), ser = d.kind !== 'pc' && serie(ifDe(d, h.key)); e.fin = 'ko'; e.titre = `${d.id} n'obtient pas de réponse`; e.vus = vus;
     dit(ser ? `${d.id} envoie sur sa liaison série, mais ${ip} n'est pas à l'autre bout.` : `${d.id} demande l'adresse MAC de ${ip} à tout son réseau local (requête ARP, envoyée à ${DIFF}). Personne ne répond : le paquet ne part pas.`, tArp(d, T, ip), { ko: 1 });
     if (!ser) dit(vus.length ? `Sa demande arrive jusqu'à : ${vus.join(', ')}.` : 'Sa demande n\'arrive à aucun appareil.');
@@ -9293,13 +9524,141 @@ function apply(N, o) {
   for (const [id, c] of Object.entries(o.srv || {})) setSrv(N.devs[id], c); for (const [id, c] of Object.entries(o.fw || {})) setFw(N.devs[id], c);
   for (const [id, c] of Object.entries(o.ap || {})) N.devs[id].ssids = c.map(([nom, cle, vlan]) => ({ nom, cle: cle || '', vlan: vlan || null })); for (const [id, c] of Object.entries(o.wifi || {})) N.devs[id].wifi = { ssid: c[0], cle: c[1] || '' };
   for (const [id, c] of Object.entries(o.nom || {})) N.devs[id].nom = c; if (o.zones) N.zones = o.zones.map(([x, y, w, h, t]) => ({ x, y, w, h, t })); if (o.unlink) N.links = N.links.filter(l => !o.unlink.some(([a, b]) => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)));
-  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = {}; d.startup = S.snap(d); }
+  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = Object.fromEntries(Object.entries(d.seen || {}).filter(([k]) => /^violation /.test(k))); d.startup = S.snap(d); }
+  for (const [id, l] of Object.entries(o.ment || {})) N.devs[id].ment = l.slice();   // poste qui répond à la place d'un autre
+  S.surveille(N); for (const d of Object.values(N.devs)) d.logq = [];
   for (const d of Object.values(N.devs)) if (d.kind === 'pc' && d.role !== 'srv' && d.dhcp) S.execRaw(N, d.id, 'ipconfig /renew');
-  if (o.lock) N.lock = o.lock.slice(); return errs;
+  S.surveille(N); for (const id of Object.keys(o.cli || {})) N.devs[id].startup = S.snap(N.devs[id]);   // les adresses MAC apprises en route
+  if (o.lock) N.lock = o.lock.slice(); for (const p of o.puis || []) errs.push(...apply(N, p)); return errs;
 }
 const vals = (e, rnd) => rnd ? (e.rnd ? e.rnd() : abc()) : Object.assign({}, e.def);
 function start(e, v) { const N = { devs: {}, links: [], pos: {}, v }, d = e.f(v); if (d.start) apply(N, d.start); return N; }
-return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf };
+const range = () => E.sort((x, y) => FAM.indexOf(x.fam || 'app') - FAM.indexOf(y.fam || 'app') || x.niv - y.niv);
+return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf, ajoute: L => { E.push(...L); range(); }, _: { D, port, lk, ping, pingIp, sav, deSrv, fin, int, accs, trunk, dh, P, st, si, n, M24 } };
+})();
+/* =====================================================================
+   Labs « sécurité des switchs » : faux serveur DHCP, passerelle usurpée, switch non prévu, une machine par prise.
+   Labs complets : contexte, notion, trois niveaux d'aide, vérification par l'effet, retour précis, bilan, variante sans aide (valeurs tirées au hasard).
+   Un objectif = [consigne, vérification, méthode, commandes, { q : la question qui oriente, d : N => ce que fait le réseau quand un essai n'a pas l'effet voulu }].
+   Vérifier, c'est essayer dans une copie du réseau : brancher un faux serveur, un switch… Toutes les bonnes solutions passent.
+   Le poste qui ment (ment) est posé par le lab : le simulateur n'a aucune commande d'attaque.
+   ===================================================================== */
+(() => {
+const S = CiscoSim, X = S._, { D, port, lk, ping, sav, deSrv, fin, int, accs, trunk, dh, P, st, si, n, M24 } = NetExos._;
+const ip = S.ip2n, c1 = S.shortIf, reg = (N, id, k) => ((D(N, id) || {}).plus || {})[k] || {}, rnd = m => Math.floor(Math.random() * m);
+const vu = (N, c, i) => !!D(N, i).seen[c], verif = (c, i, t, h, q) => [`Vérifie avec « ${c} » sur ${i} : ${t}`, N => vu(N, c, i), h, `(${i})\n${c}`, { q }];
+const ON = (N, id, k, v) => { const r = reg(N, id, k); return (k === 'da' || !!r.on) && (r.vl || []).includes(v); };
+const phys = d => Object.keys(d.ifs).filter(x => X.isSwPort(d, x)).sort(X.ifSort), surs = (N, id, k) => phys(D(N, id)).filter(x => D(N, id).ifs[x][k]);
+const lie = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1], C = L => lie(L.map(c1));
+/* 3, 4, 6…24 → « f0/3-4,f0/6-24 » */
+const plage = L => { const o = []; for (const x of L) { const z = o[o.length - 1]; if (z && z[1] === x - 1) z[1] = x; else o.push([x, x]); } return o.map(([a, b]) => 'f0/' + a + (b > a ? '-' + b : '')).join(','); };
+/* Tirage d'une variante : un autre VLAN, un autre réseau, une autre prise */
+const tire = () => { const v = 20 + 5 * rnd(15); return { v, a: v, k: 4 + rnd(9), sans: 1 }; }, def = { v: 10, a: 10, k: 9 };
+const B = 'https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/', RECUP = ['Cisco : ports désactivés et reprise', 'https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/69980-errdisable-recovery.html'];
+
+/* ---------- DHCP snooping ---------- */
+/* Un faux serveur branché sur la prise libre fx de sw répondrait-il à PC1 ? On l'essaie dans une copie, les vrais serveurs éteints. */
+const passe = (N, sw, v) => { const o = Object.keys(D(N, sw).ifs).find(x => /^Fast/.test(x) && !S.linkPeer(N, sw, x, true)); if (!o) return false; const M = si(N, M => { for (const d of Object.values(M.devs)) if (d.role === 'srv') d.dhcpOn = false; const f = NetExos.mk('SRV8', 'srv'), p = D(M, 'PC1'), r = D(N, 'SRV1'); f.ip = r.ip + 90; f.mask = r.mask; const a = S.n2ip(S.netOf(r.ip, r.mask)).replace(/\d+$/, ''); NetExos.setSrv(f, { dhcp: dh(a + '0', a + '99', a + '99', a + '200') }); M.devs = Object.assign({ SRV8: f }, M.devs); const i = D(M, sw).ifs[o]; Object.assign(i, { mode: 'access', vlan: v }); delete i.shut; M.links.push(['SRV8', 'nic', sw, o]); p.dhcp = true; }); S.execRaw(M, 'PC1', 'ipconfig /release'); S.execRaw(M, 'PC1', 'ipconfig /renew'); return D(M, 'PC1').dhcpSrv === 'SRV8'; };
+/* Ce qui arriverait si PC1 redemandait une adresse maintenant */
+const essai = N => { const M = si(N, () => {}); S.execRaw(M, 'PC1', 'ipconfig /release'); S.execRaw(M, 'PC1', 'ipconfig /renew'); return D(M, 'PC1'); };
+const eteint = (N, sw, v) => { const r = reg(N, sw, 'sn'), L = r.vl || []; if (!r.on && !L.length) return ''; if (!r.on) return `Le VLAN ${lie(L.map(String))} est noté sur ${sw}, mais la protection est éteinte. Il faut deux commandes : une pour tout le switch, une pour le VLAN. La première ligne de « show ip dhcp snooping » dit « disabled ».`; if (!L.length) return `La protection est allumée sur ${sw}, mais elle ne surveille aucun VLAN : rien n'est contrôlé. « show ip dhcp snooping » affiche « none » à la ligne des VLAN.`; return L.includes(v) ? '' : `${sw} surveille le VLAN ${lie(L.map(String))}, mais les postes sont dans un autre. Compare avec « show vlan brief ».`; };
+
+NetExos.ajoute([
+{ id: 'l-snoop', fam: 'lab', niv: 3, min: 35, pre: ['l-dhcp', 'trunk'], t: 'DHCP snooping : bloquer un faux serveur', def, rnd: tire, f: ({ v, a, k }) => {
+  const F = 'f0/' + k, up = N => port(N, 'SW1', 'SW2'), ups = N => port(N, 'SW2', 'SRV1'), box = N => { const l = lk(N, 'SRV9', 'SW1'), d = D(N, 'SRV9'); return !!l && !l[4] && !!d && !d.off && !!d.dhcpOn && !D(N, 'SW1').ifs[port(N, 'SW1', 'SRV9')].shut; };
+  const bon = N => { const p = essai(N); return p.dhcpSrv === 'SRV1' ? null : p.refus || { type: 'rien' }; };
+  const G = [
+  verif('ipconfig /all', 'PC1', 'quel serveur DHCP lui a répondu ?', 'La ligne « Serveur DHCP » donne l\'adresse de celui qui a répondu. Compare-la, et la passerelle reçue, avec le plan d\'adressage.', 'D\'où vient l\'adresse de ce poste ? Est-ce le serveur prévu ?'),
+  [`SW1 surveille les messages DHCP du VLAN ${v}.`, N => ON(N, 'SW1', 'sn', v), `Le DHCP snooping s'allume en deux fois, en configuration globale : pour tout le switch, puis pour chaque VLAN à surveiller.`, `(SW1)\nconfigure terminal\nip dhcp snooping\nip dhcp snooping vlan ${v}`,
+    { q: 'Qui voit passer toutes les réponses DHCP, quelle que soit la prise ? C\'est lui qui doit trier.', d: N => eteint(N, 'SW1', v) }],
+  ['Sur SW1, seules les réponses du vrai serveur DHCP passent : un seul port est sûr.', N => { const L = surs(N, 'SW1', 'snt'); return ON(N, 'SW1', 'sn', v) && L.length === 1 && L[0] === up(N); }, 'Dès qu\'un VLAN est surveillé, tous les ports sont « non sûrs » : une réponse de serveur DHCP y est jetée. On déclare sûr le port par lequel arrive le vrai serveur, en configuration d\'interface.', '(SW1)\nconfigure terminal\ninterface g0/1\nip dhcp snooping trust',
+    { q: 'Par quel port de SW1 arrivent les réponses de SRV1 ? Suis le câble sur le plan.', d: N => { const L = surs(N, 'SW1', 'snt').filter(x => x !== up(N)); if (L.length) return `${C(L)} est aussi un port sûr sur SW1 : un serveur branché là peut répondre sans contrôle. Un port sûr se met seulement du côté du vrai serveur. Regarde la colonne « Trusted » de « show ip dhcp snooping ».`; const r = D(N, 'PC1').refus || D(N, 'PC2').refus; return r && r.type === 'offre' && r.sw === 'SW1' && !D(N, 'SW1').ifs[up(N)].snt ? `Le poste n'a plus reçu d'adresse : SW1 a jeté toutes les réponses, même celles de SRV1, car elles arrivent par ${c1(up(N))}, un port non sûr. Le message %DHCP_SNOOPING-5 sur SW1 le dit.` : ''; } }],
+  [`SW2 protège aussi ses prises dans le VLAN ${v}, et les postes de SW1 reçoivent toujours une adresse.`, N => ON(N, 'SW2', 'sn', v) && ON(N, 'SW1', 'sn', v) && !bon(N) && !passe(N, 'SW1', v) && !passe(N, 'SW2', v), 'Allume la protection sur SW2 et déclare sûr le port de SRV1. Il reste un piège : SW1 ajoute une étiquette (l\'option 82) aux demandes des postes, et SW2 refuse une demande étiquetée qui arrive par un port non sûr. Ici, cette étiquette ne sert à rien : dis à SW1 de ne plus l\'ajouter.', `(SW2)\nconfigure terminal\nip dhcp snooping\nip dhcp snooping vlan ${v}\ninterface f0/1\nip dhcp snooping trust\n(SW1)\nconfigure terminal\nno ip dhcp snooping information option`,
+    { q: 'Un faux serveur branché sur SW2 passerait-il ? Protège SW2, puis redemande une adresse depuis PC1 : la demande traverse maintenant deux switchs qui surveillent.', d: N => { const e = eteint(N, 'SW2', v); if (e) return e; if (!ON(N, 'SW2', 'sn', v)) return ''; const r = bon(N);
+      if (r && r.type === 'offre' && r.sw === 'SW2') return `SW2 jette maintenant les réponses de SRV1 : elles arrivent par ${c1(r.port)}, un port non sûr. Vérifie avec « show ip dhcp snooping » sur SW2.`;
+      if (r && r.type === 'opt82') return `Une demande de PC1 n'arrive plus au serveur. SW1 lui ajoute une étiquette (l'option 82), et ${r.sw} jette une demande étiquetée reçue par un port non sûr, ici ${c1(r.port)}. C'est la règle d'origine : « show ip dhcp snooping » sur SW2 dit « Option 82 on untrusted port is not allowed ».`;
+      const L = surs(N, 'SW2', 'snt').filter(x => x !== ups(N) && x !== port(N, 'SW2', 'SW1')); return L.length ? `${C(L)} est aussi un port sûr sur SW2 : un faux serveur branché là répondrait sans contrôle.` : ''; } }],
+  ['PC1 et PC2 ont une adresse de SRV1, alors que la box inconnue est toujours branchée.', N => box(N) && ['PC1', 'PC2'].every(x => deSrv(N, x, n(a, 0), 'SRV1')), 'Un poste garde son ancienne adresse tant qu\'il n\'en redemande pas une. Fais-le sur les deux postes, puis regarde quel serveur a répondu.', '(PC1 et PC2) ipconfig /renew',
+    { q: 'Les postes ont-ils changé d\'adresse tout seuls ?', d: N => !box(N) ? 'La box ne répond plus : elle est débranchée ou éteinte. Le problème d\'aujourd\'hui est réglé, pas celui de demain. Remets-la en service (bouton Annuler, ou câble) : le switch doit suffire à la bloquer.' : ['PC1', 'PC2'].some(x => D(N, x).dhcpSrv === 'SRV9') ? `${lie(['PC1', 'PC2'].filter(x => D(N, x).dhcpSrv === 'SRV9'))} : l'adresse vient encore de la box. Un bail déjà reçu n'est pas repris par le switch.` : '' }],
+  verif('show ip dhcp snooping binding', 'SW1', 'quelle adresse a été donnée, à quel poste, sur quelle prise ?', 'C\'est la table des liaisons : le switch l\'écrit en regardant passer les baux. Elle dit qui a quelle adresse, et où il est branché.', 'Comment SW1 sait-il quel poste a quelle adresse, sans que tu l\'aies écrit ?')];
+  return { ctx: `Dans une école, un élève a branché sa box personnelle sur une prise de la salle (${F} de SW1). Elle distribue ses propres adresses : certains postes n'ont plus accès à rien. On ne peut pas surveiller toutes les prises : c'est aux switchs de refuser.`, dem: ['Un faux serveur DHCP ne doit plus pouvoir répondre, quelle que soit la prise.', 'La box reste branchée pendant tes essais : c\'est elle qui prouve que la protection marche.'],
+    notion: { p: ['Un poste qui démarre crie « qui peut me donner une adresse ? » à tout son réseau. Il garde la première réponse. N\'importe quel appareil branché peut donc répondre, et donner une fausse passerelle.', 'Le DHCP snooping (« surveillance du DHCP ») demande au switch de lire ces messages. Une réponse de serveur n\'est acceptée que si elle arrive par un port déclaré sûr.'], mots: [['Port sûr (trusted)', 'un port d\'où une réponse de serveur DHCP est acceptée. D\'origine, aucun port n\'est sûr.'], ['Table des liaisons (binding)', 'la liste adresse IP, adresse MAC, VLAN et prise, remplie à chaque bail. Elle est vide après un redémarrage.'], ['Option 82', 'une étiquette que le switch ajoute à la demande : elle dit de quelle prise elle vient. Allumée d\'origine avec le snooping.'], ['Uplink', 'le lien d\'un switch vers le reste du réseau.']], src: [['Cisco : DHCP snooping et option 82 (Catalyst 2960)', B + 'swdhcp82.html']] },
+    plan: [['Élément', 'Adresse', 'Branché sur'], ['VLAN ' + v, n(a, 0) + '/24', 'toutes les prises'], ['R1 (passerelle)', n(a, 254), 'SW2 g0/2'], ['SRV1 (serveur DHCP prévu)', n(a, 5), 'SW2 f0/1'], ['PC1, PC2', `DHCP, à partir de ${n(a, 20)}`, 'SW1 f0/1, f0/2'], ['Lien SW1 – SW2', 'trunk', 'g0/1 – g0/1'], ['Box inconnue (SRV9)', 'pas dans la documentation', 'SW1 ' + F]],
+    start: { devs: { SRV9: P(130, 160), R1: P(880, 100), SW1: P(330, 240), SW2: P(690, 240), PC1: P(230, 420), PC2: P(430, 420), SRV1: P(790, 420) }, links: [['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['SRV9', '', 'SW1', F], ['SW1', 'g0/1', 'SW2', 'g0/1'], ['SRV1', '', 'SW2', 'f0/1'], ['SW2', 'g0/2', 'R1', 'g0/0']], nom: { SRV9: 'Box inconnue', SRV1: 'DHCP' }, pc: { SRV1: st(n(a, 5), n(a, 254)), SRV9: st(n(a, 99), n(a, 99)), PC1: 'dhcp', PC2: 'dhcp' }, srv: { SRV1: { dhcp: dh(n(a, 0), n(a, 254), '8.8.8.8', n(a, 20)) }, SRV9: { dhcp: dh(n(a, 0), n(a, 99), n(a, 99), n(a, 100)) } },
+      cli: { R1: ['hostname R1', ...int('g0/0', n(a, 254))], SW1: ['hostname SW1', `vlan ${v}`, 'exit', ...accs('range f0/1-24', v), ...trunk('g0/1')], SW2: ['hostname SW2', `vlan ${v}`, 'exit', ...accs('range f0/1-24', v), ...accs('g0/2', v), ...trunk('g0/1')] } }, goals: fin(G, 'SW1', 'SW2'),
+    sol: { pc: { PC1: 'dhcp', PC2: 'dhcp' }, cli: { SW1: ['ip dhcp snooping', `ip dhcp snooping vlan ${v}`, 'no ip dhcp snooping information option', 'interface g0/1', 'ip dhcp snooping trust', 'exit'], SW2: ['ip dhcp snooping', `ip dhcp snooping vlan ${v}`, 'interface f0/1', 'ip dhcp snooping trust', 'exit'] } },
+    learn: ['Deux commandes pour allumer : une pour le switch, une par VLAN.', 'Port sûr : seulement vers le vrai serveur DHCP, ou vers le switch qui y mène.', 'La table des liaisons servira à d\'autres protections, comme l\'inspection ARP.'], piege: 'Allumer la protection sans déclarer de port sûr : plus personne ne reçoit d\'adresse. Comme les postes gardent leur bail, la panne se voit seulement le lendemain matin.', vrai: 'Fais-le hors des heures de travail, un switch à la fois, et teste avec un poste qui redemande une adresse. « ip dhcp snooping database » enregistre la table dans un fichier, pour la garder après un redémarrage.' }; } },
+
+/* ---------- Inspection ARP ---------- */
+{ id: 'l-dai', fam: 'lab', niv: 4, min: 40, pre: ['l-snoop'], t: 'Inspection ARP : la passerelle usurpée', def, rnd: tire, f: ({ v, a, k }) => {
+  const gw = n(a, 254), im = n(a, 40), mac = S.macOf('IMP1:nic'), pr = (N, x) => port(N, 'SW1', x), da = N => reg(N, 'SW1', 'da'), droit = (N, x) => { const r = S.ping(N, x, gw); return r.ok && r.trace[0].to === 'R1'; }, table = (N, x) => (((D(N, 'SW1').sec || {}).lie) || []).some(l => l.mac === D(N, x).mac && l.v === v);
+  /* Pourquoi x ne joint-il pas y ? Le motif du switch, en une phrase */
+  const motif = (N, x, y) => { const t = D(N, y).kind === 'pc' ? D(N, y).ip : ip(gw), r = S.ping(N, x, t), z = r.stop && r.stop.sec; if (r.ok || !z) return ''; const q = z.port === pr(N, y) ? y : z.port === pr(N, x) ? x : 'un appareil';
+    return z.motif === 'acl' ? `SW1 a jeté le message ARP de ${q} (${c1(z.port)}) : la liste ARP le refuse. Relis-la avec « show arp access-list », et compare les adresses avec le plan.` : q === x ? `SW1 a jeté la question ARP de ${x} : son adresse n'est pas dans la table des liaisons. Elle y entre quand ${x} redemande une adresse (« show ip dhcp snooping binding »).` : `${x} ne joint plus ${y}. ${y} répond bien, mais SW1 jette sa réponse ARP sur ${c1(z.port)} : l'adresse de ${y} est réglée à la main, donc absente de la table des liaisons. Le message %SW_DAI-4-DHCP_SNOOPING_DENY le dit.`; };
+  const G = [
+  [`Sur PC1, joins la passerelle, puis lis avec « arp -a » l'adresse physique qu'il lui connaît.`, N => vu(N, 'arp -a', 'PC1') && Object.keys(D(N, 'PC1').seen).some(x => x === 'ping ' + gw), 'La table ARP garde le lien entre une adresse IP et une adresse physique (MAC). L\'adresse MAC de R1 se lit avec « show interfaces g0/0 » sur R1 : compare les deux.', `(PC1) ping ${gw}\n(PC1) arp -a`, { q: 'Le ping marche. Mais es-tu sûr de parler à R1 ?' }],
+  verif('show mac address-table', 'SW1', 'sur quelle prise est branché l\'appareil qui porte cette adresse ?', 'La table MAC du switch donne, pour chaque adresse physique, la prise où il l\'a vue. Cherche l\'adresse trouvée sur PC1, puis le nom du poste sur le plan.', 'Tu as une adresse physique. Quel appareil sait sur quelle prise elle se trouve ?'),
+  ['SW1 sait quelle adresse a été donnée à PC1 et à PC2, et sur quelle prise.', N => ON(N, 'SW1', 'sn', v) && surs(N, 'SW1', 'snt').every(x => x === pr(N, 'SRV1') || x === pr(N, 'R1')) && table(N, 'PC1') && table(N, 'PC2'), `C'est le travail du DHCP snooping : allume-le pour le VLAN ${v}, avec le port de SRV1 en port sûr. La table se remplit quand un poste demande une adresse : fais-le sur les postes.`, `(SW1)\nconfigure terminal\nip dhcp snooping\nip dhcp snooping vlan ${v}\ninterface f0/24\nip dhcp snooping trust\n(PC1 et PC2) ipconfig /renew`,
+    { q: 'Pour repérer un mensonge, SW1 doit connaître la vérité. Qui a donné leur adresse aux postes ?', d: N => { const e = eteint(N, 'SW1', v); if (e || !ON(N, 'SW1', 'sn', v)) return e; const L = surs(N, 'SW1', 'snt').filter(x => x !== pr(N, 'SRV1') && x !== pr(N, 'R1')); if (L.length) return `${C(L)} est un port sûr : le DHCP n'y est pas contrôlé, et l'adresse du poste branché là n'entre pas dans la table.`; const r = ['PC1', 'PC2'].map(x => D(N, x).refus).find(Boolean); if (r && r.type === 'offre') return `SW1 jette les réponses de SRV1 : elles arrivent par ${c1(r.port)}, un port non sûr.`; return D(N, 'SW1').ifs[pr(N, 'SRV1')].snt ? `${lie(['PC1', 'PC2'].filter(x => !table(N, x)))} : pas encore dans la table (« show ip dhcp snooping binding »). SW1 la remplit en regardant passer les demandes. Un poste qui a déjà son adresse n'en fait pas.` : ''; } }],
+  ['Un poste ne peut plus répondre à la place de la passerelle : PC1 et PC2 parlent directement à R1.', N => ON(N, 'SW1', 'da', v) && surs(N, 'SW1', 'dat').every(x => [pr(N, 'R1'), pr(N, 'SRV1')].includes(x)) && droit(N, 'PC1') && droit(N, 'PC2'), `L'inspection ARP compare chaque message ARP à la table des liaisons, et jette ceux qui mentent. Elle s'allume par VLAN. R1 et SRV1 ont une adresse fixe, absente de la table : leurs ports se déclarent sûrs pour l'inspection ARP (ce n'est pas la même commande que pour le DHCP).`, `(SW1)\nconfigure terminal\ninterface range g0/1,f0/24\nip arp inspection trust\nexit\nip arp inspection vlan ${v}`,
+    { q: 'SW1 a maintenant la bonne liste. Que doit-il comparer avec elle, et pour quels appareils n\'a-t-elle aucune ligne ?', d: N => { const L = surs(N, 'SW1', 'dat').filter(x => ![pr(N, 'R1'), pr(N, 'SRV1')].includes(x)); if (L.length) return `${C(L)} est sûr pour l'inspection ARP : l'appareil branché là peut mentir sans contrôle.`; if (!(da(N).vl || []).length) return ''; if (!ON(N, 'SW1', 'da', v)) return `L'inspection surveille le VLAN ${lie(da(N).vl.map(String))}, mais les postes sont dans un autre. Compare avec « show vlan brief ».`;
+      const x = ['PC1', 'PC2'].find(i => !droit(N, i)); if (!x) return ''; return motif(N, x, 'R1') || (S.ping(N, x, gw).ok ? `Le trafic de ${x} passe encore par un autre poste : une règle de la liste ARP laisse passer le mensonge. Une ligne « permit ip any mac any » accepte tout.` : ''); } }],
+  ['PC1 imprime toujours sur IMP1, et la prise de l\'imprimante reste contrôlée.', N => ON(N, 'SW1', 'da', v) && ping(N, 'PC1', 'IMP1') && !D(N, 'SW1').ifs[pr(N, 'IMP1')].dat, `IMP1 a une adresse réglée à la main. Écris une liste ARP qui autorise cette adresse IP avec cette adresse MAC, puis applique-la au VLAN ${v}. L'adresse MAC se lit dans « show mac address-table », ou avec « arp -a » sur PC1 avant la coupure.`, `(SW1)\nconfigure terminal\narp access-list FIXES\npermit ip host ${im} mac host ${mac}\nexit\nip arp inspection filter FIXES vlan ${v}`,
+    { q: 'L\'imprimante n\'a jamais demandé son adresse. Comment dire à SW1 qu\'elle est bien à elle, sans ouvrir sa prise à tout le monde ?', d: N => { if (D(N, 'SW1').ifs[pr(N, 'IMP1')].dat) return `La prise de l'imprimante (${c1(pr(N, 'IMP1'))}) est déclarée sûre : ça marche, mais il suffit de débrancher l'imprimante pour y mettre un poste qui ment. Autorise seulement son couple d'adresses.`; if (!ON(N, 'SW1', 'da', v) || ping(N, 'PC1', 'IMP1')) return ''; const f = Object.keys(reg(N, 'SW1', 'aa')); return f.length && !Object.keys(da(N).f || {}).length ? `La liste ARP « ${f[0]} » est écrite, mais elle n'est appliquée à aucun VLAN : elle ne sert pas encore.` : motif(N, 'PC1', 'IMP1'); } }],
+  verif('show ip arp inspection statistics', 'SW1', 'combien de messages ont été jetés ?', 'Les colonnes « Dropped » comptent les messages ARP jetés, et « DHCP Drops » ceux qui ne correspondent pas à la table. Le compteur monte tant que le poste ment.', 'La protection bloque en silence côté postes. Où en voit-on la trace ?')];
+  return { ctx: 'Internet est lent, et l\'antivirus a signalé qu\'un poste du bureau « répond à la place de la passerelle ». Tout le trafic passe donc par lui, et il peut le lire. On ne sait pas encore quel poste c\'est.', dem: ['Trouver le poste en cause.', 'Empêcher n\'importe quel poste de recommencer.', 'Ne couper personne d\'autre, imprimante comprise.'],
+    notion: { p: ['Pour envoyer une trame, un poste demande d\'abord « qui a l\'adresse 192.168.x.254 ? » (question ARP). Il croit la réponse, sans la vérifier : un poste malveillant peut répondre « c\'est moi ». On parle d\'usurpation ARP.', 'L\'inspection ARP dynamique (DAI) demande au switch de comparer chaque message ARP à la table des liaisons du DHCP snooping. Si l\'adresse IP et l\'adresse MAC ne vont pas ensemble, le message est jeté.'], mots: [['ARP', 'le protocole qui trouve l\'adresse physique (MAC) d\'une adresse IP du même réseau.'], ['DAI', 'Dynamic ARP Inspection : l\'inspection ARP du switch.'], ['Liste ARP (arp access-list)', 'les couples adresse IP et adresse MAC autorisés à la main, pour les appareils sans DHCP. Elle est lue avant la table.'], ['Port sûr pour l\'ARP', 'un port où les messages ARP ne sont pas contrôlés. À réserver aux équipements du réseau.']], src: [['Cisco : inspection ARP dynamique (Catalyst 2960)', B + 'swdynarp.html'], ['Cisco : DHCP snooping', B + 'swdhcp82.html']] },
+    plan: [['Élément', 'Adresse', 'Prise de SW1'], ['VLAN ' + v, n(a, 0) + '/24', 'toutes'], ['R1 (passerelle)', gw + ', fixe', 'g0/1'], ['SRV1 (DHCP)', n(a, 5) + ', fixe', 'f0/24'], ['PC1, PC2, PC3', 'DHCP', 'f0/1, f0/2, f0/3'], ['IMP1', im + ', fixe', 'f0/' + k]],
+    start: { devs: { R1: P(500, 80), SW1: P(500, 230), PC1: P(150, 400), PC2: P(330, 420), PC3: P(510, 430), IMP1: P(690, 420), SRV1: P(860, 390) }, links: [['R1', 'g0/0', 'SW1', 'g0/1'], ['PC1', '', 'SW1', 'f0/1'], ['PC2', '', 'SW1', 'f0/2'], ['PC3', '', 'SW1', 'f0/3'], ['IMP1', '', 'SW1', 'f0/' + k], ['SRV1', '', 'SW1', 'f0/24']], nom: { PC1: 'Compta', PC2: 'Accueil', PC3: 'Stock' }, pc: { SRV1: st(n(a, 5), gw), IMP1: st(im, gw), PC1: 'dhcp', PC2: 'dhcp', PC3: 'dhcp' }, srv: { SRV1: { dhcp: dh(n(a, 0), gw, '8.8.8.8', n(a, 60)) } }, ment: { PC3: [gw] },
+      cli: { R1: ['hostname R1', ...int('g0/0', gw)], SW1: ['hostname SW1', `vlan ${v}`, 'exit', ...accs('range f0/1-24', v), ...accs('g0/1', v)] } }, goals: fin(G, 'SW1'),
+    sol: { pc: { PC1: 'dhcp', PC2: 'dhcp', PC3: 'dhcp' }, cli: { SW1: ['ip dhcp snooping', `ip dhcp snooping vlan ${v}`, 'interface f0/24', 'ip dhcp snooping trust', 'exit', 'interface range g0/1,f0/24', 'ip arp inspection trust', 'exit', 'arp access-list FIXES', `permit ip host ${im} mac host ${mac}`, 'exit', `ip arp inspection filter FIXES vlan ${v}`, `ip arp inspection vlan ${v}`] } },
+    learn: ['L\'inspection ARP a besoin de la table des liaisons : le DHCP snooping se règle toujours avant.', 'Adresse fixe : port sûr pour un équipement du réseau, liste ARP pour le reste.', 'Le switch empêche le mensonge, il ne soigne pas le poste : PC3 doit être débranché, puis analysé.'], piege: 'Allumer l\'inspection avant que la table soit remplie : tous les postes sont coupés d\'un coup, sauf ceux branchés sur un port sûr.', vrai: 'Attends que tous les postes aient renouvelé leur adresse, et liste les appareils à adresse fixe (imprimantes, caméras, badgeuses) avant d\'allumer. D\'origine, un port non sûr qui reçoit plus de 15 messages ARP par seconde se coupe.' }; } },
+
+/* ---------- BPDU guard, prises libres ---------- */
+{ id: 'l-bpdu', fam: 'lab', niv: 3, min: 30, pre: ['l-stp'], t: 'BPDU guard : un switch non prévu', def: { v: 10, a: 10, k: 5 }, rnd: tire, f: ({ v, a, k }) => {
+  const K = 'FastEthernet0/' + k, pp = N => ['FastEthernet0/1', 'FastEthernet0/2', K], libres = Array.from({ length: 24 }, (_, i) => i + 1).filter(x => x > 2 && x !== k), RL = plage(libres) + ',g0/2', RP = plage([1, 2, k].sort((x, y) => x - y)), err = (N, x) => X.SEC.err(D(N, 'SW2'), x);
+  /* On branche un switch sur la prise x, dans une copie : se coupe-t-elle ? */
+  const coupe = (N, x) => { const M = si(N, M => { M.links = M.links.filter(l => !((l[0] === 'SW2' && l[1] === x) || (l[2] === 'SW2' && l[3] === x))); M.devs.SW8 = S.newDev('switch', 'SW8'); M.links.push(['SW8', 'FastEthernet0/1', 'SW2', x]); const d = D(M, 'SW2'); delete d.ifs[x].shut; if (d.sec) delete d.sec.err; }); S.surveille(M); return !!X.SEC.err(D(M, 'SW2'), x); };
+  const lien = N => port(N, 'SW2', 'SW1'), montant = N => { const p = lien(N); return !!p && !err(N, p) && S.ifStatus(N, 'SW2', p)[1] === 'up'; }, seules = N => phys(D(N, 'SW2')).filter(x => !S.linkPeer(N, 'SW2', x, true)), chez = N => { const l = lk(N, 'PC3', 'SW2'); return l ? port(N, 'SW2', 'PC3') : null; };
+  const G = [
+  verif('show spanning-tree', 'SW2', `quel port mène à la racine du VLAN ${v} ?`, 'Le port racine porte « Root » dans la colonne « Role ». Il devrait mener au cœur du réseau, SW1. L\'adresse et la priorité de la racine sont dans le bloc « Root ID ».', 'Quel switch commande le spanning-tree ? Est-ce celui qui est prévu ?'),
+  ['Les prises de PC1 et de PC2 passent tout de suite en service.', N => pp(N).slice(0, 2).every(x => X.SEC.edge(D(N, 'SW2'), x)) && !X.SEC.edge(D(N, 'SW2'), lien(N)), 'C\'est PortFast : la prise d\'un poste n\'attend pas les 30 secondes du spanning-tree. Il se met sur les prises des postes, jamais sur le lien vers SW1.', '(SW2)\nconfigure terminal\ninterface range f0/1-2\nspanning-tree portfast', { q: 'Un poste ne crée pas de boucle. Pourquoi sa prise attendrait-elle ?', d: N => { const L = pp(N).slice(0, 2).filter(x => !X.SEC.edge(D(N, 'SW2'), x)); return L.length === 1 ? `Il manque la prise ${c1(L[0])}. Dans « show spanning-tree », une prise en PortFast affiche « P2p Edge ».` : lien(N) && X.SEC.edge(D(N, 'SW2'), lien(N)) ? `PortFast est aussi en service sur ${c1(lien(N))}, le lien vers SW1. Entre deux switchs, il peut laisser passer une boucle.` : ''; } }],
+  [`Une prise de poste (${c1('FastEthernet0/1')}, ${c1('FastEthernet0/2')} et ${c1(K)}) se coupe si on y branche un switch.`, N => montant(N) && pp(N).every(x => coupe(N, x)), 'Un switch envoie des messages de spanning-tree, les BPDU ; un poste, jamais. BPDU guard coupe la prise au premier BPDU reçu. Il se règle prise par prise, ou d\'un coup pour toutes les prises en PortFast.', `(SW2)\nconfigure terminal\ninterface range ${RP}\nspanning-tree portfast\nspanning-tree bpduguard enable`,
+    { q: 'Qu\'est-ce qu\'un switch envoie, et qu\'un poste n\'envoie jamais ?', d: N => { const d = D(N, 'SW2'); if (!montant(N)) return `Le lien ${lien(N) ? c1(lien(N)) + ' ' : ''}vers SW1 est coupé : il reçoit aussi des BPDU, c'est normal entre deux switchs. BPDU guard ne s'y met pas.`; const L = pp(N).filter(x => !coupe(N, x)); if (!L.length || (L.length === 3 && !(d.plus && d.plus.bgd))) return ''; return d.plus && d.plus.bgd ? `${C(L)} : pas protégée${L.length > 1 ? 's' : ''}. Le réglage par défaut (« portfast bpduguard default ») n'agit que sur les prises en PortFast.` : `${C(L)} : pas encore protégée${L.length > 1 ? 's' : ''}. Vérifie avec « show running-config ».`; } }],
+  verif('show interfaces status err-disabled', 'SW2', 'quelle prise a été coupée, et pour quelle raison ?', 'Une prise coupée par le switch lui-même est en « err-disabled » : la colonne « Reason » donne la protection qui a agi. Les messages %SPANTREE et %PM-4-ERR_DISABLE sont aussi dans le terminal de SW2.', 'Le petit switch était déjà branché. Que lui est-il arrivé quand tu as allumé la protection ?'),
+  [`PC3 travaille de nouveau, branché directement sur la prise ${c1(K)}, sans le petit switch.`, N => chez(N) === K && S.ifStatus(N, 'SW2', K)[1] === 'up' && ping(N, 'PC3', 'PC1'), 'Règle la cause d\'abord : débranche SW9, et branche PC3 sur la prise. Puis rallume la prise à la main : une prise en « err-disabled » reste coupée tant qu\'on ne l\'a pas éteinte (shutdown), puis rallumée (no shutdown).', `(sur le plan : supprime le câble SW9 – SW2, puis relie PC3 à SW2, port ${c1(K)})\n(SW2)\nconfigure terminal\ninterface f0/${k}\nshutdown\nno shutdown`,
+    { q: 'Faut-il rallumer la prise d\'abord, ou enlever la cause d\'abord ?', d: N => { const p = chez(N); if (p && p !== K) return `PC3 est branché sur ${c1(p)}. La prise de son bureau est ${c1(K)}.`; if (p && err(N, K)) return `Le bon poste est branché, mais ${c1(K)} est toujours en « err-disabled » : le switch ne la rallume pas tout seul. Vérifie avec « show interfaces status ».`; const l = lk(N, 'SW9', 'SW2'), s = D(N, 'SW2').seen['cmd:no shutdown']; return l && err(N, K) && s ? `${c1(K)} s'est coupée de nouveau : SW9 y est toujours branché, et il envoie encore des BPDU.` : p && !err(N, K) && S.ifStatus(N, 'SW2', K)[1] !== 'up' ? `${c1(K)} est éteinte (shutdown) : il reste à la rallumer.` : ''; } }],
+  ['Les prises libres de SW2 sont éteintes.', N => { const L = seules(N); return L.length > 0 && L.every(x => D(N, 'SW2').ifs[x].shut) && [...pp(N).slice(0, 2), lien(N)].every(x => x && !D(N, 'SW2').ifs[x].shut); }, 'Une prise qui ne sert pas s\'éteint avec « shutdown ». Règle-les toutes en une fois avec « interface range » : les plages se séparent par une virgule. Repère les prises utilisées avec « show interfaces status ».', `(SW2)\nconfigure terminal\ninterface range ${RL}\nshutdown`,
+    { q: 'Quelqu\'un entre dans une salle vide avec son portable et un câble. Que se passe-t-il ?', d: N => { const d = D(N, 'SW2'), L = seules(N).filter(x => !d.ifs[x].shut), T = phys(d).filter(x => d.ifs[x].shut), u = T.filter(x => S.linkPeer(N, 'SW2', x, true)); if (u.length) return `${C(u)} est éteinte alors qu'un appareil y est branché.`; return T.length && L.length ? `Il reste ${L.length} prise${L.length > 1 ? 's' : ''} libre${L.length > 1 ? 's' : ''} allumée${L.length > 1 ? 's' : ''}, dont ${c1(L[0])}. « show interfaces status » les montre en « notconnect ».` : ''; } }]];
+  return { ctx: `Pour gagner une prise, quelqu'un a branché un vieux switch récupéré (SW9) sur la prise ${c1(K)} de son bureau. Depuis, le réseau de l'étage est lent : ce petit switch est devenu la racine du spanning-tree. La prochaine fois, ce sera peut-être une boucle.`, dem: ['Un switch branché sur une prise de bureau ne doit plus rien pouvoir changer au réseau.', 'PC3 doit pouvoir travailler, branché normalement.', 'Les prises qui ne servent pas doivent être éteintes.'],
+    notion: { p: ['Les switchs s\'échangent des messages, les BPDU, pour choisir une racine et éviter les boucles. Un switch inconnu avec une petite priorité prend la place de la racine, et tout le trafic se réorganise autour de lui.', 'BPDU guard protège les prises des postes : au premier BPDU reçu, le switch coupe la prise. Elle passe en « err-disabled ». On enlève la cause, puis on la rallume à la main.'], mots: [['BPDU', 'le message que les switchs s\'envoient pour le spanning-tree. Un poste n\'en envoie pas.'], ['PortFast', 'la prise d\'un poste passe tout de suite en service, sans les 30 secondes d\'attente.'], ['Err-disabled', 'prise coupée par le switch lui-même, après une erreur ou une violation.'], ['Reprise automatique (errdisable recovery)', 'réglage qui rallume la prise après un délai, 300 secondes d\'origine. Éteint d\'origine.']], src: [['Cisco : PortFast et BPDU guard (Catalyst 2960)', B + 'swstpopt.html'], RECUP] },
+    plan: [['Élément', 'Adresse', 'Branché sur'], ['SW1 (cœur, racine prévue)', '—', 'SW2 g0/1'], ['PC1', n(a, 11), 'SW2 f0/1'], ['PC2', n(a, 12), 'SW2 f0/2'], ['PC3', n(a, 13), `prise de bureau SW2 f0/${k}, aujourd'hui derrière SW9`], ['VLAN des postes', String(v), 'toutes les prises'], ['SW9', 'pas dans la documentation', 'SW2 f0/' + k]], tp: 'Documentation de l\'étage',
+    start: { devs: { SW1: P(500, 80), SW2: P(500, 230), PC1: P(220, 400), PC2: P(420, 420), SW9: P(700, 340), PC3: P(860, 440) }, links: [['SW1', 'g0/1', 'SW2', 'g0/1'], ['PC1', '', 'SW2', 'f0/1'], ['PC2', '', 'SW2', 'f0/2'], ['SW9', 'f0/1', 'SW2', 'f0/' + k], ['PC3', '', 'SW9', 'f0/2']], nom: { SW9: 'Switch récupéré' }, pc: { PC1: st(n(a, 11)), PC2: st(n(a, 12)), PC3: st(n(a, 13)) },
+      cli: { SW1: ['hostname SW1', `vlan ${v}`, 'exit', ...trunk('g0/1'), `spanning-tree vlan ${v} priority 24576`], SW2: ['hostname SW2', `vlan ${v}`, 'exit', ...accs('range f0/1-24', v), ...accs('g0/2', v), ...trunk('g0/1')], SW9: ['hostname SW9', `vlan ${v}`, 'exit', ...accs('range f0/1-24', v), `spanning-tree vlan ${v} priority 4096`] } }, goals: fin(G, 'SW2'),
+    sol: { cli: { SW2: ['do show spanning-tree', `interface range ${RP}`, 'spanning-tree portfast', 'spanning-tree bpduguard enable', 'exit', 'do show interfaces status err-disabled', `interface range ${RL}`, 'shutdown', 'exit'] }, puis: [{ unlink: [['SW9', 'SW2'], ['PC3', 'SW9']], links: [['PC3', '', 'SW2', 'f0/' + k]], cli: { SW2: ['do show spanning-tree', 'do show interfaces status err-disabled', `interface f0/${k}`, 'shutdown', 'no shutdown', 'exit'] } }] },
+    learn: ['PortFast et BPDU guard vont ensemble, sur les prises des postes seulement.', 'Prise en err-disabled : la cause d\'abord, puis shutdown et no shutdown.', 'Une prise éteinte ne peut pas servir à entrer dans le réseau.'], piege: 'Rallumer la prise sans avoir enlevé la cause : elle se coupe de nouveau au BPDU suivant, en 2 secondes au plus.', vrai: 'Beaucoup d\'entreprises rangent aussi les prises libres dans un VLAN qui ne mène nulle part. Avec la reprise automatique, note chaque coupure : une prise qui se rallume toute seule cache le problème.' }; } },
+
+/* ---------- Sécurité des ports ---------- */
+{ id: 'l-psec', fam: 'lab', niv: 3, min: 25, pre: ['l-bpdu'], t: 'Port-security : une seule machine par prise', def: { v: 10, a: 10, k: 1 }, rnd: () => { const t = tire(); return { v: t.v, a: t.a, k: 1 + rnd(9), sans: 1 }; }, f: ({ v, a, k }) => {
+  const p1 = 'FastEthernet0/' + k, p2 = 'FastEthernet0/' + (k + 1), I = (N, x) => D(N, 'SW1').ifs[x], err = (N, x) => X.SEC.err(D(N, 'SW1'), x), garde = p => p ? [...(p.fix || []), ...(p.sticky ? p.macs : [])] : [];
+  const ok = (N, x, id, viol) => { const p = I(N, x).ps; return !!p && !!p.on && p.max === 1 && p.viol === viol && garde(p).length === 1 && garde(p)[0] === D(N, id).mac; };
+  const dit = (N, x, id, viol) => { const p = I(N, x).ps; if (!p) return ''; const q = c1(x); if (!p.on) return `Les réglages de ${q} sont écrits, mais la protection est éteinte : il manque la commande « switchport port-security » toute seule. « show port-security interface » dit « Port Security : Disabled ».`; if (p.max !== 1) return `${q} accepte ${p.max} machines : une deuxième peut se brancher derrière un petit switch.`; const g = garde(p);
+    if (!g.length) return `${q} connaît ${id}, mais seulement en mémoire : l'adresse s'oublie dès qu'on débranche le câble. Elle doit être écrite dans la configuration (ligne « Sticky » ou « Configured » de « show port-security interface »).`; if (g[0] !== D(N, id).mac) { const o = Object.values(N.devs).find(d => d.mac === g[0]); return `L'adresse retenue sur ${q} est celle ${o ? 'de ' + o.id : 'd\'une autre machine'}, pas celle de ${id}. Oublie-la, puis laisse le switch apprendre la bonne.`; } return p.viol !== viol ? `En cas de violation, ${q} est en « ${p.viol} ». ${{ shutdown: 'La prise se coupe.', restrict: 'La prise reste allumée, les trames sont jetées et comptées.', protect: 'Les trames sont jetées sans rien écrire : personne ne le saura.' }[p.viol]} Ce n'est pas ce qui est demandé ici.` : ''; };
+  const regl = (x, viol) => [`interface ${x.replace('FastEthernet', 'f')}`, 'switchport port-security', 'switchport port-security maximum 1', `switchport port-security violation ${viol}`, 'switchport port-security mac-address sticky'], Q1 = regl(p1, 'shutdown'), Q2 = regl(p2, 'restrict');
+  const G = [
+  [`La prise de PC1 (${c1(p1)}) n'accepte que lui : SW1 garde son adresse MAC dans la configuration, et coupe la prise si une autre machine s'y branche.`, N => ok(N, p1, 'PC1', 'shutdown'), 'En configuration d\'interface : allume « port-security », avec 1 adresse au maximum et la réaction « shutdown ». Avec « sticky », le switch écrit tout seul l\'adresse qu\'il voit.', ['(SW1)', 'configure terminal', ...Q1].join('\n'), { q: 'À quoi un switch reconnaît-il une machine ?', d: N => dit(N, p1, 'PC1', 'shutdown') }],
+  [`La prise de PC2 (${c1(p2)}) n'accepte que lui aussi, mais elle reste allumée : les autres machines sont bloquées et comptées.`, N => ok(N, p2, 'PC2', 'restrict'), 'Même réglage, avec une autre réaction : « restrict » jette les trames, écrit un message et augmente un compteur, sans couper la prise.', ['(SW1)', 'configure terminal', ...Q2].join('\n'), { q: 'Il y a trois réactions possibles à une violation. Laquelle bloque sans couper, et laisse une trace ?', d: N => dit(N, p2, 'PC2', 'restrict') }],
+  ['Fais l\'essai : débranche PC1, et mets le portable inconnu (PC3) à sa place. SW1 coupe la prise.', N => vu(N, 'violation ' + p1, 'SW1'), `Sur le plan : supprime le câble de PC1, puis relie PC3 au même port de SW1 (${c1(p1)}).`, `(sur le plan : supprime le câble PC1 – SW1, puis relie PC3 à SW1, port ${c1(p1)})`, { q: 'Une protection jamais essayée est une protection dont on ne sait rien. Comment provoquer la violation ?', d: N => { const p = port(N, 'SW1', 'PC3'); return p && p !== p1 ? `PC3 est branché sur ${c1(p)}, une prise sans protection : il a accès au réseau. L'essai se fait sur ${c1(p1)}.` : ''; } }],
+  ['Remets PC1 à sa place et rallume sa prise : il joint SRV1 de nouveau.', N => vu(N, 'violation ' + p1, 'SW1') && port(N, 'SW1', 'PC1') === p1 && S.ifStatus(N, 'SW1', p1)[1] === 'up' && ping(N, 'PC1', 'SRV1'), 'Rebrancher le bon poste ne suffit pas : la prise est en « err-disabled ». Éteins-la, puis rallume-la.', `(sur le plan : supprime le câble de PC3, puis relie PC1 à SW1, port ${c1(p1)})\n(SW1)\nconfigure terminal\ninterface ${p1.replace('FastEthernet', 'f')}\nshutdown\nno shutdown`,
+    { q: 'La bonne machine est revenue. La prise le sait-elle ?', d: N => { const p = port(N, 'SW1', 'PC1'); if (p === p1 && err(N, p1)) return `PC1 est bien branché, mais ${c1(p1)} reste coupée : « show port-security interface » affiche « Secure-shutdown ». Le switch attend que tu la rallumes toi-même.`; return p && p !== p1 ? `PC1 est branché sur ${c1(p)}. Sa prise est ${c1(p1)}.${err(N, p) ? ' Son adresse est réservée à une autre prise : SW1 a aussi coupé celle-ci.' : ''}` : port(N, 'SW1', 'PC3') === p1 && D(N, 'SW1').seen['cmd:no shutdown'] && err(N, p1) ? `${c1(p1)} s'est coupée de nouveau : PC3 y est toujours branché.` : ''; } }],
+  verif('show port-security', 'SW1', 'combien d\'adresses sur chaque prise, et quelle réaction ?', 'Une ligne par prise protégée : le maximum, le nombre d\'adresses connues, le nombre de violations et la réaction.', 'Tu arrives demain dans une entreprise. Comment voir d\'un coup d\'œil quelles prises sont protégées ?')];
+  return { ctx: 'À l\'accueil d\'un cabinet, deux postes sont dans un lieu ouvert au public. Hier, un visiteur a débranché un poste pour mettre son portable sur la prise, et il a eu accès au réseau.', dem: [`PC1 (${c1(p1)}) : au moindre doute, la prise se coupe.`, `PC2 (${c1(p2)}) sert aux rendez-vous : il ne doit jamais être coupé, mais les autres machines sont refusées.`],
+    notion: { p: ['Chaque carte réseau a une adresse physique, l\'adresse MAC. Avec port-security, le switch note celle qui a le droit de parler sur une prise. Une autre machine s\'y branche : c\'est une violation.', 'La réaction se choisit : « shutdown » coupe la prise, « restrict » jette les trames et les compte, « protect » les jette sans rien dire.'], mots: [['Adresse MAC', 'l\'adresse physique d\'une carte réseau, comme 0050.7966.6800.'], ['Sticky', 'le switch écrit lui-même dans sa configuration l\'adresse qu\'il apprend. Il faut encore la sauvegarder.'], ['Violation', 'une machine de trop, ou une adresse déjà réservée à une autre prise.'], ['Secure-shutdown', 'état d\'une prise coupée par port-security. Dans « show interfaces status », c\'est « err-disabled ».']], src: [['Cisco : sécurité des ports (Catalyst 2960)', B + 'swtrafc.html'], RECUP] },
+    plan: [['Élément', 'Adresse', 'Prise de SW1'], ['PC1', n(a, 11), c1(p1)], ['PC2', n(a, 12), c1(p2)], ['SRV1', n(a, 5), 'f0/24'], ['PC3 (portable inconnu)', n(a, 66), 'à brancher pour l\'essai'], ['VLAN', String(v), 'toutes']],
+    start: { devs: { SW1: P(500, 200), PC1: P(250, 380), PC2: P(480, 420), SRV1: P(760, 380), PC3: P(150, 150) }, links: [['PC1', '', 'SW1', p1], ['PC2', '', 'SW1', p2], ['SRV1', '', 'SW1', 'f0/24']], nom: { PC1: 'Accueil', PC2: 'Rendez-vous', PC3: 'Portable inconnu' }, pc: { PC1: st(n(a, 11)), PC2: st(n(a, 12)), PC3: st(n(a, 66)), SRV1: st(n(a, 5)) }, cli: { SW1: ['hostname SW1', `vlan ${v}`, 'exit', ...accs('range f0/1-24', v)] } }, goals: fin(G, 'SW1'),
+    sol: { cli: { SW1: [...Q1, ...Q2, 'exit'] }, puis: [{ unlink: [['PC1', 'SW1']], links: [['PC3', '', 'SW1', p1]] }, { unlink: [['PC3', 'SW1']], links: [['PC1', '', 'SW1', p1]], cli: { SW1: [Q1[0], 'shutdown', 'no shutdown', 'exit'] } }] },
+    learn: ['Rien n\'est protégé sans la ligne « switchport port-security » toute seule.', 'Sticky écrit l\'adresse dans la configuration en cours : sans sauvegarde, elle disparaît au redémarrage.', 'Une prise coupée se rallume avec shutdown, puis no shutdown.'], piege: 'Allumer « sticky » pendant que la mauvaise machine est branchée : c\'est elle qui devient la machine autorisée.', vrai: 'Une adresse MAC se copie : port-security arrête les branchements au hasard, pas un attaquant décidé. Pour identifier vraiment une machine ou une personne, les entreprises utilisent le 802.1X, avec un serveur RADIUS.' }; } }
+]);
 })();
 /* =====================================================================
    Comparer une vraie configuration (show running-config) à l'objectif d'un lab. Sans page.
@@ -9358,17 +9717,17 @@ function installe(R, id, texte) {
   const cache = (o, k, w, quoi) => { const p = o && o[k]; if (!p || !X.dejaCh(p)) return; const x = w && w[k]; if (x && X.pwOk(p, x)) { o[k] = x; return; } if (/Qb5LzN9Xm0$/.test(p)) return; if (x) o[k] = x; (note.mdp = note.mdp || []).push(quoi); };
   cache(d, 'secret', m, 'enable secret'); cache(d, 'enpw', m, 'enable password'); cache(d.con, 'pw', m.con, 'console'); cache(d.vty, 'pw', m.vty, 'lignes vty'); for (const u of Object.keys(d.users || {})) cache(d.users[u], 'pw', (m.users || {})[u] || {}, 'utilisateur ' + u);
   for (const [n, i] of Object.entries(d.ifs)) if (i.ps && i.ps.macs && i.ps.macs.length) { const j = (m.ifs[n] || {}).ps; i.ps.macs = j ? j.macs.slice() : []; }
-  d.startup = S.snap(d); return { N, d, r, note };
+  S.surveille(N); d.startup = S.snap(d); return { N, d, r, note };
 }
 function evalue(R, N) { rejoue(N, R.postes); return R.buts.map(b => essai(b.ok, N)); }
 
 /* ---------- Découper une configuration en éléments : un réglage = une clé, ses lignes ---------- */
 const VIDE = /^(version|building|current|using|!|end$|no service |service timestamps|ip classless|no ip address|duplex auto|speed auto|log-adjacency|description$|line aux)/i;
-const SEUL = [/^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
+const SEUL = [/^ip dhcp snooping (?:vlan|limit rate)/, /^ip arp inspection (?:vlan|validate|filter \S+|limit)/, /^errdisable recovery interval/, /^spanning-tree portfast (?:bpduguard )?default/, /^spanning-tree (?:portfast|bpduguard)/, /^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
   /^ip address \S+ \S+ secondary/, /^ip address/, /^encapsulation/, /^switchport (?:access vlan|mode|trunk native vlan|trunk allowed vlan|voice vlan|port-security (?:maximum|violation|mac-address sticky)|port-security)/, /^ip access-group \S+ (?:in|out)/, /^ip nat (?=inside|outside)/, /^standby \d+ (?:ip|priority|preempt|track \S+)/, /^standby version/, /^glbp \d+ (?:ip|priority|preempt|load-balancing)/, /^(?:clock rate|bandwidth|description|duplex|speed|channel-group|name)/, /^ip ospf (?:cost|priority|hello-interval|dead-interval|\d+ area)/, /^ip helper-address/,
   /^version/, /^router-id/, /^eigrp router-id/, /^network \S+/, /^(?:password|login|logging synchronous|exec-timeout|history size|transport input|access-class)/];
 const cle = l => { if (/^ip access-group/.test(l)) return 'ip access-group ' + l.split(' ')[3]; if (/^ip nat (inside|outside)$/.test(l)) return 'ip nat'; if (/^switchport port-security mac-address sticky \S/.test(l)) return ''; for (const r of SEUL) { const m = r.exec(l); if (m) return m[0].trim(); } return l; };
-const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|ip access-list \S+ \S+|ip dhcp pool \S+)$/;
+const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|arp access-list \S+|ip access-list \S+ \S+|ip dhcp pool \S+)$/;
 /* clé → { b : bloc, h : ligne d'en-tête, k : réglage, L : lignes } */
 function elements(N, d) {
   const clair = Object.assign({}, d, { pwenc: false }), T = X.runCfg(N, clair).split('\n'), M = new Map(); let b = '', h = '', ent = null;
@@ -9426,7 +9785,7 @@ const genre = L => L.some(l => /^\s*(switchport|spanning-tree portfast|interface
 /* Numéro de la ligne collée qui a donné ce réglage */
 function situe(L, b, l) {
   const nu = x => x.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^\S+[>#] ?/, ''), v = nu(l), can = x => { const m = /^interface (.+)$/.exec(nu(x)); return m ? 'interface ' + LectureIOS.canonIf(m[1]) : nu(x).replace(/^line con(sole)? 0.*/, 'line con').replace(/^line vty.*/, 'line vty').replace(/^(router \w+).*/, '$1'); }, B = b ? can(b.replace(/^line con$/, 'line con 0')) : ''; let c = '';
-  for (let k = 0; k < L.length; k++) { const x = L[k]; if (!x.trim()) continue; if (/^\s*!/.test(x)) { c = ''; continue; } const t = nu(x); if (/^(interface|router|line|vlan \d+|ip access-list|ip dhcp pool)(?: |$)/.test(t)) c = can(x); else if (!/^\s/.test(x) && L.some(y => /^\s+\S/.test(y))) c = ''; if (t === v && (!B || c === B)) return k + 1; }
+  for (let k = 0; k < L.length; k++) { const x = L[k]; if (!x.trim()) continue; if (/^\s*!/.test(x)) { c = ''; continue; } const t = nu(x); if (/^(interface|router|line|vlan \d+|ip access-list|arp access-list|ip dhcp pool)(?: |$)/.test(t)) c = can(x); else if (!/^\s/.test(x) && L.some(y => /^\s+\S/.test(y))) c = ''; if (t === v && (!B || c === B)) return k + 1; }
   return 0;
 }
 
@@ -9496,7 +9855,7 @@ const versQui = (c, P) => { const V = [...new Set(P.map(p => (enFace(c, p.replac
 const nomReseau = (net, m) => plen(ip2n(m)) === 0 ? 'tout le reste (route par défaut)' : `${net}${pl(m)}`;
 const ailleurs = (c, l) => { const x = c.B.find(e => e.k === 'ip address' && e.b !== c.e.bloc && e.L[0] === l); return x ? x.b.slice(10) : ''; };
 
-const V = { ib: 'show ip interface brief', run: 'show running-config', rt: 'show ip route', vl: 'show vlan brief', tr: 'show interfaces trunk', acl: 'show access-lists', nat: 'show ip nat statistics', on: 'show ip ospf neighbor', en: 'show ip eigrp neighbors', pr: 'show ip protocols', hs: 'show standby brief', gl: 'show glbp brief', ps: 'show port-security', st: 'show spanning-tree', ec: 'show etherchannel summary', ssh: 'show ip ssh' };
+const V = { ib: 'show ip interface brief', run: 'show running-config', rt: 'show ip route', vl: 'show vlan brief', tr: 'show interfaces trunk', acl: 'show access-lists', nat: 'show ip nat statistics', on: 'show ip ospf neighbor', en: 'show ip eigrp neighbors', pr: 'show ip protocols', hs: 'show standby brief', gl: 'show glbp brief', ps: 'show port-security', st: 'show spanning-tree', ec: 'show etherchannel summary', ssh: 'show ip ssh', sn: 'show ip dhcp snooping', da: 'show ip arp inspection', dai: 'show ip arp inspection interfaces', er: 'show interfaces status err-disabled', rec: 'show errdisable recovery' };
 
 /* ---------- Réglages d'une interface ---------- */
 function adresse(c) {
@@ -9529,6 +9888,9 @@ const REGLES = [
 [IF, /^channel-group/, c => ({ t: `${c.ou} : agrégat ${c.b.length ? 'différent' : 'absent'}`, p: 'Les liens d\'un EtherChannel doivent avoir le même numéro de groupe d\'un côté, et des modes compatibles des deux côtés (active avec active ou passive ; desirable avec desirable ou auto ; on avec on). Sinon le spanning-tree bloque les liens en trop.', v: V.ec })],
 [IF, /^spanning-tree portfast/, c => ({ t: `${c.ou} : PortFast ${c.a.length ? 'absent' : 'en trop'}`, p: c.a.length ? 'Sans PortFast, un poste attend environ 30 secondes avant que le port ne laisse passer ses trames.' : 'PortFast est réservé aux ports des postes. Sur un lien entre switchs, il peut créer une boucle.', v: V.run })],
 [IF, /^spanning-tree bpduguard/, c => ({ t: `${c.ou} : BPDU guard ${c.a.length ? 'absent' : 'en trop'}`, p: 'BPDU guard éteint le port si un switch y est branché. Il se met sur les ports des postes, jamais entre deux switchs.', v: V.run })],
+[IF, /^ip dhcp snooping trust/, c => ({ t: `${c.ou} : port sûr pour le DHCP ${c.a.length ? 'absent' : 'en trop'}`, p: c.a.length ? `Les réponses du vrai serveur DHCP arrivent par ici${versQui(c, c.e.ports)}. Sur un port non sûr, le switch les jette : les postes ne reçoivent plus d'adresse.` : `Un port sûr accepte les réponses de n'importe quel serveur DHCP. Sur une prise de poste${versQui(c, c.e.ports)}, un faux serveur peut donc répondre.`, v: V.sn })],
+[IF, /^ip arp inspection trust/, c => ({ t: `${c.ou} : port sûr pour l'ARP ${c.a.length ? 'absent' : 'en trop'}`, p: c.a.length ? `L'appareil branché ici${versQui(c, c.e.ports)} a une adresse fixe : elle n'est pas dans la table des liaisons, et le switch jette ses messages ARP. Ce réglage est différent de « ip dhcp snooping trust » : il faut les deux.` : `Sur un port sûr, les messages ARP ne sont pas contrôlés : un poste branché ici${versQui(c, c.e.ports)} peut se faire passer pour la passerelle.`, v: V.dai })],
+[IF, /^ip (dhcp snooping|arp inspection) limit/, c => ({ t: `${c.ou} : limite de messages par seconde différente`, p: 'Au-delà de cette limite, le switch coupe le port. Trop basse, elle coupe un poste normal ; sans limite, un poste peut inonder le switch.', v: c.e.k.includes('arp') ? V.dai : V.sn })],
 [IF, /^no switchport/, c => ({ t: `${c.ou} : ${c.a.length ? 'toujours un port de switch' : 'port routé en trop'}`, p: 'Sur un switch de couche 3, « no switchport » transforme le port en interface de routeur. C\'est nécessaire avant de lui donner une adresse IP.', v: V.ib })],
 [IF, /^ip nat$/, c => { const x = mots(c.a[0], 2), y = mots(c.b[0], 2); return { t: x && y ? `${c.ou} : NAT ${y} au lieu de ${x}` : `${c.ou} : ip nat ${x || y} ${x ? 'absent' : 'en trop'}`, p: 'Le NAT ne traduit que les paquets qui entrent par une interface « inside » (côté privé) et sortent par une interface « outside » (côté Internet). S\'il manque un côté, ou s\'ils sont inversés, rien n\'est traduit et Internet ne sait pas répondre.', v: V.nat + ' : lignes « Outside interfaces » et « Inside interfaces »' }; }],
 [IF, /^ip access-group/, c => { const s = mots(c.e.k, 2), x = mots(c.a[0], 2), y = mots(c.b[0], 2), autre = c.B.find(e => /^ip access-group/.test(e.k) && e.L[0].split(' ')[2] === x && (e.b !== c.e.bloc || e.k !== c.e.k)); return { t: x && y ? `${c.ou} : ACL ${y} au lieu de ${x}` : x ? `${c.ou} : ACL ${x} pas appliquée en « ${s} »` : `${c.ou} : ACL ${y} appliquée en trop`, p: !x ? 'Cette liste filtre un trafic que le lab veut laisser passer. Et une ACL qui n\'autorise rien refuse tout : elle finit toujours par un « deny any » invisible.' : autre ? `L'ACL ${x} est bien écrite, mais posée sur ${court(autre.b.slice(10))} en « ${autre.k.split(' ')[2]} ». « in » filtre ce qui entre dans le routeur par cette interface, « out » ce qui en sort.` : `Une ACL écrite mais appliquée nulle part ne filtre rien. « in » filtre ce qui entre dans le routeur par cette interface, « out » ce qui en sort.`, v: 'show ip interface ' + court(c.e.ports[0] || '') }; }],
@@ -9573,6 +9935,16 @@ const REGLES = [
 [/^$/, /^ip nat inside source list/, c => { const x = c.a[0] || '', y = c.b[0] || ''; if (c.e.type !== 'change') return { t: `Règle de NAT ${c.a.length ? 'absente' : 'en trop'}`, p: c.a.length ? 'Cette ligne relie les trois morceaux : qui a le droit de sortir (la liste), par où (l\'interface ou le pool), et le partage de l\'adresse (overload).' : 'Une règle de NAT en trop peut prendre les paquets à la place de la bonne.', v: V.nat }; const o = /overload/.test(x) && !/overload/.test(y); return { t: o ? 'NAT : « overload » absent' : 'NAT : règle différente', p: o ? 'Sans overload, une adresse publique ne sert qu\'à un seul poste à la fois : le premier sort, les suivants non. Avec overload (PAT), tous la partagent grâce aux numéros de port.' : 'L\'interface doit être celle du côté Internet, et le numéro celui de la liste qui autorise le réseau privé.', v: V.nat }; }],
 [/^$/, /^ip nat inside source static/, c => ({ t: `NAT statique ${c.e.type === 'manque' ? 'absent' : c.e.type === 'trop' ? 'en trop' : 'différent'}`, p: 'L\'ordre est : adresse privée du serveur, puis adresse publique. Cette règle permet à Internet d\'entrer vers ce serveur.', v: 'show ip nat translations' })],
 [/^$/, /^ip nat pool/, c => ({ t: `Pool NAT ${mots(c.e.k, 3)} ${c.e.type === 'manque' ? 'absent' : c.e.type === 'trop' ? 'en trop' : 'différent'}`, p: 'Le pool est la réserve d\'adresses publiques. La règle de NAT le cherche par son nom : une lettre différente, et elle ne trouve rien.', v: V.nat })],
+[/^$/, /^ip dhcp snooping vlan/, c => ({ t: `DHCP snooping : VLAN ${mots(c.b[0], 4) || 'non précisé'} au lieu de ${mots(c.a[0], 4) || 'aucun'}`, p: 'La protection n\'agit que dans les VLAN de cette liste. Dans les autres, un faux serveur DHCP peut répondre.', v: V.sn + ' : ligne « configured on following VLANs »' })],
+[/^$/, /^no ip dhcp snooping information/, c => ({ t: `Option 82 ${c.a.length ? 'toujours ajoutée' : 'plus ajoutée'} aux demandes DHCP`, p: c.a.length ? 'Le switch ajoute une étiquette (l\'option 82) aux demandes des postes. Le switch suivant, qui surveille aussi, jette une demande étiquetée reçue par un port non sûr : les postes n\'ont plus d\'adresse.' : 'Sans l\'option 82, le serveur ne sait plus de quelle prise vient la demande. Le lab n\'en a pas besoin.', v: V.sn + ' : ligne « Insertion of option 82 »' })],
+[/^$/, /^ip dhcp snooping$/, c => ({ t: `DHCP snooping ${c.a.length ? 'pas allumé' : 'allumé en trop'}`, p: c.a.length ? 'Cette ligne est l\'interrupteur général. Sans elle, la liste des VLAN et les ports sûrs sont écrits, mais rien n\'est contrôlé.' : 'Le switch jette les réponses DHCP qui arrivent par un port non sûr, ce que le lab ne prévoit pas ici.', v: V.sn })],
+[/^$/, /^ip dhcp snooping/, c => ({ t: `« ${(c.a[0] || c.b[0]).trim()} » ${c.a.length ? 'absent' : 'en trop'}`, p: /allow-untrusted/.test(c.e.k) ? 'Cette ligne accepte, sur un port non sûr, une demande DHCP déjà étiquetée par un autre switch (option 82).' : 'Un détail du DHCP snooping est différent de celui du lab.', v: V.sn })],
+[/^$/, /^ip arp inspection vlan/, c => ({ t: `Inspection ARP : VLAN ${mots(c.b[0], 4) || 'non précisé'} au lieu de ${mots(c.a[0], 4) || 'aucun'}`, p: 'L\'inspection n\'agit que dans les VLAN de cette liste. Dans les autres, un poste peut répondre à la place de la passerelle.', v: V.da })],
+[/^$/, /^ip arp inspection filter/, c => ({ t: `Liste ARP ${mots(c.e.k, 4)} ${c.a.length ? c.b.length ? 'appliquée à un autre VLAN' : 'pas appliquée' : 'appliquée en trop'}`, p: 'Une liste ARP écrite ne sert à rien tant que cette ligne ne l\'applique pas à un VLAN. Les appareils à adresse fixe restent alors bloqués.', v: V.da + ' : colonne « ACL Match »' })],
+[/^$/, /^ip arp inspection/, c => ({ t: `« ${(c.a[0] || c.b[0]).trim()} » ${c.a.length ? 'absent' : 'en trop'}`, p: '« validate » ajoute des contrôles : l\'adresse MAC de la trame doit être la même que celle écrite dans le message ARP.', v: V.da })],
+[/^$/, /^arp access-list/, c => ({ t: `Liste ARP ${mots(c.e.k, 2)} ${c.a.length ? c.b.length ? 'différente' : 'absente' : 'en trop'}`, p: 'Chaque ligne autorise une adresse IP avec une adresse MAC, pour un appareil sans DHCP. Une adresse fausse, et ses messages ARP sont jetés.', v: 'show arp access-list' })],
+[/^$/, /^errdisable recovery/, c => ({ t: `Reprise automatique des ports ${c.a.length ? 'différente ou absente' : 'en trop'}`, p: 'Ces lignes disent quelles causes font rallumer un port coupé, et après combien de secondes. Sans elles, il reste coupé jusqu\'à « shutdown » puis « no shutdown ».', v: V.rec })],
+[/^$/, /^spanning-tree portfast/, c => ({ t: `« ${c.e.k} » ${c.a.length ? 'absent' : 'en trop'}`, p: /bpduguard/.test(c.e.k) ? 'Cette ligne met BPDU guard d\'un coup sur tous les ports en PortFast. Un port sans PortFast n\'est pas protégé.' : 'Cette ligne met PortFast sur tous les ports access. Un trunk n\'est pas concerné.', v: 'show spanning-tree summary' })],
 [/^$/, /^ip dhcp/, c => ({ t: `DHCP du routeur : ${/^ip dhcp pool/.test(c.e.k) ? 'pool ' + mots(c.e.k, 3) : 'adresses exclues'} ${c.e.type === 'manque' ? 'absent' + (/pool/.test(c.e.k) ? '' : 'es') : c.e.type === 'trop' ? 'en trop' : 'différent' + (/pool/.test(c.e.k) ? '' : 'es')}`, p: /^ip dhcp pool/.test(c.e.k) ? 'Le pool donne aux postes leur réseau, leur passerelle et leur DNS. Une valeur fausse ici se retrouve sur tous les postes. (Hors cours.)' : 'Les adresses exclues ne sont jamais distribuées : elles évitent un doublon avec la passerelle ou un serveur. (Hors cours.)', v: 'show ip dhcp binding' })],
 
 /* ---------- Nom, mots de passe, accès à distance ---------- */
@@ -9619,7 +9991,7 @@ const annule = l => /^no /.test(l) ? l.slice(3) : /^switchport mode/.test(l) ? '
 function corrige(e, c) {
   const at = e.a.flatMap(x => x.L.map(l => l)), eu = e.b.flatMap(x => x.L), tete = /^interface/.test(e.bloc) ? plage(e.ports) : e.bloc === 'line con' ? 'line console 0' : '', enTete = x => (c.A.find(y => y.b === e.bloc && y.k === '#') || c.B.find(y => y.b === e.bloc && y.k === '#') || { L: [x] }).L[0], o = ['configure terminal'];
   if (/^banner/.test(e.k)) o.push(...(at.length ? [at[0].replace(/\^C/g, '#')] : ['no ' + e.k]));
-  else if (/^(vlan \d|ip access-list|ip dhcp pool)/.test(e.k)) { if (eu.length && !(at.length && /^vlan/.test(e.k))) o.push('no ' + e.k); o.push(...at.map(NUM)); if (at.length) o.push('exit'); }
+  else if (/^(vlan \d|ip access-list|arp access-list|ip dhcp pool)/.test(e.k)) { if (eu.length && !(at.length && /^vlan/.test(e.k))) o.push('no ' + e.k); o.push(...at.map(NUM)); if (at.length) o.push('exit'); }
   else if (/^access-list/.test(e.k)) { if (eu.length) o.push('no ' + e.k); o.push(...at); }
   else if (e.k === '#') { if (e.type === 'trop') o.push('no ' + eu[0]); else { const T = e.type === 'change' ? c.A.filter(x => x.b === e.bloc).flatMap(x => x.L) : at; if (e.type === 'change' && /^router/.test(e.bloc)) o.push('no ' + eu[0]); o.push(...T); if (/^interface/.test(e.bloc) && !T.includes('shutdown')) o.push('no shutdown'); } }
   else {
@@ -9774,7 +10146,7 @@ function renderList() {
   qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
 }
-function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
+function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); coupes = null; veille(); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
 /* s.h : aide ouverte dans ce passage (0 aucune, 1 indice, 2 réponse, null inconnue). s.vu : ce passage a déjà donné sa preuve. */
 const autres = () => cur.e && N.v && JSON.stringify(N.v) !== JSON.stringify(X.vals(cur.e));
 function aide(k) { const s = ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}; AIDE('net', cur.e.id, autres() ? 1 : 0); if (s.vu || (s.h || 0) >= k) return; s.h = k; store(); }
@@ -9783,6 +10155,15 @@ function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }
 function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
 
 /* ---------- Consignes ---------- */
+const aFaire = e => (e.pre || []).map(p => X.E.find(x => x.id === p)).filter(Boolean);
+/* Variante sans aide : les valeurs changent, les aides sont cachées. Les afficher compte. */
+const sansAide = () => !!(cur.e && N.v && N.v.sans && !(ST.ex[cur.e.id] || {}).h);
+const notion = (n, ouvre) => `<details class="ci-notion" id="nlNot"${ouvre ? ' open' : ''}><summary>${svgI('book')}<span>La notion de ce lab</span></summary><div>${n.p.map(x => `<p>${typo(esc(x))}</p>`).join('')}<h4 aria-level="3">Les mots à connaître</h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}</dt><dd>${typo(esc(d))}</dd>`).join('')}</dl><p class="empty">Hors cours. Sources lues le 25/12/2026 : ${n.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${typo(esc(t))}</a>`).join(' · ')}</p></div></details>`;
+/* Un objectif : l'ouvrir donne un indice (une question, ou la méthode), puis la réponse. Un lab complet a les trois : question, méthode, réponse. */
+function objectif(g, i, nu) {
+  const x = g[4] || {}, tete = `<span class="mk">○</span> <span>${esc(g[0])}</span>`, rep = `<details class="nl-sol" data-n="2"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details>`;
+  return `<li data-i="${i}">${nu ? `<div class="nl-nu">${tete}</div>` : `<details data-n="1"><summary>${tete}</summary>${x.q ? `<p>${typo(esc(x.q))}</p><details class="nl-sol" data-n="1"><summary>Voir la méthode</summary><p>${typo(esc(g[2]))}</p>${rep}</details>` : `<p>${typo(esc(g[2]))}</p>${rep}`}</details>`}<p class="nl-ret" hidden></p></li>`;
+}
 function renderBrief() {
   const B = q('#nlBrief');
   if (cur.free) {
@@ -9790,32 +10171,44 @@ function renderBrief() {
     q('#nlName').oninput = ev => { cur.free.name = ev.target.value.trim() || 'Sans nom'; store(); };
     let sure = false; q('#nlDelNet').onclick = ev => { if (!sure) { sure = true; ev.target.textContent = 'Confirmer la suppression'; return; } ST.free = ST.free.filter(f => f !== cur.free); store(); back(); }; return;
   }
-  const e = cur.e, [h, ...rows] = DEF.plan;
+  const e = cur.e, [h, ...rows] = DEF.plan, nu = sansAide(), P = aFaire(e), varie = !!(e.fam && e.rnd);
   B.innerHTML = `<div class="bar"><span class="eyebrow">${{ lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 aria-level="2" style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4 aria-level="3">${e.fam === 'lab' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
-<p class="empty">${typo(esc(window.SAVOIRS_TXT('net', e.id)))}</p><h4 aria-level="3">${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
-<h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => `<li data-i="${i}"><details><summary><span class="mk">○</span> <span>${esc(g[0])}</span></summary><p>${typo(esc(g[2]))}</p><details class="nl-sol"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details></details></li>`).join('')}</ol>
-<p class="empty">Clique sur un objectif pour avoir un indice. Un indice ouvert compte : l'exercice prouve alors le niveau « Guidé ».</p>
-<div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul><p class="empty" id="nlPr"></p><div class="actions"><button class="btn" id="nlNext">Exercice suivant</button></div></div>
-<div class="actions">${e.fam ? '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}${DEF.sol.cli ? '<button class="btn" id="nlCmp">Comparer une vraie configuration</button>' : ''}<button class="btn" id="nlReset">Recommencer</button></div>`;
-  B.querySelectorAll('.nl-goals details').forEach(d => d.addEventListener('toggle', () => { if (!d.open) return; const r = d.classList.contains('nl-sol'); aide(r ? 2 : 1); if (r) BLOQUE.aide('net', cur.e.id, +d.closest('li').dataset.i, stat, ouLi); }));
+<p class="empty">${typo(esc(window.SAVOIRS_TXT('net', e.id)))}${P.length ? ` À faire avant : ${P.map(x => `<button class="link" data-pre="${x.id}">${typo(esc(x.t))}</button>`).join(' ')}` : ''}</p><h4 aria-level="3">${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
+${DEF.notion ? notion(DEF.notion, !nu && !(ST.ex[e.id] || {}).net) : ''}<h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => objectif(g, i, nu)).join('')}</ol>
+${nu ? `<p class="empty">Variante sans aide : d'autres valeurs, et aucun indice. <button class="link" id="nlAide">Afficher les aides</button> (elles comptent).</p>` : `<p class="empty">Clique sur un objectif pour avoir un indice${DEF.goals.some(g => g[4]) ? ', puis la méthode, puis la réponse' : ''}. Un indice ouvert compte : l'exercice prouve alors le niveau « Guidé ».</p>`}
+<div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>${DEF.piege ? `<p><b>Le piège classique.</b> ${typo(esc(DEF.piege))}</p><p><b>Sur un vrai switch.</b> ${typo(esc(DEF.vrai))}</p>` : ''}<p class="empty" id="nlPr"></p><div class="actions">${varie ? '<button class="btn" id="nlVar">Faire la variante sans aide</button>' : ''}<button class="btn" id="nlNext">Exercice suivant</button></div></div>
+<div class="actions">${e.fam ? varie && !(N.v || {}).sans ? '<button class="btn" id="nlNew">Variante sans aide</button>' : varie ? '<button class="btn" id="nlGuide">Version guidée</button>' : '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}${DEF.sol.cli ? '<button class="btn" id="nlCmp">Comparer une vraie configuration</button>' : ''}<button class="btn" id="nlReset">Recommencer</button></div>`;
+  B.querySelectorAll('.nl-goals details').forEach(d => d.addEventListener('toggle', () => { if (!d.open) return; const r = d.dataset.n === '2'; aide(r ? 2 : 1); if (r) BLOQUE.aide('net', cur.e.id, +d.closest('li').dataset.i, stat, ouLi); }));
   if (q('#nlCmp')) q('#nlCmp').onclick = ev => CompareUI.ouvre({ doc: ev.currentTarget.ownerDocument, cle: 'net:' + e.id, lab: () => X && CompareIOS.reseau(e, N.v || X.vals(e)), panne: EST_PANNE('net', e.id), aide, bloque: i => BLOQUE.aide('net', e.id, i, stat, ouLi) });
+  if (nu) q('#nlAide').onclick = () => { aide(1); renderBrief(); stat = []; check(); }; B.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => openEx(b.dataset.pre));
+  if (q('#nlVar')) q('#nlVar').onclick = () => reset(X.vals(e, true)); if (q('#nlGuide')) q('#nlGuide').onclick = () => reset(X.vals(e));
   q('#nlReset').onclick = () => reset(N.v || X.vals(e)); if (q('#nlNew')) q('#nlNew').onclick = () => reset(X.vals(e, true));
   const nx = X.E[X.E.indexOf(e) + 1]; if (nx) q('#nlNext').onclick = () => openEx(nx.id); else q('#nlNext').hidden = true;
 }
 const ouLi = i => q(`.nl-goals li[data-i="${i}"]`), rate = () => { if (DEF) BLOQUE.teste('net', cur.e.id, stat, ouLi); };
+/* Retour précis : ce que fait le réseau en ce moment, pourquoi, et comment le voir soi-même. Seulement pour l'objectif en cours, quand un essai n'a pas l'effet voulu. */
+function retour() { const k = stat.indexOf(false); DEF.goals.forEach((g, i) => { const p = q(`.nl-goals li[data-i="${i}"] > .nl-ret`), x = g[4] && g[4].d; let t = ''; if (p && x && i === k) try { t = x(N) || ''; } catch (e) { } if (p) { p.hidden = !t; p.innerHTML = t ? typo(esc(t)) : ''; } }); }
 function check() {
   if (!DEF) return; let n = 0; const old = stat.join(); stat = DEF.goals.map(g => { try { return !!g[1](N); } catch (e) { return false; } });
   stat.forEach((r, i) => { if (r) n++; const li = q(`.nl-goals li[data-i="${i}"]`); li.classList.toggle('ok', r); li.classList.toggle('now', !r && stat.indexOf(false) === i); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
-  BLOQUE.leve('net', cur.e.id, stat);
+  retour(); BLOQUE.leve('net', cur.e.id, stat);
   const all = n === stat.length, s = ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { n }); q('#nlProg').textContent = `${n}/${stat.length} objectifs`; q('#nlDone').hidden = !all;
   if (all && old !== stat.join() && old) msg('Tous les objectifs sont validés. Le réseau est en service.');
   if (all) { s.done = true; if (!s.vu) { s.vu = 1; s.t = PREUVE('net', cur.e.id, s.h, autres() ? { v: 1 } : {}); BLOQUE.fin('net', cur.e.id, ouLi(stat.length - 1)); } q('#nlPr').textContent = s.t || ''; }
   if (old !== stat.join()) { const B = q('#nlBrief'), t = all ? q('#nlDone') : q('.nl-goals li.now'); if (t && B.scrollHeight > B.clientHeight + 4) B.scrollTop += t.getBoundingClientRect().top - B.getBoundingClientRect().top - B.clientHeight / 3; }
 }
-function change() { oublie(); draw(); win(); check(); save(); if (hors()) cadrer(true); }
+/* Un switch peut couper un port, refuser une offre ou un message ARP : ses messages vont dans son terminal, et une coupure se dit aussi sous le plan */
+let coupes = null;
+const cableCoupe = l => [[l[0], l[1]], [l[2], l[3]]].some(([d, n]) => N.devs[d].sec && S._.SEC.err(N.devs[d], n)), ROUGE = l => cableCoupe(l) ? 'Voyant rouge : prise coupée par le switch.' : '';
+const enErreur = () => Object.values(N.devs).flatMap(d => Object.keys((d.sec && d.sec.err) || {}).map(n => d.id + '|' + n));
+function journal(ici) { for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== ici) outs[x.id] = (outs[x.id] || welcome(x)) + x.logq.join('\n') + '\n'; x.logq = []; } }
+const CAUSE = { bpduguard: 'un switch est branché dessus', 'psecure-violation': 'une machine non prévue y est branchée' };
+function veille(ici) { S.surveille(N); journal(ici); const L = enErreur(), neuf = coupes ? L.filter(x => !coupes.includes(x)) : []; coupes = L; if (!neuf.length) return ''; const [id, n] = neuf[0].split('|'), e = N.devs[id].sec.err[n]; return `${id} a coupé son port ${sh(n)} : ${CAUSE[e.r] || e.r}.`; }
+function change() { oublie(); const cp = veille(); draw(); win(); check(); save(); if (hors()) cadrer(true); if (cp) { avis = cp; msg(cp, 1); } }
 
 /* ---------- Messages et annulation ---------- */
-function msg(t, bad, un) { const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
+let avis = '';   // une coupure de port ne doit pas être effacée par le message qui suit dans la même action
+function msg(t, bad, un) { if (avis && t !== avis) { t = t.replace(/\s*$/, ' ') + avis; bad = 1; } if (avis) setTimeout(() => { avis = ''; }); const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
 function keep(t) { msg(t, 0, 1); }
 /* Historique : un pas par vraie modification (les pings et l'affichage n'en créent pas) */
 const sig = t => Retour.signe(t, Retour.reseau);
@@ -9948,7 +10341,7 @@ function addDev(k, p) { if (Object.keys(N.devs).length >= 40) return msg('40 app
 function prend(ids) { ids = ids.filter(i => N.devs[i] && !locked(i)); if (!ids.length) return null; const devs = {}, pos = {}; for (const i of ids) { devs[i] = N.devs[i]; pos[i] = Object.assign({}, N.pos[i]); } const links = N.links.filter(l => devs[l[0]] && devs[l[2]]); return { ids, pos, k: Object.fromEntries(ids.map(i => [i, kd(N.devs[i])])), devs: pack({ devs }).devs, links: JSON.parse(JSON.stringify(links)) }; }
 function pose(c, dx, dy) {
   if (Object.keys(N.devs).length + c.ids.length > 40) return msg('40 appareils au maximum sur un plan.', 1); const nv = {};
-  for (const i of c.ids) { const n = neuf(c.k[i]), x = JSON.parse(JSON.stringify(c.devs[i])), p = c.pos[i]; nv[i] = n; x.id = n; x.leases = []; x.startup = null; if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.round(borneX(p.x + dx)), y: Math.round(borneY(p.y + dy)) }; delete outs[n]; }
+  for (const i of c.ids) { const n = neuf(c.k[i]), x = JSON.parse(JSON.stringify(c.devs[i])), p = c.pos[i]; nv[i] = n; x.id = n; x.leases = []; x.startup = null; delete x.ment; delete x.sec; if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.round(borneX(p.x + dx)), y: Math.round(borneY(p.y + dy)) }; delete outs[n]; }
   for (const l of c.links) { const m = l.slice(); m[0] = nv[l[0]]; m[2] = nv[l[2]]; N.links.push(m); }
   gr.clear(); const L = Object.values(nv); if (L.length > 1) L.forEach(i => gr.add(i)); change(); return L;
 }
@@ -9982,7 +10375,7 @@ function relie(a, b) {
   from = null; if (a === b) { draw(); return msg('Choisis deux appareils différents.'); } const fa = autoPort(a, b), fb = autoPort(b, a), ko = !fa ? a : !fb ? b : null;
   if (ko) { draw(); return msg(kd(N.devs[ko]) === 'tel' ? `${ko} n'a pas de prise réseau : il se connecte en Wi-Fi.` : `${ko} n'a plus de port libre.`, 1); }
   N.links.push([a, fa, b, fb]); change(); const l = N.links[N.links.length - 1], ok = endUp(l, 0) && endUp(l, 1), nm = (i, f) => i + (f === 'nic' ? '' : ' (' + sh(f) + ')');
-  msg(`Câble ${CAB[need(a, b)]} branché : ${nm(a, fa)} ↔ ${nm(b, fb)}. ` + (ok ? 'Les voyants sont verts.' : 'Voyant rouge : une interface est encore éteinte (no shutdown).'));
+  msg(`Câble ${CAB[need(a, b)]} branché : ${nm(a, fa)} ↔ ${nm(b, fb)}. ` + (ok ? 'Les voyants sont verts.' : ROUGE(l) || 'Voyant rouge : une interface est encore éteinte (no shutdown).'));
 }
 function cable(id) {
   if (from && from.id === id) { from = null; draw(); return msg('Choisis deux appareils différents. ' + HELP[tool]); }
@@ -9995,7 +10388,7 @@ function cable(id) {
   pop(id, `<b>Port de ${esc(id)}</b><div class="pp">${P.map(f => `<button class="btn" data-f="${f}"${used(id, f) ? ' disabled title="Déjà utilisé"' : ''}>${esc(sh(f))}</button>`).join('')}</div>`);
   qa('#nlPop [data-f]').forEach(b => b.onclick = () => plug(id, b.dataset.f)); const b = q('#nlPop [data-f]:not([disabled])'); if (b) b.focus({ preventScroll: true });
 }
-function plug(id, f) { pop(); if (!from) { from = { id, f }; draw(); return msg(`${id}${f === 'nic' ? '' : ' (' + sh(f) + ')'} : clique maintenant sur le deuxième appareil.`); } const a = from; from = null; N.links.push([a.id, a.f, id, f]); change(); const l = N.links[N.links.length - 1], ok = endUp(l, 0) && endUp(l, 1); msg(`Câble branché : ${a.id} ↔ ${id}. ` + (ok ? 'Les voyants sont verts.' : tool === 'serie' ? 'Pour allumer la liaison : no shutdown des deux côtés, et clock rate 64000 côté DCE (' + a.id + ').' : 'Voyant rouge : une interface de routeur est encore éteinte (no shutdown).')); }
+function plug(id, f) { pop(); if (!from) { from = { id, f }; draw(); return msg(`${id}${f === 'nic' ? '' : ' (' + sh(f) + ')'} : clique maintenant sur le deuxième appareil.`); } const a = from; from = null; N.links.push([a.id, a.f, id, f]); change(); const l = N.links[N.links.length - 1], ok = endUp(l, 0) && endUp(l, 1); msg(`Câble branché : ${a.id} ↔ ${id}. ` + (ok ? 'Les voyants sont verts.' : ROUGE(l) ? ROUGE(l) : tool === 'serie' ? 'Pour allumer la liaison : no shutdown des deux côtés, et clock rate 64000 côté DCE (' + a.id + ').' : 'Voyant rouge : une interface de routeur est encore éteinte (no shutdown).')); }
 function popXY(x, y, html) { const p = q('#nlPop'), r = q('#nlCv').getBoundingClientRect(); p.innerHTML = html; p.hidden = false; const mx = Math.max(r.width, q('#nlCv').scrollWidth); p.style.left = Math.max(4, Math.min(mx - p.offsetWidth - 4, x)) + 'px'; p.style.top = Math.max(4, Math.min(r.height - p.offsetHeight - 4, y)) + 'px'; }
 function pop(id, html) { const p = q('#nlPop'); if (!id) { p.hidden = true; p.classList.remove('menu'); return; } p.classList.remove('menu'); const s = q('#nlSvg'), m = s.getScreenCTM(), r = q('#nlCv').getBoundingClientRect(), x = N.pos[id].x * m.a + m.e - r.left + q('#nlCv').scrollLeft, y = N.pos[id].y * m.d + m.f - r.top; popXY(x + (x > r.width / 2 ? -320 : 44), y - 60, html); }
 const saisie = (t, v, f) => { const p = q('#nlPop'); p.classList.remove('menu'); p.innerHTML = `<form class="nl-nm"><label>${t}<input type="text" maxlength="24" autocomplete="off" value="${esc(v)}"></label><button class="btn" type="submit">Valider</button></form>`; p.hidden = false; const cv = q('#nlCv'); p.style.top = Math.max(4, Math.min(cv.clientHeight - p.offsetHeight - 6, parseFloat(p.style.top) || 4)) + 'px'; p.style.left = Math.max(4, Math.min(Math.max(cv.clientWidth, cv.scrollWidth) - p.offsetWidth - 6, parseFloat(p.style.left) || 4)) + 'px'; const i = p.querySelector('input'); i.focus({ preventScroll: true }); i.select(); p.querySelector('form').onsubmit = e => { e.preventDefault(); pop(); f(i.value.trim()); }; };
@@ -10032,10 +10425,11 @@ const wifiWhy = InspecteurIOS.wifi;
 const INSP = InspecteurUI.monte({ svg: () => q('#nlSvg'), pos: id => N && N.pos[id] }), oublie = () => { trace = null; INSP.ferme(); };
 function go(a, dst, bId) {
   pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}, avant = InspecteurIOS.arp(N); if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true, notes: true }, o));
+  const z = r && r.stop, zd = z && z.sec && N.devs[z.at]; if (zd && zd.arp && z.target != null) delete zd.arp[S.n2ip(z.target)];   // question ARP jetée : l'ancienne réponse ne vaut plus
   const t = InspecteurIOS.suit(N, a, dst, { ...o, avant, r }); INSP.ferme();
   trace = { a, b: bId, dst, ok: r.ok, t, why: t.pourquoi, nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre();
   const res = () => { if (trace && trace.t === t) msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); };
-  draw(); check(); save(); if (!r.ok) rate(); msg('Le paquet circule…'); INSP.charge(t, { vite: true, fin: res, tete: `<div class="bar"><b>${esc(trace.nom || 'Trajet du ping')} : ${esc(a)} → ${esc(bId)} (${n2(dst)})</b></div>` }); win();
+  journal(); draw(); check(); save(); if (!r.ok) rate(); msg('Le paquet circule…'); INSP.charge(t, { vite: true, fin: res, tete: `<div class="bar"><b>${esc(trace.nom || 'Trajet du ping')} : ${esc(a)} → ${esc(bId)} (${n2(dst)})</b></div>` }); win();
 }
 
 /* ---------- Fenêtre de l'appareil ---------- */
@@ -10113,7 +10507,7 @@ function wSrv(B, d) {
     X.setSrv(d, { dhcp: o }); change(); msg(`${d.id} distribue des adresses à partir de ${o.first}.`); };
 }
 function wIf(B, d) {
-  const R = Object.keys(d.ifs).filter(n => used(d.id, n) || d.ifs[n].ip != null || d.ifs[n].encap != null || (d.kind === 'router' && !n.includes('.'))).map(n => { const i = d.ifs[n], p = S.linkPeer(N, d.id, n), s = S.ifStatus(N, d.id, n), sw = d.kind === 'switch' && !/^Vlan|^Loop/.test(n) && !i.routed; return `<tr><td>${typo(esc(sh(n)))}</td><td>${s[1] === 'up' ? 'active' : i.shut ? 'éteinte (shutdown)' : 'sans liaison'}</td><td>${sw ? (i.mode === 'trunk' ? 'trunk' : 'access, VLAN ' + i.vlan) : i.ip != null ? n2(i.ip) + '/' + S.plen(i.mask) + (i.encap != null ? ', VLAN ' + i.encap : '') + (S.ZONE[n] && d.fw ? ' · ' + S.ZONE[n] : '') : '—'}</td><td>${p ? esc(p[0] + (p[1] === 'nic' ? '' : ' ' + sh(p[1]))) : '—'}</td></tr>`; });
+  const R = Object.keys(d.ifs).filter(n => used(d.id, n) || d.ifs[n].ip != null || d.ifs[n].encap != null || (d.kind === 'router' && !n.includes('.'))).map(n => { const i = d.ifs[n], p = S.linkPeer(N, d.id, n), s = S.ifStatus(N, d.id, n), sw = d.kind === 'switch' && !/^Vlan|^Loop/.test(n) && !i.routed; return `<tr><td>${typo(esc(sh(n)))}</td><td>${s[1] === 'up' ? 'active' : i.shut ? 'éteinte (shutdown)' : S._.SEC.err(d, n) ? 'coupée par le switch (' + S._.SEC.err(d, n) + ')' : 'sans liaison'}</td><td>${sw ? (i.mode === 'trunk' ? 'trunk' : 'access, VLAN ' + i.vlan) : i.ip != null ? n2(i.ip) + '/' + S.plen(i.mask) + (i.encap != null ? ', VLAN ' + i.encap : '') + (S.ZONE[n] && d.fw ? ' · ' + S.ZONE[n] : '') : '—'}</td><td>${p ? esc(p[0] + (p[1] === 'nic' ? '' : ' ' + sh(p[1]))) : '—'}</td></tr>`; });
   B.innerHTML = R.length ? `<div class="nl-tw"><table class="nl-tb"><tr><th>Interface</th><th>État</th><th>${d.kind === 'switch' ? 'Mode' : 'Adresse'}</th><th>Branchée à</th></tr>${R.join('')}</table></div>` : '<p class="empty">Aucun câble branché sur ce switch.</p>';
 }
 /* ---------- Wi-Fi ---------- */
@@ -10169,7 +10563,7 @@ function wCli(B, d) {
   const run = raw => {
     const e = eff(d), sec = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); write(S.prompt(d, N) + (sec ? '' : raw) + '\n'); if (raw.trim() && !sec) d.hist = (d.hist || []).concat(raw).slice(-50); hpos[id] = (d.hist || []).length;
     let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
-    for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== id) outs[x.id] = (outs[x.id] || welcome(x)) + x.logq.join('\n') + '\n'; x.logq = []; }
+    const cp = veille(id); if (cp) msg(cp, 1);
     tip = ''; try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
     inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save(); if (S.echec(raw, r.out)) rate();
   };
@@ -10246,7 +10640,7 @@ return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadre
 if (typeof document !== 'undefined') (() => {
 const S = CiscoSim, $q = s => document.querySelector('#simule ' + s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 if (!document.getElementById('simule')) return;
-const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée' };
+const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée', arpacl: 'liste ARP (inspection ARP)' };
 const PAR = { 'A.B.C.D': '‹adresse›', MASK: '‹masque›', IF: '‹interface›', IFR: '‹plage de ports›', WORD: '‹nom›', LINE: '‹texte›', N: '‹nombre›', VLIST: '‹VLAN›', NH: '‹adresse ou interface›' };
 const joli = c => c.p.map(w => PAR[w] || w).join(' ');
 /* Ce qui diffère d'un vrai appareil alors que la commande marche */
@@ -10261,6 +10655,9 @@ const ECARTS = [
   ['Le ping', 'ping -t s\'arrête tout seul. Les temps de réponse sont inventés. Le reste est comme en vrai : premier paquet perdu le temps de la demande ARP (.!!!!), routeur qui refuse (U), PC qui dit « Impossible de joindre l\'hôte de destination ».'],
   ['L\'inspecteur de paquets', 'Il suit un ping, ou la première demande d\'une connexion TCP, puis la réponse. La demande ARP est expliquée, mais pas suivie comme un paquet à part. DHCP, DNS, OSPF, EIGRP et le spanning-tree ne se suivent pas. Les sommes de contrôle ne sont pas montrées. Le TTL de départ est la valeur habituelle : 128 pour un PC Windows, 255 pour un appareil Cisco, 64 pour une imprimante ou un téléphone.'],
   ['Les baux DHCP', 'Un bail ne se termine jamais tout seul.'],
+  ['La sécurité des switchs', 'Les réglages agissent tout de suite. En vrai, un poste garde sa table ARP quelques minutes : une coupure ou une réparation se voit plus tard. La limite de messages par seconde (limit rate) est gardée, mais jamais atteinte. Les compteurs avancent de 1 par échange. Le contrôle « validate » de l\'inspection ARP s\'affiche, mais aucun poste du simulateur ne l\'enfreint. Pas de fichier pour garder la table des liaisons (ip dhcp snooping database).'],
+  ['Un port coupé par le switch', 'La reprise automatique (errdisable recovery) attend le vrai délai, puis le port se rallume à ton action suivante. Le texte exact des messages %DHCP_SNOOPING, %SW_DAI et %SPANTREE vient de documents Cisco sur des switchs voisins : il peut changer d\'un modèle à l\'autre.'],
+  ['Un poste qui se fait passer pour un autre', 'Il est posé par un lab, pour apprendre à s\'en protéger. Aucune commande du simulateur ne permet de le faire.'],
   ['Le PC', 'Une seule carte réseau, en IPv4. Il ne comprend que les commandes réseau de la liste.'],
   ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
 ];
@@ -10274,6 +10671,12 @@ const DOCS = [
   ['DHCP, show ip interface', 'IP Addressing Services Command Reference', B + 'ios-xml/ios/ipaddr/command/ipaddr-cr-book/ipaddr-r1.html'],
   ['VLAN et trunk', 'LAN Switching Command Reference', B + 'ios-xml/ios/lanswitch/command/lsw-cr-book/lsw-s1.html'],
   ['Spanning-tree, sécurité des ports, table MAC', 'Catalyst 2960 Switch Command Reference, 15.0(2)SE', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/command/reference/cr2960/cli2.html'],
+  ['DHCP snooping, option 82', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, DHCP', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swdhcp82.html'],
+  ['Inspection ARP', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, Dynamic ARP Inspection', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swdynarp.html'],
+  ['PortFast et BPDU guard', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, Optional Spanning-Tree Features', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swstpopt.html'],
+  ['Sécurité des ports', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, Port-Based Traffic Control', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swtrafc.html'],
+  ['Ports désactivés (err-disabled)', 'Recover Errdisable Port State on Cisco IOS Platforms', 'https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/69980-errdisable-recovery.html'],
+  ['Affichages de la sécurité des switchs', 'Layer 2 Security Features on Cisco Catalyst Layer 3 Fixed Configuration Switches', 'https://www.cisco.com/c/en/us/support/docs/switches/catalyst-3750-series-switches/72846-layer2-secftrs-catl3fixed.html'],
   ['Inspecteur, ordre du NAT et du routage', 'Understand the NAT Order of Operation', 'https://www.cisco.com/c/en/us/support/docs/ip/network-address-translation-nat/6209-5.html'],
   ['Inspecteur, lecture d\'une ACL', 'Configure Commonly Used IP ACLs', 'https://www.cisco.com/c/en/us/support/docs/ip/access-lists/26448-ACLsamples.html'],
   ['Inspecteur, étiquettes et VLAN natif', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, VLAN', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swvlan.html'],
@@ -10282,7 +10685,7 @@ const DOCS = [
 ];
 let K = 'router';
 const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
-const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
+const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan|arpacl)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
 const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address'];
 /* Réponse à « cette commande marche-t-elle ici ? » : [oui | sans | non | inconnue, phrase] */
 function verifie(raw, k) {
@@ -10290,7 +10693,7 @@ function verifie(raw, k) {
   if (k === 'pc') { const w = l.split(' ')[0]; if (PC.some(p => { const f = p.replace(/ ‹.*/, '').toLowerCase(); return l === f || l.startsWith(f + ' ') && / ‹|-t|address$/.test(p); }) || /^(tnc|help)\b/.test(l) || /^ssh \S+@\S+$/.test(l)) return ['oui', 'Cette commande marche sur les PC du simulateur.']; return S.VRAI_PC.includes(w) ? ['non', 'Vraie commande de Windows, mais les PC du simulateur ne la font pas.'] : ['inconnue', 'Commande inconnue sur un PC. Vérifie l\'orthographe, ou choisis Routeur ou Switch.']; }
   const u = l.replace(/^do /, ''), sans = S.SANS.find(([p]) => { const d = p.split(' ').filter(w => !PAR[w]).join(' '); return u === d || u.startsWith(d + ' ') || u === 'no ' + d || u.startsWith('no ' + d + ' '); }); if (sans) return ['sans', `Acceptée et gardée dans la configuration, mais sans effet ici. En vrai, « ${sans[0].split(' ').filter(w => !PAR[w]).join(' ')} » ${sans[1]}.`];
   const M = Object.keys(MOD).filter(m => liste(k, m).length || liste(k, m === 'user' ? 'priv' : m).length).map(m => [m, S.match({ mode: m, kind: k }, u)]), bon = M.filter(([, r]) => r && !r.err && !r.empty).map(x => x[0]);
-  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan)$/.test(m) : !/^(if|subif|router|ospf|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
+  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan|arpacl)$/.test(m) : !/^(if|subif|router|ospf|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
   if (k === 'switch' && Object.keys(MOD).some(m => { const r = S.match({ mode: m, kind: k, model: '3560' }, u); return r && !r.err && !r.empty; })) return ['oui', 'Elle marche sur un switch de niveau 3 (le 3560 de « Monter un réseau »), pas sur un 2960.'];
   if (M.some(([, r]) => r && r.err === 'incomplete')) return ['oui', 'Le début est bon, mais il manque la fin de la commande. Dans un lab, tape un espace puis ? pour voir ce qui est attendu.'];
   const v = S.vraie(u); if (v) return ['non', `Vraie commande Cisco, mais le simulateur ne la fait pas${v.q === 'bientôt' ? ' encore : elle est prévue' : ''}. Thème : ${v.t}.`];
