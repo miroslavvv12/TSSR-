@@ -54,8 +54,7 @@ no = lambda z: txt(z + ' .in-no')
 p = cdp.Page(new=True)
 try:
     p.size(L, H)
-    if THEME:
-        p.theme(THEME)
+    p.theme(THEME or 'light')
     p.go('file:///' + d + '/essai.html')
     js("Porte.ouvre();1")
     p.js("Mod.charge(['labs']).then(()=>1)")
@@ -67,6 +66,12 @@ try:
     pcs = ['PC1', 'PC3']
     js("NetLab.act(%s);NetLab.act(%s);1" % (j(pcs[0]), j(pcs[-1])))
     W = '#nlWin'
+    # animations coupées dans Windows : rien ne bouge tout seul, l'étape s'affiche aussitôt
+    p.theme(THEME or 'light', True)
+    js("NetLab.act(%s);NetLab.act(%s);1" % (j(pcs[0]), j(pcs[-1])))
+    ok('animations coupées dans Windows : pas de trajet animé, la première étape s’affiche', js("NetLab.INSP.joue") is False and visible(W + ' .in-e') is True and no(W).startswith('Étape 1 sur '), txt(W))
+    p.theme(THEME or 'light')
+    js("NetLab.act(%s);NetLab.act(%s);1" % (j(pcs[0]), j(pcs[-1])))
     ok('le paquet part tout seul, le bouton propose d’arrêter le temps', 'Arrêter le temps' in txt(W + ' [data-c=jeu]') and js("NetLab.INSP.joue") is True, txt(W))
     ok('pendant le trajet, le détail est caché', visible(W + ' .in-e') is False)
     ok('l’enveloppe est sur le schéma', visible('#nlSvg .env') is True or js("!!document.querySelector('#nlSvg .env')"))
