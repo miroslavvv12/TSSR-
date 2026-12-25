@@ -572,7 +572,7 @@ function setFw(d, o) {
   if (o.dhcp) for (const z of ['LAN', 'DMZ']) { const c = o.dhcp[z]; if (c === undefined) continue; const i = d.ifs[S.ZIF[z]]; delete d.dhcp.pools[z]; if (c && i.ip != null) { const nt = S.netOf(i.ip, i.mask), bc = (nt | ~i.mask) >>> 0, a = ip(c[0]), b = ip(c[1]); d.dhcp.pools[z] = { net: nt, mask: i.mask, gw: i.ip, dns: ip(c[2]), first: c[0], last: c[1] }; d.dhcp.excl = d.dhcp.excl.filter(x => S.netOf(x[0], i.mask) !== nt); if (a > nt + 1) d.dhcp.excl.push([nt + 1, a - 1]); if (b < bc - 1) d.dhcp.excl.push([b + 1, bc - 1]); } }
   S.fwSync(d);
 }
-function setSrv(d, o) { if ('smb' in o) d.smb = !!o.smb; if ('web' in o) d.web = !!o.web; if ('dnsOn' in o) d.dnsOn = !!o.dnsOn; if ('dhcpOn' in o) d.dhcpOn = !!o.dhcpOn; if (o.recs) d.recs = o.recs.map(r => r.slice()); if (o.dhcp) { const p = o.dhcp, nt = ip(p.net), f = ip(p.first); d.dhcpOn = true; d.dhcpC = p; d.leases = d.leases || []; d.dhcp0 = 0; d.dhcpPool = 1; d.dhcp = { pools: { P: { net: nt, mask: ip(p.mask), gw: ip(p.gw), dns: ip(p.dns) } }, excl: f > nt + 1 ? [[nt + 1, f - 1]] : [] }; } }
+function setSrv(d, o) { if ('smb' in o) d.smb = !!o.smb; if ('web' in o) d.web = !!o.web; if ('dnsOn' in o) d.dnsOn = !!o.dnsOn; for (const k of ['ntpOn', 'sysOn', 'snmpOn', 'tftpOn']) if (k in o) d[k] = !!o[k]; if (o.fich) d.fich = JSON.parse(JSON.stringify(o.fich)); if (o.sup) d.sup = o.sup.map(x => Object.assign({}, x)); if ('dhcpOn' in o) d.dhcpOn = !!o.dhcpOn; if (o.recs) d.recs = o.recs.map(r => r.slice()); if (o.dhcp) { const p = o.dhcp, nt = ip(p.net), f = ip(p.first); d.dhcpOn = true; d.dhcpC = p; d.leases = d.leases || []; d.dhcp0 = 0; d.dhcpPool = 1; d.dhcp = { pools: { P: { net: nt, mask: ip(p.mask), gw: ip(p.gw), dns: ip(p.dns) } }, excl: f > nt + 1 ? [[nt + 1, f - 1]] : [] }; } }
 function apply(N, o) {
   N.pos = N.pos || {}; for (const [id, p] of Object.entries(o.devs || {})) { if (!N.devs[id]) N.devs[id] = mk(id, kindOf(id)); N.pos[id] = { x: p.x, y: p.y }; }
   const pf = x => !x ? 'nic' : x === 'pc' ? 'pc' : S.parseIf(x).base; for (const [a, ia, b, ib] of o.links || []) N.links.push([a, pf(ia), b, pf(ib)]);
@@ -582,13 +582,15 @@ function apply(N, o) {
   for (const [id, c] of Object.entries(o.nom || {})) N.devs[id].nom = c; if (o.zones) N.zones = o.zones.map(([x, y, w, h, t]) => ({ x, y, w, h, t })); if (o.unlink) N.links = N.links.filter(l => !o.unlink.some(([a, b]) => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)));
   const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = Object.fromEntries(Object.entries(d.seen || {}).filter(([k]) => /^violation /.test(k))); d.startup = S.snap(d); }
   for (const [id, l] of Object.entries(o.ment || {})) N.devs[id].ment = l.slice();   // poste qui répond à la place d'un autre
+  for (const [id, m] of Object.entries(o.horloge || {})) Object.assign(N.devs[id], { clkOff: m * 6e4, clkBoot: 1 });   // heure fausse au départ, en minutes d'écart
   S.surveille(N); for (const d of Object.values(N.devs)) d.logq = [];
   for (const d of Object.values(N.devs)) if (d.kind === 'pc' && d.role !== 'srv' && d.dhcp) S.execRaw(N, d.id, 'ipconfig /renew');
   S.surveille(N); for (const id of Object.keys(o.cli || {})) N.devs[id].startup = S.snap(N.devs[id]);   // les adresses MAC apprises en route
+  for (const [s, L] of Object.entries(o.fichiers || {})) for (const id of L) (N.devs[s].fich = N.devs[s].fich || {})[N.devs[id].hostname.toLowerCase() + '-confg'] = { t: Date.now(), de: id, x: S._.ADM.texte(N, N.devs[id]) };   // sauvegardes TFTP
   if (o.lock) N.lock = o.lock.slice(); for (const p of o.puis || []) errs.push(...apply(N, p)); return errs;
 }
 const vals = (e, rnd) => rnd ? (e.rnd ? e.rnd() : abc()) : Object.assign({}, e.def);
-function start(e, v) { const N = { devs: {}, links: [], pos: {}, v }, d = e.f(v); if (d.start) apply(N, d.start); return N; }
+function start(e, v) { const N = { devs: {}, links: [], pos: {}, v }, d = e.f(v); if (d.start) apply(N, d.start); for (const x of Object.values(N.devs)) { delete x.adm; delete x.jour; delete x.alertes; x.logq = []; } S.surveille(N); return N; }
 const range = () => E.sort((x, y) => FAM.indexOf(x.fam || 'app') - FAM.indexOf(y.fam || 'app') || x.niv - y.niv);
 return { E, FAM, start, vals, apply, mk, setSrv, setFw, kindOf, ajoute: L => { E.push(...L); range(); }, _: { D, port, lk, ping, pingIp, sav, deSrv, fin, int, accs, trunk, dh, P, st, si, n, M24 } };
 })();

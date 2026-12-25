@@ -35,7 +35,7 @@ def demande(appareil, c):
 
 
 # (appareil, mode où la taper, commande, réponse attendue)
-CAS = [('router', 'priv', 'sh ip ospf int br', 'Simulée.'), ('router', 'conf', 'ip cef', 'Sans effet.'), ('router', 'conf', 'ntp server 10.0.0.1', 'Pas simulée.'), ('router', 'conf', 'aaa new-model', 'Pas simulée.'),
+CAS = [('router', 'priv', 'sh ip ospf int br', 'Simulée.'), ('router', 'conf', 'ip cef', 'Sans effet.'), ('router', 'conf', 'ntp server 10.0.0.1', 'Simulée.'), ('router', 'conf', 'ntp peer 10.0.0.1', 'Pas simulée.'), ('router', 'conf', 'aaa new-model', 'Pas simulée.'),
        ('router', 'conf', 'zorglub', 'Inconnue.'), ('router', 'conf', 'vlan 10', 'Inconnue.'), ('switch', 'conf', 'vlan 10', 'Simulée.'), ('switch', 'priv', 'show vtp status', 'Pas simulée.'),
        ('switch', 'swport', 'switchport mode dynamic auto', 'Pas simulée.'), ('pc', '', 'ping -n 2 192.168.1.1', 'Simulée.'), ('pc', '', 'route print', 'Simulée.'), ('pc', '', 'pathping 192.168.1.1', 'Pas simulée.'), ('pc', '', 'pign 192.168.1.1', 'Inconnue.')]
 p = cdp.Page(new=True)
