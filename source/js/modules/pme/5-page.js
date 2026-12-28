@@ -5,7 +5,8 @@
    donne l'entreprise (openPme), retour() la rend. Un simulateur ne reçoit que H : { P, note, fait, brief, machine, navigateur, retour }.
    fait(machine, commande) : une commande vient d'être jouée, une fenêtre ouverte, un test lancé. Le journal du ticket garde les tests, et voit seul les changements.
    Pendant une matinée (S.m, 3d-matinee.js et 5a-matinee-page.js), S.t est l'un de ses trois tickets, ou rien.
-   Tout est enregistré dans tssr2-pme : { v, p: l'entreprise, t: ticket en cours, m: matinée en cours, fin: dernier ticket fermé, h: historique, f: réussites }.
+   Au niveau administrateur (S.a, 3f-administrateur.js et 5b-administrateur-page.js), il n'y a pas de ticket : le journal est S.a.hors.
+   Tout est enregistré dans tssr2-pme : { v, p: l'entreprise, t: ticket en cours, m: matinée en cours, a: changement ou incident en cours, fin: dernier ticket fermé, h: historique, f: réussites }.
    ===================================================================== */
 const PmeUI = (() => {
 const KEY = PROG.nom('pme'), sec = document.getElementById('pme'), pick = document.getElementById('pmPick'); if (!sec) return {};
@@ -23,12 +24,14 @@ const el = id => document.getElementById(id);
 const lit = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
 function charge() {
   if (S) return; S = lit(); if (!S.h) S = { v: 1, p: null, t: null, fin: null, h: [], f: {} };
-  try { P = S.p ? PME.ouvre(S.p) : PME.neuve(); } catch (e) { console.error(e); P = PME.neuve(); S.t = null; S.m = null; }
+  try { P = S.p ? PME.ouvre(S.p) : PME.neuve(); } catch (e) { console.error(e); P = PME.neuve(); S.t = null; S.m = null; S.a = null; }
   if (S.m) S.t = S.m.T[S.m.k] || null; mode();
 }
 /* Pendant une matinée, ce qui est fait sans ticket va dans un journal à part. Les boutons « Annuler » des simulateurs sont retirés : il faut une copie. */
-const cible = () => S.t || (S.m ? S.m.hors : null), mode = () => { const x = !!(S && S.m); Retour.bloque = x; document.body.classList.toggle('sans-retour', x); Matin.suis(P, x ? S.m : null); };
-const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; if (cible() && Journal.suit(P, cible()).length) journal(); if (S.m) MP.apres(); S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S.m ? Object.assign({}, S, { t: null }) : S)); } catch (e) {} };
+const cible = () => S.t || (S.m || S.a ? (S.m || S.a).hors : null), mode = () => { const x = !!(S && (S.m || S.a)); Retour.bloque = x; document.body.classList.toggle('sans-retour', x); Matin.suis(P, S && S.m ? S.m : null); if (S && S.a) Admin.suis(P, S.a); };
+/* Une matinée, un changement ou un incident : le temps passe après chaque geste */
+const apres = () => { if (S.m) MP.apres(); if (S.a) AP.apres(); };
+const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; if (cible() && Journal.suit(P, cible()).length) journal(); apres(); S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S.m ? Object.assign({}, S, { t: null }) : S)); } catch (e) {} };
 /* Une commande change l'état : on écrit au plus tard 0,4 s après, et toujours avant de quitter la page */
 const note = () => { if (!att) att = setTimeout(ecrit, 400); };
 addEventListener('pagehide', () => { if (att) ecrit(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && att) ecrit(); });
@@ -41,7 +44,7 @@ const inscrit = (q, x, d) => { S.h.unshift({ d: d || quand(), q, x }); S.h.lengt
 function porte(n, w) { if (w.moveBefore && n.isConnected) try { w.moveBefore(n, null); return; } catch (e) {} w.appendChild(n); }
 const etiq = (V, t) => { const b = V.querySelector('.labnav .btn'); if (t) { b.dataset.t = b.innerHTML; b.innerHTML = svgI('left') + t; } else if (b.dataset.t) { b.innerHTML = b.dataset.t; delete b.dataset.t; } };
 function rends() { if (!vue) return; const x = VUES[vue], V = el(x.v), L = el(x.p); vue = null; V.hidden = true; etiq(V); porte(V, L.parentNode); L.hidden = false; Volet.labo(); }
-const fait = (o, c) => { if (!S || !cible()) return; Journal.fait(P, cible(), o, c); if (S.m) MP.apres(); note(); journal(); };
+const fait = (o, c) => { if (!S || !cible()) return; Journal.fait(P, cible(), o, c); apres(); note(); journal(); };
 const H = { get P() { return P; }, note, fait, brief: B => fiche(B), navigateur, machine, retour() { rends(); if (!muet) accueil(); } };
 function quitte() { if (!vue) return; muet = true; try { document.querySelector(VUES[vue].b).click(); } finally { muet = false; } if (vue) rends(); }
 function va(k, x) {
@@ -112,10 +115,11 @@ function etape(t, T, i, e, on) {
 }
 /* Ce qui manque encore, ou ce que la réparation a cassé ailleurs */
 let alerte = null;
-const haut = B => S.m && B.id !== 'pmFiche' ? MP.barre() : '';
+const haut = B => B.id === 'pmFiche' ? '' : S.m ? MP.barre() : S.a ? AP.barre() : '';
 function fiche(B) {
   const t = S.t; B.dataset.pm = 1;
   if (!t && S.m) { B.innerHTML = `<header class="lb-h"><h2 class="q">Aucun ticket pris</h2></header>${vue ? allers() : ''}${haut(B)}<p>Tu peux regarder les machines. Le temps passe quand même : chaque test et chaque changement compte.</p><details class="ci-notion"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`; return cable(B); }
+  if (S.a) { B.innerHTML = `<header class="lb-h"><h2 class="q">${tx(S.a.g === 'incident' ? 'Tout est arrêté' : Admin.ch(S.a).t)}</h2></header>${vue ? allers() : ''}${haut(B)}${S.a.g === 'incident' ? '' : `<details class="ci-notion" data-dem><summary>${svgI('mail')}<span>La demande d'Alice</span></summary><p>${par(Admin.ch(S.a).dem(Admin.val(S.a)))}</p></details>`}<details class="ci-notion"><summary>${svgI('clock')}<span>Derniers changements notés</span></summary><ul class="pm-h">${S.h.slice(0, 5).map(hist).join('')}</ul></details><details class="ci-notion"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`; return cable(B); }
   if (!t) { B.innerHTML = `<header class="lb-h"><h2 class="q">${tx(PME.NOM)}</h2><p class="lb-m"><span>Visite libre, aucun ticket en cours</span></p></header>${vue ? allers() : ''}<p>Tu peux tout ouvrir et tout essayer. Débranche un câble sur le plan, puis regarde ce qui se passe sur les machines.</p><p class="empty">Ce que tu changes reste. Pour prendre un ticket, l'entreprise doit marcher : l'accueil peut la remettre en état.</p><details class="ci-notion"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`; return cable(B); }
   const T = K.get(t.id), e = K.etapes(t), n = T.notion, y = B.scrollTop, D = [...B.querySelectorAll('details[open]')].map(d => d.dataset.d), neuf = B.dataset.t !== String(t.deb); B.dataset.t = t.deb;
   B.innerHTML = `<header class="lb-h"><h2 class="q">« ${tx(T.t)} »</h2><p class="lb-m"><span>Ticket simulé, environ ${T.min} min</span><span>${(k => `${k} étape${k > 1 ? 's' : ''} sur 4`)(e.filter(Boolean).length)}</span></p></header>${vue ? allers() : ''}${haut(B)}${t.seul && !S.m ? `<p class="lx-var">${svgI('timer')}Sans aide : même plainte, une autre panne.</p>` : ''}
@@ -133,7 +137,7 @@ const hist = x => `<li><small>${esc(x.d)} · ${esc(x.q)}</small>${tx(x.x)}</li>`
 const redis = B => { fiche(B); const h = el('pmFiche'); if (h && h !== B && h.isConnected) fiche(h); };
 function cable(B) {
   const t = S.t, passe = () => { if (S.m) MP.apres(); note(); }, un = (s, f) => { const b = B.querySelector(s); if (b) b.onclick = () => f(b); }, tous = (s, f) => B.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); }), refait = foc => { redis(B); if (foc) { const x = B.querySelector(foc); if (x) x.focus({ preventScroll: true }); } };
-  tous('[data-va]', b => va(b.dataset.va)); if (S.m) MP.prises(B); if (!t) return;
+  tous('[data-va]', b => va(b.dataset.va)); if (S.m) MP.prises(B); if (S.a) AP.prises(B); if (!t) return;
   tous('[data-q]', b => { K.demande(P, t, +b.dataset.q); passe(); refait('[data-q]'); });
   tous('[data-a]', b => { const i = +b.dataset.a, k = ouvA[i] = ((ouvA[i] || 0) + 1) % 4; if (k) { t.am = Math.max(t.am, k >= 3 ? 2 : 1); AIDE('pme', t.id, t.c); if (k === 3) BLOQUE.note('pme', t.id, 'diag'); note(); } refait(`[data-a="${i}"]`); });
   /* La personne agit sur son poste : la machine ouverte à l'écran montre ce qui a changé */
@@ -160,7 +164,7 @@ function commence(id, seul, force) {
   charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Répare, ou remets-la en état avant de prendre un ticket.', ...s.grave]; accueil(); return vHaut(); }
   const T = K.get(id), f = (S.f[id] || []).map(x => x.c), r = force || K.tire(id, f, Math.random(), Math.random()), j = HIER(); for (const k in ouvA) delete ouvA[k]; alerte = null; quitte();
   veille(T, j);
-  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = S.finM = null; ecrit(); accueil(); vHaut();
+  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = S.finM = S.finA = null; ecrit(); accueil(); vHaut();
 }
 function ferme(r) {
   const t = S.t, T = K.get(t.id), c = K.cause(t), p = K.points(t), no = Demarche.note(P, t), h = Math.max(t.seul && !((t.es || {}).L || []).some(e => e.k === 'aide') ? 0 : t.am, no && no.d < 5 ? 1 : 0), j = PROG.jour();
@@ -174,9 +178,17 @@ function veille(T, j) { T.veille.forEach(([h, x]) => { const d = `${j} ${h}`; if
 function matin(seul, force) {
   charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Remets-la en état avant de commencer.', ...s.grave]; accueil(); return vHaut(); }
   const r = force || Matin.tire((S.f[Matin.id] || []).map(x => x.c), Math.random(), Math.random()); alerte = null; for (const k in ouvA) delete ouvA[k]; quitte(); MP.neuf();
-  Matin.S[r.s].T.forEach(x => veille(K.get(x.id), HIER())); S.m = Matin.commence(P, r.s, r.c, seul); S.t = null; S.fin = S.finM = null; mode(); page = 'jour'; ecrit(); accueil(); vHaut();
+  Matin.S[r.s].T.forEach(x => veille(K.get(x.id), HIER())); S.m = Matin.commence(P, r.s, r.c, seul); S.t = null; S.fin = S.finM = S.finA = null; mode(); page = 'jour'; ecrit(); accueil(); vHaut();
 }
-const MP = MatinPage({ get S() { return S; }, get P() { return P; }, get vue() { return vue; }, esc, tx, par, vg: n => vg(n), ecrit: () => ecrit(), accueil: () => accueil(), quitte, redis: () => { const B = [...document.querySelectorAll('[data-pm]')].filter(b => b.id !== 'pmFiche' && b.getClientRects().length); if (vue && B.length) B.forEach(fiche); else accueil(); },
+/* ---------- Niveau administrateur : un changement ou un incident grave ---------- */
+function admin(g, seul, force) {
+  charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Remets-la en état avant de commencer.', ...s.grave]; accueil(); return vHaut(); }
+  const F = Admin.FICHE[g], r = force || { s: Admin.tire((S.f[g] || []).map(x => x.c), F.C.length, Math.random()), v: Math.floor(Math.random() * 3) }; alerte = null; quitte(); AP.neuf(); S.t = null; S.fin = S.finM = S.finA = null;
+  /* Un changement part toujours de la configuration de la documentation */
+  if (g === 'incident') { veille({ veille: Admin.VEILLE }, HIER()); S.a = Admin.incident(P, r.s, seul); } else { if (s.reste.length) { P = PME.neuve(); Pont.lie(P); } S.a = Admin.changement(P, r.s, r.v, seul, r.r); }
+  mode(); page = 'jour'; ecrit(); accueil(); vHaut();
+}
+const OUTILS = { get S() { return S; }, get P() { return P; }, get vue() { return vue; }, esc, tx, par, vg: n => vg(n), ecrit: () => ecrit(), note: () => note(), tab: T => tab(T), accueil: () => accueil(), quitte, redis: () => { const B = [...document.querySelectorAll('[data-pm]')].filter(b => b.id !== 'pmFiche' && b.getClientRects().length); if (vue && B.length) B.forEach(fiche); else accueil(); },
   pose: () => { Pont.lie(P); }, ouvreTicket: k => { S.t = S.m.T[k]; alerte = null; for (const i in ouvA) delete ouvA[i]; },
   /* Abandonner : l'entreprise redevient celle d'avant la matinée */
   arrete() { quitte(); P = PME.ouvre(S.m.av); S.m = null; S.t = null; mode(); alerte = null; ecrit(); accueil(); vHaut(); toast('Matinée abandonnée. L\'entreprise est comme avant.'); },
@@ -184,7 +196,14 @@ const MP = MatinPage({ get S() { return S; }, get P() { return P; }, get vue() {
     const m = S.m, no = Matin.note(P, m), h = Math.max(m.seul ? 0 : Math.max(m.am, ...m.T.map(t => t.am)), no.n < 10 ? 1 : 0), txt = PREUVE('pme', Matin.id, h, { v: m.s, k: ['tickets', 'diag'] }); BLOQUE.fin('pme', Matin.id); (S.f[Matin.id] = S.f[Matin.id] || []).push({ c: m.s, h, d: PROG.jour(), n: no.n });
     m.T.forEach(t => inscrit('Toi', K.trace(t))); S.finM = { s: m.s, h: m.h, txt, no, ev: m.ev, T: m.T.map(t => ({ id: t.id, c: t.c, w: t.w, arr: t.arr, re: t.re, p: Matin.jugee(t), rep: t.rep, dem: t.no && t.no.dem })) };
     S.m = null; S.t = null; mode(); alerte = null; quitte(); ecrit(); page = 'jour'; accueil(); vHaut(); toast('✓ Matinée finie'); dispatchEvent(new Event('pme'));
-  } });
+  },
+  remetA() { P = PME.ouvre(S.a.av); mode(); },
+  arreteA() { quitte(); P = PME.ouvre(S.a.av); S.a = null; mode(); alerte = null; ecrit(); accueil(); vHaut(); toast('Abandonné. L\'entreprise est comme avant.'); },
+  finitA() {
+    const a = S.a, i = a.g === 'incident', F = Admin.FICHE[a.g], no = Admin.note(P, a), h = Math.max(a.seul ? 0 : a.am, no.n < 10 ? 1 : 0), txt = PREUVE('pme', F.id, h, { v: a.s, k: i ? Admin.IN[a.s].k : Admin.CH[a.s].k }); BLOQUE.fin('pme', F.id); (S.f[F.id] = S.f[F.id] || []).push({ c: a.s, h, d: PROG.jour(), n: no.n });
+    inscrit('Toi', i ? `Incident grave, de ${Matin.heure(a.h0)} à ${Matin.heure(a.re)}. ${a.rep.c} ${a.rep.a}` : `${Admin.ch(a).t}, ${a.re === 'fait' ? 'fait' : 'reporté'}. ${a.rep.c}`); S.finA = { g: a.g, s: a.s, v: a.v, re: a.re, txt, no, ev: a.ev, rep: a.rep };
+    if (!i) P = PME.ouvre(a.av); S.a = null; mode(); alerte = null; quitte(); ecrit(); page = 'jour'; accueil(); vHaut(); toast(i ? '✓ Incident clos' : '✓ Changement clos'); dispatchEvent(new Event('pme'));
+  } }, MP = MatinPage(OUTILS), AP = AdminPage(OUTILS);
 /* La note : deux tableaux, chaque critère avec sa raison */
 const vg = n => String(n).replace('.', ',');
 function noteHtml(o) {
@@ -206,26 +225,28 @@ function bilan(f) {
 const cote = () => `<div class="card pm-cote"><h3>Les machines</h3><div class="pm-mc">${Object.entries(VUES).map(([k, y]) => { const id = k !== 'net' && P.N.devs[y.n], off = id && id.off; return `<button data-va="${k}">${svgI(y.ic)}<span><b>${esc(y.n)}</b><small>${tx(y.s)}${off ? ' · éteint' : ''}</small></span>${svgI('right')}</button>`; }).join('')}</div>
   <h3>Les personnes</h3><ul class="pm-g">${Object.values(G).map(g => `<li><b>${esc(g.n)}</b><small>${tx(g.r)}, ${tx(g.lieu)}${g.poste ? ` · ${esc(g.poste)}` : ''}</small></li>`).join('')}</ul></div>`;
 const NIV = { 1: ['Support', 'Chaque message est vague, comme souvent. L\'appli tire une panne au hasard derrière lui, d\'abord dans une famille que tu n\'as pas encore réussie. À la fin, tu reçois une note : la moitié pour ta démarche, la moitié pour le résultat.'],
-  2: ['Technicien', 'Ici, la panne traverse le réseau, Windows et Linux. Il peut y en avoir deux à la fois, et certaines ne sont pas chez nous : tu décides alors de passer la main, avec des preuves. À faire après deux ou trois tickets de support.'] };
+  2: ['Technicien', 'Ici, la panne traverse le réseau, Windows et Linux. Il peut y en avoir deux à la fois, et certaines ne sont pas chez nous : tu décides alors de passer la main, avec des preuves. À faire après deux ou trois tickets de support.'],
+  3: ['Administrateur', 'Ici, tu décides. Tu prépares un changement avant de toucher, ou tu conduis un incident qui arrête tout. À faire après les tickets de technicien.'] };
+const tete = n => `<div class="pm-tete"><h3>${NIV[n][0]}</h3><p>${tx(NIV[n][1])}</p></div>`;
 function choix(niv) {
-  return `<div class="pm-tete"><h3>${NIV[niv][0]}</h3><p>${tx(NIV[niv][1])}</p></div><div class="pm-tks">` + K.T.filter(T => (T.niv || 1) === niv).map(T => { const F = S.f[T.id] || [], n = F.length, d = F.filter(x => x.n != null).pop(); return `<div class="card pm-tk"><span class="eyebrow">Environ ${T.min} min${n ? ` · réussi ${n} fois` : ''}${d ? ` · dernière note : ${vg(d.n)} sur 20` : ''}</span><h3>« ${tx(T.t)} »</h3><p>${tx(T.tirage)}</p><div class="actions">${n ? `<button class="btn primary" data-seul="${T.id}">Autre panne, sans aide</button><button class="btn" data-prend="${T.id}">Avec aide</button>` : `<button class="btn primary" data-prend="${T.id}">Prendre le ticket</button>`}</div></div>`; }).join('') + '</div>';
+  return `${tete(niv)}<div class="pm-tks">` + K.T.filter(T => (T.niv || 1) === niv).map(T => { const F = S.f[T.id] || [], n = F.length, d = F.filter(x => x.n != null).pop(); return `<div class="card pm-tk"><span class="eyebrow">Environ ${T.min} min${n ? ` · réussi ${n} fois` : ''}${d ? ` · dernière note : ${vg(d.n)} sur 20` : ''}</span><h3>« ${tx(T.t)} »</h3><p>${tx(T.tirage)}</p><div class="actions">${n ? `<button class="btn primary" data-seul="${T.id}">Autre panne, sans aide</button><button class="btn" data-prend="${T.id}">Avec aide</button>` : `<button class="btn primary" data-prend="${T.id}">Prendre le ticket</button>`}</div></div>`; }).join('') + '</div>';
 }
 const PAGES = [['jour', 'Aujourd\'hui'], ['doc', 'Documentation'], ['hist', 'Historique']];
 function accueil() {
-  charge(); if (vue) return; const mf = pick.querySelector('[data-mfile]'), lus = mf && [...mf.querySelectorAll('details[open]')].map(d => d.dataset.d); pick.hidden = false; const TT = [...K.T, Matin], ok = TT.filter(T => (S.f[T.id] || []).length).length;
+  charge(); if (vue) return; const mf = pick.querySelector('[data-mfile],[data-afile]'), lus = mf && [...mf.querySelectorAll('details[open]')].map(d => d.dataset.d); pick.hidden = false; const TT = [...K.T, Matin, ...Object.values(Admin.FICHE)], ok = TT.filter(T => (S.f[T.id] || []).length).length;
   let h = LabUI.tete('L\'entreprise', `La ${PME.NOM}, 24 personnes, un siège et une agence. Tu en es le technicien. Elle est inventée, mais tout y est relié : un câble débranché rend vraiment le serveur injoignable.`, 'pmNb', 'Tickets réussis') + `<div class="seg" role="group" aria-label="Partie">${PAGES.map(([k, t]) => `<button data-pg="${k}" aria-pressed="${k === page}">${t}</button>`).join('')}</div>`;
-  if (page === 'jour') h += `<div class="pm-jour"><div class="pm-main">${S.m ? MP.file() + (S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : '') : S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : (S.fin ? bilan(S.fin) : '') + (S.finM ? MP.bilan(S.finM) : '') + (alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}<button class="btn mini" data-neuf>Remettre l'entreprise en état</button></div></div>` : '') + (S.fin || S.finM ? '' : Object.values(S.f).some(F => F.length) ? MP.carte() + choix(1) : choix(1) + MP.carte()) + (S.fin || S.finM ? '' : choix(2))}</div>${cote()}</div>`;
+  if (page === 'jour') h += `<div class="pm-jour"><div class="pm-main">${S.a ? AP.file() : S.m ? MP.file() + (S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : '') : S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : (S.fin ? bilan(S.fin) : '') + (S.finM ? MP.bilan(S.finM) : '') + (S.finA ? AP.bilan(S.finA) : '') + (alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}<button class="btn mini" data-neuf>Remettre l'entreprise en état</button></div></div>` : '') + (S.fin || S.finM || S.finA ? '' : (Object.values(S.f).some(F => F.length) ? MP.carte() + choix(1) : choix(1) + MP.carte()) + choix(2) + tete(3) + AP.cartes())}</div>${cote()}</div>`;
   if (page === 'doc') h += `<div class="card pm-doc">${doc()}<p class="empty">La documentation dit ce qui doit être. Une panne, c'est souvent une différence entre elle et la réalité.</p></div>`;
   if (page === 'hist') h += `<div class="card pm-doc"><h3>Noter un changement</h3><label class="pm-l">Ce que tu as changé, pourquoi, et comment revenir en arrière<textarea class="castx" rows="2" id="pmNote"></textarea></label><div class="actions"><button class="btn" data-note>Ajouter à l'historique</button></div>${S.h.length ? `<ul class="pm-h">${S.h.map(hist).join('')}</ul>` : '<p class="empty">Rien pour l\'instant. Chaque ticket fermé s\'écrit ici.</p>'}</div><p class="foot"><button class="link" data-neuf>${arme === 'neuf' ? 'Confirmer : toutes les machines reviennent à leur état de départ' : 'Remettre toute l\'entreprise à son état de départ'}</button></p>`;
-  pick.innerHTML = h; LabUI.prog('pmNb', ok, TT.length); if (S.m) { MP.cable(pick); if (lus) pick.querySelectorAll('[data-mfile]>details').forEach(d => { d.open = lus.includes(d.dataset.d); }); } const F = el('pmFiche'); if (F) fiche(F);
+  pick.innerHTML = h; LabUI.prog('pmNb', ok, TT.length); if (S.m || S.a) { (S.a ? AP : MP).cable(pick); if (lus) pick.querySelectorAll('[data-mfile]>details,[data-afile]>details').forEach(d => { d.open = lus.includes(d.dataset.d); }); } const F = el('pmFiche'); if (F) fiche(F);
   const tous = (s, f) => pick.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); });
   tous('.pm-cote [data-va]', b => va(b.dataset.va)); tous('[data-pg]', b => { page = b.dataset.pg; accueil(); pick.querySelector(`[data-pg="${page}"]`).focus(); });
-  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-matin]', b => matin(b.dataset.matin ? 1 : 0)); tous('[data-ok]', () => { S.fin = null; S.finM = null; ecrit(); accueil(); vHaut(); });
+  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-matin]', b => matin(b.dataset.matin ? 1 : 0)); tous('[data-admin]', b => { const [g, s] = b.dataset.admin.split(':'); admin(g, s ? 1 : 0); }); tous('[data-ok]', () => { S.fin = null; S.finM = null; S.finA = null; ecrit(); accueil(); vHaut(); });
   tous('[data-note]', () => { const v = el('pmNote').value.trim(); if (!K.assez(v)) return toast('Écris au moins une phrase.'); inscrit('Toi', v); ecrit(); accueil(); });
   tous('[data-neuf]', b => { if (page === 'hist' && arme !== 'neuf') { arme = 'neuf'; b.textContent = 'Confirmer : toutes les machines reviennent à leur état de départ'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Remettre toute l\'entreprise à son état de départ'; }, 5000); return; }
-    arme = ''; P = PME.neuve(); const t = S.t || S.m; if (t) { S.t = null; S.m = null; mode(); } alerte = null; inscrit('Toi', `Entreprise remise à son état de départ.${t ? ' Le ticket en cours est abandonné.' : ''}`); ecrit(); accueil(); toast('L\'entreprise est comme au premier jour.'); });
+    arme = ''; P = PME.neuve(); const t = S.t || S.m || S.a; if (t) { S.t = null; S.m = null; S.a = null; mode(); } alerte = null; inscrit('Toi', `Entreprise remise à son état de départ.${t ? ' Le travail en cours est abandonné.' : ''}`); ecrit(); accueil(); toast('L\'entreprise est comme au premier jour.'); });
 }
 pick.addEventListener('labs', () => { quitte(); accueil(); });
-return { va, accueil, commence, matin, quitte, get S() { return S; }, get P() { return P; }, get vue() { return vue; }, ecrit };
+return { va, accueil, commence, matin, admin, quitte, get S() { return S; }, get P() { return P; }, get vue() { return vue; }, ecrit };
 })();
 window.PME_RENDER = () => PmeUI.accueil();

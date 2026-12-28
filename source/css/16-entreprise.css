@@ -68,3 +68,7 @@
 #pmFiche{scroll-margin-top:110px}.pm-carte{gap:var(--e-2)}.pm-carte p{margin:0;max-width:80ch;line-height:1.5}
 /* passer la main */
 .pm-c>.pm-esc{width:100%}.pm-esc p{margin:0}.pm-esc>:not(summary){margin-top:var(--e-3)}.pm-esc>.castx{display:block;width:100%;margin-top:var(--e-2)}.pm-esc>.empty{margin-top:var(--e-2)}.pm-ech{display:flex;flex-direction:column;gap:4px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);font-size:calc(var(--t-3)*var(--labz,1));line-height:1.45}.pm-ech b{font-weight:600;color:var(--muted);font-size:calc(var(--t-2)*var(--labz,1))}
+/* niveau administrateur */
+.pm-admin .pm-h4{margin:var(--e-3) 0 0;font-size:var(--t-4);font-weight:600}.pm-l small{color:var(--muted);font-weight:400}.pm-l .castx{font-weight:400}
+.pm-or{list-style:none;margin:0;padding:0;counter-reset:o;display:flex;flex-direction:column}.pm-or li{counter-increment:o;display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:calc(var(--t-3)*var(--labz,1));line-height:1.4}.pm-or li::before{content:counter(o);flex:none;min-width:22px;color:var(--muted);font-variant-numeric:tabular-nums}.pm-or span{flex:1;min-width:0}.pm-or .btn .i{width:16px;height:16px}
+.pm-admin>.btn{align-self:flex-start}.pm-ctl{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r)}.pm-ctl p{margin:0}.pm-ev em{color:var(--muted);font-style:normal}.pm-mb .pm-or li{padding:4px 0}
