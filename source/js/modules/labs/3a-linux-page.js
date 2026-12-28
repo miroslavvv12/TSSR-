@@ -117,7 +117,7 @@ if (typeof document !== 'undefined') (function () {
     /* raw = null : Ctrl+D, la fin de l'entrée */
     const secret = st.pend && st.pend.secret, b = { pend: !!st.pend }; if (!st.pend) fait = (raw || 'exit').trim(); write(S.prompt(st) + (secret || raw == null ? '' : raw) + '\n');
     const r = S.exec(st, raw); raw = raw || ''; if (r.clear) screen = ''; else if (r.out) write(r.out.replace(/\n?$/, '\n'));
-    hpos = st.hist.length; inp.value = ''; suite(b, raw, r.out); if (st.pend && st.pend.edit) NANO.ouvre(st.pend.edit);
+    hpos = st.hist.length; inp.value = ''; suite(b, raw, r.out); if (lab.pme) lab.pme.fait('SRV-WEB', secret ? '' : raw); if (st.pend && st.pend.edit) NANO.ouvre(st.pend.edit);
   }
   /* Ce qui suit chaque commande : l'écran, les objectifs, l'enregistrement, l'Assistant */
   function suite(b, raw, out) {
@@ -125,7 +125,7 @@ if (typeof document !== 'undefined') (function () {
     let tip = ''; try { tip = LL.coach(st, b, raw, out); } catch (e) { } const R = retours(), i = R.findIndex((x, j) => x && x !== DV[j]); if (!tip || n1 !== n0) DV = R; budAfter(raw, tip, n0, n1, i < 0 ? '' : R[i]);
   }
   /* nano enregistre ou se ferme : rend le nouvel état de l'éditeur, ou null si le shell a repris la main */
-  function repond(x) { const r = S.exec(st, x), e = st.pend && st.pend.edit; if (!e) { NANO.ferme(); if (r.out) write(r.out.replace(/\n?$/, '\n')); } suite({ pend: true, nano: true }, '', r.out); if (!e) inp.focus(); return e || null; }
+  function repond(x) { const r = S.exec(st, x), e = st.pend && st.pend.edit; if (!e) { NANO.ferme(); if (r.out) write(r.out.replace(/\n?$/, '\n')); } suite({ pend: true, nano: true }, '', r.out); if (lab.pme) lab.pme.fait('SRV-WEB', ''); if (!e) inp.focus(); return e || null; }
   /* ---------- Assistant : le même que dans les labs Cisco ---------- */
   const bud = q('#lxBuddy'), bubble = q('#lxCoach');
   let budN = 0, budTip = '', budH = 0, budHT = -1, budOops = false;

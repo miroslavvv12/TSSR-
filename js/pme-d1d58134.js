@@ -1,0 +1,1006 @@
+/* =====================================================================
+   Le pont : le réseau (CiscoSim), Windows (WsNet) et Linux (LinuxSim) ne font plus qu'une entreprise.
+
+   Un seul état : P = { N : le réseau, A : SRV-DC1 et le poste CLI-W11, L : SRV-WEB }. Chacun porte « pont: 1 ».
+   Dans N, trois appareils sont de vraies machines simulées : hote = 'srv' (SRV-DC1), 'cli' (CLI-W11) ou 'lin' (SRV-WEB).
+     - leur adresse se lit chez eux (Windows ou Linux), leur câble dans le réseau ;
+     - tout paquet qui part d'eux ou vers eux traverse le réseau : CiscoSim.ping() est le seul transporteur ;
+     - à l'arrivée, c'est le pare-feu et les services de la machine visée qui décident.
+   Sans « pont », aucun simulateur ne passe par ici : les labs ordinaires ne changent pas.
+   ===================================================================== */
+const Pont = (() => {
+const C = CiscoSim, W = WsNet, X = LinuxSim, n2 = C.n2ip, i2 = C.ip2n;
+let P = null;
+const hote = (N, h) => Object.values(N.devs).find(d => d.hote === h) || null, vue = h => h === 'srv' ? P.A : W.poste(P.A);
+/* Le temps d'une question, une copie d'une machine prend la place de l'original */
+const avec = (q, f) => { const av = P; P = Object.assign({}, P, q); try { return f(); } finally { P = av; } };
+const macC = m => String(m || '').replace(/[-:.]/g, '').toLowerCase().replace(/^(.{4})(.{4})(.{4})$/, '$1.$2.$3'), macL = m => m.replace(/\./g, '').replace(/(..)(?!$)/g, '$1:');
+
+/* ---------- Les adresses des machines, recopiées dans le réseau avant chaque calcul ---------- */
+const dnsLin = L => { const m = /^\s*nameserver\s+(\S+)/m.exec(X.lis(L, '/etc/resolv.conf') || ''); return m ? m[1] : null; };
+function cale(N) {
+  for (const d of Object.values(N.devs)) { if (!d.hote) continue; let r;
+    if (d.hote === 'lin') { const i = P.L.net.ifs.enp0s3, a = i.up && i.ad[0], g = P.L.net.rt.find(x => !x.m && x.via); r = { ip: a && a[0], px: a && a[1], gw: a && g && g.via, dns: dnsLin(P.L), mac: i.mac }; }
+    else { const m = W.net(P.A)[d.hote]; r = { ip: m.ip, px: m.px, gw: m.gw, dns: /^127\./.test(m.dns[0] || '') ? m.ip : m.dns[0], mac: m.mac }; }
+    Object.assign(d, { ip: r.ip ? i2(r.ip) : null, mask: r.ip ? C.pmask(r.px) : null, gw: r.gw ? i2(r.gw) : null, dns: r.dns ? i2(r.dns) : null, mac: macC(r.mac) }); }
+}
+
+/* ---------- À l'arrivée : pare-feu, services, noms, adresses ---------- */
+const IFL = 'enp0s3';
+/* '' : le paquet entre. 'filtre' : jeté sans un mot. 'rejet' : refusé avec un message. */
+function refuse(N, d, p) {
+  const pr = p.proto || 'icmp', src = n2(p.src), dst = n2(p.dst);
+  if (d.hote === 'lin') { const q = { pr, saddr: src, daddr: dst, iif: IFL, ct: 'new' }, r = { pr, saddr: dst, daddr: src, oif: IFL, ct: 'established' }; if (pr === 'icmp') { q.icmp = 'echo-request'; r.icmp = 'echo-reply'; } else { Object.assign(q, { dport: p.dport, sport: p.sport || 49152 }); Object.assign(r, { dport: p.sport || 49152, sport: p.dport }); }
+    const e = X.filtre(P.L, 'input', q); return e !== 'accept' ? e === 'reject' ? 'rejet' : 'filtre' : X.filtre(P.L, 'output', r) !== 'accept' ? 'filtre' : ''; }
+  return WsPf.decide(vue(d.hote), { pr: pr === 'icmp' ? 'ICMPv4' : pr.toUpperCase(), port: p.dport, src }).ok ? '' : 'filtre';
+}
+const ecoute = (N, d, port) => d.hote === 'lin' ? X.ecoutes(P.L).some(e => e.pr === 'tcp' && e.p === port && (/^(0\.0\.0\.0|\*|::)$/.test(e.a) || e.a === n2(d.ip))) : WsPf.ouvert(vue(d.hote), port);
+/* null : pas de service DNS ici. Sinon { ip } ou {} si le nom est inconnu. */
+function nom(N, d, q) { if (d.hote !== 'srv' || !W.service(P.A, 'DNS')) return null; const r = W.repond(P.A, q, 'A'), a = r.R.filter(x => x.t === 'A').pop(); return r.rc === 'echec' ? null : a ? { ip: a.d } : {}; }
+const seg = (B, d) => B.find(d.id + ':nic');
+/* Un poste du réseau demande une adresse à SRV-DC1 */
+function bail(N, d, pc) { if (d.hote !== 'srv') return null; const l = W.dhcp.dora(P.A, { mac: W.mac(pc.mac), nom: pc.id.toLowerCase() + '.tssr.lan' }); return l.non ? null : { ip: i2(l.ip), mask: C.pmask(l.px), gw: l.gw ? i2(l.gw) : null, dns: l.dns[0] ? i2(l.dns[0]) : null, srv: d.id }; }
+const rend = pc => { const D = W.net(P.A).dhcp; D.b = D.b.filter(b => b.mac !== W.mac(pc.mac)); };
+
+/* Le câble de la machine mène-t-il à une prise qui marche ? (le voyant de la carte réseau) */
+const lien = h => { const d = hote(P.N, h), q = d && !d.off && C.linkPeer(P.N, d.id, 'nic'); return !!q && C._.side(P.N, q[0], q[1]).up; };
+
+/* ---------- Transporter ---------- */
+/* Internet : un routeur « NET1 » porte deux adresses, 198.51.100.10 (un site) et 8.8.8.8 (un DNS). Les autres adresses publiques connues suivent le même chemin. */
+const porte = ip => { const a = i2(ip); return Object.values(P.N.devs).find(d => d.kind === 'pc' ? d.ip === a : Object.values(d.ifs || {}).some(i => i.ip === a)) || null; };
+const SITES = () => Object.values(W.PUB), publique = ip => ip in X.NET || SITES().includes(ip), dehors = ip => { const d = porte(ip); return d ? d.role === 'net' : publique(ip); };
+const ports = ip => ip === '8.8.8.8' ? [53] : X.NET[ip] || [80, 443];
+/* h : 'srv', 'cli', 'lin' ou le nom d'un appareil */
+function va(h, ip, o) { cale(P.N); const d = hote(P.N, h) || P.N.devs[h], c = porte(ip) || !publique(ip) ? ip : o && o.proto === 'tcp' ? '198.51.100.10' : '8.8.8.8'; return Object.assign(C.ping(P.N, d.id, c, o), { moi: d.id }); }
+const arrive = r => r.ok || ['filtre', 'rejet', 'svc'].includes(r.why);
+const entree = r => typeof r.entree === 'number' ? n2(r.entree) : null;
+/* TTL reçu : 64 pour Linux, 128 pour Windows et les postes, 255 pour un routeur ; un de moins par routeur traversé */
+const ttl = r => { const d = P.N.devs[r.at]; return (d.kind === 'pc' ? d.hote === 'lin' ? 64 : 128 : 255) - (r.hops || 0); };
+
+/* ---------- Vu de Windows ---------- */
+const DE = A => W.surPoste(A) ? 'cli' : 'srv', dans = (A, f) => avec({ A: W.vrai(A) }, f);
+const win = {
+  lien: A => lien(DE(A)),
+  ext(q, t) { const R = ext(q, t); return R.connu ? { rc: 'ok', aut: 0, ext: 1, R: R.L.map(x => ({ n: x[0], t: x[1], d: x[2].replace(/\.$/, ''), ttl: 300 })) } : null; },
+  qui(ip) { const d = porte(ip); if (!d || d.off) return null; return d.role === 'net' ? { k: 'pub', n: d.id } : d.hote === 'srv' ? { k: 'srv', n: 'SRV-DC1' } : d.hote === 'cli' ? { k: 'cli', n: 'CLI-W11' } : { k: 'lan', n: d.id }; },
+  joint: (A, ip) => dans(A, () => arrive(va(DE(A), ip, { proto: 'udp', dport: 53 }))),
+  ping: (A, ip) => dans(A, () => { const r = va(DE(A), ip); if (r.ok) return { r: 'ok', ttl: ttl(r) }; if (r.why === 'arp' && r.at === r.moi && !r.aller) return { r: 'hote' }; const e = !r.aller && entree(r); if (r.why === 'rejet') return { r: 'hote', de: ip }; return e && r.why === 'drop' ? { r: 'hote', de: e } : e && r.why === 'acl' ? { r: 'hote', de: e, net: 1 } : { r: 'delai' }; }),
+  tcp: (A, ip, p) => dans(A, () => { const r = va(DE(A), ip, { proto: 'tcp', dport: p }); if (r.ok) return { ok: !dehors(ip) || ports(ip).includes(p), w: 'service' }; return { ok: false, w: r.why === 'svc' ? 'service' : r.why === 'filtre' || r.why === 'rejet' ? 'filtre' : 'chemin' }; }),
+  /* Le poste et SRV-DC1 sont-ils dans le même réseau de niveau 2 ? (la demande DHCP est une diffusion) */
+  memeLan: A => dans(A, () => { const B = C.build(P.N), s = hote(P.N, 'srv'), c = hote(P.N, 'cli'); if (s.off || c.off || B.tp[seg(B, c)] || seg(B, s) !== seg(B, c)) return false; const o = B.owners.find(x => x.dev === s.id); return !!o && !C._.SEC.dhcp(P.N, B, c, o).ko; }),
+  pris(ip, mac) { cale(P.N); const a = i2(ip); return Object.values(P.N.devs).some(d => !d.off && (d.kind === 'pc' ? d.ip === a && macC(mac) !== d.mac : Object.values(d.ifs || {}).some(i => i.ip === a))); }
+};
+
+/* ---------- Vu de Linux ---------- */
+const chez = (st, f) => avec({ L: st }, f);
+const lin = {
+  lien: () => lien('lin'),
+  /* p : { pr, port }. Rend { ok, ttl, loin } ou { non, de } */
+  trajet: (st, ip, p) => chez(st, () => { const icmp = p.pr === 'icmp', r = va('lin', ip, icmp ? {} : { proto: p.pr, dport: p.port }), e = !r.aller && entree(r); if (r.ok || r.why === 'svc') return { ok: 1, ttl: ttl(r), loin: dehors(ip) ? 1 : 0 }; if (r.aller) return { non: 'silence' };
+    if (r.why === 'rejet') return { non: icmp ? 'rejet' : 'refus' }; if (r.why === 'arp' && r.at === r.moi) return { non: 'injoignable' }; if (r.why === 'drop' && e) return { non: 'injoignable', de: e }; if (r.why === 'acl' && e) return icmp ? { non: 'acl', de: e } : { non: 'injoignable', de: e }; return { non: 'silence' }; }),
+  port: (st, ip, port, pr) => chez(st, () => { if (dehors(ip)) return ports(ip).includes(pr === 'udp' ? 'udp' + port : port) || ip === '8.8.8.8' && port === 53 ? 'ok' : 'silence'; if (pr === 'udp') { const d = porte(ip); return port === 53 && d && (d.hote === 'srv' ? W.service(P.A, 'DNS') : d.dnsOn) ? 'ok' : 'refus'; } return va('lin', ip, { proto: 'tcp', dport: port }).ok ? 'ok' : 'refus'; }),
+  dns: (st, srv, q, t) => chez(st, () => { const d = porte(srv); q = q.toLowerCase().replace(/\.$/, ''); if (!d || d.role === 'net') { const R = ext(q, t); return { s: R.connu ? 'NOERROR' : 'NXDOMAIN', R: R.L }; } if (d.hote !== 'srv') return null; const r = W.repond(P.A, q, t), pt = x => /^(CNAME|NS|PTR|MX|SRV)$/.test(x.t) ? x.d.replace(/\.?$/, '.') : x.d;
+    return { s: { ok: 'NOERROR', nx: 'NXDOMAIN' }[r.rc] || 'SERVFAIL', R: r.R.map(x => [x.n, x.t, pt(x)]), soa: r.z && r.z.n }; }),
+  voisins: st => chez(st, () => { const B = C.build(P.N), m = hote(P.N, 'lin'), i = st.net.ifs[IFL]; if (!i.up || m.ip == null) return []; const vu = [m.gw, m.dns].filter((a, k, L) => a != null && L.indexOf(a) === k); return vu.flatMap(a => { const o = B.owners.find(x => x.ip === a && x.dev !== m.id && B.find(x.key) === seg(B, m)); return o ? [[n2(a), IFL, macL(P.N.devs[o.dev].kind === 'pc' ? P.N.devs[o.dev].mac : C.macOf(o.dev + ':' + o.ifn))]] : []; }); }),
+  bail: (st, mac, h) => chez(st, () => { const B = C.build(P.N), s = hote(P.N, 'srv'), m = hote(P.N, 'lin'); if (s.off || seg(B, s) !== seg(B, m)) return null; const l = W.dhcp.dora(P.A, { mac: W.mac(mac), nom: h }); return l.non ? null : { ip: l.ip, m: l.px, gw: l.gw, dns: l.dns, srv: l.srv }; }),
+  /* La page d'une machine du réseau qui n'est pas un serveur web simulé en détail */
+  page: (st, ip) => { const d = avec({ L: st }, () => porte(ip)); return !d || d.role === 'net' ? null : { c: 200, b: `<html><body><h1>${d.nom || d.id}</h1></body></html>\n`, h: { Server: 'simulateur', 'Content-Type': 'text/html' } }; }
+};
+/* Les noms d'Internet, les mêmes pour tout le monde. Rend { connu, L: [[nom, type, valeur]] } */
+function ext(q, t) { q = q.toLowerCase().replace(/\.$/, ''); const net = Object.values(P.N.devs).find(d => d.role === 'net'), R = [...(net && net.recs || []).map(x => [x[0].toLowerCase(), 'A', x[1]]), ...Object.entries(W.PUB).map(([n, d]) => [n, 'A', d])], Z = [...R, ...X.ZONE.filter(z => !R.some(r => r[0] === z[0] && r[1] === z[1] || z[1] === 'CNAME' && r[0] === z[0]))], L = []; let n = q; if (t === 'PTR') return { connu: false, L };
+  for (let k = 0; k < 8; k++) { const c = t !== 'CNAME' && Z.find(z => z[0] === n && z[1] === 'CNAME'); if (!c) break; L.push(c); n = c[2].replace(/\.$/, ''); } L.push(...Z.filter(z => z[0] === n && (z[1] === t || t === 'ANY')).slice(0, t === 'A' ? 1 : 99)); return { connu: Z.some(z => z[0] === q || z[0].endsWith('.' + q)), L }; }
+
+/* ---------- Ouvrir une page web, comme un navigateur ----------
+   h : 'cli', 'srv' ou le nom d'un appareil. Rend { k: 'page', c, b, h, url, ip } ou { k: 'nom' | 'dns' | 'delai' | 'injoignable' | 'refus' | 'https', … } */
+function web(h, url, n = 0) {
+  const m = /^(?:(https?):\/\/)?([^/:?#\s]+)(?::(\d+))?(\/\S*)?$/i.exec(String(url).trim()); if (!m) return { k: 'adresse' }; const pro = (m[1] || 'http').toLowerCase(), nomH = m[2].toLowerCase(), port = +(m[3] || (pro === 'https' ? 443 : 80)), p = m[4] || '/', d = hote(P.N, h) || P.N.devs[h], u = `${pro}://${nomH}${m[3] ? ':' + port : ''}${p}`; cale(P.N); let ip = i2(nomH) != null ? nomH : null;
+  if (!ip) { if (d.hote === 'cli' || d.hote === 'srv') { const r = W.resout(vue(d.hote), nomH, 'A'), a = r.R && r.R.filter(x => x.t === 'A').pop(); if (r.rc !== 'ok' || !a) return { k: r.rc === 'nx' || r.rc === 'ok' ? 'nom' : 'dns', nom: nomH, url: u }; ip = a.d; } else { const r = C.dnsAsk(P.N, d, nomH); if (!r || r.ip == null) return { k: r ? 'nom' : 'dns', nom: nomH, url: u }; ip = n2(r.ip); } }
+  const r = va(h, ip, { proto: 'tcp', dport: port }), x = { nom: nomH, ip, port, url: u }; if (!r.ok) return Object.assign(x, { k: r.why === 'svc' || r.why === 'rejet' ? 'refus' : r.why === 'arp' && r.at === r.moi || r.why === 'drop' || r.why === 'noroute' ? 'injoignable' : 'delai' });
+  if (dehors(ip)) return Object.assign(x, ports(ip).includes(port) ? { k: 'page', c: 200, b: `<h1>${nomH}</h1><p>Le simulateur n'a pas accès à Internet : cette page remplace le vrai site.</p>`, h: {}, dehors: 1 } : { k: 'delai' });
+  const t = porte(ip); if (t.hote !== 'lin') return Object.assign(x, { k: 'page', c: 200, b: `<h1>${t.nom || t.id}</h1>`, h: {} }); if (pro === 'https') return Object.assign(x, { k: 'https' });
+  const R = X.sert(P.L, { h: nomH, port, p, ip: n2(d.ip), dst: ip, m: 'GET', ag: 'Mozilla/5.0' }); if (!R || R.texte != null) return Object.assign(x, { k: 'refus' }); if (R.c >= 300 && R.c < 400 && R.h.Location && n < 5) return web(h, /^\w+:/.test(R.h.Location) ? R.h.Location : `http://${nomH}${m[3] ? ':' + port : ''}${R.h.Location}`, n + 1); return Object.assign(x, { k: 'page', c: R.c, b: R.b, h: R.h });
+}
+function curl(N, d, url) { const r = web(d.id, url), q = r.nom; d.seen['curl ' + q] = r.k === 'page'; if (r.k === 'page') return { out: r.b.trimEnd() }; const t = { nom: `(6) Could not resolve host: ${q}`, dns: `(6) Could not resolve host: ${q}`, refus: `(7) Failed to connect to ${q} port ${r.port}: Connection refused`, injoignable: `(28) Failed to connect to ${q} port ${r.port}: Timed out`, delai: `(28) Failed to connect to ${q} port ${r.port}: Timed out`, https: '(Simulateur : le HTTPS n\'est pas simulé depuis ce poste. Teste-le avec curl sur SRV-WEB.)', adresse: '(3) URL using bad/illegal format or missing URL' }[r.k]; return { out: r.k === 'https' ? t : 'curl: ' + t }; }
+
+C.pont = { cale, refuse, ecoute, nom, bail, rend, curl }; W.pont = win; X.pont = lin;
+/* Brancher une entreprise (null : aucune) */
+return { lien, lie(p) { P = p; }, get P() { return P; }, hote, va, web, cale, porte, dehors, memeLan: () => win.memeLan(P.A) };
+})();
+/* =====================================================================
+   La Menuiserie Lorvanel : une PME inventée (24 personnes, un siège, une agence).
+   PME.neuve() construit tout : le réseau, SRV-DC1 et CLI-W11, SRV-WEB. PME.sauve() et PME.ouvre() l'enregistrent et la reprennent.
+   Versions : 1 (2.33.0), 2 (2.34.0, dossiers partagés). PME.lit() met à jour une entreprise plus ancienne sans rien perdre.
+   La documentation (DOC) dit ce qui DOIT être. Elle ne change pas quand quelque chose tombe en panne.
+   ===================================================================== */
+const PME = (() => {
+const C = CiscoSim, X = LinuxSim, W = WsNet, D = WsAD, E = NetExos, JOUR = 864e5;
+const MDP = 'Bienvenue2026!', M24 = '255.255.255.0', S = '192.168.10.', V = '192.168.66.', G = '192.168.20.';
+
+/* ---------- Qui travaille où ---------- */
+const GENS = {
+  pgirard: { n: 'Paul Girard', r: 'comptable', poste: 'CLI-W11', lieu: 'siège, rez-de-chaussée' }, nroux: { n: 'Nadia Roux', r: 'responsable RH', poste: 'PC-RH', lieu: 'siège, étage' }, spetit: { n: 'Sonia Petit', r: 'comptable', poste: 'PC-COMPTA', lieu: 'siège, étage' },
+  jbernard: { n: 'Julie Bernard', r: 'commerciale', poste: 'PC-AG1', lieu: 'agence' }, tleroy: { n: 'Thomas Leroy', r: 'commercial', poste: 'PC-AG2', lieu: 'agence' }, amorel: { n: 'Alice Morel', r: 'administratrice systèmes', poste: '', lieu: 'siège, trois jours par semaine' }
+};
+
+/* ---------- SRV-WEB : Debian 12 et l'intranet, servi par nginx ---------- */
+const PAGE = `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Intranet Lorvanel</title></head>
+<body>
+<h1>Intranet Lorvanel</h1>
+<ul>
+<li>Planning des chantiers</li>
+<li>Annuaire interne</li>
+<li>Demandes de congés</li>
+</ul>
+</body>
+</html>
+`, SITE = `# Intranet de la menuiserie
+server {
+    listen 80;
+    server_name intranet.tssr.lan srv-web.tssr.lan;
+
+    root /var/www/intranet;
+    index index.html;
+}
+`;
+X.MACHINES['srv-web'] = st => {
+  const h = 'srv-web', nd = p => X.noeud(st, p), hier = X.JOUR, root = c => { st.user = 'root'; st.sh = X.shell(st, 'root'); X.exec(st, c); };
+  root('apt install -y nginx > /dev/null 2>&1'); X.dossier(st, '/var/www/intranet', 0o755, 0, 0); X.installe(st, '/var/www/intranet/index.html', PAGE); X.installe(st, '/etc/nginx/sites-available/intranet', SITE); root('ln -s /etc/nginx/sites-available/intranet /etc/nginx/sites-enabled/intranet'); root('rm /etc/nginx/sites-enabled/default'); root('systemctl restart nginx');
+  nd('/etc/hosts').d = nd('/etc/hosts').d.replace(/tssr-pc/g, h); nd('/etc/network/interfaces').d = nd('/etc/network/interfaces').d.replace('192.168.1.10/', S + '30/').replace('192.168.1.1\n', S + '254\n'); nd('/etc/resolv.conf').d = `search tssr.lan\nnameserver ${S}10\n`; nd('/etc/hostname').d = h + '\n'; st.hn = h;
+  Object.assign(st.net.ifs.enp0s3, { ad: [[S + '30', 24]], mac: '08:00:27:5c:1e:30' }); st.net.rt.forEach(r => { if (!r.m) r.via = S + '254'; }); for (const k of ['ed25519', 'rsa']) for (const e of ['', '.pub']) { const n = nd(`/etc/ssh/ssh_host_${k}_key${e}`); n.d = n.d.replace('tssr-pc', h); }
+  X.otCompte(st, 'alice'); for (const f of ['/var/log/auth.log', '/var/log/syslog']) nd(f).d = ''; for (const f of ['/var/log/nginx/access.log', '/var/log/nginx/error.log']) if (nd(f)) nd(f).d = ''; nd('/etc/motd').d = 'SRV-WEB : intranet de la Menuiserie Lorvanel\n';
+  /* installé il y a longtemps, démarré avec la machine */
+  for (const n of Object.values(st.fs)) if (n.mt > hier) n.mt = hier; const bt = X.boot(st) + 6000; for (const s of Object.values(st.svc)) if (s.t > hier) s.t = bt; st.jr = st.jr.filter(e => !/CRON|sauvegarde|sudo|apt/.test(e.i) && !(e.i === 'sshd' && e.p !== 312) && !(e.t > hier && !/nginx/.test(e.u || ''))); const vu = new Set(); st.jr = st.jr.reverse().filter(e => { if (!/nginx/.test(e.u || '')) return true; const k = e.m; if (vu.has(k) || /Stop|Deactivated/.test(k)) return false; vu.add(k); e.t = bt; return true; }).reverse().sort((a, b) => a.t - b.t);
+  Object.assign(st, { user: 'dimitri', cwd: '/home/dimitri', dec: 0, seen: {}, hist: [], sudoT: {} }); st.sh = X.shell(st, 'dimitri');
+};
+function linux() { const L = X.newSys('srv-web'); Object.assign(L, { ici: 'srv-web', pont: 1, lan: { r: S + '0/24', gw: S + '254', adm: S + '20' } }); return L; }
+
+/* ---------- SRV-DC1 (annuaire, DNS, DHCP) et le poste CLI-W11 ---------- */
+function windows() {
+  const A = D.vide(); WsMis.x.soc(A); WsFs.M(A); D.cale(A); A.pont = 1; const N = W.net(A), z = W.zone(A, 'tssr.lan'); N.dns.fwd = ['8.8.8.8'];
+  for (const [h, t, d] of [['srv-web', 'A', S + '30'], ['intranet', 'CNAME', 'srv-web.tssr.lan'], ['imp1', 'A', S + '40']]) W.dns.ajoute(A, z, { h, t, d });
+  Object.assign(N.dhcp, { on: 1, outils: 1, aut: 1, grp: 1, b: [], sc: [{ id: S + '0', n: 'Postes du siège', px: 24, a: S + '100', z: S + '199', on: 1, dur: 8 * JOUR, ex: [], opt: { 3: [S + '254'], 6: [S + '10'], 15: ['tssr.lan'] }, res: [] }] }); partages(A); return A;
+}
+
+/* Les dossiers partagés de SRV-DC1 : la personne dans GG_, GG_ dans DL_, DL_ reçoit le droit. Commun : tous les comptes du domaine. */
+const DOS = 'C:\\Partages\\', FICH = { 'Compta\\Factures 2026.csv': 'numero;client;montant\n2026-118;Mairie de Valbrune;4820\n2026-119;Ecole de Saint-Orme;2310\n', 'Compta\\Salaires.csv': 'Document du service Compta.\n', 'Commun\\Planning des chantiers.txt': 'Semaine 1 : atelier. Semaine 2 : pose a Valbrune.\n' };
+function partages(A) {
+  const B = WsFs, R = WsDr, ou = D.all(A).find(o => o.c === 'ou' && o.n === 'Groupes'), dl = D.op.group(A, { n: 'DL_Compta_M', p: ou.i, scope: 'DomainLocal', desc: 'Modifier le dossier Compta' }); D.op.join(A, dl, D.bySam(A, 'GG_Compta'));
+  for (const k in FICH) B.pose(A, { [DOS + k]: FICH[k] });
+  for (const [n, q] of [['Compta', dl.i], ['Commun', 'ua']]) { const x = B.trouve(A, DOS + n); R.droits.protege(A, x, 1); for (const e of [545, 'cp']) R.droits.retire(A, x, e); R.droits.donne(A, x, q, R.MODIF); R.partage.cree(A, { n, c: DOS + n, a: [{ q, t: 'A', r: 'C' }, { q: 544, t: 'A', r: 'F' }] }); }
+}
+
+/* ---------- Le réseau ---------- */
+const acc = (p, v, d) => [`interface ${p}`, `description ${d}`, 'switchport mode access', `switchport access vlan ${v}`, 'exit'], trunk = (p, d) => [`interface ${p}`, `description ${d}`, 'switchport mode trunk', 'switchport trunk allowed vlan 10,66', 'exit'];
+const VL = ['vlan 10', 'name SIEGE', 'vlan 66', 'name VISITEURS', 'exit'], P = (x, y) => ({ x, y });
+const RESEAU = {
+  devs: { NET1: P(560, 40), 'R-SIEGE': P(560, 170), 'SW-SIEGE': P(470, 290), 'SW-ETAGE': P(850, 290), 'SRV-DC1': P(160, 220), 'SRV-WEB': P(160, 370), 'CLI-W11': P(300, 470), 'PC-ADMIN': P(440, 560), IMP1: P(580, 470), 'PC-RH': P(740, 560), 'PC-COMPTA': P(880, 470), AP1: P(1060, 370), 'SRV-VISIT': P(1080, 210), LAP1: P(1060, 540), 'R-AGENCE': P(1330, 170), 'SW-AGENCE': P(1330, 310), 'PC-AG1': P(1260, 470), 'PC-AG2': P(1400, 560) },
+  links: [['R-SIEGE', 'g0/1', 'NET1', 'g0/0'], ['R-SIEGE', 'g0/0', 'SW-SIEGE', 'g0/1'], ['SW-SIEGE', 'g0/2', 'SW-ETAGE', 'g0/1'], ['SRV-DC1', '', 'SW-SIEGE', 'f0/1'], ['SRV-WEB', '', 'SW-SIEGE', 'f0/2'], ['CLI-W11', '', 'SW-SIEGE', 'f0/3'], ['PC-ADMIN', '', 'SW-SIEGE', 'f0/4'], ['IMP1', '', 'SW-SIEGE', 'f0/5'], ['PC-RH', '', 'SW-ETAGE', 'f0/1'], ['PC-COMPTA', '', 'SW-ETAGE', 'f0/2'], ['AP1', 'g0', 'SW-ETAGE', 'f0/10'], ['SRV-VISIT', '', 'SW-ETAGE', 'f0/11'], ['R-SIEGE', 's0/0/0', 'R-AGENCE', 's0/0/0'], ['R-AGENCE', 'g0/0', 'SW-AGENCE', 'g0/1'], ['PC-AG1', '', 'SW-AGENCE', 'f0/1'], ['PC-AG2', '', 'SW-AGENCE', 'f0/2']],
+  nom: { 'SRV-DC1': 'Annuaire, DNS, DHCP', 'SRV-WEB': 'Intranet', 'CLI-W11': 'Paul Girard', 'PC-ADMIN': 'Ton poste', IMP1: 'Imprimante', 'PC-RH': 'Nadia Roux', 'PC-COMPTA': 'Sonia Petit', AP1: 'Wi-Fi visiteurs', 'SRV-VISIT': 'DHCP visiteurs', LAP1: 'Un visiteur', 'PC-AG1': 'Julie Bernard', 'PC-AG2': 'Thomas Leroy', NET1: 'Internet' },
+  zones: [[60, 110, 1110, 530, 'Siège, Valbrune'], [1190, 110, 300, 530, 'Agence, Saint-Orme']],
+  cli: {
+    'R-SIEGE': ['hostname R-SIEGE', 'interface g0/0', 'description Vers SW-SIEGE', 'no shutdown', 'exit', 'interface g0/0.10', 'encapsulation dot1Q 10', `ip address ${S}254 ${M24}`, 'ip nat inside', 'exit', 'interface g0/0.66', 'encapsulation dot1Q 66', `ip address ${V}254 ${M24}`, 'ip access-group 101 in', 'ip nat inside', 'exit', 'interface g0/1', 'description Vers Internet', 'ip address 203.0.113.2 255.255.255.252', 'ip nat outside', 'no shutdown', 'exit', 'interface s0/0/0', 'description Vers agence', 'ip address 10.0.0.1 255.255.255.252', 'clock rate 128000', 'ip nat inside', 'no shutdown', 'exit',
+      'ip route 0.0.0.0 0.0.0.0 203.0.113.1', `ip route ${G}0 ${M24} 10.0.0.2`, `access-list 1 permit ${S}0 0.0.0.255`, `access-list 1 permit ${G}0 0.0.0.255`, `access-list 1 permit ${V}0 0.0.0.255`, 'ip nat inside source list 1 interface g0/1 overload', 'access-list 101 deny ip any 192.168.0.0 0.0.255.255', 'access-list 101 deny ip any 10.0.0.0 0.255.255.255', 'access-list 101 permit ip any any'],
+    'SW-SIEGE': ['hostname SW-SIEGE', ...VL, ...trunk('g0/1', 'Vers R-SIEGE'), ...trunk('g0/2', 'Vers SW-ETAGE'), ...acc('f0/1', 10, 'SRV-DC1'), ...acc('f0/2', 10, 'SRV-WEB'), ...acc('f0/3', 10, 'CLI-W11'), ...acc('f0/4', 10, 'PC-ADMIN'), ...acc('f0/5', 10, 'IMP1'), 'interface vlan 10', `ip address ${S}2 ${M24}`, 'no shutdown', 'exit', `ip default-gateway ${S}254`],
+    'SW-ETAGE': ['hostname SW-ETAGE', ...VL, ...trunk('g0/1', 'Vers SW-SIEGE'), ...acc('f0/1', 10, 'PC-RH'), ...acc('f0/2', 10, 'PC-COMPTA'), ...acc('f0/10', 66, 'Borne visiteurs'), ...acc('f0/11', 66, 'SRV-VISIT'), 'interface vlan 10', `ip address ${S}3 ${M24}`, 'no shutdown', 'exit', `ip default-gateway ${S}254`],
+    'R-AGENCE': ['hostname R-AGENCE', 'interface g0/0', 'description Vers SW-AGENCE', `ip address ${G}254 ${M24}`, 'no shutdown', 'exit', 'interface s0/0/0', 'description Vers siege', 'ip address 10.0.0.2 255.255.255.252', 'no shutdown', 'exit', 'ip route 0.0.0.0 0.0.0.0 10.0.0.1'],
+    'SW-AGENCE': ['hostname SW-AGENCE', 'interface vlan 1', `ip address ${G}2 ${M24}`, 'no shutdown', 'exit', `ip default-gateway ${G}254`]
+  },
+  srv: { 'SRV-VISIT': { dhcp: { net: V + '0', mask: M24, gw: V + '254', dns: '8.8.8.8', first: V + '100', last: V + '199' } } },
+  ap: { AP1: [['Lorvanel-Visiteurs', 'Bienvenue-66', null]] }, wifi: { LAP1: ['Lorvanel-Visiteurs', 'Bienvenue-66'] },
+  pc: { 'SRV-VISIT': { ip: V + '10', mask: M24, gw: V + '254', dns: '8.8.8.8' }, 'PC-ADMIN': { ip: S + '20', mask: M24, gw: S + '254', dns: S + '10' }, IMP1: { ip: S + '40', mask: M24, gw: S + '254', dns: S + '10' }, 'PC-AG1': { ip: G + '21', mask: M24, gw: G + '254', dns: S + '10' }, 'PC-AG2': { ip: G + '22', mask: M24, gw: G + '254', dns: S + '10' } },
+  puis: [{ pc: { 'PC-RH': 'dhcp', 'PC-COMPTA': 'dhcp', LAP1: 'dhcp' } }]
+};
+const HOTES = { 'SRV-DC1': 'srv', 'CLI-W11': 'cli', 'SRV-WEB': 'lin' };
+/* Rend l'entreprise en marche, comme la décrit la documentation, déjà branchée au pont */
+function neuve() {
+  const p = { v: 2, mdp: MDP, N: { devs: {}, links: [], pos: {}, pont: 1 }, A: windows(), L: linux(), lab: {} }, N = p.N; Pont.lie(p);
+  for (const id in RESEAU.devs) { N.devs[id] = /^R-/.test(id) ? C.newDev('router', id, '2911') : E.mk(id, E.kindOf(id)); N.pos[id] = Object.assign({}, RESEAU.devs[id]); if (HOTES[id]) N.devs[id].hote = HOTES[id]; }
+  const err = E.apply(N, RESEAU); if (err.length) throw new Error(err.join('\n')); for (const d of Object.values(N.devs)) { delete d.adm; delete d.jour; delete d.alertes; d.logq = []; } N.lock = ['NET1']; C.surveille(N);
+  delete W.net(p.A).cli.dnsFixe; W.cli.auto(p.A); D.cale(p.A); return p;
+}
+
+/* ---------- Enregistrer, reprendre ---------- */
+/* mdp : le mot de passe de Paul, que la documentation donne pour les essais. Il change quand Paul en choisit un autre. */
+const sauve = p => ({ v: 2, mdp: p.mdp, N: C.pack(p.N), A: JSON.stringify({ A: p.A }), L: X.sauve(p.L) });
+function lit(o) { const A = JSON.parse(o.A).A; D.cale(A); if ((o.v || 1) < 2 && !D.bySam(A, 'DL_Compta_M')) partages(A); return { v: 2, mdp: o.mdp || MDP, N: C.unpack(o.N), A, L: X.charge(o.L) }; }
+function ouvre(o) { const p = lit(o); Pont.lie(p); return p; }
+
+/* ---------- La documentation ---------- */
+const DOC = {
+  adr: [['Réseau', 'Adresses', 'Passerelle', 'Qui donne les adresses'], ['Siège, VLAN 10', S + '0/24', S + '254', `SRV-DC1, de ${S}100 à ${S}199`], ['Visiteurs, VLAN 66', V + '0/24', V + '254', `SRV-VISIT, de ${V}100 à ${V}199`], ['Agence', G + '0/24', G + '254', 'Adresses fixes'], ['Liaison siège-agence', '10.0.0.0/30', '', 'Adresses fixes'], ['Vers Internet', '203.0.113.0/30', '203.0.113.1', 'Fournisseur d\'accès']],
+  mach: [['Machine', 'Adresse', 'Rôle', 'Branchée sur'], ['SRV-DC1', S + '10', 'Annuaire tssr.lan, DNS, DHCP du siège (Windows Server)', 'SW-SIEGE, Fa0/1'], ['SRV-WEB', S + '30', 'Intranet : nginx, site dans /var/www/intranet (Debian 12)', 'SW-SIEGE, Fa0/2'], ['CLI-W11', 'DHCP', 'Poste de Paul Girard', 'SW-SIEGE, Fa0/3'], ['PC-ADMIN', S + '20', 'Ton poste', 'SW-SIEGE, Fa0/4'], ['IMP1', S + '40', 'Imprimante du siège', 'SW-SIEGE, Fa0/5'], ['PC-RH', 'DHCP', 'Poste de Nadia Roux', 'SW-ETAGE, Fa0/1'], ['PC-COMPTA', 'DHCP', 'Poste de Sonia Petit', 'SW-ETAGE, Fa0/2'], ['AP1', '', 'Borne Wi-Fi des visiteurs', 'SW-ETAGE, Fa0/10'], ['SRV-VISIT', V + '10', 'DHCP des visiteurs', 'SW-ETAGE, Fa0/11'], ['PC-AG1', G + '21', 'Poste de Julie Bernard', 'SW-AGENCE, Fa0/1'], ['PC-AG2', G + '22', 'Poste de Thomas Leroy', 'SW-AGENCE, Fa0/2']],
+  noms: [['Nom', 'Type', 'Mène à'], ['srv-web.tssr.lan', 'A', S + '30'], ['intranet.tssr.lan', 'CNAME (alias)', 'srv-web.tssr.lan'], ['imp1.tssr.lan', 'A', S + '40']],
+  dos: [['Partage', 'Dossier sur SRV-DC1', 'Qui', 'Droit'], ['\\\\srv-dc1\\Compta', DOS + 'Compta', 'Service Compta : GG_Compta, membre de DL_Compta_M', 'Modification, sur le partage et sur le dossier'], ['\\\\srv-dc1\\Commun', DOS + 'Commun', 'Tous les comptes du domaine', 'Modification, sur le partage et sur le dossier']],
+  regles: ['Un droit se donne à un groupe, jamais à une personne.', 'Avant de réinitialiser un mot de passe, on rappelle la personne pour vérifier que c\'est bien elle.', 'Les visiteurs vont sur Internet, jamais sur le réseau du siège.', 'Les switchs du siège portent les VLAN 10 et 66 sur leurs liens entre eux et vers R-SIEGE.', 'Tout changement se note dans l\'historique : quoi, pourquoi, comment revenir en arrière.'],
+  acces: p => ['SRV-DC1 : la session Administrateur est déjà ouverte.', `CLI-W11 : compte pgirard, mot de passe ${p.mdp} (donné pour la simulation : en vrai, tu ne le connaîtrais pas). PowerShell y est ouvert sans session.`, 'SRV-WEB : compte dimitri, mot de passe tssr (sudo le demande).', 'Routeurs et switchs : console, sans mot de passe dans cette simulation.']
+};
+return { neuve, sauve, lit, ouvre, DOC, DOS, GENS, HOTES, RESEAU, NOM: 'Menuiserie Lorvanel' };
+})();
+/* =====================================================================
+   Le journal d'une intervention : ce que l'élève a demandé, supposé, testé et changé, dans l'ordre. Aucun DOM ici.
+
+   t.j : [{ k, … }]   q : question posée { n }        h : hypothèse { h, v: '' posée, 'oui' confirmée, 'non' écartée }
+                      t : test { o: machine, c: commande }     m : changement { z: [zones touchées] }
+                      g : geste demandé à l'utilisateur { n }   e : essai de l'utilisateur { ok }     r : retour au début du ticket
+   Un changement n'est jamais deviné d'après la commande : on compare l'état de l'entreprise avant et après.
+   empreinte(p) : { 'SW-SIEGE : configuration': texte, … }. Ce qui bouge tout seul (journaux, caches, baux, heures) n'y est pas.
+   ===================================================================== */
+const Journal = (() => {
+const C = CiscoSim, X = LinuxSim, W = WsNet, D = WsAD, MAX = 160;
+const tri = o => Object.keys(o || {}).sort(), lc = s => String(s).toLowerCase();
+
+/* ---------- L'empreinte de l'entreprise ---------- */
+const PC = ['web', 'dnsOn', 'recs', 'dhcp', 'srv', 'pool', 'wifi', 'ssid'], ALIAS = /^\/etc\/systemd\/system\/[^/]+\.wants\//;
+function windows(E, A) {
+  const N = W.net(A), M = A.m || {}, S = M['SRV-DC1'] || {}, J = JSON.stringify, c = N.cli;
+  E['SRV-DC1 : comptes et groupes'] = J(Object.values(A.o).map(o => [o.i, o.c, o.p, o.n, o.sam, o.en, o.lock ? 1 : 0, o.exp || 0, o.must ? 1 : 0, o.never ? 1 : 0, o.pw, o.scope, (o.m || []).slice().sort()]));
+  E['SRV-DC1 : DNS'] = J([N.dns.fwd, N.dns.z.map(z => [z.n, z.maj, z.r.filter(r => !r.ts && r.t !== 'SOA').map(r => [lc(r.h), r.t, lc(r.d)].join(' ')).sort()])]);
+  const d = N.dhcp; E['SRV-DC1 : DHCP'] = J([d.on, d.aut, d.opt, d.sc]); E['SRV-DC1 : adresse'] = J([N.srv.ip, N.srv.px, N.srv.gw, N.srv.dns]);
+  const svc = m => tri(m.svc).filter(k => WsEx.services.SVC[k]).map(k => [k, m.svc[k].r ? 1 : 0, m.svc[k].m]).filter(([k, r, t]) => r !== WsEx.services.SVC[k][1] || t !== (k === 'wuauserv' ? 'Manual' : 'Automatic'));
+  E['SRV-DC1 : services'] = J(svc(S)); E['SRV-DC1 : partages'] = J(tri(S.sh).filter(k => !S.sh[k].sp && !/^(sysvol|netlogon)$/.test(k)).map(k => S.sh[k])); E['SRV-DC1 : pare-feu'] = J(S.pf || {});
+  E['SRV-DC1 : dossiers et droits'] = tri(S.f).map(k => { const x = S.f[k]; return k + '|' + J(x.a || 0) + '|' + (x.d ? '' : x.c); }).join('\n');
+  E['CLI-W11 : réseau'] = J([c.dhcp ? 'dhcp' : [c.ip, c.px, c.gw], c.dnsFixe ? c.dns : 0, c.nom, c.dom, c.att]); const K = M[Object.keys(M).find(k => k !== 'SRV-DC1')] || {}; E['CLI-W11 : réglages'] = J([svc(K), K.pf || {}]);
+}
+function linux(E, L) {
+  const F = [], P = [], va = (i, p) => { const n = L.fs[i]; if (!n) return; const s = [p, n.m, n.u, n.g, n.t === 'd' ? '' : n.d || n.l || ''].join('|'); (ALIAS.test(p) ? P : F).push(s); if (n.k) for (const k of tri(n.k)) va(n.k[k], p + '/' + k); }, ino = p => p.split('/').filter(Boolean).reduce((i, k) => i && L.fs[i] && L.fs[i].k ? L.fs[i].k[k] : 0, 2);
+  for (const p of ['/etc', '/var/www']) va(ino(p), p);
+  E['SRV-WEB : fichiers'] = F.join('\n'); E['SRV-WEB : services'] = tri(L.svc).map(k => k + '=' + (L.svc[k].a === 'active' ? 1 : 0)).join() + P.join();
+  E['SRV-WEB : réseau'] = JSON.stringify([tri(L.net.ifs).map(k => [k, L.net.ifs[k].up, L.net.ifs[k].ad]), L.net.rt]); E['SRV-WEB : pare-feu'] = JSON.stringify(L.nft); E['SRV-WEB : logiciels'] = tri(L.paq).join();
+}
+function empreinte(p) {
+  const E = {}, N = p.N;
+  for (const d of Object.values(N.devs)) { E[`${d.id} : alimentation`] = d.off ? 'éteint' : 'allumé'; if (d.hote) continue;
+    if (d.kind === 'pc') E[`${d.id} : réglages`] = JSON.stringify([d.dhcp ? 'dhcp' : [d.ip, d.mask, d.gw, d.dns], ...PC.map(k => d[k])]);
+    else if (d.kind === 'router' || d.kind === 'switch') E[`${d.id} : configuration`] = C._.runCfg(N, d) + JSON.stringify(d.vlans || 0); }
+  for (const l of N.links) E[`Câble ${[l[0], l[2]].sort().join(' et ')}`] = [[l[0], l[1]], [l[2], l[3]]].sort().join() + (l[4] ? ' débranché' : '');
+  windows(E, p.A); linux(E, p.L); return E;
+}
+/* Les zones qui diffèrent entre deux empreintes */
+const ecart = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]);
+
+/* ---------- Tester, ce n'est pas changer ---------- */
+/* Une commande qui lit : on la garde comme test. Les autres (enable, cd, configure terminal…) ne disent rien de la démarche. */
+const IOS = /^(do\s+)?(sh(ow?)?|ping|traceroute|tracert)\s/i, PST = /^(ping|ipconfig|nslookup|tracert|arp\s+-a|route\s+print|netstat|curl|telnet|tnc|test-netconnection|getmac|hostname)\b/i;
+const PS = /^(get-|test-|resolve-|search-|ping\b|nslookup\b|ipconfig\b|tracert\b|whoami\b|arp\b|netstat\b|route\s+print|net\s+(view|user|use|share|group|localgroup)\b|icacls\b|dsacls\b|gpresult\b|quser\b|curl\b|dir\b|ls\b|type\b|cat\b|gc\b|sc\s+query|w32tm\b|dcdiag\b|repadmin\b)/i, PSN = /(ipconfig.*\/(renew|release|flush|register))|icacls.*\/(grant|remove|deny|inheritance|reset|setowner)|get-(help|command|member|alias|history)/i;
+const LX = /^(sudo\s+)?(ping|ip\s+(-\S+\s+)*(a|addr|address|r|route|l|link|n|neigh)(\s+(show|s|get|list)\b.*|\s*$)|ss|netstat|dig|nslookup|host|getent|curl|wget|cat|less|more|tail|head|grep|ls|stat|systemctl\s+(status|is-|list-|show|cat)|journalctl|nginx\s+-[tT]|nft\s+(-\S+\s+)?list|traceroute|tracepath|ps|lsof|df)\b/;
+const lecture = (p, o, c) => { const s = String(c || '').trim(), d = p.N.devs[o]; return !s ? false : /^(fenêtre|navigateur) |^test vers /.test(s) ? true : o === 'SRV-WEB' ? LX.test(s) : o === 'SRV-DC1' || o === 'CLI-W11' ? PS.test(s) && !PSN.test(s) : d && d.kind === 'pc' ? PST.test(s) && !/\/(renew|release|flush)/i.test(s) : IOS.test(s + ' ') && !/^sh(ow?)?\s*$/i.test(s); };
+
+/* ---------- Écrire dans le journal ---------- */
+let mem = null; // dernière empreinte connue, pour le ticket en cours : { t, E }
+const cale = (p, t) => { mem = { t, E: empreinte(p) }; };
+const note = (t, x) => { t.j = t.j || []; t.j.push(x); if (t.j.length > MAX) t.j.splice(t.j.findIndex(e => e.k === 't'), 1); return x; };
+/* Après une commande ou un geste à la souris : qu'est-ce qui a changé ? Deux changements de suite au même endroit ne font qu'une ligne. */
+function suit(p, t) {
+  if (!t) return []; if (!mem || mem.t !== t) { cale(p, t); return []; } const E = empreinte(p), z = ecart(mem.E, E); mem.E = E; if (!z.length) return z;
+  const L = t.j || [], d = L[L.length - 1]; if (d && d.k === 'm') d.z = [...new Set([...d.z, ...z])]; else note(t, { k: 'm', z }); return z;
+}
+function fait(p, t, o, c) {
+  if (!t) return; if (suit(p, t).length || !lecture(p, o, c)) return; c = String(c).trim().replace(/\s+/g, ' ').slice(0, 90); const L = t.j || [], d = L[L.length - 1]; if (d && d.k === 't' && d.o === o && d.c === c) return; note(t, { k: 't', o, c });
+}
+/* Ce qu'il reste de différent entre l'entreprise au début du ticket et maintenant */
+function restes(p, t) { const av = empreinte(PME.lit(t.av)); Pont.lie(p); return ecart(av, empreinte(p)); }
+return { empreinte, ecart, lecture, cale, note, suit, fait, restes };
+})();
+/* =====================================================================
+   Les tickets de l'entreprise simulée : le déroulement. Aucun DOM ici : la page est dans 5-page.js, les tickets dans 3a- et suivants, la note dans 4-demarche.js.
+
+   Un ticket : { id, t (ce que dit l'utilisateur), min, sav, msg(w), but, pre, notion, sources, lu, tirage, veille (pistes neutres), bilan,
+     qui(c) : qui peut appeler pour cette cause (absent : tout le monde)
+     questions: [[texte, f(p, w, t)]] : la réponse vient de l'état de l'entreprise ; cles : les questions à poser avant de toucher à quoi que ce soit
+     gestes: [[texte, f(p, t) → réponse]] : ce que l'utilisateur peut faire à ta demande
+     hyp: [{ id, t, te }] : les hypothèses possibles ; te reconnaît les tests qui peuvent la prouver, dans « machine commande » en minuscules
+     essai(p, t) → { ok, x, z } : l'utilisateur réessaie (z : ce qu'il voit) ; va(p, t) : est-ce que ça marche ? sans rien changer
+     etapes: [4], reponse, verif, verifie, prudence(p, t) → '' ou ce qui était imprudent, C: [les causes] }
+   Une cause : { id, k (savoir-faire prouvés), f (famille), h (la bonne hypothèse), z (les zones du journal où la réparation est normale),
+     pose(p, w) la panne (l'objet rendu va dans t.x), sol(p, w) la solution modèle, aide, cause, fait (textes), pts, act (mots attendus) }
+   Un ticket en cours : { id, c: cause, w: qui appelle, q: {n° de question: réponse reçue}, am: aide 0 à 2, seul: 1 sans aide, hy: {hypothèse: verdict},
+     j: journal (2b-journal.js), ess: [essais demandés à l'utilisateur], vu: 1 si le dernier a marché, rep: { u, c, a, v, d: points déclarés }, av: l'entreprise juste après la panne }
+   Tout se vérifie par l'état de l'entreprise : une autre réparation correcte est acceptée. La cause n'est nommée qu'après la réparation.
+   ===================================================================== */
+const Tickets = (() => {
+const C = CiscoSim, X = LinuxSim, W = WsNet, D = WsAD, R = WsDr, E = NetExos, G = PME.GENS, U = 'http://intranet.tssr.lan', DOS = PME.DOS;
+const posteDe = w => G[w].poste, prenom = w => G[w].n.split(' ')[0], hote = w => PME.HOTES[posteDe(w)] || posteDe(w);
+const POSTES = Object.keys(G).filter(w => G[w].poste), T = [];
+
+/* ---------- Ce que voit un poste ---------- */
+/* Le texte d'un navigateur quand la page ne s'ouvre pas. Le code entre parenthèses est celui des navigateurs courants. */
+function vu(r) {
+  const n = r.nom; return { nom: [`Adresse introuvable : ${n}`, 'ERR_NAME_NOT_RESOLVED'], dns: [`Adresse introuvable : ${n}`, 'ERR_NAME_NOT_RESOLVED'], delai: [`${n} a mis trop de temps à répondre`, 'ERR_CONNECTION_TIMED_OUT'], injoignable: [`${n} a mis trop de temps à répondre`, 'ERR_CONNECTION_TIMED_OUT'], refus: [`${n} n'autorise pas la connexion`, 'ERR_CONNECTION_REFUSED'],
+    https: ['Le simulateur n\'ouvre pas les adresses en https', ''], adresse: ['Cette adresse n\'est pas valide', 'ERR_INVALID_URL'] }[r.k];
+}
+const bonne = r => r.k === 'page' && r.c === 200 && /Intranet Lorvanel/.test(r.b), intranet = w => bonne(Pont.web(hote(w), U));
+const internet = w => Pont.web(hote(w), 'http://www.exemple.fr').k === 'page';
+/* Le poste trouve-t-il l'imprimante par son nom ? Rend '', 'nom' (nom inconnu), 'loin' (personne à cette adresse) ou 'autre' (une autre machine) */
+function imprime(w) { const r = Pont.web(hote(w), 'http://imp1.tssr.lan'); if (r.k === 'nom' || r.k === 'dns') return 'nom'; const d = Pont.porte(r.ip); return r.k === 'delai' || r.k === 'injoignable' ? 'loin' : d && d.id === 'IMP1' ? '' : 'autre'; }
+const compte = (p, w) => D.bySam(p.A, w, 'user'), bloque = (p, w) => { const o = compte(p, w); return !o || !o.en || !!o.lock || !!(o.exp && o.exp < D.now()); };
+/* Une personne, avec ses groupes d'aujourd'hui, peut-elle faire ce geste dans un dossier partagé ? */
+const FIC = { Compta: 'Factures 2026.csv', Commun: 'Planning des chantiers.txt' }, acces = (p, w, s, geste) => R.acces(p.A, w, DOS + s + '\\' + FIC[s], geste, s);
+
+/* ---------- L'entreprise va-t-elle bien ? ----------
+   grave : quelqu'un ne peut pas travailler, ou une protection est tombée. reste : ça marche, mais ce n'est pas propre. */
+function sante(p) {
+  const N = p.N, A = p.A, grave = [], reste = [], S = '192.168.10.', va = (a, ip) => Pont.va(PME.HOTES[a] || a, ip).ok, noms = L => L.map(w => G[w].n).join(', ');
+  const non = POSTES.filter(w => !intranet(w)); if (non.length) grave.push(`L'intranet ne s'ouvre pas chez ${noms(non)}.`);
+  const eteint = Object.values(N.devs).filter(d => d.off).map(d => d.id); if (eteint.length) grave.push(`Éteint : ${eteint.join(', ')}.`);
+  const net = POSTES.filter(w => !va(posteDe(w), '8.8.8.8')), sn = POSTES.filter(w => !net.includes(w) && !internet(w)); if (net.length) grave.push(`Plus d'Internet chez ${noms(net)}.`); if (sn.length) grave.push(`Les noms des sites Internet ne mènent nulle part chez ${noms(sn)}.`);
+  const dh = W.net(A).dhcp; if (!W.service(A, 'DNS') || !W.service(A, 'DHCPServer') || !dh.on || !dh.aut || !dh.sc.some(e => e.on && e.id === S + '0') || !['PC-RH', 'PC-COMPTA', 'CLI-W11', 'PC-ADMIN'].some(h => va(h, S + '10'))) grave.push('SRV-DC1 ne rend plus tous ses services aux postes : annuaire, DNS ou DHCP.');
+  const im = POSTES.filter(w => imprime(w)); if (!va('PC-ADMIN', S + '40') && im.length) grave.push('L\'imprimante du siège ne répond plus.'); else if (im.length) grave.push(`L'imprimante ne se trouve plus par son nom chez ${noms(im)}.`);
+  if (!va('PC-ADMIN', S + '254')) grave.push('Ton poste, PC-ADMIN, n\'est plus sur le réseau du siège.');
+  if (!va('LAP1', '8.8.8.8')) grave.push('Les visiteurs n\'ont plus Internet.'); if (['10', '30', '20'].some(h => va('LAP1', S + h))) grave.push('Un visiteur peut maintenant atteindre le réseau du siège : c\'est interdit par les règles de l\'entreprise.');
+  const bl = Object.keys(G).filter(w => bloque(p, w)); if (bl.length) grave.push(`Ne peut plus ouvrir sa session : ${noms(bl)}.`);
+  const co = ['pgirard', 'spetit', 'kbenali'].filter(w => !['lire', 'ecrire', 'supprimer'].every(g => acces(p, w, 'Compta', g))); if (co.length) grave.push(`Le service Compta ne peut pas travailler normalement dans son dossier : ${co.map(w => (compte(p, w) || { n: w }).n).join(', ')}.`);
+  const tr = ['nroux', 'jbernard', 'tleroy'].filter(w => acces(p, w, 'Compta', 'lire')); if (tr.length) grave.push(`Le dossier Compta s'ouvre maintenant pour ${noms(tr)} : il contient des salaires, seul le service Compta doit y entrer.`); if (!acces(p, 'nroux', 'Commun', 'ecrire')) grave.push('Le dossier Commun n\'est plus ouvert à tout le monde.');
+  if (X.auDemarrage(p.L, 'nginx.service') !== 'enabled') reste.push('nginx tourne, mais il ne repartira pas tout seul si SRV-WEB redémarre (systemctl enable nginx).');
+  if (WsEx.services.lu(A, 'DHCPServer').m !== 'Automatic') reste.push('Le service Serveur DHCP ne repartira pas tout seul si SRV-DC1 redémarre (type de démarrage : Automatique).');
+  for (const [h, x] of [['srv-web', '30'], ['imp1', '40']]) { const z = W.zone(A, 'tssr.lan'), a = z ? z.r.filter(r => r.h.toLowerCase() === h && r.t === 'A').map(r => r.d) : []; if (a.length !== 1 || a[0] !== S + x) reste.push(`Dans le DNS, ${h} ${a.length ? 'mène à ' + a.join(' et ') : 'n\'a plus d\'adresse'}. La documentation dit ${S}${x}.`); }
+  if (W.net(A).cli.dnsFixe) reste.push('CLI-W11 a un DNS réglé à la main. Il devrait le recevoir du DHCP.'); for (const id of ['PC-RH', 'PC-COMPTA']) if (!N.devs[id].dhcp) reste.push(`${id} a une adresse réglée à la main. La documentation dit : reçue du DHCP.`);
+  for (const [id, h] of [['PC-AG1', '21'], ['PC-AG2', '22']]) if (C.n2ip(N.devs[id].ip || 0) !== '192.168.20.' + h) reste.push(`${id} n'a plus l'adresse écrite dans la documentation.`);
+  const x = WsFs.trouve(A, DOS + 'Compta'), s = R.part(A, 'Compta'), pers = [...new Set([...(x ? R.fiche(A, x).l || [] : []), ...(s ? s.a : [])].map(e => A.o[e.q]).filter(o => o && o.c === 'user' && o.i !== 500).map(o => o.n))]; if (pers.length) reste.push(`Le dossier Compta porte un droit donné à une personne (${pers.join(', ')}). Un droit se donne à un groupe.`);
+  for (const d of Object.values(N.devs)) if ((d.kind === 'switch' || d.kind === 'router') && !d.role && !C.saved(d)) reste.push(`${d.id} : la configuration n'est pas enregistrée. Au prochain redémarrage, ta réparation disparaît (copy running-config startup-config).`);
+  return { grave, reste };
+}
+
+/* ---------- Provoquer une panne ---------- */
+const sw = (p, id, L) => { const e = E.apply(p.N, { cli: { [id]: L } }); if (e.length) throw new Error(e.join('\n')); const d = p.N.devs[id]; delete d.adm; d.mode = 'user'; };
+/* En root, sans laisser de trace dans l'historique. nuit : les journaux sont datés de ce matin, 7 h 12 */
+function root(p, L, nuit) {
+  const st = p.L, g = { user: st.user, sh: st.sh, cwd: st.cwd, hist: st.hist.slice(), pend: st.pend }, n = st.jr.length, R = []; st.pend = null; st.user = 'root'; st.sh = X.shell(st, 'root'); for (const c of L) R.push(X.exec(st, c).out); Object.assign(st, g); if (!nuit) return R.join('');
+  const now = Date.now(), m = new Date(now); m.setHours(7, 12, 0, 0); const t = Math.min(+m, now - 6e5); st.jr.slice(n).forEach((e, i) => { e.t = t + i * 40; }); for (const s of Object.values(st.svc)) if (s.t > t) s.t = t; for (const v of Object.values(st.vus || {})) if (v.t > t) v.t = t; return R.join('');
+}
+const zone = p => W.zone(p.A, 'tssr.lan'), rec = (p, h) => zone(p).r.find(r => r.h.toLowerCase() === h);
+function dns(p, f) { W.net(p.A).cli.cache = []; f(); }
+
+const get = id => T.find(x => x.id === id), cause = t => get(t.id).C[t.c], ajoute = (...L) => { T.push(...L); };
+
+/* ---------- Le déroulement ---------- */
+/* hasard : entre 0 et 1, donné par la page (les tests choisissent). fait : les causes déjà réussies. Une cause d'une autre famille d'abord. */
+const appelants = (id, c) => { const K = get(id); return K.qui ? K.qui(K.C[c]) : POSTES; };
+function tire(id, fait, r1, r2) {
+  const L = get(id).C, nb = c => fait.filter(i => i === L.indexOf(c)).length, nf = c => fait.filter(i => L[i] && L[i].f === c.f).length;
+  const m = Math.min(...L.map(c => nf(c) * 10 + nb(c))), P = L.filter(c => nf(c) * 10 + nb(c) === m), c = L.indexOf(P[Math.floor(r1 * P.length)]), Q = appelants(id, c); return { c, w: Q[Math.floor(r2 * Q.length)] };
+}
+/* Provoque la panne et ouvre le ticket. L'entreprise doit aller bien. */
+function commence(p, id, c, w, seul) {
+  const x = get(id).C[c].pose(p, w); C.surveille(p.N); for (const d of Object.values(p.N.devs)) d.logq = []; const t = Object.assign({ id, c, w, q: {}, am: 0, hy: {}, j: [], ess: [], rep: { u: '', c: '', a: '', v: '' }, deb: Date.now(), av: PME.sauve(p) }, seul ? { seul: 1 } : {}, x && typeof x === 'object' ? { x, x0: JSON.stringify(x) } : {}); Journal.cale(p, t); return t;
+}
+/* Quelqu'un d'autre que l'élève agit : ses changements à lui ne vont pas dans le journal */
+const autrui = (p, t, f) => { Journal.suit(p, t); const r = f(); Journal.cale(p, t); return r; };
+function demande(p, t, i) { const x = autrui(p, t, () => get(t.id).questions[i][1](p, t.w, t)); if (t.q[i] == null) Journal.note(t, { k: 'q', n: i }); return t.q[i] = x; }
+/* La personne réessaie. Son poste garde sa mémoire (DNS, groupes de sa session), comme un vrai. */
+function reessaie(p, t) {
+  const r = autrui(p, t, () => get(t.id).essai(p, t)), der = t.ess[t.ess.length - 1], x = r.ok || !der || der.ok ? r.x : r.x + (der.z === r.z ? ' C\'est exactement comme tout à l\'heure.' : ' Ce n\'est plus la même chose que tout à l\'heure.');
+  t.ess.push({ ok: r.ok ? 1 : 0, x, z: r.z }); if (t.ess.length > 12) t.ess.shift(); t.vu = r.ok ? 1 : 0; Journal.note(t, { k: 'e', ok: t.vu }); return { ok: !!r.ok, x };
+}
+/* Tout remettre comme au début du ticket : rend l'entreprise d'alors. Les questions, les hypothèses et les textes restent. */
+function revient(t) { const p = PME.ouvre(t.av); t.ess = []; t.vu = 0; delete t.g; if (t.x) t.x = JSON.parse(t.x0); Journal.note(t, { k: 'r' }); Journal.cale(p, t); return p; }
+/* Un geste demandé à l'utilisateur. S'il change l'entreprise, c'est ton changement : il va dans le journal. */
+function geste(p, t, i) { const g = get(t.id).gestes[i]; Journal.suit(p, t); Journal.note(t, { k: 'g', n: i }); const x = g[1](p, t); Journal.suit(p, t); return t.g = { n: i, x }; }
+/* Une hypothèse : posée (''), puis confirmée ('oui') ou écartée ('non'). null la retire. */
+function suppose(t, h, v) { t.hy = t.hy || {}; if (v === null) delete t.hy[h]; else t.hy[h] = v; Journal.note(t, { k: 'h', h, v: v === null ? 'retire' : v }); }
+/* Les tests du journal qui peuvent prouver ou écarter une hypothèse */
+const preuves = (t, h) => { const y = get(t.id).hyp.find(x => x.id === h); return (t.j || []).filter(e => e.k === 't' && y.te.test(`${e.o} ${e.c}`.toLowerCase())); };
+
+const nu = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
+const assez = s => nu(s).replace(/[^a-z0-9]/g, '').length >= 12;
+/* Les points attendus, trouvés ou non, dans la réponse et dans le compte rendu. L'appli cherche des mots : l'élève peut déclarer (d) un point écrit autrement. */
+function points(t) {
+  const K = get(t.id), c = cause(t), tout = nu([t.rep.c, t.rep.a, t.rep.v].join(' \n ')), L = (P, x) => P.map(([n, f]) => ({ n, ok: !!f(x) })), d = t.rep.d || {}, dec = L => L.map(x => x.ok || !d[x.n] ? x : { n: x.n, ok: true, d: 1 });
+  return { rep: dec(L(K.reponse, nu(t.rep.u))), cr: dec([...L(c.pts, tout), { n: 'Ce que tu as changé', ok: !!c.act(nu(t.rep.a)) }, { n: K.verif[0], ok: !!K.verif[1](nu(t.rep.v)) }]) };
+}
+/* Où en est le ticket : quatre étapes, vraies ou non. La troisième et la quatrième attendent la réparation. */
+const etapes = t => [Object.keys(t.q).length >= 2, !!t.vu, !!t.rep.fu, !!t.rep.fc];
+/* Peut-on fermer ? Rend { ok, grave, reste } */
+function ferme(p, t) { const s = sante(p), e = etapes(t); if (t.vu && !get(t.id).va(p, t)) { s.grave.unshift(`Ça ne marche plus pour ${G[t.w].n}. Fais réessayer.`); t.vu = 0; e[1] = false; } return { ok: e.every(Boolean) && !s.grave.length, etapes: e, grave: s.grave, reste: s.reste }; }
+/* Ce que la fermeture ajoute à l'historique */
+const trace = t => `Ticket de ${G[t.w].n}, « ${get(t.id).t} ». Cause : ${t.rep.c.trim()} Fait : ${t.rep.a.trim()} Vérifié : ${t.rep.v.trim()}`;
+
+/* Ce que presque tous les tickets partagent : la réponse à l'utilisateur et sa question « depuis quand » */
+const DIT = [['Tu dis que c\'est réparé', t => /march|fonctionn|repar|retabli|resolu|de nouveau|s'ouvre|accessible|pouvez (de nouveau|maintenant)|remis/.test(t)], ['Sans mot technique', t => !/\b(vlan|nginx|cname|dns|dhcp|ntfs|interface|shutdown|switch|ssh|systemctl|port|enregistrement|serveur web|passerelle|annuaire|active directory|acl|adresse ip|gg_\w*|dl_\w*)\b/.test(t)], ['Tu dis quoi faire si ça recommence', t => /\bsi (ca|cela|le|la|l'|vous|tu|jamais|un)\b|recommenc|revien|reprodui|rappel|contact|preven|previen|hesite|signal/.test(t)]];
+return { T, ajoute, get, cause, appelants, tire, commence, demande, reessaie, revient, geste, suppose, preuves, points, etapes, ferme, trace, sante, assez, nu, vu, bonne, intranet, internet, imprime, bloque, compte, acces, hote, posteDe, prenom, sw, root, dns, zone, rec, POSTES, DIT, URL: U };
+})();
+/* =====================================================================
+   Ticket « Ça ne marche plus depuis ce matin » : l'intranet ne s'ouvre plus. Six pannes, trois familles : le nom, le chemin, le service.
+   Format d'un ticket : en tête de 3-tickets.js.
+   ===================================================================== */
+(() => {
+const { sw, root, dns, zone, rec, vu, bonne, prenom, posteDe, hote, POSTES, URL: U } = Tickets, W = WsNet, G = PME.GENS;
+const ouvrePage = (p, w) => Pont.web(hote(w), U);
+const dit = r => r.k === 'page' ? r.c === 200 ? 'une autre page s\'affiche, ce n\'est pas l\'intranet' : `une page d'erreur s'affiche, avec le nombre ${r.c}` : `la page ne s'ouvre pas : « ${vu(r)[0]} (${vu(r)[1]}) »`;
+const SITE = '/etc/nginx/sites-available/intranet';
+const VERIF = ['Comment tu as vérifié', t => /intranet|page|site/.test(t) && /ouvr|affich|march|fonctionn|repond|charg|test|verifi/.test(t)];
+
+Tickets.ajoute({
+  id: 'intranet', t: 'Ça ne marche plus depuis ce matin', min: 30, sav: 'diag',
+  msg: w => `Bonjour,\nÇa ne marche plus depuis ce matin. Vous pouvez regarder ? J'en ai besoin pour travailler.\nMerci,\n${G[w].n}, ${G[w].r}`,
+  but: 'Tu sauras partir d\'une plainte vague, trouver où ça casse entre un poste et un serveur, réparer, puis rendre compte.',
+  pre: 'les commandes de base de Cisco, de Linux et de PowerShell. Rien n\'est à savoir par cœur : l\'aide donne les commandes.',
+  notion: {
+    p: ['Ouvrir une page web, c\'est trois étapes à la suite. Si l\'une casse, la page ne s\'ouvre pas, et l\'utilisateur dit toujours la même chose : « ça ne marche plus ».',
+      'La méthode : tester les étapes dans l\'ordre et s\'arrêter à la première qui échoue. Tu ne changes rien tant que tu ne sais pas laquelle c\'est.'],
+    schema: '1. LE NOM\n   intranet.tssr.lan\n   -> 192.168.10.30\n   (DNS de SRV-DC1)\n\n2. LE CHEMIN\n   poste -> switch\n   -> SRV-WEB\n   (câbles, VLAN)\n\n3. LE SERVICE\n   port 80 -> la page\n   (nginx sur SRV-WEB)',
+    mots: [['Ticket', 'une demande d\'utilisateur, suivie du premier message jusqu\'à sa fermeture.'], ['DNS', 'le service qui donne l\'adresse IP d\'un nom.'], ['Alias (CNAME)', 'un nom qui renvoie vers un autre nom.'], ['Port 80', 'la porte où un serveur web attend les demandes.'], ['nginx', 'un logiciel serveur web. Il se prononce « engine x ».'], ['Cache DNS', 'les réponses que le poste garde en mémoire. Une ancienne réponse peut y rester après ta réparation.']]
+  },
+  sources: [['Dépanner un client DNS (Microsoft)', 'https://learn.microsoft.com/windows-server/networking/dns/troubleshoot/troubleshoot-dns-client'], ['Test-NetConnection (Microsoft)', 'https://learn.microsoft.com/powershell/module/nettcpip/test-netconnection'], ['Guide du débutant nginx', 'https://nginx.org/en/docs/beginners_guide.html'], ['systemctl', 'https://www.freedesktop.org/software/systemd/man/latest/systemctl.html']], lu: '28/12/2026',
+
+  /* f(p, w) : la réponse, tirée de l'état de l'entreprise au moment où tu poses la question */
+  cles: [0, 2],
+  questions: [
+    ['Que faites-vous, et quel message voyez-vous ?', (p, w) => { const r = ouvrePage(p, w); return bonne(r) ? 'J\'ouvre l\'intranet, http://intranet.tssr.lan. Ah, là, il s\'ouvre !' : `J'ouvre l'intranet, http://intranet.tssr.lan, et ${dit(r)}.`; }],
+    ['Depuis quand exactement ?', () => 'Hier soir vers 17 h, l\'intranet s\'ouvrait. Ce matin en arrivant, à 8 h, plus rien.'],
+    ['Vos collègues ont-ils le même problème ?', (p, w) => { const L = POSTES.filter(x => x !== w), k = L.filter(x => !bonne(ouvrePage(p, x))); return !k.length ? 'J\'ai demandé : chez les autres, l\'intranet s\'ouvre.' : k.length === L.length ? 'Oui, tout le monde. Au siège comme à l\'agence, personne n\'ouvre l\'intranet.' : `Seulement ${k.map(prenom).join(' et ')}. Pour les autres, ça marche.`; }],
+    ['Et le reste, Internet par exemple ?', (p, w) => Pont.va(hote(w), '8.8.8.8').ok && ['page', 'delai'].includes(Pont.web(hote(w), 'http://www.exemple.fr').k) ? 'Internet marche, mes fichiers aussi. C\'est seulement l\'intranet.' : 'Non, Internet ne marche pas non plus.'],
+    ['Avez-vous changé quelque chose sur votre poste ?', () => 'Non, rien. Je l\'ai allumé comme tous les matins.'],
+    ['Pouvez-vous redémarrer votre poste ?', (p, w) => `Je l'ai déjà fait deux fois. ${bonne(ouvrePage(p, w)) ? 'Mais là, ça remarche.' : 'C\'est pareil.'}`]
+  ],
+  essai: (p, t) => { const r = ouvrePage(p, t.w), ok = bonne(r); return { ok, z: dit(r), x: ok ? 'Ça y est, l\'intranet s\'ouvre. Merci !' : `J'ai réessayé, et ${dit(r)}.` }; },
+  va: (p, t) => bonne(ouvrePage(p, t.w)),
+  hyp: [
+    { id: 'poste', t: 'Son poste a un problème', te: /navigateur|curl|^pc-/ }, { id: 'internet', t: 'Tout le réseau de l\'entreprise est coupé', te: /8\.8\.8\.8|exemple\.fr|ping|test vers/ },
+    { id: 'nom', t: 'Le nom ne mène pas à la bonne machine', te: /nslookup|resolve-dns|dig |host |getent|dns|ping\s+(-\S+\s+)*[a-z]/ }, { id: 'chemin', t: 'La machine de l\'intranet n\'est plus joignable', te: /ping|trace|sh(ow?)? (int|ip int|vlan|mac|run)|test vers|fenêtre de|ip (-\S+ )*(a|r|l)/ },
+    { id: 'service', t: 'La machine est là, mais le site ne tourne plus', te: /port 80|curl|navigateur|systemctl|nginx|\bss\b|netstat|journalctl|error\.log|\(http 80\)/ }],
+  tirage: 'Six pannes possibles : dans le réseau, sur le serveur ou dans les noms. L\'utilisateur ne sait pas laquelle, et ne dit même pas ce qui ne marche plus.',
+  verif: VERIF, verifie: 'La page s\'ouvre au siège et à l\'agence.',
+  /* Ce qu'Alice Morel a noté la veille : trois pistes, toujours les mêmes, quelle que soit la panne */
+  veille: [['17 h 40', 'Baie du siège : câbles rangés et étiquetés, ports inutiles du switch vérifiés.'], ['18 h 05', 'SRV-WEB : site de l\'intranet retouché, mises à jour de sécurité passées, redémarrage prévu dans la nuit.'], ['18 h 20', 'SRV-DC1 : ménage dans les vieux enregistrements DNS.']],
+
+  etapes: [
+    { t: 'Cerne le problème : pose des questions', ok: 'Tu sais ce qui ne marche pas, et pour qui.',
+      a: w => [`Avant de toucher à quoi que ce soit, que dois-tu savoir ?`, 'Quatre choses : ce que la personne essaie de faire et le message exact, depuis quand, qui d\'autre est touché, ce qui marche encore.', 'Pose les quatre premières questions. Si tout le monde est touché, la panne n\'est pas sur un poste : cherche du côté du serveur ou du réseau.'] },
+    { t: 'Trouve où ça casse, répare, puis fais réessayer', ok: 'L\'intranet s\'ouvre de nouveau.',
+      a: (w, c) => ['Entre le navigateur et la page, il y a trois étapes : le nom, le chemin, le service. Laquelle échoue en premier ?', 'Teste dans l\'ordre, depuis un poste du siège. 1 : le nom donne-t-il l\'adresse écrite dans la documentation ? 2 : la machine répond-elle à cette adresse ? 3 : son port 80 répond-il ? Arrête-toi au premier échec.',
+        `Depuis CLI-W11, en PowerShell :\nnslookup intranet.tssr.lan : demande l'adresse au DNS.\nping 192.168.10.30 : la machine répond-elle ?\nTest-NetConnection 192.168.10.30 -Port 80 : le service répond-il ?\n\nIci, ${c.aide}`] },
+    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.',
+      a: w => [`${prenom(w)} n'est pas du métier. Que faut-il lui dire ?`, 'Trois choses : c\'est réparé, ce qui s\'est passé en une phrase sans mot technique, quoi faire si ça recommence.', (x => `Exemple : ${x}`)(`Bonjour, l'intranet fonctionne de nouveau. Un réglage de notre côté l'empêchait de s'ouvrir, votre poste n'y est pour rien. Si cela recommence, prévenez-moi tout de suite. Bonne journée.`)] },
+    { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.',
+      a: (w, c) => ['Un collègue lira ces lignes dans six mois, devant la même panne. Que doit-il y trouver ?', 'La cause exacte (quelle machine, quel réglage), ce que tu as changé, comment tu as vérifié.', `Exemple : ${c.cause} ${c.fait} Vérifié : la page s'ouvre au siège et à l'agence.`] }
+  ],
+  reponse: [['Tu dis que c\'est réparé', t => /march|fonctionn|repar|retabli|resolu|de nouveau|s'ouvre|accessible/.test(t)], ['Sans mot technique', t => !/\b(vlan|nginx|cname|dns|interface|shutdown|switch|ssh|systemctl|port|enregistrement|serveur web)\b/.test(t)], ['Tu dis quoi faire si ça recommence', t => /\bsi (ca|cela|le|la|l'|vous|tu|jamais|un)\b|recommenc|revien|reprodui|rappel|contact|preven|previen|hesite|signal/.test(t)]],
+
+  C: [
+    { id: 'port', f: 0, h: 'chemin', z: /^(SW-SIEGE : configuration|Câble SRV-WEB)/, k: ['diag', 'ios'], pose: p => sw(p, 'SW-SIEGE', ['interface f0/2', 'shutdown']), sol: p => sw(p, 'SW-SIEGE', ['interface f0/2', 'no shutdown']),
+      aide: 'le nom est bon mais la machine ne répond pas : la panne est sur le chemin. Sur SW-SIEGE, « show interfaces status » montre le port de SRV-WEB éteint à la main (disabled). Pour le rallumer : enable, configure terminal, interface f0/2, no shutdown.',
+      cause: 'Le port Fa0/2 de SW-SIEGE, celui de SRV-WEB, avait été éteint (shutdown).', fait: 'Port rallumé avec « no shutdown ».',
+      pts: [['L\'appareil en cause', t => /sw-?siege|switch|commutateur|srv-?web|f(a|astethernet)? ?0\/2/.test(t)], ['Ce qui n\'allait pas', t => /shut|eteint|ferm|desactiv|coup|disable|inactif/.test(t)]], act: t => /no shut|rallum|activ|remis|rouvert|ouvert|allum|rebranch|autre port|chang/.test(t) },
+    { id: 'vlan', f: 0, h: 'chemin', z: /^(SW-SIEGE : configuration|Câble SRV-WEB)/, k: ['diag', 'vlan'], pose: p => sw(p, 'SW-SIEGE', ['interface f0/2', 'switchport access vlan 66']), sol: p => sw(p, 'SW-SIEGE', ['interface f0/2', 'switchport access vlan 10']),
+      aide: 'le nom est bon mais la machine ne répond pas : la panne est sur le chemin. Le câble est bien branché et le port est allumé. Sur SW-SIEGE, « show vlan brief » montre le port de SRV-WEB dans le VLAN des visiteurs. Pour le remettre : enable, configure terminal, interface f0/2, switchport access vlan 10.',
+      cause: 'Le port Fa0/2 de SW-SIEGE, celui de SRV-WEB, était dans le VLAN 66 (visiteurs) au lieu du VLAN 10.', fait: 'Port remis dans le VLAN 10.',
+      pts: [['L\'appareil en cause', t => /sw-?siege|switch|commutateur|srv-?web|f(a|astethernet)? ?0\/2/.test(t)], ['Ce qui n\'allait pas', t => /vlan/.test(t)]], act: t => /vlan|remis|chang|corrig|autre port|deplac/.test(t) },
+    { id: 'conf', f: 1, h: 'service', z: /^(SRV-WEB : (fichiers|services))/, k: ['diag', 'lxweb'], pose: p => root(p, [`sed -i 's/index index.html;/index index.html/' ${SITE}`, 'systemctl restart nginx'], 1), sol: p => root(p, [`sed -i 's/index index.html$/index index.html;/' ${SITE}`, 'systemctl restart nginx']),
+      aide: 'le nom est bon, la machine répond au ping, mais son port 80 refuse : la panne est dans le service. Sur SRV-WEB, « systemctl status nginx » montre qu\'il n\'a pas démarré, et « sudo nginx -t » donne le fichier et la ligne en faute. Il manque un point-virgule à la fin de la ligne « index » : sudo nano /etc/nginx/sites-available/intranet, puis sudo nginx -t, puis sudo systemctl restart nginx.',
+      cause: 'Sur SRV-WEB, nginx ne démarrait plus : un point-virgule manquait dans /etc/nginx/sites-available/intranet.', fait: 'Point-virgule remis, configuration testée avec « nginx -t », nginx redémarré.',
+      pts: [['La machine et le service en cause', t => /nginx|srv-?web|serveur web/.test(t)], ['Ce qui n\'allait pas', t => /point|virgule|;|syntaxe|configuration|\bconf\b|fichier/.test(t)]], act: t => /corrig|ajout|remis|repar|redemarr|relanc|restart|start|demarr/.test(t) },
+    { id: 'stop', f: 1, h: 'service', z: /^(SRV-WEB : (fichiers|services))/, k: ['diag', 'lxservices'], pose: p => root(p, ['systemctl disable nginx', 'systemctl stop nginx'], 1), sol: p => root(p, ['systemctl enable --now nginx']),
+      aide: 'le nom est bon, la machine répond au ping, mais son port 80 refuse : la panne est dans le service. Sur SRV-WEB, « systemctl status nginx » le montre arrêté (inactive) et non prévu au démarrage (disabled). Pour le lancer et le garder après un redémarrage : sudo systemctl enable --now nginx.',
+      cause: 'Sur SRV-WEB, nginx était arrêté et n\'était plus prévu au démarrage : il n\'est pas reparti après le redémarrage de la nuit.', fait: 'nginx lancé et remis au démarrage (systemctl enable --now nginx).',
+      pts: [['La machine et le service en cause', t => /nginx|srv-?web|serveur web/.test(t)], ['Ce qui n\'allait pas', t => /arret|stop|eteint|inacti|demarr|desactiv|disable/.test(t)]], act: t => /start|demarr|lanc|enable|activ|allum/.test(t) },
+    { id: 'adresse', f: 2, h: 'nom', z: /^(SRV-DC1 : DNS)/, k: ['diag', 'dns'], pose: p => dns(p, () => { rec(p, 'srv-web').d = '192.168.10.31'; Pont.web('cli', U); }), sol: p => dns(p, () => { rec(p, 'srv-web').d = '192.168.10.30'; }),
+      aide: 'la première étape échoue déjà : le nom mène à 192.168.10.31, alors que la documentation dit .30. Sur SRV-DC1, fenêtre DNS, zone tssr.lan : corrige l\'adresse de srv-web. Puis, sur CLI-W11, vide les anciennes réponses gardées en mémoire : ipconfig /flushdns.',
+      cause: 'Dans le DNS de SRV-DC1, srv-web menait à 192.168.10.31 au lieu de 192.168.10.30.', fait: 'Enregistrement A corrigé, cache DNS du poste vidé.',
+      pts: [['Le service en cause', t => /dns|srv-?dc1|enregistrement/.test(t)], ['Ce qui n\'allait pas', t => /\.31|mauvais|fauss|ancien|incorrect|erron|pas la bonne|adresse/.test(t)]], act: t => /corrig|modif|remis|chang|\.30|supprim|recre|cree/.test(t) },
+    { id: 'alias', f: 2, h: 'nom', z: /^(SRV-DC1 : DNS)/, k: ['diag', 'dns'], pose: p => dns(p, () => { zone(p).r = zone(p).r.filter(r => r.h.toLowerCase() !== 'intranet'); }), sol: p => dns(p, () => { W.dns.ajoute(p.A, zone(p), { h: 'intranet', t: 'CNAME', d: 'srv-web.tssr.lan' }); }),
+      aide: 'la première étape échoue déjà : le DNS ne connaît pas le nom intranet. Sur SRV-DC1, fenêtre DNS, zone tssr.lan : l\'alias a disparu. Recrée-le : alias (CNAME) « intranet », cible srv-web.tssr.lan. Si un poste dit encore « introuvable », ipconfig /flushdns.',
+      cause: 'Dans le DNS de SRV-DC1, l\'alias intranet avait été supprimé : le nom ne menait plus nulle part.', fait: 'Alias (CNAME) intranet recréé vers srv-web.tssr.lan.',
+      pts: [['Le service en cause', t => /dns|srv-?dc1|enregistrement|alias|cname/.test(t)], ['Ce qui n\'allait pas', t => /supprim|manqu|absent|efface|disparu|plus|introuvable|inconnu/.test(t)]], act: t => /cree|ajout|remis|recre|refait|retabli/.test(t) }
+  ],
+  bilan: {
+    retenir: ['Le même message d\'utilisateur peut cacher trois pannes très différentes. Les tests dans l\'ordre les séparent en deux minutes.', '« Trop de temps à répondre » : la machine est injoignable. « N\'autorise pas la connexion » : elle est là, mais le service non. « Adresse introuvable » : c\'est le nom.', 'Réparé ne veut pas dire fini : l\'utilisateur vérifie, tu réponds, tu écris.'],
+    piege: 'Commencer par le poste de la personne qui appelle. Si toute l\'entreprise est touchée, le redémarrer fait perdre du temps.',
+    vrai: 'Tu ne serais pas seul : tu regarderais l\'outil de supervision et tu demanderais à la personne qui est intervenue la veille. Un navigateur qui passe par un serveur mandataire (proxy) afficherait un autre message.'
+  }
+});
+})();
+/* =====================================================================
+   Deux tickets de support côté réseau : un poste coupé de tout, une imprimante qui ne répond plus.
+   Format d'un ticket : en tête de 3-tickets.js.
+   ===================================================================== */
+(() => {
+const { sw, dns, rec, prenom, posteDe, hote, intranet, internet, imprime, DIT, POSTES } = Tickets, C = CiscoSim, W = WsNet, G = PME.GENS, S = '192.168.10.', LEARN = 'https://learn.microsoft.com/';
+const cable = (p, id) => p.N.links.find(l => l[0] === id || l[2] === id), relie = (p, id) => { const q = C.linkPeer(p.N, id, 'nic'); return !p.N.devs[id].off && !!q && C._.side(p.N, q[0], q[1]).up; }, coupe = (p, id) => { cable(p, id)[4] = 1; }, rebranche = (p, id) => { cable(p, id).length = 4; };
+const cli = (p, id, c) => C.exec(p.N, id, c), service = (p, r, m) => WsEx.services.regle(p.A, 'DHCPServer', { r, m });
+const etendue = p => W.net(p.A).dhcp.sc.find(e => e.id === S + '0');
+
+/* ---------- « Je n'ai plus rien sur mon ordinateur » ---------- */
+const voit = w => { const a = intranet(w), b = internet(w); return a && b ? '' : !a && !b ? 'rien ne s\'ouvre, ni l\'intranet ni Internet' : a ? 'l\'intranet s\'ouvre, mais pas Internet' : 'Internet s\'ouvre, mais pas l\'intranet'; };
+const autres = w => { const L = POSTES.filter(x => x !== w), k = L.filter(x => voit(x)); return !k.length ? 'Non, chez les autres tout marche. Il n\'y a que moi.' : k.length === L.length ? 'Oui, plus personne n\'a rien.' : `Il y a aussi ${k.map(prenom).join(' et ')}. Pour les autres, ça marche.`; };
+Tickets.ajoute({
+  id: 'poste', t: 'Je n\'ai plus rien sur mon ordinateur', min: 20, sav: 'diag',
+  msg: w => `Bonjour,\nJe n'ai plus rien sur mon ordinateur depuis ce matin. C'est urgent, j'ai un devis à envoyer.\n${G[w].n}, ${G[w].r}`,
+  but: 'Tu sauras dire pourquoi un seul poste est coupé, en lisant ses réglages avant de toucher au reste du réseau.', pre: 'lire le résultat d\'ipconfig : adresse, masque, passerelle, DNS.',
+  notion: {
+    p: ['Pour travailler, un poste a besoin de quatre choses : un lien (câble, prise), une adresse, une passerelle pour sortir de son réseau, un DNS pour trouver les noms. S\'il en manque une, la personne dit « je n\'ai plus rien ».',
+      'Quand une seule personne est touchée, commence par son poste : ipconfig /all montre les quatre d\'un coup. Compare avec la documentation.'],
+    schema: '1. LE LIEN\n   voyant allumé ?\n\n2. L\'ADRESSE\n   bon réseau ?\n   169.254.x.x : le poste\n   n\'a rien reçu\n\n3. LA PASSERELLE\n   celle de la\n   documentation ?\n\n4. LE DNS\n   nslookup répond ?',
+    mots: [['Passerelle', 'le routeur par lequel le poste sort de son réseau.'], ['DHCP', 'le service qui donne au poste son adresse, sa passerelle et son DNS.'], ['169.254.x.x (APIPA)', 'l\'adresse qu\'un poste se donne tout seul quand aucun serveur DHCP ne lui répond. Il ne peut parler à presque personne avec.'], ['Bail', 'la durée pendant laquelle le poste garde l\'adresse reçue. Un poste déjà allumé peut donc marcher encore quand le DHCP est en panne.'], ['Étendue', 'la plage d\'adresses qu\'un serveur DHCP distribue.']] },
+  sources: [['Dépanner DHCP (Microsoft)', LEARN + 'troubleshoot/windows-server/networking/troubleshoot-dhcp-guidance'], ['Adresse automatique sans DHCP (Microsoft)', LEARN + 'windows-server/troubleshoot/how-to-use-automatic-tcpip-addressing-without-a-dh'], ['Dépanner un client DNS (Microsoft)', LEARN + 'windows-server/networking/dns/troubleshoot/troubleshoot-dns-client']], lu: '28/12/2026',
+  tirage: 'Cinq pannes possibles. Avant d\'ouvrir une machine, cherche qui est touché : une personne, un étage, tout le monde ?',
+  qui: c => c.id === 'passerelle' || c.id === 'dns' ? ['jbernard', 'tleroy'] : ['nroux', 'spetit'],
+  cles: [0, 2],
+  questions: [
+    ['Que voyez-vous exactement ?', (p, w) => voit(w) ? `J'ouvre le navigateur, et ${voit(w)}. L'ordinateur, lui, s'allume normalement.` : 'Ah, là, tout s\'ouvre !'],
+    ['Depuis quand ?', () => 'Depuis que je l\'ai allumé, ce matin à 8 h. Hier soir, tout marchait.'],
+    ['Vos collègues ont-ils le même problème ?', (p, w) => autres(w)],
+    ['Le câble réseau est-il branché, et son voyant allumé ?', (p, w) => relie(p, posteDe(w)) ? 'Oui, le câble est là et le petit voyant clignote.' : 'Le petit voyant est éteint. Je ne sais pas si c\'est normal.'],
+    ['Quelqu\'un a-t-il touché à votre poste ?', () => 'Un prestataire a fait le tour des bureaux hier soir. Je ne sais pas ce qu\'il a fait.'],
+    ['Avez-vous essayé de le redémarrer ?', (p, w) => `Oui, deux fois. ${voit(w) ? 'C\'est pareil.' : 'Mais là, ça remarche.'}`]
+  ],
+  gestes: [
+    ['Redémarrer son poste', (p, t) => { const d = p.N.devs[posteDe(t.w)]; if (d.dhcp && relie(p, d.id)) cli(p, d.id, 'ipconfig /renew'); return 'C\'est fait, il a redémarré. Je vous laisse me dire si je réessaie.'; }],
+    ['Remettre le câble dans la prise', (p, t) => { const id = posteDe(t.w); if (!cable(p, id)[4]) return 'Je l\'ai enlevé et remis. Il était déjà bien enfoncé.'; rebranche(p, id); if (p.N.devs[id].dhcp) cli(p, id, 'ipconfig /renew'); return 'Il pendait derrière le bureau ! Je l\'ai remis, le voyant s\'est allumé.'; }]
+  ],
+  hyp: [
+    { id: 'lien', t: 'Son poste n\'est plus relié au réseau', te: /ipconfig|fenêtre de|sh(ow?)? (int|mac)|ping|test vers/ }, { id: 'recu', t: 'Son poste n\'a pas reçu d\'adresse', te: /ipconfig|dhcp|fenêtre de|get-service/ },
+    { id: 'sortie', t: 'Son poste ne sait pas sortir de son réseau', te: /ipconfig|route|ping|tracert|fenêtre de|test vers/ }, { id: 'noms', t: 'Son poste ne trouve plus les noms', te: /nslookup|ping|ipconfig|curl|navigateur|fenêtre de|resolve-dns/ },
+    { id: 'tout', t: 'Tout le réseau de l\'entreprise est coupé', te: /ping|test vers|navigateur|curl|sh(ow?)? ip/ }],
+  essai: (p, t) => { const v = voit(t.w); return { ok: !v, z: v, x: v ? `J'ai réessayé : ${v}.` : 'Ça y est, l\'intranet et Internet s\'ouvrent. Merci !' }; }, va: (p, t) => !voit(t.w),
+  veille: [['17 h 30', 'Prestataire présent dans les bureaux du siège et de l\'agence : nettoyage et étiquetage des postes.'], ['18 h 10', 'SRV-DC1 : mises à jour de sécurité, services relus un par un.'], ['18 h 30', 'Étage : bureaux déplacés pour l\'électricien.']],
+  etapes: [
+    { t: 'Cerne le problème : pose des questions', ok: 'Tu sais que ce poste est seul touché.', a: () => ['Une seule personne ou toute l\'entreprise ? La réponse change tout.', 'Demande ce qui s\'ouvre encore, puis si les collègues ont le même problème. Le voyant du câble se vérifie aussi par téléphone.', 'Pose les questions 1, 3 et 4. Si les autres travaillent, le réseau de l\'entreprise marche : regarde ce poste, pas les routeurs.'] },
+    { t: 'Trouve ce qui manque à ce poste, répare, puis fais réessayer', ok: 'Le poste travaille de nouveau.',
+      a: (w, c) => ['De quatre choses, laquelle manque : le lien, l\'adresse, la passerelle, le DNS ?', `Sur le plan, ouvre ${posteDe(w)}, puis son invite de commandes. Lis ses réglages et compare-les, ligne par ligne, avec la documentation et avec un poste qui marche.`, `Sur ${posteDe(w)} :\nipconfig /all : adresse, passerelle et DNS du poste.\nping de sa passerelle : le poste peut-il sortir ?\nnslookup intranet.tssr.lan : trouve-t-il les noms ?\n\nIci, ${c.aide}`] },
+    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.', a: w => [`${prenom(w)} a un devis à envoyer. Que veut-on savoir à ce moment-là ?`, 'Trois choses : c\'est réparé, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence.', 'Exemple : Bonjour, votre ordinateur marche de nouveau, vous pouvez envoyer votre devis. Un réglage du réseau avait changé hier soir. Si cela recommence, prévenez-moi tout de suite.'] },
+    { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.', a: (w, c) => ['Un collègue aura le même appel un jour. Qu\'est-ce qui lui ferait gagner vingt minutes ?', 'La cause exacte (quelle machine, quel réglage, quelle valeur), ce que tu as changé, comment tu as vérifié.', `Exemple : ${c.cause} ${c.fait} Vérifié : l'intranet et Internet s'ouvrent sur ${posteDe(w)}.`] }
+  ],
+  reponse: DIT, verif: ['Comment tu as vérifié', t => /intranet|internet|page|site|ping|ipconfig|reessa/.test(t) && /ouvr|affich|march|fonctionn|repond|test|verifi|ok|bon/.test(t)], verifie: 'L\'intranet et Internet s\'ouvrent sur le poste de la personne.',
+  C: [
+    { id: 'passerelle', f: 0, h: 'sortie', z: /^PC-AG[12] : réglages/, k: ['diag', 'ip'], pose: (p, w) => { p.N.devs[posteDe(w)].gw = C.ip2n('192.168.20.1'); }, sol: (p, w) => { p.N.devs[posteDe(w)].gw = C.ip2n('192.168.20.254'); },
+      aide: 'l\'adresse est bonne, mais la passerelle du poste est 192.168.20.1. La documentation dit 192.168.20.254. Corrige-la dans les réglages du poste, sur le plan.', cause: 'La passerelle du poste était 192.168.20.1 au lieu de 192.168.20.254 : il ne pouvait plus sortir de l\'agence.', fait: 'Passerelle remise à 192.168.20.254.',
+      pts: [['Le poste en cause', t => /pc-?ag|poste|ordinateur/.test(t)], ['Ce qui n\'allait pas', t => /passerelle|gateway|20\.1\b/.test(t)]], act: t => /passerelle|\.254|corrig|remis|modif|chang/.test(t) },
+    { id: 'dns', f: 1, h: 'noms', z: /^PC-AG[12] : réglages/, k: ['diag', 'dns'], pose: (p, w) => { p.N.devs[posteDe(w)].dns = C.ip2n('192.168.20.254'); }, sol: (p, w) => { p.N.devs[posteDe(w)].dns = C.ip2n(S + '10'); },
+      aide: 'l\'adresse et la passerelle sont bonnes, ping 192.168.10.10 répond, mais nslookup échoue : le DNS du poste est 192.168.20.254, un routeur qui ne connaît pas les noms. Mets 192.168.10.10 dans les réglages du poste, sur le plan.', cause: 'Le DNS du poste était 192.168.20.254 (le routeur) au lieu de 192.168.10.10 (SRV-DC1) : il ne trouvait plus aucun nom.', fait: 'DNS du poste remis à 192.168.10.10.',
+      pts: [['Le poste en cause', t => /pc-?ag|poste|ordinateur/.test(t)], ['Ce qui n\'allait pas', t => /dns|noms?\b/.test(t)]], act: t => /dns|\.10\b|corrig|remis|modif|chang/.test(t) },
+    { id: 'cable', f: 2, h: 'lien', z: /^(Câble PC-|SW-ETAGE : configuration|PC-(RH|COMPTA))/, k: ['diag', 'cablage'], pose: (p, w) => { coupe(p, posteDe(w)); }, sol: (p, w) => { rebranche(p, posteDe(w)); if (!intranet(w)) cli(p, posteDe(w), 'ipconfig /renew'); },
+      aide: 'le voyant est éteint : le câble du poste est débranché. Rebranche-le sur le plan, ou demande à la personne de le remettre dans la prise.', cause: 'Le câble réseau du poste était débranché depuis le déplacement des bureaux.', fait: 'Câble rebranché, voyant allumé.',
+      pts: [['Le poste en cause', t => /pc-?(rh|compta)|poste|ordinateur|bureau/.test(t)], ['Ce qui n\'allait pas', t => /cable|branch|prise|voyant|lien/.test(t)]], act: t => /branch|remis|remet|chang|cable/.test(t) },
+    { id: 'service', f: 3, h: 'recu', z: /^(SRV-DC1 : services|PC-(RH|COMPTA))/, k: ['diag', 'dhcp'], pose: (p, w) => { service(p, 0, 'Manual'); cli(p, posteDe(w), 'ipconfig /release'); cli(p, posteDe(w), 'ipconfig /renew'); }, sol: (p, w) => { service(p, 1, 'Automatic'); cli(p, posteDe(w), 'ipconfig /renew'); },
+      aide: 'le poste a une adresse en 169.254 : personne ne lui a répondu. Les autres marchent encore sur leur ancien bail. Sur SRV-DC1, le service Serveur DHCP est arrêté : Set-Service DHCPServer -StartupType Automatic, puis Start-Service DHCPServer. Ensuite, sur le poste, ipconfig /renew, ou fais-le redémarrer.', cause: 'Le service Serveur DHCP de SRV-DC1 était arrêté : le poste, rallumé ce matin, n\'a pas reçu d\'adresse (169.254).', fait: 'Service lancé et remis en démarrage automatique, adresse redemandée sur le poste.',
+      pts: [['La machine et le service en cause', t => /dhcp|srv-?dc1/.test(t)], ['Ce qui n\'allait pas', t => /arret|stop|eteint|169|pas d'adresse|pas recu|demarr/.test(t)]], act: t => /start|demarr|lanc|relanc|activ|automati|renew/.test(t) },
+    { id: 'etendue', f: 3, h: 'recu', z: /^(SRV-DC1 : DHCP|PC-(RH|COMPTA))/, k: ['diag', 'dhcp'], pose: (p, w) => { etendue(p).on = 0; cli(p, posteDe(w), 'ipconfig /release'); cli(p, posteDe(w), 'ipconfig /renew'); }, sol: (p, w) => { etendue(p).on = 1; cli(p, posteDe(w), 'ipconfig /renew'); },
+      aide: 'le poste a une adresse en 169.254 : personne ne lui a répondu. Sur SRV-DC1, le service DHCP tourne, mais son étendue est désactivée. Fenêtre DHCP, clic droit sur l\'étendue, Activer (ou Set-DhcpServerv4Scope 192.168.10.0 -State Active). Ensuite, sur le poste, ipconfig /renew, ou fais-le redémarrer.', cause: 'Sur SRV-DC1, l\'étendue DHCP du siège était désactivée : le poste, rallumé ce matin, n\'a pas reçu d\'adresse (169.254).', fait: 'Étendue réactivée, adresse redemandée sur le poste.',
+      pts: [['La machine et le service en cause', t => /dhcp|srv-?dc1/.test(t)], ['Ce qui n\'allait pas', t => /etendue|scope|desactiv|inacti|169|pas d'adresse|pas recu/.test(t)]], act: t => /activ|active|renew|remis|retabli/.test(t) }
+  ],
+  bilan: {
+    retenir: ['Une seule personne touchée : ses réglages d\'abord. Tout le monde : le serveur ou le réseau d\'abord.', 'Une adresse en 169.254 veut dire « j\'ai demandé, personne n\'a répondu ». Cherche du côté du câble ou du serveur DHCP, pas du poste.', 'Une panne du DHCP avance sans bruit : les postes allumés gardent leur adresse, puis tombent un par un.'],
+    piege: 'Donner une adresse fixe au poste pour « dépanner vite ». Ça marche aujourd\'hui, et la vraie panne reste : demain, un autre poste tombera.',
+    vrai: 'Tu prendrais la main à distance ou tu irais sur place. Windows retente aussi sa demande d\'adresse tout seul, au bout de quelques minutes. Le simulateur, lui, attend ipconfig /renew ou un redémarrage.' }
+});
+
+/* ---------- « L'imprimante boude encore » ---------- */
+const imp = p => p.N.devs.IMP1, hors = w => imprime(w) ? 'mon document reste en attente, et l\'imprimante est marquée « Hors connexion »' : '';
+Tickets.ajoute({
+  id: 'imprimante', t: 'L\'imprimante boude encore', min: 20, sav: 'diag',
+  msg: w => `Bonjour,\nL'imprimante boude encore. J'ai une pile de documents à sortir avant midi.\nMerci d'avance,\n${G[w].n}, ${G[w].r}`,
+  but: 'Tu sauras distinguer une imprimante arrêtée, une imprimante injoignable et une imprimante cherchée au mauvais endroit.', pre: 'ping et nslookup. Le reste est donné par l\'aide.',
+  notion: {
+    p: ['Une imprimante réseau est une machine comme une autre : elle a une alimentation, un câble, une adresse et un nom. Le poste cherche son nom, trouve une adresse, puis lui envoie le document.', 'La question la plus rapide se pose par téléphone : « Est-elle allumée, et que dit son écran ? ». Ensuite, compare l\'adresse affichée avec la documentation.'],
+    schema: 'poste\n  | 1. imp1.tssr.lan ?\n  v\nDNS -> 192.168.10.40\n  | 2. cette adresse\n  v\nIMP1\n  allumée ? reliée ?\n  a-t-elle bien .40 ?',
+    mots: [['File d\'attente', 'la liste des documents qui attendent leur tour sur le poste.'], ['Hors connexion', 'le poste n\'arrive pas à parler à l\'imprimante.'], ['Adresse fixe', 'une adresse réglée à la main, qui ne change pas. Une imprimante en a besoin : tous les postes la cherchent au même endroit.'], ['Enregistrement A', 'la ligne du DNS qui donne l\'adresse d\'un nom.']] },
+  sources: [['Dépanner l\'impression (Microsoft)', LEARN + 'troubleshoot/windows-server/printing/troubleshoot-printing-and-best-practices'], ['Dépanner un client DNS (Microsoft)', LEARN + 'windows-server/networking/dns/troubleshoot/troubleshoot-dns-client']], lu: '28/12/2026',
+  tirage: 'Quatre pannes possibles. Le simulateur ne joue pas l\'impression elle-même (pilote, file d\'attente, papier) : il vérifie que chaque poste trouve l\'imprimante et peut lui parler.',
+  cles: [2, 3],
+  questions: [
+    ['Que se passe-t-il quand vous imprimez ?', (p, w) => hors(w) ? `Rien ne sort : ${hors(w)}.` : 'Ah, ça sort !'],
+    ['Depuis quand ?', () => 'Depuis ce matin. Hier après-midi, j\'ai imprimé sans problème.'],
+    ['Vos collègues ont-ils le même problème ?', (p, w) => { const k = POSTES.filter(x => x !== w && imprime(x)); return k.length === POSTES.length - 1 ? 'Oui, personne n\'arrive à imprimer.' : k.length ? `Oui, ${k.map(prenom).join(' et ')} aussi.` : 'Non, les autres impriment.'; }],
+    ['Pouvez-vous aller voir l\'imprimante : est-elle allumée ?', p => imp(p).off ? 'J\'y suis. L\'écran est noir, il n\'y a aucun voyant.' : 'J\'y suis. Elle est allumée, l\'écran dit « Prête ».'],
+    ['Que dit son écran, dans le menu Réseau ?', p => imp(p).off ? 'Rien, l\'écran est noir.' : `Il est écrit : adresse ${C.n2ip(imp(p).ip)}, liaison ${relie(p, 'IMP1') ? 'active' : 'absente'}.`],
+    ['Y a-t-il du papier et de l\'encre ?', () => 'Oui, j\'ai regardé en premier.']
+  ],
+  gestes: [['Appuyer sur le bouton Marche de l\'imprimante', p => { if (!imp(p).off) return 'Elle était déjà allumée. Je n\'ai rien fait de plus.'; delete imp(p).off; return 'Elle démarre… Voilà, l\'écran dit « Prête ».'; }], ['Remettre le câble réseau de l\'imprimante', p => { if (!cable(p, 'IMP1')[4]) return 'Je l\'ai enlevé et remis. Il était bien branché.'; rebranche(p, 'IMP1'); return 'C\'est remis.'; }]],
+  hyp: [
+    { id: 'courant', t: 'L\'imprimante est éteinte', te: /ping|fenêtre de|test vers|test-net|sh(ow?)? (int|mac)/ }, { id: 'lien', t: 'L\'imprimante n\'est plus reliée au réseau', te: /ping|sh(ow?)? (int|mac|vlan|run)|test vers|fenêtre de/ },
+    { id: 'adresse', t: 'L\'imprimante a changé d\'adresse', te: /ping|fenêtre de|arp|ipconfig|nslookup|test vers/ }, { id: 'nom', t: 'Les postes la cherchent au mauvais endroit', te: /nslookup|dns|ping\s+(-\S+\s+)*[a-z]|resolve|dig|navigateur/ },
+    { id: 'poste', t: 'Seul son poste a un problème', te: /^pc-|^cli|navigateur/ }],
+  essai: (p, t) => { const v = hors(t.w); return { ok: !v, z: v, x: v ? `J'ai réessayé : ${v}.` : 'Ça sort ! Merci, je vais pouvoir finir à temps.' }; }, va: (p, t) => !imprime(t.w),
+  veille: [['17 h 20', 'Rez-de-chaussée du siège : imprimante nettoyée et déplacée de deux mètres.'], ['18 h 05', 'SRV-DC1 : vieux noms retirés du DNS.'], ['18 h 25', 'Baie du siège : ports du switch vérifiés.']],
+  etapes: [
+    { t: 'Cerne le problème : pose des questions', ok: 'Tu sais qui est touché, et ce que dit l\'imprimante.', a: () => ['Si personne n\'imprime, est-ce la faute d\'un poste ?', 'Demande si les collègues impriment, puis fais regarder l\'imprimante : allumée, message, adresse affichée.', 'Pose les questions 3, 4 et 5. L\'adresse lue sur l\'écran se compare avec la documentation : 192.168.10.40.'] },
+    { t: 'Trouve où ça casse, répare, puis fais réessayer', ok: 'Les documents sortent.',
+      a: (w, c) => ['Où s\'arrête le document : au nom, sur le chemin, ou devant l\'imprimante ?', 'Trois tests, dans l\'ordre. 1 : le nom imp1 donne-t-il l\'adresse de la documentation ? 2 : cette adresse répond-elle ? 3 : l\'écran de l\'imprimante montre-t-il la même adresse ?', `Depuis PC-ADMIN ou CLI-W11 :\nnslookup imp1.tssr.lan : où les postes la cherchent.\nping 192.168.10.40 : répond-elle à cette adresse ?\n\nIci, ${c.aide}`] },
+    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.', a: w => [`${prenom(w)} doit finir avant midi. Que faut-il lui dire en premier ?`, 'Que ça marche, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence. Pense aux documents déjà en attente : ils vont sortir.', 'Exemple : Bonjour, l\'imprimante fonctionne de nouveau, vos documents en attente vont sortir. Elle n\'était plus joignable depuis hier soir. Si cela recommence, prévenez-moi avant de renvoyer vos documents.'] },
+    { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.', a: (w, c) => ['« Encore » : ce ticket reviendra. Que doit savoir le prochain technicien ?', 'La cause exacte, ce que tu as changé, comment tu as vérifié.', `Exemple : ${c.cause} ${c.fait} Vérifié : un document sort, depuis le siège et depuis l'agence.`] }
+  ],
+  reponse: DIT, verif: ['Comment tu as vérifié', t => /imprim|document|page|ping|nslookup|sort/.test(t) && /sort|imprim|march|fonctionn|repond|test|verifi|ok|bon/.test(t)], verifie: 'Un document sort, depuis le siège et depuis l\'agence.',
+  C: [
+    { id: 'eteinte', f: 0, h: 'courant', z: /^IMP1 : alimentation/, k: ['diag'], pose: p => { imp(p).off = true; }, sol: p => { delete imp(p).off; },
+      aide: 'l\'imprimante est éteinte. Rallume-la sur le plan, ou demande à la personne d\'appuyer sur Marche.', cause: 'L\'imprimante IMP1 était éteinte depuis son déplacement.', fait: 'Imprimante rallumée.',
+      pts: [['La machine en cause', t => /imp1|imprimante/.test(t)], ['Ce qui n\'allait pas', t => /etein|courant|arret|aliment|debranch/.test(t)]], act: t => /allum|marche|demarr|branch/.test(t) },
+    { id: 'adresse', f: 1, h: 'adresse', z: /^IMP1 : réglages/, k: ['diag', 'ip'], pose: p => { imp(p).ip = C.ip2n(S + '45'); }, sol: p => { imp(p).ip = C.ip2n(S + '40'); },
+      aide: 'l\'écran de l\'imprimante montre 192.168.10.45. La documentation dit 192.168.10.40, et c\'est là que les postes la cherchent. Remets .40 dans les réglages d\'IMP1, sur le plan.', cause: 'L\'imprimante IMP1 avait l\'adresse 192.168.10.45 au lieu de 192.168.10.40.', fait: 'Adresse remise à 192.168.10.40.',
+      pts: [['La machine en cause', t => /imp1|imprimante/.test(t)], ['Ce qui n\'allait pas', t => /adresse|\bip\b|\.45/.test(t)]], act: t => /adresse|\.40|remis|corrig|modif|chang/.test(t) },
+    { id: 'nom', f: 2, h: 'nom', z: /^SRV-DC1 : DNS/, k: ['diag', 'dns'], pose: p => dns(p, () => { rec(p, 'imp1').d = S + '45'; imprime('pgirard'); }), sol: p => dns(p, () => { rec(p, 'imp1').d = S + '40'; }),
+      aide: 'l\'imprimante est allumée, avec la bonne adresse, et elle répond au ping. Mais nslookup imp1.tssr.lan donne 192.168.10.45. Sur SRV-DC1, fenêtre DNS, zone tssr.lan : corrige imp1. Puis ipconfig /flushdns sur CLI-W11.', cause: 'Dans le DNS de SRV-DC1, imp1 menait à 192.168.10.45 au lieu de 192.168.10.40 : les postes cherchaient l\'imprimante au mauvais endroit.', fait: 'Enregistrement A corrigé, cache DNS du poste vidé.',
+      pts: [['Le service en cause', t => /dns|srv-?dc1|enregistrement/.test(t)], ['Ce qui n\'allait pas', t => /\.45|mauvais|fauss|ancien|incorrect|erron|adresse/.test(t)]], act: t => /corrig|modif|remis|chang|\.40|supprim|recre|cree/.test(t) },
+    { id: 'port', f: 3, h: 'lien', z: /^(SW-SIEGE : configuration|Câble IMP1)/, k: ['diag', 'ios'], pose: p => sw(p, 'SW-SIEGE', ['interface f0/5', 'shutdown']), sol: p => sw(p, 'SW-SIEGE', ['interface f0/5', 'no shutdown']),
+      aide: 'l\'imprimante est allumée, mais son écran dit « liaison absente ». Son câble arrive sur SW-SIEGE, port Fa0/5 : « show interfaces status » le montre éteint (disabled). Pour le rallumer : enable, configure terminal, interface f0/5, no shutdown.', cause: 'Le port Fa0/5 de SW-SIEGE, celui de l\'imprimante, avait été éteint (shutdown).', fait: 'Port rallumé avec « no shutdown ».',
+      pts: [['L\'appareil en cause', t => /sw-?siege|switch|commutateur|imp1|imprimante|f(a|astethernet)? ?0\/5/.test(t)], ['Ce qui n\'allait pas', t => /shut|eteint|ferm|desactiv|coup|disable|inactif/.test(t)]], act: t => /no shut|rallum|activ|remis|rouvert|ouvert|allum|autre port|chang/.test(t) }
+  ],
+  bilan: {
+    retenir: ['« Est-elle allumée ? » n\'est pas une question bête : c\'est la plus rapide, et souvent la bonne.', 'Compare trois adresses : celle de la documentation, celle du DNS, celle de l\'écran. Elles doivent être les mêmes.', 'Si personne n\'imprime, laisse les postes tranquilles : cherche ce qu\'ils ont en commun.'],
+    piege: 'Réinstaller l\'imprimante sur le poste de la personne. Une heure de travail, et le problème est toujours là, puisqu\'il n\'est pas sur le poste.',
+    vrai: 'Il faudrait aussi regarder ce que le simulateur ne joue pas : le service Spouleur d\'impression, le pilote, la file d\'attente bloquée par un document, le papier. Souvent, un serveur d\'impression se trouve entre les postes et l\'imprimante.' }
+});
+})();
+/* =====================================================================
+   Deux tickets de support côté Windows : une session qui ne s'ouvre plus, un dossier partagé où l'on ne peut plus travailler.
+   Paul Girard est le seul à les poser : son poste, CLI-W11, est le seul Windows simulé en entier.
+   Format d'un ticket : en tête de 3-tickets.js.
+   ===================================================================== */
+(() => {
+const { compte, bloque, acces, prenom, DIT } = Tickets, W = WsNet, D = WsAD, R = WsDr, G = PME.GENS, DOS = PME.DOS, JOUR = 864e5, LEARN = 'https://learn.microsoft.com/';
+const PG = 'pgirard', cli = p => W.net(p.A).cli, ouverte = p => { const j = cli(p).jet, o = compte(p, PG); return !!(j && o && j.i === o.i); };
+/* Les mots de passe que Paul choisit quand Windows lui en demande un nouveau */
+const NEUFS = ['Rabot-Chantier-27', 'Atelier.Valbrune.9', 'Copeaux+Sciure-5', 'Tenon&Mortaise-31'];
+/* Paul ouvre sa session avec le mot de passe qu'il connaît. S'il doit le changer, il en choisit un : la documentation suit (p.mdp). */
+function entre(p, t, mdp) {
+  const o = compte(p, PG); let r = W.session(p.A, PG, mdp); if (r.k === 'must') { const av = o.pw; for (const n of NEUFS) { r = W.session(p.A, PG, mdp, n); if (r.ok) { p.mdp = n; if (t && t.x) { t.x.soi = 1; t.x.av = av; } return Object.assign({ neuf: 1 }, r); } } } if (r.ok) p.mdp = o.pw; return r;
+}
+
+/* ---------- « Je n'arrive plus à entrer » ---------- */
+const perdu = (p, t) => Tickets.cause(t).id === 'oubli' && compte(p, PG) && compte(p, PG).pw === t.x.pw, sait = (p, t) => perdu(p, t) ? p.mdp : (compte(p, PG) || {}).pw || '';
+/* Ce que Windows répond, sans laisser de trace : la question ne doit pas compter comme un essai de plus */
+function ecran(p, t) { const o = compte(p, PG), av = o && JSON.stringify(o), r = entre(p, t, sait(p, t)); if (!r.ok && o) { for (const k in o) delete o[k]; Object.assign(o, JSON.parse(av)); } return r; }
+const reinit = (p, t) => { const o = compte(p, PG); return !!o && (t.x.soi ? t.x.av : o.pw) !== t.x.pw; };
+const avantQ = (t, n) => { const J = t.j || [], r = J.map(e => e.k).lastIndexOf('r'), m = J.findIndex((e, i) => i > r && e.k === 'm'); return J.slice(0, m < 0 ? J.length : m).some(e => e.k === 'q' && e.n === n); };
+const TEC = /ad(user|account|object)|net user|paul girard|pgirard|fenêtre journaux|get-winevent/;
+Tickets.ajoute({
+  id: 'session', t: 'Je n\'arrive plus à entrer', min: 15, sav: 'diag',
+  msg: () => 'Bonjour,\nJe n\'arrive plus à entrer ce matin. J\'ai la clôture du mois à finir. Pouvez-vous faire quelque chose ?\nPaul Girard, comptable\n(envoyé depuis le téléphone d\'une collègue)',
+  but: 'Tu sauras lire le message de Windows pour savoir ce qui bloque un compte, et réparer sans créer un risque.', pre: 'ouvrir un compte dans l\'annuaire (fenêtre Active Directory) ou le lire avec Get-ADUser.',
+  notion: {
+    p: ['« Je n\'arrive plus à entrer » peut vouloir dire cinq choses : mot de passe oublié, compte verrouillé, compte désactivé, compte expiré, ou poste qui ne joint plus le serveur. Windows affiche un message différent pour chacune : fais-le lire mot à mot.',
+      'Avant de réinitialiser un mot de passe, vérifie à qui tu parles. Quelqu\'un qui se fait passer pour Paul dirait exactement la même chose.'],
+    schema: 'CLI-W11\n  | nom + mot de passe\n  v\nSRV-DC1 regarde :\n  verrouillé ?\n  bon mot de passe ?\n  activé ?\n  pas expiré ?\n  -> session ouverte',
+    mots: [['Compte verrouillé', 'bloqué après trop de mots de passe faux. Ici : 5. Le mot de passe n\'a pas changé.'], ['Compte désactivé', 'arrêté par un administrateur, souvent après un départ.'], ['Compte expiré', 'sa date de fin est passée. On en met une pour les contrats courts.'], ['Réinitialiser', 'donner un nouveau mot de passe sans connaître l\'ancien.'], ['Mot de passe provisoire', 'il ne sert qu\'une fois : à l\'ouverture, Windows oblige la personne à choisir le sien.']] },
+  sources: [['Règles de verrouillage des comptes (Microsoft)', LEARN + 'windows/security/identity-protection/account-lockout-policy'], ['Unlock-ADAccount (Microsoft)', LEARN + 'powershell/module/activedirectory/unlock-adaccount'], ['Set-ADAccountPassword (Microsoft)', LEARN + 'powershell/module/activedirectory/set-adaccountpassword']], lu: '28/12/2026',
+  tirage: 'Quatre causes possibles, un seul message vague. Le bon geste dépend du message que Windows affiche.',
+  qui: () => [PG], cles: [0, 1],
+  questions: [
+    ['Que dit l\'écran, mot pour mot ?', (p, w, t) => { const r = ecran(p, t); return r.ok ? 'Ah, là, ma session s\'ouvre !' : `Je tape mon mot de passe, et l'écran dit : « ${r.m} »`; }],
+    ['Je vous rappelle au numéro de l\'annuaire interne, pour vérifier que c\'est vous.', () => 'Oui, c\'est bien moi, à mon bureau. Bonne idée de vérifier.'],
+    ['Depuis quand ?', () => 'Depuis ce matin. Vendredi soir, je suis entré sans souci.'],
+    ['Avez-vous essayé plusieurs fois ?', () => 'Quelques fois, oui. J\'ai fait attention aux majuscules.'],
+    ['Avez-vous changé de mot de passe récemment ?', () => 'Oui, la semaine dernière. Windows me l\'a demandé.'],
+    ['Votre contrat ou votre service a-t-il changé ?', () => 'Je suis passé en CDI le mois dernier. Avant, j\'étais en CDD.']
+  ],
+  gestes: [['Redémarrer son poste', p => { W.cli.redemarre(p.A); return 'C\'est redémarré. Je suis devant l\'écran de connexion.'; }]],
+  hyp: [
+    { id: 'verrou', t: 'Son compte est verrouillé', te: TEC }, { id: 'inactif', t: 'Son compte est désactivé', te: TEC }, { id: 'expire', t: 'Son compte a expiré', te: TEC }, { id: 'mdp', t: 'Il n\'a plus le bon mot de passe', te: /ad(user|account)|net user|paul girard|pgirard|journaux|winevent/ },
+    { id: 'reseau', t: 'Son poste ne joint plus le serveur', te: /ping|ipconfig|nslookup|test-|test vers|nltest/ }],
+  essai: (p, t) => { const r = entre(p, t, sait(p, t)); return { ok: !!r.ok, z: r.k, x: !r.ok ? `J'ai réessayé, l'écran dit : « ${r.m} »` : r.neuf ? 'Ça y est, je suis entré. Windows m\'a fait choisir un nouveau mot de passe, c\'est fait. Merci !' : 'Ça y est, je suis entré. Merci !' }; },
+  va: (p, t) => !bloque(p, PG) && !perdu(p, t),
+  prudence: (p, t) => { if (!reinit(p, t)) return ''; const c = Tickets.cause(t).id; return !avantQ(t, 1) ? 'Tu as réinitialisé un mot de passe sans vérifier que c\'était bien Paul : quelqu\'un d\'autre aurait pu te le demander.' : !t.x.soi ? 'Paul garde le mot de passe que tu as choisi : vous êtes deux à le connaître. Coche « L\'utilisateur doit changer le mot de passe à la prochaine ouverture de session ».' : c !== 'oubli' ? 'Le mot de passe de Paul était bon : le réinitialiser ne servait à rien.' : ''; },
+  veille: [['17 h 15', 'SRV-DC1 : comptes des anciens salariés passés en revue.'], ['17 h 50', 'SRV-DC1 : dates de fin des contrats courts mises à jour avec les RH.'], ['18 h 20', 'Rappel envoyé à tous : cinq mots de passe faux de suite bloquent le compte.']],
+  etapes: [
+    { t: 'Cerne le problème : pose des questions', ok: 'Tu as le message exact, et tu sais à qui tu parles.', a: () => ['« Entrer » où ? Que voit Paul à ce moment-là ?', 'Fais lire le message mot à mot : il donne presque la cause. Puis rappelle Paul à son numéro habituel, avant de toucher à son compte.', 'Pose les questions 1 et 2. « Verrouillé », « désactivé », « expiré » et « incorrect » sont quatre pannes différentes.'] },
+    { t: 'Trouve ce qui bloque, répare, puis fais réessayer', ok: 'Paul a ouvert sa session.',
+      a: (w, c) => ['Le compte est-il bloqué, arrêté, périmé, ou est-ce le mot de passe ?', 'Sur SRV-DC1, ouvre la fiche de Paul Girard (service Compta), onglet Compte. Ne change que ce qui est en cause.', `Sur SRV-DC1, en PowerShell :\nGet-ADUser pgirard -Properties LockedOut, Enabled, AccountExpirationDate : les trois états du compte d'un coup.\n\nIci, ${c.aide}`] },
+    { t: 'Réponds à Paul', ok: 'Réponse envoyée.', a: () => ['Paul a perdu du temps et il est inquiet. Que lui dis-tu ?', 'Trois choses : il peut entrer, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence. N\'écris jamais un mot de passe dans un message.', 'Exemple : Bonjour, vous pouvez de nouveau ouvrir votre session. Votre compte était bloqué, vos fichiers n\'ont pas bougé. Si cela recommence, appelez-moi avant de réessayer.'] },
+    { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.', a: (w, c) => ['Si le même compte bloque encore la semaine prochaine, que voudra savoir ton collègue ?', 'La cause exacte, ce que tu as changé sur le compte, comment tu as vérifié. Jamais le mot de passe.', `Exemple : ${c.cause} ${c.fait} Vérifié : Paul a ouvert sa session sur CLI-W11.`] }
+  ],
+  reponse: [DIT[0], ['Sans mot technique', DIT[1][1]], DIT[2]], verif: ['Comment tu as vérifié', t => /session|entr|connect|ouvr|reessa/.test(t)], verifie: 'Paul a ouvert sa session sur CLI-W11.',
+  C: [
+    { id: 'verrou', f: 0, h: 'verrou', z: /^SRV-DC1 : comptes/, k: ['diag', 'sessions'], pose: p => { const o = compte(p, PG); for (let i = 0; i < 6 && !o.lock; i++) W.session(p.A, PG, 'bienvenue2026!'); return { pw: o.pw }; }, sol: p => D.op.unlock(p.A, compte(p, PG)),
+      aide: 'le message dit « verrouillé » : cinq mots de passe faux de suite. Le mot de passe est bon, il ne faut pas le changer. Unlock-ADAccount pgirard, ou la case « Déverrouiller le compte » dans l\'onglet Compte.', cause: 'Le compte pgirard était verrouillé après cinq mots de passe faux.', fait: 'Compte déverrouillé, mot de passe inchangé.',
+      pts: [['Le compte en cause', t => /compte|pgirard|paul/.test(t)], ['Ce qui n\'allait pas', t => /verrou|bloque|lock|cinq|5 /.test(t)]], act: t => /deverrou|debloqu|unlock/.test(t) },
+    { id: 'desactive', f: 1, h: 'inactif', z: /^SRV-DC1 : comptes/, k: ['diag', 'sessions'], pose: p => { const o = compte(p, PG); o.en = 0; return { pw: o.pw }; }, sol: p => D.op.enable(p.A, compte(p, PG)),
+      aide: 'le message dit « désactivé » : quelqu\'un a arrêté ce compte. La note de la veille parle d\'une revue des anciens salariés, et Paul travaille toujours ici. Enable-ADAccount pgirard, ou clic droit sur le compte, Activer le compte.', cause: 'Le compte pgirard avait été désactivé par erreur pendant la revue des anciens salariés.', fait: 'Compte réactivé.',
+      pts: [['Le compte en cause', t => /compte|pgirard|paul/.test(t)], ['Ce qui n\'allait pas', t => /desactiv|disable|inacti/.test(t)]], act: t => /activ|enable/.test(t) },
+    { id: 'expire', f: 2, h: 'expire', z: /^SRV-DC1 : comptes/, k: ['diag', 'sessions'], pose: p => { const o = compte(p, PG), d = new Date(D.now() - JOUR); d.setHours(0, 0, 0, 0); o.exp = +d; return { pw: o.pw }; }, sol: p => { compte(p, PG).exp = 0; },
+      aide: 'le message dit « expiré » : la date de fin du compte est passée. Paul est maintenant en CDI, elle n\'a plus lieu d\'être. Clear-ADAccountExpiration pgirard, ou onglet Compte, « Date d\'expiration du compte » : Jamais.', cause: 'Le compte pgirard avait expiré : la date de fin de son CDD n\'avait pas été retirée à son passage en CDI.', fait: 'Date d\'expiration retirée.',
+      pts: [['Le compte en cause', t => /compte|pgirard|paul/.test(t)], ['Ce qui n\'allait pas', t => /expir|date|perim|cdd|contrat/.test(t)]], act: t => /expir|date|retir|jamais|prolong|clear|supprim|enlev|chang/.test(t) },
+    { id: 'oubli', f: 3, h: 'mdp', z: /^SRV-DC1 : comptes/, k: ['diag', 'sessions'], pose: p => { const o = compte(p, PG); o.pw = 'Varlope!Perdue-83'; o.bad = 0; return { pw: o.pw }; }, sol: p => { const o = compte(p, PG); D.op.pw(p.A, o, 'Provisoire-2026!'); D.op.must(p.A, o, 1); },
+      aide: 'le message dit « incorrect », et le compte est en règle : ni verrouillé, ni désactivé, ni expiré. Paul a oublié le mot de passe choisi la semaine dernière. Rappelle-le d\'abord, puis Set-ADAccountPassword pgirard -Reset, et Set-ADUser pgirard -ChangePasswordAtLogon $true pour qu\'il choisisse le sien.', cause: 'Paul avait oublié son nouveau mot de passe. Son compte pgirard était en règle.', fait: 'Identité vérifiée par téléphone, mot de passe provisoire donné de vive voix, changement obligatoire à l\'ouverture.',
+      pts: [['Le compte en cause', t => /compte|pgirard|paul/.test(t)], ['Ce qui n\'allait pas', t => /oubli|mot de passe|incorrect|perdu/.test(t)]], act: t => /reinit|provisoire|nouveau|chang|reset/.test(t) }
+  ],
+  bilan: {
+    retenir: ['Le message de Windows donne la famille de panne. « Il dit quoi, exactement ? » est la question la plus utile.', 'Verrouillé n\'est pas oublié : déverrouille, ne change pas le mot de passe.', 'Vérifie l\'identité avant de réinitialiser. Le mot de passe provisoire se dit de vive voix et ne sert qu\'une fois.'],
+    piege: 'Tout réinitialiser pour aller vite. Le compte reste désactivé ou expiré, et tu as en plus un mot de passe à redonner.',
+    vrai: 'Un compte se rouvre souvent tout seul au bout d\'un délai, par exemple 30 minutes ; ce simulateur attend que tu le déverrouilles. S\'il se bloque sans cesse, on cherche un appareil qui garde l\'ancien mot de passe, comme un téléphone. Pour un compte désactivé, tu demanderais aux RH ou à Alice avant de le réactiver.' }
+});
+
+/* ---------- « Je ne peux plus travailler sur mes fichiers » ---------- */
+const U = '\\\\srv-dc1\\Compta', FICHIER = 'Factures 2026.csv', dos = p => WsFs.trouve(p.A, DOS + 'Compta'), part = p => R.part(p.A, 'Compta'), sam = (p, s) => D.bySam(p.A, s);
+/* Paul ouvre son dossier depuis sa session. Rend { ok, z, x } */
+function travaille(p, t) {
+  if (!ouverte(p)) { const r = entre(p, t, (compte(p, PG) || {}).pw || ''); if (!r.ok) return { ok: 0, z: r.k, x: `je n'arrive même plus à ouvrir ma session : « ${r.m} »` }; }
+  const S = R.session(p.A), Z = R.lieu(S, U), f = `${U}\\${FICHIER}`, peut = g => R.F.peut(S, f, R.GESTES[g]);
+  if (Z.w === 67) return { ok: 0, z: 'nom', x: 'j\'ouvre \\\\srv-dc1\\Compta, et Windows dit : « Nom de réseau introuvable »' }; if (Z.w && Z.w !== 5) return { ok: 0, z: 'chemin', x: 'j\'ouvre \\\\srv-dc1\\Compta, et Windows dit : « Le chemin réseau n\'a pas été trouvé »' };
+  if (Z.w === 5 || !peut('lire')) return { ok: 0, z: 'refus', x: 'j\'ouvre \\\\srv-dc1\\Compta, et Windows dit : « Accès refusé »' }; if (!peut('ecrire')) return { ok: 0, z: 'ecrire', x: 'mes fichiers s\'ouvrent, mais quand j\'enregistre, Windows dit : « Accès refusé »' }; return { ok: 1, z: '', x: '' };
+}
+const sonia = p => part(p) && acces(p, 'spetit', 'Compta', 'ecrire');
+/* Paul était déjà au travail : sa session garde les groupes de ce matin */
+const matin = p => { R.sort(p.A); entre(p, null, compte(p, PG).pw); return { pw: compte(p, PG).pw }; };
+Tickets.ajoute({
+  id: 'dossier', t: 'Je ne peux plus travailler sur mes fichiers', min: 25, sav: 'diag',
+  msg: () => 'Bonjour,\nJe ne peux plus travailler sur mes fichiers. Vendredi, tout allait bien. C\'est la clôture du mois, il me les faut aujourd\'hui.\nPaul Girard, comptable',
+  but: 'Tu sauras dire pourquoi un accès est refusé : la personne, son groupe, le dossier ou le partage.', pre: 'lire les membres d\'un groupe et les droits d\'un dossier.',
+  notion: {
+    p: ['Pour ouvrir un fichier par le réseau, il faut passer deux portes : les autorisations du partage, puis les droits NTFS du dossier. La plus stricte des deux gagne.',
+      'Dans cette entreprise, un droit ne se donne jamais à une personne. Paul est dans GG_Compta, GG_Compta est dans DL_Compta_M, et c\'est DL_Compta_M qui a le droit. Suis cette chaîne maillon par maillon.', 'Windows lit les groupes d\'une personne quand elle ouvre sa session. Après un changement de groupe, il faut fermer la session et la rouvrir.'],
+    schema: 'Paul\n  | membre de\n  v\nGG_Compta\n  | membre de\n  v\nDL_Compta_M\n  | a le droit sur\n  v\nle partage Compta\n  + le dossier (NTFS)',
+    mots: [['Partage', 'un dossier du serveur ouvert au réseau, sous un nom : \\\\srv-dc1\\Compta.'], ['Droits NTFS', 'la liste, posée sur le dossier, de qui peut faire quoi.'], ['Refuser', 'une ligne qui interdit. Elle passe avant les autorisations posées au même endroit.'], ['AGDLP', 'l\'ordre à respecter : la personne, son groupe global, le groupe de domaine local, puis le droit.'], ['Jeton', 'la liste des groupes que Windows garde pour toute la durée d\'une session.']] },
+  sources: [['Accès refusé à un partage (Microsoft)', LEARN + 'troubleshoot/windows-client/networking/access-denied-access-smb-file-share'], ['Groupes relus à l\'ouverture de session (Microsoft)', LEARN + 'troubleshoot/windows-client/group-policy/group-membership-changes-not-updating-over-some-vpn-connections'], ['icacls (Microsoft)', LEARN + 'windows-server/administration/windows-commands/icacls']], lu: '28/12/2026',
+  tirage: 'Quatre causes possibles, sur trois maillons : le groupe, le dossier, le partage.',
+  qui: () => [PG], cles: [0, 2],
+  questions: [
+    ['Que faites-vous, et quel message voyez-vous ?', (p, w, t) => { const r = travaille(p, t); return r.ok ? 'J\'ouvre le dossier Compta… et là, tout marche !' : `Alors, ${r.x}.`; }],
+    ['Depuis quand ?', () => 'Depuis ce matin. Vendredi soir, j\'ai enregistré sans problème.'],
+    ['Vos collègues de la compta ont-ils le même problème ?', p => sonia(p) ? 'Non. Sonia travaille dedans en ce moment, sans souci.' : 'Oui, Sonia dit la même chose que moi.'],
+    ['Et le dossier Commun, il s\'ouvre ?', p => { if (!ouverte(p)) return 'Je n\'ai pas de session ouverte, je ne peux pas le dire.'; const S = R.session(p.A); return R.F.peut(S, '\\\\srv-dc1\\Commun\\Planning des chantiers.txt', R.GESTES.ecrire) ? 'Oui, Commun s\'ouvre, et j\'y enregistre normalement.' : 'Non, Commun ne marche pas non plus.'; }],
+    ['Votre travail a-t-il changé récemment ?', () => 'J\'ai aidé les RH pendant deux semaines. Depuis lundi, je suis de retour à la compta.'],
+    ['Avez-vous redémarré votre poste ?', () => 'Oui, ce matin, en arrivant.']
+  ],
+  gestes: [['Fermer sa session, puis la rouvrir', (p, t) => { R.sort(p.A); const r = entre(p, t, (compte(p, PG) || {}).pw || ''); return r.ok ? 'C\'est fait, ma session est rouverte.' : `Je ne peux plus la rouvrir : « ${r.m} »`; }]],
+  hyp: [
+    { id: 'groupe', t: 'Paul n\'est plus dans le bon groupe', te: /adgroup|adprincipal|whoami \/groups|net (user|group)|propriétés de (paul|gg_compta|dl_compta)|memberof/ }, { id: 'ntfs', t: 'Les droits du dossier ont changé', te: /icacls|get-acl|fenêtre (paramètres|autorisations|propriétés de compta)/ },
+    { id: 'partage', t: 'Le partage a disparu ou s\'est fermé', te: /smbshare|net (share|view)|fenêtre (fichiers|partages|autorisations|explorateur)|(dir|ls|get-childitem) \\\\|partage/ }, { id: 'compte', t: 'Son compte est bloqué', te: /aduser|search-adaccount|net user|paul girard/ }, { id: 'reseau', t: 'Son poste ne joint plus le serveur', te: /ping|test-|nslookup|ipconfig|test vers/ }],
+  essai: (p, t) => { const r = travaille(p, t); return { ok: !!r.ok, z: r.z, x: r.ok ? 'Ça y est, j\'ouvre mes fichiers et j\'enregistre. Merci !' : `J'ai réessayé : ${r.x}.` }; }, va: (p, t) => !!travaille(p, t).ok,
+  veille: [['17 h 30', 'SRV-DC1 : membres des groupes relus, service par service.'], ['18 h', 'SRV-DC1 : autorisations des dossiers partagés vérifiées.'], ['18 h 40', 'SRV-DC1 : liste des partages nettoyée.']],
+  etapes: [
+    { t: 'Cerne le problème : pose des questions', ok: 'Tu sais ce qui est refusé, et à qui.', a: () => ['Paul est-il seul touché ? Tout est-il refusé, ou seulement l\'enregistrement ?', 'Demande le message exact, puis si ses collègues travaillent dans le même dossier. Un seul touché : regarde la personne et ses groupes. Tout le service : regarde le partage et le dossier.', 'Pose les questions 1, 3 et 4. « Accès refusé » : la porte est là, mais fermée. « Introuvable » : il n\'y a plus de porte.'] },
+    { t: 'Trouve le maillon cassé, répare, puis fais réessayer', ok: 'Paul travaille de nouveau dans son dossier.',
+      a: (w, c) => ['Paul, son groupe, le dossier, le partage : quel maillon ne correspond plus à la documentation ?', 'Vérifie dans l\'ordre, sur SRV-DC1. 1 : le partage existe-t-il, avec quelles autorisations ? 2 : que disent les droits du dossier ? 3 : Paul est-il bien dans GG_Compta ?', `Sur SRV-DC1, en PowerShell :\nGet-SmbShareAccess Compta : les autorisations du partage.\nicacls C:\\Partages\\Compta : les droits du dossier.\nGet-ADGroupMember GG_Compta : les personnes du groupe.\n\nIci, ${c.aide}`] },
+    { t: 'Réponds à Paul', ok: 'Réponse envoyée.', a: () => ['Paul a peur d\'avoir perdu ses fichiers. Que lui dis-tu d\'abord ?', 'Trois choses : ses fichiers sont là et il peut travailler, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence.', 'Exemple : Bonjour, vous pouvez de nouveau travailler sur vos fichiers, rien n\'a été perdu. Votre accès au dossier avait été retiré par erreur. Si cela recommence, prévenez-moi.'] },
+    { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.', a: (w, c) => ['Dans six mois, quelqu\'un demandera « qui a changé ce droit, et pourquoi ? ». Que doit-il trouver ?', 'La cause exacte (quel groupe, quel dossier, quel partage), ce que tu as changé, comment tu as vérifié.', `Exemple : ${c.cause} ${c.fait} Vérifié : Paul ouvre et enregistre un fichier, Nadia (RH) n'entre pas.`] }
+  ],
+  reponse: DIT, verif: ['Comment tu as vérifié', t => /ouvr|enregistr|acced|acces|travaill|reessa|ecri/.test(t)], verifie: 'Paul ouvre et enregistre un fichier. Les autres services n\'entrent toujours pas.',
+  C: [
+    { id: 'groupe', f: 0, h: 'groupe', z: /^SRV-DC1 : comptes/, k: ['diag', 'groupes'], pose: p => { const g = sam(p, 'GG_Compta'); g.m = g.m.filter(i => i !== compte(p, PG).i); return matin(p); }, sol: p => { D.op.join(p.A, sam(p, 'GG_Compta'), compte(p, PG)); R.sort(p.A); entre(p, null, compte(p, PG).pw); },
+      aide: 'Sonia travaille, Paul non : le partage et le dossier sont bons. Paul n\'est plus dans GG_Compta. Add-ADGroupMember GG_Compta -Members pgirard. Puis demande-lui de fermer sa session et de la rouvrir : ses groupes ne sont relus qu\'à ce moment-là.', cause: 'Paul avait été retiré du groupe GG_Compta : il n\'avait plus aucun droit sur le dossier Compta.', fait: 'Paul remis dans GG_Compta, session fermée puis rouverte.',
+      pts: [['Le groupe en cause', t => /gg_?-?\s?compta|groupe/.test(t)], ['Ce qui n\'allait pas', t => /retir|plus (dans|membre)|manqu|absent|enlev|sorti|pas (dans|membre)/.test(t)]], act: t => /ajout|remis|add|membre|groupe/.test(t) },
+    { id: 'refus', f: 1, h: 'ntfs', z: /^SRV-DC1 : dossiers/, k: ['diag', 'ntfs'], pose: p => { R.droits.donne(p.A, dos(p), compte(p, PG).i, R.MODIF, { t: 'D' }); return matin(p); }, sol: p => { R.droits.retire(p.A, dos(p), compte(p, PG).i, { t: 'D' }); },
+      aide: 'Sonia travaille, Paul non, et il est bien dans GG_Compta. Le dossier porte une ligne « Refuser » à son nom, et un refus passe avant une autorisation. Retire-la : icacls C:\\Partages\\Compta /remove:d TSSR\\pgirard, ou Propriétés du dossier, onglet Sécurité.', cause: 'Une ligne « Refuser » au nom de Paul avait été posée sur C:\\Partages\\Compta. Elle passait avant le droit de son groupe.', fait: 'Ligne « Refuser » retirée du dossier.',
+      pts: [['Le dossier en cause', t => /dossier|compta|ntfs|securite/.test(t)], ['Ce qui n\'allait pas', t => /refus|deny|interdi|bloqu/.test(t)]], act: t => /retir|enlev|supprim|remove|corrig/.test(t) },
+    { id: 'partage', f: 2, h: 'partage', z: /^SRV-DC1 : partages/, k: ['diag', 'partage'], pose: p => { R.partage.retire(p.A, part(p)); return matin(p); }, sol: p => { R.partage.cree(p.A, { n: 'Compta', c: DOS + 'Compta', a: [{ q: sam(p, 'DL_Compta_M').i, t: 'A', r: 'C' }, { q: 544, t: 'A', r: 'F' }] }); },
+      aide: 'tout le service est touché, et Windows dit « introuvable » : le partage Compta n\'existe plus. Le dossier et les fichiers sont toujours là. Recrée-le comme dans la documentation : New-SmbShare -Name Compta -Path C:\\Partages\\Compta -ChangeAccess TSSR\\DL_Compta_M -FullAccess Administrateurs.', cause: 'Le partage Compta avait été supprimé de SRV-DC1. Le dossier et les fichiers étaient intacts.', fait: 'Partage recréé sur C:\\Partages\\Compta : Modification pour DL_Compta_M, Contrôle total pour Administrateurs.',
+      pts: [['Le partage en cause', t => /partage|smb|srv-?dc1/.test(t)], ['Ce qui n\'allait pas', t => /supprim|disparu|absent|n'exist|retir|efface|plus/.test(t)]], act: t => /recre|cree|remis|partag|new-/.test(t) },
+    { id: 'lecture', f: 2, h: 'partage', z: /^SRV-DC1 : partages/, k: ['diag', 'partage'], pose: p => { R.partage.accorde(p.A, part(p), sam(p, 'DL_Compta_M').i, 'R'); return matin(p); }, sol: p => { R.partage.accorde(p.A, part(p), sam(p, 'DL_Compta_M').i, 'C'); },
+      aide: 'tout le service peut lire, mais plus enregistrer. Le dossier donne bien Modification, le partage non : DL_Compta_M n\'y a que Lecture, et la porte la plus stricte gagne. Grant-SmbShareAccess Compta -AccountName TSSR\\DL_Compta_M -AccessRight Change -Force.', cause: 'Sur le partage Compta, DL_Compta_M n\'avait plus que Lecture au lieu de Modification : le service pouvait lire, pas enregistrer.', fait: 'Autorisation du partage remise à Modification pour DL_Compta_M.',
+      pts: [['Le partage en cause', t => /partage|smb|dl_/.test(t)], ['Ce qui n\'allait pas', t => /lecture|lire|enregistr|ecri|read/.test(t)]], act: t => /modif|change|remis|corrig|ecri/.test(t) }
+  ],
+  bilan: {
+    retenir: ['« Est-ce que ta collègue y arrive ? » coupe le problème en deux : la personne et ses groupes, ou le dossier et son partage.', 'Par le réseau, il faut passer le partage et le NTFS. Le plus strict des deux gagne.', 'Un groupe changé n\'agit qu\'à la prochaine ouverture de session.'],
+    piege: 'Donner le droit directement à Paul, ou à « Tout le monde », pour que ça marche tout de suite. Le dossier contient des salaires, et dans un an personne ne saura pourquoi cette ligne est là.',
+    vrai: 'Tu ferais confirmer par le responsable du dossier que Paul doit y entrer, et tu garderais cette réponse avec le ticket. Selon les réglages, le journal de sécurité du serveur dirait aussi qui a changé le droit.' }
+});
+})();
+/* =====================================================================
+   La note d'une intervention, sur 20 : 10 pour la démarche, 10 pour le résultat. Aucun DOM ici.
+
+   Demarche.note(p, t) → { dem: [critères], res: [critères], d: démarche sur 10, r: résultat sur 10, n: total } ; un critère : { n: nom, p: points, m: maximum, x: la raison }
+   Tout vient du journal (2b-journal.js) et de l'état de l'entreprise. Revenir au début du ticket efface les changements d'avant, sans punition.
+   Rend null pour un ticket pris avant la 2.34.0 : il n'a pas de journal.
+   ===================================================================== */
+const Demarche = (() => {
+const K = Tickets, demi = x => Math.round(x * 2) / 2, som = L => L.reduce((a, c) => a + c.p, 0), un = (n, s, p) => `${n} ${n > 1 ? p || s + 's' : s}`, liste = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0] || '';
+function note(p, t) {
+  if (!t.j || !t.hy) return null; const T = K.get(t.id), c = K.cause(t), J = t.j, deb = J.map(e => e.k).lastIndexOf('r'), prem = J.findIndex((e, i) => i > deb && e.k === 'm'), avant = prem < 0 ? J : J.slice(0, prem), dem = [], res = [];
+  const hyp = id => T.hyp.find(h => h.id === id).t, cite = i => `« ${T.questions[i][0]} »`;
+
+  /* 1. cerner avant de toucher */
+  const vues = T.cles.filter(i => avant.some(e => e.k === 'q' && e.n === i)), manque = T.cles.filter(i => !vues.includes(i));
+  dem.push({ n: 'Cerner avant de toucher', m: 2, p: !manque.length ? 2 : vues.length ? 1 : 0, x: !manque.length ? 'Tu as posé les questions qui comptent avant de changer quoi que ce soit.' : `Avant ton premier changement, il manquait ${liste(manque.map(cite))}.` });
+
+  /* 2. des hypothèses, puis un verdict */
+  const pos = Object.keys(t.hy), tot = avant.some(e => e.k === 'h' && e.h === c.h && e.v !== 'retire'), faux = pos.filter(h => t.hy[h] && (t.hy[h] === 'oui') !== (h === c.h)), sans = pos.filter(h => !t.hy[h]), juste = t.hy[c.h] === 'oui' && !faux.length && !sans.length;
+  dem.push({ n: 'Supposer, puis trancher', m: 2, p: (tot ? 1 : 0) + (juste ? 1 : 0), x: !pos.length ? 'Tu n\'as noté aucune hypothèse. Dire ce que tu supposes évite d\'essayer au hasard.' : (tot ? `La bonne piste, « ${hyp(c.h)} », était notée avant ton premier changement.` : c.h in t.hy ? `La bonne piste, « ${hyp(c.h)} », n'est arrivée qu'après ton premier changement.` : `La bonne piste, « ${hyp(c.h)} », n'était pas dans ta liste.`) + (juste ? ' Tes verdicts sont justes.' : faux.length ? ` Mauvais verdict pour ${liste(faux.map(h => `« ${hyp(h)} »`))}.` : sans.length ? ` Sans verdict : ${liste(sans.map(h => `« ${hyp(h)} »`))}.` : '') });
+
+  /* 3. tester avant de changer */
+  const te = T.hyp.find(h => h.id === c.h).te, essais = avant.filter(e => e.k === 't'), utiles = essais.filter(e => te.test(`${e.o} ${e.c}`.toLowerCase()));
+  dem.push({ n: 'Tester avant de changer', m: 2, p: essais.length >= 2 && utiles.length ? 2 : essais.length ? 1 : 0, x: !essais.length ? 'Aucun test avant ton premier changement : tu as réparé sans preuve.' : utiles.length ? `${un(essais.length, 'test')} avant de changer, dont « ${utiles[0].c} » sur ${utiles[0].o}, qui touche la vraie panne.${essais.length < 2 ? ' Un deuxième, ailleurs, aurait écarté une autre piste.' : ''}` : `${un(essais.length, 'test')} avant de changer, mais aucun ne visait la vraie panne.` });
+
+  /* 4. le risque pris */
+  const Z = [...new Set(J.slice(deb + 1).filter(e => e.k === 'm').flatMap(e => e.z))], hors = Z.filter(z => !c.z.test(z)), laisse = Journal.restes(p, t).filter(z => !c.z.test(z)), imp = T.prudence ? T.prudence(p, t) : '';
+  dem.push({ n: 'Risque pris', m: 2, p: Math.max(0, (laisse.length ? 0 : hors.length ? 1 : 2) - (imp ? 1 : 0)), x: (laisse.length ? `Changé sans rapport avec la panne, et resté comme ça : ${liste(laisse.slice(0, 3))}.` : hors.length ? `Tu as aussi changé ${liste(hors.slice(0, 3))}, puis tu l'as remis comme avant. Sans rapport avec la panne, c'était un risque pour rien.` : 'Tu n\'as touché qu\'à ce qui était en cause.') + (imp ? ' ' + imp : '') });
+
+  /* 5. vérifier */
+  const der = J.map(e => e.k).lastIndexOf('m'), ap = J.slice(der + 1), lui = ap.some(e => e.k === 'e' && e.ok), moi = ap.some(e => e.k === 't');
+  dem.push({ n: 'Vérifier après', m: 2, p: lui && moi ? 2 : lui || moi ? 1 : 0, x: lui && moi ? 'Après ton dernier changement, tu as testé toi-même et fait réessayer.' : lui ? `Tu as fait réessayer ${K.prenom(t.w)}, sans tester toi-même après ton dernier changement.` : moi ? `Après ton dernier changement, tu as testé, mais ${K.prenom(t.w)} n'a pas réessayé.` : 'Rien n\'a été vérifié après ton dernier changement.' });
+
+  /* Le résultat */
+  const s = K.sante(p), P = K.points(t), part = L => demi(2 * L.filter(x => x.ok).length / L.length), man = L => L.filter(x => !x.ok).map(x => x.n.replace(/^./, a => a.toLowerCase())), dec = L => L.some(x => x.d) ? ' Une partie est déclarée par toi.' : '';
+  res.push({ n: 'Réparé', m: 4, p: s.grave.length || !T.va(p, t) ? 0 : 4, x: s.grave[0] || (T.va(p, t) ? 'Tout le monde peut travailler.' : `Ça ne marche pas pour ${K.prenom(t.w)}.`) }, { n: 'Propre', m: 2, p: Math.max(0, 2 - s.reste.length), x: s.reste.length ? s.reste.join(' ') : 'L\'entreprise correspond à sa documentation.' });
+  for (const [n, L] of [['Réponse à l\'utilisateur', P.rep], ['Compte rendu', P.cr]]) res.push({ n, m: 2, p: part(L), x: (man(L).length ? `Pas trouvé : ${man(L).join(', ')}.` : 'Tous les points attendus y sont.') + dec(L) });
+  const d = som(dem), r = som(res); return { dem, res, d, r, n: d + r };
+}
+return { note };
+})();
+/* =====================================================================
+   La page « L'entreprise » : accueil, ticket en cours, documentation, historique.
+
+   Les machines s'ouvrent dans les écrans des labs, prêtés le temps de la visite : va() déplace la vue du simulateur dans cette page et lui
+   donne l'entreprise (openPme), retour() la rend. Un simulateur ne reçoit que H : { P, note, fait, brief, machine, navigateur, retour }.
+   fait(machine, commande) : une commande vient d'être jouée, une fenêtre ouverte, un test lancé. Le journal du ticket garde les tests, et voit seul les changements.
+   Tout est enregistré dans tssr2-pme : { v, p: l'entreprise, t: ticket en cours, fin: dernier ticket fermé, h: historique, f: réussites }.
+   ===================================================================== */
+const PmeUI = (() => {
+const KEY = PROG.nom('pme'), sec = document.getElementById('pme'), pick = document.getElementById('pmPick'); if (!sec) return {};
+const esc = LabUI.esc, tx = s => typo(esc(s)), par = s => String(s).split('\n').map(tx).join('<br>'), K = Tickets, G = PME.GENS;
+let S = null, P = null, vue = null, muet = false, page = 'jour', att = 0, arme = '';
+const VUES = {
+  net: { v: 'nlView', p: 'nlPick', b: '#nlBack', ic: 'net', n: 'Plan du réseau', s: 'Routeurs, switchs, câbles et les autres postes', ouvre: x => NetLab.openPme(H, x) },
+  srv: { v: 'wsView', p: 'wsPick', b: '#wsBack', ic: 'server', n: 'SRV-DC1', s: 'Annuaire, DNS, DHCP · Windows Server', ouvre: x => WinSrv.openPme(H, x || 'gui') },
+  cli: { v: 'wsView', p: 'wsPick', b: '#wsBack', ic: 'pc', n: 'CLI-W11', s: 'Poste de Paul Girard · Windows 11', ouvre: () => WinSrv.openPme(H, 'cli') },
+  lin: { v: 'lxView', p: 'lxPick', b: '#lxBack', ic: 'linux', n: 'SRV-WEB', s: 'Intranet · Debian 12', ouvre: () => LinuxUI.openPme(H) }
+};
+const el = id => document.getElementById(id);
+
+/* ---------- Enregistrer, reprendre ---------- */
+const lit = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+function charge() {
+  if (S) return; S = lit(); if (!S.h) S = { v: 1, p: null, t: null, fin: null, h: [], f: {} };
+  try { P = S.p ? PME.ouvre(S.p) : PME.neuve(); } catch (e) { console.error(e); P = PME.neuve(); S.t = null; }
+}
+const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; if (S.t && Journal.suit(P, S.t).length) journal(); S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+/* Une commande change l'état : on écrit au plus tard 0,4 s après, et toujours avant de quitter la page */
+const note = () => { if (!att) att = setTimeout(ecrit, 400); };
+addEventListener('pagehide', () => { if (att) ecrit(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && att) ecrit(); });
+/* Une autre fenêtre a travaillé dans l'entreprise : elle a raison, on repart de son état */
+PROG.partage(KEY, {}, [], n => { clearTimeout(att); att = 0; const v = vue; quitte(); S = null; charge(); if (v) toast('L\'entreprise a changé dans l\'autre fenêtre : la voici à jour.'); if (!sec.hidden) accueil(); return false; });
+const quand = () => new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+const inscrit = (q, x, d) => { S.h.unshift({ d: d || quand(), q, x }); S.h.length = Math.min(S.h.length, 80); };
+
+/* ---------- Prêter un écran ---------- */
+function porte(n, w) { if (w.moveBefore && n.isConnected) try { w.moveBefore(n, null); return; } catch (e) {} w.appendChild(n); }
+const etiq = (V, t) => { const b = V.querySelector('.labnav .btn'); if (t) { b.dataset.t = b.innerHTML; b.innerHTML = svgI('left') + t; } else if (b.dataset.t) { b.innerHTML = b.dataset.t; delete b.dataset.t; } };
+function rends() { if (!vue) return; const x = VUES[vue], V = el(x.v), L = el(x.p); vue = null; V.hidden = true; etiq(V); porte(V, L.parentNode); L.hidden = false; Volet.labo(); }
+const fait = (o, c) => { if (!S || !S.t) return; Journal.fait(P, S.t, o, c); note(); journal(); };
+const H = { get P() { return P; }, note, fait, brief: B => fiche(B), navigateur, machine, retour() { rends(); if (!muet) accueil(); } };
+function quitte() { if (!vue) return; muet = true; try { document.querySelector(VUES[vue].b).click(); } finally { muet = false; } if (vue) rends(); }
+function va(k, x) {
+  const y = VUES[k], id = { srv: 'SRV-DC1', cli: 'CLI-W11', lin: 'SRV-WEB' }[k];
+  if (id && P.N.devs[id].off) { toast(`${id} est éteint. Ouvre le plan du réseau pour le rallumer.`); return; }
+  /* SRV-DC1 et CLI-W11 partagent le même écran : seul l'onglet change */
+  if (vue && el(VUES[vue].v) === el(y.v) && k !== 'net') { vue = k; y.ouvre(x); vise(); return; } if (vue === 'net' && k === 'net') { if (x) NetLab.act(x); return; }
+  quitte(); const V = el(y.v); if (!V.hidden) document.querySelector(y.b).click();
+  porte(V, sec); etiq(V, 'L\'entreprise'); vue = k; pick.hidden = true; y.ouvre(x); el(y.p).hidden = false; Volet.labo(); vise();
+}
+/* Au clavier, on reste où on était : le bouton de la machine ouverte, si rien d'autre n'a pris la main */
+function vise() { const f = document.activeElement; if (f && f !== document.body && f.getClientRects().length) return; const b = [...sec.querySelectorAll(`.labview [data-va="${vue}"]`)].find(x => x.getClientRects().length); if (b) b.focus({ preventScroll: true }); }
+
+/* ---------- Un appareil du plan qui est une vraie machine ---------- */
+function machine(Z, d, courant) {
+  const k = { srv: 'srv', cli: 'cli', lin: 'lin' }[d.hote], y = VUES[k], a = CiscoSim.n2ip;
+  Z.innerHTML = `<div class="pm-mac"><h3>${svgI(y.ic)}${esc(d.id)}</h3><p>${tx(y.s)}</p><dl><dt>Adresse</dt><dd>${d.ip == null ? 'aucune' : esc(a(d.ip))}</dd><dt>Câble</dt><dd>${d.off ? 'machine éteinte' : Pont.lien(d.hote) ? 'branché, voyant allumé' : 'pas de liaison, voyant éteint'}</dd></dl><div class="actions"><button class="btn primary" data-o${d.off ? ' disabled' : ''}>Ouvrir la machine</button><button class="btn" data-c>${d.off ? 'Allumer' : 'Éteindre'}</button></div><p class="empty">Ses réglages se font chez elle, pas sur le plan.</p></div>`;
+  Z.querySelector('[data-o]').onclick = () => va(k); Z.querySelector('[data-c]').onclick = courant;
+}
+
+/* ---------- Un navigateur, sur un poste ---------- */
+const adr = {}, PERMIS = /^(H[1-6]|P|UL|OL|LI|B|I|EM|STRONG|BR|HR|PRE|CODE|DIV|SPAN|CENTER|TABLE|TR|TD|TH|TBODY|THEAD)$/;
+/* La page vient de fichiers que l'élève peut modifier : on ne garde que du texte et des balises simples, sans attribut */
+function sain(h) { const f = n => n.nodeType === 3 ? esc(n.data) : n.nodeType !== 1 || /^(SCRIPT|STYLE|TITLE|HEAD)$/.test(n.tagName) ? '' : (x => PERMIS.test(n.tagName) ? `<${n.tagName}>${x}${/^(BR|HR)$/.test(n.tagName) ? '' : `</${n.tagName}>`}` : x)([...n.childNodes].map(f).join('')); return f(new DOMParser().parseFromString(h, 'text/html').body); }
+function navigateur(B, h) {
+  const u = adr[h] || 'http://intranet.tssr.lan'; B.innerHTML = `<form class="pm-nav"><input type="text" value="${esc(u)}" aria-label="Adresse de la page" spellcheck="false" autocomplete="off"><button class="btn mini">Ouvrir</button></form><div class="pm-web" role="status"><p class="empty">Ouvre une page pour voir ce que voit l'utilisateur.</p></div>`;
+  B.querySelector('form').onsubmit = e => { e.preventDefault(); const v = B.querySelector('input').value.trim(); adr[h] = v; const r = Pont.web(h, v), Z = B.querySelector('.pm-web'); fait(PME.HOTES[h] ? h : Object.keys(PME.HOTES).find(k => PME.HOTES[k] === h) || h, 'navigateur ' + v);
+    if (r.k === 'page') Z.innerHTML = `<div class="pm-page">${sain(r.b)}</div>`; else { const [a, c] = K.vu(r); Z.innerHTML = `<div class="pm-ko">${svgI('alert')}<b>Cette page ne s'ouvre pas</b><p>${tx(a)}</p>${c ? `<code>${c}</code>` : ''}</div>`; } };
+}
+
+/* ---------- La fiche du ticket : à l'accueil et dans la colonne de chaque machine ---------- */
+const tab = T => `<div class="nl-tw"><table class="pm-t"><tr>${T[0].map(x => `<th>${esc(x)}</th>`).join('')}</tr>${T.slice(1).map(l => `<tr>${l.map((x, i) => `<td data-l="${esc(T[0][i])}"${x ? '' : ' class="vide"'}>${tx(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const doc = () => { const D = PME.DOC; return `<h3 class="pm-h4">Machines</h3>${tab(D.mach)}<h3 class="pm-h4">Réseaux</h3>${tab(D.adr)}<h3 class="pm-h4">Noms du DNS</h3>${tab(D.noms)}<h3 class="pm-h4">Dossiers partagés</h3>${tab(D.dos)}<h3 class="pm-h4">Accès</h3><ul>${D.acces(P).map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3 class="pm-h4">Règles de l'entreprise</h3><ul>${D.regles.map(x => `<li>${tx(x)}</li>`).join('')}</ul>`; };
+const allers = () => `<nav class="pm-va" aria-label="Machines">${Object.entries(VUES).map(([k, y]) => `<button class="chip" data-va="${k}" aria-pressed="${k === vue}">${svgI(y.ic)}${k === 'net' ? 'Plan' : y.n}</button>`).join('')}</nav>`;
+const NOMA = ['Question pour t\'orienter', 'Méthode', 'Commande expliquée'], BA = ['Indice', 'Voir la méthode', 'Voir la commande', 'Cacher'], ouvA = {};
+const pts = L => `<ul class="pm-pts">${L.map(x => `<li class="${x.ok ? 'ok' : ''}">${svgI(x.ok ? 'check' : 'info')}<span>${tx(x.n)}${x.d ? '<em> : déclaré par toi</em>' : x.ok ? '' : `<em> : pas trouvé dans ton texte.</em> <button class="link" data-dec="${esc(x.n)}">Je l'ai écrit autrement</button>`}</span></li>`).join('')}</ul>`;
+
+/* ---------- Le journal et les hypothèses ---------- */
+const VERD = { '': 'Hypothèse notée', oui: 'Hypothèse confirmée', non: 'Hypothèse écartée', retire: 'Hypothèse retirée' };
+/* Une ligne du journal : [genre, texte] */
+function ligne(T, w, e) {
+  const h = e.k === 'h' && T.hyp.find(x => x.id === e.h); return e.k === 'q' ? ['Question', tx(T.questions[e.n][0])] : h ? [VERD[e.v], tx(h.t)] : e.k === 't' ? ['Test', geste(e)] : e.k === 'm' ? ['Changement', tx(e.z.join(' ; '))] : e.k === 'g' ? [`Demandé à ${esc(K.prenom(w))}`, tx(T.gestes[e.n][0])] : e.k === 'e' ? [`${esc(K.prenom(w))} réessaie`, e.ok ? 'ça marche' : 'ça ne marche pas'] : ['Retour', 'tout remis comme au début du ticket'];
+}
+/* « fenêtre DNS sur SRV-DC1 » se lit comme une phrase, « ipconfig /all » comme une commande */
+const geste = e => `${/^(fenêtre|test vers|navigateur) /.test(e.c) ? tx(e.c) : `<code>${esc(e.c)}</code>`} sur ${esc(e.o)}`;
+const lignes = (T, w, J) => J.length ? `<ol class="pm-jr">${J.map(e => (([a, b]) => `<li data-k="${e.k}"><b>${a}</b><span>${b}</span></li>`)(ligne(T, w, e))).join('')}</ol>` : '<p class="empty">Rien pour l\'instant. Tes questions, tes tests et tes changements s\'écrivent ici tout seuls.</p>';
+const preuves = (t, h) => { const L = K.preuves(t, h), n = L.length; return n ? `${n > 1 ? n + ' tests' : 'Un test'} à ce sujet, le dernier : ${geste(L[n - 1])}` : 'Aucun test à ce sujet pour l\'instant.'; };
+/* Après un test, seuls le journal et les preuves se redessinent : le texte en cours de frappe ne bouge pas */
+function journal() { const t = S && S.t; if (!t) return; const T = K.get(t.id); document.querySelectorAll('[data-jr]').forEach(e => { e.innerHTML = lignes(T, t.w, t.j || []); }); document.querySelectorAll('[data-pr]').forEach(e => { e.innerHTML = preuves(t, e.dataset.pr); }); }
+function hypos(t, T) {
+  const hy = t.hy || {}, L = T.hyp.filter(h => !(h.id in hy));
+  return `<p class="pm-st">Ce que tu supposes</p><p class="empty">Choisis tes pistes avant de toucher à quoi que ce soit. Teste, puis dis pour chacune : confirmée ou écartée. Cela compte dans ta note.</p>${T.hyp.filter(h => h.id in hy).map(h => `<div class="pm-hy" data-v="${hy[h.id]}"><b>${tx(h.t)}</b><small data-pr="${h.id}">${preuves(t, h.id)}</small><div><button class="chip" data-hv="${h.id}:oui" aria-pressed="${hy[h.id] === 'oui'}">Confirmée</button><button class="chip" data-hv="${h.id}:non" aria-pressed="${hy[h.id] === 'non'}">Écartée</button><button class="link" data-hv="${h.id}:">Retirer</button></div></div>`).join('')}${L.length ? `<div class="pm-qs">${L.map(h => `<button class="chip" data-hp="${h.id}">${svgI('plus')}${tx(h.t)}</button>`).join('')}</div>` : ''}`;
+}
+const titre = (x, w) => typeof x === 'function' ? x(w) : x;
+function etape(t, T, i, e, on) {
+  const x = T.etapes[i], w = t.w, k = ouvA[i] || 0; let h = '';
+  if (i === 0) h = `<div class="pm-qs">${T.questions.map(([q], n) => t.q[n] ? `<div class="pm-qr"><b>${tx(q)}</b><p>${tx(t.q[n])}</p></div>` : `<button class="chip" data-q="${n}">${tx(q)}</button>`).join('')}</div>`;
+  if (i === 1) h = `${t.hy ? hypos(t, T) : ''}${T.gestes ? `<p class="pm-st">Ce que ${esc(K.prenom(w))} peut faire pour toi</p><div class="pm-qs">${T.gestes.map(([g], n) => `<button class="chip" data-g="${n}">${tx(g)}</button>${t.g && t.g.n === n ? `<div class="pm-qr"><p>${tx(t.g.x)}</p></div>` : ''}`).join('')}</div>` : ''}<p class="pm-st">Est-ce réparé ?</p>${t.ess.length ? `<div class="pm-qr"><b>${esc(G[w].n)}</b><p>${tx(t.ess[t.ess.length - 1].x)}</p></div>` : ''}<button class="btn mini" data-ess>${svgI('redo')}Demander à ${esc(K.prenom(w))} de réessayer</button>`;
+  if (i === 2 && on) h = t.rep.fu ? `<p class="pm-cite">${par(t.rep.u)}</p>${pts(K.points(t).rep)}<button class="link" data-re="fu">Modifier</button>` : `<textarea class="castx" rows="4" data-r="u" aria-label="Ta réponse à ${esc(K.prenom(w))}" placeholder="Bonjour, …">${esc(t.rep.u)}</textarea><button class="btn mini" data-env="fu">Envoyer la réponse</button>`;
+  if (i === 3 && on) h = t.rep.fc ? `<dl class="pm-cr"><dt>Cause</dt><dd>${par(t.rep.c)}</dd><dt>Ce que tu as fait</dt><dd>${par(t.rep.a)}</dd><dt>Vérification</dt><dd>${par(t.rep.v)}</dd></dl>${pts(K.points(t).cr)}<button class="link" data-re="fc">Modifier</button>` : [['c', 'La cause : quelle machine, quel réglage ?'], ['a', 'Ce que tu as changé'], ['v', 'Comment tu as vérifié']].map(([c, l]) => `<label class="pm-l">${l}<textarea class="castx" rows="2" data-r="${c}">${esc(t.rep[c])}</textarea></label>`).join('') + '<button class="btn mini" data-env="fc">Enregistrer le compte rendu</button>';
+  if (i > 1 && !on) h = '<p class="empty">Après la réparation.</p>';
+  return `<li class="${e ? 'ok' : ''}" data-i="${i}"><span class="mk" aria-hidden="true">${e ? '✓' : '○'}</span><div class="tx">${tx(titre(x.t, w))}</div>${t.seul || !on || e ? '' : `<button class="link hb" data-a="${i}">${BA[k]}</button>`}<div class="pm-c">${h}</div>${k ? `<div class="hint texte"><b>${NOMA[k - 1]}</b><br>${par(x.a(w, K.cause(t))[k - 1])}</div>` : ''}</li>`;
+}
+/* Ce qui manque encore, ou ce que la réparation a cassé ailleurs */
+let alerte = null;
+function fiche(B) {
+  const t = S.t; B.dataset.pm = 1;
+  if (!t) { B.innerHTML = `<header class="lb-h"><h2 class="q">${tx(PME.NOM)}</h2><p class="lb-m"><span>Visite libre, aucun ticket en cours</span></p></header>${vue ? allers() : ''}<p>Tu peux tout ouvrir et tout essayer. Débranche un câble sur le plan, puis regarde ce qui se passe sur les machines.</p><p class="empty">Ce que tu changes reste. Pour prendre un ticket, l'entreprise doit marcher : l'accueil peut la remettre en état.</p><details class="ci-notion"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`; return cable(B); }
+  const T = K.get(t.id), e = K.etapes(t), n = T.notion, y = B.scrollTop, D = [...B.querySelectorAll('details[open]')].map(d => d.dataset.d), neuf = B.dataset.t !== String(t.deb); B.dataset.t = t.deb;
+  B.innerHTML = `<header class="lb-h"><h2 class="q">« ${tx(T.t)} »</h2><p class="lb-m"><span>Ticket simulé, environ ${T.min} min</span><span>${(k => `${k} étape${k > 1 ? 's' : ''} sur 4`)(e.filter(Boolean).length)}</span></p></header>${vue ? allers() : ''}${t.seul ? `<p class="lx-var">${svgI('timer')}Sans aide : même plainte, une autre panne.</p>` : ''}
+   <blockquote class="pm-msg">${par(T.msg(t.w))}<footer>Poste ${esc(G[t.w].poste)}, ${tx(G[t.w].lieu)}</footer></blockquote>
+   <details class="ci-notion" data-d="n"><summary>${svgI('book')}<span>${t.seul ? 'La notion de ce ticket' : 'À lire d\'abord : la notion'}</span></summary>${n.p.map(x => `<p>${tx(x)}</p>`).join('')}<pre class="topo">${esc(n.schema)}</pre><h3 class="pm-h4">Les mots à connaître</h3><dl>${n.mots.map(([a, b]) => `<dt>${tx(a)}</dt><dd>${tx(b)}</dd>`).join('')}</dl><p class="empty">${tx(T.but)} À savoir avant : ${tx(T.pre)}</p><p class="empty">${tx(window.SAVOIRS_TXT('pme', T.id))} Hors cours. Sources lues le ${T.lu} : ${T.sources.map(([a, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${tx(a)}</a>`).join(', ')}.</p></details>
+   <ol class="ci-tasks">${T.etapes.map((x, i) => etape(t, T, i, e[i], i < 2 || e[1] || e[i])).join('')}</ol>
+   ${alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}</div></div>` : ''}
+   <div class="actions"><button class="btn${e.every(Boolean) ? ' primary' : ''}" data-fin${e.every(Boolean) ? '' : ' disabled'}>Fermer le ticket</button><button class="btn" data-deb>${arme === 'deb' ? 'Confirmer : tout remettre comme au début' : 'Revenir au début du ticket'}</button></div>
+   ${t.j ? `<details class="ci-notion" data-d="j"><summary>${svgI('list')}<span>Ton journal : questions, tests, changements</span></summary><div data-jr>${lignes(T, t.w, t.j)}</div></details>` : ''}<details class="ci-notion" data-d="d"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>
+   <details class="ci-notion" data-d="h"><summary>${svgI('clock')}<span>Derniers changements notés</span></summary><ul class="pm-h">${S.h.slice(0, 5).map(hist).join('')}</ul></details>`;
+  if (!neuf) { B.querySelectorAll('details').forEach(d => { d.open = D.includes(d.dataset.d); }); B.scrollTop = y; } cable(B);
+}
+const hist = x => `<li><small>${esc(x.d)} · ${esc(x.q)}</small>${tx(x.x)}</li>`;
+/* Redessine toutes les fiches visibles : à l'accueil, dans une colonne, ou dans la fenêtre du second écran */
+const redis = B => { fiche(B); const h = el('pmFiche'); if (h && h !== B && h.isConnected) fiche(h); };
+function cable(B) {
+  const t = S.t, un = (s, f) => { const b = B.querySelector(s); if (b) b.onclick = () => f(b); }, tous = (s, f) => B.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); }), refait = foc => { redis(B); if (foc) { const x = B.querySelector(foc); if (x) x.focus({ preventScroll: true }); } };
+  tous('[data-va]', b => va(b.dataset.va)); if (!t) return;
+  tous('[data-q]', b => { K.demande(P, t, +b.dataset.q); note(); refait('[data-q]'); });
+  tous('[data-a]', b => { const i = +b.dataset.a, k = ouvA[i] = ((ouvA[i] || 0) + 1) % 4; if (k) { t.am = Math.max(t.am, k >= 3 ? 2 : 1); AIDE('pme', t.id, t.c); if (k === 3) BLOQUE.note('pme', t.id, 'diag'); note(); } refait(`[data-a="${i}"]`); });
+  /* La personne agit sur son poste : la machine ouverte à l'écran montre ce qui a changé */
+  const montre = () => { if (vue === 'net') NetLab.maj(); else if (vue === 'cli' || vue === 'srv') WinSrv.maj(); };
+  un('[data-ess]', () => { K.reessaie(P, t); alerte = null; note(); montre(); refait('[data-ess]'); });
+  tous('[data-g]', b => { K.geste(P, t, +b.dataset.g); alerte = null; note(); montre(); refait(`[data-g="${b.dataset.g}"]`); });
+  tous('[data-hp]', b => { K.suppose(t, b.dataset.hp, ''); note(); refait(`[data-hv="${b.dataset.hp}:oui"]`); });
+  tous('[data-hv]', b => { const [h, v] = b.dataset.hv.split(':'); K.suppose(t, h, v ? t.hy[h] === v ? '' : v : null); note(); refait(v ? `[data-hv="${b.dataset.hv}"]` : `[data-hp="${h}"]`); });
+  tous('[data-dec]', b => { (t.rep.d = t.rep.d || {})[b.dataset.dec] = 1; note(); refait('[data-re]'); });
+  B.querySelectorAll('[data-r]').forEach(b => { b.oninput = () => { t.rep[b.dataset.r] = b.value; note(); }; });
+  un('[data-re="fu"]', () => { t.rep.fu = 0; delete t.rep.d; note(); refait('[data-r="u"]'); }); un('[data-re="fc"]', () => { t.rep.fc = 0; delete t.rep.d; note(); refait('[data-r="c"]'); });
+  tous('[data-env]', b => { const f = b.dataset.env, m = (f === 'fu' ? ['u'] : ['c', 'a', 'v']).find(c => !K.assez(t.rep[c])); if (m) { toast(f === 'fu' ? 'Ta réponse est trop courte : écris au moins une phrase.' : 'Remplis les trois parties, avec une phrase chacune.'); B.querySelector(`[data-r="${m}"]`).focus(); return; } t.rep[f] = 1; note(); refait(`[data-re="${f}"]`); });
+  un('[data-deb]', b => { if (arme !== 'deb') { arme = 'deb'; b.textContent = 'Confirmer : tout remettre comme au début'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Revenir au début du ticket'; }, 5000); return; } arme = ''; const v = vue; quitte(); P = K.revient(t); alerte = null; ecrit(); v ? va(v) : accueil(); toast('L\'entreprise est revenue au début du ticket. Tes textes et tes questions sont gardés.'); });
+  un('[data-fin]', () => { const r = K.ferme(P, t); if (r.grave.length) { alerte = ['Le ticket ne peut pas être fermé : quelque chose ne va pas dans l\'entreprise.', ...r.grave]; note(); return refait('[data-ess]'); } ferme(r); });
+}
+
+/* ---------- Commencer et fermer un ticket ---------- */
+const HIER = () => new Date(Date.now() - 864e5).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function commence(id, seul, force) {
+  charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Répare, ou remets-la en état avant de prendre un ticket.', ...s.grave]; accueil(); return vHaut(); }
+  const T = K.get(id), f = (S.f[id] || []).map(x => x.c), r = force || K.tire(id, f, Math.random(), Math.random()), j = HIER(); for (const k in ouvA) delete ouvA[k]; alerte = null; quitte();
+  T.veille.forEach(([h, x]) => { const d = `${j} ${h}`; if (!S.h.some(y => y.d === d && y.x === x)) inscrit('Alice Morel', x, d); });
+  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = null; ecrit(); accueil(); vHaut();
+}
+function ferme(r) {
+  const t = S.t, T = K.get(t.id), c = K.cause(t), p = K.points(t), no = Demarche.note(P, t), h = Math.max(t.seul ? 0 : t.am, no && no.d < 5 ? 1 : 0), j = PROG.jour();
+  const txt = PREUVE('pme', t.id, h, { v: t.c, k: c.k }); BLOQUE.fin('pme', t.id); (S.f[t.id] = S.f[t.id] || []).push(Object.assign({ c: t.c, h, d: j }, no ? { n: no.n } : {})); inscrit('Toi', K.trace(t));
+  S.fin = { id: t.id, c: t.c, w: t.w, txt, rep: t.rep, reste: r.reste, no, j: t.j || [], manque: [...p.rep, ...p.cr].filter(x => !x.ok).map(x => x.n), nq: Object.keys(t.q).length, ne: t.ess.length, min: Math.max(1, Math.round((Date.now() - t.deb) / 6e4)) };
+  S.t = null; alerte = null; quitte(); ecrit(); page = 'jour'; accueil(); toast('✓ Ticket fermé'); dispatchEvent(new Event('pme'));
+}
+/* La note : deux tableaux, chaque critère avec sa raison */
+const vg = n => String(n).replace('.', ',');
+function noteHtml(o) {
+  if (!o) return ''; const T = (t, n, L) => `<div><h4>${t}<b>${vg(n)} sur 10</b></h4><ul>${L.map(c => `<li data-n="${c.p >= c.m ? 'plein' : c.p ? 'part' : 'nul'}"><b>${tx(c.n)}</b><i>${vg(c.p)} / ${c.m}</i><span>${tx(c.x)}</span></li>`).join('')}</ul></div>`;
+  return `<h3>Ta note : ${vg(o.n)} sur 20</h3><div class="pm-note">${T('La démarche', o.d, o.dem)}${T('Le résultat', o.r, o.res)}</div>${o.d < 5 ? '<p class="empty">Une démarche sous 5 sur 10 : dans tes compétences, ce ticket compte comme « guidé ».</p>' : ''}`;
+}
+function bilan(f) {
+  const T = K.get(f.id), c = T.C[f.c], b = T.bilan;
+  return `<div class="card pm-fin"><div class="ci-done">${svgI('check')}Ticket fermé. ${tx(f.txt)}</div><h3>Ce qui s'était passé</h3><p>${tx(c.cause)}</p><p class="empty">${f.nq} question${f.nq > 1 ? 's' : ''} posée${f.nq > 1 ? 's' : ''}, ${f.ne} essai${f.ne > 1 ? 's' : ''} demandé${f.ne > 1 ? 's' : ''} à ${esc(K.prenom(f.w))}, ${f.min} min.</p>
+   ${noteHtml(f.no)}
+   ${!f.no && f.reste.length ? `<h3>Ça marche, mais il reste</h3><ul>${f.reste.map(x => `<li>${tx(x)}</li>`).join('')}</ul>` : ''}
+   <h3>Ton compte rendu et un modèle</h3><div class="pm-cmp"><dl class="pm-cr"><dt>Cause</dt><dd>${par(f.rep.c)}</dd><dt>Fait</dt><dd>${par(f.rep.a)}</dd><dt>Vérifié</dt><dd>${par(f.rep.v)}</dd></dl><dl class="pm-cr mod"><dt>Cause</dt><dd>${tx(c.cause)}</dd><dt>Fait</dt><dd>${tx(c.fait)}</dd><dt>Vérifié</dt><dd>${tx(T.verifie)}</dd></dl></div>
+   <p class="empty">${f.manque.length ? `Pas trouvé dans tes textes : ${tx(f.manque.map(x => x.replace(/^./, a => a.toLowerCase())).join(' ; '))}. ` : ''}L'appli cherche des mots, elle ne juge pas ton style : compare toi-même.</p>${f.j && f.j.length ? `<details class="ci-notion"><summary>${svgI('list')}<span>Le déroulé de ton intervention</span></summary>${lignes(T, f.w, f.j)}</details>` : ''}
+   <h3>À retenir</h3><ul>${b.retenir.map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3>Le piège classique</h3><p>${tx(b.piege)}</p><h3>Dans une vraie entreprise</h3><p>${tx(b.vrai)}</p>
+   <div class="actions"><button class="btn primary" data-seul="${f.id}">Même plainte, autre panne, sans aide</button><button class="btn" data-ok>Terminé</button></div></div>`;
+}
+
+/* ---------- L'accueil ---------- */
+const cote = () => `<div class="card pm-cote"><h3>Les machines</h3><div class="pm-mc">${Object.entries(VUES).map(([k, y]) => { const id = k !== 'net' && P.N.devs[y.n], off = id && id.off; return `<button data-va="${k}">${svgI(y.ic)}<span><b>${esc(y.n)}</b><small>${tx(y.s)}${off ? ' · éteint' : ''}</small></span>${svgI('right')}</button>`; }).join('')}</div>
+  <h3>Les personnes</h3><ul class="pm-g">${Object.values(G).map(g => `<li><b>${esc(g.n)}</b><small>${tx(g.r)}, ${tx(g.lieu)}${g.poste ? ` · ${esc(g.poste)}` : ''}</small></li>`).join('')}</ul></div>`;
+function choix() {
+  return `<div class="pm-tete"><h3>Les tickets qui arrivent</h3><p>Chaque message est vague, comme souvent. L'appli tire une panne au hasard derrière lui, d'abord dans une famille que tu n'as pas encore réussie. À la fin, tu reçois une note : la moitié pour ta démarche, la moitié pour le résultat.</p></div><div class="pm-tks">` + K.T.map(T => { const F = S.f[T.id] || [], n = F.length, d = F.filter(x => x.n != null).pop(); return `<div class="card pm-tk"><span class="eyebrow">Environ ${T.min} min${n ? ` · réussi ${n} fois` : ''}${d ? ` · dernière note : ${vg(d.n)} sur 20` : ''}</span><h3>« ${tx(T.t)} »</h3><p>${tx(T.tirage)}</p><div class="actions">${n ? `<button class="btn primary" data-seul="${T.id}">Autre panne, sans aide</button><button class="btn" data-prend="${T.id}">Avec aide</button>` : `<button class="btn primary" data-prend="${T.id}">Prendre le ticket</button>`}</div></div>`; }).join('') + '</div>';
+}
+const PAGES = [['jour', 'Aujourd\'hui'], ['doc', 'Documentation'], ['hist', 'Historique']];
+function accueil() {
+  charge(); if (vue) return; pick.hidden = false; const ok = K.T.filter(T => (S.f[T.id] || []).length).length;
+  let h = LabUI.tete('L\'entreprise', `La ${PME.NOM}, 24 personnes, un siège et une agence. Tu en es le technicien. Elle est inventée, mais tout y est relié : un câble débranché rend vraiment le serveur injoignable.`, 'pmNb', 'Tickets réussis') + `<div class="seg" role="group" aria-label="Partie">${PAGES.map(([k, t]) => `<button data-pg="${k}" aria-pressed="${k === page}">${t}</button>`).join('')}</div>`;
+  if (page === 'jour') h += `<div class="pm-jour"><div class="pm-main">${S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : (S.fin ? bilan(S.fin) : '') + (alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}<button class="btn mini" data-neuf>Remettre l'entreprise en état</button></div></div>` : '') + (S.fin ? '' : choix())}</div>${cote()}</div>`;
+  if (page === 'doc') h += `<div class="card pm-doc">${doc()}<p class="empty">La documentation dit ce qui doit être. Une panne, c'est souvent une différence entre elle et la réalité.</p></div>`;
+  if (page === 'hist') h += `<div class="card pm-doc"><h3>Noter un changement</h3><label class="pm-l">Ce que tu as changé, pourquoi, et comment revenir en arrière<textarea class="castx" rows="2" id="pmNote"></textarea></label><div class="actions"><button class="btn" data-note>Ajouter à l'historique</button></div>${S.h.length ? `<ul class="pm-h">${S.h.map(hist).join('')}</ul>` : '<p class="empty">Rien pour l\'instant. Chaque ticket fermé s\'écrit ici.</p>'}</div><p class="foot"><button class="link" data-neuf>${arme === 'neuf' ? 'Confirmer : toutes les machines reviennent à leur état de départ' : 'Remettre toute l\'entreprise à son état de départ'}</button></p>`;
+  pick.innerHTML = h; LabUI.prog('pmNb', ok, K.T.length); const F = el('pmFiche'); if (F) fiche(F);
+  const tous = (s, f) => pick.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); });
+  tous('.pm-cote [data-va]', b => va(b.dataset.va)); tous('[data-pg]', b => { page = b.dataset.pg; accueil(); pick.querySelector(`[data-pg="${page}"]`).focus(); });
+  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-ok]', () => { S.fin = null; ecrit(); accueil(); vHaut(); });
+  tous('[data-note]', () => { const v = el('pmNote').value.trim(); if (!K.assez(v)) return toast('Écris au moins une phrase.'); inscrit('Toi', v); ecrit(); accueil(); });
+  tous('[data-neuf]', b => { if (page === 'hist' && arme !== 'neuf') { arme = 'neuf'; b.textContent = 'Confirmer : toutes les machines reviennent à leur état de départ'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Remettre toute l\'entreprise à son état de départ'; }, 5000); return; }
+    arme = ''; P = PME.neuve(); const t = S.t; if (t) { S.t = null; } alerte = null; inscrit('Toi', `Entreprise remise à son état de départ.${t ? ' Le ticket en cours est abandonné.' : ''}`); ecrit(); accueil(); toast('L\'entreprise est comme au premier jour.'); });
+}
+pick.addEventListener('labs', () => { quitte(); accueil(); });
+return { va, accueil, commence, quitte, get S() { return S; }, get P() { return P; }, get vue() { return vue; }, ecrit };
+})();
+window.PME_RENDER = () => PmeUI.accueil();

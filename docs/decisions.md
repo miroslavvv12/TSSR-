@@ -498,3 +498,16 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas simulé, et dit** : HTTPS depuis les postes. Un test de port DNS se fait en UDP. Le pare-feu ne filtre pas le DHCP.
 - **Relecture critique, défauts corrigés** : les appareils du plan étaient verrouillés ; un texte tapé sans avoir cliqué dans la case n'était pas gardé ; les adresses se chevauchaient sur le plan ; dans la colonne étroite, la documentation cachait le port de chaque machine et les réponses étaient coupées ; au clavier, on perdait sa place en ouvrant une machine.
 - **Sources lues le 28/12/2026** : Microsoft Learn (dépannage du client DNS, `Test-NetConnection`), nginx.org (guide du débutant, options), freedesktop.org (`systemctl`).
+
+## 28/12/2026, chantier 8, lot 2 : le support et la note de démarche (2.34.0)
+
+- **Quatre tickets de plus**, 17 pannes : « Je n'ai plus rien sur mon ordinateur » (passerelle, DNS, câble, service DHCP, étendue), « L'imprimante boude encore » (éteinte, adresse, nom, port), « Je n'arrive plus à entrer » (verrouillé, désactivé, expiré, oublié), « Je ne peux plus travailler sur mes fichiers » (groupe, refus NTFS, partage supprimé, partage en lecture). Deux dossiers partagés, Compta et Commun, avec leurs groupes, sont ajoutés à l'entreprise ; une entreprise enregistrée avant les reçoit à l'ouverture.
+- **Le journal s'écrit seul** : un changement se voit en comparant l'entreprise avant et après, jamais d'après la commande. Vider un cache, renouveler un bail ou enregistrer une configuration ne sont pas des changements. Un mot de passe tapé n'y entre jamais.
+- **Note sur 20** : démarche sur 10 (cerner, supposer puis trancher, tester avant de changer, risque pris, vérifier), résultat sur 10 (réparé 4, propre 2, réponse 2, compte rendu 2). Chaque critère dit sa raison. Revenir au début du ticket n'est pas puni. Une démarche sous 5 sur 10 fait compter le ticket comme « guidé ».
+- **Les hypothèses sont proposées**, pas écrites : l'appli ne sait pas juger une phrase libre. La bonne doit être notée avant le premier changement, et chaque piste notée doit être tranchée.
+- **Prudence** : réinitialiser un mot de passe sans rappeler la personne, sans l'obliger à le changer, ou alors qu'il était bon, coûte un point.
+- **« Je l'ai écrit autrement »** : l'appli cherche des mots et peut se tromper. Le point déclaré compte, et le bilan dit qu'il est déclaré.
+- **Session et dossier : Paul seulement**, son poste est le seul Windows complet.
+- **Pas simulé, et dit** : la file d'attente, le pilote et le papier de l'imprimante ; la fin automatique d'un verrouillage ; un poste qui redemande seul son adresse.
+- **Relecture critique, défauts corrigés** : la carte d'un ticket disait déjà qu'une seule personne était touchée ; ouvrir la fenêtre Fichiers comptait comme une vérification des droits ; une piste laissée sans verdict passait pour juste ; un ticket pouvait être noté « réparé » alors que Paul n'entrait toujours pas.
+- **Sources lues le 28/12/2026** : Microsoft Learn (DHCP et adresse automatique, verrouillage des comptes, `Unlock-ADAccount`, `Set-ADAccountPassword`, groupes et ouverture de session, accès refusé à un partage, dépannage de l'impression).

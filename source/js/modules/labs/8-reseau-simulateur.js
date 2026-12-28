@@ -343,10 +343,12 @@ const wifiWhy = InspecteurIOS.wifi;
 /* Le trajet du paquet, pas à pas (5c et 5d) */
 const INSP = InspecteurUI.monte({ svg: () => q('#nlSvg'), pos: id => N && N.pos[id] }), oublie = () => { trace = null; INSP.ferme(); };
 /* En IPv6, le test est joué et expliqué, mais son trajet n'est pas montré pas à pas */
+/* Dans l'entreprise simulée : le journal du ticket garde les tests et repère les changements */
+const vuPme = (o, c) => { if (cur && cur.pme) cur.pme.fait(o, c); };
 function go6(a, dst, bId) {
   pop(); from = null; oublie(); vt = false; const te = TESTS[proto], t = S.V6.ecris(dst);
   if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${t} -port ${te[1]}` : 'ping ' + t); const r = S.V6.ping(N, a, dst, te[1] ? { dport: te[1] } : {}); if (N.devs[a].kind !== 'pc') N.devs[a].seen['ping ' + t] = r.ok;
-  change(); if (!r.ok) rate(); msg(r.ok ? `Réussi : ${a} et ${bId} communiquent en IPv6 (${t}).` : 'Échec : ' + S.V6.pourquoi(N, r, a), !r.ok);
+  change(); vuPme(a, 'test vers ' + bId); if (!r.ok) rate(); msg(r.ok ? `Réussi : ${a} et ${bId} communiquent en IPv6 (${t}).` : 'Échec : ' + S.V6.pourquoi(N, r, a), !r.ok);
 }
 function go(a, dst, bId) {
   if (typeof dst === 'string') return go6(a, dst, bId);
@@ -355,7 +357,7 @@ function go(a, dst, bId) {
   const t = InspecteurIOS.suit(N, a, dst, { ...o, avant, r }); INSP.ferme();
   trace = { a, b: bId, dst, ok: r.ok, t, why: t.pourquoi, nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre();
   const res = () => { if (trace && trace.t === t) msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); };
-  journal(); draw(); check(); save(); if (!r.ok) rate(); msg('Le paquet circule…'); INSP.charge(t, { vite: true, fin: res, tete: `<div class="bar"><b>${esc(trace.nom || 'Trajet du ping')} : ${esc(a)} → ${esc(bId)} (${n2(dst)})</b></div>` }); win();
+  journal(); draw(); check(); save(); vuPme(a, `test vers ${bId}${te[1] ? ' (' + te[2] + ')' : ''}`); if (!r.ok) rate(); msg('Le paquet circule…'); INSP.charge(t, { vite: true, fin: res, tete: `<div class="bar"><b>${esc(trace.nom || 'Trajet du ping')} : ${esc(a)} → ${esc(bId)} (${n2(dst)})</b></div>` }); win();
 }
 
 /* ---------- Fenêtre de l'appareil ---------- */
@@ -502,7 +504,7 @@ function wCli(B, d) {
     let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
     const cp = veille(id); if (cp) msg(cp, 1);
     tip = ''; try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
-    inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save(); if (S.echec(raw, r.out)) rate();
+    inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save(); vuPme(id, sec ? '' : raw); if (S.echec(raw, r.out)) rate();
   };
   const help = () => { if (isPc()) return run('help'); const v = inp.value.replace(/\?$/, ''); write(S.prompt(d, N) + v + '?\n'); const r = S.exec(N, id, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); };
   const comp = () => { if (!isPc() && !eff(d).pend) inp.value = S.complete(eff(d), inp.value); inp.focus(); };
@@ -516,7 +518,7 @@ function wCli(B, d) {
 
 /* ---------- Souris, doigt et clavier sur le plan ---------- */
 function act(id) { if (tool === 'del') return delDev(id); if (tool === 'ping') return pingClick(id); if (CAB[tool]) return cable(id); montre(id); COL.devant(); if (!locked(id)) msg(`${id} est ouvert.`); }
-function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; INSP.arrete(); COL.ouvre(); draw(); win(); }
+function montre(id) { if (sel !== id) tip = ''; sel = id; vt = false; INSP.arrete(); COL.ouvre(); draw(); win(); const d = N.devs[id]; if (d && (d.kind === 'pc' || d.hote)) vuPme(id, 'fenêtre de ' + id); }
 const svg = q('#nlSvg'), brut = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }, sous = ev => { const e = document.elementFromPoint(ev.clientX, ev.clientY), g = e && e.closest && e.closest('#nlSvg .dv'); return g && g.dataset.id; };
 const borneX = x => Math.max(50, Math.min(W - 50, x)), borneY = y => Math.max(38, Math.min(H - 82, y));
 svg.addEventListener('pointerdown', e => {
@@ -570,5 +572,5 @@ q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { INSP.
 COL = Colonnes.monte(q('#nlView'), { quand: n => { if (N && n === 'cli') { draw(); win(); } } });
 renderList();
 const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
-return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, openPme, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
+return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, openPme, maj() { if (N) { draw(); win(); save(); } }, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
 })();

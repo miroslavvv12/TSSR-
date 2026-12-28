@@ -80,5 +80,10 @@
  "js/modules/winsrv/4j-labs-comptes.js", "js/modules/winsrv/4k-labs-messages.js",
  "js/modules/pme/1-pont.js",
  "js/modules/pme/2-entreprise.js",
- "js/modules/pme/3-tickets.js"
+ "js/modules/pme/2b-journal.js",
+ "js/modules/pme/3-tickets.js",
+ "js/modules/pme/3a-ticket-intranet.js",
+ "js/modules/pme/3b-tickets-reseau.js",
+ "js/modules/pme/3c-tickets-comptes.js",
+ "js/modules/pme/4-demarche.js"
 ]

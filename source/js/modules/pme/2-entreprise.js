@@ -1,11 +1,12 @@
 /* =====================================================================
    La Menuiserie Lorvanel : une PME inventée (24 personnes, un siège, une agence).
    PME.neuve() construit tout : le réseau, SRV-DC1 et CLI-W11, SRV-WEB. PME.sauve() et PME.ouvre() l'enregistrent et la reprennent.
+   Versions : 1 (2.33.0), 2 (2.34.0, dossiers partagés). PME.lit() met à jour une entreprise plus ancienne sans rien perdre.
    La documentation (DOC) dit ce qui DOIT être. Elle ne change pas quand quelque chose tombe en panne.
    ===================================================================== */
 const PME = (() => {
 const C = CiscoSim, X = LinuxSim, W = WsNet, D = WsAD, E = NetExos, JOUR = 864e5;
-const M24 = '255.255.255.0', S = '192.168.10.', V = '192.168.66.', G = '192.168.20.';
+const MDP = 'Bienvenue2026!', M24 = '255.255.255.0', S = '192.168.10.', V = '192.168.66.', G = '192.168.20.';
 
 /* ---------- Qui travaille où ---------- */
 const GENS = {
@@ -51,7 +52,15 @@ function linux() { const L = X.newSys('srv-web'); Object.assign(L, { ici: 'srv-w
 function windows() {
   const A = D.vide(); WsMis.x.soc(A); WsFs.M(A); D.cale(A); A.pont = 1; const N = W.net(A), z = W.zone(A, 'tssr.lan'); N.dns.fwd = ['8.8.8.8'];
   for (const [h, t, d] of [['srv-web', 'A', S + '30'], ['intranet', 'CNAME', 'srv-web.tssr.lan'], ['imp1', 'A', S + '40']]) W.dns.ajoute(A, z, { h, t, d });
-  Object.assign(N.dhcp, { on: 1, outils: 1, aut: 1, grp: 1, b: [], sc: [{ id: S + '0', n: 'Postes du siège', px: 24, a: S + '100', z: S + '199', on: 1, dur: 8 * JOUR, ex: [], opt: { 3: [S + '254'], 6: [S + '10'], 15: ['tssr.lan'] }, res: [] }] }); return A;
+  Object.assign(N.dhcp, { on: 1, outils: 1, aut: 1, grp: 1, b: [], sc: [{ id: S + '0', n: 'Postes du siège', px: 24, a: S + '100', z: S + '199', on: 1, dur: 8 * JOUR, ex: [], opt: { 3: [S + '254'], 6: [S + '10'], 15: ['tssr.lan'] }, res: [] }] }); partages(A); return A;
+}
+
+/* Les dossiers partagés de SRV-DC1 : la personne dans GG_, GG_ dans DL_, DL_ reçoit le droit. Commun : tous les comptes du domaine. */
+const DOS = 'C:\\Partages\\', FICH = { 'Compta\\Factures 2026.csv': 'numero;client;montant\n2026-118;Mairie de Valbrune;4820\n2026-119;Ecole de Saint-Orme;2310\n', 'Compta\\Salaires.csv': 'Document du service Compta.\n', 'Commun\\Planning des chantiers.txt': 'Semaine 1 : atelier. Semaine 2 : pose a Valbrune.\n' };
+function partages(A) {
+  const B = WsFs, R = WsDr, ou = D.all(A).find(o => o.c === 'ou' && o.n === 'Groupes'), dl = D.op.group(A, { n: 'DL_Compta_M', p: ou.i, scope: 'DomainLocal', desc: 'Modifier le dossier Compta' }); D.op.join(A, dl, D.bySam(A, 'GG_Compta'));
+  for (const k in FICH) B.pose(A, { [DOS + k]: FICH[k] });
+  for (const [n, q] of [['Compta', dl.i], ['Commun', 'ua']]) { const x = B.trouve(A, DOS + n); R.droits.protege(A, x, 1); for (const e of [545, 'cp']) R.droits.retire(A, x, e); R.droits.donne(A, x, q, R.MODIF); R.partage.cree(A, { n, c: DOS + n, a: [{ q, t: 'A', r: 'C' }, { q: 544, t: 'A', r: 'F' }] }); }
 }
 
 /* ---------- Le réseau ---------- */
@@ -78,23 +87,26 @@ const RESEAU = {
 const HOTES = { 'SRV-DC1': 'srv', 'CLI-W11': 'cli', 'SRV-WEB': 'lin' };
 /* Rend l'entreprise en marche, comme la décrit la documentation, déjà branchée au pont */
 function neuve() {
-  const p = { v: 1, N: { devs: {}, links: [], pos: {}, pont: 1 }, A: windows(), L: linux(), lab: {} }, N = p.N; Pont.lie(p);
+  const p = { v: 2, mdp: MDP, N: { devs: {}, links: [], pos: {}, pont: 1 }, A: windows(), L: linux(), lab: {} }, N = p.N; Pont.lie(p);
   for (const id in RESEAU.devs) { N.devs[id] = /^R-/.test(id) ? C.newDev('router', id, '2911') : E.mk(id, E.kindOf(id)); N.pos[id] = Object.assign({}, RESEAU.devs[id]); if (HOTES[id]) N.devs[id].hote = HOTES[id]; }
   const err = E.apply(N, RESEAU); if (err.length) throw new Error(err.join('\n')); for (const d of Object.values(N.devs)) { delete d.adm; delete d.jour; delete d.alertes; d.logq = []; } N.lock = ['NET1']; C.surveille(N);
   delete W.net(p.A).cli.dnsFixe; W.cli.auto(p.A); D.cale(p.A); return p;
 }
 
 /* ---------- Enregistrer, reprendre ---------- */
-const sauve = p => ({ v: 1, N: C.pack(p.N), A: JSON.stringify({ A: p.A }), L: X.sauve(p.L) });
-function ouvre(o) { const A = JSON.parse(o.A).A; D.cale(A); const p = { v: 1, N: C.unpack(o.N), A, L: X.charge(o.L) }; Pont.lie(p); return p; }
+/* mdp : le mot de passe de Paul, que la documentation donne pour les essais. Il change quand Paul en choisit un autre. */
+const sauve = p => ({ v: 2, mdp: p.mdp, N: C.pack(p.N), A: JSON.stringify({ A: p.A }), L: X.sauve(p.L) });
+function lit(o) { const A = JSON.parse(o.A).A; D.cale(A); if ((o.v || 1) < 2 && !D.bySam(A, 'DL_Compta_M')) partages(A); return { v: 2, mdp: o.mdp || MDP, N: C.unpack(o.N), A, L: X.charge(o.L) }; }
+function ouvre(o) { const p = lit(o); Pont.lie(p); return p; }
 
 /* ---------- La documentation ---------- */
 const DOC = {
   adr: [['Réseau', 'Adresses', 'Passerelle', 'Qui donne les adresses'], ['Siège, VLAN 10', S + '0/24', S + '254', `SRV-DC1, de ${S}100 à ${S}199`], ['Visiteurs, VLAN 66', V + '0/24', V + '254', `SRV-VISIT, de ${V}100 à ${V}199`], ['Agence', G + '0/24', G + '254', 'Adresses fixes'], ['Liaison siège-agence', '10.0.0.0/30', '', 'Adresses fixes'], ['Vers Internet', '203.0.113.0/30', '203.0.113.1', 'Fournisseur d\'accès']],
   mach: [['Machine', 'Adresse', 'Rôle', 'Branchée sur'], ['SRV-DC1', S + '10', 'Annuaire tssr.lan, DNS, DHCP du siège (Windows Server)', 'SW-SIEGE, Fa0/1'], ['SRV-WEB', S + '30', 'Intranet : nginx, site dans /var/www/intranet (Debian 12)', 'SW-SIEGE, Fa0/2'], ['CLI-W11', 'DHCP', 'Poste de Paul Girard', 'SW-SIEGE, Fa0/3'], ['PC-ADMIN', S + '20', 'Ton poste', 'SW-SIEGE, Fa0/4'], ['IMP1', S + '40', 'Imprimante du siège', 'SW-SIEGE, Fa0/5'], ['PC-RH', 'DHCP', 'Poste de Nadia Roux', 'SW-ETAGE, Fa0/1'], ['PC-COMPTA', 'DHCP', 'Poste de Sonia Petit', 'SW-ETAGE, Fa0/2'], ['AP1', '', 'Borne Wi-Fi des visiteurs', 'SW-ETAGE, Fa0/10'], ['SRV-VISIT', V + '10', 'DHCP des visiteurs', 'SW-ETAGE, Fa0/11'], ['PC-AG1', G + '21', 'Poste de Julie Bernard', 'SW-AGENCE, Fa0/1'], ['PC-AG2', G + '22', 'Poste de Thomas Leroy', 'SW-AGENCE, Fa0/2']],
   noms: [['Nom', 'Type', 'Mène à'], ['srv-web.tssr.lan', 'A', S + '30'], ['intranet.tssr.lan', 'CNAME (alias)', 'srv-web.tssr.lan'], ['imp1.tssr.lan', 'A', S + '40']],
-  regles: ['Les visiteurs vont sur Internet, jamais sur le réseau du siège.', 'Les switchs du siège portent les VLAN 10 et 66 sur leurs liens entre eux et vers R-SIEGE.', 'Tout changement se note dans l\'historique : quoi, pourquoi, comment revenir en arrière.'],
-  acces: ['SRV-DC1 : la session Administrateur est déjà ouverte.', 'CLI-W11 : compte pgirard, mot de passe Bienvenue2026! (tous les comptes ont le même dans cette simulation). PowerShell y est ouvert sans session.', 'SRV-WEB : compte dimitri, mot de passe tssr (sudo le demande).', 'Routeurs et switchs : console, sans mot de passe dans cette simulation.']
+  dos: [['Partage', 'Dossier sur SRV-DC1', 'Qui', 'Droit'], ['\\\\srv-dc1\\Compta', DOS + 'Compta', 'Service Compta : GG_Compta, membre de DL_Compta_M', 'Modification, sur le partage et sur le dossier'], ['\\\\srv-dc1\\Commun', DOS + 'Commun', 'Tous les comptes du domaine', 'Modification, sur le partage et sur le dossier']],
+  regles: ['Un droit se donne à un groupe, jamais à une personne.', 'Avant de réinitialiser un mot de passe, on rappelle la personne pour vérifier que c\'est bien elle.', 'Les visiteurs vont sur Internet, jamais sur le réseau du siège.', 'Les switchs du siège portent les VLAN 10 et 66 sur leurs liens entre eux et vers R-SIEGE.', 'Tout changement se note dans l\'historique : quoi, pourquoi, comment revenir en arrière.'],
+  acces: p => ['SRV-DC1 : la session Administrateur est déjà ouverte.', `CLI-W11 : compte pgirard, mot de passe ${p.mdp} (donné pour la simulation : en vrai, tu ne le connaîtrais pas). PowerShell y est ouvert sans session.`, 'SRV-WEB : compte dimitri, mot de passe tssr (sudo le demande).', 'Routeurs et switchs : console, sans mot de passe dans cette simulation.']
 };
-return { neuve, sauve, ouvre, DOC, GENS, HOTES, RESEAU, NOM: 'Menuiserie Lorvanel' };
+return { neuve, sauve, lit, ouvre, DOC, DOS, GENS, HOTES, RESEAU, NOM: 'Menuiserie Lorvanel' };
 })();

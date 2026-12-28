@@ -2,7 +2,8 @@
    La page « L'entreprise » : accueil, ticket en cours, documentation, historique.
 
    Les machines s'ouvrent dans les écrans des labs, prêtés le temps de la visite : va() déplace la vue du simulateur dans cette page et lui
-   donne l'entreprise (openPme), retour() la rend. Un simulateur ne reçoit que H : { P, note, brief, machine, navigateur, retour }.
+   donne l'entreprise (openPme), retour() la rend. Un simulateur ne reçoit que H : { P, note, fait, brief, machine, navigateur, retour }.
+   fait(machine, commande) : une commande vient d'être jouée, une fenêtre ouverte, un test lancé. Le journal du ticket garde les tests, et voit seul les changements.
    Tout est enregistré dans tssr2-pme : { v, p: l'entreprise, t: ticket en cours, fin: dernier ticket fermé, h: historique, f: réussites }.
    ===================================================================== */
 const PmeUI = (() => {
@@ -23,7 +24,7 @@ function charge() {
   if (S) return; S = lit(); if (!S.h) S = { v: 1, p: null, t: null, fin: null, h: [], f: {} };
   try { P = S.p ? PME.ouvre(S.p) : PME.neuve(); } catch (e) { console.error(e); P = PME.neuve(); S.t = null; }
 }
-const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; if (S.t && Journal.suit(P, S.t).length) journal(); S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 /* Une commande change l'état : on écrit au plus tard 0,4 s après, et toujours avant de quitter la page */
 const note = () => { if (!att) att = setTimeout(ecrit, 400); };
 addEventListener('pagehide', () => { if (att) ecrit(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && att) ecrit(); });
@@ -36,7 +37,8 @@ const inscrit = (q, x, d) => { S.h.unshift({ d: d || quand(), q, x }); S.h.lengt
 function porte(n, w) { if (w.moveBefore && n.isConnected) try { w.moveBefore(n, null); return; } catch (e) {} w.appendChild(n); }
 const etiq = (V, t) => { const b = V.querySelector('.labnav .btn'); if (t) { b.dataset.t = b.innerHTML; b.innerHTML = svgI('left') + t; } else if (b.dataset.t) { b.innerHTML = b.dataset.t; delete b.dataset.t; } };
 function rends() { if (!vue) return; const x = VUES[vue], V = el(x.v), L = el(x.p); vue = null; V.hidden = true; etiq(V); porte(V, L.parentNode); L.hidden = false; Volet.labo(); }
-const H = { get P() { return P; }, note, brief: B => fiche(B), navigateur, machine, retour() { rends(); if (!muet) accueil(); } };
+const fait = (o, c) => { if (!S || !S.t) return; Journal.fait(P, S.t, o, c); note(); journal(); };
+const H = { get P() { return P; }, note, fait, brief: B => fiche(B), navigateur, machine, retour() { rends(); if (!muet) accueil(); } };
 function quitte() { if (!vue) return; muet = true; try { document.querySelector(VUES[vue].b).click(); } finally { muet = false; } if (vue) rends(); }
 function va(k, x) {
   const y = VUES[k], id = { srv: 'SRV-DC1', cli: 'CLI-W11', lin: 'SRV-WEB' }[k];
@@ -62,21 +64,38 @@ const adr = {}, PERMIS = /^(H[1-6]|P|UL|OL|LI|B|I|EM|STRONG|BR|HR|PRE|CODE|DIV|S
 function sain(h) { const f = n => n.nodeType === 3 ? esc(n.data) : n.nodeType !== 1 || /^(SCRIPT|STYLE|TITLE|HEAD)$/.test(n.tagName) ? '' : (x => PERMIS.test(n.tagName) ? `<${n.tagName}>${x}${/^(BR|HR)$/.test(n.tagName) ? '' : `</${n.tagName}>`}` : x)([...n.childNodes].map(f).join('')); return f(new DOMParser().parseFromString(h, 'text/html').body); }
 function navigateur(B, h) {
   const u = adr[h] || 'http://intranet.tssr.lan'; B.innerHTML = `<form class="pm-nav"><input type="text" value="${esc(u)}" aria-label="Adresse de la page" spellcheck="false" autocomplete="off"><button class="btn mini">Ouvrir</button></form><div class="pm-web" role="status"><p class="empty">Ouvre une page pour voir ce que voit l'utilisateur.</p></div>`;
-  B.querySelector('form').onsubmit = e => { e.preventDefault(); const v = B.querySelector('input').value.trim(); adr[h] = v; const r = Pont.web(h, v), Z = B.querySelector('.pm-web'); note();
+  B.querySelector('form').onsubmit = e => { e.preventDefault(); const v = B.querySelector('input').value.trim(); adr[h] = v; const r = Pont.web(h, v), Z = B.querySelector('.pm-web'); fait(PME.HOTES[h] ? h : Object.keys(PME.HOTES).find(k => PME.HOTES[k] === h) || h, 'navigateur ' + v);
     if (r.k === 'page') Z.innerHTML = `<div class="pm-page">${sain(r.b)}</div>`; else { const [a, c] = K.vu(r); Z.innerHTML = `<div class="pm-ko">${svgI('alert')}<b>Cette page ne s'ouvre pas</b><p>${tx(a)}</p>${c ? `<code>${c}</code>` : ''}</div>`; } };
 }
 
 /* ---------- La fiche du ticket : à l'accueil et dans la colonne de chaque machine ---------- */
 const tab = T => `<div class="nl-tw"><table class="pm-t"><tr>${T[0].map(x => `<th>${esc(x)}</th>`).join('')}</tr>${T.slice(1).map(l => `<tr>${l.map((x, i) => `<td data-l="${esc(T[0][i])}"${x ? '' : ' class="vide"'}>${tx(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
-const doc = () => { const D = PME.DOC; return `<h3 class="pm-h4">Machines</h3>${tab(D.mach)}<h3 class="pm-h4">Réseaux</h3>${tab(D.adr)}<h3 class="pm-h4">Noms du DNS</h3>${tab(D.noms)}<h3 class="pm-h4">Accès</h3><ul>${D.acces.map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3 class="pm-h4">Règles de l'entreprise</h3><ul>${D.regles.map(x => `<li>${tx(x)}</li>`).join('')}</ul>`; };
+const doc = () => { const D = PME.DOC; return `<h3 class="pm-h4">Machines</h3>${tab(D.mach)}<h3 class="pm-h4">Réseaux</h3>${tab(D.adr)}<h3 class="pm-h4">Noms du DNS</h3>${tab(D.noms)}<h3 class="pm-h4">Dossiers partagés</h3>${tab(D.dos)}<h3 class="pm-h4">Accès</h3><ul>${D.acces(P).map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3 class="pm-h4">Règles de l'entreprise</h3><ul>${D.regles.map(x => `<li>${tx(x)}</li>`).join('')}</ul>`; };
 const allers = () => `<nav class="pm-va" aria-label="Machines">${Object.entries(VUES).map(([k, y]) => `<button class="chip" data-va="${k}" aria-pressed="${k === vue}">${svgI(y.ic)}${k === 'net' ? 'Plan' : y.n}</button>`).join('')}</nav>`;
 const NOMA = ['Question pour t\'orienter', 'Méthode', 'Commande expliquée'], BA = ['Indice', 'Voir la méthode', 'Voir la commande', 'Cacher'], ouvA = {};
-const pts = L => `<ul class="pm-pts">${L.map(x => `<li class="${x.ok ? 'ok' : ''}">${svgI(x.ok ? 'check' : 'info')}<span>${tx(x.n)}${x.ok ? '' : '<em> : pas trouvé dans ton texte</em>'}</span></li>`).join('')}</ul>`;
+const pts = L => `<ul class="pm-pts">${L.map(x => `<li class="${x.ok ? 'ok' : ''}">${svgI(x.ok ? 'check' : 'info')}<span>${tx(x.n)}${x.d ? '<em> : déclaré par toi</em>' : x.ok ? '' : `<em> : pas trouvé dans ton texte.</em> <button class="link" data-dec="${esc(x.n)}">Je l'ai écrit autrement</button>`}</span></li>`).join('')}</ul>`;
+
+/* ---------- Le journal et les hypothèses ---------- */
+const VERD = { '': 'Hypothèse notée', oui: 'Hypothèse confirmée', non: 'Hypothèse écartée', retire: 'Hypothèse retirée' };
+/* Une ligne du journal : [genre, texte] */
+function ligne(T, w, e) {
+  const h = e.k === 'h' && T.hyp.find(x => x.id === e.h); return e.k === 'q' ? ['Question', tx(T.questions[e.n][0])] : h ? [VERD[e.v], tx(h.t)] : e.k === 't' ? ['Test', geste(e)] : e.k === 'm' ? ['Changement', tx(e.z.join(' ; '))] : e.k === 'g' ? [`Demandé à ${esc(K.prenom(w))}`, tx(T.gestes[e.n][0])] : e.k === 'e' ? [`${esc(K.prenom(w))} réessaie`, e.ok ? 'ça marche' : 'ça ne marche pas'] : ['Retour', 'tout remis comme au début du ticket'];
+}
+/* « fenêtre DNS sur SRV-DC1 » se lit comme une phrase, « ipconfig /all » comme une commande */
+const geste = e => `${/^(fenêtre|test vers|navigateur) /.test(e.c) ? tx(e.c) : `<code>${esc(e.c)}</code>`} sur ${esc(e.o)}`;
+const lignes = (T, w, J) => J.length ? `<ol class="pm-jr">${J.map(e => (([a, b]) => `<li data-k="${e.k}"><b>${a}</b><span>${b}</span></li>`)(ligne(T, w, e))).join('')}</ol>` : '<p class="empty">Rien pour l\'instant. Tes questions, tes tests et tes changements s\'écrivent ici tout seuls.</p>';
+const preuves = (t, h) => { const L = K.preuves(t, h), n = L.length; return n ? `${n > 1 ? n + ' tests' : 'Un test'} à ce sujet, le dernier : ${geste(L[n - 1])}` : 'Aucun test à ce sujet pour l\'instant.'; };
+/* Après un test, seuls le journal et les preuves se redessinent : le texte en cours de frappe ne bouge pas */
+function journal() { const t = S && S.t; if (!t) return; const T = K.get(t.id); document.querySelectorAll('[data-jr]').forEach(e => { e.innerHTML = lignes(T, t.w, t.j || []); }); document.querySelectorAll('[data-pr]').forEach(e => { e.innerHTML = preuves(t, e.dataset.pr); }); }
+function hypos(t, T) {
+  const hy = t.hy || {}, L = T.hyp.filter(h => !(h.id in hy));
+  return `<p class="pm-st">Ce que tu supposes</p><p class="empty">Choisis tes pistes avant de toucher à quoi que ce soit. Teste, puis dis pour chacune : confirmée ou écartée. Cela compte dans ta note.</p>${T.hyp.filter(h => h.id in hy).map(h => `<div class="pm-hy" data-v="${hy[h.id]}"><b>${tx(h.t)}</b><small data-pr="${h.id}">${preuves(t, h.id)}</small><div><button class="chip" data-hv="${h.id}:oui" aria-pressed="${hy[h.id] === 'oui'}">Confirmée</button><button class="chip" data-hv="${h.id}:non" aria-pressed="${hy[h.id] === 'non'}">Écartée</button><button class="link" data-hv="${h.id}:">Retirer</button></div></div>`).join('')}${L.length ? `<div class="pm-qs">${L.map(h => `<button class="chip" data-hp="${h.id}">${svgI('plus')}${tx(h.t)}</button>`).join('')}</div>` : ''}`;
+}
 const titre = (x, w) => typeof x === 'function' ? x(w) : x;
 function etape(t, T, i, e, on) {
   const x = T.etapes[i], w = t.w, k = ouvA[i] || 0; let h = '';
   if (i === 0) h = `<div class="pm-qs">${T.questions.map(([q], n) => t.q[n] ? `<div class="pm-qr"><b>${tx(q)}</b><p>${tx(t.q[n])}</p></div>` : `<button class="chip" data-q="${n}">${tx(q)}</button>`).join('')}</div>`;
-  if (i === 1) h = `${t.ess.length ? `<div class="pm-qr"><b>${esc(G[w].n)}</b><p>${tx(t.ess[t.ess.length - 1].x)}</p></div>` : ''}<button class="btn mini" data-ess>${svgI('redo')}Demander à ${esc(K.prenom(w))} de réessayer</button>`;
+  if (i === 1) h = `${t.hy ? hypos(t, T) : ''}${T.gestes ? `<p class="pm-st">Ce que ${esc(K.prenom(w))} peut faire pour toi</p><div class="pm-qs">${T.gestes.map(([g], n) => `<button class="chip" data-g="${n}">${tx(g)}</button>${t.g && t.g.n === n ? `<div class="pm-qr"><p>${tx(t.g.x)}</p></div>` : ''}`).join('')}</div>` : ''}<p class="pm-st">Est-ce réparé ?</p>${t.ess.length ? `<div class="pm-qr"><b>${esc(G[w].n)}</b><p>${tx(t.ess[t.ess.length - 1].x)}</p></div>` : ''}<button class="btn mini" data-ess>${svgI('redo')}Demander à ${esc(K.prenom(w))} de réessayer</button>`;
   if (i === 2 && on) h = t.rep.fu ? `<p class="pm-cite">${par(t.rep.u)}</p>${pts(K.points(t).rep)}<button class="link" data-re="fu">Modifier</button>` : `<textarea class="castx" rows="4" data-r="u" aria-label="Ta réponse à ${esc(K.prenom(w))}" placeholder="Bonjour, …">${esc(t.rep.u)}</textarea><button class="btn mini" data-env="fu">Envoyer la réponse</button>`;
   if (i === 3 && on) h = t.rep.fc ? `<dl class="pm-cr"><dt>Cause</dt><dd>${par(t.rep.c)}</dd><dt>Ce que tu as fait</dt><dd>${par(t.rep.a)}</dd><dt>Vérification</dt><dd>${par(t.rep.v)}</dd></dl>${pts(K.points(t).cr)}<button class="link" data-re="fc">Modifier</button>` : [['c', 'La cause : quelle machine, quel réglage ?'], ['a', 'Ce que tu as changé'], ['v', 'Comment tu as vérifié']].map(([c, l]) => `<label class="pm-l">${l}<textarea class="castx" rows="2" data-r="${c}">${esc(t.rep[c])}</textarea></label>`).join('') + '<button class="btn mini" data-env="fc">Enregistrer le compte rendu</button>';
   if (i > 1 && !on) h = '<p class="empty">Après la réparation.</p>';
@@ -94,7 +113,7 @@ function fiche(B) {
    <ol class="ci-tasks">${T.etapes.map((x, i) => etape(t, T, i, e[i], i < 2 || e[1] || e[i])).join('')}</ol>
    ${alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}</div></div>` : ''}
    <div class="actions"><button class="btn${e.every(Boolean) ? ' primary' : ''}" data-fin${e.every(Boolean) ? '' : ' disabled'}>Fermer le ticket</button><button class="btn" data-deb>${arme === 'deb' ? 'Confirmer : tout remettre comme au début' : 'Revenir au début du ticket'}</button></div>
-   <details class="ci-notion" data-d="d"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>
+   ${t.j ? `<details class="ci-notion" data-d="j"><summary>${svgI('list')}<span>Ton journal : questions, tests, changements</span></summary><div data-jr>${lignes(T, t.w, t.j)}</div></details>` : ''}<details class="ci-notion" data-d="d"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>
    <details class="ci-notion" data-d="h"><summary>${svgI('clock')}<span>Derniers changements notés</span></summary><ul class="pm-h">${S.h.slice(0, 5).map(hist).join('')}</ul></details>`;
   if (!neuf) { B.querySelectorAll('details').forEach(d => { d.open = D.includes(d.dataset.d); }); B.scrollTop = y; } cable(B);
 }
@@ -106,34 +125,47 @@ function cable(B) {
   tous('[data-va]', b => va(b.dataset.va)); if (!t) return;
   tous('[data-q]', b => { K.demande(P, t, +b.dataset.q); note(); refait('[data-q]'); });
   tous('[data-a]', b => { const i = +b.dataset.a, k = ouvA[i] = ((ouvA[i] || 0) + 1) % 4; if (k) { t.am = Math.max(t.am, k >= 3 ? 2 : 1); AIDE('pme', t.id, t.c); if (k === 3) BLOQUE.note('pme', t.id, 'diag'); note(); } refait(`[data-a="${i}"]`); });
-  un('[data-ess]', () => { K.reessaie(P, t); alerte = null; note(); refait('[data-ess]'); });
+  /* La personne agit sur son poste : la machine ouverte à l'écran montre ce qui a changé */
+  const montre = () => { if (vue === 'net') NetLab.maj(); else if (vue === 'cli' || vue === 'srv') WinSrv.maj(); };
+  un('[data-ess]', () => { K.reessaie(P, t); alerte = null; note(); montre(); refait('[data-ess]'); });
+  tous('[data-g]', b => { K.geste(P, t, +b.dataset.g); alerte = null; note(); montre(); refait(`[data-g="${b.dataset.g}"]`); });
+  tous('[data-hp]', b => { K.suppose(t, b.dataset.hp, ''); note(); refait(`[data-hv="${b.dataset.hp}:oui"]`); });
+  tous('[data-hv]', b => { const [h, v] = b.dataset.hv.split(':'); K.suppose(t, h, v ? t.hy[h] === v ? '' : v : null); note(); refait(v ? `[data-hv="${b.dataset.hv}"]` : `[data-hp="${h}"]`); });
+  tous('[data-dec]', b => { (t.rep.d = t.rep.d || {})[b.dataset.dec] = 1; note(); refait('[data-re]'); });
   B.querySelectorAll('[data-r]').forEach(b => { b.oninput = () => { t.rep[b.dataset.r] = b.value; note(); }; });
-  un('[data-re="fu"]', () => { t.rep.fu = 0; note(); refait('[data-r="u"]'); }); un('[data-re="fc"]', () => { t.rep.fc = 0; note(); refait('[data-r="c"]'); });
+  un('[data-re="fu"]', () => { t.rep.fu = 0; delete t.rep.d; note(); refait('[data-r="u"]'); }); un('[data-re="fc"]', () => { t.rep.fc = 0; delete t.rep.d; note(); refait('[data-r="c"]'); });
   tous('[data-env]', b => { const f = b.dataset.env, m = (f === 'fu' ? ['u'] : ['c', 'a', 'v']).find(c => !K.assez(t.rep[c])); if (m) { toast(f === 'fu' ? 'Ta réponse est trop courte : écris au moins une phrase.' : 'Remplis les trois parties, avec une phrase chacune.'); B.querySelector(`[data-r="${m}"]`).focus(); return; } t.rep[f] = 1; note(); refait(`[data-re="${f}"]`); });
-  un('[data-deb]', b => { if (arme !== 'deb') { arme = 'deb'; b.textContent = 'Confirmer : tout remettre comme au début'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Revenir au début du ticket'; }, 5000); return; } arme = ''; const v = vue; quitte(); P = PME.ouvre(t.av); t.ess = []; t.vu = 0; alerte = null; ecrit(); v ? va(v) : accueil(); toast('L\'entreprise est revenue au début du ticket. Tes textes et tes questions sont gardés.'); });
-  un('[data-fin]', () => { const r = K.ferme(P, t); if (r.grave.length) { alerte = ['Le ticket ne peut pas être fermé : quelque chose ne va pas dans l\'entreprise.', ...r.grave]; t.vu = r.grave[0].includes('intranet') ? 0 : t.vu; note(); return refait('[data-ess]'); } ferme(r); });
+  un('[data-deb]', b => { if (arme !== 'deb') { arme = 'deb'; b.textContent = 'Confirmer : tout remettre comme au début'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Revenir au début du ticket'; }, 5000); return; } arme = ''; const v = vue; quitte(); P = K.revient(t); alerte = null; ecrit(); v ? va(v) : accueil(); toast('L\'entreprise est revenue au début du ticket. Tes textes et tes questions sont gardés.'); });
+  un('[data-fin]', () => { const r = K.ferme(P, t); if (r.grave.length) { alerte = ['Le ticket ne peut pas être fermé : quelque chose ne va pas dans l\'entreprise.', ...r.grave]; note(); return refait('[data-ess]'); } ferme(r); });
 }
 
 /* ---------- Commencer et fermer un ticket ---------- */
 const HIER = () => new Date(Date.now() - 864e5).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 function commence(id, seul, force) {
-  charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Répare, ou remets-la en état avant de prendre un ticket.', ...s.grave]; return accueil(); }
+  charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Répare, ou remets-la en état avant de prendre un ticket.', ...s.grave]; accueil(); return vHaut(); }
   const T = K.get(id), f = (S.f[id] || []).map(x => x.c), r = force || K.tire(id, f, Math.random(), Math.random()), j = HIER(); for (const k in ouvA) delete ouvA[k]; alerte = null; quitte();
   T.veille.forEach(([h, x]) => { const d = `${j} ${h}`; if (!S.h.some(y => y.d === d && y.x === x)) inscrit('Alice Morel', x, d); });
-  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = null; ecrit(); accueil();
+  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = null; ecrit(); accueil(); vHaut();
 }
 function ferme(r) {
-  const t = S.t, T = K.get(t.id), c = K.cause(t), p = K.points(t), h = t.seul ? 0 : t.am, j = PROG.jour();
-  const txt = PREUVE('pme', t.id, h, { v: t.c, k: c.k }); BLOQUE.fin('pme', t.id); (S.f[t.id] = S.f[t.id] || []).push({ c: t.c, h, d: j }); inscrit('Toi', K.trace(t));
-  S.fin = { id: t.id, c: t.c, w: t.w, txt, rep: t.rep, reste: r.reste, manque: [...p.rep, ...p.cr].filter(x => !x.ok).map(x => x.n), nq: Object.keys(t.q).length, ne: t.ess.length, min: Math.max(1, Math.round((Date.now() - t.deb) / 6e4)) };
+  const t = S.t, T = K.get(t.id), c = K.cause(t), p = K.points(t), no = Demarche.note(P, t), h = Math.max(t.seul ? 0 : t.am, no && no.d < 5 ? 1 : 0), j = PROG.jour();
+  const txt = PREUVE('pme', t.id, h, { v: t.c, k: c.k }); BLOQUE.fin('pme', t.id); (S.f[t.id] = S.f[t.id] || []).push(Object.assign({ c: t.c, h, d: j }, no ? { n: no.n } : {})); inscrit('Toi', K.trace(t));
+  S.fin = { id: t.id, c: t.c, w: t.w, txt, rep: t.rep, reste: r.reste, no, j: t.j || [], manque: [...p.rep, ...p.cr].filter(x => !x.ok).map(x => x.n), nq: Object.keys(t.q).length, ne: t.ess.length, min: Math.max(1, Math.round((Date.now() - t.deb) / 6e4)) };
   S.t = null; alerte = null; quitte(); ecrit(); page = 'jour'; accueil(); toast('✓ Ticket fermé'); dispatchEvent(new Event('pme'));
+}
+/* La note : deux tableaux, chaque critère avec sa raison */
+const vg = n => String(n).replace('.', ',');
+function noteHtml(o) {
+  if (!o) return ''; const T = (t, n, L) => `<div><h4>${t}<b>${vg(n)} sur 10</b></h4><ul>${L.map(c => `<li data-n="${c.p >= c.m ? 'plein' : c.p ? 'part' : 'nul'}"><b>${tx(c.n)}</b><i>${vg(c.p)} / ${c.m}</i><span>${tx(c.x)}</span></li>`).join('')}</ul></div>`;
+  return `<h3>Ta note : ${vg(o.n)} sur 20</h3><div class="pm-note">${T('La démarche', o.d, o.dem)}${T('Le résultat', o.r, o.res)}</div>${o.d < 5 ? '<p class="empty">Une démarche sous 5 sur 10 : dans tes compétences, ce ticket compte comme « guidé ».</p>' : ''}`;
 }
 function bilan(f) {
   const T = K.get(f.id), c = T.C[f.c], b = T.bilan;
   return `<div class="card pm-fin"><div class="ci-done">${svgI('check')}Ticket fermé. ${tx(f.txt)}</div><h3>Ce qui s'était passé</h3><p>${tx(c.cause)}</p><p class="empty">${f.nq} question${f.nq > 1 ? 's' : ''} posée${f.nq > 1 ? 's' : ''}, ${f.ne} essai${f.ne > 1 ? 's' : ''} demandé${f.ne > 1 ? 's' : ''} à ${esc(K.prenom(f.w))}, ${f.min} min.</p>
-   ${f.reste.length ? `<h3>Ça marche, mais il reste</h3><ul>${f.reste.map(x => `<li>${tx(x)}</li>`).join('')}</ul>` : ''}
-   <h3>Ton compte rendu et un modèle</h3><div class="pm-cmp"><dl class="pm-cr"><dt>Cause</dt><dd>${par(f.rep.c)}</dd><dt>Fait</dt><dd>${par(f.rep.a)}</dd><dt>Vérifié</dt><dd>${par(f.rep.v)}</dd></dl><dl class="pm-cr mod"><dt>Cause</dt><dd>${tx(c.cause)}</dd><dt>Fait</dt><dd>${tx(c.fait)}</dd><dt>Vérifié</dt><dd>La page s'ouvre au siège et à l'agence.</dd></dl></div>
-   <p class="empty">${f.manque.length ? `Pas trouvé dans tes textes : ${tx(f.manque.map(x => x.replace(/^./, a => a.toLowerCase())).join(' ; '))}. ` : ''}L'appli cherche des mots, elle ne juge pas ton style : compare toi-même.</p>
+   ${noteHtml(f.no)}
+   ${!f.no && f.reste.length ? `<h3>Ça marche, mais il reste</h3><ul>${f.reste.map(x => `<li>${tx(x)}</li>`).join('')}</ul>` : ''}
+   <h3>Ton compte rendu et un modèle</h3><div class="pm-cmp"><dl class="pm-cr"><dt>Cause</dt><dd>${par(f.rep.c)}</dd><dt>Fait</dt><dd>${par(f.rep.a)}</dd><dt>Vérifié</dt><dd>${par(f.rep.v)}</dd></dl><dl class="pm-cr mod"><dt>Cause</dt><dd>${tx(c.cause)}</dd><dt>Fait</dt><dd>${tx(c.fait)}</dd><dt>Vérifié</dt><dd>${tx(T.verifie)}</dd></dl></div>
+   <p class="empty">${f.manque.length ? `Pas trouvé dans tes textes : ${tx(f.manque.map(x => x.replace(/^./, a => a.toLowerCase())).join(' ; '))}. ` : ''}L'appli cherche des mots, elle ne juge pas ton style : compare toi-même.</p>${f.j && f.j.length ? `<details class="ci-notion"><summary>${svgI('list')}<span>Le déroulé de ton intervention</span></summary>${lignes(T, f.w, f.j)}</details>` : ''}
    <h3>À retenir</h3><ul>${b.retenir.map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3>Le piège classique</h3><p>${tx(b.piege)}</p><h3>Dans une vraie entreprise</h3><p>${tx(b.vrai)}</p>
    <div class="actions"><button class="btn primary" data-seul="${f.id}">Même plainte, autre panne, sans aide</button><button class="btn" data-ok>Terminé</button></div></div>`;
 }
@@ -142,7 +174,7 @@ function bilan(f) {
 const cote = () => `<div class="card pm-cote"><h3>Les machines</h3><div class="pm-mc">${Object.entries(VUES).map(([k, y]) => { const id = k !== 'net' && P.N.devs[y.n], off = id && id.off; return `<button data-va="${k}">${svgI(y.ic)}<span><b>${esc(y.n)}</b><small>${tx(y.s)}${off ? ' · éteint' : ''}</small></span>${svgI('right')}</button>`; }).join('')}</div>
   <h3>Les personnes</h3><ul class="pm-g">${Object.values(G).map(g => `<li><b>${esc(g.n)}</b><small>${tx(g.r)}, ${tx(g.lieu)}${g.poste ? ` · ${esc(g.poste)}` : ''}</small></li>`).join('')}</ul></div>`;
 function choix() {
-  return K.T.map(T => { const n = (S.f[T.id] || []).length; return `<div class="card pm-tk"><span class="eyebrow">Ticket · ${T.min} min${n ? ` · réussi ${n} fois` : ''}</span><h3>« ${tx(T.t)} »</h3><p>Le message ne dit rien de plus, comme souvent. À toi de trouver ce qui ne va pas, de réparer, de répondre et d'écrire le compte rendu.</p><p class="empty">Trois familles de pannes se cachent derrière cette phrase. L'appli en tire une au hasard, d'abord dans une famille que tu n'as pas encore réussie.</p><div class="actions">${n ? `<button class="btn primary" data-seul="${T.id}">Autre panne, sans aide</button><button class="btn" data-prend="${T.id}">Autre panne, avec aide</button>` : `<button class="btn primary" data-prend="${T.id}">Prendre le ticket</button>`}</div></div>`; }).join('');
+  return `<div class="pm-tete"><h3>Les tickets qui arrivent</h3><p>Chaque message est vague, comme souvent. L'appli tire une panne au hasard derrière lui, d'abord dans une famille que tu n'as pas encore réussie. À la fin, tu reçois une note : la moitié pour ta démarche, la moitié pour le résultat.</p></div><div class="pm-tks">` + K.T.map(T => { const F = S.f[T.id] || [], n = F.length, d = F.filter(x => x.n != null).pop(); return `<div class="card pm-tk"><span class="eyebrow">Environ ${T.min} min${n ? ` · réussi ${n} fois` : ''}${d ? ` · dernière note : ${vg(d.n)} sur 20` : ''}</span><h3>« ${tx(T.t)} »</h3><p>${tx(T.tirage)}</p><div class="actions">${n ? `<button class="btn primary" data-seul="${T.id}">Autre panne, sans aide</button><button class="btn" data-prend="${T.id}">Avec aide</button>` : `<button class="btn primary" data-prend="${T.id}">Prendre le ticket</button>`}</div></div>`; }).join('') + '</div>';
 }
 const PAGES = [['jour', 'Aujourd\'hui'], ['doc', 'Documentation'], ['hist', 'Historique']];
 function accueil() {
