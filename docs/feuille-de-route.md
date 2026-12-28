@@ -116,6 +116,27 @@ Découpage :
 - [x] Lot 9, publié en 2.29.0 le 28/12/2026 : routes statiques au hasard, demande du 14/12/2026. Cinq niveaux dans « Monter un réseau », un réseau différent à chaque fois, chaque ligne corrigée avec sa raison ; 40e série de tests `routes_page`.
 - [x] Ménage : `outils/simu` et `tests/test_simu.js` supprimés le 28/12/2026, avec l'accord de Dimitri.
 
+## Chantier 7 : les bases de sécurité (branche `chantier-7/securite`)
+
+Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 28/12/2026 :
+
+| Notion | Déjà travaillée | Manque |
+|---|---|---|
+| Mots de passe solides | GPO de mot de passe et de verrouillage (`ws:wsgpopanne`), fail2ban, clés SSH | questions sur la longueur et le gestionnaire |
+| Moindre privilège | AGDLP, NTFS, partages, sudo (`linux:audit`), `ws:audit` | rien |
+| Compte d'administration séparé | une question | un lab |
+| Départ d'un salarié | `ws:depart`, mission courte sans variante | un lab complet, avec le départ d'un administrateur |
+| SSH, ports, ACL, visiteurs | `cisco:secu`, `net:l-ssh`, `net:secu`, `net:l-psec`, `net:l-acl`, `net:wifi`, `net:wifip` | rien |
+| Pare-feu simple | Linux (`linux:parefeu`) et réseau (`net:dmz`) | Windows : ni commande ni fenêtre simulées |
+| Services inutiles | Linux (`linux:audit`) | Windows |
+| Mises à jour | WSUS (`ws:wswsus`) | Linux : apt est simulé, aucun lab ne le demande |
+| Sauvegarde et restauration testée | `linux:sauve`, `linux:bsauve`, `ws:wssauve` | rien |
+| Hameçonnage | une question à choix, une question ouverte | reconnaître, réagir, prévenir : aucun exercice |
+
+- [ ] Lot 1, à valider : pare-feu et services inutiles sous Windows, mises à jour de sécurité sous Linux
+- [ ] Lot 2, à valider : compte d'administration séparé, départ d'un administrateur, questions sur les mots de passe
+- [ ] Lot 3, à valider : hameçonnage, du message reçu à l'alerte
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?
