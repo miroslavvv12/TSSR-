@@ -16,6 +16,7 @@ css/12-lecon.css
 css/13-lab-en-cours.css
 css/14-trois-colonnes.css
 css/15-competences.css
+css/16-entreprise.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -37,6 +38,7 @@ page/simule.html
 page/search.html
 page/verif.html
 page/glo.html
+page/pme.html
 page/cas.html
 page/soirs.html
 page/atelier.html

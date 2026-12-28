@@ -484,3 +484,17 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Relecture critique, défauts corrigés** : les en-têtes disaient que SPF contrôle l'adresse affichée ; un compte rendu pouvait annoncer des mesures pas prises ; le classement était coupé en bas de l'écran en 1366 × 768.
 - **Sources lues le 28/12/2026** : Cybermalveillance (hameçonnage, piratage d'une boîte mail), CNIL (violations de données), Microsoft Learn (compte de messagerie compromis, DMARC).
 - **Défaut trouvé par les tests de GitHub (2.32.1)** : dans `p-tout`, le tirage a = 26 donnait à l'agence 192.168.66.0, réseau des invités, donc interdit de serveurs. Ce tirage donne maintenant 192.168.111.0. Les 1 220 tirages possibles des quatre labs de pannes ont été joués, plus 40 tirages au hasard de chaque autre exercice de réseau.
+
+## 28/12/2026, chantier 8, lot 1 : l'entreprise et son premier ticket (2.33.0)
+
+- **Un seul état** (`pme/1-pont.js`) : les trois simulateurs gardent leur moteur. Une machine Windows ou Linux de l'entreprise a un double sur le plan (`hote`), et chaque paquet qu'elle envoie passe par le moteur réseau. Le pare-feu et les services restent jugés par la machine visée. Sans `pont`, rien ne change : les labs ordinaires ne passent jamais par là.
+- **Les écrans sont prêtés, pas copiés** : la page « L'entreprise » déplace la vue du simulateur et la rend au retour. Une seule vue par simulateur, donc jamais deux versions d'une machine à l'écran.
+- **Les machines restent en place** : pas d'ajout ni de suppression d'appareil. Câbles, réglages, extinction : tout est permis.
+- **Un seul poste a un Windows complet** (CLI-W11). Les autres ont leurs réglages IP, l'invite de commandes et un navigateur.
+- **DHCP sur SRV-DC1**, dans le réseau des postes ; l'agence est en adresses fixes, pour ne pas demander de relais.
+- **Six pannes, une même plainte** : port éteint, mauvais VLAN, faute dans nginx, nginx arrêté, mauvaise adresse dans le DNS, alias supprimé. Le tirage prend d'abord une famille pas encore réussie. Trois interventions de la veille sont notées, toutes plausibles : aucune ne désigne la panne.
+- **Réussite jugée par l'effet** : l'utilisateur ouvre la page, et rien d'autre n'est cassé (Internet, imprimante, visiteurs isolés). nginx relancé sans être activé au démarrage : ticket accepté, défaut signalé.
+- **Réponse et compte rendu** : l'appli cherche des points attendus et dit lesquels manquent, sans bloquer. Elle ne juge pas le style, et montre un modèle à la fin.
+- **Pas simulé, et dit** : HTTPS depuis les postes. Un test de port DNS se fait en UDP. Le pare-feu ne filtre pas le DHCP.
+- **Relecture critique, défauts corrigés** : les appareils du plan étaient verrouillés ; un texte tapé sans avoir cliqué dans la case n'était pas gardé ; les adresses se chevauchaient sur le plan ; dans la colonne étroite, la documentation cachait le port de chaque machine et les réponses étaient coupées ; au clavier, on perdait sa place en ouvrant une machine.
+- **Sources lues le 28/12/2026** : Microsoft Learn (dépannage du client DNS, `Test-NetConnection`), nginx.org (guide du débutant, options), freedesktop.org (`systemctl`).

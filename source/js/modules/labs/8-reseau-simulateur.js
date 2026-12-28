@@ -4,7 +4,8 @@
 const NetLab = (() => {
 const S = CiscoSim, X = NetExos, root = document.getElementById('netlab'); if (!root) return {};
 /* Les consignes et la CLI peuvent être dans une autre fenêtre (trois-colonnes.js) : on les cherche partout. */
-let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];
+/* La vue peut aussi être prêtée à la page « L'entreprise » (js/modules/pme/5-page.js), qui la déplace dans sa section. */
+const V0 = document.getElementById('nlView'); let COL = null; const ici = () => [root, ...(root.contains(V0) ? [] : [V0.parentNode]), ...(COL ? COL.racines() : [])];
 const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'tssr2-netlab', W = 1600, H = 900;
@@ -27,19 +28,10 @@ let famV = 'tous'; try { famV = localStorage.getItem('tssr2-lab-fam') || 'tous';
 const sh = f => f === 'pc' ? 'prise PC' : S.shortIf(f), n2 = S.n2ip, i2 = s => S.ip2n(String(s || '').trim().replace(/,/g, '.')), locked = id => (N.lock || []).includes(id);
 
 /* ---------- Enregistrement : seules les interfaces modifiées sont gardées, pour rester léger ---------- */
-function pack(n) {
-  const o = JSON.parse(JSON.stringify(n, (k, v) => ['pend', 'hist', 'logq', 'remote', 'rsave'].includes(k) ? undefined : v));
-  for (const [id, d] of Object.entries(o.devs)) { if (d.kind === 'pc') continue; if (S.saved(n.devs[id])) d.startup = 1; const ref = S.newDev(d.kind, id, d.model).ifs; for (const k in d.ifs) if (ref[k] && JSON.stringify(ref[k]) === JSON.stringify(d.ifs[k])) delete d.ifs[k]; }
-  return o;
-}
-function unpack(o) {
-  const n = JSON.parse(JSON.stringify(o));
-  for (const [id, d] of Object.entries(n.devs)) { if (d.kind === 'pc') continue; const ref = S.newDev(d.kind, id, d.model).ifs, all = {}; for (const k in ref) all[k] = d.ifs[k] ? Object.assign(ref[k], d.ifs[k]) : ref[k]; for (const k in d.ifs) if (!all[k]) all[k] = d.ifs[k]; d.ifs = all; d.mode = 'user'; d.cur = null; }
-  S.fixup(n); for (const d of Object.values(n.devs)) if (d.startup === 1) d.startup = S.snap(d);
-  return n;
-}
+const { pack, unpack } = S;   // 4-cisco-moteur.js
 function save() {
-  if (!N) return; relit(); const p = pack(N); histo(p);
+  if (!N) return; if (cur.pme) { cur.pme.P.N = N; histo(pack(N)); return cur.pme.note(); }
+  relit(); const p = pack(N); histo(p);
   if (cur.free) cur.free.net = p; else ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { net: p });
   try { ecrit(); } catch (e) { msg('L\'espace de stockage du navigateur est plein : ce réseau n\'est pas enregistré. Supprime un réseau libre.', 1); }
 }
@@ -59,12 +51,15 @@ function renderList() {
   qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
 }
-function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); coupes = null; veille(); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
+function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); V0.classList.toggle('pme', !!cur.pme); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); coupes = null; veille(); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
 /* s.h : aide ouverte dans ce passage (0 aucune, 1 indice, 2 réponse, null inconnue). s.vu : ce passage a déjà donné sa preuve. */
 const autres = () => cur.e && N.v && JSON.stringify(N.v) !== JSON.stringify(X.vals(cur.e));
 function aide(k) { const s = ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}; AIDE('net', cur.e.id, autres() ? 1 : 0); if (s.vu || (s.h || 0) >= k) return; s.h = k; store(); }
 function openEx(id) { { const s = ST.ex[id] = ST.ex[id] || {}; if (s.h === undefined) { s.h = s.net ? null : 0; s.vu = s.done ? 1 : 0; } } q('#nlView').dataset.lab = id; const e = X.E.find(x => x.id === id), s = ST.ex[id] || {}; N = s.net ? unpack(s.net) : X.start(e, X.vals(e)); cur = { e }; DEF = e.f(N.v || X.vals(e)); openView(); }
 function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }; DEF = null; N = unpack(ST.free[i].net); openView(); }
+/* Le réseau de l'entreprise simulée. H : { P : l'entreprise, note() après chaque changement, brief(el), machine(el, appareil), retour() } */
+function openPme(H, id) { V0.dataset.lab = 'pme'; cur = { pme: H }; DEF = null; N = H.P.N; openView(); if (id) act(id); }
+const fixe = () => !!cur.pme && (msg('Les machines de l\'entreprise restent en place : tu peux les régler, les éteindre et changer leurs câbles.', 1), true);
 function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
 
 /* ---------- Consignes ---------- */
@@ -78,7 +73,7 @@ function objectif(g, i, nu) {
   return `<li data-i="${i}">${nu ? `<div class="nl-nu">${tete}</div>` : `<details data-n="1"><summary>${tete}</summary>${x.q ? `<p>${typo(esc(x.q))}</p><details class="nl-sol" data-n="1"><summary>Voir la méthode</summary><p>${typo(esc(g[2]))}</p>${rep}</details>` : `<p>${typo(esc(g[2]))}</p>${rep}`}</details>`}<p class="nl-ret" hidden></p></li>`;
 }
 function renderBrief() {
-  const B = q('#nlBrief');
+  const B = q('#nlBrief'); if (cur.pme) return cur.pme.brief(B);
   if (cur.free) {
     B.innerHTML = `<span class="eyebrow">Réseau libre</span><label class="empty" for="nlName">Nom du réseau</label><input type="text" id="nlName" maxlength="40" autocomplete="off" value="${esc(cur.free.name)}"><p>Construis le réseau que tu veux. Il est enregistré au fur et à mesure.</p><p class="empty">Astuces : la poignée ronde d'un appareil sert à tirer un câble, le clic droit ouvre ses actions, la molette zoome. L'appareil « Internet » donne trois accès (203.0.113.1, .5 et .9, en /30), un DNS public (8.8.8.8) et un site (198.51.100.10).</p><div class="actions"><button class="btn" id="nlDelNet">Supprimer ce réseau</button></div>`;
     q('#nlName').oninput = ev => { cur.free.name = ev.target.value.trim() || 'Sans nom'; store(); };
@@ -138,7 +133,7 @@ const sig = t => Retour.signe(t, Retour.reseau);
 let fige = false;
 function histo(p) { const t = JSON.stringify(p), g = sig(t); if (fige) { fige = false; sigD = g; } else if (g !== sigD) { if (etatD) passe.push(etatD); if (passe.length > 60) passe.shift(); futur = []; sigD = g; } etatD = t; boutH(); }
 function boutH() { const a = q('#nlUndo'), b = q('#nlRedo'); if (a) { a.disabled = !passe.length; b.disabled = !futur.length; } }
-function remet(de, vers, t) { if (!de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; for (const i of [...gr]) if (!N.devs[i]) gr.delete(i); from = null; pop(); fige = true; change(); boutH(); msg(t); }
+function remet(de, vers, t) { if (!de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); if (cur.pme) cur.pme.P.N = N; DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; for (const i of [...gr]) if (!N.devs[i]) gr.delete(i); from = null; pop(); fige = true; change(); boutH(); msg(t); }
 function annule() { remet(passe, futur, 'C\'est annulé.'); }
 function refait() { remet(futur, passe, 'C\'est rétabli.'); }
 
@@ -259,9 +254,9 @@ function freeSpot(k) {
 }
 const neuf = k => { let i = 1; while (N.devs[PRE[k] + i]) i++; return PRE[k] + i; };
 const DIT = { router: ' Ses interfaces sont éteintes au départ, comme sur un vrai routeur.', mls: ' Pour qu\'il route entre les VLAN : ip routing, puis une interface vlan par réseau.', fw: ' Trois zones : WAN (Internet), LAN et DMZ. Tout ce qui n\'est pas autorisé est bloqué.', ap: ' Branche-la sur un switch, puis crée un réseau Wi-Fi.', net: ' Relie-y ton routeur ou ton pare-feu.', lap: ' Relie-le au Wi-Fi (onglet « Wi-Fi ») ou avec un câble.', tel: ' Il se connecte seulement en Wi-Fi.', voip: ' Branche-le sur un switch ; un PC peut se brancher derrière lui.' };
-function addDev(k, p) { if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const id = neuf(k); N.devs[id] = X.mk(id, k); N.pos[id] = p || freeSpot(k); delete outs[id]; if (tool !== 'sel') setTool('sel'); change(); msg(`${id} est posé. Clique dessus pour l'ouvrir.` + (DIT[k] || '')); }
+function addDev(k, p) { if (fixe()) return; if (Object.keys(N.devs).length >= 40) return msg('40 appareils au maximum sur un plan.', 1); const id = neuf(k); N.devs[id] = X.mk(id, k); N.pos[id] = p || freeSpot(k); delete outs[id]; if (tool !== 'sel') setTool('sel'); change(); msg(`${id} est posé. Clique dessus pour l'ouvrir.` + (DIT[k] || '')); }
 /* ---------- Copier, coller, dupliquer : un ou plusieurs appareils, avec les câbles qui les relient entre eux ---------- */
-function prend(ids) { ids = ids.filter(i => N.devs[i] && !locked(i)); if (!ids.length) return null; const devs = {}, pos = {}; for (const i of ids) { devs[i] = N.devs[i]; pos[i] = Object.assign({}, N.pos[i]); } const links = N.links.filter(l => devs[l[0]] && devs[l[2]]); return { ids, pos, k: Object.fromEntries(ids.map(i => [i, kd(N.devs[i])])), devs: pack({ devs }).devs, links: JSON.parse(JSON.stringify(links)) }; }
+function prend(ids) { if (fixe()) return null; ids = ids.filter(i => N.devs[i] && !locked(i)); if (!ids.length) return null; const devs = {}, pos = {}; for (const i of ids) { devs[i] = N.devs[i]; pos[i] = Object.assign({}, N.pos[i]); } const links = N.links.filter(l => devs[l[0]] && devs[l[2]]); return { ids, pos, k: Object.fromEntries(ids.map(i => [i, kd(N.devs[i])])), devs: pack({ devs }).devs, links: JSON.parse(JSON.stringify(links)) }; }
 function pose(c, dx, dy) {
   if (Object.keys(N.devs).length + c.ids.length > 40) return msg('40 appareils au maximum sur un plan.', 1); const nv = {};
   for (const i of c.ids) { const n = neuf(c.k[i]), x = JSON.parse(JSON.stringify(c.devs[i])), p = c.pos[i]; nv[i] = n; x.id = n; x.leases = []; x.startup = null; delete x.ment; delete x.sec; delete x.vpnm; if (x.wg) Object.assign(x.wg, { k: FenetreVPN.neuf().k }); if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.round(borneX(p.x + dx)), y: Math.round(borneY(p.y + dy)) }; delete outs[n]; }
@@ -278,9 +273,9 @@ function bascule(id) { gr.has(id) ? gr.delete(id) : gr.add(id); draw(); foc(id);
 /* Le clavier suit la sélection : l'appareil prend le focus, à la place du terminal */
 const foc = id => { const g = svg.querySelector(`.dv[data-id="${id}"]`); if (g) g.focus({ preventScroll: true }); };
 function courant(id) { const d = N.devs[id]; d.off = !d.off; if (!d.off) delete d.off; change(); msg(d.off ? `${id} est éteint : plus rien ne passe par lui.` : `${id} est rallumé.`); }
-function coupe(i) { const l = N.links[i]; if (l[4]) l.length = 4; else l[4] = 1; change(); msg(l[4] ? `Câble ${l[0]}–${l[2]} coupé : tu simules une panne.` : `Câble ${l[0]}–${l[2]} rétabli.`); }
-function delDev(id) { pop(); if (locked(id)) return msg(`${id} appartient au fournisseur d'accès : tu ne peux pas le supprimer.`, 1); ote(id); change(); keep(`${id} et ses câbles sont supprimés.`); }
-function delG() { pop(); const L = [...gr].filter(i => !locked(i)); if (!L.length) return msg('Ces appareils appartiennent au fournisseur d\'accès : tu ne peux pas les supprimer.', 1); L.forEach(ote); gr.clear(); change(); keep(`${nb(L.length)} supprimé${L.length > 1 ? 's' : ''}, avec leurs câbles.`); }
+function coupe(i) { const l = N.links[i]; if (l[4]) l.length = 4; else l[4] = 1; change(); msg(l[4] ? cur.pme ? `Câble ${l[0]}–${l[2]} débranché.` : `Câble ${l[0]}–${l[2]} coupé : tu simules une panne.` : `Câble ${l[0]}–${l[2]} ${cur.pme ? 'rebranché' : 'rétabli'}.`); }
+function delDev(id) { pop(); if (fixe()) return; if (locked(id)) return msg(`${id} appartient au fournisseur d'accès : tu ne peux pas le supprimer.`, 1); ote(id); change(); keep(`${id} et ses câbles sont supprimés.`); }
+function delG() { pop(); if (fixe()) return; const L = [...gr].filter(i => !locked(i)); if (!L.length) return msg('Ces appareils appartiennent au fournisseur d\'accès : tu ne peux pas les supprimer.', 1); L.forEach(ote); gr.clear(); change(); keep(`${nb(L.length)} supprimé${L.length > 1 ? 's' : ''}, avec leurs câbles.`); }
 function ote(id) { N.links = N.links.filter(l => l[0] !== id && l[2] !== id); for (const d of Object.values(N.devs)) { if (d.leases) d.leases = d.leases.filter(l => l.mac !== N.devs[id].mac); if (d.remote === id) d.remote = null; } delete N.devs[id]; delete N.pos[id]; delete outs[id]; gr.delete(id); if (sel === id) sel = null; }
 function delLink(i) { const l = N.links[i]; if (!l) return; if (locked(l[0]) && locked(l[2])) return msg('Ce câble appartient au fournisseur d\'accès.', 1); keep(`Câble ${l[0]}–${l[2]} supprimé.`); N.links.splice(i, 1); change(); }
 
@@ -329,9 +324,9 @@ function menuDev(ev, id) {
   const d = N.devs[id], k = kd(d), v = locked(id), L = [['Ouvrir', () => { if (tool !== 'sel') setTool('sel'); act(id); }]];
   if (k !== 'tel') L.push(['Tirer un câble', () => { setTool('auto'); cable(id); }]); if (addrs(id).length && k !== 'net') L.push(['Tester depuis ici', () => { setTool('ping'); pingClick(id); }]);
   L.push(['Donner un nom', () => saisie(`Nom affiché pour ${esc(id)}`, d.nom || '', t => { if (t) d.nom = t; else delete d.nom; change(); }), 1]);
-  if (!v) L.push([d.off ? 'Allumer' : 'Éteindre', () => courant(id)], ['Dupliquer', () => copie(id)], ['Copier', () => copieG([id])], ['Supprimer', () => delDev(id)]); menu(ev, id + ' · ' + KIND[k], L);
+  if (!v) L.push([d.off ? 'Allumer' : 'Éteindre', () => courant(id)], ...(cur.pme ? [] : [['Dupliquer', () => copie(id)], ['Copier', () => copieG([id])], ['Supprimer', () => delDev(id)]])); menu(ev, id + ' · ' + KIND[k], L);
 }
-function menuLien(ev, i) { const l = N.links[i], nm = k => l[k * 2] + (l[k * 2 + 1] === 'nic' ? '' : ' ' + sh(l[k * 2 + 1])); menu(ev, nm(0) + ' ↔ ' + nm(1), [[l[4] ? 'Rétablir le câble' : 'Couper le câble (panne)', () => coupe(i)], ['Supprimer le câble', () => delLink(i)]]); }
+function menuLien(ev, i) { const l = N.links[i], nm = k => l[k * 2] + (l[k * 2 + 1] === 'nic' ? '' : ' ' + sh(l[k * 2 + 1])); menu(ev, nm(0) + ' ↔ ' + nm(1), [[cur.pme ? l[4] ? 'Rebrancher le câble' : 'Débrancher le câble' : l[4] ? 'Rétablir le câble' : 'Couper le câble (panne)', () => coupe(i)], ['Supprimer le câble', () => delLink(i)]]); }
 function menuZone(ev, i) { const z = N.zones[i]; menu(ev, 'Zone ' + z.t, [['Renommer', () => saisie('Nom de la zone', z.t, t => { z.t = t || 'Zone'; change(); }), 1], ['Supprimer la zone', () => { N.zones.splice(i, 1); change(); keep('Zone supprimée.'); }]]); }
 
 /* ---------- Ping et trajet ---------- */
@@ -373,11 +368,12 @@ function win() {
   if (!sel) { Z.innerHTML = '<p class="nl-vide">Clique sur un appareil du schéma pour l\'ouvrir ici.</p>'; return; }
   const d = N.devs[sel], k = kd(d);
   if (k === 'net') { Z.innerHTML = Q_NET(); return tete2(Z); }
+  if (d.hote && cur.pme) return cur.pme.machine(Z, d, () => courant(sel));
   if (locked(sel)) { Z.innerHTML = `<b>${typo(esc(sel))}</b><p style="margin:0">Cet appareil est sur Internet, géré par le fournisseur d'accès. Il est déjà réglé : ${addrs(sel).map(([n, x]) => (n ? esc(n) + ' ' : '') + n2(x)).join(', ')}.</p>`; return; }
-  const T = { pc: [['ip', 'Configuration IP'], ...FenetreVPN.onglet(N, d), ['cli', 'Invite de commandes']], srv: [['ip', 'Configuration IP'], ['srv', 'Services'], ...ServeurAdmin.onglets(d), ...FenetreVPN.onglet(N, d), ['cli', 'Invite de commandes']], lap: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP'], ...FenetreVPN.onglet(N, d), ['cli', 'Invite de commandes']], tel: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP']], imp: [['ip', 'Configuration IP']], voip: [['ip', 'Configuration IP']], ap: [['ap', 'Réseaux Wi-Fi'], ['if', 'Interfaces']], fw: [['fwi', 'Interfaces et NAT'], ['fwr', 'Règles'], ['fwn', 'Redirections']] }[k] || [['cli', 'Terminal'], ['if', 'Interfaces']], t = T.some(x => x[0] === tabOf[sel]) ? tabOf[sel] : T[0][0];
+  const T = { pc: [['ip', 'Configuration IP'], ...FenetreVPN.onglet(N, d), ...(cur.pme ? [['web', 'Navigateur']] : []), ['cli', 'Invite de commandes']], srv: [['ip', 'Configuration IP'], ['srv', 'Services'], ...ServeurAdmin.onglets(d), ...FenetreVPN.onglet(N, d), ...(cur.pme ? [['web', 'Navigateur']] : []), ['cli', 'Invite de commandes']], lap: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP'], ...FenetreVPN.onglet(N, d), ...(cur.pme ? [['web', 'Navigateur']] : []), ['cli', 'Invite de commandes']], tel: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP']], imp: [['ip', 'Configuration IP']], voip: [['ip', 'Configuration IP']], ap: [['ap', 'Réseaux Wi-Fi'], ['if', 'Interfaces']], fw: [['fwi', 'Interfaces et NAT'], ['fwr', 'Règles'], ['fwn', 'Redirections']] }[k] || [['cli', 'Terminal'], ['if', 'Interfaces']], t = T.some(x => x[0] === tabOf[sel]) ? tabOf[sel] : T[0][0];
   Z.innerHTML = `<div class="bar"><span class="nl-grp">${T.length > 1 ? T.map(([a, b]) => `<button class="chip" data-tb="${a}" aria-pressed="${a === t}">${b}</button>`).join('') : ''}</span></div>${d.off ? '<div class="nl-tip">Cet appareil est éteint. <button class="link" id="nlOn">Allumer</button></div>' : ''}<div id="nlBody"></div>`;
   if (d.off) q('#nlOn').onclick = () => courant(sel);
-  qa('#nlWin [data-tb]').forEach(b => b.onclick = () => { tabOf[sel] = b.dataset.tb; win(); q('#nlWin').scrollTop = 0; }); ({ ip: wIp, cli: wCli, srv: wSrv, jour: (B, d) => ServeurAdmin.jour(SA, B, d), sup: (B, d) => ServeurAdmin.sup(SA, B, d, N), fich: (B, d) => ServeurAdmin.fich(SA, B, d), vpn: (B, d) => FenetreVPN.vue(SA, B, d, N), if: wIf, wifi: wWifi, ap: wAp, fwi: wFwi, fwr: wFwr, fwn: wFwn })[t](q('#nlBody'), d); tete2(Z);
+  qa('#nlWin [data-tb]').forEach(b => b.onclick = () => { tabOf[sel] = b.dataset.tb; win(); q('#nlWin').scrollTop = 0; }); ({ ip: wIp, web: (B, d) => cur.pme.navigateur(B, d.id), cli: wCli, srv: wSrv, jour: (B, d) => ServeurAdmin.jour(SA, B, d), sup: (B, d) => ServeurAdmin.sup(SA, B, d, N), fich: (B, d) => ServeurAdmin.fich(SA, B, d), vpn: (B, d) => FenetreVPN.vue(SA, B, d, N), if: wIf, wifi: wWifi, ap: wAp, fwi: wFwi, fwr: wFwr, fwn: wFwn })[t](q('#nlBody'), d); tete2(Z);
 }
 /* Un onglet par appareil ouvert, plus celui du dernier trajet de paquet */
 let ongH = '';
@@ -560,7 +556,7 @@ svg.addEventListener('contextmenu', e => { const g = e.target.closest('.dv'), l 
 q('#nlCv').addEventListener('wheel', e => { if (!vue || e.target.closest('.nl-pop')) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e); }, { passive: false });
 if (window.ResizeObserver) { let t = 0; new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (N && !q('#nlView').hidden) cadrer(true); }); }).observe(q('#nlCv')); }
 svg.addEventListener('keydown', e => { const g = e.target.closest('.dv'); if (!g) return; const id = g.dataset.id, k = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] }[e.key]; const G = gr.size > 1 && gr.has(id); if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); bascule(id); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(id); } else if (e.key === 'Escape' && gr.size) { e.preventDefault(); gr.clear(); draw(); } else if (e.key === 'Delete') { e.preventDefault(); G ? delG() : delDev(id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = g.getBoundingClientRect(); menuDev({ clientX: r.right, clientY: r.top }, id); } else if (k) { e.preventDefault(); for (const i of G ? gr : [id]) { const p = N.pos[i]; N.pos[i] = { x: borneX(p.x + k[0]), y: borneY(p.y + k[1]) }; } draw(); save(); } });
-document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) || e.altKey || !root.offsetParent || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); annule(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); refait(); }
+document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) || e.altKey || !V0.offsetParent || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); annule(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); refait(); }
   else if (e.shiftKey || document.querySelector('dialog[open]')) return;
   else if (k === 'a') { if (e.target.closest && e.target.closest('.termw')) return; e.preventDefault(); toutSel(); }
   else if (k === 'c' && !String(getSelection())) { const f = document.activeElement.closest('#nlSvg .dv'), L = gr.size ? [...gr] : f ? [f.dataset.id] : []; if (L.length) { e.preventDefault(); copieG(L); } }
@@ -569,10 +565,10 @@ document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) 
 svg.addEventListener('pointermove', e => { souris = e.target === svg || !e.target.closest('.dv') ? brut(e) : null; }); svg.addEventListener('pointerleave', () => { souris = null; });
 q('#nlPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setTool(tool); } });
 
-function back() { oublie(); pop(); N = null; cur = null; q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
-q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { INSP.arrete(); renderList(); });
+function back() { const H = cur && cur.pme; oublie(); pop(); N = null; cur = null; if (H) return H.retour(); q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
+q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { INSP.arrete(); if (cur && cur.pme) back(); renderList(); });
 COL = Colonnes.monte(q('#nlView'), { quand: n => { if (N && n === 'cli') { draw(); win(); } } });
 renderList();
 const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
-return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
+return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, openPme, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
 })();

@@ -57,7 +57,7 @@ function ecoute(A) { const cli = N.surPoste(A), m = M(A), L = [[135, '', 'svchos
 const ouvert = (A, p) => ecoute(A).some(x => x[0] === p);
 /* une connexion de la machine A vers une adresse. Rend { ok, w: 'chemin', 'service' ou 'filtre', d: la décision } */
 const TCP = { box: [53, 80, 443], pub: [80, 443] };
-function tcp(A, ip, p) { const x = N.touche(A, ip); if (!x) return { ok: false, w: 'chemin' }; if (x.k === 'soi') return { ok: ouvert(A, p), w: 'service' }; if (x.k === 'srv' || x.k === 'cli') { const Z = x.k === 'srv' ? V(A) : N.poste(A); return vers(Z, N.moi(A).ip, p); } const L = x.k === 'hot' ? x.h.tcp || [] : TCP[x.k] || []; return { ok: L.includes(p), w: 'service' }; }
+function tcp(A, ip, p) { if (V(A).pont && N.moi(A).ip !== ip && !/^127\./.test(ip)) return N.pont.tcp(A, ip, p); const x = N.touche(A, ip); if (!x) return { ok: false, w: 'chemin' }; if (x.k === 'soi') return { ok: ouvert(A, p), w: 'service' }; if (x.k === 'srv' || x.k === 'cli') { const Z = x.k === 'srv' ? V(A) : N.poste(A); return vers(Z, N.moi(A).ip, p); } const L = x.k === 'hot' ? x.h.tcp || [] : TCP[x.k] || []; return { ok: L.includes(p), w: 'service' }; }
 /* la même chose, vue de la machine visée : une adresse quelconque frappe à son port */
 function vers(Z, src, p) { const d = decide(Z, { pr: 'TCP', port: p, src }); return !d.ok ? { ok: false, w: 'filtre', d } : { ok: ouvert(Z, p), w: 'service', d }; }
 /* ce que le reste du simulateur demande : la machine A atteint-elle ce port du serveur, ou du poste ? */

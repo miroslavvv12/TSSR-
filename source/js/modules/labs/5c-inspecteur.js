@@ -64,6 +64,7 @@ function pourquoi(N, r, a, dst) {
   if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
   if (!d) return pre + 'Le paquet s\'est perdu en route.';
   if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
+  if (w === 'filtre' || w === 'rejet') return pre + `Le paquet arrive à ${at}, mais son pare-feu ne le laisse pas entrer.`;
   if (w === 'fw') return pre + `Le pare-feu ${at} bloque ce paquet : aucune règle ne l'autorise à l'entrée de sa zone. Ouvre ses règles et lis-les dans l'ordre.`;
   if (w === 'l2') return pre + `Le paquet arrive sur ${at}, qui ne route pas : ${d.kind === 'switch' ? 'sur un switch de couche 3, il faut « ip routing »' : 'cette adresse ne peut pas servir de passerelle'}.`;
   if (d.off) return pre + `${at} est éteint.`;

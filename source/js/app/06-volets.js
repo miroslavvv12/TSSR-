@@ -139,9 +139,9 @@ function navMark(){const k=navKey(),G=navGrp(k),o=Volet.on&&navGrp(Volet.cle(Vol
   $$('#sideNav .gb').forEach(b=>{G&&b.dataset.grp===G.g?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');b.classList.toggle('aussi',!!o&&o!==G&&b.dataset.grp===o.g)});
   const gb=G&&$(`#sideNav .gb[data-grp="${G.g}"] .lb`);$('#curTitle').textContent=gb?gb.textContent:'';Volet.maj();parcBack();Ecr&&Ecr.maj()}
 /* Pages dont le contenu est dans un fichier à part */
-const PMOD={cisco:['labs'],linux:['labs'],netlab:['labs'],clib:['clib'],dec:['clib','labs'],winsrv:['winsrv'],atelier:['atelier'],soirs:['soirs'],exb:['examens'],natg:['nat'],drt:['droits'],simule:['labs']};
+const PMOD={cisco:['labs'],linux:['labs'],netlab:['labs'],clib:['clib'],dec:['clib','labs'],winsrv:['winsrv'],atelier:['atelier'],soirs:['soirs'],exb:['examens'],natg:['nat'],pme:['labs','winsrv','pme'],drt:['droits'],simule:['labs']};
 /* Pages qui se dessinent elles-mêmes à chaque ouverture */
-const PREND={exb:()=>EXB_RENDER(),natg:()=>NATG_RENDER(),drt:()=>DROITS_RENDER(),simule:()=>SIMULE_RENDER()};
+const PREND={exb:()=>EXB_RENDER(),natg:()=>NATG_RENDER(),drt:()=>DROITS_RENDER(),simule:()=>SIMULE_RENDER(),pme:()=>PME_RENDER()};
 function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.querySelector('button'))return;
   if(!b){b=document.createElement('div');b.className='modw';E.append(b)}
   b.innerHTML='<p role="status">Chargement…</p>';E.classList.add('charge');
@@ -149,7 +149,8 @@ function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.qu
     ()=>{b.innerHTML=`<p>Un fichier de l'appli manque. Ouvre Mon bilan → Hors ligne pour le retélécharger.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
 /* frais : setQMode vient déjà de dessiner la page */
 function tab(t,frais){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
-  const pk=$(`#${s} .labpick`);if(pk){pk.hidden=false;$(`#${s} .labview`).hidden=true;pk.dispatchEvent(new Event('labs'))}
+  const pk=$(`#${s} .labpick`);/* un écran prêté à la page « L'entreprise » revient sur l'événement « labs » : on ferme ce qui est là avant et après */
+  const clos=()=>{const v=$(`#${s} .labview`);if(v)v.hidden=true};if(pk){pk.hidden=false;clos();pk.dispatchEvent(new Event('labs'));if(s!=='pme')clos()}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
   if(t==='titre')tiRender();if(t==='comp')compRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
   if(t==='quiz'&&!frais&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();

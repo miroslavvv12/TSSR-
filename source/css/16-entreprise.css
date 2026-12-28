@@ -1,0 +1,43 @@
+/* ---------- L'entreprise simulée : accueil, ticket, documentation ---------- */
+#pmPick{display:flex;flex-direction:column;gap:var(--e-4)}#pmPick[hidden]{display:none}
+.pm-jour{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:var(--e-4);align-items:start}
+.pm-main{display:flex;flex-direction:column;gap:var(--e-4);min-width:0}
+.pm-cote h3,.pm-fin h3,.pm-doc h3{font-size:var(--t-4)}
+.pm-mc{display:flex;flex-direction:column;gap:var(--e-1);margin:0 -8px}
+.pm-mc button{display:grid;grid-template-columns:22px minmax(0,1fr) 16px;gap:2px 12px;align-items:center;padding:8px;border:0;border-radius:var(--r);background:none;color:var(--fg);font:var(--t-3)/1.35 var(--f-ui);text-align:left;cursor:pointer}
+.pm-mc button:hover{background:var(--hov)}.pm-mc .i{width:20px;height:20px;color:var(--accent)}.pm-mc .i:last-child{width:16px;height:16px;color:var(--muted)}
+.pm-mc b{display:block;font-weight:600}.pm-mc small,.pm-g small,.pm-h small{display:block;color:var(--muted);font-size:var(--t-2)}
+.pm-g,.pm-h,.pm-pts{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--e-2);font-size:var(--t-3);line-height:1.45}.pm-g b{font-weight:600}
+.pm-h li+li{padding-top:var(--e-2);border-top:1px solid var(--line)}
+.pm-doc,.pm-fin{gap:var(--e-3)}.pm-doc .pm-h4{margin:var(--e-2) 0 0;font-size:var(--t-4)}.pm-doc .pm-h4:first-child{margin:0}.ci-notion .pm-h4{margin:var(--e-2) 0 0;font-size:calc(var(--t-3)*var(--labz,1));font-weight:600}
+.pm-doc ul:not(.pm-h),.pm-fin ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;line-height:1.5}
+.pm-t{width:100%;border-collapse:collapse;font-size:var(--t-3);line-height:1.4}.pm-t :is(th,td){padding:6px 14px 6px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}.pm-t th{font-weight:600;color:var(--muted)}
+.ci-notion .pm-t{font-size:calc(var(--t-2)*var(--labz,1))}
+/* dans la colonne étroite, une ligne du tableau devient un petit bloc : tout se lit sans défiler de côté */
+.ci-notion .pm-t :is(tbody,tr,td){display:block}.ci-notion .pm-t tr:first-child,.ci-notion .pm-t .vide{display:none}.ci-notion .pm-t tr{padding:6px 0;border-bottom:1px solid var(--line)}.ci-notion .pm-t td{padding:0;border:0;overflow-wrap:anywhere}.ci-notion .pm-t td:first-child{font-weight:600}.ci-notion .pm-t td+td::before{content:attr(data-l) " : ";color:var(--muted)}
+.ci-notion ul{margin:0;padding-left:18px;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5}.ci-notion .pm-h{padding:0}
+/* la fiche */
+.nl-brief .q{margin:0;font-size:calc(var(--t-5)*var(--labz,1));font-weight:600;line-height:1.3}
+.pm-va{display:flex;flex-wrap:wrap;gap:6px}.pm-va .chip{min-height:32px;padding:4px 10px;font-size:calc(var(--t-2)*var(--labz,1))}
+.pm-msg{margin:0;padding:var(--e-3) var(--e-4);border-left:3px solid var(--accent);border-radius:var(--r-s);background:var(--sunk);font-size:calc(var(--t-3)*var(--labz,1));line-height:1.5}
+.pm-msg footer{margin-top:6px;color:var(--muted);font-size:calc(var(--t-2)*var(--labz,1))}
+.ci-tasks .pm-c{grid-column:2/4;min-width:0;max-width:100%;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:flex-start;gap:var(--e-2);font-weight:400}
+.pm-c>:is(textarea,label,.pm-qr,dl){width:100%}.pm-c .castx,.pm-l .castx{width:100%;padding:8px 10px;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.45;border-radius:var(--r)}
+.pm-c p{margin:0}
+.pm-qs{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%}.pm-qs .chip{border-radius:var(--r);min-height:32px;padding:5px 11px;font-size:calc(var(--t-2)*var(--labz,1))}
+.pm-qr{display:flex;flex-direction:column;gap:2px;font-size:calc(var(--t-3)*var(--labz,1));line-height:1.45}.pm-qr b{font-weight:600;color:var(--muted);font-size:calc(var(--t-2)*var(--labz,1))}
+.pm-l{display:flex;flex-direction:column;gap:4px;font-size:calc(var(--t-3)*var(--labz,1));font-weight:500}
+.pm-cite{padding-left:var(--e-3);border-left:2px solid var(--line2)}
+.pm-cr{margin:0;display:flex;flex-direction:column;gap:2px;line-height:1.45}.pm-cr dt{font-weight:600;font-size:var(--t-2);color:var(--muted)}.pm-cr dd{margin:0 0 6px}
+.ci-tasks .pm-pts li{display:flex;border:0;padding:0;background:none;box-shadow:none}.pm-pts{gap:4px}.pm-pts li{display:flex;gap:8px;align-items:flex-start}.pm-pts .i{flex:none;width:17px;height:17px;margin-top:2px;color:var(--att)}.pm-pts .ok .i{color:var(--ok)}.pm-pts em{font-style:normal;color:var(--muted)}
+.pm-al{display:flex;gap:var(--e-3);padding:var(--e-3) var(--e-4);border-radius:var(--r-l);background:var(--attbg);font-size:var(--t-3);line-height:1.5}.pm-al>.i{flex:none;width:20px;height:20px;color:var(--att)}.pm-al p{margin:0 0 6px}
+.pm-cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--e-3)}.pm-cmp dl{padding:var(--e-3);border:1px solid var(--line);border-radius:var(--r-l)}.pm-cmp .mod{background:var(--sunk)}
+#pmFiche{padding:var(--e-5);gap:var(--e-3)}#pmFiche .lb-m{display:flex;gap:var(--e-4);color:var(--muted);font-size:var(--t-3)}#pmFiche .ci-notion>summary{min-height:44px}
+/* une machine sur le plan, un navigateur sur un poste */
+.pm-mac{display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-2)}.pm-mac h3{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--t-5)}.pm-mac h3 .i{width:22px;height:22px;color:var(--accent)}.pm-mac p{margin:0}
+.pm-mac dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:var(--t-3)}.pm-mac dt{color:var(--muted)}.pm-mac dd{margin:0}
+.pm-nav{display:flex;gap:var(--e-2)}.pm-nav input{flex:1;min-width:0;padding:7px 11px;font:var(--t-3) var(--f-ui)}
+.pm-web{margin-top:var(--e-3);min-height:180px;padding:var(--e-4);border:1px solid var(--line);border-radius:var(--r-l);background:var(--field);overflow:auto}
+.pm-ko{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.pm-ko p{margin:0}.pm-ko .i{width:26px;height:26px;color:var(--att)}.pm-ko code{color:var(--muted);font:var(--t-2) var(--f-mono)}
+.labview[data-lab="pme"] :is(.ltask,.lnext),.labview.pme .nl-pal{display:none!important}
+@container (max-width:900px){.pm-jour{grid-template-columns:minmax(0,1fr)}}

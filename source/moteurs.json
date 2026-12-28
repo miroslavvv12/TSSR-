@@ -77,5 +77,8 @@
  "js/modules/winsrv/4g-labs-virtu.js",
  "js/modules/winsrv/4h-labs-pannes.js",
  "js/modules/winsrv/4i-labs-securite.js",
- "js/modules/winsrv/4j-labs-comptes.js", "js/modules/winsrv/4k-labs-messages.js"
+ "js/modules/winsrv/4j-labs-comptes.js", "js/modules/winsrv/4k-labs-messages.js",
+ "js/modules/pme/1-pont.js",
+ "js/modules/pme/2-entreprise.js",
+ "js/modules/pme/3-tickets.js"
 ]
