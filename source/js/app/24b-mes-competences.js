@@ -1,7 +1,7 @@
 /* ---------- Mes compétences : les savoir-faire du titre, leur niveau, les preuves, et quoi faire pour monter ---------- */
 const CPNOM={eff:'droit effectif',share:'partage et NTFS',move:'copier ou déplacer',build:'construire des droits',mdm:'cas du poste partagé',disk:'disques',sr:'Calculs de sous-réseaux',ports:'Questions sur les ports',ordre:'Couches OSI',reseau:'Pannes et trajets'};
 /* Nom d'une activité, sans charger les modules */
-function actNom(g,id){const G=REF.genres[g][1],de=(L,t)=>{const x=L.find(y=>y.id===id);return x?x[t]:id},[a,b]=id.split(':');
+function actNom(g,id){const G=REF.genres[g][1],de=(L,t)=>{const x=L.find(y=>y.id===id);return x?x[t]:id},[a,b]=id.split(':'),v=REF.retires[g+':'+id];if(v)return`${G} : ${v[0]} (retiré)`;
   return g==='cisco'||g==='linux'?`${G} : ${de(LABT[g],'titre')}`:g==='net'?`${G} : ${de(LABT.net,'t')}`:g==='ws'?`${G} : ${de(LABT.ws,'t')}`:g==='dep'?`${G} : ${de(DEP,'t')}`:g==='cas'?`${G} : ${de(TssrCas,'t')}`
     :g==='vm'?`${G} : ${de(VMLABS,'titre')}`:g==='parc'?`${G} : ${parcGet(id).x.t}`:g==='exb'?`${G} ${a.slice(1)}, ${b==='pt'?'partie réseau':'ticket '+b.slice(1)}`
     :g==='atelier'?`${G} : ${id[0]==='s'?'séance':'lab'} ${id.slice(1)}`:g==='fenetres'?`${G} : mission ${id[0]==='s'?id.toUpperCase():id.slice(1)}`:g==='soirs'?`${G} ${id}`:g==='jeux'?CPNOM[id]:g==='droits'?`${G} : ${CPNOM[id]}`:G}

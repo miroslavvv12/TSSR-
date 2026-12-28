@@ -445,3 +445,5 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas simulé** : la charge des liens et du processeur pendant une boucle, le proxy ARP, la fin d'un bail avec le temps.
 - **Tests** : `test_comparer.js` joue tous les labs en trois parties, en même temps ; aucun cas n'est retiré.
 - **Relecture critique, défauts corrigés** : l'inspecteur donnait la commande de spanning-tree à regarder, donc la cause de la boucle ; à l'ouverture d'un lab, les switchs ne disaient rien de la boucle ; après un geste à la souris, les messages n'allaient plus dans `show logging` ni vers le serveur Syslog (défaut né dans ce lot).
+
+- **Doublons retirés (2.28.1)** : labs Cisco `eigrp4` et `dep3`. Un exercice retiré garde sa ligne dans `retires` : ses preuves comptent, il n'est plus proposé. L'exemple et les masques d'`eigrp4` sont passés dans la notion d'`eialea`.

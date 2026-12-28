@@ -164,7 +164,6 @@
  "ospf": ["ospf"],
  "eigrp1": ["eigrp"],
  "eigrptp": ["eigrp"],
- "eigrp4": ["eigrp"],
  "eigrpdep": ["eigrp", "diag"],
  "hsrp": ["passerelle"],
  "glbp": ["passerelle"],
@@ -175,7 +174,6 @@
  "secu": ["sshcisco"],
  "dep1": ["routage", "diag"],
  "dep2": ["trunk", "diag"],
- "dep3": ["dhcp", "diag"],
  "dep4": ["acl", "diag"],
  "dephsrp": ["passerelle", "diag"],
  "depros": ["intervlan", "diag"],
@@ -544,7 +542,6 @@
     "cisco:ospf": "ospf ospf ospf ospf ospf - ospf ospf ios",
     "cisco:eigrp1": "eigrp eigrp eigrp eigrp eigrp - ios",
     "cisco:eigrptp": "ios ios ios eigrp eigrp eigrp eigrp eigrp eigrp - ios",
-    "cisco:eigrp4": "eigrp eigrp eigrp eigrp eigrp eigrp eigrp eigrp - ios",
     "cisco:eigrpdep": "- eigrp eigrp ios eigrp eigrp - ios",
     "cisco:hsrp": "- - passerelle passerelle passerelle passerelle - - passerelle ios",
     "cisco:glbp": "passerelle passerelle passerelle - - - passerelle ios",
@@ -555,7 +552,6 @@
     "cisco:secu": "sshcisco sshcisco sshcisco - - acl ios sshcisco stp sshcisco ios",
     "cisco:dep1": "- ios ios routage routage - ios",
     "cisco:dep2": "- vlan vlan trunk trunk - ios",
-    "cisco:dep3": "- dhcp dhcp dhcp dhcp - ios",
     "cisco:dep4": "- acl acl - ios",
     "cisco:dephsrp": "- passerelle passerelle passerelle - ios",
     "cisco:depros": "- ios ios intervlan intervlan - ios",
@@ -688,5 +684,9 @@
  "soirs:8": "mélange de sept soirs",
  "soirs:15": "mélange de tous les soirs"
 },
-"jamais": ["cisco:dhcp", "cisco:dep3", "atelier:l13"]
+"jamais": ["cisco:dhcp", "atelier:l13"],
+"retires": {
+ "cisco:eigrp4": ["EIGRP : quatre routeurs en ligne", ["eigrp"]],
+ "cisco:dep3": ["Dépannage : pas d'adresse DHCP", ["dhcp", "diag"]]
+}
 }

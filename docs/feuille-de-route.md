@@ -111,10 +111,10 @@ Découpage :
 - [x] Lot 6, publié en 2.26.0 le 25/12/2026 : IPv6. Adresses, SLAAC, DHCPv6, routes et OSPFv3 sur routeurs, PC et serveurs ; quatre labs complets ; comparaison d'une vraie configuration IPv6.
 - [x] Lot 7, publié en 2.27.0 le 28/12/2026 : VPN. Site à site (IPsec avec crypto map, puis IKEv2 avec interface Tunnel et OSPF) et accès distant (WireGuard) ; trois labs complets ; six questions et une question ouverte ; un savoir-faire « Relier des sites et des postes par un VPN » ; inspecteur de paquets et comparaison de configuration étendus aux VPN ; 38e série de tests `vpn_page`.
 - [x] Lot 8, publié en 2.28.0 le 28/12/2026 : pannes réalistes et combinées. Boucle entre switchs, VLAN natif différent, adresse en double et plage DHCP épuisée simulées ; quatre labs de pannes combinées, vingt versions ; liste des adresses données par un serveur DHCP ; 39e série de tests `pannes_reseau_page`. Doublons listés dans `docs/doublons.md`, rien de supprimé.
+- [x] Doublons, publié en 2.28.1 le 28/12/2026 : labs Cisco `eigrp4` et `dep3` retirés le 28/12/2026, avec l'accord de Dimitri.
 - [ ] Reste avant de fermer le chantier 6 : les routes statiques au hasard (`outils/simu/routes.js`, demande du 14/12/2026), puis la suppression de `outils/simu` et de `tests/test_simu.js` avec accord.
 
 ## À trancher avec Dimitri
 
-- Exercices réseau en double (`docs/doublons.md`) : retirer les labs Cisco `eigrp4` et `dep3` ?
-- DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp`, `cisco:dep3` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?
+- DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?
 - Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ?
