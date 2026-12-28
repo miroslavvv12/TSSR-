@@ -21,7 +21,8 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Essai de Dimitri dans Edge, puis version 2.0.0 publiée avec son accord (23/12/2026)
 - [x] Ancien code repris supprimé : `outils/atelier`, `soirs`, `vmlabs`, `vendor`, `linux_sim.js`, `build_entrainement.py`
 - [x] `outils/cisco_sim.js` et `ciscolib` repris puis supprimés
-- [ ] Supprimer le reste une fois repris : `outils/simu`, `entrainement.frag.html`, `tests/test_simu.js`
+- [x] `outils/simu` et `tests/test_simu.js` supprimés le 28/12/2026, une fois repris
+- [ ] Supprimer `entrainement.frag.html` une fois tranché : Fiche J-1, Plan de révision, Mon rythme du soir
 
 `entrainement.html`, `js/`, `sw-appli.js` et `sw.js` à la racine sont construits : ne pas les modifier à la main.
 
@@ -113,7 +114,7 @@ Découpage :
 - [x] Lot 8, publié en 2.28.0 le 28/12/2026 : pannes réalistes et combinées. Boucle entre switchs, VLAN natif différent, adresse en double et plage DHCP épuisée simulées ; quatre labs de pannes combinées, vingt versions ; liste des adresses données par un serveur DHCP ; 39e série de tests `pannes_reseau_page`. Doublons listés dans `docs/doublons.md`, rien de supprimé.
 - [x] Doublons, publié en 2.28.1 le 28/12/2026 : labs Cisco `eigrp4` et `dep3` retirés le 28/12/2026, avec l'accord de Dimitri.
 - [x] Lot 9, publié en 2.29.0 le 28/12/2026 : routes statiques au hasard, demande du 14/12/2026. Cinq niveaux dans « Monter un réseau », un réseau différent à chaque fois, chaque ligne corrigée avec sa raison ; 40e série de tests `routes_page`.
-- [ ] Reste avant de fermer le chantier 6 : supprimer `outils/simu` et `tests/test_simu.js`, avec l'accord de Dimitri.
+- [x] Ménage : `outils/simu` et `tests/test_simu.js` supprimés le 28/12/2026, avec l'accord de Dimitri.
 
 ## À trancher avec Dimitri
 
