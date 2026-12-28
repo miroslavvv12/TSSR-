@@ -157,7 +157,10 @@
 "imprimante": ["diag", "ip", "dns", "ios"],
 "session": ["diag", "sessions"],
 "dossier": ["diag", "groupes", "ntfs", "partage"],
-"matin": ["tickets", "diag"]
+"matin": ["tickets", "diag"],
+"agence": ["diag", "routage", "ip", "dns", "lxreseau", "parefeu"],
+"internet": ["diag", "tickets", "routage", "nat", "dns"],
+"coupure": ["diag", "vlan", "routage", "dhcp", "lxservices"]
 },
 "cisco": {
  "base": ["ios"],

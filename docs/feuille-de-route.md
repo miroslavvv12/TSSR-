@@ -162,6 +162,8 @@ Découpage accepté par Dimitri le 28/12/2026 :
 - [x] Publication de la 2.34.0, le 28/12/2026, avec l'accord de Dimitri
 - [x] Lot 3 (2.35.0) : « Une matinée au support », quatre scénarios de trois tickets (48 mélanges de pannes), priorité par impact et urgence, horloge simulée et délais, appels quand un changement casse autre chose, coupure de courant annoncée, copies et retour en arrière, note sur 20 ; 45e série de tests `matinee_page` et suite `test_matinee.js`
 - [x] Publication de la 2.35.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 4 (2.36.0) : niveau technicien, trois tickets et 14 pannes (agence coupée, Internet coupé, coupure de courant avec deux pannes à la fois), « Passer la main » au fournisseur ou à Alice, note sur six critères ; route statique par une liaison série corrigée dans tous les labs ; 46e série de tests `technicien_page` et suite `test_technicien.js`
+- [x] Publication de la 2.36.0, le 29/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 

@@ -375,6 +375,8 @@ function hop(C, dev, dst) {
   const O = C.owners.filter(x => x.dev === dev && x.ifn === e.ifn), vu = e.nh != null ? e.nh : dst, o = O.find(x => !x.virt && netOf(vu, x.mask) === netOf(x.ip, x.mask)) || O[0]; if (!o) return null;
   if (e.code === 'C') return { key: o.key, target: dst, src: o.ip, ifn: o.ifn };
   if (e.nh != null) return { key: o.key, target: e.nh, src: o.ip, ifn: o.ifn };
+  /* « ip route … s0/0/0 » : sur une liaison série il n'y a que l'autre bout, le routeur lui envoie tout, sans ARP */
+  if (/^Serial/.test(e.ifn)) { const b = C.owners.find(x => x.dev !== dev && x.ip != null && C.find(x.key) === C.find(o.key)); if (b) return { key: o.key, target: b.ip, src: o.ip, ifn: o.ifn }; }
   return { key: o.key, target: dst, src: o.ip, ifn: o.ifn };
 }
 /* Qui répond à la demande ARP ? Une adresse en double : deux appareils répondent. Le simulateur garde le plus proche du demandeur. */

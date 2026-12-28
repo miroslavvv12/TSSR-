@@ -12,6 +12,7 @@
      pose(p, w) la panne (l'objet rendu va dans t.x), sol(p, w) la solution modèle, aide, cause, fait (textes), pts, act (mots attendus) }
    Un ticket en cours : { id, c: cause, w: qui appelle, q: {n° de question: réponse reçue}, am: aide 0 à 2, seul: 1 sans aide, hy: {hypothèse: verdict},
      j: journal (2b-journal.js), ess: [essais demandés à l'utilisateur], vu: 1 si le dernier a marché, rep: { u, c, a, v, d: points déclarés }, av: l'entreprise juste après la panne }
+     es: { a, x: message en cours d'écriture, L: [{ a: à qui, x: ce que l'élève écrit, r: la réponse, k: 'ok' | 'manque' | 'non' | 'aide' }] } : les tickets passés à quelqu'un (niveau technicien : niv 2) }
    Tout se vérifie par l'état de l'entreprise : une autre réparation correcte est acceptée. La cause n'est nommée qu'après la réparation.
    ===================================================================== */
 const Tickets = (() => {
@@ -53,6 +54,8 @@ function sante(p) {
   if (W.net(A).cli.dnsFixe) reste.push('CLI-W11 a un DNS réglé à la main. Il devrait le recevoir du DHCP.'); for (const id of ['PC-RH', 'PC-COMPTA']) if (!N.devs[id].dhcp) reste.push(`${id} a une adresse réglée à la main. La documentation dit : reçue du DHCP.`);
   for (const [id, h] of [['PC-AG1', '21'], ['PC-AG2', '22']]) if (C.n2ip(N.devs[id].ip || 0) !== '192.168.20.' + h) reste.push(`${id} n'a plus l'adresse écrite dans la documentation.`);
   const x = WsFs.trouve(A, DOS + 'Compta'), s = R.part(A, 'Compta'), pers = [...new Set([...(x ? R.fiche(A, x).l || [] : []), ...(s ? s.a : [])].map(e => A.o[e.q]).filter(o => o && o.c === 'user' && o.i !== 500).map(o => o.n))]; if (pers.length) reste.push(`Le dossier Compta porte un droit donné à une personne (${pers.join(', ')}). Un droit se donne à un groupe.`);
+  const gw = /^\s*gateway\s+(\S+)/m.exec(X.lis(p.L, '/etc/network/interfaces') || ''); if (!gw || gw[1] !== S + '254') reste.push('SRV-WEB : la passerelle écrite dans /etc/network/interfaces n\'est pas celle de la documentation. Elle reviendra au prochain démarrage.');
+  if (/^[^#\n]*dport[^\n]*\b80\b[^\n]*drop/m.test(X.lis(p.L, '/etc/nftables.conf') || '')) reste.push('SRV-WEB : /etc/nftables.conf contient encore la règle qui bloque des visiteurs de l\'intranet. Elle reviendra au prochain démarrage.');
   for (const d of Object.values(N.devs)) if ((d.kind === 'switch' || d.kind === 'router') && !d.role && !C.saved(d)) reste.push(`${d.id} : la configuration n'est pas enregistrée. Au prochain redémarrage, ta réparation disparaît (copy running-config startup-config).`);
   return { grave, reste };
 }
@@ -89,11 +92,30 @@ function reessaie(p, t) {
   t.ess.push({ ok: r.ok ? 1 : 0, x, z: r.z }); if (t.ess.length > 12) t.ess.shift(); t.vu = r.ok ? 1 : 0; Journal.note(t, { k: 'e', ok: t.vu }); return { ok: !!r.ok, x };
 }
 /* Tout remettre comme au début du ticket : rend l'entreprise d'alors. Les questions, les hypothèses et les textes restent. */
-function revient(t) { const p = PME.ouvre(t.av); t.ess = []; t.vu = 0; delete t.g; if (t.x) t.x = JSON.parse(t.x0); Journal.note(t, { k: 'r' }); Journal.cale(p, t); return p; }
+function revient(t) { const p = PME.ouvre(t.av); t.ess = []; t.vu = 0; delete t.g; delete t.es; if (t.x) t.x = JSON.parse(t.x0); Journal.note(t, { k: 'r' }); Journal.cale(p, t); return p; }
 /* Un geste demandé à l'utilisateur. S'il change l'entreprise, c'est ton changement : il va dans le journal. */
 function geste(p, t, i) { const g = get(t.id).gestes[i]; Journal.suit(p, t); Journal.note(t, { k: 'g', n: i }); const x = g[1](p, t); Journal.suit(p, t); return t.g = { n: i, x }; }
 /* Une hypothèse : posée (''), puis confirmée ('oui') ou écartée ('non'). null la retire. */
 function suppose(t, h, v) { t.hy = t.hy || {}; if (v === null) delete t.hy[h]; else t.hy[h] = v; Journal.note(t, { k: 'h', h, v: v === null ? 'retire' : v }); }
+/* ---------- Passer la main ----------
+   pts : les points attendus dans le message. Le fournisseur répare seulement si la panne est chez lui, avec des preuves. Alice aide sans donner la réponse. */
+const ESC = {
+  fai: { n: 'le fournisseur d\'accès', q: 'Pour une panne au-delà de R-SIEGE, côté Internet.', pts: [['Ce qui ne marche pas', t => /internet|ligne|connexion|acces|coup|sort/.test(t)], ['Depuis quand', t => /depuis|ce matin|cette nuit|\d ?h\b/.test(t)], ['Tes tests et leur résultat', t => /203\.0\.113|8\.8\.8\.8|ping|tracert|traceroute|g(i|igabitethernet)? ?0\/1|down|test/.test(t)], ['Ta référence de contrat', t => /2291|lrv/.test(t)]] },
+  alice: { n: 'Alice Morel', q: 'Quand tu es bloqué après tes tests. Son aide compte comme un indice.', pts: [['Ce qui ne marche pas', t => /marche|ouvr|coup|panne|repond|acces|joi(n|gn)|bloqu|rien/.test(t)], ['Ce que tu as testé', t => /test|ping|nslookup|tracert|show|regard|verifi|curl|essay/.test(t)], ['Ce que tu attends d\'elle', t => /\?|peux|pourrais|aide|besoin|avis|conseil/.test(t)]] }
+};
+const apres = t => { const J = t.j || [], r = J.map(e => e.k).lastIndexOf('r'); return J.slice(r + 1); }, liste = L => L.map(x => x.replace(/^./, a => a.toLowerCase())).join(', ');
+function escalade(p, t, a, x) {
+  Journal.suit(p, t); const T = get(t.id), c = cause(t), nx = nu(x), man = ESC[a].pts.filter(([, f]) => !f(nx)).map(([n]) => n), E = apres(t).filter(e => e.k === 't'), va = T.va(p, t); let k, r;
+  if (a === 'fai') {
+    const te = T.hyp.find(h => h.id === 'fai'), preuve = te && E.some(e => te.te.test(`${e.o} ${e.c}`.toLowerCase()));
+    if (c.esc !== 'fai' || va) { k = 'non'; r = 'Bonjour. Nous avons testé votre ligne : elle est bonne, et nous joignons votre routeur. La panne est de votre côté, dans vos réglages ou avant le routeur. Nous fermons votre demande.'; }
+    else if (!preuve || man.length) { k = 'manque'; r = `Bonjour. Avant d'ouvrir un dossier, il nous manque : ${[...man.map(n => n.replace(/^./, y => y.toLowerCase())), ...(!preuve && !man.includes('Tes tests et leur résultat') ? ['un vrai test fait depuis votre routeur'] : [])].join(', ')}.`; }
+    else { autrui(p, t, () => c.sol(p, t.w)); k = 'ok'; r = c.rep; }
+  } else if (va) { k = 'non'; r = 'De mon côté, tout a l\'air de marcher. Fais réessayer la personne avant de m\'appeler.'; }
+  else if (E.length < 2 || man.length) { k = 'manque'; r = E.length < 2 ? 'Je suis en réunion. Fais au moins deux tests, et dis-moi ce qu\'ils donnent : je t\'aiderai mieux.' : `Je veux bien t'aider, mais il me manque : ${liste(man)}.`; }
+  else { k = 'aide'; r = c.piste; }
+  const e = t.es = t.es || {}; (e.L = e.L || []).push({ a, x: String(x).trim(), r, k }); e.x = ''; Journal.note(t, { k: 'x', a, r: k }); if (k === 'ok') t.vu = 0; return k;
+}
 /* Les tests du journal qui peuvent prouver ou écarter une hypothèse */
 const preuves = (t, h) => { const y = get(t.id).hyp.find(x => x.id === h); return (t.j || []).filter(e => e.k === 't' && y.te.test(`${e.o} ${e.c}`.toLowerCase())); };
 
@@ -113,5 +135,5 @@ const trace = t => `Ticket de ${G[t.w].n}, « ${get(t.id).t} ». Cause : ${t.rep
 
 /* Ce que presque tous les tickets partagent : la réponse à l'utilisateur et sa question « depuis quand » */
 const DIT = [['Tu dis que c\'est réparé', t => /march|fonctionn|repar|retabli|resolu|de nouveau|s'ouvre|accessible|pouvez (de nouveau|maintenant)|remis/.test(t)], ['Sans mot technique', t => !/\b(vlan|nginx|cname|dns|dhcp|ntfs|interface|shutdown|switch|ssh|systemctl|port|enregistrement|serveur web|passerelle|annuaire|active directory|acl|adresse ip|gg_\w*|dl_\w*)\b/.test(t)], ['Tu dis quoi faire si ça recommence', t => /\bsi (ca|cela|le|la|l'|vous|tu|jamais|un)\b|recommenc|revien|reprodui|rappel|contact|preven|previen|hesite|signal/.test(t)]];
-return { T, ajoute, get, cause, appelants, tire, commence, demande, reessaie, revient, geste, suppose, preuves, points, etapes, ferme, trace, sante, assez, nu, vu, bonne, intranet, internet, imprime, bloque, compte, acces, hote, posteDe, prenom, sw, root, dns, zone, rec, POSTES, DIT, URL: U };
+return { T, ajoute, get, cause, appelants, tire, commence, demande, reessaie, revient, geste, suppose, preuves, escalade, ESC, points, etapes, ferme, trace, sante, assez, nu, vu, bonne, intranet, internet, imprime, bloque, compte, acces, hote, posteDe, prenom, sw, root, dns, zone, rec, POSTES, DIT, URL: U };
 })();

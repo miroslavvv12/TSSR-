@@ -4,6 +4,7 @@
    t.j : [{ k, … }]   q : question posée { n }        h : hypothèse { h, v: '' posée, 'oui' confirmée, 'non' écartée }
                       t : test { o: machine, c: commande }     m : changement { z: [zones touchées] }
                       g : geste demandé à l'utilisateur { n }   e : essai de l'utilisateur { ok }     r : retour au début du ticket
+                      x : ticket passé à quelqu'un { a: à qui, r: 'ok' réparé, 'manque' renvoyé, 'non' refusé, 'aide' }
    Un changement n'est jamais deviné d'après la commande : on compare l'état de l'entreprise avant et après.
    empreinte(p) : { 'SW-SIEGE : configuration': texte, … }. Ce qui bouge tout seul (journaux, caches, baux, heures) n'y est pas.
    ===================================================================== */

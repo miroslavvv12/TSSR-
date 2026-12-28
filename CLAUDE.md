@@ -42,7 +42,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
-python outils/tests/jouer.py                   tous les tests, environ cinq minutes (45 séries)
+python outils/tests/jouer.py                   tous les tests, environ cinq minutes (46 séries)
 python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
@@ -79,7 +79,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/js/app/` | une rubrique par fichier |
 | `source/js/parcours/` | leçons et mises en situation |
 | `source/js/modules/` | simulateurs, labs, atelier, examens |
-| `source/js/modules/pme/` | l'entreprise simulée : `1-pont.js` (relie réseau, Windows et Linux : `Pont.va`, `Pont.web`), `2-entreprise.js` (la PME, sa documentation, `PME.neuve/sauve/ouvre`), `2b-journal.js` (`Journal` : questions, hypothèses, tests et changements, notés seuls), `3-tickets.js` (déroulement d'un ticket, `sante`), `3a-` à `3c-` (les tickets), `4-demarche.js` (`Demarche.note`), `5-page.js` (accueil, fiche du ticket, écrans prêtés). Chaque simulateur appelle `H.fait(machine, commande)` après une commande, un test ou une fenêtre ouverte ; un changement se voit en comparant deux `Journal.empreinte(p)`, jamais d'après la commande. État : `tssr2-pme` |
+| `source/js/modules/pme/` | l'entreprise simulée : `1-pont.js` (relie réseau, Windows et Linux : `Pont.va`, `Pont.web`), `2-entreprise.js` (la PME, sa documentation, `PME.neuve/sauve/ouvre`), `2b-journal.js` (`Journal` : questions, hypothèses, tests et changements, notés seuls), `3-tickets.js` (déroulement d'un ticket, `sante`), `3a-` à `3c-` et `3e-` (les tickets), `escalade` (passer la main), `4-demarche.js` (`Demarche.note`), `5-page.js` (accueil, fiche du ticket, écrans prêtés). Chaque simulateur appelle `H.fait(machine, commande)` après une commande, un test ou une fenêtre ouverte ; un changement se voit en comparant deux `Journal.empreinte(p)`, jamais d'après la commande. État : `tssr2-pme` |
 | `source/js/hors-ligne/` | `sw-appli.js` (l'appli) et `sw-cours.js` (devient `sw.js`, le site de cours) |
 
 **Progression** (`js/base/progression.js`) : elle ne doit **jamais** être perdue.
@@ -112,6 +112,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Séance du jour (`js/app/38-seance-du-jour.js`) : `priorites()` choisit les savoir-faire à reprendre, `planSteps()` répartit le temps et écrit la phrase (`pq`). Toute modification passe par `seance_page.py` : son élève simulé doit finir le parcours en 30 min, 1 h et 2 h par jour.
 - Test de positionnement (`js/app/26a-positionnement.js`) : une leçon validée porte `po` (jour) dans `S.parc.r` ; ce qu'il lui reste à pratiquer se lit par `parcReste(o)`, jamais directement dans `o.x.p`. Test : `positionnement_page.py`.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`, `v: 1` s'il a des variantes), `activites` et `objectifs`.
+- Ticket de niveau technicien (`niv: 2`, `pme/3e-tickets-technicien.js`) : `h` peut être une liste (deux pannes), `esc: 'fai'` et `rep` quand la panne est chez le fournisseur, `piste` (ce que dit Alice, sans la cause ni la commande). `Tickets.escalade` contrôle le message ; la note a un sixième critère. Compléter `A`, `F` et `NOMME` dans `test_technicien.js`, et `technicien_page.py` pour l'écran. SRV-DC1 garde son adresse et sa passerelle : le simulateur ne permet pas de les changer, donc pas de panne là.
 - Matinée au support (`pme/3d-matinee.js`, page dans `5a-matinee-page.js`) : un scénario = trois tickets existants avec leurs causes possibles, l'appelant, l'heure, l'impact et l'urgence vrais, le message et la réponse à « qu'est-ce qui presse ». Le temps vient de `COUT`, jamais de la montre ; une conséquence vient de `casse(p)`, jamais d'un tirage. Tous les mélanges de causes doivent se réparer (`test_matinee.js`). Un message ne nomme jamais la cause.
 - Ticket de l'entreprise (`Tickets.ajoute({…})`, format complet en tête de `pme/3-tickets.js`) : questions, gestes demandés à la personne, hypothèses (`te` reconnaît les tests utiles), quatre étapes avec trois niveaux d'aide, notion, sources, bilan, et `C`, les pannes : `pose`, `sol`, `h` (la bonne hypothèse), `z` (zones du journal où la réparation est normale), textes et mots attendus. Le déclarer aussi dans `LABT.pme` et `activites.pme`. `test_entreprise.js` joue pour chaque panne la solution modèle, une autre solution, rien, et l'erreur classique : compléter `A2`, `F2`, `NOMME` et `UT`.
 

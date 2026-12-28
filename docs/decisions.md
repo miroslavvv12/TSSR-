@@ -525,3 +525,16 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas simulé, et dit** : prévenir les personnes qui attendent ; la vraie durée d'une sauvegarde.
 - **Relecture critique, défauts corrigés** : quand deux pannes se croisaient, la réponse d'une collègue faisait croire que toute l'entreprise avait le même problème ; un poste réparé restait « en panne » à cause de l'intranet coupé pour tous ; la fiche du ticket pris restait cachée sous la file ; une ligne de note affichait le maximum alors qu'un point manquait.
 - **Sources lues le 28/12/2026** : Microsoft Learn (priorité d'un incident dans Service Manager, sauvegarde et restauration d'un contrôleur de domaine virtuel).
+
+## 29/12/2026, chantier 8, lot 4 : le technicien et l'escalade (2.36.0)
+
+- **Trois tickets, 14 pannes** qui traversent le réseau, Windows et Linux : l'agence coupée (route du retour, adresse de la liaison, passerelle ou pare-feu de SRV-WEB, pare-feu DNS de SRV-DC1), Internet coupé (deux pannes chez le fournisseur, trois chez nous), la coupure de courant (deux pannes à la fois, quatre mélanges).
+- **Une bonne escalade a quatre points** : ce qui ne marche pas, depuis quand, les tests et leur résultat, la référence du contrat. Le fournisseur renvoie une panne qui est chez nous, et demande ce qui manque. Il faut aussi un vrai test dans le journal : écrire « j'ai testé » ne suffit pas.
+- **Alice oriente, sans nommer la cause.** Son aide compte comme un indice, et n'est donnée qu'après deux tests.
+- **Note** : « cerner » et « vérifier » passent à 1 point, un sixième critère « Passer la main, ou non » vaut 2 points. Le support garde ses cinq critères.
+- **Deux pannes** : deux bonnes hypothèses sont attendues, l'ordre des réparations est libre, et rien ne doit dépendre d'un redémarrage oublié.
+- **Moteur réseau corrigé** : « ip route … s0/0/0 » (route par une interface série, sans adresse du voisin) entrait dans la table mais ne menait nulle part au-delà de l'autre bout. Une liaison série n'a pas d'ARP : le paquet va à l'autre routeur. Vaut pour tous les labs. Par une interface Ethernet, le simulateur demande toujours l'adresse du voisin.
+- **Écarté** : la mauvaise passerelle sur SRV-DC1. Le simulateur ne laisse pas changer son adresse, l'élève n'aurait donc pas pu réparer.
+- **Pas simulé, et dit** : l'attente du fournisseur ; un serveur DNS réel essaie aussi les serveurs racine quand son redirecteur se tait.
+- **Relecture critique, défauts corrigés** : la réparation faite par le fournisseur était reprochée à l'élève ; la note disait « tu n'as touché qu'à ce qui était en cause » alors que rien n'avait été changé ; le bloc « Passer la main » était tassé ; une case vide décalait les lignes de la documentation.
+- **Sources lues le 29/12/2026** : Microsoft Learn (règles du pare-feu Windows, redirecteurs DNS, niveaux d'un incident dans Service Manager), Cisco (dépannage du NAT), nftables.org et wiki.debian.org (règles et fichier de démarrage).

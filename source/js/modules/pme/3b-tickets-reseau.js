@@ -10,6 +10,7 @@ const etendue = p => W.net(p.A).dhcp.sc.find(e => e.id === S + '0');
 
 /* ---------- « Je n'ai plus rien sur mon ordinateur » ---------- */
 const voit = w => { const a = intranet(w), b = internet(w); return a && b ? '' : !a && !b ? 'rien ne s\'ouvre, ni l\'intranet ni Internet' : a ? 'l\'intranet s\'ouvre, mais pas Internet' : 'Internet s\'ouvre, mais pas l\'intranet'; };
+Tickets.voit = voit;
 /* Les collègues : ceux qui ont exactement le même problème, puis ceux qui en ont un autre (pendant une matinée, deux pannes peuvent se croiser) */
 const autres = w => { const v = voit(w), L = POSTES.filter(x => x !== w && voit(x)), k = L.filter(x => voit(x) === v), d = L.filter(x => voit(x) !== v), n = POSTES.length - 1; return k.length === n ? 'Oui, plus personne n\'a rien.' : k.length ? `Il y a aussi ${k.map(prenom).join(' et ')}. Pour les autres, ça marche.` : !d.length ? 'Non, chez les autres tout marche. Il n\'y a que moi.' : `Non, il n'y a que moi à avoir ça. Chez ${d.length === n ? 'les autres' : d.map(prenom).join(' et ')}, ${voit(d[0])}.`; };
 /* Ce qui manque encore à cette personne-là. Une panne que tout le monde partage n'est plus celle de son poste. */
