@@ -208,6 +208,7 @@
  "https": ["certificats", "lxweb"],
  "bannir": ["durcir", "journaux"],
  "audit": ["durcir", "lxcomptes"],
+ "maj": ["misesajour", "lxservices"],
  "plein": ["lxdisques", "journaux", "diag"],
  "coupure": ["lxreseau", "diag"],
  "entree": ["lxssh", "diag"],
@@ -314,7 +315,8 @@
  "wspoint": ["pointscontrole", "misesajour"],
  "wsmatin": ["dhcp", "dns", "diag"],
  "wssession": ["sessions", "diag"],
- "wscoupure": ["sauvegarde", "serveur", "diag"]
+ "wscoupure": ["sauvegarde", "serveur", "diag"],
+ "wspare": ["durcir", "serveur"]
 },
 "vm": {
  "prep": ["vm"],
@@ -634,6 +636,7 @@
     "linux:https": "certificats lxweb lxweb certificats",
     "linux:bannir": "lxservices durcir durcir durcir",
     "linux:audit": "lxcomptes lxcomptes lxcomptes durcir lxdroits lxdroits lxssh",
+    "linux:maj": "misesajour misesajour lxservices misesajour misesajour",
     "linux:plein": "lxdisques lxdisques lxservices lxservices journaux",
     "linux:coupure": "lxreseau lxreseau lxreseau durcir",
     "linux:entree": "journaux lxssh lxdroits lxcomptes",
@@ -657,6 +660,7 @@
     "ws:wsmatin": "dhcp dhcp dns dns -",
     "ws:wssession": "domaine sessions sessions sessions sessions",
     "ws:wscoupure": "journaux serveur taches sauvegarde sauvegarde -",
+    "ws:wspare": "durcir durcir durcir durcir serveur -",
     "atelier:s1": "sousreseaux cablage ios vlan ip ios intervlan passerelle - vlan ios ip",
     "atelier:s2": "sousreseaux cablage ios routage rip ospf eigrp dhcp dhcp routage dhcp ip nat",
     "atelier:l1": "cablage ios ios ip routage",

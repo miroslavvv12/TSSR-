@@ -127,13 +127,14 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 | Compte d'administration séparé | une question | un lab |
 | Départ d'un salarié | `ws:depart`, mission courte sans variante | un lab complet, avec le départ d'un administrateur |
 | SSH, ports, ACL, visiteurs | `cisco:secu`, `net:l-ssh`, `net:secu`, `net:l-psec`, `net:l-acl`, `net:wifi`, `net:wifip` | rien |
-| Pare-feu simple | Linux (`linux:parefeu`) et réseau (`net:dmz`) | Windows : ni commande ni fenêtre simulées |
-| Services inutiles | Linux (`linux:audit`) | Windows |
-| Mises à jour | WSUS (`ws:wswsus`) | Linux : apt est simulé, aucun lab ne le demande |
+| Pare-feu simple | Linux (`linux:parefeu`), réseau (`net:dmz`), Windows (`ws:wspare`) | rien |
+| Services inutiles | Linux (`linux:audit`), Windows (`ws:wspare`) | rien |
+| Mises à jour | WSUS (`ws:wswsus`), Linux (`linux:maj`) | rien |
 | Sauvegarde et restauration testée | `linux:sauve`, `linux:bsauve`, `ws:wssauve` | rien |
 | Hameçonnage | une question à choix, une question ouverte | reconnaître, réagir, prévenir : aucun exercice |
 
-- [ ] Lot 1, à valider : pare-feu et services inutiles sous Windows, mises à jour de sécurité sous Linux
+- [x] Lot 1 (2.30.0) : `ws:wspare` (pare-feu et services inutiles d'un serveur Windows, fenêtre « Pare-feu » et commandes `NetFirewall`), `linux:maj` (dépôt de sécurité, noyau, `unattended-upgrades`), sept questions
+- [ ] Publication de la 2.30.0, avec l'accord de Dimitri
 - [ ] Lot 2, à valider : compte d'administration séparé, départ d'un administrateur, questions sur les mots de passe
 - [ ] Lot 3, à valider : hameçonnage, du message reçu à l'alerte
 

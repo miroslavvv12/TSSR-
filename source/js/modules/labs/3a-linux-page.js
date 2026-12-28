@@ -67,7 +67,7 @@ if (typeof document !== 'undefined') (function () {
   function change(b, k) { const s = ST.labs[lab.id]; if (s.n && !s.vu && armV !== b) { versions(); armV = b; b.textContent = 'Confirmer : ce passage sera effacé'; return; } load(lab.id, true, k); q('#lxTitle').scrollIntoView({ block: 'nearest' }); }
   function renderNotion() {
     const n = lab.notion, box = q('#lxNot'), s = ST.labs[lab.id] || {}; box.hidden = !n; if (!n) return; box.open = !s.n && !s.done && !lab.k;
-    q('#lxNotB').innerHTML = n.p.map(x => `<p>${typo(esc(x))}<\/p>`).join('') + `<pre class="topo">${esc(n.schema)}<\/pre><h4 aria-level="2">Les mots à connaître<\/h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}<\/dt><dd>${typo(esc(d))}<\/dd>`).join('')}<\/dl><p class="empty">Hors cours. Sources lues le 23/12/2026 : ${lab.sources.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${typo(esc(t))}<\/a>`).join(' · ')}<\/p>`;
+    q('#lxNotB').innerHTML = n.p.map(x => `<p>${typo(esc(x))}<\/p>`).join('') + `<pre class="topo">${esc(n.schema)}<\/pre><h4 aria-level="2">Les mots à connaître<\/h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}<\/dt><dd>${typo(esc(d))}<\/dd>`).join('')}<\/dl><p class="empty">Hors cours. Sources lues le ${lab.lu || '23/12/2026'} : ${lab.sources.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${typo(esc(t))}<\/a>`).join(' · ')}<\/p>`;
   }
   /* Bilan de fin de lab */
   function renderRecap() {

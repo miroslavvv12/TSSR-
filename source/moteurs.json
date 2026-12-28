@@ -18,6 +18,7 @@
  "js/modules/labs/1o-linux-tls.js",
  "js/modules/labs/1p-linux-fail2ban.js",
  "js/modules/labs/1q-linux-journaux.js",
+ "js/modules/labs/1r-linux-mises-a-jour.js",
  "js/modules/labs/2-linux-labs.js",
  "js/modules/labs/2a-linux-labs-complets.js",
  "js/modules/labs/2b-linux-labs-exploitation.js",
