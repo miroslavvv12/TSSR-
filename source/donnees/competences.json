@@ -156,7 +156,8 @@
 "poste": ["diag", "ip", "dns", "cablage", "dhcp"],
 "imprimante": ["diag", "ip", "dns", "ios"],
 "session": ["diag", "sessions"],
-"dossier": ["diag", "groupes", "ntfs", "partage"]
+"dossier": ["diag", "groupes", "ntfs", "partage"],
+"matin": ["tickets", "diag"]
 },
 "cisco": {
  "base": ["ios"],

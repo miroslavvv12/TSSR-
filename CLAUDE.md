@@ -42,7 +42,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
-python outils/tests/jouer.py                   tous les tests, environ cinq minutes (44 séries)
+python outils/tests/jouer.py                   tous les tests, environ cinq minutes (45 séries)
 python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
@@ -112,6 +112,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Séance du jour (`js/app/38-seance-du-jour.js`) : `priorites()` choisit les savoir-faire à reprendre, `planSteps()` répartit le temps et écrit la phrase (`pq`). Toute modification passe par `seance_page.py` : son élève simulé doit finir le parcours en 30 min, 1 h et 2 h par jour.
 - Test de positionnement (`js/app/26a-positionnement.js`) : une leçon validée porte `po` (jour) dans `S.parc.r` ; ce qu'il lui reste à pratiquer se lit par `parcReste(o)`, jamais directement dans `o.x.p`. Test : `positionnement_page.py`.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`, `v: 1` s'il a des variantes), `activites` et `objectifs`.
+- Matinée au support (`pme/3d-matinee.js`, page dans `5a-matinee-page.js`) : un scénario = trois tickets existants avec leurs causes possibles, l'appelant, l'heure, l'impact et l'urgence vrais, le message et la réponse à « qu'est-ce qui presse ». Le temps vient de `COUT`, jamais de la montre ; une conséquence vient de `casse(p)`, jamais d'un tirage. Tous les mélanges de causes doivent se réparer (`test_matinee.js`). Un message ne nomme jamais la cause.
 - Ticket de l'entreprise (`Tickets.ajoute({…})`, format complet en tête de `pme/3-tickets.js`) : questions, gestes demandés à la personne, hypothèses (`te` reconnaît les tests utiles), quatre étapes avec trois niveaux d'aide, notion, sources, bilan, et `C`, les pannes : `pose`, `sol`, `h` (la bonne hypothèse), `z` (zones du journal où la réparation est normale), textes et mots attendus. Le déclarer aussi dans `LABT.pme` et `activites.pme`. `test_entreprise.js` joue pour chaque panne la solution modèle, une autre solution, rien, et l'erreur classique : compléter `A2`, `F2`, `NOMME` et `UT`.
 
 ## À lire au besoin

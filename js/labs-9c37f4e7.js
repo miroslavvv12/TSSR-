@@ -12237,14 +12237,14 @@ function change() { oublie(); const cp = veille(); draw(); win(); check(); save(
 
 /* ---------- Messages et annulation ---------- */
 let avis = '';   // une coupure de port ne doit pas être effacée par le message qui suit dans la même action
-function msg(t, bad, un) { if (avis && t !== avis) { t = t.replace(/\s*$/, ' ') + avis; bad = 1; } if (avis) setTimeout(() => { avis = ''; }); const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
+function msg(t, bad, un) { if (avis && t !== avis) { t = t.replace(/\s*$/, ' ') + avis; bad = 1; } if (avis) setTimeout(() => { avis = ''; }); const m = q('#nlMsg'); m.className = 'nl-msg' + (bad ? ' ko' : ''); m.textContent = t; if (un && !Retour.bloque) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Annuler'; b.onclick = annule; m.append(' ', b); } }
 function keep(t) { msg(t, 0, 1); }
 /* Historique : un pas par vraie modification (les pings et l'affichage n'en créent pas) */
 const sig = t => Retour.signe(t, Retour.reseau);
 let fige = false;
 function histo(p) { const t = JSON.stringify(p), g = sig(t); if (fige) { fige = false; sigD = g; } else if (g !== sigD) { if (etatD) passe.push(etatD); if (passe.length > 60) passe.shift(); futur = []; sigD = g; } etatD = t; boutH(); }
 function boutH() { const a = q('#nlUndo'), b = q('#nlRedo'); if (a) { a.disabled = !passe.length; b.disabled = !futur.length; } }
-function remet(de, vers, t) { if (!de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); if (cur.pme) cur.pme.P.N = N; DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; for (const i of [...gr]) if (!N.devs[i]) gr.delete(i); from = null; pop(); fige = true; change(); boutH(); msg(t); }
+function remet(de, vers, t) { if (Retour.bloque || !de.length) return; vers.push(etatD); etatD = de.pop(); sigD = sig(etatD); N = unpack(JSON.parse(etatD)); if (cur.pme) cur.pme.P.N = N; DEF = cur.e ? cur.e.f(N.v || X.vals(cur.e)) : null; if (sel && !N.devs[sel]) sel = null; for (const i of [...gr]) if (!N.devs[i]) gr.delete(i); from = null; pop(); fige = true; change(); boutH(); msg(t); }
 function annule() { remet(passe, futur, 'C\'est annulé.'); }
 function refait() { remet(futur, passe, 'C\'est rétabli.'); }
 

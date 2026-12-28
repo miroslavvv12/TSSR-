@@ -101,7 +101,8 @@ window.Terminal=(()=>{
 
 /* ---------- Annuler et rétablir dans un lab ----------
    Un pas par vrai changement : tester, afficher ou changer de dossier n'en crée pas.
-   o : hors(clé, objet) vrai pour ce qui ne compte pas, remet(texte) recharge cet état, dit(texte) l'annonce, bar : où poser les boutons. */
+   o : hors(clé, objet) vrai pour ce qui ne compte pas, remet(texte) recharge cet état, dit(texte) l'annonce, bar : où poser les boutons.
+   Retour.bloque : vrai pendant une matinée au support (5-page.js de l'entreprise), où l'on ne revient en arrière qu'avec une copie. */
 window.Retour=(()=>{
   const MAX=40,tous=[];
   const ic=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -117,8 +118,8 @@ window.Retour=(()=>{
       debut(t){P=[];F=[];E=t;S=sig(t);maj()},
       note(t,nom){if(E==null)return x.debut(t);const s=sig(t);if(gel)S=s;   /* l'état qu'on vient de remettre, relu par le simulateur : pas un nouveau changement */
         else if(s!==S){P.push({t:E,nom:String(nom||'dernier changement').slice(0,60)});if(P.length>MAX)P.shift();F=[];S=s;maj()}E=t},
-      annule(){va(P,F,'Annulé')},refait(){va(F,P,'Rétabli')},get peut(){return P.length>0},get peutR(){return F.length>0},vue:v};
-    function va(de,vers,mot){const p=de.pop();if(!p)return;vers.push({t:E,nom:p.nom});E=p.t;S=sig(E);gel=true;try{o.remet(E)}finally{gel=false}o.dit(`${mot} : ${p.nom}`);maj()}
+      annule(){va(P,F,'Annulé')},refait(){va(F,P,'Rétabli')},get peut(){return !Retour.bloque&&P.length>0},get peutR(){return !Retour.bloque&&F.length>0},vue:v};
+    function va(de,vers,mot){if(Retour.bloque)return;const p=de.pop();if(!p)return;vers.push({t:E,nom:p.nom});E=p.t;S=sig(E);gel=true;try{o.remet(E)}finally{gel=false}o.dit(`${mot} : ${p.nom}`);maj()}
     a.onclick=x.annule;r.onclick=x.refait;maj();tous.push(x);return x}
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase(),av=k==='z'&&!e.shiftKey,ap=k==='y'||k==='z'&&e.shiftKey;if(!av&&!ap)return;

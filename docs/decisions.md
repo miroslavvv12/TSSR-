@@ -511,3 +511,17 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas simulé, et dit** : la file d'attente, le pilote et le papier de l'imprimante ; la fin automatique d'un verrouillage ; un poste qui redemande seul son adresse.
 - **Relecture critique, défauts corrigés** : la carte d'un ticket disait déjà qu'une seule personne était touchée ; ouvrir la fenêtre Fichiers comptait comme une vérification des droits ; une piste laissée sans verdict passait pour juste ; un ticket pouvait être noté « réparé » alors que Paul n'entrait toujours pas.
 - **Sources lues le 28/12/2026** : Microsoft Learn (DHCP et adresse automatique, verrouillage des comptes, `Unlock-ADAccount`, `Set-ADAccountPassword`, groupes et ouverture de session, accès refusé à un partage, dépannage de l'impression).
+
+## 29/12/2026, chantier 8, lot 3 : priorités et risques (2.35.0)
+
+- **Une matinée, trois tickets déjà connus** : les pannes sont celles du lot 2, avec un autre message. Quatre scénarios, 48 mélanges. Les trois pannes sont là dès 8 h ; un ticket arrive quand quelqu'un s'en aperçoit.
+- **Priorité = impact × urgence**, trois niveaux chacun, de P1 à P4. Le principe vient de la documentation de Microsoft Service Manager ; le tableau et les délais (1 h, 2 h, 4 h, 8 h) sont ceux de l'entreprise inventée, et l'appli le dit. Le ton d'un message ne suit pas toujours sa gravité.
+- **L'horloge est simulée** : chaque geste coûte un nombre fixe de minutes. Lire et réfléchir ne coûte rien : un débutant n'est pas puni parce qu'il est lent. Le délai s'arrête quand la personne confirme que ça remarche.
+- **Les conséquences viennent de l'état de l'entreprise**, jamais d'un tirage : ce qui marchait et ne marche plus fait appeler quelqu'un. Une coupure de moins de quatre minutes passe inaperçue. Regarder se fait sur une copie, sans toucher aux mémoires ni aux journaux.
+- **Coupure de courant annoncée** dans trois scénarios : R-SIEGE et SW-SIEGE redémarrent. Une réparation pas enregistrée est perdue.
+- **Revenir en arrière demande une copie** : les boutons « Annuler » sont retirés pendant la matinée. Copie demandée avant de changer un fichier, le réseau ou le pare-feu de SRV-WEB, et le DNS, le DHCP, l'adresse ou les droits de SRV-DC1. Un simple `cp` est accepté sous Linux. Rien n'est exigé pour déverrouiller un compte ni pour un switch : sa configuration de démarrage sert de retour.
+- **SRV-DC1** : sauvegarde de l'état du système, longue à remettre. Microsoft déconseille l'instantané comme sauvegarde d'un contrôleur de domaine.
+- **Note sur 20** : priorité 4, ordre 2, délais 2, ne rien casser 2, retour possible 2, démarche 4, propre 2, textes 2. Sous 10, la matinée compte comme « guidée ».
+- **Pas simulé, et dit** : prévenir les personnes qui attendent ; la vraie durée d'une sauvegarde.
+- **Relecture critique, défauts corrigés** : quand deux pannes se croisaient, la réponse d'une collègue faisait croire que toute l'entreprise avait le même problème ; un poste réparé restait « en panne » à cause de l'intranet coupé pour tous ; la fiche du ticket pris restait cachée sous la file ; une ligne de note affichait le maximum alors qu'un point manquait.
+- **Sources lues le 28/12/2026** : Microsoft Learn (priorité d'un incident dans Service Manager, sauvegarde et restauration d'un contrôleur de domaine virtuel).
