@@ -1,0 +1,49 @@
+/* =====================================================================
+   « Monter un réseau » : l'onglet « VPN » d'un PC ou d'un serveur (WireGuard).
+   Le moteur est dans 4e-vpn.js ; ici, seulement l'affichage. c = { S, esc, change, msg, q, qa } vient de 8-reseau-simulateur.js.
+   Fenêtre redessinée, sans reprendre celle de WireGuard. Comme le vrai, elle ne dit jamais pourquoi un échange échoue : c'est l'inspecteur de paquets qui l'explique.
+   ===================================================================== */
+const FenetreVPN = (() => {
+const V = CiscoSim.VPN, n2 = CiscoSim.n2ip;
+let presse = null;   // dernière clé publique copiée : { de, k }
+const neuf = (on = 0) => ({ on, k: V.cle('n' + Math.random()), a: null, l: 24, peers: [] });
+/* Un poste montre l'onglet dès que le plan se sert de WireGuard */
+const onglet = (N, d) => d.wg || (d.role !== 'srv' && Object.values(N.devs).some(x => x.wg)) ? [['vpn', 'VPN']] : [];
+const champ = (c, id, l, v, ph) => `<label>${l}<input type="text" id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${c.esc(v || '')}" placeholder="${ph || ''}"></label>`;
+const service = d => `<label class="nl-ck"><input type="checkbox" id="nlWgOn"${d.wg && d.wg.on ? ' checked' : ''}> <span><b>VPN</b> (WireGuard, UDP 51820 d'habitude)</span></label>`;
+function active(c, d, on) {
+  if (on && d.wg.a == null) return c.msg(`Donne d'abord à ${d.id} une adresse dans le tunnel, puis enregistre.`, 1);
+  d.wg.on = on ? 1 : 0; if (!on) delete d.vpnm; c.change(); c.msg(on ? `Le tunnel de ${d.id} est activé.${d.wg.peers.length ? '' : ' Il ne connaît encore aucun voisin.'}` : `Le tunnel de ${d.id} est arrêté.`); return true;
+}
+function brancheService(c, d, ouvre) { const b = c.q('#nlWgOn'); b.onchange = () => { if (!d.wg) { d.wg = neuf(); c.change(); ouvre(); return c.msg(`WireGuard est installé sur ${d.id}. Règle-le dans l'onglet « VPN ».`); } if (active(c, d, b.checked) !== true) b.checked = false; }; }
+
+function vue(c, B, d, N) {
+  if (!d.wg) { B.innerHTML = `<p>WireGuard n'est pas installé sur ${c.esc(d.id)}. C'est un logiciel de VPN : il chiffre le trafic entre ce poste et un serveur.</p><div class="actions"><button class="btn" id="nlWgI">Installer WireGuard</button></div>`; c.q('#nlWgI').onclick = () => { d.wg = neuf(); c.change(); c.msg(`WireGuard est installé sur ${d.id}. Ses deux clés viennent d'être créées.`); }; return; }
+  const w = d.wg, srv = d.role === 'srv', t = c.esc, E = V.etatWg(N, d), m = d.vpnm || {};
+  const il = s => s < 60 ? `il y a ${s} s` : `il y a ${Math.floor(s / 60)} min`, etat = p => { if (!w.on) return 'tunnel arrêté'; const x = m[p.pub], e = E.find(y => y.p === p); return x ? `dernier échange de clés ${il(Math.max(1, Math.round((Date.now() - x.t) / 1000)))}${e && e.ok ? '' : ' ; plus de réponse depuis'}` : 'aucun échange de clés'; };
+  B.innerHTML = `<div class="nl-frm"><div class="nl-tw"><table class="nl-tb"><tr><th scope="row">Tunnel</th><td>${w.on ? 'activé' : 'arrêté'} <button class="btn mini" type="button" id="nlWgA">${w.on ? 'Arrêter' : 'Activer'}</button></td></tr><tr><th scope="row">Clé publique</th><td><code class="nl-ip" id="nlWgPub">${t(V.publique(w.k))}</code><br><button class="btn mini" type="button" id="nlWgC">Copier</button> <span class="in-n">à donner à l'autre côté</span></td></tr><tr><th scope="row">Clé privée</th><td>cachée <span class="in-n">: elle ne quitte jamais ${t(d.id)}</span></td></tr></table></div>
+<form id="nlWgF"><div class="nl-form">${champ(c, 'nlWgAd', 'Adresse dans le tunnel', w.a != null ? `${n2(w.a)}/${w.l}` : '', '10.8.0.1/24')}${champ(c, 'nlWgP', srv ? 'Port d\'écoute (UDP)' : 'Port d\'écoute (vide : automatique)', w.port ? String(w.port) : '', '51820')}${srv ? '' : champ(c, 'nlWgD', 'DNS (facultatif)', w.dns != null ? n2(w.dns) : '')}</div>${srv ? `<label class="nl-ck"><input type="checkbox" id="nlWgR"${w.fwd ? ' checked' : ''}> <span>Transmettre vers le réseau local (routage)</span></label>` : ''}<div class="actions"><button class="btn" type="submit">Enregistrer</button></div></form>
+<div><b>Voisins autorisés</b> <span class="in-n">(« peers »)</span>${w.peers.map((p, i) => `<div class="nl-pair"><b>${t(p.nom || 'Sans nom')}</b> <button class="link" type="button" data-wm="${i}">Modifier</button> <button class="link" type="button" data-wr="${i}">Retirer</button><br><code class="nl-ip">${t(p.pub)}</code><br>Adresses autorisées : <code>${t(V.dePlages(p.ips))}</code>${p.ep ? `<br>Point d'accès : <code>${n2(p.ep[0])}:${+p.ep[1]}</code>` : ''}<br><span class="in-n">État : ${etat(p)}</span></div>`).join('') || '<p class="in-n">Aucun : personne ne peut ouvrir de tunnel avec cet appareil.</p>'}</div>
+<form id="nlWgV"><b id="nlWgT">Ajouter un voisin</b><div class="nl-form">${champ(c, 'nlWvN', 'Nom', '')}${champ(c, 'nlWvK', 'Sa clé publique', '')}${champ(c, 'nlWvI', 'Adresses autorisées', '', srv ? '10.8.0.2/32' : '192.168.10.0/24')}${champ(c, 'nlWvE', 'Point d\'accès (facultatif)', '', '203.0.113.2:51820')}</div><div class="actions">${presse && presse.de !== d.id ? `<button class="btn" type="button" id="nlWgK">Coller la clé de ${t(presse.de)}</button> ` : ''}<button class="btn" type="submit" id="nlWvS">Ajouter</button></div></form><div class="nl-msg" id="nlWgE" role="alert"></div>
+<details class="ci-notion"><summary><span>Le même réglage dans le vrai fichier</span></summary><pre class="nl-fich">${t(V.fichierWg(d))}</pre></details></div>`;
+  const er = (x, s) => { const z = c.q('#nlWgE'); z.textContent = x; z.className = 'nl-msg ko'; if (s) c.q(s).focus(); }; let modif = -1;
+  c.q('#nlWgA').onclick = () => active(c, d, !w.on);
+  c.q('#nlWgC').onclick = () => { const k = V.publique(w.k); presse = { de: d.id, k }; const n = B.ownerDocument.defaultView.navigator; if (n.clipboard) n.clipboard.writeText(k).catch(() => {}); c.msg(`Clé publique de ${d.id} copiée. Ouvre l'onglet « VPN » de l'autre appareil pour la coller.`); };
+  c.q('#nlWgF').onsubmit = ev => { ev.preventDefault(); const lu = V.plages(c.q('#nlWgAd').value), brut = CiscoSim.ip2n(c.q('#nlWgAd').value.trim().split('/')[0]), l = +(c.q('#nlWgAd').value.split('/')[1] || 24), po = c.q('#nlWgP').value.trim(), dn = srv ? '' : c.q('#nlWgD').value.trim();
+    if (!lu || lu.length !== 1 || brut == null || l < 1) return er('L\'adresse dans le tunnel s\'écrit avec son masque court, par exemple 10.8.0.1/24.', '#nlWgAd'); if (d.ip != null && CiscoSim.netOf(brut, d.mask) === CiscoSim.netOf(d.ip, d.mask)) return er(`Cette adresse est dans le réseau local de ${d.id}. Le tunnel a besoin de son propre réseau.`, '#nlWgAd');
+    if (l < 31 && (brut === CiscoSim.netOf(brut, CiscoSim.pmask(l)) || brut === (CiscoSim.netOf(brut, CiscoSim.pmask(l)) | ~CiscoSim.pmask(l)) >>> 0)) return er('C\'est l\'adresse du réseau ou celle de broadcast : elle ne se donne pas à un appareil.', '#nlWgAd');
+    if (po ? !/^\d+$/.test(po) || +po < 1 || +po > 65535 : srv) return er('Le port va de 1 à 65535. WireGuard utilise souvent 51820.', '#nlWgP'); const a = dn ? CiscoSim.ip2n(dn) : null; if (dn && a == null) return er('Le DNS n\'est pas une adresse IPv4 valide.', '#nlWgD');
+    w.a = brut; w.l = l; if (po) w.port = +po; else delete w.port; if (a != null) w.dns = a; else delete w.dns; if (srv) w.fwd = c.q('#nlWgR').checked ? 1 : 0; c.change(); c.msg(`Réglages du tunnel enregistrés sur ${d.id}.${w.on ? '' : ' Il est encore arrêté.'}`); };
+  { const k = c.q('#nlWgK'); if (k) k.onclick = () => { c.q('#nlWvK').value = presse.k; if (!c.q('#nlWvN').value) c.q('#nlWvN').value = presse.de; c.q('#nlWvI').focus(); }; }
+  c.qa('[data-wm]').forEach(b => b.onclick = () => { modif = +b.dataset.wm; const p = w.peers[modif]; c.q('#nlWvN').value = p.nom || ''; c.q('#nlWvK').value = p.pub; c.q('#nlWvI').value = V.dePlages(p.ips); c.q('#nlWvE').value = p.ep ? `${n2(p.ep[0])}:${p.ep[1]}` : ''; c.q('#nlWgT').textContent = `Modifier ${p.nom || 'ce voisin'}`; c.q('#nlWvS').textContent = 'Enregistrer ce voisin'; c.q('#nlWvI').focus(); });
+  c.qa('[data-wr]').forEach(b => b.onclick = () => { const p = w.peers.splice(+b.dataset.wr, 1)[0]; if (d.vpnm) delete d.vpnm[p.pub]; c.change(); c.msg(`${p.nom || 'Ce voisin'} ne peut plus ouvrir de tunnel avec ${d.id}.`); });
+  c.q('#nlWgV').onsubmit = ev => { ev.preventDefault(); const nom = c.q('#nlWvN').value.trim().slice(0, 30), k = c.q('#nlWvK').value.trim(), ips = V.plages(c.q('#nlWvI').value), e = c.q('#nlWvE').value.trim(), ep = e ? V.pointF(e) : null;
+    if (!V.cleOk(k)) return er('Cette clé n\'est pas complète : une clé WireGuard fait 44 caractères et finit par « = ».', '#nlWvK'); if (k === V.publique(w.k)) return er(`C'est la clé publique de ${d.id} lui-même. Il faut celle de l'autre appareil.`, '#nlWvK'); if (w.peers.some((p, i) => i !== modif && p.pub === k)) return er('Ce voisin est déjà dans la liste. Modifie-le.', '#nlWvK');
+    if (!ips) return er('Adresses autorisées : une ou plusieurs plages, séparées par des virgules. Exemple : 192.168.10.0/24, 10.8.0.0/24.', '#nlWvI'); if (e && !ep) return er('Le point d\'accès s\'écrit adresse:port, par exemple 203.0.113.2:51820.', '#nlWvE');
+    /* Comme le vrai : une plage n'appartient qu'à un seul voisin, le dernier réglé la prend */
+    const p = { nom, pub: k, ips }; if (ep) p.ep = ep; const vole = w.peers.filter((q, i) => i !== modif && q.ips.some(x => ips.some(y => x[0] === y[0] && x[1] === y[1])));
+    if (vole.length) return er(`${vole[0].nom || 'Un autre voisin'} a déjà cette plage d'adresses. Chaque voisin a les siennes.`, '#nlWvI'); if (modif >= 0) w.peers[modif] = p; else w.peers.push(p); c.change(); c.msg(`${nom || 'Ce voisin'} est ${modif >= 0 ? 'modifié' : 'ajouté'} sur ${d.id}.`); };
+}
+const cibles = d => d.wg && d.wg.on && d.wg.a != null ? [['Dans le tunnel', d.wg.a]] : [];
+return { onglet, service, brancheService, vue, neuf, cibles };
+})();

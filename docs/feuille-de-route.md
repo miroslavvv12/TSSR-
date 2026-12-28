@@ -109,7 +109,7 @@ Découpage :
 - [x] Lot 4, publié en 2.24.0 le 25/12/2026 : sécurité des switchs. DHCP snooping, inspection ARP, BPDU guard, port-security complétée, ports coupés et reprise automatique ; quatre labs complets (notion, trois niveaux d'aide, retour précis, variante sans aide) ; six questions ; un savoir-faire « Protéger les prises d'un switch ».
 - [x] Lot 5, publié en 2.25.0 le 25/12/2026 : administrer. NTP, Syslog, SNMP (versions 2c et 3) et sauvegarde TFTP sur routeurs, switchs et serveurs ; quatre labs complets ; six questions ; un savoir-faire « Suivre et sauvegarder les appareils du réseau » ; comparaison de configuration étendue à ces réglages ; 36e série de tests `admin_page`.
 - [x] Lot 6, publié en 2.26.0 le 25/12/2026 : IPv6. Adresses, SLAAC, DHCPv6, routes et OSPFv3 sur routeurs, PC et serveurs ; quatre labs complets ; comparaison d'une vraie configuration IPv6.
-- [ ] Lot 7 : VPN site à site et accès distant, avec ses labs.
+- [x] Lot 7, publié en 2.27.0 le 28/12/2026 : VPN. Site à site (IPsec avec crypto map, puis IKEv2 avec interface Tunnel et OSPF) et accès distant (WireGuard) ; trois labs complets ; six questions et une question ouverte ; un savoir-faire « Relier des sites et des postes par un VPN » ; inspecteur de paquets et comparaison de configuration étendus aux VPN ; 38e série de tests `vpn_page`.
 - [ ] Lot 8 : pannes réalistes et combinées, puis rangement des doublons.
 
 ## À trancher avec Dimitri

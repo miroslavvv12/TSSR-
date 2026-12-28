@@ -36,7 +36,7 @@ def demande(appareil, c):
 
 # (appareil, mode où la taper, commande, réponse attendue)
 CAS = [('router', 'priv', 'sh ip ospf int br', 'Simulée.'), ('router', 'conf', 'ip cef', 'Sans effet.'), ('router', 'conf', 'ntp server 10.0.0.1', 'Simulée.'), ('router', 'conf', 'ntp peer 10.0.0.1', 'Pas simulée.'), ('router', 'conf', 'aaa new-model', 'Pas simulée.'),
-       ('router', 'conf', 'ipv6 unicast-routing', 'Simulée.'), ('router', 'conf', 'ipv6 dhcp pool X', 'Pas simulée.'), ('switch', 'conf', 'ipv6 unicast-routing', 'Pas simulée.'), ('router', 'conf', 'zorglub', 'Inconnue.'), ('router', 'conf', 'vlan 10', 'Inconnue.'), ('switch', 'conf', 'vlan 10', 'Simulée.'), ('switch', 'priv', 'show vtp status', 'Pas simulée.'),
+       ('router', 'conf', 'ipv6 unicast-routing', 'Simulée.'), ('router', 'conf', 'ipv6 dhcp pool X', 'Pas simulée.'), ('switch', 'conf', 'ipv6 unicast-routing', 'Pas simulée.'), ('router', 'conf', 'crypto isakmp policy 10', 'Simulée.'), ('router', 'conf', 'crypto pki trustpoint X', 'Pas simulée.'), ('pc', '', 'wg show', 'Simulée.'), ('router', 'conf', 'zorglub', 'Inconnue.'), ('router', 'conf', 'vlan 10', 'Inconnue.'), ('switch', 'conf', 'vlan 10', 'Simulée.'), ('switch', 'priv', 'show vtp status', 'Pas simulée.'),
        ('switch', 'swport', 'switchport mode dynamic auto', 'Pas simulée.'), ('pc', '', 'ping -n 2 192.168.1.1', 'Simulée.'), ('pc', '', 'route print', 'Simulée.'), ('pc', '', 'pathping 192.168.1.1', 'Pas simulée.'), ('pc', '', 'pign 192.168.1.1', 'Inconnue.')]
 p = cdp.Page(new=True)
 try:
@@ -56,7 +56,7 @@ try:
         ok('%s : « %s » → %s' % (a, c, attendu), r.strip().startswith(attendu), r)
         # le terminal dit la même chose
         o = p.js("""(()=>{const S=CiscoSim,N=S.mkNet([S.R('R1'),S.SW('SW1'),S.newPC('PC1','192.168.1.10','255.255.255.0','192.168.1.1')],[['R1','g0/0','SW1','g0/1'],['SW1','f0/1','PC1','nic']]),id=%s,d=N.devs[id];
-          if(d.kind!=='pc'){d.mode=%s;d.cur=d.mode==='swport'?'FastEthernet0/1':null}return String((S.exec(N,id,%s)||{}).out||'')})()""" % (j({'router': 'R1', 'switch': 'SW1', 'pc': 'PC1'}[a]), j(m), j(c)))
+          if(d.kind==='pc')d.wg={on:0,k:S.VPN.cle('x'),peers:[]};if(d.kind!=='pc'){d.mode=%s;d.cur=d.mode==='swport'?'FastEthernet0/1':null}return String((S.exec(N,id,%s)||{}).out||'')})()""" % (j({'router': 'R1', 'switch': 'SW1', 'pc': 'PC1'}[a]), j(m), j(c)))
         refus, connue = "% Invalid" in o or "n'est pas reconnu" in o, 'existe sur un vrai' in o
         ok('   le terminal est d\'accord', {'Simulée.': not refus and not connue, 'Sans effet.': not refus, 'Pas simulée.': connue, 'Inconnue.': refus and not connue}[attendu], o)
     photo('simule-2')
@@ -64,7 +64,7 @@ try:
     n = p.js("document.querySelectorAll('#smBody .smc li').length")
     ok('les listes sont remplies depuis le simulateur (%s commandes)' % n, n > 300, n)
     ok('rien ne dépasse en largeur', p.js("(e=>e.scrollWidth-e.clientWidth)(document.querySelector('#simule'))") <= 0)
-    ok('les sources sont des pages de Cisco ou des normes de l’IETF', p.js("[...document.querySelectorAll('#simule .smo a')].every(a=>/^https:\\/\\/www\\.(cisco\\.com|rfc-editor\\.org)\\//.test(a.href)&&a.rel.includes('noopener'))"))
+    ok('les sources sont des pages officielles (Cisco, IETF, WireGuard)', p.js("[...document.querySelectorAll('#simule .smo a')].every(a=>/^https:\\/\\/(www\\.(cisco\\.com|rfc-editor\\.org|wireguard\\.com)|man7\\.org)\\//.test(a.href)&&a.rel.includes('noopener'))"))
     p.js("document.querySelectorAll('#smBody .card')[1].scrollIntoView();1")
     photo('simule-3')
 finally:

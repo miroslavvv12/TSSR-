@@ -20,8 +20,8 @@ function controle(nom, N, de, ip, o) {
     if (e.leg && (e.leg[1] !== e.dev || a.dev !== e.leg[0])) note('trou dans le trajet', ou + ' étape ' + k); if (!e.leg && k && a.dev !== e.dev) note('saut sans câble', ou);
     if (e.leg && !N.links.some(l => (l[0] === e.leg[0] && l[2] === e.leg[1]) || (l[2] === e.leg[0] && l[0] === e.leg[1])) && !S.LK(N).some(l => l.includes(e.leg[0]) && l.includes(e.leg[1]))) note('câble inexistant', ou);
     if (!e.titre || !e.decide.length) note('étape vide', ou + ' ' + e.dev);
-    if (e.entree && a.sortie && JSON.stringify({ ...e.entree, port: 0 }) !== JSON.stringify({ ...a.sortie.trame, port: 0 })) note('la trame change sur le câble', ou);
-    const r = /routeur|parefeu|internet/.test(e.genre) && e.sortie && e.entree; if (r && e.sortie.trame.ttl !== e.entree.ttl - 1) note('TTL faux', ou + ' ' + e.dev); if (e.genre === 'switch' && e.sortie.trame.ttl !== e.entree.ttl) note('un switch change le TTL', ou);
+    if (e.entree && a.sortie && a.sortie.trame && JSON.stringify({ ...e.entree, port: 0 }) !== JSON.stringify({ ...a.sortie.trame, port: 0 })) note('la trame change sur le câble', ou);
+    const r = /routeur|parefeu|internet/.test(e.genre) && e.sortie && e.sortie.trame && e.entree; if (r && e.sortie.trame.ttl !== e.entree.ttl - 1) note('TTL faux', ou + ' ' + e.dev); if (e.genre === 'switch' && e.sortie.trame.ttl !== e.entree.ttl) note('un switch change le TTL', ou);
     if (r && !e.entree.serie && !e.sortie.trame.serie && e.entree.ms === e.sortie.trame.ms) note('MAC inchangée après un routeur', ou);
     if (e.genre === 'switch' && (e.entree.ms !== e.sortie.trame.ms || e.entree.md !== e.sortie.trame.md)) note('un switch change une MAC', ou);
     for (const d of e.decide) if (d.table) { const q = d.table; if (q.ix >= q.lignes.length || q.lignes.some(l => l.length !== q.tetes.length)) note('table mal formée', ou + ' ' + q.titre);
@@ -39,7 +39,7 @@ for (const e of NetExos.E) { const v = NetExos.vals(e); partout(e.id + ' départ
   /* pannes : un appareil abîmé à la fois */
   const D = Object.values(N.devs); for (const d of D.slice(0, 5)) for (const f of [x => { x.off = true; }, x => { if (x.kind === 'pc') x.gw = null; else x.routes = []; }, x => { if (x.kind === 'pc') x.mask = S.pmask(16); else for (const i of Object.values(x.ifs)) if (i.mode === 'trunk') i.native = 77; else if (i.vlan) i.vlan = 66; }]) { const M = cop(N); f(M.devs[d.id]); partout(e.id + ' abîmé ' + d.id, M, true); } }
 for (const t in fautes) mal(t, fautes[t].length + ' fois :', [...new Set(fautes[t])].slice(0, 6).join(' ; '));
-for (const g of ['depart', 'switch', 'routeur', 'parefeu', 'internet', 'borne', 'destination', 'acl', 'fw', 'l2', 'arp', 'noroute', 'drop', 'svc', 'retour arp', 'retour drop']) vrai('situation jamais rencontrée : ' + g, vus[g]);
+for (const g of ['depart', 'switch', 'routeur', 'parefeu', 'internet', 'borne', 'destination', 'porteur', 'vpn', 'acl', 'fw', 'l2', 'arp', 'noroute', 'drop', 'svc', 'retour arp', 'retour drop']) vrai('situation jamais rencontrée : ' + g, vus[g]);
 
 /* ---------- 2. Cas précis ---------- */
 /* D : { PC1: [ip, /, passerelle], R1: ['router', lignes], SW1: ['switch', lignes] } */
