@@ -52,7 +52,7 @@ function machine(A, ip) { const N = net(A); if (/^127\./.test(ip)) return { k: '
 /* le masque du poste compte aussi : une machine d'un autre réseau ne reçoit rien */
 const touche = (A, ip) => { const c = chemin(A, ip); if (!c) return null; if (c === 'soi') return { k: 'soi' }; const m = machine(A, ip); if (!m || c === 'local' && m.k === 'pub' || c === 'passerelle' && m.k !== 'pub') return null; return m; };
 /* ping : 'ok', 'delai' (personne, ou pare-feu), 'hote' (même réseau, personne), 'reseau' (pas de chemin) */
-function ping(A, ip) { const c = chemin(A, ip); if (!c) return { r: 'reseau' }; const m = touche(A, ip); if (!m) return { r: c === 'local' ? 'hote' : 'delai' }; if (m.k === 'cli' && !surPoste(A) || m.h && m.h.pf) return { r: 'delai', pf: 1 }; return { r: 'ok', ttl: m.k === 'pub' ? 54 : m.k === 'box' || m.h && m.h.linux ? 64 : 128 }; }
+function ping(A, ip) { const c = chemin(A, ip); if (!c) return { r: 'reseau' }; const m = touche(A, ip); if (!m) return { r: c === 'local' ? 'hote' : 'delai' }; if ((m.k === 'cli' || m.k === 'srv') && !WsNet.passe(A, m.k, 'ICMPv4', 0) || m.h && m.h.pf) return { r: 'delai', pf: 1, k: m.k }; return { r: 'ok', ttl: m.k === 'pub' ? 54 : m.k === 'box' || m.h && m.h.linux ? 64 : 128 }; }
 
 /* ---------- Serveur DNS ---------- */
 const fq = (h, z) => h === '@' ? z.n : `${h}.${z.n}`;
@@ -67,7 +67,7 @@ function repond(A, q, t, prof = 0) { const N = net(A), z = zoneDe(A, q); if (z) 
   for (const f of N.dns.fwd) if (f === N.box.ip) return internet(q, t); return { rc: 'echec', aut: 0, R: [] }; }
 /* une question posée par la machine A au serveur « ip ». cli.vu : les noms que le poste a trouvés, pour les corrections */
 function demande(A, ip, q, t) { const r = demande0(A, ip, q, t); if (surPoste(A) && t === 'A' && r.rc === 'ok') { const a = r.R.find(x => x.t === 'A'), c = net(A).cli; if (a) { c.vu = Object.assign({}, c.vu, { [lc(q)]: a.d }); const K = Object.keys(c.vu); if (K.length > 40) delete c.vu[K[0]]; } } return r; }
-function demande0(A, ip, q, t) { const N = net(A), local = !surPoste(A) && (/^127\./.test(ip) || ip === N.srv.ip), m = local ? { k: 'srv' } : touche(A, ip); if (!m) return { rc: 'delai', R: [] }; if (m.k === 'srv') return service(A, 'DNS') ? repond(A, q, t) : { rc: 'delai', R: [] }; if (m.k === 'box') return /\.in-addr\.arpa$/i.test(q) || lc(q).endsWith('.lan') ? { rc: 'nx', aut: 0, R: [] } : internet(q, t); return { rc: 'delai', R: [] }; }
+function demande0(A, ip, q, t) { const N = net(A), local = !surPoste(A) && (/^127\./.test(ip) || ip === N.srv.ip), m = local ? { k: 'srv' } : touche(A, ip); if (!m) return { rc: 'delai', R: [] }; if (m.k === 'srv') return service(A, 'DNS') && (local || WsNet.passe(A, 'srv', 'UDP', 53)) ? repond(A, q, t) : { rc: 'delai', R: [] }; if (m.k === 'box') return /\.in-addr\.arpa$/i.test(q) || lc(q).endsWith('.lan') ? { rc: 'nx', aut: 0, R: [] } : internet(q, t); return { rc: 'delai', R: [] }; }
 /* les suffixes ajoutés à un nom court */
 const suffixes = A => { const N = net(A); if (!surPoste(A)) return [DOM]; return [...new Set([N.cli.dom ? DOM : '', N.cli.suf].filter(Boolean))]; };
 const noms = (A, q) => /\.$/.test(q) ? [q.slice(0, -1)] : q.includes('.') ? [q] : suffixes(A).map(x => `${q}.${x}`);
@@ -164,7 +164,7 @@ const cli = {
 /* le poste et le domaine se font-ils confiance ? (compte d'ordinateur présent et actif) */
 const confiance = A => { const V = vrai(A), c = net(A).cli; if (!c.dom) return false; if (!c.cpt) return true; const k = V.o[c.cpt]; return !!(k && k.en); };
 /* le poste trouve-t-il un contrôleur de domaine ? */
-const dcTrouve = A => { const P = poste(A), r = resout(P, '_ldap._tcp.dc._msdcs.' + DOM, 'SRV', { reseau: 1 }); return r.rc === 'ok' && r.R.length > 0; };
+const dcTrouve = A => { const P = poste(A), r = resout(P, '_ldap._tcp.dc._msdcs.' + DOM, 'SRV', { reseau: 1 }); return r.rc === 'ok' && r.R.length > 0 && [88, 389].every(p => WsNet.passe(P, 'srv', 'TCP', p)); };
 const LOCAUX = { admin: 'Tssr2026!' };
 /* ouverture de session sur le poste : compte du domaine ou compte local (.\nom) */
 function session(A, who, p, neu) { const V = vrai(A), c = net(A).cli, w = String(who || '').trim(), loc = /^(\.|[^\\@]+)\\(.+)$/.exec(w), hote = loc && !/^tssr$/i.test(loc[1]); if (hote && loc[1] !== '.' && lc(loc[1]) !== lc(c.nom)) return { ok: 0, k: 'faux', m: 'Le nom d\'utilisateur ou le mot de passe est incorrect. Réessayez.', aide: `« ${loc[1]} » n'est ni le domaine TSSR, ni le nom de ce poste.` };
@@ -174,5 +174,7 @@ function session(A, who, p, neu) { const V = vrai(A), c = net(A).cli, w = String
   if (!confiance(A)) return { ok: 0, k: 'conf', m: 'La relation d’approbation entre cette station de travail et le domaine principal a échoué.', aide: 'Le compte de cet ordinateur a été supprimé ou désactivé dans Active Directory.' };
   const r = D.logon(V, w, p, neu); if (r.ok && c.cpt && V.o[c.cpt]) V.o[c.cpt].last = WsAD.now(); if (r.ok) { c.ses = r.o.sam; WsDr.sort(A); WsDr.entre(A, r.o); WsGpo.ouvre(A); } return r; }
 
-return { net, depart, poste, surPoste, moi, nomDe, vrai, n, s, masque, pxDe, reseau, diff, meme, ipOk, inverse, deInverse, mac, apipa, chemin, machine, touche, ping, zone, zoneDe, fq, court, repond, demande, resout, adresse, suffixes, noms, cache, dns, OPT, etendue, dansPl, baux, dhcpMarche, dhcp, dhcpGroupes, NON, cli, confiance, dcTrouve, session, service, JOUR, PUB, E };
+/* le pare-feu laisse-t-il passer ? WsPf (2i-) remplace cette fonction */
+const passe = () => true;
+return { passe, net, depart, poste, surPoste, moi, nomDe, vrai, n, s, masque, pxDe, reseau, diff, meme, ipOk, inverse, deInverse, mac, apipa, chemin, machine, touche, ping, zone, zoneDe, fq, court, repond, demande, resout, adresse, suffixes, noms, cache, dns, OPT, etendue, dansPl, baux, dhcpMarche, dhcp, dhcpGroupes, NON, cli, confiance, dcTrouve, session, service, JOUR, PUB, E };
 })();

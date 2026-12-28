@@ -82,7 +82,7 @@ Le même thème revient souvent aux trois endroits, mais le travail demandé n'e
 | `pt.js`, correction d'un travail collé | repris : « Comparer une vraie configuration » |
 | `routes.js`, routes statiques au hasard, 5 niveaux | repris : « Routes au hasard » |
 
-`outils/simu/` et `tests/test_simu.js` peuvent être supprimés, avec accord : tout ce qui servait encore est repris.
+`outils/simu/` et `tests/test_simu.js` ont été supprimés le 28/12/2026 avec l'accord de Dimitri : tout ce qui servait encore est repris. L'historique Git les garde.
 
 ## Ancien code
 
@@ -93,5 +93,4 @@ Supprimés ensuite, une fois repris le 23/12/2026 :
 - `outils/ciscolib/` : 57 explications « pourquoi cette fiche avant » (`prw`) et les prérequis de 47 fiches (`pr`).
 
 Gardé, car pas entièrement repris :
-- `outils/simu/` et `tests/test_simu.js` : quatre outils à refaire au chantier 6.
 - `outils/entrainement.frag.html` : Fiche J-1, Plan de révision, Mon rythme du soir, à trancher par Dimitri.

@@ -448,3 +448,14 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 
 - **Doublons retirés (2.28.1)** : labs Cisco `eigrp4` et `dep3`. Un exercice retiré garde sa ligne dans `retires` : ses preuves comptent, il n'est plus proposé. L'exemple et les masques d'`eigrp4` sont passés dans la notion d'`eialea`.
 - **Routes au hasard (2.29.0)** : une ligne tapée est juste ou fausse, rien entre les deux (demande du 14/12/2026). Un masque trop large est faux même si le ping passe, et la consigne le dit (« avec le masque du plan ») ; un résumé de plusieurs réseaux et la route par défaut sont justes. Une route vers un lien entre routeurs est juste, facultative : elle sert à joindre les routeurs. Une route qui ne donne qu'une interface est juste en série, fausse en Ethernet : elle ne marcherait que par proxy ARP, non simulé (Cisco, `ip route`, page lue le 28/12/2026). Pas d'objectif de sauvegarde : ici on répète un seul geste, le bilan le rappelle. Le niveau à deux routeurs ne prouve pas plus que « Autonome ».
+
+## 28/12/2026, chantier 7, lot 1 : protéger les machines (2.30.0)
+
+- **Un seul pare-feu Windows** (`2i-`, `WsPf`) : `WsPf.decide` tranche pour toute l'appli (ping, DNS, partages, WSUS, `Test-NetConnection`). Une règle qui bloque passe avant une règle qui autorise. Le profil en service est Domaine.
+- **`wspare` se juge en essayant** : une connexion depuis le poste de l'administrateur, d'autres postes, les visiteurs et le VPN. Toute règle qui donne le bon résultat est acceptée.
+- **Pas simulé dans le pare-feu Windows** : les règles de sortie, par programme ou par utilisateur, IPsec, le journal du pare-feu. Le service `mpssvc` refuse de s'arrêter, comme en vrai.
+- **Noyau Linux** : `st.noyau` = celui qui travaille ; un paquet par version, le nouveau à côté de l'ancien, choisi au redémarrage. `apt-get upgrade` ne l'installe pas (nouveau paquet), `apt upgrade` oui.
+- **Dépôt de sécurité** : curl, openssl, sudo, OpenSSH, Apache, MariaDB, PHP et le noyau ont leur nouvelle version dans `bookworm-security` seulement. Simplification : en vrai, une correction rejoint aussi `bookworm` à la version mineure suivante de Debian.
+- **La nuit de `maj` est jouée** sur une copie remise un mois en arrière : on regarde ce qui s'installe, pas le texte des fichiers. Un point-virgule oublié devant une accolade fermante est accepté par apt, donc ici aussi.
+- **Pas simulé** : le délai au hasard des minuteries, `needrestart`, le courriel d'unattended-upgrades, le redémarrage automatique (il est annoncé, pas joué).
+- **Sources lues le 28/12/2026** : paquets Debian `unattended-upgrades` 2.9.1+nmu3 et `apt` 2.6.1, wiki Debian (PeriodicUpdates) ; Microsoft Learn (règles du pare-feu, services à désactiver, `NetSecurity`).

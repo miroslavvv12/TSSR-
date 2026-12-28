@@ -18,6 +18,7 @@
  "js/modules/labs/1o-linux-tls.js",
  "js/modules/labs/1p-linux-fail2ban.js",
  "js/modules/labs/1q-linux-journaux.js",
+ "js/modules/labs/1r-linux-mises-a-jour.js",
  "js/modules/labs/2-linux-labs.js",
  "js/modules/labs/2a-linux-labs-complets.js",
  "js/modules/labs/2b-linux-labs-exploitation.js",
@@ -54,6 +55,7 @@
  "js/modules/winsrv/2f-windows-exploitation.js",
  "js/modules/winsrv/2g-windows-maj.js",
  "js/modules/winsrv/2h-windows-hyperv.js",
+ "js/modules/winsrv/2i-windows-parefeu.js",
  "js/modules/winsrv/3-powershell-moteur.js",
  "js/modules/winsrv/3a-powershell-applets.js",
  "js/modules/winsrv/3b-powershell-annuaire.js",
@@ -63,6 +65,7 @@
  "js/modules/winsrv/3f-powershell-exploitation.js",
  "js/modules/winsrv/3g-powershell-maj.js",
  "js/modules/winsrv/3h-powershell-hyperv.js",
+ "js/modules/winsrv/3i-powershell-parefeu.js",
  "js/modules/winsrv/4-missions.js",
  "js/modules/winsrv/4a-powershell-labs.js",
  "js/modules/winsrv/4c-labs-reseau.js",
@@ -70,5 +73,6 @@
  "js/modules/winsrv/4e-labs-gpo.js",
  "js/modules/winsrv/4f-labs-exploitation.js",
  "js/modules/winsrv/4g-labs-virtu.js",
- "js/modules/winsrv/4h-labs-pannes.js"
+ "js/modules/winsrv/4h-labs-pannes.js",
+ "js/modules/winsrv/4i-labs-securite.js"
 ]
