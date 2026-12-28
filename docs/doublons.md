@@ -59,15 +59,15 @@ Pages en ligne et absentes de la version du 22/12 : Fiche J-1, Plan de révision
 
 ## Exercices réseau : comparaison du 28/12/2026 (chantier 6, lot 8)
 
-Objectifs des labs Cisco (32), de « Monter un réseau » (56) et de l'Atelier (20) comparés thème par thème. **Rien n'est supprimé** : liste à trancher par Dimitri.
+Objectifs des labs Cisco (32), de « Monter un réseau » (56) et de l'Atelier (20) comparés thème par thème. Deux labs retirés le 28/12/2026 avec l'accord de Dimitri : `eigrp4` et `dep3` (code dans l'historique Git). Leurs réussites déjà enregistrées comptent toujours (`retires` dans `competences.json`).
 
 Le même thème revient souvent aux trois endroits, mais le travail demandé n'est pas le même : terminal guidé, commande par commande (labs Cisco) ; réseau à construire ou à réparer, jugé sur le résultat (Monter un réseau) ; vrai Packet Tracer (Atelier). Ce n'est pas un doublon.
 
 | Exercice | Fait double emploi avec | Ce qu'on perdrait | Proposition |
 |---|---|---|---|
-| Labs Cisco « EIGRP : quatre routeurs en ligne » (`eigrp4`) | « Lab aléatoire EIGRP : construire » (`eialea`), même générateur et mêmes objectifs | la route par défaut annoncée par EIGRP, présente aussi dans `eigrptp` | retirer |
-| Labs Cisco « Dépannage : pas d'adresse DHCP » (`dep3`) | « Trois tickets d'adresses, trois causes » (`p-adr`), avec un serveur dans le réseau des postes | la panne du relais DHCP, hors cours | retirer |
-| Labs Cisco « Serveur DHCP et relais » (`dhcp`), Atelier lab 13 | rien : seuls à montrer le DHCP sur un routeur | un sujet hors cours | garder, étiquetés « hors cours », ou retirer les deux : au choix |
+| Labs Cisco « EIGRP : quatre routeurs en ligne » (`eigrp4`) | « Lab aléatoire EIGRP : construire » (`eialea`), même générateur et mêmes objectifs | la route par défaut annoncée par EIGRP, présente aussi dans `eigrptp` | **retiré** |
+| Labs Cisco « Dépannage : pas d'adresse DHCP » (`dep3`) | « Trois tickets d'adresses, trois causes » (`p-adr`), avec un serveur dans le réseau des postes | la panne du relais DHCP, hors cours | **retiré** |
+| Labs Cisco « Serveur DHCP et relais » (`dhcp`), Atelier lab 13 | rien : seuls à montrer le DHCP sur un routeur | un sujet hors cours | ce n'est pas un doublon : gardés, « hors cours » |
 | Labs Cisco `eigrp1`, `eigrptp`, `eigrpdep` | en partie `eialea` et `eidepa` | valeurs fixes, utiles pour un premier essai ; `eigrptp` reprend un sujet précis | garder |
 | Labs Cisco `vlan`, `trunk`, `static`, `ros`, `ospf`, `nat` | mêmes noms dans « Monter un réseau » | l'apprentissage des commandes, une par une | garder |
 | Labs Cisco `dep1`, `dep2`, `dep4` | en partie `p-sites` et `p-etage` | une seule panne à la fois, étape nécessaire avant les pannes combinées | garder |

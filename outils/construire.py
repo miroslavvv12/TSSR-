@@ -114,6 +114,7 @@ def charger_competences(donnees):
         err += ['objectif de %s : savoir-faire inconnu « %s »' % (k, x) for x in t.split(' ') if x != '-' and x not in pre]
     err += ['série inconnue : ' + k for k in R['series'] if k not in R['genres'] and k.split(':', 1)[-1] not in R['activites'].get(k.split(':')[0], {})]
     err += ['à la fois déclarée et sans savoir-faire : ' + k for k in R['sans'] if k.split(':')[1] in R['activites'].get(k.split(':')[0], {})]
+    err += ['activité retirée mal déclarée : ' + k for k, (n, L) in R['retires'].items() if not n or not L or k.split(':', 1)[1] in R['activites'].get(k.split(':')[0], {}) or any(x not in pre for x in L)]
     return R, err
 
 

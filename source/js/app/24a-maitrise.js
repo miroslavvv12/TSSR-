@@ -54,7 +54,8 @@ window.SERIE=(g,id,ok,x)=>{const c=g+':'+id+(x&&x.m?'/'+x.m:''),n=serieN(g,id);S
 
 /* Toutes les preuves enregistrées, par savoir-faire */
 function preuves(){const R={};SAV.forEach(s=>R[s.id]=[]);
-  const add=(g,id,p)=>((REF.activites[g]||{})[id]||[]).filter(k=>!p||!p.k||p.k.includes(k)).forEach(k=>R[k].push(Object.assign({g,id,v:0,d:null,h:null},p)));
+  /* Un exercice retiré de l'appli (retires : [nom, savoir-faire]) prouve toujours ce qu'il a prouvé */
+  const add=(g,id,p)=>((REF.activites[g]||{})[id]||(REF.retires[g+':'+id]||[])[1]||[]).filter(k=>!p||!p.k||p.k.includes(k)).forEach(k=>R[k].push(Object.assign({g,id,v:0,d:null,h:null},p)));
   const suite=(g,id,L)=>L&&L.length?L.forEach(p=>add(g,id,{v:p.v||0,d:p.d,h:p.h===undefined?null:p.h,m:p.m})):add(g,id);
   for(const g of ['cisco','linux']){const L=parcJson(PROG.nom(g)).labs||{};for(const id in L)if(L[id]&&L[id].done)suite(g,id,L[id].pr)}
   const W=parcJson(PROG.nom('winsrv'));for(const id in W.done||{})suite('ws',id,(W.pr||{})[id]);

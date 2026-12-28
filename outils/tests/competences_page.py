@@ -111,8 +111,11 @@ try:
     ok('7 jours après : « dès maintenant »', 'dès maintenant' in T("(m=>{m.P=m.P.map(x=>Object.assign({},x,{d:today()-7}));return savManque(m)})(savoirs().find(m=>m.s.id==='trunk'))"))
     ouvre('dhcp')
     b = p.js("[...document.querySelectorAll('#cpBody [data-s=dhcp] [data-act]')].map(b=>b.dataset.act).join()")
-    ok('DHCP : aucun exercice de DHCP sur un routeur n’est proposé', b != '' and not any(x in b.split(',') for x in ('cisco|dhcp', 'cisco|dep3', 'atelier|l13')), b)
+    ok('DHCP : aucun exercice de DHCP sur un routeur n’est proposé', b != '' and not any(x in b.split(',') for x in ('cisco|dhcp', 'atelier|l13')), b)
     ok('DHCP : l’exercice avec un serveur est proposé', 'net|dhcp' in b.split(','), b)
+    r = json.loads(T('''(()=>{const k=PROG.nom('cisco'),t=localStorage.getItem(k),o=JSON.parse(t||'{}');o.labs=Object.assign({},o.labs,{eigrp4:{done:1,pr:[{v:0,d:20000,h:0}]}});localStorage.setItem(k,JSON.stringify(o));
+      const m=savoirs().find(m=>m.s.id==='eigrp'),r=[m.niv,actNom('cisco','eigrp4'),savSuite(m).some(a=>a.id==='eigrp4')];t==null?localStorage.removeItem(k):localStorage.setItem(k,t);return JSON.stringify(r)})()'''))
+    ok('un exercice retiré : sa réussite compte toujours, il n’est plus proposé', r == [3, 'Lab Cisco : EIGRP : quatre routeurs en ligne (retiré)', False], r)
     r = json.loads(T("""JSON.stringify(savoirs().flatMap(m=>savSuite(m).slice(0,3)).filter(actJamais).map(a=>a.g+a.id))"""))
     ok('aucun savoir-faire ne propose une activité à éviter', r == [], r)
     r = json.loads(T("JSON.stringify(savoirs().filter(m=>m.s.id!=='diag').filter(m=>{const L=savSuite(m);return L.some(a=>actPanne(a))&&savPrat(m.s).some(a=>!actPanne(a)&&!actJamais(a)&&(m.niv<2||portee(a)>3)&&!m.P.some(p=>p.g===a.g&&p.id===a.id))}).map(m=>m.s.id))"))
