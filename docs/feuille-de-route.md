@@ -134,7 +134,7 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 | Hameçonnage | une question à choix, une question ouverte | reconnaître, réagir, prévenir : aucun exercice |
 
 - [x] Lot 1 (2.30.0) : `ws:wspare` (pare-feu et services inutiles d'un serveur Windows, fenêtre « Pare-feu » et commandes `NetFirewall`), `linux:maj` (dépôt de sécurité, noyau, `unattended-upgrades`), sept questions
-- [ ] Publication de la 2.30.0, avec l'accord de Dimitri
+- [x] Publication de la 2.30.0, le 28/12/2026, avec l'accord de Dimitri
 - [ ] Lot 2, à valider : compte d'administration séparé, départ d'un administrateur, questions sur les mots de passe
 - [ ] Lot 3, à valider : hameçonnage, du message reçu à l'alerte
 
