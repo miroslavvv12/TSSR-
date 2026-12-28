@@ -141,7 +141,7 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 - [x] Vérification du chantier, le 28/12/2026 : chaque ligne du tableau a au moins un lab qui la fait pratiquer
 - [x] Publication de la 2.32.0, le 28/12/2026, avec l'accord de Dimitri
 - [x] Correction (2.32.1) : le lab réseau `p-tout` était impossible une fois sur soixante, l'agence prenant le réseau des invités
-- [ ] Publication de la 2.32.1, avec l'accord de Dimitri
+- [x] Publication de la 2.32.1, le 28/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 
