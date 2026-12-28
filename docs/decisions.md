@@ -459,3 +459,15 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **La nuit de `maj` est jouée** sur une copie remise un mois en arrière : on regarde ce qui s'installe, pas le texte des fichiers. Un point-virgule oublié devant une accolade fermante est accepté par apt, donc ici aussi.
 - **Pas simulé** : le délai au hasard des minuteries, `needrestart`, le courriel d'unattended-upgrades, le redémarrage automatique (il est annoncé, pas joué).
 - **Sources lues le 28/12/2026** : paquets Debian `unattended-upgrades` 2.9.1+nmu3 et `apt` 2.6.1, wiki Debian (PeriodicUpdates) ; Microsoft Learn (règles du pare-feu, services à désactiver, `NetSecurity`).
+
+## 28/12/2026, chantier 7, lot 2 : protéger les comptes (2.31.0)
+
+- **Délégation simulée par droits précis** (`2j-`, `WsDel`) : réinitialiser un mot de passe, forcer le changement, déverrouiller, gérer les comptes, gérer les membres. Posée sur une OU ou le domaine, elle vaut pour les OU contenues. Les refus à la main (« Refuser ») et les autres droits ne sont pas simulés.
+- **Comptes protégés** : aucun droit délégué ne vaut sur un administrateur ni un groupe d'administration. Simplification : en vrai, l'effet vient dans l'heure (SDProp), et le marquage `adminCount` reste après le retrait du groupe. Le bilan du lab le dit.
+- **Les groupes comptent à l'ouverture de la session** : une délégation à un groupe rejoint après coup ne sert qu'à la session suivante.
+- **`wsadmin` se juge par les effets** : qui est administrateur jusqu'au bout des groupes, ce que Hugo peut faire compte par compte, qui peut ouvrir une session. Assistant, onglet Sécurité, `dsacls`, groupes imbriqués : tout est accepté. Deux preuves demandées, un refus et une réussite.
+- **`wsdepartadm`** : chaque tâche est lancée sur une copie du serveur. Le compte de service est dans « Opérateurs de sauvegarde », groupe qui a le droit d'ouvrir une session en tant que tâche. Le retour dit qu'il reste un administrateur imprévu, sans le nommer.
+- **Hors du lab, dit dans le bilan** : `krbtgt` à changer deux fois à dix heures d'écart, gMSA, Bureau à distance à interdire aussi, double authentification.
+- **Savoir-faire ajouté** : `privileges`, « Protéger les comptes d'administration et leurs mots de passe ».
+- **Sources lues le 28/12/2026** : Microsoft Learn (moindre privilège, comptes et groupes protégés, délégation, `dsacls`, Windows LAPS, `krbtgt`), KB 296999, CNIL (recommandation de 2022 et questions-réponses), it-connect (assistant en français). Le message de refus de session vient du vrai Windows 11 de Dimitri.
+- **Pas confirmé** : le nom français du droit « Reset Password » attendu par `dsacls` sur un serveur en français, et le texte français de sa sortie. Les deux noms sont acceptés. La page de l'ANSSI n'a pas pu être lue.

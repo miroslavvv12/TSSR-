@@ -71,6 +71,7 @@
 {"id": "parefeu", "n": "Protéger un réseau avec un pare-feu et une DMZ", "c": [6], "pre": ["nat", "ports"]},
 {"id": "vpn", "n": "Relier des sites et des postes par un VPN", "c": [6, 3], "pre": ["nat", "acl"]},
 {"id": "durcir", "n": "Réduire ce qu'un serveur expose", "c": [6], "pre": ["ports"]},
+{"id": "privileges", "n": "Protéger les comptes d'administration et leurs mots de passe", "c": [6, 4], "pre": ["groupes"]},
 {"id": "certificats", "n": "Protéger un échange avec un certificat (HTTPS)", "c": [6], "pre": []},
 {"id": "menaces", "n": "Reconnaître une attaque et réagir", "c": [6], "pre": []},
 {"id": "hybride", "n": "Relier l'annuaire de l'entreprise au cloud (Entra ID)", "c": [6], "pre": ["annuaire"]},
@@ -316,7 +317,9 @@
  "wsmatin": ["dhcp", "dns", "diag"],
  "wssession": ["sessions", "diag"],
  "wscoupure": ["sauvegarde", "serveur", "diag"],
- "wspare": ["durcir", "serveur"]
+ "wspare": ["durcir", "serveur"],
+ "wsadmin": ["privileges", "gpo"],
+ "wsdepartadm": ["privileges", "taches"]
 },
 "vm": {
  "prep": ["vm"],
@@ -661,6 +664,8 @@
     "ws:wssession": "domaine sessions sessions sessions sessions",
     "ws:wscoupure": "journaux serveur taches sauvegarde sauvegarde -",
     "ws:wspare": "durcir durcir durcir durcir serveur -",
+    "ws:wsadmin": "privileges privileges privileges gpo - privileges",
+    "ws:wsdepartadm": "privileges privileges sessions taches privileges privileges taches",
     "atelier:s1": "sousreseaux cablage ios vlan ip ios intervlan passerelle - vlan ios ip",
     "atelier:s2": "sousreseaux cablage ios routage rip ospf eigrp dhcp dhcp routage dhcp ip nat",
     "atelier:l1": "cablage ios ios ip routage",
