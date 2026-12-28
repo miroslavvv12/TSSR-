@@ -122,10 +122,10 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 
 | Notion | Déjà travaillée | Manque |
 |---|---|---|
-| Mots de passe solides | GPO de mot de passe et de verrouillage (`ws:wsgpopanne`), fail2ban, clés SSH | questions sur la longueur et le gestionnaire |
+| Mots de passe solides | GPO de mot de passe et de verrouillage (`ws:wsgpopanne`), fail2ban, clés SSH | rien, depuis le lot 2 |
 | Moindre privilège | AGDLP, NTFS, partages, sudo (`linux:audit`), `ws:audit` | rien |
-| Compte d'administration séparé | une question | un lab |
-| Départ d'un salarié | `ws:depart`, mission courte sans variante | un lab complet, avec le départ d'un administrateur |
+| Compte d'administration séparé | `ws:wsadmin`, questions | rien |
+| Départ d'un salarié | `ws:depart` (mission courte), `ws:wsdepartadm` (administrateur) | rien |
 | SSH, ports, ACL, visiteurs | `cisco:secu`, `net:l-ssh`, `net:secu`, `net:l-psec`, `net:l-acl`, `net:wifi`, `net:wifip` | rien |
 | Pare-feu simple | Linux (`linux:parefeu`), réseau (`net:dmz`), Windows (`ws:wspare`) | rien |
 | Services inutiles | Linux (`linux:audit`), Windows (`ws:wspare`) | rien |
@@ -135,7 +135,8 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 
 - [x] Lot 1 (2.30.0) : `ws:wspare` (pare-feu et services inutiles d'un serveur Windows, fenêtre « Pare-feu » et commandes `NetFirewall`), `linux:maj` (dépôt de sécurité, noyau, `unattended-upgrades`), sept questions
 - [x] Publication de la 2.30.0, le 28/12/2026, avec l'accord de Dimitri
-- [ ] Lot 2, à valider : compte d'administration séparé, départ d'un administrateur, questions sur les mots de passe
+- [x] Lot 2 (2.31.0) : `ws:wsadmin` (compte séparé, groupes imbriqués, délégation au support, session interdite sur les postes), `ws:wsdepartadm` (comptes, session, tâches, mots de passe partagés, compte caché), huit questions, savoir-faire « Protéger les comptes d'administration »
+- [ ] Publication de la 2.31.0
 - [ ] Lot 3, à valider : hameçonnage, du message reçu à l'alerte
 
 ## À trancher avec Dimitri

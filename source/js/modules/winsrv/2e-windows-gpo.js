@@ -36,6 +36,8 @@ const DEFS = [
 const COMPTES = [
   { id: 'len', ch: [...CPT, 'Stratégie de mot de passe'], n: 'Longueur minimale du mot de passe', u: 'caractères', m: [0, 128] }, { id: 'cplx', ch: [...CPT, 'Stratégie de mot de passe'], n: 'Le mot de passe doit respecter des exigences de complexité', oui: 1 }, { id: 'hist', ch: [...CPT, 'Stratégie de mot de passe'], n: 'Conserver l\'historique des mots de passe', u: 'mots de passe mémorisés', m: [0, 24] }, { id: 'max', ch: [...CPT, 'Stratégie de mot de passe'], n: 'Durée de vie maximale du mot de passe', u: 'jours', m: [0, 999] }, { id: 'min', ch: [...CPT, 'Stratégie de mot de passe'], n: 'Durée de vie minimale du mot de passe', u: 'jours', m: [0, 998] },
   { id: 'lock', ch: [...CPT, 'Stratégie de verrouillage du compte'], n: 'Seuil de verrouillage de comptes', u: 'tentatives', m: [0, 999] }, { id: 'dur', ch: [...CPT, 'Stratégie de verrouillage du compte'], n: 'Durée de verrouillage des comptes', u: 'minutes', m: [0, 99999] }, { id: 'ret', ch: [...CPT, 'Stratégie de verrouillage du compte'], n: 'Réinitialiser le compteur de verrouillages du compte après', u: 'minutes', m: [1, 99999] }];
+/* attribution des droits utilisateur : une liste de comptes et de groupes */
+const DROITS = [{ id: 'SeDenyInteractiveLogonRight', ch: [...SEC, 'Stratégies locales', 'Attribution des droits utilisateur'], n: 'Interdire l\'ouverture d\'une session locale', x: 'Ces comptes ne peuvent plus ouvrir de session devant l\'écran des ordinateurs visés. Ce réglage gagne sur « Permettre l\'ouverture d\'une session locale ».' }];
 const ACT = { C: 'Créer', R: 'Remplacer', U: 'Mettre à jour', D: 'Supprimer' };
 
 /* ---------- État de départ : les deux GPO que tout domaine possède ---------- */
@@ -49,7 +51,7 @@ const liable = o => !!o && (o.c === 'ou' || o.c === 'dom'), liens = (A, o) => (o
 const lieux = (A, g) => D.all(V(A)).filter(liable).filter(o => (o.gl || []).some(l => l.g === g.i));
 const note = (g, s) => { g.mo = WsAD.now(); if (s) g['v' + s]++; };
 /* ce que contient chaque moitié d'une GPO */
-const plein = (g, s) => Object.values(g.r).some(x => (x.k.slice(0, 4) === 'HKCU') === (s === 'u')) || (s === 'u' ? g.l.length > 0 : Object.keys(g.s).length > 0 || !!g.base);
+const plein = (g, s) => Object.values(g.r).some(x => (x.k.slice(0, 4) === 'HKCU') === (s === 'u')) || (s === 'u' ? g.l.length > 0 : Object.keys(g.s).length > 0 || Object.keys(g.u || {}).length > 0 || !!g.base);
 
 /* ---------- Gestes : la souris et PowerShell passent par ici ---------- */
 const op = {
@@ -70,6 +72,8 @@ const op = {
   /* un paramètre connu : etat 1 activé, 0 désactivé, null non configuré */
   regle(A, g, id, e, vals = {}) { const d = DEFS.find(x => x.id === id); if (e == null) return d.o.forEach(o => op.registreOte(A, g, cleO(d, o), o[0])); d.o.forEach(o => { let v = e ? vals[o[0]] ?? o[2] : o[6] ?? null; if (e && o[1] === 'DWord') v = +v; if (e && d.num && o[3]) { if (!/^\d+$/.test(String(v).trim()) || +v < d.num[0] || +v > d.num[1]) throw E('La valeur n\'est pas valide', `Il faut un nombre entier entre ${d.num[0]} et ${d.num[1]}.`, 87); if (o[1] === 'String') v = String(+v); } if (e && o[3] && !o[4] && String(v).trim() === '') throw E('Une valeur est obligatoire', o[3] + '.', 87); op.registre(A, g, cleO(d, o), o[0], o[1], v); }); },
   comptes(A, g, id, v) { const d = COMPTES.find(x => x.id === id); if (v == null) delete g.s[id]; else { if (!d.oui && (!/^\d+$/.test(String(v).trim()) || +v < d.m[0] || +v > d.m[1])) throw E('La valeur n\'est pas valide', `« ${d.n} » va de ${d.m[0]} à ${d.m[1]}.`, 87); const n = Object.assign({}, g.s, { [id]: d.oui ? (+v ? 1 : 0) : +v }); if (n.min && n.max && n.min >= n.max) throw E('La valeur n\'est pas valide', 'La durée minimale doit être plus courte que la durée maximale.', 87); g.s = n; } note(g, 'c'); },
+  /* un droit utilisateur : L = liste de comptes, null = non défini */
+  droitU(A, g, id, L) { g.u = g.u || {}; if (L) g.u[id] = [...new Set(L)]; else delete g.u[id]; note(g, 'c'); },
   lecteur(A, g, x, i) { x.l = String(x.l || '').replace(/:.*$/, '').toUpperCase(); if (!/^[A-Z]$/.test(x.l)) throw E('La lettre de lecteur n\'est pas valide', 'Une seule lettre, par exemple P.', 87); x.u = String(x.u || '').trim().replace(/\//g, '\\').replace(/(.)\\+$/, '$1'); if (x.a !== 'D' && !/^\\\\[^\\]+\\[^\\]+/.test(x.u)) throw E('L\'emplacement n\'est pas valide', 'Il faut un chemin réseau : \\\\serveur\\partage. Un chemin C:\\… désignerait le disque du poste.', 87); if (i == null) g.l.push(Object.assign(x, { i: 1 + Math.max(0, ...g.l.map(y => y.i)) })); else g.l = g.l.map(y => y.i === i ? Object.assign(x, { i }) : y); note(g, 'u'); },
   lecteurOte(A, g, i) { g.l = g.l.filter(x => x.i !== i); note(g, 'u'); }
 };
@@ -80,6 +84,7 @@ const connu = x => DEFS.find(d => d.o.some(o => lc(cleO(d, o)) === lc(x.k) && lc
 /* tout ce qu'une GPO règle, pour l'onglet Paramètres et les rapports */
 function contenu(A, g) { const L = []; for (const d of DEFS) { const x = lu(g, d.id); if (x) L.push({ s: d.s, ch: d.ch, n: d.n, v: x.e ? d.o.filter(o => o[3]).map(o => o[4] ? o[4][x.v[o[0]]] || x.v[o[0]] : x.v[o[0]]).join(', ') || 'Activé' : 'Désactivé', id: d.id }); }
   for (const c of COMPTES) if (c.id in g.s) L.push({ s: 'c', ch: c.ch, n: c.n, v: c.oui ? g.s[c.id] ? 'Activé' : 'Désactivé' : `${g.s[c.id]} ${c.u}`, id: c.id });
+  for (const d of DROITS) if ((g.u || {})[d.id]) L.push({ s: 'c', ch: d.ch, n: d.n, v: g.u[d.id].map(q => R.nomP(V(A), q)).join(', ') || 'Personne', id: d.id });
   for (const x of Object.values(g.r)) if (!connu(x)) L.push({ s: x.k.slice(0, 4) === 'HKCU' ? 'u' : 'c', ch: ['Paramètres du Registre supplémentaires'], n: x.k + '\\' + x.n, v: x.v == null ? 'valeur supprimée' : String(x.v) });
   for (const x of g.l) L.push({ s: 'u', ch: ['Préférences', 'Paramètres Windows', 'Mappages de lecteurs'], n: `${x.l}: ${x.u}`, v: ACT[x.a] + (x.cib ? `, seulement pour ${R.nomP(V(A), x.cib)}` : '') });
   if (g.base) L.push({ s: 'c', ch: [...SEC, 'Stratégies locales'], n: 'Droits et options du contrôleur de domaine', v: 'réglages d\'origine, non détaillés par le simulateur' });
@@ -98,15 +103,15 @@ const lit = (g, J) => g.f.some(e => J.has(e.q)), app = (g, J) => !g.f.some(e => 
 const POURQUOI = { lien: 'Désactivé (Lien)', gpo: 'Désactivé (GPO)', secu: 'Refusé (Sécurité)', vide: 'Non appliqué (vide)', illisible: 'Non appliqué (raison inconnue)' };
 
 /* Résultat pour une moitié. s : 'u' ou 'c' ; o : l'objet (compte) ; J : son jeton ; JC : celui de l'ordinateur, qui lit les GPO (MS16-072) */
-function resultat(A, s, o, J, JC) { A = V(A); const L = [], X = [], vu = new Set(), r = {}, pw = {}, l = [], cible = (o && A.o[o.p]) || A.o[1];
+function resultat(A, s, o, J, JC) { A = V(A); const L = [], X = [], vu = new Set(), r = {}, pw = {}, dr = {}, l = [], cible = (o && A.o[o.p]) || A.o[1];
   for (const e of ordre(A, cible)) { if (e.co || vu.has(e.g.i)) continue; const g = e.g, non = !e.on ? 'lien' : !lit(g, JC || J) ? 'illisible' : g.st & (s === 'u' ? 1 : 2) ? 'gpo' : !plein(g, s) ? 'vide' : !app(g, J) ? 'secu' : ''; if (non !== 'lien') vu.add(g.i); if (non) X.push({ g: g.i, n: non === 'illisible' ? `{${g.i.toUpperCase()}}` : g.n, w: non, c: e.c.i }); else L.push({ g: g.i, n: g.n, c: e.c.i, en: e.en }); }
   /* de la moins prioritaire à la plus prioritaire : la dernière écrite gagne */
-  for (const e of L.slice().reverse()) { const g = get(A, e.g); for (const [k, x] of Object.entries(g.r)) if ((x.k.slice(0, 4) === 'HKCU') === (s === 'u')) r[k] = { n: x.n, v: x.v, g: g.i }; if (s === 'u') l.push(...g.l.filter(x => !x.cib || J.has(x.cib)).map(x => Object.assign({}, x, { g: g.i }))); else if (e.c === 1) Object.assign(pw, g.s); }
-  return { L, X: X.filter(x => !L.some(y => y.g === x.g)), r, l, pw, t: WsAD.now() }; }
+  for (const e of L.slice().reverse()) { const g = get(A, e.g); for (const [k, x] of Object.entries(g.r)) if ((x.k.slice(0, 4) === 'HKCU') === (s === 'u')) r[k] = { n: x.n, v: x.v, g: g.i }; if (s === 'u') l.push(...g.l.filter(x => !x.cib || J.has(x.cib)).map(x => Object.assign({}, x, { g: g.i }))); else { Object.assign(dr, g.u); if (e.c === 1) Object.assign(pw, g.s); } }
+  return { L, X: X.filter(x => !L.some(y => y.g === x.g)), r, l, pw, dr, t: WsAD.now() }; }
 
 /* ---------- Application ---------- */
 const groupesO = (A, i) => { A = V(A); return i && A.o[i] ? [i, ...D.allGroups(A, A.o[i]).map(g => g.i)] : [515]; };
-const garde = x => ({ L: x.L, X: x.X, r: x.r, t: x.t });
+const garde = x => Object.assign({ L: x.L, X: x.X, r: x.r, t: x.t }, Object.keys(x.dr).length ? { dr: x.dr } : {});
 /* le contrôleur de domaine : ses règles de comptes deviennent celles du domaine */
 function serveur(A, cible) { A = V(A); const P = A.gp, J = jeton([...groupesO(A, 600), 'edc']), S = P.srv || (P.srv = {}); if (cible !== 'u') { const c = resultat(A, 'c', A.o[600], J); S.c = garde(c); P.pw = Object.assign({}, PW0, c.pw); } if (cible !== 'c') S.u = garde(resultat(A, 'u', A.o[500], jeton(groupesO(A, 500)), J)); return { w: 0 }; }
 const PW0 = { len: 0, cplx: 0, hist: 0, max: 0, min: 0, lock: 0, dur: 30, ret: 30 };
@@ -131,8 +136,10 @@ function actualise(A, cible) { gp(A); if (!N.surPoste(A)) return serveur(A, cibl
 function applique(A, s) { gp(A); if (!N.surPoste(A)) return V(A).gp.srv[s] || null; const c = N.net(A).cli, j = R.ses(A); return !c.gp ? null : s === 'c' ? c.gp.c || null : (j && c.gp.u[j.i]) || null; }
 /* valeur en vigueur sur le poste ; null si rien ne l'impose */
 function vaut(A, n) { const P = N.poste(V(A)); for (const s of ['c', 'u']) { const x = applique(P, s); if (x) for (const k in x.r) if (lc(x.r[k].n) === lc(n) && x.r[k].v != null) return x.r[k].v; } return null; }
+/* une GPO appliquée au poste interdit-elle à ce compte d'y ouvrir une session ? */
+const interdit = (A, o) => { const c = N.net(A).cli, L = ((c.gp && c.gp.c || {}).dr || {}).SeDenyInteractiveLogonRight; if (!L) return false; const J = jeton(R.groupes(V(A), o.i)); return L.some(q => J.has(q)); };
 /* d'où vient une valeur : le nom de la GPO */
 function source(A, n) { const P = N.poste(V(A)); for (const s of ['c', 'u']) { const x = applique(P, s); if (x) for (const k in x.r) if (lc(x.r[k].n) === lc(n) && x.r[k].v != null) return (get(A, x.r[k].g) || {}).n || ''; } return ''; }
 
-return { DDP, DDC, NIV, DEFS, COMPTES, ACT, POURQUOI, pose, tous, get, nomme, liable, liens, lieux, plein, op, clef, cleO, lu, contenu, ordre, heritage, resultat, jeton, groupesO, demarre, ouvre, actualise, applique, vaut, source, jetC, lit, app };
+return { DDP, DDC, NIV, DEFS, COMPTES, DROITS, interdit, ACT, POURQUOI, pose, tous, get, nomme, liable, liens, lieux, plein, op, clef, cleO, lu, contenu, ordre, heritage, resultat, jeton, groupesO, demarre, ouvre, actualise, applique, vaut, source, jetC, lit, app };
 })();

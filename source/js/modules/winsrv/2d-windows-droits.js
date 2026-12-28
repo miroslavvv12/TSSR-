@@ -45,7 +45,7 @@ const jetonCli = (A, L) => jeton([...L.filter(i => !((V(A).o[i] || {}).p === 2))
 const qui = A => A.qui || (surCli(A) ? 'adm' : 500);
 /* la personne connectée sur le poste garde les groupes reçus à l'ouverture de sa session */
 const ses = A => { const j = N.net(A).cli.jet; return j && V(A).o[j.i] ? j : null; };
-const session = A => { const j = ses(A); return j ? Object.create(V(A), { ici: { value: 'CLI' }, vrai: { value: V(A) }, qui: { value: j.i } }) : null; };
+const session = A => { const j = ses(A); return j ? Object.create(V(A), { ici: { value: 'CLI' }, vrai: { value: V(A) }, qui: { value: j.i }, n: { get: () => V(A).n, set: x => { V(A).n = x; } } }) : null; };
 const mien = A => { const q = qui(A); if (q === 'adm') return ['adm']; const j = ses(A); return surCli(A) && j && j.i === q ? j.g : groupes(A, q); };
 const local = A => { const q = qui(A); if (q === 'sys') return jeton(['sys', surCli(A) ? 'la' : 544]); return !surCli(A) ? jeton(groupes(A, q)) : q === 'adm' ? jeton(['adm', 'la', 'lu']) : jetonCli(A, mien(A)); };
 const admin = A => { const J = local(A); return J.has(544) || J.has('la'); };
