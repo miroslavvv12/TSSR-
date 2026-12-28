@@ -39,7 +39,7 @@ def ouvre(prep='', garde_='?garde'):
         p.js(prep + ';1')
     p.go('file:///' + d + '/essai.html' + garde_)
     p.js("Porte.ouvre();1")
-    p.js("Mod.charge(['labs','winsrv','atelier','droits','nat','examens']).then(()=>1)")
+    p.js("Mod.charge(['labs','winsrv','atelier','droits','nat','examens','pme']).then(()=>1)")
 
 
 def va(g, i):

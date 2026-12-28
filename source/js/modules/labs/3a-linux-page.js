@@ -4,7 +4,8 @@
 if (typeof document !== 'undefined') (function () {
   const root = document.getElementById('linux'); if (!root) return;
   const S = LinuxSim, LL = LinuxLabs, LABS = LinuxLabs.LABS;
-  let COL = null; const ici = () => COL ? [root, ...COL.racines()] : [root];   // la CLI ou les consignes peuvent être dans une autre fenêtre
+  const V0 = document.getElementById('lxView');   // prêtée à la page « L'entreprise », qui la déplace dans sa section
+  let COL = null; const ici = () => [root, ...(root.contains(V0) ? [] : [V0.parentNode]), ...(COL ? COL.racines() : [])];   // la CLI ou les consignes peuvent être dans une autre fenêtre
   const q = s => { for (const r of ici()) { const e = r.querySelector(s); if (e) return e; } return null; }, qa = s => ici().flatMap(r => [...r.querySelectorAll(s)]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tssr2-linux'; let ST = {}; try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
@@ -15,7 +16,7 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
-  const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: S.sauve(st) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
+  const save = () => { if (lab.pme) { lab.pme.P.L = st; lab.pme.note(); if (RET) RET.note(S.sauve(st), fait); return; } try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: S.sauve(st) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
   /* NANO : l'éditeur ouvert dans le terminal, nano ou vim */
   let RET = null, NANO = null, fait = '';
   function fresh(l) { const s = S.newSys(); l.setup(s); s.seen = {}; s.hist = []; return s; }
@@ -30,8 +31,14 @@ if (typeof document !== 'undefined') (function () {
     screen = `Debian GNU/Linux 12 simulé. Tu es ${st.user} sur ${S.hote(st)} ; ton mot de passe est tssr (sudo le demande).\nhelp : la liste des commandes. Tab complète, ↑ rappelle une commande.\n\n`;
     hpos = st.hist.length; showAll = false; armReset = false; renderLabs(); renderBrief(); paint(); budN = check(); DV = retours(); save(); RET.debut(ST.labs[lab.id].st); budReset();
   }
+  /* SRV-WEB, dans l'entreprise simulée. H : voir openPme dans 8-reseau-simulateur.js */
+  function openPme(H) {
+    lab = { id: 'pme', titre: '', tasks: [], pme: H }; V0.dataset.lab = 'pme'; st = H.P.L; if (NANO && NANO.ouvert) NANO.ferme();
+    screen = `${S.lis(st, '/etc/motd') || ''}Tu es ${st.user} sur ${S.hote(st)} ; ton mot de passe est tssr (sudo le demande).\nhelp : la liste des commandes. Tab complète, ↑ rappelle une commande.\n\n`;
+    hpos = st.hist.length; showAll = false; renderBrief(); paint(); budN = check(); DV = []; save(); RET.debut(S.sauve(st)); budReset(); openLab();
+  }
   /* Annuler, rétablir : le système juste avant ; les commandes tapées restent dans l'historique */
-  function remet(t) { if (NANO.ouvert) NANO.ferme(); const h = st.hist, a = st; st = S.charge(t); st.hist = h; if (a.user === st.user && a.stack.length === st.stack.length && !a.pend) st.sh = a.sh; hpos = h.length; inp.value = ''; paint(); budN = check(); DV = retours(); save(); }
+  function remet(t) { if (NANO.ouvert) NANO.ferme(); const h = st.hist, a = st; st = S.charge(t); st.hist = h; if (a.user === st.user && a.stack.length === st.stack.length && !a.pend) st.sh = a.sh; if (lab.pme) lab.pme.P.L = st; hpos = h.length; inp.value = ''; paint(); budN = check(); DV = retours(); save(); }
   function renderLabs() {
     if (relit()) vieux = true;
     const ok = LABS.filter(l => ST.labs[l.id] && ST.labs[l.id].done).length;
@@ -43,10 +50,11 @@ if (typeof document !== 'undefined') (function () {
   }
   function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) curseur(); }
   const curseur = () => NANO.ouvert ? NANO.focus() : inp.focus();
-  q('#lxBack').onclick = () => { renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
-  q('#lxPick').addEventListener('labs', renderLabs);
+  q('#lxBack').onclick = () => { if (lab.pme) { const H = lab.pme; load(ST.cur); return H.retour(); } renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
+  q('#lxPick').addEventListener('labs', () => { if (lab.pme) { const H = lab.pme; load(ST.cur); H.retour(); } renderLabs(); });
 
   function renderBrief() {
+    const E = q('#lxPme'); E.hidden = !lab.pme; q('#lxBrief').hidden = !!lab.pme; if (lab.pme) return lab.pme.brief(E); E.innerHTML = '';
     q('#lxTitle').textContent = lab.niv ? `Lab ${lab.n} · ${lab.titre}` : lab.titre;
     q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5${lab.min ? `, environ ${lab.min} min` : ''}` : '';
     q('#lxVar').hidden = !lab.k; renderNotion(); q('#lxRecap').hidden = true; versions(); seul();
@@ -128,7 +136,8 @@ if (typeof document !== 'undefined') (function () {
   const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
   function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; const T = lab.tasks.length;
     if (sansAide()) { say(`${budN ? `${obj(budN)} sur ${T}. ` : ''}Ni indice, ni explication des erreurs. Lis les réponses du terminal : elles suffisent.`, 'neutral', 'Variante sans aide'); return; }
-    if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
+    if (lab.pme) say('Chaque commande refusée est expliquée ici.');
+    else if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
     else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
     else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord ' + (lab.vals ? 'une question, puis la méthode, puis la commande.' : 'la méthode, puis la commande.')); }
   function budAfter(raw, tip, n0, n1, dv) {
@@ -147,7 +156,7 @@ if (typeof document !== 'undefined') (function () {
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
     if (sansAide() && a !== 'astuce') { say('Cette variante se fait sans aide. Si tu es bloqué, « Voir toutes les solutions » est sous les consignes : la variante comptera alors comme aidée.', 'neutral', 'Variante sans aide'); return; }
-    if (a === 'bloque') { if (!T.length) { say('Aucune consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.'); return; }
+    if (a === 'bloque') { if (!T.length) { say(lab.pme ? 'Les indices du ticket sont dans les consignes, à côté de chaque étape.' : 'Aucune consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.'); return; }
       if (budHT !== f) { budHT = f; budH = 0; } const A = aides(T[f]); budH = Math.min(A.length, budH + 1); aide(budH, A.length); if (budH === A.length) bloque(f); const x = A[budH - 1];
       say(x[1] + (budH < A.length ? `\nClique encore sur « Indice » pour ${A[budH][2].replace('Voir', 'voir')}.` : ''), 'think', `Objectif ${f + 1} : ${x[0].toLowerCase()}`); return; }
     if (a === 'pourquoi') { say(budTip || 'Aucune commande refusée pour l\'instant.', budTip ? 'oops' : 'neutral', budTip ? 'Dernière erreur' : 'Assistant'); return; }
@@ -174,7 +183,7 @@ if (typeof document !== 'undefined') (function () {
   q('#lxSol').onclick = () => { if (sansAide() && !armSol) { armSol = true; q('#lxSol').textContent = 'Confirmer : la variante comptera comme aidée'; return; } armSol = false; showAll = !showAll; if (showAll) { aide(2, 2); bloque(qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'))); } qa('#lxTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.remove('texte'); p.textContent = 'Commande expliquée\n' + LL.solExplain(lab.tasks[i]); }); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
   COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) curseur(); } } });
-  window.LinuxUI = { cols: COL };
+  window.LinuxUI = { cols: COL, openPme };
   load(ST.cur || LABS[0].id);
 })();
 

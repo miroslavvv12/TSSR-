@@ -8,7 +8,7 @@
     <div class="labnav"><button class="btn mini" id="lxBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Tous les labs</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
   <div class="tri">
     <section class="card col-cons" id="lxCons" aria-label="Consignes"><div class="col-h"><b>Consignes</b><span class="col-o"></span></div>
-    <div class="ci-brief" tabindex="0" role="group" aria-label="Texte des consignes">
+    <div class="ci-brief" id="lxBrief" tabindex="0" role="group" aria-label="Texte des consignes">
       <header class="lb-h"><h2 class="q" id="lxTitle"></h2><p class="lb-m"><span id="lxLvl"></span><span id="lxProg"></span></p></header>
       <p class="lx-var" id="lxVar" hidden><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg>Variante sans aide : le même travail, avec d'autres valeurs.</p>
       <p id="lxIntro"></p>
@@ -18,7 +18,8 @@
       <div class="ci-done" id="lxDone" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Lab réussi : tous les objectifs sont validés.</div>
       <div class="ci-recap" id="lxRecap" hidden></div>
       <div class="actions"><button class="btn" id="lxVarB" hidden></button><button class="btn" id="lxGuide" hidden></button><button class="btn" id="lxSol">Voir toutes les solutions</button><button class="btn" id="lxReset">Recommencer ce lab</button></div>
-    </div></section>
+    </div>
+    <div class="ci-brief" id="lxPme" tabindex="0" role="group" aria-label="Ticket en cours" hidden></div></section>
     <div class="col-main">
       <div class="card ci-plan lx-plan">
         <div class="bar"><b>Arborescence</b><span class="lx-ou" id="lxOu"></span></div>

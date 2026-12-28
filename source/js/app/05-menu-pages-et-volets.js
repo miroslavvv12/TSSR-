@@ -26,7 +26,7 @@ lookApply();
 const NAVG=[
  {g:'home',s:'titre',p:['home']},
  {g:'plan',s:'titre',p:['parc','plan']},
- {g:'exo',s:'prat',p:['cas','soirs','atelier']},
+ {g:'exo',s:'prat',p:['pme','cas','soirs','atelier']},
  {g:'quest',s:'cours',p:['quiz:qcm','quiz:cartes','quiz:ouv','quiz:rev','carnet']},
  {g:'res',s:'prat',p:['netlab','reseau','cisco','natg','dep','sr','ports','ordre']},
  {g:'sys',s:'prat',p:['winsrv','drt','linux','vm','cmd']},

@@ -101,6 +101,7 @@
 "linux": [4, "Lab Linux"],
 "net": [4, "Monter un réseau"],
 "ws": [4, "Windows Server"],
+"pme": [4, "Entreprise simulée"],
 "fenetres": [4, "Fenêtres Windows"],
 "atelier": [4, "Atelier"],
 "exb": [4, "Examen blanc ECF"],
@@ -150,6 +151,9 @@
 "Mises à jour": "misesajour"
 },
 "activites": {
+"pme": {
+"intranet": ["diag", "ios", "vlan", "lxweb", "lxservices", "dns"]
+},
 "cisco": {
  "base": ["ios"],
  "if": ["ios", "ip"],

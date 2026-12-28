@@ -16,15 +16,22 @@ p = cdp.Page(new=True)
 try:
     p.size(1366, 768)
     p.go('file:///' + d + '/essai.html')
-    p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens']).then(()=>1)")
+    p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme']).then(()=>1)")
     p.js("document.head.insertAdjacentHTML('beforeend','<style>*{transition:none!important;animation:none!important}</style>');1")
     N = p.js("document.querySelectorAll('#navPages [data-tab]').length")
+    # l'entreprise : ticket ouvert, ticket réparé dans la colonne d'une machine, ticket fermé
+    PME = {'ticket': "PmeUI.S.t=null;PmeUI.S.fin=null;Tickets.T[0].C.forEach(c=>c.sol(PmeUI.P));PmeUI.commence('intranet',0,{c:0,w:'nroux'});document.querySelector('#pmFiche [data-q]').click();document.querySelectorAll('#pmFiche details').forEach(d=>d.open=true);1",
+           'réparé': "Tickets.T[0].C[0].sol(PmeUI.P);PmeUI.va('net');nlBrief.querySelector('[data-ess]').click();1",
+           'bilan': "Object.assign(PmeUI.S.t,{q:{0:'a',1:'b',2:'c'},vu:1,rep:{u:'Bonjour, tout marche.',c:'Le port était éteint.',a:'Port rallumé.',v:'Page ouverte.',fu:1,fc:1}});PmeUI.accueil();document.querySelector('#pmFiche [data-fin]').click();1"}
     for theme in ('light', 'dark'):
         p.theme(theme)
         p.js("document.documentElement.dataset.theme=%s;1" % json.dumps(theme))
-        for i in list(range(N)) + ['cisco', 'linux', 'netlab', 'winsrv']:
+        for i in list(range(N)) + ['cisco', 'linux', 'netlab', 'winsrv', *PME]:
             if isinstance(i, int):
                 nom = p.js("(async()=>{const b=document.querySelectorAll('#navPages [data-tab]')[%d];b.click();await new Promise(r=>setTimeout(r,60));return b.dataset.tab+(b.dataset.qm?':'+b.dataset.qm:'')})()" % i)
+            elif i in PME:
+                nom = 'entreprise, ' + i
+                p.js("(async()=>{document.querySelector('#navPages [data-tab=pme]').click();__T(%s);await new Promise(r=>setTimeout(r,250))})()" % json.dumps(PME[i]))
             else:
                 nom = 'lab ' + i
                 p.js("(async()=>{document.querySelector('#navPages [data-tab=%s]').click();await new Promise(r=>setTimeout(r,60));document.querySelector('#%s .sc').click();await new Promise(r=>setTimeout(r,250))})()" % (i, i))

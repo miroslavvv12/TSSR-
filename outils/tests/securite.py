@@ -36,7 +36,7 @@ IMPORTE = "(async()=>{" + OUTILS + """
   const c=await PROG.code(over);Porte.recharge=()=>Porte.gele();/* le test ouvre lui-même la page suivante : un rechargement ici viderait la progression avant la vérification */
   await PROG.remplace(await PROG.decode(c),'essai').catch(e=>{throw e});return n})()"""
 VISITE = "(async()=>{" + OUTILS + """
-  const o=[];await Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens']);
+  const o=[];await Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme']);
   if(vus()){o.push('ouverture '+ou());document.querySelectorAll('img.xss').forEach(e=>e.remove());window.__perce=0}
   for(const b of onglets){try{b.click()}catch(e){}await att(50);if(vus()){o.push(nom(b)+' '+ou());document.querySelectorAll('img.xss').forEach(e=>e.remove());window.__perce=0}}
   return JSON.stringify([onglets.length,o])})()"""
@@ -54,7 +54,7 @@ try:
     p.size(1366, 768)
     U = 'file:///' + d + '/essai.html'
     p.go(U)
-    p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens']).then(()=>1)")
+    p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme']).then(()=>1)")
     # de quoi remplir les pages : erreurs, signalements, dossier professionnel, fiches d'intervention
     r = p.js(REMPLIT)
     if r != 1:
@@ -72,7 +72,7 @@ try:
             p.go(U)
             p.js("Porte.ouvre();Object.entries(%s).forEach(([k,v])=>localStorage.setItem(k,v));Porte.gele();1" % base)
             p.go(U + '?garde')
-            p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens']).then(()=>1)")
+            p.js("Porte.ouvre();Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme']).then(()=>1)")
             if p.js(REMPLIT) != 1:
                 echecs += 1
                 print('ÉCHEC préparation de la passe', passe)

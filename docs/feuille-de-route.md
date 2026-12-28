@@ -143,6 +143,22 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 - [x] Correction (2.32.1) : le lab réseau `p-tout` était impossible une fois sur soixante, l'agence prenant le réseau des invités
 - [x] Publication de la 2.32.1, le 28/12/2026, avec l'accord de Dimitri
 
+## Chantier 8 : l'entreprise simulée (branche `chantier-8/entreprise`)
+
+Découpage accepté par Dimitri le 28/12/2026 :
+
+| Lot | Ce que Dimitri peut faire |
+|---|---|
+| 1. Le socle | Visiter l'entreprise et la retrouver comme il l'a laissée. Couper un câble : le serveur devient vraiment injoignable. Un premier ticket complet |
+| 2. Support | Tickets vagues, questions, hypothèses, tests, réparation, réponse, documentation. Note sur la démarche |
+| 3. Priorités et risques | Plusieurs tickets à la fois, délais ; une erreur a des conséquences, retour en arrière possible |
+| 4. Technicien | Pannes touchant réseau, Windows et Linux ; escalade justifiée |
+| 5. Administrateur | Préparer un changement, choisir quand intervenir, retour arrière, incident grave |
+| 6. Dossier professionnel | Brouillon étiqueté « simulation », tickets qui changent à chaque fois |
+
+- [x] Lot 1 (2.33.0) : page « L'entreprise », Menuiserie Lorvanel (siège, agence, 18 appareils), un seul état pour les trois simulateurs, documentation, historique, ticket « Ça ne marche plus depuis ce matin » (six pannes), 44e série de tests `entreprise_page` et suite `test_entreprise.js`
+- [x] Publication de la 2.33.0, le 28/12/2026, avec l'accord de Dimitri
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?

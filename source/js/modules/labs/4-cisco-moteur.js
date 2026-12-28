@@ -69,6 +69,10 @@ const allowedHas = (al, v) => al == null || al.includes(v);
 function parseVlist(s) { const out = []; for (const p of String(s).split(',')) { const m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (!m) return null; const a = +m[1], b = m[2] ? +m[2] : a; if (a < 1 || b > 4094 || b < a) return null; for (let v = a; v <= b; v++) out.push(v); } return out; }
 function fmtVlist(l) { if (l == null) return 'all'; const s = [...new Set(l)].sort((a, b) => a - b); const r = []; for (let i = 0; i < s.length; i++) { let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++; r.push(j > i ? s[i] + '-' + s[j] : '' + s[i]); i = j; } return r.join(','); }
 
+/* L'entreprise simulée (js/modules/pme/1-pont.js) : N.pont dit que ce réseau est le sien. Un appareil qui porte « hote » (srv, cli ou lin) est une vraie machine simulée,
+   Windows ou Linux : son adresse, son pare-feu et ses services se lisent chez elle. Dans tous les autres labs, PONT ne sert pas. */
+let PONT = null; const pont = N => N.pont ? PONT : null;
+
 /* ---------- Réseau : couche 2, état des interfaces, adresses ---------- */
 /* Wi-Fi : un poste s'associe à la borne allumée la plus proche qui diffuse son réseau (SSID), si la clé est bonne. La liaison compte ensuite comme un câble. */
 const RAYON = 420;
@@ -149,6 +153,7 @@ function bouts(N, a, ia, b, ib) { const sa = side(N, a, ia), sb = side(N, b, ib)
 /* Les tunnels dépendent du réseau qui les porte : 4e-vpn.js calcule d'abord le réseau sans eux, puis leur état */
 function build(N, coupes) { const T = VPN.debut(N, coupes); if (!T) return build0(N); let C; try { C = build0(N, T); } finally { VPN.fin(T); } const R = coupes ? null : VPN.recurse(C, T); return R ? build(N, R) : C; }
 function build0(N, T) {
+  if (pont(N)) PONT.cale(N);
   const P = {}; const f = x => { while (P[x] && P[x] !== x) x = P[x]; return x; }; const u = (a, b) => { a = f(a); b = f(b); if (a !== b) P[a] = b; };
   for (const d of Object.values(N.devs)) if (d.role === 'voip' && !d.off && !voixDe(N, d.id)) u(d.id + ':nic', d.id + ':pt');
   for (const [a, ia, b, ib] of LK(N)) { const [sa, sb] = bouts(N, a, ia, b, ib); if (!sa.up || !sb.up) continue; if (sa.untag && sb.untag) u(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) u(sa.tag[v], sb.tag[v]); }
@@ -395,7 +400,7 @@ function deliver(C, from, pkt) {
       if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt), av = vu(); if (t) { if (!pkt.ret && d.nat.statics.some(x => x.local === t.dst)) pkt.publie = d.id; Object.assign(pkt, t); note('nat', { sens: 'out', av }); } }
       if (d.fw) { const r = pkt.ret ? { ok: true, i: -1, etat: true } : fwRegle(d, inIf, pkt); note('fw', { r }); if (!r.ok) return { ok: false, why: 'fw', dev, path }; }
     }
-    if (owns(C, dev, pkt.dst)) { note('moi'); return { ok: true, dev, pkt, hops, path }; }
+    if (owns(C, dev, pkt.dst)) { const k = d.hote && !origin && !pkt.ret && pont(C.N) && PONT.refuse(C.N, d, pkt); if (k) { note('filtre'); return { ok: false, why: k, dev, path }; } note('moi'); return { ok: true, dev, pkt, hops, path }; }
     { const t = VPN.wg(C, dev, inIf, pkt); if (t) { if (!saute(t)) return { ok: false, why: 'vpn', dev: t.dev || dev, path }; continue; } }
     if (inIf && !isRt(d) && d.ment && pkt.par === dev) note('relais');
     else if (inIf && VPN.relais(d)) note('vpnrelais');
@@ -435,7 +440,7 @@ function ping(N, from, dstIp, opt = {}) {
   const proto = opt.proto || 'icmp';
   const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? VPN.src(fd, dst) : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null }; if (opt.notes) pkt.notes = [];
   const a = deliver(C, from, pkt); let ok = a.ok, bp = null, back = null;
-  if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!svc(t, opt.dport)) { ok = false; a.why = 'svc'; } }
+  if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!(t.hote && pont(N) ? PONT.ecoute(N, t, opt.dport) : svc(t, opt.dport))) { ok = false; a.why = 'svc'; } }
   if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, publie: a.pkt.publie, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; if (opt.notes) bp.notes = []; back = deliver(C, a.dev, bp); ok = back.ok; }
   if (opt.record) for (const l of C.natLog) { const r = N.devs[l.dev]; if (!r.natx) r.natx = []; if (!l.stat) { r.natx.push(l); r.natx = r.natx.slice(-12); } }
   if (opt.record) { arpNote(N, pkt.trace); arpNote(N, bp && bp.trace); VPN.retient(N, pkt); VPN.retient(N, bp); }
@@ -467,7 +472,8 @@ function l2flood(N, k) { const E = l2graph(N), vu = new Set([k]), Q = [k]; while
 // Résolution DNS : le serveur configuré sur le poste doit être joignable, avoir le service DNS activé et connaître le nom
 function dnsAsk(N, d, name) {
   const DN = VPN.dns(d); if (DN == null) return null; const q53 = (a, x) => ping(N, a, x, { proto: 'udp', dport: 53 }).ok, pub = ip2n('8.8.8.8'), nom = name.toLowerCase().replace(/\.$/, '');
-  const s = Object.values(N.devs).find(x => !x.off && ((x.kind === 'pc' && x.ip === DN && x.dnsOn) || (x.role === 'net' && DN === pub))); if (!s || !q53(d.id, DN)) return null;
+  const s = Object.values(N.devs).find(x => !x.off && ((x.kind === 'pc' && x.ip === DN && (x.dnsOn || x.hote && pont(N))) || (x.role === 'net' && DN === pub))); if (!s || !q53(d.id, DN)) return null;
+  if (s.hote) { const r = PONT.nom(N, s, nom); return r && { ip: r.ip ? ip2n(r.ip) : null, srv: s }; }
   const cherche = x => (x.recs || []).find(y => y[0].toLowerCase() === nom); let r = cherche(s);
   if (!r && s.kind === 'pc') { const w = Object.values(N.devs).find(x => x.role === 'net' && !x.off); if (w && q53(s.id, pub)) r = cherche(w); }
   return { ip: r ? ip2n(r[1]) : null, srv: s };
@@ -1054,7 +1060,8 @@ function dhcpRequest(N, pc) {
   const C = build(N); const seg = C.find(pc.id + ':nic');
   if (C.tp[seg]) return null;   // une boucle : la demande se perd dans la tempête
   for (const o of C.owners.filter(x => !x.virt && C.find(x.key) === seg)) {
-    const r = N.devs[o.dev]; if (!srvDh(r)) { if (!r.ifs || r.ifs[o.ifn].helper == null) continue; }
+    const r = N.devs[o.dev]; if (r.hote && pont(N)) { const z = SEC.dhcp(N, C, pc, o); if (z.ko) { pc.refus = z.ko; continue; } const l = PONT.bail(N, r, pc); if (l) { z.lie(l); return l; } continue; }
+    if (!srvDh(r)) { if (!r.ifs || r.ifs[o.ifn].helper == null) continue; }
     const h = r.ifs ? r.ifs[o.ifn].helper : null, offre = srvDh(r) && Object.values(r.dhcp.pools).some(x => x.net != null && netOf(o.ip, x.mask) === x.net); if (!offre && h == null) continue;
     const z = SEC.dhcp(N, C, pc, o); if (z.ko) { pc.refus = z.ko; continue; }
     let l = offre ? allocate(N, C, r, o.ip, pc) : null; if (l) { z.lie(l); return l; }
@@ -1379,7 +1386,7 @@ function remoteLogin(N, pc, ip, proto, user) {
   const ios = pc.kind !== 'pc', telKo = `Connexion à ${ip}...Impossible d'ouvrir une connexion à l'hôte, sur le port 23: Échec lors de la connexion`;
   const ko = quoi => ({ out: ios ? (proto === 'telnet' ? `Trying ${ip} ...\n` : '') + { muet: '% Connection timed out; remote host not responding', refus: '% Connection refused by remote host', route: '% Destination unreachable; gateway or host down' }[quoi] : proto === 'ssh' ? `ssh: connect to host ${ip} port 22: Connection ${quoi === 'refus' ? 'refused' : 'timed out'}` : telKo });
   if (!o || !r.ok) return ko(r.why === 'svc' ? 'refus' : ios && (r.why === 'noroute' || r.why === 'acl' || r.why === 'drop') ? 'route' : 'muet');
-  const d = N.devs[o.dev]; if (d.kind === 'pc') return ko('refus');
+  const d = N.devs[o.dev]; if (d.hote && pont(N)) return { out: `(Simulateur : le port ${port} de ${d.id} répond. Pour travailler dessus, ouvre cette machine : bouton « Ouvrir la machine » de sa fenêtre.)` }; if (d.kind === 'pc') return ko('refus');
   if (d === pc) return { out: '(Simulateur : tu es déjà sur ' + d.hostname + '.)' };
   { let e = pc, k = 0; const pre = x => Object.values(N.devs).find(y => y.remote === x.id); while (e && k++ < 8) { if (e === d) return { out: `(Simulateur : cette session passe déjà par ${d.hostname}. Tape « exit » pour y revenir.)` }; e = pre(e); } }
   const tr = d.vty.transport; const okT = tr === 'all' || tr === proto;
@@ -1426,12 +1433,13 @@ function pcExec(N, d, raw) {
   d.seen[tl] = true;
   const nsl = /^nslookup\s+(\S+)$/.exec(tl);
   if (nsl) { const R = dnsAsk(N, d, nsl[1]); if (!R) return { out: 'DNS request timed out.\n    timeout was 2 seconds.\n*** Le délai de la requête a expiré.' }; const h = `Serveur :   ${R.srv.id}\nAddress:  ${n2ip(VPN.dns(d))}\n\n`; return { out: R.ip == null ? h + `*** ${R.srv.id} ne parvient pas à trouver ${nsl[1]} : Non-existent domain` : h + `Nom :    ${nsl[1]}\nAddress:  ${n2ip(R.ip)}` }; }
+  if (pont(N) && /^curl\s+\S+$/.test(tl)) return PONT.curl(N, d, t.split(/\s+/)[1]);
   const nm = /^(ping\s+-t|ping|tracert|curl)\s+(?:https?:\/\/)?((?=[a-z0-9.-]*[a-z])[a-z0-9.-]+)\/?$/.exec(tl);
   if (nm) { const R = dnsAsk(N, d, nm[2]);
     if (R && R.ip != null) { const a = n2ip(R.ip), x = pcExec(N, d, nm[1] + ' ' + a), k = nm[1].replace(/\s+-t/, ''); d.seen[k + ' ' + nm[2]] = d.seen[k + ' ' + a]; x.out = x.out.replace(`Envoi d'une requête 'Ping'  ${a} avec`, `Envoi d'une requête 'ping' sur ${nm[2]} [${a}] avec`).replace(`l'itinéraire vers ${a} avec`, `l'itinéraire vers ${nm[2]} [${a}] avec`); return x; }
     if (nm[1] === 'curl') return { out: 'curl: (6) Could not resolve host: ' + nm[2] }; }
   if (/^ipconfig\s+\/renew$/.test(tl)) { if (!d.dhcp || d.role === 'srv') return { out: "L'opération a échoué : cette carte a une adresse IP fixe (DHCP désactivé)." }; const l = dhcpRequest(N, d); if (l) { d.ip = l.ip; d.mask = l.mask; d.gw = l.gw; d.dns = l.dns; d.dhcpSrv = l.srv; d.seen.renewOk = true; } else { d.ip = ip2n('169.254.' + (17 + d.id.length * 13 % 200) + '.' + (20 + d.id.charCodeAt(d.id.length - 1) % 200)); d.mask = ip2n('255.255.0.0'); d.gw = null; d.dns = null; d.dhcpSrv = null; d.seen.renewOk = false; } const x = pcExec(N, d, 'ipconfig'); if (!l) x.out = '\nConfiguration IP de Windows\n\nUne erreur s\'est produite lors du renouvellement de l\'interface Ethernet :\nImpossible de contacter votre serveur DHCP.\nLe délai d\'attente de la demande a expiré.\n' + x.out.replace(/^\nConfiguration IP de Windows\n/, ''); return x; }
-  if (/^ipconfig\s+\/release$/.test(tl)) { if (d.dhcp && d.role !== 'srv') { for (const r of Object.values(N.devs)) { if (r.leases) r.leases = r.leases.filter(l => l.mac !== d.mac); if (r.sec && r.sec.lie) r.sec.lie = r.sec.lie.filter(l => l.mac !== d.mac); } d.ip = d.mask = d.gw = d.dns = null; d.dhcpSrv = null; } return pcExec(N, d, 'ipconfig'); }
+  if (/^ipconfig\s+\/release$/.test(tl)) { if (d.dhcp && d.role !== 'srv') { for (const r of Object.values(N.devs)) { if (r.leases) r.leases = r.leases.filter(l => l.mac !== d.mac); if (r.sec && r.sec.lie) r.sec.lie = r.sec.lie.filter(l => l.mac !== d.mac); } if (pont(N)) PONT.rend(d); d.ip = d.mask = d.gw = d.dns = null; d.dhcpSrv = null; } return pcExec(N, d, 'ipconfig'); }
   const sm = /^ssh\s+(?:-l\s+(\S+)\s+(\S+)|(\S+)@(\S+))$/.exec(t); if (sm) return remoteLogin(N, d, sm[2] || sm[4], 'ssh', sm[1] || sm[3]);
   if (/^ssh\b/.test(tl)) return { out: 'usage: ssh -l <utilisateur> <adresse IP>   (ou ssh utilisateur@adresse)' };
   const tm = /^telnet\s+(\S+)$/.exec(tl); if (tm) return remoteLogin(N, d, tm[1], 'telnet');
@@ -1461,7 +1469,7 @@ function pcExec(N, d, raw) {
     pcArp(N, d, ip2n(m[1]));
     const r = ping(N, d.id, m[1], { record: true }); d.seen['ping ' + m[1]] = r.ok; if (!r.ok) d.seen['pingKO ' + m[1]] = true; else delete d.seen['pingKO ' + m[1]]; d.seen['via ' + m[1]] = r.ok && r.path && r.path.length ? r.path[0] : null; if (d.gw != null) d.seen['ping ' + m[1] + ' gw ' + n2ip(d.gw)] = r.ok;
     const y = r.ok ? null : pourquoiPc(N, d, r), rep = r.ok || (y && y.rep), k = rep ? nb : 0;
-    const ligne = r.ok ? `Réponse de ${m[1]} : octets=32 temps<1ms TTL=${(N.devs[r.at].kind === 'pc' && r.at !== d.id ? 128 : r.at === d.id ? 128 : 255) - (r.hops || 0)}` : y ? y.t : 'Délai d\'attente de la demande dépassé.';
+    const ligne = r.ok ? `Réponse de ${m[1]} : octets=32 temps<1ms TTL=${(N.devs[r.at].kind === 'pc' && r.at !== d.id ? N.devs[r.at].hote === 'lin' ? 64 : 128 : r.at === d.id ? 128 : 255) - (r.hops || 0)}` : y ? y.t : 'Délai d\'attente de la demande dépassé.';
     return { out: `\nEnvoi d'une requête 'Ping'  ${m[1]} avec 32 octets de données :\n${Array(nb).fill(ligne).join('\n')}\n\nStatistiques Ping pour ${m[1]}:\n    Paquets : envoyés = ${nb}, reçus = ${k}, perdus = ${nb - k} (perte ${rep ? 0 : 100}%),` + (r.ok ? '\nDurée approximative des boucles en millisecondes :\n    Minimum = 0ms, Maximum = 0ms, Moyenne = 0ms' : rep ? `\n(Attention : ces ${nb} « reçus » sont des messages d'erreur, pas des réponses de ${m[1]}. Le ping a échoué.)` : '') + (pt ? `\n(ping -t : sur un vrai PC, le ping continue jusqu'à Ctrl+C. Ici, ${nb} envois : pour simuler une panne « pendant » le ping, coupe le lien puis relance le ping.)` : '') };
   }
   const c = /^curl\s+(?:https?:\/\/)?([0-9.]+)\/?$/.exec(tl);
@@ -1481,7 +1489,19 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
-return { surveille: () => {}, l2graph, echec, cgOk, stpV, tempetes, natifs, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
+/* Enregistrer un réseau : seules les interfaces modifiées sont gardées, pour rester léger */
+function pack(n) {
+  const o = JSON.parse(JSON.stringify(n, (k, v) => ['pend', 'hist', 'logq', 'remote', 'rsave'].includes(k) ? undefined : v));
+  for (const [id, d] of Object.entries(o.devs)) { if (d.kind === 'pc') continue; if (saved(n.devs[id])) d.startup = 1; const ref = newDev(d.kind, id, d.model).ifs; for (const k in d.ifs) if (ref[k] && JSON.stringify(ref[k]) === JSON.stringify(d.ifs[k])) delete d.ifs[k]; }
+  return o;
+}
+function unpack(o) {
+  const n = JSON.parse(JSON.stringify(o));
+  for (const [id, d] of Object.entries(n.devs)) { if (d.kind === 'pc') continue; const ref = newDev(d.kind, id, d.model).ifs, all = {}; for (const k in ref) all[k] = d.ifs[k] ? Object.assign(ref[k], d.ifs[k]) : ref[k]; for (const k in d.ifs) if (!all[k]) all[k] = d.ifs[k]; d.ifs = all; d.mode = 'user'; d.cur = null; }
+  fixup(n); for (const d of Object.values(n.devs)) if (d.startup === 1) d.startup = snap(d);
+  return n;
+}
+return { pack, unpack, set pont(x) { PONT = x; }, get pont() { return PONT; }, surveille: () => {}, l2graph, echec, cgOk, stpV, tempetes, natifs, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
   _: { SEC, ADM, V6, VPN, glob1, owns, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, memes, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;

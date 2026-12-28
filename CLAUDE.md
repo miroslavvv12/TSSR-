@@ -42,7 +42,7 @@ Le site de lecture des cours, dans le même dépôt, est à part.
 ```
 python outils/construire.py                    construit à la racine (à faire seulement pour publier)
 python outils/construire.py --sortie DOSSIER   construit ailleurs, pour essayer
-python outils/tests/jouer.py                   tous les tests, environ cinq minutes (43 séries)
+python outils/tests/jouer.py                   tous les tests, environ cinq minutes (44 séries)
 python outils/tests/jouer.py ecrans            une seule série (voir SERIES dans jouer.py)
 python outils/tests/mesures.py                 ouverture (moins de 1 s) et commandes (moins de 100 ms)
 python outils/tests/mesures_pages.py           passage d'une rubrique à l'autre (médiane de moins de 100 ms)
@@ -79,6 +79,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 | `source/js/app/` | une rubrique par fichier |
 | `source/js/parcours/` | leçons et mises en situation |
 | `source/js/modules/` | simulateurs, labs, atelier, examens |
+| `source/js/modules/pme/` | l'entreprise simulée : `1-pont.js` (relie réseau, Windows et Linux : `Pont.va`, `Pont.web`), `2-entreprise.js` (la PME, sa documentation, `PME.neuve/sauve/ouvre`), `3-tickets.js` (tickets et leurs pannes), `5-page.js` (accueil, fiche du ticket, écrans prêtés). État : `tssr2-pme` |
 | `source/js/hors-ligne/` | `sw-appli.js` (l'appli) et `sw-cours.js` (devient `sw.js`, le site de cours) |
 
 **Progression** (`js/base/progression.js`) : elle ne doit **jamais** être perdue.
@@ -111,6 +112,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 - Séance du jour (`js/app/38-seance-du-jour.js`) : `priorites()` choisit les savoir-faire à reprendre, `planSteps()` répartit le temps et écrit la phrase (`pq`). Toute modification passe par `seance_page.py` : son élève simulé doit finir le parcours en 30 min, 1 h et 2 h par jour.
 - Test de positionnement (`js/app/26a-positionnement.js`) : une leçon validée porte `po` (jour) dans `S.parc.r` ; ce qu'il lui reste à pratiquer se lit par `parcReste(o)`, jamais directement dans `o.x.p`. Test : `positionnement_page.py`.
 - Nouveau lab ou renommé : mettre à jour la liste courte `LABT` (`js/app/00-demarrage.js`, `v: 1` s'il a des variantes), `activites` et `objectifs`.
+- Ticket de l'entreprise (`T` dans `pme/3-tickets.js`) : `questions`, `veille` (pistes neutres), quatre `etapes` avec trois niveaux d'aide, `notion`, `sources`, `bilan`, et `C`, les pannes : `pose(p)`, `sol(p)`, `cause`, `fait`, `aide`, `pts` (mots attendus), `k` (savoir-faire). `test_entreprise.js` joue pour chaque panne la solution modèle, une autre solution, rien, et l'erreur classique : compléter `AUTRE`, `FAUX` et `VU`.
 
 ## À lire au besoin
 - `docs/feuille-de-route.md` : où on en est, questions à trancher. **À tenir à jour.**
