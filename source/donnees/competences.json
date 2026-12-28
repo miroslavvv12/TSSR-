@@ -160,7 +160,9 @@
 "matin": ["tickets", "diag"],
 "agence": ["diag", "routage", "ip", "dns", "lxreseau", "parefeu"],
 "internet": ["diag", "tickets", "routage", "nat", "dns"],
-"coupure": ["diag", "vlan", "routage", "dhcp", "lxservices"]
+"coupure": ["diag", "vlan", "routage", "dhcp", "lxservices"],
+"changement": ["tickets", "routage", "ip", "dns", "lxreseau", "parefeu"],
+"incident": ["diag", "tickets", "vlan", "routage", "dns"]
 },
 "cisco": {
  "base": ["ios"],

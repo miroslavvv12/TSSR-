@@ -538,3 +538,17 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas simulé, et dit** : l'attente du fournisseur ; un serveur DNS réel essaie aussi les serveurs racine quand son redirecteur se tait.
 - **Relecture critique, défauts corrigés** : la réparation faite par le fournisseur était reprochée à l'élève ; la note disait « tu n'as touché qu'à ce qui était en cause » alors que rien n'avait été changé ; le bloc « Passer la main » était tassé ; une case vide décalait les lignes de la documentation.
 - **Sources lues le 29/12/2026** : Microsoft Learn (règles du pare-feu Windows, redirecteurs DNS, niveaux d'un incident dans Service Manager), Cisco (dépannage du NAT), nftables.org et wiki.debian.org (règles et fichier de démarrage).
+
+## 29/12/2026, chantier 8, lot 5 : l'administrateur (2.37.0)
+
+- **Deux exercices, six situations.** Préparer un changement (déplacer l'intranet, changer les adresses de la liaison entre les sites, filtrer SRV-WEB avec nftables ; trois jeux de valeurs chacun). Conduire un incident grave (boucle entre deux switchs, passerelle du siège perdue, service DNS désactivé).
+- **Le changement a trois temps** : préparer (qui est coupé, créneau, ordre, annonce, retour en arrière), intervenir dans une fenêtre de 90 minutes, clore. Alice refuse un plan incomplet en posant une question, sans donner la réponse. La note retient la première demande.
+- **L'ordre des étapes n'est pas unique** : seules les contraintes comptent (copier avant de changer, tester après, documenter à la fin). Plusieurs ordres passent.
+- **Un retour en arrière réussi est une réussite** : 3 points sur 4 au résultat, et l'exercice est validé. On ne peut pas partir à moitié changé.
+- **Après un changement, l'entreprise reprend sa configuration habituelle**, et le bilan le dit : les autres tickets supposent les adresses de la documentation. L'incident, lui, laisse l'entreprise réparée par l'élève.
+- **L'incident note d'abord l'information et le rétablissement** : premier message en 15 minutes, puis un toutes les 30 minutes, délais de cette entreprise inventée. La direction appelle si l'élève se tait. Remettre la copie de la veille est accepté.
+- **Le bilan d'incident cherche des faits et une action**, et refuse d'accuser quelqu'un. Contrôle par mots, comme les autres textes : l'élève peut déclarer « je l'ai écrit autrement ».
+- **Rien de neuf dans les moteurs** : tout vient de l'état de l'entreprise. Le démarrage du pare-feu est essayé sur une copie.
+- **Pas simulé, et dit** : « reload in 15 » de Cisco, le TTL du DNS, une seconde personne qui répond aux appels.
+- **Relecture critique, défauts corrigés** : le câble de la boucle portait un nom de port abrégé, donc la boucle n'existait pas (trouvé par le test) ; ouvrir une fenêtre comptait comme un test ; la demande n'était plus lisible à côté des machines ; l'appel de l'incident s'affichait deux fois.
+- **Sources lues le 29/12/2026** : Microsoft Learn (gestion des changements, modèle de demande, plan d'incident, bilan sans reproche), Cisco (Configuration Replace, `reload in`).

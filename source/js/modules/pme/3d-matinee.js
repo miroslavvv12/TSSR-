@@ -130,7 +130,7 @@ function remet(p, m, id) {
   const [g, , n] = COPIES[id], c = m.cop[id]; if (!c) return false; Journal.suit(p, cible(m));
   if (g === 'net') { const o = C.pack(p.N); o.devs[id] = JSON.parse(c.d); p.N.devs[id] = C.unpack(o).devs[id]; } else if (g === 'lin') p.L = X.charge(c.d);
   else { const A = p.A, B = JSON.parse(c.d).A, k = poste(A); W.net(B).cli = W.net(A).cli; if (k) B.m[k] = A.m[k]; WsAD.cale(B); p.A = B; }
-  Pont.lie(p); dit(m, `${id} remis comme à ${heure(c.h)}.`); Journal.suit(p, cible(m)); cout(m, n); return true;
+  Pont.lie(p); dit(m, `${id} remis comme ${c.j || 'à ' + heure(c.h)}.`); Journal.suit(p, cible(m)); cout(m, n); return true;
 }
 
 /* ---------- Finir et noter ---------- */
@@ -174,5 +174,5 @@ function aide(m, n) {
 const BILAN = { retenir: ['La priorité vient de l\'impact et de l\'urgence, pas du ton du message.', 'Un ticket plus grave arrive ? Note où tu en es, et change de ticket.', 'Copie avant, un seul changement à la fois, test juste après. Si ça casse, reviens en arrière au lieu d\'ajouter un changement.', 'Sur un switch ou un routeur, ce qui n\'est pas enregistré disparaît à la prochaine coupure de courant.'],
   piege: 'Commencer par le plus facile, ou par la personne qui crie le plus fort. Pendant ce temps, toute l\'entreprise attend.',
   vrai: 'Tu préviendrais aussi chaque personne qui attend, avec une heure : l\'appli ne le joue pas. Les délais et le tableau des priorités sont ceux de cette entreprise inventée. Chaque entreprise a les siens, écrits dans son contrat de service. Ici, chaque geste coûte toujours le même temps, et la durée d\'une sauvegarde est simplifiée : en vrai, elle dépend de la taille du serveur.' };
-return { id: 'matin', t: 'Une matinée au support', min: 60, C: S, S, COUT, COPIES, VRAIE, IMPACT, URGENCE, PRIO, DELAI, NOTION, BILAN, heure, duree, prio, de, vraie, jugee, limite, casse, appel, tire, commence, suis, cible, cout, regarde, touche, presse, prend, pose, essaye, ferme, copie, remet, finit, note, aide, coupure };
+return { id: 'matin', t: 'Une matinée au support', min: 60, C: S, S, COUT, COPIES, VRAIE, IMPACT, URGENCE, PRIO, DELAI, NOTION, BILAN, heure, duree, prio, de, vraie, jugee, limite, casse, appel, tire, commence, suis, cible, cout, regarde, touche, presse, prend, pose, essaye, ferme, copie, remet, finit, note, aide, coupure, nus };
 })();

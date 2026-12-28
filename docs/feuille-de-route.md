@@ -164,6 +164,8 @@ Découpage accepté par Dimitri le 28/12/2026 :
 - [x] Publication de la 2.35.0, le 29/12/2026, avec l'accord de Dimitri
 - [x] Lot 4 (2.36.0) : niveau technicien, trois tickets et 14 pannes (agence coupée, Internet coupé, coupure de courant avec deux pannes à la fois), « Passer la main » au fournisseur ou à Alice, note sur six critères ; route statique par une liaison série corrigée dans tous les labs ; 46e série de tests `technicien_page` et suite `test_technicien.js`
 - [x] Publication de la 2.36.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 5 (2.37.0) : niveau administrateur. Préparer un changement (trois scénarios, trois jeux de valeurs), le faire relire, le mener dans une fenêtre, revenir en arrière ; conduire un incident grave (trois causes), prévenir, rétablir, écrire le bilan ; 47e série de tests `administrateur_page` et suite `test_administrateur.js`
+- [x] Publication de la 2.37.0, le 29/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 

@@ -166,7 +166,7 @@ try:
     clic('[data-mfin]')
     b = txt('.pm-fin')
     ok('bilan : note, tableau, reproches précis', quand("document.querySelector('.pm-fin')") and 'sur 20' in b and 'Changé sans copie avant : SRV-DC1 : DNS' in b and 'urgence « Ce matin », donc P3' in b and 'Nadia Roux' in b, b)
-    ok('compté comme guidé (un indice), 1 sur 9', 'Guidé' in b and '1 sur 9' in txt('#pmPick') and T("(PROG,S.pr['pme:matin']||[]).length") == 1, b[:200])
+    ok('compté comme guidé (un indice), 1 sur 11', 'Guidé' in b and '1 sur 11' in txt('#pmPick') and T("(PROG,S.pr['pme:matin']||[]).length") == 1, b[:200])
     ok('texte de l\'élève affiché sans être exécuté', T("document.querySelectorAll('.pm-fin img').length") == 0)
     photo('bilan')
     ok('les boutons Annuler reviennent', T("Retour.bloque") is False and T("document.body.classList.contains('sans-retour')") is False)
