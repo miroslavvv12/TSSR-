@@ -200,6 +200,10 @@
 .ws-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,2.4fr)}
 /* Services : un seul nœud dans l'arbre, la place va à la liste */
 :where(#wsSvc) .ws-body{grid-template-columns:200px minmax(0,1fr)}
+/* Pare-feu : noms de règles longs, ils passent à la ligne pour laisser voir le port et l'adresse */
+:where(#wsPfw) .ws-body{grid-template-columns:232px minmax(0,1fr)}
+#wsPfw .ws-list tr>:first-child{white-space:normal;min-width:190px}
+#wsPfw .ws-list :is(th,td){padding-left:9px;padding-right:9px}
 .ws-tree,.ws-tree ul{list-style:none;margin:0;padding:0}
 .ws-tree{overflow:auto;border-right:1px solid var(--line);padding:8px 6px}
 .ws-n{display:flex;align-items:center;border-radius:var(--r)}

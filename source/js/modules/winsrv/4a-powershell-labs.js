@@ -23,7 +23,7 @@ const B = 'https://learn.microsoft.com/fr-fr/powershell/module/', V5 = '?view=po
 
 /* ---------- 1. Objets, pipeline, filtres ---------- */
 const PROC = [['dns', 'dns'], ['explorer', 'explorer'], ['lsass', 'lsass'], ['powershell', 'powershell'], ['Microsoft.ActiveDirectory.WebServices', 'Microsoft.ActiveD'], ['svchost', 'svchost'], ['spoolsv', 'spoolsv'], ['services', 'services'], ['csrss', 'csrss']];
-const SERV = ['ADWS', 'Dhcp', 'DNS', 'Dnscache', 'EventLog', 'LanmanServer', 'LanmanWorkstation', 'Netlogon', 'NTDS', 'Schedule', 'Spooler', 'TermService', 'W32Time', 'WinRM', 'wuauserv'];
+const SERV = ['ADWS', 'Dhcp', 'DNS', 'Dnscache', 'EventLog', 'LanmanServer', 'LanmanWorkstation', 'mpssvc', 'Netlogon', 'NTDS', 'Schedule', 'Spooler', 'TermService', 'W32Time', 'WinRM', 'wuauserv'];
 const nomme = (L, n) => L.some(l => new RegExp('(^|[^\\w.])' + n.replace(/\./g, '\\.') + '(?![\\w])', 'i').test(l));
 N.push({
   id: 'psobjet', t: 'L\'état du serveur avant une maintenance', min: 30, pre: ['psdeb'],
