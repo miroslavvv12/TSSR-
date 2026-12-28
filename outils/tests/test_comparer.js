@@ -5,11 +5,13 @@
 const X = CompareIOS, S = CiscoSim, mal = (...a) => console.log('ÉCHEC', ...a), vrai = (t, v, d) => { if (!v) mal(t, d == null ? '' : d); };
 const LAB = id => { const L = CiscoLabs.LABS.find(l => l.id === id); return X.cisco(L, L.make()); }, EXO = id => { const e = NetExos.E.find(e => e.id === id); return X.reseau(e, NetExos.vals(e)); };
 const run = (R, id) => S._.runCfg(R.N, Object.assign({}, R.N.devs[id], { pwenc: false })), dit = r => r.ko ? r.ko.map(e => e.t).join(' | ') || 'aucun écart' : JSON.stringify(r);
-const TOUS = [...CiscoLabs.LABS.filter(l => l.tasks.length).map(l => ['cisco:' + l.id, X.cisco(l, l.make())]), ...NetExos.E.map(e => ['net:' + e.id, X.reseau(e, NetExos.vals(e))])];
+/* Suite longue : moteurs.py la joue en trois parties, en même temps ; ensemble, elles essaient tous les labs. Les points 2 et 4 sont dans la première. */
+const PART = typeof PARTIE === 'undefined' ? 0 : PARTIE, part = PART ? 3.6 : 1;
+const TOUS = [...CiscoLabs.LABS.filter(l => l.tasks.length).map(l => ['cisco:' + l.id, () => X.cisco(l, l.make())]), ...NetExos.E.map(e => ['net:' + e.id, () => X.reseau(e, NetExos.vals(e))])].filter((x, i) => !PART || i % 3 === PART - 1).map(([n, f]) => [n, f()]);
 
 /* ---------- 1. Le modèle ---------- */
 let nM = 0; for (const [nom, R] of TOUS) for (const a of R.appareils) { nM++; { const m = R.N.devs[a.id], z = X.evalue(R, X.installe(R, a.id, X.compose(X.elements(R.N, m), m)).N); if (z.some((x, i) => R.base[i] && !x)) mal(nom, a.id, 'le modèle recomposé ne tient plus ses objectifs', z.map(Number).join('')); } const r = X.compare(R, a.id, S._.runCfg(R.N, R.N.devs[a.id])); if (!r.ko || r.ko.length || r.plan.length || r.buts.some(b => !b.ok) || r.non.some(x => x.genre === 'refus')) mal(nom, a.id, 'le modèle a des écarts :', dit(r), JSON.stringify(r.non)); }
-vrai('assez d\'appareils comparés', nM > 120, nM);
+vrai('assez d\'appareils comparés', nM > 120 / part, nM);
 
 /* ---------- 2. Erreurs classiques : [lab, appareil, texte cherché, remplacé par, titre attendu, mot de l'explication] ---------- */
 const CAS = [
@@ -31,7 +33,7 @@ const CAS = [
   ['nat', 'R1', /access-list 1 permit 192.168.1.0 0.0.0.255/, 'access-list 1 permit 0.0.0.0 255.255.255.0', /ACL 1/, /masque générique/],
   ['base', 'R1', /(line con 0\n[^!]*?) login\n/, '$1', /« login » absent/, /jamais demandé/],
 ];
-for (const [lab, id, a, b, t, p] of CAS) { const R = LAB(lab), x = run(R, id), y = x.replace(a, b); if (x === y) { mal(lab, id, 'texte introuvable dans le modèle', a); continue; } const r = X.compare(R, id, y), e = r.ko && r.ko.find(e => t.test(e.t)); if (!e) mal(lab, id, String(a), '→', dit(r)); else { vrai(`${lab} : explication de « ${e.t} »`, p.test(e.p), e.p); vrai(`${lab} : la ligne collée est située`, !e.lignes.length || e.lignes.every(l => l.n > 0 && y.split('\n')[l.n - 1].trim() === l.l), JSON.stringify(e.lignes)); } }
+for (const [lab, id, a, b, t, p] of PART > 1 ? [] : CAS) { const R = LAB(lab), x = run(R, id), y = x.replace(a, b); if (x === y) { mal(lab, id, 'texte introuvable dans le modèle', a); continue; } const r = X.compare(R, id, y), e = r.ko && r.ko.find(e => t.test(e.t)); if (!e) mal(lab, id, String(a), '→', dit(r)); else { vrai(`${lab} : explication de « ${e.t} »`, p.test(e.p), e.p); vrai(`${lab} : la ligne collée est située`, !e.lignes.length || e.lignes.every(l => l.n > 0 && y.split('\n')[l.n - 1].trim() === l.l), JSON.stringify(e.lignes)); } }
 
 { const R = EXO('l-vpn'), t = run(R, 'R1'), R2 = EXO('l-vpntun'), t2 = run(R2, 'R2'), voit = (R, id, x, nom, re, p) => { const r = X.compare(R, id, x), e = r.ko && r.ko.find(e => re.test(e.t)); if (!e) mal('VPN,', nom, '→', dit(r)); else vrai('VPN, ' + nom + ' : explication', p.test(e.p), e.p); return r; };
   voit(R, 'R1', t.replace(' hash sha256', ' hash md5'), 'hachage', /hachage « md5 » au lieu de « sha256 »/, /phase 1 échoue/); voit(R, 'R1', t.replace(/ group 14\n/, ''), 'groupe oublié', /pas de groupe \(« 14 » attendu\)/, /groupe 1/); voit(R, 'R1', t.replace(/ deny ip[^\n]*\n/, ''), 'NAT pas exclu', /ACL NAT/, /NAT passe avant IPsec/); voit(R, 'R1', t.replace('Quai-', 'quai-'), 'clé', /Clé partagée pour 203.0.113.6 différente/, /majuscules/); voit(R, 'R1', t.replace(/ crypto map VPN\n/, ''), 'map pas posée', /G0\/1 : crypto map pas posée/, /en clair/); voit(R2, 'R2', t2.replace(/ tunnel mode[^\n]*\n/, ''), 'GRE', /mode GRE/, /même mode/);
@@ -47,7 +49,8 @@ let nA = 0, nD = 0; for (const [nom, R] of TOUS) for (const a of R.appareils.fil
     for (const e of r.ko) if (!e.t || !e.p || !e.v || /undefined|NaN|\bnull\b|Ce réglage empêche/.test(e.t + e.p + e.v + e.cor)) mal(q, 'explication incomplète', e.t, e.p);
     const I = X.installe(R, a.id, t); I.d.mode = 'priv'; I.d.pend = null; for (const e of r.ko) for (const c of e.cor) { const o = String((S.exec(I.N, a.id, c) || {}).out || ''); I.d.pend = null; if (/% ?(Invalid|Incomplete|Ambig|Bad|Not\b|Unrec)|Command rejected|overlaps/i.test(o)) mal(q, 'la correction est refusée :', c, o.trim().slice(0, 90)); }
     I.d.mode = 'user'; I.d.cur = null; I.d.startup = S.snap(I.d); const f = X.evalue(R, I.N).map((y, i) => R.base[i] && !y ? i + 1 : 0).filter(Boolean); if (f.length) mal(q, 'la correction ne suffit pas, objectifs', f.join(), dit(r)); } }); }
-vrai('assez d\'erreurs essayées', nA > 2000 && nD > 1200, nA + ' ' + nD);
+vrai('assez d\'erreurs essayées', nA > 2000 / part && nD > 1200 / part, nA + ' ' + nD);
+if (PART > 1) return console.log(`${nM} appareils, ${nA} configurations abîmées dont ${nD} à corriger`);
 
 /* ---------- 4. Solutions équivalentes et vraies formes ---------- */
 const juste = (t, r) => vrai(t, r.ko && !r.ko.length && !r.plan.length && r.buts.every(b => b.ok), dit(r));

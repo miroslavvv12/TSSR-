@@ -430,3 +430,18 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas confirmé chez Cisco** : le mot-clé `esp-sha256-hmac`, la note « This new crypto map will remain disabled… », `%CRYPTO-6-ISAKMP_ON_OFF`, l'affichage de `show crypto map`, `show crypto session` et `show crypto ipsec transform-set`, l'alerte d'un profil IKEv2 incomplet. Les pages de l'ANSSI n'ont pas pu être lues : rien n'en est cité.
 - **Pas simulé** : durées de vie, premier paquet perdu, IPsec à travers un NAT (UDP 4500), certificats, AES-GCM, taille des paquets (MTU), PersistentKeepalive. La page « Ce qui est simulé » le dit.
 - **Relecture critique, défauts corrigés** : un serveur publié répondait même sans « ip nat inside » de son côté (défaut plus ancien que ce lot, dans tous les labs de NAT) ; annoncer l'adresse publique dans OSPF coupait le tunnel sans que le lab dise pourquoi ; « Comparer une vraie configuration » pouvait répondre « aucun écart » quand le modèle d'un lab ne se recomposait pas (un test vérifie maintenant chaque modèle).
+
+## 28/12/2026, chantier 6, lot 8 : pannes combinées (2.28.0)
+
+- **Une panne se voit, elle ne se dit pas.** L'inspecteur de paquets et le retour décrivent ce qui se passe et jusqu'où un poste arrive. Ils sont muets tant que rien n'a changé, et ne nomment la cause qu'au bilan, ticket par ticket.
+- **Quatre labs** : `p-adr` (4 versions), `p-etage` (5), `p-sites` (5), `p-tout` (6). La version guidée est toujours la première ; « Faire la variante sans aide » en tire une autre. La même plainte peut avoir une autre cause.
+- **Boucle** : le spanning-tree est calculé par segments. Sans lui, un VLAN qui tourne en rond ne transmet plus rien, et les switchs écrivent `MACFLAP`. Sur 1500 réseaux tirés au hasard, le nouvel arbre est le même que l'ancien.
+- **VLAN natif différent** : les deux VLAN sont bloqués sur le lien, comme le dit Cisco (document 24063). Avant, l'appli faisait passer la trame d'un VLAN à l'autre : ce n'est vrai que sans spanning-tree.
+- **Adresse en double** : le plus proche répond, toujours le même. En vrai, cela change d'un moment à l'autre.
+- **Serveur DHCP** : champ « Dernière adresse » et liste des adresses données, avec « Libérer ». L'adresse d'un poste allumé reste prise.
+- **Solutions autres que le modèle, essayées** : OSPF à la place des routes, route plus large, VLAN natif changé de l'autre côté, trunk sans liste. Un EtherChannel à la place du spanning-tree est refusé, avec la raison : la documentation du lab demande le spanning-tree partout.
+- **Sources lues le 28/12/2026** : Cisco 24063, 116514, 13718, 221722, 10556, 12778, 23602, guide du Catalyst 2960 (`swstp`) ; RFC 5227 ; Microsoft Learn (dépanner le DHCP, agrandir une plage).
+- **Pas confirmé chez Cisco** : `%IP-4-DUPADDR`, `%CDP-4-NATIVE_VLAN_MISMATCH`, `BLOCK_PVID_PEER`, `*PVID_Inc`, le tableau de `show spanning-tree inconsistentports`.
+- **Pas simulé** : la charge des liens et du processeur pendant une boucle, le proxy ARP, la fin d'un bail avec le temps.
+- **Tests** : `test_comparer.js` joue tous les labs en trois parties, en même temps ; aucun cas n'est retiré.
+- **Relecture critique, défauts corrigés** : l'inspecteur donnait la commande de spanning-tree à regarder, donc la cause de la boucle ; à l'ouverture d'un lab, les switchs ne disaient rien de la boucle ; après un geste à la souris, les messages n'allaient plus dans `show logging` ni vers le serveur Syslog (défaut né dans ce lot).

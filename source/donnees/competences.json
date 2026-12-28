@@ -267,7 +267,11 @@
  "secu": ["sshcisco", "acl"],
  "lyon": ["ospf", "diag"],
  "migr": ["ospf"],
- "fwp": ["parefeu", "diag"]
+ "fwp": ["parefeu", "diag"],
+ "p-adr": ["dhcp", "ip", "diag"],
+ "p-etage": ["stp", "trunk", "diag"],
+ "p-sites": ["routage", "acl", "diag"],
+ "p-tout": ["diag", "trunk", "routage"]
 },
 "ws": {
  "tour": ["annuaire"],
@@ -608,6 +612,10 @@
     "net:lyon": "ospf ospf ospf - ios",
     "net:migr": "ospf ospf routage ospf - ios",
     "net:fwp": "parefeu parefeu parefeu -",
+    "net:p-adr": "dhcp ip ip ios",
+    "net:p-etage": "stp trunk trunk ios",
+    "net:p-sites": "routage routage acl ios",
+    "net:p-tout": "diag trunk routage nat ios",
     "linux:web": "lxservices lxweb lxweb lxweb lxweb",
     "linux:partage": "lxcomptes lxdroits lxdroits lxdroits lxdroits lxdroits",
     "linux:disque": "lxdisques lxdisques lxdisques lxdroits lxdisques lxdisques",

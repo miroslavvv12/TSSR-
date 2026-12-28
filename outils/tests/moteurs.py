@@ -15,7 +15,8 @@ cdp.HERE = os.path.join(tempfile.gettempdir(), 'tssr-essai', 'moteurs')
 os.makedirs(cdp.HERE, exist_ok=True)
 moteurs = '\n'.join(lire(os.path.join(SRC, f)) for f in json.loads(lire(os.path.join(SRC, 'moteurs.json'))))
 faux = lire(os.path.join(ICI, 'faux_node.js'))
-suites = ['suite(%s,()=>{%s\n%s\n});\n' % (json.dumps(f), faux, lire(os.path.join(ICI, f))) for f in ('test_cisco.js', 'test_cisco_commandes.js', 'test_cisco_complements.js', 'test_securite_switch.js', 'test_administrer.js', 'test_ipv6.js', 'test_vpn.js', 'test_labs_switch.js', 'test_labs_admin.js', 'test_labs_ipv6.js', 'test_labs_vpn.js', 'test_lecture.js', 'test_comparer.js', 'test_inspecteur.js', 'test_dhcp_reseau.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js', 'test_gpo.js', 'test_exploit.js', 'test_virtu.js')]
+# « fichier#2 » : la deuxième partie d'une suite trop longue. Les plus longues d'abord.
+suites = ['suite(%s,()=>{%s%s\n%s\n});\n' % (json.dumps(f), 'const PARTIE=%s;' % f.split('#')[1] if '#' in f else '', faux, lire(os.path.join(ICI, f.split('#')[0]))) for f in ('test_comparer.js#1', 'test_comparer.js#2', 'test_comparer.js#3', 'test_cisco.js', 'test_cisco_commandes.js', 'test_cisco_complements.js', 'test_securite_switch.js', 'test_administrer.js', 'test_ipv6.js', 'test_vpn.js', 'test_labs_switch.js', 'test_labs_admin.js', 'test_labs_ipv6.js', 'test_labs_vpn.js', 'test_pannes_reseau.js', 'test_labs_pannes.js', 'test_lecture.js', 'test_inspecteur.js', 'test_dhcp_reseau.js', 'test_linux.js', 'test_labs_linux.js', 'test_labs_ps.js', 'test_droits.js', 'test_gpo.js', 'test_exploit.js', 'test_virtu.js')]
 # chaque suite dans son Worker, quatre à la fois : elles ne dépendent pas les unes des autres
 avant = moteurs + '\n' + lire(os.path.join(ICI, 'moteurs.js')) + """
 let o;const T=[];const suite=(nom,f)=>{o=[];const t=Date.now();try{f()}catch(e){o.push('ÉCHEC '+e.stack)}T.push([nom,Date.now()-t,o.join('\\n')])};
@@ -30,7 +31,7 @@ try:
       const suivant=()=>{const i=k++;if(i>=C.length)return;const w=new Worker(URL.createObjectURL(new Blob([A,C[i]],{type:'text/javascript'}))),fin=x=>{if(R[i]!==null)return;R[i]=x;w.terminate();suivant()};
         w.onmessage=e=>fin(e.data);w.onerror=e=>fin('PANNE '+e.message+' ligne '+e.lineno)};
       for(let i=0;i<4;i++)suivant();return 1})()""" % (json.dumps(avant), json.dumps(codes)))
-    limite = time.time() + 260
+    limite = time.time() + 420
     while time.time() < limite and p.js("R.includes(null)"):
         time.sleep(.5)
     for i, r in enumerate(json.loads(p.js("JSON.stringify(R)"))):

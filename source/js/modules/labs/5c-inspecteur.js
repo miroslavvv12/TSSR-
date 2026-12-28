@@ -55,10 +55,12 @@ function protege(N, z) {
 
 /* ---------- Pourquoi le test échoue ---------- */
 const wifi = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi && d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi && d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+const boucle = v => `Les trames de diffusion du VLAN ${v} passent et repassent par les mêmes switchs, sans fin : elles remplissent les liens, et le message se perd. Lis les messages de ces switchs, puis l'état de leurs ports pour ce VLAN.`;
 const natret = (id, i) => `L'interface ${sh(i)} de ${id} n'est pas marquée « ip nat inside » : la réponse sortirait avec l'adresse privée du serveur, et personne ne la reconnaîtrait.`;
 function pourquoi(N, r, a, dst) {
   const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
   if (w === 'vpn') return pre + S.VPN.dit(N, r.vko);
+  if (w === 'boucle') return pre + boucle(st.vlan);
   if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
   if (!d) return pre + 'Le paquet s\'est perdu en route.';
   if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
@@ -128,6 +130,7 @@ function suit(N, de, dst, o = {}) {
           if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } }
         else if (n.t === 'fw') { if (n.r.etat) dit(`Ce paquet répond à une connexion déjà autorisée : ${d.id} s'en souvient et le laisse passer sans relire ses règles (filtrage à états).`);
           else { const z = S.ZONE[v.inIf]; dit(`Règles à l'entrée ${z}, lues de haut en bas : ${n.r.ok ? 'le paquet est autorisé' : 'le paquet est bloqué'}.`, tFw(d, z, n.r.i), { ko: !n.r.ok }); if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } } }
+        else if (n.t === 'boucle') { e.fin = 'ko'; e.titre = `Le message de ${d.id} se perd entre les switchs`; dit(boucle(n.v), null, { ko: 1 }); }
         else if (n.t === 'natret') { e.fin = 'ko'; e.titre = `${d.id} ne remet pas l'adresse publique`; dit(natret(d.id, n.ifn), null, { ko: 1 }); }
         else if (n.t === 'nat') {
           if (n.ko) { e.fin = 'ko'; e.titre = `${d.id} ne peut pas traduire l'adresse`; dit('NAT : une règle correspond, mais aucune adresse publique n\'est disponible.', null, { ko: 1 }); }
@@ -205,8 +208,8 @@ function suit(N, de, dst, o = {}) {
   function liaison(d, h, env, e, dit, v, sec) {
     const ip = n2(h.target), T = sait[d.id] = sait[d.id] || {}; if (env) { const P = S.l2path(N, h.key, env.vk); if (P.length && serie(P[0][5])) return dit('Liaison série : pas d\'adresse MAC à chercher, il n\'y a que deux appareils sur ce câble.'); }
     if (env) {
-      const su = T[ip] === env.mac; T[ip] = env.mac; const A = N.devs[env.vers]; if (h.src != null) { const t = sait[A.id] = sait[A.id] || {}; if (!t[n2(h.src)]) t[n2(h.src)] = macDe(d, h.key); }
-      return dit(env.ment ? `${d.id} cherche l'adresse MAC de ${ip}. ${env.ment} répond, mais ${env.vers} répond aussi, avec sa propre adresse MAC : ${d.id} croit ${env.vers}. C'est une usurpation ARP.` : su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
+      const C2 = S.build(N), deux = env.ment || env.virt ? [] : [...new Set(X.memes(C2, h.target, C2.find(h.key), d.id).filter(o => !o.virt).map(o => o.dev))]; const su = T[ip] === env.mac; T[ip] = env.mac; const A = N.devs[env.vers]; if (h.src != null) { const t = sait[A.id] = sait[A.id] || {}; if (!t[n2(h.src)]) t[n2(h.src)] = macDe(d, h.key); }
+      return dit(env.ment ? `${d.id} cherche l'adresse MAC de ${ip}. ${env.ment} répond, mais ${env.vers} répond aussi, avec sa propre adresse MAC : ${d.id} croit ${env.vers}. C'est une usurpation ARP.` : deux.length > 1 ? `${d.id} demande l'adresse MAC de ${ip} à tout son réseau local (requête ARP, envoyée à ${DIFF}). Deux réponses arrivent : une de ${deux[0]}, une de ${deux[1]}. ${d.id} garde celle de ${env.vers}, la première arrivée.` : su ? `${d.id} connaît déjà l'adresse MAC de ${ip}.` : `${d.id} ne connaît pas l'adresse MAC de ${ip}. Il la demande à tout son réseau local (requête ARP, envoyée à ${DIFF}) : ${env.vers} répond.${env.virt ? ' C\'est une adresse MAC virtuelle : elle ne change pas si un autre routeur prend le relais.' : ''}`, tArp(d, T, ip));
     }
     if (sec) { delete T[ip]; e.fin = 'ko'; e.titre = `${sec.sw} jette le message ARP`; dit(`${d.id} demande l'adresse MAC de ${ip} à son réseau local (requête ARP, envoyée à ${DIFF}).`, tArp(d, T, ip)); return dit(protege(N, sec), null, { ko: 1 }); }
     const vus = [...new Set(S.l2flood(N, h.key).map(k => k.split(':')[0]))].filter(i => i !== d.id), ser = d.kind !== 'pc' && serie(ifDe(d, h.key)); e.fin = 'ko'; e.titre = `${d.id} n'obtient pas de réponse`; e.vus = vus;
