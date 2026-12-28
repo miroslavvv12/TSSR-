@@ -136,7 +136,7 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 - [x] Lot 1 (2.30.0) : `ws:wspare` (pare-feu et services inutiles d'un serveur Windows, fenêtre « Pare-feu » et commandes `NetFirewall`), `linux:maj` (dépôt de sécurité, noyau, `unattended-upgrades`), sept questions
 - [x] Publication de la 2.30.0, le 28/12/2026, avec l'accord de Dimitri
 - [x] Lot 2 (2.31.0) : `ws:wsadmin` (compte séparé, groupes imbriqués, délégation au support, session interdite sur les postes), `ws:wsdepartadm` (comptes, session, tâches, mots de passe partagés, compte caché), huit questions, savoir-faire « Protéger les comptes d'administration »
-- [ ] Publication de la 2.31.0
+- [x] Publication de la 2.31.0, le 28/12/2026, avec l'accord de Dimitri
 - [ ] Lot 3, à valider : hameçonnage, du message reçu à l'alerte
 
 ## À trancher avec Dimitri
