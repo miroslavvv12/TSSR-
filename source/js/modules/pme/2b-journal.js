@@ -50,16 +50,17 @@ const lecture = (p, o, c) => { const s = String(c || '').trim(), d = p.N.devs[o]
 /* ---------- Écrire dans le journal ---------- */
 let mem = null; // dernière empreinte connue, pour le ticket en cours : { t, E }
 const cale = (p, t) => { mem = { t, E: empreinte(p) }; };
-const note = (t, x) => { t.j = t.j || []; t.j.push(x); if (t.j.length > MAX) t.j.splice(t.j.findIndex(e => e.k === 't'), 1); return x; };
+const J = {}; // J.ecoute : { note(ligne), change(zones) }, la matinée au support (3d-matinee.js) y compte le temps et les risques
+const note = (t, x) => { t.j = t.j || []; t.j.push(x); if (J.ecoute) J.ecoute.note(x); if (t.j.length > MAX) t.j.splice(t.j.findIndex(e => e.k === 't'), 1); return x; };
 /* Après une commande ou un geste à la souris : qu'est-ce qui a changé ? Deux changements de suite au même endroit ne font qu'une ligne. */
 function suit(p, t) {
-  if (!t) return []; if (!mem || mem.t !== t) { cale(p, t); return []; } const E = empreinte(p), z = ecart(mem.E, E); mem.E = E; if (!z.length) return z;
+  if (!t) return []; if (!mem || mem.t !== t) { cale(p, t); return []; } const E = empreinte(p), z = ecart(mem.E, E); mem.E = E; if (!z.length) return z; if (J.ecoute) J.ecoute.change(z);
   const L = t.j || [], d = L[L.length - 1]; if (d && d.k === 'm') d.z = [...new Set([...d.z, ...z])]; else note(t, { k: 'm', z }); return z;
 }
 function fait(p, t, o, c) {
   if (!t) return; if (suit(p, t).length || !lecture(p, o, c)) return; c = String(c).trim().replace(/\s+/g, ' ').slice(0, 90); const L = t.j || [], d = L[L.length - 1]; if (d && d.k === 't' && d.o === o && d.c === c) return; note(t, { k: 't', o, c });
 }
 /* Ce qu'il reste de différent entre l'entreprise au début du ticket et maintenant */
-function restes(p, t) { const av = empreinte(PME.lit(t.av)); Pont.lie(p); return ecart(av, empreinte(p)); }
-return { empreinte, ecart, lecture, cale, note, suit, fait, restes };
+function restes(p, t, o) { const av = empreinte(PME.lit(o || t.av)); Pont.lie(p); return ecart(av, empreinte(p)); }
+return Object.assign(J, { empreinte, ecart, lecture, cale, note, suit, fait, restes });
 })();

@@ -85,5 +85,6 @@
  "js/modules/pme/3a-ticket-intranet.js",
  "js/modules/pme/3b-tickets-reseau.js",
  "js/modules/pme/3c-tickets-comptes.js",
+ "js/modules/pme/3d-matinee.js",
  "js/modules/pme/4-demarche.js"
 ]

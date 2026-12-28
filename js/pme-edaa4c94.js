@@ -270,18 +270,19 @@ const lecture = (p, o, c) => { const s = String(c || '').trim(), d = p.N.devs[o]
 /* ---------- Écrire dans le journal ---------- */
 let mem = null; // dernière empreinte connue, pour le ticket en cours : { t, E }
 const cale = (p, t) => { mem = { t, E: empreinte(p) }; };
-const note = (t, x) => { t.j = t.j || []; t.j.push(x); if (t.j.length > MAX) t.j.splice(t.j.findIndex(e => e.k === 't'), 1); return x; };
+const J = {}; // J.ecoute : { note(ligne), change(zones) }, la matinée au support (3d-matinee.js) y compte le temps et les risques
+const note = (t, x) => { t.j = t.j || []; t.j.push(x); if (J.ecoute) J.ecoute.note(x); if (t.j.length > MAX) t.j.splice(t.j.findIndex(e => e.k === 't'), 1); return x; };
 /* Après une commande ou un geste à la souris : qu'est-ce qui a changé ? Deux changements de suite au même endroit ne font qu'une ligne. */
 function suit(p, t) {
-  if (!t) return []; if (!mem || mem.t !== t) { cale(p, t); return []; } const E = empreinte(p), z = ecart(mem.E, E); mem.E = E; if (!z.length) return z;
+  if (!t) return []; if (!mem || mem.t !== t) { cale(p, t); return []; } const E = empreinte(p), z = ecart(mem.E, E); mem.E = E; if (!z.length) return z; if (J.ecoute) J.ecoute.change(z);
   const L = t.j || [], d = L[L.length - 1]; if (d && d.k === 'm') d.z = [...new Set([...d.z, ...z])]; else note(t, { k: 'm', z }); return z;
 }
 function fait(p, t, o, c) {
   if (!t) return; if (suit(p, t).length || !lecture(p, o, c)) return; c = String(c).trim().replace(/\s+/g, ' ').slice(0, 90); const L = t.j || [], d = L[L.length - 1]; if (d && d.k === 't' && d.o === o && d.c === c) return; note(t, { k: 't', o, c });
 }
 /* Ce qu'il reste de différent entre l'entreprise au début du ticket et maintenant */
-function restes(p, t) { const av = empreinte(PME.lit(t.av)); Pont.lie(p); return ecart(av, empreinte(p)); }
-return { empreinte, ecart, lecture, cale, note, suit, fait, restes };
+function restes(p, t, o) { const av = empreinte(PME.lit(o || t.av)); Pont.lie(p); return ecart(av, empreinte(p)); }
+return Object.assign(J, { empreinte, ecart, lecture, cale, note, suit, fait, restes });
 })();
 /* =====================================================================
    Les tickets de l'entreprise simulée : le déroulement. Aucun DOM ici : la page est dans 5-page.js, les tickets dans 3a- et suivants, la note dans 4-demarche.js.
@@ -503,7 +504,10 @@ const etendue = p => W.net(p.A).dhcp.sc.find(e => e.id === S + '0');
 
 /* ---------- « Je n'ai plus rien sur mon ordinateur » ---------- */
 const voit = w => { const a = intranet(w), b = internet(w); return a && b ? '' : !a && !b ? 'rien ne s\'ouvre, ni l\'intranet ni Internet' : a ? 'l\'intranet s\'ouvre, mais pas Internet' : 'Internet s\'ouvre, mais pas l\'intranet'; };
-const autres = w => { const L = POSTES.filter(x => x !== w), k = L.filter(x => voit(x)); return !k.length ? 'Non, chez les autres tout marche. Il n\'y a que moi.' : k.length === L.length ? 'Oui, plus personne n\'a rien.' : `Il y a aussi ${k.map(prenom).join(' et ')}. Pour les autres, ça marche.`; };
+/* Les collègues : ceux qui ont exactement le même problème, puis ceux qui en ont un autre (pendant une matinée, deux pannes peuvent se croiser) */
+const autres = w => { const v = voit(w), L = POSTES.filter(x => x !== w && voit(x)), k = L.filter(x => voit(x) === v), d = L.filter(x => voit(x) !== v), n = POSTES.length - 1; return k.length === n ? 'Oui, plus personne n\'a rien.' : k.length ? `Il y a aussi ${k.map(prenom).join(' et ')}. Pour les autres, ça marche.` : !d.length ? 'Non, chez les autres tout marche. Il n\'y a que moi.' : `Non, il n'y a que moi à avoir ça. Chez ${d.length === n ? 'les autres' : d.map(prenom).join(' et ')}, ${voit(d[0])}.`; };
+/* Ce qui manque encore à cette personne-là. Une panne que tout le monde partage n'est plus celle de son poste. */
+const partage = w => { const v = voit(w); return !!v && POSTES.every(x => voit(x) === v); }, manque = w => partage(w) ? '' : voit(w);
 Tickets.ajoute({
   id: 'poste', t: 'Je n\'ai plus rien sur mon ordinateur', min: 20, sav: 'diag',
   msg: w => `Bonjour,\nJe n'ai plus rien sur mon ordinateur depuis ce matin. C'est urgent, j'ai un devis à envoyer.\n${G[w].n}, ${G[w].r}`,
@@ -533,13 +537,13 @@ Tickets.ajoute({
     { id: 'lien', t: 'Son poste n\'est plus relié au réseau', te: /ipconfig|fenêtre de|sh(ow?)? (int|mac)|ping|test vers/ }, { id: 'recu', t: 'Son poste n\'a pas reçu d\'adresse', te: /ipconfig|dhcp|fenêtre de|get-service/ },
     { id: 'sortie', t: 'Son poste ne sait pas sortir de son réseau', te: /ipconfig|route|ping|tracert|fenêtre de|test vers/ }, { id: 'noms', t: 'Son poste ne trouve plus les noms', te: /nslookup|ping|ipconfig|curl|navigateur|fenêtre de|resolve-dns/ },
     { id: 'tout', t: 'Tout le réseau de l\'entreprise est coupé', te: /ping|test vers|navigateur|curl|sh(ow?)? ip/ }],
-  essai: (p, t) => { const v = voit(t.w); return { ok: !v, z: v, x: v ? `J'ai réessayé : ${v}.` : 'Ça y est, l\'intranet et Internet s\'ouvrent. Merci !' }; }, va: (p, t) => !voit(t.w),
+  essai: (p, t) => { const v = manque(t.w), g = voit(t.w); return { ok: !v, z: v, x: v ? `J'ai réessayé : ${v}.` : g ? `Mon ordinateur remarche. Il reste ce que tout le monde a : ${g}.` : 'Ça y est, l\'intranet et Internet s\'ouvrent. Merci !' }; }, va: (p, t) => !manque(t.w),
   veille: [['17 h 30', 'Prestataire présent dans les bureaux du siège et de l\'agence : nettoyage et étiquetage des postes.'], ['18 h 10', 'SRV-DC1 : mises à jour de sécurité, services relus un par un.'], ['18 h 30', 'Étage : bureaux déplacés pour l\'électricien.']],
   etapes: [
     { t: 'Cerne le problème : pose des questions', ok: 'Tu sais que ce poste est seul touché.', a: () => ['Une seule personne ou toute l\'entreprise ? La réponse change tout.', 'Demande ce qui s\'ouvre encore, puis si les collègues ont le même problème. Le voyant du câble se vérifie aussi par téléphone.', 'Pose les questions 1, 3 et 4. Si les autres travaillent, le réseau de l\'entreprise marche : regarde ce poste, pas les routeurs.'] },
     { t: 'Trouve ce qui manque à ce poste, répare, puis fais réessayer', ok: 'Le poste travaille de nouveau.',
       a: (w, c) => ['De quatre choses, laquelle manque : le lien, l\'adresse, la passerelle, le DNS ?', `Sur le plan, ouvre ${posteDe(w)}, puis son invite de commandes. Lis ses réglages et compare-les, ligne par ligne, avec la documentation et avec un poste qui marche.`, `Sur ${posteDe(w)} :\nipconfig /all : adresse, passerelle et DNS du poste.\nping de sa passerelle : le poste peut-il sortir ?\nnslookup intranet.tssr.lan : trouve-t-il les noms ?\n\nIci, ${c.aide}`] },
-    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.', a: w => [`${prenom(w)} a un devis à envoyer. Que veut-on savoir à ce moment-là ?`, 'Trois choses : c\'est réparé, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence.', 'Exemple : Bonjour, votre ordinateur marche de nouveau, vous pouvez envoyer votre devis. Un réglage du réseau avait changé hier soir. Si cela recommence, prévenez-moi tout de suite.'] },
+    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.', a: w => [`${prenom(w)} attend pour travailler. Que veut-on savoir à ce moment-là ?`, 'Trois choses : c\'est réparé, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence.', 'Exemple : Bonjour, votre ordinateur marche de nouveau, vous pouvez reprendre votre travail. Un réglage du réseau avait changé hier soir. Si cela recommence, prévenez-moi tout de suite.'] },
     { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.', a: (w, c) => ['Un collègue aura le même appel un jour. Qu\'est-ce qui lui ferait gagner vingt minutes ?', 'La cause exacte (quelle machine, quel réglage, quelle valeur), ce que tu as changé, comment tu as vérifié.', `Exemple : ${c.cause} ${c.fait} Vérifié : l'intranet et Internet s'ouvrent sur ${posteDe(w)}.`] }
   ],
   reponse: DIT, verif: ['Comment tu as vérifié', t => /intranet|internet|page|site|ping|ipconfig|reessa/.test(t) && /ouvr|affich|march|fonctionn|repond|test|verifi|ok|bon/.test(t)], verifie: 'L\'intranet et Internet s\'ouvrent sur le poste de la personne.',
@@ -598,7 +602,7 @@ Tickets.ajoute({
     { t: 'Cerne le problème : pose des questions', ok: 'Tu sais qui est touché, et ce que dit l\'imprimante.', a: () => ['Si personne n\'imprime, est-ce la faute d\'un poste ?', 'Demande si les collègues impriment, puis fais regarder l\'imprimante : allumée, message, adresse affichée.', 'Pose les questions 3, 4 et 5. L\'adresse lue sur l\'écran se compare avec la documentation : 192.168.10.40.'] },
     { t: 'Trouve où ça casse, répare, puis fais réessayer', ok: 'Les documents sortent.',
       a: (w, c) => ['Où s\'arrête le document : au nom, sur le chemin, ou devant l\'imprimante ?', 'Trois tests, dans l\'ordre. 1 : le nom imp1 donne-t-il l\'adresse de la documentation ? 2 : cette adresse répond-elle ? 3 : l\'écran de l\'imprimante montre-t-il la même adresse ?', `Depuis PC-ADMIN ou CLI-W11 :\nnslookup imp1.tssr.lan : où les postes la cherchent.\nping 192.168.10.40 : répond-elle à cette adresse ?\n\nIci, ${c.aide}`] },
-    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.', a: w => [`${prenom(w)} doit finir avant midi. Que faut-il lui dire en premier ?`, 'Que ça marche, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence. Pense aux documents déjà en attente : ils vont sortir.', 'Exemple : Bonjour, l\'imprimante fonctionne de nouveau, vos documents en attente vont sortir. Elle n\'était plus joignable depuis hier soir. Si cela recommence, prévenez-moi avant de renvoyer vos documents.'] },
+    { t: w => `Réponds à ${prenom(w)}`, ok: 'Réponse envoyée.', a: w => [`${prenom(w)} attend ses documents. Que faut-il lui dire en premier ?`, 'Que ça marche, ce qui s\'est passé en une phrase simple, quoi faire si ça recommence. Pense aux documents déjà en attente : ils vont sortir.', 'Exemple : Bonjour, l\'imprimante fonctionne de nouveau, vos documents en attente vont sortir. Elle n\'était plus joignable depuis hier soir. Si cela recommence, prévenez-moi avant de renvoyer vos documents.'] },
     { t: 'Écris le compte rendu', ok: 'Compte rendu rangé dans l\'historique.', a: (w, c) => ['« Encore » : ce ticket reviendra. Que doit savoir le prochain technicien ?', 'La cause exacte, ce que tu as changé, comment tu as vérifié.', `Exemple : ${c.cause} ${c.fait} Vérifié : un document sort, depuis le siège et depuis l'agence.`] }
   ],
   reponse: DIT, verif: ['Comment tu as vérifié', t => /imprim|document|page|ping|nslookup|sort/.test(t) && /sort|imprim|march|fonctionn|repond|test|verifi|ok|bon/.test(t)], verifie: 'Un document sort, depuis le siège et depuis l\'agence.',
@@ -767,6 +771,184 @@ Tickets.ajoute({
 });
 })();
 /* =====================================================================
+   Une matinée au support : trois tickets à la fois, une horloge, des priorités, des délais, des conséquences. Aucun DOM ici : la page est dans 5a-matinee-page.js.
+
+   Un scénario : { id, t, T: [trois tickets], elec: minute où l'électricien coupe l'armoire réseau du siège (facultatif) }
+     un ticket du scénario : { id (un ticket de K.T), c: [causes possibles], w, h: minute d'arrivée, imp, urg (0 à 2, la vérité), qi: la question qui dit qui est touché, msg, presse, vrai }
+   Une matinée en cours : { s: scénario, h: minutes depuis 8 h, T: [tickets de 3-tickets.js], k: celui qu'on traite (-1 : aucun), hors: journal de ce qui est fait sans ticket,
+     ev: [{ h, x, k }] ce qui s'est passé, base: ce qui est cassé depuis le début et pas encore réparé, sus: une coupure toute fraîche, inc: [incidents causés],
+     cop: { machine: { h, d } }, ri: [zones à risque changées], sc: [celles sans copie], pris: [{ h, k, ok }], av: l'entreprise en marche, L0: SRV-WEB au début }
+   Un ticket porte en plus : arr (arrivée), la (arrivé), im et ur (jugés par l'élève), pq (réponse à « qu'est-ce qui presse »), re (minute où ça remarche), fh (minute de fermeture), no (sa note de démarche)
+   Le temps ne vient jamais de la montre : chaque geste coûte un nombre fixe de minutes (COUT). Une conséquence vient toujours de l'état de l'entreprise, jamais d'un tirage.
+   ===================================================================== */
+const Matin = (() => {
+const K = Tickets, C = CiscoSim, X = LinuxSim, W = WsNet, G = PME.GENS, POSTES = K.POSTES, moins = (a, b) => a.filter(x => !b.includes(x)), un = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`, demi = x => Math.round(x * 2) / 2;
+const COUT = { q: 2, t: 2, m: 5, e: 2, g: 3, presse: 2, prise: 2, appel: 3, fu: 5, fc: 8 }, CALME = 4, TOLERE = 20;
+const heure = h => { const m = 480 + Math.round(h); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }, duree = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ' ' + String(n % 60).padStart(2, '0') : ''}`;
+
+/* ---------- La règle de l'entreprise : impact × urgence ---------- */
+const IMPACT = [['Une personne', 'une seule personne est gênée'], ['Un service', 'plusieurs personnes du même service'], ['Tout un site, ou plus', 'un site entier, ou toute l\'entreprise']];
+const URGENCE = [['Peut attendre', 'pas d\'heure limite, ou une autre solution existe'], ['Aujourd\'hui', 'il le faut dans la journée'], ['Ce matin', 'une heure limite ce matin, et aucune autre solution']];
+const PRIO = [[4, 4, 3], [4, 3, 2], [3, 2, 1]], DELAI = { 1: 60, 2: 120, 3: 240, 4: 480 };
+const prio = (i, u) => i == null || u == null ? null : PRIO[i][u];
+
+/* ---------- Les scénarios ---------- */
+const S = [
+  { id: 'paie', t: 'La paie part à midi', elec: 75, T: [
+    { id: 'imprimante', c: ['eteinte', 'adresse', 'nom'], w: 'spetit', h: 0, imp: 2, urg: 0, qi: 2, msg: 'Bonjour,\nL\'imprimante ne sort plus rien. C\'EST URGENT !!! Merci de venir tout de suite.\nSonia Petit, comptable', presse: 'Non, pas d\'heure limite. J\'imprime de vieilles archives, ça peut attendre demain. J\'ai écrit « urgent » pour être sûre que vous le lisiez.', vrai: 'Personne n\'imprime, mais rien ne presse : le mot « urgent » du message ne prouve rien.' },
+    { id: 'session', c: ['verrou', 'expire'], w: 'pgirard', h: 5, imp: 0, urg: 2, qi: 0, msg: 'Bonjour,\nJe n\'arrive pas à entrer dans mon ordinateur ce matin. Quand vous aurez un moment.\nPaul Girard, comptable\n(envoyé depuis le téléphone de Sonia)', presse: 'Les virements de la paie partent à midi, et je suis le seul à pouvoir les valider.', vrai: 'Une seule personne, mais une heure limite et personne pour la remplacer.' },
+    { id: 'intranet', c: ['stop', 'port', 'vlan'], w: 'nroux', h: 20, imp: 2, urg: 2, qi: 2, msg: 'Bonjour,\nPetit souci avec l\'intranet, ce ne doit pas être grand-chose. Vous pouvez regarder ?\nNadia Roux, responsable RH', presse: 'Les poseurs sont dans la cour. Ils attendent le planning des chantiers pour partir, et il n\'est que sur l\'intranet.', vrai: 'Toute l\'entreprise est touchée, et des équipes attendent pour partir. Le message, lui, ne disait pas que c\'était grave.' }] },
+  { id: 'chantier', t: 'Un camion dans la cour', T: [
+    { id: 'poste', c: ['passerelle', 'dns'], w: 'jbernard', h: 0, imp: 0, urg: 0, qi: 2, msg: 'TRÈS URGENT !!!\nPlus rien ne marche sur mon ordinateur, c\'est une catastrophe.\nJulie Bernard, commerciale', presse: 'Mon devis est pour vendredi. En attendant, je travaille sur le portable de l\'agence, il marche bien.', vrai: 'Une personne, qui a une autre solution : elle peut attendre, malgré son message.' },
+    { id: 'dossier', c: ['partage', 'lecture'], w: 'pgirard', h: 10, imp: 1, urg: 2, qi: 2, msg: 'Bonjour,\nJe ne peux plus travailler sur mes fichiers.\nPaul Girard, comptable', presse: 'La clôture du mois part chez l\'expert-comptable en fin de matinée. Tout est dans ce dossier.', vrai: 'Tout le service Compta est arrêté, avec une heure limite ce matin.' },
+    { id: 'intranet', c: ['adresse', 'alias', 'conf'], w: 'tleroy', h: 25, imp: 2, urg: 2, qi: 2, msg: 'Bonjour,\nL\'intranet fait des siennes, si vous avez deux minutes.\nThomas Leroy, commercial', presse: 'Un camion attend dans la cour. L\'adresse du chantier est sur l\'intranet, nulle part ailleurs.', vrai: 'Toute l\'entreprise est touchée, et un camion attend.' }] },
+  { id: 'entretien', t: 'Un entretien en visio', elec: 75, T: [
+    { id: 'imprimante', c: ['port', 'adresse', 'eteinte'], w: 'tleroy', h: 0, imp: 2, urg: 0, qi: 2, msg: 'Bonjour,\nPlus moyen d\'imprimer. Il me faut une solution MAINTENANT.\nThomas Leroy, commercial', presse: 'Ce sont des brochures pour la semaine prochaine. Aujourd\'hui, j\'ai tout ce qu\'il me faut.', vrai: 'Personne n\'imprime, mais le besoin est pour la semaine prochaine.' },
+    { id: 'poste', c: ['cable'], w: 'nroux', h: 5, imp: 0, urg: 2, qi: 2, msg: 'Bonjour,\nJe n\'ai plus rien sur mon ordinateur ce matin.\nNadia Roux, responsable RH', presse: 'Je reçois un candidat en visio à 11 h 30, et seul mon poste a une caméra.', vrai: 'Une seule personne, mais une heure limite ce matin et aucun autre poste possible.' },
+    { id: 'dossier', c: ['partage', 'lecture'], w: 'pgirard', h: 20, imp: 1, urg: 2, qi: 2, msg: 'Bonjour,\nJe ne peux plus travailler sur mes fichiers. Vous me dites quand vous pouvez ?\nPaul Girard, comptable', presse: 'La déclaration de TVA part ce matin. Sonia et moi, on travaille tous les deux dessus.', vrai: 'Tout le service Compta est arrêté, avec une heure limite ce matin.' }] },
+  { id: 'livraison', t: 'Le camion part à 9 h', elec: 80, T: [
+    { id: 'dossier', c: ['groupe', 'refus'], w: 'pgirard', h: 0, imp: 0, urg: 1, qi: 2, msg: 'Bonjour,\nJe suis BLOQUÉ, je ne peux plus travailler sur mes fichiers !\nPaul Girard, comptable', presse: 'Ce matin, Sonia peut ouvrir les fichiers pour moi. Mais elle part à midi, et il me les faut cet après-midi.', vrai: 'Une personne, dépannée ce matin par sa collègue : il le faut dans la journée.' },
+    { id: 'imprimante', c: ['adresse', 'nom', 'port'], w: 'spetit', h: 5, imp: 2, urg: 2, qi: 2, msg: 'Bonjour,\nRien ne sort de l\'imprimante, ce n\'est pas la première fois.\nSonia Petit, comptable', presse: 'Le camion part à 9 h avec ses bons de livraison. Sans papier, il ne part pas.', vrai: 'Personne n\'imprime, et un camion attend ses papiers.' },
+    { id: 'poste', c: ['passerelle', 'dns'], w: 'tleroy', h: 30, imp: 0, urg: 2, qi: 2, msg: 'Bonjour,\nJe n\'ai plus rien sur mon ordinateur.\nThomas Leroy, commercial', presse: 'Un client attend son devis avant midi, et le portable de l\'agence est déjà pris.', vrai: 'Une seule personne, mais une heure limite ce matin et aucune autre solution.' }] }
+];
+const de = (m, k) => S[m.s].T[k], vraie = (m, k) => prio(de(m, k).imp, de(m, k).urg), jugee = t => prio(t.im, t.ur), limite = (t, p) => t.arr + DELAI[p];
+const dit = (m, x, k) => { m.ev.push({ h: m.h, x, k: k || '' }); return x; };
+
+/* ---------- Ce qui est cassé, et pour qui ----------
+   Regardé sur une copie : personne n'ouvre de page en vrai, les mémoires et les journaux des machines ne bougent pas. */
+function casse(p) {
+  const q = PME.ouvre(PME.sauve(p)), L = [], va = (a, b) => Pont.va(a, b).ok, s = '192.168.10.';
+  for (const w of POSTES) { if (!K.intranet(w)) L.push('intranet:' + w); if (!K.internet(w)) L.push('internet:' + w); if (K.imprime(w)) L.push('imprimante:' + w); }
+  for (const w of Object.keys(G)) if (K.bloque(q, w)) L.push('session:' + w);
+  for (const w of ['pgirard', 'spetit']) if (!['lire', 'ecrire', 'supprimer'].every(g => K.acces(q, w, 'Compta', g))) L.push('Compta:' + w); if (!K.acces(q, 'nroux', 'Commun', 'ecrire')) L.push('Commun:nroux');
+  if (!va('LAP1', '8.8.8.8')) L.push('visiteurs:'); if (['10', '30', '20'].some(h => va('LAP1', s + h))) L.push('faille:visiteurs'); if (['nroux', 'jbernard', 'tleroy'].some(w => K.acces(q, w, 'Compta', 'lire'))) L.push('faille:Compta');
+  Pont.lie(p); return L;
+}
+const PLAINTE = { intranet: 'l\'intranet ne s\'ouvre plus', internet: 'je n\'ai plus Internet', imprimante: 'l\'imprimante ne répond plus', session: 'je ne peux plus ouvrir ma session', Compta: 'je ne peux plus travailler dans le dossier Compta', Commun: 'le dossier Commun ne marche plus' };
+function appel(cles) {
+  if (cles.includes('faille:visiteurs')) return 'Alice Morel prévient : « Un visiteur peut maintenant atteindre le réseau du siège. »'; if (cles.includes('faille:Compta')) return 'Alice Morel prévient : « Le dossier Compta s\'ouvre pour des gens qui n\'y ont pas droit. »';
+  const L = cles.filter(c => c !== 'visiteurs:').map(c => c.split(':')); if (!L.length) return 'L\'accueil appelle : « Un visiteur n\'a plus Internet. »';
+  const w = L[0][1], x = [...new Set(L.filter(c => c[1] === w).map(c => PLAINTE[c[0]]))].join(', et '), a = [...new Set(L.map(c => c[1]))].filter(y => y !== w).map(K.prenom); return `${G[w].n} appelle : « ${x.replace(/^./, c => c.toUpperCase())}.${a.length ? ` ${a.join(', ')} aussi.` : ''} »`;
+}
+
+/* ---------- Commencer ---------- */
+/* fait : les scénarios déjà réussis. Un scénario nouveau d'abord ; r1, r2 : hasard entre 0 et 1. */
+function tire(fait, r1, r2) { const nb = S.map((x, i) => fait.filter(f => f === i).length), m = Math.min(...nb), L = S.map((x, i) => i).filter(i => nb[i] === m), s = L[Math.floor(r1 * L.length)]; return { s, c: S[s].T.map((x, i) => x.c[Math.floor((r2 * (i * 7 + 1)) % 1 * x.c.length)]) }; }
+/* L'entreprise doit aller bien. Les trois pannes sont là dès 8 h ; le troisième ticket arrive quand quelqu'un s'en aperçoit. */
+function commence(p, s, c, seul) {
+  const m = { v: 1, s, h: 0, k: -1, ev: [], inc: [], cop: {}, ri: [], sc: [], pris: [], hors: { j: [] }, av: PME.sauve(p), am: 0, deb: Date.now(), T: [] }; if (seul) m.seul = 1;
+  S[s].T.forEach((x, i) => { const t = K.commence(p, x.id, K.get(x.id).C.findIndex(y => y.id === c[i]), x.w, seul); delete t.av; Object.assign(t, { arr: x.h, deb: m.deb + i, msg: x.msg, im: null, ur: null }); m.T.push(t); });
+  m.L0 = X.sauve(p.L); m.base = casse(p); dit(m, 'Tu arrives au bureau.'); suis(p, m); regarde(p, m); return m;
+}
+
+/* ---------- L'horloge et les conséquences ---------- */
+const cible = m => m.k < 0 ? m.hors : m.T[m.k], cout = (m, n) => { m.h += n; };
+/* Une copie d'un fichier Linux avant de le changer (cp, sed -i.bak…) protège autant qu'une copie de la machine */
+const ino = (L, c) => c.split('/').filter(Boolean).reduce((i, k) => i && L.fs[i] && L.fs[i].k ? L.fs[i].k[k] : 0, 2);
+function fichiers(L) { const F = {}, va = (i, c) => { const n = L.fs[i]; if (!n) return; if (n.k) for (const k in n.k) va(n.k[k], c + '/' + k); else if (n.d != null) F[c] = n.d; }; for (const c of ['/etc', '/var/www']) va(ino(L, c), c); return F; }
+const nus = (p, m) => { const a = fichiers(X.charge(m.L0)), b = fichiers(p.L), T = new Set(Object.values(p.L.fs).filter(n => n.t !== 'd').map(n => n.d)); return { ch: Object.keys(a).some(f => a[f] !== b[f]), nu: Object.keys(a).some(f => a[f] !== b[f] && !T.has(a[f])) }; };
+const RISQUE = /^(SRV-WEB : (fichiers|réseau|pare-feu|logiciels)|SRV-DC1 : (DNS|DHCP|adresse|dossiers et droits))$/;
+/* Le journal prévient la matinée : chaque ligne coûte du temps, chaque changement à risque demande une copie avant */
+function suis(p, m) {
+  Journal.ecoute = !m ? null : { note(x) { cout(m, COUT[x.k] || 0); }, change(z) {
+    m.der = z; for (const x of z) { if (!RISQUE.test(x) || m.ri.includes(x)) continue; let nu = !m.cop[x.split(' : ')[0]]; if (x === 'SRV-WEB : fichiers') { const f = nus(p, m); if (!f.ch) continue; nu = nu && f.nu; } m.ri.push(x); if (nu) m.sc.push(x); } } };
+  if (m) Journal.cale(p, cible(m));
+}
+/* L'électricien coupe l'armoire réseau : ce qui n'était pas enregistré est perdu, comme en vrai */
+function coupure(p, m) {
+  m.el = 1; m.perdu = []; Journal.suit(p, cible(m));
+  for (const id of ['R-SIEGE', 'SW-SIEGE']) { const d = p.N.devs[id]; if (d.off) continue; if (!C.saved(d)) m.perdu.push(id); C.ctrlC(p.N, id); d.pend = null; C._.setMode(d, 'priv'); C.exec(p.N, id, 'reload'); if (d.pend) C.exec(p.N, id, m.perdu.includes(id) ? 'no' : ''); if (d.pend) C.exec(p.N, id, ''); d.pend = null; }
+  Journal.cale(p, cible(m)); return dit(m, 'L\'électricien a coupé l\'armoire réseau du siège une minute. R-SIEGE et SW-SIEGE ont redémarré.', 'elec');
+}
+/* Après chaque geste : qui arrive, qu'est-ce qui vient de casser, qu'est-ce qui remarche ? Rend les nouvelles à annoncer.
+   Une coupure de moins de CALME minutes passe inaperçue, sauf si tout : 1 (fermer un ticket, finir la matinée). */
+function regarde(p, m, tout) {
+  const N = [], arrive = () => m.T.forEach((t, i) => { if (!t.la && t.arr <= m.h) { t.la = 1; N.push(dit(m, `Ticket de ${G[t.w].n} : « ${K.get(t.id).t} »`, 'arrive')); } });
+  arrive(); if (m.T.every(t => !t.la || t.fh != null) && m.T.some(t => !t.la)) { m.h = Math.max(m.h, Math.min(...m.T.filter(t => !t.la).map(t => t.arr))); arrive(); }
+  const e = S[m.s].elec; if (e && !m.el && m.h >= e) N.push(coupure(p, m));
+  const L = casse(p), deja = m.inc.filter(i => i.fin == null).flatMap(i => i.cles); m.base = m.base.filter(c => L.includes(c));
+  m.inc.forEach(i => { if (i.fin == null && !i.cles.some(c => L.includes(c))) { i.fin = m.h; dit(m, `Réparé, ${duree(m.h - i.h)} après : ${i.x}`, 'ok'); } });
+  const neuf = moins(moins(L, m.base), deja); if (m.sus) m.sus.cles = m.sus.cles.filter(c => L.includes(c)); if (m.sus && !m.sus.cles.length && !neuf.length) m.sus = null;
+  if (neuf.length) { if (!m.sus) m.sus = { h: m.h, cles: [], z: N.length && m.perdu && m.perdu.length && !m.appelE ? null : m.der || [] }; m.sus.cles = [...new Set([...m.sus.cles, ...neuf])]; }
+  if (m.sus && (tout || m.h - m.sus.h >= CALME)) { const s = m.sus, x = appel(s.cles); m.sus = null; if (!s.z) m.appelE = 1; m.inc.push({ h: s.h, cles: s.cles, x, z: s.z || [], e: s.z ? 0 : 1 }); cout(m, COUT.appel); N.push(dit(m, x, 'appel')); arrive(); }
+  return N;
+}
+
+/* ---------- Les gestes de la matinée ---------- */
+/* Les deux questions de tri, posées depuis la file : qui est touché, qu'est-ce qui presse */
+const touche = (p, m, k) => K.demande(p, m.T[k], de(m, k).qi), presse = (m, k) => { const t = m.T[k]; if (!t.pq) { t.pq = de(m, k).presse; cout(m, COUT.presse); } return t.pq; };
+function prend(p, m, k) {
+  if (m.k === k) return; Journal.suit(p, cible(m)); const val = i => m.T[i].re != null ? 9 : vraie(m, i), L = m.T.map((t, i) => i).filter(i => m.T[i].la && m.T[i].fh == null); m.pris.push({ h: m.h, k, ok: val(k) <= Math.min(...L.map(val)) ? 1 : 0 });
+  m.k = k; cout(m, COUT.prise); Journal.cale(p, m.T[k]); dit(m, `Tu ${m.pris.filter(x => x.k === k).length > 1 ? 'reprends' : 'prends'} le ticket de ${G[m.T[k].w].n}.`);
+}
+const pose = (p, m) => { Journal.suit(p, cible(m)); m.k = -1; Journal.cale(p, m.hors); };
+/* La personne dit que ça marche : le délai s'arrête. S'il fallait recommencer, il repart. */
+const essaye = m => { const t = m.T[m.k]; if (t.vu) { if (t.re == null) t.re = m.h; } else t.re = null; };
+const autres = (m, k) => m.T.filter((t, i) => i !== k).map(t => K.cause(t).z);
+function ferme(p, m) {
+  const t = m.T[m.k], e = K.etapes(t); if (!K.get(t.id).va(p, t)) { t.vu = 0; t.re = null; return { ok: false, grave: [`Ça ne marche plus pour ${G[t.w].n}. Fais réessayer.`] }; } if (!e.every(Boolean)) return { ok: false, grave: ['Il manque une étape.'] };
+  t.no = Demarche.note(p, t, { av: m.av, autres: autres(m, m.k) }); t.fh = m.h; if (t.re == null) t.re = m.h; dit(m, `Ticket de ${G[t.w].n} fermé.`, 'ok'); pose(p, m); return { ok: true, grave: [] };
+}
+
+/* ---------- Copies et retour en arrière ---------- */
+const COPIES = {
+  'R-SIEGE': ['net', 2, 3], 'SW-SIEGE': ['net', 2, 3], 'SW-ETAGE': ['net', 2, 3], 'R-AGENCE': ['net', 2, 3], 'SW-AGENCE': ['net', 2, 3], 'SRV-WEB': ['lin', 3, 5], 'SRV-DC1': ['dc', 10, 30]
+};
+const VRAIE = { net: 'En vrai : tu ranges sa configuration dans un fichier, sur un serveur ou une clé. Tant que tu n\'as pas enregistré, un redémarrage (reload) ramène aussi la configuration d\'avant.', lin: 'En vrai : un instantané (snapshot) de la machine virtuelle. Pour un seul fichier, « cp fichier fichier.bak » suffit, et l\'appli l\'accepte.', dc: 'En vrai : une sauvegarde de l\'état du système. Microsoft déconseille l\'instantané comme sauvegarde d\'un contrôleur de domaine. Remettre la copie est long, et tout ce qui a changé depuis dans l\'annuaire est perdu.' };
+const poste = A => Object.keys(A.m).find(k => k !== 'SRV-DC1');
+function copie(p, m, id) { const [g, n] = COPIES[id]; Journal.suit(p, cible(m)); cout(m, n); m.cop[id] = { h: m.h, d: g === 'net' ? JSON.stringify(C.pack(p.N).devs[id]) : g === 'lin' ? X.sauve(p.L) : PME.sauve(p).A }; dit(m, `Copie de ${id}.`); }
+/* Remet la machine comme à l'heure de la copie, elle seule. C'est un changement : il va dans le journal. */
+function remet(p, m, id) {
+  const [g, , n] = COPIES[id], c = m.cop[id]; if (!c) return false; Journal.suit(p, cible(m));
+  if (g === 'net') { const o = C.pack(p.N); o.devs[id] = JSON.parse(c.d); p.N.devs[id] = C.unpack(o).devs[id]; } else if (g === 'lin') p.L = X.charge(c.d);
+  else { const A = p.A, B = JSON.parse(c.d).A, k = poste(A); W.net(B).cli = W.net(A).cli; if (k) B.m[k] = A.m[k]; WsAD.cale(B); p.A = B; }
+  Pont.lie(p); dit(m, `${id} remis comme à ${heure(c.h)}.`); Journal.suit(p, cible(m)); cout(m, n); return true;
+}
+
+/* ---------- Finir et noter ---------- */
+function finit(p, m) {
+  if (m.T.some(t => t.fh == null)) return { ok: false, grave: ['Il reste un ticket ouvert.'], N: [] }; const e = S[m.s].elec, N = []; if (e && !m.el) m.h = Math.max(m.h, e); N.push(...regarde(p, m, 1));
+  const s = K.sante(p); return { ok: !s.grave.length, grave: s.grave, reste: s.reste, N };
+}
+/* Un ticket plus grave est arrivé pendant qu'on en traitait un autre : combien de temps avant de le prendre ? */
+function tard(m) {
+  return m.T.map((t, k) => { if (!t.arr) return ''; const av = m.pris.filter(x => x.h < t.arr).pop(), pr = m.pris.find(x => x.k === k); if (!av || !pr || av.k === k || vraie(m, av.k) <= vraie(m, k)) return ''; const a = m.T[av.k]; return (a.re != null && a.re <= t.arr) || pr.h - t.arr <= TOLERE ? '' : `Le ticket de ${G[t.w].n}, plus grave, a attendu ${duree(pr.h - t.arr)} avant que tu le prennes.`; }).filter(Boolean);
+}
+function note(p, m) {
+  const L = [], nom = k => `« ${K.get(m.T[k].id).t} »`, I = m.T.map((t, k) => k), liste = a => a.join(', ');
+  const fx = I.filter(k => m.T[k].im !== de(m, k).imp || m.T[k].ur !== de(m, k).urg), bons = I.reduce((a, k) => a + (m.T[k].im === de(m, k).imp ? 1 : 0) + (m.T[k].ur === de(m, k).urg ? 1 : 0), 0);
+  L.push({ n: 'Fixer la priorité', m: 4, p: fx.length ? Math.min(3.5, demi(bons * 4 / 6)) : 4, x: fx.length ? `À revoir : ${fx.map(k => `${nom(k)}, impact « ${IMPACT[de(m, k).imp][0]} » et urgence « ${URGENCE[de(m, k).urg][0]} », donc P${vraie(m, k)}`).join(' ; ')}.` : 'Impact et urgence sont justes pour les trois tickets.' });
+  const mal = m.pris.filter(x => !x.ok), T = tard(m), ret = I.filter(k => m.T[k].re > limite(m.T[k], vraie(m, k)));
+  L.push({ n: 'Bon ordre', m: 2, p: Math.max(0, 2 - mal.length - T.length), x: mal.length || T.length ? [...mal.map(x => `À ${heure(x.h)}, tu as pris ${nom(x.k)} alors qu'un ticket plus prioritaire attendait.`), ...T].join(' ') : 'Tu as toujours pris le ticket le plus prioritaire de la file.' });
+  L.push({ n: 'Délais tenus', m: 2, p: Math.max(0, 2 - ret.length), x: ret.length ? ret.map(k => `${nom(k)} remarche à ${heure(m.T[k].re)}, ${duree(m.T[k].re - limite(m.T[k], vraie(m, k)))} après la limite.`).join(' ') : 'Tout remarchait avant la limite.' });
+  L.push({ n: 'Ne rien casser', m: 2, p: Math.max(0, 2 - m.inc.length), x: m.inc.length ? m.inc.map(i => `${heure(i.h)} : ${i.x} ${i.e ? `La configuration de ${liste(m.perdu)} n'était pas enregistrée : la coupure de courant l'a effacée.` : i.z.length ? `Juste après un changement sur : ${i.z.slice(0, 2).join(', ')}.` : ''}`).join(' ') : 'Personne d\'autre n\'a été gêné par tes changements.' });
+  L.push({ n: 'Pouvoir revenir en arrière', m: 2, p: m.ri.length ? demi(2 * (m.ri.length - m.sc.length) / m.ri.length) : 2, x: m.sc.length ? `Changé sans copie avant : ${liste(m.sc)}.` : m.ri.length ? 'Tu avais une copie avant chaque changement risqué.' : 'Aucun de tes changements ne demandait une copie avant.' });
+  const d = m.T.map(t => t.no ? t.no.d : 0); L.push({ n: 'Démarche', m: 4, p: demi(d.reduce((a, b) => a + b, 0) / d.length * .4), x: `Tes trois démarches : ${d.map(x => String(x).replace('.', ',') + ' sur 10').join(', ')}. Le détail est plus bas.` });
+  const s = K.sante(p); L.push({ n: 'Propre', m: 2, p: Math.max(0, 2 - s.reste.length), x: s.reste.length ? s.reste.join(' ') : 'L\'entreprise correspond à sa documentation.' });
+  const P = m.T.flatMap((t, k) => { const x = K.points(t); return [...x.rep, ...x.cr].map(y => Object.assign({ k }, y)); }), non = P.filter(x => !x.ok); L.push({ n: 'Réponses et comptes rendus', m: 2, p: non.length ? Math.min(1.5, demi(2 * (P.length - non.length) / P.length)) : 2, x: non.length ? `Pas trouvé : ${non.slice(0, 4).map(x => `${x.n.replace(/^./, a => a.toLowerCase())} (${nom(x.k)})`).join(', ')}${non.length > 4 ? `, et ${un(non.length - 4, 'autre')}` : ''}.` : 'Tous les points attendus y sont.' });
+  return { L, n: L.reduce((a, c) => a + c.p, 0) };
+}
+
+/* ---------- Apprendre à trier ---------- */
+const LEARN = 'https://learn.microsoft.com/';
+const NOTION = {
+  p: ['Quand plusieurs tickets arrivent, on ne les prend pas dans l\'ordre d\'arrivée, ni par le plus fâché. On pose deux questions. L\'impact : combien de personnes sont gênées ? L\'urgence : jusqu\'à quand peuvent-elles attendre, et ont-elles une autre solution ?', 'Les deux ensemble donnent la priorité, de P1 (tout de suite) à P4 (dans la journée). Chaque priorité a un délai, compté depuis l\'arrivée du ticket jusqu\'au moment où ça remarche.', 'Avant un changement risqué, fais une copie. C\'est elle qui permet de revenir en arrière si ça se passe mal.'],
+  mots: [['Impact', 'combien de personnes ne peuvent plus travailler.'], ['Urgence', 'le temps qu\'on a avant que ça devienne grave. Le mot « urgent » dans un message ne suffit pas : demande ce qui presse.'], ['Priorité', 'l\'ordre dans lequel on traite. Elle vient de l\'impact et de l\'urgence.'], ['Délai', 'le temps promis pour que ça remarche. En entreprise, il est écrit dans un contrat de service (SLA).'], ['Instantané (snapshot)', 'une photo d\'une machine virtuelle, à laquelle on peut revenir.'], ['Onduleur', 'une batterie qui garde les serveurs allumés pendant une coupure de courant.']],
+  sources: [['Priorité, impact et urgence d\'un incident (Microsoft)', LEARN + 'system-center/scsm/incident-mgt'], ['Sauvegarder et restaurer un contrôleur de domaine virtuel (Microsoft)', LEARN + 'windows-server/identity/ad-ds/get-started/virtual-dc/virtualized-domain-controllers-hyper-v'], ['Restaurer un contrôleur de domaine virtuel (Microsoft)', LEARN + 'windows-server/identity/ad-ds/manage/virtual-dc/restore-virtualized-domain-controller']], lu: '28/12/2026',
+  but: 'Tu sauras fixer la priorité d\'un ticket, choisir par lequel commencer, et changer quelque chose sans mettre l\'entreprise en danger.', pre: 'avoir déjà traité un ticket ou deux de cette page.'
+};
+/* Trois niveaux d'aide pour choisir par quoi commencer. Le dernier donne la priorité du ticket le plus pressé de la file. */
+function aide(m, n) {
+  const L = m.T.map((t, k) => k).filter(k => m.T[k].la && m.T[k].re == null).sort((a, b) => vraie(m, a) - vraie(m, b)), k = L[0];
+  return ['Qui est le plus gêné : la personne qui écrit en majuscules, ou celle qu\'on n\'entend pas ?', 'Pour chaque ticket, pose les deux questions : qui d\'autre est touché, et qu\'est-ce qui presse. Choisis l\'impact et l\'urgence, puis lis la priorité dans le tableau. Commence par le plus petit numéro. Si un ticket plus grave arrive, laisse le tien et prends-le.',
+    k == null ? 'Tout remarche : finis les réponses et les comptes rendus.' : `« ${K.get(m.T[k].id).t} » passe en premier. ${de(m, k).vrai} Impact : ${IMPACT[de(m, k).imp][0].toLowerCase()}. Urgence : ${URGENCE[de(m, k).urg][0].toLowerCase()}. Donc P${vraie(m, k)}, à réparer avant ${heure(limite(m.T[k], vraie(m, k)))}.`][n - 1];
+}
+const BILAN = { retenir: ['La priorité vient de l\'impact et de l\'urgence, pas du ton du message.', 'Un ticket plus grave arrive ? Note où tu en es, et change de ticket.', 'Copie avant, un seul changement à la fois, test juste après. Si ça casse, reviens en arrière au lieu d\'ajouter un changement.', 'Sur un switch ou un routeur, ce qui n\'est pas enregistré disparaît à la prochaine coupure de courant.'],
+  piege: 'Commencer par le plus facile, ou par la personne qui crie le plus fort. Pendant ce temps, toute l\'entreprise attend.',
+  vrai: 'Tu préviendrais aussi chaque personne qui attend, avec une heure : l\'appli ne le joue pas. Les délais et le tableau des priorités sont ceux de cette entreprise inventée. Chaque entreprise a les siens, écrits dans son contrat de service. Ici, chaque geste coûte toujours le même temps, et la durée d\'une sauvegarde est simplifiée : en vrai, elle dépend de la taille du serveur.' };
+return { id: 'matin', t: 'Une matinée au support', min: 60, C: S, S, COUT, COPIES, VRAIE, IMPACT, URGENCE, PRIO, DELAI, NOTION, BILAN, heure, duree, prio, de, vraie, jugee, limite, casse, appel, tire, commence, suis, cible, cout, regarde, touche, presse, prend, pose, essaye, ferme, copie, remet, finit, note, aide, coupure };
+})();
+/* =====================================================================
    La note d'une intervention, sur 20 : 10 pour la démarche, 10 pour le résultat. Aucun DOM ici.
 
    Demarche.note(p, t) → { dem: [critères], res: [critères], d: démarche sur 10, r: résultat sur 10, n: total } ; un critère : { n: nom, p: points, m: maximum, x: la raison }
@@ -775,7 +957,8 @@ Tickets.ajoute({
    ===================================================================== */
 const Demarche = (() => {
 const K = Tickets, demi = x => Math.round(x * 2) / 2, som = L => L.reduce((a, c) => a + c.p, 0), un = (n, s, p) => `${n} ${n > 1 ? p || s + 's' : s}`, liste = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0] || '';
-function note(p, t) {
+/* o : pendant une matinée (3d-matinee.js), { av: l'entreprise en marche, autres: [les zones normales des autres tickets] } */
+function note(p, t, o) {
   if (!t.j || !t.hy) return null; const T = K.get(t.id), c = K.cause(t), J = t.j, deb = J.map(e => e.k).lastIndexOf('r'), prem = J.findIndex((e, i) => i > deb && e.k === 'm'), avant = prem < 0 ? J : J.slice(0, prem), dem = [], res = [];
   const hyp = id => T.hyp.find(h => h.id === id).t, cite = i => `« ${T.questions[i][0]} »`;
 
@@ -792,7 +975,7 @@ function note(p, t) {
   dem.push({ n: 'Tester avant de changer', m: 2, p: essais.length >= 2 && utiles.length ? 2 : essais.length ? 1 : 0, x: !essais.length ? 'Aucun test avant ton premier changement : tu as réparé sans preuve.' : utiles.length ? `${un(essais.length, 'test')} avant de changer, dont « ${utiles[0].c} » sur ${utiles[0].o}, qui touche la vraie panne.${essais.length < 2 ? ' Un deuxième, ailleurs, aurait écarté une autre piste.' : ''}` : `${un(essais.length, 'test')} avant de changer, mais aucun ne visait la vraie panne.` });
 
   /* 4. le risque pris */
-  const Z = [...new Set(J.slice(deb + 1).filter(e => e.k === 'm').flatMap(e => e.z))], hors = Z.filter(z => !c.z.test(z)), laisse = Journal.restes(p, t).filter(z => !c.z.test(z)), imp = T.prudence ? T.prudence(p, t) : '';
+  const Z = [...new Set(J.slice(deb + 1).filter(e => e.k === 'm').flatMap(e => e.z))], normal = z => c.z.test(z) || !!o && o.autres.some(a => a.test(z)), hors = Z.filter(z => !normal(z)), laisse = Journal.restes(p, t, o && o.av).filter(z => !normal(z) && (!o || Z.includes(z))), imp = T.prudence ? T.prudence(p, t) : '';
   dem.push({ n: 'Risque pris', m: 2, p: Math.max(0, (laisse.length ? 0 : hors.length ? 1 : 2) - (imp ? 1 : 0)), x: (laisse.length ? `Changé sans rapport avec la panne, et resté comme ça : ${liste(laisse.slice(0, 3))}.` : hors.length ? `Tu as aussi changé ${liste(hors.slice(0, 3))}, puis tu l'as remis comme avant. Sans rapport avec la panne, c'était un risque pour rien.` : 'Tu n\'as touché qu\'à ce qui était en cause.') + (imp ? ' ' + imp : '') });
 
   /* 5. vérifier */
@@ -808,12 +991,100 @@ function note(p, t) {
 return { note };
 })();
 /* =====================================================================
+   La matinée au support, à l'écran : la file des tickets, l'horloge, les copies, le bilan. Le moteur est dans 3d-matinee.js.
+   MatinPage(X) reçoit de 5-page.js ce dont elle a besoin : { S, P (lus à chaque fois), pose(p) change l'entreprise, ecrit, note, accueil, va, quitte, vue, esc, tx, par, vg, ouvreTicket }.
+   file() : la carte complète, à l'accueil. barre() : la même en court, en haut de la colonne d'une machine. cable(B) branche les boutons des deux.
+   ===================================================================== */
+const MatinPage = X => {
+const M = Matin, K = Tickets, G = PME.GENS, { esc, tx, par, vg } = X, m = () => X.S.m;
+let ouvA = 0, arme = '', refus = null;
+const reste = t => { const p = M.jugee(t); if (p == null || t.re != null) return ''; const n = M.limite(t, p) - m().h; return n >= 0 ? `reste ${M.duree(n)}` : `dépassé de ${M.duree(-n)}`; };
+const etat = t => t.fh != null ? `fermé à ${M.heure(t.fh)}` : t.re != null ? `remarche depuis ${M.heure(t.re)}, reste à finir` : reste(t);
+const puce = t => { const p = M.jugee(t); return `<i class="pm-p" data-p="${p || 0}">${p ? 'P' + p : 'À trier'}</i>`; }, la = () => m().T.map((t, k) => k).filter(k => m().T[k].la);
+const casses = () => m().inc.filter(i => i.fin == null);
+const appels = () => casses().length ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${casses().map(i => `<p><b>${M.heure(i.h)}</b> ${tx(i.x)}</p>`).join('')}<p>Ce n'était pas dans tes tickets. Regarde ce qui vient de changer.</p></div></div>` : '';
+
+/* ---------- En court, dans la colonne d'une machine ---------- */
+const barre = () => `<div class="pm-mb" data-mb>${barreIn()}</div>`;
+const barreIn = () => `<p><b>${M.heure(m().h)}</b><span>${m().T.filter(t => t.fh != null).length} ticket${m().T.filter(t => t.fh != null).length > 1 ? 's' : ''} fermé${m().T.filter(t => t.fh != null).length > 1 ? 's' : ''} sur 3</span></p>${la().map(k => { const t = m().T[k]; return `<button data-mk="${k}" aria-pressed="${m().k === k}"${t.fh != null ? ' disabled' : ''}>${puce(t)}<span><b>${esc(K.prenom(t.w))}</b><small>${tx(etat(t) || 'priorité à fixer')}</small></span></button>`; }).join('')}${appels()}<button class="btn mini" data-mf>File des tickets et copies</button>`;
+
+/* ---------- En entier, à l'accueil ---------- */
+const choixDe = (k, q, L, v) => `<div class="pm-tri" role="group" aria-label="${q}"><span>${q}</span>${L.map(([n, d], i) => `<button class="chip" data-tri="${k}:${q[0]}:${i}" aria-pressed="${v === i}" title="${esc(d)}">${tx(n)}</button>`).join('')}</div>`;
+function ligne(k) {
+  const t = m().T[k], T = K.get(t.id), p = M.jugee(t), q = M.de(m(), k).qi, act = m().k === k, fini = t.fh != null;
+  return `<li class="pm-lt" data-l="${k}"${act ? ' data-act' : ''}${fini ? ' data-fini' : ''}><div class="pm-lh">${puce(t)}<b>${esc(G[t.w].n)}</b><small>arrivé à ${M.heure(t.arr)}${etat(t) ? ', ' + tx(etat(t)) : ''}</small></div>${fini ? '' : `<blockquote class="pm-msg">${par(t.msg)}</blockquote>
+   <div class="pm-qs">${t.q[q] ? `<div class="pm-qr"><b>${tx(T.questions[q][0])}</b><p>${tx(t.q[q])}</p></div>` : `<button class="chip" data-tou="${k}">${tx(T.questions[q][0])}</button>`}${t.pq ? `<div class="pm-qr"><b>Qu'est-ce qui presse ? Avez-vous une autre solution ?</b><p>${tx(t.pq)}</p></div>` : `<button class="chip" data-pre="${k}">Qu'est-ce qui presse ? Avez-vous une autre solution ?</button>`}</div>
+   ${choixDe(k, 'Impact', M.IMPACT, t.im)}${choixDe(k, 'Urgence', M.URGENCE, t.ur)}
+   <div class="actions">${act ? '<button class="btn" data-vf>Voir sa fiche</button>' : `<button class="btn primary" data-mk="${k}"${p == null ? ' disabled' : ''}>${m().pris.some(x => x.k === k) ? 'Reprendre ce ticket' : 'Prendre ce ticket'}</button>`}<span class="empty">${p == null ? 'Choisis d\'abord l\'impact et l\'urgence.' : `Priorité P${p} : ça doit remarcher avant ${M.heure(M.limite(t, p))}.`}</span></div>`}</li>`;
+}
+const tableau = () => `<div class="nl-tw"><table class="pm-t pm-pr"><tr><th>Impact</th>${M.URGENCE.map(x => `<th>${tx(x[0])}</th>`).join('')}</tr>${M.IMPACT.map((x, i) => `<tr><td data-l="Impact"><b>${tx(x[0])}</b></td>${M.URGENCE.map((u, j) => `<td data-l="${esc(u[0])}">P${M.PRIO[i][j]}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const regles = () => `${tableau()}<ul>${[...M.IMPACT, ...M.URGENCE].map(([a, b]) => `<li><b>${tx(a)}</b> : ${tx(b)}.</li>`).join('')}<li>Délais : ${Object.entries(M.DELAI).map(([p, n]) => `P${p}, ${M.duree(n)}`).join(' ; ')}. Ils comptent depuis l'arrivée du ticket jusqu'à ce que ça remarche.</li></ul>`;
+const notion = () => { const n = M.NOTION; return `${n.p.map(x => `<p>${tx(x)}</p>`).join('')}<h3 class="pm-h4">Les mots à connaître</h3><dl>${n.mots.map(([a, b]) => `<dt>${tx(a)}</dt><dd>${tx(b)}</dd>`).join('')}</dl><p class="empty">${tx(n.but)} À savoir avant : ${tx(n.pre)}</p><p class="empty">${tx(window.SAVOIRS_TXT('pme', M.id))} Hors cours. Sources lues le ${n.lu} : ${n.sources.map(([a, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${tx(a)}</a>`).join(', ')}.</p>`; };
+const copies = () => `<p class="empty">Pendant la matinée, les boutons « Annuler » des machines sont retirés : en vrai, ils n'existent pas. Pour revenir en arrière, il faut une copie faite avant.</p><ul class="pm-cop">${Object.entries(M.COPIES).map(([id, [g, a, b]]) => { const c = m().cop[id]; return `<li><b>${id}</b><small>${c ? `copie de ${M.heure(c.h)}` : 'aucune copie'}</small><button class="btn mini" data-cop="${id}">Copier, ${a} min</button>${c ? `<button class="btn mini" data-rem="${id}">${arme === id ? 'Confirmer' : `Remettre, ${b} min`}</button>` : ''}</li>`; }).join('')}</ul>${Object.entries(M.VRAIE).map(([g, x]) => `<p class="empty">${{ net: 'Routeurs et switchs', lin: 'SRV-WEB', dc: 'SRV-DC1' }[g]}. ${tx(x)}</p>`).join('')}`;
+const passe = L => `<ul class="pm-ev">${L.map(e => `<li data-k="${e.k}"><b>${M.heure(e.h)}</b><span>${tx(e.x)}</span></li>`).join('')}</ul>`;
+const NOMA = ['Question pour t\'orienter', 'Méthode', 'Réponse expliquée'], BA = ['Par quoi commencer ? Un indice', 'Voir la méthode', 'Voir la réponse', 'Cacher'];
+function file() {
+  const x = m(), s = M.S[x.s], tous = x.T.every(t => t.fh != null), nf = x.T.filter(t => !t.la).length;
+  return `<div class="card pm-matin" data-mfile><header><div><span class="eyebrow">Une matinée au support${x.seul ? ', sans aide' : ''}</span><h2 class="q">${tx(s.t)}</h2></div><p class="pm-hor" role="timer" aria-label="Heure simulée"><b>${M.heure(x.h)}</b><small>heure simulée</small></p></header>
+   <p>Fixe la priorité de chaque ticket, puis choisis par lequel commencer. Tu peux changer de ticket quand tu veux. Une question ou un test prend ${M.COUT.t} min, un changement ${M.COUT.m} min. Lire et réfléchir ne coûte rien.</p>
+   ${s.elec ? `<p class="pm-avis">${svgI('info')}<span>${x.el ? 'L\'électricien est passé.' : `À savoir : à ${M.heure(s.elec)}, l'électricien coupe une minute l'armoire réseau du siège. R-SIEGE et SW-SIEGE vont redémarrer. Les serveurs sont sur onduleur (une batterie) : eux restent allumés.`}</span></p>` : ''}
+   ${appels()}<ol class="pm-lts">${la().map(ligne).join('')}</ol>${nf ? `<p class="empty">La matinée ne fait que commencer : d'autres tickets peuvent arriver.</p>` : ''}
+   ${x.seul || tous ? '' : `<div>${ouvA ? `<div class="hint texte"><b>${NOMA[ouvA - 1]}</b><br>${tx(M.aide(x, ouvA))}</div>` : ''}<button class="link" data-ma>${BA[ouvA]}</button></div>`}
+   ${refus ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${refus.map(r => `<p>${tx(r)}</p>`).join('')}</div></div>` : ''}
+   <details class="ci-notion" data-d="mr"${x.pris.length ? '' : ' open'}><summary>${svgI('list')}<span>Le tableau des priorités et les délais</span></summary>${regles()}</details>
+   <details class="ci-notion" data-d="mn"><summary>${svgI('book')}<span>La notion : impact, urgence, priorité</span></summary>${notion()}</details>
+   <details class="ci-notion" data-d="mc"><summary>${svgI('redo')}<span>Copies et retour en arrière</span></summary>${copies()}</details>
+   <details class="ci-notion" data-d="me"><summary>${svgI('clock')}<span>Ce qui s'est passé ce matin</span></summary>${passe(x.ev.slice().reverse())}</details>
+   <div class="actions"><button class="btn${tous ? ' primary' : ''}" data-mfin${tous ? '' : ' disabled'}>Finir la matinée</button><button class="btn" data-mstop>${arme === 'stop' ? 'Confirmer : abandonner' : 'Abandonner la matinée'}</button></div></div>`;
+}
+
+/* ---------- Le bilan ---------- */
+function noteHtml(o) { const d = L => `<div><ul>${L.map(c => `<li data-n="${c.p >= c.m ? 'plein' : c.p ? 'part' : 'nul'}"><b>${tx(c.n)}</b><i>${vg(c.p)} / ${c.m}</i><span>${tx(c.x)}</span></li>`).join('')}</ul></div>`; return `<h3>Ta note : ${vg(o.n)} sur 20</h3><div class="pm-note">${d(o.L.slice(0, 4))}${d(o.L.slice(4))}</div>${o.n < 10 ? '<p class="empty">Une note sous 10 sur 20 : dans tes compétences, cette matinée compte comme « guidée ».</p>' : ''}`; }
+function bilan(f) {
+  const s = M.S[f.s], B = M.BILAN;
+  return `<div class="card pm-fin"><div class="ci-done">${svgI('check')}Matinée finie à ${M.heure(f.h)}. ${tx(f.txt)}</div>${noteHtml(f.no)}
+   <h3>Tes trois tickets</h3><div class="nl-tw"><table class="pm-t"><tr><th>Ticket</th><th>Ta priorité</th><th>La bonne</th><th>Limite</th><th>Remarchait à</th></tr>${f.T.map((t, k) => { const p = M.PRIO[s.T[k].imp][s.T[k].urg]; return `<tr><td><b>${esc(G[t.w].n)}</b><br>« ${tx(K.get(t.id).t)} »</td><td>P${t.p}</td><td>P${p}</td><td>${M.heure(t.arr + M.DELAI[p])}</td><td>${M.heure(t.re)}</td></tr>`; }).join('')}</table></div><ul>${s.T.map(x => `<li><b>${esc(G[x.w].n)}</b> : ${tx(x.vrai)}</li>`).join('')}</ul>
+   ${f.T.map(t => { const c = K.get(t.id).C[t.c]; return `<details class="ci-notion"><summary>${svgI('list')}<span>${esc(G[t.w].n)} : la cause, un modèle, ta démarche</span></summary><p><b>Cause.</b> ${tx(c.cause)}</p><p><b>Fait.</b> ${tx(c.fait)}</p><p><b>Vérifié.</b> ${tx(K.get(t.id).verifie)}</p><p><b>Ton compte rendu.</b> ${par([t.rep.c, t.rep.a, t.rep.v].join('\n'))}</p>${t.dem ? `<ul>${t.dem.map(d => `<li><b>${tx(d.n)}, ${vg(d.p)} sur ${d.m}.</b> ${tx(d.x)}</li>`).join('')}</ul>` : ''}</details>`; }).join('')}
+   <details class="ci-notion"><summary>${svgI('clock')}<span>Le déroulé de ta matinée</span></summary>${passe(f.ev)}</details>
+   <h3>À retenir</h3><ul>${B.retenir.map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3>Le piège classique</h3><p>${tx(B.piege)}</p><h3>Dans une vraie entreprise</h3><p>${tx(B.vrai)}</p>
+   <div class="actions"><button class="btn primary" data-matin="1">Une autre matinée, sans aide</button><button class="btn" data-ok>Terminé</button></div></div>`;
+}
+const carte = () => { const F = X.S.f[M.id] || [], n = F.length, d = F[n - 1]; return `<div class="card pm-carte"><span class="eyebrow">Environ ${M.min} min${n ? ` · réussie ${n} fois · dernière note : ${vg(d.n)} sur 20` : ''}</span><h3>${tx(M.t)}</h3><p>Trois tickets, un seul technicien. Tu fixes les priorités, tu tiens les délais, et une erreur gêne vraiment quelqu'un. Quatre matinées différentes, avec des pannes tirées au hasard. ${n ? '' : 'À faire après un ou deux tickets seuls.'}</p><div class="actions">${n ? '<button class="btn primary" data-matin="1">Autre matinée, sans aide</button><button class="btn" data-matin="">Avec aide</button>' : '<button class="btn primary" data-matin="">Commencer la matinée</button>'}</div></div>`; };
+
+/* ---------- Les gestes ---------- */
+/* Après chaque geste : le temps a passé, quelqu'un arrive ou appelle. Seules les barres se redessinent : le texte en cours de frappe ne bouge pas. */
+function apres(tout) { if (!m()) return; const N = M.regarde(X.P, m(), tout); N.forEach(x => toast(typo(x))); document.querySelectorAll('[data-mb]').forEach(e => { e.innerHTML = barreIn(); prises(e); }); const e = document.querySelector('#pmPick [data-mfile]');
+  if (e && !e.contains(document.activeElement)) { const D = [...e.querySelectorAll('details[open]')].map(d => d.dataset.d); e.outerHTML = file(); const n = document.querySelector('#pmPick [data-mfile]'); n.querySelectorAll('details').forEach(d => { d.open = D.includes(d.dataset.d); }); cable(n); }
+  if (N.length && X.vue === 'net') NetLab.maj(); return N; }
+function prend(k) {
+  const t = m().T[k]; if (M.jugee(t) == null) { X.quitte(); X.accueil(); const e = document.querySelector(`[data-l="${k}"]`); if (e) { e.scrollIntoView({ block: 'center' }); const b = e.querySelector('button'); if (b) b.focus({ preventScroll: true }); } return toast('Fixe d\'abord la priorité de ce ticket.'); }
+  refus = null; M.prend(X.P, m(), k); X.ouvreTicket(k); apres(); X.ecrit(); X.redis(); if (!X.vue) fiche();
+}
+/* À l'accueil, la fiche du ticket est sous la file : on y va */
+function fiche() { const F = document.getElementById('pmFiche'); if (!F) return; F.scrollIntoView({ block: 'start' }); const b = F.querySelector('[data-q],button'); if (b) b.focus({ preventScroll: true }); }
+function prises(B) { B.querySelectorAll('[data-mk]').forEach(b => { b.onclick = () => prend(+b.dataset.mk); }); B.querySelectorAll('[data-mf]').forEach(b => { b.onclick = () => { X.quitte(); X.accueil(); vHaut(); }; }); }
+function cable(B) {
+  const tous = (s, f) => B.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); }), refait = foc => { apres(); X.ecrit(); X.accueil(); if (foc) { const e = document.querySelector(foc); if (e) e.focus({ preventScroll: true }); } }, x = m(); prises(B);
+  tous('[data-tou]', b => { M.touche(X.P, x, +b.dataset.tou); refait(`[data-l="${b.dataset.tou}"] [data-tri]`); }); tous('[data-pre]', b => { M.presse(x, +b.dataset.pre); refait(`[data-l="${b.dataset.pre}"] [data-tri]`); });
+  tous('[data-tri]', b => { const [k, q, i] = b.dataset.tri.split(':'); x.T[k][q === 'I' ? 'im' : 'ur'] = +i; refait(`[data-tri="${b.dataset.tri}"]`); });
+  tous('[data-vf]', fiche); tous('[data-ma]', () => { ouvA = (ouvA + 1) % 4; if (ouvA) { x.am = Math.max(x.am, ouvA === 3 ? 2 : 1); AIDE('pme', M.id, x.s); } refait('[data-ma]'); });
+  tous('[data-cop]', b => { M.copie(X.P, x, b.dataset.cop); toast(`Copie de ${b.dataset.cop} faite.`); refait(`[data-cop="${b.dataset.cop}"]`); });
+  tous('[data-rem]', b => { const id = b.dataset.rem; if (arme !== id) return sur(id); arme = ''; M.remet(X.P, x, id); X.pose(X.P); toast(`${id} est comme à ${M.heure(x.cop[id].h)}.`); refait(`[data-cop="${id}"]`); });
+  tous('[data-mstop]', () => { if (arme !== 'stop') return sur('stop'); arme = ''; X.arrete(); });
+  tous('[data-mfin]', () => { const r = M.finit(X.P, x); if (!r.ok) { refus = ['La matinée ne peut pas finir : quelque chose ne va pas dans l\'entreprise.', ...r.grave]; r.N.forEach(n => toast(typo(n))); return refait('[data-mfin]'); } refus = null; X.finit(); });
+}
+function sur(k) { arme = k; X.accueil(); const e = document.querySelector(k === 'stop' ? '[data-mstop]' : `[data-rem="${k}"]`); if (e) e.focus({ preventScroll: true }); setTimeout(() => { if (arme === k) { arme = ''; if (m() && !X.vue) X.accueil(); } }, 5000); }
+const neuf = () => { ouvA = 0; arme = ''; refus = null; };
+return { barre, file, cable, prises, apres, bilan, carte, neuf };
+};
+/* =====================================================================
    La page « L'entreprise » : accueil, ticket en cours, documentation, historique.
 
    Les machines s'ouvrent dans les écrans des labs, prêtés le temps de la visite : va() déplace la vue du simulateur dans cette page et lui
    donne l'entreprise (openPme), retour() la rend. Un simulateur ne reçoit que H : { P, note, fait, brief, machine, navigateur, retour }.
    fait(machine, commande) : une commande vient d'être jouée, une fenêtre ouverte, un test lancé. Le journal du ticket garde les tests, et voit seul les changements.
-   Tout est enregistré dans tssr2-pme : { v, p: l'entreprise, t: ticket en cours, fin: dernier ticket fermé, h: historique, f: réussites }.
+   Pendant une matinée (S.m, 3d-matinee.js et 5a-matinee-page.js), S.t est l'un de ses trois tickets, ou rien.
+   Tout est enregistré dans tssr2-pme : { v, p: l'entreprise, t: ticket en cours, m: matinée en cours, fin: dernier ticket fermé, h: historique, f: réussites }.
    ===================================================================== */
 const PmeUI = (() => {
 const KEY = PROG.nom('pme'), sec = document.getElementById('pme'), pick = document.getElementById('pmPick'); if (!sec) return {};
@@ -831,9 +1102,12 @@ const el = id => document.getElementById(id);
 const lit = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
 function charge() {
   if (S) return; S = lit(); if (!S.h) S = { v: 1, p: null, t: null, fin: null, h: [], f: {} };
-  try { P = S.p ? PME.ouvre(S.p) : PME.neuve(); } catch (e) { console.error(e); P = PME.neuve(); S.t = null; }
+  try { P = S.p ? PME.ouvre(S.p) : PME.neuve(); } catch (e) { console.error(e); P = PME.neuve(); S.t = null; S.m = null; }
+  if (S.m) S.t = S.m.T[S.m.k] || null; mode();
 }
-const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; if (S.t && Journal.suit(P, S.t).length) journal(); S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+/* Pendant une matinée, ce qui est fait sans ticket va dans un journal à part. Les boutons « Annuler » des simulateurs sont retirés : il faut une copie. */
+const cible = () => S.t || (S.m ? S.m.hors : null), mode = () => { const x = !!(S && S.m); Retour.bloque = x; document.body.classList.toggle('sans-retour', x); Matin.suis(P, x ? S.m : null); };
+const ecrit = () => { clearTimeout(att); att = 0; if (!S || !P) return; if (cible() && Journal.suit(P, cible()).length) journal(); if (S.m) MP.apres(); S.p = PME.sauve(P); try { localStorage.setItem(KEY, JSON.stringify(S.m ? Object.assign({}, S, { t: null }) : S)); } catch (e) {} };
 /* Une commande change l'état : on écrit au plus tard 0,4 s après, et toujours avant de quitter la page */
 const note = () => { if (!att) att = setTimeout(ecrit, 400); };
 addEventListener('pagehide', () => { if (att) ecrit(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && att) ecrit(); });
@@ -846,7 +1120,7 @@ const inscrit = (q, x, d) => { S.h.unshift({ d: d || quand(), q, x }); S.h.lengt
 function porte(n, w) { if (w.moveBefore && n.isConnected) try { w.moveBefore(n, null); return; } catch (e) {} w.appendChild(n); }
 const etiq = (V, t) => { const b = V.querySelector('.labnav .btn'); if (t) { b.dataset.t = b.innerHTML; b.innerHTML = svgI('left') + t; } else if (b.dataset.t) { b.innerHTML = b.dataset.t; delete b.dataset.t; } };
 function rends() { if (!vue) return; const x = VUES[vue], V = el(x.v), L = el(x.p); vue = null; V.hidden = true; etiq(V); porte(V, L.parentNode); L.hidden = false; Volet.labo(); }
-const fait = (o, c) => { if (!S || !S.t) return; Journal.fait(P, S.t, o, c); note(); journal(); };
+const fait = (o, c) => { if (!S || !cible()) return; Journal.fait(P, cible(), o, c); if (S.m) MP.apres(); note(); journal(); };
 const H = { get P() { return P; }, note, fait, brief: B => fiche(B), navigateur, machine, retour() { rends(); if (!muet) accueil(); } };
 function quitte() { if (!vue) return; muet = true; try { document.querySelector(VUES[vue].b).click(); } finally { muet = false; } if (vue) rends(); }
 function va(k, x) {
@@ -912,16 +1186,18 @@ function etape(t, T, i, e, on) {
 }
 /* Ce qui manque encore, ou ce que la réparation a cassé ailleurs */
 let alerte = null;
+const haut = B => S.m && B.id !== 'pmFiche' ? MP.barre() : '';
 function fiche(B) {
   const t = S.t; B.dataset.pm = 1;
+  if (!t && S.m) { B.innerHTML = `<header class="lb-h"><h2 class="q">Aucun ticket pris</h2></header>${vue ? allers() : ''}${haut(B)}<p>Tu peux regarder les machines. Le temps passe quand même : chaque test et chaque changement compte.</p><details class="ci-notion"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`; return cable(B); }
   if (!t) { B.innerHTML = `<header class="lb-h"><h2 class="q">${tx(PME.NOM)}</h2><p class="lb-m"><span>Visite libre, aucun ticket en cours</span></p></header>${vue ? allers() : ''}<p>Tu peux tout ouvrir et tout essayer. Débranche un câble sur le plan, puis regarde ce qui se passe sur les machines.</p><p class="empty">Ce que tu changes reste. Pour prendre un ticket, l'entreprise doit marcher : l'accueil peut la remettre en état.</p><details class="ci-notion"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`; return cable(B); }
   const T = K.get(t.id), e = K.etapes(t), n = T.notion, y = B.scrollTop, D = [...B.querySelectorAll('details[open]')].map(d => d.dataset.d), neuf = B.dataset.t !== String(t.deb); B.dataset.t = t.deb;
-  B.innerHTML = `<header class="lb-h"><h2 class="q">« ${tx(T.t)} »</h2><p class="lb-m"><span>Ticket simulé, environ ${T.min} min</span><span>${(k => `${k} étape${k > 1 ? 's' : ''} sur 4`)(e.filter(Boolean).length)}</span></p></header>${vue ? allers() : ''}${t.seul ? `<p class="lx-var">${svgI('timer')}Sans aide : même plainte, une autre panne.</p>` : ''}
-   <blockquote class="pm-msg">${par(T.msg(t.w))}<footer>Poste ${esc(G[t.w].poste)}, ${tx(G[t.w].lieu)}</footer></blockquote>
+  B.innerHTML = `<header class="lb-h"><h2 class="q">« ${tx(T.t)} »</h2><p class="lb-m"><span>Ticket simulé, environ ${T.min} min</span><span>${(k => `${k} étape${k > 1 ? 's' : ''} sur 4`)(e.filter(Boolean).length)}</span></p></header>${vue ? allers() : ''}${haut(B)}${t.seul && !S.m ? `<p class="lx-var">${svgI('timer')}Sans aide : même plainte, une autre panne.</p>` : ''}
+   <blockquote class="pm-msg">${par(t.msg || T.msg(t.w))}<footer>Poste ${esc(G[t.w].poste)}, ${tx(G[t.w].lieu)}</footer></blockquote>
    <details class="ci-notion" data-d="n"><summary>${svgI('book')}<span>${t.seul ? 'La notion de ce ticket' : 'À lire d\'abord : la notion'}</span></summary>${n.p.map(x => `<p>${tx(x)}</p>`).join('')}<pre class="topo">${esc(n.schema)}</pre><h3 class="pm-h4">Les mots à connaître</h3><dl>${n.mots.map(([a, b]) => `<dt>${tx(a)}</dt><dd>${tx(b)}</dd>`).join('')}</dl><p class="empty">${tx(T.but)} À savoir avant : ${tx(T.pre)}</p><p class="empty">${tx(window.SAVOIRS_TXT('pme', T.id))} Hors cours. Sources lues le ${T.lu} : ${T.sources.map(([a, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${tx(a)}</a>`).join(', ')}.</p></details>
    <ol class="ci-tasks">${T.etapes.map((x, i) => etape(t, T, i, e[i], i < 2 || e[1] || e[i])).join('')}</ol>
    ${alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}</div></div>` : ''}
-   <div class="actions"><button class="btn${e.every(Boolean) ? ' primary' : ''}" data-fin${e.every(Boolean) ? '' : ' disabled'}>Fermer le ticket</button><button class="btn" data-deb>${arme === 'deb' ? 'Confirmer : tout remettre comme au début' : 'Revenir au début du ticket'}</button></div>
+   <div class="actions"><button class="btn${e.every(Boolean) ? ' primary' : ''}" data-fin${e.every(Boolean) ? '' : ' disabled'}>Fermer le ticket</button>${S.m ? '' : `<button class="btn" data-deb>${arme === 'deb' ? 'Confirmer : tout remettre comme au début' : 'Revenir au début du ticket'}</button>`}</div>
    ${t.j ? `<details class="ci-notion" data-d="j"><summary>${svgI('list')}<span>Ton journal : questions, tests, changements</span></summary><div data-jr>${lignes(T, t.w, t.j)}</div></details>` : ''}<details class="ci-notion" data-d="d"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>
    <details class="ci-notion" data-d="h"><summary>${svgI('clock')}<span>Derniers changements notés</span></summary><ul class="pm-h">${S.h.slice(0, 5).map(hist).join('')}</ul></details>`;
   if (!neuf) { B.querySelectorAll('details').forEach(d => { d.open = D.includes(d.dataset.d); }); B.scrollTop = y; } cable(B);
@@ -930,22 +1206,23 @@ const hist = x => `<li><small>${esc(x.d)} · ${esc(x.q)}</small>${tx(x.x)}</li>`
 /* Redessine toutes les fiches visibles : à l'accueil, dans une colonne, ou dans la fenêtre du second écran */
 const redis = B => { fiche(B); const h = el('pmFiche'); if (h && h !== B && h.isConnected) fiche(h); };
 function cable(B) {
-  const t = S.t, un = (s, f) => { const b = B.querySelector(s); if (b) b.onclick = () => f(b); }, tous = (s, f) => B.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); }), refait = foc => { redis(B); if (foc) { const x = B.querySelector(foc); if (x) x.focus({ preventScroll: true }); } };
-  tous('[data-va]', b => va(b.dataset.va)); if (!t) return;
-  tous('[data-q]', b => { K.demande(P, t, +b.dataset.q); note(); refait('[data-q]'); });
+  const t = S.t, passe = () => { if (S.m) MP.apres(); note(); }, un = (s, f) => { const b = B.querySelector(s); if (b) b.onclick = () => f(b); }, tous = (s, f) => B.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); }), refait = foc => { redis(B); if (foc) { const x = B.querySelector(foc); if (x) x.focus({ preventScroll: true }); } };
+  tous('[data-va]', b => va(b.dataset.va)); if (S.m) MP.prises(B); if (!t) return;
+  tous('[data-q]', b => { K.demande(P, t, +b.dataset.q); passe(); refait('[data-q]'); });
   tous('[data-a]', b => { const i = +b.dataset.a, k = ouvA[i] = ((ouvA[i] || 0) + 1) % 4; if (k) { t.am = Math.max(t.am, k >= 3 ? 2 : 1); AIDE('pme', t.id, t.c); if (k === 3) BLOQUE.note('pme', t.id, 'diag'); note(); } refait(`[data-a="${i}"]`); });
   /* La personne agit sur son poste : la machine ouverte à l'écran montre ce qui a changé */
   const montre = () => { if (vue === 'net') NetLab.maj(); else if (vue === 'cli' || vue === 'srv') WinSrv.maj(); };
-  un('[data-ess]', () => { K.reessaie(P, t); alerte = null; note(); montre(); refait('[data-ess]'); });
-  tous('[data-g]', b => { K.geste(P, t, +b.dataset.g); alerte = null; note(); montre(); refait(`[data-g="${b.dataset.g}"]`); });
+  un('[data-ess]', () => { K.reessaie(P, t); if (S.m) Matin.essaye(S.m); alerte = null; passe(); montre(); refait('[data-ess]'); });
+  tous('[data-g]', b => { K.geste(P, t, +b.dataset.g); alerte = null; passe(); montre(); refait(`[data-g="${b.dataset.g}"]`); });
   tous('[data-hp]', b => { K.suppose(t, b.dataset.hp, ''); note(); refait(`[data-hv="${b.dataset.hp}:oui"]`); });
   tous('[data-hv]', b => { const [h, v] = b.dataset.hv.split(':'); K.suppose(t, h, v ? t.hy[h] === v ? '' : v : null); note(); refait(v ? `[data-hv="${b.dataset.hv}"]` : `[data-hp="${h}"]`); });
   tous('[data-dec]', b => { (t.rep.d = t.rep.d || {})[b.dataset.dec] = 1; note(); refait('[data-re]'); });
   B.querySelectorAll('[data-r]').forEach(b => { b.oninput = () => { t.rep[b.dataset.r] = b.value; note(); }; });
   un('[data-re="fu"]', () => { t.rep.fu = 0; delete t.rep.d; note(); refait('[data-r="u"]'); }); un('[data-re="fc"]', () => { t.rep.fc = 0; delete t.rep.d; note(); refait('[data-r="c"]'); });
-  tous('[data-env]', b => { const f = b.dataset.env, m = (f === 'fu' ? ['u'] : ['c', 'a', 'v']).find(c => !K.assez(t.rep[c])); if (m) { toast(f === 'fu' ? 'Ta réponse est trop courte : écris au moins une phrase.' : 'Remplis les trois parties, avec une phrase chacune.'); B.querySelector(`[data-r="${m}"]`).focus(); return; } t.rep[f] = 1; note(); refait(`[data-re="${f}"]`); });
+  tous('[data-env]', b => { const f = b.dataset.env, m = (f === 'fu' ? ['u'] : ['c', 'a', 'v']).find(c => !K.assez(t.rep[c])); if (m) { toast(f === 'fu' ? 'Ta réponse est trop courte : écris au moins une phrase.' : 'Remplis les trois parties, avec une phrase chacune.'); B.querySelector(`[data-r="${m}"]`).focus(); return; } t.rep[f] = 1; if (S.m) Matin.cout(S.m, Matin.COUT[f]); passe(); refait(`[data-re="${f}"]`); });
   un('[data-deb]', b => { if (arme !== 'deb') { arme = 'deb'; b.textContent = 'Confirmer : tout remettre comme au début'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Revenir au début du ticket'; }, 5000); return; } arme = ''; const v = vue; quitte(); P = K.revient(t); alerte = null; ecrit(); v ? va(v) : accueil(); toast('L\'entreprise est revenue au début du ticket. Tes textes et tes questions sont gardés.'); });
-  un('[data-fin]', () => { const r = K.ferme(P, t); if (r.grave.length) { alerte = ['Le ticket ne peut pas être fermé : quelque chose ne va pas dans l\'entreprise.', ...r.grave]; note(); return refait('[data-ess]'); } ferme(r); });
+  un('[data-fin]', () => { if (S.m) { const r = Matin.ferme(P, S.m); if (!r.ok) { alerte = r.grave; note(); return refait('[data-ess]'); } S.t = null; alerte = null; quitte(); MP.apres(1); ecrit(); accueil(); vHaut(); return toast('✓ Ticket fermé. Regarde la file.'); }
+    const r = K.ferme(P, t); if (r.grave.length) { alerte = ['Le ticket ne peut pas être fermé : quelque chose ne va pas dans l\'entreprise.', ...r.grave]; note(); return refait('[data-ess]'); } ferme(r); });
 }
 
 /* ---------- Commencer et fermer un ticket ---------- */
@@ -953,8 +1230,8 @@ const HIER = () => new Date(Date.now() - 864e5).toLocaleDateString('fr-FR', { da
 function commence(id, seul, force) {
   charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Répare, ou remets-la en état avant de prendre un ticket.', ...s.grave]; accueil(); return vHaut(); }
   const T = K.get(id), f = (S.f[id] || []).map(x => x.c), r = force || K.tire(id, f, Math.random(), Math.random()), j = HIER(); for (const k in ouvA) delete ouvA[k]; alerte = null; quitte();
-  T.veille.forEach(([h, x]) => { const d = `${j} ${h}`; if (!S.h.some(y => y.d === d && y.x === x)) inscrit('Alice Morel', x, d); });
-  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = null; ecrit(); accueil(); vHaut();
+  veille(T, j);
+  S.t = K.commence(P, id, r.c, r.w, seul); S.fin = S.finM = null; ecrit(); accueil(); vHaut();
 }
 function ferme(r) {
   const t = S.t, T = K.get(t.id), c = K.cause(t), p = K.points(t), no = Demarche.note(P, t), h = Math.max(t.seul ? 0 : t.am, no && no.d < 5 ? 1 : 0), j = PROG.jour();
@@ -962,6 +1239,23 @@ function ferme(r) {
   S.fin = { id: t.id, c: t.c, w: t.w, txt, rep: t.rep, reste: r.reste, no, j: t.j || [], manque: [...p.rep, ...p.cr].filter(x => !x.ok).map(x => x.n), nq: Object.keys(t.q).length, ne: t.ess.length, min: Math.max(1, Math.round((Date.now() - t.deb) / 6e4)) };
   S.t = null; alerte = null; quitte(); ecrit(); page = 'jour'; accueil(); toast('✓ Ticket fermé'); dispatchEvent(new Event('pme'));
 }
+/* Ce qu'Alice a noté la veille : des pistes neutres, dans l'historique */
+function veille(T, j) { T.veille.forEach(([h, x]) => { const d = `${j} ${h}`; if (!S.h.some(y => y.d === d && y.x === x)) inscrit('Alice Morel', x, d); }); }
+/* ---------- Une matinée au support ---------- */
+function matin(seul, force) {
+  charge(); const s = K.sante(P); if (s.grave.length) { alerte = ['L\'entreprise ne marche pas normalement : ta visite l\'a changée. Remets-la en état avant de commencer.', ...s.grave]; accueil(); return vHaut(); }
+  const r = force || Matin.tire((S.f[Matin.id] || []).map(x => x.c), Math.random(), Math.random()); alerte = null; for (const k in ouvA) delete ouvA[k]; quitte(); MP.neuf();
+  Matin.S[r.s].T.forEach(x => veille(K.get(x.id), HIER())); S.m = Matin.commence(P, r.s, r.c, seul); S.t = null; S.fin = S.finM = null; mode(); page = 'jour'; ecrit(); accueil(); vHaut();
+}
+const MP = MatinPage({ get S() { return S; }, get P() { return P; }, get vue() { return vue; }, esc, tx, par, vg: n => vg(n), ecrit: () => ecrit(), accueil: () => accueil(), quitte, redis: () => { const B = [...document.querySelectorAll('[data-pm]')].filter(b => b.id !== 'pmFiche' && b.getClientRects().length); if (vue && B.length) B.forEach(fiche); else accueil(); },
+  pose: () => { Pont.lie(P); }, ouvreTicket: k => { S.t = S.m.T[k]; alerte = null; for (const i in ouvA) delete ouvA[i]; },
+  /* Abandonner : l'entreprise redevient celle d'avant la matinée */
+  arrete() { quitte(); P = PME.ouvre(S.m.av); S.m = null; S.t = null; mode(); alerte = null; ecrit(); accueil(); vHaut(); toast('Matinée abandonnée. L\'entreprise est comme avant.'); },
+  finit() {
+    const m = S.m, no = Matin.note(P, m), h = Math.max(m.seul ? 0 : Math.max(m.am, ...m.T.map(t => t.am)), no.n < 10 ? 1 : 0), txt = PREUVE('pme', Matin.id, h, { v: m.s, k: ['tickets', 'diag'] }); BLOQUE.fin('pme', Matin.id); (S.f[Matin.id] = S.f[Matin.id] || []).push({ c: m.s, h, d: PROG.jour(), n: no.n });
+    m.T.forEach(t => inscrit('Toi', K.trace(t))); S.finM = { s: m.s, h: m.h, txt, no, ev: m.ev, T: m.T.map(t => ({ id: t.id, c: t.c, w: t.w, arr: t.arr, re: t.re, p: Matin.jugee(t), rep: t.rep, dem: t.no && t.no.dem })) };
+    S.m = null; S.t = null; mode(); alerte = null; quitte(); ecrit(); page = 'jour'; accueil(); vHaut(); toast('✓ Matinée finie'); dispatchEvent(new Event('pme'));
+  } });
 /* La note : deux tableaux, chaque critère avec sa raison */
 const vg = n => String(n).replace('.', ',');
 function noteHtml(o) {
@@ -987,20 +1281,20 @@ function choix() {
 }
 const PAGES = [['jour', 'Aujourd\'hui'], ['doc', 'Documentation'], ['hist', 'Historique']];
 function accueil() {
-  charge(); if (vue) return; pick.hidden = false; const ok = K.T.filter(T => (S.f[T.id] || []).length).length;
+  charge(); if (vue) return; const mf = pick.querySelector('[data-mfile]'), lus = mf && [...mf.querySelectorAll('details[open]')].map(d => d.dataset.d); pick.hidden = false; const TT = [...K.T, Matin], ok = TT.filter(T => (S.f[T.id] || []).length).length;
   let h = LabUI.tete('L\'entreprise', `La ${PME.NOM}, 24 personnes, un siège et une agence. Tu en es le technicien. Elle est inventée, mais tout y est relié : un câble débranché rend vraiment le serveur injoignable.`, 'pmNb', 'Tickets réussis') + `<div class="seg" role="group" aria-label="Partie">${PAGES.map(([k, t]) => `<button data-pg="${k}" aria-pressed="${k === page}">${t}</button>`).join('')}</div>`;
-  if (page === 'jour') h += `<div class="pm-jour"><div class="pm-main">${S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : (S.fin ? bilan(S.fin) : '') + (alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}<button class="btn mini" data-neuf>Remettre l'entreprise en état</button></div></div>` : '') + (S.fin ? '' : choix())}</div>${cote()}</div>`;
+  if (page === 'jour') h += `<div class="pm-jour"><div class="pm-main">${S.m ? MP.file() + (S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : '') : S.t ? '<div class="card ci-brief" id="pmFiche"></div>' : (S.fin ? bilan(S.fin) : '') + (S.finM ? MP.bilan(S.finM) : '') + (alerte ? `<div class="pm-al" role="alert">${svgI('alert')}<div>${alerte.map(x => `<p>${tx(x)}</p>`).join('')}<button class="btn mini" data-neuf>Remettre l'entreprise en état</button></div></div>` : '') + (S.fin || S.finM ? '' : Object.values(S.f).some(F => F.length) ? MP.carte() + choix() : choix() + MP.carte())}</div>${cote()}</div>`;
   if (page === 'doc') h += `<div class="card pm-doc">${doc()}<p class="empty">La documentation dit ce qui doit être. Une panne, c'est souvent une différence entre elle et la réalité.</p></div>`;
   if (page === 'hist') h += `<div class="card pm-doc"><h3>Noter un changement</h3><label class="pm-l">Ce que tu as changé, pourquoi, et comment revenir en arrière<textarea class="castx" rows="2" id="pmNote"></textarea></label><div class="actions"><button class="btn" data-note>Ajouter à l'historique</button></div>${S.h.length ? `<ul class="pm-h">${S.h.map(hist).join('')}</ul>` : '<p class="empty">Rien pour l\'instant. Chaque ticket fermé s\'écrit ici.</p>'}</div><p class="foot"><button class="link" data-neuf>${arme === 'neuf' ? 'Confirmer : toutes les machines reviennent à leur état de départ' : 'Remettre toute l\'entreprise à son état de départ'}</button></p>`;
-  pick.innerHTML = h; LabUI.prog('pmNb', ok, K.T.length); const F = el('pmFiche'); if (F) fiche(F);
+  pick.innerHTML = h; LabUI.prog('pmNb', ok, TT.length); if (S.m) { MP.cable(pick); if (lus) pick.querySelectorAll('[data-mfile]>details').forEach(d => { d.open = lus.includes(d.dataset.d); }); } const F = el('pmFiche'); if (F) fiche(F);
   const tous = (s, f) => pick.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); });
   tous('.pm-cote [data-va]', b => va(b.dataset.va)); tous('[data-pg]', b => { page = b.dataset.pg; accueil(); pick.querySelector(`[data-pg="${page}"]`).focus(); });
-  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-ok]', () => { S.fin = null; ecrit(); accueil(); vHaut(); });
+  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-matin]', b => matin(b.dataset.matin ? 1 : 0)); tous('[data-ok]', () => { S.fin = null; S.finM = null; ecrit(); accueil(); vHaut(); });
   tous('[data-note]', () => { const v = el('pmNote').value.trim(); if (!K.assez(v)) return toast('Écris au moins une phrase.'); inscrit('Toi', v); ecrit(); accueil(); });
   tous('[data-neuf]', b => { if (page === 'hist' && arme !== 'neuf') { arme = 'neuf'; b.textContent = 'Confirmer : toutes les machines reviennent à leur état de départ'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Remettre toute l\'entreprise à son état de départ'; }, 5000); return; }
-    arme = ''; P = PME.neuve(); const t = S.t; if (t) { S.t = null; } alerte = null; inscrit('Toi', `Entreprise remise à son état de départ.${t ? ' Le ticket en cours est abandonné.' : ''}`); ecrit(); accueil(); toast('L\'entreprise est comme au premier jour.'); });
+    arme = ''; P = PME.neuve(); const t = S.t || S.m; if (t) { S.t = null; S.m = null; mode(); } alerte = null; inscrit('Toi', `Entreprise remise à son état de départ.${t ? ' Le ticket en cours est abandonné.' : ''}`); ecrit(); accueil(); toast('L\'entreprise est comme au premier jour.'); });
 }
 pick.addEventListener('labs', () => { quitte(); accueil(); });
-return { va, accueil, commence, quitte, get S() { return S; }, get P() { return P; }, get vue() { return vue; }, ecrit };
+return { va, accueil, commence, matin, quitte, get S() { return S; }, get P() { return P; }, get vue() { return vue; }, ecrit };
 })();
 window.PME_RENDER = () => PmeUI.accueil();

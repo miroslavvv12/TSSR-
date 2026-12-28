@@ -7,7 +7,8 @@
    ===================================================================== */
 const Demarche = (() => {
 const K = Tickets, demi = x => Math.round(x * 2) / 2, som = L => L.reduce((a, c) => a + c.p, 0), un = (n, s, p) => `${n} ${n > 1 ? p || s + 's' : s}`, liste = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0] || '';
-function note(p, t) {
+/* o : pendant une matinée (3d-matinee.js), { av: l'entreprise en marche, autres: [les zones normales des autres tickets] } */
+function note(p, t, o) {
   if (!t.j || !t.hy) return null; const T = K.get(t.id), c = K.cause(t), J = t.j, deb = J.map(e => e.k).lastIndexOf('r'), prem = J.findIndex((e, i) => i > deb && e.k === 'm'), avant = prem < 0 ? J : J.slice(0, prem), dem = [], res = [];
   const hyp = id => T.hyp.find(h => h.id === id).t, cite = i => `« ${T.questions[i][0]} »`;
 
@@ -24,7 +25,7 @@ function note(p, t) {
   dem.push({ n: 'Tester avant de changer', m: 2, p: essais.length >= 2 && utiles.length ? 2 : essais.length ? 1 : 0, x: !essais.length ? 'Aucun test avant ton premier changement : tu as réparé sans preuve.' : utiles.length ? `${un(essais.length, 'test')} avant de changer, dont « ${utiles[0].c} » sur ${utiles[0].o}, qui touche la vraie panne.${essais.length < 2 ? ' Un deuxième, ailleurs, aurait écarté une autre piste.' : ''}` : `${un(essais.length, 'test')} avant de changer, mais aucun ne visait la vraie panne.` });
 
   /* 4. le risque pris */
-  const Z = [...new Set(J.slice(deb + 1).filter(e => e.k === 'm').flatMap(e => e.z))], hors = Z.filter(z => !c.z.test(z)), laisse = Journal.restes(p, t).filter(z => !c.z.test(z)), imp = T.prudence ? T.prudence(p, t) : '';
+  const Z = [...new Set(J.slice(deb + 1).filter(e => e.k === 'm').flatMap(e => e.z))], normal = z => c.z.test(z) || !!o && o.autres.some(a => a.test(z)), hors = Z.filter(z => !normal(z)), laisse = Journal.restes(p, t, o && o.av).filter(z => !normal(z) && (!o || Z.includes(z))), imp = T.prudence ? T.prudence(p, t) : '';
   dem.push({ n: 'Risque pris', m: 2, p: Math.max(0, (laisse.length ? 0 : hors.length ? 1 : 2) - (imp ? 1 : 0)), x: (laisse.length ? `Changé sans rapport avec la panne, et resté comme ça : ${liste(laisse.slice(0, 3))}.` : hors.length ? `Tu as aussi changé ${liste(hors.slice(0, 3))}, puis tu l'as remis comme avant. Sans rapport avec la panne, c'était un risque pour rien.` : 'Tu n\'as touché qu\'à ce qui était en cause.') + (imp ? ' ' + imp : '') });
 
   /* 5. vérifier */

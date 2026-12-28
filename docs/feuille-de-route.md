@@ -160,6 +160,8 @@ Découpage accepté par Dimitri le 28/12/2026 :
 - [x] Publication de la 2.33.0, le 28/12/2026, avec l'accord de Dimitri
 - [x] Lot 2 (2.34.0) : cinq tickets de support et 23 pannes (intranet, poste coupé, imprimante, session, dossier partagé), hypothèses, journal automatique des tests et des changements, gestes demandés à la personne, note sur 20 dont la moitié pour la démarche
 - [x] Publication de la 2.34.0, le 28/12/2026, avec l'accord de Dimitri
+- [x] Lot 3 (2.35.0) : « Une matinée au support », quatre scénarios de trois tickets (48 mélanges de pannes), priorité par impact et urgence, horloge simulée et délais, appels quand un changement casse autre chose, coupure de courant annoncée, copies et retour en arrière, note sur 20 ; 45e série de tests `matinee_page` et suite `test_matinee.js`
+- [x] Publication de la 2.35.0, le 29/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 
