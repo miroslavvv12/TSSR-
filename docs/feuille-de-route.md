@@ -112,7 +112,8 @@ Découpage :
 - [x] Lot 7, publié en 2.27.0 le 28/12/2026 : VPN. Site à site (IPsec avec crypto map, puis IKEv2 avec interface Tunnel et OSPF) et accès distant (WireGuard) ; trois labs complets ; six questions et une question ouverte ; un savoir-faire « Relier des sites et des postes par un VPN » ; inspecteur de paquets et comparaison de configuration étendus aux VPN ; 38e série de tests `vpn_page`.
 - [x] Lot 8, publié en 2.28.0 le 28/12/2026 : pannes réalistes et combinées. Boucle entre switchs, VLAN natif différent, adresse en double et plage DHCP épuisée simulées ; quatre labs de pannes combinées, vingt versions ; liste des adresses données par un serveur DHCP ; 39e série de tests `pannes_reseau_page`. Doublons listés dans `docs/doublons.md`, rien de supprimé.
 - [x] Doublons, publié en 2.28.1 le 28/12/2026 : labs Cisco `eigrp4` et `dep3` retirés le 28/12/2026, avec l'accord de Dimitri.
-- [ ] Reste avant de fermer le chantier 6 : les routes statiques au hasard (`outils/simu/routes.js`, demande du 14/12/2026), puis la suppression de `outils/simu` et de `tests/test_simu.js` avec accord.
+- [x] Lot 9, publié en 2.29.0 le 28/12/2026 : routes statiques au hasard, demande du 14/12/2026. Cinq niveaux dans « Monter un réseau », un réseau différent à chaque fois, chaque ligne corrigée avec sa raison ; 40e série de tests `routes_page`.
+- [ ] Reste avant de fermer le chantier 6 : supprimer `outils/simu` et `tests/test_simu.js`, avec l'accord de Dimitri.
 
 ## À trancher avec Dimitri
 

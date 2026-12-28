@@ -80,9 +80,9 @@ Le même thème revient souvent aux trois endroits, mais le travail demandé n'e
 | `casse.js`, pannes cachées au hasard | repris : quatre labs `p-…`, vingt versions |
 | `why.js`, trajet d'un ping | repris : inspecteur de paquets |
 | `pt.js`, correction d'un travail collé | repris : « Comparer une vraie configuration » |
-| `routes.js`, routes statiques au hasard, 5 niveaux | **pas repris** |
+| `routes.js`, routes statiques au hasard, 5 niveaux | repris : « Routes au hasard » |
 
-`outils/simu/` et `tests/test_simu.js` pourront être supprimés, avec accord, quand les routes statiques au hasard seront reprises.
+`outils/simu/` et `tests/test_simu.js` peuvent être supprimés, avec accord : tout ce qui servait encore est repris.
 
 ## Ancien code
 
