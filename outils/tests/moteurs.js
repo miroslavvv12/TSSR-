@@ -11,9 +11,9 @@ async function testeMoteurs() {
       for (const c of t[1].split('\n')) if (!/^\s*\(/.test(c) && c.trim()) { LinuxSim.exec(st, c.replace(/^puis /, '').replace(/\s{2,}\(.*$/, '')); const p = /mot de passe : (\S+?)\)/.exec(c); if (st.pend && st.pend.secret) LinuxSim.exec(st, p ? p[1] : 'tssr'); }
       n['tâches Linux']++; if (!t[2](st)) mal.push(`Linux ${l.id} ${i + 1} : la solution ne valide pas « ${t[0]} »`); });
   }
-  /* Réseau : valeurs du sujet, puis trois tirages au hasard */
-  for (const e of NetExos.E) for (let k = 0; k < 4; k++) {
-    const v = NetExos.vals(e, k > 0), d = e.f(v), N = NetExos.start(e, v), nom = `Réseau ${e.id}`;
+  /* Réseau : valeurs du sujet, puis trois tirages au hasard. Pannes combinées : aussi chaque version avec a = 26, qui donnait à l'agence le réseau des invités (corrigé en 2.32.1) */
+  for (const e of NetExos.E) for (let k = 0; k < 4 + (NetExos.PANNES[e.id] || 0); k++) {
+    const v = k < 4 ? NetExos.vals(e, k > 0) : { c: k - 4, a: 26, sans: 1 }, d = e.f(v), N = NetExos.start(e, v), nom = `Réseau ${e.id}`;
     const deja = d.goals.filter(g => { try { return g[1](N); } catch (x) { return false; } }).length; if (deja === d.goals.length) mal.push(nom + ' : tout est validé au départ');
     const er = NetExos.apply(N, d.sol).filter(x => !/% Generating|%Warning: portfast/.test(x)); if (er.length) mal.push(nom + ' : ' + er[0]);
     d.goals.forEach((g, i) => { try { if (!g[1](N)) CompareIOS.geste(N, g); } catch (y) { } if (!k) n['objectifs réseau']++; let ok = false, x = ''; try { ok = g[1](N); } catch (y) { x = ' (' + y.message + ')'; } if (!ok) mal.push(`${nom} ${i + 1} : la solution ne valide pas « ${g[0]} »${x} ${JSON.stringify(v)}`); });
