@@ -144,12 +144,14 @@ function ifStatus(N, dev, ifn) {
 // Lien série : le 1er appareil du lien est le côté DCE (celui qui donne l'horloge).
 function serLink(N, dev, ifn) { return N.links.find(([a, ia, b, ib]) => (a === dev && ia === ifn) || (b === dev && ib === ifn)) || null; }
 function isDce(N, dev, ifn) { const l = serLink(N, dev, ifn); return l ? l[0] === dev && l[1] === ifn : null; }
+/* Les deux bouts d'un câble, sans les VLAN bloqués par un VLAN natif différent */
+function bouts(N, a, ia, b, ib) { const sa = side(N, a, ia), sb = side(N, b, ib), k = natifs(N, a, ia, b, ib); if (k) for (const s of [sa, sb]) if (s.up) { s.untag = null; for (const v of k) delete s.tag[v]; } return [sa, sb]; }
 /* Les tunnels dépendent du réseau qui les porte : 4e-vpn.js calcule d'abord le réseau sans eux, puis leur état */
 function build(N, coupes) { const T = VPN.debut(N, coupes); if (!T) return build0(N); let C; try { C = build0(N, T); } finally { VPN.fin(T); } const R = coupes ? null : VPN.recurse(C, T); return R ? build(N, R) : C; }
 function build0(N, T) {
   const P = {}; const f = x => { while (P[x] && P[x] !== x) x = P[x]; return x; }; const u = (a, b) => { a = f(a); b = f(b); if (a !== b) P[a] = b; };
   for (const d of Object.values(N.devs)) if (d.role === 'voip' && !d.off && !voixDe(N, d.id)) u(d.id + ':nic', d.id + ':pt');
-  for (const [a, ia, b, ib] of LK(N)) { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) continue; if (sa.untag && sb.untag) u(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) u(sa.tag[v], sb.tag[v]); }
+  for (const [a, ia, b, ib] of LK(N)) { const [sa, sb] = bouts(N, a, ia, b, ib); if (!sa.up || !sb.up) continue; if (sa.untag && sb.untag) u(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) u(sa.tag[v], sb.tag[v]); }
   const owners = [];
   for (const d of Object.values(N.devs)) {
     if (d.off) continue;
@@ -170,7 +172,7 @@ function build0(N, T) {
   // HSRP / GLBP : le routeur actif répond pour l'adresse IP virtuelle (passerelle des PC)
   const FH = fhrpAll(N, f, owners);
   for (const g of FH) { if (!g.active || g.vip == null) continue; const o = owners.find(x => x.dev === g.active && x.ifn === g.ifnOf[g.active] && !x.virt); if (o) owners.push({ dev: o.dev, ifn: o.ifn, ip: g.vip, mask: o.mask, key: o.key, virt: true, fhrp: true }); }
-  const C = { find: f, owners, N, fhrp: FH, tun: T ? T.etat : {} }; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
+  const C = { find: f, owners, N, fhrp: FH, tun: T ? T.etat : {}, tp: {} }; for (const [v, L] of Object.entries(tempetes(N))) for (const e of L) C.tp[f(e.a + ':v' + v)] = +v; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
   for (const d of Object.values(N.devs)) if (isRt(d)) C.rt[d.id] = rtable(C, d);
   return C;
 }
@@ -370,6 +372,9 @@ function hop(C, dev, dst) {
   if (e.nh != null) return { key: o.key, target: e.nh, src: o.ip, ifn: o.ifn };
   return { key: o.key, target: dst, src: o.ip, ifn: o.ifn };
 }
+/* Qui répond à la demande ARP ? Une adresse en double : deux appareils répondent. Le simulateur garde le plus proche du demandeur. */
+const memes = (C, a, seg, dev) => C.owners.filter(o => o.ip === a && o.dev !== dev && C.find(o.key) === seg);
+function repond(C, dev, h, seg) { const L = memes(C, h.target, seg, dev); if (L.length < 2 || new Set(L.filter(o => !o.virt).map(o => o.dev)).size < 2) return L[0]; return L.filter(o => !o.virt).map(o => [l2path(C.N, h.key, o.key).length, o]).sort((x, y) => x[0] - y[0])[0][1]; }
 function deliver(C, from, pkt) {
   let dev = from, inIf = null, hops = 0, origin = true; const path = pkt.path = [];
   /* pkt.notes : ce que chaque appareil décide, pour l'inspecteur de paquets (5c-inspecteur.js) */
@@ -404,7 +409,8 @@ function deliver(C, from, pkt) {
     }
     if (isRt(d)) { const t = VPN.sortie(C, dev, h, pkt); if (t) { if (!saute(t)) return { ok: false, why: 'vpn', dev, path }; continue; } }
     const seg = C.find(h.key);
-    let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev), mac = null;
+    if (C.tp[seg]) { pkt.stop = { dev, key: h.key, target: h.target, vlan: C.tp[seg] }; note('boucle', { h, v: C.tp[seg] }); return { ok: false, why: 'boucle', dev, path }; }
+    let nx = repond(C, dev, h, seg), mac = null;
     if (nx && nx.fhrp) { const g = fhrpOf(C, h.target, seg); mac = g && (g.vmac || (g.fwd && g.fwd.length ? g.fwd[(d.glbpFwd && d.glbpFwd[h.target] || 1) - 1] || g.fwd[0] : {}).mac) || null; }
     // GLBP : le PC envoie à l'adresse MAC du forwarder que la passerelle virtuelle lui a donnée (round-robin)
     if (nx && nx.fhrp && d.kind === 'pc' && d.glbpFwd && d.glbpFwd[h.target] != null) { const g = fhrpOf(C, h.target, seg); const fw = g && g.fwd && g.fwd[d.glbpFwd[h.target] - 1]; const who = fw ? fw.actual : g && g.active; const o2 = who && C.owners.find(o => o.dev === who && !o.virt && C.find(o.key) === seg); if (o2) nx = o2; }
@@ -444,7 +450,7 @@ function l2graph(N, tous) {
   const G = {}, g = x => { while (G[x]) x = G[x]; return x; }; let boucle = false; for (const [a, , b] of N.links) if (N.devs[a].kind === 'switch' && N.devs[b].kind === 'switch') { const x = g(a), y = g(b); if (x === y) boucle = true; else G[x] = y; } if (!boucle) tous = true;
   const sw = id => N.devs[id].kind === 'switch', blk = (k, ifn) => { const m = /:v(\d+)$/.exec(k); if (!m) return false; return !!(B[m[1]] = B[m[1]] || stpV(N, +m[1]).blk)[k.slice(0, m.index) + ':' + ifn]; };
   for (const d of Object.values(N.devs)) if (d.role === 'voip' && !voixDe(N, d.id)) add(d.id + ':nic', d.id + ':pt', -1, d.id, d.id);
-  LK(N).forEach(([a, ia, b, ib], i) => { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) return; const un = (x, y) => { if (tous || !sw(a) || !sw(b) || !(blk(x, ia) || blk(y, ib))) add(x, y, i, a, b, ia, ib); };
+  LK(N).forEach(([a, ia, b, ib], i) => { const [sa, sb] = bouts(N, a, ia, b, ib); if (!sa.up || !sb.up) return; const un = (x, y) => { if (tous || !sw(a) || !sw(b) || !(blk(x, ia) || blk(y, ib))) add(x, y, i, a, b, ia, ib); };
     if (sa.untag && sb.untag) un(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) un(sa.tag[v], sb.tag[v]); });
   return E;
 }
@@ -811,17 +817,34 @@ function sEth(N, d) {
   return L.join('\n');
 }
 /* Spanning-tree d'un VLAN : racine, coût, port racine et ports bloqués ; un agrégat compte pour un seul lien */
+/* Un switch où le spanning-tree est arrêté pour ce VLAN laisse passer les messages des autres (guide du Catalyst 2960) :
+   avec ses liens, il se comporte comme un simple bout de câble, un « segment ». Une boucle faite seulement de tels switchs n'est coupée par personne. */
+const sansStp = (d, v) => !!(d.stp.no && d.stp.no.includes(+v));
 function stpV(N, v) {
   const W = Object.values(N.devs).filter(d => d.kind === 'switch' && !d.off && d.vlans && d.vlans[v]), por = (d, n) => isSwPort(d, n) && physUp(N, d.id, n) && (d.ifs[n].mode === 'trunk' ? allowedHas(d.ifs[n].allowed, v) : d.ifs[n].vlan === v);
-  const bid = {}, ix = (d, n) => Object.keys(N.devs[d].ifs).indexOf(n), E = new Map(); for (const d of W) bid[d.id] = String((d.stp.prio[v] != null ? d.stp.prio[v] : 32768) + v).padStart(6, '0') + macOf(d.id + ':bridge');
-  for (const [a, ia, b, ib] of LK(N)) { if (a === b || !bid[a] || !bid[b] || !por(N.devs[a], ia) || !por(N.devs[b], ib)) continue; const k = cgOk(N, N.devs[a], ia) ? a + N.devs[a].ifs[ia].cg.n + b : a + ia, e = E.get(k); if (e) { e.P[a].push(ia); e.P[b].push(ib); } else E.set(k, { a, b, P: { [a]: [ia], [b]: [ib] } }); }
+  const bid = {}, muet = {}, ix = (d, n) => Object.keys(N.devs[d].ifs).indexOf(n), E = new Map(), blk = {}, inc = {}; for (const d of W) if (sansStp(d, v)) muet[d.id] = 1; else bid[d.id] = String((d.stp.prio[v] != null ? d.stp.prio[v] : 32768) + v).padStart(6, '0') + macOf(d.id + ':bridge');
+  const la = x => bid[x] || muet[x];
+  for (const [a, ia, b, ib] of LK(N)) { if (a === b || !la(a) || !la(b) || !por(N.devs[a], ia) || !por(N.devs[b], ib)) continue; if ((natifs(N, a, ia, b, ib) || []).includes(+v)) { for (const k of [a + ':' + ia, b + ':' + ib]) blk[k] = inc[k] = 1; continue; }
+    const k = cgOk(N, N.devs[a], ia) ? a + N.devs[a].ifs[ia].cg.n + b : a + ia, e = E.get(k); if (e) { e.P[a].push(ia); e.P[b].push(ib); } else E.set(k, { a, b, P: { [a]: [ia], [b]: [ib] } }); }
   const L = [...E.values()]; for (const e of L) { const q = e.P[e.a].length, g = [e.a, e.b].every(x => e.P[x].every(n => n.startsWith('Gig'))); e.c = g ? [4, 3][q > 1 ? 1 : 0] : q > 3 ? 8 : [19, 12, 9][q - 1]; for (const x of [e.a, e.b]) e.P[x].sort(ifSort); }
-  const R = {}; for (const id of Object.keys(bid).sort((x, y) => bid[x] < bid[y] ? -1 : 1)) {
-    if (R[id]) continue; R[id] = { root: id, d: 0, bid }; let ch = true;
-    while (ch) { ch = false; for (const e of L) for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) { const s = R[x]; if (!s || s.root !== id || y === id) continue; const k = [String(s.d + e.c).padStart(6, '0'), bid[x], String(ix(x, e.P[x][0])).padStart(4, '0')].join(), t = R[y]; if (!t || k < t.k) { R[y] = { root: id, d: s.d + e.c, k, rp: e.P[y], bid }; ch = true; } else if (t.e === e && k !== t.k) t.k = k; } }
+  /* Segments : un lien entre deux switchs qui parlent, ou un groupe de switchs muets avec tous ses liens */
+  const P = {}, f = x => { while (P[x]) x = P[x]; return x; }, bou = []; for (const e of L) if (muet[e.a] && muet[e.b]) { const x = f(e.a), y = f(e.b); if (x === y) bou.push(e); else P[x] = y; }
+  const Q = []; L.forEach((e, i) => { for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) if (!muet[x]) Q.push({ x, s: muet[y] ? f(y) : '#' + i, n: ix(x, e.P[x][0]), P: e.P[x], c: e.c }); });
+  const S0 = {}; for (const q of Q) (S0[q.s] = S0[q.s] || []).push(q);
+  const n6 = x => String(x).padStart(6, '0'), R = {}; for (const id of Object.keys(bid).sort((x, y) => bid[x] < bid[y] ? -1 : 1)) {
+    if (R[id]) continue; R[id] = { root: id, d: 0, bid };
+    for (let ch = true; ch;) { ch = false; for (const q of Q) for (const p of S0[q.s]) { const s = R[p.x], t = R[q.x]; if (p.x === q.x || !s || s.root !== id || q.x === id || (t && t.root !== id)) continue; const k = [n6(s.d + q.c), bid[p.x], n6(p.n), n6(q.n)].join(); if (!t || k < t.k) { R[q.x] = { root: id, d: s.d + q.c, k, rp: q.P, bid }; ch = true; } } }
   }
-  const blk = {}; for (const e of L) { const f = x => String(R[x].d).padStart(6, '0') + bid[x], y = f(e.a) < f(e.b) ? e.b : e.a; if (!(R[y].rp && R[y].rp[0] === e.P[y][0])) for (const n of e.P[y]) blk[y + ':' + n] = 1; }
-  return { R, blk };
+  for (const k in S0) { const D = S0[k].slice().sort((p, q) => [n6(R[p.x].d) + bid[p.x] + n6(p.n), n6(R[q.x].d) + bid[q.x] + n6(q.n)].reduce((a, b) => a < b ? -1 : 1)); for (const q of D.slice(1)) if (!(R[q.x].rp && R[q.x].rp[0] === q.P[0])) for (const n of q.P) blk[q.x + ':' + n] = 1; }
+  return { R, blk, inc, bou };
+}
+/* VLAN où une boucle tourne : { VLAN : liens qui la ferment } */
+function tempetes(N) { const V = new Set(); for (const d of Object.values(N.devs)) if (d.kind === 'switch' && !d.off) for (const v of d.stp.no || []) if (d.vlans[v]) V.add(+v); const o = {}; for (const v of V) { const b = stpV(N, v).bou; if (b.length) o[v] = b; } return o; }
+/* VLAN natif différent aux deux bouts d'un trunk : chaque switch reçoit le spanning-tree d'un autre VLAN et bloque les deux VLAN sur ce port (document Cisco 24063). Rend ces deux VLAN. */
+function natifs(N, a, ia, b, ib) {
+  const x = N.devs[a], y = N.devs[b]; if (x.kind !== 'switch' || y.kind !== 'switch') return null; const i = x.ifs[ia], j = y.ifs[ib];
+  if (!i || !j || i.mode !== 'trunk' || j.mode !== 'trunk' || i.routed || j.routed || i.native === j.native) return null; const parle = (d, p) => d.vlans[p.native] && allowedHas(p.allowed, p.native) && !sansStp(d, p.native);
+  return parle(x, i) || parle(y, j) ? [i.native, j.native] : null;
 }
 /* Ports bloqués pour l'affichage du plan : ceux qui ne servent à aucun VLAN où il y a des postes */
 function bloques(N) { const S0 = Object.values(N.devs).filter(d => d.kind === 'switch'); if (S0.length < 2) return {}; const V = new Set(), A = new Set(); for (const d of S0) { for (const n in d.ifs) if (isSwPort(d, n) && d.ifs[n].mode === 'access' && physUp(N, d.id, n)) A.add(d.ifs[n].vlan); for (const v in d.vlans) if (+v < 1002) V.add(+v); }
@@ -1029,6 +1052,7 @@ const srvDh = r => r.kind === 'router' || isL3(r) || !!r.dhcpOn;
 function dhcpRequest(N, pc) {
   delete pc.refus; if (pc.off) return null;
   const C = build(N); const seg = C.find(pc.id + ':nic');
+  if (C.tp[seg]) return null;   // une boucle : la demande se perd dans la tempête
   for (const o of C.owners.filter(x => !x.virt && C.find(x.key) === seg)) {
     const r = N.devs[o.dev]; if (!srvDh(r)) { if (!r.ifs || r.ifs[o.ifn].helper == null) continue; }
     const h = r.ifs ? r.ifs[o.ifn].helper : null, offre = srvDh(r) && Object.values(r.dhcp.pools).some(x => x.net != null && netOf(o.ip, x.mask) === x.net); if (!offre && h == null) continue;
@@ -1067,6 +1091,8 @@ add('line', 'no access-class WORD in', (N, d) => { d.vty.acl = null; return ''; 
 add('conf', 'spanning-tree mode pvst', (N, d) => { d.stp.mode = 'pvst'; return ''; }, 'switch');
 add('conf', 'spanning-tree mode rapid-pvst', (N, d) => { d.stp.mode = 'rapid-pvst'; return ''; }, 'switch');
 add('conf', 'spanning-tree vlan N priority N', (N, d, [v, p]) => { if (+p % 4096 || +p > 61440) return '% Bridge Priority must be in increments of 4096.\n% Allowed values are:\n  0     4096  8192  12288 16384 20480 24576 28672\n  32768 36864 40960 45056 49152 53248 57344 61440'; d.stp.prio[v] = +p; return ''; }, 'switch');
+add('conf', 'no spanning-tree vlan VLIST', (N, d, [l]) => { const V = parseVlist(l); if (!V) return '% Invalid input detected at \'^\' marker.'; d.stp.no = [...new Set([...(d.stp.no || []), ...V])].sort((a, b) => a - b); return ''; }, 'switch');
+add('conf', 'spanning-tree vlan VLIST', (N, d, [l]) => { const V = parseVlist(l); if (!V) return '% Invalid input detected at \'^\' marker.'; const r = (d.stp.no || []).filter(v => !V.includes(v)); if (r.length) d.stp.no = r; else delete d.stp.no; return ''; }, 'switch');
 add('conf', 'spanning-tree vlan N root primary', (N, d, [v]) => { d.stp.prio[v] = 24576; return ''; }, 'switch');
 add('conf', 'spanning-tree vlan N root secondary', (N, d, [v]) => { d.stp.prio[v] = 28672; return ''; }, 'switch');
 /* --- Sécurité des ports --- */
@@ -1141,7 +1167,7 @@ function runCfg(N, d, startup) {
   if (d.blockfor) { p('!'); p('login block-for ' + d.blockfor.replace(/^(\S+) (\S+) (\S+)$/, '$1 attempts $2 within $3')); }
   if (d.iprt) { p('!'); p('ip routing'); }
   VPN.cfg(d).forEach(p);
-  if (d.kind === 'switch') { p('!'); p('spanning-tree mode ' + d.stp.mode); for (const [v, pr] of Object.entries(d.stp.prio)) p('spanning-tree vlan ' + v + ' priority ' + pr); SEC.cfg(d, 'stp').forEach(p); }
+  if (d.kind === 'switch') { p('!'); p('spanning-tree mode ' + d.stp.mode); if ((d.stp.no || []).length) p('no spanning-tree vlan ' + fmtVlist(d.stp.no)); for (const [v, pr] of Object.entries(d.stp.prio)) p('spanning-tree vlan ' + v + ' priority ' + pr); SEC.cfg(d, 'stp').forEach(p); }
   p('!');
   if (d.kind === 'switch') { const vs = Object.keys(d.vlans).map(Number).filter(v => v > 1 && v < 1002); for (const v of vs) { p('vlan ' + v); p(' name ' + d.vlans[v]); p('!'); } }
   if (d.kind === 'switch') for (const g of [...new Set(Object.values(d.ifs).filter(i => i.cg).map(i => i.cg.n))].sort((a, b) => a - b)) { const i = d.ifs[cgPorts(d, g)[0]]; p('interface Port-channel' + g); if (i.mode === 'trunk') { if (i.native !== 1) p(' switchport trunk native vlan ' + i.native); if (i.allowed) p(' switchport trunk allowed vlan ' + fmtVlist(i.allowed)); p(' switchport mode trunk'); } else if (i.vlan !== 1) p(' switchport access vlan ' + i.vlan); p('!'); }
@@ -1314,13 +1340,13 @@ function sStp(N, d, only) {
   const L = [];
   for (const v of vl) {
     if (!d.vlans[v]) { L.push('Spanning tree instance(s) for vlan ' + v + ' does not exist.'); continue; }
-    const { R, blk } = stpV(N, v), me = R[d.id]; if (!me) { L.push('Spanning tree instance(s) for vlan ' + v + ' does not exist.'); continue; }
+    const { R, blk, inc } = stpV(N, v), me = R[d.id]; if (!me) { if (only) L.push('Spanning tree instance(s) for vlan ' + v + ' does not exist.'); continue; }
     const prio = id => +me.bid[id].slice(0, 6), isRoot = me.root === d.id, rp = me.rp, cgn = n => cgOk(N, d, n) ? d.ifs[n].cg.n : 0, nom = n => cgn(n) ? 'Port-channel' + cgn(n) : n;
     L.push('VLAN' + String(v).padStart(4, '0'), '  Spanning tree enabled protocol ' + (d.stp.mode === 'rapid-pvst' ? 'rstp' : 'ieee'), '  Root ID    Priority    ' + prio(me.root), '             Address     ' + macOf(me.root + ':bridge'));
     const ports = Object.keys(d.ifs).filter(n => isSwPort(d, n) && physUp(N, d.id, n) && (d.ifs[n].mode === 'trunk' ? allowedHas(d.ifs[n].allowed, v) : d.ifs[n].vlan === v)).sort(ifSort);
     L.push(isRoot ? '             This bridge is the root' : '             Cost        ' + me.d + '\n             Port        ' + (cgn(rp[0]) ? 55 + cgn(rp[0]) : Object.keys(d.ifs).indexOf(rp[0]) + 1) + ' (' + nom(rp[0]) + ')', TPS);
     L.push('  Bridge ID  Priority    ' + prio(d.id) + '  (priority ' + (prio(d.id) - v) + ' sys-id-ext ' + v + ')', '             Address     ' + base, TPS, '             Aging Time  300 sec', '', 'Interface           Role Sts Cost      Prio.Nbr Type', '------------------- ---- --- --------- -------- --------------------------------');
-    const vu = {}; for (const n of ports) { const g = cgn(n); if (g) { if (vu[g]) continue; vu[g] = 1; } const gig = n.startsWith('Gig'), q = g ? cgPorts(d, g).filter(x => cgOk(N, d, x)).length : 1, c = gig ? (q > 1 ? 3 : 4) : q > 3 ? 8 : [19, 12, 9][q - 1]; L.push((g ? 'Po' + g : shortIf(n)).padEnd(20) + (rp && rp.includes(n) ? 'Root FWD ' : blk[d.id + ':' + n] ? 'Altn BLK ' : 'Desg FWD ') + String(c).padEnd(10) + ('128.' + (g ? 55 + g : Object.keys(d.ifs).indexOf(n) + 1)).padEnd(9) + (d.ifs[n].portfast || SEC.edge(d, n) ? 'P2p Edge' : 'P2p')); }
+    const vu = {}; for (const n of ports) { const g = cgn(n); if (g) { if (vu[g]) continue; vu[g] = 1; } const gig = n.startsWith('Gig'), q = g ? cgPorts(d, g).filter(x => cgOk(N, d, x)).length : 1, c = gig ? (q > 1 ? 3 : 4) : q > 3 ? 8 : [19, 12, 9][q - 1]; L.push((g ? 'Po' + g : shortIf(n)).padEnd(20) + (rp && rp.includes(n) ? 'Root FWD ' : inc[d.id + ':' + n] ? 'Desg BKN*' : blk[d.id + ':' + n] ? 'Altn BLK ' : 'Desg FWD ') + String(c).padEnd(10) + ('128.' + (g ? 55 + g : Object.keys(d.ifs).indexOf(n) + 1)).padEnd(9) + (d.ifs[n].portfast || SEC.edge(d, n) ? 'P2p Edge' : 'P2p') + (inc[d.id + ':' + n] ? ' *PVID_Inc' : '')); }
     L.push('');
   }
   return L.join('\n');
@@ -1380,7 +1406,7 @@ function pcArp(N, d, dst) {
   const g = fhrpOf(C, tgt, seg);
   if (g && g.active) { if (g.proto === 'hsrp') { d.arp[n2ip(tgt)] = g.vmac; return; }
     const st = N.fhrp[g.key], n = (g.fwd || []).length; if (!n) return; st.rr = (st.rr || 0) + 1; const k = g.lb === 'round-robin' || !g.lb ? ((st.rr - 1) % n) + 1 : 1; d.glbpFwd[n2ip(tgt)] = k; d.glbpFwd[tgt] = k; d.arp[n2ip(tgt)] = g.fwd[k - 1].mac; return; }
-  const o = C.owners.find(x => x.ip === tgt && C.find(x.key) === seg && !x.virt); if (o) d.arp[n2ip(tgt)] = o.dev && N.devs[o.dev].kind === 'pc' ? N.devs[o.dev].mac : macOf(o.dev + ':' + o.ifn);
+  const o = C.tp[seg] ? null : repond(C, d.id, { target: tgt, key: d.id + ':nic' }, seg); if (o && !o.virt) d.arp[n2ip(tgt)] = o.dev && N.devs[o.dev].kind === 'pc' ? N.devs[o.dev].mac : macOf(o.dev + ':' + o.ifn);
 }
 /* Un ping raté ne dit pas toujours « délai dépassé » : sans route, Windows ne peut rien envoyer ; si personne ne répond à la demande ARP, c'est le PC lui-même qui le dit ; si un routeur n'a pas de route, c'est lui qui répond. */
 function pourquoiPc(N, d, r) {
@@ -1455,8 +1481,8 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
-return { surveille: () => {}, l2graph, echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { SEC, ADM, V6, VPN, glob1, owns, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+return { surveille: () => {}, l2graph, echec, cgOk, stpV, tempetes, natifs, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
+  _: { SEC, ADM, V6, VPN, glob1, owns, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, memes, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 

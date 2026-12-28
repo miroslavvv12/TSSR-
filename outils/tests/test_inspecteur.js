@@ -82,7 +82,8 @@ const IF = (n, ip, m, plus = []) => ['interface ' + n, `ip address ${ip} ${m}`, 
   let t = I.suit(mk(10, 10, 99, 99), 'PC1', A('10.0.0.2')); vrai('trunk : étiquette ajoutée puis retirée', t.ok && chg(et(t, 'SW1'), 'Étiquette 802.1Q') === 'aucune > VLAN 10' && chg(et(t, 'SW2'), 'Étiquette 802.1Q') === 'VLAN 10 > aucune', JSON.stringify(et(t, 'SW1').change));
   t = I.suit(mk(99, 99, 99, 99), 'PC1', A('10.0.0.2')); vrai('VLAN natif : pas d\'étiquette', t.ok && !et(t, 'SW1').change.length && /VLAN natif/.test(et(t, 'SW1').decide[1].t) && /VLAN natif du trunk/.test(et(t, 'SW2').lit[1][1]));
   t = I.suit(mk(10, 20, 99, 99), 'PC1', A('10.0.0.2')); vrai('VLAN différents : la demande s\'arrête aux switchs', !t.ok && t.etapes[0].vus.join() === 'SW1,SW2' && /même réseau de niveau 2/.test(t.pourquoi), t.etapes[0].vus + ' ' + t.pourquoi);
-  t = I.suit(mk(10, 20, 10, 20), 'PC1', A('10.0.0.2')); vrai('VLAN natif différent : la trame change de VLAN', t.ok && et(t, 'SW1').lit[1][1].startsWith('10') && et(t, 'SW2').lit[1][1].startsWith('20'), noms(t));
+  let M = mk(10, 20, 10, 20); t = I.suit(M, 'PC1', A('10.0.0.2')); vrai('VLAN natif différent : les deux VLAN sont bloqués sur le lien', !t.ok && t.etapes[0].vus.join() === 'SW1', noms(t));
+  for (const s of ['SW1', 'SW2']) M.devs[s].stp.no = [10, 20]; t = I.suit(M, 'PC1', A('10.0.0.2')); vrai('sans spanning-tree : la trame change de VLAN', t.ok && et(t, 'SW1').lit[1][1].startsWith('10') && et(t, 'SW2').lit[1][1].startsWith('20'), noms(t));
 }
 { /* trois switchs en triangle : le port bloqué ne transporte rien */
   const id = ['SW1', 'SW2', 'SW3'], N = net({ PC1: ['10.0.0.1', 24, null], PC2: ['10.0.0.2', 24, null], PC3: ['10.0.0.3', 24, null], ...Object.fromEntries(id.map((s, k) => [s, ['switch', k === 2 ? ['spanning-tree vlan 1 priority 4096'] : []]])) }, [['SW1', 'g0/1', 'SW2', 'g0/1'], ['SW2', 'g0/2', 'SW3', 'g0/2'], ['SW1', 'g0/2', 'SW3', 'g0/1'], ...id.map((s, k) => ['PC' + (k + 1), 'nic', s, 'f0/1'])]);
