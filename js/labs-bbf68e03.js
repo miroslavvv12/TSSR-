@@ -5083,7 +5083,7 @@ const cfulLen = n => { const a = n >>> 24; return a < 128 ? 8 : a < 192 ? 16 : 2
 const hex8 = n => '0x' + n.toString(16).toUpperCase().padStart(8, '0');
 
 /* ---------- Interfaces ---------- */
-const IFT = [['gigabitethernet', 'GigabitEthernet', 'Gi'], ['fastethernet', 'FastEthernet', 'Fa'], ['serial', 'Serial', 'Se'], ['vlan', 'Vlan', 'Vl'], ['loopback', 'Loopback', 'Lo']];
+const IFT = [['gigabitethernet', 'GigabitEthernet', 'Gi'], ['fastethernet', 'FastEthernet', 'Fa'], ['serial', 'Serial', 'Se'], ['vlan', 'Vlan', 'Vl'], ['loopback', 'Loopback', 'Lo'], ['tunnel', 'Tunnel', 'Tu']];
 function parseIf(s) {
   const m = /^([a-z]+)\s*(\d+(?:\/\d+)*)(?:\.(\d+))?$/i.exec(String(s).trim()); if (!m) return null;
   const t = m[1].toLowerCase(); const f = IFT.filter(x => x[0].startsWith(t)); if (f.length !== 1) return null;
@@ -5122,7 +5122,7 @@ const kOk = (c, d) => !c.kind || c.kind === d.kind || (c.kind === 'r6' && d.kind
 // d.plus : réglages ajoutés après coup (CDP, LLDP, lignes gardées sans effet…). Enregistrés à la fin et seulement s'il y en a : les anciennes sauvegardes restent valables.
 const aPlus = d => d.plus && Object.keys(d.plus).length > 0;
 const snap = d => JSON.stringify(CFG.map(k => d[k]).concat(aPlus(d) ? [d.iprt ? 1 : 0, d.plus] : d.iprt ? [1] : []));
-function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; delete d.adm; delete d.nd6; fixDev(d); d.natx = []; }
+function loadSnap(d, s) { const dd = s ? JSON.parse(s) : null; const def = defaults(d.kind, d.model); CFG.forEach((k, i) => { d[k] = dd && dd[i] !== undefined ? dd[i] : def[k]; }); if (isL3(d)) d.iprt = !!(dd && dd[CFG.length]); if (dd && dd[CFG.length + 1]) d.plus = dd[CFG.length + 1]; else delete d.plus; delete d.sec; delete d.adm; delete d.nd6; delete d.vpnm; fixDev(d); d.natx = []; }
 // Complète un appareil enregistré avec une version plus ancienne du simulateur.
 function fixDev(d) { if (d.kind === 'pc') { if (!d.mac) d.mac = macOf(d.id + ':nic'); return; } const def = defaults(d.kind, d.model); for (const k of CFG) if (d[k] === undefined) d[k] = def[k]; if (d.vty.transport === undefined) d.vty.transport = 'all'; if (!d.leases) d.leases = []; const b = blankIf(false); for (const i of Object.values(d.ifs)) for (const k in b) if (i[k] === undefined) i[k] = b[k]; if (!d.natx) d.natx = []; }
 function fixup(N) { for (const d of Object.values(N.devs)) fixDev(d); return N; }
@@ -5196,6 +5196,7 @@ function ifStatus(N, dev, ifn) {
   if (d.off) return ['down', 'down'];
   if (i.shut) return ['administratively down', 'down'];
   if (ifn.startsWith('Loopback')) return ['up', 'up'];
+  if (ifn.startsWith('Tunnel')) return ['up', VPN.up(N, dev, ifn) ? 'up' : 'down'];
   if (ifn.includes('.')) { const base = ifn.split('.')[0]; const bs = ifStatus(N, dev, base); return bs[0] === 'up' && bs[1] === 'up' ? ['up', 'up'] : (d.ifs[base].shut ? ['administratively down', 'down'] : ['down', 'down']); }
   if (ifn.startsWith('Vlan')) {
     const v = +ifn.slice(4); if (!d.vlans[v]) return ['up', 'down'];
@@ -5209,33 +5210,38 @@ function ifStatus(N, dev, ifn) {
 // Lien série : le 1er appareil du lien est le côté DCE (celui qui donne l'horloge).
 function serLink(N, dev, ifn) { return N.links.find(([a, ia, b, ib]) => (a === dev && ia === ifn) || (b === dev && ib === ifn)) || null; }
 function isDce(N, dev, ifn) { const l = serLink(N, dev, ifn); return l ? l[0] === dev && l[1] === ifn : null; }
-function build(N) {
+/* Les tunnels dépendent du réseau qui les porte : 4e-vpn.js calcule d'abord le réseau sans eux, puis leur état */
+function build(N, coupes) { const T = VPN.debut(N, coupes); if (!T) return build0(N); let C; try { C = build0(N, T); } finally { VPN.fin(T); } const R = coupes ? null : VPN.recurse(C, T); return R ? build(N, R) : C; }
+function build0(N, T) {
   const P = {}; const f = x => { while (P[x] && P[x] !== x) x = P[x]; return x; }; const u = (a, b) => { a = f(a); b = f(b); if (a !== b) P[a] = b; };
   for (const d of Object.values(N.devs)) if (d.role === 'voip' && !d.off && !voixDe(N, d.id)) u(d.id + ':nic', d.id + ':pt');
   for (const [a, ia, b, ib] of LK(N)) { const sa = side(N, a, ia), sb = side(N, b, ib); if (!sa.up || !sb.up) continue; if (sa.untag && sb.untag) u(sa.untag, sb.untag); for (const v in sa.tag) if (sb.tag[v]) u(sa.tag[v], sb.tag[v]); }
   const owners = [];
   for (const d of Object.values(N.devs)) {
     if (d.off) continue;
-    if (d.kind === 'pc') { if (d.ip != null) owners.push({ dev: d.id, ifn: 'nic', ip: d.ip, mask: d.mask, key: d.id + ':nic' }); continue; }
+    if (d.kind === 'pc') { if (d.ip != null) owners.push({ dev: d.id, ifn: 'nic', ip: d.ip, mask: d.mask, key: d.id + ':nic' }); if (d.wg && d.wg.on && d.wg.a != null) owners.push({ dev: d.id, ifn: 'wg0', ip: d.wg.a, mask: 0xFFFFFFFF, key: d.id + ':wg0' }); continue; }
     for (const [n, i] of Object.entries(d.ifs)) {
       if (i.ip == null) continue; const st = ifStatus(N, d.id, n); if (st[0] !== 'up' || st[1] !== 'up') continue;
       owners.push({ dev: d.id, ifn: n, ip: i.ip, mask: i.mask, key: n.startsWith('Vlan') ? d.id + ':v' + n.slice(4) : d.id + ':' + n });
       for (const x of i.sec || []) owners.push({ dev: d.id, ifn: n, ip: x.ip, mask: x.mask, key: n.startsWith('Vlan') ? d.id + ':v' + n.slice(4) : d.id + ':' + n, sec: true });
     }
   }
+  if (T) for (const [a, b] of T.paires) u(a, b);
   // Adresses globales de NAT statique et de pool : le routeur répond pour elles sur son interface outside (comme un proxy ARP)
   for (const d of Object.values(N.devs)) {
     if (d.kind !== 'router' || !d.nat) continue; const outs = owners.filter(o => o.dev === d.id && d.ifs[o.ifn].nat === 'outside');
-    const glob = [...d.nat.statics.map(x => x.global), ...Object.values(d.nat.pools).flatMap(p => { const r = []; for (let a = p.start; a <= p.end && r.length < 64; a++) r.push(a); return r; })];
+    const glob = [...d.nat.statics.map(x => glob1(d, x)).filter(x => x != null), ...Object.values(d.nat.pools).flatMap(p => { const r = []; for (let a = p.start; a <= p.end && r.length < 64; a++) r.push(a); return r; })];
     for (const g of glob) { const o = outs.find(x => netOf(g, x.mask) === netOf(x.ip, x.mask)); if (o && !owners.some(x => x.ip === g && x.dev === d.id)) owners.push({ dev: d.id, ifn: o.ifn, ip: g, mask: o.mask, key: o.key, virt: true }); }
   }
   // HSRP / GLBP : le routeur actif répond pour l'adresse IP virtuelle (passerelle des PC)
   const FH = fhrpAll(N, f, owners);
   for (const g of FH) { if (!g.active || g.vip == null) continue; const o = owners.find(x => x.dev === g.active && x.ifn === g.ifnOf[g.active] && !x.virt); if (o) owners.push({ dev: o.dev, ifn: o.ifn, ip: g.vip, mask: o.mask, key: o.key, virt: true, fhrp: true }); }
-  const C = { find: f, owners, N, fhrp: FH }; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
+  const C = { find: f, owners, N, fhrp: FH, tun: T ? T.etat : {} }; C.rip = ripAll(C); C.ospf = ospfAll(C); C.eigrp = eigrpAll(C); C.rt = {};
   for (const d of Object.values(N.devs)) if (isRt(d)) C.rt[d.id] = rtable(C, d);
   return C;
 }
+/* « static … interface g0/1 port » : l'adresse publique est celle de l'interface */
+const glob1 = (d, x) => x.gif ? d.ifs[x.gif] ? d.ifs[x.gif].ip : null : x.global;
 function rtable(C, d) {
   const R = []; const mine = C.owners.filter(o => o.dev === d.id && !o.fhrp);
   for (const o of mine) { const l = plen(o.mask); R.push({ code: 'C', net: netOf(o.ip, o.mask), len: l, ifn: o.ifn }); if (l < 32) R.push({ code: 'L', net: o.ip, len: 32, ifn: o.ifn }); }
@@ -5274,16 +5280,17 @@ function ospfCost(d, n) { const i = d.ifs[n]; if (i && i.cost) return i.cost; if
 const ospfHello = i => [i.oh || 10, i.od || 4 * (i.oh || 10)];
 function ospfRid(C, d) { if (d.ospf.rid != null) return d.ospf.rid; const lo = C.owners.filter(o => o.dev === d.id && !o.virt && o.ifn.startsWith('Loopback')).map(o => o.ip); const all = C.owners.filter(o => o.dev === d.id && !o.virt).map(o => o.ip); const l = lo.length ? lo : all; return l.length ? Math.max(...l) : 0; }
 const ospfPassif = (r, n) => r.ospf.pdef ? !(r.ospf.act || []).includes(n) : r.ospf.passive.includes(n);
+const P2P = /^(Serial|Tunnel)/;   // deux routeurs seulement au bout du lien : pas de DR
 function ospfAll(C) {
   const N = C.N, res = { routes: {}, nb: {} }; const rs = Object.values(N.devs).filter(d => isRt(d) && d.ospf);
   const en = {};
   for (const r of rs) { en[r.id] = []; for (const o of C.owners.filter(x => x.dev === r.id && !x.virt)) { const i = r.ifs[o.ifn] || {}, st = i.oa != null ? { area: i.oa } : r.ospf.nets.find(n => ((o.ip & ~n.w) >>> 0) === ((n.a & ~n.w) >>> 0)); if (st) en[r.id].push({ r, o, area: st.area, passive: ospfPassif(r, o.ifn), h: ospfHello(i).join(), pri: i.opri != null ? i.opri : 1, rid: ospfRid(C, r) }); } }
   // DR et BDR d'un segment : la plus grande priorité, puis le plus grand router-id. Une priorité de 0 écarte le routeur ; pas de DR sur une liaison série.
   const parle = (a, b) => !a.passive && !b.passive && a.area === b.area && a.h === b.h && a.rid !== b.rid && C.find(a.o.key) === C.find(b.o.key) && a.o.mask === b.o.mask && netOf(a.o.ip, a.o.mask) === netOf(b.o.ip, b.o.mask), tous = Object.values(en).flat();
-  const dr = e => { if (e.o.ifn.startsWith('Serial')) return {}; const L = tous.filter(x => x === e || parle(e, x)).filter(x => x.pri > 0).sort((a, b) => b.pri - a.pri || b.rid - a.rid); return { dr: L[0], bdr: L[1] }; };
+  const dr = e => { if (P2P.test(e.o.ifn)) return {}; const L = tous.filter(x => x === e || parle(e, x)).filter(x => x.pri > 0).sort((a, b) => b.pri - a.pri || b.rid - a.rid); return { dr: L[0], bdr: L[1] }; };
   res.en = en; res.dr = dr;
   const adj = {}; for (const r of rs) { adj[r.id] = []; res.nb[r.id] = []; }
-  for (const r of rs) for (const n of rs) { if (r === n) continue; for (const a of en[r.id]) for (const b of en[n.id]) { if (!parle(a, b)) continue; const D = dr(a), role = a.o.ifn.startsWith('Serial') ? '  -' : D.dr === b ? 'DR' : D.bdr === b ? 'BDR' : 'DROTHER', moi = D.dr === a || D.bdr === a; adj[r.id].push({ n: n.id, cost: ospfCost(r, a.o.ifn), via: b.o.ip, ifn: a.o.ifn, area: a.area }); res.nb[r.id].push({ rid: b.rid, ip: b.o.ip, ifn: a.o.ifn, area: a.area, pri: a.o.ifn.startsWith('Serial') ? 0 : b.pri, etat: role === 'DROTHER' && !moi ? '2WAY' : 'FULL', role, h: b.h }); } }
+  for (const r of rs) for (const n of rs) { if (r === n) continue; for (const a of en[r.id]) for (const b of en[n.id]) { if (!parle(a, b)) continue; const D = dr(a), role = P2P.test(a.o.ifn) ? '  -' : D.dr === b ? 'DR' : D.bdr === b ? 'BDR' : 'DROTHER', moi = D.dr === a || D.bdr === a; adj[r.id].push({ n: n.id, cost: ospfCost(r, a.o.ifn), via: b.o.ip, ifn: a.o.ifn, area: a.area }); res.nb[r.id].push({ rid: b.rid, ip: b.o.ip, ifn: a.o.ifn, area: a.area, pri: P2P.test(a.o.ifn) ? 0 : b.pri, etat: role === 'DROTHER' && !moi ? '2WAY' : 'FULL', role, h: b.h }); } }
   for (const r of rs) {
     const dist = { [r.id]: 0 }, first = {}, todo = new Set(rs.map(x => x.id));
     while (todo.size) { let u = null; for (const x of todo) if (dist[x] != null && (u == null || dist[x] < dist[u])) u = x; if (u == null) break; todo.delete(u); for (const e of adj[u]) { const nd = dist[u] + e.cost; if (dist[e.n] == null || nd < dist[e.n]) { dist[e.n] = nd; first[e.n] = u === r.id ? { nh: e.via, ifn: e.ifn } : first[u]; } } }
@@ -5298,7 +5305,7 @@ function ospfAll(C) {
    Métrique composite (K1 = K3 = 1) : 256 × (10^7 / bande passante minimale en kbit/s + somme des délais en dizaines de µs).
    Voisins : même numéro d'AS, interfaces annoncées (network), non passives, sur le même sous-réseau. */
 function ifBwDly(n, i) { const b = bwDly0(n); return i && i.bw ? [i.bw, b[1]] : b; }
-function bwDly0(n) { if (n.startsWith('Serial')) return [1544, 20000]; if (n.startsWith('Loopback')) return [8000000, 5000]; if (n.startsWith('FastEthernet')) return [100000, 100]; return [1000000, 10]; }
+function bwDly0(n) { if (n.startsWith('Serial')) return [1544, 20000]; if (n.startsWith('Tunnel')) return [100, 50000]; if (n.startsWith('Loopback')) return [8000000, 5000]; if (n.startsWith('FastEthernet')) return [100000, 100]; return [1000000, 10]; }
 const eMetric = (bw, dly) => 256 * (Math.floor(1e7 / bw) + Math.floor(dly / 10));
 const isWild = w => plen((~w) >>> 0) >= 0;
 const eMatch = (net, ipn) => ((ipn & ~net.w) >>> 0) === ((net.a & ~net.w) >>> 0);
@@ -5332,7 +5339,7 @@ function eigrpAll(C) {
 function eigrpNbKeys(N) { if (!Object.values(N.devs).some(d => isRt(d) && d.eigrp)) return []; const C = build(N); const out = []; for (const [id, l] of Object.entries(C.eigrp.nb)) for (const x of l) out.push([id, x.as, n2ip(x.ip), x.ifn].join('|')); return out; }
 
 /* ---------- ACL ---------- */
-const PORTS = { www: 80, http: 80, telnet: 23, ftp: 21, ssh: 22, domain: 53, smtp: 25, pop3: 110, tftp: 69, ntp: 123, snmp: 161, snmptrap: 162, syslog: 514 };
+const PORTS = { www: 80, http: 80, telnet: 23, ftp: 21, ssh: 22, domain: 53, smtp: 25, pop3: 110, tftp: 69, ntp: 123, snmp: 161, snmptrap: 162, syslog: 514, isakmp: 500, 'non500-isakmp': 4500 };
 function parseAddr(t, i) { // any | host A | A W | A (standard)
   const w = (t[i] || '').toLowerCase();
   if (w === 'any') return { a: { any: true }, n: 1 };
@@ -5345,7 +5352,7 @@ function parseRule(ext, line) {
   if (act === 'remark') return { remark: line.trim().slice(6).trim() };
   if (act !== 'permit' && act !== 'deny') return { err: '% Invalid input detected at \'^\' marker.' };
   if (!ext) { const s = parseAddr(t, 1); if (!s || t.length !== 1 + s.n) return { err: '% Invalid input detected at \'^\' marker.' }; return { r: { act, src: s.a } }; }
-  const proto = (t[1] || '').toLowerCase(); if (!['ip', 'icmp', 'tcp', 'udp'].includes(proto)) return { err: '% Invalid input detected at \'^\' marker.' };
+  const proto = (t[1] || '').toLowerCase(); if (!['ip', 'icmp', 'tcp', 'udp', 'esp', 'ahp', 'gre'].includes(proto)) return { err: '% Invalid input detected at \'^\' marker.' };
   const s = parseAddr(t, 2); if (!s) return { err: '% Incomplete command.' }; const d = parseAddr(t, 2 + s.n); if (!d) return { err: '% Incomplete command.' };
   let k = 2 + s.n + d.n, port = null;
   if (t[k] && t[k].toLowerCase() === 'eq') { if (proto !== 'tcp' && proto !== 'udp') return { err: '% Invalid input detected at \'^\' marker.' }; const v = t[k + 1] && t[k + 1].toLowerCase(); port = /^\d+$/.test(v || '') ? +v : PORTS[v]; if (!port) return { err: '% Incomplete command.' }; k += 2; }
@@ -5371,7 +5378,7 @@ const isStdNum = n => /^\d+$/.test(n) && ((+n >= 1 && +n <= 99) || (+n >= 1300 &
 const isExtNum = n => /^\d+$/.test(n) && ((+n >= 100 && +n <= 199) || (+n >= 2000 && +n <= 2699));
 /* ---------- NAT ---------- */
 function natTrans(C, d, pkt) {
-  for (const st of d.nat.statics) { if (st.local !== pkt.src) continue; if (st.proto) { if (pkt.proto === st.proto && pkt.sport === st.lport) { C.natLog.push({ dev: d.id, pro: st.proto, ig: n2ip(st.global) + ':' + st.gport, il: n2ip(st.local) + ':' + st.lport, og: n2ip(pkt.dst) }); return { src: st.global, sport: st.gport }; } continue; } C.natLog.push({ dev: d.id, pro: pkt.proto, ig: n2ip(st.global), il: n2ip(st.local), og: n2ip(pkt.dst), stat: true }); return { src: st.global }; }
+  for (const st of d.nat.statics) { const g0 = glob1(d, st); if (st.local !== pkt.src || g0 == null) continue; if (st.proto) { if (pkt.proto === st.proto && pkt.sport === st.lport) { C.natLog.push({ dev: d.id, pro: st.proto, ig: n2ip(g0) + ':' + st.gport, il: n2ip(st.local) + ':' + st.lport, og: n2ip(pkt.dst) }); return { src: g0, sport: st.gport }; } continue; } C.natLog.push({ dev: d.id, pro: pkt.proto, ig: n2ip(g0), il: n2ip(st.local), og: n2ip(pkt.dst), stat: true }); return { src: g0 }; }
   for (const r of d.nat.dyn) {
     if (!aclPermit(d, r.acl, { src: pkt.src, dst: pkt.dst, proto: pkt.proto, dport: pkt.dport })) continue;
     let g = null; if (r.ifn) { const o = C.owners.find(x => x.dev === d.id && x.ifn === r.ifn && !x.virt); if (!o) return { fail: true }; g = o.ip; } else { const p = d.nat.pools[r.pool]; if (!p) return { fail: true }; if (r.overload) g = p.start; else { const T = (d.natx || []).map(x => [x.il.split(':')[0], ip2n(x.ig.split(':')[0])]).filter(x => x[1] >= p.start && x[1] <= p.end), t = T.find(x => x[0] === n2ip(pkt.src)); if (t) g = t[1]; else { for (let a = p.start; a <= p.end && g == null; a++) if (!T.some(x => x[1] === a)) g = a; if (g == null) return { fail: true }; } } }
@@ -5381,7 +5388,7 @@ function natTrans(C, d, pkt) {
   return null;
 }
 function natUntrans(C, d, pkt) {
-  for (const st of d.nat.statics) { if (st.global !== pkt.dst) continue; if (st.proto) { if (pkt.proto === st.proto && pkt.dport === st.gport) return { dst: st.local, dport: st.lport }; continue; } return { dst: st.local }; }
+  for (const st of d.nat.statics) { if (glob1(d, st) !== pkt.dst) continue; if (st.proto) { if (pkt.proto === st.proto && pkt.dport === st.gport) return { dst: st.local, dport: st.lport }; continue; } return { dst: st.local }; }
   const fl = C.natFlow.slice().reverse().find(x => x.dev === d.id && x.global === pkt.dst); if (fl) return { dst: fl.local };
   return null;
 }
@@ -5433,23 +5440,35 @@ function deliver(C, from, pkt) {
   let dev = from, inIf = null, hops = 0, origin = true; const path = pkt.path = [];
   /* pkt.notes : ce que chaque appareil décide, pour l'inspecteur de paquets (5c-inspecteur.js) */
   const vu = () => ({ src: pkt.src, dst: pkt.dst, sport: pkt.sport, dport: pkt.dport }), note = pkt.notes ? (t, o) => { pkt.notes.push({ t, dev, inIf, p: vu(), ...o }); } : () => {};
+  /* Un tunnel : le paquet entier voyage dans un autre paquet, puis réapparaît chez l'appareil d'en face */
+  const saute = t => {
+    note(t.ok ? 'tunnel' : 'vpnko', { k: t }); if (!t.ok) { pkt.vko = t; return false; }
+    (pkt.vpn = pkt.vpn || []).push({ de: dev, vers: t.vers, proto: t.proto, genre: t.genre }); (pkt.trace = pkt.trace || []).push(...t.trace); const D = C.N.devs[t.vers], arr = owns(C, t.vers, pkt.dst);
+    path.push(arr ? pkt.dst : t.ici); if (!arr) hops++; dev = t.vers; inIf = t.inIf; origin = false; pkt.dec = t.genre; return !!D;
+  };
   for (let i = 0; i < 24; i++) {
     const d = C.N.devs[dev]; note('arrive');
+    const sorti = pkt.dec; pkt.dec = null;   // le paquet vient de sortir d'un tunnel
     if (isRt(d) && inIf) {
       const ii = d.ifs[inIf];
-      if (ii && ii.acin) { const r = aclRegle(d, ii.acin, pkt); note('acl', { sens: 'in', ifn: inIf, nom: ii.acin, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
-      if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt), av = vu(); if (t) { Object.assign(pkt, t); note('nat', { sens: 'out', av }); } }
+      if (ii && ii.cmap && !sorti && !pkt.hors) { const k = VPN.clair(C, d, ii.cmap, pkt); if (k) { note('vpnko', { k }); pkt.vko = k; return { ok: false, why: 'vpn', dev, path }; } }
+      if (ii && ii.acin && sorti !== 'cmap') { const r = aclRegle(d, ii.acin, pkt); note('acl', { sens: 'in', ifn: inIf, nom: ii.acin, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
+      if (ii && ii.nat === 'outside') { const t = natUntrans(C, d, pkt), av = vu(); if (t) { if (!pkt.ret && d.nat.statics.some(x => x.local === t.dst)) pkt.publie = d.id; Object.assign(pkt, t); note('nat', { sens: 'out', av }); } }
       if (d.fw) { const r = pkt.ret ? { ok: true, i: -1, etat: true } : fwRegle(d, inIf, pkt); note('fw', { r }); if (!r.ok) return { ok: false, why: 'fw', dev, path }; }
     }
     if (owns(C, dev, pkt.dst)) { note('moi'); return { ok: true, dev, pkt, hops, path }; }
+    { const t = VPN.wg(C, dev, inIf, pkt); if (t) { if (!saute(t)) return { ok: false, why: 'vpn', dev: t.dev || dev, path }; continue; } }
     if (inIf && !isRt(d) && d.ment && pkt.par === dev) note('relais');
+    else if (inIf && VPN.relais(d)) note('vpnrelais');
     else if (inIf && !isRt(d)) { note('l2'); return { ok: false, why: 'l2', dev, path }; }
     const h = hop(C, dev, pkt.dst); note('route', { h, e: isRt(d) ? lookup(C.rt[dev], pkt.dst) : null, rt: C.rt[dev] }); if (!h) return { ok: false, why: i === 0 ? 'noroute' : 'drop', dev };
     if (pkt.src == null) pkt.src = h.src;
     if (isRt(d) && !origin) {
       if (inIf && d.ifs[inIf] && d.ifs[inIf].nat === 'inside' && d.ifs[h.ifn].nat === 'outside') { const av = vu(), t = natTrans(C, d, pkt); if (t && !t.fail) Object.assign(pkt, t); note('nat', { sens: 'in', av, ko: t && t.fail, rien: !t }); if (t && t.fail) return { ok: false, why: 'nat', dev }; }
+      else if (pkt.ret && pkt.publie === d.id && inIf && d.ifs[inIf] && d.ifs[h.ifn].nat === 'outside') { note('natret', { ifn: inIf }); pkt.stop = { dev, ifn: inIf }; return { ok: false, why: 'natret', dev }; }   // la réponse garderait son adresse privée
       const oi = d.ifs[h.ifn]; if (oi && oi.acout) { const r = aclRegle(d, oi.acout, pkt); note('acl', { sens: 'out', ifn: h.ifn, nom: oi.acout, r }); if (!r.ok) return { ok: false, why: 'acl', dev }; }
     }
+    if (isRt(d)) { const t = VPN.sortie(C, dev, h, pkt); if (t) { if (!saute(t)) return { ok: false, why: 'vpn', dev, path }; continue; } }
     const seg = C.find(h.key);
     let nx = C.owners.find(o => o.ip === h.target && C.find(o.key) === seg && o.dev !== dev), mac = null;
     if (nx && nx.fhrp) { const g = fhrpOf(C, h.target, seg); mac = g && (g.vmac || (g.fwd && g.fwd.length ? g.fwd[(d.glbpFwd && d.glbpFwd[h.target] || 1) - 1] || g.fwd[0] : {}).mac) || null; }
@@ -5474,13 +5493,13 @@ function ping(N, from, dstIp, opt = {}) {
   const dst = typeof dstIp === 'number' ? dstIp : ip2n(dstIp); if (dst == null) return { ok: false };
   const C = build(N); C.natLog = []; C.natFlow = []; C.note = !!opt.record;
   const proto = opt.proto || 'icmp';
-  const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? fd.ip : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null }; if (opt.notes) pkt.notes = [];
+  const fd = N.devs[from]; const pkt = { src: opt.src != null ? opt.src : fd.kind === 'pc' ? VPN.src(fd, dst) : null, dst, proto, dport: opt.dport || null, sport: proto === 'tcp' ? 49152 : null }; if (opt.notes) pkt.notes = [];
   const a = deliver(C, from, pkt); let ok = a.ok, bp = null, back = null;
   if (ok && proto === 'tcp') { const t = N.devs[a.dev]; if (!svc(t, opt.dport)) { ok = false; a.why = 'svc'; } }
-  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; if (opt.notes) bp.notes = []; back = deliver(C, a.dev, bp); ok = back.ok; }
+  if (ok && a.pkt.src != null && !(a.dev === from)) { bp = { ret: true, publie: a.pkt.publie, src: a.pkt.dst, dst: a.pkt.src, proto, sport: a.pkt.dport, dport: a.pkt.sport }; if (opt.notes) bp.notes = []; back = deliver(C, a.dev, bp); ok = back.ok; }
   if (opt.record) for (const l of C.natLog) { const r = N.devs[l.dev]; if (!r.natx) r.natx = []; if (!l.stat) { r.natx.push(l); r.natx = r.natx.slice(-12); } }
-  if (opt.record) { arpNote(N, pkt.trace); arpNote(N, bp && bp.trace); }
-  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], entree: (pkt.path || []).slice(-1)[0], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop, notes: pkt.notes, bnotes: bp && bp.notes };
+  if (opt.record) { arpNote(N, pkt.trace); arpNote(N, bp && bp.trace); VPN.retient(N, pkt); VPN.retient(N, bp); }
+  return { ok, hops: a.hops || 0, why: a.why, at: a.dev, path: a.path || [], entree: (pkt.path || []).slice(-1)[0], aller: a.ok && a.why !== 'svc', trace: pkt.trace || [], stop: pkt.stop, btrace: bp && bp.trace || [], bwhy: back && back.why, bat: back && back.dev, bstop: bp && bp.stop, vpn: pkt.vpn || [], bvpn: bp && bp.vpn || [], vko: pkt.vko || (bp && bp.vko), notes: pkt.notes, bnotes: bp && bp.notes };
 }
 
 /* Le réseau de couche 2, point par point (clés de build) : { clé: [[clé voisine, n° du lien, départ, arrivée, port de départ, port d'arrivée]] }.
@@ -5507,8 +5526,8 @@ function l2path(N, k1, k2) {
 function l2flood(N, k) { const E = l2graph(N), vu = new Set([k]), Q = [k]; while (Q.length) for (const e of E[Q.shift()] || []) if (!vu.has(e[0])) { vu.add(e[0]); Q.push(e[0]); } return [...vu]; }
 // Résolution DNS : le serveur configuré sur le poste doit être joignable, avoir le service DNS activé et connaître le nom
 function dnsAsk(N, d, name) {
-  if (d.dns == null) return null; const q53 = (a, x) => ping(N, a, x, { proto: 'udp', dport: 53 }).ok, pub = ip2n('8.8.8.8'), nom = name.toLowerCase().replace(/\.$/, '');
-  const s = Object.values(N.devs).find(x => !x.off && ((x.kind === 'pc' && x.ip === d.dns && x.dnsOn) || (x.role === 'net' && d.dns === pub))); if (!s || !q53(d.id, d.dns)) return null;
+  const DN = VPN.dns(d); if (DN == null) return null; const q53 = (a, x) => ping(N, a, x, { proto: 'udp', dport: 53 }).ok, pub = ip2n('8.8.8.8'), nom = name.toLowerCase().replace(/\.$/, '');
+  const s = Object.values(N.devs).find(x => !x.off && ((x.kind === 'pc' && x.ip === DN && x.dnsOn) || (x.role === 'net' && DN === pub))); if (!s || !q53(d.id, DN)) return null;
   const cherche = x => (x.recs || []).find(y => y[0].toLowerCase() === nom); let r = cherche(s);
   if (!r && s.kind === 'pc') { const w = Object.values(N.devs).find(x => x.role === 'net' && !x.off); if (w && q53(s.id, pub)) r = cherche(w); }
   return { ip: r ? ip2n(r[1]) : null, srv: s };
@@ -5541,7 +5560,7 @@ const HELP = {
   'LINE': 'Text', 'N': 'Number', 'VLIST': 'VLAN IDs of the allowed VLANs', 'IF': 'Interface name (ex. g0/0)', 'IFR': 'Interface range (ex. f0/1-5)', 'NH': 'Forwarding router\'s address or interface',
 };
 const CMD = {}; const add = (modes, pat, fn, kind) => { for (const m of modes.split(' ')) (CMD[m] = CMD[m] || []).push({ p: pat.split(' '), fn, kind }); };
-const CFGM = 'conf if subif swport svi ifr router ospf ospf6 eigrp vlan line acl dhcp arpacl';
+const CFGM = 'conf if subif swport svi ifr router ospf ospf6 eigrp vlan line acl dhcp arpacl isakmp trans cmap ipsprof v2prop v2pol v2ring v2peer v2prof';
 const IFM = { if: 1, subif: 1, swport: 1, svi: 1, ifr: 1 };
 
 function tokenize(raw) {
@@ -5550,7 +5569,7 @@ function tokenize(raw) {
   for (let k = 1; k < t.length; k++) {
     const prev = t[k - 1].s.toLowerCase();
     if ('range'.startsWith(prev) && prev.length >= 1 && k >= 2 && 'interface'.startsWith(t[k - 2].s.toLowerCase())) { const rest = t.slice(k); t.splice(k, rest.length, { s: rest.map(x => x.s).join(''), i: t[k].i }); break; }
-    if (/^[a-z]+$/i.test(t[k].s) && t[k + 1] && /^\d/.test(t[k + 1].s) && ('interface'.startsWith(prev) && prev.length >= 2 || prev === 'passive-interface') && IFT.some(x => x[0].startsWith(t[k].s.toLowerCase()))) { t[k] = { s: t[k].s + t[k + 1].s, i: t[k].i }; t.splice(k + 1, 1); }
+    if (/^[a-z]+$/i.test(t[k].s) && t[k + 1] && /^\d/.test(t[k + 1].s) && ('interfaces'.startsWith(prev) && prev.length >= 2 || prev === 'passive-interface') && IFT.some(x => x[0].startsWith(t[k].s.toLowerCase()))) { t[k] = { s: t[k].s + t[k + 1].s, i: t[k].i }; t.splice(k + 1, 1); }
   }
   return t;
 }
@@ -5625,7 +5644,9 @@ const SEC = { trame: () => null, dhcp: () => ({ ko: null, lie: () => {} }), rela
 const ADM = { zone: () => 0, horloge: null, regleHeure: null, passe: () => {}, cfg: () => [] };
 /* Rempli par 4d-ipv6.js */
 const V6 = { lis: () => null, lisP: () => null, cfg: () => [], cfgIf: () => [], avant: () => null, apres: () => {}, pc: () => null, ipc: () => ({ adr: [], ll: null, gw: [], dns: [] }) };
-const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', ospf6: '(config-rtr)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#', arpacl: '(config-arp-nacl)#' };
+/* Tunnels et VPN : remplacé par 4e-vpn.js */
+const VPN = { debut: () => null, fin: () => {}, recurse: () => null, up: () => false, clair: () => null, wg: () => null, relais: () => false, sortie: () => null, src: d => d.ip, dns: d => d.dns, retient: () => {}, etats: () => ({}), dites: () => {}, cfg: () => [], cfgIf: () => [], pc: () => null, ipc: () => [], routes: () => [] };
+const PROMPT = { user: '>', priv: '#', conf: '(config)#', if: '(config-if)#', swport: '(config-if)#', svi: '(config-if)#', subif: '(config-subif)#', ifr: '(config-if-range)#', router: '(config-router)#', ospf: '(config-router)#', ospf6: '(config-rtr)#', eigrp: '(config-router)#', vlan: '(config-vlan)#', line: '(config-line)#', acl: '(config-std-nacl)#', dhcp: '(dhcp-config)#', arpacl: '(config-arp-nacl)#', isakmp: '(config-isakmp)#', trans: '(cfg-crypto-trans)#', cmap: '(config-crypto-map)#', ipsprof: '(ipsec-profile)#', v2prop: '(config-ikev2-proposal)#', v2pol: '(config-ikev2-policy)#', v2ring: '(config-ikev2-keyring)#', v2peer: '(config-ikev2-keyring-peer)#', v2prof: '(config-ikev2-profile)#' };
 /* Appareil où arrive vraiment ce qui est tapé : on suit les sessions SSH et Telnet ouvertes, d'appareil en appareil. */
 const effectif = (N, d) => { let e = d, k = 0; while (e.remote && !e.pend && N.devs[e.remote] && k++ < 8) e = N.devs[e.remote]; return e; };
 function prompt(d, N) { if (d.pend && d.pend.prompt != null) return d.pend.prompt; if (d.remote && N && N.devs[d.remote]) return prompt(N.devs[d.remote], N); if (d.kind === 'pc') return 'C:\\>'; if (d.mode === 'acl' && d.acls[d.cur] && d.acls[d.cur].ext) return d.hostname + '(config-ext-nacl)#'; return d.hostname + PROMPT[d.mode]; }
@@ -5636,7 +5657,7 @@ function fhKeys(N) { const out = {}; if (!Object.values(N.devs).some(d => isRt(d
   for (const g of C.fhrp) for (const m of g.members) { out[[g.proto, m.dev, m.ifn, g.grp].join('|')] = g.state(m); if (g.proto === 'glbp' && m.up) for (const fw of g.fwd || []) out[['fwd', m.dev, m.ifn, g.grp, fw.n].join('|')] = fw.actual === m.dev ? 'Active' : 'Listen'; }
   return out; }
 function execTop(N, devId, raw) {
-  let before = null, fb = {}; const a6 = V6.avant(N); try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
+  let before = null, fb = {}; const a6 = V6.avant(N), at = VPN.etats(N); try { before = eigrpNbKeys(N); fb = fhKeys(N); } catch (e) { }
   const ici = effectif(N, N.devs[devId]), avant = ici.mode, r = exec(N, devId, raw); SEC.surveille(N);
   try { const fa = fhKeys(N);
     for (const k of new Set([...Object.keys(fb), ...Object.keys(fa)])) { const o = fb[k], n = fa[k] || 'Init'; if (o === n || (!o && n === 'Init')) continue; const [pr, dev, ifn, grp, fw] = k.split('|'); const d = N.devs[dev]; if (!d) continue;
@@ -5647,7 +5668,7 @@ function execTop(N, devId, raw) {
     for (const k of after) if (!before.includes(k)) msg(k, true);
     for (const k of before) if (!after.includes(k)) { const [id, , , ifn] = k.split('|'); const d = N.devs[id]; msg(k, d && d.ifs[ifn] && d.ifs[ifn].shut ? false : null); }
   }
-  V6.apres(N, a6); ADM.passe(N, ici, r, raw, avant);
+  V6.apres(N, a6); VPN.dites(N, at); ADM.passe(N, ici, r, raw, avant);
   const d = N.devs[devId]; if (d.kind !== 'pc' && d.logq && d.logq.length) { r.out = (r.out ? r.out.replace(/\n?$/, '\n') : '') + d.logq.join('\n'); d.logq = []; }
   return r;
 }
@@ -5756,12 +5777,13 @@ add('priv', 'show port-security interface IF', (N, d, [n]) => { const pf = parse
 add('priv', 'show spanning-tree vlan N', (N, d, [v]) => { d.seen['show spanning-tree'] = true; return sStp(N, d, +v); }, 'switch');
 for (const [p, f, k] of SHOWS.filter(s => /ip interface brief|version|history/.test(s[0]))) add('user', p, (N, d) => { d.seen[p] = true; return f(N, d); }, k);
 /* --- Commandes courantes : interfaces, table ARP, horloge, traceroute (compteurs de trafic à 0 : pas de trafic simulé) --- */
-function sIf1(N, d, n) { const i = d.ifs[n]; if (!i) return null; const [a, l] = ifStatus(N, d.id, n); const mac = macOf(d.id + ':' + n), ser = n.startsWith('Serial'), lo = n.startsWith('Loopback'), vl = n.startsWith('Vlan');
+function sIf1(N, d, n) { const i = d.ifs[n]; if (!i) return null; const [a, l] = ifStatus(N, d.id, n); const mac = macOf(d.id + ':' + n), ser = n.startsWith('Serial'), lo = n.startsWith('Loopback'), tu = n.startsWith('Tunnel'), vl = n.startsWith('Vlan');
   const [bw, dly0] = ifBwDly(n, i);
-  const L = [`${n} is ${a}, line protocol is ${l}${isSwPort(d, n) ? (l === 'up' ? ' (connected)' : i.shut ? ' (disabled)' : enErr(d, n) ? ' (err-disabled)' : ' (notconnect)') : ''}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo ? '' : `, address is ${mac} (bia ${mac})`}`];
+  const L = [`${n} is ${a}, line protocol is ${l}${isSwPort(d, n) ? (l === 'up' ? ' (connected)' : i.shut ? ' (disabled)' : enErr(d, n) ? ' (err-disabled)' : ' (notconnect)') : ''}`, `  Hardware is ${ser ? 'GT96K Serial' : lo ? 'Loopback' : tu ? 'Tunnel' : vl ? 'EtherSVI' : n.startsWith('Fast') ? 'Fast Ethernet' : 'CN Gigabit Ethernet'}${ser || lo || tu ? '' : `, address is ${mac} (bia ${mac})`}`];
   if (i.desc) L.push(`  Description: ${i.desc}`); if (i.ip != null) L.push(`  Internet address is ${n2ip(i.ip)}/${plen(i.mask)}`);
-  L.push(`  MTU 1500 bytes, BW ${bw} Kbit/sec, DLY ${dly0} usec,`, '     reliability 255/255, txload 1/255, rxload 1/255', `  Encapsulation ${ser ? 'HDLC' : i.encap != null ? '802.1Q Virtual LAN, Vlan ID  ' + i.encap : 'ARPA'}, loopback not set`);
-  if (!ser && !lo && !vl) L.push(`  ${i.duplex === 'half' ? 'Half' : i.duplex === 'full' || l === 'up' ? 'Full' : 'Auto'}-duplex, ${i.speed ? i.speed + 'Mb/s' : l === 'up' ? (n.startsWith('Fast') ? '100Mb/s' : '1Gbps') : 'Auto-speed'}, media type is RJ45`);
+  L.push(`  MTU ${tu ? i.tun.m === 'ipsec' ? 17878 : 17916 : 1500} bytes, BW ${bw} Kbit/sec, DLY ${dly0} usec,`, '     reliability 255/255, txload 1/255, rxload 1/255', `  Encapsulation ${ser ? 'HDLC' : tu ? 'TUNNEL' : i.encap != null ? '802.1Q Virtual LAN, Vlan ID  ' + i.encap : 'ARPA'}, loopback not set`);
+  if (tu) L.push(...VPN.dit(N, d, n));
+  if (!ser && !lo && !vl && !tu) L.push(`  ${i.duplex === 'half' ? 'Half' : i.duplex === 'full' || l === 'up' ? 'Full' : 'Auto'}-duplex, ${i.speed ? i.speed + 'Mb/s' : l === 'up' ? (n.startsWith('Fast') ? '100Mb/s' : '1Gbps') : 'Auto-speed'}, media type is RJ45`);
   L.push('  Last input never, output never, output hang never', '  5 minute input rate 0 bits/sec, 0 packets/sec', '  5 minute output rate 0 bits/sec, 0 packets/sec'); return L.join('\n'); }
 const physIfs = d => Object.keys(d.ifs).sort(ifSort);
 add('priv', 'show interfaces', (N, d) => { d.seen['show interfaces'] = true; return physIfs(d).map(n => sIf1(N, d, n)).join('\n'); });
@@ -5789,7 +5811,7 @@ function arpNote(N, tr) { for (const h of tr || []) { const f = N.devs[h.from], 
   if (f.kind !== 'pc') (f.arpc = f.arpc || {})[h.nh] = tm;
   if (t.kind !== 'pc' && fi != null) (t.arpc = t.arpc || {})[fi] = fm; } }
 function sArp(N, d) { const L = ['Protocol  Address          Age (min)  Hardware Addr   Type   Interface'];
-  for (const n of physIfs(d)) { const i = d.ifs[n]; if (i.ip == null || n.startsWith('Serial') || n.startsWith('Loopback') || ifStatus(N, d.id, n)[1] !== 'up') continue;
+  for (const n of physIfs(d)) { const i = d.ifs[n]; if (i.ip == null || n.startsWith('Serial') || n.startsWith('Loopback') || n.startsWith('Tunnel') || ifStatus(N, d.id, n)[1] !== 'up') continue;
     L.push(`Internet  ${n2ip(i.ip).padEnd(17)}-         ${macOf(d.id + ':' + n)}  ARPA   ${n}`);
     for (const [ip, mac] of Object.entries(d.arpc || {})) if (+ip !== i.ip && netOf(+ip, i.mask) === netOf(i.ip, i.mask)) L.push(`Internet  ${n2ip(+ip).padEnd(17)}0         ${mac}  ARPA   ${n}`); }
   return L.join('\n'); }
@@ -5816,7 +5838,7 @@ add('priv', 'reload', (N, d) => {
 });
 /* Comme en vrai : le premier paquet est perdu quand l'adresse MAC du voisin n'est pas encore connue (table ARP), et « U » veut dire qu'un routeur a répondu « injoignable ». */
 function pingIos(N, d, ip, src) {
-  const C0 = build(N), h = hop(C0, d.id, ip2n(ip)), moi = Object.values(d.ifs).some(i => i.ip === ip2n(ip)), neuf = h && !moi && !/:Serial/.test(h.key) && !(d.arpc || {})[h.target];
+  const C0 = build(N), h = hop(C0, d.id, ip2n(ip)), moi = Object.values(d.ifs).some(i => i.ip === ip2n(ip)), neuf = h && !moi && !/:(Serial|Tunnel)/.test(h.key) && !(d.arpc || {})[h.target];
   const r = ping(N, d.id, ip, { record: true, src }); d.seen['ping ' + ip] = r.ok; d.seen.ping = true;
   const t = r.ok ? (neuf ? '.!!!!' : '!!!!!') : !r.aller && r.at !== d.id && (r.why === 'acl' || r.why === 'drop') ? 'U.U.U' : '.....', n = t.split('!').length - 1;
   return `Type escape sequence to abort.\nSending 5, 100-byte ICMP Echos to ${ip}, timeout is 2 seconds:\n${src != null ? 'Packet sent with a source address of ' + n2ip(src) + '\n' : ''}${t}\nSuccess rate is ${n * 20} percent (${n}/5)${n ? ', round-trip min/avg/max = 1/1/2 ms' : ''}`;
@@ -5824,7 +5846,7 @@ function pingIos(N, d, ip, src) {
 add('user priv', 'ping A.B.C.D', (N, d, [ip]) => pingIos(N, d, ip));
 
 /* --- Configuration globale --- */
-add(CFGM, 'exit', (N, d) => { if (d.mode === 'conf') setMode(d, 'priv'); else { setMode(d, 'conf'); d.cur = null; } return ''; });
+add(CFGM, 'exit', (N, d) => { if (d.mode === 'conf') setMode(d, 'priv'); else if (d.mode === 'v2peer') { setMode(d, 'v2ring'); d.cur = d.cur[0]; } else { setMode(d, 'conf'); d.cur = null; } return ''; });
 add(CFGM, 'end', (N, d) => { setMode(d, 'priv'); d.cur = null; return ''; });
 add(CFGM, 'do LINE', (N, d, [line]) => { const m = d.mode, c = d.cur; d.mode = 'priv'; const r = exec(N, d.id, line); const back = () => { d.mode = m; d.cur = c; }; if (d.pend) { const pf = d.pend.fn; d.pend.fn = a => { const rr = pf(a); if (!d.pend) back(); return rr; }; } else back(); return r; });
 add('conf', 'hostname WORD', (N, d, [h]) => { if (!/^[a-z][a-z0-9-]{0,62}$/i.test(h)) return '% Hostname contains one or more illegal characters.'; d.hostname = h; return ''; });
@@ -5876,6 +5898,7 @@ function enterIf(N, d, name) {
   let n = p.base;
   if (p.type === 'Vlan') { if (d.kind !== 'switch') return '% Invalid input detected at \'^\' marker.'; const v = +p.base.slice(4); if (v < 1 || v > 4094) return '% Invalid input detected at \'^\' marker.'; if (!d.ifs[n]) d.ifs[n] = blankIf(true); d.cur = n; setMode(d, 'svi'); return ''; }
   if (p.type === 'Loopback') { if (d.kind !== 'router' && !isL3(d)) return '% Invalid input detected at \'^\' marker.'; if (!d.ifs[n]) d.ifs[n] = Object.assign(blankIf(false)); d.cur = n; setMode(d, 'if'); return ''; }
+  if (p.type === 'Tunnel') { if (d.kind !== 'router' || d.fw || d.role === 'net') return '% Invalid input detected at \'^\' marker.'; if (!d.ifs[n]) d.ifs[n] = Object.assign(blankIf(false), { tun: { m: 'gre' } }); d.cur = n; setMode(d, 'if'); return ''; }
   if (!d.ifs[n]) return '% Invalid input detected at \'^\' marker.';
   if (p.sub != null) { if (d.kind !== 'router') return '% Invalid input detected at \'^\' marker.'; n = n + '.' + p.sub; if (!d.ifs[n]) d.ifs[n] = Object.assign(blankIf(false)); d.cur = n; setMode(d, 'subif'); return ''; }
   d.cur = n; setMode(d, isSwPort(d, n) ? 'swport' : 'if'); return '';
@@ -5889,7 +5912,7 @@ add('conf if subif swport svi ifr', 'interface range IFR', (N, d, [r]) => {
   for (const part of r.split(',')) { const m = /^([a-z]*)(\d+)\/(\d+)(?:-(\d+))?$/i.exec(part); if (!m) return '% Invalid interface range'; const p = parseIf((m[1] || 'f') + m[2] + '/' + m[3]); if (!p) return '% Invalid interface range'; const a = +m[3], b = m[4] ? +m[4] : a; for (let k = a; k <= b; k++) { const n = p.type + m[2] + '/' + k; if (!d.ifs[n]) return '% Invalid interface range'; out.push(n); } }
   d.cur = out; setMode(d, 'ifr'); return '';
 }, 'switch');
-add('conf', 'no interface IF', (N, d, [n]) => { const p = parseIf(n); const name = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!name || !d.ifs[name] || !(p.sub != null || p.type === 'Vlan' || p.type === 'Loopback')) return '% Invalid input detected at \'^\' marker.'; delete d.ifs[name]; return ''; });
+add('conf', 'no interface IF', (N, d, [n]) => { const p = parseIf(n); const name = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (!name || !d.ifs[name] || !(p.sub != null || p.type === 'Tunnel' || p.type === 'Vlan' || p.type === 'Loopback')) return '% Invalid input detected at \'^\' marker.'; delete d.ifs[name]; return ''; });
 const memeRt = (x, r) => x.net === r.net && x.mask === r.mask && x.nh === r.nh && x.ifn === r.ifn;
 function parseRoute(args) { const [a, m, nh] = args; const net = ip2n(a), mask = ip2n(m); if (plen(mask) < 0) return { err: '%Inconsistent address and mask' }; if (netOf(net, mask) !== net) return { err: '%Inconsistent address and mask' }; const r = { net, mask }; if (nh != null) { if (ip2n(nh) != null) r.nh = ip2n(nh); else { const p = parseIf(nh); r.ifn = p && (p.sub != null ? p.base + '.' + p.sub : p.base); } } return r; }
 function poseRt(N, d, args, nh, ad) { const r = parseRoute(args); if (r.err) return r.err; if (r.ifn && !d.ifs[r.ifn]) return '% Invalid input detected at \'^\' marker.'; if (nh != null) r.nh = ip2n(nh);
@@ -5994,6 +6017,13 @@ add('conf', 'ip access-list extended WORD', (N, d, [n]) => { if (isStdNum(n)) re
 add('conf', 'no ip access-list standard WORD', (N, d, [n]) => { delete d.acls[n]; return ''; });
 add('conf', 'no ip access-list extended WORD', (N, d, [n]) => { delete d.acls[n]; return ''; });
 for (const w of ['permit', 'deny', 'remark']) add('acl', w + ' LINE', (N, d, [line]) => { const acl = d.acls[d.cur]; const p = parseRule(acl.ext, w + ' ' + line); if (p.err) return p.err; acl.rules.push(p.remark != null ? { remark: p.remark } : p.r); return ''; });
+/* Numéro des lignes d'une ACL : 10, 20, 30… sauf si l'élève en a choisi un. r.n n'existe que dans ce cas. */
+const numAcl = a => { let k = 0; return a.rules.map(r => r.remark != null ? null : k = r.n || k + 10); }, memeR = (a, b) => JSON.stringify({ ...a, n: 0 }) === JSON.stringify({ ...b, n: 0 });
+for (const w of ['permit', 'deny']) {
+  add('acl', `N ${w} LINE`, (N, d, [n, line]) => { const a = d.acls[d.cur], p = parseRule(a.ext, w + ' ' + line), L = numAcl(a); if (p.err) return p.err; if (+n < 1) return '% Invalid input detected at \'^\' marker.'; if (L.includes(+n)) return '% Duplicate sequence number'; a.rules.forEach((r, i) => { if (L[i] != null) r.n = L[i]; }); const i = a.rules.findIndex(r => r.n > +n); a.rules.splice(i < 0 ? a.rules.length : i, 0, { ...p.r, n: +n }); return ''; });
+  add('acl', `no ${w} LINE`, (N, d, [line]) => { const a = d.acls[d.cur], p = parseRule(a.ext, w + ' ' + line); if (p.err) return p.err; const L = numAcl(a), i = a.rules.findIndex(r => r.remark == null && memeR(r, p.r)); if (i >= 0) { a.rules.forEach((r, k) => { if (L[k] != null) r.n = L[k]; }); a.rules.splice(i, 1); } return ''; });
+}
+add('acl', 'no N', (N, d, [n]) => { const a = d.acls[d.cur], L = numAcl(a), i = L.indexOf(+n); if (i < 0) return '%Error: access list ' + d.cur + ' does not have a sequence number ' + n; a.rules.forEach((r, k) => { if (L[k] != null) r.n = L[k]; }); a.rules.splice(i, 1); return ''; });
 add('if subif', 'ip access-group WORD in', (N, d, [n]) => { d.ifs[d.cur].acin = n; return ''; });
 add('if subif', 'ip access-group WORD out', (N, d, [n]) => { d.ifs[d.cur].acout = n; return ''; });
 add('if subif', 'no ip access-group WORD in', (N, d) => { d.ifs[d.cur].acin = null; return ''; });
@@ -6007,9 +6037,10 @@ function natSource(d, line, del) {
   const t = line.trim().split(/\s+/); const lw = t.map(x => x.toLowerCase()); const bad = '% Invalid input detected at \'^\' marker.';
   if (lw[0] === 'static') {
     let st;
-    if (lw[1] === 'tcp' || lw[1] === 'udp') { const l = ip2n(t[2]), g = ip2n(t[4]); if (l == null || g == null || !/^\d+$/.test(t[3] || '') || !/^\d+$/.test(t[5] || '') || t.length !== 6) return bad; st = { proto: lw[1], local: l, lport: +t[3], global: g, gport: +t[5] }; }
+    if ((lw[1] === 'tcp' || lw[1] === 'udp') && lw[4] === 'interface') { const l = ip2n(t[2]), p = parseIf(t[5] || ''), nm = p && (p.sub != null ? p.base + '.' + p.sub : p.base); if (l == null || !nm || !d.ifs[nm] || !/^\d+$/.test(t[3] || '') || !/^\d+$/.test(t[6] || '') || t.length !== 7) return bad; st = { proto: lw[1], local: l, lport: +t[3], global: null, gif: nm, gport: +t[6] }; }
+    else if (lw[1] === 'tcp' || lw[1] === 'udp') { const l = ip2n(t[2]), g = ip2n(t[4]); if (l == null || g == null || !/^\d+$/.test(t[3] || '') || !/^\d+$/.test(t[5] || '') || t.length !== 6) return bad; st = { proto: lw[1], local: l, lport: +t[3], global: g, gport: +t[5] }; }
     else { const l = ip2n(t[1]), g = ip2n(t[2]); if (l == null || g == null || t.length !== 3) return bad; st = { local: l, global: g }; }
-    const same = x => x.local === st.local && x.global === st.global && x.proto === st.proto && x.lport === st.lport;
+    const same = x => x.local === st.local && x.global === st.global && x.gif === st.gif && x.proto === st.proto && x.lport === st.lport;
     d.nat.statics = d.nat.statics.filter(x => !same(x)); if (!del) d.nat.statics.push(st); return '';
   }
   if (lw[0] === 'list') {
@@ -6175,6 +6206,7 @@ function runCfg(N, d, startup) {
   if (d.ssh && d.ssh.v) { p('!'); p('ip ssh version ' + d.ssh.v); }
   if (d.blockfor) { p('!'); p('login block-for ' + d.blockfor.replace(/^(\S+) (\S+) (\S+)$/, '$1 attempts $2 within $3')); }
   if (d.iprt) { p('!'); p('ip routing'); }
+  VPN.cfg(d).forEach(p);
   if (d.kind === 'switch') { p('!'); p('spanning-tree mode ' + d.stp.mode); for (const [v, pr] of Object.entries(d.stp.prio)) p('spanning-tree vlan ' + v + ' priority ' + pr); SEC.cfg(d, 'stp').forEach(p); }
   p('!');
   if (d.kind === 'switch') { const vs = Object.keys(d.vlans).map(Number).filter(v => v > 1 && v < 1002); for (const v of vs) { p('vlan ' + v); p(' name ' + d.vlans[v]); p('!'); } }
@@ -6202,7 +6234,7 @@ function runCfg(N, d, startup) {
       if (i.hv) p(' standby version ' + i.hv); if (i.nocdp) p(' no cdp enable');
       for (const [g, c] of Object.entries(i.hsrp || {})) { if (c.ip != null) p(' standby ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' standby ' + g + ' priority ' + c.prio); if (c.pre) p(' standby ' + g + ' preempt'); for (const [n, x] of Object.entries(c.tr || {})) p(' standby ' + g + ' track ' + n + (x !== 10 ? ' ' + x : '')); }
       for (const [g, c] of Object.entries(i.glbp || {})) { if (c.ip != null) p(' glbp ' + g + ' ip ' + n2ip(c.ip)); if (c.prio != null) p(' glbp ' + g + ' priority ' + c.prio); if (c.pre) p(' glbp ' + g + ' preempt'); if (c.lb) p(' glbp ' + g + ' load-balancing ' + c.lb); }
-      if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && !n.startsWith('Serial') && d.kind === 'router') p(' duplex ' + (i.duplex || 'auto') + '\n speed ' + (i.speed || 'auto')); V6.cfgIf(i).forEach(p);
+      if (!n.includes('.') && !n.startsWith('Vlan') && !n.startsWith('Loopback') && !n.startsWith('Serial') && !n.startsWith('Tunnel') && d.kind === 'router') p(' duplex ' + (i.duplex || 'auto') + '\n speed ' + (i.speed || 'auto')); V6.cfgIf(i).forEach(p); VPN.cfgIf(i).forEach(p);
       if (i.clock) p(' clock rate ' + i.clock);
     }
     if (i.shut) p(' shutdown'); p('!');
@@ -6212,7 +6244,7 @@ function runCfg(N, d, startup) {
   V6.cfg(d, 'ospf').forEach(p);
   if (d.eigrp) { p('router eigrp ' + d.eigrp.as); if (d.eigrp.rid != null) p(' eigrp router-id ' + n2ip(d.eigrp.rid)); for (const pi of d.eigrp.passive) p(' passive-interface ' + pi); if (d.eigrp.redist) p(' redistribute static'); for (const n of d.eigrp.nets) p(' network ' + n2ip(n.a) + (n.cls ? '' : ' ' + n2ip(n.w))); if (d.eigrp.auto === true) p(' auto-summary'); if (d.eigrp.auto === false) p(' no auto-summary'); p('!'); }
   if (d.gw != null) { p('ip default-gateway ' + n2ip(d.gw)); p('!'); }
-  if (d.kind === 'router' && d.nat) { for (const [n, pl] of Object.entries(d.nat.pools)) p('ip nat pool ' + n + ' ' + n2ip(pl.start) + ' ' + n2ip(pl.end) + ' netmask ' + n2ip(pl.mask)); for (const r of d.nat.dyn) p('ip nat inside source list ' + r.acl + ' ' + (r.ifn ? 'interface ' + r.ifn : 'pool ' + r.pool) + (r.overload ? ' overload' : '')); for (const st of d.nat.statics) p('ip nat inside source static ' + (st.proto ? st.proto + ' ' + n2ip(st.local) + ' ' + st.lport + ' ' + n2ip(st.global) + ' ' + st.gport : n2ip(st.local) + ' ' + n2ip(st.global))); }
+  if (d.kind === 'router' && d.nat) { for (const [n, pl] of Object.entries(d.nat.pools)) p('ip nat pool ' + n + ' ' + n2ip(pl.start) + ' ' + n2ip(pl.end) + ' netmask ' + n2ip(pl.mask)); for (const r of d.nat.dyn) p('ip nat inside source list ' + r.acl + ' ' + (r.ifn ? 'interface ' + r.ifn : 'pool ' + r.pool) + (r.overload ? ' overload' : '')); for (const st of d.nat.statics) p('ip nat inside source static ' + (st.proto ? st.proto + ' ' + n2ip(st.local) + ' ' + st.lport + ' ' + (st.gif ? 'interface ' + st.gif : n2ip(st.global)) + ' ' + st.gport : n2ip(st.local) + ' ' + n2ip(st.global))); }
   for (const l of GL) if (!/^(no )?service |^ip classless/.test(l)) p(l); SEC.cfg(d, 'arp').forEach(p);
   if (d.kind === 'router' || isL3(d)) { p('ip classless'); for (const r of d.routes) p('ip route ' + n2ip(r.net) + ' ' + n2ip(r.mask) + ' ' + [r.ifn, r.nh != null ? n2ip(r.nh) : null, r.ad].filter(x => x != null).join(' ')); V6.cfg(d, 'rt').forEach(p); p('!'); }
   if (d.acls) { for (const [n, a] of Object.entries(d.acls)) { const rl = r => r.remark != null ? 'remark ' + r.remark : r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : (r.src.any ? 'any' : r.src.w === 0 ? 'host ' + n2ip(r.src.ip) : n2ip(r.src.ip) + ' ' + n2ip(r.src.w))); if (/^\d+$/.test(n) && !a.named) { for (const r of a.rules) p('access-list ' + n + ' ' + rl(r)); } else { p('ip access-list ' + (a.ext ? 'extended ' : 'standard ') + n); for (const r of a.rules) p(' ' + rl(r)); } } p('!'); }
@@ -6303,16 +6335,16 @@ function seN(N, d) {
   return L.join('\n');
 }
 function fmtAddr(a, std) { if (a.any) return 'any'; if (a.w === 0) return std ? n2ip(a.ip) : 'host ' + n2ip(a.ip); return std ? n2ip(a.ip) + ', wildcard bits ' + n2ip(a.w) : n2ip(a.ip) + ' ' + n2ip(a.w); }
-const PNAME = { 80: 'www', 23: 'telnet', 21: 'ftp', 22: '22', 53: 'domain', 25: 'smtp', 110: 'pop3', 69: 'tftp', 123: 'ntp', 161: 'snmp', 162: 'snmptrap', 514: 'syslog' };
+const PNAME = { 80: 'www', 23: 'telnet', 21: 'ftp', 22: '22', 53: 'domain', 25: 'smtp', 110: 'pop3', 69: 'tftp', 123: 'ntp', 161: 'snmp', 162: 'snmptrap', 514: 'syslog', 500: 'isakmp', 4500: 'non500-isakmp' };
 function sAcl(N, d) {
   const L = [];
-  for (const [n, a] of Object.entries(d.acls)) { L.push((a.ext ? 'Extended' : 'Standard') + ' IP access list ' + n); let k = 0; for (const r of a.rules) { if (r.remark != null) continue; k += 10; L.push('    ' + k + ' ' + r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : fmtAddr(r.src, true))); } }
+  for (const [n, a] of Object.entries(d.acls)) { L.push((a.ext ? 'Extended' : 'Standard') + ' IP access list ' + n); let k = 0; for (const r of a.rules) { if (r.remark != null) continue; k = r.n || k + 10; L.push('    ' + k + ' ' + r.act + ' ' + (a.ext ? r.proto + ' ' + fmtAddr(r.src) + ' ' + fmtAddr(r.dst) + (r.port != null ? ' eq ' + (PNAME[r.port] || r.port) : '') : fmtAddr(r.src, true))); } }
   return L.join('\n');
 }
 function sNat(N, d) {
   const L = ['Pro  Inside global         Inside local          Outside local         Outside global'];
   for (const x of (d.natx || [])) L.push((x.pro || 'icmp').padEnd(5) + x.ig.padEnd(22) + x.il.padEnd(22) + x.og.padEnd(22) + x.og);
-  for (const st of d.nat.statics) L.push((st.proto || '---').padEnd(5) + (n2ip(st.global) + (st.proto ? ':' + st.gport : '')).padEnd(22) + (n2ip(st.local) + (st.proto ? ':' + st.lport : '')).padEnd(22) + '---'.padEnd(22) + '---');
+  for (const st of d.nat.statics) L.push((st.proto || '---').padEnd(5) + (n2ip(glob1(d, st) || 0) + (st.proto ? ':' + st.gport : '')).padEnd(22) + (n2ip(st.local) + (st.proto ? ':' + st.lport : '')).padEnd(22) + '---'.padEnd(22) + '---');
   return L.join('\n');
 }
 const cdpOk = (d, n) => !(d.plus && d.plus.cdp === 0) && !(d.ifs[n] && d.ifs[n].nocdp);
@@ -6433,7 +6465,7 @@ function pcExec(N, d, raw) {
   const t = raw.trim(); const tl = t.toLowerCase();
   d.seen[tl] = true;
   const nsl = /^nslookup\s+(\S+)$/.exec(tl);
-  if (nsl) { const R = dnsAsk(N, d, nsl[1]); if (!R) return { out: 'DNS request timed out.\n    timeout was 2 seconds.\n*** Le délai de la requête a expiré.' }; const h = `Serveur :   ${R.srv.id}\nAddress:  ${n2ip(d.dns)}\n\n`; return { out: R.ip == null ? h + `*** ${R.srv.id} ne parvient pas à trouver ${nsl[1]} : Non-existent domain` : h + `Nom :    ${nsl[1]}\nAddress:  ${n2ip(R.ip)}` }; }
+  if (nsl) { const R = dnsAsk(N, d, nsl[1]); if (!R) return { out: 'DNS request timed out.\n    timeout was 2 seconds.\n*** Le délai de la requête a expiré.' }; const h = `Serveur :   ${R.srv.id}\nAddress:  ${n2ip(VPN.dns(d))}\n\n`; return { out: R.ip == null ? h + `*** ${R.srv.id} ne parvient pas à trouver ${nsl[1]} : Non-existent domain` : h + `Nom :    ${nsl[1]}\nAddress:  ${n2ip(R.ip)}` }; }
   const nm = /^(ping\s+-t|ping|tracert|curl)\s+(?:https?:\/\/)?((?=[a-z0-9.-]*[a-z])[a-z0-9.-]+)\/?$/.exec(tl);
   if (nm) { const R = dnsAsk(N, d, nm[2]);
     if (R && R.ip != null) { const a = n2ip(R.ip), x = pcExec(N, d, nm[1] + ' ' + a), k = nm[1].replace(/\s+-t/, ''); d.seen[k + ' ' + nm[2]] = d.seen[k + ' ' + a]; x.out = x.out.replace(`Envoi d'une requête 'Ping'  ${a} avec`, `Envoi d'une requête 'ping' sur ${nm[2]} [${a}] avec`).replace(`l'itinéraire vers ${a} avec`, `l'itinéraire vers ${nm[2]} [${a}] avec`); return x; }
@@ -6444,13 +6476,13 @@ function pcExec(N, d, raw) {
   if (/^ssh\b/.test(tl)) return { out: 'usage: ssh -l <utilisateur> <adresse IP>   (ou ssh utilisateur@adresse)' };
   const tm = /^telnet\s+(\S+)$/.exec(tl); if (tm) return remoteLogin(N, d, tm[1], 'telnet');
   if (!t) return { out: '' };
-  { const h = V6.pc(N, d, t, tl); if (h) return h; }
+  { const h = V6.pc(N, d, t, tl) || VPN.pc(N, d, tl); if (h) return h; }
   if (/^ipconfig(\s+\/all)?$/.test(tl)) { const tout = /all$/.test(tl), v6 = V6.ipc(N, d), ap = d.ip != null && d.ip >>> 16 === 0xA9FE, v = x => x != null ? n2ip(x) : '', L = ['', 'Configuration IP de Windows', '', ...(tout ? ['   Nom de l\'hôte . . . . . . . . . . : ' + d.id, ''] : []), 'Carte Ethernet Ethernet :', '', '   Suffixe DNS propre à la connexion. . . :'];
     if (tout) L.push(`   Adresse physique . . . . . . . . . . . : ${d.mac.replace(/\./g, '').replace(/(..)(?!$)/g, '$1-').toUpperCase()}`, `   DHCP activé. . . . . . . . . . . . . . : ${d.dhcp && d.role !== 'srv' ? 'Oui' : 'Non'}`);
     const pr = tout ? '(préféré)' : ''; for (const a of v6.adr) L.push('   Adresse IPv6. . . . . . . . . . . . . .: ' + a + pr); if (v6.ll) L.push('   Adresse IPv6 de liaison locale. . . . .: ' + v6.ll + pr);
     if (d.ip != null) L.push(`   ${ap ? 'Adresse d\'autoconfiguration IPv4 . . . ' : 'Adresse IPv4. . . . . . . . . . . . . .'}: ${n2ip(d.ip)}${tout ? '(préféré)' : ''}`, '   Masque de sous-réseau. . . . . . . . . : ' + v(d.mask));
     const suite = (T, x) => { const G = T.concat(x != null ? n2ip(x) : []); return (G.length ? G : ['']).join('\n' + ' '.repeat(44)); }; L.push('   Passerelle par défaut. . . . . . . . . : ' + suite(v6.gw, d.gw)); if (tout) { if (d.dhcpSrv) L.push('   Serveur DHCP . . . . . . . . . . . . . : ' + srvIp(N, d)); L.push('   Serveurs DNS. . . . . . . . . . . . . .: ' + suite(v6.dns, d.dns)); }
-    if (d.ip == null) L.push('', v6.adr.length ? '(Ce PC n\'a pas d\'adresse IPv4.)' : '(Ce PC n\'a pas encore d\'adresse IP.)'); return { out: L.join('\n') + '\n' }; }
+    if (d.ip == null) L.push('', v6.adr.length ? '(Ce PC n\'a pas d\'adresse IPv4.)' : '(Ce PC n\'a pas encore d\'adresse IP.)'); L.push(...VPN.ipc(d, tout)); return { out: L.join('\n') + '\n' }; }
   // Changer l'adresse (et la passerelle) du PC : netsh interface ip set address "Ethernet" static <IP> <masque> <passerelle>
   const ns = /^netsh\s+interface\s+ip(?:v4)?\s+set\s+address\s+(?:name=)?"?[^"]+?"?\s+(?:source=)?static\s+(?:address=)?(\S+)\s+(?:mask=)?(\S+)(?:\s+(?:gateway=)?(\S+))?$/i.exec(t);
   if (ns) { const a = ip2n(ns[1]), mk = ip2n(ns[2]), g = ns[3] ? ip2n(ns[3]) : null; if (a == null || mk == null || plen(mk) < 0 || (ns[3] && g == null)) return { out: 'Le paramètre est incorrect.' }; d.ip = a; d.mask = mk; d.gw = g; if (d.role !== 'srv') d.dhcp = false; d.arp = {}; d.seen['netsh'] = true; return { out: '' }; }
@@ -6490,7 +6522,7 @@ const R = id => newDev('router', id), SW = id => newDev('switch', id);
 /* Un test (ping, page web, SSH…) vient-il d'échouer ? */
 const echec = (raw, out) => /^\s*(do\s+)?(ping|tracert|traceroute|tnc|test-netconnection|curl|telnet|ssh|nslookup)\b/i.test(raw || '') && /Délai d'attente de la demande|\.\.\.\.\.\s|Success rate is 0 percent|Défaillance générale|Could not resolve|a échoué|pas pu trouver|Impossible|TcpTestSucceeded *: *False|curl: \(|% (Connection|Destination)|délai de la requête/i.test(out || '');
 return { surveille: () => {}, l2graph, echec, cgOk, stpV, bloques, aclPermit, isRt, isL3, assoc, LK, RAYON, ZONE, ZIF, fwSync, fwPass, svc, voixDe, l2path, l2flood, dhcpRequest, linkPeer, shortIf, dnsAsk, ip2n, n2ip, parseIf, newDev, newPC, macOf, mkNet, preset, exec: execTop, execRaw: exec, ctrlC, prompt, isDce, plen, pmask, netOf, isWild, eMetric, helpFor, complete, ping, build, snap, saved, ifStatus, R, SW, CMD, match, fixup, effectif,
-  _: { SEC, ADM, V6, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
+  _: { SEC, ADM, V6, VPN, glob1, owns, loadSnap, psOn, fmtVlist, side, pwOk, dejaCh, secretHash, eMatch, add, HELP, HORS, CH5, CH7, IFT, ifSort, parseIf, isSwPort, physUp, forIfs, curIfs, setMode, clockNow, hop, deliver, lookup, cdpOk, pingIos, remoteLogin, ospfCost, ospfRid, ospfPassif, ospfZones, ospfHello, eigrpRid, ifBwDly, eMetric, cfulLen, ageRt, sMac, portVu, svb, sStp, sAcl, stpV, runCfg, court, fhCfg, dateIos, macOf, aclPermit, exec, doSave, confirm, isL3, isRt, arpNote, enterIf, CGP, cgPorts, KW: PORTS, PROMPT } };
 })();
 if (typeof module !== 'undefined') module.exports = CiscoSim;
 
@@ -6559,7 +6591,7 @@ const sansO = d => !d.ospf;
 const zNom = z => z === 0 ? 'BACKBONE(0)' : String(z);
 add('priv', 'show ip ospf', (N, d) => { if (sansO(d)) return ''; vu(d, 'show ip ospf'); const C = build(N), Z = X.ospfZones(N, d);
   return [` Routing Process "ospf ${d.ospf.pid}" with ID ${n2ip(X.ospfRid(C, d))}`, ' Supports only single TOS(TOS0) routes', ' Supports opaque LSA', ` Number of areas in this router is ${Z.length}. ${Z.length} normal 0 stub 0 nssa`, ` Reference bandwidth unit is ${d.ospf.ref || 100} mbps`, ...Z.flatMap(z => [`    Area ${zNom(z)}`, `        Number of interfaces in this area is ${C.ospf.en[d.id].filter(e => e.area === z).length}`, '        Area has no authentication'])].join('\n'); }, 'router');
-const etatO = (C, e) => { if (e.o.ifn.startsWith('Loopback')) return 'LOOPBACK'; if (e.o.ifn.startsWith('Serial')) return 'POINT_TO_POINT'; const D = C.ospf.dr(e); return D.dr === e ? 'DR' : D.bdr === e ? 'BDR' : 'DROTHER'; };
+const etatO = (C, e) => { if (e.o.ifn.startsWith('Loopback')) return 'LOOPBACK'; if (/^(Serial|Tunnel)/.test(e.o.ifn)) return 'POINT_TO_POINT'; const D = C.ospf.dr(e); return D.dr === e ? 'DR' : D.bdr === e ? 'BDR' : 'DROTHER'; };
 function ospfIf(N, C, d, e) {
   const n = e.o.ifn, i = d.ifs[n], V = (C.ospf.nb[d.id] || []).filter(x => x.ifn === n), st = etatO(C, e), D = C.ospf.dr(e), lo = st === 'LOOPBACK', ser = st === 'POINT_TO_POINT', [h, dead] = X.ospfHello(i);
   const o = [`${n} is up, line protocol is up`, `  Internet Address ${n2ip(e.o.ip)}/${plen(e.o.mask)}, Area ${e.area}`, `  Process ID ${d.ospf.pid}, Router ID ${n2ip(e.rid)}, Network Type ${lo ? 'LOOPBACK' : ser ? 'POINT_TO_POINT' : 'BROADCAST'}, Cost: ${X.ospfCost(d, n)}`]; if (lo) return o.concat('  Loopback interface is treated as a stub Host').join('\n');
@@ -6686,7 +6718,7 @@ const VRAI = [
   ['non', 'IPv6 : options rares', ['ipv6 dhcp', 'show ipv6 dhcp', 'ipv6 address dhcp', 'ipv6 address autoconfig', 'ipv6 address prefix-name', 'ipv6 access-list', 'ipv6 traffic-filter', 'show ipv6 access-list', 'ipv6 nd ra interval', 'ipv6 nd ra lifetime', 'ipv6 nd ra dns', 'ipv6 nd router-preference', 'ipv6 nd dad', 'ipv6 nd raguard', 'ipv6 neighbor', 'ipv6 mtu', 'ipv6 rip', 'ipv6 router rip', 'ipv6 eigrp', 'ipv6 router eigrp', 'ipv6 router isis', 'ipv6 ospf network', 'ipv6 ospf authentication', 'ipv6 ospf encryption', 'ipv6 unnumbered', 'ipv6 host', 'ipv6 nat', 'ipv6 local', 'ipv6 general-prefix', 'ipv6 multicast-routing', 'show ipv6 protocols', 'show ipv6 routers', 'show ipv6 traffic', 'show ipv6 cef', 'show ipv6 general-prefix', 'show ipv6 ospf database', 'show ipv6 route summary', 'show ipv6 rip', 'show ipv6 eigrp', 'router ospfv3', 'show ospfv3', 'ospfv3', 'address-family ipv6', 'debug ipv6'], 'DHCPv6 et listes d\'accès sur un routeur, RIPng, EIGRP en IPv6'],
   ['non', 'Protections rares d\'un switch', ['spanning-tree guard', 'spanning-tree bpdufilter', 'spanning-tree portfast bpdufilter', 'spanning-tree loopguard', 'spanning-tree uplinkfast', 'spanning-tree backbonefast', 'storm-control', 'show storm-control', 'switchport protected', 'switchport port-security aging', 'switchport port-security violation shutdown vlan', 'switchport mode dynamic', 'mac address-table static', 'ip verify source', 'show ip verify', 'ip source binding', 'show ip source', 'ip dhcp snooping database', 'ip dhcp snooping binding', 'show ip dhcp snooping database', 'clear ip dhcp snooping', 'ip arp inspection log-buffer', 'ip arp inspection vlan N logging', 'show ip arp inspection log', 'clear ip arp', 'errdisable detect', 'show errdisable detect', 'show errdisable flap-values', 'clear errdisable'], 'racine du spanning-tree protégée, tempêtes de diffusion, adresses IP vérifiées port par port, négociation des trunks (DTP)'],
   ['non', 'Administrer : options rares', ['ntp authenticate', 'ntp authentication-key', 'ntp trusted-key', 'ntp peer', 'ntp access-group', 'ntp broadcast', 'show ntp associations detail', 'show calendar', 'calendar set', 'clock read-calendar', 'clock update-calendar', 'logging monitor', 'logging history', 'logging origin-id', 'logging userinfo', 'logging event', 'logging rate-limit', 'snmp-server view', 'snmp-server engineID', 'snmp-server trap-source', 'snmp trap', 'show snmp view', 'show snmp engineID', 'tftp-server', 'copy tftp', 'copy ftp', 'copy scp', 'copy flash', 'ip tftp', 'ip ftp', 'ip scp'], 'authentification NTP, vues SNMP, copie du système, FTP et SCP'],
-  ['bientôt', 'VPN', ['crypto isakmp', 'crypto ipsec', 'crypto map', 'crypto ikev2', 'show crypto', 'interface tunnel', 'tunnel'], 'VPN site à site et accès distant'],
+  ['non', 'VPN : options rares', ['crypto isakmp profile', 'crypto isakmp client', 'crypto isakmp keepalive', 'crypto isakmp nat', 'crypto isakmp identity', 'crypto isakmp aggressive-mode', 'crypto isakmp invalid-spi-recovery', 'crypto keyring', 'crypto dynamic-map', 'crypto gdoi', 'crypto ikev2 authorization', 'crypto ikev2 dpd', 'crypto ikev2 nat', 'crypto ikev2 name-mangler', 'crypto ipsec security-association', 'crypto ipsec df-bit', 'crypto ipsec fragmentation', 'crypto ipsec client', 'crypto ipsec nat-transparency', 'crypto engine', 'crypto key pubkey-chain', 'crypto vpn', 'webvpn', 'set security-association', 'set reverse-route', 'reverse-route', 'set ip', 'match certificate', 'match fvrf', 'match identity', 'identity local', 'identity remote', 'dpd', 'prf', 'lifetime kilobytes', 'virtual-template', 'aaa authorization', 'show crypto engine', 'show crypto dynamic-map', 'show crypto isakmp peers', 'show crypto isakmp diagnose', 'show crypto isakmp profile', 'show crypto ikev2 session', 'show crypto ikev2 stats', 'show crypto ikev2 diagnose', 'show crypto ipsec security-association', 'show crypto eli', 'show crypto pki', 'show crypto key', 'show crypto ruleset', 'show crypto route', 'show tunnel', 'show ip nhrp', 'ip nhrp', 'tunnel key', 'tunnel mode', 'tunnel path-mtu-discovery', 'tunnel vrf', 'tunnel ttl', 'tunnel tos', 'tunnel checksum', 'tunnel route-via'], 'certificats, clients VPN de Cisco (EasyVPN, AnyConnect), tunnels vers plusieurs sites (DMVPN)'],
   ['non', 'Comptes centralisés et droits par commande', ['aaa', 'show aaa', 'radius', 'radius-server', 'tacacs', 'tacacs-server', 'privilege', 'dot1x', 'show dot1x', 'authentication'], 'authentification par un serveur RADIUS ou TACACS+, 802.1X'],
   ['non', 'Suivre ce qui se passe en direct', ['debug', 'show processes', 'show memory', 'show tech-support', 'monitor session', 'show monitor', 'show platform', 'show buffers', 'ip sla', 'show ip sla', 'track', 'show track', 'archive', 'show archive'], 'messages de débogage, charge du processeur, copie de trafic'],
   ['non', 'Qualité de service et pare-feu du routeur', ['class-map', 'policy-map', 'service-policy', 'zone', 'zone-member', 'mls', 'ip inspect', 'priority-queue', 'show policy-map'], 'priorité à la voix, pare-feu par zones'],
@@ -6711,7 +6743,7 @@ const PCS = {
   getmac: (N, d) => `\nAdresse physique    Nom du transport\n=================== ==========================================================\n${tir(d.mac)}   \\Device\\Tcpip_{SIMULATEUR}`,
   'route print': (N, d) => { const L = [], li = (a, m, g, i, k) => L.push(`${col(a, 17)}${col(m, 17)}${col(g, 17)}${col(i, 17)}${col(k, 7)}`), I = d.ip != null ? n2ip(d.ip) : null;
     if (I && d.gw != null) li('0.0.0.0', '0.0.0.0', n2ip(d.gw), I, 25); li('127.0.0.0', '255.0.0.0', 'On-link', '127.0.0.1', 331); li('127.0.0.1', '255.255.255.255', 'On-link', '127.0.0.1', 331);
-    if (I) { const n = netOf(d.ip, d.mask); li(n2ip(n), n2ip(d.mask), 'On-link', I, 281); li(I, '255.255.255.255', 'On-link', I, 281); li(n2ip((n | ~d.mask) >>> 0), '255.255.255.255', 'On-link', I, 281); } const T = '='.repeat(75);
+    if (I) { const n = netOf(d.ip, d.mask); li(n2ip(n), n2ip(d.mask), 'On-link', I, 281); li(I, '255.255.255.255', 'On-link', I, 281); li(n2ip((n | ~d.mask) >>> 0), '255.255.255.255', 'On-link', I, 281); } for (const r of X.VPN.routes(d)) li(...r); const T = '='.repeat(75);
     return [T, 'Liste d\'Interfaces', ` 11...${tir(d.mac).replace(/-/g, ' ').toLowerCase()} ......Carte Ethernet`, '  1...........................Software Loopback Interface 1', T, '', 'IPv4 Table de routage', T, 'Itinéraires actifs :', 'Destination réseau    Masque réseau  Adr. passerelle   Adr. interface Métrique', ...L, T, 'Itinéraires persistants :', d.gw != null && !d.dhcp ? `  Adresse réseau    Masque réseau  Adresse passerelle Métrique\n${col('0.0.0.0', 17)}${col('0.0.0.0', 17)}${col(n2ip(d.gw), 17)}  Par défaut` : '  Aucun', T].join('\n'); },
   'netstat -an': (N, d) => ['', 'Connexions actives', '', '  Proto  Adresse locale         Adresse distante       État', ...[80, 443, 445, 9100].filter(p => S.svc(d, p)).map(p => '  TCP    ' + ('0.0.0.0:' + p).padEnd(23) + '0.0.0.0:0'.padEnd(23) + 'LISTENING'),
     ...(d.remote ? ['  TCP    ' + (n2ip(d.ip) + ':49152').padEnd(23) + (d.rvers + ':' + (d.rproto === 'ssh' ? 22 : 23)).padEnd(23) + 'ESTABLISHED'] : []), ...[[53, d.dnsOn], [69, d.tftpOn], [123, d.ntpOn], [162, d.snmpOn], [514, d.sysOn]].filter(x => x[1]).map(x => '  UDP    ' + ('0.0.0.0:' + x[0]).padEnd(23) + '*:*'), ...(d.role === 'srv' && d.dhcp && d.dhcp.pools && Object.keys(d.dhcp.pools).length ? ['  UDP    ' + '0.0.0.0:67'.padEnd(23) + '*:*'] : [])].join('\n')
@@ -6724,7 +6756,7 @@ X.HORS.pc = (N, d, t) => { const k = t.toLowerCase().replace(/\s+/g, ' ').trim()
 /* ---------- Rejouer une configuration ----------
    Lit un « show running-config » ligne par ligne sur l'appareil id. Quand l'en-tête d'un bloc est refusé, tout son bloc est sauté :
    sinon ses lignes s'appliqueraient à l'interface d'avant. Renvoie { ok : lignes acceptées, non : [{ l, n, bloc, pourquoi, genre }] }. */
-const TETE = /^(interface|router (?:rip|ospf|eigrp|bgp|isis|odr)|vlan \d|line|ip access-list|ip dhcp pool|crypto (isakmp|map|ipsec)|class-map|policy-map|ipv6 (router|dhcp)|key chain|control-plane|archive)\b/i;
+const TETE = /^(interface|router (?:rip|ospf|eigrp|bgp|isis|odr)|vlan \d|line|ip access-list|ip dhcp pool|crypto (isakmp|map \S+ \d|ipsec|ikev2)|class-map|policy-map|ipv6 (router|dhcp)|key chain|control-plane|archive)\b/i;
 const BRUIT = /^(!|building configuration|current configuration|using \d|version 1\d\.|end$|exit$|exit-address-family|\S+[>#])/i;
 function charge(N, id, texte, opt = {}) {
   const d = N.devs[id], ok = [], non = []; d.pend = null; d.cur = null; setMode(d, 'conf');
@@ -6734,14 +6766,14 @@ function charge(N, id, texte, opt = {}) {
   suite.concat(tard).forEach(k => {
     const brut = L[k], l = brut.trim(), n = k + 1;
     if (ban) { ban.t += '\n' + brut; const e = ban.t.indexOf(ban.c); if (e >= 0) { const t = ban.t.slice(0, e).trim(); if (ban.q === 'motd') d.banner = t; else plus(d).bl = t; ok.push(`banner ${ban.q}`); ban = null; } return; }
-    if (!l || BRUIT.test(l)) { if (l[0] === '!') { saute = ''; bloc = ''; if (d.mode !== 'conf') { d.cur = null; setMode(d, 'conf'); } } return; }
+    if (!l || BRUIT.test(l)) { if (l === '!' && /^\s/.test(brut) && d.mode === 'v2peer') { X.exec(N, id, 'exit'); return; } if (l[0] === '!') { saute = ''; bloc = ''; if (d.mode !== 'conf') { d.cur = null; setMode(d, 'conf'); } } return; }
     const b = /^banner (motd|login) (\^C|\S)(.*)$/i.exec(l); if (b) { const e = b[3].indexOf(b[2]); if (e < 0) { ban = { q: b[1].toLowerCase(), c: b[2], t: b[3] }; return; } const t = b[3].slice(0, e).trim(); if (/motd/i.test(b[1])) d.banner = t; else plus(d).bl = t; ok.push(l); return; }
     const tete = TETE.test(l) || !/^\s/.test(brut) && bloc === ''; if (TETE.test(l)) { saute = ''; bloc = l; if (d.mode !== 'conf') { d.cur = null; setMode(d, 'conf'); } } else if (!/^\s/.test(brut) && L.some(x => /^\s+\S/.test(x))) { saute = ''; bloc = ''; if (d.mode !== 'conf') { d.cur = null; setMode(d, 'conf'); } }
     if (saute) { non.push({ l, n, bloc: saute, genre: 'bloc', pourquoi: `Ligne sautée : son bloc « ${saute} » a été refusé.` }); return; }
     if (/^interface vlan ?1$/i.test(l) && d.kind === 'router') { saute = l; const r = L.slice(k + 1, k + 4).map(x => x.trim()); if (/no ip address/.test(r[0]) && /shutdown/.test(r[1])) { saute = ''; ban = null; bloc = l; d.saut = 2; return; } }
     if (d.saut) { d.saut--; return; }
     const o = String((X.exec(N, id, l) || {}).out || ''); if (d.pend) { d.pend = null; }
-    const err = /% (Invalid|Incomplete|Ambiguous|Bad|Unrecognized)|overlaps|Command rejected|^ERROR|Invalid (interface|encrypted|next hop)|%Inconsistent|only allowed if|Primary address must/m.test(o);
+    const err = /% (Invalid|Incomplete|Ambiguous|Bad|Unrecognized)|overlaps|Command rejected|^ERROR|does not exist|Invalid (interface|encrypted|next hop)|%Inconsistent|only allowed if|Primary address must/m.test(o);
     if (!err) { ok.push(l); if (run && /^interface /i.test(l)) X.exec(N, id, 'no shutdown'); return; }   // show running-config n'écrit jamais « no shutdown » : sans « shutdown », le port est allumé
     const v = vraie(l, d), g = v ? 'simu' : 'refus'; non.push({ l, n, bloc, genre: g, pourquoi: v ? `Vraie commande, pas simulée ici (${v.t.toLowerCase()}).` : o.split('\n').filter(x => x.trim() && x.trim() !== '^')[0].trim() }); if (TETE.test(l)) saute = l;
   });
@@ -7064,7 +7096,7 @@ function liens(N, deja) {
 /* Après chaque commande (e : l'appareil où elle a été tapée, r : ce qu'elle a affiché) et après chaque geste sur le plan */
 ADM.passe = (N, e, r, cmd, avant) => {
   synchro(N); const deja = [], sortie = r && e && e.kind !== 'pc' && !/^\s*(do\s+)?(sh|sho|show|more)\b/i.test(cmd || '');
-  if (sortie && /^(conf|if|subif|swport|svi|ifr|router|ospf|eigrp|vlan|line|acl|dhcp|arpacl)$/.test(avant) && e.mode === 'priv' && !e.pend) { const q = Object.values(N.devs).find(x => x.remote === e.id); (e.logq = e.logq || []).push(`%SYS-5-CONFIG_I: Configured from console by ${q ? `${q.ruser ? q.ruser + ' ' : ''}on vty0 (${q.kind === 'pc' ? n2ip(q.ip) : n2ip((X.hop(build(N), q.id, Object.values(e.ifs).map(i => i.ip).find(x => x != null)) || {}).src || 0)})` : 'console'}`); }
+  if (sortie && /^(conf|if|subif|swport|svi|ifr|router|ospf|eigrp|vlan|line|acl|dhcp|arpacl|ospf6|isakmp|trans|cmap|ipsprof|v2\w+)$/.test(avant) && e.mode === 'priv' && !e.pend) { const q = Object.values(N.devs).find(x => x.remote === e.id); (e.logq = e.logq || []).push(`%SYS-5-CONFIG_I: Configured from console by ${q ? `${q.ruser ? q.ruser + ' ' : ''}on vty0 (${q.kind === 'pc' ? n2ip(q.ip) : n2ip((X.hop(build(N), q.id, Object.values(e.ifs).map(i => i.ip).find(x => x != null)) || {}).src || 0)})` : 'console'}`); }
   if (sortie && r.out && /^%[A-Z]/m.test(r.out)) for (const l of String(r.out).split('\n')) if (MSG.test(l)) deja.push({ d: e.id, t: l });
   for (const d of Object.values(N.devs)) for (const x of d.logq || []) if (typeof x === 'string') deja.push({ d: d.id, t: x });   // les messages déjà traités (DIT) ne comptent plus
   liens(N, deja); if (deja.some(x => x.d) && sortie && r.out && /^%[A-Z]/m.test(r.out)) r.out = String(r.out).split('\n').map(l => MSG.test(l) ? parle(N, e, l) : l).filter(l => l != null).join('\n');
@@ -7498,6 +7530,343 @@ V6.pc = (N, d, t, tl) => {
 
 Object.assign(HELP, { 'ipv6': 'IPv6 information', 'unicast-routing': 'Enable unicast routing', 'link-local': 'Use link-local address', 'eui-64': 'Use eui-64 interface identifier', 'enable': 'Enable IPv6 on interface', 'nd': 'IPv6 interface Neighbor Discovery subcommands', 'ra': 'Router Advertisement control', 'suppress': 'Suppress IPv6 Router Advertisements', 'managed-config-flag': 'Hosts should use DHCP for address config', 'other-config-flag': 'Hosts should use DHCP for non-address config', 'prefix': 'Configure IPv6 Routing Prefix Advertisement', 'no-autoconfig': 'Do not use prefix for autoconfiguration', 'local': 'Local routes', [ADR]: 'IPv6 address', [PFX]: 'IPv6 prefix' });
 Object.assign(V6, { lis, lisP, ecris, ios, reseau, dans, nature, estLL, estMC, eui, iid, monte, ping, pourquoi, glob, regle, pose, actif, llDe, rid, serveur, estR, Z32 }); S.V6 = V6;
+})();
+/* =====================================================================
+   Simulateur Cisco : VPN, sans document ni page.
+   Entre deux routeurs : IPsec avec une crypto map (IKEv1 ou IKEv2) ou une interface Tunnel (GRE, ou IPsec seul). Pour un poste distant : WireGuard, entre un PC et un serveur.
+   Règles et affichages comparés aux documentations Cisco et WireGuard le 25/12/2026 (sources : docs/decisions.md et page « Ce qui est simulé »).
+   Aucun vrai chiffrement : le simulateur compare les réglages des deux côtés, puis envoie les vrais paquets (UDP 500, ESP, GRE, UDP WireGuard) à travers le réseau du plan. Une ACL, un NAT ou une route absente les arrêtent donc vraiment.
+   Réglages : d.plus.vpn = { pol, key, ts, map, prof, v2: { prop, pol, ring, pr } }, i.cmap (crypto map posée), i.tun = { si | sa, d, m, p } (interface Tunnel).
+   PC et serveur : d.wg = { on, k (clé privée), a, l, port, dns, fwd, peers: [{ nom, pub, ips: [[réseau, longueur]], ep: [ip, port] }] }.
+   Mémoire, jamais une configuration : d.vpnm (échanges faits). L'état des tunnels se recalcule à chaque fois.
+   Le moteur (4-cisco-moteur.js) appelle VPN : debut, fin et recurse autour de build ; clair, sortie, wg et relais pendant le transport d'un paquet.
+   ===================================================================== */
+(() => {
+'use strict';
+const S = CiscoSim, X = S._, { add, HELP, VPN, lookup, setMode, owns, deliver } = X, { ip2n, n2ip, shortIf, parseIf, build, ping, ifStatus, netOf, pmask, plen } = S;
+const MAL = '% Invalid input detected at \'^\' marker.', INC = '% Incomplete command.', K = 'r6';
+const plus = d => (d.plus = d.plus || {}), vu = (d, k) => { d.seen[k] = true; }, estR = d => !!d && d.kind === 'router' && !d.fw && d.role !== 'net';
+const V0 = () => ({ pol: {}, key: [], ts: {}, map: {}, prof: {}, v2: { prop: {}, pol: {}, ring: {}, pr: {} } });
+const lit = d => (d.plus && d.plus.vpn) || V0(), regl = d => { const p = plus(d); return (p.vpn = p.vpn || V0()); };
+const vide = v => !Object.keys(v.pol).length && !v.key.length && !Object.keys(v.ts).length && !Object.keys(v.map).length && !Object.keys(v.prof).length && !Object.values(v.v2).some(x => Object.keys(x).length);
+const range = d => { if (d.plus && d.plus.vpn && vide(d.plus.vpn)) { delete d.plus.vpn; if (!Object.keys(d.plus).length) delete d.plus; } return ''; };
+const nomIf = x => { const p = parseIf(x); return p && (p.sub != null ? p.base + '.' + p.sub : p.base); };
+const copie = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- Chercher un accord entre les deux côtés ---------- */
+const POL0 = () => ({ e: 'des', h: 'sha', a: 'rsa-sig', g: '1', l: 86400 });
+const nums = o => Object.keys(o).map(Number).sort((a, b) => a - b);
+const couvre = (g, p) => !!g.any || (!p.any && (g.w | p.w) >>> 0 === g.w >>> 0 && ((g.ip & ~g.w) >>> 0) === ((p.ip & ~g.w) >>> 0));   // l'adresse g contient-elle p ?
+const dansA = (a, ip) => !!a.any || ((ip & ~a.w) >>> 0) === ((a.ip & ~a.w) >>> 0);
+const regle = (d, nom, k) => { const A = d.acls[nom]; if (!A || !A.ext) return null; for (const r of A.rules) { if (r.remark != null) continue; if (r.proto !== 'ip' && r.proto !== k.proto) continue; if (!dansA(r.src, k.src) || !dansA(r.dst, k.dst) || (r.port != null && r.port !== k.dport)) continue; return r; } return null; };
+const complet = (d, m) => !!(m.peer.length && m.ts.length && m.acl && d.acls[m.acl]);
+/* L'entrée de la crypto map qui concerne ce paquet : la première, dans l'ordre des numéros, dont l'ACL dit permit */
+function entree(d, nom, k) { const M = lit(d).map[nom]; if (!M) return null; for (const n of nums(M)) { if (!complet(d, M[n])) continue; const r = regle(d, M[n].acl, k); if (r && r.act === 'permit') return { n, m: M[n], r }; } return null; }
+const clePour = (d, ip) => { const L = lit(d).key.filter(x => netOf(ip, x.m) === netOf(x.ip, x.m)).sort((a, b) => plen(b.m) - plen(a.m)); return L.length ? L[0].k : null; };
+/* Un paquet porteur, à part : ses traductions NAT ne se mélangent pas avec celles du paquet transporté */
+const porteur = C => Object.assign({}, C, { natLog: [], natFlow: [] });
+const envoie = (C, dev, src, dst, proto, port, o = {}) => { const p = Object.assign({ src, dst, proto, dport: port || null, sport: port || null, hors: true }, o), a = deliver(C, dev, p); a.p = p; return a; };
+const quoi = (C, a) => ({ ou: a.dev, par: a.why, stop: a.p && a.p.stop });
+
+/* Profil IKEv2 utilisable pour ce voisin : complet, et qui accepte son adresse */
+function v2De(d, nom, ip) {
+  const V = lit(d).v2, p = V.pr[nom]; if (!p) return { m: 'v2profil' }; if (!p.id.length || !p.al || !p.ar) return { m: 'v2incomplet' }; if (!p.id.some(x => netOf(ip, x.m) === netOf(x.ip, x.m))) return { m: 'v2identite' };
+  const R = V.ring[p.ring]; if (!R) return { m: 'v2ring' }; const e = Object.values(R).find(x => x.ip != null && netOf(ip, x.m) === netOf(x.ip, x.m)); if (!e || !e.l || !e.r) return { m: 'v2cle' };
+  const P = Object.values(V.pol).flat().map(n => V.prop[n]).filter(x => x && x.e.length && x.i.length && x.g.length); return { l: e.l, r: e.r, props: P.length ? P : [{ e: ['aes-cbc-256', 'aes-cbc-192', 'aes-cbc-128'], i: ['sha512', 'sha384', 'sha256', 'sha1', 'md5'], g: ['5', '2'] }], defaut: !P.length };
+}
+/* cote : { d, ip, ts : [noms], pfs, v2 : profil IKEv2 ou null, r : ligne de l'ACL ou null, genre }. a commence, b répond. */
+function accord(a, b) {
+  const ko = (m, x = {}) => ({ ok: false, m, st: { politique: 'MM_NO_STATE', sanscle: 'MM_NO_STATE', cle: 'MM_KEY_EXCH' }[m] || (x.ph === 2 ? 'QM_IDLE' : 'MM_NO_STATE'), a: a.d.id, b: b.d.id, ...x });
+  if (!!a.v2 !== !!b.v2) return ko('version'); let base;
+  if (!a.v2) {
+    const A = lit(a.d).pol, B = lit(b.d).pol; if (!nums(A).length || !nums(B).length) return ko('sanspol', { qui: nums(A).length ? b.d.id : a.d.id });
+    for (const x of nums(A)) { const y = nums(B).find(y => ['e', 'h', 'a', 'g'].every(k => A[x][k] === B[y][k])); if (y != null) { base = A[x]; break; } }
+    if (!base) { const p = A[nums(A)[0]], q = B[nums(B)[0]]; return ko('politique', { diff: ['e', 'h', 'a', 'g'].filter(k => p[k] !== q[k]).map(k => [k, p[k], q[k]]) }); }
+    if (base.a !== 'pre-share') return ko('certificat'); const ka = clePour(a.d, b.ip), kb = clePour(b.d, a.ip); if (ka == null || kb == null) return ko('sanscle', { qui: ka == null ? a.d.id : b.d.id, pour: ka == null ? b.ip : a.ip }); if (ka !== kb) return ko('cle');
+  } else {
+    const A = v2De(a.d, a.v2, b.ip), B = v2De(b.d, b.v2, a.ip); if (A.m || B.m) return ko(A.m || B.m, { qui: A.m ? a.d.id : b.d.id, pour: A.m ? b.ip : a.ip });
+    for (const p of A.props) for (const q of B.props) { const c = k => p[k].find(x => q[k].includes(x)); if (!base && c('e') && c('i') && c('g')) base = { e: c('e'), h: c('i'), g: c('g'), a: 'PSK' }; }
+    if (!base) { const p = A.props[0], q = B.props[0]; return ko('politique', { diff: ['e', 'i', 'g'].filter(k => !p[k].some(x => q[k].includes(x))).map(k => [k, p[k].join(' '), q[k].join(' ')]) }); } if (A.l !== B.r || A.r !== B.l) return ko('cle');
+  }
+  const T = x => x.ts.map(n => lit(x.d).ts[n]).filter(Boolean), ta = T(a).find(t => T(b).some(u => u.t === t.t)); if (!ta) { const p = T(a)[0], q = T(b)[0]; return ko(p && q ? 'transform' : 'sanstransform', { ph: 2, qui: p ? b.d.id : a.d.id, diff: p && q ? [['t', p.t, q.t]] : [] }); }
+  if (b.pfs && a.pfs !== b.pfs) return ko('pfs', { ph: 2 });
+  if (a.r && b.acl != null && !(b.d.acls[b.acl] || { rules: [] }).rules.some(r => r.act === 'permit' && r.src && r.dst && couvre(r.src, a.r.dst) && couvre(r.dst, a.r.src))) return ko('miroir', { ph: 2, acl: b.acl, r: a.r });
+  return { ok: true, st: 'QM_IDLE', base, ts: ta.t, v: a.v2 ? 2 : 1 };
+}
+/* Les deux routeurs s'entendent-ils ? de : { d, ip } qui commence, vers : adresse du voisin, ca : ses réglages, trouve(d, ip) : ceux d'en face */
+function negocie(C, d, ip, vers, ca, trouve) {
+  const Q = porteur(C), a = envoie(Q, d.id, ip, vers, 'udp', 500), base = { a: d.id, peer: vers, st: 'MM_NO_STATE' }; if (!a.ok) return { ok: false, m: 'joindre', ...base, ...quoi(C, a) };
+  const B = C.N.devs[a.dev]; if (a.p.src !== ip) return { ok: false, m: 'nat', ...base, b: B.id }; if (!estR(B)) return { ok: false, m: 'personne', ...base, b: B.id };
+  const r = envoie(Q, B.id, vers, ip, 'udp', 500, { ret: true }); if (!r.ok) return { ok: false, m: 'joindre', retour: 1, ...base, b: B.id, ...quoi(C, r) };
+  const cb = trouve(B, vers); if (cb.m) return { ok: false, ...base, b: B.id, ...cb }; const x = accord({ d, ip, ...ca }, { d: B, ip: vers, ...cb }); x.peer = vers; x.b = B.id; x.a = d.id; return x;
+}
+/* Ce que le routeur d'en face prévoit pour l'adresse ip, sur l'interface qui porte « ici » */
+const cotesMap = (ip, r) => (B, ici) => {
+  const L = lit(B), pos = Object.entries(B.ifs).find(([, i]) => i.ip === ici) || [], nom = pos[1] && pos[1].cmap, ailleurs = Object.entries(B.ifs).find(([, i]) => i.cmap);
+  if (!nom) return { m: ailleurs ? 'interface' : Object.keys(L.map).length ? 'pasposee' : 'rien', ou: pos[0], la: ailleurs && ailleurs[0] };
+  const M = L.map[nom] || {}, E = nums(M).map(n => M[n]).filter(m => m.peer.includes(ip)); if (!E.length) return { m: 'peer', autre: nums(M).flatMap(n => M[n].peer) }; const bon = E.filter(m => complet(B, m)); if (!bon.length) return { m: 'incomplet', manque: E[0].ts.length ? 'match address' : 'set transform-set' };
+  const m = bon.find(m => (B.acls[m.acl].rules || []).some(x => x.act === 'permit' && x.dst && couvre(x.src, r.dst) && couvre(x.dst, r.src))) || bon[0]; return { ts: m.ts, pfs: m.pfs, v2: m.v2, acl: m.acl };
+};
+
+/* ---------- Interfaces Tunnel ---------- */
+let enCalcul = false, courant = null;
+const srcTun = (N, d, t) => { if (t.si) { const i = d.ifs[t.si]; return i && i.ip != null && ifStatus(N, d.id, t.si)[1] === 'up' ? i.ip : null; } if (t.sa == null) return null; const e = Object.entries(d.ifs).find(([n, i]) => i.ip === t.sa && !n.startsWith('Tunnel')); return e && ifStatus(N, d.id, e[0])[1] === 'up' ? t.sa : null; };
+function calcule(N, coupes) {
+  const L = []; for (const d of Object.values(N.devs)) if (estR(d) && !d.off) for (const [n, i] of Object.entries(d.ifs)) if (i.tun) L.push({ d, n, t: i.tun, k: d.id + ':' + n, i });
+  if (!L.length) return null; const etat = {}, paires = []; let C; enCalcul = true; try { C = build(N); } finally { enCalcul = false; }
+  for (const x of L) { const s = x.src = srcTun(N, x.d, x.t); x.m = coupes && coupes.includes(x.k) ? 'recurse' : x.i.shut ? 'shut' : s == null ? 'source' : x.t.d == null ? 'dest' : !lookup(C.rt[x.d.id], x.t.d) ? 'route' : null; etat[x.k] = { up: !x.m, m: x.m, src: s, d: x.t.d }; }
+  const prof = x => { const p = lit(x.d).prof[x.t.p]; return p && { ts: p.ts, pfs: p.pfs, v2: p.v2 }; };
+  for (const x of L) { if (x.m) continue; const e = etat[x.k], face = L.find(y => y !== x && !y.m && y.src === x.t.d && y.t.d === x.src); e.proto = x.t.p || x.t.m === 'ipsec' ? 'esp' : 'gre';
+    const juge = () => {
+      if (e.proto === 'gre') { const Q = porteur(C), a = envoie(Q, x.d.id, x.src, x.t.d, 'gre'); if (!a.ok) return { ok: false, m: 'joindre', a: x.d.id, peer: x.t.d, ...quoi(C, a) }; const r = envoie(Q, a.dev, x.t.d, x.src, 'gre', null, { ret: true }); if (!r.ok) return { ok: false, m: 'joindre', retour: 1, a: x.d.id, peer: x.t.d, ...quoi(C, r) }; e.b = a.dev; return { ok: true }; }
+      const ca = prof(x); if (!x.t.p || !ca) return { ok: false, m: 'sansprofil', a: x.d.id, qui: x.d.id, peer: x.t.d };
+      const s = negocie(C, x.d, x.src, x.t.d, ca, B => { const y = L.find(y => y.d === B && y.src === x.t.d && y.t.d === x.src) || L.find(y => y.d === B && y.src === x.t.d); if (!y) return { m: 'bout' }; if (y.t.d !== x.src) return { m: 'peer', autre: [y.t.d] }; const cb = prof(y); return !y.t.p || !cb ? { m: 'sansprofil', qui: B.id } : cb; }); if (!s.ok) return s;
+      const Q = porteur(C), a = envoie(Q, x.d.id, x.src, x.t.d, 'esp'), r = a.ok ? envoie(Q, a.dev, x.t.d, x.src, 'esp', null, { ret: true }) : a; return r.ok ? s : { ok: false, m: 'esp', st: 'QM_IDLE', a: x.d.id, b: s.b, peer: x.t.d, ...quoi(C, r) };
+    };
+    const s = e.sa = juge(); if (x.t.m === 'ipsec' && !s.ok) { e.up = false; e.m = 'sa'; }
+    if (!s.ok) continue; if (!face) { e.sa = { ok: false, m: 'bout', a: x.d.id, b: e.b || s.b, peer: x.t.d }; if (x.t.m === 'ipsec') { e.up = false; e.m = 'sa'; } continue; }
+    if (face.t.m !== x.t.m || !!face.t.p !== !!x.t.p) { e.sa = { ok: false, m: 'mode', a: x.d.id, b: face.d.id, peer: x.t.d }; if (x.t.m === 'ipsec') { e.up = false; e.m = 'sa'; } continue; }
+    e.face = face.k; }
+  for (const x of L) { const e = etat[x.k]; if (e.face && etat[e.face].face === x.k && x.k < e.face) paires.push([x.k, e.face]); }
+  return { etat, paires, N };
+}
+const forme = {
+  debut: (N, coupes) => { if (enCalcul) return null; const T = calcule(N, coupes); if (T) { T.avant = courant; courant = T; } return T; },
+  fin: T => { courant = T.avant; },
+  /* La route vers le bout du tunnel passe par le tunnel lui-même : un vrai routeur le coupe (recursive routing) */
+  recurse: (C, T) => { const L = Object.entries(T.etat).filter(([k, e]) => { if (!e.up) return false; const r = lookup(C.rt[k.split(':')[0]], e.d); return r && r.ifn.startsWith('Tunnel'); }).map(x => x[0]); return L.length ? L : null; },
+  up: (N, dev, ifn) => { if (enCalcul) return false; if (courant && courant.N === N) return !!(courant.etat[dev + ':' + ifn] || {}).up; return !!(build(N).tun[dev + ':' + ifn] || {}).up; },
+
+  /* ---------- Pendant le transport d'un paquet ---------- */
+  /* Un paquet arrive en clair alors que la crypto map l'attendait chiffré : jeté */
+  clair: (C, d, nom, k) => { const e = entree(d, nom, { src: k.dst, dst: k.src, proto: k.proto, dport: k.sport }); return e && e.r.port == null ? { ok: false, m: 'clair', a: d.id, peer: e.m.peer[0] } : null; },
+  sortie: (C, dev, h, k) => {
+    const d = C.N.devs[dev]; if (k.hors || !h.ifn || !estR(d)) return null;
+    if (h.ifn.startsWith('Tunnel')) { const e = C.tun[dev + ':' + h.ifn]; if (!e) return null; if (!e.sa || !e.sa.ok || !e.face) return { m: 'bout', a: dev, peer: e.d, ...(e.sa || {}), ok: false, genre: 'tun', tun: h.ifn }; const [b, n] = e.face.split(':'); return porte(C, dev, b, e.src, e.d, e.proto, k, { genre: 'tun', inIf: n, ici: C.N.devs[b].ifs[n].ip, tun: h.ifn }); }
+    const i = d.ifs[h.ifn]; if (!i || !i.cmap) return null; const e = entree(d, i.cmap, k); if (!e) return null; const p = e.m.peer[0], src = i.ip;
+    let s; if (!k.ret) s = negocie(C, d, src, p, { ts: e.m.ts, pfs: e.m.pfs, v2: e.m.v2, r: e.r }, cotesMap(src, e.r));
+    else { /* une réponse suit l'accord ouvert par la demande */ const B = Object.values(C.N.devs).find(x => estR(x) && Object.values(x.ifs).some(y => y.ip === p)), n = B && Object.keys(B.ifs).find(y => B.ifs[y].ip === p), eb = B && B.ifs[n].cmap && entree(B, B.ifs[n].cmap, { src: k.dst, dst: k.src, proto: k.proto, dport: k.sport }); s = eb ? negocie(C, B, p, eb.m.peer[0], { ts: eb.m.ts, pfs: eb.m.pfs, v2: eb.m.v2, r: eb.r }, cotesMap(p, eb.r)) : negocie(C, d, src, p, { ts: e.m.ts, pfs: e.m.pfs, v2: e.m.v2, r: e.r }, cotesMap(src, e.r)); }
+    if (!s.ok) return { ...s, genre: 'cmap', peer: p }; const b = C.owners.find(o => o.ip === p && !o.virt); return porte(C, dev, b.dev, src, p, 'esp', k, { genre: 'cmap', inIf: b.ifn, ici: p, sel: e.r, v: s.v, nom: i.cmap, acl: e.m.acl, de0: h.ifn });
+  },
+  etats: N => { if (!Object.values(N.devs).some(d => d.ifs && Object.values(d.ifs).some(i => i.tun))) return {}; return Object.fromEntries(Object.entries(build(N).tun).map(([k, e]) => [k, e.up])); },
+  dites: (N, av) => { for (const [k, u] of Object.entries(forme.etats(N))) if (u !== !!av[k]) { const [id, n] = k.split(':'), d = N.devs[id]; (d.logq = d.logq || []).push(`%LINEPROTO-5-UPDOWN: Line protocol on Interface ${n}, changed state to ${u ? 'up' : 'down'}`); } },
+  src: (d, dst) => { const p = d.wg && d.wg.on && pairDe(d, dst); return p && d.wg.a != null ? d.wg.a : d.ip; },
+  dns: d => d.wg && d.wg.on && d.wg.dns != null ? d.wg.dns : d.dns,
+  relais: d => !!(d.wg && d.wg.on && d.wg.fwd && d.kind === 'pc'),
+  wg: (C, dev, inIf, k) => {
+    const d = C.N.devs[dev]; if (d.kind !== 'pc' || !d.wg || !d.wg.on || k.hors) return null; const p = pairDe(d, k.dst), ko = (m, x) => ({ ok: false, genre: 'wg', m, a: dev, ...x });
+    if (!d.wg.fwd && inIf && (p || inIf === 'wg0')) return ko('fwd'); if (!p) return null; const l = lien(C, d, p); if (!l.ok) return { ...ko(l.m, l), ok: false };
+    const B = l.B, q = B.wg.peers.find(x => x.pub === publique(d.wg.k)); if (!q.ips.some(([n, m]) => netOf(k.src, pmask(m)) === n)) return ko('source', { b: B.id, src: k.src });
+    return { ok: true, genre: 'wg', proto: 'udp', vers: B.id, inIf: 'wg0', ici: B.wg.a, trace: l.trace, a: dev, de: l.de, a2: l.a, port: l.port, ip: [l.de, l.a] };
+  },
+  /* Les échanges réussis ou ratés, pour les commandes show */
+  retient: (N, k) => { if (!k) return; for (const x of k.vpn || []) { if (x.genre === 'wg') { const a = N.devs[x.de], b = N.devs[x.vers]; for (const [u, v] of [[a, b], [b, a]]) { const m = u.vpnm = u.vpnm || {}, t = m[publique(v.wg.k)] = m[publique(v.wg.k)] || { tx: 0, rx: 0 }; t.t = Date.now(); if (u === a) t.tx++; else t.rx++; } continue; } const o = k.sel; const A = N.devs[x.de], B = N.devs[x.vers]; for (const [u, v, q] of [[A, B, 'enc'], [B, A, 'dec']]) { const m = u.vpnm = u.vpnm || {}, t = m[v.id] = Object.assign({ enc: 0, dec: 0 }, m[v.id]); t[q]++; delete t.ko; if (q === 'enc' && !k.ret) t.ini = 1; } }
+    const z = k.vko; { const J = { politique: '%CRYPTO-6-IKMP_MODE_FAILURE: Processing of Main Mode failed with peer at ', cle: '%CRYPTO-4-IKMP_BAD_MESSAGE: IKE message from ' }[z && z.genre === 'cmap' && z.st && z.m], b = J && N.devs[z.b], a = J && N.devs[z.a]; if (b && a) { const i = Object.values(b.ifs).find(i => i.cmap), ip = Object.values(a.ifs).find(i => i.cmap), t = J + n2ip(ip && ip.ip || 0) + (z.m === 'cle' ? ' failed its sanity check or is malformed' : ''); if (i && !(b.logq || []).includes(t)) (b.logq = b.logq || []).push(t); } }
+    if (z && z.genre === 'cmap' && z.peer != null) { const u = N.devs[z.a === undefined ? '' : z.a]; if (u && u.kind === 'router') { const m = u.vpnm = u.vpnm || {}; m['!' + n2ip(z.peer)] = { st: z.st || 'MM_NO_STATE', peer: z.peer, m: z.m }; } } }
+};
+/* Le paquet porteur traverse le réseau : c'est lui que les routeurs du milieu voient */
+function porte(C, dev, vers, src, dst, proto, k, x) {
+  const Q = porteur(C), a = envoie(Q, dev, src, dst, proto, null, { ret: k.ret, notes: k.notes ? [] : undefined }); C.natLog.push(...Q.natLog.filter(l => !l.stat));
+  if (!a.ok) return { ...x, ok: false, m: 'esp', proto, a: dev, b: vers, peer: dst, ...quoi(C, a) };
+  return { ...x, ok: true, proto, vers: a.dev, trace: a.p.trace || [], dehors: a.p.notes, ip: [src, dst], a: dev };
+}
+
+/* ---------- WireGuard ---------- */
+/* Clés inventées, de la même forme que les vraies (32 octets en base64) : aucun calcul de cryptographie ici */
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const brouille = t => { let h = 2166136261, o = ''; for (let k = 0; k < 43; k++) { for (const c of t + k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 13; o += B64[k === 42 ? (h & 15) * 4 : h & 63]; } return o + '='; };
+const memoP = {}, publique = k => (memoP[k] = memoP[k] || brouille('publique ' + k)), cle = graine => brouille('privée ' + graine);
+const cleOk = k => /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(k || '');
+/* Le voisin dont une plage contient dst : la plus précise gagne. Le réseau local du poste passe avant une plage plus large que lui. */
+function pairDe(d, dst) { let b = null, L = -1; for (const p of d.wg.peers || []) for (const [n, m] of p.ips) if (netOf(dst, pmask(m)) === n && m > L) { b = p; L = m; } if (b && d.ip != null && netOf(dst, d.mask) === netOf(d.ip, d.mask) && plen(d.mask) >= L) return null; return b; }
+/* La poignée de main, commencée par A vers l'adresse qu'il connaît de p */
+function poignee(C, A, p) {
+  if (!p.ep) return { m: 'sanspoint' }; if (A.ip == null) return { m: 'joindre', par: 'noroute', ou: A.id }; const Q = porteur(C), pa = A.wg.port || 51820, a = envoie(Q, A.id, A.ip, p.ep[0], 'udp', p.ep[1], { sport: pa }); if (!a.ok) return { m: 'joindre', peer: p.ep[0], ...quoi(C, a) };
+  const B = C.N.devs[a.dev]; if (B.kind !== 'pc' || !B.wg || !B.wg.on || B.wg.port !== a.p.dport) return { m: 'ecoute', b: B.id, port: a.p.dport, peer: p.ep[0] };
+  const q = (B.wg.peers || []).find(x => x.pub === publique(A.wg.k)); if (publique(B.wg.k) !== p.pub) return { m: 'clepub', b: B.id }; if (!q) return { m: 'inconnu', b: B.id };
+  const r = envoie(Q, B.id, a.p.dst, a.p.src, 'udp', a.p.sport, { sport: a.p.dport, ret: true, publie: a.p.publie }); if (!r.ok) return { m: 'joindre', retour: 1, b: B.id, ...quoi(C, r) };
+  return { ok: true, B, vu: [a.p.src, a.p.sport], aller: a.p.trace || [], retour: r.p.trace || [], de: A.ip, a: p.ep[0], port: p.ep[1] };
+}
+/* Le lien de d vers son voisin p : c'est celui qui connaît l'adresse de l'autre qui l'ouvre */
+function lien(C, d, p) {
+  if (p.ep) { const l = poignee(C, d, p); return l.ok ? { ...l, trace: l.aller } : l; } let dernier = { m: 'sanspoint' };
+  for (const x of Object.values(C.N.devs)) { if (x === d || x.kind !== 'pc' || !x.wg || !x.wg.on || x.off || publique(x.wg.k) !== p.pub) continue; for (const q of x.wg.peers || []) if (q.ep) { const l = poignee(C, x, q); if (l.ok && l.B === d) return { ...l, B: x, trace: l.retour, de: d.ip, a: l.vu[0], port: l.vu[1] }; if (!l.ok) dernier = { ...l, m: 'sanspoint' }; } } return dernier;
+}
+const reseau4 = t => { const m = /^(\d+\.\d+\.\d+\.\d+)(?:\/(\d{1,2}))?$/.exec(t.trim()), a = m && ip2n(m[1]), l = m && (m[2] == null ? 32 : +m[2]); return a == null || l > 32 ? null : [netOf(a, pmask(l)), l]; };
+const plages = t => { const L = t.split(/[,;\s]+/).filter(Boolean).map(reseau4); return L.length && L.every(Boolean) ? L : null; }, dePlages = L => L.map(([n, l]) => n2ip(n) + '/' + l).join(', ');
+const pointF = t => { const m = /^(\d+\.\d+\.\d+\.\d+):(\d{1,5})$/.exec(t.trim()), a = m && ip2n(m[1]); return a == null || !(+m[2] > 0 && +m[2] < 65536) ? null : [a, +m[2]]; };
+/* Le même réglage, écrit comme dans le vrai fichier de configuration */
+const fichierWg = d => { const w = d.wg, L = ['[Interface]', 'PrivateKey = (cachée)', ...(w.a != null ? [`Address = ${n2ip(w.a)}/${w.l}`] : []), ...(w.port ? ['ListenPort = ' + w.port] : []), ...(w.dns != null ? ['DNS = ' + n2ip(w.dns)] : [])]; for (const p of w.peers || []) L.push('', `[Peer]${p.nom ? '   # ' + p.nom : ''}`, 'PublicKey = ' + p.pub, 'AllowedIPs = ' + dePlages(p.ips), ...(p.ep ? [`Endpoint = ${n2ip(p.ep[0])}:${p.ep[1]}`] : [])); return L.join('\n'); };
+/* L'état réel de chaque voisin, maintenant */
+const etatWg = (N, d) => { if (!d.wg) return []; const C = build(N); C.natLog = []; C.natFlow = []; return (d.wg.peers || []).map(p => { const l = d.wg.on ? lien(C, d, p) : { m: 'arret' }; return { p, ...l }; }); };
+function sWg(N, d) {
+  if (!d.wg || !d.wg.on) return ''; const m = d.vpnm || {}, L = ['interface: wg0', '  public key: ' + publique(d.wg.k), '  private key: (hidden)', '  listening port: ' + (d.wg.port || 51820)], o = n => n * 148 < 1024 ? `${n * 148} B` : `${(n * 148 / 1024).toFixed(2)} KiB`;
+  for (const e of etatWg(N, d)) { const t = m[e.p.pub], s = t && Math.max(1, Math.round((Date.now() - t.t) / 1000)), ep = e.p.ep || (e.ok ? [e.a, e.port] : null); L.push('', 'peer: ' + e.p.pub); if (ep) L.push(`  endpoint: ${n2ip(ep[0])}:${ep[1]}`); L.push('  allowed ips: ' + dePlages(e.p.ips)); if (t) L.push(`  latest handshake: ${s > 59 ? `${Math.floor(s / 60)} minute${s > 119 ? 's' : ''}, ` : ''}${s % 60} second${s % 60 === 1 ? '' : 's'} ago`, `  transfer: ${o(t.rx)} received, ${o(t.tx)} sent`); }
+  return L.join('\n');
+}
+forme.pc = (N, d, tl) => { if (!/^wg(\s+show(\s+wg0)?)?$/.test(tl)) return null; if (!d.wg) return { out: '\'wg\' n\'est pas reconnu en tant que commande interne\nou externe, un programme exécutable ou un fichier de commandes.\n(Simulateur : WireGuard n\'est pas installé sur ce poste.)' }; d.seen['wg show'] = true; return { out: sWg(N, d) || '(Simulateur : le tunnel est arrêté, « wg » n\'affiche rien.)' }; };
+forme.ipc = (d, tout) => !d.wg || !d.wg.on || d.wg.a == null ? [] : ['', 'Carte inconnue wg0 :', '', '   Suffixe DNS propre à la connexion. . . :', ...(tout ? ['   Description. . . . . . . . . . . . . . : WireGuard Tunnel', '   DHCP activé. . . . . . . . . . . . . . : Non'] : []), `   Adresse IPv4. . . . . . . . . . . . . .: ${n2ip(d.wg.a)}${tout ? '(préféré)' : ''}`, '   Masque de sous-réseau. . . . . . . . . : ' + n2ip(pmask(d.wg.l)), '   Passerelle par défaut. . . . . . . . . : ', ...(tout && d.wg.dns != null ? ['   Serveurs DNS. . . . . . . . . . . . . .: ' + n2ip(d.wg.dns)] : [])];
+forme.routes = d => !d.wg || !d.wg.on || d.wg.a == null ? [] : (d.wg.peers || []).flatMap(p => p.ips.map(([n, l]) => [n2ip(n), n2ip(pmask(l)), 'On-link', n2ip(d.wg.a), 5]));
+
+/* ---------- Commandes : IKE version 1 ---------- */
+const GRP = ['1', '2', '5', '14', '15', '16', '19', '20', '24'], modP = f => (N, d, a) => { const p = regl(d).pol[d.cur]; return p ? f(p, a) || '' : MAL; };
+add('conf', 'crypto isakmp policy N', (N, d, [n]) => { if (+n < 1 || +n > 10000) return MAL; const v = regl(d); v.pol[+n] = v.pol[+n] || POL0(); d.cur = +n; setMode(d, 'isakmp'); return ''; }, K);
+add('conf', 'no crypto isakmp policy N', (N, d, [n]) => { delete regl(d).pol[+n]; return range(d); }, K);
+for (const [m, v] of [['des', 'des'], ['3des', '3des'], ['aes', 'aes'], ['aes 128', 'aes'], ['aes 192', 'aes 192'], ['aes 256', 'aes 256']]) add('isakmp', 'encryption ' + m, modP(p => { p.e = v; }));
+for (const h of ['md5', 'sha', 'sha256', 'sha384', 'sha512']) add('isakmp', 'hash ' + h, modP(p => { p.h = h; }));
+for (const a of ['pre-share', 'rsa-sig', 'rsa-encr']) add('isakmp', 'authentication ' + a, modP(p => { p.a = a; }));
+add('isakmp', 'group N', modP((p, [g]) => { if (!GRP.includes(g)) return MAL; p.g = g; })); add('isakmp', 'lifetime N', modP((p, [l]) => { if (+l < 60 || +l > 86400) return MAL; p.l = +l; }));
+for (const [m, k] of [['encryption', 'e'], ['hash', 'h'], ['authentication', 'a'], ['group', 'g'], ['lifetime', 'l']]) add('isakmp', 'no ' + m, modP(p => { p[k] = POL0()[k]; }));
+const poseCle = (d, k, a, m) => { const ip = ip2n(a), mk = m ? ip2n(m) : 0xFFFFFFFF; if (plen(mk) < 0) return MAL; const v = regl(d), n = netOf(ip, mk); if (v.key.some(x => x.ip === n && x.m === mk && x.k !== k)) return 'A pre-shared key for address mask ' + n2ip(ip) + ' ' + n2ip(mk) + ' already exists!'; v.key = v.key.filter(x => !(x.ip === n && x.m === mk)).concat({ k, ip: n, m: mk }); return ''; };
+const oteCle = (d, k, a) => { const v = regl(d), ip = ip2n(a), b = v.key.length; v.key = v.key.filter(x => !(x.ip === netOf(ip, x.m) && x.k === k)); const r = b === v.key.length ? '% Key not found' : ''; range(d); return r; };
+for (const z of ['', '0 ']) { add('conf', `crypto isakmp key ${z}WORD address A.B.C.D`, (N, d, [k, a]) => poseCle(d, k, a), K); add('conf', `crypto isakmp key ${z}WORD address A.B.C.D MASK`, (N, d, [k, a, m]) => poseCle(d, k, a, m), K); add('conf', `no crypto isakmp key ${z}WORD address A.B.C.D`, (N, d, [k, a]) => oteCle(d, k, a), K); add('conf', `no crypto isakmp key ${z}WORD address A.B.C.D MASK`, (N, d, [k, a]) => oteCle(d, k, a), K); }
+
+/* ---------- Commandes : IPsec ---------- */
+const CHIF = { 'esp-des': 1, 'esp-3des': 1, 'esp-aes': 1, 'esp-null': 1 }, INTG = { 'esp-md5-hmac': 1, 'esp-sha-hmac': 1, 'esp-sha256-hmac': 1, 'esp-sha384-hmac': 1, 'esp-sha512-hmac': 1 };
+function lisTs(l) { const t = l.trim().toLowerCase().split(/\s+/); let c = null, i = null; for (let k = 0; k < t.length; k++) { if (CHIF[t[k]] && !c) { c = t[k]; if (c === 'esp-aes' && /^(128|192|256)$/.test(t[k + 1] || '')) { k++; if (t[k] !== '128') c += ' ' + t[k]; } } else if (INTG[t[k]] && !i) i = t[k]; else return /^(ah-|comp-|esp-gcm|esp-gmac|esp-seal)/.test(t[k]) ? { non: t[k] } : null; } return c || i ? { t: [c, i].filter(Boolean).join(' ') } : null; }
+add('conf', 'crypto ipsec transform-set WORD LINE', (N, d, [n, l]) => { const t = lisTs(l); if (!t) return MAL; if (t.non) return `(Simulateur : « ${t.non} » existe sur un vrai Cisco, mais n'est pas simulé ici.)`; const v = regl(d), a = v.ts[n]; v.ts[n] = { t: t.t, m: a ? a.m : 'tunnel' }; d.cur = n; setMode(d, 'trans'); return ''; }, K);
+add('conf', 'crypto ipsec transform-set WORD', (N, d, [n]) => { if (!lit(d).ts[n]) return INC; d.cur = n; setMode(d, 'trans'); return ''; }, K); add('conf', 'no crypto ipsec transform-set WORD', (N, d, [n]) => { delete regl(d).ts[n]; return range(d); }, K);
+for (const m of ['tunnel', 'transport']) add('trans', 'mode ' + m, (N, d) => { regl(d).ts[d.cur].m = m; return ''; });
+const M0 = () => ({ peer: [], ts: [], acl: null, pfs: null, v2: null });
+const NOTE = '% NOTE: This new crypto map will remain disabled until a peer\n        and a valid access list have been configured.';
+for (const z of [' ipsec-isakmp', '']) add('conf', 'crypto map WORD N' + z, (N, d, [n, s]) => { if (+s < 1 || +s > 65535) return MAL; if (!z && !(lit(d).map[n] || {})[+s]) return INC; const v = regl(d), M = v.map[n] = v.map[n] || {}, neuf = !M[+s]; M[+s] = M[+s] || M0(); d.cur = [n, +s]; setMode(d, 'cmap'); return neuf ? NOTE : ''; }, K);
+add('conf', 'no crypto map WORD', (N, d, [n]) => { if (Object.values(d.ifs).some(i => i.cmap === n)) return `% Crypto-map ${n} is in use by interface(s): ${Object.keys(d.ifs).filter(k => d.ifs[k].cmap === n).map(shortIf).join(', ')}. Please remove the crypto map from the above interface(s) first`; delete regl(d).map[n]; return range(d); }, K);
+for (const z of [' ipsec-isakmp', '']) add('conf', 'no crypto map WORD N' + z, (N, d, [n, s]) => { const v = regl(d); if (v.map[n]) { delete v.map[n][+s]; if (!Object.keys(v.map[n]).length && !Object.values(d.ifs).some(i => i.cmap === n)) delete v.map[n]; } return range(d); }, K);
+const ent = f => (N, d, a) => { const m = (regl(d).map[d.cur[0]] || {})[d.cur[1]]; return m ? f(m, a, d) || '' : MAL; };
+add('cmap', 'set peer A.B.C.D', ent((m, [a]) => { const v = ip2n(a); if (!m.peer.includes(v)) m.peer.push(v); })); add('cmap', 'no set peer A.B.C.D', ent((m, [a]) => { m.peer = m.peer.filter(x => x !== ip2n(a)); }));
+const noms = (d, l) => { const L = l.trim().split(/\s+/), z = L.find(n => !lit(d).ts[n]); return z ? { e: `ERROR: transform set with tag "${z}" does not exist.` } : { L: L.slice(0, 6) }; };
+add('cmap', 'set transform-set LINE', ent((m, [l], d) => { const r = noms(d, l); if (r.e) return r.e; m.ts = r.L; })); add('cmap', 'no set transform-set', ent(m => { m.ts = []; }));
+add('cmap', 'match address WORD', ent((m, [n]) => { m.acl = n; })); add('cmap', 'no match address', ent(m => { m.acl = null; })); add('cmap', 'no match address WORD', ent(m => { m.acl = null; }));
+for (const [mo, f] of [['cmap', ent], ['ipsprof', g => (N, d, a) => { const p = regl(d).prof[d.cur]; return p ? g(p, a, d) || '' : MAL; }]]) { for (const g of GRP) add(mo, 'set pfs group' + g, f(m => { m.pfs = g; })); add(mo, 'set pfs', f(m => { m.pfs = '1'; })); add(mo, 'no set pfs', f(m => { m.pfs = null; }));
+  add(mo, 'set ikev2-profile WORD', f((m, [n], d) => { if (!lit(d).v2.pr[n]) return `% IKEv2 profile ${n} does not exist`; m.v2 = n; })); add(mo, 'no set ikev2-profile', f(m => { m.v2 = null; })); add(mo, 'no set ikev2-profile WORD', f(m => { m.v2 = null; })); }
+add('if subif', 'crypto map WORD', (N, d, [n]) => { const i = d.ifs[d.cur]; if (!lit(d).map[n]) return `ERROR: Crypto Map with tag "${n}" does not exist.`; if (d.cur.startsWith('Loopback') || i.tun) return MAL; const neuf = !Object.values(d.ifs).some(x => x.cmap); i.cmap = n; return neuf ? '%CRYPTO-6-ISAKMP_ON_OFF: ISAKMP is ON' : ''; }, K);
+for (const z of ['', ' WORD']) add('if subif', 'no crypto map' + z, (N, d) => { delete d.ifs[d.cur].cmap; return Object.values(d.ifs).some(x => x.cmap) ? '' : '%CRYPTO-6-ISAKMP_ON_OFF: ISAKMP is OFF'; }, K);
+add('conf', 'crypto ipsec profile WORD', (N, d, [n]) => { const v = regl(d); v.prof[n] = v.prof[n] || { ts: [], pfs: null, v2: null }; d.cur = n; setMode(d, 'ipsprof'); return ''; }, K); add('conf', 'no crypto ipsec profile WORD', (N, d, [n]) => { delete regl(d).prof[n]; return range(d); }, K);
+add('ipsprof', 'set transform-set LINE', (N, d, [l]) => { const r = noms(d, l); if (r.e) return r.e; regl(d).prof[d.cur].ts = r.L; return ''; }); add('ipsprof', 'no set transform-set', (N, d) => { regl(d).prof[d.cur].ts = []; return ''; });
+
+/* ---------- Commandes : IKE version 2 ---------- */
+const v2 = d => regl(d).v2, CH2 = ['des', '3des', 'aes-cbc-128', 'aes-cbc-192', 'aes-cbc-256'], IN2 = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
+add('conf', 'crypto ikev2 proposal WORD', (N, d, [n]) => { const v = v2(d), neuf = !v.prop[n]; v.prop[n] = v.prop[n] || { e: [], i: [], g: [] }; d.cur = n; setMode(d, 'v2prop'); return neuf ? 'IKEv2 proposal MUST either have a set of an encryption algorithm other than aes-gcm, an integrity algorithm and a DH group configured or \n encryption algorithm aes-gcm, a prf algorithm and a DH group configured' : ''; }, K);
+for (const [m, k, L] of [['encryption', 'e', CH2], ['integrity', 'i', IN2], ['group', 'g', GRP]]) { add('v2prop', m + ' LINE', (N, d, [l]) => { const t = l.trim().toLowerCase().split(/\s+/); if (k === 'e' && t.some(x => /^aes-gcm/.test(x))) return '(Simulateur : aes-gcm existe sur un vrai Cisco, mais n\'est pas simulé ici.)'; if (!t.every(x => L.includes(x))) return MAL; v2(d).prop[d.cur][k] = t; return ''; }); add('v2prop', 'no ' + m, (N, d) => { v2(d).prop[d.cur][k] = []; return ''; }); }
+add('conf', 'crypto ikev2 policy WORD', (N, d, [n]) => { const v = v2(d), neuf = !v.pol[n]; v.pol[n] = v.pol[n] || []; d.cur = n; setMode(d, 'v2pol'); return neuf ? 'IKEv2 policy MUST have atleast one complete proposal attached' : ''; }, K);
+add('v2pol', 'proposal WORD', (N, d, [n]) => { if (!v2(d).prop[n]) return `% IKEv2 proposal ${n} does not exist`; const L = v2(d).pol[d.cur]; if (!L.includes(n)) L.push(n); return ''; }); add('v2pol', 'no proposal WORD', (N, d, [n]) => { const v = v2(d); v.pol[d.cur] = v.pol[d.cur].filter(x => x !== n); return ''; });
+add('conf', 'crypto ikev2 keyring WORD', (N, d, [n]) => { const v = v2(d); v.ring[n] = v.ring[n] || {}; d.cur = n; setMode(d, 'v2ring'); return ''; }, K);
+add('v2ring', 'peer WORD', (N, d, [n]) => { const R = v2(d).ring[d.cur]; R[n] = R[n] || { ip: null, m: null, l: null, r: null }; d.cur = [d.cur, n]; setMode(d, 'v2peer'); return ''; }); add('v2ring', 'no peer WORD', (N, d, [n]) => { delete v2(d).ring[d.cur][n]; return ''; });
+const pr2 = f => (N, d, a) => f(v2(d).ring[d.cur[0]][d.cur[1]], a) || '';
+add('v2peer', 'peer WORD', (N, d, [n]) => { const g = d.cur[0], R = v2(d).ring[g]; R[n] = R[n] || { ip: null, m: null, l: null, r: null }; d.cur = [g, n]; return ''; });
+add('v2peer', 'address A.B.C.D', pr2((p, [a]) => { p.ip = ip2n(a); p.m = 0xFFFFFFFF; })); add('v2peer', 'address A.B.C.D MASK', pr2((p, [a, m]) => { if (plen(ip2n(m)) < 0) return MAL; p.m = ip2n(m); p.ip = netOf(ip2n(a), p.m); })); add('v2peer', 'no address', pr2(p => { p.ip = p.m = null; }));
+for (const z of ['', '0 ']) { add('v2peer', `pre-shared-key ${z}WORD`, pr2((p, [k]) => { p.l = p.r = k; })); add('v2peer', `pre-shared-key local ${z}WORD`, pr2((p, [k]) => { p.l = k; })); add('v2peer', `pre-shared-key remote ${z}WORD`, pr2((p, [k]) => { p.r = k; })); } add('v2peer', 'no pre-shared-key', pr2(p => { p.l = p.r = null; }));
+const MUST = 'IKEv2 profile MUST have:\n   1. A local and a remote authentication method.\n   2. A match identity or a match certificate or match any statement.';
+add('conf', 'crypto ikev2 profile WORD', (N, d, [n]) => { const v = v2(d), neuf = !v.pr[n]; v.pr[n] = v.pr[n] || { id: [], al: null, ar: null, ring: null }; d.cur = n; setMode(d, 'v2prof'); return neuf ? MUST : ''; }, K);
+const pf2 = f => (N, d, a) => f(v2(d).pr[d.cur], a, d) || '', idt = (p, a, m) => { const mk = m ? ip2n(m) : 0xFFFFFFFF; if (plen(mk) < 0) return MAL; const ip = netOf(ip2n(a), mk); p.id = p.id.filter(x => !(x.ip === ip && x.m === mk)).concat({ ip, m: mk }); };
+add('v2prof', 'match identity remote address A.B.C.D', pf2((p, [a]) => idt(p, a))); add('v2prof', 'match identity remote address A.B.C.D MASK', pf2((p, [a, m]) => idt(p, a, m))); for (const z of ['', ' MASK']) add('v2prof', 'no match identity remote address A.B.C.D' + z, pf2((p, [a]) => { p.id = p.id.filter(x => x.ip !== netOf(ip2n(a), x.m)); }));
+for (const [m, k] of [['local', 'al'], ['remote', 'ar']]) { add('v2prof', `authentication ${m} pre-share`, pf2(p => { p[k] = 'pre-share'; })); add('v2prof', `no authentication ${m} pre-share`, pf2(p => { p[k] = null; })); }
+add('v2prof', 'keyring local WORD', pf2((p, [n], d) => { if (!v2(d).ring[n]) return `% IKEv2 keyring ${n} does not exist`; p.ring = n; })); add('v2prof', 'no keyring', pf2(p => { p.ring = null; }));
+for (const [m, k] of [['proposal', 'prop'], ['policy', 'pol'], ['keyring', 'ring'], ['profile', 'pr']]) add('conf', `no crypto ikev2 ${m} WORD`, (N, d, [n]) => { delete v2(d)[k][n]; return range(d); }, K);
+
+/* ---------- Commandes : interface Tunnel ---------- */
+const tun = f => (N, d, a) => { const i = d.ifs[d.cur]; return i && i.tun ? f(i.tun, a, d) || '' : MAL; };
+add('if', 'tunnel source IF', tun((t, [x], d) => { const n = nomIf(x); if (!n || !d.ifs[n] || n.startsWith('Tunnel')) return MAL; t.si = n; delete t.sa; }), K); add('if', 'tunnel source A.B.C.D', tun((t, [a]) => { t.sa = ip2n(a); delete t.si; }), K); add('if', 'no tunnel source', tun(t => { delete t.sa; delete t.si; }), K);
+add('if', 'tunnel destination A.B.C.D', tun((t, [a]) => { t.d = ip2n(a); }), K); add('if', 'no tunnel destination', tun(t => { delete t.d; }), K);
+add('if', 'tunnel mode gre ip', tun(t => { t.m = 'gre'; }), K); add('if', 'tunnel mode ipsec ipv4', tun(t => { t.m = 'ipsec'; }), K); add('if', 'no tunnel mode', tun(t => { t.m = 'gre'; }), K);
+add('if', 'tunnel protection ipsec profile WORD', tun((t, [n], d) => { if (!lit(d).prof[n]) return `ERROR: IPsec profile ${n} does not exist`; t.p = n; }), K); for (const z of ['', ' ipsec profile WORD']) add('if', 'no tunnel protection' + z, tun(t => { delete t.p; }), K);
+
+/* ---------- show ---------- */
+const NCH = { des: 'DES - Data Encryption Standard (56 bit keys)', '3des': 'Three key triple DES', aes: 'AES - Advanced Encryption Standard (128 bit keys)', 'aes 192': 'AES - Advanced Encryption Standard (192 bit keys)', 'aes 256': 'AES - Advanced Encryption Standard (256 bit keys)' }, NH = { md5: 'Message Digest 5', sha: 'Secure Hash Standard', sha256: 'Secure Hash Standard 2 (256 bit)', sha384: 'Secure Hash Standard 2 (384 bit)', sha512: 'Secure Hash Standard 2 (512 bit)' }, NG = { 1: 768, 2: 1024, 5: 1536, 14: 2048, 15: 3072, 16: 4096, 19: '256 bit, ecp', 20: '384 bit, ecp', 24: '2048 bit, 256 bit subgroup' }, NA = { 'pre-share': 'Pre-Shared Key', 'rsa-sig': 'Rivest-Shamir-Adleman Signature', 'rsa-encr': 'Rivest-Shamir-Adleman Encryption' };
+const sh = (m, f, seen) => add('priv', m, (N, d, a) => { vu(d, seen || m.replace(/ (WORD|IF|A\.B\.C\.D)$/, '')); return f(N, d, a); }, K);
+sh('show crypto isakmp policy', (N, d) => { const P = lit(d).pol; return ['', 'Global IKE policy', ...nums(P).flatMap(n => { const p = P[n]; return [`Protection suite of priority ${n}`, `\tencryption algorithm:\t${NCH[p.e]}.`, `\thash algorithm:\t\t${NH[p.h]}`, `\tauthentication method:\t${NA[p.a]}`, `\tDiffie-Hellman group:\t#${p.g} (${NG[p.g]}${typeof NG[p.g] === 'number' ? ' bit' : ''})`, `\tlifetime:\t\t${p.l} seconds, no volume limit`]; })].join('\n'); });
+sh('show crypto isakmp key', (N, d) => ['Keyring      Hostname/Address                            Preshared Key', '', ...lit(d).key.map((x, k) => (k ? '' : 'default').padEnd(13) + (n2ip(x.ip) + (plen(x.m) < 32 ? ` [${n2ip(x.m)}]` : '')).padEnd(44) + x.k)].join('\n'));
+/* Les tunnels ouverts maintenant : [{ b, src, peer, base, ts, enc, dec, sel, ifn }]. Un échange passé dont l'accord ne tient plus n'est pas montré. */
+function ouverts(N, d) {
+  const C = build(N), m = d.vpnm || {}, L = []; C.natLog = []; C.natFlow = [];
+  for (const [n, i] of Object.entries(d.ifs)) { if (i.tun) { const e = C.tun[d.id + ':' + n]; if (e && e.proto === 'esp' && e.sa && e.sa.ok) { const b = (e.face || '').split(':')[0], c = m[b] || {}; L.push({ b, src: e.src, peer: e.d, ...e.sa, enc: c.enc || 0, dec: c.dec || 0, ifn: n, tag: n + '-head-0', gre: i.tun.m === 'gre' }); } }
+    if (!i.cmap || i.ip == null || ifStatus(N, d.id, n)[1] !== 'up') continue; const M = lit(d).map[i.cmap] || {};
+    for (const q of nums(M)) { const x = M[q]; if (!complet(d, x)) continue; const p = x.peer[0], o = C.owners.find(y => y.ip === p && !y.virt), c = o && m[o.dev]; for (const r of d.acls[x.acl].rules) { if (r.act !== 'permit' || !r.dst) continue; let s = { ok: false }; if (c && (c.enc || c.dec)) { s = negocie(C, d, i.ip, p, { ts: x.ts, pfs: x.pfs, v2: x.v2, r }, cotesMap(i.ip, r)); } L.push({ b: o && o.dev, src: i.ip, peer: p, ...s, enc: s.ok ? c.enc : 0, dec: s.ok ? c.dec : 0, ini: c && c.ini, ifn: n, tag: i.cmap, sel: r, q }); } } }
+  return L;
+}
+const uniq = L => L.filter((x, k) => L.findIndex(y => y.peer === x.peer && y.v === x.v) === k);
+sh('show crypto isakmp sa', (N, d) => { const L = uniq(ouverts(N, d).filter(x => x.ok && x.v === 1)), rat = Object.values(d.vpnm || {}).filter(x => x.st && !L.some(y => y.peer === x.peer) && Object.values(d.ifs).some(i => i.cmap)); return ['IPv4 Crypto ISAKMP SA', 'dst             src             state          conn-id status', ...L.map((x, k) => { const [a, b] = x.ini === undefined ? [x.src, x.peer] : [x.peer, x.src]; return n2ip(a).padEnd(16) + n2ip(b).padEnd(16) + 'QM_IDLE'.padEnd(15) + String(1001 + k).padEnd(8) + 'ACTIVE'; }), ...rat.map(x => { const i = Object.values(d.ifs).find(i => i.cmap); return n2ip(x.peer).padEnd(16) + n2ip(i.ip || 0).padEnd(16) + x.st.padEnd(15) + '0'.padEnd(8) + 'ACTIVE'; }), '', 'IPv6 Crypto ISAKMP SA', ''].join('\n'); });
+const ident = (a, p) => a.any ? '0.0.0.0/0.0.0.0/0/0' : `${n2ip(a.ip)}/${n2ip(~a.w >>> 0)}/${p}/0`, spi = (d, x, s) => { let h = 5381; for (const c of d.id + x.peer + s + x.ts) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h; };
+sh('show crypto ipsec sa', (N, d) => { const L = ouverts(N, d); if (!L.length) return ''; let vuI = ''; return L.flatMap((x, k) => { const any = { any: true }, s = x.sel || { src: any, dst: any, proto: 'ip' }, gre = x.gre, pr = gre ? 47 : { ip: 0, icmp: 1, tcp: 6, udp: 17 }[s.proto] || 0, h = { ip: x.src, w: 0 }, g = { ip: x.peer, w: 0 }, mode = 'Tunnel'; const O = [];
+  if (vuI !== x.ifn) O.push('', 'interface: ' + x.ifn, `    Crypto map tag: ${x.tag}, local addr ${n2ip(x.src)}`); vuI = x.ifn;
+  O.push('', '   protected vrf: (none)', `   local  ident (addr/mask/prot/port): (${ident(gre ? h : s.src, pr)})`, `   remote ident (addr/mask/prot/port): (${ident(gre ? g : s.dst, pr)})`, `   current_peer ${n2ip(x.peer)} port 500`, '     PERMIT, flags={origin_is_acl,}', `    #pkts encaps: ${x.enc}, #pkts encrypt: ${x.enc}, #pkts digest: ${x.enc}`, `    #pkts decaps: ${x.dec}, #pkts decrypt: ${x.dec}, #pkts verify: ${x.dec}`, '    #pkts compressed: 0, #pkts decompressed: 0', '    #send errors 0, #recv errors 0', '', `     local crypto endpt.: ${n2ip(x.src)}, remote crypto endpt.: ${n2ip(x.peer)}`);
+  if (!x.ok) O.push('     current outbound spi: 0x0(0)', '', '     inbound esp sas:', '', '     outbound esp sas:'); else { const i = spi(d, x, 'i'), o = spi(d, x, 'o'), sa = v => [`      spi: 0x${v.toString(16).toUpperCase()}(${v})`, `        transform: ${x.ts.replace('esp-aes ', 'esp-').replace(/^(esp-\d+)( |$)/, '$1-aes$2')} ,`, `        in use settings ={${mode}, }`, '        Status: ACTIVE']; O.push(`     current outbound spi: 0x${o.toString(16).toUpperCase()}(${o})`, '', '     inbound esp sas:', ...sa(i), '', '     outbound esp sas:', ...sa(o)); } return O; }).join('\n'); });
+sh('show crypto ipsec transform-set', (N, d) => Object.entries(lit(d).ts).map(([n, t]) => `Transform set ${n}: { ${t.t.replace(/^(esp-aes) (\d+)/, 'esp-$2-aes')}  } \n   will negotiate = { ${t.m === 'tunnel' ? 'Tunnel' : 'Transport'},  }, \n`).join('\n'));
+sh('show crypto map', (N, d) => { const M = lit(d).map, L = []; for (const n in M) { for (const q of nums(M[n])) { const x = M[n][q]; L.push(`Crypto Map "${n}" ${q} ipsec-isakmp`, ...x.peer.map(p => `\tPeer = ${n2ip(p)}`), ...(x.acl && d.acls[x.acl] ? [`\tExtended IP access list ${x.acl}`, ...X.sAcl(null, { acls: { [x.acl]: d.acls[x.acl] } }).split('\n').slice(1).map(l => `\t    ${/^\d+$/.test(x.acl) ? 'access-list ' + x.acl + ' ' : ''}` + l.replace(/^\s*\d+ /, ''))] : ['\tNo matching address list set.']), ...(x.peer.length ? [`\tCurrent peer: ${n2ip(x.peer[0])}`] : []), '\tSecurity association lifetime: 4608000 kilobytes/3600 seconds', `\tPFS (Y/N): ${x.pfs ? 'Y\n\tDH group:  group' + x.pfs : 'N'}`, ...(x.v2 ? [`\tIKEv2 Profile: ${x.v2}`] : []), '\tTransform sets={', ...x.ts.map(t => `\t\t${t}:  { ${lit(d).ts[t] ? lit(d).ts[t].t.replace(/^(esp-aes) (\d+)/, 'esp-$2-aes') : ''}  } ,`), '\t}'); } const I = Object.keys(d.ifs).filter(k => d.ifs[k].cmap === n); L.push(`\tInterfaces using crypto map ${n}:`, ...I.map(i => `\t\t${i}`), ''); } return L.join('\n') || 'No crypto maps found.'; });
+sh('show crypto session', (N, d) => { const L = ouverts(N, d), O = ['Crypto session current status', '']; for (const i of [...new Set(L.map(x => x.ifn + '|' + x.peer))]) { const [ifn, p] = i.split('|'), G = L.filter(x => x.ifn === ifn && String(x.peer) === p), ok = G.filter(x => x.ok); O.push(`Interface: ${ifn}`, `Session status: ${ok.length ? 'UP-ACTIVE' : (d.vpnm || {})['!' + n2ip(+p)] ? 'DOWN-NEGOTIATING' : 'DOWN'}`, `Peer: ${n2ip(+p)} port 500`); if (ok.length) O.push(`  ${ok[0].v === 2 ? 'IKEv2' : 'IKEv1'} SA: local ${n2ip(ok[0].src)}/500 remote ${n2ip(+p)}/500 Active`); for (const x of G) { const s = x.sel || { proto: 'ip', src: { any: 1 }, dst: { any: 1 } }, f = a => a.any ? '0.0.0.0/0.0.0.0' : `${n2ip(a.ip)}/${n2ip(~a.w >>> 0)}`; O.push(`  IPSEC FLOW: permit ${x.gre ? `47 host ${n2ip(x.src)} host ${n2ip(x.peer)}` : `${s.proto} ${f(s.src)} ${f(s.dst)}`}`, `        Active SAs: ${x.ok ? 2 : 0}, origin: crypto map`); } O.push(''); } return O.join('\n'); });
+const enc2 = e => e.replace('aes-cbc-', 'AES-CBC, keysize: ');
+sh('show crypto ikev2 sa', (N, d) => { const L = uniq(ouverts(N, d).filter(x => x.ok && x.v === 2)); return !L.length ? '' : [' IPv4 Crypto IKEv2  SA', '', ...L.flatMap((x, k) => ['Tunnel-id Local                 Remote                fvrf/ivrf            Status', String(k + 1).padEnd(10) + (n2ip(x.src) + '/500').padEnd(22) + (n2ip(x.peer) + '/500').padEnd(22) + 'none/none'.padEnd(21) + 'READY', `      Encr: ${enc2(x.base.e)}, Hash: ${x.base.h.toUpperCase()}, DH Grp:${x.base.g}, Auth sign: PSK, Auth verify: PSK`, '']), ' IPv6 Crypto IKEv2  SA', ''].join('\n'); });
+sh('show crypto ikev2 proposal', (N, d) => Object.entries(lit(d).v2.prop).map(([n, p]) => [` IKEv2 proposal: ${n}`, `     Encryption : ${p.e.join(' ').toUpperCase()}`, `     Integrity  : ${p.i.join(' ').toUpperCase()}`, `     DH Group   : ${p.g.map(g => 'Group ' + g).join(' ')}`].join('\n')).join('\n'));
+sh('show crypto ikev2 policy', (N, d) => Object.entries(lit(d).v2.pol).map(([n, L]) => [` IKEv2 policy : ${n}`, '      Match fvrf : global', '      Match address local : any', ...L.map(p => `      Proposal    : ${p}`)].join('\n')).join('\n'));
+sh('show crypto ikev2 profile', (N, d) => Object.entries(lit(d).v2.pr).map(([n, p]) => [`IKEv2 profile: ${n}`, ' Match criteria:', '  Fvrf: global', '  Identities:', ...p.id.map(x => `   address ${n2ip(x.ip)} ${n2ip(x.m)}`), ` Local authentication method: ${p.al || 'none'}`, ` Remote authentication method(s): ${p.ar || 'none'}`, ` Keyring: ${p.ring || 'none'}`, ' Lifetime: 86400 seconds'].join('\n')).join('\n\n'));
+sh('show crypto ipsec profile', (N, d) => Object.entries(lit(d).prof).map(([n, p]) => [`IPSEC profile ${n}`, ...(p.v2 ? [`\tIKEv2 Profile: ${p.v2}`] : []), '\tSecurity association lifetime: 4608000 kilobytes/3600 seconds', `\tPFS (Y/N): ${p.pfs ? 'Y' : 'N'}`, '\tTransform sets={', ...p.ts.map(t => `\t\t${t}:  { ${(lit(d).ts[t] || {}).t || ''}  } ,`), '\t}'].join('\n')).join('\n\n'));
+for (const c of ['clear crypto sa', 'clear crypto isakmp', 'clear crypto session', 'clear crypto ikev2 sa']) add('priv', c, (N, d) => { for (const k in d.vpnm || {}) { const b = N.devs[k]; if (b && b.vpnm) delete b.vpnm[d.id]; } delete d.vpnm; vu(d, c); return ''; }, K);
+forme.dit = (N, d, n) => { const t = d.ifs[n].tun, s = t.si ? d.ifs[t.si] && d.ifs[t.si].ip : t.sa; return ['  Keepalive not set', `  Tunnel source ${s != null ? n2ip(s) : 'UNKNOWN'}${t.si ? ` (${t.si})` : ''}${t.d != null ? `, destination ${n2ip(t.d)}` : ''}`, `  Tunnel protocol/transport ${t.m === 'ipsec' ? 'IPSEC/IP' : 'GRE/IP'}`, ...(t.p ? [`  Tunnel protection via IPSec (profile "${t.p}")`] : [])]; };
+
+/* ---------- show running-config ---------- */
+forme.cfg = d => {
+  if (!d.plus || !d.plus.vpn) return []; const v = lit(d), L = ['!'], V = v.v2;
+  for (const [n, p] of Object.entries(V.prop)) { L.push('crypto ikev2 proposal ' + n); if (p.e.length) L.push(' encryption ' + p.e.join(' ')); if (p.i.length) L.push(' integrity ' + p.i.join(' ')); if (p.g.length) L.push(' group ' + p.g.join(' ')); L.push('!'); }
+  for (const [n, P] of Object.entries(V.pol)) L.push('crypto ikev2 policy ' + n, ...P.map(p => ' proposal ' + p), '!');
+  for (const [n, R] of Object.entries(V.ring)) { L.push('crypto ikev2 keyring ' + n); for (const [q, p] of Object.entries(R)) { L.push(' peer ' + q); if (p.ip != null) L.push(`  address ${n2ip(p.ip)}${p.m === 0xFFFFFFFF ? '' : ' ' + n2ip(p.m)}`); if (p.l && p.l === p.r) L.push('  pre-shared-key ' + p.l); else { if (p.l) L.push('  pre-shared-key local ' + p.l); if (p.r) L.push('  pre-shared-key remote ' + p.r); } L.push(' !'); } L.push('!'); }
+  for (const [n, p] of Object.entries(V.pr)) L.push('crypto ikev2 profile ' + n, ...p.id.map(x => ` match identity remote address ${n2ip(x.ip)} ${n2ip(x.m)}`), ...(p.ar ? [' authentication remote ' + p.ar] : []), ...(p.al ? [' authentication local ' + p.al] : []), ...(p.ring ? [' keyring local ' + p.ring] : []), '!');
+  for (const n of nums(v.pol)) { const p = v.pol[n], z = POL0(); L.push('crypto isakmp policy ' + n); if (p.e !== z.e) L.push(' encr ' + p.e); if (p.h !== z.h) L.push(' hash ' + p.h); if (p.a !== z.a) L.push(' authentication ' + p.a); if (p.g !== z.g) L.push(' group ' + p.g); if (p.l !== z.l) L.push(' lifetime ' + p.l); L.push('!'); }
+  for (const x of v.key) L.push(`crypto isakmp key ${x.k} address ${n2ip(x.ip)}${x.m === 0xFFFFFFFF ? '' : ' ' + n2ip(x.m)}`); if (v.key.length) L.push('!');
+  for (const [n, t] of Object.entries(v.ts)) L.push(`crypto ipsec transform-set ${n} ${t.t}`, ' mode ' + t.m, '!');
+  for (const [n, p] of Object.entries(v.prof)) L.push('crypto ipsec profile ' + n, ...(p.ts.length ? [' set transform-set ' + p.ts.join(' ')] : []), ...(p.pfs ? [' set pfs group' + p.pfs] : []), ...(p.v2 ? [' set ikev2-profile ' + p.v2] : []), '!');
+  for (const [n, M] of Object.entries(v.map)) for (const q of nums(M)) { const m = M[q]; L.push(`crypto map ${n} ${q} ipsec-isakmp`, ...m.peer.map(p => ' set peer ' + n2ip(p)), ...(m.ts.length ? [' set transform-set ' + m.ts.join(' ')] : []), ...(m.pfs ? [' set pfs group' + m.pfs] : []), ...(m.v2 ? [' set ikev2-profile ' + m.v2] : []), ...(m.acl ? [' match address ' + m.acl] : []), '!'); }
+  return L;
+};
+forme.cfgIf = i => [...(i.tun ? [...(i.tun.si ? [' tunnel source ' + i.tun.si] : i.tun.sa != null ? [' tunnel source ' + n2ip(i.tun.sa)] : []), ...(i.tun.m === 'ipsec' ? [' tunnel mode ipsec ipv4'] : []), ...(i.tun.d != null ? [' tunnel destination ' + n2ip(i.tun.d)] : []), ...(i.tun.p ? [' tunnel protection ipsec profile ' + i.tun.p] : [])] : []), ...(i.cmap ? [' crypto map ' + i.cmap] : [])];
+
+/* ---------- Pourquoi le tunnel ne marche pas, en une phrase ---------- */
+const REG = { e: 'chiffrement', h: 'hachage', i: 'intégrité', a: 'authentification', g: 'groupe Diffie-Hellman', t: 'transform-set' };
+function dit(N, k) {
+  if (!k || k.ok) return ''; const p = k.peer != null ? n2ip(k.peer) : 'l\'autre bout', { a, b } = k, D = (k.diff || []).map(([q, x, y]) => `${REG[q]} : ${x} sur ${a}, ${y} sur ${b}`).join(' ; '), arret = () => { const r = InspecteurIOS.pourquoi(N, { why: k.par, at: k.ou, stop: k.stop }, k.retour ? b : a, k.peer); return r ? ' ' + r : ''; };
+  switch (k.m) {
+    case 'joindre': return k.genre === 'wg' || (k.b === undefined && N.devs[a] && N.devs[a].kind === 'pc') ? `${a} n'arrive pas à joindre ${p} pour ouvrir le tunnel.${arret()}` : k.retour ? `La réponse de ${p} ne revient pas jusqu'à ${a} : le tunnel ne s'ouvre pas.${arret()}` : `${a} n'arrive pas à joindre ${p} pour négocier le tunnel.${arret()}`;
+    case 'esp': return `Le tunnel est négocié, mais les paquets chiffrés (${(k.proto || 'esp').toUpperCase()}) n'arrivent pas jusqu'à ${p}.${arret()}`;
+    case 'nat': return 'Un NAT se trouve entre les deux routeurs. Un vrai Cisco sait passer (UDP 4500), le simulateur non.';
+    case 'personne': return `${p} appartient à ${b}, qui ne fait pas d'IPsec. Vérifie l'adresse du voisin.`;
+    case 'rien': return `${a} veut un tunnel, mais ${b} n'a aucun réglage de VPN.`;
+    case 'bout': return `${a} envoie dans le tunnel, mais aucune interface Tunnel de ${b || 'l\'autre côté'} ne lui correspond.`;
+    case 'pasposee': return `${b} a une crypto map, mais elle n'est posée sur aucune interface.`;
+    case 'interface': return `Sur ${b}, la crypto map est posée sur ${shortIf(k.la)}, pas sur ${k.ou ? shortIf(k.ou) : 'l\'interface'} qui porte ${p}.`;
+    case 'peer': return `${b} attend un autre voisin que ${a}${k.autre && k.autre.filter(x => x != null).length ? ` : il a ${k.autre.map(n2ip).join(', ')}` : ''}.`;
+    case 'incomplet': return `La crypto map de ${b} est incomplète : il manque « ${k.manque} ».`;
+    case 'sanspol': return `${k.qui} n'a aucune politique ISAKMP : la phase 1 ne peut pas commencer.`;
+    case 'politique': return `Phase 1 refusée : ${a} et ${b} n'ont aucune politique identique. ${D}.`;
+    case 'certificat': return 'Les deux routeurs veulent s\'authentifier par certificat : ce n\'est pas simulé. Utilise une clé partagée (pre-share).';
+    case 'sanscle': return `${k.qui} n'a pas de clé partagée pour ${n2ip(k.pour)}.`;
+    case 'cle': return `La clé partagée n'est pas la même sur ${a} et sur ${b} : aucun des deux ne prouve son identité.`;
+    case 'version': return `${a} et ${b} n'utilisent pas la même version d'IKE.`;
+    case 'v2profil': case 'sansprofil': return `Sur ${k.qui || a}, le tunnel n'est lié à aucun profil IPsec complet.`;
+    case 'v2incomplet': return `Le profil IKEv2 de ${k.qui} est incomplet : il faut une identité à accepter et une authentification dans les deux sens.`;
+    case 'v2identite': return `Le profil IKEv2 de ${k.qui} n'accepte pas ${n2ip(k.pour)} (match identity).`;
+    case 'v2ring': return `Le profil IKEv2 de ${k.qui} n'a pas de trousseau de clés (keyring).`;
+    case 'v2cle': return `Le trousseau de ${k.qui} n'a pas de clé pour ${n2ip(k.pour)}.`;
+    case 'transform': return `Phase 2 refusée : ${a} et ${b} ne protègent pas les données de la même façon. ${D}.`;
+    case 'sanstransform': return `Phase 2 impossible : ${k.qui} n'a pas de transform-set.`;
+    case 'pfs': return `Phase 2 refusée : ${b} exige une nouvelle clé (PFS) que ${a} ne propose pas.`;
+    case 'miroir': return `Phase 2 refusée : l'ACL ${k.acl} de ${b} n'est pas le miroir de celle de ${a}. Les deux doivent décrire le même trafic, source et destination échangées.`;
+    case 'clair': return `${a} attendait ce paquet dans le tunnel, il arrive en clair : il le jette. L'autre côté ne le chiffre pas.`;
+    case 'mode': return `Les deux interfaces Tunnel ne sont pas du même type (GRE ou IPsec, avec ou sans protection).`;
+    case 'ecoute': return `La demande arrive sur ${b}, mais aucun WireGuard n'y écoute sur le port ${k.port}. Il ne répond rien.`;
+    case 'clepub': return `La clé publique notée sur ${a} n'est pas celle de ${b} : ${b} ignore la demande, sans message.`;
+    case 'inconnu': return `${b} ne connaît pas la clé publique de ${a} : il ignore la demande, sans message.`;
+    case 'sanspoint': return `${a} ne sait pas où trouver ce poste : il attend que le poste se connecte.`;
+    case 'source': return `${b} jette le paquet : l'adresse ${n2ip(k.src)} n'est pas dans les adresses autorisées pour ce poste.`;
+    case 'fwd': return `${a} reçoit le paquet par le tunnel, mais il n'a pas le droit de le transmettre plus loin (routage désactivé).`;
+    case 'arret': return 'Le tunnel est arrêté.';
+    case 'recurse': return 'Le chemin vers l\'autre bout du tunnel passe par le tunnel lui-même : il se coupe.';
+  }
+  return 'Le tunnel ne s\'ouvre pas.';
+}
+Object.assign(VPN, forme);
+Object.assign(HELP, { crypto: 'Encryption module', isakmp: 'Configure ISAKMP policy', ikev2: 'Configure IKEv2 Options', ipsec: 'Configure IPSEC policy', map: 'Enter a crypto map', policy: 'Set policy', 'transform-set': 'Define transform and settings', profile: 'Configure an ipsec policy profile', proposal: 'Define IKEv2 proposals', keyring: 'Key ring commands', peer: 'Allowed Encryption/Decryption peer.', hash: 'Set hash algorithm for protection suite', authentication: 'Set authentication method for protection suite', group: 'Set the Diffie-Hellman group', lifetime: 'Set lifetime for ISAKMP security association', integrity: 'Set integrity algorithm(s) for proposal', 'pre-shared-key': 'specify the pre-shared key', tunnel: 'protocol-over-protocol tunneling', source: 'source of tunnel packets', destination: 'destination of tunnel', protection: 'Enable tunnel protection', set: 'Set values for encryption/decryption', match: 'Match values.', pfs: 'Specify pfs settings', sa: 'Show Security Associations', session: 'Show crypto sessions' });
+/* Réglages d'un exercice : { on, a: '10.8.0.1/24', port, dns, fwd, peers: [{ de: 'PC9' (ou pub), nom, ips, ep }] }. Les clés viennent du nom de l'appareil. */
+const regle1 = (N, id, o) => { const d = N.devs[id], w = d.wg = d.wg || { on: 0, k: cle(id), a: null, l: 24, peers: [] }; if (o.a) { const [a, l] = o.a.split('/'); w.a = ip2n(a); w.l = +l; } for (const k of ['on', 'port', 'fwd']) if (k in o) w[k] = o[k]; if (o.dns) w.dns = ip2n(o.dns); if (o.oubli) w.peers = w.peers.filter(p => !o.oubli.includes(p.nom)); for (const p of o.peers || []) { const x = { nom: p.nom || p.de, pub: p.pub || publique((N.devs[p.de].wg || { k: cle(p.de) }).k), ips: plages(p.ips) }; if (p.ep) x.ep = pointF(p.ep); w.peers = w.peers.filter(y => y.pub !== x.pub && y.nom !== x.nom).concat(x); } };
+S.VPN = { regle: regle1, accord, complet, clePour, lit, etatWg, publique, cle, cleOk, plages, dePlages, pointF, fichierWg, dit, pairDe, ouverts, entree, couvre, tunnel: (N, dev, ifn) => build(N).tun[dev + ':' + ifn], copie };
 })();
 /* =====================================================================
    Labs : tâches vérifiées automatiquement sur l'état du réseau simulé
@@ -8975,8 +9344,10 @@ function protege(N, z) {
 
 /* ---------- Pourquoi le test échoue ---------- */
 const wifi = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi && d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi && d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+const natret = (id, i) => `L'interface ${sh(i)} de ${id} n'est pas marquée « ip nat inside » : la réponse sortirait avec l'adresse privée du serveur, et personne ne la reconnaîtrait.`;
 function pourquoi(N, r, a, dst) {
   const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
+  if (w === 'vpn') return pre + S.VPN.dit(N, r.vko);
   if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
   if (!d) return pre + 'Le paquet s\'est perdu en route.';
   if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
@@ -8989,6 +9360,7 @@ function pourquoi(N, r, a, dst) {
     if (d.kind === 'pc') return pre + (d.ip == null ? `${at} n'a pas d'adresse IP.` : `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`);
     if (d.kind === 'switch' && !d.iprt) return pre + `${at} n'a pas de passerelle (ip default-gateway) pour répondre à un autre réseau.`; return pre + `${at} n'a pas de route vers le réseau de ${tgt} : il jette le paquet. Regarde « show ip route » sur ${at}.`; }
   if (w === 'acl') return pre + `Une liste de contrôle d'accès (ACL) de ${at} bloque ce paquet.`;
+  if (w === 'natret') return pre + natret(at, st.ifn);
   if (w === 'nat') return pre + `Le NAT de ${at} ne peut pas traduire cette adresse : vérifie l'ACL et la règle « ip nat inside source ».`;
   if (w === 'arp' && st) {
     const T = Object.values(N.devs).find(x => x.id !== at && (x.kind === 'pc' ? x.ip === st.target : Object.values(x.ifs).some(i => i.ip === st.target))), t = n2(st.target);
@@ -9014,10 +9386,14 @@ function suit(N, de, dst, o = {}) {
     if (!L || !L.length) return; const V = []; for (const n of L) { if (n.t === 'arrive') V.push({ dev: n.dev, inIf: n.inIf, p: n.p, L: [] }); else V[V.length - 1].L.push(n); }
     let ttl = ttl0(N.devs[V[0].dev]), prec = null; const passe = new Set();
     for (const [k, v] of V.entries()) {
-      const d = N.devs[v.dev], rt = X.isRt(d), internet = d.role === 'net', un = t => v.L.find(n => n.t === t), env = un('envoi'), route = un('route'), moi = un('moi'), ko = un('arpko');
+      const d = N.devs[v.dev], rt = X.isRt(d), internet = d.role === 'net', un = t => v.L.find(n => n.t === t), env = un('envoi'), route = un('route'), moi = un('moi'), ko = un('arpko'), tu = un('tunnel'), relais = un('relais') || un('vpnrelais'), sort = prec && prec.tun;
       const e = { sens: ret ? 'retour' : 'aller', dev: d.id, genre: moi ? 'destination' : !k ? 'depart' : d.fw ? 'parefeu' : internet ? 'internet' : 'routeur', titre: '', lit: [], decide: [], change: [], entree: null, sortie: null, fin: null, leg: prec && prec.leg };
       const dit = (t, table, x) => e.decide.push({ t, table: table || null, ...x }), mod = (q, a, b) => e.change.push([q, a, b]);
-      if (prec) {
+      if (sort) {   // il sort d'un tunnel : l'enveloppe est ouverte
+        e.lit.push(['Paquet reçu', `${n2(sort.dst)}, venu de ${n2(sort.src)} (${NT[sort.k.proto]})`]); const c = sort.k.proto !== 'gre';
+        dit(sort.k.genre === 'wg' ? `La clé publique de ${sort.k.a} est connue, et l'adresse ${n2(v.p.src)} fait partie de ses adresses autorisées : ${d.id} déchiffre et retrouve le paquet d'origine.` : c ? `C'est la fin du tunnel. ${d.id} déchiffre, vérifie que rien n'a été modifié, et retrouve le paquet d'origine.` : `C'est la fin du tunnel. ${d.id} retire l'enveloppe GRE et retrouve le paquet d'origine.`);
+        e.lit.push(['IP destination', `${adr(v.p.dst, tcp && v.p.dport)} (à l'intérieur)`]); if (rt && !moi) e.lit.push(['TTL', String(ttl)]);
+      } else if (prec) {
         e.entree = prec.trame; const f = prec.trame, vl = d.kind === 'switch' ? vlanDe(prec.cle) : null;
         e.lit.push(f.serie ? ['Liaison série', 'pas d\'adresse MAC : il n\'y a que deux appareils sur ce câble'] : ['MAC destination', `${f.md}${f.md === macDe(d, prec.cle) ? ` : c'est la sienne` : ' : adresse virtuelle dont il a la charge'}`]);
         if (vl != null) e.lit.push(['VLAN', `${vl}, il arrive sur ${ifDe(d, prec.cle)}`]); else if (f.tag != null) e.lit.push(['Étiquette 802.1Q', `VLAN ${f.tag} : c'est pour la sous-interface ${sh(ifDe(d, prec.cle))}`]);
@@ -9032,7 +9408,7 @@ function suit(N, de, dst, o = {}) {
       if (!prec) {
         e.titre = ret ? `${d.id} répond` : `${d.id} prépare le paquet`;
         if (!ret) e.lit.push(['À envoyer', quoi(false)], ['IP destination', adr(v.p.dst, tcp && v.p.dport)]); else e.lit.push(['Il répond à', adr(v.p.dst, tcp && v.p.dport)], ['À envoyer', quoi(true)]);
-      } else e.titre = moi ? `${d.id} reçoit le paquet` : d.fw ? `${d.id} filtre et transmet` : internet ? 'Internet transmet' : `${d.id} route le paquet`;
+      } else e.titre = moi ? `${d.id} reçoit le paquet` : d.fw ? `${d.id} filtre et transmet` : internet ? 'Internet transmet' : un('vpnrelais') ? `${d.id} transmet le paquet` : `${d.id} route le paquet`;
 
       for (const n of v.L) {
         if (n.t === 'acl') { const ou = n.sens === 'in' ? `à l'entrée de ${sh(n.ifn)}` : `à la sortie de ${sh(n.ifn)}`;
@@ -9041,6 +9417,7 @@ function suit(N, de, dst, o = {}) {
           if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } }
         else if (n.t === 'fw') { if (n.r.etat) dit(`Ce paquet répond à une connexion déjà autorisée : ${d.id} s'en souvient et le laisse passer sans relire ses règles (filtrage à états).`);
           else { const z = S.ZONE[v.inIf]; dit(`Règles à l'entrée ${z}, lues de haut en bas : ${n.r.ok ? 'le paquet est autorisé' : 'le paquet est bloqué'}.`, tFw(d, z, n.r.i), { ko: !n.r.ok }); if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } } }
+        else if (n.t === 'natret') { e.fin = 'ko'; e.titre = `${d.id} ne remet pas l'adresse publique`; dit(natret(d.id, n.ifn), null, { ko: 1 }); }
         else if (n.t === 'nat') {
           if (n.ko) { e.fin = 'ko'; e.titre = `${d.id} ne peut pas traduire l'adresse`; dit('NAT : une règle correspond, mais aucune adresse publique n\'est disponible.', null, { ko: 1 }); }
           else if (n.rien) dit(`Le paquet va d'une interface « inside » vers une interface « outside », mais aucune règle de NAT ne le concerne : il sort avec son adresse ${n2(n.p.src)}.`);
@@ -9048,6 +9425,9 @@ function suit(N, de, dst, o = {}) {
             dit(s ? `NAT : le paquet sort vers l'extérieur, ${d.id} remplace l'adresse privée par l'adresse publique.` : `NAT : ${d.id} retrouve à qui appartient cette adresse publique et remet l'adresse privée.`, tab(`Traduction NAT de ${d.id}`, d.fw ? '' : 'show ip nat translations', ['Inside global (publique)', 'Inside local (privée)'], [[glo, loc]], 0));
             mod(s ? 'IP source' : 'IP destination', a, b); } }
         else if (n.t === 'relais') { e.titre = `${d.id} intercepte le paquet`; dit(`L'adresse IP de destination n'est pas la sienne. Le paquet lui arrive parce qu'il a répondu à la place d'un autre à la question ARP. Il peut le lire, puis il l'envoie au vrai destinataire : personne ne remarque rien.`, null, { ko: 1 }); }
+        else if (n.t === 'vpnrelais') dit(`${d.id} a le droit de transmettre des paquets qui ne sont pas pour lui (« Transmettre vers le réseau local »).`);
+        else if (n.t === 'tunnel') entreTunnel(d, n, dit, mod);
+        else if (n.t === 'vpnko') { e.fin = 'ko'; e.titre = n.k.m === 'clair' ? `${d.id} jette un paquet non chiffré` : n.k.m === 'fwd' ? `${d.id} ne transmet pas le paquet` : `${d.id} ne peut pas utiliser le tunnel`; dit(S.VPN.dit(N, n.k), null, { ko: 1 }); }
         else if (n.t === 'l2') { e.fin = 'ko'; e.titre = `${d.id} reçoit un paquet qui n'est pas pour lui`; dit(`L'adresse IP de destination n'est pas la sienne, et ${d.id} ne sait pas router : il jette le paquet.`, null, { ko: 1 }); }
         else if (n.t === 'moi') {
           dit(`L'adresse IP de destination est la sienne : le paquet est arrivé${n.p.dst !== v.p.dst ? ', une fois l\'adresse traduite' : ''}.`);
@@ -9055,9 +9435,14 @@ function suit(N, de, dst, o = {}) {
           if (ret) { e.fin = 'ok'; e.titre = `${d.id} reçoit la réponse`; } }
         else if (n.t === 'route') choixRoute(d, n, dit, e, k, ttl);
       }
-      if ((rt || un('relais')) && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
+      if ((rt || relais) && k && !moi && (env || ko || tu)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
       const h = (env || ko || {}).h;
       if (h) liaison(d, h, env, e, dit, v, ko && ko.sec);
+      if (tu) {   // le paquet voyage dans un autre : les appareils du milieu ne voient que l'enveloppe
+        e.sortie = { port: sh(tu.k.tun || tu.k.de0 || (tu.k.genre === 'wg' ? 'wg0' : '')), trame: null }; E.push(e); const T = tu.k.trace || []; let leg = null;
+        for (const [j, x] of T.entries()) { const P = S.l2path(N, x.fk, x.tk); for (const [q, l] of P.entries()) { leg = [l[1], l[2]]; if (j === T.length - 1 && q === P.length - 1) break; const m = N.devs[l[2]], c = q < P.length - 1, y = c ? x : T[j + 1]; E.push({ sens: ret ? 'retour' : 'aller', dev: m.id, genre: 'porteur', titre: `${m.role === 'net' ? 'Internet' : m.id} transmet l'enveloppe`, lit: [['IP source', n2(x.src)], ['IP destination', n2(x.dst)], ['Contenu', tu.k.proto === 'gre' ? 'lisible : GRE ne chiffre rien' : `illisible (${NT[tu.k.proto]})`]], decide: [{ t: c ? `${m.id} commute la trame, sans regarder les adresses IP.` : y.src !== x.src || y.dst !== x.dst ? `Le NAT de ${m.id} change l'enveloppe : ${y.src !== x.src ? `source ${n2(x.src)} → ${n2(y.src)}` : `destination ${n2(x.dst)} → ${n2(y.dst)}`}. Le contenu, lui, ne change pas.` : `${m.id} route l'enveloppe comme n'importe quel paquet. Il ignore qui parle à qui à l'intérieur.`, table: null }], change: [], entree: null, sortie: null, fin: null, leg }); } }
+        const z = T[T.length - 1] || {}; prec = { leg, tun: { k: tu.k, src: z.src, dst: z.dst } }; continue;
+      }
       if (!env) { E.push(e); return; }
 
       /* le chemin de couche 2 jusqu'au prochain appareil qui lit l'adresse IP */
@@ -9065,16 +9450,26 @@ function suit(N, de, dst, o = {}) {
       if (!P.length) { E.push(e); return; }
       const px = P[0][5], t0 = trame(der, ttl, serie(px) ? null : ms, serie(px) ? null : md, d.id, env.vers, etiq(N, P[0][1], px, P[0][3]), px, ret);
       if (d.kind === 'switch') dit(`Pour trouver le port, ${d.id} cherche l'adresse MAC ${md} dans le VLAN ${vlanDe(h.key)}.`, tMac(N, d, vlanDe(h.key), md, X.portVu(N, d, px), ms, 'CPU'));
-      if (prec && !t0.serie) { if (prec.trame.serie) mod('Adresses MAC', 'aucune (liaison série)', `${ms} → ${md}`); else { mod('MAC source', prec.trame.ms, ms); mod('MAC destination', prec.trame.md, md); } } else if (prec && !prec.trame.serie) mod('Adresses MAC', `${prec.trame.ms} → ${prec.trame.md}`, 'aucune (liaison série)');
+      if (sort) { if (!t0.serie) mod('MAC source → destination', '', `${ms} → ${md}`); } else if (prec && !t0.serie) { if (prec.trame.serie) mod('Adresses MAC', 'aucune (liaison série)', `${ms} → ${md}`); else { mod('MAC source', prec.trame.ms, ms); mod('MAC destination', prec.trame.md, md); } } else if (prec && prec.trame && !prec.trame.serie) mod('Adresses MAC', `${prec.trame.ms} → ${prec.trame.md}`, 'aucune (liaison série)');
       if (!prec) { mod('IP source → destination', '', `${t0.src} → ${t0.dst}`); mod('TTL', '', String(ttl)); if (!t0.serie) mod('MAC source → destination', '', `${ms} → ${md}`); }
-      const tg = prec ? prec.trame.tag : null; if (tg !== t0.tag) mod('Étiquette 802.1Q', tg == null ? prec ? 'aucune' : '' : `VLAN ${tg}`, t0.tag == null ? 'aucune' : `VLAN ${t0.tag}`);
-      e.sortie = { port: portNom(d, px), trame: t0 }; if (prec) e.entree = { ...prec.trame, port: portNom(d, prec.port) }; E.push(e);
+      const tg = prec && prec.trame ? prec.trame.tag : null; if (tg !== t0.tag) mod('Étiquette 802.1Q', tg == null ? prec ? 'aucune' : '' : `VLAN ${tg}`, t0.tag == null ? 'aucune' : `VLAN ${t0.tag}`);
+      e.sortie = { port: portNom(d, px), trame: t0 }; if (prec && prec.trame) e.entree = { ...prec.trame, port: portNom(d, prec.port) }; E.push(e);
       let f = t0;
       for (const [j, l] of P.entries()) {
         const leg = [l[1], l[2]], n = P[j + 1]; if (!n) { prec = { leg, trame: f, cle: l[4], port: l[6] }; break; }
         f = passage(N.devs[l[2]], l, n, f, leg, ret);
       }
     }
+  }
+
+  /* Le paquet entre dans un tunnel : pourquoi, et dans quelle enveloppe */
+  const NT = { esp: 'ESP, chiffré', gre: 'GRE', udp: 'WireGuard, UDP, chiffré' };
+  function entreTunnel(d, n, dit, mod) {
+    const k = n.k, T = k.trace[0] || {}, env = `${n2(T.src)} → ${n2(T.dst)}`;
+    if (k.genre === 'wg') { const w = d.wg.peers, i = w.indexOf(S.VPN.pairDe(d, n.p.dst)); dit(`${n2(n.p.dst)} fait partie des adresses autorisées de ce voisin : le paquet passe par le tunnel WireGuard, pas par la passerelle.`, tab(`Voisins WireGuard de ${d.id}`, 'wg', ['Voisin', 'Adresses autorisées'], w.map(p => [p.nom || p.pub.slice(0, 8) + '…', S.VPN.dePlages(p.ips)]), i)); }
+    else if (k.genre === 'cmap') dit(`La crypto map ${k.nom} est posée sur ${sh(k.de0)}. Son ACL ${k.acl} décrit le trafic à protéger, et ce paquet en fait partie.`, tAcl(d, k.acl, d.acls[k.acl].rules.indexOf(k.sel)));
+    else dit(`La route sort par ${sh(k.tun)} : le paquet entre dans le tunnel.`);
+    dit(k.proto === 'gre' ? `${d.id} met le paquet entier dans une enveloppe GRE, adressée à l'autre bout du tunnel. Attention : GRE ne chiffre rien.` : `${d.id} chiffre le paquet entier, puis le met dans un nouveau paquet adressé à l'autre bout du tunnel.`); mod('Paquet envoyé', `${n2(n.p.src)} → ${n2(n.p.dst)}`, `${env} (${NT[k.proto]})`);
   }
 
   /* Où envoyer : même réseau, passerelle ou table de routage */
@@ -10061,7 +10456,7 @@ E.push(
 E.sort((x, y) => FAM.indexOf(x.fam || 'app') - FAM.indexOf(y.fam || 'app') || x.niv - y.niv);
 
 /* Construction d'un réseau à partir d'une description (départ d'un exercice, solution, tests) */
-const kindOf = id => /^R\d|^FAI/.test(id) ? 'router' : /^SW/.test(id) ? 'switch' : /^SRV|^WEB/.test(id) ? 'srv' : ({ MLS: 'mls', FW: 'fw', NET: 'net', AP: 'ap', LAP: 'lap', TEL: 'tel', IMP: 'imp', VOIP: 'voip' })[id.replace(/\d+$/, '')] || 'pc';
+const kindOf = id => /^R\d|^FAI|^BOX/.test(id) ? 'router' : /^SW/.test(id) ? 'switch' : /^SRV|^WEB/.test(id) ? 'srv' : ({ MLS: 'mls', FW: 'fw', NET: 'net', AP: 'ap', LAP: 'lap', TEL: 'tel', IMP: 'imp', VOIP: 'voip' })[id.replace(/\d+$/, '')] || 'pc';
 function mk(id, k) { if (k === 'router') return S.newDev('router', id, '2911'); if (k === 'switch') return S.newDev('switch', id); if (k === 'mls') return S.newDev('switch', id, '3560'); if (k === 'fw') return S.newDev('router', id, 'FW'); if (k === 'net') return S.newDev('router', id, 'NET'); if (k === 'ap') return S.newDev('ap', id); const d = S.newPC(id); d.dhcp = false; if (['lap', 'tel', 'imp', 'voip'].includes(k)) d.role = k; if (k === 'lap' || k === 'tel') { d.wifi = { ssid: '', cle: '' }; d.dhcp = true; } if (k === 'voip') d.dhcp = true; if (k === 'srv') { d.role = 'srv'; d.recs = []; d.dhcpC = null; } return d; }
 // Pare-feu : { wan:[ip, préfixe, passerelle], lan:[ip, préfixe], dmz:[ip, préfixe], rules:[[zone, action, protocole, source, destination, port]], fwd:[[port, ip, port interne]], nat, dhcp:{LAN:[première, dernière, dns]} }
 function setFw(d, o) {
@@ -10077,9 +10472,10 @@ function apply(N, o) {
   for (const [id, c] of Object.entries(o.pc || {})) { const d = N.devs[id]; if (c === 'dhcp') { d.dhcp = true; continue; } if (d.role !== 'srv') d.dhcp = false; d.ip = ip(c.ip); d.mask = ip(c.mask); d.gw = c.gw ? ip(c.gw) : null; d.dns = c.dns ? ip(c.dns) : null; }
   for (const [id, c] of Object.entries(o.v6 || {})) { const p = c && S.V6.lisP(c.a); if (!c) delete N.devs[id].v6; else { N.devs[id].v6 = { a: p.a, l: p.l }; for (const k of ['gw', 'dns']) if (c[k]) N.devs[id].v6[k] = S.V6.lis(c[k]); } }   // adresse IPv6 fixe ; null : automatique
   for (const [id, c] of Object.entries(o.srv || {})) setSrv(N.devs[id], c); for (const [id, c] of Object.entries(o.fw || {})) setFw(N.devs[id], c);
+  for (const [id, c] of Object.entries(o.wg || {})) S.VPN.regle(N, id, c);   // WireGuard : onglet « VPN »
   for (const [id, c] of Object.entries(o.ap || {})) N.devs[id].ssids = c.map(([nom, cle, vlan]) => ({ nom, cle: cle || '', vlan: vlan || null })); for (const [id, c] of Object.entries(o.wifi || {})) N.devs[id].wifi = { ssid: c[0], cle: c[1] || '' };
   for (const [id, c] of Object.entries(o.nom || {})) N.devs[id].nom = c; if (o.zones) N.zones = o.zones.map(([x, y, w, h, t]) => ({ x, y, w, h, t })); if (o.unlink) N.links = N.links.filter(l => !o.unlink.some(([a, b]) => (l[0] === a && l[2] === b) || (l[0] === b && l[2] === a)));
-  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP)[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = Object.fromEntries(Object.entries(d.seen || {}).filter(([k]) => /^violation /.test(k))); d.startup = S.snap(d); }
+  const errs = []; for (const [id, L] of Object.entries(o.cli || {})) { const d = N.devs[id]; d.mode = 'priv'; for (const l of ['configure terminal', ...L, 'end']) { const r = S.execRaw(N, id, l); if (/^\s*[%^]|Invalid|Incomplete/m.test((r.out || '').replace(/^%(LINK|LINEPROTO|SYS|OSPF|DUAL|DHCP|CRYPTO|IKEV2)[^\n]*$|^% NOTE:[^\n]*$/gm, ''))) errs.push(id + ' : ' + l + ' → ' + r.out); d.pend = null; } d.mode = 'user'; d.cur = null; d.seen = Object.fromEntries(Object.entries(d.seen || {}).filter(([k]) => /^violation /.test(k))); d.startup = S.snap(d); }
   for (const [id, l] of Object.entries(o.ment || {})) N.devs[id].ment = l.slice();   // poste qui répond à la place d'un autre
   for (const [id, m] of Object.entries(o.horloge || {})) Object.assign(N.devs[id], { clkOff: m * 6e4, clkBoot: 1 });   // heure fausse au départ, en minutes d'écart
   S.surveille(N); for (const d of Object.values(N.devs)) d.logq = [];
@@ -10479,6 +10875,116 @@ NetExos.ajoute([
 ]);
 })();
 /* =====================================================================
+   Labs VPN : deux sites reliés par IPsec (crypto map), un tunnel routé (IKEv2 et interface Tunnel), un poste en télétravail (WireGuard).
+   Même format que 7-administrer-le-reseau.js. Un objectif = [consigne, vérification, méthode, commandes, { q : la question qui oriente, d : N => ce que fait le réseau quand un essai n'a pas l'effet voulu }].
+   Vérifier, c'est comparer les réglages des deux côtés avec 4e-vpn.js et envoyer de vrais paquets. Toutes les bonnes solutions passent.
+   ===================================================================== */
+(() => {
+const S = CiscoSim, V = S.VPN, { D, port, fin, P, st, n, M24 } = NetExos._, ip = S.ip2n, n2 = S.n2ip;
+const rnd = m => Math.floor(Math.random() * m), W1 = '203.0.113.2', W2 = '203.0.113.6', WEB = '198.51.100.10', M30 = '255.255.255.252', W8 = '0.0.0.255';
+const MOTS = ['Pont', 'Quai', 'Gare', 'Halle', 'Phare', 'Dune'], tire = () => ({ a: 11 + rnd(80), k: `${MOTS[rnd(6)]}-${1000 + rnd(9000)}-${MOTS[rnd(6)]}-${10 + rnd(90)}`, sans: 1 }), def = { a: 10, k: 'Quai-4817-Phare-26' };
+const lie = X => X.length < 2 ? X.join('') : X.slice(0, -1).join(', ') + ' et ' + X[X.length - 1];
+const test = (N, a, x, o) => S.ping(N, a, typeof x === 'string' ? ip(x) : x, o), vpn = r => r.ok && r.vpn.length && r.bvpn.length && r.vpn.every(x => x.proto !== 'gre'), direct = r => r.ok && !r.vpn.length;
+const sansRep = (N, a, x, o) => { const r = test(N, a, x, o); return r.ok ? '' : InspecteurIOS.pourquoi(N, r, a, ip(x)); }, web = (N, a) => direct(test(N, a, WEB, { proto: 'tcp', dport: 80 }));
+const intf = (i, a, m, ...l) => [`interface ${i}`, `ip address ${a} ${m}`, ...l, 'no shutdown', 'exit'], cur = (N, id, x) => D(N, id).seen[x];
+const B = 'https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/', IKE1 = B + 'sec_conn_ikevpn/configuration/15-mt/sec-ike-for-ipsec-vpns-15-mt-book/sec-key-exch-ipsec.html', IPS = B + 'sec_conn_vpnips/configuration/15-mt/sec-sec-for-vpns-w-ipsec-15-mt-book/sec-cfg-vpn-ipsec.html', IKE2 = B + 'sec_conn_ike2vpn/configuration/15-mt/sec-flex-vpn-15-mt-book/sec-cfg-ikev2-flex.html', VTI = B + 'sec_conn_vpnips/configuration/15-mt/sec-sec-for-vpns-w-ipsec-15-mt-book/sec-ipsec-virt-tunnl.html', DEB = 'https://www.cisco.com/c/en/us/support/docs/security-vpn/ipsec-negotiation-ike-protocols/5409-ipsec-debug-00.html', RFC = x => `https://www.rfc-editor.org/rfc/rfc${x}`;
+const FAI = ['hostname FAI', ...intf('g0/0', '203.0.113.1', M30), ...intf('g0/1', '203.0.113.5', M30), ...intf('g0/2', '198.51.100.1', M24)];
+const ESP = 'esp-aes 256 esp-sha256-hmac', LAR = { R1: 'R2', R2: 'R1' }, PUB = { R1: W1, R2: W2 };
+/* Le NAT de ce routeur prend-il ce trafic ? */
+const natPrend = (N, r, src, dst) => D(N, r).nat.dyn.some(x => S._.aclPermit(D(N, r), x.acl, { src: ip(src), dst: ip(dst), proto: 'icmp', dport: null }));
+const NOMR = { e: 'le chiffrement', h: 'le hachage', a: 'l\'authentification', g: 'le groupe Diffie-Hellman' };
+
+NetExos.ajoute([
+/* ---------- IPsec, crypto map ---------- */
+{ id: 'l-vpn', fam: 'lab', niv: 4, min: 60, pre: ['l-nat', 'l-acl'], t: 'VPN site à site : relier le siège et l\'agence à travers Internet', def, rnd: tire, f: v => {
+  const { a, k } = v, b = a + 100, X = { PC1: n(a, 21), PC2: n(b, 21) }, LAN = { R1: n(a, 0), R2: n(b, 0) }, RS = ['R1', 'R2'], wan = (N, r) => port(N, r, 'FAI') || 'GigabitEthernet0/1';
+  const VEUT = { e: 'aes 256', h: 'sha256', a: 'pre-share', g: '14' }, pols = (N, r) => Object.values(V.lit(D(N, r)).pol), polOk = (N, r) => pols(N, r).some(p => Object.keys(VEUT).every(q => p[q] === VEUT[q])), cle = (N, r) => V.clePour(D(N, r), ip(PUB[LAR[r]]));
+  const A = r => ({ ip: ip(LAN[r]), w: 255 }), exact = (x, y) => V.couvre(x, y) && V.couvre(y, x), regles = (N, r, acl) => ((D(N, r).acls[acl] || {}).rules || []).filter(x => x.act === 'permit' && x.dst);
+  const ents = (N, r) => Object.entries(V.lit(D(N, r)).map).flatMap(([nom, M]) => Object.values(M).map(m => ({ nom, m }))), tsOk = (N, r, m) => m.ts.some(t => (V.lit(D(N, r)).ts[t] || {}).t === ESP), aclOk = (N, r, m) => { const L = regles(N, r, m.acl); return L.length === 1 && L[0].proto === 'ip' && exact(L[0].src, A(r)) && exact(L[0].dst, A(LAR[r])); };
+  const bonne = (N, r) => ents(N, r).find(({ m }) => m.peer[0] === ip(PUB[LAR[r]]) && tsOk(N, r, m) && aclOk(N, r, m)), posee = (N, r) => { const e = bonne(N, r); return !!e && D(N, r).ifs[wan(N, r)].cmap === e.nom; };
+  const entre = N => vpn(test(N, 'PC1', X.PC2)) && vpn(test(N, 'PC2', X.PC1)), PING = 'ping ' + X.PC2;
+  const G = [
+  [`Depuis PC1, lance un ping vers PC2 (${X.PC2}). Quel appareil refuse le paquet ?`, N => cur(N, 'PC1', PING) !== undefined, 'Le message d\'erreur donne l\'adresse de celui qui refuse. Compare-la au plan. Le trajet du paquet, avec l\'outil Ping du schéma, le montre aussi.', `(PC1)\n${PING}`, { q: 'Une adresse en 192.168 a-t-elle un sens chez un fournisseur d\'accès ?' }],
+  ['Phase 1 : R1 et R2 proposent la même protection : AES 256, SHA-256, clé partagée, groupe 14.', N => RS.every(r => polOk(N, r)), 'Une politique ISAKMP réunit quatre choix. Les deux routeurs les comparent : un seul choix différent, et ils ne s\'entendent pas. Le numéro sert seulement à ranger tes politiques. Ce que tu n\'écris pas garde sa valeur d\'origine, et ces valeurs (DES, groupe 1) sont trop faibles aujourd\'hui.', '(R1 et R2)\nconfigure terminal\ncrypto isakmp policy 10\nencryption aes 256\nhash sha256\nauthentication pre-share\ngroup 14\nexit',
+    { q: 'Quels sont les quatre choix que les deux routeurs vont comparer ?', d: N => { const o = RS.filter(r => pols(N, r).length); if (!o.length) return ''; for (const r of o) if (!polOk(N, r)) { const p = pols(N, r)[0]; return `La politique de ${r} ne suit pas le cahier des charges : ${lie(Object.keys(VEUT).filter(q => p[q] !== VEUT[q]).map(q => `${NOMR[q]} est à ${p[q]}`))}. « show crypto isakmp policy » montre aussi ce que tu n'as pas écrit.`; } return o.length < 2 ? `${o[0]} est prêt. ${LAR[o[0]]} n'a encore aucune politique.` : ''; } }],
+  ['Chaque routeur connaît la clé partagée, liée à l\'adresse publique de l\'autre.', N => { const x = cle(N, 'R1'); return x != null && x === cle(N, 'R2') && x.length >= 12; }, 'La clé prouve l\'identité : les deux côtés ont la même. À chaque clé, on associe l\'adresse publique du voisin à qui elle sert, donc pas la sienne.', `(R1)\nconfigure terminal\ncrypto isakmp key ${k} address ${W2}\n(R2)\nconfigure terminal\ncrypto isakmp key ${k} address ${W1}`,
+    { q: 'Sur R1, l\'adresse à côté de la clé est celle de qui ?', d: N => { const L = RS.map(r => V.lit(D(N, r)).key); if (!L[0].length && !L[1].length) return ''; for (const r of RS) if (L[RS.indexOf(r)].length && cle(N, r) == null) { const z = L[RS.indexOf(r)][0].ip; return `Sur ${r}, la clé est liée à ${n2(z)}${z === ip(PUB[r]) ? ', sa propre adresse' : ''}. Elle doit l'être à l'adresse publique de ${LAR[r]} : ${PUB[LAR[r]]}.`; } const m = RS.find(r => cle(N, r) == null); if (m) return `Il reste la clé de ${m}.`; if (cle(N, 'R1') !== cle(N, 'R2')) return 'Les deux clés sont différentes. Majuscules et minuscules comptent.'; return cle(N, 'R1').length < 12 ? 'La clé est la même des deux côtés, mais trop courte : elle se devine. Prends celle du plan.' : ''; } }],
+  ['Phase 2 : sur chaque routeur, une crypto map protège le trafic entre les deux réseaux, et lui seul, en AES 256 et SHA-256.', N => RS.every(r => bonne(N, r)), 'La crypto map réunit trois réponses : quel trafic (une ACL étendue), vers quel voisin (set peer), avec quelle protection (un transform-set). L\'ACL ne bloque rien ici : « permit » veut dire « à chiffrer ». Celle de R2 est le miroir de celle de R1 : source et destination échangées.', RS.map(r => `(${r})\nconfigure terminal\ncrypto ipsec transform-set TS ${ESP}\nexit\nip access-list extended VERS-${r === 'R1' ? 'AGENCE' : 'SIEGE'}\npermit ip ${LAN[r]} ${W8} ${LAN[LAR[r]]} ${W8}\nexit\ncrypto map VPN 10 ipsec-isakmp\nset peer ${PUB[LAR[r]]}\nset transform-set TS\nmatch address VERS-${r === 'R1' ? 'AGENCE' : 'SIEGE'}\nexit`).join('\n'),
+    { q: 'Quel trafic doit entrer dans le tunnel ? Décris-le vu de R1, puis vu de R2.', d: N => { const E = RS.map(r => ents(N, r)); if (!E[0].length && !E[1].length) return ''; for (const [i, r] of RS.entries()) { if (!E[i].length || bonne(N, r)) continue; const { m, nom } = E[i].find(e => e.m.acl && e.m.peer.length) || E[i][0], L = regles(N, r, m.acl); if (!m.peer.length) return `La crypto map ${nom} de ${r} n'a pas de voisin (set peer).`; if (m.peer[0] !== ip(PUB[LAR[r]])) return `Le voisin de ${r} est ${n2(m.peer[0])}. Le tunnel se termine sur l'adresse publique de ${LAR[r]}, ${PUB[LAR[r]]}.`; if (!m.ts.length) return `La crypto map ${nom} de ${r} n'a pas de transform-set : elle ne sait pas comment protéger.`; if (!tsOk(N, r, m)) return `Sur ${r}, le transform-set choisit « ${(V.lit(D(N, r)).ts[m.ts[0]] || {}).t || '?'} ». Le cahier des charges demande AES 256 et SHA-256.`; if (!m.acl) return `La crypto map ${nom} de ${r} ne sait pas quel trafic protéger (match address).`; if (!L.length) return `${r} : l'ACL ${m.acl} ${D(N, r).acls[m.acl] ? 'n\'autorise rien' : 'n\'existe pas'}, donc rien n'est désigné pour le tunnel. Il faut une ACL étendue.`; if (L.some(x => x.src.any || x.dst.any)) return `Sur ${r}, l'ACL ${m.acl} contient « any ». Tout le trafic, Internet compris, serait envoyé vers le tunnel.`; if (L.length === 1 && exact(L[0].src, A(LAR[r])) && exact(L[0].dst, A(r))) return `Sur ${r}, l'ACL ${m.acl} est à l'envers. Vu de ${r}, la source est son propre réseau, ${LAN[r]}.`; return `Sur ${r}, l'ACL ${m.acl} ne décrit pas exactement le trafic de ${LAN[r]}/24 vers ${LAN[LAR[r]]}/24.`; } const z = RS.find((r, i) => !E[i].length); return z ? `Il reste la crypto map de ${z}.` : ''; } }],
+  ['Les crypto maps sont en service, du côté d\'Internet.', N => RS.every(r => posee(N, r)), 'Une crypto map ne fait rien tant qu\'elle n\'est pas posée sur une interface. Elle agit sur ce qui sort vers Internet : c\'est donc cette interface qu\'il faut choisir.', '(R1 et R2)\nconfigure terminal\ninterface g0/1\ncrypto map VPN\nexit',
+    { q: 'Par quelle interface les paquets pour l\'autre site quittent-ils le routeur ?', d: N => { const O = RS.map(r => Object.keys(D(N, r).ifs).filter(i => D(N, r).ifs[i].cmap)); if (!O[0].length && !O[1].length) return ''; for (const [i, r] of RS.entries()) if (O[i].length && !O[i].includes(wan(N, r))) return `Sur ${r}, la crypto map est posée sur ${S.shortIf(O[i][0])}, côté postes. Les paquets pour l'autre site sortent par ${S.shortIf(wan(N, r))}.`; const z = RS.find((r, i) => !O[i].length); if (z) return `Il reste ${z}.`; const y = RS.find(r => !posee(N, r)); return y ? `Sur ${y}, la crypto map posée n'est pas celle qui protège le bon trafic.` : ''; } }],
+  ['PC1 et PC2 communiquent par le tunnel. Ils ouvrent toujours le site public.', N => entre(N) && web(N, 'PC1') && web(N, 'PC2'), 'Avant de sortir, chaque paquet passe d\'abord par le NAT, ensuite par la crypto map. Le NAT change l\'adresse source : la crypto map ne reconnaît plus le trafic. Il faut dire au NAT de laisser ce trafic tranquille, avec une ligne « deny » placée avant le « permit ». Le numéro au début de la ligne choisit sa place.', RS.map(r => `(${r})\nconfigure terminal\nip access-list extended NAT\n5 deny ip ${LAN[r]} ${W8} ${LAN[LAR[r]]} ${W8}\nexit`).join('\n'),
+    { q: 'Avec quelle adresse source le paquet de PC1 arrive-t-il à la crypto map ? Regarde le trajet du paquet.', d: N => { if (!RS.some(r => posee(N, r))) return ''; const L = [['PC1', 'PC2', 'R1'], ['PC2', 'PC1', 'R2']]; for (const [x, y, r] of L) { const t = test(N, x, X[y]); if (vpn(t)) continue; const f = posee(N, r) && natPrend(N, r, X[x], X[y]) ? r : posee(N, LAR[r]) && natPrend(N, LAR[r], X[y], X[x]) ? LAR[r] : null; if (f) return `Sur ${f}, le NAT traduit aussi le trafic destiné à l'autre site. Il sort avec l'adresse ${PUB[f]} : l'ACL de la crypto map ne le reconnaît plus, il part en clair, et FAI le jette.${((D(N, f).acls.NAT || {}).rules || []).some(q => q.act === 'deny') ? ' Une ligne « deny » existe, mais elle est lue trop tard, ou elle ne décrit pas ce trafic : « show access-lists » donne l\'ordre.' : ''}`; return `${x} ne joint pas ${y} par le tunnel. ` + (t.ok ? 'La réponse arrive, mais pas par le tunnel.' : InspecteurIOS.pourquoi(N, t, x, ip(X[y]))); } const s = ['PC1', 'PC2'].find(x => !web(N, x)); return s ? `Les deux sites communiquent, mais ${s} n'ouvre plus le site public : le NAT ne traduit plus rien pour lui. ${sansRep(N, s, WEB, { proto: 'tcp', dport: 80 })}` : ''; } }],
+  ['Prouve que le trafic est chiffré : « show crypto ipsec sa » sur R1, après un ping.', N => !!cur(N, 'R1', 'show crypto ipsec sa') && V.ouverts(N, D(N, 'R1')).some(x => x.ok && x.enc && x.dec), 'Un ping réussi ne prouve pas le chiffrement. Deux compteurs le prouvent : « encaps » (paquets mis dans le tunnel) et « decaps » (paquets sortis du tunnel). Les deux doivent monter.', `(PC1)\n${PING}\n(R1)\nshow crypto ipsec sa`,
+    { q: 'Seul « encaps » monte, « decaps » reste à 0. De quel côté cherches-tu ?', d: N => cur(N, 'R1', 'show crypto ipsec sa') && entre(N) && !V.ouverts(N, D(N, 'R1')).some(x => x.enc && x.dec) ? 'Les compteurs sont à zéro : un tunnel IPsec ne s\'ouvre qu\'au premier paquet. Lance un ping de PC1 vers PC2, puis recommence.' : '' }]];
+  return { ctx: 'L\'agence ouvre lundi. Ses postes doivent joindre les serveurs du siège. Une ligne privée coûte trop cher : les deux sites ont déjà une connexion à Internet, on passe par là. Personne, en chemin, ne doit pouvoir lire les échanges.', dem: ['Les deux réseaux communiquent, et tout ce qui passe entre eux est chiffré.', 'Chaque site garde son propre accès à Internet.'],
+    notion: { p: ['Un VPN site à site relie deux réseaux privés par un tunnel à travers Internet. Le routeur chiffre le paquet entier et le met dans un nouveau paquet, adressé à l\'autre routeur. Les postes ne voient rien, et n\'ont rien à régler.', 'IPsec travaille en deux temps. Phase 1 : les deux routeurs se reconnaissent et ouvrent un canal protégé pour discuter. Phase 2 : ils décident quel trafic chiffrer, et comment.'], mots: [['ISAKMP / IKE', 'la négociation entre les deux routeurs. UDP, port 500.'], ['ESP', 'le protocole qui transporte les paquets chiffrés. Protocole IP numéro 50 : il n\'a pas de port.'], ['Clé partagée', 'pre-shared key : le même secret écrit des deux côtés, qui prouve l\'identité.'], ['Groupe Diffie-Hellman', 'la méthode qui fabrique une clé commune sans jamais l\'envoyer. 14 au minimum.'], ['Transform-set', 'la protection choisie pour les données : ici, chiffrement AES 256 et contrôle SHA-256.'], ['Crypto map', 'la fiche qui réunit le trafic à protéger, le voisin et la protection.']], src: [['Cisco : configurer IKE', IKE1], ['Cisco : configurer IPsec', IPS], ['Cisco : comprendre les échecs d\'IPsec', DEB], ['RFC 9395 : fin d\'IKEv1', RFC(9395)]] },
+    plan: [['Élément', 'Adresse', 'Branché sur'], ['Réseau du siège', LAN.R1 + '/24', 'R1 g0/0'], ['PC1', X.PC1, 'siège'], ['R1, côté Internet', W1, 'g0/1'], ['Réseau de l\'agence', LAN.R2 + '/24', 'R2 g0/0'], ['PC2', X.PC2, 'agence'], ['R2, côté Internet', W2, 'g0/1'], ['Site public', WEB, 'Internet'], ['Clé partagée', k, 'convenue par téléphone']],
+    start: { devs: { PC1: P(110, 420), R1: P(260, 260), FAI: P(500, 260), R2: P(740, 260), PC2: P(890, 420), WEB: P(500, 90) }, links: [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'FAI', 'g0/0'], ['FAI', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', ''], ['FAI', 'g0/2', 'WEB', '']], lock: ['FAI', 'WEB'], nom: { WEB: 'Site public' }, zones: [[40, 190, 290, 330, 'Siège'], [400, 20, 200, 340, 'Internet'], [670, 190, 290, 330, 'Agence']],
+      pc: { PC1: st(X.PC1, n(a, 254)), PC2: st(X.PC2, n(b, 254)), WEB: st(WEB, '198.51.100.1') }, srv: { WEB: { web: 1 } },
+      cli: { FAI, ...Object.fromEntries(RS.map((r, i) => [r, ['hostname ' + r, ...intf('g0/0', n(i ? b : a, 254), M24, 'ip nat inside'), ...intf('g0/1', PUB[r], M30, 'ip nat outside'), `ip route 0.0.0.0 0.0.0.0 203.0.113.${i ? 5 : 1}`, 'ip access-list extended NAT', `permit ip ${LAN[r]} ${W8} any`, 'exit', 'ip nat inside source list NAT interface g0/1 overload']])) } },
+    goals: fin(G, 'R1', 'R2'), sol: { cli: Object.fromEntries(RS.map(r => [r, ['crypto isakmp policy 10', 'encryption aes 256', 'hash sha256', 'authentication pre-share', 'group 14', 'exit', `crypto isakmp key ${k} address ${PUB[LAR[r]]}`, `crypto ipsec transform-set TS ${ESP}`, 'exit', `ip access-list extended VERS-${r === 'R1' ? 'AGENCE' : 'SIEGE'}`, `permit ip ${LAN[r]} ${W8} ${LAN[LAR[r]]} ${W8}`, 'exit', 'ip access-list extended NAT', `5 deny ip ${LAN[r]} ${W8} ${LAN[LAR[r]]} ${W8}`, 'exit', 'crypto map VPN 10 ipsec-isakmp', `set peer ${PUB[LAR[r]]}`, 'set transform-set TS', `match address VERS-${r === 'R1' ? 'AGENCE' : 'SIEGE'}`, 'exit', 'interface g0/1', 'crypto map VPN', 'exit']])) },
+    learn: ['Phase 1 : les routeurs se reconnaissent. Phase 2 : ils protègent les données. « show crypto isakmp sa » montre la première, « show crypto ipsec sa » la seconde.', 'Le NAT passe avant IPsec : le trafic du tunnel doit en être exclu, des deux côtés.', 'Les deux ACL décrivent le même trafic, en miroir.'], piege: 'Chercher l\'erreur dans le chiffrement alors que la négociation n\'a jamais commencé. Un état vide dans « show crypto isakmp sa » veut dire que rien n\'a été envoyé : regarde le NAT, l\'ACL et l\'interface avant la clé.', vrai: 'Cette méthode (IKEv1) est encore partout, mais elle est abandonnée depuis avril 2023 (RFC 9395) : on installe IKEv2 aujourd\'hui, c\'est le lab suivant. Sur un vrai routeur, le tunnel s\'ouvre au premier paquet, et ce paquet est perdu. Et si un NAT se trouve entre les deux routeurs, IPsec passe alors par UDP 4500 : ce n\'est pas simulé.' }; } },
+
+/* ---------- IKEv2, interface Tunnel, OSPF ---------- */
+{ id: 'l-vpntun', fam: 'lab', niv: 5, min: 55, pre: ['l-vpn', 'l-ospf'], t: 'VPN site à site : un tunnel comme une interface (IKEv2)', def, rnd: tire, f: v => {
+  const { a, k } = v, b = a + 100, c = a + 101, X = { PC1: n(a, 21), PC2: n(b, 21), PC3: n(c, 21) }, T1 = '10.0.0.1', T2 = '10.0.0.2';
+  const L2 = N => V.lit(D(N, 'R2')), cote = (N, r, p, ts) => ({ d: D(N, r), ip: ip(PUB[r]), ts, v2: p, pfs: null }), profs = N => Object.keys(L2(N).v2.pr), ph1 = (N, p) => V.accord(cote(N, 'R2', p, []), cote(N, 'R1', 'IKE-AGENCE', [])), ok1 = s => s.ok || s.ph === 2;
+  const ips = N => Object.entries(L2(N).prof), ph2 = (N, q) => { const p = L2(N).prof[q]; return !p.v2 ? { ok: false, m: 'v1' } : V.accord({ ...cote(N, 'R2', p.v2, p.ts), pfs: p.pfs }, cote(N, 'R1', 'IKE-AGENCE', ['AES256'])); };
+  const tuns = N => Object.keys(D(N, 'R2').ifs).filter(i => D(N, 'R2').ifs[i].tun), tun = N => { const L = tuns(N).map(i => ({ i, c: D(N, 'R2').ifs[i], e: V.tunnel(N, 'R2', i) || {} })); return L.find(x => x.e.up) || L[0]; }, monte = N => { const t = tun(N); return !!t && !!t.e.up && t.e.proto === 'esp' && !!t.e.face && t.c.ip === ip(T2) && t.c.mask === ip(M30); };
+  const boucle = N => ['R1', 'R2'].some(r => Object.keys(D(N, r).ifs).some(i => D(N, r).ifs[i].tun && (V.tunnel(N, r, i) || {}).m === 'recurse')) ? 'Le tunnel s\'est coupé tout seul. OSPF annonce aussi l\'adresse publique de R2 : R1 la cherche alors dans le tunnel, alors que c\'est elle qui porte le tunnel. N\'annonce que les réseaux internes et celui du tunnel.' : '';
+  const voisin = N => { const C = S.build(N); return (C.ospf.nb.R2 || []).some(x => x.ip === ip(T1) && /^Tunnel/.test(x.ifn) && x.etat === 'FULL'); }, ecrites = N => ['R1', 'R2'].filter(r => D(N, r).routes.some(x => x.mask !== 0)), va = (N, x, y) => vpn(test(N, x, X[y])) && vpn(test(N, y, X[x]));
+  const G = [
+  ['Lis la configuration de R1 : « show running-config ». Relève les choix de son VPN.', N => !!cur(N, 'R1', 'show running-config'), 'Tout est au début : proposal (la protection), keyring (la clé), profile (qui est accepté). Plus bas : transform-set, ipsec profile, puis interface Tunnel0. Pour ne voir qu\'une partie : « show running-config | section crypto ».', '(R1)\nshow running-config', { q: 'Dans quel ordre les blocs s\'appellent-ils les uns les autres, de l\'interface Tunnel0 jusqu\'à la clé ?' }],
+  ['Phase 1 : R2 sait se présenter à R1 et vérifier son identité, en IKEv2.', N => profs(N).some(p => ok1(ph1(N, p))), 'Quatre blocs, dans cet ordre. Proposal : les mêmes choix que R1. Policy : elle met la proposal en service. Keyring : la clé, rangée avec l\'adresse du voisin. Profile : quel voisin est accepté, comment chacun prouve son identité, et avec quel keyring. Les noms sont libres.', `(R2)\nconfigure terminal\ncrypto ikev2 proposal PROP\nencryption aes-cbc-256\nintegrity sha256\ngroup 14\nexit\ncrypto ikev2 policy POL\nproposal PROP\nexit\ncrypto ikev2 keyring CLES\npeer SIEGE\naddress ${W1}\npre-shared-key ${k}\nexit\nexit\ncrypto ikev2 profile IKE-SIEGE\nmatch identity remote address ${W1} 255.255.255.255\nauthentication local pre-share\nauthentication remote pre-share\nkeyring local CLES\nexit`,
+    { q: 'Dans la configuration de R1, quelle adresse et quelles valeurs changent quand on la recopie sur R2 ?', d: N => { const v2 = L2(N).v2, P = profs(N); if (!P.length) return Object.keys(v2.prop).length && Object.keys(v2.ring).length ? 'La protection et la clé sont prêtes. Il manque le profil IKEv2 : c\'est lui qui dit quel voisin accepter.' : ''; const p = P.find(p => v2.pr[p].id.length) || P[0], s = ph1(N, p); if (ok1(s)) return ''; const L = v2.pr[p].id.map(x => x.ip); if (s.m === 'v2identite' && s.qui === 'R2') return `Le profil ${p} accepte ${L.map(n2).join(', ')}. Vu de R2, le voisin est R1 : ${W1}.`; if (s.m === 'politique' && !Object.keys(v2.pol).length) return 'Ta proposal existe, mais aucune policy ne la met en service : R2 propose ses valeurs d\'origine, et R1 les refuse.'; return V.dit(N, s); } }],
+  ['Phase 2 : R2 protège les données comme R1, dans un profil IPsec.', N => ips(N).some(([q]) => ph2(N, q).ok), 'Deux blocs. Le transform-set choisit la protection, identique à celle de R1. Le profil IPsec réunit ce transform-set et le profil IKEv2. Il n\'y a ni ACL, ni voisin à écrire ici.', `(R2)\nconfigure terminal\ncrypto ipsec transform-set AES256 ${ESP}\nexit\ncrypto ipsec profile VPN-SIEGE\nset transform-set AES256\nset ikev2-profile IKE-SIEGE\nexit`,
+    { q: 'Dans le lab précédent, une ACL choisissait le trafic à chiffrer. Ici, qu\'est-ce qui le choisira ?', d: N => { const L = ips(N); if (!L.length) return ''; const s = ph2(N, L[0][0]), p = L[0][1]; return s.ok ? '' : s.m === 'v1' ? `Le profil IPsec ${L[0][0]} n'est lié à aucun profil IKEv2 (set ikev2-profile). R2 parlerait IKEv1, R1 attend de l'IKEv2.` : !p.ts.length ? `Le profil IPsec ${L[0][0]} n'a pas de transform-set.` : V.dit(N, s); } }],
+  [`L'interface Tunnel de R2 (${T2}/30) est montée : up / up.`, monte, 'Une interface Tunnel est virtuelle : elle a une adresse, comme une autre, mais son « câble » est Internet. Il lui faut un départ (source), une arrivée (destination), un mode (IPsec, pas GRE) et une protection (le profil IPsec). « show ip interface brief » dit si elle est montée.', `(R2)\nconfigure terminal\ninterface Tunnel0\nip address ${T2} ${M30}\ntunnel source g0/1\ntunnel destination ${W1}\ntunnel mode ipsec ipv4\ntunnel protection ipsec profile VPN-SIEGE\nexit`,
+    { q: 'Le tunnel part d\'une adresse et arrive à une autre. Lesquelles, vues de R2 ?', d: N => { const t = tun(N); if (!t || monte(N)) return ''; const z = boucle(N); if (z) return z; const { c, e } = t, nom = S.shortIf(t.i); if (c.shut) return `${nom} est éteinte (shutdown).`; if (c.tun.si == null && c.tun.sa == null) return `${nom} n'a pas de départ (tunnel source).`; if (c.tun.d == null) return `${nom} n'a pas d'arrivée (tunnel destination).`; if (c.tun.d !== ip(W1)) return `${nom} vise ${n2(c.tun.d)}. L'autre bout du tunnel est l'adresse publique de R1, ${W1}.`; if (c.tun.m !== 'ipsec') return `${nom} est en mode GRE, le mode d'origine. R1 attend de l'IPsec : « tunnel mode ipsec ipv4 ».`; if (!c.tun.p) return `${nom} n'a aucune protection (tunnel protection) : elle ne monte pas.`; if (!e.up) return e.m === 'sa' ? V.dit(N, e.sa) : e.m === 'source' ? `Le départ de ${nom} n'est pas une adresse en service sur R2.` : e.m === 'recurse' ? V.dit(N, { m: 'recurse' }) : `${nom} n'est pas montée : R2 n'a pas de route vers ${W1}.`; return c.ip == null ? `${nom} est montée, mais n'a pas d'adresse.` : `${nom} est montée avec ${n2(c.ip)}/${S.plen(c.mask)}. Pour être dans le même réseau que R1, il lui faut ${T2}/30.`; } }],
+  ['R1 et R2 sont voisins OSPF par le tunnel. PC1 et PC2 communiquent, sans route écrite à la main.', N => voisin(N) && va(N, 'PC1', 'PC2') && !ecrites(N).length, 'Pour OSPF, le tunnel est un lien comme un autre. R1 l\'utilise déjà. Sur R2, annonce deux réseaux en zone 0 : celui du tunnel et celui des postes.', `(R2)\nconfigure terminal\nrouter ospf 1\nnetwork 10.0.0.0 0.0.0.3 area 0\nnetwork ${n(b, 0)} ${W8} area 0\nexit`,
+    { q: 'Comment R1 pourrait-il apprendre le réseau de PC2 sans que tu l\'écrives sur R1 ?', d: N => { const e = ecrites(N); if (e.length) return `${lie(e)} : une route vers l'autre site est écrite à la main. Elle ne suivra pas les changements. Retire-la.`; if (!D(N, 'R2').ospf) return ''; if (!monte(N)) return boucle(N) || 'OSPF est réglé, mais le tunnel n\'est pas monté : il n\'a aucun lien vers R1.'; if (!voisin(N)) { const E = S.build(N).ospf.en.R2 || [], t = E.find(x => /^Tunnel/.test(x.o.ifn)); return !t ? 'OSPF n\'est pas actif sur le tunnel de R2 : il manque le réseau 10.0.0.0/30.' : t.passive ? 'L\'interface Tunnel est passive : elle n\'envoie aucun message, donc pas de voisin.' : t.area !== 0 ? `Le tunnel est en zone ${t.area} sur R2, en zone 0 sur R1.` : 'R1 et R2 ne sont pas encore voisins : compare leurs réglages OSPF.'; } return va(N, 'PC1', 'PC2') ? '' : `R1 et R2 sont voisins, mais le réseau ${n(b, 0)}/24 n'est pas annoncé : « show ip route » sur R1 ne le montre pas.`; } }],
+  [`L'atelier de l'agence (PC3, ${X.PC3}) communique aussi avec le siège, par le tunnel.`, N => va(N, 'PC1', 'PC3'), 'Compte les lignes de VPN à changer. Aucune : le tunnel transporte tout ce que la table de routage lui envoie. Il suffit d\'annoncer ce réseau. Avec une crypto map, il aurait fallu modifier deux ACL et deux exclusions de NAT.', `(R2)\nconfigure terminal\nrouter ospf 1\nnetwork ${n(c, 0)} ${W8} area 0`,
+    { q: 'Que faut-il changer dans la partie crypto pour ce nouveau réseau ?', d: N => { const i = D(N, 'R2').ifs[port(N, 'R2', 'PC3') || 'GigabitEthernet0/2']; return i.ip == null || i.shut ? `L'interface de R2 du côté de l'atelier ${i.shut ? 'est éteinte' : 'n\'a plus d\'adresse'} : ce réseau n'est donc plus annoncé.` : va(N, 'PC1', 'PC2') && Object.keys(L2(N).map).length ? 'Pas besoin de crypto map : le tunnel suffit, il manque seulement l\'annonce du réseau.' : ''; } }],
+  ['Vérifie l\'accord entre les deux routeurs : « show crypto ikev2 sa » sur R2.', N => !!cur(N, 'R2', 'show crypto ikev2 sa') && V.ouverts(N, D(N, 'R2')).some(x => x.ok && x.v === 2), 'READY : les deux côtés se sont reconnus. La ligne du dessous rappelle la protection négociée.', '(R2)\nshow crypto ikev2 sa', { q: 'Où lis-tu que la clé partagée a servi des deux côtés ?', d: N => cur(N, 'R2', 'show crypto ikev2 sa') && !monte(N) ? 'La commande n\'affiche rien tant que le tunnel n\'est pas monté.' : '' }]];
+  return { ctx: 'L\'entreprise renouvelle ses VPN. Un prestataire a réglé le siège avec la méthode actuelle, puis il est parti. À toi de régler l\'agence, à partir de la configuration de R1. Un atelier s\'y ajoute ce mois-ci, et d\'autres suivront.', dem: ['L\'agence rejoint le siège par un tunnel chiffré, en IKEv2.', 'Un nouveau réseau se raccorde sans toucher au VPN.'],
+    notion: { p: ['Ici, le tunnel est une interface du routeur. Tout ce que la table de routage envoie vers cette interface est chiffré. Plus d\'ACL à tenir en miroir : on route, tout simplement.', 'IKEv2 remplace IKEv1. Même rôle : se reconnaître et créer les clés. Ses réglages sont rangés en blocs qui s\'appellent les uns les autres : interface Tunnel, profil IPsec, profil IKEv2, trousseau de clés.'], mots: [['Proposal', 'une protection proposée : chiffrement, contrôle, groupe Diffie-Hellman.'], ['Policy', 'la liste des proposals en service.'], ['Keyring', 'le trousseau : une clé pour chaque voisin.'], ['Profile IKEv2', 'quel voisin est accepté, et comment chacun prouve son identité.'], ['Interface Tunnel (VTI)', 'une interface virtuelle dont le trafic part, chiffré, vers l\'autre bout.'], ['GRE', 'un autre type de tunnel, sans chiffrement. C\'est le mode d\'origine d\'une interface Tunnel.']], src: [['Cisco : configurer IKEv2', IKE2], ['Cisco : interface Tunnel IPsec', VTI], ['RFC 7296 : IKEv2', RFC(7296)]] },
+    plan: [['Élément', 'Adresse', 'Branché sur'], ['Siège', n(a, 0) + '/24', 'R1 g0/0'], ['Bureaux de l\'agence', n(b, 0) + '/24', 'R2 g0/0'], ['Atelier de l\'agence', n(c, 0) + '/24', 'R2 g0/2'], ['R1, côté Internet', W1, 'g0/1'], ['R2, côté Internet', W2, 'g0/1'], ['Tunnel', `10.0.0.0/30 : R1 ${T1}, R2 ${T2}`, 'Tunnel0'], ['PC1, PC2, PC3', '….21 dans chaque réseau', '—'], ['Clé partagée', 'dans la configuration de R1', '—']],
+    start: { devs: { PC1: P(110, 400), R1: P(260, 240), FAI: P(480, 240), R2: P(710, 240), PC2: P(870, 110), PC3: P(870, 400) }, links: [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'FAI', 'g0/0'], ['FAI', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', ''], ['R2', 'g0/2', 'PC3', '']], lock: ['FAI'], nom: { PC2: 'Bureaux', PC3: 'Atelier' }, zones: [[40, 170, 290, 330, 'Siège'], [400, 170, 170, 160, 'Internet'], [640, 30, 310, 470, 'Agence']],
+      pc: { PC1: st(X.PC1, n(a, 254)), PC2: st(X.PC2, n(b, 254)), PC3: st(X.PC3, n(c, 254)) },
+      cli: { FAI: FAI.slice(0, 9), R1: ['hostname R1', ...intf('g0/0', n(a, 254), M24), ...intf('g0/1', W1, M30), 'ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'crypto ikev2 proposal PROP-SIEGE', 'encryption aes-cbc-256', 'integrity sha256', 'group 14', 'exit', 'crypto ikev2 policy POL-SIEGE', 'proposal PROP-SIEGE', 'exit', 'crypto ikev2 keyring CLES', 'peer AGENCE', `address ${W2}`, `pre-shared-key ${k}`, 'exit', 'exit', 'crypto ikev2 profile IKE-AGENCE', `match identity remote address ${W2} 255.255.255.255`, 'authentication local pre-share', 'authentication remote pre-share', 'keyring local CLES', 'exit', `crypto ipsec transform-set AES256 ${ESP}`, 'exit', 'crypto ipsec profile VPN-AGENCE', 'set transform-set AES256', 'set ikev2-profile IKE-AGENCE', 'exit', 'interface Tunnel0', `ip address ${T1} ${M30}`, 'tunnel source g0/1', `tunnel destination ${W2}`, 'tunnel mode ipsec ipv4', 'tunnel protection ipsec profile VPN-AGENCE', 'exit', 'router ospf 1', 'passive-interface g0/0', 'network 10.0.0.0 0.0.0.3 area 0', `network ${n(a, 0)} ${W8} area 0`, 'exit'],
+        R2: ['hostname R2', ...intf('g0/0', n(b, 254), M24), ...intf('g0/2', n(c, 254), M24), ...intf('g0/1', W2, M30), 'ip route 0.0.0.0 0.0.0.0 203.0.113.5'] } },
+    goals: fin(G, 'R2'), sol: { cli: { R2: ['crypto ikev2 proposal PROP', 'encryption aes-cbc-256', 'integrity sha256', 'group 14', 'exit', 'crypto ikev2 policy POL', 'proposal PROP', 'exit', 'crypto ikev2 keyring CLES', 'peer SIEGE', `address ${W1}`, `pre-shared-key ${k}`, 'exit', 'exit', 'crypto ikev2 profile IKE-SIEGE', `match identity remote address ${W1} 255.255.255.255`, 'authentication local pre-share', 'authentication remote pre-share', 'keyring local CLES', 'exit', `crypto ipsec transform-set AES256 ${ESP}`, 'exit', 'crypto ipsec profile VPN-SIEGE', 'set transform-set AES256', 'set ikev2-profile IKE-SIEGE', 'exit', 'interface Tunnel0', `ip address ${T2} ${M30}`, 'tunnel source g0/1', `tunnel destination ${W1}`, 'tunnel mode ipsec ipv4', 'tunnel protection ipsec profile VPN-SIEGE', 'exit', 'router ospf 1', 'network 10.0.0.0 0.0.0.3 area 0', `network ${n(b, 0)} ${W8} area 0`, `network ${n(c, 0)} ${W8} area 0`, 'exit'] } },
+    learn: ['Une interface Tunnel se dépanne comme une interface : montée ou non, puis la route, puis le voisin.', 'C\'est la table de routage qui choisit ce qui est chiffré.', 'Les deux bouts sont en miroir : la source de l\'un est la destination de l\'autre.'], piege: 'Oublier « tunnel mode ipsec ipv4 ». L\'interface reste en GRE, l\'autre bout attend de l\'IPsec, et rien ne passe.', vrai: 'Un paquet chiffré est plus gros que l\'original. Sur un vrai réseau, il faut réduire la taille maximale (ip mtu, ip tcp adjust-mss), sinon certaines pages ne s\'ouvrent pas alors que le ping marche. Le simulateur ne tient pas compte des tailles. Les postes de ce lab n\'ont pas d\'accès à Internet : aucun NAT n\'est réglé.' }; } },
+
+/* ---------- WireGuard ---------- */
+{ id: 'l-vpnpc', fam: 'lab', niv: 4, min: 45, pre: ['l-nat', 'stat'], t: 'VPN d\'accès distant : un poste en télétravail', def: { a: 10, h: 30 }, rnd: () => ({ a: 11 + rnd(80), h: 20 + rnd(60), sans: 1 }), f: v => {
+  const { a, h } = v, S1 = n(a, 10), S2 = n(a, 20), PORT = 51820, T1 = '10.8.0.1', T2 = '10.8.0.2', w = (N, x) => D(N, x).wg || { peers: [] }, pub = (N, x) => V.publique(w(N, x).k), INTRA = { proto: 'tcp', dport: 80 }, CURL = 'curl ' + S2;
+  const dans = (p, x) => p.ips.some(([r, l]) => S.netOf(ip(x), S.pmask(l)) === r), srvOk = N => { const s = w(N, 'SRV1'); return !!s.on && s.a === ip(T1) && s.l === 24 && s.port === PORT && s.peers.length === 1 && s.peers[0].pub === pub(N, 'PC2') && V.dePlages(s.peers[0].ips) === T2 + '/32'; };
+  const pcOk = N => { const c = w(N, 'PC2'), p = c.peers.find(p => p.pub === pub(N, 'SRV1')); return !!c.on && c.a === ip(T2) && !!p && !!p.ep && p.ep[0] === ip(W1) && p.ep[1] === PORT && dans(p, T1) && dans(p, S2) && !dans(p, WEB); }, ouvert = N => D(N, 'R1').nat.statics, seulPort = N => ouvert(N).length > 0 && ouvert(N).every(x => x.proto === 'udp' && x.gport === PORT && x.local === ip(S1));
+  const intra = N => vpn(test(N, 'PC2', S2, INTRA)), libre = N => web(N, 'PC2');
+  const G = [
+  [`Depuis PC2, essaie d'ouvrir l'intranet : « curl http://${S2}/ ».`, N => cur(N, 'PC2', CURL) !== undefined, 'C\'est l\'état de départ : on regarde toujours la panne avant de réparer. Le trajet du paquet, avec l\'outil Ping, montre où il s\'arrête.', `(PC2)\ncurl http://${S2}/`, { q: 'La box de PC2 connaît-elle le réseau du siège ? Et Internet ?' }],
+  [`SRV1 est prêt : ${T1}/24 dans le tunnel, port UDP ${PORT}. Il n'accepte que PC2, avec l'adresse ${T2} et aucune autre.`, srvOk, `Ouvre l'onglet « VPN » de PC2 et copie sa clé publique. Puis, sur SRV1, onglet « VPN » : règle l'adresse et le port, ajoute PC2 comme voisin, avec ${T2}/32 comme adresse autorisée. Un poste perdu figure encore dans la liste : retire-le. Active enfin le tunnel.`, `(SRV1, onglet VPN) Adresse dans le tunnel : ${T1}/24. Port d'écoute : ${PORT}. Enregistrer.\n(SRV1, onglet VPN) Voisin « Portable perdu » : Retirer.\n(SRV1, onglet VPN) Ajouter un voisin : PC2, sa clé publique, adresses autorisées ${T2}/32. Puis Activer.`,
+    { q: 'Quelle clé donne-t-on à l\'autre côté : la publique ou la privée ? Qui doit encore pouvoir entrer ?', d: N => { const s = w(N, 'SRV1'), p = s.peers.find(p => p.pub === pub(N, 'PC2')); if (!s.on && s.a == null && !p) return ''; if (s.a !== ip(T1) || s.l !== 24) return s.a == null ? 'SRV1 n\'a pas encore d\'adresse dans le tunnel.' : `SRV1 a l'adresse ${n2(s.a)}/${s.l} dans le tunnel. Le plan prévoit ${T1}/24.`; if (s.port !== PORT) return `SRV1 écoute sur le port ${s.port || 'automatique'}. Le plan prévoit ${PORT}.`; if (!p) return s.peers.some(p => p.nom !== 'Portable perdu') ? 'La clé enregistrée sur SRV1 n\'est pas la clé publique de PC2. Copie-la depuis l\'onglet « VPN » de PC2.' : 'SRV1 ne connaît pas encore PC2 : il lui faut sa clé publique.'; if (V.dePlages(p.ips) !== T2 + '/32') return `SRV1 accepte de PC2 les adresses ${V.dePlages(p.ips)}. ${dans(p, T2) ? 'C\'est trop large : PC2 pourrait se faire passer pour un autre' : 'PC2 aura ' + T2 + ' : ses paquets seraient jetés'}. Une seule adresse s'écrit ${T2}/32.`; if (s.peers.length > 1) return `SRV1 accepte encore ${lie(s.peers.filter(q => q !== p).map(q => q.nom || 'un autre poste'))}. Celui qui a ce poste peut entrer dans le réseau.`; return s.on ? '' : 'Tout est réglé sur SRV1, mais le tunnel est arrêté.'; } }],
+  [`PC2 a l'adresse ${T2}/24. Il envoie dans le tunnel le trafic du siège, pas le reste d'Internet.`, N => pcOk(N) && libre(N), `Même démarche dans l'autre sens : la clé publique de SRV1. PC2 doit aussi savoir où le trouver : le point d'accès est l'adresse publique du siège, avec le port. Les adresses autorisées disent à PC2 quoi envoyer dans le tunnel : le réseau du siège et celui du tunnel.`, `(PC2, onglet VPN) Adresse dans le tunnel : ${T2}/24. Enregistrer.\n(PC2, onglet VPN) Ajouter un voisin : SRV1, sa clé publique, adresses autorisées ${n(a, 0)}/24, 10.8.0.0/24, point d'accès ${W1}:${PORT}. Puis Activer.`,
+    { q: 'Depuis chez lui, à quelle adresse PC2 peut-il joindre le siège ? Celle de SRV1 a-t-elle un sens sur Internet ?', d: N => { const c = w(N, 'PC2'), p = c.peers.find(p => p.pub === pub(N, 'SRV1')); if (c.a == null && !c.peers.length) return ''; if (c.a !== ip(T2)) return c.a == null ? 'PC2 n\'a pas encore d\'adresse dans le tunnel.' : `PC2 a l'adresse ${n2(c.a)} dans le tunnel. SRV1 n'accepte de lui que ${T2}.`; if (!p) return c.peers.length ? 'La clé enregistrée sur PC2 n\'est pas la clé publique de SRV1.' : 'PC2 ne connaît pas encore SRV1.'; if (!p.ep) return 'PC2 ne sait pas où trouver SRV1 : il manque le point d\'accès.'; if (p.ep[0] !== ip(W1)) return `PC2 cherche SRV1 à ${n2(p.ep[0])}.${p.ep[0] === ip(S1) ? ' C\'est une adresse privée du siège : elle n\'existe pas sur Internet.' : ''} Il faut l'adresse publique du siège.`; if (p.ep[1] !== PORT) return `PC2 appelle le port ${p.ep[1]}, SRV1 écoute sur ${PORT}.`; if (dans(p, WEB)) return 'PC2 envoie tout dans le tunnel, même le trafic d\'Internet. Le siège devrait tout transporter. Limite les adresses autorisées aux deux réseaux utiles.'; if (!dans(p, S2)) return `Le réseau du siège (${n(a, 0)}/24) n'est pas dans les adresses autorisées de PC2 : il l'enverrait à sa box, en clair.`; if (!dans(p, T1)) return 'Le réseau du tunnel (10.8.0.0/24) manque dans les adresses autorisées de PC2.'; return c.on ? '' : 'Tout est réglé sur PC2, mais le tunnel est arrêté.'; } }],
+  [`Le tunnel s'ouvre : PC2 obtient une réponse de ${T1}. Depuis Internet, R1 ne laisse entrer que ce port.`, N => vpn(test(N, 'PC2', T1)) && seulPort(N), `La demande de PC2 arrive sur l'adresse publique de R1, pas sur SRV1. R1 doit la lui remettre : c'est une redirection de port, donc un NAT statique, pour un seul port UDP.`, `(R1)\nconfigure terminal\nip nat inside source static udp ${S1} ${PORT} interface g0/1 ${PORT}`,
+    { q: `Un paquet arrive sur ${W1}, port ${PORT}. Que doit en faire R1 ?`, d: N => { const L = ouvert(N); if (!L.length) return ''; const t = L.find(x => !x.proto); if (t) return `R1 redirige tous les ports vers ${n2(t.local)}. Tout Internet peut essayer chacun de ses services. Un seul port suffit.`; const u = L.find(x => x.proto === 'tcp'); if (u) return `La redirection du port ${u.gport} est en TCP. WireGuard parle en UDP.`; const x = L.find(x => x.local !== ip(S1)) || L.find(x => x.gport !== PORT || x.lport !== PORT); if (x) return `R1 redirige le port ${x.gport} vers ${n2(x.local)}, port ${x.lport}. Le plan prévoit ${PORT} vers SRV1 (${S1}), même port.`; return sansRep(N, 'PC2', T1); } }],
+  ['PC2 ouvre l\'intranet de SRV2 par le tunnel. Il ouvre toujours le site public sans passer par le siège.', N => intra(N) && libre(N), `Le tunnel s'arrête à SRV1, et l'intranet est sur une autre machine. Deux choses manquent. SRV1 doit transmettre les paquets des autres : une case de son onglet « VPN ». SRV2 doit pouvoir répondre : pour lui, 10.8.0.0/24 est un réseau inconnu, il confie la réponse à sa passerelle, R1. À R1 de savoir que ce réseau est derrière SRV1.`, `(SRV1, onglet VPN) Transmettre vers le réseau local : coché. Enregistrer.\n(R1)\nconfigure terminal\nip route 10.8.0.0 255.255.255.0 ${S1}`,
+    { q: 'La demande arrive chez SRV2. À qui envoie-t-il sa réponse, et que fait ce dernier ?', d: N => { if (!vpn(test(N, 'PC2', T1))) return ''; const r = test(N, 'PC2', S2, INTRA); if (r.ok) return libre(N) ? '' : 'L\'intranet s\'ouvre, mais le trafic d\'Internet passe aussi par le siège, ou n\'aboutit plus.'; const x = D(N, 'R1').routes.find(x => x.net === ip('10.8.0.0')); return x && x.nh !== ip(S1) ? `R1 envoie le réseau du tunnel vers ${x.nh != null ? n2(x.nh) : S.shortIf(x.ifn || '')}. Le bout du tunnel est SRV1, ${S1}.` : InspecteurIOS.pourquoi(N, r, 'PC2', ip(S2)); } }],
+  ['Lis l\'état du tunnel sur PC2 : « wg show ».', N => !!cur(N, 'PC2', 'wg show') && V.etatWg(N, D(N, 'PC2')).some(e => e.ok) && !!D(N, 'PC2').vpnm, '« latest handshake » : le dernier échange de clés réussi. S\'il manque, le tunnel n\'a jamais marché, même si le poste l\'affiche comme activé.', `(PC2)\nping ${T1}\nwg show`, { q: 'Quelle ligne prouve que SRV1 a répondu ?', d: N => cur(N, 'PC2', 'wg show') && V.etatWg(N, D(N, 'PC2')).some(e => e.ok) && !D(N, 'PC2').vpnm ? 'Aucun échange encore : WireGuard attend d\'avoir un paquet à envoyer. Lance un ping vers ' + T1 + ', puis recommence.' : '' }]];
+  return { ctx: 'Une personne du service achats passe en télétravail deux jours par semaine. Elle doit ouvrir l\'intranet depuis chez elle. Le mois dernier, un portable de l\'entreprise a été perdu dans un train.', dem: ['PC2 rejoint le réseau du siège par un tunnel chiffré, et rien d\'autre n\'est exposé sur Internet.', 'Le portable perdu ne peut plus entrer.'],
+    notion: { p: ['Un VPN d\'accès distant relie un seul poste au réseau de l\'entreprise. Le poste chiffre lui-même son trafic. Il reçoit une adresse de plus, valable dans le tunnel seulement.', 'WireGuard est un VPN récent et libre. Chaque appareil a deux clés : la privée ne le quitte jamais, la publique se donne aux autres. Un appareil n\'accepte que les clés publiques de sa liste. À un inconnu, il ne répond rien du tout.'], mots: [['Clé publique, clé privée', 'une paire. Ce qui est protégé avec l\'une ne s\'ouvre qu\'avec l\'autre. Seule la publique se partage.'], ['Voisin (peer)', 'un appareil autorisé, reconnu à sa clé publique.'], ['Adresses autorisées', 'AllowedIPs. À l\'envoi : ce qui part dans le tunnel vers ce voisin. À l\'arrivée : les seules adresses qu\'il a le droit d\'utiliser.'], ['Point d\'accès', 'Endpoint : l\'adresse et le port où appeler le voisin.'], ['Redirection de port', 'un NAT statique limité à un port : le reste ne traverse pas.']], src: [['WireGuard : principe', 'https://www.wireguard.com/'], ['WireGuard : prise en main', 'https://www.wireguard.com/quickstart/'], ['Manuel de wg', 'https://man7.org/linux/man-pages/man8/wg.8.html']] },
+    plan: [['Élément', 'Adresse', 'Rôle'], ['SRV1', S1, `serveur VPN, UDP ${PORT}`], ['SRV2', S2, 'intranet (web)'], ['PC1', n(a, 21), 'poste du siège'], ['R1', `${n(a, 254)} et ${W1}`, 'passerelle, NAT'], ['Tunnel', `10.8.0.0/24 : SRV1 ${T1}, PC2 ${T2}`, 'WireGuard'], ['PC2, chez lui', n(1, h), 'télétravail, derrière sa box'], ['Site public', WEB, 'Internet']],
+    start: { devs: { SRV1: P(90, 430), SRV2: P(240, 430), PC1: P(390, 430), SW1: P(240, 270), R1: P(380, 130), FAI: P(580, 130), WEB: P(580, 300), BOX: P(770, 130), PC2: P(890, 300) }, links: [['SRV1', '', 'SW1', 'f0/1'], ['SRV2', '', 'SW1', 'f0/2'], ['PC1', '', 'SW1', 'f0/3'], ['SW1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'FAI', 'g0/0'], ['FAI', 'g0/2', 'WEB', ''], ['FAI', 'g0/1', 'BOX', 'g0/1'], ['BOX', 'g0/0', 'PC2', '']], lock: ['FAI', 'WEB', 'BOX'], nom: { SRV1: 'Serveur VPN', SRV2: 'Intranet', WEB: 'Site public', PC2: 'Télétravail' }, zones: [[20, 60, 440, 460, 'Siège'], [500, 60, 160, 340, 'Internet'], [700, 60, 260, 340, 'Domicile']],
+      pc: { SRV1: st(S1, n(a, 254)), SRV2: st(S2, n(a, 254)), PC1: st(n(a, 21), n(a, 254)), PC2: st(n(1, h), n(1, 1)), WEB: st(WEB, '198.51.100.1') }, srv: { SRV2: { web: 1 }, WEB: { web: 1 } }, wg: { PC2: {}, SRV1: { peers: [{ nom: 'Portable perdu', pub: V.publique(V.cle('portable perdu')), ips: '10.8.0.9/32' }] } },
+      cli: { FAI, SW1: ['hostname SW1'], ...Object.fromEntries([['R1', a, 254, W1, 1], ['BOX', 1, 1, W2, 5]].map(([r, x, y, W, g]) => [r, ['hostname ' + r, ...intf('g0/0', n(x, y), M24, 'ip nat inside'), ...intf('g0/1', W, M30, 'ip nat outside'), `ip route 0.0.0.0 0.0.0.0 203.0.113.${g}`, `access-list 1 permit ${n(x, 0)} ${W8}`, 'ip nat inside source list 1 interface g0/1 overload']])) } },
+    goals: fin(G, 'R1'), sol: { wg: { SRV1: { on: 1, a: T1 + '/24', port: PORT, fwd: 1, oubli: ['Portable perdu'], peers: [{ de: 'PC2', ips: T2 + '/32' }] }, PC2: { on: 1, a: T2 + '/24', peers: [{ de: 'SRV1', ips: `${n(a, 0)}/24, 10.8.0.0/24`, ep: `${W1}:${PORT}` }] } }, cli: { R1: [`ip nat inside source static udp ${S1} ${PORT} interface g0/1 ${PORT}`, `ip route 10.8.0.0 255.255.255.0 ${S1}`] } },
+    learn: ['Retirer une clé publique de la liste suffit à fermer la porte à un poste perdu.', 'Un VPN d\'accès a besoin de trois choses : un port redirigé, un serveur qui transmet, et une route de retour vers le réseau du tunnel.', 'WireGuard se tait quand quelque chose ne va pas : regarde le dernier échange de clés.'], piege: 'Voir le tunnel « activé » sur le poste et croire qu\'il marche. WireGuard s\'active même si personne ne répond en face.', vrai: 'Le réseau d\'une box est souvent 192.168.1.0/24. Si l\'entreprise utilise le même, le poste croit que le serveur est chez lui et n\'utilise pas le tunnel : une bonne raison de choisir un autre réseau au bureau. En entreprise, on ajoute souvent un second moyen de prouver son identité (un code sur le téléphone), que WireGuard seul ne sait pas demander.' }; } }
+]);
+})();
+/* =====================================================================
    Comparer une vraie configuration (show running-config) à l'objectif d'un lab. Sans page.
    Le principe : le lab est résolu dans une copie, l'appareil choisi y est remplacé par la configuration collée, et on regarde quels objectifs tiennent.
    Un écart n'est une erreur que s'il empêche un objectif : on remet les écarts un par un, et ceux qui ne gênent rien sont annoncés « sans conséquence ».
@@ -10544,11 +11050,11 @@ function evalue(R, N) { rejoue(N, R.postes); return R.buts.map(b => essai(b.ok, 
 
 /* ---------- Découper une configuration en éléments : un réglage = une clé, ses lignes ---------- */
 const VIDE = /^(version|building|current|using|!|end$|no service |service timestamps debug|ip classless|no ip address|duplex auto|speed auto|log-adjacency|description$|line aux)/i;
-const SEUL = [/^ipv6 route \S+/, /^ipv6 nd (?:prefix \S+|ra suppress)/, /^ipv6 ospf (?:cost|priority|hello-interval|dead-interval|\d+ area)/, /^service timestamps log/, /^clock (?:timezone|summer-time)/, /^ntp (?:master|source|server \S+)/, /^logging (?:trap|buffered|console|facility|source-interface)/, /^snmp-server (?:location|contact|community \S+|host \S+|group \S+ v3 \S+|enable traps snmp)/, /^ip dhcp snooping (?:vlan|limit rate)/, /^ip arp inspection (?:vlan|validate|filter \S+|limit)/, /^errdisable recovery interval/, /^spanning-tree portfast (?:bpduguard )?default/, /^spanning-tree (?:portfast|bpduguard)/, /^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
+const SEUL = [/^tunnel (?:source|mode|destination|protection)/, /^crypto map(?= \S+$)/, /^ipv6 route \S+/, /^ipv6 nd (?:prefix \S+|ra suppress)/, /^ipv6 ospf (?:cost|priority|hello-interval|dead-interval|\d+ area)/, /^service timestamps log/, /^clock (?:timezone|summer-time)/, /^ntp (?:master|source|server \S+)/, /^logging (?:trap|buffered|console|facility|source-interface)/, /^snmp-server (?:location|contact|community \S+|host \S+|group \S+ v3 \S+|enable traps snmp)/, /^ip dhcp snooping (?:vlan|limit rate)/, /^ip arp inspection (?:vlan|validate|filter \S+|limit)/, /^errdisable recovery interval/, /^spanning-tree portfast (?:bpduguard )?default/, /^spanning-tree (?:portfast|bpduguard)/, /^ip route \S+ \S+/, /^(no )?ip domain-lookup/, /^enable \S+/, /^username \S+/, /^ip nat inside source list \S+/, /^ip nat pool \S+/, /^ip nat inside source static (?:(?:tcp|udp) \S+ \S+|\S+)/, /^access-list \S+/, /^spanning-tree vlan \S+ priority/, /^spanning-tree mode/, /^banner \S+/, /^ip (?:default-gateway|domain-name|ssh version)/, /^hostname/, /^login block-for/, /^security passwords min-length/, /^service password-encryption/, /^ip routing/,
   /^ip address \S+ \S+ secondary/, /^ip address/, /^encapsulation/, /^switchport (?:access vlan|mode|trunk native vlan|trunk allowed vlan|voice vlan|port-security (?:maximum|violation|mac-address sticky)|port-security)/, /^ip access-group \S+ (?:in|out)/, /^ip nat (?=inside|outside)/, /^standby \d+ (?:ip|priority|preempt|track \S+)/, /^standby version/, /^glbp \d+ (?:ip|priority|preempt|load-balancing)/, /^(?:clock rate|bandwidth|description|duplex|speed|channel-group|name)/, /^ip ospf (?:cost|priority|hello-interval|dead-interval|\d+ area)/, /^ip helper-address/,
   /^version/, /^router-id/, /^eigrp router-id/, /^network \S+/, /^(?:password|login|logging synchronous|exec-timeout|history size|transport input|access-class)/];
-const cle = l => { if (/^ip access-group/.test(l)) return 'ip access-group ' + l.split(' ')[3]; if (/^ip nat (inside|outside)$/.test(l)) return 'ip nat'; if (/^ipv6 address \S+ link-local/.test(l)) return 'ipv6 address link-local'; if (/^switchport port-security mac-address sticky \S/.test(l)) return ''; for (const r of SEUL) { const m = r.exec(l); if (m) return m[0].trim(); } return l; };
-const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^ipv6 router ospf/, () => 'ipv6 router ospf'], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|arp access-list \S+|ip access-list \S+ \S+|ip dhcp pool \S+)$/;
+const cle = l => { if (/^crypto isakmp key/.test(l)) return 'crypto isakmp key address ' + l.replace(/^.* address /, ''); if (/^ip access-group/.test(l)) return 'ip access-group ' + l.split(' ')[3]; if (/^ip nat (inside|outside)$/.test(l)) return 'ip nat'; if (/^ipv6 address \S+ link-local/.test(l)) return 'ipv6 address link-local'; if (/^switchport port-security mac-address sticky \S/.test(l)) return ''; for (const r of SEUL) { const m = r.exec(l); if (m) return m[0].trim(); } return l; };
+const TETES = [[/^interface (.+)/, m => 'interface ' + m[1]], [/^router (rip|ospf|eigrp)/, m => 'router ' + m[1]], [/^ipv6 router ospf/, () => 'ipv6 router ospf'], [/^line con/, () => 'line con'], [/^line vty/, () => 'line vty']], ENTIER = /^(vlan \d+|arp access-list \S+|ip access-list \S+ \S+|ip dhcp pool \S+|crypto (isakmp policy|ipsec|map|ikev2 \w+) \S+ ?.*)$/, cleE = l => /^crypto ipsec transform-set/.test(l) ? l.split(' ').slice(0, 4).join(' ') : l;
 /* clé → { b : bloc, h : ligne d'en-tête, k : réglage, L : lignes } */
 function elements(N, d) {
   const clair = Object.assign({}, d, { pwenc: false }), T = X.runCfg(N, clair).split('\n'), M = new Map(); let b = '', h = '', ent = null;
@@ -10556,7 +11062,7 @@ function elements(N, d) {
   if (d.pwenc) met('service password-encryption', 'service password-encryption');
   for (const brut of T) {
     let l = brut.trim(); if (!l || l === '!') continue; const ind = brut[0] === ' ';
-    if (!ind) { b = h = ''; ent = null; const t = TETES.find(([r]) => r.test(l)); if (t) { b = t[1](t[0].exec(l)); h = l; const phys = /^interface (Gig|Fast|Ser)[^.]*$|^interface Vlan1$|^line con/.test(l); if (!phys) met('#', l); continue; } if (ENTIER.test(l)) { ent = l; met(l, l); continue; } }
+    if (!ind) { b = h = ''; ent = null; const t = TETES.find(([r]) => r.test(l)); if (t) { b = t[1](t[0].exec(l)); h = l; const phys = /^interface (Gig|Fast|Ser)[^.]*$|^interface Vlan1$|^line con/.test(l); if (!phys) met('#', l); continue; } if (ENTIER.test(l)) { ent = cleE(l); met(ent, l); continue; } }
     else if (ent) { const b0 = b; b = ''; met(ent, ' ' + l); b = b0; continue; }
     if (VIDE.test(l) && !(b && /^version/.test(l)) || /^line aux/.test(h)) continue;
     if (d.secret && /^enable secret/.test(l) && !X.dejaCh(d.secret)) l = 'enable secret ' + d.secret;
@@ -10568,7 +11074,7 @@ function elements(N, d) {
 /* L'inverse : un texte que le simulateur peut relire. Une interface de routeur est éteinte d'origine : son en-tête suffit à dire qu'elle est allumée. */
 const RB = [/^\|/, /^interface /, /^router rip/, /^router ospf/, /^router eigrp/, /^ipv6 router ospf/, /^line con/, /^line vty/], APRES = /^\|(ipv6 route|ip (default-gateway|route|nat|access-list)|access-list|banner|login|ip routing)/;
 const RI = [/^encapsulation/, /^no switchport/, /^ip address (?!.*secondary)/, /^ip address/, /^switchport trunk/, /^switchport access/, /^switchport mode/, /^switchport port-security$/, /^switchport/, /^standby version/, /^standby \d+ ip/, /^glbp \d+ ip/, /^(?!shutdown|channel-group)/, /^channel-group/, /^shutdown/];
-const RG = [/^hostname/, /^ip routing|^ipv6 unicast-routing/, /^vlan /, /^(?!ip nat|ip route|access-list|ip access-list)/, /^ip nat pool/, /^ip route/, /^ip access-list|^access-list/, /^ip nat/];
+const RG = [/^hostname/, /^ip routing|^ipv6 unicast-routing/, /^vlan /, /^crypto isakmp/, /^crypto ikev2 proposal/, /^crypto ikev2 policy/, /^crypto ikev2 keyring/, /^crypto ikev2/, /^crypto ipsec transform/, /^crypto ipsec/, /^crypto map/, /^(?!ip nat|ip route|access-list|ip access-list)/, /^ip nat pool/, /^ip route/, /^ip access-list|^access-list/, /^ip nat/];
 const rang = (R, x) => { const k = R.findIndex(r => r.test(x)); return k < 0 ? R.length : k; };
 function compose(M, d) {
   const E = [...M.values()], blocs = [...new Set(E.map(e => e.b))]; if (d) for (const n of Object.keys(d.ifs)) if (/^(Gig|Ser)[^.]*$/.test(n) && d.kind === 'router' && !blocs.includes('interface ' + n) || n === 'Vlan1' && !blocs.includes('interface Vlan1')) blocs.push('interface ' + n);
@@ -10602,7 +11108,7 @@ function devine(R, texte) {
   const L = nettoie(texte).L, n = nomDe(L)[0], A = R.appareils; if (n) { const a = A.find(a => a.nom.toLowerCase() === n.toLowerCase() || a.id.toLowerCase() === n.toLowerCase()); if (a) return { id: a.id, sur: 1 }; }
   const g = genre(L), a = A.find(a => a.kind === g) || A[0]; return a ? { id: a.id, sur: 0 } : null;
 }
-const genre = L => L.some(l => /^\s*(switchport|spanning-tree portfast|interface (fa|fastethernet) ?0\/([5-9]|[12]\d))/i.test(l)) ? 'switch' : L.some(l => /^\s*(router (rip|ospf|eigrp)|ipv6 (router|unicast-routing|nd)|ip nat|encapsulation|clock rate|interface ser)/i.test(l)) ? 'router' : '';
+const genre = L => L.some(l => /^\s*(switchport|spanning-tree portfast|interface (fa|fastethernet) ?0\/([5-9]|[12]\d))/i.test(l)) ? 'switch' : L.some(l => /^\s*(router (rip|ospf|eigrp)|crypto|interface tunnel|ipv6 (router|unicast-routing|nd)|ip nat|encapsulation|clock rate|interface ser)/i.test(l)) ? 'router' : '';
 /* Numéro de la ligne collée qui a donné ce réglage */
 function situe(L, b, l) {
   const nu = x => x.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^\S+[>#] ?/, ''), v = nu(l), can = x => { const m = /^interface (.+)$/.exec(nu(x)); return m ? 'interface ' + LectureIOS.canonIf(m[1]) : nu(x).replace(/^line con(sole)? 0.*/, 'line con').replace(/^line vty.*/, 'line vty').replace(/^((?:ipv6 )?router \w+).*/, '$1'); }, B = b ? can(b.replace(/^line con$/, 'line con 0')) : ''; let c = '';
@@ -10642,8 +11148,10 @@ function compare(R, id, texte) {
   const rend = t => noms.reduce((t, [a, b]) => t.split(b).join(a).replace(new RegExp('\\b' + ExpliqueIOS.nomCourt(b).replace(/\//g, '\\/') + '(?=\\d)', 'g'), ExpliqueIOS.nomCourt(a)), t);
   const habille = e => { const x = ExpliqueIOS.ecart(e, C); for (const k of ['t', 'p', 'v']) x[k] = rend(x[k]); x.att = x.att.map(rend); x.cor = x.cor.map(rend); e.lignes.forEach(l => { if (!l.n) l.l = rend(l.l); }); return Object.assign(e, x); };
   const non = P.r.non.map(x => { const l = L0[x.n - 1]; return Object.assign({}, x, { l: l && l.trim() || x.l, pourquoi: rend(x.pourquoi) }); });
-  return { id, run, coupe: run && !L.some(l => /^\s*end\s*$/i.test(l)), noms, buts: R.buts.map((b, i) => ({ i, t: b.t, ici: ap ? ap.tient[i] : false, ok: final[i] || !base[i] })).filter(b => b.ici || !b.ok), ko: groupe(ko.sort((a, b) => a.buts[0] - b.buts[0])).map(habille), plan: groupe(plan).map(habille), sans: groupe(ok).map(e => Object.assign(e, { t: rend(ExpliqueIOS.court(e)) })), non, lues: P.r.ok.length, note, sauve: R.buts.some(b => /sauvegarde/i.test(b.t)) };
+  return { id, run, coupe: run && !L.some(l => /^\s*end\s*$/i.test(l)), noms, buts: R.buts.map((b, i) => ({ i, t: b.t, ici: ap ? ap.tient[i] : false, ok: final[i] || !base[i] })).filter(b => b.ici || !b.ok), ko: groupe(suite(ko.sort((a, b) => a.buts[0] - b.buts[0]))).map(habille), plan: groupe(plan).map(habille), sans: groupe(ok).map(e => Object.assign(e, { t: rend(ExpliqueIOS.court(e)) })), non, lues: P.r.ok.length, note, sauve: R.buts.some(b => /sauvegarde/i.test(b.t)) };
 }
+/* Les blocs d'un VPN se citent l'un l'autre : on corrige d'abord celui qui est cité */
+function suite(E) { const v = e => !e.bloc && /^crypto/.test(e.k), n = e => rang(RG, e.k), V = E.filter(v).sort((a, b) => n(a) - n(b)), I = E.filter(e => e.bloc); return I.length && V.length ? [...V, ...E.filter(e => !v(e))] : E.map(e => v(e) ? V.shift() : e); }
 /* Le même écart sur plusieurs ports : une seule explication */
 function groupe(E) {
   const o = []; for (const e of E) { const v = JSON.stringify([e.k, e.type, e.a.map(x => x.L), e.b.map(x => x.L)]), g = /^interface (Fast|Gigabit)/.test(e.bloc) && !/\./.test(e.bloc) && e.k !== '#' && o.find(x => x.v === v && x.f === e.bloc.replace(/\d+$/, '')); if (g) { g.ports.push(e.bloc.slice(10)); g.K.push(...e.K); g.buts = [...new Set([...(g.buts || []), ...(e.buts || [])])]; } else o.push(Object.assign(e, { v, f: e.bloc.replace(/\d+$/, ''), ports: /^interface /.test(e.bloc) ? [e.bloc.slice(10)] : [] })); }
@@ -10676,7 +11184,7 @@ const versQui = (c, P) => { const V = [...new Set(P.map(p => (enFace(c, p.replac
 const nomReseau = (net, m) => plen(ip2n(m)) === 0 ? 'tout le reste (route par défaut)' : `${net}${pl(m)}`;
 const ailleurs = (c, l) => { const x = c.B.find(e => e.k === 'ip address' && e.b !== c.e.bloc && e.L[0] === l); return x ? x.b.slice(10) : ''; };
 
-const V = { v6b: 'show ipv6 interface brief', v6i: 'show ipv6 interface', v6r: 'show ipv6 route', v6o: 'show ipv6 ospf neighbor', ib: 'show ip interface brief', run: 'show running-config', rt: 'show ip route', vl: 'show vlan brief', tr: 'show interfaces trunk', acl: 'show access-lists', nat: 'show ip nat statistics', on: 'show ip ospf neighbor', en: 'show ip eigrp neighbors', pr: 'show ip protocols', hs: 'show standby brief', gl: 'show glbp brief', ps: 'show port-security', st: 'show spanning-tree', ec: 'show etherchannel summary', ssh: 'show ip ssh', sn: 'show ip dhcp snooping', da: 'show ip arp inspection', dai: 'show ip arp inspection interfaces', er: 'show interfaces status err-disabled', rec: 'show errdisable recovery', ck: 'show clock', nt: 'show ntp associations', lo: 'show logging', sc: 'show snmp community', sg: 'show snmp group', sh: 'show snmp host' };
+const V = { v6b: 'show ipv6 interface brief', v6i: 'show ipv6 interface', v6r: 'show ipv6 route', v6o: 'show ipv6 ospf neighbor', ib: 'show ip interface brief', run: 'show running-config', rt: 'show ip route', vl: 'show vlan brief', tr: 'show interfaces trunk', acl: 'show access-lists', nat: 'show ip nat statistics', on: 'show ip ospf neighbor', en: 'show ip eigrp neighbors', pr: 'show ip protocols', hs: 'show standby brief', gl: 'show glbp brief', ps: 'show port-security', st: 'show spanning-tree', ec: 'show etherchannel summary', ssh: 'show ip ssh', sn: 'show ip dhcp snooping', da: 'show ip arp inspection', dai: 'show ip arp inspection interfaces', er: 'show interfaces status err-disabled', rec: 'show errdisable recovery', ck: 'show clock', nt: 'show ntp associations', lo: 'show logging', sc: 'show snmp community', sg: 'show snmp group', sh: 'show snmp host', ip: 'show crypto isakmp policy', ik: 'show crypto isakmp key', sa: 'show crypto isakmp sa', es: 'show crypto ipsec sa', ts: 'show crypto ipsec transform-set', cm: 'show crypto map', s2: 'show crypto ikev2 sa', p2: 'show crypto ikev2 proposal', r2: 'show crypto ikev2 profile' };
 
 /* ---------- Réglages d'une interface ---------- */
 function adresse(c) {
@@ -10694,7 +11202,24 @@ const sert = (c, a) => { const p = passerellePour(c, a), r = sautPour(c, a); ret
 const IF = /^interface /, VLN = l => mots(l, 0) === 'vlan' ? mots(l, 1) : '';
 
 const etat3 = (c, abs = 'absent', trop = 'en trop', autre = 'différent') => c.e.type === 'manque' ? abs : c.e.type === 'trop' ? trop : autre;
+/* ---------- VPN : une ligne d'un bloc crypto, des deux côtés ---------- */
+const dans = (L, re) => { const l = L.map(x => x.trim()).find(x => re.test(x)); return l ? l.replace(re, '').trim() : ''; }, diff = (c, T) => T.map(([re, n]) => [n, dans(c.a, re), dans(c.b, re)]).filter(([, a, b]) => a !== b).map(([n, a, b]) => b ? `${n} « ${b} » ${a ? `au lieu de « ${a} »` : 'en trop'}` : `pas ${/^[aAi]/.test(n) ? 'd\'' : 'de '}${n} (« ${a} » attendu)`);
+const crypto = (nom, T, p, v, abs) => c => { const n = mots(c.e.k, /^crypto (isakmp|ipsec|ikev2)/.test(c.e.k) ? 3 : 2), D = c.e.type === 'change' ? diff(c, T) : []; return { t: `${nom} ${n}${c.e.type === 'change' ? ' : ' + (liste(D) || 'lignes différentes') : ' ' + etat3(c, abs || 'absent')}`, p: c.e.type === 'trop' ? 'Le lab n\'en a pas besoin, et elle passe avant les bons réglages.' : p, v }; };
 const REGLES = [
+[/^$/, /^crypto isakmp policy/, crypto('Politique ISAKMP', [[/^encr\S* /, 'chiffrement'], [/^hash /, 'hachage'], [/^authentication /, 'authentification'], [/^group /, 'groupe']], 'Les deux routeurs comparent ces quatre choix. Un seul différent, et la phase 1 échoue. Ce qui n\'est pas écrit garde sa valeur d\'origine : DES, SHA-1, rsa-sig, groupe 1.', V.ip, 'absente')],
+[/^$/, /^crypto isakmp key/, c => ({ t: `Clé partagée pour ${mots(c.e.k, 4)} ${etat3(c, 'absente', 'en trop', 'différente')}`, p: 'La clé est liée à l\'adresse publique de l\'autre routeur, et doit être la même des deux côtés, majuscules comprises. Sinon les deux routeurs ne se reconnaissent pas.', v: V.ik })],
+[/^$/, /^crypto ipsec transform-set/, crypto('Transform-set', [[/^crypto ipsec transform-set \S+ /, 'protection'], [/^mode /, 'mode']], 'C\'est la protection des données (phase 2). Les deux routeurs doivent en avoir une en commun, sinon aucun paquet n\'est chiffré.', V.ts)],
+[/^$/, /^crypto map/, crypto('Crypto map', [[/^set peer /, 'voisin'], [/^set transform-set /, 'transform-set'], [/^match address /, 'ACL'], [/^set pfs /, 'PFS']], 'Une crypto map a besoin de trois réponses : quel trafic protéger (match address), vers quel voisin (set peer), avec quelle protection (set transform-set). S\'il en manque une, elle ne sert à rien.', V.cm, 'absente')],
+[/^$/, /^crypto ipsec profile/, crypto('Profil IPsec', [[/^set transform-set /, 'transform-set'], [/^set ikev2-profile /, 'profil IKEv2'], [/^set pfs /, 'PFS']], 'L\'interface Tunnel s\'en sert pour chiffrer. Sans transform-set, il n\'y a pas de protection. Sans profil IKEv2, le routeur parle IKEv1, et l\'autre ne répond pas.', V.s2)],
+[/^$/, /^crypto ikev2 proposal/, crypto('Proposal IKEv2', [[/^encryption /, 'chiffrement'], [/^integrity /, 'intégrité'], [/^group /, 'groupe']], 'Une proposal réunit trois choix. Il en faut au moins un en commun avec l\'autre routeur pour chacun, et une proposal incomplète ne sert pas.', V.p2, 'absente')],
+[/^$/, /^crypto ikev2 policy/, crypto('Policy IKEv2', [[/^proposal /, 'proposal']], 'Une proposal ne sert que si une policy la met en service. Sinon le routeur propose ses valeurs d\'origine.', V.p2, 'absente')],
+[/^$/, /^crypto ikev2 keyring/, crypto('Trousseau IKEv2', [[/^peer /, 'voisin'], [/^address /, 'adresse'], [/^pre-shared-key /, 'clé']], 'Le trousseau dit quelle clé sert pour quelle adresse. L\'adresse est celle de l\'autre routeur, vue d\'Internet, et la clé est la même des deux côtés.', V.s2)],
+[/^$/, /^crypto ikev2 profile/, crypto('Profil IKEv2', [[/^match identity remote address /, 'voisin accepté'], [/^authentication local /, 'authentification locale'], [/^authentication remote /, 'authentification du voisin'], [/^keyring local /, 'trousseau']], 'Le profil dit quel voisin est accepté, et comment chacun prouve son identité. S\'il manque une de ces lignes, le profil est incomplet et ne sert pas.', V.r2)],
+[IF, /^crypto map/, c => ({ t: `${c.ou} : crypto map ${etat3(c, 'pas posée', 'posée en trop', 'différente')}`, p: 'Une crypto map agit sur ce qui sort par l\'interface où elle est posée. Ailleurs, ou nulle part, le trafic part en clair.', v: V.cm })],
+[IF, /^tunnel source/, c => ({ t: `${c.ou} : départ du tunnel ${etat3(c)}`, p: 'Le départ est l\'interface, ou l\'adresse publique, de ce routeur. L\'autre bout l\'attend comme arrivée : les deux se répondent en miroir.', v: V.ib })],
+[IF, /^tunnel destination/, c => ({ t: `${c.ou} : arrivée du tunnel ${c.e.type === 'change' ? `à ${mots(c.b[0], 2)} au lieu de ${mots(c.a[0], 2)}` : etat3(c, 'absente')}`, p: 'L\'arrivée est l\'adresse publique de l\'autre routeur. Fausse, les paquets partent vers une adresse où personne n\'attend ce tunnel.', v: V.ib })],
+[IF, /^tunnel mode/, c => ({ t: `${c.ou} : ${c.a.length ? 'mode GRE au lieu d\'IPsec' : 'mode IPsec en trop'}`, p: 'Une interface Tunnel est en GRE d\'origine. Les deux bouts doivent utiliser le même mode.', v: 'show interfaces tunnel 0' })],
+[IF, /^tunnel protection/, c => ({ t: `${c.ou} : protection du tunnel ${etat3(c, 'absente')}`, p: 'Cette ligne relie l\'interface au profil IPsec. En mode IPsec, le tunnel ne monte pas sans elle. En mode GRE, il monte, mais rien n\'est chiffré.', v: V.s2 })],
 /* ---------- IPv6 ---------- */
 [/^$/, /^ipv6 unicast-routing/, c => ({ t: `Routage IPv6 ${etat3(c, 'pas activé', 'activé en trop')}`, p: 'D\'origine, un routeur Cisco ne transmet pas l\'IPv6 et ne s\'annonce pas aux postes. Ses adresses et ses routes sont là, mais elles ne servent à rien.', v: V.v6i + ' : une interface qui route écoute l\'adresse FF02::2' })],
 [/^$/, /^ipv6 route/, c => { const [r, m] = mots(c.e.k, 2).split('/'), R = m === '0' ? 'tout le reste (route IPv6 par défaut)' : `${r}/${m}`, s = l => l.split(' ').slice(3).join(' '); return { t: `Route vers ${R} ${c.e.type === 'change' ? `: ${c.b.map(s).join(' et ')} au lieu de ${c.a.map(s).join(' et ')}` : etat3(c, 'absente')}`, p: c.e.type === 'trop' ? 'Le routeur choisit toujours la route la plus précise : une seule ligne fausse suffit à détourner un réseau.' : c.e.type === 'manque' ? `Sans cette route, ${c.id} jette les paquets vers ce réseau. Pense aussi au retour : une réponse a besoin d'une route.` : 'Le prochain saut est l\'adresse du routeur d\'en face. Si elle commence par FE80, l\'interface de sortie s\'écrit devant, et c\'est elle qui dit de quel côté chercher.', v: V.v6r }; }],
@@ -10833,9 +11358,9 @@ function acl(c) {
   const nom = /^ip /.test(c.e.k) ? mots(c.e.k, 3) : mots(c.e.k, 1), nu = l => l.trim().replace(/^access-list \S+ /, ''), corps = L => L.map(nu).filter(l => !/^ip access-list|^remark/.test(l)), A = corps(c.a), B = corps(c.b);
   if (c.e.type === 'manque') { const x = c.B.find(e => /access-list/.test(e.k) && corps(e.L).join() === A.join()); return { t: `ACL ${nom} absente`, p: x ? `La même liste existe sous un autre nom (${x.k.replace(/^.* /, '')}), mais ce qui l'utilise cherche « ${nom} ».` : 'Ce qui s\'appuie sur cette liste (interface, NAT, lignes vty) ne trouve rien. Sur une interface, une liste vide laisse tout passer.', v: V.acl }; }
   if (c.e.type === 'trop') return { t: `ACL ${nom} en trop`, p: 'Le lab n\'utilise pas cette liste, et elle bloque un trafic utile.', v: V.acl };
-  const m = A.filter(l => !B.includes(l)), t = B.filter(l => !A.includes(l)), ordre = !m.length && !t.length, inv = t.find(l => / 255\.255\.\d+\.\d+/.test(l)), tous = m.length === 1 && /any( any)?$/.test(m[0]) && /^permit/.test(m[0]) && !t.length;
+  const m = A.filter(l => !B.includes(l)), t = B.filter(l => !A.includes(l)), ordre = !m.length && !t.length, vpnNat = [...m, ...(ordre ? A : [])].some(l => /^deny/.test(l)) && c.A.some(e => /^ip nat inside source list/.test(e.k) && mots(e.k, 5) === nom) && c.A.some(e => /^crypto map/.test(e.k)), inv = t.find(l => / 255\.255\.\d+\.\d+/.test(l)), tous = m.length === 1 && /any( any)?$/.test(m[0]) && /^permit/.test(m[0]) && !t.length;
   return { t: ordre ? `ACL ${nom} : les lignes ne sont pas dans le bon ordre` : tous ? `ACL ${nom} : la ligne « ${m[0]} » manque` : `ACL ${nom} : ${m.length && t.length ? 'lignes différentes' : m.length ? `il manque ${m.length} ligne${m.length > 1 ? 's' : ''} « ${mots(m[0], 0)} »` : `« ${t[0]} » en trop`}`,
-    p: ordre ? 'Le routeur lit la liste de haut en bas et s\'arrête à la première ligne qui correspond. Un « permit any » placé trop tôt cache toutes les lignes suivantes.' : tous ? 'Une ACL finit toujours par un « deny any » invisible : tout ce qui n\'est pas autorisé est refusé. Sans cette ligne, elle bloque tout le reste du trafic.' : inv ? 'Une ACL veut un masque générique (0.0.0.255), pas un masque de sous-réseau (255.255.255.0). Écrit à l\'endroit, il vise d\'autres adresses.' : 'Chaque ligne compte : une adresse, un port ou un sens différent change ce qui passe. Et ce qui n\'est autorisé par aucune ligne est refusé.', v: V.acl + ' : le nombre de « matches » montre quelle ligne sert' };
+    p: vpnNat ? 'Le NAT passe avant IPsec. Sans cette ligne « deny », lue avant le « permit », il change l\'adresse des paquets destinés à l\'autre site : la crypto map ne les reconnaît plus, et ils partent en clair.' : ordre ? 'Le routeur lit la liste de haut en bas et s\'arrête à la première ligne qui correspond. Un « permit any » placé trop tôt cache toutes les lignes suivantes.' : tous ? 'Une ACL finit toujours par un « deny any » invisible : tout ce qui n\'est pas autorisé est refusé. Sans cette ligne, elle bloque tout le reste du trafic.' : inv ? 'Une ACL veut un masque générique (0.0.0.255), pas un masque de sous-réseau (255.255.255.0). Écrit à l\'endroit, il vise d\'autres adresses.' : 'Chaque ligne compte : une adresse, un port ou un sens différent change ce qui passe. Et ce qui n\'est autorisé par aucune ligne est refusé.', v: V.acl + ' : le nombre de « matches » montre quelle ligne sert' };
 }
 
 /* ---------- Commandes qui corrigent ---------- */
@@ -10847,9 +11372,11 @@ function corrige(e, c) {
   if (/^banner/.test(e.k)) o.push(...(at.length ? [at[0].replace(/\^C/g, '#')] : ['no ' + e.k]));
   else if (/^(vlan \d|ip access-list|arp access-list|ip dhcp pool)/.test(e.k)) { if (eu.length && !(at.length && /^vlan/.test(e.k))) o.push('no ' + e.k); o.push(...at.map(NUM)); if (at.length) o.push('exit'); }
   else if (/^access-list/.test(e.k)) { if (eu.length) o.push('no ' + e.k); o.push(...at); }
+  else if (!e.bloc && /^crypto (isakmp policy|ipsec|map|ikev2)/.test(e.k)) {   // un bloc crypto se corrige sans l'effacer : il peut être en service
+    if (!at.length) o.push('no ' + e.k); else { const A = at.map(NUM), reste = l => /^(set peer|proposal|match identity)/.test(l) || !A.some(x => x.split(' ').slice(0, 2 - /^(encr|encryption|hash|group|integrity)\b/.test(l)).join() === l.split(' ').slice(0, 2 - /^(encr|encryption|hash|group|integrity)\b/.test(l)).join()), F = /keyring/.test(e.k) ? eu.map(NUM).filter(l => /^peer/.test(l)) : eu.map(NUM).slice(1).filter(l => !A.includes(l) && reste(l)); o.push(A[0], ...F.map(l => 'no ' + (/^(encr|hash|authentication|group|integrity|set pfs)/.test(l) && !/^authentication (local|remote)/.test(l) ? l.replace(/^encr\b/, 'encryption').replace(/^(set pfs|\S+).*/, '$1') : l)), ...A.slice(1), 'exit'); } }
   else if (e.k === '#') { if (e.type === 'trop') o.push('no ' + eu[0]); else { const T = e.type === 'change' ? c.A.filter(x => x.b === e.bloc).flatMap(x => x.L) : at; if (e.type === 'change' && /^(ipv6 )?router/.test(e.bloc)) o.push('no ' + eu[0]); o.push(...T); if (/^interface/.test(e.bloc) && !T.includes('shutdown')) o.push('no shutdown'); } }
   else {
-    const seul = /^(ipv6 address link-local|ipv6 nd|ipv6 ospf|logging (?:trap|buffered|console|facility|source)|clock|ntp|snmp-server|ip address$|hostname|switchport|encapsulation|clock rate|description|standby|glbp|ip access-group|ip nat$|ip helper|ip ospf|router-id|eigrp router-id|password|login|exec-timeout|transport|access-class|enable|ip domain-name|ip default-gateway|ip ssh|spanning-tree|channel-group|version|bandwidth|duplex|speed|security|service|username)/.test(e.k);
+    const seul = /^(tunnel|crypto map|ipv6 address link-local|ipv6 nd|ipv6 ospf|logging (?:trap|buffered|console|facility|source)|clock|ntp|snmp-server|ip address$|hostname|switchport|encapsulation|clock rate|description|standby|glbp|ip access-group|ip nat$|ip helper|ip ospf|router-id|eigrp router-id|password|login|exec-timeout|transport|access-class|enable|ip domain-name|ip default-gateway|ip ssh|spanning-tree|channel-group|version|bandwidth|duplex|speed|security|service|username)/.test(e.k);
     if (e.bloc) o.push(tete || (/^line vty/.test(e.bloc) ? enTete('line vty 0 4') : enTete(e.bloc)));
     if (!at.length || !seul) o.push(...eu.filter(l => !at.includes(l)).map(annule));
     o.push(...at.filter(l => seul || !eu.includes(l)));
@@ -11032,6 +11559,55 @@ const cibles = (N, id) => sert(N) ? V.monte(N).v6.own.filter((o, k, L) => o.dev 
 const sousNom = (N, d) => { if (!sert(N)) return ''; const o = V.monte(N).v6.own.filter(x => x.dev === d.id && !x.ll); if (!o.length) return ''; const s = V.ecris(o[0].a); return s.length <= 20 ? s : V.ecris(V.reseau(o[0].a, 64)).replace(/::$/, ':') + '…' + s.slice(-5); };
 const interface_ = (d, n) => { const i = d.ifs[n]; return V.estR(d) && V.actif(i) ? [V.llDe(d, n), ...(i.v6.a || []).map(x => x.a)].map(a => `<code class="nl-ip">${V.ecris(a)}</code>`).join('<br>') : ''; };
 return { poste, service, brancheService, cibles, sousNom, interface_, sert };
+})();
+/* =====================================================================
+   « Monter un réseau » : l'onglet « VPN » d'un PC ou d'un serveur (WireGuard).
+   Le moteur est dans 4e-vpn.js ; ici, seulement l'affichage. c = { S, esc, change, msg, q, qa } vient de 8-reseau-simulateur.js.
+   Fenêtre redessinée, sans reprendre celle de WireGuard. Comme le vrai, elle ne dit jamais pourquoi un échange échoue : c'est l'inspecteur de paquets qui l'explique.
+   ===================================================================== */
+const FenetreVPN = (() => {
+const V = CiscoSim.VPN, n2 = CiscoSim.n2ip;
+let presse = null;   // dernière clé publique copiée : { de, k }
+const neuf = (on = 0) => ({ on, k: V.cle('n' + Math.random()), a: null, l: 24, peers: [] });
+/* Un poste montre l'onglet dès que le plan se sert de WireGuard */
+const onglet = (N, d) => d.wg || (d.role !== 'srv' && Object.values(N.devs).some(x => x.wg)) ? [['vpn', 'VPN']] : [];
+const champ = (c, id, l, v, ph) => `<label>${l}<input type="text" id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${c.esc(v || '')}" placeholder="${ph || ''}"></label>`;
+const service = d => `<label class="nl-ck"><input type="checkbox" id="nlWgOn"${d.wg && d.wg.on ? ' checked' : ''}> <span><b>VPN</b> (WireGuard, UDP 51820 d'habitude)</span></label>`;
+function active(c, d, on) {
+  if (on && d.wg.a == null) return c.msg(`Donne d'abord à ${d.id} une adresse dans le tunnel, puis enregistre.`, 1);
+  d.wg.on = on ? 1 : 0; if (!on) delete d.vpnm; c.change(); c.msg(on ? `Le tunnel de ${d.id} est activé.${d.wg.peers.length ? '' : ' Il ne connaît encore aucun voisin.'}` : `Le tunnel de ${d.id} est arrêté.`); return true;
+}
+function brancheService(c, d, ouvre) { const b = c.q('#nlWgOn'); b.onchange = () => { if (!d.wg) { d.wg = neuf(); c.change(); ouvre(); return c.msg(`WireGuard est installé sur ${d.id}. Règle-le dans l'onglet « VPN ».`); } if (active(c, d, b.checked) !== true) b.checked = false; }; }
+
+function vue(c, B, d, N) {
+  if (!d.wg) { B.innerHTML = `<p>WireGuard n'est pas installé sur ${c.esc(d.id)}. C'est un logiciel de VPN : il chiffre le trafic entre ce poste et un serveur.</p><div class="actions"><button class="btn" id="nlWgI">Installer WireGuard</button></div>`; c.q('#nlWgI').onclick = () => { d.wg = neuf(); c.change(); c.msg(`WireGuard est installé sur ${d.id}. Ses deux clés viennent d'être créées.`); }; return; }
+  const w = d.wg, srv = d.role === 'srv', t = c.esc, E = V.etatWg(N, d), m = d.vpnm || {};
+  const il = s => s < 60 ? `il y a ${s} s` : `il y a ${Math.floor(s / 60)} min`, etat = p => { if (!w.on) return 'tunnel arrêté'; const x = m[p.pub], e = E.find(y => y.p === p); return x ? `dernier échange de clés ${il(Math.max(1, Math.round((Date.now() - x.t) / 1000)))}${e && e.ok ? '' : ' ; plus de réponse depuis'}` : 'aucun échange de clés'; };
+  B.innerHTML = `<div class="nl-frm"><div class="nl-tw"><table class="nl-tb"><tr><th scope="row">Tunnel</th><td>${w.on ? 'activé' : 'arrêté'} <button class="btn mini" type="button" id="nlWgA">${w.on ? 'Arrêter' : 'Activer'}</button></td></tr><tr><th scope="row">Clé publique</th><td><code class="nl-ip" id="nlWgPub">${t(V.publique(w.k))}</code><br><button class="btn mini" type="button" id="nlWgC">Copier</button> <span class="in-n">à donner à l'autre côté</span></td></tr><tr><th scope="row">Clé privée</th><td>cachée <span class="in-n">: elle ne quitte jamais ${t(d.id)}</span></td></tr></table></div>
+<form id="nlWgF"><div class="nl-form">${champ(c, 'nlWgAd', 'Adresse dans le tunnel', w.a != null ? `${n2(w.a)}/${w.l}` : '', '10.8.0.1/24')}${champ(c, 'nlWgP', srv ? 'Port d\'écoute (UDP)' : 'Port d\'écoute (vide : automatique)', w.port ? String(w.port) : '', '51820')}${srv ? '' : champ(c, 'nlWgD', 'DNS (facultatif)', w.dns != null ? n2(w.dns) : '')}</div>${srv ? `<label class="nl-ck"><input type="checkbox" id="nlWgR"${w.fwd ? ' checked' : ''}> <span>Transmettre vers le réseau local (routage)</span></label>` : ''}<div class="actions"><button class="btn" type="submit">Enregistrer</button></div></form>
+<div><b>Voisins autorisés</b> <span class="in-n">(« peers »)</span>${w.peers.map((p, i) => `<div class="nl-pair"><b>${t(p.nom || 'Sans nom')}</b> <button class="link" type="button" data-wm="${i}">Modifier</button> <button class="link" type="button" data-wr="${i}">Retirer</button><br><code class="nl-ip">${t(p.pub)}</code><br>Adresses autorisées : <code>${t(V.dePlages(p.ips))}</code>${p.ep ? `<br>Point d'accès : <code>${n2(p.ep[0])}:${+p.ep[1]}</code>` : ''}<br><span class="in-n">État : ${etat(p)}</span></div>`).join('') || '<p class="in-n">Aucun : personne ne peut ouvrir de tunnel avec cet appareil.</p>'}</div>
+<form id="nlWgV"><b id="nlWgT">Ajouter un voisin</b><div class="nl-form">${champ(c, 'nlWvN', 'Nom', '')}${champ(c, 'nlWvK', 'Sa clé publique', '')}${champ(c, 'nlWvI', 'Adresses autorisées', '', srv ? '10.8.0.2/32' : '192.168.10.0/24')}${champ(c, 'nlWvE', 'Point d\'accès (facultatif)', '', '203.0.113.2:51820')}</div><div class="actions">${presse && presse.de !== d.id ? `<button class="btn" type="button" id="nlWgK">Coller la clé de ${t(presse.de)}</button> ` : ''}<button class="btn" type="submit" id="nlWvS">Ajouter</button></div></form><div class="nl-msg" id="nlWgE" role="alert"></div>
+<details class="ci-notion"><summary><span>Le même réglage dans le vrai fichier</span></summary><pre class="nl-fich">${t(V.fichierWg(d))}</pre></details></div>`;
+  const er = (x, s) => { const z = c.q('#nlWgE'); z.textContent = x; z.className = 'nl-msg ko'; if (s) c.q(s).focus(); }; let modif = -1;
+  c.q('#nlWgA').onclick = () => active(c, d, !w.on);
+  c.q('#nlWgC').onclick = () => { const k = V.publique(w.k); presse = { de: d.id, k }; const n = B.ownerDocument.defaultView.navigator; if (n.clipboard) n.clipboard.writeText(k).catch(() => {}); c.msg(`Clé publique de ${d.id} copiée. Ouvre l'onglet « VPN » de l'autre appareil pour la coller.`); };
+  c.q('#nlWgF').onsubmit = ev => { ev.preventDefault(); const lu = V.plages(c.q('#nlWgAd').value), brut = CiscoSim.ip2n(c.q('#nlWgAd').value.trim().split('/')[0]), l = +(c.q('#nlWgAd').value.split('/')[1] || 24), po = c.q('#nlWgP').value.trim(), dn = srv ? '' : c.q('#nlWgD').value.trim();
+    if (!lu || lu.length !== 1 || brut == null || l < 1) return er('L\'adresse dans le tunnel s\'écrit avec son masque court, par exemple 10.8.0.1/24.', '#nlWgAd'); if (d.ip != null && CiscoSim.netOf(brut, d.mask) === CiscoSim.netOf(d.ip, d.mask)) return er(`Cette adresse est dans le réseau local de ${d.id}. Le tunnel a besoin de son propre réseau.`, '#nlWgAd');
+    if (l < 31 && (brut === CiscoSim.netOf(brut, CiscoSim.pmask(l)) || brut === (CiscoSim.netOf(brut, CiscoSim.pmask(l)) | ~CiscoSim.pmask(l)) >>> 0)) return er('C\'est l\'adresse du réseau ou celle de broadcast : elle ne se donne pas à un appareil.', '#nlWgAd');
+    if (po ? !/^\d+$/.test(po) || +po < 1 || +po > 65535 : srv) return er('Le port va de 1 à 65535. WireGuard utilise souvent 51820.', '#nlWgP'); const a = dn ? CiscoSim.ip2n(dn) : null; if (dn && a == null) return er('Le DNS n\'est pas une adresse IPv4 valide.', '#nlWgD');
+    w.a = brut; w.l = l; if (po) w.port = +po; else delete w.port; if (a != null) w.dns = a; else delete w.dns; if (srv) w.fwd = c.q('#nlWgR').checked ? 1 : 0; c.change(); c.msg(`Réglages du tunnel enregistrés sur ${d.id}.${w.on ? '' : ' Il est encore arrêté.'}`); };
+  { const k = c.q('#nlWgK'); if (k) k.onclick = () => { c.q('#nlWvK').value = presse.k; if (!c.q('#nlWvN').value) c.q('#nlWvN').value = presse.de; c.q('#nlWvI').focus(); }; }
+  c.qa('[data-wm]').forEach(b => b.onclick = () => { modif = +b.dataset.wm; const p = w.peers[modif]; c.q('#nlWvN').value = p.nom || ''; c.q('#nlWvK').value = p.pub; c.q('#nlWvI').value = V.dePlages(p.ips); c.q('#nlWvE').value = p.ep ? `${n2(p.ep[0])}:${p.ep[1]}` : ''; c.q('#nlWgT').textContent = `Modifier ${p.nom || 'ce voisin'}`; c.q('#nlWvS').textContent = 'Enregistrer ce voisin'; c.q('#nlWvI').focus(); });
+  c.qa('[data-wr]').forEach(b => b.onclick = () => { const p = w.peers.splice(+b.dataset.wr, 1)[0]; if (d.vpnm) delete d.vpnm[p.pub]; c.change(); c.msg(`${p.nom || 'Ce voisin'} ne peut plus ouvrir de tunnel avec ${d.id}.`); });
+  c.q('#nlWgV').onsubmit = ev => { ev.preventDefault(); const nom = c.q('#nlWvN').value.trim().slice(0, 30), k = c.q('#nlWvK').value.trim(), ips = V.plages(c.q('#nlWvI').value), e = c.q('#nlWvE').value.trim(), ep = e ? V.pointF(e) : null;
+    if (!V.cleOk(k)) return er('Cette clé n\'est pas complète : une clé WireGuard fait 44 caractères et finit par « = ».', '#nlWvK'); if (k === V.publique(w.k)) return er(`C'est la clé publique de ${d.id} lui-même. Il faut celle de l'autre appareil.`, '#nlWvK'); if (w.peers.some((p, i) => i !== modif && p.pub === k)) return er('Ce voisin est déjà dans la liste. Modifie-le.', '#nlWvK');
+    if (!ips) return er('Adresses autorisées : une ou plusieurs plages, séparées par des virgules. Exemple : 192.168.10.0/24, 10.8.0.0/24.', '#nlWvI'); if (e && !ep) return er('Le point d\'accès s\'écrit adresse:port, par exemple 203.0.113.2:51820.', '#nlWvE');
+    /* Comme le vrai : une plage n'appartient qu'à un seul voisin, le dernier réglé la prend */
+    const p = { nom, pub: k, ips }; if (ep) p.ep = ep; const vole = w.peers.filter((q, i) => i !== modif && q.ips.some(x => ips.some(y => x[0] === y[0] && x[1] === y[1])));
+    if (vole.length) return er(`${vole[0].nom || 'Un autre voisin'} a déjà cette plage d'adresses. Chaque voisin a les siennes.`, '#nlWvI'); if (modif >= 0) w.peers[modif] = p; else w.peers.push(p); c.change(); c.msg(`${nom || 'Ce voisin'} est ${modif >= 0 ? 'modifié' : 'ajouté'} sur ${d.id}.`); };
+}
+const cibles = d => d.wg && d.wg.on && d.wg.a != null ? [['Dans le tunnel', d.wg.a]] : [];
+return { onglet, service, brancheService, vue, neuf, cibles };
 })();
 /* =====================================================================
    Constructeur de réseau : plan (poser, câbler, supprimer), réglages, trajet des paquets
@@ -11289,7 +11865,7 @@ function addDev(k, p) { if (Object.keys(N.devs).length >= 40) return msg('40 app
 function prend(ids) { ids = ids.filter(i => N.devs[i] && !locked(i)); if (!ids.length) return null; const devs = {}, pos = {}; for (const i of ids) { devs[i] = N.devs[i]; pos[i] = Object.assign({}, N.pos[i]); } const links = N.links.filter(l => devs[l[0]] && devs[l[2]]); return { ids, pos, k: Object.fromEntries(ids.map(i => [i, kd(N.devs[i])])), devs: pack({ devs }).devs, links: JSON.parse(JSON.stringify(links)) }; }
 function pose(c, dx, dy) {
   if (Object.keys(N.devs).length + c.ids.length > 40) return msg('40 appareils au maximum sur un plan.', 1); const nv = {};
-  for (const i of c.ids) { const n = neuf(c.k[i]), x = JSON.parse(JSON.stringify(c.devs[i])), p = c.pos[i]; nv[i] = n; x.id = n; x.leases = []; x.startup = null; delete x.ment; delete x.sec; if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.round(borneX(p.x + dx)), y: Math.round(borneY(p.y + dy)) }; delete outs[n]; }
+  for (const i of c.ids) { const n = neuf(c.k[i]), x = JSON.parse(JSON.stringify(c.devs[i])), p = c.pos[i]; nv[i] = n; x.id = n; x.leases = []; x.startup = null; delete x.ment; delete x.sec; delete x.vpnm; if (x.wg) Object.assign(x.wg, { k: FenetreVPN.neuf().k }); if (x.kind === 'pc') { x.mac = S.macOf(n + ':nic'); x.ip = null; x.dhcpSrv = null; } N.devs[n] = unpack({ devs: { [n]: x }, links: [] }).devs[n]; N.pos[n] = { x: Math.round(borneX(p.x + dx)), y: Math.round(borneY(p.y + dy)) }; delete outs[n]; }
   for (const l of c.links) { const m = l.slice(); m[0] = nv[l[0]]; m[2] = nv[l[2]]; N.links.push(m); }
   gr.clear(); const L = Object.values(nv); if (L.length > 1) L.forEach(i => gr.add(i)); change(); return L;
 }
@@ -11360,7 +11936,7 @@ function menuLien(ev, i) { const l = N.links[i], nm = k => l[k * 2] + (l[k * 2 +
 function menuZone(ev, i) { const z = N.zones[i]; menu(ev, 'Zone ' + z.t, [['Renommer', () => saisie('Nom de la zone', z.t, t => { z.t = t || 'Zone'; change(); }), 1], ['Supprimer la zone', () => { N.zones.splice(i, 1); change(); keep('Zone supprimée.'); }]]); }
 
 /* ---------- Ping et trajet ---------- */
-const addrs = id => { const d = N.devs[id]; return d.kind === 'pc' ? (d.ip != null ? [['', d.ip]] : []) : kd(d) === 'net' ? [['Site www.exemple.com', S.ip2n('198.51.100.10')], ['DNS public', S.ip2n('8.8.8.8')], ...['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2'].map(f => [sh(f), d.ifs[f].ip])] : Object.entries(d.ifs).filter(([, i]) => i.ip != null).map(([n, i]) => [sh(n), i.ip]); };
+const addrs = id => { const d = N.devs[id]; return d.kind === 'pc' ? [...(d.ip != null ? [['', d.ip]] : []), ...FenetreVPN.cibles(d)] : kd(d) === 'net' ? [['Site www.exemple.com', S.ip2n('198.51.100.10')], ['DNS public', S.ip2n('8.8.8.8')], ...['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2'].map(f => [sh(f), d.ifs[f].ip])] : Object.entries(d.ifs).filter(([, i]) => i.ip != null).map(([n, i]) => [sh(n), i.ip]); };
 const adT = x => typeof x === 'string' ? S.V6.ecris(x) : n2(x);
 function pingClick(id) {
   if (!from) { if (kd(N.devs[id]) === 'net') return msg('Lance le test depuis un appareil de ton réseau : Internet ne fait que répondre.', 1); if (!addrs(id).length && !FenetreV6.cibles(N, id).length) return msg(`${id} n'a pas encore d'adresse IP : il ne peut rien envoyer.`, 1); from = { id }; draw(); return msg(`${id} envoie. Clique sur le destinataire.`); }
@@ -11399,10 +11975,10 @@ function win() {
   const d = N.devs[sel], k = kd(d);
   if (k === 'net') { Z.innerHTML = Q_NET(); return tete2(Z); }
   if (locked(sel)) { Z.innerHTML = `<b>${typo(esc(sel))}</b><p style="margin:0">Cet appareil est sur Internet, géré par le fournisseur d'accès. Il est déjà réglé : ${addrs(sel).map(([n, x]) => (n ? esc(n) + ' ' : '') + n2(x)).join(', ')}.</p>`; return; }
-  const T = { pc: [['ip', 'Configuration IP'], ['cli', 'Invite de commandes']], srv: [['ip', 'Configuration IP'], ['srv', 'Services'], ...ServeurAdmin.onglets(d), ['cli', 'Invite de commandes']], lap: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP'], ['cli', 'Invite de commandes']], tel: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP']], imp: [['ip', 'Configuration IP']], voip: [['ip', 'Configuration IP']], ap: [['ap', 'Réseaux Wi-Fi'], ['if', 'Interfaces']], fw: [['fwi', 'Interfaces et NAT'], ['fwr', 'Règles'], ['fwn', 'Redirections']] }[k] || [['cli', 'Terminal'], ['if', 'Interfaces']], t = T.some(x => x[0] === tabOf[sel]) ? tabOf[sel] : T[0][0];
+  const T = { pc: [['ip', 'Configuration IP'], ...FenetreVPN.onglet(N, d), ['cli', 'Invite de commandes']], srv: [['ip', 'Configuration IP'], ['srv', 'Services'], ...ServeurAdmin.onglets(d), ...FenetreVPN.onglet(N, d), ['cli', 'Invite de commandes']], lap: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP'], ...FenetreVPN.onglet(N, d), ['cli', 'Invite de commandes']], tel: [['wifi', 'Wi-Fi'], ['ip', 'Configuration IP']], imp: [['ip', 'Configuration IP']], voip: [['ip', 'Configuration IP']], ap: [['ap', 'Réseaux Wi-Fi'], ['if', 'Interfaces']], fw: [['fwi', 'Interfaces et NAT'], ['fwr', 'Règles'], ['fwn', 'Redirections']] }[k] || [['cli', 'Terminal'], ['if', 'Interfaces']], t = T.some(x => x[0] === tabOf[sel]) ? tabOf[sel] : T[0][0];
   Z.innerHTML = `<div class="bar"><span class="nl-grp">${T.length > 1 ? T.map(([a, b]) => `<button class="chip" data-tb="${a}" aria-pressed="${a === t}">${b}</button>`).join('') : ''}</span></div>${d.off ? '<div class="nl-tip">Cet appareil est éteint. <button class="link" id="nlOn">Allumer</button></div>' : ''}<div id="nlBody"></div>`;
   if (d.off) q('#nlOn').onclick = () => courant(sel);
-  qa('#nlWin [data-tb]').forEach(b => b.onclick = () => { tabOf[sel] = b.dataset.tb; win(); q('#nlWin').scrollTop = 0; }); ({ ip: wIp, cli: wCli, srv: wSrv, jour: (B, d) => ServeurAdmin.jour(SA, B, d), sup: (B, d) => ServeurAdmin.sup(SA, B, d, N), fich: (B, d) => ServeurAdmin.fich(SA, B, d), if: wIf, wifi: wWifi, ap: wAp, fwi: wFwi, fwr: wFwr, fwn: wFwn })[t](q('#nlBody'), d); tete2(Z);
+  qa('#nlWin [data-tb]').forEach(b => b.onclick = () => { tabOf[sel] = b.dataset.tb; win(); q('#nlWin').scrollTop = 0; }); ({ ip: wIp, cli: wCli, srv: wSrv, jour: (B, d) => ServeurAdmin.jour(SA, B, d), sup: (B, d) => ServeurAdmin.sup(SA, B, d, N), fich: (B, d) => ServeurAdmin.fich(SA, B, d), vpn: (B, d) => FenetreVPN.vue(SA, B, d, N), if: wIf, wifi: wWifi, ap: wAp, fwi: wFwi, fwr: wFwr, fwn: wFwn })[t](q('#nlBody'), d); tete2(Z);
 }
 /* Un onglet par appareil ouvert, plus celui du dernier trajet de paquet */
 let ongH = '';
@@ -11450,11 +12026,11 @@ function wIp(B, d) {
 const SA = { S, esc, change, msg: (t, ko, un) => msg(t, ko, un), q, qa };
 function wSrv(B, d) {
   const c = d.dhcpC || {}, recs = d.recs || (d.recs = []);
-  B.innerHTML = `<div class="nl-srv"><label class="nl-ck"><input type="checkbox" id="nlWeb"${d.web ? ' checked' : ''}> <b>Web</b> (HTTP 80 et HTTPS 443)</label><label class="nl-ck"><input type="checkbox" id="nlSmb"${d.smb ? ' checked' : ''}> <b>Partage de fichiers</b> (SMB, port 445)</label>${ServeurAdmin.cases(d)}
+  B.innerHTML = `<div class="nl-srv"><label class="nl-ck"><input type="checkbox" id="nlWeb"${d.web ? ' checked' : ''}> <b>Web</b> (HTTP 80 et HTTPS 443)</label><label class="nl-ck"><input type="checkbox" id="nlSmb"${d.smb ? ' checked' : ''}> <b>Partage de fichiers</b> (SMB, port 445)</label>${ServeurAdmin.cases(d)}${FenetreVPN.service(d)}
 <div><label class="nl-ck"><input type="checkbox" id="nlDnsOn"${d.dnsOn ? ' checked' : ''}> <b>DNS</b> (port 53)</label>${recs.length ? `<ul class="nl-recs">${recs.map((r, i) => `<li><code>${esc(r[0])} → ${esc(r[1])}</code> <button class="link" data-rm="${i}">Retirer</button></li>`).join('')}</ul>` : ''}
 <form id="nlRec" class="nl-form"><label>Nom (enregistrement A)<input type="text" id="nlRn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="intranet.exemple.local"></label>${fld('nlRa', 'Adresse IPv4', '')}<div class="actions"><button class="btn" type="submit">Ajouter</button></div></form></div>
 <form id="nlDhF"><label class="nl-ck"><input type="checkbox" id="nlDhOn"${d.dhcpOn ? ' checked' : ''}> <b>DHCP</b> (ports 67 et 68)</label><div class="nl-form">${fld('nlDn', 'Réseau distribué', c.net || '')}${fld('nlDm', 'Masque', c.mask || '')}${fld('nlDg', 'Passerelle donnée', c.gw || '')}${fld('nlDd', 'DNS donné', c.dns || '')}${fld('nlDf', 'Première adresse', c.first || '')}</div><div class="actions"><button class="btn" type="submit">Enregistrer le DHCP</button></div></form>${FenetreV6.service(SA, d)}</div>`;
-  FenetreV6.brancheService(SA, d);
+  FenetreV6.brancheService(SA, d); FenetreVPN.brancheService(SA, d, () => { tabOf[d.id] = 'vpn'; win(); });
   ServeurAdmin.brancheCases(SA, d); q('#nlWeb').onchange = e => { d.web = e.target.checked; change(); msg(`Service web ${d.web ? 'activé' : 'arrêté'} sur ${d.id}.`); };
   q('#nlSmb').onchange = e => { d.smb = e.target.checked; change(); msg(`Partage de fichiers ${d.smb ? 'activé' : 'arrêté'} sur ${d.id}.`); };
   q('#nlDnsOn').onchange = e => { d.dnsOn = e.target.checked; change(); msg(`Service DNS ${d.dnsOn ? 'activé' : 'arrêté'} sur ${d.id}.`); };
@@ -11599,7 +12175,7 @@ return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadre
 if (typeof document !== 'undefined') (() => {
 const S = CiscoSim, $q = s => document.querySelector('#simule ' + s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 if (!document.getElementById('simule')) return;
-const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', ospf6: 'OSPFv3 (IPv6)', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée', arpacl: 'liste ARP (inspection ARP)' };
+const MOD = { user: 'mode utilisateur (>)', priv: 'mode privilégié (#)', conf: 'configuration globale', if: 'interface de routeur', subif: 'sous-interface', swport: 'port de switch', ifr: 'plusieurs ports à la fois', svi: 'interface VLAN', line: 'console et accès à distance', router: 'RIP', ospf: 'OSPF', ospf6: 'OSPFv3 (IPv6)', eigrp: 'EIGRP', vlan: 'VLAN', dhcp: 'pool DHCP', acl: 'liste de contrôle nommée', arpacl: 'liste ARP (inspection ARP)', isakmp: 'VPN : politique ISAKMP', trans: 'VPN : transform-set', cmap: 'VPN : crypto map', ipsprof: 'VPN : profil IPsec', v2prop: 'VPN : proposal IKEv2', v2pol: 'VPN : policy IKEv2', v2ring: 'VPN : trousseau IKEv2', v2peer: 'VPN : voisin d\'un trousseau', v2prof: 'VPN : profil IKEv2' }, DE_RT = /^(if|subif|router|ospf|ospf6|eigrp|dhcp|isakmp|trans|cmap|ipsprof|v2\w+)$/;
 const PAR = { 'A.B.C.D': '‹adresse›', MASK: '‹masque›', IF: '‹interface›', IFR: '‹plage de ports›', WORD: '‹nom›', LINE: '‹texte›', N: '‹nombre›', VLIST: '‹VLAN›', NH: '‹adresse ou interface›', 'X:X:X:X::X': '‹adresse IPv6›', 'X:X:X:X::X/N': '‹préfixe IPv6›' };
 const joli = c => c.p.map(w => PAR[w] || w).join(' ');
 /* Ce qui diffère d'un vrai appareil alors que la commande marche */
@@ -11627,6 +12203,10 @@ const ECARTS = [
   ['DHCPv6', 'Il se règle dans la fenêtre « Services » d\'un serveur du même réseau. Le routeur ne fait que l\'annonce : ni « ipv6 dhcp pool », ni relais. ipconfig /release6 n\'a pas d\'effet durable.'],
   ['IPv6 : les affichages', 'Plusieurs textes n\'ont pas été trouvés mot à mot chez Cisco : la dernière ligne de « show ipv6 interface » quand un drapeau DHCPv6 est mis ou quand les annonces sont coupées, « % Interface has to be specified for a link-local nexthop », « % No valid route for destination », l\'alerte sur l\'identifiant OSPFv3 absent, la question de « clear ipv6 ospf process » et le détail de « show ipv6 ospf interface ». Sur le PC, le tableau de « netsh interface ipv6 show addresses » est écrit de mémoire.'],
   ['OSPFv3', 'Mêmes limites qu\'OSPF : voisins immédiats, un seul chemin, un seul processus. Pas d\'authentification entre voisins.'],
+  ['VPN : ce qui passe dans le tunnel', 'Rien n\'est vraiment chiffré : le simulateur compare les réglages des deux côtés, puis montre aux appareils du milieu la seule enveloppe. Les clés WireGuard sont inventées. Elles ont la bonne forme, mais ne protègent rien : ne t\'en sers jamais sur un vrai appareil.'],
+  ['VPN : le temps', 'Le tunnel s\'ouvre au premier paquet, et ce paquet passe. En vrai, il est souvent perdu pendant la négociation. Une clé changée agit tout de suite, alors qu\'un vrai tunnel déjà ouvert continue jusqu\'à sa fin de vie. Les durées de vie sont gardées, mais jamais atteintes.'],
+  ['VPN : ce qui manque', 'Pas de certificats : l\'identité se prouve par une clé partagée (IPsec) ou une paire de clés (WireGuard). Pas d\'IPsec à travers un NAT (UDP 4500), ni d\'AES-GCM. La taille des paquets n\'est pas prise en compte : en vrai, il faut souvent la réduire. Un poste en télétravail utilise WireGuard, pas le client VPN de Windows ni celui de Cisco. « Garder la connexion » (PersistentKeepalive) n\'est pas proposé.'],
+  ['VPN : les affichages', 'Plusieurs textes n\'ont pas été trouvés mot à mot chez Cisco : le mot-clé esp-sha256-hmac, la note « This new crypto map will remain disabled », le message %CRYPTO-6-ISAKMP_ON_OFF, « show crypto map », « show crypto session », « show crypto ipsec transform-set » et l\'alerte d\'un profil IKEv2 incomplet. Ils peuvent être un peu différents sur un vrai routeur. « wg show » suit le manuel de WireGuard. La fenêtre du VPN est redessinée.'],
   ['Le PC', 'Une seule carte réseau. Il ne comprend que les commandes réseau de la liste.'],
   ['Les versions', 'Les affichages suivent IOS 15 (routeur 1941 ou 2911, switch 2960 ou 3560). Un autre modèle peut montrer des lignes en plus ou dans un autre ordre.']
 ];
@@ -11659,6 +12239,14 @@ const DOCS = [
   ['OSPFv3, show ipv6 route', 'OSPFv3 Configuration Example', 'https://www.cisco.com/c/en/us/support/docs/ip/ip-version-6-ipv6/112100-ospfv3-config-guide.html'],
   ['Adresses IPv6 lien-local', 'Understand IPv6 Link-Local Address', 'https://www.cisco.com/c/en/us/support/docs/ip/ip-version-6-ipv6/113328-ipv6-lla.html'],
   ['Adresse fabriquée par le poste (SLAAC)', 'RFC 4862, IPv6 Stateless Address Autoconfiguration', 'https://www.rfc-editor.org/rfc/rfc4862.txt', 'IETF'],
+  ['VPN, phase 1 (IKE)', 'Configuring Internet Key Exchange for IPsec VPNs', B + 'ios-xml/ios/sec_conn_ikevpn/configuration/15-mt/sec-ike-for-ipsec-vpns-15-mt-book/sec-key-exch-ipsec.html'],
+  ['VPN, phase 2 et crypto map', 'Configuring Security for VPNs with IPsec', B + 'ios-xml/ios/sec_conn_vpnips/configuration/15-mt/sec-sec-for-vpns-w-ipsec-15-mt-book/sec-cfg-vpn-ipsec.html'],
+  ['VPN, états et pannes', 'IP Security Troubleshooting', 'https://www.cisco.com/c/en/us/support/docs/security-vpn/ipsec-negotiation-ike-protocols/5409-ipsec-debug-00.html'],
+  ['VPN, IKEv2', 'Configuring Internet Key Exchange Version 2', B + 'ios-xml/ios/sec_conn_ike2vpn/configuration/15-mt/sec-flex-vpn-15-mt-book/sec-cfg-ikev2-flex.html'],
+  ['VPN, interface Tunnel', 'IPsec Virtual Tunnel Interfaces', B + 'ios-xml/ios/sec_conn_vpnips/configuration/15-mt/sec-sec-for-vpns-w-ipsec-15-mt-book/sec-ipsec-virt-tunnl.html'],
+  ['VPN, fin d\'IKEv1', 'RFC 9395, Deprecation of IKEv1', 'https://www.rfc-editor.org/rfc/rfc9395.txt', 'IETF'],
+  ['WireGuard', 'WireGuard, Conceptual Overview', 'https://www.wireguard.com/', 'WireGuard'],
+  ['wg show', 'wg(8), page de manuel', 'https://man7.org/linux/man-pages/man8/wg.8.html', 'WireGuard'],
   ['Inspecteur, ordre du NAT et du routage', 'Understand the NAT Order of Operation', 'https://www.cisco.com/c/en/us/support/docs/ip/network-address-translation-nat/6209-5.html'],
   ['Inspecteur, lecture d\'une ACL', 'Configure Commonly Used IP ACLs', 'https://www.cisco.com/c/en/us/support/docs/ip/access-lists/26448-ACLsamples.html'],
   ['Inspecteur, étiquettes et VLAN natif', 'Catalyst 2960 Configuration Guide, 15.0(2)SE, VLAN', B + 'switches/lan/catalyst2960/software/release/15-0_2_se/configuration/guide/scg2960/swvlan.html'],
@@ -11667,15 +12255,15 @@ const DOCS = [
 ];
 let K = 'router';
 const modes = k => Object.keys(MOD).filter(m => liste(k, m).length);
-const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan|arpacl)$/.test(m)) && !(k === 'switch' && /^(if|subif|router|ospf|ospf6|eigrp|dhcp)$/.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
-const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address', 'ping ‹adresse IPv6›', 'tracert ‹adresse IPv6›', 'curl http://[‹adresse IPv6›]/', 'netsh interface ipv6 add address', 'netsh interface ipv6 add route', 'netsh interface ipv6 show addresses', 'netsh interface ipv6 show neighbors'];
+const liste = (k, m) => [...new Set((S.CMD[m] || []).filter(c => !c.kind || c.kind === k).filter(c => !(k === 'router' && /^(swport|ifr|svi|vlan|arpacl)$/.test(m)) && !(k === 'switch' && DE_RT.test(m))).map(joli))].filter(t => !/^no /.test(t)).sort();
+const PC = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ping ‹adresse ou nom›', 'ping -t', 'ping -n ‹nombre›', 'tracert ‹adresse ou nom›', 'arp -a', 'arp -d', 'route print', 'netstat -an', 'getmac', 'hostname', 'nslookup ‹nom›', 'curl http://‹adresse›', 'Test-NetConnection ‹adresse› -Port ‹port›', 'ssh -l ‹nom› ‹adresse›', 'telnet ‹adresse›', 'netsh interface ip set address', 'ping ‹adresse IPv6›', 'tracert ‹adresse IPv6›', 'curl http://[‹adresse IPv6›]/', 'netsh interface ipv6 add address', 'netsh interface ipv6 add route', 'netsh interface ipv6 show addresses', 'netsh interface ipv6 show neighbors', 'wg show'];
 /* Réponse à « cette commande marche-t-elle ici ? » : [oui | sans | non | inconnue, phrase] */
 function verifie(raw, k) {
   const t = raw.trim().replace(/\s+/g, ' ').replace(/^\S+(\([a-z-]+\))?[#>] ?/i, ''), l = t.toLowerCase(); if (!l) return null;
-  if (k === 'pc') { const w = l.split(' ')[0]; if (PC.some(p => { const f = p.replace(/ ‹.*/, '').toLowerCase(); return l === f || l.startsWith(f + ' ') && / ‹|-t|address$/.test(p); }) || /^(tnc|help)\b/.test(l) || /^ssh \S+@\S+$/.test(l)) return ['oui', 'Cette commande marche sur les PC du simulateur.']; return S.VRAI_PC.includes(w) ? ['non', 'Vraie commande de Windows, mais les PC du simulateur ne la font pas.'] : ['inconnue', 'Commande inconnue sur un PC. Vérifie l\'orthographe, ou choisis Routeur ou Switch.']; }
+  if (k === 'pc') { const w = l.split(' ')[0]; if (PC.some(p => { const f = p.replace(/ ‹.*/, '').toLowerCase(); return l === f || l.startsWith(f + ' ') && / ‹|-t|address$/.test(p); }) || /^(tnc|help)\b/.test(l) || /^ssh \S+@\S+$/.test(l)) return ['oui', 'Cette commande marche sur les PC du simulateur' + (/^wg\b/.test(l) ? ', une fois WireGuard installé (onglet « VPN »).' : '.')]; return S.VRAI_PC.includes(w) ? ['non', 'Vraie commande de Windows, mais les PC du simulateur ne la font pas.'] : ['inconnue', 'Commande inconnue sur un PC. Vérifie l\'orthographe, ou choisis Routeur ou Switch.']; }
   const u = l.replace(/^do /, ''), sans = S.SANS.find(([p]) => { const d = p.split(' ').filter(w => !PAR[w]).join(' '); return u === d || u.startsWith(d + ' ') || u === 'no ' + d || u.startsWith('no ' + d + ' '); }); if (sans) return ['sans', `Acceptée et gardée dans la configuration, mais sans effet ici. En vrai, « ${sans[0].split(' ').filter(w => !PAR[w]).join(' ')} » ${sans[1]}.`];
   const M = Object.keys(MOD).filter(m => liste(k, m).length || liste(k, m === 'user' ? 'priv' : m).length).map(m => [m, S.match({ mode: m, kind: k }, u)]), bon = M.filter(([, r]) => r && !r.err && !r.empty).map(x => x[0]);
-  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan|arpacl)$/.test(m) : !/^(if|subif|router|ospf|ospf6|eigrp|dhcp)$/.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
+  const N = bon.filter(m => k === 'router' ? !/^(swport|ifr|svi|vlan|arpacl)$/.test(m) : !DE_RT.test(m)); if (N.length) return ['oui', `Elle marche sur un ${k === 'router' ? 'routeur' : 'switch'}, ici : ${N.map(m => MOD[m]).join(', ')}.`];
   if (k === 'switch' && Object.keys(MOD).some(m => { const r = S.match({ mode: m, kind: k, model: '3560' }, u); return r && !r.err && !r.empty; })) return ['oui', 'Elle marche sur un switch de niveau 3 (le 3560 de « Monter un réseau »), pas sur un 2960.'];
   if (M.some(([, r]) => r && r.err === 'incomplete')) return ['oui', 'Le début est bon, mais il manque la fin de la commande. Dans un lab, tape un espace puis ? pour voir ce qui est attendu.'];
   const v = S.vraie(u, { kind: k }); if (v) return ['non', `Vraie commande Cisco, mais le simulateur ne la fait pas${v.q === 'bientôt' ? ' encore : elle est prévue' : ''}. Thème : ${v.t}.`];
