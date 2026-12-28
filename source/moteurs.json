@@ -40,6 +40,7 @@
  "js/modules/labs/7-reseau-ipv6.js",
  "js/modules/labs/7-reseau-vpn.js",
  "js/modules/labs/7-pannes-combinees.js",
+ "js/modules/labs/7-routes-au-hasard.js",
  "js/modules/labs/7a-comparer-configuration.js",
  "js/modules/labs/7b-expliquer-un-ecart.js",
  "js/modules/winsrv/1-annuaire.js",

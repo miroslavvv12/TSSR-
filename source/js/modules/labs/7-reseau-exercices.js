@@ -209,7 +209,7 @@ const E = [
   learn: ['Un réseau d\'entreprise se monte par couches : câbles, VLAN, trunks, adresses, services, puis Internet.', 'Tester après chaque étape évite de chercher une panne dans tout le réseau à la fin.'] }; } }
 ];
 /* ---------- Exercices proches du réel : « mont » = tout monter d'après une demande client, « exist » = reprendre un réseau en place ---------- */
-const FAM = ['app', 'lab', 'mont', 'exist'];
+const FAM = ['app', 'has', 'lab', 'mont', 'exist'];
 const WEBIP = '198.51.100.10', PUB = '203.0.113.2', FAIP = '203.0.113.1';
 const tcp = (N, a, x, port) => has(N, a) && S.ping(N, a, x, { proto: 'tcp', dport: port }).ok;
 const web2 = (N, ...l) => l.every(i => has(N, i) && web(N, i, 'www.exemple.com'));

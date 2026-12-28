@@ -87,7 +87,7 @@
   "js/modules/labs/5c-inspecteur.js", "js/modules/labs/5d-fenetre-inspecteur.js",
   "js/modules/labs/6-cisco-page.js",
   "js/modules/labs/7-reseau-exercices.js", "js/modules/labs/7-securite-des-switchs.js", "js/modules/labs/7-administrer-le-reseau.js", "js/modules/labs/7-reseau-ipv6.js",
-  "js/modules/labs/7-reseau-vpn.js", "js/modules/labs/7-pannes-combinees.js",
+  "js/modules/labs/7-reseau-vpn.js", "js/modules/labs/7-pannes-combinees.js", "js/modules/labs/7-routes-au-hasard.js",
   "js/modules/labs/7a-comparer-configuration.js",
   "js/modules/labs/7b-expliquer-un-ecart.js", "js/modules/labs/7c-fenetre-comparaison.js",
   "js/modules/labs/7c-serveur-administration.js",
