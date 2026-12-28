@@ -55,8 +55,10 @@ function protege(N, z) {
 
 /* ---------- Pourquoi le test échoue ---------- */
 const wifi = (d, w) => ({ aucun: `${d.id} n'est relié à aucun réseau : choisis un Wi-Fi ou branche un câble.`, ssid: `${d.id} cherche le Wi-Fi « ${d.wifi && d.wifi.ssid} », mais aucune borne allumée ne le diffuse.`, loin: `${d.id} est trop loin de la borne qui diffuse « ${d.wifi && d.wifi.ssid} » : rapproche-le.`, cle: `La clé Wi-Fi enregistrée sur ${d.id} n'est pas la bonne.` }[w.why]);
+const natret = (id, i) => `L'interface ${sh(i)} de ${id} n'est pas marquée « ip nat inside » : la réponse sortirait avec l'adresse privée du serveur, et personne ne la reconnaîtrait.`;
 function pourquoi(N, r, a, dst) {
   const back = r.aller && r.why !== 'svc', w = back ? r.bwhy : r.why, at = back ? r.bat : r.at, st = back ? r.bstop : r.stop, d = N.devs[at], pre = back ? 'L\'aller fonctionne, mais la réponse ne revient pas. ' : '', tgt = back ? 'l\'expéditeur' : n2(dst);
+  if (w === 'vpn') return pre + S.VPN.dit(N, r.vko);
   if (w === 'loop') return pre + 'Le paquet tourne en rond entre les routeurs : deux routes se renvoient la balle.';
   if (!d) return pre + 'Le paquet s\'est perdu en route.';
   if (w === 'svc') return `${at} reçoit bien la demande, mais aucun service n'écoute sur ce port. Vérifie les services de ${at}.`;
@@ -69,6 +71,7 @@ function pourquoi(N, r, a, dst) {
     if (d.kind === 'pc') return pre + (d.ip == null ? `${at} n'a pas d'adresse IP.` : `${at} doit joindre un autre réseau, mais n'a pas de passerelle.`);
     if (d.kind === 'switch' && !d.iprt) return pre + `${at} n'a pas de passerelle (ip default-gateway) pour répondre à un autre réseau.`; return pre + `${at} n'a pas de route vers le réseau de ${tgt} : il jette le paquet. Regarde « show ip route » sur ${at}.`; }
   if (w === 'acl') return pre + `Une liste de contrôle d'accès (ACL) de ${at} bloque ce paquet.`;
+  if (w === 'natret') return pre + natret(at, st.ifn);
   if (w === 'nat') return pre + `Le NAT de ${at} ne peut pas traduire cette adresse : vérifie l'ACL et la règle « ip nat inside source ».`;
   if (w === 'arp' && st) {
     const T = Object.values(N.devs).find(x => x.id !== at && (x.kind === 'pc' ? x.ip === st.target : Object.values(x.ifs).some(i => i.ip === st.target))), t = n2(st.target);
@@ -94,10 +97,14 @@ function suit(N, de, dst, o = {}) {
     if (!L || !L.length) return; const V = []; for (const n of L) { if (n.t === 'arrive') V.push({ dev: n.dev, inIf: n.inIf, p: n.p, L: [] }); else V[V.length - 1].L.push(n); }
     let ttl = ttl0(N.devs[V[0].dev]), prec = null; const passe = new Set();
     for (const [k, v] of V.entries()) {
-      const d = N.devs[v.dev], rt = X.isRt(d), internet = d.role === 'net', un = t => v.L.find(n => n.t === t), env = un('envoi'), route = un('route'), moi = un('moi'), ko = un('arpko');
+      const d = N.devs[v.dev], rt = X.isRt(d), internet = d.role === 'net', un = t => v.L.find(n => n.t === t), env = un('envoi'), route = un('route'), moi = un('moi'), ko = un('arpko'), tu = un('tunnel'), relais = un('relais') || un('vpnrelais'), sort = prec && prec.tun;
       const e = { sens: ret ? 'retour' : 'aller', dev: d.id, genre: moi ? 'destination' : !k ? 'depart' : d.fw ? 'parefeu' : internet ? 'internet' : 'routeur', titre: '', lit: [], decide: [], change: [], entree: null, sortie: null, fin: null, leg: prec && prec.leg };
       const dit = (t, table, x) => e.decide.push({ t, table: table || null, ...x }), mod = (q, a, b) => e.change.push([q, a, b]);
-      if (prec) {
+      if (sort) {   // il sort d'un tunnel : l'enveloppe est ouverte
+        e.lit.push(['Paquet reçu', `${n2(sort.dst)}, venu de ${n2(sort.src)} (${NT[sort.k.proto]})`]); const c = sort.k.proto !== 'gre';
+        dit(sort.k.genre === 'wg' ? `La clé publique de ${sort.k.a} est connue, et l'adresse ${n2(v.p.src)} fait partie de ses adresses autorisées : ${d.id} déchiffre et retrouve le paquet d'origine.` : c ? `C'est la fin du tunnel. ${d.id} déchiffre, vérifie que rien n'a été modifié, et retrouve le paquet d'origine.` : `C'est la fin du tunnel. ${d.id} retire l'enveloppe GRE et retrouve le paquet d'origine.`);
+        e.lit.push(['IP destination', `${adr(v.p.dst, tcp && v.p.dport)} (à l'intérieur)`]); if (rt && !moi) e.lit.push(['TTL', String(ttl)]);
+      } else if (prec) {
         e.entree = prec.trame; const f = prec.trame, vl = d.kind === 'switch' ? vlanDe(prec.cle) : null;
         e.lit.push(f.serie ? ['Liaison série', 'pas d\'adresse MAC : il n\'y a que deux appareils sur ce câble'] : ['MAC destination', `${f.md}${f.md === macDe(d, prec.cle) ? ` : c'est la sienne` : ' : adresse virtuelle dont il a la charge'}`]);
         if (vl != null) e.lit.push(['VLAN', `${vl}, il arrive sur ${ifDe(d, prec.cle)}`]); else if (f.tag != null) e.lit.push(['Étiquette 802.1Q', `VLAN ${f.tag} : c'est pour la sous-interface ${sh(ifDe(d, prec.cle))}`]);
@@ -112,7 +119,7 @@ function suit(N, de, dst, o = {}) {
       if (!prec) {
         e.titre = ret ? `${d.id} répond` : `${d.id} prépare le paquet`;
         if (!ret) e.lit.push(['À envoyer', quoi(false)], ['IP destination', adr(v.p.dst, tcp && v.p.dport)]); else e.lit.push(['Il répond à', adr(v.p.dst, tcp && v.p.dport)], ['À envoyer', quoi(true)]);
-      } else e.titre = moi ? `${d.id} reçoit le paquet` : d.fw ? `${d.id} filtre et transmet` : internet ? 'Internet transmet' : `${d.id} route le paquet`;
+      } else e.titre = moi ? `${d.id} reçoit le paquet` : d.fw ? `${d.id} filtre et transmet` : internet ? 'Internet transmet' : un('vpnrelais') ? `${d.id} transmet le paquet` : `${d.id} route le paquet`;
 
       for (const n of v.L) {
         if (n.t === 'acl') { const ou = n.sens === 'in' ? `à l'entrée de ${sh(n.ifn)}` : `à la sortie de ${sh(n.ifn)}`;
@@ -121,6 +128,7 @@ function suit(N, de, dst, o = {}) {
           if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } }
         else if (n.t === 'fw') { if (n.r.etat) dit(`Ce paquet répond à une connexion déjà autorisée : ${d.id} s'en souvient et le laisse passer sans relire ses règles (filtrage à états).`);
           else { const z = S.ZONE[v.inIf]; dit(`Règles à l'entrée ${z}, lues de haut en bas : ${n.r.ok ? 'le paquet est autorisé' : 'le paquet est bloqué'}.`, tFw(d, z, n.r.i), { ko: !n.r.ok }); if (!n.r.ok) { e.fin = 'ko'; e.titre = `${d.id} bloque le paquet`; } } }
+        else if (n.t === 'natret') { e.fin = 'ko'; e.titre = `${d.id} ne remet pas l'adresse publique`; dit(natret(d.id, n.ifn), null, { ko: 1 }); }
         else if (n.t === 'nat') {
           if (n.ko) { e.fin = 'ko'; e.titre = `${d.id} ne peut pas traduire l'adresse`; dit('NAT : une règle correspond, mais aucune adresse publique n\'est disponible.', null, { ko: 1 }); }
           else if (n.rien) dit(`Le paquet va d'une interface « inside » vers une interface « outside », mais aucune règle de NAT ne le concerne : il sort avec son adresse ${n2(n.p.src)}.`);
@@ -128,6 +136,9 @@ function suit(N, de, dst, o = {}) {
             dit(s ? `NAT : le paquet sort vers l'extérieur, ${d.id} remplace l'adresse privée par l'adresse publique.` : `NAT : ${d.id} retrouve à qui appartient cette adresse publique et remet l'adresse privée.`, tab(`Traduction NAT de ${d.id}`, d.fw ? '' : 'show ip nat translations', ['Inside global (publique)', 'Inside local (privée)'], [[glo, loc]], 0));
             mod(s ? 'IP source' : 'IP destination', a, b); } }
         else if (n.t === 'relais') { e.titre = `${d.id} intercepte le paquet`; dit(`L'adresse IP de destination n'est pas la sienne. Le paquet lui arrive parce qu'il a répondu à la place d'un autre à la question ARP. Il peut le lire, puis il l'envoie au vrai destinataire : personne ne remarque rien.`, null, { ko: 1 }); }
+        else if (n.t === 'vpnrelais') dit(`${d.id} a le droit de transmettre des paquets qui ne sont pas pour lui (« Transmettre vers le réseau local »).`);
+        else if (n.t === 'tunnel') entreTunnel(d, n, dit, mod);
+        else if (n.t === 'vpnko') { e.fin = 'ko'; e.titre = n.k.m === 'clair' ? `${d.id} jette un paquet non chiffré` : n.k.m === 'fwd' ? `${d.id} ne transmet pas le paquet` : `${d.id} ne peut pas utiliser le tunnel`; dit(S.VPN.dit(N, n.k), null, { ko: 1 }); }
         else if (n.t === 'l2') { e.fin = 'ko'; e.titre = `${d.id} reçoit un paquet qui n'est pas pour lui`; dit(`L'adresse IP de destination n'est pas la sienne, et ${d.id} ne sait pas router : il jette le paquet.`, null, { ko: 1 }); }
         else if (n.t === 'moi') {
           dit(`L'adresse IP de destination est la sienne : le paquet est arrivé${n.p.dst !== v.p.dst ? ', une fois l\'adresse traduite' : ''}.`);
@@ -135,9 +146,14 @@ function suit(N, de, dst, o = {}) {
           if (ret) { e.fin = 'ok'; e.titre = `${d.id} reçoit la réponse`; } }
         else if (n.t === 'route') choixRoute(d, n, dit, e, k, ttl);
       }
-      if ((rt || un('relais')) && k && !moi && (env || ko)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
+      if ((rt || relais) && k && !moi && (env || ko || tu)) { mod('TTL', String(ttl), String(ttl - 1)); ttl--; }
       const h = (env || ko || {}).h;
       if (h) liaison(d, h, env, e, dit, v, ko && ko.sec);
+      if (tu) {   // le paquet voyage dans un autre : les appareils du milieu ne voient que l'enveloppe
+        e.sortie = { port: sh(tu.k.tun || tu.k.de0 || (tu.k.genre === 'wg' ? 'wg0' : '')), trame: null }; E.push(e); const T = tu.k.trace || []; let leg = null;
+        for (const [j, x] of T.entries()) { const P = S.l2path(N, x.fk, x.tk); for (const [q, l] of P.entries()) { leg = [l[1], l[2]]; if (j === T.length - 1 && q === P.length - 1) break; const m = N.devs[l[2]], c = q < P.length - 1, y = c ? x : T[j + 1]; E.push({ sens: ret ? 'retour' : 'aller', dev: m.id, genre: 'porteur', titre: `${m.role === 'net' ? 'Internet' : m.id} transmet l'enveloppe`, lit: [['IP source', n2(x.src)], ['IP destination', n2(x.dst)], ['Contenu', tu.k.proto === 'gre' ? 'lisible : GRE ne chiffre rien' : `illisible (${NT[tu.k.proto]})`]], decide: [{ t: c ? `${m.id} commute la trame, sans regarder les adresses IP.` : y.src !== x.src || y.dst !== x.dst ? `Le NAT de ${m.id} change l'enveloppe : ${y.src !== x.src ? `source ${n2(x.src)} → ${n2(y.src)}` : `destination ${n2(x.dst)} → ${n2(y.dst)}`}. Le contenu, lui, ne change pas.` : `${m.id} route l'enveloppe comme n'importe quel paquet. Il ignore qui parle à qui à l'intérieur.`, table: null }], change: [], entree: null, sortie: null, fin: null, leg }); } }
+        const z = T[T.length - 1] || {}; prec = { leg, tun: { k: tu.k, src: z.src, dst: z.dst } }; continue;
+      }
       if (!env) { E.push(e); return; }
 
       /* le chemin de couche 2 jusqu'au prochain appareil qui lit l'adresse IP */
@@ -145,16 +161,26 @@ function suit(N, de, dst, o = {}) {
       if (!P.length) { E.push(e); return; }
       const px = P[0][5], t0 = trame(der, ttl, serie(px) ? null : ms, serie(px) ? null : md, d.id, env.vers, etiq(N, P[0][1], px, P[0][3]), px, ret);
       if (d.kind === 'switch') dit(`Pour trouver le port, ${d.id} cherche l'adresse MAC ${md} dans le VLAN ${vlanDe(h.key)}.`, tMac(N, d, vlanDe(h.key), md, X.portVu(N, d, px), ms, 'CPU'));
-      if (prec && !t0.serie) { if (prec.trame.serie) mod('Adresses MAC', 'aucune (liaison série)', `${ms} → ${md}`); else { mod('MAC source', prec.trame.ms, ms); mod('MAC destination', prec.trame.md, md); } } else if (prec && !prec.trame.serie) mod('Adresses MAC', `${prec.trame.ms} → ${prec.trame.md}`, 'aucune (liaison série)');
+      if (sort) { if (!t0.serie) mod('MAC source → destination', '', `${ms} → ${md}`); } else if (prec && !t0.serie) { if (prec.trame.serie) mod('Adresses MAC', 'aucune (liaison série)', `${ms} → ${md}`); else { mod('MAC source', prec.trame.ms, ms); mod('MAC destination', prec.trame.md, md); } } else if (prec && prec.trame && !prec.trame.serie) mod('Adresses MAC', `${prec.trame.ms} → ${prec.trame.md}`, 'aucune (liaison série)');
       if (!prec) { mod('IP source → destination', '', `${t0.src} → ${t0.dst}`); mod('TTL', '', String(ttl)); if (!t0.serie) mod('MAC source → destination', '', `${ms} → ${md}`); }
-      const tg = prec ? prec.trame.tag : null; if (tg !== t0.tag) mod('Étiquette 802.1Q', tg == null ? prec ? 'aucune' : '' : `VLAN ${tg}`, t0.tag == null ? 'aucune' : `VLAN ${t0.tag}`);
-      e.sortie = { port: portNom(d, px), trame: t0 }; if (prec) e.entree = { ...prec.trame, port: portNom(d, prec.port) }; E.push(e);
+      const tg = prec && prec.trame ? prec.trame.tag : null; if (tg !== t0.tag) mod('Étiquette 802.1Q', tg == null ? prec ? 'aucune' : '' : `VLAN ${tg}`, t0.tag == null ? 'aucune' : `VLAN ${t0.tag}`);
+      e.sortie = { port: portNom(d, px), trame: t0 }; if (prec && prec.trame) e.entree = { ...prec.trame, port: portNom(d, prec.port) }; E.push(e);
       let f = t0;
       for (const [j, l] of P.entries()) {
         const leg = [l[1], l[2]], n = P[j + 1]; if (!n) { prec = { leg, trame: f, cle: l[4], port: l[6] }; break; }
         f = passage(N.devs[l[2]], l, n, f, leg, ret);
       }
     }
+  }
+
+  /* Le paquet entre dans un tunnel : pourquoi, et dans quelle enveloppe */
+  const NT = { esp: 'ESP, chiffré', gre: 'GRE', udp: 'WireGuard, UDP, chiffré' };
+  function entreTunnel(d, n, dit, mod) {
+    const k = n.k, T = k.trace[0] || {}, env = `${n2(T.src)} → ${n2(T.dst)}`;
+    if (k.genre === 'wg') { const w = d.wg.peers, i = w.indexOf(S.VPN.pairDe(d, n.p.dst)); dit(`${n2(n.p.dst)} fait partie des adresses autorisées de ce voisin : le paquet passe par le tunnel WireGuard, pas par la passerelle.`, tab(`Voisins WireGuard de ${d.id}`, 'wg', ['Voisin', 'Adresses autorisées'], w.map(p => [p.nom || p.pub.slice(0, 8) + '…', S.VPN.dePlages(p.ips)]), i)); }
+    else if (k.genre === 'cmap') dit(`La crypto map ${k.nom} est posée sur ${sh(k.de0)}. Son ACL ${k.acl} décrit le trafic à protéger, et ce paquet en fait partie.`, tAcl(d, k.acl, d.acls[k.acl].rules.indexOf(k.sel)));
+    else dit(`La route sort par ${sh(k.tun)} : le paquet entre dans le tunnel.`);
+    dit(k.proto === 'gre' ? `${d.id} met le paquet entier dans une enveloppe GRE, adressée à l'autre bout du tunnel. Attention : GRE ne chiffre rien.` : `${d.id} chiffre le paquet entier, puis le met dans un nouveau paquet adressé à l'autre bout du tunnel.`); mod('Paquet envoyé', `${n2(n.p.src)} → ${n2(n.p.dst)}`, `${env} (${NT[k.proto]})`);
   }
 
   /* Où envoyer : même réseau, passerelle ou table de routage */

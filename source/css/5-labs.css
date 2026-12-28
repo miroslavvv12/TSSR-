@@ -107,6 +107,7 @@
 .nl-brief :is(th,td),.nl-tb :is(th,td){border-bottom:1px solid var(--line);padding:6px 8px 6px 0;text-align:left;vertical-align:top}
 .nl-brief th,.nl-tb th{font-weight:500;color:var(--muted);font-size:var(--t-2)}
 .nl-tip{padding:9px 13px;margin-top:8px;border-radius:var(--r-l);background:var(--sunk);white-space:pre-wrap;font-size:var(--t-3);line-height:1.5}
+.nl-pair{padding:9px 13px;margin-top:8px;border-radius:var(--r-l);background:var(--sunk);line-height:1.6}.nl-pair code{overflow-wrap:anywhere}.nl-pair .link{margin-left:8px}
 .nl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.nl-form input:disabled{opacity:.6}
 .nl-rad{display:flex;gap:18px;flex-wrap:wrap}.nl-rad label,.nl-ck{flex-direction:row!important;gap:8px;align-items:center;color:var(--fg);font-size:var(--t-4)}
 /* inspecteur de paquets : le trajet en une ligne, les commandes du temps, puis l'étape */
@@ -137,7 +138,7 @@
 .nl-sol pre{margin:0;font:var(--t-2)/1.55 var(--f-mono);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .nl-done{border-radius:var(--r-l);padding:14px 16px;background:var(--okbg)}.nl-done>b{color:var(--ok)}.nl-done ul{margin:8px 0 12px;padding-left:20px;line-height:1.55}
 .nl-fich{margin:0;padding:var(--e-3);max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk);font:var(--t-2)/1.5 var(--f-mono);white-space:pre}.nl-ko{color:var(--ko)}.nl-srv td code.nl-ip{white-space:nowrap;overflow-wrap:normal}.nl-srv form .actions{margin-top:var(--e-3)}.nl-srv h4{margin:var(--e-2) 0 0;font-size:var(--t-4)}.nl-srv td code{overflow-wrap:anywhere}
-.nl-frm,.nl-srv{display:flex;flex-direction:column;gap:12px}.nl-srv form{margin-top:8px}.nl-srv .actions{align-self:end}.nl-recs{margin:6px 0;padding-left:20px}
+.nl-frm,.nl-srv{display:flex;flex-direction:column;gap:12px}.nl-frm form{display:flex;flex-direction:column;gap:var(--e-2)}.nl-srv form{margin-top:8px}.nl-srv .actions{align-self:end}.nl-recs{margin:6px 0;padding-left:20px}
 .nl-ghost{position:fixed;z-index:99;transform:translate(-50%,-50%);background:var(--accent);color:var(--accent-ink);border-radius:var(--r-l);padding:8px 14px;font:600 var(--t-3) var(--f-ui);pointer-events:none;box-shadow:var(--pop)}
 
 /* schéma : il occupe toute la colonne du milieu et reste entier */
