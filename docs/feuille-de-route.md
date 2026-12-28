@@ -131,13 +131,15 @@ Pas de parcours à part : chaque notion se travaille dans un lab. Inventaire du 
 | Services inutiles | Linux (`linux:audit`), Windows (`ws:wspare`) | rien |
 | Mises à jour | WSUS (`ws:wswsus`), Linux (`linux:maj`) | rien |
 | Sauvegarde et restauration testée | `linux:sauve`, `linux:bsauve`, `ws:wssauve` | rien |
-| Hameçonnage | une question à choix, une question ouverte | reconnaître, réagir, prévenir : aucun exercice |
+| Hameçonnage | `ws:wsmail` (trier, couper l'accès, prévenir), neuf questions, une question ouverte | rien, depuis le lot 3 |
 
 - [x] Lot 1 (2.30.0) : `ws:wspare` (pare-feu et services inutiles d'un serveur Windows, fenêtre « Pare-feu » et commandes `NetFirewall`), `linux:maj` (dépôt de sécurité, noyau, `unattended-upgrades`), sept questions
 - [x] Publication de la 2.30.0, le 28/12/2026, avec l'accord de Dimitri
 - [x] Lot 2 (2.31.0) : `ws:wsadmin` (compte séparé, groupes imbriqués, délégation au support, session interdite sur les postes), `ws:wsdepartadm` (comptes, session, tâches, mots de passe partagés, compte caché), huit questions, savoir-faire « Protéger les comptes d'administration »
 - [x] Publication de la 2.31.0, le 28/12/2026, avec l'accord de Dimitri
-- [ ] Lot 3, à valider : hameçonnage, du message reçu à l'alerte
+- [x] Lot 3 (2.32.0) : `ws:wsmail` (sept messages à trier avec une preuve, compte volé, règle de transfert, quarantaine, alerte, compte rendu), fenêtre « Messagerie », huit questions ajoutées et une réécrite, 43e série de tests `messagerie_page`
+- [x] Vérification du chantier, le 28/12/2026 : chaque ligne du tableau a au moins un lab qui la fait pratiquer
+- [x] Publication de la 2.32.0, le 28/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 

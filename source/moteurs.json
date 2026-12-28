@@ -56,7 +56,7 @@
  "js/modules/winsrv/2g-windows-maj.js",
  "js/modules/winsrv/2h-windows-hyperv.js",
  "js/modules/winsrv/2i-windows-parefeu.js",
- "js/modules/winsrv/2j-windows-comptes.js",
+ "js/modules/winsrv/2j-windows-comptes.js", "js/modules/winsrv/2k-windows-messagerie.js",
  "js/modules/winsrv/3-powershell-moteur.js",
  "js/modules/winsrv/3a-powershell-applets.js",
  "js/modules/winsrv/3b-powershell-annuaire.js",
@@ -77,5 +77,5 @@
  "js/modules/winsrv/4g-labs-virtu.js",
  "js/modules/winsrv/4h-labs-pannes.js",
  "js/modules/winsrv/4i-labs-securite.js",
- "js/modules/winsrv/4j-labs-comptes.js"
+ "js/modules/winsrv/4j-labs-comptes.js", "js/modules/winsrv/4k-labs-messages.js"
 ]
