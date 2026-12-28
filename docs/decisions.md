@@ -471,3 +471,15 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Savoir-faire ajouté** : `privileges`, « Protéger les comptes d'administration et leurs mots de passe ».
 - **Sources lues le 28/12/2026** : Microsoft Learn (moindre privilège, comptes et groupes protégés, délégation, `dsacls`, Windows LAPS, `krbtgt`), KB 296999, CNIL (recommandation de 2022 et questions-réponses), it-connect (assistant en français). Le message de refus de session vient du vrai Windows 11 de Dimitri.
 - **Pas confirmé** : le nom français du droit « Reset Password » attendu par `dsacls` sur un serveur en français, et le texte français de sa sortie. Les deux noms sont acceptés. La page de l'ANSSI n'a pas pu être lue.
+
+## 28/12/2026, chantier 7, lot 3 : l'hameçonnage (2.32.0)
+
+- **Messagerie simulée** (`2k-`, `WsMel`, fenêtre `5i-`) : elle n'existe que dans `wsmail`, pas dans le bac à sable, où elle serait vide. Aucun lien ne s'ouvre : ce sont des boutons qui montrent leur adresse. Domaines en `.example` (RFC 2606), adresses publiques prises dans les plages de documentation (RFC 5737), aucune marque réelle.
+- **Un classement se justifie** : « hameçonnage » demande l'indice qui le prouve. Le ton pressant et les fautes ne sont jamais acceptés : un des vrais messages est pressant, et les faux sont bien écrits. Le retour ne nomme pas un message mal classé.
+- **En-têtes du faux directeur** : `spf=pass` et `dmarc=fail`. SPF contrôle le domaine d'envoi technique, DMARC le domaine affiché. L'indice « la réponse partirait vers une autre adresse » est accepté aussi.
+- **Ordre jugé par l'effet** : une session fermée avant le changement de mot de passe se rouvre. Mot de passe, sessions, puis transferts : c'est l'ordre de Microsoft.
+- **Compte rendu** : il n'est juste que si les mesures annoncées sont prises (objectifs 1, 2 et 4). Prévenir la CNIL n'est pas la décision du technicien.
+- **Limite du cahier respectée** : quoi faire et qui prévenir, sans analyse d'attaque ni réponse à incident complète, en pause.
+- **Pas simulé** : la double authentification, les applications autorisées à lire la boîte, DKIM, l'analyse d'une pièce jointe. Le bilan dit l'essentiel.
+- **Relecture critique, défauts corrigés** : les en-têtes disaient que SPF contrôle l'adresse affichée ; un compte rendu pouvait annoncer des mesures pas prises ; le classement était coupé en bas de l'écran en 1366 × 768.
+- **Sources lues le 28/12/2026** : Cybermalveillance (hameçonnage, piratage d'une boîte mail), CNIL (violations de données), Microsoft Learn (compte de messagerie compromis, DMARC).

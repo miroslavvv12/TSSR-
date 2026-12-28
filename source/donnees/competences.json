@@ -319,7 +319,8 @@
  "wscoupure": ["sauvegarde", "serveur", "diag"],
  "wspare": ["durcir", "serveur"],
  "wsadmin": ["privileges", "gpo"],
- "wsdepartadm": ["privileges", "taches"]
+ "wsdepartadm": ["privileges", "taches"],
+ "wsmail": ["menaces"]
 },
 "vm": {
  "prep": ["vm"],
@@ -666,6 +667,7 @@
     "ws:wspare": "durcir durcir durcir durcir serveur -",
     "ws:wsadmin": "privileges privileges privileges gpo - privileges",
     "ws:wsdepartadm": "privileges privileges sessions taches privileges privileges taches",
+    "ws:wsmail": "menaces menaces menaces menaces menaces menaces",
     "atelier:s1": "sousreseaux cablage ios vlan ip ios intervlan passerelle - vlan ios ip",
     "atelier:s2": "sousreseaux cablage ios routage rip ospf eigrp dhcp dhcp routage dhcp ip nat",
     "atelier:l1": "cablage ios ios ip routage",
