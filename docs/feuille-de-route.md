@@ -159,7 +159,7 @@ Découpage accepté par Dimitri le 28/12/2026 :
 - [x] Lot 1 (2.33.0) : page « L'entreprise », Menuiserie Lorvanel (siège, agence, 18 appareils), un seul état pour les trois simulateurs, documentation, historique, ticket « Ça ne marche plus depuis ce matin » (six pannes), 44e série de tests `entreprise_page` et suite `test_entreprise.js`
 - [x] Publication de la 2.33.0, le 28/12/2026, avec l'accord de Dimitri
 - [x] Lot 2 (2.34.0) : cinq tickets de support et 23 pannes (intranet, poste coupé, imprimante, session, dossier partagé), hypothèses, journal automatique des tests et des changements, gestes demandés à la personne, note sur 20 dont la moitié pour la démarche
-- [ ] Publication de la 2.34.0
+- [x] Publication de la 2.34.0, le 28/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 
