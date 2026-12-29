@@ -94,7 +94,7 @@ Tout se modifie dans `source/`. `entrainement.html`, `js/`, `sw-appli.js` et `sw
 **Vitesse** : ne pas lire une taille (`offsetWidth`, `scrollHeight`…) juste après avoir modifié la page. Utiliser `LabUI.bas()`. Pas de règle CSS `:has()` sur `body` ou `.pane` : elle ralentit chaque changement de page (`Volet.labo()` pose une classe).
 
 ## Formats
-- QCM : `{t: thème, s: source, q, o: [bonne réponse, 3 fausses], e: explication, x: [pourquoi chaque fausse], n: niveau 0 à 5}`. Les leçons désignent les questions par leur numéro : ajouter **à la fin** d'un thème.
+- QCM : `{t: thème, s: source, q, o: [bonne réponse, 3 fausses], e: explication, x: [pourquoi chaque fausse], n: niveau 0 à 5}`. Les leçons désignent les questions par leur numéro : ajouter **à la fin** d'un thème. Ne pas changer `t` ni `q` : la progression y est attachée. La bonne réponse est courte, le détail va dans `e` ; une fausse réponse est une vraie erreur de débutant ; `x` dit ce qu'elle désigne, jamais « Rien à voir ». La construction refuse une bonne réponse qui se devine à sa longueur.
 - Question ouverte : `{t, s, q, r: modèle, p: [[point attendu, [mots-clés]]], n}`.
 - Fiche : `{t, src, intro, blocs: [[titre, [points]]], pieges}`.
 - Lab Cisco ou Linux : tâche = `[consigne, solution, vérification, rappel, commandes par appareil, constat]` (les trois derniers sont facultatifs ; constat = la phrase affichée quand l'objectif est validé). Rien n'est validé au départ, tout l'est avec la solution : les tests le vérifient.

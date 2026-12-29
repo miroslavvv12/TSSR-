@@ -187,8 +187,10 @@ Découpage proposé le 29/12/2026 :
 - [x] Publication de la 2.40.0, le 29/12/2026, avec l'accord de Dimitri
 - [x] Lot 3 (2.41.0) : sujets des blocs 1 (support) et 3 (maintien), avec leurs durées. Douze nouvelles demandes, 35 questions, onze sujets d'entretien. Voir `docs/decisions.md`
 - [x] Publication de la 2.41.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 4 (2.42.0) : les 572 QCM des cours relus. La bonne réponse est la plus longue dans 81 questions (14 %, contre 381 avant), jamais nettement. Explications vides réécrites. La construction refuse maintenant une question qui se devine à sa forme
+- [x] Publication de la 2.42.0, le 29/12/2026, avec l'accord de Dimitri
 
-Relevé pour les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
+Relevé avant les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
 
 ## À trancher avec Dimitri
 
