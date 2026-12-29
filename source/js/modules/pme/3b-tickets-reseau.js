@@ -18,6 +18,7 @@ const partage = w => { const v = voit(w); return !!v && POSTES.every(x => voit(x
 Tickets.ajoute({
   id: 'poste', t: 'Je n\'ai plus rien sur mon ordinateur', min: 20, sav: 'diag',
   msg: w => `Bonjour,\nJe n'ai plus rien sur mon ordinateur depuis ce matin. C'est urgent, j'ai un devis à envoyer.\n${G[w].n}, ${G[w].r}`,
+  dits: ['Bonjour,\nMon ordinateur s\'allume, mais ce matin il ne sert plus à rien. Vous pouvez regarder ?', 'Bonjour,\nTout est bloqué chez moi depuis mon arrivée, et j\'ai du travail qui attend.'],
   but: 'Tu sauras dire pourquoi un seul poste est coupé, en lisant ses réglages avant de toucher au reste du réseau.', pre: 'lire le résultat d\'ipconfig : adresse, masque, passerelle, DNS.',
   notion: {
     p: ['Pour travailler, un poste a besoin de quatre choses : un lien (câble, prise), une adresse, une passerelle pour sortir de son réseau, un DNS pour trouver les noms. S\'il en manque une, la personne dit « je n\'ai plus rien ».',
@@ -55,7 +56,7 @@ Tickets.ajoute({
   ],
   reponse: DIT, verif: ['Comment tu as vérifié', t => /intranet|internet|page|site|ping|ipconfig|reessa/.test(t) && /ouvr|affich|march|fonctionn|repond|test|verifi|ok|bon/.test(t)], verifie: 'L\'intranet et Internet s\'ouvrent sur le poste de la personne.',
   C: [
-    { id: 'passerelle', f: 0, h: 'sortie', z: /^PC-AG[12] : réglages/, k: ['diag', 'ip'], pose: (p, w) => { p.N.devs[posteDe(w)].gw = C.ip2n('192.168.20.1'); }, sol: (p, w) => { p.N.devs[posteDe(w)].gw = C.ip2n('192.168.20.254'); },
+    { id: 'passerelle', f: 0, h: 'sortie', z: /^PC-AG[12] : réglages/, k: ['diag', 'ip'], V: ['192.168.20.1', '192.168.20.245', '192.168.20.25'], pose: (p, w, v) => { p.N.devs[posteDe(w)].gw = C.ip2n(v); }, sol: (p, w) => { p.N.devs[posteDe(w)].gw = C.ip2n('192.168.20.254'); },
       aide: 'l\'adresse est bonne, mais la passerelle du poste est 192.168.20.1. La documentation dit 192.168.20.254. Corrige-la dans les réglages du poste, sur le plan.', cause: 'La passerelle du poste était 192.168.20.1 au lieu de 192.168.20.254 : il ne pouvait plus sortir de l\'agence.', fait: 'Passerelle remise à 192.168.20.254.',
       pts: [['Le poste en cause', t => /pc-?ag|poste|ordinateur/.test(t)], ['Ce qui n\'allait pas', t => /passerelle|gateway|20\.1\b/.test(t)]], act: t => /passerelle|\.254|corrig|remis|modif|chang/.test(t) },
     { id: 'dns', f: 1, h: 'noms', z: /^PC-AG[12] : réglages/, k: ['diag', 'dns'], pose: (p, w) => { p.N.devs[posteDe(w)].dns = C.ip2n('192.168.20.254'); }, sol: (p, w) => { p.N.devs[posteDe(w)].dns = C.ip2n(S + '10'); },
@@ -82,6 +83,7 @@ const imp = p => p.N.devs.IMP1, hors = w => imprime(w) ? 'mon document reste en 
 Tickets.ajoute({
   id: 'imprimante', t: 'L\'imprimante boude encore', min: 20, sav: 'diag',
   msg: w => `Bonjour,\nL'imprimante boude encore. J'ai une pile de documents à sortir avant midi.\nMerci d'avance,\n${G[w].n}, ${G[w].r}`,
+  dits: ['Bonjour,\nJe lance mes documents, et rien ne sort. On fait comment ?', 'Bonjour,\nIl me faut des papiers signés pour midi, et la machine ne veut rien savoir.'],
   but: 'Tu sauras distinguer une imprimante arrêtée, une imprimante injoignable et une imprimante cherchée au mauvais endroit.', pre: 'ping et nslookup. Le reste est donné par l\'aide.',
   notion: {
     p: ['Une imprimante réseau est une machine comme une autre : elle a une alimentation, un câble, une adresse et un nom. Le poste cherche son nom, trouve une adresse, puis lui envoie le document.', 'La question la plus rapide se pose par téléphone : « Est-elle allumée, et que dit son écran ? ». Ensuite, compare l\'adresse affichée avec la documentation.'],
@@ -117,10 +119,10 @@ Tickets.ajoute({
     { id: 'eteinte', f: 0, h: 'courant', z: /^IMP1 : alimentation/, k: ['diag'], pose: p => { imp(p).off = true; }, sol: p => { delete imp(p).off; },
       aide: 'l\'imprimante est éteinte. Rallume-la sur le plan, ou demande à la personne d\'appuyer sur Marche.', cause: 'L\'imprimante IMP1 était éteinte depuis son déplacement.', fait: 'Imprimante rallumée.',
       pts: [['La machine en cause', t => /imp1|imprimante/.test(t)], ['Ce qui n\'allait pas', t => /etein|courant|arret|aliment|debranch/.test(t)]], act: t => /allum|marche|demarr|branch/.test(t) },
-    { id: 'adresse', f: 1, h: 'adresse', z: /^IMP1 : réglages/, k: ['diag', 'ip'], pose: p => { imp(p).ip = C.ip2n(S + '45'); }, sol: p => { imp(p).ip = C.ip2n(S + '40'); },
+    { id: 'adresse', f: 1, h: 'adresse', z: /^IMP1 : réglages/, k: ['diag', 'ip'], V: ['192.168.10.45', '192.168.10.41', '192.168.10.14'], pose: (p, w, v) => { imp(p).ip = C.ip2n(v); }, sol: p => { imp(p).ip = C.ip2n(S + '40'); },
       aide: 'l\'écran de l\'imprimante montre 192.168.10.45. La documentation dit 192.168.10.40, et c\'est là que les postes la cherchent. Remets .40 dans les réglages d\'IMP1, sur le plan.', cause: 'L\'imprimante IMP1 avait l\'adresse 192.168.10.45 au lieu de 192.168.10.40.', fait: 'Adresse remise à 192.168.10.40.',
       pts: [['La machine en cause', t => /imp1|imprimante/.test(t)], ['Ce qui n\'allait pas', t => /adresse|\bip\b|\.45/.test(t)]], act: t => /adresse|\.40|remis|corrig|modif|chang/.test(t) },
-    { id: 'nom', f: 2, h: 'nom', z: /^SRV-DC1 : DNS/, k: ['diag', 'dns'], pose: p => dns(p, () => { rec(p, 'imp1').d = S + '45'; imprime('pgirard'); }), sol: p => dns(p, () => { rec(p, 'imp1').d = S + '40'; }),
+    { id: 'nom', f: 2, h: 'nom', z: /^SRV-DC1 : DNS/, k: ['diag', 'dns'], V: ['192.168.10.45', '192.168.10.14', '192.168.10.41'], pose: (p, w, v) => dns(p, () => { rec(p, 'imp1').d = v; imprime('pgirard'); }), sol: p => dns(p, () => { rec(p, 'imp1').d = S + '40'; }),
       aide: 'l\'imprimante est allumée, avec la bonne adresse, et elle répond au ping. Mais nslookup imp1.tssr.lan donne 192.168.10.45. Sur SRV-DC1, fenêtre DNS, zone tssr.lan : corrige imp1. Puis ipconfig /flushdns sur CLI-W11.', cause: 'Dans le DNS de SRV-DC1, imp1 menait à 192.168.10.45 au lieu de 192.168.10.40 : les postes cherchaient l\'imprimante au mauvais endroit.', fait: 'Enregistrement A corrigé, cache DNS du poste vidé.',
       pts: [['Le service en cause', t => /dns|srv-?dc1|enregistrement/.test(t)], ['Ce qui n\'allait pas', t => /\.45|mauvais|fauss|ancien|incorrect|erron|adresse/.test(t)]], act: t => /corrig|modif|remis|chang|\.40|supprim|recre|cree/.test(t) },
     { id: 'port', f: 3, h: 'lien', z: /^(SW-SIEGE : configuration|Câble IMP1)/, k: ['diag', 'ios'], pose: p => sw(p, 'SW-SIEGE', ['interface f0/5', 'shutdown']), sol: p => sw(p, 'SW-SIEGE', ['interface f0/5', 'no shutdown']),

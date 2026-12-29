@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-DCR+jOQ8Wqo548F1JH+3MIawlAsReAfFaHd++D5QQww=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-UuX5d4em1TsSiq87DXS23iS+v1FG2hmtFaabA/harzs=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-dTuD+I32QurpiaaPgvybG+C4GNzlYex9rNMHg4wg7Vs=' 'sha256-gvQ2eSB0z6J/8bB1/iesOJXE8U7q+ZtQQnuiegZyyqo=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-+wpuK16jPFMUv2EPwthbE5LE8ypckqJ6CiezAm2iX4A=' 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-BgUtQ4nBZq4HjgCwqAG3y2FrcF3N64jYPzr2yIvbgBs=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-UuX5d4em1TsSiq87DXS23iS+v1FG2hmtFaabA/harzs=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-gvQ2eSB0z6J/8bB1/iesOJXE8U7q+ZtQQnuiegZyyqo=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -1490,13 +1490,14 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
 .tic{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 32px}
 .ti-c{display:flex;flex-direction:column;gap:9px}.ti-c>*{margin:0}.ti-c .actions{margin-top:auto;padding-top:3px}
 .dpl{display:flex;flex-direction:column;gap:6px}
+.dpsim{display:flex;gap:12px;max-width:900px;padding:14px 16px;border-radius:var(--r);background:var(--sunk);border:1px solid var(--line)}.dpsim .i{flex:none;width:20px;height:20px;margin-top:2px}.dpsim p{margin:4px 0 0;font-size:var(--t-3);line-height:1.5}
 .dpl button{padding:11px 14px;border:0;border-radius:var(--r-l);background:var(--sunk);color:var(--fg);font:var(--t-4)/1.4 var(--f-ui);text-align:left;cursor:pointer}.dpl button:hover{background:var(--hov)}
 .dpl b{display:block;font-weight:600}.dpl small{font-size:var(--t-2);color:var(--muted)}
 .dpi>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
 .dpi small{display:block;font-size:var(--t-2);color:var(--muted)}
 .dpform{gap:18px;max-width:900px}
 .dpform label{gap:3px}.dpform label b{font-size:var(--t-4);font-weight:600;color:var(--fg)}.dpform label span{font-size:var(--t-3);line-height:1.45;margin-bottom:5px}
-.dpform textarea{min-height:110px}.dpform input[type=text]{font:var(--t-4) var(--f-ui)}
+.dpform textarea{min-height:110px;max-height:60vh;field-sizing:content}.dpform input[type=text]{font:var(--t-4) var(--f-ui)}
 
 /* cartes à retourner */
 .fcface{display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:270px;width:100%;padding:28px 32px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--sunk);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
@@ -2136,6 +2137,7 @@ li.ok>.bq:not(.bqf){display:none}
 .pm-admin .pm-h4{margin:var(--e-3) 0 0;font-size:var(--t-4);font-weight:600}.pm-l small{color:var(--muted);font-weight:400}.pm-l .castx{font-weight:400}
 .pm-or{list-style:none;margin:0;padding:0;counter-reset:o;display:flex;flex-direction:column}.pm-or li{counter-increment:o;display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:calc(var(--t-3)*var(--labz,1));line-height:1.4}.pm-or li::before{content:counter(o);flex:none;min-width:22px;color:var(--muted);font-variant-numeric:tabular-nums}.pm-or span{flex:1;min-width:0}.pm-or .btn .i{width:16px;height:16px}
 .pm-admin>.btn{align-self:flex-start}.pm-ctl{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r)}.pm-ctl p{margin:0}.pm-ev em{color:var(--muted);font-style:normal}.pm-mb .pm-or li{padding:4px 0}
+.pm-dp{display:flex;gap:10px;align-items:flex-start}.pm-dp .i{flex:none;width:18px;height:18px;margin-top:3px;color:var(--accent)}
 </style>
 <script>
 /* Commun à toutes les pages : icônes au trait (le sprite est en haut du corps de la page) et listes de labs. */
@@ -2208,7 +2210,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-54365d04.js',labs:'js/labs-c03e1a95.js',atelier:'js/atelier-b695203b.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-f235d874.js',nat:'js/nat-a8beb9c4.js',droits:'js/droits-8a0a23fa.js',pme:'js/pme-f5a1bd37.js'},P={},OK={};
+  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-54365d04.js',labs:'js/labs-c03e1a95.js',atelier:'js/atelier-b695203b.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-f235d874.js',nat:'js/nat-a8beb9c4.js',droits:'js/droits-8a0a23fa.js',pme:'js/pme-72390d17.js'},P={},OK={};
   /* un module qui en utilise d'autres dès son arrivée les attend */
   const AVANT={pme:['labs','winsrv']},un=n=>P[n]||(P[n]=Promise.all((AVANT[n]||[]).map(un)).then(()=>pose(n)).catch(e=>{delete P[n];throw e})),
    pose=n=>new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
@@ -2228,7 +2230,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.37.0',EMPREINTE='d249c4f4',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.38.0',EMPREINTE='24301eb9',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','pme','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -7786,13 +7788,21 @@ const DP_R=[['taches','1. Décris les tâches ou opérations que tu as effectué
  ['avec','3. Avec qui as-tu travaillé ?','Tuteur, collègues, utilisateurs, prestataires… et le rôle de chacun.'],
  ['contexte','4. Contexte','Nom de l\'entreprise ou de l\'organisme, service, période (dates).'],
  ['infos','5. Informations complémentaires (facultatif)','Difficultés rencontrées, ce que tu ferais autrement, documents produits…']];
+/* ---------- Les simulations ----------
+   Un exemple qui a « sim » vient d'une simulation. Il le reste : l'étiquette ne se retire pas, le texte copié commence par elle, et « Copier tout mon dossier » ne le prend pas.
+   dpSim range un brouillon (6-brouillon.js) : un par panne, remplacé tant que tu ne l'as pas retouché (mod). Rend son numéro. */
+const DP_SIM='SIMULATION : exercice fait dans une situation inventée. Ce n\'est pas une expérience en entreprise.';
+const dpNeuf=(b,o)=>{const e=Object.assign({id:'dp'+Date.now()+Math.floor(Math.random()*1e3),b,titre:'',taches:'',moyens:'',avec:'',contexte:'',infos:'',d:new Date().toISOString().slice(0,10)},o||{});S.dp.push(e);save();return e.id};
+window.DP_RANGE=dpSim;window.DP_OUVRE=dpOuvre;
+function dpSim(e){const x=S.dp.find(y=>y.sim===e.sim);if(!x)return dpNeuf(e.b,e);if(!x.mod){Object.assign(x,e);save()}return x.id}
+function dpOuvre(id){dpCur=id;navBtn('dp').click()}
 function dpIdeas(){const I=[];const st=k=>parcJson(k).labs||{};
   const C=st('tssr2-cisco'),L=st('tssr2-linux');
-  (typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[]).forEach(l=>{if(l.tasks.length&&C[l.id]&&C[l.id].done)I.push({b:1,t:'Lab Cisco · '+l.titre,taches:l.tasks.map(t=>`- ${t[0]} (${t[1].split('\n')[0]})`).join('\n'),moyens:'Routeur Cisco 1941 / switch Cisco 2960 (simulateur), câble console, commandes Cisco IOS, documentation.'})});
-  (typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[]).forEach(l=>{if(l.tasks.length&&L[l.id]&&L[l.id].done)I.push({b:1,t:'Lab Linux · '+l.titre,taches:l.tasks.map(t=>`- ${t[0]} (${t[1].split('\n')[0]})`).join('\n'),moyens:'Terminal Linux (bash), commandes du système, documentation (man).'})});
-  if(typeof DEP!=='undefined')DEP.forEach(d=>{if(S.depBest&&S.depBest[d.id]!=null)I.push({b:0,t:'Ticket · '+d.t,taches:`Demande de l'utilisateur : « ${d.user} »\n- Tests réalisés : ${d.tests.filter(x=>x[3]).map(x=>x[0]).join(' ; ')}\n- Cause trouvée : ${(d.cause.find(c=>c[1])||[''])[0]}\n- Action : ${(d.fix.find(c=>c[1])||[''])[0]}\n- Vérification avec l'utilisateur, ticket clôturé.`,moyens:'Poste utilisateur, commandes de diagnostic, consoles d\'administration, outil de tickets.'})});
+  (typeof CiscoLabs!=='undefined'?CiscoLabs.LABS:[]).forEach(l=>{if(l.tasks.length&&C[l.id]&&C[l.id].done)I.push({b:1,t:'Lab Cisco · '+l.titre,taches:l.tasks.map(t=>`- ${t[0]} (${t[1].split('\n')[0]})`).join('\n'),moyens:'Simulateur Cisco de l\'appli : pas de vrai matériel. Commandes Cisco IOS, documentation.'})});
+  (typeof LinuxLabs!=='undefined'?LinuxLabs.LABS:[]).forEach(l=>{if(l.tasks.length&&L[l.id]&&L[l.id].done)I.push({b:1,t:'Lab Linux · '+l.titre,taches:l.tasks.map(t=>`- ${t[0]} (${t[1].split('\n')[0]})`).join('\n'),moyens:'Terminal Linux simulé dans l\'appli. Commandes du système, documentation (man).'})});
+  if(typeof DEP!=='undefined')DEP.forEach(d=>{if(S.depBest&&S.depBest[d.id]!=null)I.push({b:0,t:'Ticket · '+d.t,taches:`Demande de l'utilisateur : « ${d.user} »\n- Tests réalisés : ${d.tests.filter(x=>x[3]).map(x=>x[0]).join(' ; ')}\n- Cause trouvée : ${(d.cause.find(c=>c[1])||[''])[0]}\n- Action : ${(d.fix.find(c=>c[1])||[''])[0]}\n- Vérification avec l'utilisateur, ticket clôturé.`,moyens:'Scénario de dépannage de l\'appli : pas de vrai poste ni de vraie personne.'})});
   return I}
-function dpText(e){return `${TITRE.blocs[e.b].code} · ${TITRE.blocs[e.b].n}\nExemple : ${e.titre||'(sans titre)'}\n\n`+DP_R.map(([k,l])=>`${l}\n${(e[k]||'').trim()||'…'}\n`).join('\n')}
+function dpText(e){return (e.sim?DP_SIM+'\n\n':'')+`${TITRE.blocs[e.b].code} · ${TITRE.blocs[e.b].n}\n${e.sim?'Exercice simulé':'Exemple'} : ${e.titre||'(sans titre)'}\n\n`+DP_R.map(([k,l])=>`${l}\n${(e[k]||'').trim()||'…'}\n`).join('\n')}
 
 /* ---------- Mes 15 soirs (demande du 08/12/2026 : les soirées de révision dans l'appli, pas en PDF) ----------
    Données : outils/soirs/soirs.js (SOIRS), injectées par build_entrainement.py entre les marqueurs SOIRS (début et fin),
@@ -8315,32 +8325,37 @@ function vmLab(B,l){const idx=VMLABS.indexOf(l),st=vmSt(l.id),n=vmN(l),T=l.etape
 function dpRender(){const B=$('#dpBody'),plein=e=>DP_R.filter(([k],j)=>j<4&&(e[k]||'').trim()).length;
   if(dpCur){const e=S.dp.find(x=>x.id===dpCur);if(!e){dpCur=null;return dpRender()}
     B.innerHTML=`<div class="exob"><button class="btn mini" id="dpBack">${svgI('left')}Tous mes exemples</button><span class="empty" id="dpSaved">Enregistré automatiquement sur cet appareil.</span></div>
-    <div class="card dpform"><span class="eyebrow">Bloc ${e.b+1} · ${esc(TITRE.blocs[e.b].n)}</span>
+    ${e.sim?`<div class="dpsim">${svgI('info')}<div><b>Simulation</b><p>Cet exercice s'est passé dans une situation inventée. L'étiquette reste, et le texte copié commence par elle. Sers-t'en pour apprendre à décrire ton travail, pas comme une expérience.</p></div></div>`:''}
+    <div class="card dpform"><span class="eyebrow">${e.sim?'Simulation · ':''}Bloc ${e.b+1} · ${esc(TITRE.blocs[e.b].n)}</span>
      <label><b>Titre de l'exemple</b><span>Ex. : « Mise en place d'un switch pour le service Compta »</span><input type="text" data-k="titre" value="${esc(e.titre||'')}"></label>
      <label><b>Bloc du titre</b><select data-k="b">${TITRE.blocs.map((b,i)=>`<option value="${i}" ${i===e.b?'selected':''}>Bloc ${i+1} · ${esc(b.n)}</option>`).join('')}</select></label>
      ${DP_R.map(([k,l,h])=>`<label><b>${typo(esc(l))}</b><span>${esc(h)}</span><textarea class="oqin" data-k="${k}">${esc(e[k]||'')}</textarea></label>`).join('')}
-     <div class="actions"><button class="btn primary" id="dpCopy">${svgI('copy')}Copier cet exemple</button><button class="btn" id="dpDel">Supprimer</button></div></div>`;
+     <div class="actions"><button class="btn primary" id="dpCopy">${svgI('copy')}Copier cet exemple</button><button class="btn" id="dpDel">Supprimer</button></div></div>${e.sim?`<div class="card"><h3>Pour en faire un vrai exemple</h3><p>Refais cette intervention sur du vrai matériel : en stage, en TP ou sur tes machines virtuelles. Puis écris un nouvel exemple avec tes gestes, ton lieu, tes dates et les personnes présentes.</p><div class="actions"><button class="btn" id="dpReel">${svgI('plus')}Écrire l'exemple réel</button></div></div>`:''}`;
+    if($('#dpReel'))$('#dpReel').onclick=()=>{dpCur=dpNeuf(e.b,{titre:e.titre});dpRender();vHaut()};
     $('#dpBack').onclick=()=>{dpCur=null;dpRender();vHaut()};
-    $$('#dpBody [data-k]').forEach(f=>f.oninput=f.onchange=()=>{const k=f.dataset.k;e[k]=k==='b'?+f.value:f.value;e.d=new Date().toISOString().slice(0,10);save();if(k==='b')$('#dpBody .eyebrow').textContent=`Bloc ${e.b+1} · ${TITRE.blocs[e.b].n}`});
-    $('#dpCopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(dpText(e));ok=true}catch(x){}toast(ok?'Copié : colle-le dans le modèle officiel de ton dossier.':'Copie impossible ici : sélectionne le texte à la main.')};
+    $$('#dpBody [data-k]').forEach(f=>f.oninput=f.onchange=()=>{const k=f.dataset.k;e[k]=k==='b'?+f.value:f.value;if(e.sim)e.mod=1;else e.d=new Date().toISOString().slice(0,10);save();if(k==='b')$('#dpBody .eyebrow').textContent=`${e.sim?'Simulation · ':''}Bloc ${e.b+1} · ${TITRE.blocs[e.b].n}`});
+    $('#dpCopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(dpText(e));ok=true}catch(x){}toast(ok?e.sim?'Copié, avec l\'étiquette « simulation ».':'Copié : colle-le dans le modèle officiel de ton dossier.':'Copie impossible ici : sélectionne le texte à la main.')};
     let arm=false;$('#dpDel').onclick=()=>{if(!arm){arm=true;$('#dpDel').textContent='Confirmer la suppression';return}S.dp=S.dp.filter(x=>x!==e);save();dpCur=null;dpRender()};return}
   if(!Mod.pret('labs'))Mod.quand('labs',()=>{if(S.pref.tab==='dp'&&!dpCur)dpRender()},()=>{});
-  const ideas=dpIdeas();
+  const ideas=dpIdeas(),reels=S.dp.filter(e=>!e.sim),sims=S.dp.filter(e=>e.sim).sort((a,b)=>a.b-b.b||(a.d<b.d?1:-1));
   B.innerHTML=LabUI.tete('Mon dossier professionnel','Le dossier professionnel (DP) fait partie du titre : tu y décris des exemples réels de ton travail pour chaque bloc. Le jury le lit et en parle avec toi à l\'entretien final. Écris au « je » et appuie-toi sur tes propres réalisations (stage, entreprise).')
-   +`<div class="tib">${TITRE.blocs.map((b,i)=>{const L=S.dp.filter(e=>e.b===i);return `<div class="card"><div class="bar"><span class="eyebrow">Bloc ${i+1}</span><span class="src">${b.code}</span></div><h3>${typo(esc(b.n))}</h3>
+   +`<div class="tib">${TITRE.blocs.map((b,i)=>{const L=reels.filter(e=>e.b===i);return `<div class="card"><div class="bar"><span class="eyebrow">Bloc ${i+1}</span><span class="src">${b.code}</span></div><h3>${typo(esc(b.n))}</h3>
      ${L.length?`<div class="dpl">${L.map(e=>`<button data-open="${esc(e.id)}"><b>${typo(esc(e.titre||'(sans titre)'))}</b><small>${plein(e)} rubrique${plein(e)>1?'s':''} sur 4${e.d?` · ${esc(String(e.d)).split('-').reverse().join('/')}`:''}</small></button>`).join('')}</div>`:'<p class="empty">Aucun exemple pour l\'instant.</p>'}
      <div class="actions"><button class="btn mini${L.length?'':' primary'}" data-new="${i}">${svgI('plus')}Nouvel exemple</button></div></div>`}).join('')}</div>
    <p class="empty">Chaque exemple suit les 5 rubriques du modèle officiel. Prépare-les ici, puis copie-les dans le modèle remis par ton centre de formation (vérifie avec lui la version à utiliser).</p>
-   ${S.dp.length?`<div class="actions"><button class="btn" id="dpAll">${svgI('copy')}Copier tout mon dossier</button><button class="btn" id="dpDl">${svgI('dl')}Télécharger (.txt)</button></div>`:''}
+   ${reels.length?`<div class="actions"><button class="btn" id="dpAll">${svgI('copy')}Copier tout mon dossier</button><button class="btn" id="dpDl">${svgI('dl')}Télécharger (.txt)</button></div>`:''}
+   <div class="card" id="dpSims"><h3>Brouillons de simulation</h3><p>Chaque intervention réussie dans « L'entreprise », avec au moins 10 sur 20, arrive ici : ce que tu as testé, changé et écrit. Ils t'entraînent à raconter ton travail. Ils restent à part de ton dossier.</p>
+    ${sims.length?`<div class="dpl">${sims.map(e=>`<button data-open="${esc(e.id)}"><b>${typo(esc(e.titre||'(sans titre)'))}</b><small>Simulation · bloc ${e.b+1}${e.d?` · ${esc(String(e.d)).split('-').reverse().join('/')}`:''}${e.mod?' · retouché par toi':''}</small></button>`).join('')}</div>`:'<p class="empty">Aucun pour l\'instant.</p><div class="actions"><button class="btn mini" id="dpPme">Ouvrir L\'entreprise</button></div>'}</div>
    <div class="card"><h3>Des idées pour démarrer</h3>
-    ${ideas.length?`<p>Tirées de ce que tu as réussi dans l'appli. <strong>Attention :</strong> le jury attend ton travail réel. Utilise-les pour t'aider à formuler, puis remplace par ton cas de stage ou d'entreprise.</p>
+    ${ideas.length?`<p>Tirées des labs et des dépannages réussis dans l'appli. Ce sont aussi des simulations : le brouillon créé rejoint la liste du dessus.</p>
      <div class="dpi">${ideas.map((x,j)=>`<div><span>${esc(x.t)}<small>Bloc ${x.b+1}</small></span><button class="btn mini" data-idea="${j}">Partir de cette idée</button></div>`).join('')}</div>`
      :'<p class="empty">Réussis des labs Cisco ou Linux, ou des scénarios de dépannage : ils apparaîtront ici comme idées de départ.</p>'}</div>`;
-  const mk=(b,o)=>{const e=Object.assign({id:'dp'+Date.now(),b,titre:'',taches:'',moyens:'',avec:'',contexte:'',infos:'',d:new Date().toISOString().slice(0,10)},o||{});S.dp.push(e);save();dpCur=e.id;dpRender();vHaut()};
+  const mk=(b,o)=>{dpCur=o?dpSim(Object.assign({b,avec:'Personne : exercice fait seul dans l\'appli.',contexte:'Exercice de l\'application Entraînement TSSR, fait seul.'},o)):dpNeuf(b);dpRender();vHaut()};
+  if($('#dpPme'))$('#dpPme').onclick=()=>navBtn('pme').click();
   $$('#dpBody [data-new]').forEach(b=>b.onclick=()=>mk(+b.dataset.new));
   $$('#dpBody [data-open]').forEach(b=>b.onclick=()=>{dpCur=b.dataset.open;dpRender();vHaut()});
-  $$('#dpBody [data-idea]').forEach(b=>b.onclick=()=>{const x=ideas[+b.dataset.idea];mk(x.b,{titre:x.t.replace(/^[^·]+· /,''),taches:'(À reformuler au « je » avec ton cas réel)\n'+x.taches,moyens:x.moyens})});
-  const all=()=>S.dp.slice().sort((a,b)=>a.b-b.b).map(dpText).join('\n————————————\n\n');
+  $$('#dpBody [data-idea]').forEach(b=>b.onclick=()=>{const x=ideas[+b.dataset.idea];mk(x.b,{sim:'idee:'+x.t,titre:x.t.replace(/^[^·]+· /,''),taches:x.taches,moyens:x.moyens})});
+  const all=()=>reels.slice().sort((a,b)=>a.b-b.b).map(dpText).join('\n————————————\n\n');
   if($('#dpAll'))$('#dpAll').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(all());ok=true}catch(x){}toast(ok?'Tout est copié.':'Copie impossible ici : utilise « Télécharger ».')};
   if($('#dpDl'))$('#dpDl').onclick=async()=>{const st=await tssrDownload('dossier-professionnel-tssr.txt',all());if(st!=='saved')toast(tssrDlMsg(st,''))};
 }

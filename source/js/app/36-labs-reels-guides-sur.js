@@ -450,32 +450,37 @@ function vmLab(B,l){const idx=VMLABS.indexOf(l),st=vmSt(l.id),n=vmN(l),T=l.etape
 function dpRender(){const B=$('#dpBody'),plein=e=>DP_R.filter(([k],j)=>j<4&&(e[k]||'').trim()).length;
   if(dpCur){const e=S.dp.find(x=>x.id===dpCur);if(!e){dpCur=null;return dpRender()}
     B.innerHTML=`<div class="exob"><button class="btn mini" id="dpBack">${svgI('left')}Tous mes exemples</button><span class="empty" id="dpSaved">Enregistré automatiquement sur cet appareil.</span></div>
-    <div class="card dpform"><span class="eyebrow">Bloc ${e.b+1} · ${esc(TITRE.blocs[e.b].n)}</span>
+    ${e.sim?`<div class="dpsim">${svgI('info')}<div><b>Simulation</b><p>Cet exercice s'est passé dans une situation inventée. L'étiquette reste, et le texte copié commence par elle. Sers-t'en pour apprendre à décrire ton travail, pas comme une expérience.</p></div></div>`:''}
+    <div class="card dpform"><span class="eyebrow">${e.sim?'Simulation · ':''}Bloc ${e.b+1} · ${esc(TITRE.blocs[e.b].n)}</span>
      <label><b>Titre de l'exemple</b><span>Ex. : « Mise en place d'un switch pour le service Compta »</span><input type="text" data-k="titre" value="${esc(e.titre||'')}"></label>
      <label><b>Bloc du titre</b><select data-k="b">${TITRE.blocs.map((b,i)=>`<option value="${i}" ${i===e.b?'selected':''}>Bloc ${i+1} · ${esc(b.n)}</option>`).join('')}</select></label>
      ${DP_R.map(([k,l,h])=>`<label><b>${typo(esc(l))}</b><span>${esc(h)}</span><textarea class="oqin" data-k="${k}">${esc(e[k]||'')}</textarea></label>`).join('')}
-     <div class="actions"><button class="btn primary" id="dpCopy">${svgI('copy')}Copier cet exemple</button><button class="btn" id="dpDel">Supprimer</button></div></div>`;
+     <div class="actions"><button class="btn primary" id="dpCopy">${svgI('copy')}Copier cet exemple</button><button class="btn" id="dpDel">Supprimer</button></div></div>${e.sim?`<div class="card"><h3>Pour en faire un vrai exemple</h3><p>Refais cette intervention sur du vrai matériel : en stage, en TP ou sur tes machines virtuelles. Puis écris un nouvel exemple avec tes gestes, ton lieu, tes dates et les personnes présentes.</p><div class="actions"><button class="btn" id="dpReel">${svgI('plus')}Écrire l'exemple réel</button></div></div>`:''}`;
+    if($('#dpReel'))$('#dpReel').onclick=()=>{dpCur=dpNeuf(e.b,{titre:e.titre});dpRender();vHaut()};
     $('#dpBack').onclick=()=>{dpCur=null;dpRender();vHaut()};
-    $$('#dpBody [data-k]').forEach(f=>f.oninput=f.onchange=()=>{const k=f.dataset.k;e[k]=k==='b'?+f.value:f.value;e.d=new Date().toISOString().slice(0,10);save();if(k==='b')$('#dpBody .eyebrow').textContent=`Bloc ${e.b+1} · ${TITRE.blocs[e.b].n}`});
-    $('#dpCopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(dpText(e));ok=true}catch(x){}toast(ok?'Copié : colle-le dans le modèle officiel de ton dossier.':'Copie impossible ici : sélectionne le texte à la main.')};
+    $$('#dpBody [data-k]').forEach(f=>f.oninput=f.onchange=()=>{const k=f.dataset.k;e[k]=k==='b'?+f.value:f.value;if(e.sim)e.mod=1;else e.d=new Date().toISOString().slice(0,10);save();if(k==='b')$('#dpBody .eyebrow').textContent=`${e.sim?'Simulation · ':''}Bloc ${e.b+1} · ${TITRE.blocs[e.b].n}`});
+    $('#dpCopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(dpText(e));ok=true}catch(x){}toast(ok?e.sim?'Copié, avec l\'étiquette « simulation ».':'Copié : colle-le dans le modèle officiel de ton dossier.':'Copie impossible ici : sélectionne le texte à la main.')};
     let arm=false;$('#dpDel').onclick=()=>{if(!arm){arm=true;$('#dpDel').textContent='Confirmer la suppression';return}S.dp=S.dp.filter(x=>x!==e);save();dpCur=null;dpRender()};return}
   if(!Mod.pret('labs'))Mod.quand('labs',()=>{if(S.pref.tab==='dp'&&!dpCur)dpRender()},()=>{});
-  const ideas=dpIdeas();
+  const ideas=dpIdeas(),reels=S.dp.filter(e=>!e.sim),sims=S.dp.filter(e=>e.sim).sort((a,b)=>a.b-b.b||(a.d<b.d?1:-1));
   B.innerHTML=LabUI.tete('Mon dossier professionnel','Le dossier professionnel (DP) fait partie du titre : tu y décris des exemples réels de ton travail pour chaque bloc. Le jury le lit et en parle avec toi à l\'entretien final. Écris au « je » et appuie-toi sur tes propres réalisations (stage, entreprise).')
-   +`<div class="tib">${TITRE.blocs.map((b,i)=>{const L=S.dp.filter(e=>e.b===i);return `<div class="card"><div class="bar"><span class="eyebrow">Bloc ${i+1}</span><span class="src">${b.code}</span></div><h3>${typo(esc(b.n))}</h3>
+   +`<div class="tib">${TITRE.blocs.map((b,i)=>{const L=reels.filter(e=>e.b===i);return `<div class="card"><div class="bar"><span class="eyebrow">Bloc ${i+1}</span><span class="src">${b.code}</span></div><h3>${typo(esc(b.n))}</h3>
      ${L.length?`<div class="dpl">${L.map(e=>`<button data-open="${esc(e.id)}"><b>${typo(esc(e.titre||'(sans titre)'))}</b><small>${plein(e)} rubrique${plein(e)>1?'s':''} sur 4${e.d?` · ${esc(String(e.d)).split('-').reverse().join('/')}`:''}</small></button>`).join('')}</div>`:'<p class="empty">Aucun exemple pour l\'instant.</p>'}
      <div class="actions"><button class="btn mini${L.length?'':' primary'}" data-new="${i}">${svgI('plus')}Nouvel exemple</button></div></div>`}).join('')}</div>
    <p class="empty">Chaque exemple suit les 5 rubriques du modèle officiel. Prépare-les ici, puis copie-les dans le modèle remis par ton centre de formation (vérifie avec lui la version à utiliser).</p>
-   ${S.dp.length?`<div class="actions"><button class="btn" id="dpAll">${svgI('copy')}Copier tout mon dossier</button><button class="btn" id="dpDl">${svgI('dl')}Télécharger (.txt)</button></div>`:''}
+   ${reels.length?`<div class="actions"><button class="btn" id="dpAll">${svgI('copy')}Copier tout mon dossier</button><button class="btn" id="dpDl">${svgI('dl')}Télécharger (.txt)</button></div>`:''}
+   <div class="card" id="dpSims"><h3>Brouillons de simulation</h3><p>Chaque intervention réussie dans « L'entreprise », avec au moins 10 sur 20, arrive ici : ce que tu as testé, changé et écrit. Ils t'entraînent à raconter ton travail. Ils restent à part de ton dossier.</p>
+    ${sims.length?`<div class="dpl">${sims.map(e=>`<button data-open="${esc(e.id)}"><b>${typo(esc(e.titre||'(sans titre)'))}</b><small>Simulation · bloc ${e.b+1}${e.d?` · ${esc(String(e.d)).split('-').reverse().join('/')}`:''}${e.mod?' · retouché par toi':''}</small></button>`).join('')}</div>`:'<p class="empty">Aucun pour l\'instant.</p><div class="actions"><button class="btn mini" id="dpPme">Ouvrir L\'entreprise</button></div>'}</div>
    <div class="card"><h3>Des idées pour démarrer</h3>
-    ${ideas.length?`<p>Tirées de ce que tu as réussi dans l'appli. <strong>Attention :</strong> le jury attend ton travail réel. Utilise-les pour t'aider à formuler, puis remplace par ton cas de stage ou d'entreprise.</p>
+    ${ideas.length?`<p>Tirées des labs et des dépannages réussis dans l'appli. Ce sont aussi des simulations : le brouillon créé rejoint la liste du dessus.</p>
      <div class="dpi">${ideas.map((x,j)=>`<div><span>${esc(x.t)}<small>Bloc ${x.b+1}</small></span><button class="btn mini" data-idea="${j}">Partir de cette idée</button></div>`).join('')}</div>`
      :'<p class="empty">Réussis des labs Cisco ou Linux, ou des scénarios de dépannage : ils apparaîtront ici comme idées de départ.</p>'}</div>`;
-  const mk=(b,o)=>{const e=Object.assign({id:'dp'+Date.now(),b,titre:'',taches:'',moyens:'',avec:'',contexte:'',infos:'',d:new Date().toISOString().slice(0,10)},o||{});S.dp.push(e);save();dpCur=e.id;dpRender();vHaut()};
+  const mk=(b,o)=>{dpCur=o?dpSim(Object.assign({b,avec:'Personne : exercice fait seul dans l\'appli.',contexte:'Exercice de l\'application Entraînement TSSR, fait seul.'},o)):dpNeuf(b);dpRender();vHaut()};
+  if($('#dpPme'))$('#dpPme').onclick=()=>navBtn('pme').click();
   $$('#dpBody [data-new]').forEach(b=>b.onclick=()=>mk(+b.dataset.new));
   $$('#dpBody [data-open]').forEach(b=>b.onclick=()=>{dpCur=b.dataset.open;dpRender();vHaut()});
-  $$('#dpBody [data-idea]').forEach(b=>b.onclick=()=>{const x=ideas[+b.dataset.idea];mk(x.b,{titre:x.t.replace(/^[^·]+· /,''),taches:'(À reformuler au « je » avec ton cas réel)\n'+x.taches,moyens:x.moyens})});
-  const all=()=>S.dp.slice().sort((a,b)=>a.b-b.b).map(dpText).join('\n————————————\n\n');
+  $$('#dpBody [data-idea]').forEach(b=>b.onclick=()=>{const x=ideas[+b.dataset.idea];mk(x.b,{sim:'idee:'+x.t,titre:x.t.replace(/^[^·]+· /,''),taches:x.taches,moyens:x.moyens})});
+  const all=()=>reels.slice().sort((a,b)=>a.b-b.b).map(dpText).join('\n————————————\n\n');
   if($('#dpAll'))$('#dpAll').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(all());ok=true}catch(x){}toast(ok?'Tout est copié.':'Copie impossible ici : utilise « Télécharger ».')};
   if($('#dpDl'))$('#dpDl').onclick=async()=>{const st=await tssrDownload('dossier-professionnel-tssr.txt',all());if(st!=='saved')toast(tssrDlMsg(st,''))};
 }

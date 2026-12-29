@@ -552,3 +552,15 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Pas simulé, et dit** : « reload in 15 » de Cisco, le TTL du DNS, une seconde personne qui répond aux appels.
 - **Relecture critique, défauts corrigés** : le câble de la boucle portait un nom de port abrégé, donc la boucle n'existait pas (trouvé par le test) ; ouvrir une fenêtre comptait comme un test ; la demande n'était plus lisible à côté des machines ; l'appel de l'incident s'affichait deux fois.
 - **Sources lues le 29/12/2026** : Microsoft Learn (gestion des changements, modèle de demande, plan d'incident, bilan sans reproche), Cisco (Configuration Replace, `reload in`).
+
+## 29/12/2026, chantier 8, lot 6 : dossier professionnel et tickets variés (2.38.0)
+
+- **Un brouillon par panne réussie** (note d'au moins 10 sur 20), pour les tickets, la matinée, le changement et l'incident. Il raconte ce qui a été testé, changé et écrit, d'après le journal et les textes de l'élève. Rien n'est inventé.
+- **L'étiquette « simulation » ne se retire pas.** Elle est à l'écran, au début du texte copié, et les brouillons sont dans une liste à part. « Copier tout mon dossier » et le téléchargement ne prennent que les vrais exemples.
+- **« Écrire l'exemple réel » part d'une page vide**, avec le titre seulement : recopier la simulation serait la faire passer pour une expérience.
+- **Un brouillon retouché n'est jamais remplacé.** Sinon, refaire la même panne le met à jour.
+- **Les idées tirées des labs sont aussi étiquetées** : avant, elles citaient un « routeur Cisco 1941 » et un « câble console » qui n'existaient pas. Les labos sur de vraies machines virtuelles restent de vrais exemples d'entraînement.
+- **Ce qui change d'un ticket à l'autre** : la panne (celles jamais réussies d'abord), la personne, le message (trois par ticket), et la mauvaise valeur pour sept pannes (trois chacune). Le message tourne : jamais deux fois le même de suite. Les autres pannes n'ont pas de valeur à changer (un port éteint est un port éteint).
+- **Ticket au hasard**, dès deux tickets différents réussis : sans aide, les moins faits d'abord.
+- **Relecture critique, défauts corrigés** : le titre du brouillon reprenait la plainte et se répétait d'une panne à l'autre ; le champ principal ne montrait que trois lignes ; la signature du message était recopiée.
+- **Modèle officiel** : les cinq rubriques étaient déjà dans l'appli. La version en vigueur du modèle n'a pas pu être relue à la source : l'appli demande de la vérifier avec le centre de formation.

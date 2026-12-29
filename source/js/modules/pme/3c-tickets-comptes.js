@@ -23,6 +23,7 @@ const TEC = /ad(user|account|object)|net user|paul girard|pgirard|fenêtre journ
 Tickets.ajoute({
   id: 'session', t: 'Je n\'arrive plus à entrer', min: 15, sav: 'diag',
   msg: () => 'Bonjour,\nJe n\'arrive plus à entrer ce matin. J\'ai la clôture du mois à finir. Pouvez-vous faire quelque chose ?\nPaul Girard, comptable\n(envoyé depuis le téléphone d\'une collègue)',
+  dits: ['Bonjour,\nMon ordinateur ne veut pas de moi ce matin. Je n\'ai rien fait de spécial. Vous pouvez m\'aider ?\n(envoyé depuis le téléphone de Sonia)', 'Bonjour,\nMe voilà coincé dès le premier écran, et la clôture du mois m\'attend.\n(envoyé depuis le téléphone de Sonia)'],
   but: 'Tu sauras lire le message de Windows pour savoir ce qui bloque un compte, et réparer sans créer un risque.', pre: 'ouvrir un compte dans l\'annuaire (fenêtre Active Directory) ou le lire avec Get-ADUser.',
   notion: {
     p: ['« Je n\'arrive plus à entrer » peut vouloir dire cinq choses : mot de passe oublié, compte verrouillé, compte désactivé, compte expiré, ou poste qui ne joint plus le serveur. Windows affiche un message différent pour chacune : fais-le lire mot à mot.',
@@ -91,6 +92,7 @@ const matin = p => { R.sort(p.A); entre(p, null, compte(p, PG).pw); return { pw:
 Tickets.ajoute({
   id: 'dossier', t: 'Je ne peux plus travailler sur mes fichiers', min: 25, sav: 'diag',
   msg: () => 'Bonjour,\nJe ne peux plus travailler sur mes fichiers. Vendredi, tout allait bien. C\'est la clôture du mois, il me les faut aujourd\'hui.\nPaul Girard, comptable',
+  dits: ['Bonjour,\nJe n\'arrive plus à avancer sur les dossiers de la compta. Vous avez changé quelque chose ?', 'Bonjour,\nVendredi, je travaillais normalement. Ce matin, c\'est non. Il me faut mes fichiers pour la clôture.'],
   but: 'Tu sauras dire pourquoi un accès est refusé : la personne, son groupe, le dossier ou le partage.', pre: 'lire les membres d\'un groupe et les droits d\'un dossier.',
   notion: {
     p: ['Pour ouvrir un fichier par le réseau, il faut passer deux portes : les autorisations du partage, puis les droits NTFS du dossier. La plus stricte des deux gagne.',

@@ -12,6 +12,7 @@ const VERIF = ['Comment tu as vérifié', t => /intranet|page|site/.test(t) && /
 Tickets.ajoute({
   id: 'intranet', t: 'Ça ne marche plus depuis ce matin', min: 30, sav: 'diag',
   msg: w => `Bonjour,\nÇa ne marche plus depuis ce matin. Vous pouvez regarder ? J'en ai besoin pour travailler.\nMerci,\n${G[w].n}, ${G[w].r}`,
+  dits: ['Bonjour,\nHier, tout allait bien. Ce matin, plus moyen d\'avancer. C\'est normal ?', 'Bonjour,\nIl y a un souci chez nous : je n\'ai plus ce qu\'il me faut pour travailler. Vous êtes au courant ?'],
   but: 'Tu sauras partir d\'une plainte vague, trouver où ça casse entre un poste et un serveur, réparer, puis rendre compte.',
   pre: 'les commandes de base de Cisco, de Linux et de PowerShell. Rien n\'est à savoir par cœur : l\'aide donne les commandes.',
   notion: {
@@ -73,7 +74,7 @@ Tickets.ajoute({
       aide: 'le nom est bon, la machine répond au ping, mais son port 80 refuse : la panne est dans le service. Sur SRV-WEB, « systemctl status nginx » le montre arrêté (inactive) et non prévu au démarrage (disabled). Pour le lancer et le garder après un redémarrage : sudo systemctl enable --now nginx.',
       cause: 'Sur SRV-WEB, nginx était arrêté et n\'était plus prévu au démarrage : il n\'est pas reparti après le redémarrage de la nuit.', fait: 'nginx lancé et remis au démarrage (systemctl enable --now nginx).',
       pts: [['La machine et le service en cause', t => /nginx|srv-?web|serveur web/.test(t)], ['Ce qui n\'allait pas', t => /arret|stop|eteint|inacti|demarr|desactiv|disable/.test(t)]], act: t => /start|demarr|lanc|enable|activ|allum/.test(t) },
-    { id: 'adresse', f: 2, h: 'nom', z: /^(SRV-DC1 : DNS)/, k: ['diag', 'dns'], pose: p => dns(p, () => { rec(p, 'srv-web').d = '192.168.10.31'; Pont.web('cli', U); }), sol: p => dns(p, () => { rec(p, 'srv-web').d = '192.168.10.30'; }),
+    { id: 'adresse', f: 2, h: 'nom', z: /^(SRV-DC1 : DNS)/, k: ['diag', 'dns'], V: ['192.168.10.31', '192.168.10.13', '192.168.10.33'], pose: (p, w, v) => dns(p, () => { rec(p, 'srv-web').d = v; Pont.web('cli', U); }), sol: p => dns(p, () => { rec(p, 'srv-web').d = '192.168.10.30'; }),
       aide: 'la première étape échoue déjà : le nom mène à 192.168.10.31, alors que la documentation dit .30. Sur SRV-DC1, fenêtre DNS, zone tssr.lan : corrige l\'adresse de srv-web. Puis, sur CLI-W11, vide les anciennes réponses gardées en mémoire : ipconfig /flushdns.',
       cause: 'Dans le DNS de SRV-DC1, srv-web menait à 192.168.10.31 au lieu de 192.168.10.30.', fait: 'Enregistrement A corrigé, cache DNS du poste vidé.',
       pts: [['Le service en cause', t => /dns|srv-?dc1|enregistrement/.test(t)], ['Ce qui n\'allait pas', t => /\.31|mauvais|fauss|ancien|incorrect|erron|pas la bonne|adresse/.test(t)]], act: t => /corrig|modif|remis|chang|\.30|supprim|recre|cree/.test(t) },

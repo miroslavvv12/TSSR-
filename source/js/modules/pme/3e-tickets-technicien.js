@@ -17,6 +17,7 @@ const PFDNS = ['DNSSrv-DNS-UDP-In', 'DNSSrv-DNS-TCP-In'], pare = (p, ra) => { fo
 Tickets.ajoute({
   id: 'agence', niv: 2, t: 'À l\'agence, on ne peut plus travailler', min: 35, sav: 'diag',
   msg: w => `Bonjour,\nÀ l'agence, on ne peut plus travailler depuis ce matin. J'ai appelé le siège, eux ne voient rien d'anormal. Vous pouvez regarder ?\n${G[w].n}, ${G[w].r}`,
+  dits: ['Bonjour,\nL\'agence est à l\'arrêt ce matin. Au siège, on me dit que tout va bien. Quelqu\'un s\'en occupe ?', 'Bonjour,\nOn a un problème à l\'agence, et pas qu\'un petit. Vous pouvez regarder avant l\'arrivée des clients ?'],
   but: 'Tu sauras suivre une demande d\'un site à l\'autre, aller et retour, et dire quelle machine l\'arrête.', pre: NIV2,
   notion: {
     p: ['Un poste de l\'agence traverse quatre zones : son site, la liaison, le réseau du siège, puis le serveur. Le siège, lui, ne traverse rien. Si l\'agence seule est coupée, cherche ce qui la traite autrement : une route, une passerelle, une règle de pare-feu.',
@@ -56,12 +57,12 @@ Tickets.ajoute({
       aide: 'aucun serveur du siège ne répond, et tracert s\'arrête après 10.0.0.1 : la demande arrive à R-SIEGE, la réponse ne revient pas. Sur R-SIEGE, « show ip route » ne connaît plus 192.168.20.0. Pour la remettre : enable, configure terminal, ip route 192.168.20.0 255.255.255.0 10.0.0.2, end, puis copy running-config startup-config.',
       cause: 'R-SIEGE n\'avait plus de route vers le réseau de l\'agence, 192.168.20.0/24 : les réponses du siège se perdaient.', fait: 'Route statique remise sur R-SIEGE, vers 10.0.0.2, configuration enregistrée.',
       pts: [['L\'appareil en cause', t => /r-?siege|routeur/.test(t)], ['Ce qui n\'allait pas', t => /route/.test(t)]], act: t => /route|ajout|remis|corrig/.test(t) },
-    { id: 'serie', f: 0, h: 'liaison', z: /^R-(SIEGE|AGENCE) : configuration/, k: ['diag', 'routage', 'ip'], pose: p => sw(p, 'R-AGENCE', ['interface s0/0/0', 'ip address 10.0.0.6 255.255.255.252']), sol: p => sw(p, 'R-AGENCE', ['interface s0/0/0', 'ip address 10.0.0.2 255.255.255.252']),
+    { id: 'serie', f: 0, h: 'liaison', z: /^R-(SIEGE|AGENCE) : configuration/, k: ['diag', 'routage', 'ip'], V: ['10.0.0.6', '10.0.0.22', '10.0.0.10'], pose: (p, w, v) => sw(p, 'R-AGENCE', ['interface s0/0/0', `ip address ${v} 255.255.255.252`]), sol: p => sw(p, 'R-AGENCE', ['interface s0/0/0', 'ip address 10.0.0.2 255.255.255.252']),
       piste: 'Les deux bouts d\'une liaison doivent être dans le même petit réseau. Lis l\'adresse et le masque de chaque côté, et compare avec la documentation.',
       aide: 'aucun serveur du siège ne répond, et R-AGENCE ne joint même pas 10.0.0.1, l\'autre bout de la liaison. Sur R-AGENCE, « show ip interface brief » montre la liaison allumée, mais avec 10.0.0.6 au lieu de 10.0.0.2. Pour corriger : enable, configure terminal, interface s0/0/0, ip address 10.0.0.2 255.255.255.252, end, puis copy running-config startup-config.',
       cause: 'Sur R-AGENCE, la liaison vers le siège (S0/0/0) avait l\'adresse 10.0.0.6 au lieu de 10.0.0.2 : les deux bouts n\'étaient plus dans le même réseau.', fait: 'Adresse 10.0.0.2 remise sur S0/0/0 de R-AGENCE, configuration enregistrée.',
       pts: [['L\'appareil en cause', t => /r-?agence|routeur|liaison|s(erial)? ?0\/0\/0/.test(t)], ['Ce qui n\'allait pas', t => /10\.0\.0\.6|adresse/.test(t)]], act: t => /adresse|10\.0\.0\.2|remis|corrig|chang/.test(t) },
-    { id: 'passeweb', f: 1, h: 'web', z: /^SRV-WEB : (réseau|fichiers|services)/, k: ['diag', 'lxreseau'], pose: p => root(p, [`sed -i 's/gateway 192.168.10.254/gateway 192.168.10.1/' ${IFACE}`, 'ip route replace default via 192.168.10.1'], 1), sol: p => root(p, [`sed -i 's/gateway 192.168.10.1$/gateway 192.168.10.254/' ${IFACE}`, 'ip route replace default via 192.168.10.254']),
+    { id: 'passeweb', f: 1, h: 'web', z: /^SRV-WEB : (réseau|fichiers|services)/, k: ['diag', 'lxreseau'], V: ['192.168.10.1', '192.168.10.245', '192.168.10.25'], pose: (p, w, v) => root(p, [`sed -i 's/gateway 192.168.10.254/gateway ${v}/' ${IFACE}`, `ip route replace default via ${v}`], 1), sol: p => root(p, [`sed -i 's/gateway 192.168.10.*$/gateway 192.168.10.254/' ${IFACE}`, 'ip route replace default via 192.168.10.254']),
       piste: 'Le siège joint ce serveur sans passer par un routeur, l\'agence non. De quoi une machine a-t-elle besoin pour répondre à un autre réseau ?',
       aide: 'SRV-DC1 répond au ping, SRV-WEB non, alors que le siège le joint : il ne sait pas répondre hors de son réseau. Sur SRV-WEB, « ip route » montre une passerelle, 192.168.10.1, qui n\'existe pas. Corrige la ligne gateway : sudo nano /etc/network/interfaces, mets 192.168.10.254, puis sudo systemctl restart networking.',
       cause: 'SRV-WEB avait une mauvaise passerelle, 192.168.10.1 au lieu de 192.168.10.254 : il répondait au siège, mais pas aux autres réseaux.', fait: 'Passerelle corrigée dans /etc/network/interfaces, réseau relancé.',
@@ -89,6 +90,7 @@ const site = w => { const r = Pont.web(hote(w), 'http://www.exemple.fr'); return
 Tickets.ajoute({
   id: 'internet', niv: 2, t: 'Internet ne marche plus', min: 30, sav: 'diag',
   msg: w => `Bonjour,\nInternet ne marche plus depuis ce matin, et un client attend sa réponse. C'est chez nous, ou chez l'opérateur ?\n${G[w].n}, ${G[w].r}`,
+  dits: ['Bonjour,\nPlus moyen d\'aller sur le site d\'un client ce matin. Le reste, je ne sais pas.', 'Bonjour,\nInternet est parti. On a bien payé la facture ?'],
   but: 'Tu sauras prouver de quel côté se trouve une panne, et passer un ticket au fournisseur avec les bons éléments.', pre: NIV2,
   notion: {
     p: ['Pour sortir sur Internet, il faut quatre choses, dans l\'ordre : arriver au routeur, qu\'il connaisse la sortie (route par défaut), qu\'il traduise les adresses privées (NAT), et que les noms soient trouvés (DNS). Après le routeur, c\'est le fournisseur.',
@@ -144,7 +146,7 @@ Tickets.ajoute({
       aide: 'R-SIEGE joint 8.8.8.8, mais aucun poste n\'y arrive : la ligne et la route sont bonnes, les adresses privées ne sont plus traduites. « show ip nat statistics » ne montre plus d\'interface de sortie. La panne est chez nous. Pour la remettre : enable, configure terminal, interface g0/1, ip nat outside, end, puis copy running-config startup-config.',
       cause: 'Sur R-SIEGE, Gi0/1 n\'était plus déclarée comme sortie du NAT : les adresses privées partaient sans être traduites, et les réponses ne revenaient pas.', fait: '« ip nat outside » remis sur Gi0/1, configuration enregistrée.',
       pts: [['L\'appareil en cause', t => /r-?siege|routeur/.test(t)], ['Ce qui n\'allait pas', t => /nat\b|tradui|traduct/.test(t)]], act: t => /nat|remis|corrig|ajout/.test(t) },
-    { id: 'redirecteur', f: 2, h: 'noms', z: /^SRV-DC1 : DNS/, k: ['diag', 'dns'], pose: p => dns(p, () => { W.net(p.A).dns.fwd = ['203.0.113.53']; }), sol: p => dns(p, () => { W.net(p.A).dns.fwd = ['8.8.8.8']; }),
+    { id: 'redirecteur', f: 2, h: 'noms', z: /^SRV-DC1 : DNS/, k: ['diag', 'dns'], V: ['203.0.113.53', '203.0.113.35', '198.51.100.8'], pose: (p, w, v) => dns(p, () => { W.net(p.A).dns.fwd = [v]; }), sol: p => dns(p, () => { W.net(p.A).dns.fwd = ['8.8.8.8']; }),
       piste: 'Un poste joint 8.8.8.8 ? Alors Internet est là. Demande à SRV-DC1 à qui il pose les questions qu\'il ne connaît pas.',
       aide: 'un poste joint 8.8.8.8 : la ligne, la route et le NAT sont bons. Mais « nslookup www.exemple.fr » échoue, alors qu\'intranet.tssr.lan répond. Sur SRV-DC1, « Get-DnsServerForwarder » montre 203.0.113.53, un serveur qui ne répond pas. La panne est chez nous : Set-DnsServerForwarder -IPAddress 8.8.8.8, puis ipconfig /flushdns sur les postes.',
       cause: 'Sur SRV-DC1, le redirecteur DNS pointait vers 203.0.113.53, qui ne répond pas, au lieu de 8.8.8.8 : les noms d\'Internet n\'étaient plus trouvés.', fait: 'Redirecteur remis à 8.8.8.8, cache DNS vidé.',
@@ -172,6 +174,7 @@ const AIDE_NGINX = 'L\'autre panne : SRV-WEB répond au ping, mais refuse le por
 Tickets.ajoute({
   id: 'coupure', niv: 2, t: 'Rien ne va depuis la coupure de courant', min: 40, sav: 'diag',
   msg: w => `Bonjour,\nDepuis la coupure de courant de cette nuit, rien ne va. Tout a pourtant l'air allumé. On fait comment pour travailler ?\n${G[w].n}, ${G[w].r}`,
+  dits: ['Bonjour,\nIl y a eu une coupure de courant cette nuit. Les lumières sont revenues, pas l\'informatique.', 'Bonjour,\nL\'électricité est revenue, mais on n\'arrive à rien ce matin. Par où on commence ?'],
   but: 'Tu sauras séparer deux pannes qui se mélangent, les réparer l\'une après l\'autre, et faire que tout reparte seul la prochaine fois.', pre: NIV2,
   notion: {
     p: ['Après une coupure, plusieurs choses peuvent manquer en même temps. Le signe : tout le monde n\'a pas la même plainte. Note qui voit quoi, puis fais des groupes. Chaque groupe a sa panne.',
