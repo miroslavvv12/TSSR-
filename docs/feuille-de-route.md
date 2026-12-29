@@ -233,4 +233,5 @@ Limites du lot 5 : les tâches de stage et les demandes d'un premier poste sont 
 
 ## À trancher avec Dimitri
 
-- Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ?
+- Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ? Tri préparé dans `docs/doublons.md` le 29/12/2026.
+- L'Assistant répond à côté hors de Cisco (GPO, WSUS, droits Linux) : à corriger.

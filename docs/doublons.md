@@ -94,3 +94,17 @@ Supprimés ensuite, une fois repris le 23/12/2026 :
 
 Gardé, car pas entièrement repris :
 - `outils/entrainement.frag.html` : Fiche J-1, Plan de révision, Mon rythme du soir, à trancher par Dimitri.
+
+## Tri préparé le 29/12/2026 (rien n'est supprimé, Dimitri décide)
+
+`outils/entrainement.frag.html` (4,5 Mo) est l'ancienne appli entière. La construction ne s'en sert pas : ses trois pages ne sont pas dans l'appli actuelle.
+
+| Élément | Où | Remplacé par | Ce qu'on perdrait | Proposition |
+|---|---|---|---|---|
+| Fiche J-1 : liste des erreurs | ancien fichier | « Mes erreurs », séance du jour, « Mon niveau réel » | rien | retirer |
+| Fiche J-1 : méthode d'une page (ordre de configuration, vérifications, 10 pièges, ping qui échoue) | ancien fichier | rien d'équivalent sur une seule page | la méthode | reprendre dans une fiche de Mémo, puis retirer |
+| Plan de révision (15 soirs, puis le titre en boucle) | ancien fichier | séance du jour et « Mon parcours », calculés d'après les preuves | un programme fixe | retirer |
+| Mon rythme du soir (fatigue estimée) | ancien fichier | minuteur avec pauses | l'estimation de la fatigue, qui ne prouve aucune compétence | retirer |
+| Voix de l'Assistant (lecture, dictée, voix à télécharger) | appli | l'Assistant au clavier | l'écoute des réponses | retirer la voix, garder l'Assistant |
+
+Défaut trouvé en préparant ce tri : l'Assistant répond à côté hors de Cisco (« c'est quoi une GPO » donne une fiche de pare-feu ASA). Il prend la première fiche Cisco qui ressemble au lieu de dire qu'il ne sait pas.
