@@ -69,7 +69,7 @@ if (typeof document !== 'undefined') (function () {
   const bloque = i => BLOQUE.aide('linux', lab.id, i, qa('#lxTasks li[data-i]').map(li => li.classList.contains('ok')), n => q(`#lxTasks li[data-i="${n}"]`));
   function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
   /* Variante : aucune aide, sauf si on a demandé les solutions (elle compte alors comme aidée) */
-  const sansAide = () => !!lab.k && !ST.labs[lab.id].h, seul = () => q('#lxView').classList.toggle('seul', sansAide());
+  const sansAide = () => lab.pme ? !!lab.pme.seul : !!lab.k && !ST.labs[lab.id].h, seul = () => q('#lxView').classList.toggle('seul', sansAide());
   function versions() { const V = lab.vals; q('#lxVarB').hidden = !V; q('#lxGuide').hidden = !lab.k; q('#lxVarB').textContent = lab.k ? 'Autre variante' : 'Faire la variante sans aide'; q('#lxGuide').textContent = 'Version guidée'; armV = null; }
   let armV = null;
   function change(b, k) { const s = ST.labs[lab.id]; if (s.n && !s.vu && armV !== b) { versions(); armV = b; b.textContent = 'Confirmer : ce passage sera effacé'; return; } load(lab.id, true, k); q('#lxTitle').scrollIntoView({ block: 'nearest' }); }
@@ -135,7 +135,7 @@ if (typeof document !== 'undefined') (function () {
   function obj(n) { return `${n} objectif${n > 1 ? 's' : ''}`; }
   const curIdx = () => qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'));
   function budReset() { window.tssrBipStop && window.tssrBipStop(); budTip = ''; budH = 0; budHT = -1; budOops = false; const T = lab.tasks.length;
-    if (sansAide()) { say(`${budN ? `${obj(budN)} sur ${T}. ` : ''}Ni indice, ni explication des erreurs. Lis les réponses du terminal : elles suffisent.`, 'neutral', 'Variante sans aide'); return; }
+    if (sansAide()) { say(`${budN ? `${obj(budN)} sur ${T}. ` : ''}Ni indice, ni explication des erreurs. Lis les réponses du terminal : elles suffisent.`, 'neutral', lab.pme ? 'Examen' : 'Variante sans aide'); return; }
     if (lab.pme) say('Chaque commande refusée est expliquée ici.');
     else if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
     else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
@@ -155,7 +155,7 @@ if (typeof document !== 'undefined') (function () {
   const note = (raw, tip) => { const f = curIdx(), T = lab.tasks; try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) { } };
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
-    if (sansAide() && a !== 'astuce') { say('Cette variante se fait sans aide. Si tu es bloqué, « Voir toutes les solutions » est sous les consignes : la variante comptera alors comme aidée.', 'neutral', 'Variante sans aide'); return; }
+    if (sansAide() && a !== 'astuce') { if (lab.pme) { say('L\'examen se fait sans aide.', 'neutral', 'Examen'); return; } say('Cette variante se fait sans aide. Si tu es bloqué, « Voir toutes les solutions » est sous les consignes : la variante comptera alors comme aidée.', 'neutral', 'Variante sans aide'); return; }
     if (a === 'bloque') { if (!T.length) { say(lab.pme ? 'Les indices du ticket sont dans les consignes, à côté de chaque étape.' : 'Aucune consigne ici. Commence par pwd et ls, puis help pour la liste des commandes.', 'think'); return; } if (f < 0) { say('Tous les objectifs sont validés. « Recommencer ce lab » le remet à zéro.'); return; }
       if (budHT !== f) { budHT = f; budH = 0; } const A = aides(T[f]); budH = Math.min(A.length, budH + 1); aide(budH, A.length); if (budH === A.length) bloque(f); const x = A[budH - 1];
       say(x[1] + (budH < A.length ? `\nClique encore sur « Indice » pour ${A[budH][2].replace('Voir', 'voir')}.` : ''), 'think', `Objectif ${f + 1} : ${x[0].toLowerCase()}`); return; }

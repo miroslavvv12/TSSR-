@@ -17,6 +17,7 @@ css/13-lab-en-cours.css
 css/14-trois-colonnes.css
 css/15-competences.css
 css/16-entreprise.css
+css/17-examen.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -44,6 +45,7 @@ page/soirs.html
 page/atelier.html
 page/drt.html
 page/natg.html
+page/sujets.html
 page/exb.html
 page/vm.html
 page/dp.html

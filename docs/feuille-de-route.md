@@ -169,6 +169,23 @@ Découpage accepté par Dimitri le 28/12/2026 :
 - [x] Lot 6 (2.38.0) : chaque intervention réussie donne un brouillon dans « Dossier pro », toujours étiqueté « simulation » et à part des vrais exemples ; messages, personnes et mauvaises valeurs qui changent, ticket au hasard sans aide ; 48e série de tests `brouillon_page` et suite `test_brouillon.js`
 - [x] Publication de la 2.38.0, le 29/12/2026, avec l'accord de Dimitri
 
+## Chantier 9 : évaluation crédible (branche `chantier-9/evaluation`)
+
+Découpage proposé le 29/12/2026 :
+
+| Lot | Ce que Dimitri peut faire |
+|---|---|
+| 1. L'épreuve pratique | Un sujet tiré par numéro, travaillé dans les simulateurs, chronomètre, correction par l'état, barème et corrigé après le rendu (bloc 2) |
+| 2. Questions et entretien | Des questions, puis un entretien sur ce qu'il vient de faire ; une seule note pour l'examen complet |
+| 3. Blocs 1 et 3 | Sujets de support, de maintien, de pannes et de sécurité |
+| 4. QCM des cours | Relecture de toutes les questions, contrôle automatique des réponses trop longues |
+| 5. QCM hors cours | La même relecture pour le reste |
+
+- [x] Lot 1 (2.39.0) : page « Examen pratique », 9999 numéros, avec ou sans Active Directory, dix demandes possibles, cinq pannes, 2 h 15, points partiels expliqués, preuves dans « Mes compétences » ; 49e série de tests `sujets_page` et suite `test_sujets.js`
+- [x] Publication de la 2.39.0, le 29/12/2026, avec l'accord de Dimitri
+
+Relevé pour les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?

@@ -89,5 +89,8 @@
  "js/modules/pme/3e-tickets-technicien.js",
  "js/modules/pme/3f-administrateur.js",
  "js/modules/pme/4-demarche.js",
- "js/modules/pme/6-brouillon.js"
+ "js/modules/pme/6-brouillon.js",
+ "js/modules/sujets/1-societe.js",
+ "js/modules/sujets/2-demandes.js",
+ "js/modules/sujets/3-correction.js"
 ]

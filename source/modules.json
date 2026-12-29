@@ -150,8 +150,15 @@
   "js/modules/pme/3f-administrateur.js",
   "js/modules/pme/4-demarche.js",
   "js/modules/pme/6-brouillon.js",
+  "js/modules/pme/5-ecrans.js",
   "js/modules/pme/5a-matinee-page.js",
   "js/modules/pme/5b-administrateur-page.js",
   "js/modules/pme/5-page.js"
+ ],
+ "sujets": [
+  "js/modules/sujets/1-societe.js",
+  "js/modules/sujets/2-demandes.js",
+  "js/modules/sujets/3-correction.js",
+  "js/modules/sujets/4-page.js"
  ]
 }

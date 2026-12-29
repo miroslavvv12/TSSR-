@@ -1,13 +1,15 @@
 /* ---------- Mes compétences : les savoir-faire du titre, leur niveau, les preuves, et quoi faire pour monter ---------- */
 const CPNOM={eff:'droit effectif',share:'partage et NTFS',move:'copier ou déplacer',build:'construire des droits',mdm:'cas du poste partagé',disk:'disques',sr:'Calculs de sous-réseaux',ports:'Questions sur les ports',ordre:'Couches OSI',reseau:'Pannes et trajets'};
+/* Les demandes de l'examen pratique (sujets/2-demandes.js) */
+const SUJNOM={reseau:'créer un réseau',filtre:'filtrer un réseau',ssh:'administrer un switch',arrivee:'préparer une arrivée',partage:'ouvrir un dossier partagé',adresses:'adresses et noms',site:'publier un site',equipe:'dossier d\'équipe',cron:'sauvegarde planifiée',panne:'répondre à un appel'};
 /* Nom d'une activité, sans charger les modules */
 function actNom(g,id){const G=REF.genres[g][1],de=(L,t)=>{const x=L.find(y=>y.id===id);return x?x[t]:id},[a,b]=id.split(':'),v=REF.retires[g+':'+id];if(v)return`${G} : ${v[0]} (retiré)`;
   return g==='cisco'||g==='linux'?`${G} : ${de(LABT[g],'titre')}`:g==='net'?`${G} : ${de(LABT.net,'t')}`:g==='ws'||g==='pme'?`${G} : ${de(LABT[g],'t')}`:g==='dep'?`${G} : ${de(DEP,'t')}`:g==='cas'?`${G} : ${de(TssrCas,'t')}`
     :g==='vm'?`${G} : ${de(VMLABS,'titre')}`:g==='parc'?`${G} : ${parcGet(id).x.t}`:g==='exb'?`${G} ${a.slice(1)}, ${b==='pt'?'partie réseau':'ticket '+b.slice(1)}`
-    :g==='atelier'?`${G} : ${id[0]==='s'?'séance':'lab'} ${id.slice(1)}`:g==='fenetres'?`${G} : mission ${id[0]==='s'?id.toUpperCase():id.slice(1)}`:g==='soirs'?`${G} ${id}`:g==='jeux'?CPNOM[id]:g==='droits'?`${G} : ${CPNOM[id]}`:G}
+    :g==='sujet'?`${G} : ${SUJNOM[id]}`:g==='atelier'?`${G} : ${id[0]==='s'?'séance':'lab'} ${id.slice(1)}`:g==='fenetres'?`${G} : mission ${id[0]==='s'?id.toUpperCase():id.slice(1)}`:g==='soirs'?`${G} ${id}`:g==='jeux'?CPNOM[id]:g==='droits'?`${G} : ${CPNOM[id]}`:G}
 function actOuvre(g,id){const va=(t,m,f)=>{navBtn(t).click();if(f)Mod.quand(m,()=>setTimeout(f,0))};
   if(g==='parc')return parcOpen(id);
-  if(g==='fenetres')return va('drt','droits',()=>WINSIM_OPEN(id));if(g==='droits')return va('drt');if(g==='nat')return va('natg');if(g==='pme')return va('pme');if(g==='exb')return va('exb');if(g==='cmd')return planGo('cn');
+  if(g==='fenetres')return va('drt','droits',()=>WINSIM_OPEN(id));if(g==='droits')return va('drt');if(g==='nat')return va('natg');if(g==='pme')return va('pme');if(g==='exb')return va('exb');if(g==='sujet')return va('sujets');if(g==='cmd')return planGo('cn');
   if(g==='atelier')return va('atelier','atelier',()=>ECF_OPEN(id));if(g==='soirs'){S.so.cur=+id;save();return va('soirs')}if(g==='jeux')return va(id);
   pracInfo(null,g+':'+id).go()}
 /* Seulement les pratiques qui peuvent faire monter d'un niveau, ou vérifier un niveau ancien. Ordre : ce qui peut prouver le plus, puis ce qui n'a jamais été réussi, puis l'ordre du référentiel */
@@ -56,5 +58,6 @@ function compRender(){const B=$('#cpBody');if(!B)return;const L=savoirs(),par={}
   B.querySelectorAll('.cp-nav button').forEach(b=>b.onclick=()=>{S.pref.cp=+b.dataset.cp;cpOuv=null;save();compRender();const n=$(`#cpBody .cp-nav [data-cp="${b.dataset.cp}"]`);if(n)n.focus()})}
 /* Ouvre la page sur une compétence du titre, ou sur un savoir-faire */
 function compOuvre(i){S.pref.cp=i;cpOuv=null;save();navBtn('comp').click()}
+window.SAVOIR_NOM=id=>SAVI[id].n;window.SAVOIR_HC=id=>SAVI[id].hc;window.SAVOIR_VOIR=id=>compVoir(id);
 function compVoir(id){const s=SAVI[id];if(!s.c.includes(+S.pref.cp))S.pref.cp=s.c[0];cpOuv=id;save();if(S.pref.tab==='comp')compRender();else navBtn('comp').click();
   const d=$(`#cpBody .cp-s[data-s="${id}"]`);if(d){d.scrollIntoView({block:'nearest'});d.querySelector('summary').focus()}}

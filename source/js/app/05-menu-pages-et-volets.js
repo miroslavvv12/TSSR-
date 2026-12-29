@@ -31,7 +31,7 @@ const NAVG=[
  {g:'res',s:'prat',p:['netlab','reseau','cisco','natg','dep','sr','ports','ordre']},
  {g:'sys',s:'prat',p:['winsrv','drt','linux','vm','cmd']},
  {g:'memo',s:'memo',p:['quiz:fiche','verif','glo','clib','dec','simule']},
- {g:'exam',s:'cours',p:['quiz:exam','exb','quiz:oral','titre','dp']},
+ {g:'exam',s:'cours',p:['sujets','quiz:exam','exb','quiz:oral','titre','dp']},
  {g:'bilan',s:'titre',p:['quiz:bilan','comp','hors']},
  {g:'search',s:'titre',p:['search']}];
 const navBtn=k=>{const [t,qm]=k.split(':');return $(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:''))};
