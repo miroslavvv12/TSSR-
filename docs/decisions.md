@@ -605,3 +605,13 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Un seul questionnaire par bloc**, avec des questions communes quand elles valent pour les deux métiers (`AUSSI`). Dix questions au bloc 1, douze aux autres.
 - **Simulateurs corrigés** : `systemctl kill` existe (la rotation de rsyslog l'appelle) ; `Get-NetFirewallRule` et `Get-NetFirewallProfile` affichent la liste complète, comme le vrai Windows, au lieu du seul nom.
 - **Relecture critique, défauts corrigés** : le bouton pour commencer était de nouveau hors de l'écran en 1366 × 768 ; « Sur Un message à écrire » ; une réponse type qui ne contenait pas son propre point attendu.
+
+## 29/12/2026, chantier 9, lot 4 : les QCM des cours (2.42.0)
+
+- **Le thème et la question ne changent pas** : la progression y est attachée. Seules les réponses et les explications sont réécrites.
+- **La bonne réponse est courte, le détail passe dans l'explication.** Avant, elle disait tout, et se voyait. Rien n'est perdu : ce qui a quitté la réponse est dans l'explication.
+- **Les mauvaises réponses sont des erreurs de débutant** : la notion voisine, l'inverse, la bonne commande d'un autre appareil. Plus de réponse absurde (« Changer la couleur du boîtier »).
+- **Chaque mauvaise réponse a sa raison.** « Non. » ou « Rien à voir » ne dit rien : c'est remplacé par ce que désigne vraiment la réponse.
+- **La construction contrôle la forme** (`forme`, `forme_du_theme` dans `outils/construire.py`) : elle s'arrête si la bonne réponse dépasse toutes les autres de 25 % et de 8 caractères, si une explication est vide de sens, ou si la bonne réponse est la plus longue (ou la plus courte) dans plus de 40 % d'un fichier. Un hasard parfait donnerait 25 %.
+- **`hors_cours.json` est exempté** (`PAS_RELUS`) jusqu'au lot 5.
+- **Ce que la machine ne contrôle pas** : qu'une mauvaise réponse soit vraiment fausse. Cela reste une relecture.
