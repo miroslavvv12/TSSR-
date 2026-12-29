@@ -77,5 +77,17 @@ for f in sorted(os.listdir(os.path.join(RACINE, 'source', 'css'))):
                 durs.append('%s:%d %s' % (f, i, m.group(0)[:50]))
 mal += bool(durs)
 print('ok    styles : aucune couleur, taille ou arrondi en dur' if not durs else 'ÉCHEC %d valeurs en dur : %s' % (len(durs), durs[:12]))
+# Une icône demandée par le programme doit exister : sinon, un trou à l'écran, sans message.
+html, js = [], []
+for d, _, L in os.walk(os.path.join(RACINE, 'source')):
+    for f in L:
+        if f.endswith(('.html', '.js')):
+            with open(os.path.join(d, f), encoding='utf-8') as h:
+                (html if f.endswith('.html') else js).append((f, h.read()))
+ICO = {i for _, t in html for i in re.findall(r'id="i-([a-z0-9-]+)"', t)}
+trous = sorted({'%s : %s' % (f, a or b) for f, t in js for a, b in re.findall(r"svgI\('([a-z0-9-]+)'\)|(?<![\w.])ic:\s*'([a-z0-9-]+)'", t) if (a or b) not in ICO})
+ok = len(ICO) > 50 and not trous
+mal += not ok
+print('ok    chaque icône demandée existe' if ok else 'ÉCHEC icônes absentes : %s' % trous[:8])
 print('TOUT EST BON' if not mal else '%d ÉCHEC(S)' % mal)
 sys.exit(1 if mal else 0)
