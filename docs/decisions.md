@@ -654,3 +654,14 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **La démarche du professionnel est vérifiée** : chaque étape est jouée dans la vraie panne, sa réponse doit contenir ce que l'appli prétend, et la dernière ne doit pas être vraie dans une entreprise en marche.
 - **Abandonner est permis** : la démarche s'affiche, rien n'est prouvé, et la même panne refaite le jour même s'arrête à « Guidé ».
 - **Pas d'appel à Alice** : c'est une aide. Le fournisseur, lui, reste joignable, même quand la panne est chez nous.
+
+## 29/12/2026, chantier 10, lot 4 : mon carnet technique (2.47.0)
+
+- **C'est l'élève qui écrit.** L'appli propose une commande tapée, une explication du Décodeur ou les étapes d'un ticket ; elle n'enregistre rien toute seule. Reformuler fait réviser, un carnet rempli d'avance non.
+- **Fiches fermées par défaut** : on essaie de se souvenir avant d'ouvrir.
+- **Une fiche ne prouve aucun savoir-faire** : écrire une commande n'est pas savoir s'en servir.
+- **Une fiche venue d'une panne** est reliée à « Trouver une cause », pas au savoir-faire de la panne, qui en donnerait la cause.
+- **Le PDF est fait par le navigateur** (Imprimer, puis Enregistrer au format PDF) : rien à installer, marche sans Internet, texte copiable. Il contient ce que la recherche affiche.
+- **Rien ne se perd** : une fiche fermée sans être enregistrée est gardée comme brouillon, même après un redémarrage. Le carnet est dans la sauvegarde.
+- **Test `dossier` rendu stable** : sur les machines de GitHub, il lisait parfois un fichier en cours d'écriture (échec de la 2.45.0 sur la branche, réussite sur `main` avec le même code). Il relit maintenant pendant dix secondes au plus. L'appli n'était pas en cause.
+- **Deux fonctions du même nom : refusé à la construction.** Les fichiers de `js/app/` partagent leurs noms. La première version du carnet remplaçait sans le vouloir une fonction de la page « Commandes », et l'appli plantait au redémarrage. La série `securite` l'a vu avant la publication.

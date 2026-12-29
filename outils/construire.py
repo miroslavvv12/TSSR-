@@ -155,6 +155,7 @@ def controler_page(page, js):
     html = re.sub(r'<(script|style)\b.*?</\1>', '', page, flags=re.S)
     ids = re.findall(r'\sid="([^"]+)"', html)
     err += ['identifiant en double dans la page : ' + i for i in sorted({i for i in ids if ids.count(i) > 1})]
+    err += fonctions_en_double()
     ids = set(ids)
     tout = page + ''.join(js.values())
     err += ['icône absente : ' + i for i in sorted(set(re.findall(r'href="#(i-[\w-]+)"', tout)) - ids)]
@@ -232,6 +233,18 @@ def sw_cours():
     code = lire(os.path.join(SRC, 'js', 'hors-ligne', 'sw-cours.js'))
     return (code.replace('{{cache}}', hashlib.sha1(json.dumps(ver).encode()).hexdigest()[:10])
             .replace('{{fichiers}}', json.dumps(COURS)).replace('{{versions}}', json.dumps(ver)))
+
+
+def fonctions_en_double():
+    """Les fichiers de js/app partagent les mêmes noms : une seconde fonction du même nom remplace la première partout, sans erreur. Celles rangées dans un bloc « X = (() => {…})() » sont à part."""
+    ou, err = {}, []
+    for f in sorted(x for x in lire(os.path.join(SRC, 'ordre.txt')).split() if x.startswith('js/app/')):
+        t = re.sub(r'^(?:const|let|var) \w+=\(\(\)=>\{.*?\}\)\(\);?', '', lire(os.path.join(SRC, f)), flags=re.M | re.S)
+        for n in re.findall(r'^(?:async )?function (\w+)', t, re.M):
+            if n in ou:
+                err.append('deux fonctions du même nom : %s (%s et %s)' % (n, ou[n], f))
+            ou[n] = f
+    return err
 
 
 def tout_controler():
