@@ -130,9 +130,11 @@ js/app/27-indices-automatiques.js
 js/app/28-questions-ouvertes.js
 js/app/29-examen-blanc.js
 js/app/30-fiches-a-retenir.js
+js/app/30a-methode.js
 js/app/31-entretien-technique.js
 js/app/32-glossaire.js
 js/app/33-recherche-dans-toute-l.js
+js/app/33a-repondre.js
 js/app/34-dossier-professionnel.js
 js/app/35-mes-15-soirs.js
 js/app/36-labs-reels-guides-sur.js

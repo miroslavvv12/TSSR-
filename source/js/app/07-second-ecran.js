@@ -22,7 +22,7 @@ const Ecran=(()=>{
     const c=Volet.corps(p),m=c.scrollHeight-c.clientHeight;if(m>0&&c.scrollTop)e.y=+(c.scrollTop/m).toFixed(4);return e}
   /* affiche une page, son lab s'il y en a un, et l'endroit où on en était */
   function va(c,e){e=e||{};if(typeof e.cur==='string'){if(e.cur&&!parcGet(e.cur))e.cur='';parcS().cur=e.cur||null}
-    if(e.fi&&QTHEMES.includes(e.fi))fiTheme=S.pref.fiTheme=e.fi;if(typeof e.vm==='string')vmCur=e.vm||null;
+    if(e.fi&&(QTHEMES.includes(e.fi)||e.fi===METH.t))fiTheme=S.pref.fiTheme=e.fi;if(typeof e.vm==='string')vmCur=e.vm||null;
     navBtn(c.k).click();if(c.k==='quiz:fiche'&&e.fi)fiRender();
     const y=()=>{if(e.y)requestAnimationFrame(()=>{const b=Volet.corps();b.scrollTop=e.y*(b.scrollHeight-b.clientHeight)})};
     if(c.k==='clib'&&typeof e.cl==='string')Mod.quand('clib',()=>setTimeout(()=>{if(e.cl)CLIB.open(e.cl);y()},0));else y();
