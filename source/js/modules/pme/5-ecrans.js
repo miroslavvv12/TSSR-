@@ -1,5 +1,5 @@
 /* =====================================================================
-   Prêter les écrans des labs à une page : l'entreprise (5-page.js) et l'examen pratique (sujets/4-page.js).
+   Prêter les écrans des labs à une page : l'entreprise (5-page.js) et l'examen complet (sujets/4-page.js).
 
    Ecrans(o) déplace la vue d'un simulateur dans la section o.sec, lui donne l'entreprise (openPme), et la rend quand on la quitte.
      o = { sec, pick : la section et son accueil, nom : le bouton de retour, P() : l'entreprise, sous(k) : la ligne sous le nom d'une machine,

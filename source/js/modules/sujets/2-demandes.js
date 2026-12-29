@@ -191,5 +191,5 @@ const CASSE = [
 const TOUT = { reseau: RESEAU, filtre: FILTRE, ssh: SSH, arrivee: ARRIVEE, partage: PARTAGE, adresses: ADRESSES, site: SITE, equipe: EQUIPE, cron: CRON, panne: PANNE };
 /* Les demandes d'un sujet, dans l'ordre du dossier */
 const liste = v => ['reseau', v.deux, ...(v.ad ? ['arrivee', 'partage'] : ['adresses']), 'site', v.lin, 'panne'].map(k => TOUT[k]);
-return { liste, TOUT, CASSE, remarche, page, ping, tcp, lie, PAN };
+return { liste, TOUT, CASSE, remarche, page, ping, tcp, lie, PAN, RES };
 })();

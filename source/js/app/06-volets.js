@@ -149,7 +149,7 @@ function attend(t,s){const E=$('#'+s);let b=E.querySelector('.modw');if(b&&!b.qu
     ()=>{b.innerHTML=`<p>Un fichier de l'appli manque. Ouvre Mon bilan → Hors ligne pour le retélécharger.</p><button class="btn">${svgI('redo')}Réessayer</button>`;b.querySelector('button').onclick=()=>attend(t,s)})}
 /* frais : setQMode vient déjà de dessiner la page */
 function tab(t,frais){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k);
-  const pk=$(`#${s} .labpick`);/* un écran prêté aux pages « L'entreprise » et « Examen pratique » revient sur l'événement « labs » : on ferme ce qui est là avant et après */
+  const pk=$(`#${s} .labpick`);/* un écran prêté aux pages « L'entreprise » et « Examen complet » revient sur l'événement « labs » : on ferme ce qui est là avant et après */
   const clos=()=>{const v=$(`#${s} .labview`);if(v)v.hidden=true};if(pk){pk.hidden=false;clos();pk.dispatchEvent(new Event('labs'));if(s!=='pme'&&s!=='sujets')clos()}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
   if(t==='titre')tiRender();if(t==='comp')compRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();

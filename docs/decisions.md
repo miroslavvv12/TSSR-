@@ -580,3 +580,16 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **2 h 15** est la durée de la mise en situation du bloc 2, déjà citée dans « Mon titre ». Le barème est celui de l'appli, et la page le dit.
 - **Compte rendu** : contrôle par mots, comme ailleurs. Seuls 4 points en dépendent, et la correction dit que c'est une recherche de mots.
 - **Relecture critique, défauts corrigés** : l'outil « Tester » du plan expliquait la cause pendant l'épreuve ; les boutons d'aide de Linux restaient affichés ; « sept demandes » était annoncé « six » ; des noms de postes étaient coupés (« PC-ACCUEI1 »).
+
+## 29/12/2026, chantier 9, lot 2 : questionnaire et entretien (2.40.0)
+
+- **La page s'appelle « Examen complet »**, avec les trois épreuves du bloc 2 et leurs durées. La pratique seule reste possible. Les copies de la 2.39.0 se relisent sans rien changer.
+- **Entre deux parties, le temps s'arrête** et rien n'est corrigé à l'écran. On peut finir là et lire la correction de ce qui est fait.
+- **Le questionnaire n'utilise pas le stock de QCM** : la bonne réponse y est trop souvent la plus longue (lots 4 et 5). Il a ses propres questions, et un test refuse une bonne réponse plus longue que toutes les autres.
+- **Sept questions sur douze ne sont pas du par cœur** : trois calculs et quatre sorties à lire, avec les valeurs du sujet. Les sorties sont produites par les simulateurs. Une réponse écrite est jugée sur sa valeur (« /26 » et « 255.255.255.192 » se valent).
+- **Documentation en anglais** : le titre en demande une par bloc. Les quatre textes sont écrits pour l'exercice, sur des produits inventés : rien n'est recopié.
+- **L'entretien part de la copie** : le réseau, la panne et les trois demandes qui ont perdu le plus de points. La question change selon que la demande est réussie, incomplète ou pas faite.
+- **« Montrez-moi »** : à chaque sujet, le candidat écrit une commande. L'appli la joue sur une copie de ses machines et regarde si la réponse montre ce qui est demandé. Toute commande qui le montre est acceptée ; écrire la réponse avec echo est refusé. Si ses machines ne peuvent pas le montrer, elle est jouée sur l'entreprise corrigée, et la correction le dit.
+- **Le reste de l'entretien est une recherche de mots.** Elle se trompe : l'élève corrige les cases après avoir lu la réponse type, et l'appli affiche combien il en a changé.
+- **Note globale : 60 % la pratique, 20 % le questionnaire, 20 % l'entretien.** C'est le choix de l'appli, et la page le dit. Seule la pratique donne des preuves dans « Mes compétences ».
+- **Relecture critique, défauts corrigés** : le bouton pour commencer était hors de l'écran en 1366 × 768 ; un message « c'est rendu » cachait le haut de la partie suivante ; deux réponses types ne contenaient pas leurs propres points attendus.
