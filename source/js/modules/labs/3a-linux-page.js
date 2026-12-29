@@ -16,6 +16,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
+  for (const k in ST.labs) if (k.startsWith('cible-')) delete ST.labs[k];   // un exercice ciblé ne dure que le temps de la page
+  let CIB = null;   // l'exercice ciblé ouvert (7h-exercices-cibles.js)
   const save = () => { if (lab.pme) { lab.pme.P.L = st; lab.pme.note(); if (RET) RET.note(S.sauve(st), fait); return; } try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: S.sauve(st) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
   /* NANO : l'éditeur ouvert dans le terminal, nano ou vim */
   let RET = null, NANO = null, fait = '';
@@ -23,8 +25,9 @@ if (typeof document !== 'undefined') (function () {
   /* s.k : version du lab (0 = guidée, 1 et plus = variante sans aide). s.h : aide utilisée dans ce passage (0 aucune, 1 une question ou la méthode, 2 la commande, null inconnue). s.vu : ce passage est déjà compté comme preuve. */
   function load(id, reset, k) {
     relit(); vieux = false;
-    lab = LABS.find(l => l.id === id) || LABS[0]; const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; if (reset || !s.st) Object.assign(s, { h: 0, n: 0, vu: 0 }); else if (s.h === undefined) { s.h = null; s.vu = s.done ? 1 : 0; }
-    if (k !== undefined) s.k = k; lab = LL.version(lab, +s.k || 0); if (lab.k) s.kv = lab.k; ST.cur = lab.id; q('#lxView').dataset.lab = lab.id; st = null;
+    if (lab && lab.cible && lab.id !== id) { delete ST.labs[lab.id]; CIB = null; }
+    lab = CIB && CIB.id === id ? CIB : LABS.find(l => l.id === id) || LABS[0]; const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; if (reset || !s.st) Object.assign(s, { h: 0, n: 0, vu: 0 }); else if (s.h === undefined) { s.h = null; s.vu = s.done ? 1 : 0; }
+    if (k !== undefined) s.k = k; lab = LL.version(lab, +s.k || 0); if (lab.k) s.kv = lab.k; if (!lab.cible) ST.cur = lab.id; else if (!lab.cible.v) { lab.cible.fois = 0; lab.cible.dit = ''; } q('#lxView').dataset.lab = lab.id; st = null;
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = S.charge(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab);
     if (NANO && NANO.ouvert) { if (NANO.modifie()) toast('Le texte ouvert dans l\'éditeur n\'avait pas été enregistré.'); NANO.ferme(); }
@@ -50,24 +53,24 @@ if (typeof document !== 'undefined') (function () {
   }
   function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) curseur(); }
   const curseur = () => NANO.ouvert ? NANO.focus() : inp.focus();
-  q('#lxBack').onclick = () => { if (lab.pme) { const H = lab.pme; load(ST.cur); return H.retour(); } renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
+  q('#lxBack').onclick = () => { if (lab.pme) { const H = lab.pme; load(ST.cur); return H.retour(); } if (lab.cible) load(ST.cur || LABS[0].id); renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', () => { if (lab.pme) { const H = lab.pme; load(ST.cur); H.retour(); } renderLabs(); });
 
   function renderBrief() {
     const E = q('#lxPme'); E.hidden = !lab.pme; q('#lxBrief').hidden = !!lab.pme; if (lab.pme) return lab.pme.brief(E); E.innerHTML = '';
     q('#lxTitle').textContent = lab.niv ? `Lab ${lab.n} · ${lab.titre}` : lab.titre;
-    q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5${lab.min ? `, environ ${lab.min} min` : ''}` : '';
+    q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5${lab.min ? `, environ ${lab.min} min` : ''}` : lab.cible ? 'Quelques minutes' : '';
     q('#lxVar').hidden = !lab.k; renderNotion(); q('#lxRecap').hidden = true; versions(); seul();
     q('#lxIntro').textContent = typo(lab.intro); q('#lxSrc').textContent = lab.vals ? `${lab.but} ${window.SAVOIRS_TXT('linux', lab.id)} À faire avant : ${lab.pre.map(p => { const x = LABS.find(l => l.id === p); return `lab ${x.n} (${x.titre})`; }).join(', ')}.` : lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours). ' + window.SAVOIRS_TXT('linux', lab.id) : '';
     q('#lxTasks').innerHTML = lab.tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : essaie ce que tu veux (help pour la liste).<\/li>';
     qa('#lxTasks .hb').forEach(b => { let k = 0; b.onclick = () => { const A = aides(lab.tasks[+b.dataset.i]), p = b.parentElement.querySelector('.hint'); k = showAll ? 0 : (k + 1) % (A.length + 1); if (k) { aide(k, A.length); p.textContent = A[k - 1][0] + '\n' + A[k - 1][1]; p.classList.toggle('texte', k < A.length); if (k === A.length) bloque(+b.dataset.i); } p.hidden = !k; b.textContent = !k ? 'Indice' : k < A.length ? A[k][2] : 'Cacher'; }; });
-    q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
+    q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = lab.cible ? 'Recommencer cet exercice' : 'Recommencer ce lab';
   }
   /* Les niveaux d'aide d'un objectif : [titre, texte, bouton qui y mène]. Un lab complet en a trois, les six premiers labs en ont deux. */
   const aides = t => [...(t.q ? [['Question pour t\'orienter', t.q, 'Indice'], ['Méthode', t[3], 'Voir la méthode']] : [['Méthode', LL.rappel(t).replace(/^Méthode.*\n/, ''), 'Indice']]), ['Commande expliquée', LL.solExplain(t), 'Voir la commande']];
   /* L'aide utilisée compte dans le niveau de maîtrise */
   const bloque = i => BLOQUE.aide('linux', lab.id, i, qa('#lxTasks li[data-i]').map(li => li.classList.contains('ok')), n => q(`#lxTasks li[data-i="${n}"]`));
-  function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
+  function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; if (lab.cible) lab.cible.h = Math.max(lab.cible.h || 0, h); AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
   /* Variante : aucune aide, sauf si on a demandé les solutions (elle compte alors comme aidée) */
   const sansAide = () => lab.pme ? !!lab.pme.seul : !!lab.k && !ST.labs[lab.id].h, seul = () => q('#lxView').classList.toggle('seul', sansAide());
   function versions() { const V = lab.vals; q('#lxVarB').hidden = !V; q('#lxGuide').hidden = !lab.k; q('#lxVarB').textContent = lab.k ? 'Autre variante' : 'Faire la variante sans aide'; q('#lxGuide').textContent = 'Version guidée'; armV = null; }
@@ -79,6 +82,7 @@ if (typeof document !== 'undefined') (function () {
   }
   /* Bilan de fin de lab */
   function renderRecap() {
+    if (lab.cible) { q('#lxRecap').innerHTML = erBilan(lab.cible); q('#lxRecap').hidden = false; return; }
     const b = lab.bilan, box = q('#lxRecap'), s = ST.labs[lab.id]; if (!b) { box.hidden = true; return; } if (!box.hidden) return;
     box.innerHTML = `<h4 aria-level="2">À retenir<\/h4><ul>${b.retenir.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul><h4 aria-level="2">Le piège classique<\/h4><p>${typo(esc(b.piege))}<\/p><h4 aria-level="2">Sur une vraie machine<\/h4><p>${typo(esc(b.vrai))}<\/p><p class="empty">${s.h ? lab.k ? 'Variante réussie avec de l\'aide : niveau Guidé.' : 'Réussi avec de l\'aide : niveau Guidé. La variante sans aide te fera passer Autonome.' : s.h === 0 ? 'Réussi sans aide : niveau Autonome. Une variante réussie sans aide au moins 7 jours plus tard donne Confirmé.' : 'Réussi avant que l\'aide soit notée : niveau Guidé.'}<\/p>`; box.hidden = false;
   }
@@ -105,7 +109,7 @@ if (typeof document !== 'undefined') (function () {
     let n = 0; FAIT0 = FAIT; FAIT = []; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; FAIT[i] = r; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     const all = n === lab.tasks.length, s = ST.labs[lab.id]; q('#lxProg').textContent = `${obj(n)} sur ${lab.tasks.length}`; q('#lxDone').hidden = !all; if (!all) q('#lxRecap').hidden = true;
-    if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); BLOQUE.fin('linux', lab.id, q('#lxTasks').lastElementChild); renderLabs(); }
+    if (all && lab.cible) { const c = lab.cible; if (!c.dit) c.dit = ERREURS.fin('linux:' + c.k, c.v, c.h || 0, c.fois || 0); } else if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); BLOQUE.fin('linux', lab.id, q('#lxTasks').lastElementChild); renderLabs(); }
     if (all) renderRecap();
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
@@ -121,8 +125,8 @@ if (typeof document !== 'undefined') (function () {
   }
   /* Ce qui suit chaque commande : l'écran, les objectifs, l'enregistrement, l'Assistant */
   function suite(b, raw, out) {
-    paint(); const n0 = budN, n1 = check(); save();
-    let tip = ''; try { tip = LL.coach(st, b, raw, out); } catch (e) { } const R = retours(), i = R.findIndex((x, j) => x && x !== DV[j]); if (!tip || n1 !== n0) DV = R; budAfter(raw, tip, n0, n1, i < 0 ? '' : R[i]);
+    paint(); let tip = ''; try { tip = LL.coach(st, b, raw, out); } catch (e) { } const err = () => erreur(tip, out, b.pend ? st.hist[st.hist.length - 1] : raw); if (lab.cible) err();
+    const n0 = budN, n1 = check(); if (!lab.cible && n1 <= n0) err(); save(); const R = retours(), i = R.findIndex((x, j) => x && x !== DV[j]); if (!tip || n1 !== n0) DV = R; budAfter(raw, tip, n0, n1, i < 0 ? '' : R[i]);
   }
   /* nano enregistre ou se ferme : rend le nouvel état de l'éditeur, ou null si le shell a repris la main */
   function repond(x) { const r = S.exec(st, x), e = st.pend && st.pend.edit; if (!e) { NANO.ferme(); if (r.out) write(r.out.replace(/\n?$/, '\n')); } suite({ pend: true, nano: true }, '', r.out); if (lab.pme) lab.pme.fait('SRV-WEB', ''); if (!e) inp.focus(); return e || null; }
@@ -140,7 +144,10 @@ if (typeof document !== 'undefined') (function () {
     else if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
     else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
     else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord ' + (lab.vals ? 'une question, puis la méthode, puis la commande.' : 'la méthode, puis la commande.')); }
+  /* Une erreur connue : dans son exercice ciblé, elle compte contre lui ; ailleurs, elle est notée, sauf si ce refus était l'objectif (js/app/39a-erreurs-qui-reviennent.js). Rien pendant un examen. */
+  function erreur(tip, sortie, raw) { const f = lab.pme && lab.pme.seul ? null : Cibles.famille('linux', tip, sortie), c = lab.cible; if (!f || c && c.dit) return; if (c && c.k === f.k) c.fois = (c.fois || 0) + 1; else ERREURS.vu('linux:' + f.k, f.n, lab.pme ? 'pme:' : 'linux:' + lab.id, raw, sansAide() || !lab.pme && EST_PANNE('linux', lab.id)); }
   function budAfter(raw, tip, n0, n1, dv) {
+    if (lab.cible && lab.cible.dit && n1 === lab.tasks.length && n0 < n1) { budN = n1; budOops = false; say(lab.cible.dit, 'happy', 'Exercice terminé'); return; }
     if (sansAide()) { const T = lab.tasks.length; budN = n1; budTip = ''; if (n1 === T && n0 < n1) say(`${obj(n1)} sur ${T}, sans aide : niveau Autonome. Le bilan est sous les objectifs.`, 'happy', 'Variante réussie'); else if (n1 > n0) say(`${n1} sur ${T}.`, 'happy'); else if (n1 < n0) say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T}.`, 'oops', 'Objectif perdu'); else if (tip) say('Lis la réponse du terminal : elle dit ce qui ne va pas.', 'oops'); return; }
     if (dv && !tip) { budTip = dv; note(raw, dv); }
     budN = n1; const T = lab.tasks, f = curIdx(), voulu = tip ? `Ce refus était voulu : ${tip}\n` : '';
@@ -152,7 +159,7 @@ if (typeof document !== 'undefined') (function () {
     if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
   }
   /* Une erreur va dans le carnet d'erreurs */
-  const note = (raw, tip) => { const f = curIdx(), T = lab.tasks; try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) { } };
+  const note = (raw, tip) => { if (lab.cible) return; const f = curIdx(), T = lab.tasks; try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) { } };
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
     if (sansAide() && a !== 'astuce') { if (lab.pme) { say('L\'examen se fait sans aide.', 'neutral', 'Examen'); return; } say('Cette variante se fait sans aide. Si tu es bloqué, « Voir toutes les solutions » est sous les consignes : la variante comptera alors comme aidée.', 'neutral', 'Variante sans aide'); return; }
@@ -183,7 +190,7 @@ if (typeof document !== 'undefined') (function () {
   q('#lxSol').onclick = () => { if (sansAide() && !armSol) { armSol = true; q('#lxSol').textContent = 'Confirmer : la variante comptera comme aidée'; return; } armSol = false; showAll = !showAll; if (showAll) { aide(2, 2); bloque(qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'))); } qa('#lxTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.remove('texte'); p.textContent = 'Commande expliquée\n' + LL.solExplain(lab.tasks[i]); }); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
   COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) curseur(); } } });
-  window.LinuxUI = { cols: COL, openPme };
+  window.LinuxUI = { cols: COL, openPme, cible(l) { CIB = l; load(l.id, true); openLab(); } };
   load(ST.cur || LABS[0].id);
 })();
 

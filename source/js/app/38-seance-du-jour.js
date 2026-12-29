@@ -38,6 +38,8 @@ function priorites(o,vu){const S1=savoirs(),M={},t=today(),A=bloqActifs(),L=[],p
   return{L,lb}}
 function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcReste(o)}}
 function planSet(P,o){const {L,lb}=priorites(o,P.vu),nu=!Object.keys(S.pr).length&&savoirs().every(m=>!m.niv);
+  /* Une erreur qui revient passe avant le reste : quelques minutes */
+  {const x=erDues()[0];P.er=x?x.k:null;P.erv=x&&x.s==='verif'?1:0}
   P.les=o?o.id:null;P.lt=o?o.x.t:null;P.cp=L;P.vu=[...(P.vu||[]),...L.map(x=>x.k)];
   const fa=savoirs().filter(m=>m.st.v>=MQMIN&&m.st.p<MQP&&!L.some(x=>x.k===m.s.id)).sort((a,b)=>a.st.p-b.st.p)[0];P.sv2=fa?fa.s.id:null;
   const q=[...L.map(x=>x.k),P.sv2].filter(Boolean).map(k=>SAVI[k].Q[0]).find(Boolean);P.theme=o?o.x.th:q?q.t:QTHEMES[S.planN%QTHEMES.length];
@@ -71,6 +73,7 @@ function planSteps(){const P=plan(),c=P.c,D=planDur(),long=D===120,max=long?104:
       if(i&&(rest||att||!long||o.proj||max-sum()<(b.l0?15:m+10)))return;if(!i&&!seul&&sum()+m>max+8){att=o.x.t;return}
       const vus=L.filter(x=>x.k.startsWith('cp:')).map(x=>P.cp[+x.k.slice(3)].a),x=planBlock(Object.assign({},b,{pr:b.pr.filter(k=>!vus.includes(k.replace(':','|')))}),D,sum(),max,seul);if(!i){rest=x.rest;pas=!seul&&rest>0&&!x.L.some(y=>y.part===3);if(!x.L.length){att=o.x.t;rest=0;return}}L=L.concat(x.L)})};
   if(due)L.push({part:1,k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
+  if(P.er&&S.er[P.er]&&D>30-(due?0:1)){const e=S.er[P.er];L.push({part:1,k:'er',ic:'target',t:P.erv?'Vérifier qu\'une erreur est réglée':'Un exercice sur une erreur qui revient',sub:`${e.n}. ${P.erv?'Un cas différent, sans aide.':'Quelques minutes, avec d\'autres valeurs.'}`,min:6,ok:(e.j||0)>=P.d})}
   const alt=les&&P.alt;if(alt){lecon();cps(max+4)}else{cps();if(les)lecon()}
   const ex=[],hasO=OUV.some(x=>x.t===P.theme);
   if(!les){const nq=long?20:10;ex.push({k:'qcm',ic:'pen',t:`${nq} QCM : ${P.theme}`,sub:'Lis chaque explication, surtout quand tu as juste par hasard.',min:long?18:9,ok:c.qcm>=nq,cnt:`${Math.min(c.qcm,nq)}/${nq}`})}
@@ -95,7 +98,7 @@ function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c
   if(m==='ouv'&&cur&&cur.t===P.theme)inc('ouv');if(m==='dep')inc('dep');if(m==='mix')inc('mix');if(m==='sr')inc('sr');if(m==='cmd')inc('cn');if(m==='oral')inc('oral');
   save();planCheck()}
 function planGo(k){const P=plan(),nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
-  if(k==='rev')return nav('quiz','rev');
+  if(k==='rev')return nav('quiz','rev');if(k==='er')return erOuvre(P.er);
   if(k==='fiche'){fiTheme=S.pref.fiTheme=P.theme;save();nav('quiz','fiche');return fiRender()}
   if(k==='mix'){nav('clib');return Mod.quand('clib',()=>CLIB.view('mix'))}
   if(k==='qcm')return goQuiz(P.theme,'qcm');if(k==='ouv')return goQuiz(P.theme,'ouv');if(k==='fc')return goQuiz(P.theme,'cartes');if(k==='qcm2')return goQuiz('sv:'+P.sv2,'qcm');

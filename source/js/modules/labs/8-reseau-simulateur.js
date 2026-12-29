@@ -518,7 +518,7 @@ function wCli(B, d) {
     const e = eff(d), sec = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); write(S.prompt(d, N) + (sec ? '' : raw) + '\n'); if (raw.trim() && !sec) d.hist = (d.hist || []).concat(raw).slice(-50); hpos[id] = (d.hist || []).length;
     let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
     const cp = veille(id); if (cp) msg(cp, 1);
-    tip = ''; if (!(cur.pme && cur.pme.seul)) try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
+    tip = ''; if (!(cur.pme && cur.pme.seul)) try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; const f = Cibles.famille('cisco', tip, r.out); if (f && !sec) ERREURS.vu('cisco:' + f.k, f.n, cur.pme ? 'pme:' : 'net:' + (cur.e ? cur.e.id : ''), raw, !!cur.pme || !!(cur.e && (cur.e.sans || EST_PANNE('net', cur.e.id)))); if (tip && cur.e && !cur.pme && !cur.mod) window.TSSRErr({ k: 'net', lab: cur.e.id, lt: cur.e.t, cmd: raw.trim(), tip }); } catch (x) { }
     inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save(); vuPme(id, sec ? '' : raw); if (S.echec(raw, r.out)) rate();
   };
   const help = () => { if (isPc()) return run('help'); const v = inp.value.replace(/\?$/, ''); write(S.prompt(d, N) + v + '?\n'); const r = S.exec(N, id, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); };

@@ -106,7 +106,7 @@ $('#crNext').onclick=crNext;
 $('#crStop').onclick=()=>crEnd(true);
 
 function srApply(){
-  const c=srMode==='chrono';
+  srC=null;srBande();const c=srMode==='chrono';
   $('#srCard').hidden=c;$('#crCard').hidden=!c;
   if(c)crReset();else{crStopTimer();cr=null;srNew()}
 }

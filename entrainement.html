@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-UuX5d4em1TsSiq87DXS23iS+v1FG2hmtFaabA/harzs=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-gvQ2eSB0z6J/8bB1/iesOJXE8U7q+ZtQQnuiegZyyqo=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-rPQTXfxHLCL9TFiaw7+a5oyw6P999/gkoW5LVl6I72A=' 'sha256-wYxmIWtFpdGNMfiS0/kfMiKSIz8/9nIPOIT5Qq9b/X8=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-7LXTIgXhDGN8Ike06AT+l3A89yP/DSE7QrL6S2EkgCw=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-UuX5d4em1TsSiq87DXS23iS+v1FG2hmtFaabA/harzs=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-cDbt+ZhylSMERD0kediHskHSCFoQ1vpJpo0K9WffHuc=' 'sha256-gvQ2eSB0z6J/8bB1/iesOJXE8U7q+ZtQQnuiegZyyqo=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -2199,6 +2199,17 @@ li.ok>.bq:not(.bqf){display:none}
 .tp-m{display:grid;grid-template-columns:1fr 1fr;gap:var(--e-3)}.tp-m :is(input,select){width:100%}
 .tp-r .castx{min-height:0;font-size:var(--t-3)}.tp-ok{max-width:820px}.tp-lab{display:flex;flex-direction:column;gap:var(--e-2)}
 @container page (min-width:900px){.tp-2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.tp-r{position:sticky;top:0}}
+/* Les erreurs qui reviennent : en tête de « Mes erreurs », et sur la page des sous-réseaux */
+.er{gap:var(--e-3);padding:var(--e-4)}.er-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--e-1) var(--e-3)}.er-h h3{margin:0;font-size:var(--t-5)}.er-h span{color:var(--muted);font-size:var(--t-3)}
+.er-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:var(--e-3)}
+.er-l li{display:flex;flex-direction:column;gap:var(--e-2);padding:var(--e-3);border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.er-l p{margin:0;color:var(--muted);font-size:var(--t-3);line-height:1.5}.er-l .actions{margin-top:auto;padding-top:var(--e-1)}
+.er-t{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--e-1) var(--e-3)}.er-t b{font-weight:600}
+.er-e{font-size:var(--t-2);font-weight:600}.er-e[data-s=ko]{color:var(--ko)}.er-e[data-s=ok]{color:var(--ok)}.er-e[data-s=warn]{color:var(--att)}.er-e[data-s=info]{color:var(--info)}
+.er-c{display:flex;flex-direction:column;gap:var(--e-1)}.er-c code{align-self:flex-start;overflow-wrap:anywhere}
+.er-s{margin:var(--e-4) 0 var(--e-1);font-size:var(--t-5)}
+#ciIntro,#lxIntro{white-space:pre-line}
+.er-b{gap:var(--e-2)}.er-b h3,.er-b p{margin:0}.er-b p{line-height:1.5}
 </style>
 <script>
 /* Commun à toutes les pages : icônes au trait (le sprite est en haut du corps de la page) et listes de labs. */
@@ -2271,7 +2282,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-618331c9.js',labs:'js/labs-f0b70276.js',atelier:'js/atelier-b695203b.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-f235d874.js',nat:'js/nat-a8beb9c4.js',droits:'js/droits-8a0a23fa.js',pme:'js/pme-33f035e6.js',sujets:'js/sujets-91b344e9.js'},P={},OK={};
+  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-618331c9.js',labs:'js/labs-caa2b092.js',atelier:'js/atelier-b695203b.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-f235d874.js',nat:'js/nat-a8beb9c4.js',droits:'js/droits-8a0a23fa.js',pme:'js/pme-33f035e6.js',sujets:'js/sujets-91b344e9.js'},P={},OK={};
   /* un module qui en utilise d'autres dès son arrivée les attend */
   const AVANT={pme:['labs','winsrv'],sujets:['pme']},un=n=>P[n]||(P[n]=Promise.all((AVANT[n]||[]).map(un)).then(()=>pose(n)).catch(e=>{delete P[n];throw e})),
    pose=n=>new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
@@ -2291,7 +2302,7 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.44.0',EMPREINTE='74f222f3',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.45.0',EMPREINTE='574d7f3f',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
   const tout=[...cles,...['ecf-colle','winsrv-run','pme','sujet','mestp','lab-vue','lab-fam','bip-voix'].map(nom)];
@@ -2583,7 +2594,9 @@ if(matchMedia('(hover:none) and (pointer:coarse)').matches&&Math.min(screen.widt
 
 
 <section id="carnet" hidden>
-<div class="phd"><div><h2>Mes erreurs</h2><p>Chaque QCM ou carte ratée et chaque commande refusée dans un lab s'ajoute ici toute seule. Relis-les avant un examen blanc et la veille de l'ECF. Quand tu as compris, clique sur « Compris » : l'erreur sort de la liste.</p></div></div>
+<div class="phd"><div><h2>Mes erreurs</h2><p>Une erreur qui revient donne un exercice court, puis un cas différent trois jours plus tard pour vérifier qu'elle est réglée. Plus bas : chaque question ratée et chaque commande refusée. « Compris » la retire de la liste.</p></div></div>
+  <section class="card er" aria-labelledby="erT"><div class="er-h"><h3 id="erT">Les erreurs qui reviennent</h3><span id="erN"></span></div><div id="erList"></div></section>
+  <h3 class="er-s">Toutes mes erreurs</h3>
   <div class="lbar"><div class="seg lfil" id="errF" role="group" aria-label="Afficher"></div></div>
   <div id="errList" class="exo"></div>
 </section>
@@ -2732,6 +2745,7 @@ if(matchMedia('(hover:none) and (pointer:coarse)').matches&&Math.min(screen.widt
       <button data-v="3">Difficile</button>
     </div>
   </div>
+  <div class="card er-b" id="srCib" hidden></div>
   <div class="card" id="srCard">
     <div class="bar"><span class="eyebrow" id="srEyebrow">Exercice</span><span class="score" data-score="sr"></span></div>
     <div class="q" id="srQ"></div>
@@ -5237,24 +5251,48 @@ function exWild(lvl){
     {id:'cmd',txt:1,label:'La ligne juste (attendue en TP)',answer:cmd,check:s=>normC(s)===cmd}]};
 }
 function srNew(){
-  srEx=srMode==='dec'?exDec(srLvl):srMode==='wild'?exWild(srLvl):exCalc(srLvl);srDone=false;
+  srEx=srC?srTire():srMode==='dec'?exDec(srLvl):srMode==='wild'?exWild(srLvl):exCalc(srLvl);srDone=false;
   $('#srEyebrow').textContent=srEx.eyebrow;$('#srQ').innerHTML=srEx.q;$('#srFb').hidden=true;
   $('#srFields').innerHTML=srEx.fields.map(f=>`<label>${esc(f.label)}<input type="text" id="sr_${f.id}" inputmode="${f.txt?'text':'decimal'}" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hint" id="srh_${f.id}" hidden></span></label>`).join('');
-  $$('#srFields input').forEach((inp,i,all)=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i<all.length-1&&!all[i+1].value?all[i+1].focus():srCheck()}});
+  $$('#srFields input').forEach((inp,i,all)=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i<all.length-1&&!all[i+1].value?all[i+1].focus():srCheck()}});if(srC)srBande();
 }
 function srReveal(){const fb=$('#srFb');fb.className='fb';fb.innerHTML=`<strong>Correction pas à pas</strong><ol class="steps">${srEx.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`;fb.hidden=false}
 function srCheck(){
   let all=true;
   srEx.fields.forEach(f=>{const inp=$('#sr_'+f.id),h=$('#srh_'+f.id),ok=inp.value.trim()!==''&&f.check(inp.value);all=all&&ok;
     inp.className=ok?'ok':'ko';h.hidden=ok;h.className='hint ko';h.textContent='→ '+f.answer});
-  if(!srDone){tally('sr',all);srDone=true;SERIE('jeux','sr',all,srLvl==='1'?{m:2}:undefined)}
+  if(!srDone){const k=all?'':srFaute();tally('sr',all);srDone=true;if(!srC)SERIE('jeux','sr',all,srLvl==='1'?{m:2}:undefined);if(k&&!(srC&&srC.k===k))ERREURS.vu('sr:'+k,SRE[k].n,'sr:'+srQs(),'');srPas(all)}
   srReveal();$('#srFb').classList.add(all?'ok':'ko');
   $('#srFb').insertAdjacentHTML('afterbegin',`<span class="verdict ${all?'ok':'ko'}">${all?'Tout est juste.':'Il y a des erreurs, regarde la correction.'}</span>`);
 }
 $('#srCheck').onclick=srCheck;
-$('#srShow').onclick=()=>{if(!srDone){tally('sr',false);srDone=true;SERIE('jeux','sr',false,srLvl==='1'?{m:2}:undefined)}srEx.fields.forEach(f=>{const h=$('#srh_'+f.id);h.hidden=false;h.className='hint';h.textContent='→ '+f.answer});srReveal()};
+/* Ce qui distingue un calcul d'un autre : les nombres de la question */
+const srQs=()=>$('#srQ').textContent.replace(/[^\d./]+/g,' ').trim().slice(0,60);
+$('#srShow').onclick=()=>{if(!srDone){tally('sr',false);srDone=true;if(!srC)SERIE('jeux','sr',false,srLvl==='1'?{m:2}:undefined);srPas(false,1)}srEx.fields.forEach(f=>{const h=$('#srh_'+f.id);h.hidden=false;h.className='hint';h.textContent='→ '+f.answer});srReveal()};
 $('#srNext').onclick=srNew;
 
+/* ---------- Les calculs de sous-réseaux ----------
+   Une case fausse compte, une case vide non. Si le réseau est faux, le broadcast et les bornes le sont forcément : seule la première erreur est notée. */
+const SRE={
+  mask:{n:'Masque décimal mal calculé',F:['mask'],r:'Chaque /8 remplit un octet à 255. Dans l\'octet entamé, additionne 128, 64, 32, 16… autant de fois qu\'il reste de bits : /26, c\'est 24 + 2 bits, soit 128 + 64 = 192.'},
+  net:{n:'Adresse du réseau mal calculée',F:['net'],r:'Taille du bloc = 256 moins l\'octet du masque qui n\'est ni 255 ni 0. L\'adresse du réseau est le multiple de cette taille juste en dessous de l\'IP, ou égal.'},
+  bc:{n:'Adresse de broadcast mal calculée',F:['bc'],r:'Broadcast = début du bloc suivant, moins 1. Les octets d\'après valent 255.'},
+  lim:{n:'Première ou dernière adresse utilisable fausse',F:['first','last'],r:'La première adresse est le réseau lui-même, la dernière est le broadcast : aucune des deux ne se donne à une machine. Première utilisable = réseau + 1, dernière = broadcast − 1.'},
+  hosts:{n:'Nombre d\'hôtes mal calculé',F:['hosts'],r:'Bits des machines = 32 moins le préfixe. Nombre d\'hôtes = 2 puissance ce nombre, moins 2 : on retire le réseau et le broadcast.'},
+  dec:{n:'Mauvais masque en découpant un réseau',F:['p'],r:'Pour des sous-réseaux : ajoute des bits au préfixe jusqu\'à ce que 2 puissance n suffise. Pour des hôtes : garde assez de bits pour que 2 puissance h, moins 2, suffise ; le préfixe vaut 32 moins h.'},
+  gen:{n:'Masque générique mal calculé',F:['w'],r:'Masque générique = 255 moins chaque octet du masque. 255.255.255.240 devient 0.0.0.15.'}};
+function srFaute(){const R=srEx.fields.map(f=>{const x=$('#sr_'+f.id).value.trim();return[f.id,x!==''&&!f.check(x)]}),ko=i=>R.some(x=>x[0]===i&&x[1]);
+  return ko('mask')?'mask':ko('w')?'gen':ko('net')?'net':ko('bc')?'bc':ko('first')||ko('last')?'lim':ko('p')?'dec':ko('hosts')||ko('h')?'hosts':''}
+/* L'exercice : trois calculs justes d'affilée sur le seul point qui bloque. La vérification : trois calculs, plus difficiles, sans faute. */
+let srC=null;
+function srCible(k,v){srC={k,v,bon:0,n:0,f:0,h:0,fini:''};srNew()}
+const srTire=()=>{const x=SRE[srC.k],l=srC.v?'2':'1';for(let i=0;i<200;i++){const E=srC.k==='dec'?exDec(l):srC.k==='gen'?exWild(l):exCalc(l),F=E.fields.filter(f=>x.F.includes(f.id));if(F.length)return Object.assign(E,{fields:F})}return exCalc(l)};
+function srBande(){const b=$('#srCib');['#srMode','#srLvl'].forEach(s=>$(s).hidden=!!srC);b.hidden=!srC;/* un calcul difficile ne se saute pas */$('#srNext').hidden=!!srC&&(!!srC.fini||!srDone);if(!srC)return;
+  if(srMode==='chrono'){$('#srCard').hidden=false;$('#crCard').hidden=true}const x=SRE[srC.k];
+  b.innerHTML=`<h3>${srC.v?'Vérification':'Exercice ciblé'} : ${typo(esc(bMin(x.n)))}</h3>${srC.fini?`<p role="status">${typo(esc(srC.fini))}</p>`:`<p>${srC.v?'Trois calculs, sans faute et sans ouvrir la correction.':'Trois calculs justes d\'affilée.'} ${srC.v?`Calcul ${Math.min(3,srC.n+1)} sur 3.`:`${srC.bon} sur 3.`}</p>`}${srC.v&&!srC.fini?'':`<p><b>La règle.</b> ${typo(esc(x.r))}</p>`}<div class="actions">${srC.fini?'<button class="btn primary" data-erf>Retour à mes erreurs</button>':''}<button class="link" id="srQuit">${srC.fini?'Faire d\'autres calculs':'Quitter cet exercice'}</button></div>`;
+  $('#srQuit').onclick=()=>{srC=null;srBande();srApply()}}
+function srPas(ok,vu){if(!srC||srC.fini)return;srC.n++;srC.bon=ok?srC.bon+1:0;if(!ok&&!vu)srC.f++;if(vu)srC.h=2;
+  if(srC.v?srC.n>2:srC.bon>2)srC.fini=ERREURS.fin('sr:'+srC.k,srC.v,srC.v?srC.h:0,srC.f);srBande()}
 /* ---------- Défi chrono ---------- */
 const CR_DUR=[['60','1 min'],['120','2 min'],['300','5 min']];
 const LVL={'1':'Facile','2':'Moyen','3':'Difficile'};
@@ -5363,7 +5401,7 @@ $('#crNext').onclick=crNext;
 $('#crStop').onclick=()=>crEnd(true);
 
 function srApply(){
-  const c=srMode==='chrono';
+  srC=null;srBande();const c=srMode==='chrono';
   $('#srCard').hidden=c;$('#crCard').hidden=!c;
   if(c)crReset();else{crStopTimer();cr=null;srNew()}
 }
@@ -8510,6 +8548,8 @@ function priorites(o,vu){const S1=savoirs(),M={},t=today(),A=bloqActifs(),L=[],p
   return{L,lb}}
 function planBlk(o){const r=parcBase(o),s=parcSt(o);return{id:o.id,l0:!!r.l||s.ok,t0:s.ok,w0:!!(r.lv&&r.lv.v),pr:r.sk?[]:parcReste(o)}}
 function planSet(P,o){const {L,lb}=priorites(o,P.vu),nu=!Object.keys(S.pr).length&&savoirs().every(m=>!m.niv);
+  /* Une erreur qui revient passe avant le reste : quelques minutes */
+  {const x=erDues()[0];P.er=x?x.k:null;P.erv=x&&x.s==='verif'?1:0}
   P.les=o?o.id:null;P.lt=o?o.x.t:null;P.cp=L;P.vu=[...(P.vu||[]),...L.map(x=>x.k)];
   const fa=savoirs().filter(m=>m.st.v>=MQMIN&&m.st.p<MQP&&!L.some(x=>x.k===m.s.id)).sort((a,b)=>a.st.p-b.st.p)[0];P.sv2=fa?fa.s.id:null;
   const q=[...L.map(x=>x.k),P.sv2].filter(Boolean).map(k=>SAVI[k].Q[0]).find(Boolean);P.theme=o?o.x.th:q?q.t:QTHEMES[S.planN%QTHEMES.length];
@@ -8543,6 +8583,7 @@ function planSteps(){const P=plan(),c=P.c,D=planDur(),long=D===120,max=long?104:
       if(i&&(rest||att||!long||o.proj||max-sum()<(b.l0?15:m+10)))return;if(!i&&!seul&&sum()+m>max+8){att=o.x.t;return}
       const vus=L.filter(x=>x.k.startsWith('cp:')).map(x=>P.cp[+x.k.slice(3)].a),x=planBlock(Object.assign({},b,{pr:b.pr.filter(k=>!vus.includes(k.replace(':','|')))}),D,sum(),max,seul);if(!i){rest=x.rest;pas=!seul&&rest>0&&!x.L.some(y=>y.part===3);if(!x.L.length){att=o.x.t;rest=0;return}}L=L.concat(x.L)})};
   if(due)L.push({part:1,k:'rev',ic:'redo',t:`${due} question${due>1?'s':''} à revoir`,sub:'Celles que tu risques d\'oublier.',min:Math.max(4,Math.round(due*.5)),ok:c.rev>=due,cnt:`${Math.min(c.rev,due)}/${due}`});
+  if(P.er&&S.er[P.er]&&D>30-(due?0:1)){const e=S.er[P.er];L.push({part:1,k:'er',ic:'target',t:P.erv?'Vérifier qu\'une erreur est réglée':'Un exercice sur une erreur qui revient',sub:`${e.n}. ${P.erv?'Un cas différent, sans aide.':'Quelques minutes, avec d\'autres valeurs.'}`,min:6,ok:(e.j||0)>=P.d})}
   const alt=les&&P.alt;if(alt){lecon();cps(max+4)}else{cps();if(les)lecon()}
   const ex=[],hasO=OUV.some(x=>x.t===P.theme);
   if(!les){const nq=long?20:10;ex.push({k:'qcm',ic:'pen',t:`${nq} QCM : ${P.theme}`,sub:'Lis chaque explication, surtout quand tu as juste par hasard.',min:long?18:9,ok:c.qcm>=nq,cnt:`${Math.min(c.qcm,nq)}/${nq}`})}
@@ -8567,7 +8608,7 @@ function planCount(m){if(!S.plan||S.plan.d!==today())return;const P=S.plan,c=P.c
   if(m==='ouv'&&cur&&cur.t===P.theme)inc('ouv');if(m==='dep')inc('dep');if(m==='mix')inc('mix');if(m==='sr')inc('sr');if(m==='cmd')inc('cn');if(m==='oral')inc('oral');
   save();planCheck()}
 function planGo(k){const P=plan(),nav=(t,qm)=>$(`#sideNav button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click();
-  if(k==='rev')return nav('quiz','rev');
+  if(k==='rev')return nav('quiz','rev');if(k==='er')return erOuvre(P.er);
   if(k==='fiche'){fiTheme=S.pref.fiTheme=P.theme;save();nav('quiz','fiche');return fiRender()}
   if(k==='mix'){nav('clib');return Mod.quand('clib',()=>CLIB.view('mix'))}
   if(k==='qcm')return goQuiz(P.theme,'qcm');if(k==='ouv')return goQuiz(P.theme,'ouv');if(k==='fc')return goQuiz(P.theme,'cartes');if(k==='qcm2')return goQuiz('sv:'+P.sv2,'qcm');
@@ -8586,10 +8627,11 @@ function errAdd(e){S.errs=S.errs||[];const key=x=>x.k==='q'?'q|'+x.id:x.k+'|'+x.
 /* Fenêtres Windows ('win') et NAT ('nat') : même carnet et mêmes scores que le reste */
 window.TSSRErrAdd=e=>{try{errAdd(e)}catch(x){}};Object.assign(window,{tally,goQuiz});
 window.TSSRErr=e=>{try{if(e&&e.cmd)errAdd(e)}catch(x){}};
-function errCount(){const e=$('#errCnt');if(e)e.textContent=(S.errs||[]).length||''}
+/* Le nombre du menu : les exercices à faire s'il y en a, sinon tout ce qui a été noté */
+function errCount(){const e=$('#errCnt');if(e)e.textContent=erDues().length||(S.errs||[]).length||''}
 let errFil='all';
-function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
-  $('#errF').innerHTML=[['all','Tout',L.length],['q','QCM',n('q')],['cisco','Labs Cisco',n('cisco')],['linux','Labs Linux',n('linux')],['nat','NAT / PAT',n('nat')],['win','Droits et serveurs',n('win')],['ecf','Atelier',n('ecf')]].map(([v,t,c])=>`<button data-v="${v}">${t} <span>${c}</span></button>`).join('');
+function errRender(){erRender();const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x:QUIZ.find(x=>qKey(x)===e.id)}):e).filter(e=>e.k!=='q'||e.x),n=k=>L.filter(e=>e.k===k).length;
+  $('#errF').innerHTML=[['all','Tout',L.length],['q','QCM',n('q')],['cisco','Labs Cisco',n('cisco')],['linux','Labs Linux',n('linux')],['net','Monter un réseau',n('net')],['nat','NAT / PAT',n('nat')],['win','Droits et serveurs',n('win')],['ecf','Atelier',n('ecf')]].map(([v,t,c])=>`<button data-v="${v}">${t} <span>${c}</span></button>`).join('');
   chips('errF',errFil,v=>{errFil=v;errRender()});
   const V=L.filter(e=>errFil==='all'||e.k===errFil),when=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
   $('#errList').innerHTML=V.length?V.map((e,i)=>{const meta=(ic,t)=>`<div class="erm">${svgI(ic)}<b>${t}</b><span>${when(e.d)}${e.n>1?` · ${+e.n} fois`:''}</span></div>`,ok=`<button class="btn mini" data-eo="${i}">${svgI('check')}Compris</button>`;
@@ -8598,7 +8640,7 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
       <div class="erd"><div class="ko"><h4>Ta réponse</h4><p>${e.r!=null&&ri!==0?esc(e.r):'Tu ne savais pas.'}</p>${why?`<small>${typo(esc(why))}</small>`:''}</div><div class="ok"><h4>Bonne réponse</h4><p><strong>${typo(esc(x.o[0]))}</strong></p></div></div>
       ${x.e?`<p>${typo(esc(x.e))}</p>`:''}${vfBox(x)}${x.s?`<p class="src">${typo(esc(x.s))}</p>`:''}
       <div class="actions">${ok}<button class="btn mini" data-eq="${i}">Refaire des QCM sur ce thème</button></div></div>`}
-    const F={nat:['globe','NAT / PAT'],win:['win','Droits et serveurs'],ecf:['net',esc(e.ln||'Atelier')]}[e.k];
+    const F={net:['net','Monter un réseau'],nat:['globe','NAT / PAT'],win:['win','Droits et serveurs'],ecf:['net',esc(e.ln||'Atelier')]}[e.k];
     if(F)return`<div class="card errc">${meta(F[0],`${F[1]} · ${esc(e.lt)}`)}
       <div class="q">${typo(esc(e.cmd))}</div><div class="erd"><div class="ko"><h4>Ce qui n'allait pas</h4><p>${typo(esc(e.tip||''))}</p></div>${e.fix?`<div class="ok"><h4>À faire</h4><p>${typo(esc(e.fix))}</p></div>`:''}</div>
       <div class="actions">${ok}<button class="btn mini" data-ew="${i}">Rouvrir l'exercice</button></div></div>`;
@@ -8610,9 +8652,55 @@ function errRender(){const L=(S.errs||[]).map(e=>e.k==='q'?Object.assign({},e,{x
   $$('#errList [data-eo]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.eo];S.errs=(S.errs||[]).filter(x=>!(x.k===e.k&&x.d===e.d&&(x.id||x.cmd)===(e.id||e.cmd)));save();errCount();errRender()});
   $$('#errList [data-eq]').forEach(b=>b.onclick=()=>goQuiz(V[+b.dataset.eq].x.t,'qcm'));
   $$('#errList [data-ed]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ed];decOpen(e.cmd,e.k)});
-  $$('#errList [data-ew]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ew],[t,m,f]={win:['drt','droits',()=>WINSIM_OPEN(e.lab)],nat:['natg','nat',()=>NATG_OPEN(e.lab)],ecf:['atelier','atelier',()=>ECF_OPEN(...e.lab.split(':'))]}[e.k];nav(t);Mod.quand(m,()=>setTimeout(f,0))});
+  $$('#errList [data-ew]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.ew];if(e.k==='net')return actOuvre('net',e.lab);const [t,m,f]={win:['drt','droits',()=>WINSIM_OPEN(e.lab)],nat:['natg','nat',()=>NATG_OPEN(e.lab)],ecf:['atelier','atelier',()=>ECF_OPEN(...e.lab.split(':'))]}[e.k];nav(t);Mod.quand(m,()=>setTimeout(f,0))});
   $$('#errList [data-el]').forEach(b=>b.onclick=()=>{const e=V[+b.dataset.el];nav(e.k);Mod.quand('labs',()=>{const s=$(`#${e.k==='cisco'?'ci':'lx'}Labs .sc[data-v="${e.lab}"]`);s&&s.click()})});
   }
+/* ---------- Mes erreurs deviennent des exercices ----------
+   Une erreur reconnue (js/modules/labs/7h-exercices-cibles.js pour les terminaux, 09a-calculs-cibles.js pour les sous-réseaux) est notée ici. Elle « revient » à partir de 3 fois, ou de 2 fois si c'est dans deux exercices ou deux jours différents.
+   Elle donne alors un exercice court. Réussi sans ouvrir la réponse, il prépare un cas différent, ERV jours plus tard. Réussi sans aide et sans refaire l'erreur, l'erreur est réglée ; sinon, retour à l'exercice.
+   S.er = { 'cisco:cidr': { n: nom, L: [{d: jour, t: heure, a: 'genre:exercice', c: ce qui a été tapé}], no: numéro du tirage, f: 1 si l'exercice est à (re)faire, x: jour de l'exercice réussi, v: jour où l'erreur a été réglée, j: jour du dernier passage terminé, re: nombre de retours } }
+   Les questions ratées n'entrent pas ici : elles reviennent déjà dans « À revoir ». */
+S.er=S.er||{};
+const ERV=3,ERJ=60;
+const erVus=e=>(e.L||[]).filter(o=>o.d>=PROG.jour()-ERJ);
+const erEtat=e=>{if(e.f)return'faire';if(e.x)return PROG.jour()>=e.x+ERV?'verif':'attend';const L=erVus(e);return L.length>2||L.some(o=>o.a!==L[0].a||o.d!==L[0].d)?'faire':e.v?'ok':''};
+/* Ce qu'il y a à faire maintenant : d'abord les vérifications, puis les erreurs les plus fréquentes */
+const erDues=()=>Object.keys(S.er).map(k=>({k,e:S.er[k],s:erEtat(S.er[k])})).filter(x=>x.s==='verif'||x.s==='faire').sort((a,b)=>(b.s==='verif')-(a.s==='verif')||erVus(b.e).length-erVus(a.e).length);
+window.ERREURS={
+  /* muet : dans une variante sans aide, l'erreur est notée mais rien n'est dit, ce serait un indice */
+  vu(k,n,a,c,muet){const e=S.er[k]=S.er[k]||{L:[]},d=PROG.jour(),t=Date.now(),av=erEtat(e);c=String(c||'').trim().slice(0,120);e.n=n;
+    const m=e.L.find(o=>o.a===a&&o.c===c&&t-o.t<6e5);if(m){m.t=t;save();return}
+    e.L=[...e.L,{d,t,a,c}].slice(-8);if(e.x){e.x=0;e.f=1}const ap=erEtat(e);if(ap==='faire'&&e.v){e.v=0;e.re=(e.re||0)+1}save();errCount();
+    if(ap==='faire'&&av!=='faire'&&!muet)toast(`Cette erreur revient : ${n.charAt(0).toLowerCase()+n.slice(1)}. Un exercice court est prêt dans « Mes erreurs ».`)},
+  /* Fin d'un passage. h : aide (0 aucune, 1 la méthode, 2 la réponse), f : combien de fois l'erreur a été refaite. Renvoie la phrase à afficher */
+  fin(k,v,h,f){const e=S.er[k];if(!e)return'';const d=PROG.jour();e.j=d;let t;
+    if(v){if(!h&&!f){e.v=d;e.x=0;e.f=0;e.L=[];t='Réussi sans aide, sur un cas différent : cette erreur est réglée. Si elle revient, l\'exercice reviendra aussi.'}
+      else{e.x=0;e.f=1;t=`Le cas est réussi, mais ${f?'l\'erreur est revenue':'tu as ouvert une aide'} : elle n'est pas encore réglée. Refais l'exercice, il aura d'autres valeurs.`}}
+    else if(h>1){e.f=1;t='Réussi avec la réponse ouverte. Refais l\'exercice sans la regarder : il aura d\'autres valeurs.'}
+    else{e.x=d;e.f=0;t=`Exercice réussi${f?` ; l'erreur est revenue ${f>1?f+' fois':'une fois'} en route`:''}. Un cas différent t'attend dans ${ERV} jours, le ${cpJour(d+ERV)}, pour vérifier que c'est acquis.`}
+    save();errCount();planCheck();return t},
+  ouvre:erOuvre,dues:erDues,etat:erEtat};
+function erOuvre(k){const e=S.er[k];if(!e)return;const [o,f]=k.split(':'),v=erEtat(e)==='verif'?1:0;
+  if(o==='sr'){if(!SRE[f])return;e.no=(e.no||0)+1;save();navBtn('sr').click();return srCible(f,v)}
+  if(o!=='cisco'&&o!=='linux')return;
+  navBtn(o).click();Mod.quand('labs',()=>setTimeout(()=>{const no=(+e.no||0)+1,l=Cibles.PAR[f]&&Cibles.PAR[f].o===o&&Cibles.lab(f,v,no);if(!l){toast('Cet exercice n\'existe plus.');delete S.er[k];save();return}
+    e.no=no;save();(o==='cisco'?CiscoUI:LinuxUI).cible(l)},0))}
+/* Ce que dit la fin d'un exercice ciblé, commun aux pages Cisco et Linux */
+window.erBilan=c=>`<h4 aria-level="2">${c.v?'Vérification':'Exercice ciblé'}</h4><p>${typo(esc(c.dit||''))}</p><h4 aria-level="2">La règle</h4><p>${typo(esc(c.f.re))}</p><h4 aria-level="2">Le piège classique</h4><p>${typo(esc(c.f.pi))}</p><h4 aria-level="2">En vrai</h4><p>${typo(esc(c.f.vr))}</p><div class="actions"><button class="btn" data-erf>Retour à mes erreurs</button></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-er],[data-erf]');if(!b)return;if(b.dataset.er)erOuvre(b.dataset.er);else navBtn('carnet').click()});
+
+/* ---------- En tête de « Mes erreurs » ---------- */
+function erRender(){const el=$('#erList'),R={faire:0,verif:0,attend:0,ok:0},L=Object.keys(S.er).map(k=>({k,e:S.er[k],s:erEtat(S.er[k])})).filter(x=>x.s);L.forEach(x=>R[x.s]++);
+  const rang={verif:0,faire:1,attend:2,ok:3};L.sort((a,b)=>rang[a.s]-rang[b.s]||erVus(b.e).length-erVus(a.e).length||(b.e.v||0)-(a.e.v||0));
+  const ET={verif:['warn','À vérifier'],faire:['ko','À travailler'],attend:['info','Exercice réussi'],ok:['ok','Réglée']};
+  const ou=a=>{const i=a.indexOf(':'),g=a.slice(0,i),id=a.slice(i+1);try{return id.startsWith('cible-')?'un exercice ciblé':g==='sr'?'les sous-réseaux':g==='pme'?'L\'entreprise':actNom(g,id)}catch(x){return''}};
+  el.innerHTML=!L.length?`<p class="empty">Aucune erreur ne revient pour l'instant. Une erreur de commande ou de calcul faite trois fois, ou deux fois dans des exercices différents, donnera ici un exercice de quelques minutes.</p>`
+    :`<ul class="er-l">${L.map(({k,e,s})=>{const V=erVus(e),C=[...new Set(V.map(o=>o.c).filter(Boolean))].slice(-2),d=V[V.length-1],o=d&&ou(d.a);
+      return`<li><div class="er-t"><b>${typo(esc(e.n||k))}</b><span class="er-e" data-s="${ET[s][0]}">${ET[s][1]}</span></div>
+      <p>${s==='ok'?`Réglée le ${cpJour(e.v)}.`:s==='attend'?`Un cas différent t'attend le ${cpJour(e.x+ERV)}.`:s==='verif'?'Un cas différent est prêt : réussis-le sans aide, sans refaire l\'erreur.':`${V.length?`${V.length} fois ces ${ERJ} derniers jours${o?`, la dernière dans « ${typo(esc(o))} »`:''}.`:'À refaire, avec d\'autres valeurs.'}`}${+e.re?` Elle était réglée, elle est revenue${e.re>1?` ${+e.re} fois`:''}.`:''}</p>
+      ${C.length&&s!=='ok'?`<p class="er-c">${C.map(c=>`<code>${esc(c)}</code>`).join('')}</p>`:''}
+      ${s==='verif'||s==='faire'?`<div class="actions"><button class="btn${L[0].k===k?' primary':''}" data-er="${esc(k)}">${s==='verif'?'Faire la vérification':'M\'exercer, quelques minutes'}</button></div>`:''}</li>`}).join('')}</ul>`;
+  $('#erN').textContent=L.length?[R.verif&&`${R.verif} à vérifier`,R.faire&&`${R.faire} à travailler`,R.attend&&`${R.attend} en attente`,R.ok&&`${R.ok} réglée${R.ok>1?'s':''}`].filter(Boolean).join(', '):''}
 /* ---------- Minuteur de soirée (PC) : S.tm = {s: début (ms), dur: minutes, pz: début de pause ou null, off: ms en pause, br: nb de pauses proposées, end: fini}.
    Une pause de 5 min est proposée toutes les 45 min de travail ; pastille #ecfTimer en bas à droite sur toutes les pages. */
 function tmEl(){const t=S.tm;if(!t)return 0;const now=Date.now();return now-t.s-(t.off||0)-(t.pz?now-t.pz:0)}
@@ -9005,14 +9093,15 @@ function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&
   $$('#hoSea [data-h]').forEach(b=>b.onclick=()=>b.dataset.h==='go'?planGo(nx.k):b.dataset.h==='go2'?rb.click():navBtn('plan').click())}
 /* 2. À revoir : les questions dont c'est le jour, puis le thème le moins sûr */
 function hoRevoir(){const due={};let n=0;revCount();QUIZ.forEach(x=>{if(isDue(x)){n++;due[x.t]=(due[x.t]||0)+1}});
-  const T=Object.entries(due).sort((a,b)=>b[1]-a[1]),faible=QTHEMES.map(t=>({t,s:tStats([t])})).filter(x=>x.s.v>=5&&x.s.p<80).sort((a,b)=>a.s.p-b.s.p)[0];
+  const er=erDues(),T=Object.entries(due).sort((a,b)=>b[1]-a[1]),faible=QTHEMES.map(t=>({t,s:tStats([t])})).filter(x=>x.s.v>=5&&x.s.p<80).sort((a,b)=>a.s.p-b.s.p)[0];
   let suite=null;if(!n)Object.values(S.srs).forEach(c=>{if(c&&c[1]>DAY()&&(suite==null||c[1]<suite))suite=c[1]});const dans=suite==null?0:suite-DAY();
   $('#hoRev').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoRevT">À revoir</h2>${n?`<span class="ac-d">${plur(n,'question')} aujourd'hui</span>`:''}</header>
    ${n?`<ul class="ac-th">${T.slice(0,3).map(([t,c])=>`<li><span>${esc(t)}</span><b>${c}</b></li>`).join('')}${T.length>3?`<li><span>${plur(T.length-3,'autre')} thème${T.length>4?'s':''}</span><b>${T.slice(3).reduce((a,x)=>a+x[1],0)}</b></li>`:''}</ul>`
      :`<p class="ac-vide">${suite==null?'Rien à revoir. Les questions que tu fais reviennent ici le jour où il faut les revoir.':`Rien à revoir aujourd'hui. Prochaine révision ${dans===1?'demain':`dans ${dans} jours`}.`}</p>`}
    ${faible?`<p class="ac-fa">Thème le moins sûr : <b>${esc(faible.t)}</b>, ${faible.s.p} % de réussite sur ${faible.s.v} questions.</p>`:''}
-   ${n||faible?`<div class="ac-go">${n?'<button class="btn" data-r="rev">Réviser</button>':''}${faible?`<button class="btn" data-r="fa">Travailler ce thème</button>`:''}</div>`:''}`;
-  $$('#hoRev [data-r]').forEach(b=>b.onclick=()=>b.dataset.r==='rev'?navBtn('quiz:rev').click():goQuiz(faible.t,'qcm'))}
+   ${er.length?`<p class="ac-fa">${er[0].s==='verif'?'Erreur à vérifier':'Erreur qui revient'} : <b>${typo(esc(er[0].e.n))}</b>${er.length>1?`, et ${er.length-1} autre${er.length>2?'s':''}`:''}.</p>`:''}
+   ${n||faible||er.length?`<div class="ac-go">${n?'<button class="btn" data-r="rev">Réviser</button>':''}${faible?`<button class="btn" data-r="fa">Travailler ce thème</button>`:''}${er.length?`<button class="btn" data-r="er">Voir mes erreurs</button>`:''}</div>`:''}`;
+  $$('#hoRev [data-r]').forEach(b=>b.onclick=()=>b.dataset.r==='er'?navBtn('carnet').click():b.dataset.r==='rev'?navBtn('quiz:rev').click():goQuiz(faible.t,'qcm'))}
 /* 3. Les 10 compétences du titre, par bloc : combien de savoir-faire en autonomie */
 function hoComp(){const L=savoirs(),M=maitrise(L),ev=L.filter(m=>m.niv).length,vf=L.filter(m=>m.age).length;
   $('#hoCmp').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoCmpT">Où j'en suis</h2><span class="ac-d">${ev} savoir-faire évalué${ev>1?'s':''} sur ${L.length}${vf?`, ${vf} à vérifier`:''}</span></header>
