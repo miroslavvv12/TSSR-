@@ -674,3 +674,7 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **L'appli dit ce qu'elle ne peut pas prouver** : 23 savoir-faire sur 86 n'ont pas d'exercice assez complet. Ils sont « à montrer en vrai ».
 - **Le texte pour le CV ne contient que « Seul »**, et le texte pour le tuteur dit que tout vient de simulateurs.
 - **Aucune prédiction de réussite à l'examen** : l'appli nomme les trous, le jury décide.
+
+## 29/12/2026 : DHCP sur un routeur Cisco, gardé
+
+- Dimitri garde `cisco:dhcp` et le lab 13 de l'Atelier, étiquetés « hors cours » et jamais proposés comme lab suivant. Aucun autre exercice ne demande `ip dhcp pool` ni `ip helper-address`.

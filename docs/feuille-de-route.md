@@ -231,5 +231,4 @@ Limites du lot 5 : les tâches de stage et les demandes d'un premier poste sont 
 
 ## À trancher avec Dimitri
 
-- DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?
 - Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ?
