@@ -77,9 +77,11 @@ function decLinux(raw){const L=typeof LinuxSim!=='undefined'?LinuxSim.HELP:{},pa
   return{k:'linux',main,rows}}
 function decGuess(raw){const w0=raw.trim().split(/\s+/)[0].toLowerCase().replace(/^sudo$/,'');const L=typeof LinuxSim!=='undefined'?LinuxSim.HELP:{};
   if(!w0||L[w0]||/^sudo\s/.test(raw.trim()))return'linux';return'cisco'}
+/* Ce que « Noter » met dans le carnet */
+let decNote={};$('#decOut').addEventListener('click',e=>{if(e.target.closest('[data-nt]'))CARNET.neuf(decNote)});
 function decShow(){if(!Mod.pret(PMOD.dec))return;const raw=$('#decIn').value.trim(),O=$('#decOut');O.hidden=!raw;if(!raw){O.innerHTML='';return}
   const k=decK==='auto'?decGuess(raw):decK,r=k==='linux'?decLinux(raw):decCisco(raw),lin=r.k==='linux';
-  const rows=`<dl class="dec-w">${r.rows.map(([a,b])=>`<div><dt>${typo(esc(a))}</dt><dd>${typo(esc(b))}</dd></div>`).join('')}</dl>`,tete=`<div class="bar"><div class="dec-line">${esc(raw)}</div><span class="tag">${svgI(lin?'linux':'router')}${lin?'Linux':'Cisco'}</span></div>`;
+  const rows=`<dl class="dec-w">${r.rows.map(([a,b])=>`<div><dt>${typo(esc(a))}</dt><dd>${typo(esc(b))}</dd></div>`).join('')}</dl>`,tete=`<div class="bar"><div class="dec-line">${esc(raw)}</div><span class="tag">${svgI(lin?'linux':'router')}${lin?'Linux':'Cisco'}</span><button class="btn mini" data-nt>Noter</button></div>`;decNote={k:'c',t:raw,x:lin?(r.rows.find(x=>x[0]===r.main)||['',''])[1]:r.ln?r.ln[2]:'',q:!lin&&r.ln&&CLIB.MODES[r.ln[0]]?`En ${CLIB.MODES[r.ln[0]].n.toLowerCase()} : ${CLIB.MODES[r.ln[0]].p}`:''};
   if(lin){O.innerHTML=`<div class="card">${tete}${rows}
     <p class="empty">Forme générale : commande -options cible. Dans le terminal de l'appli, « man ${esc(r.main||'')} » rappelle l'aide de la commande.</p></div>`;return}
   const M=CLIB.MODES,f=r.f,ln=r.ln,mk=ln&&M[ln[0]];

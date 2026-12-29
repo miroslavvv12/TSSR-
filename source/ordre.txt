@@ -20,6 +20,7 @@ css/16-entreprise.css
 css/17-examen.css
 css/18-mes-tp.css
 css/19-erreurs.css
+css/20-carnet.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -36,6 +37,7 @@ page/home.html
 page/parc.html
 page/plan.html
 page/carnet.html
+page/notes.html
 page/dec.html
 page/simule.html
 page/search.html
@@ -135,6 +137,7 @@ js/app/37-cartes-memoire.js
 js/app/38-seance-du-jour.js
 js/app/39-carnet-d-erreurs.js
 js/app/39a-erreurs-qui-reviennent.js
+js/app/39b-carnet-technique.js
 js/app/40-minuteur-de-soiree.js
 js/app/41-decodeur-de-commande.js
 js/app/42-sauvegardes.js

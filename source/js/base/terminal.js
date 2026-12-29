@@ -29,6 +29,8 @@ window.Terminal=(()=>{
   const LIGNES=400,vus=new WeakMap();
   const choisi=d=>String(d.getSelection()||'');
   function monte(inp,o){
+    /* Les commandes tapées, pour le carnet (39b-) : jamais pendant une saisie de mot de passe */
+    inp.tapees=()=>o.secret()?[]:(o.hist()||[]).map(String);
     const boite=inp.closest('.termw'),d=()=>inp.ownerDocument,out=o.out;let R=null;   /* R : recherche en cours {q, i, n, avant} */
     const pose=(t,ici)=>{if(o.pose)o.pose(t);else inp.value=t;const n=ici==null?inp.value.length:ici;inp.setSelectionRange(n,n)};
     const stop=e=>{e.preventDefault();e.stopImmediatePropagation()};

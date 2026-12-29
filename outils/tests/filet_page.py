@@ -91,6 +91,9 @@ try:
     js("document.querySelectorAll('.pm-fin details').forEach(d=>d.open=true);document.querySelector('.pm-tps').scrollIntoView();1")
     ok('les deux déroulés', js("document.querySelectorAll('.pm-tps').length") == 2 and 'Un professionnel' in txt('.pm-fin') and js(DEB) == '', js(DEB))
     photo('fi-5')
+    clic('.pm-fin [data-nt]')
+    ok('la procédure se note dans le carnet, sans autre savoir-faire que la méthode', '`show interfaces status`' in js("document.querySelector('.nt-dl [data-c=x]').value") and js("document.querySelectorAll('.nt-dl [data-r]').length") == 1 and "s'ouvre" in js("document.querySelector('.nt-dl [data-c=q]').value"), js("document.querySelector('.nt-dl [data-c=x]').value"))
+    clic('.nt-dl [data-non]')
     clic('[data-ok]')
     ok('la carte garde la dernière comparaison', 'la dernière fois' in txt('#pmPick').lower(), txt('#pmPick')[:600])
 

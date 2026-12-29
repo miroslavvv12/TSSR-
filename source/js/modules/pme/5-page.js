@@ -201,16 +201,21 @@ function noteHtml(o) {
   if (!o) return ''; const T = (t, n, L) => `<div><h4>${t}<b>${vg(n)} sur 10</b></h4><ul>${L.map(c => `<li data-n="${c.p >= c.m ? 'plein' : c.p ? 'part' : 'nul'}"><b>${tx(c.n)}</b><i>${vg(c.p)} / ${c.m}</i><span>${tx(c.x)}</span></li>`).join('')}</ul></div>`;
   return `<h3>Ta note : ${vg(o.n)} sur 20</h3><div class="pm-note">${T('La démarche', o.d, o.dem)}${T('Le résultat', o.r, o.res)}</div>${o.d < 5 ? '<p class="empty">Une démarche sous 5 sur 10 : dans tes compétences, ce ticket compte comme « guidé ».</p>' : ''}`;
 }
+/* La fiche de carnet proposée après un ticket : les tests et les changements, à compléter avec ses mots */
+function carnet(f) {
+  const T = K.get(f.id), pas = e => e.k === 't' || e.k === 'e' && e.c ? `Tester : ${/^(fenêtre|test vers|navigateur) /.test(e.c) ? e.c : '`' + e.c + '`'} sur ${e.o}` : e.k === 'm' ? `Changer : ${e.z ? e.z.join(' ; ') : e.x}` : '', L = (f.cmp ? f.cmp.pro.L : f.j || []).map(pas).filter(Boolean);
+  window.CARNET.neuf({ k: 'p', t: `Panne : ${T.t}`, x: [...new Set(L)].join('\n'), q: (f.rep || {}).v || '', act: ['pme', f.id] });
+}
 function bilan(f) {
   const T = K.get(f.id), c = K.cause(f), b = T.bilan, encore = f.fil ? '<button class="btn primary" data-hasard>Un autre cas, sans filet</button>' : `<button class="btn primary" data-seul="${f.id}">Même plainte, autre panne, sans aide</button>`;
-  if (f.ab) return `<div class="card pm-fin"><h2 class="q">Ticket abandonné</h2><h3>Ce qui s'était passé</h3><p>${tx(c.cause)}</p><p>${tx(c.fait)}</p>${compar(f)}<h3>Le piège classique</h3><p>${tx(b.piege)}</p><div class="actions">${encore}<button class="btn" data-ok>Terminé</button></div></div>`;
+  if (f.ab) return `<div class="card pm-fin"><h2 class="q">Ticket abandonné</h2><h3>Ce qui s'était passé</h3><p>${tx(c.cause)}</p><p>${tx(c.fait)}</p>${compar(f)}<h3>Le piège classique</h3><p>${tx(b.piege)}</p><div class="actions">${encore}<button class="btn" data-nt>Noter cette procédure</button><button class="btn" data-ok>Terminé</button></div></div>`;
   return `<div class="card pm-fin"><div class="ci-done">${svgI('check')}Ticket fermé. ${tx(f.txt)}</div><h3>Ce qui s'était passé</h3><p>${tx(c.cause)}</p><p class="empty">${f.nq} question${f.nq > 1 ? 's' : ''} posée${f.nq > 1 ? 's' : ''}, ${f.ne} essai${f.ne > 1 ? 's' : ''} demandé${f.ne > 1 ? 's' : ''} à ${esc(K.prenom(f.w))}, ${f.min} min.</p>
    ${f.cmp ? compar(f) : ''}${noteHtml(f.no)}
    ${!f.no && f.reste.length ? `<h3>Ça marche, mais il reste</h3><ul>${f.reste.map(x => `<li>${tx(x)}</li>`).join('')}</ul>` : ''}
    <h3>Ton compte rendu et un modèle</h3><div class="pm-cmp"><dl class="pm-cr"><dt>Cause</dt><dd>${par(f.rep.c)}</dd><dt>Fait</dt><dd>${par(f.rep.a)}</dd><dt>Vérifié</dt><dd>${par(f.rep.v)}</dd></dl><dl class="pm-cr mod"><dt>Cause</dt><dd>${tx(c.cause)}</dd><dt>Fait</dt><dd>${tx(c.fait)}</dd><dt>Vérifié</dt><dd>${tx(T.verifie)}</dd></dl></div>
    <p class="empty">${f.manque.length ? `Pas trouvé dans tes textes : ${tx(f.manque.map(x => x.replace(/^./, a => a.toLowerCase())).join(' ; '))}. ` : ''}L'appli cherche des mots, elle ne juge pas ton style : compare toi-même.</p>${f.j && f.j.length && !f.cmp ? `<details class="ci-notion"><summary>${svgI('list')}<span>Le déroulé de ton intervention</span></summary>${lignes(T, f.w, f.j)}</details>` : ''}
    ${brouillon(f)}<h3>À retenir</h3><ul>${b.retenir.map(x => `<li>${tx(x)}</li>`).join('')}</ul><h3>Le piège classique</h3><p>${tx(b.piege)}</p><h3>Dans une vraie entreprise</h3><p>${tx(b.vrai)}</p>
-   <div class="actions">${encore}<button class="btn" data-ok>Terminé</button></div></div>`;
+   <div class="actions">${encore}<button class="btn" data-nt>Noter cette procédure</button><button class="btn" data-ok>Terminé</button></div></div>`;
 }
 
 /* ---------- L'accueil ---------- */
@@ -242,7 +247,7 @@ function accueil() {
   pick.innerHTML = h; LabUI.prog('pmNb', ok, TT.length); if (S.m || S.a) { (S.a ? AP : MP).cable(pick); if (lus) pick.querySelectorAll('[data-mfile]>details,[data-afile]>details').forEach(d => { d.open = lus.includes(d.dataset.d); }); } const F = el('pmFiche'); if (F) fiche(F);
   const tous = (s, f) => pick.querySelectorAll(s).forEach(b => { b.onclick = () => f(b); });
   tous('.pm-cote [data-va]', b => va(b.dataset.va)); tous('[data-pg]', b => { page = b.dataset.pg; accueil(); pick.querySelector(`[data-pg="${page}"]`).focus(); });
-  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-matin]', b => matin(b.dataset.matin ? 1 : 0)); tous('[data-hasard]', () => commence(K.surprise(S.f, S.der, Math.random()), 1, null, 1)); tous('[data-dp]', b => window.DP_OUVRE(b.dataset.dp)); tous('[data-admin]', b => { const [g, s] = b.dataset.admin.split(':'); admin(g, s ? 1 : 0); }); tous('[data-ok]', () => { S.fin = null; S.finM = null; S.finA = null; ecrit(); accueil(); vHaut(); });
+  tous('[data-prend]', b => commence(b.dataset.prend)); tous('[data-seul]', b => commence(b.dataset.seul, 1)); tous('[data-matin]', b => matin(b.dataset.matin ? 1 : 0)); tous('[data-nt]', () => carnet(S.fin)); tous('[data-hasard]', () => commence(K.surprise(S.f, S.der, Math.random()), 1, null, 1)); tous('[data-dp]', b => window.DP_OUVRE(b.dataset.dp)); tous('[data-admin]', b => { const [g, s] = b.dataset.admin.split(':'); admin(g, s ? 1 : 0); }); tous('[data-ok]', () => { S.fin = null; S.finM = null; S.finA = null; ecrit(); accueil(); vHaut(); });
   tous('[data-note]', () => { const v = el('pmNote').value.trim(); if (!K.assez(v)) return toast('Écris au moins une phrase.'); inscrit('Toi', v); ecrit(); accueil(); });
   tous('[data-neuf]', b => { if (page === 'hist' && arme !== 'neuf') { arme = 'neuf'; b.textContent = 'Confirmer : toutes les machines reviennent à leur état de départ'; setTimeout(() => { arme = ''; if (b.isConnected) b.textContent = 'Remettre toute l\'entreprise à son état de départ'; }, 5000); return; }
     arme = ''; P = PME.neuve(); const t = S.t || S.m || S.a; if (t) { S.t = null; S.m = null; S.a = null; mode(); } alerte = null; inscrit('Toi', `Entreprise remise à son état de départ.${t ? ' Le travail en cours est abandonné.' : ''}`); ecrit(); accueil(); toast('L\'entreprise est comme au premier jour.'); });

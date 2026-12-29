@@ -1,6 +1,7 @@
 """Copie automatique dans un dossier. Le dossier est un vrai dossier du navigateur (OPFS), servi à la place de la fenêtre de choix, qu'on ne peut pas ouvrir ici.
 
     python outils/tests/dossier.py DOSSIER    (dossier construit, avec sa page essai.html)
+    TSSR_LENT=8 ralentit le processeur huit fois : le test doit passer aussi, comme sur une machine de GitHub chargée.
 """
 import json, os, sys, time
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -24,60 +25,80 @@ CHOIX = """window.__perm=window.__perm||'granted';FileSystemHandle.prototype.que
 window.showDirectoryPicker=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle(window.__dos||'copies',{create:true});"""
 FICHIERS = """(async()=>{const D=await (await navigator.storage.getDirectory()).getDirectoryHandle('%s',{create:true}),o={};for await(const [n,h] of D.entries()){const t=await (await h.getFile()).text();try{o[n]=JSON.parse((await PROG.decode(t)).cles['tssr2-entrainement']).goal}catch(e){o[n]='illisible'}}return JSON.stringify(o)})()"""
 p = cdp.Page(iso=True)
-p.k.settimeout(25)
+p.k.settimeout(60)
 s = allume(d, port)
-lu = lambda n='copies': json.loads(p.js(FICHIERS % n))
-txt = lambda: p.js("document.querySelector('#bkDos').innerText")
+
+
+def lu(n='copies'):
+    """Le contenu du dossier. Sur une machine chargée, le navigateur refuse parfois de lire un fichier qu'il finit d'écrire : on relit, dix secondes au plus."""
+    fin = time.time() + 10
+    while True:
+        r = str(p.js(FICHIERS % n))
+        if r.startswith('{') or time.time() > fin:
+            return json.loads(r) if r.startswith('{') else {'illisible': r}
+        time.sleep(.3)
+
+
+txt = lambda: str(p.js("(document.querySelector('#bkDos')||{}).innerText||''"))
 clic = lambda a: (p.js("document.querySelector('#bkDos [data-do=%s]').click();1" % a), time.sleep(.7))
 
 
 
-def quand(f, s=10):
+def quand(f, s=20):
     """Attend que f() soit vrai, s secondes au plus : l'écriture sur le disque prend plus de temps quand le PC est chargé."""
     fin = time.time() + s
     while time.time() < fin:
         try:
             if f():
-                return
+                return True
         except (KeyError, TypeError):
             pass
         time.sleep(.15)
+    return False
+
+
+def voit(nom, f, detail=txt):
+    """Une chose qui doit arriver : on l'attend, au lieu de parier sur un temps fixe."""
+    bien(nom, quand(f) or False, detail())
 
 
 def ouvre(perm='granted'):
     p.go('http://localhost:%d/essai.html?garde' % port)
     p.js("window.__perm='%s';" % perm + CHOIX + '1')
-    time.sleep(2.8)
+    quand(lambda: p.js("typeof __T==='function'&&typeof go==='function'&&!!document.querySelector('#syncOpen')") is True)
     p.js("go('quiz','bilan');document.querySelector('#syncOpen').click();1")
+    quand(txt)
+    time.sleep(.5)
 
 
 try:
     p.size(1366, 768)
+    if os.environ.get('TSSR_LENT'):
+        p.c('Emulation.setCPUThrottlingRate', rate=int(os.environ['TSSR_LENT']))
     p.c('Page.addScriptToEvaluateOnNewDocument', source=CHOIX)
     ouvre()
-    bien('sans dossier, l\'appli propose d\'en choisir un', 'Choisis un dossier' in txt(), txt())
+    voit('sans dossier, l\'appli propose d\'en choisir un', lambda: 'Choisis un dossier' in txt())
     clic('choisir')
+    voit('le dossier choisi est nommé', lambda: '« copies »' in txt())
     bien('une progression vide n\'est pas copiée', lu() == {}, lu())
     p.js("Porte.ouvre();__T('S.goal=30;save()');__T('Dossier.copie()')")
-    time.sleep(.5)
-    f = lu()
-    bien('deux fichiers écrits : le dernier et celui du jour', len(f) == 2 and set(f.values()) == {30}, f)
-    bien('la page le dit', 'Copie automatique dans « copies »' in txt(), txt())
+    voit('deux fichiers écrits : le dernier et celui du jour', lambda: len(lu()) == 2 and set(lu().values()) == {30}, lu)
+    voit('la page le dit', lambda: 'Copie automatique dans « copies », dernière à' in txt())
     ouvre()
+    quand(lambda: '« copies »' in txt())
     p.js("Porte.ouvre();__T('S.goal=50;save()');Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));1")
-    time.sleep(.7)
-    bien('après redémarrage, le dossier est retenu et la copie suit quand on quitte la page', lu()['progression-tssr-derniere.txt'] == 50, lu())
+    voit('après redémarrage, le dossier est retenu et la copie suit quand on quitte la page', lambda: lu()['progression-tssr-derniere.txt'] == 50, lu)
+    quand(lambda: set(lu().values()) == {50})
     p.js("delete document.hidden;1")
     # Le navigateur est nettoyé : l'appli repart vide, puis on rechoisit le même dossier
     p.js("localStorage.clear();new Promise(r=>{const q=indexedDB.deleteDatabase('tssr2-dossier');q.onsuccess=q.onerror=q.onblocked=()=>r(1)})")
     ouvre()
     p.js("Porte.ouvre();__T('S.goal=10;save()');1")
     clic('choisir')
-    bien('dossier déjà utilisé : l\'appli demande laquelle garder', 'contient déjà une copie' in txt(), txt())
-    bien('rien n\'est écrasé en attendant', lu()['progression-tssr-derniere.txt'] == 50, lu())
+    voit('dossier déjà utilisé : l\'appli demande laquelle garder', lambda: 'contient déjà une copie' in txt())
+    bien('rien n\'est écrasé en attendant', lu().get('progression-tssr-derniere.txt') == 50, lu())
     clic('reprendre')
-    time.sleep(1.5)
-    bien('« Reprendre » ramène la progression', p.js("JSON.parse(localStorage.getItem('tssr2-entrainement')).goal") == 50, p.js("localStorage.getItem('tssr2-entrainement')"))
+    voit('« Reprendre » ramène la progression', lambda: p.js("JSON.parse(localStorage.getItem('tssr2-entrainement')).goal") == 50, lambda: p.js("localStorage.getItem('tssr2-entrainement')"))
     ouvre()
     p.js("Porte.ouvre();__T('S.goal=20;save()');1")
     p.js("(async()=>{const D=await (await navigator.storage.getDirectory()).getDirectoryHandle('autre',{create:true}),w=await (await D.getFileHandle('progression-tssr-derniere.txt',{create:true})).createWritable();await w.write('abîmé');await w.close();window.__dos='autre'})()")
@@ -92,12 +113,10 @@ try:
     p.js("__T('S.pref.tab=\"home\";save()');1")
     p.go('http://localhost:%d/essai.html?garde' % port)
     p.js("window.__perm='prompt';1")
-    time.sleep(3)
-    bien('accord à redonner : une barre le demande', p.js("!!document.querySelector('#dosE[data-m=accord]')") is True, txt())
+    voit('accord à redonner : une barre le demande', lambda: p.js("!!document.querySelector('#dosE[data-m=accord]')") is True)
     p.shot(os.path.join(d, 'dossier.png'))
     p.js("document.querySelector('#dosE [data-do=accord]').click();1")
-    time.sleep(.6)
-    bien('une fois donné, la barre part et la copie reprend', p.js("!document.querySelector('#dosE')&&__perm==='granted'") is True)
+    voit('une fois donné, la barre part et la copie reprend', lambda: p.js("!document.querySelector('#dosE')&&__perm==='granted'") is True)
     p.js("go('quiz','bilan');document.querySelector('#syncOpen').click();document.querySelector('#bkDos').scrollIntoView({block:'center'});1")
     p.shot(os.path.join(d, 'dossier2.png'))
     clic('oter')

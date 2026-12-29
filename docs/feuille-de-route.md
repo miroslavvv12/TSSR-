@@ -219,6 +219,11 @@ Limites du lot 2 : les erreurs PowerShell et Windows ne donnent pas encore d'exe
 
 Limites du lot 3 : les minutes viennent d'un barème, pas d'une vraie intervention ; la démarche du professionnel a été écrite pour l'appli, sans relecture par un professionnel ; les questions possibles restent proposées en liste.
 
+- [x] Lot 4 (2.47.0) : « Mon carnet », dans Mémo. Commandes, procédures et notes, reliées aux savoir-faire, avec recherche et export en PDF. Une fiche s'écrit aussi depuis un lab (avec les dernières commandes tapées), le Décodeur, le bilan d'un ticket et « Mes compétences ». 53e série `notes_page`. Voir `docs/decisions.md`
+- [x] Publication de la 2.47.0, le 29/12/2026, avec l'accord de Dimitri
+
+Limites du lot 4 : du texte seulement, pas d'image ; le PDF passe par la fenêtre d'impression du navigateur ; le savoir-faire proposé vient d'une liste de mots.
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?
