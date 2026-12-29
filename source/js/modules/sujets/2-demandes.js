@@ -1,7 +1,8 @@
 /* =====================================================================
    Les demandes d'un sujet d'examen, leurs critères et leur corrigé. Aucun DOM ici.
 
-   Une demande : { id, t: titre, l: lieu de travail, dem(v) → [phrases] (ce que veut le client, jamais la commande), q: [critères], rep(v) → [[machine, [lignes]]] (une solution qui marche), piege }
+   Les demandes du bloc 1 sont dans 2a-, celles du bloc 3 dans 2b-.
+   Une demande : { id, t: titre, l: lieu de travail, texte : { l, ph } si elle demande un texte écrit, dem(v) → [phrases] (ce que veut le client, jamais la commande), q: [critères], rep(v) → [[machine, [lignes]]] (une solution qui marche), piege }
    Un critère : { n: ce qui est attendu, p: points, s: savoir-faire à retravailler, f(o) → de 0 à 1, d(o) → pourquoi des points manquent, d'après l'état }
      o = { P: l'entreprise rendue, Q: une copie que l'on peut abîmer, v }.
    On juge l'état obtenu, jamais les commandes : toute solution qui donne le résultat est acceptée. Une copie blanche vaut 0 : un critère du type « rien d'autre ne passe »
@@ -173,7 +174,7 @@ const seul = v => v.pan === 'port' || v.pan === 'vlan', plaignant = v => v.gens[
 const remarche = o => [nm(o.v).a, 'CLI-W11'].map(h => o.v.pan === 'passe' ? page(o.P, h, NET) : page(o.P, h, INTRA));
 const PROPRE = { port: o => !(dev(o, 's2').ifs[port(o.P, nm(o.v).s2, nm(o.v).a)] || { shut: 1 }).shut, vlan: o => (dev(o, 's2').ifs[port(o.P, nm(o.v).s2, nm(o.v).a)] || {}).vlan === o.v.vb && sauve(dev(o, 's2')), dns: o => { const L = W.zone(o.P.A, 'tssr.lan').r.filter(r => min(r.h) === 'srv-web' && r.t === 'A'); return L.length === 1 && L[0].d === o.v.b + '.30'; }, stop: o => X.auDemarrage(o.P.L, 'nginx.service') === 'enabled' && X.active(o.P.L, 'nginx.service'), passe: o => { const e = sc(o), x = e && e.opt[3] || W.net(o.P.A).dhcp.opt[3]; return !!x && x[0] === o.v.b + '.254'; } };
 const PROPRE_N = { port: 'Le port de ce poste est encore éteint.', vlan: 'Le port n\'est pas dans le bon VLAN, ou ce réglage n\'est pas enregistré sur le switch.', dns: 'L\'enregistrement srv-web du DNS n\'est toujours pas juste.', stop: 'nginx ne repartira pas au prochain démarrage du serveur.', passe: 'Le serveur DHCP donne toujours une mauvaise passerelle : le problème reviendra au prochain renouvellement.' };
-const PANNE = { id: 'panne', t: 'Répondre à un appel', l: 'À toi de trouver', texte: 1,
+const PANNE = { id: 'panne', t: 'Répondre à un appel', l: 'À toi de trouver', texte: { l: 'Compte rendu de l\'appel', ph: 'Cause, ce que tu as changé, comment tu as vérifié.' },
   dem: v => { const g = plaignant(v); return [`Pendant ton intervention, ${g.p} ${g.n} (service ${g.s}, poste ${posteP(v)}) appelle : « ${v.pan === 'passe' ? 'Internet ne marche plus depuis ce matin. L\'intranet, si.' : seul(v) ? 'Plus rien ne marche sur mon poste depuis ce matin. Mes collègues, eux, travaillent.' : 'L\'intranet ne s\'ouvre plus depuis ce matin, chez personne. Internet, si.'} »`, 'Trouve la cause, répare, vérifie.', 'Écris un compte rendu : la cause, ce que tu as changé, comment tu as vérifié.']; },
   q: [
     { n: 'La personne peut de nouveau travailler, et ses collègues aussi', p: 5, s: 'diag', si: (o, dep) => !dep.marche.every(Boolean), f: o => part(remarche(o)) === 1 ? 1 : 0, d: o => { const L = [nm(o.v).a, 'CLI-W11'].filter((_, i) => !remarche(o)[i]); return `Ça ne marche toujours pas sur ${lie(L)}.`; } },
@@ -185,11 +186,14 @@ const PANNE = { id: 'panne', t: 'Répondre à un appel', l: 'À toi de trouver',
 /* ---------- Ce qui marchait au départ et ne marche plus ---------- */
 const CASSE = [
   ['Les postes des bureaux n\'ont plus l\'intranet', o => page(o.P, 'CLI-W11', INTRA) && page(o.P, 'PC-ADMIN', INTRA)], ['Les postes des bureaux n\'ont plus Internet', o => ping(o.P, 'CLI-W11', '8.8.8.8') && ping(o.P, 'PC-ADMIN', '8.8.8.8')],
-  ['SRV-DC1 ne répond plus aux postes', o => tcp(o.P, 'PC-ADMIN', o.v.b + '.10', 53) && W.service(o.P.A, 'DNS') && W.dhcpMarche(o.P.A)], [`Un compte de l'annuaire ne peut plus ouvrir de session`, o => o.v.gens.every(g => { const u = compte(o, g.sam); return u && u.en && !u.lock; })],
+  ['SRV-DC1 ne répond plus aux postes', o => tcp(o.P, 'PC-ADMIN', o.v.b + '.10', 53) && W.service(o.P.A, 'DNS') && W.dhcpMarche(o.P.A)], [`Un compte de l'annuaire ne peut plus ouvrir de session`, o => o.v.gens.every((g, i) => { if (o.v.bl === 1 && o.v.ad && i === o.v.part) return true; const u = compte(o, g.sam); return u && u.en && !u.lock; })],
   ['Un appareil est éteint', o => Object.values(o.P.N.devs).every(d => !d.off)]];
 
 const TOUT = { reseau: RESEAU, filtre: FILTRE, ssh: SSH, arrivee: ARRIVEE, partage: PARTAGE, adresses: ADRESSES, site: SITE, equipe: EQUIPE, cron: CRON, panne: PANNE };
 /* Les demandes d'un sujet, dans l'ordre du dossier */
-const liste = v => ['reseau', v.deux, ...(v.ad ? ['arrivee', 'partage'] : ['adresses']), 'site', v.lin, 'panne'].map(k => TOUT[k]);
-return { liste, TOUT, CASSE, remarche, page, ping, tcp, lie, PAN, RES };
+const BLOCS = { 1: v => ['postes', 'depanne', 'annonce', ...(v.ad ? ['arrivee', 'depart'] : ['adresses']), 'inventaire', 'panne'], 2: v => ['reseau', v.deux, ...(v.ad ? ['arrivee', 'partage'] : ['adresses']), 'site', v.lin, 'panne'], 3: v => ['restaure', 'script', 'maj', v.d3, 'securite', ...(v.ad ? ['admins'] : []), 'panne'] };
+const liste = v => BLOCS[v.bl || 2](v).map(k => TOUT[k]);
+/* L'ordre dans lequel le corrigé se joue : la panne d'abord, et l'inventaire quand plus rien ne bouge */
+const ordre = v => { const L = liste(v).reverse(), i = L.findIndex(D => D.id === 'inventaire'); if (i >= 0) L.push(...L.splice(i, 1)); return L; };
+return { liste, ordre, TOUT, CASSE, remarche, page, ping, tcp, lie, PAN, RES, part, nu, dev, comme, chemin, sauve, compte, groupe, court, port };
 })();

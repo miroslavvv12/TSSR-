@@ -1,7 +1,8 @@
 /* =====================================================================
    L'entretien d'un sujet d'examen : le jury a regardé les machines rendues, et pose des questions dessus. Aucun DOM ici.
 
-   Entretien.tire(v, n) → 5 sujets de discussion { id, i : relance tirée, q, rq, pq, pm } d'après la note n de la partie pratique : le réseau, la panne, et les trois demandes qui ont perdu le plus de points.
+   Entretien.tire(v, n) → 5 sujets de discussion { id, i : relance tirée, q, rq, pq, pm } d'après la note n de la partie pratique : la première demande du bloc, la panne, et les trois demandes qui ont perdu le plus de points.
+     Une demande sans entrée dans T (le message au personnel) n'est pas abordée. Les entrées des blocs 1 et 3 sont dans 5a-entretien-blocs.js.
      q : la question, selon ce qui a été fait ; rq : la relance ; pq : une preuve à montrer en une commande ; pm : la machine.
    Entretien.note(P, v, n, L, rep) → { L : [{ id, t, q, a, P : [[point attendu, trouvé, accordé]], m : ce qu'un bon candidat dit, r : { q, a, P, m }, c : { q, m, a, ok, x : la réponse de la machine, ex : une commande qui marche } }] }
      rep : [{ a : réponse, b : réponse à la relance, c : commande }].
@@ -94,8 +95,8 @@ panne: {
 /* ---------- Les questions du jury ---------- */
 const jouee = (D, id) => D.find(x => x.id === id), raison = D => D.Q.find(q => q.got < q.p);
 function tire(v, n) {
-  const autres = n.L.filter(D => D.id !== 'reseau' && D.id !== 'panne').map((D, i) => [D.max - D.got, -i, D.id]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, NB - 2).map(x => x[2]), h = S.suite(v.no * 104729 + 17);
-  return n.L.filter(D => D.id === 'reseau' || D.id === 'panne' || autres.includes(D.id)).map(D => {
+  const base = n.L.filter(D => T[D.id]), un = base[0].id, autres = base.filter(D => D.id !== un && D.id !== 'panne').map((D, i) => [D.max - D.got, -i, D.id]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, NB - 2).map(x => x[2]), h = S.suite(v.no * 104729 + 17);
+  return base.filter(D => D.id === un || D.id === 'panne' || autres.includes(D.id)).map(D => {
     const E = T[D.id], i = h() < .5 ? 0 : 1, c = dit(E.c, v), etat = D.got === D.max ? 2 : D.got ? 1 : 0;
     const q = etat === 2 ? `Expliquez-moi comment vous avez fait pour ${c}.` : etat ? `J'ai regardé vos machines, et un point n'est pas obtenu : « ${raison(D).n} ». Expliquez-moi comment faire pour ${c}, et dites ce que vous corrigeriez.` : `Cette demande n'est pas faite. Expliquez-moi comment vous feriez pour ${c}.`;
     return { id: D.id, i, etat, q, rq: dit(E.rel[i].q, v), pq: dit(E.pr.q, v), pm: dit(E.pr.h, v) };
@@ -112,7 +113,7 @@ const essai = (P, m, c) => { try { return lance(S.ouvre(S.sauve(P)), m, c).repla
 /* Écrire soi-même la réponse n'est pas la montrer */
 const TRICHE = /^\s*(sudo\s+)?(echo|printf|write-(host|output)|["'])/i;
 /* L'entreprise du sujet, entièrement corrigée */
-function modele(v) { const P = S.monte(v); for (const D of G.liste(v)) Correction.joue(P, v, D); return P; }
+function modele(v) { const P = S.monte(v); for (const D of G.ordre(v)) Correction.joue(P, v, D); return P; }
 function preuve(P, M, v, id, c) {
   const pr = T[id].pr, m = dit(pr.h, v), ex = pr.ex(v); c = String(c || '').trim().split('\n')[0]; if (!c) return { ok: 0, x: '', ex }; if (TRICHE.test(c)) return { ok: 0, x: 'Écrire la réponse soi-même ne montre rien.', ex };
   const vu = o => { try { return !!pr.vu(o, v, c); } catch (e) { return false; } }, a = essai(P, m, c); if (vu(a)) return { ok: 1, x: a, ex }; const b = essai(M(), m, c); return vu(b) ? { ok: 1, x: b, ex, mod: 1 } : { ok: 0, x: a, ex };

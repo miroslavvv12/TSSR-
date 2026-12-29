@@ -593,3 +593,15 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Le reste de l'entretien est une recherche de mots.** Elle se trompe : l'élève corrige les cases après avoir lu la réponse type, et l'appli affiche combien il en a changé.
 - **Note globale : 60 % la pratique, 20 % le questionnaire, 20 % l'entretien.** C'est le choix de l'appli, et la page le dit. Seule la pratique donne des preuves dans « Mes compétences ».
 - **Relecture critique, défauts corrigés** : le bouton pour commencer était hors de l'écran en 1366 × 768 ; un message « c'est rendu » cachait le haut de la partie suivante ; deux réponses types ne contenaient pas leurs propres points attendus.
+
+## 29/12/2026, chantier 9, lot 3 : les blocs 1 et 3 (2.41.0)
+
+- **On choisit le bloc du titre** : 1 support, 2 infrastructure, 3 maintien. Durées du titre : 2 h 15, 30 et 30 min ; 2 h 15, 45 et 30 min ; 1 h 45, 45 et 30 min.
+- **Même entreprise, autres demandes.** Un numéro du bloc 2 redonne exactement le sujet d'avant : les valeurs des blocs 1 et 3 sont tirées après. Une copie enregistrée sans bloc est une copie du bloc 2.
+- **Bloc 1** : deux postes à mettre en service, un poste à dépanner (trois causes), un message au personnel, un départ (avec Active Directory), l'inventaire des postes, l'appel. **Bloc 3** : une page à restaurer, un script écrit par une IA à corriger, les mises à jour, la surveillance ou un journal qui remplit le disque, un accès SSH attaqué, les comptes d'administration (avec Active Directory), l'appel.
+- **Le script de l'élève est lancé sur une copie du serveur**, avec de vieux fichiers, des fichiers à garder, puis un dossier manquant. La surveillance est jugée en arrêtant l'intranet pendant trente minutes. logrotate est jugé en faisant passer des jours. La règle SSH est jugée après un redémarrage.
+- **Le message au personnel et les tickets sont lus par recherche de mots.** Le message n'a pas de question du jury. Le ticket d'un dépannage ne compte pas dans les preuves.
+- **Rançongiciel, SIEM et réponse à incident restent absents** : ils sont en pause.
+- **Un seul questionnaire par bloc**, avec des questions communes quand elles valent pour les deux métiers (`AUSSI`). Dix questions au bloc 1, douze aux autres.
+- **Simulateurs corrigés** : `systemctl kill` existe (la rotation de rsyslog l'appelle) ; `Get-NetFirewallRule` et `Get-NetFirewallProfile` affichent la liste complète, comme le vrai Windows, au lieu du seul nom.
+- **Relecture critique, défauts corrigés** : le bouton pour commencer était de nouveau hors de l'écran en 1366 × 768 ; « Sur Un message à écrire » ; une réponse type qui ne contenait pas son propre point attendu.

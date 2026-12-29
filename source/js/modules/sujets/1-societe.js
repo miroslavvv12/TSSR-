@@ -2,11 +2,12 @@
    L'entreprise d'un sujet d'examen : tout vient d'un numéro de tirage. Le même numéro rend toujours le même sujet.
    Aucun DOM ici.
 
-   Societe.tire(no, ad) → v : les valeurs du sujet (nom, réseaux, VLAN, personnes, demandes, panne). ad : 1 avec Active Directory.
+   Societe.tire(no, ad, bl) → v : les valeurs du sujet (nom, réseaux, VLAN, personnes, demandes, panne). ad : 1 avec Active Directory. bl : le bloc du titre, 1 à 3 (2 si absent).
    Societe.monte(v) → P : l'entreprise en marche, au format du pont (pme/1-pont.js) : { N : le réseau, A : SRV-DC1 et CLI-W11, L : SRV-WEB }.
    Societe.sauve(P), Societe.ouvre(o) : enregistrer, reprendre.
    Ce qui ne change jamais : SRV-DC1, CLI-W11, SRV-WEB et le domaine tssr.lan. Les simulateurs de Windows et de Linux les portent en dur.
-   Ajouter un tirage : à la FIN de tire(), sinon tous les numéros déjà joués changent de sujet.
+   Ajouter un tirage : à la FIN de tire(), sinon tous les numéros déjà joués changent de sujet. Les blocs 1 et 3 ont leur propre tirage en plus (PLUS) : le bloc 2 n'en dépend pas.
+   AVANT[bl](p, v) : ce que le bloc change dans l'entreprise avant la panne (2a- et 2b-).
    ===================================================================== */
 const Societe = (() => {
 const C = CiscoSim, X = LinuxSim, W = WsNet, D = WsAD, E = NetExos, M24 = '255.255.255.0', JOUR = 864e5, MDP = 'Bienvenue2026!';
@@ -18,10 +19,18 @@ const SOC = [['Cartonnerie Vauclerc', 'fabrique des emballages', 'VAU'], ['Laite
 const PRE = ['Camille', 'Yanis', 'Lucie', 'Mehdi', 'Clara', 'Hugo', 'Sarah', 'Antoine', 'Nora', 'Simon', 'Elise', 'Karim', 'Manon', 'Victor', 'Aline', 'Bruno'], NOM = ['Vasseur', 'Lambert', 'Cherif', 'Marchand', 'Delorme', 'Fontaine', 'Bouvier', 'Rolland', 'Salmon', 'Perrot', 'Guerin', 'Texier', 'Navarro', 'Colin', 'Humbert', 'Lacaze'];
 const SER = ['Achats', 'Ventes', 'Production', 'Logistique', 'Marketing', 'Juridique'], VLN = ['FORMATION', 'ATELIER', 'ACCUEIL', 'LABO', 'STOCK'], DOSS = ['Devis', 'Contrats', 'Plans', 'Catalogue', 'Tarifs'];
 const SITES = [['planning', 'Planning des livraisons'], ['menu', 'Menu de la cantine'], ['annonces', 'Petites annonces internes'], ['qualite', 'Manuel qualité'], ['securite', 'Consignes de sécurité']];
-const PANNES = ['port', 'vlan', 'dns', 'stop', 'passe'];
+const PANNES = ['port', 'vlan', 'dns', 'stop', 'passe'], AVANT = {};
 
 const ajoute = (a, k) => C.n2ip(C.ip2n(a) + k), masque = p => C.n2ip(C.pmask(p));
-function tire(no, ad) {
+/* Ce que les blocs 1 et 3 tirent en plus */
+const PLUS = {
+  1: (v, n, un) => { v.ec = 60 + n(30); v.dp = un(['spouleur', 'service', 'regle']); const h = 7 + n(3), f = h + 1 + n(2); v.an = { j: un(['mardi', 'mercredi', 'jeudi', 'vendredi']), h, f }; v.part = 2 + n(2); },
+  3: (v, n, un) => {
+    v.pg = un([['tarifs', 'Tarifs 2027'], ['conges', 'Dates des congés'], ['astreintes', 'Planning des astreintes'], ['procedures', 'Procédures internes']]); v.sv = { d: un(['/srv/archives', '/var/archives', '/opt/archives']), n: un([7, 10, 14]), nom: un(['archive-sites', 'copie-sites', 'garde-sites']), f: n(2) };
+    v.d3 = un(['surveille', 'journal']); v.jl = { app: un(['planning', 'badges', 'exports']), n: un([5, 7, 10]), mo: 600 + 100 * n(7) }; v.at = { h: 120 + n(60), u: un(['root', 'admin', 'sauvegarde']) };
+    const pris = [...v.gens, v.neuf], p = un(PRE.filter(x => !pris.some(g => g.p === x))), q = un(NOM.filter(x => !pris.some(g => g.n === x))); v.pre = { p, n: q, sam: (p[0] + q).toLowerCase() }; if (pris.some(g => g.sam === v.pre.sam)) v.pre.sam += '2'; v.tr = n(4); }
+};
+function tire(no, ad, bl) {
   const h = suite(no), n = k => Math.floor(h() * k), un = L => L[n(L.length)], prend = (L, k) => { const R = L.slice(), S = []; while (S.length < k) S.push(R.splice(n(R.length), 1)[0]); return S; };
   const [soc, act, code] = un(SOC), v = { no, ad: ad ? 1 : 0, soc, act, code };
   /* Le réseau des bureaux et celui à créer */
@@ -33,6 +42,7 @@ function tire(no, ad) {
   v.dos = un(DOSS); v.site = un(SITES); v.lu = [P[6].toLowerCase(), P[4].toLowerCase()]; v.lg = un(['redaction', 'exploit', 'depot']); v.ld = un(['/srv/partage', '/srv/echange', '/srv/commun']);
   v.cr = { h: 1 + n(5), m: 5 * n(12), d: un(['/var/sauvegardes', '/srv/sauvegardes', '/var/backups/web']) };
   v.ex = 150 + 10 * n(4); v.imp = 200 + n(40); v.deux = un(['filtre', 'ssh']); v.lin = un(['equipe', 'cron']); v.usr = un(['netadmin', 'support', 'exploit']); v.pan = un(PANNES); v.faux = un([13, 31, 33, 130]);
+  v.bl = PLUS[bl] ? bl : 2; if (PLUS[bl]) { const g = suite(no * 6151 + bl), m = k => Math.floor(g() * k); PLUS[bl](v, m, L => L[m(L.length)]); }
   return v;
 }
 
@@ -72,7 +82,7 @@ function monte(v) {
   const p = { v: 1, N: { devs: {}, links: [], pos: {}, pont: 1 }, A: windows(v), L: linux(v), mdp: MDP }, N = p.N, R = reseau(v), H = { 'SRV-DC1': 'srv', 'CLI-W11': 'cli', 'SRV-WEB': 'lin' }; Pont.lie(p);
   for (const id in R.devs) { N.devs[id] = /^R-/.test(id) ? C.newDev('router', id, '2911') : E.mk(id, E.kindOf(id)); N.pos[id] = Object.assign({}, R.devs[id]); if (H[id]) N.devs[id].hote = H[id]; }
   const err = E.apply(N, R); if (err.length) throw new Error(err.join('\n')); delete W.net(p.A).cli.dnsFixe; W.cli.auto(p.A); C.exec(N, noms(v).a, 'ipconfig /renew'); D.cale(p.A);
-  casse(p, v); for (const d of Object.values(N.devs)) { if (d.kind !== 'pc') C.execRaw(N, d.id, 'write memory'); delete d.adm; delete d.jour; delete d.alertes; d.logq = []; d.mode = d.kind === 'pc' ? d.mode : 'user'; if (d.out) d.out = ''; } N.lock = ['NET1']; C.surveille(N); return p;
+  if (AVANT[v.bl]) AVANT[v.bl](p, v); casse(p, v); for (const d of Object.values(N.devs)) { if (d.kind !== 'pc') C.execRaw(N, d.id, 'write memory'); delete d.adm; delete d.jour; delete d.alertes; d.logq = []; d.mode = d.kind === 'pc' ? d.mode : 'user'; if (d.out) d.out = ''; } N.lock = ['NET1']; C.surveille(N); return p;
 }
 
 /* ---------- La panne du sujet ---------- */
@@ -86,5 +96,5 @@ function casse(p, v) {
 
 const sauve = p => ({ v: 1, N: C.pack(p.N), A: JSON.stringify({ A: p.A }), L: X.sauve(p.L) });
 function ouvre(o) { const A = JSON.parse(o.A).A, p = { v: 1, N: C.unpack(o.N), A, L: X.charge(o.L), mdp: MDP }; D.cale(A); Pont.lie(p); return p; }
-return { tire, monte, sauve, ouvre, noms, sw, rec, masque, ajoute, suite, MAX, PANNES };
+return { tire, monte, sauve, ouvre, noms, sw, rec, masque, ajoute, suite, MAX, PANNES, AVANT };
 })();

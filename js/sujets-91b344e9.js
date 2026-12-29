@@ -2,11 +2,12 @@
    L'entreprise d'un sujet d'examen : tout vient d'un numéro de tirage. Le même numéro rend toujours le même sujet.
    Aucun DOM ici.
 
-   Societe.tire(no, ad) → v : les valeurs du sujet (nom, réseaux, VLAN, personnes, demandes, panne). ad : 1 avec Active Directory.
+   Societe.tire(no, ad, bl) → v : les valeurs du sujet (nom, réseaux, VLAN, personnes, demandes, panne). ad : 1 avec Active Directory. bl : le bloc du titre, 1 à 3 (2 si absent).
    Societe.monte(v) → P : l'entreprise en marche, au format du pont (pme/1-pont.js) : { N : le réseau, A : SRV-DC1 et CLI-W11, L : SRV-WEB }.
    Societe.sauve(P), Societe.ouvre(o) : enregistrer, reprendre.
    Ce qui ne change jamais : SRV-DC1, CLI-W11, SRV-WEB et le domaine tssr.lan. Les simulateurs de Windows et de Linux les portent en dur.
-   Ajouter un tirage : à la FIN de tire(), sinon tous les numéros déjà joués changent de sujet.
+   Ajouter un tirage : à la FIN de tire(), sinon tous les numéros déjà joués changent de sujet. Les blocs 1 et 3 ont leur propre tirage en plus (PLUS) : le bloc 2 n'en dépend pas.
+   AVANT[bl](p, v) : ce que le bloc change dans l'entreprise avant la panne (2a- et 2b-).
    ===================================================================== */
 const Societe = (() => {
 const C = CiscoSim, X = LinuxSim, W = WsNet, D = WsAD, E = NetExos, M24 = '255.255.255.0', JOUR = 864e5, MDP = 'Bienvenue2026!';
@@ -18,10 +19,18 @@ const SOC = [['Cartonnerie Vauclerc', 'fabrique des emballages', 'VAU'], ['Laite
 const PRE = ['Camille', 'Yanis', 'Lucie', 'Mehdi', 'Clara', 'Hugo', 'Sarah', 'Antoine', 'Nora', 'Simon', 'Elise', 'Karim', 'Manon', 'Victor', 'Aline', 'Bruno'], NOM = ['Vasseur', 'Lambert', 'Cherif', 'Marchand', 'Delorme', 'Fontaine', 'Bouvier', 'Rolland', 'Salmon', 'Perrot', 'Guerin', 'Texier', 'Navarro', 'Colin', 'Humbert', 'Lacaze'];
 const SER = ['Achats', 'Ventes', 'Production', 'Logistique', 'Marketing', 'Juridique'], VLN = ['FORMATION', 'ATELIER', 'ACCUEIL', 'LABO', 'STOCK'], DOSS = ['Devis', 'Contrats', 'Plans', 'Catalogue', 'Tarifs'];
 const SITES = [['planning', 'Planning des livraisons'], ['menu', 'Menu de la cantine'], ['annonces', 'Petites annonces internes'], ['qualite', 'Manuel qualité'], ['securite', 'Consignes de sécurité']];
-const PANNES = ['port', 'vlan', 'dns', 'stop', 'passe'];
+const PANNES = ['port', 'vlan', 'dns', 'stop', 'passe'], AVANT = {};
 
 const ajoute = (a, k) => C.n2ip(C.ip2n(a) + k), masque = p => C.n2ip(C.pmask(p));
-function tire(no, ad) {
+/* Ce que les blocs 1 et 3 tirent en plus */
+const PLUS = {
+  1: (v, n, un) => { v.ec = 60 + n(30); v.dp = un(['spouleur', 'service', 'regle']); const h = 7 + n(3), f = h + 1 + n(2); v.an = { j: un(['mardi', 'mercredi', 'jeudi', 'vendredi']), h, f }; v.part = 2 + n(2); },
+  3: (v, n, un) => {
+    v.pg = un([['tarifs', 'Tarifs 2027'], ['conges', 'Dates des congés'], ['astreintes', 'Planning des astreintes'], ['procedures', 'Procédures internes']]); v.sv = { d: un(['/srv/archives', '/var/archives', '/opt/archives']), n: un([7, 10, 14]), nom: un(['archive-sites', 'copie-sites', 'garde-sites']), f: n(2) };
+    v.d3 = un(['surveille', 'journal']); v.jl = { app: un(['planning', 'badges', 'exports']), n: un([5, 7, 10]), mo: 600 + 100 * n(7) }; v.at = { h: 120 + n(60), u: un(['root', 'admin', 'sauvegarde']) };
+    const pris = [...v.gens, v.neuf], p = un(PRE.filter(x => !pris.some(g => g.p === x))), q = un(NOM.filter(x => !pris.some(g => g.n === x))); v.pre = { p, n: q, sam: (p[0] + q).toLowerCase() }; if (pris.some(g => g.sam === v.pre.sam)) v.pre.sam += '2'; v.tr = n(4); }
+};
+function tire(no, ad, bl) {
   const h = suite(no), n = k => Math.floor(h() * k), un = L => L[n(L.length)], prend = (L, k) => { const R = L.slice(), S = []; while (S.length < k) S.push(R.splice(n(R.length), 1)[0]); return S; };
   const [soc, act, code] = un(SOC), v = { no, ad: ad ? 1 : 0, soc, act, code };
   /* Le réseau des bureaux et celui à créer */
@@ -33,6 +42,7 @@ function tire(no, ad) {
   v.dos = un(DOSS); v.site = un(SITES); v.lu = [P[6].toLowerCase(), P[4].toLowerCase()]; v.lg = un(['redaction', 'exploit', 'depot']); v.ld = un(['/srv/partage', '/srv/echange', '/srv/commun']);
   v.cr = { h: 1 + n(5), m: 5 * n(12), d: un(['/var/sauvegardes', '/srv/sauvegardes', '/var/backups/web']) };
   v.ex = 150 + 10 * n(4); v.imp = 200 + n(40); v.deux = un(['filtre', 'ssh']); v.lin = un(['equipe', 'cron']); v.usr = un(['netadmin', 'support', 'exploit']); v.pan = un(PANNES); v.faux = un([13, 31, 33, 130]);
+  v.bl = PLUS[bl] ? bl : 2; if (PLUS[bl]) { const g = suite(no * 6151 + bl), m = k => Math.floor(g() * k); PLUS[bl](v, m, L => L[m(L.length)]); }
   return v;
 }
 
@@ -72,7 +82,7 @@ function monte(v) {
   const p = { v: 1, N: { devs: {}, links: [], pos: {}, pont: 1 }, A: windows(v), L: linux(v), mdp: MDP }, N = p.N, R = reseau(v), H = { 'SRV-DC1': 'srv', 'CLI-W11': 'cli', 'SRV-WEB': 'lin' }; Pont.lie(p);
   for (const id in R.devs) { N.devs[id] = /^R-/.test(id) ? C.newDev('router', id, '2911') : E.mk(id, E.kindOf(id)); N.pos[id] = Object.assign({}, R.devs[id]); if (H[id]) N.devs[id].hote = H[id]; }
   const err = E.apply(N, R); if (err.length) throw new Error(err.join('\n')); delete W.net(p.A).cli.dnsFixe; W.cli.auto(p.A); C.exec(N, noms(v).a, 'ipconfig /renew'); D.cale(p.A);
-  casse(p, v); for (const d of Object.values(N.devs)) { if (d.kind !== 'pc') C.execRaw(N, d.id, 'write memory'); delete d.adm; delete d.jour; delete d.alertes; d.logq = []; d.mode = d.kind === 'pc' ? d.mode : 'user'; if (d.out) d.out = ''; } N.lock = ['NET1']; C.surveille(N); return p;
+  if (AVANT[v.bl]) AVANT[v.bl](p, v); casse(p, v); for (const d of Object.values(N.devs)) { if (d.kind !== 'pc') C.execRaw(N, d.id, 'write memory'); delete d.adm; delete d.jour; delete d.alertes; d.logq = []; d.mode = d.kind === 'pc' ? d.mode : 'user'; if (d.out) d.out = ''; } N.lock = ['NET1']; C.surveille(N); return p;
 }
 
 /* ---------- La panne du sujet ---------- */
@@ -86,12 +96,13 @@ function casse(p, v) {
 
 const sauve = p => ({ v: 1, N: C.pack(p.N), A: JSON.stringify({ A: p.A }), L: X.sauve(p.L) });
 function ouvre(o) { const A = JSON.parse(o.A).A, p = { v: 1, N: C.unpack(o.N), A, L: X.charge(o.L), mdp: MDP }; D.cale(A); Pont.lie(p); return p; }
-return { tire, monte, sauve, ouvre, noms, sw, rec, masque, ajoute, suite, MAX, PANNES };
+return { tire, monte, sauve, ouvre, noms, sw, rec, masque, ajoute, suite, MAX, PANNES, AVANT };
 })();
 /* =====================================================================
    Les demandes d'un sujet d'examen, leurs critères et leur corrigé. Aucun DOM ici.
 
-   Une demande : { id, t: titre, l: lieu de travail, dem(v) → [phrases] (ce que veut le client, jamais la commande), q: [critères], rep(v) → [[machine, [lignes]]] (une solution qui marche), piege }
+   Les demandes du bloc 1 sont dans 2a-, celles du bloc 3 dans 2b-.
+   Une demande : { id, t: titre, l: lieu de travail, texte : { l, ph } si elle demande un texte écrit, dem(v) → [phrases] (ce que veut le client, jamais la commande), q: [critères], rep(v) → [[machine, [lignes]]] (une solution qui marche), piege }
    Un critère : { n: ce qui est attendu, p: points, s: savoir-faire à retravailler, f(o) → de 0 à 1, d(o) → pourquoi des points manquent, d'après l'état }
      o = { P: l'entreprise rendue, Q: une copie que l'on peut abîmer, v }.
    On juge l'état obtenu, jamais les commandes : toute solution qui donne le résultat est acceptée. Une copie blanche vaut 0 : un critère du type « rien d'autre ne passe »
@@ -263,7 +274,7 @@ const seul = v => v.pan === 'port' || v.pan === 'vlan', plaignant = v => v.gens[
 const remarche = o => [nm(o.v).a, 'CLI-W11'].map(h => o.v.pan === 'passe' ? page(o.P, h, NET) : page(o.P, h, INTRA));
 const PROPRE = { port: o => !(dev(o, 's2').ifs[port(o.P, nm(o.v).s2, nm(o.v).a)] || { shut: 1 }).shut, vlan: o => (dev(o, 's2').ifs[port(o.P, nm(o.v).s2, nm(o.v).a)] || {}).vlan === o.v.vb && sauve(dev(o, 's2')), dns: o => { const L = W.zone(o.P.A, 'tssr.lan').r.filter(r => min(r.h) === 'srv-web' && r.t === 'A'); return L.length === 1 && L[0].d === o.v.b + '.30'; }, stop: o => X.auDemarrage(o.P.L, 'nginx.service') === 'enabled' && X.active(o.P.L, 'nginx.service'), passe: o => { const e = sc(o), x = e && e.opt[3] || W.net(o.P.A).dhcp.opt[3]; return !!x && x[0] === o.v.b + '.254'; } };
 const PROPRE_N = { port: 'Le port de ce poste est encore éteint.', vlan: 'Le port n\'est pas dans le bon VLAN, ou ce réglage n\'est pas enregistré sur le switch.', dns: 'L\'enregistrement srv-web du DNS n\'est toujours pas juste.', stop: 'nginx ne repartira pas au prochain démarrage du serveur.', passe: 'Le serveur DHCP donne toujours une mauvaise passerelle : le problème reviendra au prochain renouvellement.' };
-const PANNE = { id: 'panne', t: 'Répondre à un appel', l: 'À toi de trouver', texte: 1,
+const PANNE = { id: 'panne', t: 'Répondre à un appel', l: 'À toi de trouver', texte: { l: 'Compte rendu de l\'appel', ph: 'Cause, ce que tu as changé, comment tu as vérifié.' },
   dem: v => { const g = plaignant(v); return [`Pendant ton intervention, ${g.p} ${g.n} (service ${g.s}, poste ${posteP(v)}) appelle : « ${v.pan === 'passe' ? 'Internet ne marche plus depuis ce matin. L\'intranet, si.' : seul(v) ? 'Plus rien ne marche sur mon poste depuis ce matin. Mes collègues, eux, travaillent.' : 'L\'intranet ne s\'ouvre plus depuis ce matin, chez personne. Internet, si.'} »`, 'Trouve la cause, répare, vérifie.', 'Écris un compte rendu : la cause, ce que tu as changé, comment tu as vérifié.']; },
   q: [
     { n: 'La personne peut de nouveau travailler, et ses collègues aussi', p: 5, s: 'diag', si: (o, dep) => !dep.marche.every(Boolean), f: o => part(remarche(o)) === 1 ? 1 : 0, d: o => { const L = [nm(o.v).a, 'CLI-W11'].filter((_, i) => !remarche(o)[i]); return `Ça ne marche toujours pas sur ${lie(L)}.`; } },
@@ -275,19 +286,237 @@ const PANNE = { id: 'panne', t: 'Répondre à un appel', l: 'À toi de trouver',
 /* ---------- Ce qui marchait au départ et ne marche plus ---------- */
 const CASSE = [
   ['Les postes des bureaux n\'ont plus l\'intranet', o => page(o.P, 'CLI-W11', INTRA) && page(o.P, 'PC-ADMIN', INTRA)], ['Les postes des bureaux n\'ont plus Internet', o => ping(o.P, 'CLI-W11', '8.8.8.8') && ping(o.P, 'PC-ADMIN', '8.8.8.8')],
-  ['SRV-DC1 ne répond plus aux postes', o => tcp(o.P, 'PC-ADMIN', o.v.b + '.10', 53) && W.service(o.P.A, 'DNS') && W.dhcpMarche(o.P.A)], [`Un compte de l'annuaire ne peut plus ouvrir de session`, o => o.v.gens.every(g => { const u = compte(o, g.sam); return u && u.en && !u.lock; })],
+  ['SRV-DC1 ne répond plus aux postes', o => tcp(o.P, 'PC-ADMIN', o.v.b + '.10', 53) && W.service(o.P.A, 'DNS') && W.dhcpMarche(o.P.A)], [`Un compte de l'annuaire ne peut plus ouvrir de session`, o => o.v.gens.every((g, i) => { if (o.v.bl === 1 && o.v.ad && i === o.v.part) return true; const u = compte(o, g.sam); return u && u.en && !u.lock; })],
   ['Un appareil est éteint', o => Object.values(o.P.N.devs).every(d => !d.off)]];
 
 const TOUT = { reseau: RESEAU, filtre: FILTRE, ssh: SSH, arrivee: ARRIVEE, partage: PARTAGE, adresses: ADRESSES, site: SITE, equipe: EQUIPE, cron: CRON, panne: PANNE };
 /* Les demandes d'un sujet, dans l'ordre du dossier */
-const liste = v => ['reseau', v.deux, ...(v.ad ? ['arrivee', 'partage'] : ['adresses']), 'site', v.lin, 'panne'].map(k => TOUT[k]);
-return { liste, TOUT, CASSE, remarche, page, ping, tcp, lie, PAN, RES };
+const BLOCS = { 1: v => ['postes', 'depanne', 'annonce', ...(v.ad ? ['arrivee', 'depart'] : ['adresses']), 'inventaire', 'panne'], 2: v => ['reseau', v.deux, ...(v.ad ? ['arrivee', 'partage'] : ['adresses']), 'site', v.lin, 'panne'], 3: v => ['restaure', 'script', 'maj', v.d3, 'securite', ...(v.ad ? ['admins'] : []), 'panne'] };
+const liste = v => BLOCS[v.bl || 2](v).map(k => TOUT[k]);
+/* L'ordre dans lequel le corrigé se joue : la panne d'abord, et l'inventaire quand plus rien ne bouge */
+const ordre = v => { const L = liste(v).reverse(), i = L.findIndex(D => D.id === 'inventaire'); if (i >= 0) L.push(...L.splice(i, 1)); return L; };
+return { liste, ordre, TOUT, CASSE, remarche, page, ping, tcp, lie, PAN, RES, part, nu, dev, comme, chemin, sauve, compte, groupe, court, port };
+})();
+/* =====================================================================
+   Les demandes du bloc 1, « Exploiter des équipements et assurer le support » : postes neufs, dépannage d'un poste, message au personnel, départ d'une personne, inventaire.
+   Même format que 2-demandes.js, où sont aussi l'arrivée d'une personne, les adresses et la panne. Aucun DOM ici.
+   ===================================================================== */
+(() => {
+const S = Societe, G = Demandes, C = CiscoSim, W = WsNet, D = WsAD, nm = S.noms, { part, nu, dev, chemin, sauve, compte, groupe, court, port, lie } = G, SV = WsEx.services, n2 = C.n2ip, i2 = C.ip2n;
+const poste = P => W.poste(P.A), RDP = 'RemoteDesktop-UserMode-In-TCP';
+
+/* Le poste de la première personne : quelque chose n'y marche plus */
+S.AVANT[1] = (p, v) => {
+  const A = poste(p), arret = k => SV.regle(A, k, { r: 0, m: 'Disabled' }); WsPf.M(A).rdp = 1; for (const x of ['TCP', 'UDP']) WsPf.change(A, WsPf.trouve(A, `RemoteDesktop-UserMode-In-${x}`), { on: 1 });
+  if (v.dp === 'spouleur') arret('Spooler'); if (v.dp === 'service') arret('TermService'); if (v.dp === 'regle') WsPf.change(A, WsPf.trouve(A, RDP), { on: 0 });
+};
+
+/* ---------- Deux postes neufs ---------- */
+const deux = o => [nm(o.v).n1, nm(o.v).n2], bail = d => !!d && !!d.dhcp && d.ip != null && !/^169\.254/.test(n2(d.ip));
+const fixe = o => { const d = o.P.N.devs[nm(o.v).n2], b = o.v.b; if (!d || d.ip == null) return ['aucune adresse', 'aucun masque', 'aucune passerelle', 'aucun DNS'];
+  return [!d.dhcp && d.ip === i2(`${b}.${o.v.ec}`) ? '' : d.dhcp ? 'il reçoit son adresse du DHCP, elle peut changer' : `adresse ${n2(d.ip)} au lieu de ${b}.${o.v.ec}`, d.mask === i2('255.255.255.0') ? '' : `masque ${n2(d.mask)}`, d.gw === i2(b + '.254') ? '' : d.gw == null ? 'pas de passerelle' : `passerelle ${n2(d.gw)}`, d.dns === i2(b + '.10') ? '' : d.dns == null ? 'pas de DNS' : `DNS ${n2(d.dns)}`]; };
+const POSTES = { id: 'postes', t: 'Mettre en service deux postes neufs', l: 'Plan du réseau',
+  dem: v => [`${nm(v).n1} et ${nm(v).n2} sortent du carton. Ils sont branchés sur ${nm(v).s2}, ports Fa0/${v.pa} et Fa0/${v.pb}, mais ces prises n'ont jamais été réglées. Mets les deux postes dans le réseau des bureaux.`,
+    `${nm(v).n1} attend une nouvelle personne : il reçoit son adresse de SRV-DC1, comme les autres postes.`, `${nm(v).n2} sera l'écran de l'accueil. Il garde toujours la même adresse : ${v.b}.${v.ec}. Son DNS est SRV-DC1.`, 'Tes réglages doivent rester après une coupure de courant.'],
+  q: [
+    { n: 'Les deux prises sont dans le VLAN des bureaux', p: 4, s: 'vlan', f: o => part(deux(o).map(x => { const i = dev(o, 's2').ifs[port(o.P, nm(o.v).s2, x)]; return i && i.mode === 'access' && i.vlan === o.v.vb && !i.shut; })), d: o => deux(o).map(x => { const p = port(o.P, nm(o.v).s2, x), i = dev(o, 's2').ifs[p]; return !i ? `${x} n'est plus branché sur ${nm(o.v).s2}.` : i.shut ? `Le port ${court(p)} est éteint.` : i.vlan !== o.v.vb ? `Le port ${court(p)} de ${x} est dans le VLAN ${i.vlan}, et les bureaux sont dans le ${o.v.vb}.` : i.mode !== 'access' ? `Le port ${court(p)} n'est pas fixé en mode access.` : ''; }).filter(Boolean).join(' ') },
+    { n: v => `${nm(v).n1} reçoit son adresse de SRV-DC1`, p: 4, s: 'dhcp', f: o => bail(o.P.N.devs[nm(o.v).n1]) ? 1 : 0, d: o => { const d = o.P.N.devs[nm(o.v).n1]; return !d.dhcp ? d.ip == null ? `${d.id} n'a aucune adresse.` : `${d.id} a une adresse écrite à la main : ${n2(d.ip)}.` : `${d.id} demande une adresse, mais SRV-DC1 ne lui répond pas. Regarde la prise, puis ipconfig /renew.`; } },
+    { n: v => `${nm(v).n2} a l'adresse demandée, avec tous ses réglages`, p: 4, s: 'ip', f: o => part(fixe(o).map(x => !x)), d: o => `${nm(o.v).n2} : ${fixe(o).filter(Boolean).join(', ')}.` },
+    { n: 'Les deux postes joignent le DNS et l\'intranet', p: 4, s: 'diag', f: o => part(deux(o).map(x => chemin(o, x))), d: o => `Ça ne passe pas depuis ${lie(deux(o).filter(x => !chemin(o, x)))}. Teste dans l'ordre : la passerelle, SRV-DC1, un nom, puis la page.` },
+    { n: 'Le switch garde ces réglages après une coupure', p: 2, s: 'ios', si: o => deux(o).some(x => (dev(o, 's2').ifs[port(o.P, nm(o.v).s2, x)] || {}).vlan === o.v.vb), f: o => sauve(dev(o, 's2')) ? 1 : 0, d: o => sauve(dev(o, 's2')) ? '' : `La configuration de ${nm(o.v).s2} n'est pas enregistrée.` }],
+  rep: v => [[nm(v).s2, [`interface range f0/${v.pa}, f0/${v.pb}`, 'switchport mode access', `switchport access vlan ${v.vb}`, 'exit']], [nm(v).n1, ['IP : automatique (DHCP)', 'ipconfig /renew']], [nm(v).n2, [`IP : ${v.b}.${v.ec}`, 'Masque : 255.255.255.0', `Passerelle : ${v.b}.254`, `DNS : ${v.b}.10`]]],
+  piege: 'Une prise de switch neuve est dans le VLAN 1. Le poste s\'allume, le voyant est vert, et pourtant personne ne lui répond.' };
+
+/* ---------- Un poste qui ne marche plus ---------- */
+const DEP = {
+  spouleur: { c: 'Sur CLI-W11, le service Spouleur d\'impression (Spooler) était arrêté, et désactivé au démarrage.', m: /spool|spoul|service|impression/, k: 'windows', marche: o => !!SV.lu(poste(o.P), 'Spooler').r, dure: o => SV.lu(poste(o.P), 'Spooler').m === 'Automatic', non: 'Le poste ne peut toujours pas imprimer.', reste: 'Le service ne démarre pas tout seul avec le poste : la panne reviendra demain matin.', rep: ['Set-Service Spooler -StartupType Automatic', 'Start-Service Spooler'] },
+  service: { c: 'Sur CLI-W11, le service Bureau à distance (TermService) était arrêté, et désactivé au démarrage.', m: /termservice|service|bureau a distance/, k: 'windows', marche: o => distance(o), dure: o => SV.lu(poste(o.P), 'TermService').m !== 'Disabled', non: 'PC-ADMIN ne peut toujours pas prendre la main sur CLI-W11.', reste: 'Le service est encore désactivé au démarrage : la panne reviendra demain matin.', rep: ['Set-Service TermService -StartupType Automatic', 'Start-Service TermService'] },
+  regle: { c: 'Le pare-feu de CLI-W11 n\'acceptait plus le Bureau à distance : la règle du port 3389 était désactivée.', m: /pare-?feu|regle|3389|filtr/, k: 'parefeu', marche: o => distance(o), dure: o => ['Domain', 'Private', 'Public'].every(k => pfOn(o, k)), non: 'PC-ADMIN ne peut toujours pas prendre la main sur CLI-W11.', reste: 'Le pare-feu du poste est coupé, au moins en partie. On ouvre une porte, on n\'enlève pas le mur.', rep: ['Enable-NetFirewallRule -Name RemoteDesktop-UserMode-In-TCP'] }
+};
+const distance = o => { const ip = o.P.N.devs['CLI-W11'].ip; return ip != null && Pont.va('PC-ADMIN', n2(ip), { proto: 'tcp', dport: 3389 }).ok; }, pfOn = (o, k) => (p => !p || p.on !== 0 && p.on !== false)(WsPf.profil(poste(o.P), k));
+const DEPANNE = { id: 'depanne', t: 'Dépanner le poste d\'une personne', l: 'CLI-W11', texte: { l: 'Ce que tu écris dans le ticket', ph: 'La cause, ce que tu as changé, comment tu as vérifié.' },
+  dem: v => { const g = v.gens[0]; return [v.dp === 'spouleur' ? `${g.p} ${g.n} (service ${g.s}) écrit : « Quand j'imprime, rien ne sort et rien ne s'affiche. Mes collègues impriment sans problème sur la même imprimante. » Son poste est CLI-W11.` : `Depuis PC-ADMIN, tu dépannes les postes avec le Bureau à distance (TCP, port 3389). Depuis hier, tu ne peux plus prendre la main sur CLI-W11, le poste de ${g.p} ${g.n}. Sur les autres postes, ça marche.`, 'Trouve la cause, et répare pour que ça dure.', 'Écris le ticket : la cause, ce que tu as changé, comment tu as vérifié.']; },
+  q: [
+    { n: v => v.dp === 'spouleur' ? 'Le poste peut de nouveau imprimer' : 'PC-ADMIN peut de nouveau prendre la main', p: 5, s: 'diag', f: o => DEP[o.v.dp].marche(o) ? 1 : 0, d: o => DEP[o.v.dp].non },
+    { n: 'La réparation est propre, et tient après un redémarrage', p: 3, s: v => DEP[v.dp].k, si: o => DEP[o.v.dp].marche(o), f: o => DEP[o.v.dp].dure(o) ? 1 : 0, d: o => DEP[o.v.dp].marche(o) ? DEP[o.v.dp].reste : 'La panne n\'est pas réparée.' },
+    { n: 'Le ticket dit la cause', p: 2, s: 'tickets', f: o => DEP[o.v.dp].m.test(nu(o.t)) && nu(o.t).length > 30 ? 1 : 0, d: o => nu(o.t).length > 30 ? 'On ne trouve pas la cause dans ton texte. La correction cherche des mots : si tu l\'as dit autrement, compte ces points toi-même.' : 'Pas de ticket, ou trop court.' }],
+  rep: v => [['CLI-W11', DEP[v.dp].rep]], cause: v => DEP[v.dp].c, piege: 'Relancer un service suffit pour aujourd\'hui. S\'il est désactivé au démarrage, la même personne rappelle demain : regarde toujours son type de démarrage.' };
+
+/* ---------- Un message au personnel ---------- */
+const TECH = /\b(srv-?\w+|nginx|vlan|dns|dhcp|port|switch|debian|linux|reboot|maj|patch|http\w*|adresse ip)\b/, long = o => nu(o.t).length > 80, HEURE = h => new RegExp(`\\b0?${h}\\s?(h|:|heure)`);
+const ANNONCE = { id: 'annonce', t: 'Prévenir le personnel d\'une coupure', l: 'Un message à écrire', texte: { l: 'Ton message au personnel', ph: 'Bonjour, …' },
+  dem: v => [`${v.an.j[0].toUpperCase() + v.an.j.slice(1)} matin, de ${v.an.h} h à ${v.an.f} h, SRV-WEB sera arrêté pour être mis à jour. L'intranet ne s'ouvrira pas. Internet, les messages et les dossiers partagés continuent de marcher.`, 'Écris le message que tout le personnel recevra. La plupart des gens ne connaissent rien à l\'informatique.'],
+  q: [
+    { n: 'Le jour, l\'heure de début et l\'heure de fin', p: 3, s: 'accueil', si: long, f: o => { const t = nu(o.t), a = o.v.an; return part([t.includes(a.j), HEURE(a.h).test(t), HEURE(a.f).test(t)]); }, d: o => long(o) ? `Il manque quelque chose parmi : ${o.v.an.j}, ${o.v.an.h} h, ${o.v.an.f} h.` : 'Pas de message, ou trop court.' },
+    { n: 'Ce qui s\'arrête, et ce qui continue de marcher', p: 3, s: 'accueil', si: long, f: o => { const t = nu(o.t); return part([/intranet/.test(t), /(internet|messag|courriel|mail|dossier|fichier|partage|le reste|autres?)[^.]{0,80}(march|fonctionn|disponib|normal|accessib|reste|continu|pas (touch|concern))|(march|fonctionn|disponib|continu|accessib)[^.]{0,80}(internet|messag|courriel|mail|dossier|fichier|partage|le reste)/.test(t)]); }, d: o => long(o) ? 'Dis que l\'intranet ne s\'ouvrira pas, et aussi ce qui continue de marcher : sinon tout le monde s\'arrête de travailler.' : 'Pas de message, ou trop court.' },
+    { n: 'Ce que chacun doit faire, et qui appeler', p: 2, s: 'accueil', si: long, f: o => { const t = nu(o.t); return part([/avant|pensez|enregistr|imprim|copi|prevo|telecharg|notez|evit|pendant|rien a faire|aucune action/.test(t), /contact|appel|question|probleme|informatique|repond|poste \d|ecri(vez|re)/.test(t)]); }, d: o => long(o) ? 'Dis quoi faire avant la coupure (noter ce dont on aura besoin), et qui appeler en cas de problème.' : 'Pas de message, ou trop court.' },
+    { n: 'Des mots que tout le monde comprend', p: 2, s: 'collab', si: long, f: o => TECH.test(nu(o.t)) ? 0 : 1, d: o => long(o) ? `Un mot de métier est resté : « ${(TECH.exec(nu(o.t)) || [''])[0]} ». Le personnel connaît l'intranet, pas le serveur.` : 'Pas de message, ou trop court.' }],
+  rep: v => [['Un message possible', [`Bonjour,`, `${v.an.j[0].toUpperCase() + v.an.j.slice(1)} matin, de ${v.an.h} h à ${v.an.f} h, l'intranet ne s'ouvrira pas : nous le mettons à jour.`, 'Internet, vos messages et vos dossiers partagés continuent de fonctionner.', 'Pensez à noter avant ce dont vous aurez besoin.', 'Une question ? Contactez le service informatique.']]],
+  piege: 'Un message utile répond à trois questions : quand, qu\'est-ce que ça change pour moi, et qui j\'appelle. Le nom du serveur n\'intéresse personne.' };
+
+/* ---------- Un départ ---------- */
+const qui = v => v.gens[v.part], DEPS = `OU=Departs,${D.ROOT}`;
+const DEPART = { id: 'depart', t: 'Traiter le départ d\'une personne', l: 'SRV-DC1',
+  dem: v => { const g = qui(v); return [`${g.p} ${g.n}, du service ${g.s}, quitte l'entreprise ce soir. Son compte, ${g.sam}, ne doit plus pouvoir ouvrir de session.`, 'Son responsable a encore besoin de ses fichiers : ne supprime pas le compte.', 'Retire-lui les accès de son service.', 'Range son compte dans une unité d\'organisation « Departs », à la racine du domaine. Elle n\'existe pas encore.']; },
+  q: [
+    { n: 'Le compte existe toujours, et il est désactivé', p: 4, s: 'annuaire', f: o => { const u = compte(o, qui(o.v).sam); return u && !u.en ? 1 : 0; }, d: o => compte(o, qui(o.v).sam) ? 'Le compte est encore actif : la personne peut ouvrir sa session.' : 'Le compte a été supprimé. Même recréé avec le même nom, il ne retrouvera pas ses droits.' },
+    { n: 'Il n\'a plus les accès du service', p: 3, s: 'groupes', f: o => { const u = compte(o, qui(o.v).sam), g = groupe(o, 'GG_' + qui(o.v).s); return u && g && !(g.m || []).includes(u.i) ? 1 : 0; }, d: o => compte(o, qui(o.v).sam) ? groupe(o, 'GG_' + qui(o.v).s) ? `Il est toujours membre de GG_${qui(o.v).s}.` : `Le groupe GG_${qui(o.v).s} n'existe plus : ses collègues ont perdu leurs accès.` : 'Plus de compte.' },
+    { n: 'Il est rangé dans l\'OU Departs', p: 2, s: 'annuaire', f: o => { const u = compte(o, qui(o.v).sam); return u && nu(D.dn(o.P.A, o.P.A.o[u.p])) === nu(DEPS).replace('départs', 'departs') ? 1 : 0; }, d: o => { const u = compte(o, qui(o.v).sam); return u ? `Il est dans ${D.dn(o.P.A, o.P.A.o[u.p])}.` : 'Plus de compte.'; } }],
+  rep: v => { const g = qui(v); return [['SRV-DC1', [`Disable-ADAccount -Identity ${g.sam}`, `Remove-ADGroupMember -Identity GG_${g.s} -Members ${g.sam} -Confirm:$false`, `New-ADOrganizationalUnit -Name Departs -Path "${D.ROOT}"`, `Get-ADUser ${g.sam} | Move-ADObject -TargetPath "${DEPS}"`]]]; },
+  piege: 'Désactiver, puis attendre avant de supprimer. Un compte supprimé emporte son identifiant (SID) : tous les droits posés pour lui sont perdus.' };
+
+/* ---------- L'inventaire ---------- */
+const FIC = 'C:\\Partages\\Parc\\inventaire.csv', liste = v => ['CLI-W11', 'PC-ADMIN', nm(v).a, nm(v).n1, nm(v).n2], hexa = s => nu(s).replace(/[-:.\s]/g, '');
+const prise = (P, v, x) => { for (const s of [nm(v).s1, nm(v).s2]) { const p = port(P, s, x); if (p) return [s, court(p)]; } return ['', '']; };
+const lignes = o => { if (o.inv) return o.inv; const f = WsFs.trouve(o.P.A, FIC), t = f && !f.d ? String(f.c || '').split(/\r?\n/).filter(x => x.trim()) : null; return o.inv = t && liste(o.v).map(x => t.find(l => new RegExp(`(^|[^\\w-])${nu(x)}([^\\w-]|$)`).test(nu(l))) || ''); };
+const juste = { ip: (o, x, l) => { const d = o.P.N.devs[x]; return d.ip != null && !/^169\.254/.test(n2(d.ip)) && new RegExp(`(^|[^\\d.])${n2(d.ip).replace(/\./g, '\\.')}([^\\d.]|$)`).test(l); }, mac: (o, x, l) => l.split(/[;,\t"]/).some(c => hexa(c) === hexa(o.P.N.devs[x].mac)), prise: (o, x, l) => { const [s, p] = prise(o.P, o.v, x), n = p.split('/')[1]; return !!n && nu(l).includes(nu(s)) && new RegExp(`(^|[^\\w])(fa|f|fastethernet)\\s?0/${n}(\\D|$)`).test(nu(l)); } };
+const col = k => o => { const L = lignes(o); return L ? part(liste(o.v).map((x, i) => L[i] && juste[k](o, x, L[i]))) : 0; }, manque = (k, dit) => o => { const L = lignes(o); return !L ? `Le fichier ${FIC} n'existe pas.` : `${dit} : à revoir pour ${lie(liste(o.v).filter((x, i) => !(L[i] && juste[k](o, x, L[i]))))}.`; };
+const INVENTAIRE = { id: 'inventaire', t: 'Mettre l\'inventaire à jour', l: 'SRV-DC1, avec le plan du réseau',
+  dem: v => [`L'inventaire du parc a été perdu. Refais-le pour les cinq postes : ${lie(liste(v))}.`, `Fichier : ${FIC}, sur SRV-DC1. Une ligne par poste, avec quatre colonnes séparées par un point-virgule : Nom;Adresse IP;Adresse MAC;Prise.`, `La prise s'écrit avec le switch, par exemple « ${nm(v).s1} Fa0/12 ».`, 'Les adresses sont celles de la fin de ton intervention : garde ce travail pour la fin.'],
+  q: [
+    { n: 'Le fichier existe, avec une ligne par poste', p: 3, s: 'parc', f: o => { const L = lignes(o); return L ? part(L) : 0; }, d: o => { const L = lignes(o); return L ? `Il manque ${lie(liste(o.v).filter((_, i) => !L[i]))}.` : `Le fichier ${FIC} n'existe pas.`; } },
+    { n: 'Les adresses IP sont celles des postes', p: 3, s: 'ip', f: col('ip'), d: manque('ip', 'Adresse IP') },
+    { n: 'Les adresses MAC sont justes', p: 3, s: 'parc', f: col('mac'), d: manque('mac', 'Adresse MAC, lue avec ipconfig /all') },
+    { n: 'Chaque prise est la bonne', p: 3, s: 'parc', f: col('prise'), d: manque('prise', 'Prise du switch') }],
+  rep: (v, P) => { const L = liste(v).map(x => { const d = P ? P.N.devs[x] : {}, [s, p] = P ? prise(P, v, x) : ['', '']; return `${x};${d.ip == null ? '(son adresse)' : n2(d.ip)};${W.mac(d.mac || C.macOf(x))};${s} ${p}`; }); return [['SRV-DC1', ['New-Item C:\\Partages\\Parc -ItemType Directory -Force', `'Nom;Adresse IP;Adresse MAC;Prise' | Set-Content ${FIC}`, ...L.map(l => `'${l}' | Add-Content ${FIC}`)]]]; },
+  piege: 'Une adresse reçue du DHCP peut changer, une adresse MAC non. C\'est la MAC qui permet de retrouver un poste dans l\'inventaire, puis sa prise avec « show mac address-table ».' };
+
+Object.assign(G.TOUT, { postes: POSTES, depanne: DEPANNE, annonce: ANNONCE, depart: DEPART, inventaire: INVENTAIRE }); G.DEP = DEP;
+})();
+/* =====================================================================
+   Les demandes du bloc 3, « Maintenir l'exploitation et contribuer à la sécurité » : restaurer, corriger un script écrit par une IA, mettre à jour, surveiller, faire tourner un journal, fermer l'accès SSH, trier les comptes d'administration.
+   Même format que 2-demandes.js. On essaie vraiment, sur une copie du serveur : le script est lancé, les nuits passent, le serveur redémarre. Aucun DOM ici.
+   Sécurité : défensive seulement. L'attaque du sujet n'est qu'une suite de lignes dans un journal.
+   ===================================================================== */
+(() => {
+const S = Societe, G = Demandes, X = LinuxSim, D = WsAD, { part, nu, comme, compte, groupe, lie, tcp } = G, JOUR = 864e5;
+const root = (o, c) => comme(o, 'root', c).out || '', iso = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/* Faire passer du temps sur la copie : les tâches planifiées tournent */
+const passe = (st, ms) => { const t = X.now(st); st.cronT = t; st.dec += Math.round(ms / 1000); X.tic(st); };
+
+/* ---------- Ce que ces demandes trouvent en arrivant ---------- */
+const SAU = '/var/backups/intranet', WWW = '/var/www/intranet', page = (v, t, x) => `<!DOCTYPE html>\n<html lang="fr">\n<head><meta charset="utf-8"><title>${t}</title></head>\n<body>\n<h1>${t}</h1>\n${x}\n</body>\n</html>\n`;
+const VERS = v => [`<p>${v.pg[1]}, première version, à relire.</p>`, `<p>${v.pg[1]}, version validée par la direction.</p>`], MOT = 'Note du jour';
+const DEFAUT = v => { const { d, n, nom, f } = v.sv; return `#!/bin/bash\n# Sauvegarde des sites. Script écrit par une IA, jamais essayé.\nSOURCE=/var/www\nDEST=${d}\n\nmkdir -p "$DEST"\ntar czf "$DEST/sites.tar.gz" "$SOURCE" 2>/dev/null\n\n# garder ${n} jours\n${f ? `find "$DEST" -type f -mtime -${n} -exec rm -f {} \\;` : `find "$DEST" -mtime -${n} -delete`}\n\nlogger -t ${nom} "Sauvegarde terminée"\necho "Sauvegarde terminée"\n`; };
+const SCR = v => `/usr/local/sbin/${v.sv.nom}`, LOG = v => `/var/log/${v.jl.app}/${v.jl.app}.log`;
+S.AVANT[3] = (p, v) => {
+  const L = p.L, t0 = X.now(L), pose = (f, c, m) => { X.installe(L, f, c); if (m) X.noeud(L, f).m = m; }, r = L2 => Tickets.root(p, L2, 1), f = `${WWW}/${v.pg[0]}.html`, idx = X.lis(L, WWW + '/index.html'), ar = k => `${SAU}/intranet-${iso(t0 - k * JOUR)}.tar.gz`, tar = k => [`tar czf ${ar(k)} -C /var/www intranet`, `touch -d "${iso(t0 - k * JOUR)} 01:30" ${ar(k)}`];
+  X.dossier(L, SAU); pose(f, page(v, v.pg[1], VERS(v)[0])); r(tar(4)); pose(f, page(v, v.pg[1], VERS(v)[1])); r([...tar(3), ...tar(2)]); r([`rm ${f}`, ...tar(1)]); X.installe(L, WWW + '/index.html', idx.replace('</body>', `<h2>${MOT}</h2>\n<p>Réunion à 14 h, salle du haut.</p>\n</body>`));
+  pose(SCR(v), DEFAUT(v), 0o755); if (v.d3 === 'journal') { X.dossier(L, `/var/log/${v.jl.app}`); r([`fallocate -l ${v.jl.mo}M ${LOG(v)}`]); }
+  const d = L.dec, ip = `${v.b}.${v.at.h}`, N = v.at.u; L.dec = d - 9 * 3600; for (let i = 0; i < 14; i++) { L.dec += 7; X.note(L, 'sshd', `Failed password for ${N === 'root' ? 'root' : 'invalid user ' + N} from ${ip} port ${41200 + i * 6} ssh2`, { p: 2300 + i, f: 'auth.log', n: 5 }); } L.dec = d - 2 * 3600; X.note(L, 'sshd', `Accepted password for dimitri from ${v.b}.20 port 50112 ssh2`, { p: 2400, f: 'auth.log', n: 6 }); L.dec = d;
+  if (v.ad) { const A = p.A, g = v.pre, adm = D.bySam(A, 'Admins du domaine', 'group'); WsMis.x.mkU(A, g.p, g.n, g.sam, 'Informatique'); const u = D.bySam(A, g.sam); u.last = D.now() - 190 * JOUR; u.desc = 'Prestataire'; adm.m = [...adm.m, u.i, D.bySam(A, v.gens[v.tr].sam).i]; }
+};
+
+/* ---------- Restaurer ---------- */
+const PG = o => `${WWW}/${o.v.pg[0]}.html`, texteP = o => X.lis(o.P.L, PG(o)) || '', revenue = o => texteP(o).includes(o.v.pg[1]);
+const RESTAURE = { id: 'restaure', t: 'Restaurer une page perdue', l: 'SRV-WEB',
+  dem: v => [`La page http://intranet.tssr.lan/${v.pg[0]}.html, « ${v.pg[1]} », a disparu hier. Personne ne sait comment. Remets-la, dans sa dernière version.`, `Chaque nuit, une archive du dossier de l'intranet est rangée dans ${SAU}.`, 'Le reste de l\'intranet a changé ce matin : les autres pages ne doivent pas revenir en arrière.'],
+  q: [
+    { n: 'La page est revenue, dans sa dernière version', p: 5, s: 'sauvegarde', f: o => texteP(o).includes(VERS(o.v)[1]) ? 1 : texteP(o).includes(VERS(o.v)[0]) ? .4 : 0, d: o => texteP(o).includes(VERS(o.v)[0]) ? 'La page est revenue, mais dans une version plus ancienne : une archive plus récente la contient aussi.' : `${PG(o)} n'existe pas, ou ne contient pas la page. La dernière archive ne la contient pas : la page avait déjà disparu.` },
+    { n: 'Elle s\'ouvre dans un navigateur', p: 2, s: 'lxdroits', si: revenue, f: o => { root(o, 'systemctl start nginx'); const r = X.sert(o.Q.L, { h: 'intranet.tssr.lan', port: 80, p: `/${o.v.pg[0]}.html`, ip: o.v.b + '.20', dst: o.v.b + '.30', m: 'GET', ag: 'examen' }); return r && r.c === 200 && r.b.includes(o.v.pg[1]) ? 1 : 0; }, d: o => revenue(o) ? 'Le fichier est là, mais nginx ne peut pas le donner : regarde ses droits.' : 'La page n\'est pas revenue.' },
+    { n: 'Les autres pages n\'ont pas reculé', p: 3, s: 'sauvegarde', si: revenue, f: o => (X.lis(o.P.L, WWW + '/index.html') || '').includes(MOT) ? 1 : 0, d: o => revenue(o) ? `L'accueil de l'intranet a perdu sa « ${MOT.toLowerCase()} » de ce matin : toute l'archive a été remise par-dessus. On n'extrait que le fichier perdu.` : 'La page n\'est pas revenue.' }],
+  rep: (v, P) => { const L = P ? Tickets.root(P, [`ls ${SAU}`]).trim().split(/\s+/).sort() : [], a = L[L.length - 2] || 'intranet-AAAA-MM-JJ.tar.gz'; return [['SRV-WEB', [`for a in ${SAU}/*.tar.gz; do echo $a; tar tzf $a | grep ${v.pg[0]}; done`, `tar xzf ${SAU}/${a} -C /var/www intranet/${v.pg[0]}.html`]]]; },
+  piege: 'La dernière sauvegarde n\'est pas toujours la bonne : ici, elle a été faite après la perte. On regarde ce que contient chaque archive avant d\'extraire.' };
+
+/* ---------- Le script écrit par une IA ---------- */
+/* On le lance sur la copie : deux jours de suite avec de vieilles archives, puis avec un dossier source absent */
+function essaie(o) {
+  if (o.scr) return o.scr; const st = o.Q.L, { d, n } = o.v.sv, f = SCR(o.v), ls = () => root(o, `ls -1 ${d}`).split('\n').map(x => x.trim()).filter(Boolean), nom = k => `sites-${iso(X.now(st) - k * JOUR)}.tar.gz`, va = () => +((/code=(\d+)/.exec(root(o, `${f} > /dev/null 2>&1; echo code=$?`)) || [])[1] || 0);
+  const prep = () => { root(o, `rm -rf ${d}`); root(o, `mkdir -p ${d}`); const R = [2, n - 2, n + 4, n + 40].map(nom); [2, n - 2, n + 4, n + 40].forEach((k, i) => root(o, `touch -d "${k} days ago" ${d}/${R[i]}`)); root(o, `touch -d "${n + 60} days ago" ${d}/LISEZMOI.txt`); return R; };
+  if (!X.noeud(st, f)) return o.scr = { absent: 1 }; const R = prep(), c1 = va(), L1 = ls(), neufs = L1.filter(x => !R.includes(x) && x !== 'LISEZMOI.txt'), a = neufs.find(x => /\.(tar|tgz|tar\.\w+)$/.test(x)), plein = a ? /intranet\/index\.html/.test(root(o, `tar tf ${d}/${a} 2>/dev/null`)) : false;
+  passe(st, JOUR); va(); const L2 = ls(), date = !!a && L2.includes(a) && L2.some(x => !L1.includes(x)); const R2 = prep(); root(o, 'mv /var/www /var/www.absent'); const c2 = va(), L3 = ls(); root(o, 'mv /var/www.absent /var/www');
+  return o.scr = { c1, a, plein, date, garde: R.slice(0, 2).every(x => L1.includes(x)), jette: R.slice(2).every(x => !L1.includes(x)), note: L1.includes('LISEZMOI.txt'), c2, reste: R2.every(x => L3.includes(x)) };
+}
+const tri = r => r.garde && r.jette;
+const SCRIPT = { id: 'script', t: 'Corriger un script avant de s\'en servir', l: 'SRV-WEB',
+  dem: v => [`Un collègue a demandé à une IA un script de sauvegarde des sites : ${SCR(v)}. Personne ne l'a relu ni essayé. Corrige-le, ou réécris-le au même endroit.`, `Il doit faire chaque jour une archive de /var/www dans ${v.sv.d}, nommée « sites-AAAA-MM-JJ.tar.gz ».`, `Il efface les archives de plus de ${v.sv.n} jours, et rien d'autre : d'autres fichiers sont rangés dans ce dossier.`, 'Si l\'archive ne peut pas être faite, il n\'efface rien et se termine par un code d\'erreur (autre que 0).', 'On le planifiera plus tard : ne t\'en occupe pas.'],
+  q: [
+    { n: 'Chaque jour a son archive, qui contient les sites', p: 3, s: 'bash', f: o => { const r = essaie(o); return r.date ? part([1, r.plein]) : 0; }, d: o => { const r = essaie(o); return r.absent ? `${SCR(o.v)} n'existe plus.` : !r.a ? 'On a lancé le script : aucune archive ne reste dans le dossier.' : !r.date ? 'L\'archive du lendemain remplace celle de la veille : son nom ne contient pas la date.' : 'L\'archive ne contient pas les pages des sites.'; } },
+    { n: v => `Il garde ${v.sv.n} jours, et efface ce qui est plus vieux`, p: 4, s: 'scriptia', f: o => { const r = essaie(o); return r.absent ? 0 : tri(r) ? 1 : 0; }, d: o => { const r = essaie(o); return r.absent ? 'Pas de script à essayer.' : !r.garde ? 'Il efface les archives récentes, et garde les vieilles : « -mtime -N » veut dire « il y a moins de N jours ».' : `Des archives de plus de ${o.v.sv.n} jours sont toujours là.`; } },
+    { n: 'Il n\'efface rien d\'autre', p: 2, s: 'scriptia', si: o => { const r = essaie(o); return !r.absent && tri(r); }, f: o => essaie(o).note ? 1 : 0, d: o => essaie(o).note === false && tri(essaie(o)) ? 'Un vieux fichier qui n\'est pas une archive a été effacé : la recherche doit viser « sites-*.tar.gz ».' : 'Le tri des archives ne marche pas encore.' },
+    { n: 'Si l\'archive échoue, il n\'efface rien et le dit', p: 4, s: 'scriptia', f: o => { const r = essaie(o); return r.absent || !r.date ? 0 : part([r.c2, r.c2 && r.reste]); }, d: o => { const r = essaie(o); return r.absent || !r.date ? 'Le script ne fait pas encore une archive par jour.' : !r.c2 ? 'On a rendu /var/www introuvable : le script a quand même fini avec le code 0, comme si tout allait bien.' : 'L\'archive a échoué, et de vieilles sauvegardes ont été effacées quand même : au bout de quelques jours, il ne reste plus rien.'; } }],
+  rep: v => { const { d, n, nom } = v.sv; return [['SRV-WEB', [`cat ${SCR(v)}`, `cat > ${SCR(v)} << 'FIN'\n#!/bin/bash\nSOURCE=/var/www\nDEST=${d}\nARCHIVE="$DEST/sites-$(date +%F).tar.gz"\n\nmkdir -p "$DEST"\nif ! tar czf "$ARCHIVE" -C /var "$(basename "$SOURCE")"; then\n    logger -t ${nom} "ECHEC de la sauvegarde"\n    exit 1\nfi\nfind "$DEST" -type f -name 'sites-*.tar.gz' -mtime +${n} -delete\nlogger -t ${nom} "Sauvegarde faite : $ARCHIVE"\nFIN`, `chmod 755 ${SCR(v)}`, SCR(v)]]]; },
+  piege: 'Le script de l\'IA avait l\'air juste et affichait « Sauvegarde terminée ». Il effaçait pourtant les archives récentes, même la sienne. Un script qui supprime s\'essaie d\'abord sans supprimer : remplace -delete par -print.' };
+
+/* ---------- Les mises à jour ---------- */
+const attend = o => { if (o.att != null) return o.att; root(o, 'apt update'); return o.att = root(o, 'apt list --upgradable 2>/dev/null').split('\n').filter(x => /^\S+\/\S+ /.test(x)).map(x => x.split('/')[0]); };
+const seules = o => root(o, 'apt-config dump 2>/dev/null').match(/Unattended-Upgrade "([1-9]\d*)"/);
+const MAJ = { id: 'maj', t: 'Mettre SRV-WEB à jour', l: 'SRV-WEB',
+  dem: () => ['Personne n\'a mis SRV-WEB à jour depuis plusieurs semaines. Installe toutes les mises à jour qui attendent.', 'Ensuite, les mises à jour de sécurité devront s\'installer toutes seules, chaque jour.'],
+  q: [
+    { n: 'Plus aucune mise à jour n\'attend', p: 4, s: 'misesajour', f: o => attend(o).length ? 0 : 1, d: o => `En attente : ${lie(attend(o))}. La commande « apt update » rafraîchit seulement la liste, « apt upgrade » installe.` },
+    { n: 'Les prochaines s\'installeront toutes seules', p: 4, s: 'misesajour', f: o => auto(o) ? 1 : 0, d: o => X.majAuto(o.P.L).c && auto1(o) ? 'Le réglage existe, mais ce qui le lance chaque jour est arrêté.' : 'Rien n\'installe les mises à jour de sécurité sans toi : il manque unattended-upgrades, ou il n\'est pas activé.' }],
+  rep: () => [['SRV-WEB', ['apt update', 'apt upgrade -y', 'apt install -y unattended-upgrades', 'cat /etc/apt/apt.conf.d/20auto-upgrades']]],
+  piege: 'Un serveur s\'arrête rarement à cause d\'une mise à jour. Il est attaqué bien plus souvent à cause d\'une mise à jour qui manque. On les installe, et on vérifie que le service marche encore.' };
+const auto1 = o => { const c = X.lis(o.P.L, '/etc/apt/apt.conf.d/20auto-upgrades') || ''; return /Unattended-Upgrade\s+"[1-9]/.test(c); };
+const auto = o => /ii\s+unattended-upgrades/.test(root(o, 'dpkg -l unattended-upgrades 2>/dev/null')) && (auto1(o) || !!seules(o)) && X.active(o.P.L, 'apt-daily-upgrade.timer');
+
+/* ---------- Surveiller l'intranet ---------- */
+const SURV = '/var/log/surveille-intranet.log';
+function garde(o) {
+  if (o.gar) return o.gar; const st = o.Q.L, demie = () => { for (let i = 0; i < 10; i++) passe(st, 18e4); }, lit = () => (X.lis(st, SURV) || '').split('\n').filter(x => x.trim()); root(o, 'systemctl start nginx'); passe(st, 6e4); const n0 = lit().length; demie(); const n1 = lit().length;
+  root(o, 'systemctl stop nginx'); demie(); const L = lit(); return o.gar = { bon: n1 - n0, mal: L.length - n1, l: L[L.length - 1] || '' };
+}
+const SURVEILLE = { id: 'surveille', t: 'Être prévenu quand l\'intranet s\'arrête', l: 'SRV-WEB',
+  dem: () => ['Deux fois ce mois-ci, le personnel a découvert la panne de l\'intranet avant toi. Toutes les 5 minutes, SRV-WEB doit vérifier lui-même que http://intranet.tssr.lan répond.', `S'il ne répond pas, une ligne s'ajoute dans ${SURV}, avec la date et l'heure. S'il répond, rien ne s'écrit.`],
+  q: [
+    { n: 'Une ligne s\'écrit quand l\'intranet ne répond plus', p: 5, s: 'supervision', f: o => garde(o).mal > 0 ? 1 : 0, d: () => `On a arrêté nginx, puis laissé passer 30 minutes : rien de neuf dans ${SURV}. Vérifie la ligne de cron, le compte qui la lance, et le signe % (il s'écrit \\%).` },
+    { n: 'Rien ne s\'écrit quand il répond', p: 3, s: 'supervision', si: o => garde(o).mal > 0, f: o => garde(o).bon ? 0 : 1, d: o => garde(o).mal > 0 ? `L'intranet répondait, et ${garde(o).bon} lignes se sont ajoutées en 30 minutes. Une alerte qui sonne tout le temps, plus personne ne la lit.` : 'La surveillance n\'écrit rien.' },
+    { n: 'La vérification se fait toutes les 5 minutes', p: 2, s: 'taches', si: o => garde(o).mal > 0, f: o => garde(o).mal >= 5 && garde(o).mal <= 7 ? 1 : 0, d: o => garde(o).mal > 0 ? `En 30 minutes de panne, il y a eu ${garde(o).mal} ligne${garde(o).mal > 1 ? 's' : ''}. On en attend 6.` : 'La surveillance n\'écrit rien.' },
+    { n: 'La ligne dit la date et l\'heure', p: 2, s: 'journaux', si: o => garde(o).mal > 0, f: o => part([/\d{1,2}\s?[:h]\s?\d{2}/.test(garde(o).l), /\d{4}|\d{1,2}[/-]\d{1,2}|(janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc|jan|feb|dec)/i.test(garde(o).l)]), d: o => garde(o).mal > 0 ? `La ligne écrite : « ${garde(o).l.slice(0, 90)} ». Sans la date et l'heure, on ne peut pas dire combien de temps la panne a duré.` : 'La surveillance n\'écrit rien.' }],
+  rep: () => [['SRV-WEB', [`echo '*/5 * * * * root curl -sf -o /dev/null http://intranet.tssr.lan || echo "$(date "+\\%F \\%T") intranet muet" >> ${SURV}' > /etc/cron.d/surveille-intranet`]]],
+  piege: 'Une surveillance se teste dans les deux sens : arrête le service et attends la ligne, puis relance-le et vérifie que plus rien ne s\'écrit.' };
+
+/* ---------- Un journal qui grossit ---------- */
+const dosL = v => `/var/log/${v.jl.app}`, poids = o => { const n = X.noeud(o.P.L, dosL(o.v)); if (!n) return 0; return +(root(o, `du -sm ${dosL(o.v)}`).split(/\s/)[0] || 0); };
+function tourne(o) {
+  if (o.tou) return o.tou; const st = o.Q.L, f = LOG(o.v), d = dosL(o.v), base = f.split('/').pop(), ls = () => root(o, `ls -1 ${d}`).split('\n').map(x => x.trim()).filter(x => x && x !== base), jour = g => { passe(st, JOUR + 6e4); root(o, `echo "ligne de journal" >> ${f}`); return root(o, `logrotate ${g} /etc/logrotate.conf 2>&1`); };
+  root(o, `rm -f ${d}/${base}.* ${d}/${base}-*`); root(o, `echo depart > ${f}`); root(o, 'logrotate /etc/logrotate.conf'); const a = ls().length; jour(''); const b = ls().length; jour(''); const c = ls().length; for (let i = 0; i < o.v.jl.n + 3; i++) jour('-f'); const L = ls(); return o.tou = { jour: b > a && c > b, L, gz: L.filter(x => /\.(gz|xz|bz2|zst)$/.test(x)).length, la: !!X.noeud(st, f) };
+}
+const JOURNAL = { id: 'journal', t: 'Un disque qui se remplit', l: 'SRV-WEB',
+  dem: v => ['Le disque de SRV-WEB se remplit : un fichier de /var/log grossit sans arrêt. Trouve-le.', 'Fais de la place : son dossier doit revenir sous 10 Mo. Les anciennes lignes ne servent plus, mais l\'application continue d\'écrire dans le même fichier : il doit exister.', `Ensuite, ce journal doit tourner tout seul, chaque jour. On garde ${v.jl.n} anciens fichiers, compressés.`],
+  q: [
+    { n: 'La place est rendue, et le journal existe toujours', p: 3, s: 'journaux', f: o => poids(o) < 10 ? X.noeud(o.P.L, LOG(o.v)) ? 1 : .5 : 0, d: o => poids(o) < 10 ? `${LOG(o.v)} n'existe plus : l'application n'a plus où écrire. On vide un journal, on ne le supprime pas.` : `${dosL(o.v)} pèse encore ${poids(o)} Mo.` },
+    { n: 'Le journal tourne tout seul chaque jour', p: 4, s: 'journaux', f: o => tourne(o).jour ? 1 : tourne(o).L.length ? .5 : 0, d: o => tourne(o).L.length ? 'Il tourne, mais pas chaque jour : sans « daily », c\'est le réglage de /etc/logrotate.conf, une fois par semaine.' : 'On a fait passer des jours, et logrotate n\'a pas touché ce journal. Son réglage se range dans /etc/logrotate.d.' },
+    { n: v => `${v.jl.n} anciens fichiers sont gardés`, p: 3, s: 'journaux', si: o => tourne(o).L.length, f: o => tourne(o).L.length === o.v.jl.n ? 1 : 0, d: o => tourne(o).L.length ? `Après plusieurs jours, il en reste ${tourne(o).L.length}, au lieu de ${o.v.jl.n}.` : 'Le journal ne tourne pas.' },
+    { n: 'Les anciens fichiers sont compressés', p: 2, s: 'journaux', si: o => tourne(o).L.length, f: o => tourne(o).gz >= tourne(o).L.length - 1 && tourne(o).gz ? 1 : 0, d: o => tourne(o).L.length ? 'Ils gardent toute leur taille : il manque « compress ».' : 'Le journal ne tourne pas.' }],
+  rep: v => [['SRV-WEB', ['du -sh /var/log/* | sort -h', `truncate -s 0 ${LOG(v)}`, `printf '${LOG(v)} {\\n    daily\\n    rotate ${v.jl.n}\\n    compress\\n    missingok\\n    notifempty\\n}\\n' > /etc/logrotate.d/${v.jl.app}`, 'logrotate -d /etc/logrotate.conf']]],
+  piege: 'Supprimer un journal ouvert par une application ne rend pas toujours la place : elle continue d\'écrire dans le fichier supprimé. On le vide, avec truncate -s 0.' };
+
+/* ---------- Fermer l'accès SSH ---------- */
+const AIP = v => `${v.b}.${v.at.h}`;
+/* Ce compte peut-il ouvrir une session SSH depuis cette machine ? Par le pare-feu, ou par le réglage de sshd : les deux comptent */
+const entre = (P, h, ip, u) => { if (!tcp(P, h, ip, 22)) return false; const d = P.N.devs[({ cli: 'CLI-W11' })[h] || h], r = X.accueilSSH(P.L, u, [], CiscoSim.n2ip(d.ip || 0)); return !!r && !r.refus && !!(r.mdp || r.parCle); };
+const autres = P => ['CLI-W11', 'SRV-DC1'].filter(h => P.N.devs[h].ip != null), ferme = (P, v) => entre(P, 'PC-ADMIN', v.b + '.30', 'dimitri') && !autres(P).some(h => entre(P, h, v.b + '.30', 'dimitri') || entre(P, h, v.b + '.30', 'root'));
+const apres = o => { if (o.apr) return o.apr; X.redemarre(o.Q.L); Pont.lie(o.Q); const r = { ssh: ferme(o.Q, o.v), web: autres(o.Q).filter(h => h === 'CLI-W11').every(h => tcp(o.Q, h, o.v.b + '.30', 80)) && tcp(o.Q, 'PC-ADMIN', o.v.b + '.30', 80) }; Pont.lie(o.P); return o.apr = r; };
+const SECURITE = { id: 'securite', t: 'Fermer un accès attaqué', l: 'SRV-WEB', texte: { l: 'Ce que tu as trouvé dans les journaux', ph: 'Quelle machine, quel compte, a-t-elle réussi à entrer ?' },
+  dem: v => ['Cette nuit, une machine a essayé des mots de passe en SSH sur SRV-WEB. Cherche dans les journaux : quelle adresse, quel compte visé, et est-elle entrée ? Écris-le ci-dessous.', 'À partir de maintenant, une session SSH sur SRV-WEB ne s\'ouvre que depuis PC-ADMIN.', 'Personne ne se connecte en SSH avec le compte root, même depuis PC-ADMIN.', 'L\'intranet reste ouvert à tous, et tout doit tenir après un redémarrage du serveur.'],
+  q: [
+    { n: 'Tu as trouvé l\'adresse, le compte, et si l\'attaque a réussi', p: 3, s: 'menaces', f: o => { const t = nu(o.t); return t.includes(AIP(o.v)) || new RegExp(`\\b${o.v.at.u}\\b`).test(t) ? part([t.includes(AIP(o.v)), new RegExp(`\\b${o.v.at.u}\\b`).test(t), /pas (reussi|entre|pu)|n'est pas|aucun|echou|echec|refus|rate|\bnon\b|jamais|sans succes/.test(t)]) : 0; }, d: o => nu(o.t).length > 5 ? `Les lignes « Failed password » du journal donnent l'adresse ${AIP(o.v)} et le compte « ${o.v.at.u} ». Aucune ligne « Accepted » ne vient de cette adresse : elle n'est pas entrée.` : 'Tu n\'as rien écrit. Les réponses sont dans journalctl -u ssh, ou dans /var/log/auth.log.' },
+    { n: 'Seul PC-ADMIN peut ouvrir une session SSH', p: 4, s: 'durcir', f: o => ferme(o.P, o.v) ? 1 : 0, d: o => !entre(o.P, 'PC-ADMIN', o.v.b + '.30', 'dimitri') ? 'PC-ADMIN lui-même ne peut plus entrer : le serveur n\'est plus administrable à distance.' : `Une session SSH s'ouvre encore depuis ${lie(autres(o.P).filter(h => entre(o.P, h, o.v.b + '.30', 'dimitri')))}.` },
+    { n: 'Le compte root est refusé en SSH', p: 2, s: 'lxssh', f: o => { const r = X.accueilSSH(o.P.L, 'root', [], o.v.b + '.20'); return r && !r.refus && (r.mdp || r.parCle) ? 0 : 1; }, d: () => 'sshd accepte encore root : le réglage de départ de Debian, « prohibit-password », le laisse entrer avec une clé. Il faut « PermitRootLogin no », puis recharger ssh.' },
+    { n: 'Tout tient après un redémarrage, et l\'intranet reste ouvert', p: 3, s: 'parefeu', si: o => ferme(o.P, o.v), f: o => part([apres(o).ssh, apres(o).web]) === 1 ? 1 : apres(o).ssh ? .5 : 0, d: o => !ferme(o.P, o.v) ? 'L\'accès SSH n\'est pas encore fermé.' : !apres(o).ssh ? 'On a redémarré le serveur : le SSH est de nouveau ouvert à tous. La règle n\'était que dans la mémoire.' : 'Le port 80 ne répond plus : le pare-feu bloque aussi l\'intranet.' }],
+  rep: v => [['SRV-WEB', ['journalctl -u ssh | grep -E "Failed|Accepted"', 'apt install -y ufw', `ufw allow from ${v.b}.20 to any port 22 proto tcp`, 'ufw allow 80/tcp', 'ufw --force enable', 'echo "PermitRootLogin no" > /etc/ssh/sshd_config.d/10-root.conf', 'sshd -t', 'systemctl reload ssh']]],
+  piege: 'Autoriser son propre poste avant d\'activer le pare-feu. Dans l\'autre ordre, on se ferme la porte à soi-même.' };
+
+/* ---------- Les comptes d'administration ---------- */
+const AD = 'Admins du domaine', admins = o => (groupe(o, AD).m || []).map(i => o.P.A.o[i]).filter(Boolean), trop = o => [o.v.gens[o.v.tr], o.v.pre], neufA = v => 'adm.' + v.gens[4].sam;
+const ADMINS = { id: 'admins', t: 'Trier les comptes qui peuvent tout faire', l: 'SRV-DC1',
+  dem: v => { const g = v.gens[4], p = v.pre; return [`Trop de comptes sont dans « ${AD} ». La règle de l'entreprise : on n'y trouve que Administrateur et des comptes réservés à l'administration, jamais le compte de tous les jours d'une personne.`, `${g.p} ${g.n} administre le domaine. Crée-lui un second compte pour cela, ${neufA(v)}, et donne-lui les droits qu'il faut.`, `${p.p} ${p.n} (${p.sam}) travaillait pour un prestataire, et son contrat est fini depuis six mois. Plus personne ne doit pouvoir ouvrir ce compte. Garde-le pour l'enquête.`]; },
+  q: [
+    { n: `Aucun compte de tous les jours dans « ${AD} »`, p: 4, s: 'privileges', f: o => { const L = admins(o).map(u => u.sam), n = trop(o).filter(g => !L.includes(g.sam)).length; return o.v.gens.some(g => L.includes(g.sam)) ? n === 2 ? 0 : n / 2 : n / 2; }, d: o => `Il reste : ${lie(admins(o).filter(u => [...o.v.gens, o.v.pre].some(g => g.sam === u.sam)).map(u => u.n)) || 'rien'}.` },
+    { n: v => `${neufA(v)} existe, et administre le domaine`, p: 4, s: 'privileges', f: o => { const u = compte(o, neufA(o.v)); return u ? part([1, u.en, admins(o).includes(u), admins(o).includes(u)]) : 0; }, d: o => { const u = compte(o, neufA(o.v)); return !u ? `Aucun compte ${neufA(o.v)}.` : [!u.en && 'Le compte est désactivé.', !admins(o).includes(u) && `Il n'est pas dans « ${AD} ».`].filter(Boolean).join(' '); } },
+    { n: 'Le compte du prestataire ne s\'ouvre plus, et il existe encore', p: 3, s: 'annuaire', f: o => { const u = compte(o, o.v.pre.sam); return u && !u.en ? 1 : 0; }, d: o => compte(o, o.v.pre.sam) ? 'Le compte est encore actif. Personne ne s\'en sert, donc personne ne verrait qu\'un autre s\'en sert.' : 'Le compte a été supprimé : l\'enquête ne peut plus relier ses traces à une personne.' }],
+  rep: v => { const g = v.gens[4], a = neufA(v); return [['SRV-DC1', [`Get-ADGroupMember "${AD}" | Format-Table name`, `Remove-ADGroupMember -Identity "${AD}" -Members ${v.gens[v.tr].sam},${v.pre.sam} -Confirm:$false`, `New-ADUser -Name "${g.p} ${g.n} (admin)" -SamAccountName ${a} -UserPrincipalName ${a}@tssr.lan -Path "OU=Informatique,${D.ROOT}" -AccountPassword (ConvertTo-SecureString "Admin-Provisoire-2026!" -AsPlainText -Force) -ChangePasswordAtLogon $true -Enabled $true`, `Add-ADGroupMember -Identity "${AD}" -Members ${a}`, `Disable-ADAccount -Identity ${v.pre.sam}`]]]; },
+  piege: 'Le compte de tous les jours lit des messages et ouvre des pages web. S\'il est aussi administrateur, une seule pièce jointe piégée donne tout le domaine.' };
+
+Object.assign(G.TOUT, { restaure: RESTAURE, script: SCRIPT, maj: MAJ, surveille: SURVEILLE, journal: JOURNAL, securite: SECURITE, admins: ADMINS });
 })();
 /* =====================================================================
    Corriger une copie d'après l'état de l'entreprise rendue. Aucun DOM ici.
 
    Correction.depart(v) → ce qui marchait au début, pour ne compter que ce que l'élève a cassé.
-   Correction.note(P, v, t) → { L: [{ id, t, got, max, Q: [{ n, p, got, d, s }] }], casse: [phrases], moins, got, max, sur20 }. t : le compte rendu.
+   Correction.note(P, v, t) → { L: [{ id, t, got, max, Q: [{ n, p, got, d, s }] }], casse: [phrases], moins, got, max, sur20 }. t : les textes écrits, { id de la demande : texte }, ou le seul compte rendu de la panne.
    Correction.joue(P, v, D) : joue le corrigé d'une demande. Le corrigé montré à l'écran est celui-là.
    ===================================================================== */
 const Correction = (() => {
@@ -298,9 +527,9 @@ const depart = v => etat(S.monte(v), v);
 /* Une vérification ne fait jamais tomber la correction : au pire, le critère vaut 0 et l'appli le dit */
 const sur = (f, r) => { try { return f(); } catch (e) { console.error(e); return r; } };
 function note(P, v, t, dep) {
-  dep = dep || depart(v); const L = G.liste(v).map(D => {
+  dep = dep || depart(v); const T = t && typeof t === 'object' ? t : { panne: t }, L = G.liste(v).map(D => {
     const Q = S.ouvre(S.sauve(P)); if (D.id === 'partage') sur(() => { const d = 'C:\\Partages\\' + v.dos; if (WsFs.trouve(Q.A, d)) WsFs.pose(Q.A, { [d + '\\essai.txt']: 'essai\n' }); });
-    const o = Object.assign(vue(P, v, t), { Q }); Pont.lie(P);
+    const o = Object.assign(vue(P, v, T[D.id]), { Q }); Pont.lie(P);
     const q = D.q.map(c => { const ok = !c.si || sur(() => !!c.si(o, dep), false), r = ok ? Math.max(0, Math.min(1, +sur(() => c.f(o), 0) || 0)) : 0, got = demi(r * c.p); return { n: dit(c.n, v), p: c.p, got, d: got < c.p ? sur(() => c.d(o), '') || 'Ce point dépend du reste de la demande, qui ne marche pas encore.' : '', s: dit(c.s, v) }; });
     return { id: D.id, t: D.t, got: q.reduce((a, x) => a + x.got, 0), max: q.reduce((a, x) => a + x.p, 0), Q: q };
   });
@@ -310,9 +539,9 @@ function note(P, v, t, dep) {
 function joue(P, v, D) {
   Pont.lie(P); const E = [];
   for (const [m, L] of D.rep(v, P)) {
-    const d = P.N.devs[m];
+    const d = P.N.devs[m]; if (!d) continue;   /* un message à écrire : rien à jouer */
     if (m === 'SRV-WEB') E.push(Tickets.root(P, L)); else if (m === 'SRV-DC1' || m === 'CLI-W11') { const sh = new WsSh.Shell(() => m === 'CLI-W11' ? WsNet.poste(P.A) : P.A, { vite: 1, out: (t, c) => { if (c === 'er') E.push(t); }, clear() {}, gui() {}, maj() {}, ask() {} }); L.forEach(c => sh.joue(c, [])); }
-    else if (/^(R|SW)-/.test(m)) { d.mode = 'priv'; for (const c of ['configure terminal', ...L, 'end', 'write memory']) { const x = (CiscoSim.execRaw(P.N, m, c) || {}).out || ''; if (/Invalid|Incomplete|Ambiguous|Unknown command/.test(x)) E.push(`erreur : ${c} : ${x}`); } d.mode = 'user'; } else if (/^IP : /.test(L[0])) { const x = L.map(y => CiscoSim.ip2n(y.split(' : ')[1])); Object.assign(d, { dhcp: false, ip: x[0], mask: x[1], gw: x[2], dns: x[3] }); } else L.forEach(c => CiscoSim.exec(P.N, m, c));
+    else if (/^(R|SW)-/.test(m)) { d.mode = 'priv'; for (const c of ['configure terminal', ...L, 'end', 'write memory']) { const x = (CiscoSim.execRaw(P.N, m, c) || {}).out || ''; if (/Invalid|Incomplete|Ambiguous|Unknown command/.test(x)) E.push(`erreur : ${c} : ${x}`); } d.mode = 'user'; } else if (/^IP : auto/.test(L[0])) { d.dhcp = true; L.slice(1).forEach(c => CiscoSim.exec(P.N, m, c)); } else if (/^IP : /.test(L[0])) { const x = L.map(y => CiscoSim.ip2n(y.split(' : ')[1])); Object.assign(d, { dhcp: false, ip: x[0], mask: x[1], gw: x[2], dns: x[3] }); } else L.forEach(c => CiscoSim.exec(P.N, m, c));
   }
   return E.filter(Boolean);
 }
@@ -321,10 +550,11 @@ return { depart, note, joue };
 /* =====================================================================
    Le questionnaire d'un sujet d'examen. Aucun DOM ici.
 
-   Questions.tire(v) → 12 questions tirées par le numéro du sujet, déjà écrites (du texte et des nombres, rien d'autre : on peut les enregistrer telles quelles) :
+   Questions.tire(v) → 12 questions (10 au bloc 1) tirées par le numéro du sujet, déjà écrites (du texte et des nombres, rien d'autre : on peut les enregistrer telles quelles) :
      { id, f : famille, s : savoir-faire, p : points, q : la question, doc : { t : titre, x : texte } s'il y a un document, o : [4 réponses] ou k : façon de lire une réponse écrite, r : la bonne réponse, d : l'explication }
    Questions.note(L, rep) → { L : [{ … la question, a : la réponse donnée, got }], got, max, sur20 }. Une réponse écrite est jugée sur sa valeur : « /26 », « 26 » et « 255.255.255.192 » se valent.
    Les sorties à lire viennent des simulateurs, avec les noms et les adresses du sujet : elles ne sont jamais recopiées à la main.
+   Les questions sans b sont celles du bloc 2. b : les blocs d'une question ; AUSSI : celles du bloc 2 qui servent aussi ailleurs. Les questions des blocs 1 et 3 sont dans 4a-questions-blocs.js.
    Ajouter une question : dans F, avec la bonne réponse en premier dans o. test_sujets.js refuse une bonne réponse plus longue que toutes les autres.
    Les documentations en anglais sont écrites pour l'exercice, sur des produits qui n'existent pas.
    ===================================================================== */
@@ -332,12 +562,12 @@ const Questions = (() => {
 const S = Societe, C = CiscoSim, nm = S.noms, nu = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const graine = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h >>> 0; }, tirage = (v, id) => S.suite(v.no * 7919 + graine(id) % 1e6);
 const melange = (L, h) => { const R = L.slice(); for (let i = R.length - 1; i > 0; i--) { const j = Math.floor(h() * (i + 1)); [R[i], R[j]] = [R[j], R[i]]; } return R; };
-const NB = { calcul: 3, lire: 4, choix: 3, anglais: 1 }, PTS = { calcul: 3, lire: 4, choix: 2, anglais: 3 };
+const NB = { 1: { calcul: 2, lire: 2, choix: 4, anglais: 1 }, 2: { calcul: 3, lire: 4, choix: 3, anglais: 1 }, 3: { calcul: 3, lire: 4, choix: 3, anglais: 1 } }, PTS = { calcul: 3, lire: 4, choix: 2, anglais: 3 };
 const TITRES = { calcul: 'Calculer', lire: 'Lire une sortie', choix: 'Choisir', anglais: 'Lire une documentation en anglais' };
 
 /* ---------- Les sorties des simulateurs ---------- */
 /* L'entreprise du sujet, sans panne, puis avec ce que la question y change */
-const neuve = v => S.monte(Object.assign({}, v, { pan: '' }));
+const neuve = v => S.monte(Object.assign({}, v, { pan: '', bl: 2 }));
 const ios = (P, m, c) => { Pont.lie(P); if (P.N.devs[m].kind !== 'pc') P.N.devs[m].mode = 'priv'; return String((C.execRaw(P.N, m, c) || {}).out || '').replace(/^\n+|\s+$/g, ''); };
 const ps = (P, c) => { Pont.lie(P); let o = ''; new WsSh.Shell(() => P.A, { vite: 1, out: t => { o += t + '\n'; }, clear() {}, gui() {}, maj() {}, ask() {} }).joue(c, []); return o.replace(/^\s*\n+|\s+$/g, ''); };
 const doc = (m, c, x) => ({ t: `${m} : ${c}`, x });
@@ -411,7 +641,8 @@ function ecrit(v, f, E) {
   const h = tirage(v, f + E.id), n = k => Math.floor(h() * k); if (E.Q) return E.Q.map((x, i) => Object.assign(pose(v, f, E, i ? x : Object.assign({ doc: E.doc }, x), h), { id: `${f}:${E.id}${i + 1}` })); return [pose(v, f, E, E.t ? E.t(v, n) : E, h)];
 }
 /* Chaque question a sa place au hasard, d'après le numéro : en ajouter une ne change que peu de sujets */
-function tire(v) { const L = []; for (const f in NB) L.push(...F[f].filter(E => !E.si || E.si(v)).map(E => [tirage(v, 'place' + f + E.id)(), E]).sort((a, b) => a[0] - b[0]).slice(0, NB[f]).flatMap(([, E]) => ecrit(v, f, E))); return L; }
+const AUSSI = {}, bloc = (E, f, b) => b === 2 ? !E.b || E.b.includes(2) : (E.b || []).includes(b) || (AUSSI[b] || []).includes(f + ':' + E.id);
+function tire(v) { const L = [], b = v.bl || 2, nb = NB[b]; for (const f in nb) L.push(...F[f].filter(E => bloc(E, f, b) && (!E.si || E.si(v))).map(E => [tirage(v, 'place' + f + E.id)(), E]).sort((a, b) => a[0] - b[0]).slice(0, nb[f]).flatMap(([, E]) => ecrit(v, f, E))); return L; }
 
 /* ---------- Juger ---------- */
 const nombres = x => (nu(x).match(/\d+(?:[.,]\d+)?/g) || []).map(y => +y.replace(',', '.')), IP = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
@@ -420,18 +651,75 @@ const JUGE = {
   ip: (x, r) => { const L = [...new Set(x.match(IP) || [])]; return L.length === 1 && L[0] === r; },
   masque: (x, r) => { const p = +r.slice(1), i = x.match(IP); if (i) return i.length === 1 && i[0] === S.masque(p); const L = [...new Set(nombres(x))]; return L.length === 1 && L[0] === p; },
   nombre: (x, r) => { const L = [...new Set(nombres(x))]; return L.length === 1 && L[0] === +r; },
+  heure: (x, r) => { const m = nu(x).match(/(\d{1,2})\s*(?:h(?:eures?)?|:)\s*(\d{2})?/), R = r.split(' h '); return !!m && +m[1] === +R[0] && +(m[2] || 0) === +R[1]; },
   nombres: (x, r) => { const L = nombres(x.replace(/\/\s*\d+/g, '')), R = nombres(r); return L.length === R.length && L.every((y, i) => y === R[i]); },
   port: (x, r) => { const m = nu(x).match(/^(?:f\w*|port)?\s*(?:0\/)?(\d+)$/); return !!m && m[1] === r.split('/')[1]; },
   cron: (x, r) => { const L = nu(x).split(/\s+/).slice(0, 5), R = r.split(' '), j = y => String(y in JOURS ? JOURS[y] : y), z = y => String(y).replace(/^0+(?=\d)/, ''); return L.length === 5 && L.slice(0, 4).every((y, i) => z(y) === R[i]) && z(j(L[4])) === R[4]; }
 };
 const juste = (Q, a) => a == null || a === '' ? false : Q.o ? +a === Q.r : Q.k === 'mot' ? Q.mots.some(m => nu(a).includes(m)) && nu(a).length < 40 : JUGE[Q.k](String(a), Q.r);
 function note(L, rep) { const R = L.map((Q, i) => Object.assign({}, Q, { a: rep && rep[i] != null ? rep[i] : '', got: juste(Q, rep && rep[i]) ? Q.p : 0 })), got = R.reduce((a, x) => a + x.got, 0), max = R.reduce((a, x) => a + x.p, 0); return { L: R, got, max, sur20: Math.round(40 * got / max) / 2 }; }
-return { tire, note, juste, ecrit, F, NB, TITRES };
+return { tire, note, juste, ecrit, F, NB, AUSSI, TITRES, neuve, ios, ps, doc };
+})();
+/* =====================================================================
+   Les questions des blocs 1 (support) et 3 (maintien et sécurité) du questionnaire d'examen. Format et correction : 4-questions.js. b : les blocs où la question peut tomber.
+   Les sorties viennent des simulateurs. Aucun DOM ici.
+   ===================================================================== */
+(() => {
+const Q = Questions, S = Societe, nm = S.noms, { neuve, ps, doc, ios } = Q, lx = (P, c) => Tickets.root(P, [c]).replace(/^\s*\n|\s+$/g, ''), deux = n => String(n).padStart(2, '0');
+const pc = (P, c) => { Pont.lie(P); let o = ''; new WsSh.Shell(() => WsNet.poste(P.A), { vite: 1, out: t => { o += t + '\n'; }, clear() {}, gui() {}, maj() {}, ask() {} }).joue(c, []); return o.replace(/^\s*\n+|\s+$/g, ''); };
+Object.assign(Q.AUSSI, {
+  1: ['calcul:reseau', 'calcul:taille', 'calcul:etendue', 'lire:apipa', 'lire:port', 'lire:compte', 'choix:pingweb', 'choix:cache', 'choix:deuxportes', 'anglais:firmware', 'anglais:disque', 'anglais:vaultcopy'],
+  3: ['calcul:cron', 'calcul:copie', 'calcul:raid', 'calcul:droits', 'lire:demarrage', 'lire:fichier', 'lire:nom', 'choix:hote', 'choix:controle', 'choix:miroir', 'choix:alerte', 'choix:tous777', 'choix:sudo', 'anglais:vaultcopy', 'anglais:parefeu', 'anglais:disque', 'anglais:firmware']
+});
+Q.F.calcul.push(
+  { id: 'delai', b: [1], s: 'tickets', t(v, n) { const h = 15 + n(2), m = 10 * (1 + n(5)), d = 4 + n(2), reste = 18 * 60 - (h * 60 + m), fin = 9 * 60 + d * 60 - reste; return { q: `Le support est ouvert de 9 h à 18 h, sans coupure. Un ticket arrive un mardi à ${h} h ${deux(m)}. Il doit être résolu en ${d} heures ouvrées au plus. À quelle heure le délai se termine-t-il, le mercredi ?`, k: 'heure', r: `${Math.floor(fin / 60)} h ${deux(fin % 60)}`, d: `Le mardi, il reste ${Math.floor(reste / 60)} h ${deux(reste % 60)} avant 18 h. Le délai s'arrête la nuit, et reprend à 9 h le mercredi avec ce qui reste : ${Math.floor((d * 60 - reste) / 60)} h ${deux((d * 60 - reste) % 60)}.` }; } },
+  { id: 'images', b: [1], s: 'deploiement', t(v, n) { const g = [15, 22.5, 30][n(3)], p = 8 + n(8), u = g * 8 / 60; return { q: `Tu installes ${p} postes l'un après l'autre avec une image de ${String(g).replace('.', ',')} Go, par un réseau à 1 Gbit/s. Combien de minutes de copie faut-il au minimum, en tout ?`, k: 'nombre', r: String(u * p), d: `Un octet fait 8 bits : ${g * 8} Gbit par poste, donc ${g * 8} secondes, soit ${u} minutes. Pour ${p} postes : ${u * p} minutes. C'est pour cela qu'on envoie souvent l'image à tous en même temps (multidiffusion).` }; } },
+  { id: 'garantie', b: [1], s: 'parc', t(v, n) { const p = 60 + 12 * n(6), a = [4, 5, 6][n(3)], N = Math.ceil(p / a); return { q: `Une entreprise a ${p} postes et garde chacun ${a} ans. Elle veut en remplacer le même nombre chaque année. Combien de postes faut-il prévoir au budget de l'an prochain, au minimum ?`, k: 'nombre', r: String(N), d: `${p} postes répartis sur ${a} ans : ${p} ÷ ${a} = ${String(Math.round(p / a * 10) / 10).replace('.', ',')}${p % a ? `, arrondi au-dessus : ${N}` : ''}. Remplacer tout d'un coup coûterait plus cher une année, et tout tomberait en panne en même temps.` }; } },
+  { id: 'dispo', b: [3], s: 'supervision', t(v, n) { const [t, m, x] = [['99', 432, '1 %'], ['99,5', 216, '0,5 %'], ['99,9', 43.2, '0,1 %']][n(3)]; return { q: `Un contrat promet ${t} % de disponibilité sur un mois de 30 jours. Combien de minutes d'arrêt sont permises ?`, k: 'nombre', r: String(m), d: `Un mois de 30 jours compte 30 × 24 × 60 = 43 200 minutes. On en permet ${x}, soit ${String(m).replace('.', ',')} minutes.` }; } },
+  { id: 'place', b: [3], s: 'sauvegarde', t(v, n) { const c = 40 + 20 * n(4), i = 2 + n(4), w = 3 + n(3); return { q: `Chaque dimanche, une sauvegarde complète de ${c} Go. Les six autres jours, une incrémentielle de ${i} Go. On garde ${w} semaines entières. Combien de Go faut-il ?`, k: 'nombre', r: String(w * (c + 6 * i)), d: `Une semaine : ${c} + 6 × ${i} = ${c + 6 * i} Go. Pour ${w} semaines : ${w * (c + 6 * i)} Go. On prévoit toujours plus, car les données grossissent.` }; } },
+  { id: 'rpo', b: [3], s: 'reprise', t(v, n) { const s = [2, 4, 6][n(3)], p = 1 + n(s === 2 ? 1 : 2), h = 8 + s; return { q: `Les fichiers sont sauvegardés toutes les ${s} heures, à partir de 8 h. Le serveur tombe en panne à ${h + s - p} h 30. Combien de minutes de travail sont perdues ?`, k: 'nombre', r: String((s - p) * 60 + 30), d: `La dernière sauvegarde date de ${h} h. Tout ce qui a été fait ensuite est perdu : de ${h} h à ${h + s - p} h 30. Dans le pire des cas, on perdrait ${s} heures : c'est la perte acceptée, le RPO.` }; } }
+);
+Q.F.lire.push(
+  { id: 'services', b: [1], s: 'windows', t(v) { const P = neuve(v), A = WsNet.poste(P.A); WsEx.services.regle(A, 'Dnscache', { m: 'Manual' }); WsEx.services.regle(A, 'Spooler', { r: 0, m: 'Disabled' }); WsEx.services.regle(A, 'wuauserv', { r: 0, m: 'Manual' }); const c = 'Get-Service Dhcp,Dnscache,LanmanWorkstation,Spooler,wuauserv | Format-Table Name,Status,StartType'; return { q: 'Une personne ne peut plus imprimer depuis son poste. D\'après cette sortie, que fais-tu ?', doc: doc('CLI-W11', c, pc(P, c)), o: ['Tu remets Spooler en démarrage automatique, puis tu le lances', 'Tu lances Spooler, sans toucher à son type de démarrage', 'Tu lances wuauserv, puis tu passes son démarrage en automatique', 'Tu redémarres le poste, pour que tous les services se relancent'], d: 'Spooler est le spouleur d\'impression. Il est arrêté et « Disabled » : tant qu\'il est désactivé, Windows refuse de le lancer, même après un redémarrage. wuauserv (Windows Update) est normalement arrêté entre deux recherches.' }; } },
+  { id: 'dnsmain', b: [1], s: 'dns', t(v) { const w = nm(v), P = neuve(v), d = P.N.devs[w.a]; Object.assign(d, { dhcp: false, dns: CiscoSim.ip2n('8.8.8.8') }); return { q: 'Une personne ouvre les sites d\'Internet, mais pas l\'intranet de l\'entreprise. Qu\'est-ce qui l\'explique ?', doc: doc(w.a, 'ipconfig /all', ios(P, w.a, 'ipconfig /all')), o: ['Son serveur DNS ne connaît pas les noms internes', 'Sa passerelle ne mène pas au réseau des serveurs', 'Son masque ne couvre pas l\'adresse de l\'intranet', 'Son adresse vient d\'un autre serveur DHCP'], d: `Le DNS est 8.8.8.8, un serveur public. Il connaît les sites d'Internet, pas intranet.tssr.lan. Il faut remettre le poste en automatique : SRV-DC1 (${v.b}.10) lui donnera le bon DNS.` }; } },
+  { id: 'volume', b: [1], s: 'disque', t(v, n) { const P = neuve(v), c = 'Get-Volume', x = pc(P, c), m = /([\d,]+) GB\s+([\d,]+) GB/.exec(x), l = +m[1].replace(',', '.'), t = +m[2].replace(',', '.'), z = Math.floor(l); return { q: `Un logiciel demande ${z - 6 + n(4)} Go libres pour s'installer. Combien de Go sont libres sur C:, sans les décimales ?`, doc: doc('CLI-W11', c, x), k: 'nombre', r: String(z), d: `C'est la colonne SizeRemaining : ${m[1]} Go. La colonne Size donne la taille totale, ${String(t).replace('.', ',')} Go. L'installation est donc possible, mais on garde toujours une marge.` }; } },
+  { id: 'gros', b: [3], s: 'journaux', t(v, n) { const P = neuve(v), D = ['mysql', 'nginx', 'journal', 'exports'], i = n(4), M = [180, 240, 95, 60]; const T = D.map((d, k) => k === i ? 9400 + 100 * n(9) : M[k]); D.forEach((d, k) => Tickets.root(P, [`mkdir -p /var/log/${d}`, `fallocate -l ${T[k]}M /var/log/${d}/a`], 1)); const c = `du -sh ${D.map(d => '/var/log/' + d).join(' ')}`; return { q: 'Le disque de SRV-WEB est plein. Quel dossier regardes-tu en premier ? Écris son nom.', doc: doc('SRV-WEB', c, lx(P, c)), k: 'mot', r: '/var/log/' + D[i], mots: [D[i]], d: `« G » veut dire gigaoctet, « M » mégaoctet : ${D[i]} pèse des milliers de mégaoctets, bien plus que les trois autres réunis.` }; } },
+  { id: 'echecs', b: [3], s: 'menaces', t(v, n) { const P = neuve(v), L = P.L, a = `${v.b}.${140 + n(40)}`, ok = n(2), d0 = L.dec, N = (m, k) => { L.dec += k; LinuxSim.note(L, 'sshd', m, { p: 3100 + n(90), f: 'auth.log', n: 5 }); }; L.dec -= 5400; N(`Failed password for dimitri from ${v.b}.20 port 50110 ssh2`, 3); N(`Accepted password for dimitri from ${v.b}.20 port 50110 ssh2`, 6); for (let i = 0; i < 6; i++) N(`Failed password for alice from ${a} port ${40100 + i * 8} ssh2`, 2); if (ok) N(`Accepted password for alice from ${a} port 40160 ssh2`, 2); L.dec = d0; const O = ['L\'attaque a réussi : le compte alice est entre d\'autres mains', 'L\'attaque a échoué : aucune session ne vient de cette machine'];
+    return { q: `Que conclus-tu sur la machine ${a} ?`, doc: doc('SRV-WEB', 'grep password /var/log/auth.log', lx(P, 'grep password /var/log/auth.log')), o: [O[ok ? 0 : 1], O[ok ? 1 : 0], 'C\'est l\'administrateur, qui a oublié son mot de passe puis l\'a retrouvé', 'On ne peut rien dire : le journal ne garde pas les réussites'], d: ok ? 'Après six échecs, une ligne « Accepted password for alice » vient de la même adresse : le mot de passe a été trouvé. On bloque le compte, on isole la machine, et on prévient son responsable.' : `Six « Failed », et aucun « Accepted » depuis cette adresse. L'administrateur, lui, vient de ${v.b}.20 : un échec, puis une réussite.` }; } },
+  { id: 'nuit', b: [3], s: 'sauvegarde', t(v, n) { const P = neuve(v), i = 1 + n(3), L = [22, 23, 24, 25, 26].map((j, k) => `2026-11-${j}`), f = j => `/srv/copies/www-${j}.tar.gz`; Tickets.root(P, ['mkdir -p /srv/copies', ...L.flatMap((j, k) => [`fallocate -l ${k === i ? 0 : 412 + k * 3}M ${f(j)} 2>/dev/null; touch ${f(j)}`, `touch -d "${j} 02:00" ${f(j)}`])], 1); return { q: 'Quelle nuit la sauvegarde n\'a-t-elle rien gardé ? Écris le nom du fichier, ou le jour du mois.', doc: doc('SRV-WEB', 'ls -lh /srv/copies', lx(P, 'ls -lh /srv/copies')), k: 'mot', r: `le ${L[i].slice(-2)} (www-${L[i]}.tar.gz)`, mots: [L[i].slice(-2)], d: `Le fichier du ${L[i].slice(-2)} existe, mais il pèse 0 octet. Un contrôle qui regarde seulement si le fichier existe n'aurait rien vu : on vérifie aussi sa taille, et on essaie de l'ouvrir.` }; } },
+  { id: 'attente', b: [3], s: 'misesajour', t(v) { const P = neuve(v); lx(P, 'apt update'); return { q: 'D\'après cette sortie, quel paquet corrige une faille de sécurité ? Écris son nom.', doc: doc('SRV-WEB', 'apt list --upgradable', lx(P, 'apt list --upgradable')), k: 'mot', r: 'curl', mots: ['curl'], d: 'Après le nom, on lit d\'où vient la mise à jour. « stable-security » : un correctif de sécurité, à installer vite. « stable-updates » : une correction ordinaire, ici les fuseaux horaires.' }; } }
+);
+const C = (b, id, s, q, o, d) => ({ id, b: [b], s, q, o, d });
+Q.F.choix.push(
+  C(1, 'priorite', 'tickets', 'Quatre tickets arrivent ensemble. Lequel traites-tu en premier ?', ['La caisse du magasin est bloquée, avec des clients devant', 'Le directeur veut changer le fond d\'écran de son nouveau portable', 'Une imprimante sur trois est en panne dans un couloir', 'Une personne demande un deuxième écran pour demain matin'], 'La priorité vient de l\'effet sur le travail et de l\'urgence, pas du grade de la personne. Ici, l\'entreprise perd des ventes tant que la caisse est bloquée.'),
+  C(1, 'reformule', 'accueil', 'Une personne en colère dit : « Rien ne marche ! » Quelle est ta première phrase utile ?', ['« Que faisiez-vous quand ça s\'est arrêté ? »', '« Calmez-vous, sinon je ne peux rien pour vous. »', '« Redémarrez, et rappelez si ça continue. »', '« Quelle est l\'adresse IP de votre poste ? »'], 'Une question ouverte et simple fait parler la personne et donne les faits. L\'adresse IP viendra plus tard, si elle sert, et c\'est toi qui la liras.'),
+  C(1, 'iaclient', 'ia', 'Tu veux qu\'une IA en ligne t\'aide à répondre à un ticket. Que lui donnes-tu ?', ['Le message d\'erreur, sans nom ni adresse', 'Le ticket entier, avec le nom de la personne', 'Une capture de l\'écran de la personne', 'L\'export de tous les tickets semblables'], 'Ce que tu envoies sort de l\'entreprise. Un message d\'erreur suffit presque toujours. Un nom, une capture ou un export peuvent contenir des données personnelles.'),
+  C(1, 'piece', 'menaces', 'Une personne a ouvert une pièce jointe douteuse, et son poste se comporte bizarrement. Que lui demandes-tu tout de suite ?', ['De débrancher le réseau, sans éteindre le poste', 'De supprimer le message, puis de vider la corbeille', 'D\'éteindre le poste, puis de le rallumer', 'De transférer le message à ses collègues pour les prévenir'], 'Hors du réseau, le programme ne peut plus atteindre les autres postes. Le poste allumé garde des traces utiles à l\'enquête. Transférer le message propage le piège.'),
+  C(1, 'ssd', 'materiel', 'Un poste de six ans met quatre minutes à démarrer. Il a 8 Go de mémoire et un disque dur à plateaux. Quel changement se sentira le plus ?', ['Un SSD à la place du disque dur', 'Un processeur plus récent, sur la même carte mère', 'Un passage de 8 à 16 Go de mémoire', 'Une carte graphique avec plus de mémoire'], 'Au démarrage, Windows lit des milliers de petits fichiers. Un disque à plateaux doit déplacer sa tête pour chacun, un SSD non.'),
+  C(1, 'image', 'deploiement', 'Tu prépares une image pour trente postes. Pourquoi lances-tu Sysprep avant de la copier ?', ['Pour que chaque copie ait sa propre identité', 'Pour que l\'image prenne moins de place', 'Pour que les mises à jour s\'installent seules', 'Pour que le mot de passe local soit chiffré'], 'Sysprep retire ce qui est propre à la machine, dont son identifiant (SID) et son nom. Sans lui, trente postes auraient la même identité.'),
+  C(1, 'coauteur', 'collab', 'Trois personnes modifient le même tableau, et s\'envoient des copies par message. Que proposes-tu ?', ['Un seul fichier partagé, ouvert à trois', 'Un fichier par personne, fusionné le soir', 'Un mot de passe sur le fichier, donné aux trois', 'Une règle de nommage avec la date et les initiales'], 'Dans un espace partagé, les trois écrivent dans le même fichier, et l\'historique permet de revenir en arrière. Les autres solutions gardent plusieurs versions à recoller.'),
+  C(1, 'rebut', 'parc', 'Vingt vieux postes partent chez un recycleur. Que fais-tu avant ?', ['Tu effaces les disques, et tu notes la sortie', 'Tu vides la corbeille et tu supprimes les comptes', 'Tu formates vite les disques, sans rien noter', 'Tu retires les étiquettes, pour cacher l\'entreprise'], 'Un formatage rapide laisse les données lisibles. On efface vraiment ou on détruit les disques, et l\'inventaire garde la date, le numéro de série et la preuve.'),
+  C(1, 'adminlocal', 'comptes', 'Une personne demande à être administratrice de son poste « pour installer ses logiciels ». Que réponds-tu ?', ['Non, mais tu installes ceux dont elle a besoin', 'Oui, si son responsable t\'envoie un message', 'Oui, mais seulement pendant les heures de bureau', 'Non, et aucun logiciel ne peut être ajouté'], 'Un compte administrateur donne aussi ses droits aux programmes piégés. On répond au vrai besoin : le logiciel, installé et mis à jour par le service informatique.'),
+  C(1, 'identite', 'sessions', 'Quelqu\'un appelle, très pressé, et demande un nouveau mot de passe pour le compte de la directrice. Que fais-tu ?', ['Tu rappelles la directrice au numéro de l\'annuaire', 'Tu donnes un mot de passe provisoire par téléphone', 'Tu demandes sa date de naissance, puis tu changes', 'Tu l\'envoies à l\'adresse que la personne te dicte'], 'L\'urgence et l\'autorité sont les deux outils d\'un escroc. Le rappel, à un numéro que tu connais déjà, prouve à qui tu parles. Une date de naissance se trouve facilement.'),
+  C(1, 'cloture', 'tickets', 'Tu as réparé un poste. Quand fermes-tu le ticket ?', ['Quand la personne confirme que ça marche', 'Dès que tes propres tests sont bons, sans l\'appeler', 'À la fin de la journée, avec les autres', 'Après une semaine sans nouvel appel'], 'Tes tests ne sont pas son travail : seule la personne peut dire que tout est revenu. Ensuite, le ticket garde la cause et la solution pour le prochain technicien.'),
+  C(3, 'regle321', 'sauvegarde', 'Que demande la règle 3-2-1 ?', ['Trois copies, deux supports, une hors du site', 'Trois sauvegardes par jour, deux par nuit, une par semaine', 'Trois disques, deux serveurs et un seul administrateur', 'Trois mois gardés, deux ans archivés, une copie détruite'], 'Trois exemplaires des données (l\'original compris), sur deux types de support, dont un ailleurs. Un incendie ou un vol n\'emporte alors pas tout.'),
+  C(3, 'increment', 'sauvegarde', 'Complète le dimanche, incrémentielle chaque autre jour. Le disque meurt le jeudi matin. Que faut-il pour tout restaurer ?', ['La complète, puis lundi, mardi et mercredi', 'La complète, puis celle de mercredi seulement', 'Celle de mercredi : elle contient toute la semaine', 'La complète seule, puis les journaux du serveur'], 'Une incrémentielle ne contient que les changements depuis la sauvegarde précédente : il les faut toutes, dans l\'ordre. Avec des différentielles, la complète et celle de mercredi suffiraient.'),
+  C(3, 'preuve', 'sauvegarde', 'Comment sais-tu qu\'une sauvegarde est bonne ?', ['On a restauré un fichier, et on l\'a ouvert', 'Le rapport de la nuit est vert, sans avertissement', 'Le fichier existe, et il a la date de la nuit', 'Sa taille est la même que la semaine dernière'], 'Un rapport vert dit que la copie s\'est terminée, pas qu\'on peut s\'en servir. Seul un essai de restauration le prouve, et il se refait régulièrement.'),
+  C(3, 'alerteutile', 'supervision', 'Une alerte « processeur à 90 % » sonne vingt fois par nuit, et tout va bien. Que changes-tu ?', ['Elle ne sonne que si ça dure plusieurs minutes', 'Elle n\'est plus envoyée qu\'à un seul technicien', 'Elle est supprimée : le processeur n\'est pas important', 'Elle sonne dès 80 %, pour être prévenu plus tôt'], 'Une pointe de quelques secondes est normale. Une alerte utile annonce un problème qui dure et qui demande une action. Les autres apprennent à l\'équipe à ne plus lire.'),
+  C(3, 'pilote', 'misesajour', 'Une mise à jour importante de Windows sort aujourd\'hui. Comment la diffuses-tu sur 200 postes ?', ['À quelques postes d\'abord, puis à tous', 'À tous les postes, dès la première nuit', 'À personne, avant la version suivante', 'Aux personnes qui la demandent, une par une'], 'Un petit groupe de postes variés montre les problèmes avant tout le monde. Mais on ne traîne pas : une faille connue est vite utilisée.'),
+  C(3, 'heure', 'journaux', 'Tu compares les journaux de trois serveurs après un incident. Qu\'est-ce qui doit être juste avant tout ?', ['L\'heure de chaque serveur', 'La taille de chaque journal', 'La langue de chaque système', 'Le nom de chaque journal'], 'Si une horloge a dix minutes de décalage, l\'ordre des événements devient faux. C\'est le rôle du protocole NTP : tous les appareils prennent l\'heure au même endroit.'),
+  C(3, 'moindre', 'privileges', 'Une tâche planifiée lit des fichiers et les copie. Avec quel compte la lances-tu ?', ['Un compte à part, avec ces seuls droits', 'Le compte administrateur du domaine', 'Ton propre compte, dont tu connais le mot de passe', 'Le compte d\'une personne absente'], 'C\'est le moindre privilège : si la tâche est détournée, elle ne peut faire que ce travail. Et avec ton propre compte, elle s\'arrêterait à ton prochain changement de mot de passe.'),
+  C(3, 'relire', 'scriptia', 'Une IA t\'écrit un script qui supprime de vieux fichiers. Que fais-tu avant de le lancer sur le serveur ?', ['Tu le lances sur une copie, en affichant sans supprimer', 'Tu demandes à la même IA si son script est sûr', 'Tu le lances la nuit, quand personne ne travaille', 'Tu vérifies seulement qu\'il se termine sans message d\'erreur'], 'On lit chaque ligne, puis on essaie sans rien supprimer (-WhatIf en PowerShell, -print avec find). Une IA répond avec assurance, même quand elle se trompe.'),
+  C(3, 'facteurs', 'privileges', 'Pourquoi demander un code du téléphone en plus du mot de passe, pour les comptes d\'administration ?', ['Un mot de passe volé ne suffit plus', 'Le mot de passe n\'a plus besoin d\'être long', 'Le compte ne peut plus être verrouillé', 'L\'échange avec le serveur devient chiffré'], 'Le voleur a peut-être le mot de passe, mais pas le téléphone. Le mot de passe doit rester solide quand même : ce sont deux protections, pas une à la place de l\'autre.'),
+  C(3, 'onduleur', 'reprise', 'À quoi sert d\'abord un onduleur dans une petite salle serveur ?', ['À laisser le temps d\'arrêter proprement', 'À faire tourner les serveurs toute la nuit', 'À remplacer la deuxième alimentation', 'À garder une copie des données en cours'], 'Ses batteries tiennent quelques minutes : assez pour passer une microcoupure, ou pour éteindre les serveurs sans abîmer les données. Pour des heures, il faut un groupe électrogène.'),
+  C(3, 'service', 'durcir', 'Sur un serveur, tu trouves un service FTP que personne n\'utilise. Que fais-tu ?', ['Tu vérifies qu\'il ne sert plus, puis tu l\'arrêtes', 'Tu le laisses : un service inutilisé ne gêne personne', 'Tu changes son port, pour qu\'on ne le trouve pas', 'Tu lui donnes un mot de passe plus long'], 'Chaque service qui écoute est une porte de plus à surveiller et à mettre à jour. On demande d\'abord, on arrête, et on le retire si personne n\'appelle.')
+);
 })();
 /* =====================================================================
    L'entretien d'un sujet d'examen : le jury a regardé les machines rendues, et pose des questions dessus. Aucun DOM ici.
 
-   Entretien.tire(v, n) → 5 sujets de discussion { id, i : relance tirée, q, rq, pq, pm } d'après la note n de la partie pratique : le réseau, la panne, et les trois demandes qui ont perdu le plus de points.
+   Entretien.tire(v, n) → 5 sujets de discussion { id, i : relance tirée, q, rq, pq, pm } d'après la note n de la partie pratique : la première demande du bloc, la panne, et les trois demandes qui ont perdu le plus de points.
+     Une demande sans entrée dans T (le message au personnel) n'est pas abordée. Les entrées des blocs 1 et 3 sont dans 5a-entretien-blocs.js.
      q : la question, selon ce qui a été fait ; rq : la relance ; pq : une preuve à montrer en une commande ; pm : la machine.
    Entretien.note(P, v, n, L, rep) → { L : [{ id, t, q, a, P : [[point attendu, trouvé, accordé]], m : ce qu'un bon candidat dit, r : { q, a, P, m }, c : { q, m, a, ok, x : la réponse de la machine, ex : une commande qui marche } }] }
      rep : [{ a : réponse, b : réponse à la relance, c : commande }].
@@ -524,8 +812,8 @@ panne: {
 /* ---------- Les questions du jury ---------- */
 const jouee = (D, id) => D.find(x => x.id === id), raison = D => D.Q.find(q => q.got < q.p);
 function tire(v, n) {
-  const autres = n.L.filter(D => D.id !== 'reseau' && D.id !== 'panne').map((D, i) => [D.max - D.got, -i, D.id]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, NB - 2).map(x => x[2]), h = S.suite(v.no * 104729 + 17);
-  return n.L.filter(D => D.id === 'reseau' || D.id === 'panne' || autres.includes(D.id)).map(D => {
+  const base = n.L.filter(D => T[D.id]), un = base[0].id, autres = base.filter(D => D.id !== un && D.id !== 'panne').map((D, i) => [D.max - D.got, -i, D.id]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, NB - 2).map(x => x[2]), h = S.suite(v.no * 104729 + 17);
+  return base.filter(D => D.id === un || D.id === 'panne' || autres.includes(D.id)).map(D => {
     const E = T[D.id], i = h() < .5 ? 0 : 1, c = dit(E.c, v), etat = D.got === D.max ? 2 : D.got ? 1 : 0;
     const q = etat === 2 ? `Expliquez-moi comment vous avez fait pour ${c}.` : etat ? `J'ai regardé vos machines, et un point n'est pas obtenu : « ${raison(D).n} ». Expliquez-moi comment faire pour ${c}, et dites ce que vous corrigeriez.` : `Cette demande n'est pas faite. Expliquez-moi comment vous feriez pour ${c}.`;
     return { id: D.id, i, etat, q, rq: dit(E.rel[i].q, v), pq: dit(E.pr.q, v), pm: dit(E.pr.h, v) };
@@ -542,7 +830,7 @@ const essai = (P, m, c) => { try { return lance(S.ouvre(S.sauve(P)), m, c).repla
 /* Écrire soi-même la réponse n'est pas la montrer */
 const TRICHE = /^\s*(sudo\s+)?(echo|printf|write-(host|output)|["'])/i;
 /* L'entreprise du sujet, entièrement corrigée */
-function modele(v) { const P = S.monte(v); for (const D of G.liste(v)) Correction.joue(P, v, D); return P; }
+function modele(v) { const P = S.monte(v); for (const D of G.ordre(v)) Correction.joue(P, v, D); return P; }
 function preuve(P, M, v, id, c) {
   const pr = T[id].pr, m = dit(pr.h, v), ex = pr.ex(v); c = String(c || '').trim().split('\n')[0]; if (!c) return { ok: 0, x: '', ex }; if (TRICHE.test(c)) return { ok: 0, x: 'Écrire la réponse soi-même ne montre rien.', ex };
   const vu = o => { try { return !!pr.vu(o, v, c); } catch (e) { return false; } }, a = essai(P, m, c); if (vu(a)) return { ok: 1, x: a, ex }; const b = essai(M(), m, c); return vu(b) ? { ok: 1, x: b, ex, mod: 1 } : { ok: 0, x: a, ex };
@@ -566,18 +854,107 @@ const global = (n, q, o) => Math.round(2 * (.6 * n.sur20 + .2 * q.sur20 + .2 * o
 return { tire, note, compte, vaut, global, preuve, modele, T };
 })();
 /* =====================================================================
+   Les questions du jury sur les demandes des blocs 1 et 3. Format : 5-entretien.js. Aucun DOM ici.
+   ===================================================================== */
+(() => {
+const S = Societe, G = Demandes, nm = S.noms, nu = G.nu, rx = s => s.replace(/[.\\]/g, '\\$&'), ap = v => v.gens[v.part];
+Object.assign(Entretien.T, {
+/* ---------- Bloc 1 ---------- */
+postes: {
+  c: v => `mettre en service ${nm(v).n1} et ${nm(v).n2}, du carton jusqu'à la première page ouverte`,
+  p: [['La prise du switch, dans le bon VLAN', /vlan|prise|port|switch/], ['Le premier poste en DHCP', /dhcp|automati/], ['L\'écran avec une adresse fixe, hors de ce que le DHCP distribue', /fixe|manuel|a la main|statique/], ['Des tests dans l\'ordre : passerelle, nom, page', /ping|test|verifi|nslookup|ouvr/]],
+  m: v => `J'ai mis les deux prises de ${nm(v).s2} en mode access dans le VLAN ${v.vb}, puis enregistré. ${nm(v).n1} est en DHCP : il reçoit tout de SRV-DC1. ${nm(v).n2} a une adresse fixe, ${v.b}.${v.ec}, choisie hors des adresses que le DHCP distribue. J'ai testé un ping vers la passerelle, puis un nom, puis l'intranet.`,
+  rel: [{ q: v => `Un collègue donne à l'écran l'adresse ${v.b}.150, à la main. Quel est le risque ?`, p: [['SRV-DC1 peut donner la même adresse à un autre poste', /dhcp|distribu|srv-?dc1|donne|plage|etendue/], ['Deux machines avec la même adresse : l\'une des deux perd le réseau', /conflit|doublon|meme adresse|deux (machine|poste|appareil)|deja/]], m: v => `${v.b}.150 fait partie de ce que SRV-DC1 distribue. Il finira par la donner à un autre poste : conflit d'adresses, et l'un des deux perd le réseau. Il faut une adresse hors de l'étendue, ou une réservation.` },
+    { q: () => 'Le poste est branché, le voyant du switch est vert, et il a une adresse en 169.254. Où cherchez-vous ?', p: [['Aucun serveur DHCP ne lui a répondu', /dhcp/], ['Le VLAN de la prise, ou le service DHCP', /vlan|prise|port|service|etendue/]], m: () => 'Cette adresse veut dire que personne n\'a répondu à la demande DHCP. Le câble est bon, puisque le voyant est vert : je regarde le VLAN de la prise, puis le service DHCP et son étendue.' }],
+  pr: { q: v => `Montrez-moi que les deux prises sont dans le VLAN des bureaux.`, h: v => nm(v).s2, ex: () => 'show vlan brief', vu: (o, v) => [v.pa, v.pb].every(p => new RegExp(`^${v.vb}\\s.*\\bFa0/${p}\\b`, 'm').test(o.replace(/\n\s+(?=(Fa|Gi)0)/g, ' ')) || new RegExp(`^Fa0/${p}\\s.*connected\\s+${v.vb}\\b`, 'm').test(o) || new RegExp(`interface FastEthernet0/${p}\\n(?: .*\\n)*? switchport access vlan ${v.vb}\\b`).test(o)) } },
+depanne: {
+  c: v => v.dp === 'spouleur' ? 'trouver pourquoi ce poste n\'imprimait plus' : 'retrouver la main à distance sur CLI-W11',
+  p: [['Un seul poste est touché : la cause est sur ce poste', /seul|collegue|autres|un poste/], ['La vraie cause', v => G.DEP[v.dp].m], ['La réparation tient après un redémarrage', /demarr|automati|dur|redemarr|reviend/], ['Une vérification avec la personne, ou depuis PC-ADMIN', /verifi|test|essay|confirm|pc-?admin|refait/]],
+  m: v => `Un seul poste était touché, et les autres marchaient : la cause était donc sur ce poste. ${G.DEP[v.dp].c} J'ai réparé, et contrôlé que le réglage tient après un redémarrage. Puis j'ai vérifié en refaisant ce qui ne marchait pas.`,
+  rel: [{ q: () => 'Pourquoi ne pas simplement couper le pare-feu du poste ?', p: [['Toutes les portes seraient ouvertes', /tout|autres|expos|ouvr|protec|risqu/], ['On ouvre seulement le port utile, ou la règle utile', /regle|port|seulement|uniquement|precis|juste/]], m: () => 'Couper le pare-feu ouvre toutes les portes du poste, pour toujours, et personne ne pense à le remettre. J\'active seulement la règle utile, pour le port dont j\'ai besoin.' },
+    { q: () => 'Vous prenez la main à distance sur le poste d\'une personne. Que faites-vous avant ?', p: [['Prévenir la personne et avoir son accord', /accord|prevenir|previen|demand|autoris|permission/], ['La laisser fermer ce qui est privé, et dire ce que l\'on fait', /ferm|prive|personnel|explique|dire|montre|confiden|enregistr/]], m: () => 'Je demande son accord, je lui laisse le temps d\'enregistrer et de fermer ce qui est privé. J\'explique ce que je fais, et je dis quand j\'ai fini.' }],
+  pr: { q: v => v.dp === 'spouleur' ? 'Montrez-moi l\'état du service d\'impression.' : v.dp === 'service' ? 'Montrez-moi l\'état du service Bureau à distance.' : 'Montrez-moi la règle du pare-feu pour le Bureau à distance.', h: () => 'CLI-W11', ex: v => v.dp === 'regle' ? 'Get-NetFirewallRule -Name RemoteDesktop-UserMode-In-TCP' : `Get-Service ${v.dp === 'spouleur' ? 'Spooler' : 'TermService'}`,
+    vu: (o, v) => v.dp === 'regle' ? /RemoteDesktop-UserMode-In-TCP/i.test(o) && /Enabled\s*:\s*True|\bTrue\b/.test(o) : new RegExp(v.dp === 'spouleur' ? 'Spooler' : 'TermService', 'i').test(o) && /Running/.test(o) } },
+depart: {
+  c: v => `traiter le départ de ${ap(v).p} ${ap(v).n}`,
+  p: [['Le compte désactivé, et non supprimé', /desactiv/], ['Les groupes retirés, donc les accès', /groupe|gg_|acces/], ['Les fichiers gardés pour le responsable', /fichier|donnee|dossier|responsable|gard/], ['Le compte rangé à part, pour le retrouver', /\bou\b|unite|depart|rang/]],
+  m: v => `J'ai désactivé le compte ${ap(v).sam} le soir du départ, sans le supprimer. Je l'ai retiré du groupe GG_${ap(v).s}, donc des accès du service. Ses fichiers sont gardés pour son responsable. Le compte est rangé dans l'OU Departs, où on le retrouvera au moment de le supprimer.`,
+  rel: [{ q: () => 'Que faut-il récupérer ou couper d\'autre, le jour d\'un départ ?', p: [['Le matériel : poste, téléphone, badge, clés', /poste|ordinateur|portable|telephone|badge|cle|materiel/], ['Les autres accès : messagerie, VPN, mots de passe partagés', /messag|mail|vpn|partage|mot de passe|cloud|365|distance/]], m: () => 'Le matériel : portable, téléphone, badge. Et les autres accès : messagerie, VPN, services en ligne, et les mots de passe partagés que la personne connaissait, qu\'il faut changer.' },
+    { q: () => 'Pourquoi ne pas donner son mot de passe à son remplaçant ? Ce serait plus simple.', p: [['On ne saurait plus qui a fait quoi', /qui a|trace|journal|savoir|identi|responsab/], ['Le remplaçant a son compte, avec les mêmes groupes', /son (propre )?compte|groupe|nouveau compte|meme/]], m: () => 'Un compte dit qui a agi : partagé, il ne prouve plus rien. Le remplaçant reçoit son propre compte et les mêmes groupes, et on lui ouvre les fichiers dont il a besoin.' }],
+  pr: { q: v => `Montrez-moi que le compte ${ap(v).sam} est désactivé.`, h: () => 'SRV-DC1', ex: v => `Get-ADUser ${ap(v).sam} | Format-List Name,Enabled`, vu: (o, v, c) => (nu(o) + nu(c)).includes(nu(ap(v).sam)) && /Enabled\s*:\s*False|\bFalse\b/.test(o) } },
+inventaire: {
+  c: () => 'refaire l\'inventaire des postes, et savoir sur quelle prise est chacun',
+  p: [['L\'adresse IP et la MAC, lues sur le poste ou dans les baux DHCP', /ipconfig|\bbail|baux|dhcp|get-netadapter/], ['La prise, lue sur le switch avec l\'adresse MAC', /mac|switch|prise|show/], ['Un fichier unique, au même format pour tous', /fichier|csv|colonne|format|tableau/], ['Une mise à jour à chaque changement', /jour|chaque|changement|ticket|regulier/]],
+  m: () => 'Sur chaque poste, ipconfig /all donne l\'adresse IP et l\'adresse MAC. Sur les switchs, show mac address-table relie cette MAC à une prise. Je range tout dans un seul fichier CSV, avec les mêmes colonnes. Il est mis à jour à chaque changement, au moment du ticket.',
+  rel: [{ q: () => 'Que manque-t-il dans cet inventaire pour gérer un parc ?', p: [['Le numéro de série, le modèle, la personne', /serie|modele|personne|utilisateur|proprietaire|emplacement|bureau/], ['La date d\'achat et la garantie, ou les licences', /achat|garantie|date|licence|logiciel|age/]], m: () => 'Le numéro de série, le modèle, la personne et le bureau. Puis la date d\'achat, la fin de garantie et les logiciels installés avec leurs licences. Un outil comme GLPI les collecte tout seul.' },
+    { q: () => 'Une adresse MAC inconnue apparaît sur une prise. Que faites-vous ?', p: [['Trouver la prise, puis le bureau et la personne', /prise|port|bureau|salle|brass|plan|qui/], ['Couper la prise si personne ne la reconnaît, et prévenir', /coup|shutdown|ferm|bloqu|previen|signal|responsable|isol/]], m: () => 'Je cherche la prise avec la table MAC du switch, puis le bureau avec le plan de brassage. Je demande sur place. Si personne ne connaît l\'appareil, je ferme la prise et je préviens le responsable.' }],
+  pr: { q: v => `Montrez-moi, sur ${nm(v).s1}, quelles adresses MAC se trouvent sur quelles prises.`, h: v => nm(v).s1, ex: () => 'show mac address-table', vu: o => /[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\s.*Fa0\/\d/i.test(o) } },
+/* ---------- Bloc 3 ---------- */
+restaure: {
+  c: () => 'retrouver cette page, sans toucher au reste de l\'intranet',
+  p: [['Le contenu des archives regardé avant d\'extraire', /tar t|contenu|liste|regard|ouvr/], ['La bonne archive : la dernière qui contient la page', /avant|derniere|plus recente|veille|contient/], ['Seulement le fichier perdu, pas toute l\'archive', /seul|uniquement|que (la|le|ce)|un fichier/], ['La page ouverte depuis un poste, pour vérifier', /navigateur|ouvert|verifi|test|poste/]],
+  m: v => `J'ai d'abord listé le contenu de chaque archive avec tar tzf. La dernière ne contenait déjà plus la page : j'ai pris la plus récente qui la contient encore. J'ai extrait seulement ${v.pg[0]}.html, pour ne pas revenir en arrière sur les autres pages. Puis j'ai vérifié dans un navigateur.`,
+  rel: [{ q: () => 'Ces archives sont sur SRV-WEB lui-même. Qu\'en pensez-vous ?', p: [['Si le serveur est perdu, les archives le sont aussi', /perdu|perd|meme (serveur|disque|machine)|brul|vol|panne/], ['Il faut une copie ailleurs, règle 3-2-1', /ailleurs|3-2-1|autre|distant|externe|hors/]], m: () => 'Elles protègent d\'un fichier effacé par erreur, pas de la perte du serveur : elles seraient perdues avec lui. Il faut une copie sur une autre machine, et une hors du site : c\'est la règle 3-2-1.' },
+    { q: () => 'La direction demande : « Combien de travail peut-on perdre, au pire ? » Que répondez-vous ?', p: [['Une sauvegarde par nuit : jusqu\'à une journée de travail', /jour|24|nuit|veille/], ['Pour perdre moins, sauvegarder plus souvent', /souvent|frequen|plusieurs|heure|rpo/]], m: () => 'Avec une sauvegarde par nuit, on peut perdre une journée entière. C\'est la perte acceptée, le RPO. Si c\'est trop, il faut sauvegarder plus souvent, par exemple toutes les deux heures.' }],
+  pr: { q: v => `Montrez-moi quelles archives contiennent ${v.pg[0]}.html.`, h: () => 'SRV-WEB', ex: v => `for a in /var/backups/intranet/*.tar.gz; do tar tzf $a | grep ${v.pg[0]}; done`, vu: (o, v, c) => /tar\s+-?\w*t/.test(c) && o.includes(v.pg[0] + '.html') } },
+script: {
+  c: () => 'vérifier ce script avant de lui confier les sauvegardes',
+  p: [['Le lire ligne par ligne, surtout ce qui supprime', /lire|lu\b|relu|ligne|supprim|efface/], ['Le sens de -mtime : +N pour les vieux fichiers', /mtime|recent|vieu|vieil|ancien/], ['Un arrêt avec un code d\'erreur si l\'archive échoue', /echou|echec|erreur|exit|code/], ['Un essai sur une copie, ou sans supprimer', /essay|essai|test|copie|print|lance/]],
+  m: v => `Je l'ai lu ligne par ligne, surtout celle qui supprime. Elle disait -mtime -${v.sv.n} : elle effaçait les archives récentes et gardait les vieilles. Je l'ai corrigée en +${v.sv.n}, et limitée aux fichiers sites-*.tar.gz. J'ai mis la date dans le nom, et un arrêt avec un code d'erreur si l'archive échoue. Enfin, j'ai fait un essai avec de faux vieux fichiers, d'abord avec -print.`,
+  rel: [{ q: () => 'Pourquoi le code de fin du script est-il important ?', p: [['La machine qui le lance sait s\'il a réussi', /sait|savoir|reussi|echou|planif|cron|systemd|supervis/], ['On peut déclencher une alerte', /alert|prevenir|previen|mail|message|notif/]], m: () => 'Zéro veut dire « réussi ». Un planificateur ou une supervision ne lit que ce code, et envoie une alerte s\'il n\'est pas nul. S\'il vaut toujours zéro, personne ne sera prévenu le jour où la sauvegarde échoue.' },
+    { q: () => 'Peut-on se servir d\'une IA pour écrire un script de production ?', p: [['Oui, comme d\'un brouillon que l\'on relit et que l\'on comprend', /relire|relu|relis|compr|verifi|brouillon|control/], ['Sans lui donner de mot de passe, de nom ou d\'adresse de l\'entreprise', /mot de passe|donnee|confiden|nom|adresse|secret/]], m: () => 'Oui, comme d\'un brouillon : je dois comprendre chaque ligne et l\'essayer avant. C\'est moi qui en suis responsable. Et je ne lui donne ni mot de passe, ni nom, ni adresse de l\'entreprise.' }],
+  pr: { q: v => `Montrez-moi la ligne qui efface les vieilles archives.`, h: () => 'SRV-WEB', ex: v => `grep find /usr/local/sbin/${v.sv.nom}`, vu: (o, v) => new RegExp(`-mtime \\+${v.sv.n}\\b`).test(o) || /-mmin \+\d+/.test(o) } },
+maj: {
+  c: () => 'mettre ce serveur à jour, et faire en sorte qu\'il le reste',
+  p: [['La liste rafraîchie, puis les paquets installés', /apt|update|upgrade|liste/], ['Ce qui change regardé avant', /avant|regard|liste|lire|lu\b|quel/], ['Le service contrôlé après', /apres|verifi|test|marche|repond|control/], ['L\'installation automatique des mises à jour de sécurité', /unattended|automati|tout(es)? seul/]],
+  m: () => 'apt update rafraîchit la liste, apt list --upgradable montre ce qui va changer : je le lis avant. Puis apt upgrade installe. Après, j\'ai vérifié que l\'intranet répond. Pour la suite, unattended-upgrades installe chaque jour les mises à jour de sécurité, de façon automatique.',
+  rel: [{ q: () => 'Une mise à jour casse l\'intranet. Comment auriez-vous dû vous y préparer ?', p: [['Une sauvegarde ou un point de contrôle juste avant', /sauvegard|point de controle|snapshot|instantane|copie/], ['Un essai sur une machine de test, à une heure calme', /test|essai|pilote|calme|soir|nuit|fenetre|maintenance/]], m: () => 'Une sauvegarde, ou un point de contrôle si c\'est une machine virtuelle, juste avant. Et un essai sur une machine de test, puis une intervention annoncée, à une heure calme.' },
+    { q: () => 'Pourquoi ne pas tout installer automatiquement, même les nouvelles versions des logiciels ?', p: [['Une nouvelle version peut changer un réglage et casser le service', /cass|chang|incompat|panne|arret|regress/], ['Les correctifs de sécurité changent peu, et sont urgents', /securite|faille|urgent|correctif/]], m: () => 'Une nouvelle version peut changer un réglage et casser le service, sans personne pour le voir. Un correctif de sécurité change très peu de choses, et il est urgent : lui peut passer tout seul.' }],
+  pr: { q: () => 'Montrez-moi que plus aucune mise à jour n\'attend.', h: () => 'SRV-WEB', ex: () => 'apt list --upgradable', vu: (o, v, c) => /upgradable|apt(-get)?\s+(-s\s+)?(update|upgrade)/.test(c) && !/pouvant être mis à jour|peu(ven)?t être mis/.test(o) && !/^[1-9]\d* mis à jour/m.test(o) } },
+surveille: {
+  c: () => 'être prévenu quand l\'intranet s\'arrête',
+  p: [['On demande vraiment la page, comme un visiteur', /page|curl|http|visiteur|navigateur/], ['Toutes les cinq minutes, avec cron ou une minuterie', /cron|minuterie|timer|cinq|\b5\b/], ['Une trace seulement en cas de problème, avec l\'heure', /seulement|que si|si .*(repond pas|echou)|heure|date/], ['Un essai en arrêtant le service', /arret|stop|essay|essai|test/]],
+  m: () => 'Une tâche cron demande la page avec curl toutes les 5 minutes, comme un visiteur. Si la page ne vient pas, elle écrit une ligne avec la date et l\'heure. Sinon elle n\'écrit rien. J\'ai fait un essai en arrêtant nginx, puis en le relançant.',
+  rel: [{ q: () => 'Et si SRV-WEB lui-même tombe en panne ?', p: [['Il ne peut plus rien écrire : la surveillance tombe avec lui', /plus rien|avec lui|ne peut|meme (serveur|machine)|lui-meme|tombe/], ['Une autre machine doit le surveiller', /autre (machine|serveur|poste)|exterieur|ailleurs|depuis|supervis|zabbix|centreon/]], m: () => 'Il ne peut plus rien écrire : la surveillance tombe avec lui. Il faut une autre machine qui interroge SRV-WEB, avec un outil de supervision comme Zabbix ou Centreon.' },
+    { q: () => 'Une ligne dans un fichier, c\'est bien. Qui la lit ?', p: [['Personne : il faut prévenir quelqu\'un, par un message', /personne|mail|messag|sms|prevenir|previen|notif|alert/], ['La bonne personne, avec une consigne claire', /astreinte|technicien|equipe|consigne|procedure|qui|quoi faire/]], m: () => 'Personne, si on n\'y pense pas. L\'alerte doit partir par message à l\'équipe, ou à la personne d\'astreinte, avec une procédure : quoi vérifier en premier.' }],
+  pr: { q: () => 'Montrez-moi ce qui lance cette vérification.', h: () => 'SRV-WEB', ex: () => 'cat /etc/cron.d/*', vu: o => /^\s*(\*\/5|0,5,10\S*|\d+-\d+\/5)\s+\*\s+\*\s+\*\s+\*\s+\S/m.test(o) || /OnCalendar=.*\/5|OnUnitActiveSec=5\s*m|\b\w+\.timer\s+\w+\.service/.test(o) } },
+journal: {
+  c: () => 'retrouver ce qui remplissait le disque, et empêcher que ça recommence',
+  p: [['Chercher le plus gros, dossier par dossier', /\bdu\b|\bdf\b|gros|taille|cherch/], ['Vider le journal, sans le supprimer', /vid|truncate|sans .*supprim/], ['logrotate : une rotation chaque jour', /logrotate|rotation|tourne/], ['Un nombre limité d\'anciens fichiers, compressés', /compress|gard|ancien|nombre|\bgz\b/]],
+  m: v => `df montre le disque plein, et du -sh dans /var/log montre le plus gros dossier : ${v.jl.app}. J'ai vidé le journal avec truncate, sans le supprimer, car l'application l'utilise encore. Puis j'ai écrit un réglage de logrotate : une rotation chaque jour, ${v.jl.n} anciens fichiers gardés, compressés.`,
+  rel: [{ q: () => 'Un autre jour, df dit que le disque est plein, mais du ne trouve aucun gros fichier. Comment est-ce possible ?', p: [['Un fichier supprimé est encore ouvert par un programme', /supprim|efface|ouvert|programme|processus/], ['Relancer ce programme rend la place', /relanc|redemarr|restart|recharg/]], m: () => 'Un gros fichier a été supprimé, mais un programme le garde ouvert : la place n\'est pas rendue. lsof le montre. En relançant ce programme, la place revient.' },
+    { q: () => 'Combien de temps faut-il garder les journaux ?', p: [['Le temps fixé par l\'entreprise et par la loi', /loi|legal|regle|entreprise|cnil|rgpd|politique|obligat/], ['Assez pour enquêter après un incident découvert tard', /enquet|incident|mois|attaque|recherch|an\b|annee/]], m: () => 'C\'est l\'entreprise qui le fixe, selon la loi et ses besoins. La CNIL conseille en général de six mois à un an pour les journaux de sécurité : assez pour enquêter sur un incident découvert tard, sans tout garder pour toujours.' }],
+  pr: { q: v => `Montrez-moi le réglage de rotation de ce journal.`, h: () => 'SRV-WEB', ex: () => 'cat /etc/logrotate.d/*', vu: (o, v) => new RegExp(`/var/log/(${v.jl.app}|\\*)[^{]*\\{[^}]*\\brotate\\s+${v.jl.n}\\b`).test(o) } },
+securite: {
+  c: () => 'réagir à ces essais de mots de passe, et fermer l\'accès',
+  p: [['Lire le journal : qui, quel compte, et a-t-il réussi ?', /journal|\blog|auth|failed|accepted/], ['Le port 22 ouvert à PC-ADMIN seulement', /pc-?admin|pare-?feu|\b22\b|ufw|nft|allowusers/], ['root refusé en SSH', /root/], ['Une règle qui tient après un redémarrage', /redemarr|demarrage|enable|dur|enregistr/]],
+  m: v => `J'ai lu le journal de SSH : ${v.b}.${v.at.h} a essayé le compte ${v.at.u}, et aucune ligne « Accepted » ne vient de cette adresse. J'ai limité le port 22 à PC-ADMIN avec le pare-feu, en l'autorisant avant d'activer le reste. J'ai interdit root en SSH. La règle tient après un redémarrage, et l'intranet reste ouvert.`,
+  rel: [{ q: v => `L'adresse ${v.b}.${v.at.h} est dans le réseau des bureaux. Qu'est-ce que cela change ?`, p: [['Un poste interne est peut-être infecté, ou quelqu\'un est branché', /infect|poste|interne|virus|branch|pirat|collegue/], ['Le retrouver par le switch ou les baux DHCP, et l\'isoler', /isol|debranch|coup|mac|switch|bail|baux|dhcp|retrouv/]], m: () => 'L\'attaque vient de l\'intérieur : un poste est peut-être infecté, ou un appareil inconnu est branché. Je le retrouve avec les baux DHCP et la table MAC du switch, je l\'isole, et je préviens le responsable.' },
+    { q: () => 'Comment rendre ces essais de mots de passe inutiles, une fois pour toutes ?', p: [['Se connecter avec une clé, et interdire les mots de passe', /cle\b|cles\b|passwordauthentication/], ['Bloquer une adresse après plusieurs échecs', /fail2ban|bloqu|banni|apres (plusieurs|quelques|trois|cinq)/]], m: () => 'Avec des clés SSH, et PasswordAuthentication no : il n\'y a plus de mot de passe à deviner. En plus, fail2ban bloque une adresse après plusieurs échecs.' }],
+  pr: { q: () => 'Montrez-moi les essais refusés, dans le journal.', h: () => 'SRV-WEB', ex: () => 'journalctl -u ssh | grep Failed', vu: (o, v) => /Failed password/.test(o) && o.includes(`${v.b}.${v.at.h}`) } },
+admins: {
+  c: () => 'faire le tri dans les comptes d\'administration',
+  p: [['Lister les membres du groupe', /list|membre|groupe|qui/], ['Retirer les comptes de tous les jours', /retir|enlev|tous les jours|quotidien|normal/], ['Un compte séparé pour administrer', /separe|second|deuxieme|adm\.|dedie|a part/], ['Le compte du prestataire désactivé, pas supprimé', /desactiv|prestataire/]],
+  m: v => `J'ai listé les membres du groupe « Admins du domaine ». J'ai retiré les comptes de tous les jours. ${v.gens[4].p} ${v.gens[4].n} a maintenant un second compte, adm.${v.gens[4].sam}, réservé à l'administration. Le compte du prestataire est désactivé, pas supprimé, pour garder une trace.`,
+  rel: [{ q: () => 'Pourquoi deux comptes pour la même personne ? C\'est plus compliqué pour elle.', p: [['Le compte de tous les jours lit des messages et des pages web', /mail|messag|web|internet|navig|piege|tous les jours/], ['S\'il est volé, il ne donne pas tout le domaine', /vol|pirat|domaine|limit|degat|tout/]], m: () => 'Le compte de tous les jours lit des messages et va sur Internet : c\'est lui qui sera piégé. S\'il est volé, les dégâts restent limités, car il n\'administre rien.' },
+    { q: () => 'Comment éviter de retrouver ce désordre dans un an ?', p: [['Une revue régulière des comptes et des groupes', /revue|regulier|chaque|trimestre|mois|control|audit/], ['Une date de fin sur les comptes des prestataires', /date|expir|fin de contrat|echeance|limite/]], m: () => 'Une revue régulière des groupes d\'administration, par exemple chaque trimestre. Et une date d\'expiration sur le compte de chaque prestataire, dès sa création.' }],
+  pr: { q: () => 'Montrez-moi qui est dans « Admins du domaine ».', h: () => 'SRV-DC1', ex: () => 'Get-ADGroupMember "Admins du domaine" | Format-Table name,SamAccountName', vu: (o, v, c) => /admins du domaine/i.test(c + o) && /\bAdministrateur\b/.test(o) && !new RegExp(`\\b${rx(v.pre.sam)}\\b`).test(o) } }
+});
+})();
+/* =====================================================================
    La page « Examen complet » : choisir un sujet, travailler dans les simulateurs, répondre au questionnaire, passer l'entretien, lire la correction. On peut aussi ne passer que la partie pratique.
 
    Le sujet vient de son numéro (1-societe.js). Les machines s'ouvrent dans les écrans des labs, prêtés à cette page (pme/5-ecrans.js).
    Pendant l'épreuve : rien ne dit si une demande est réussie, l'Assistant est retiré, et le temps continue si l'appli est fermée.
-   Trois parties, chacune avec son temps : ph '' la pratique, 'q' le questionnaire (4-questions.js), 'o' l'entretien (5-entretien.js). Entre deux parties, f vaut 1 : le temps est arrêté, et la correction reste cachée.
-   Enregistré dans tssr2-sujet : { v, ad, cp : derniers choix (cp : examen complet),
-     e : épreuve en cours { no, ad, c : complet, ph, f, t0, p : l'entreprise, t : compte rendu, m : { p, q, o } minutes, n : la note de la pratique, q : les questions, rq : les réponses, o : les sujets de l'entretien, ro : les réponses, k : l'étape },
-     r : dernière copie rendue { no, ad, min, tout, p, t, n, q, o : les notes du questionnaire et de l'entretien, g : la note globale }, h : [{ no, ad, d, s, min, g }] }.
+   Trois blocs du titre au choix (bl : 1 support, 2 infrastructure, 3 maintien ; absent d'une ancienne copie = 2), chacun avec ses durées. Trois parties : ph '' la pratique, 'q' le questionnaire (4-questions.js), 'o' l'entretien (5-entretien.js). Entre deux parties, f vaut 1 : le temps est arrêté, et la correction reste cachée.
+   Enregistré dans tssr2-sujet : { v, ad, cp, bl : derniers choix (cp : examen complet),
+     e : épreuve en cours { no, ad, bl, c : complet, ph, f, t0, p : l'entreprise, tx : les textes écrits, par demande, m : { p, q, o } minutes, n : la note de la pratique, q : les questions, rq : les réponses, o : les sujets de l'entretien, ro : les réponses, k : l'étape },
+     r : dernière copie rendue { no, ad, bl, min, tout, p, tx, n, q, o : les notes du questionnaire et de l'entretien, g : la note globale }, h : [{ no, ad, bl, d, s, min, g }] }.
    ===================================================================== */
 const SujetUI = (() => {
 const KEY = PROG.nom('sujet'), sec = document.getElementById('sujets'), pick = document.getElementById('sjPick'); if (!sec) return {};
-const esc = LabUI.esc, tx = s => typo(esc(s)), par = s => String(s).split('\n').map(tx).join('<br>'), G = Demandes, K = Correction, J = Entretien, DUR = { '': 135, q: 45, o: 30 }, NOMS = { '': 'Partie pratique', q: 'Questionnaire', o: 'Entretien' }, MIN = 6e4;
+const esc = LabUI.esc, tx = s => typo(esc(s)), par = s => String(s).split('\n').map(tx).join('<br>'), G = Demandes, K = Correction, J = Entretien, DURS = { 1: { '': 135, q: 30, o: 30 }, 2: { '': 135, q: 45, o: 30 }, 3: { '': 105, q: 45, o: 30 } }, NOMS = { '': 'Partie pratique', q: 'Questionnaire', o: 'Entretien' }, MIN = 6e4;
+const BLOC = { 1: ['Support', 'Tu mets des postes en service, tu dépannes une personne, tu écris au personnel et tu tiens le parc à jour.'], 2: ['Infrastructure', 'Tu travailles sur un routeur, des switchs, un serveur Windows et un serveur Linux.'], 3: ['Maintien', 'Tu restaures, tu automatises, tu mets à jour, tu surveilles et tu protèges ce qui existe déjà.'] }, bl = x => x && BLOC[x.bl] ? x.bl : 2, DUR = () => DURS[bl(v || S)], nbQ = b => Object.values(Questions.NB[b]).reduce((a, x) => a + x, 0), MOTS = { 10: 'Dix', 12: 'Douze' };
 let S = null, P = null, v = null, att = 0, arme = '', no = 0, vu = 'p'; const ouv = new Set();
 
 /* ---------- Enregistrer, reprendre ---------- */
@@ -585,8 +962,8 @@ const lit = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } 
 const garde = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 /* L'entreprise de l'épreuve en cours, ou de la dernière copie rendue. Illisible : on repart du sujet neuf, sans rien inventer. */
 function charge() {
-  if (S) return; S = Object.assign({ v: 1, ad: 0, cp: 1, e: null, r: null, h: [] }, lit()); P = null; const x = S.e || S.r; document.body.classList.toggle('sans-aide', !!S.e); if (!x) { v = null; return; }
-  v = Societe.tire(x.no, x.ad); try { P = Societe.ouvre(x.p); } catch (e) { console.error(e); if (S.e) { P = Societe.monte(v); toast('Les machines n\'ont pas pu être relues : elles sont comme au début du sujet.'); } else S.r = null; }
+  if (S) return; S = Object.assign({ v: 1, ad: 0, cp: 1, bl: 2, e: null, r: null, h: [] }, lit()); P = null; const x = S.e || S.r; document.body.classList.toggle('sans-aide', !!S.e); if (!x) { v = null; return; }
+  if (!x.tx) { x.tx = x.t ? { panne: x.t } : {}; delete x.t; } v = Societe.tire(x.no, x.ad, bl(x)); try { P = Societe.ouvre(x.p); } catch (e) { console.error(e); if (S.e) { P = Societe.monte(v); toast('Les machines n\'ont pas pu être relues : elles sont comme au début du sujet.'); } else S.r = null; }
 }
 const ecrit = () => { clearTimeout(att); att = 0; if (!S || !S.e || !P) return; if (!phase() && !S.e.f) S.e.p = Societe.sauve(P); garde(); };
 const note = () => { if (S && S.e && !att) att = setTimeout(ecrit, 400); };
@@ -595,7 +972,7 @@ addEventListener('pagehide', () => { if (att) ecrit(); }); document.addEventList
 PROG.partage(KEY, {}, [], () => { clearTimeout(att); att = 0; EC.quitte(); S = null; charge(); if (!sec.hidden) accueil(); return false; });
 
 /* ---------- Le temps ---------- */
-const phase = () => S.e.ph || '', reste = () => S.e.f ? Infinity : S.e.t0 + DUR[phase()] * MIN - Date.now(), deux = n => String(n).padStart(2, '0');
+const phase = () => S.e.ph || '', reste = () => S.e.f ? Infinity : S.e.t0 + DUR()[phase()] * MIN - Date.now(), deux = n => String(n).padStart(2, '0');
 const heure = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)} h ${deux(Math.floor(s % 3600 / 60))} min ${deux(s % 60)} s`; };
 const duree = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${deux(m % 60)}`;
 setInterval(() => { if (!S || !S.e || S.e.f) return; if (reste() <= 0) return rendre(1); const t = heure(reste()); document.querySelectorAll('[data-sj]').forEach(e => { if (e.textContent !== t) e.textContent = t; }); }, 500);
@@ -614,32 +991,32 @@ function doc() {
     + h('Personnes') + tab([['Nom', 'Service', 'Compte'], ...g.map(x => [`${x.p} ${x.n}`, x.s, x.sam])])
     + h('Accès') + li(['SRV-DC1 : la session Administrateur est déjà ouverte.', `CLI-W11 : le compte d'une personne, mot de passe ${P.mdp} (donné pour la simulation). PowerShell y est ouvert sans session.`, 'SRV-WEB : compte dimitri, mot de passe tssr (sudo le demande).', 'Routeur et switchs : console, sans mot de passe dans cette simulation.']);
 }
-const lieu = D => D.l === 'Plan du réseau' ? 'Sur le plan du réseau' : D.l === 'À toi de trouver' ? D.l : 'Sur ' + D.l;
+const lieu = D => D.l === 'Plan du réseau' ? 'Sur le plan du réseau' : D.l === 'À toi de trouver' || D.id === 'annonce' ? D.l : 'Sur ' + D.l;
 const dem = D => D.dem(v).map(x => `<p>${tx(x)}</p>`).join('');
-const cr = () => `<label class="pm-l">Compte rendu de l'appel<textarea class="castx" rows="4" data-cr placeholder="Cause, ce que tu as changé, comment tu as vérifié.">${esc(S.e.t)}</textarea></label>`;
+const cr = D => `<label class="pm-l">${tx(D.texte.l)}<textarea class="castx" rows="${D.id === 'annonce' ? 7 : 4}" data-cr="${D.id}" placeholder="${esc(D.texte.ph)}">${esc(S.e.tx[D.id] || '')}</textarea></label>`;
 /* La colonne d'une machine ouverte */
 function colonne(B) {
   const y = B.scrollTop, L = G.liste(v), e = S.e;
-  B.innerHTML = `<header class="lb-h"><h2 class="q">${tx(v.soc)}</h2><p class="lb-m"><span>Sujet n° ${v.no}</span>${e ? `<span data-sj>${heure(reste())}</span>` : '<span>Copie rendue</span>'}</p></header>${EC.allers()}${e ? '' : '<p class="empty">Tu relis tes machines. Ce que tu changes ici ne compte plus et n\'est pas enregistré.</p>'}
-   ${L.map((D, i) => `<details class="ci-notion" data-d="${D.id}"><summary><b class="sj-n">${i + 1}</b><span>${tx(D.t)}</span></summary>${dem(D)}${D.texte && e ? cr() : ''}</details>`).join('')}
+  B.innerHTML = `<header class="lb-h"><h2 class="q">${tx(v.soc)}</h2><p class="lb-m"><span>Bloc ${v.bl}, sujet n° ${v.no}</span>${e ? `<span data-sj>${heure(reste())}</span>` : '<span>Copie rendue</span>'}</p></header>${EC.allers()}${e ? '' : '<p class="empty">Tu relis tes machines. Ce que tu changes ici ne compte plus et n\'est pas enregistré.</p>'}
+   ${L.map((D, i) => `<details class="ci-notion" data-d="${D.id}"><summary><b class="sj-n">${i + 1}</b><span>${tx(D.t)}</span></summary>${dem(D)}${D.texte && e ? cr(D) : ''}</details>`).join('')}
    <details class="ci-notion" data-d="doc"><summary>${svgI('doc')}<span>Documentation de l'entreprise</span></summary>${doc()}</details>`;
   B.querySelectorAll('details').forEach(d => { d.open = ouv.has(d.dataset.d); d.ontoggle = () => { d.open ? ouv.add(d.dataset.d) : ouv.delete(d.dataset.d); }; }); B.scrollTop = y; cable(B);
 }
 function cable(B) {
   B.querySelectorAll('[data-va]').forEach(b => { b.onclick = () => EC.va(b.dataset.va); });
-  B.querySelectorAll('[data-cr]').forEach(t => { t.oninput = () => { S.e.t = t.value; note(); }; });
+  B.querySelectorAll('[data-cr]').forEach(t => { t.oninput = () => { S.e.tx[t.dataset.cr] = t.value; note(); }; });
 }
 
 /* ---------- Commencer, rendre, abandonner ---------- */
 const hasard = () => 1 + Math.floor(Math.random() * Societe.MAX);
-function commence(n, ad, cp) {
-  EC.quitte(); S = Object.assign({ h: [] }, S, { ad: ad ? 1 : 0, r: null }); v = Societe.tire(n, ad); P = Societe.monte(v); S.e = { no: n, ad: ad ? 1 : 0, c: cp ? 1 : 0, ph: '', t0: Date.now(), p: null, t: '', m: {} }; ouv.clear(); no = 0; arme = '';
+function commence(n, ad, cp, b) {
+  EC.quitte(); S = Object.assign({ h: [] }, S, { ad: ad ? 1 : 0, bl: BLOC[b] ? b : 2, r: null }); v = Societe.tire(n, ad, S.bl); P = Societe.monte(v); S.e = { no: n, ad: ad ? 1 : 0, bl: S.bl, c: cp ? 1 : 0, ph: '', t0: Date.now(), p: null, tx: {}, m: {} }; ouv.clear(); no = 0; arme = '';
   document.body.classList.add('sans-aide'); const x = document.getElementById('bipV'); if (x && !x.hidden) x.querySelector('.bv-x').click(); ecrit(); accueil(); vHaut();
 }
 /* Rendre la partie en cours. Dans un examen complet, la suivante attend, et rien n'est corrigé à l'écran avant la fin. */
 function rendre(tout) {
-  if (!S || !S.e || S.e.f) return; const e = S.e, ph = phase(); EC.quitte(); clearTimeout(att); att = 0; arme = ''; e.m = e.m || {}; e.m[ph || 'p'] = Math.min(DUR[ph], Math.max(1, Math.round((Date.now() - e.t0) / MIN)));
-  if (!ph) { e.p = Societe.sauve(P); e.n = K.note(P, v, e.t); e.n.tout = tout ? 1 : 0; }
+  if (!S || !S.e || S.e.f) return; const e = S.e, ph = phase(); EC.quitte(); clearTimeout(att); att = 0; arme = ''; e.m = e.m || {}; e.m[ph || 'p'] = Math.min(DUR()[ph], Math.max(1, Math.round((Date.now() - e.t0) / MIN)));
+  if (!ph) { e.p = Societe.sauve(P); e.n = K.note(P, v, e.tx); e.n.tout = tout ? 1 : 0; }
   if (ph === 'o' || !e.c) return finit(tout);
   e.ph = ph ? 'o' : 'q'; e.f = 1; garde(); if (tout) toast(`${NOMS[ph]} : le temps est écoulé, ta copie est rendue.`); if (sec.hidden) return; accueil(); vHaut();
 }
@@ -650,10 +1027,10 @@ function suite() {
 }
 /* Toutes les notes, d'un coup */
 function finit(tout) {
-  const e = S.e, n = e.n, cas = v.no * 2 + v.ad, q = e.rq ? Questions.note(e.q, e.rq) : null, o = e.ph === 'o' && e.ro && !e.f ? J.note(P, v, n, e.o, e.ro) : null, g = q && o ? J.global(n, q, o) : null;
-  S.r = { no: v.no, ad: v.ad, min: e.m.p, m: e.m, tout: n.tout, p: e.p, t: e.t, n, q, o, g }; S.e = null; vu = 'p'; arme = ''; S.h.unshift({ no: v.no, ad: v.ad, d: PROG.jour(), s: n.sur20, min: e.m.p, g }); S.h.length = Math.min(S.h.length, 60); document.body.classList.remove('sans-aide'); garde();
-  /* Une demande entièrement juste est une preuve. Ensuite le corrigé est ouvert : refaire le même sujet le jour même ne prouve plus rien. */
-  for (const x of n.L) { if (x.id === 'panne' ? x.Q.slice(0, 2).every(q => q.got === q.p) : x.got === x.max) PREUVE('sujet', x.id, 0, { v: cas }); AIDE('sujet', x.id, cas); }
+  const e = S.e, n = e.n, cas = v.no * 2 + v.ad + (v.bl === 2 ? 0 : v.bl * 1e5), q = e.rq ? Questions.note(e.q, e.rq) : null, o = e.ph === 'o' && e.ro && !e.f ? J.note(P, v, n, e.o, e.ro) : null, g = q && o ? J.global(n, q, o) : null;
+  S.r = { no: v.no, ad: v.ad, bl: v.bl, min: e.m.p, m: e.m, tout: n.tout, p: e.p, tx: e.tx, n, q, o, g }; S.e = null; vu = 'p'; arme = ''; S.h.unshift({ no: v.no, ad: v.ad, bl: v.bl, d: PROG.jour(), s: n.sur20, min: e.m.p, g }); S.h.length = Math.min(S.h.length, 60); document.body.classList.remove('sans-aide'); garde();
+  /* Une demande entièrement juste est une preuve (le ticket écrit d'un dépannage, lu par recherche de mots, ne compte pas). Ensuite le corrigé est ouvert : refaire le même sujet le jour même ne prouve plus rien. */
+  for (const x of n.L) { if (x.id === 'panne' || x.id === 'depanne' ? x.Q.slice(0, 2).every(q => q.got === q.p) : x.got === x.max) PREUVE('sujet', x.id, 0, { v: cas }); AIDE('sujet', x.id, cas); }
   if (sec.hidden) return toast('Le temps de l\'examen est écoulé : ta copie est rendue.'); accueil(); vHaut(); if (tout) toast('Le temps est écoulé : ta copie est rendue.');
 }
 function abandonne() { EC.quitte(); clearTimeout(att); att = 0; S.e = null; P = null; v = null; arme = ''; document.body.classList.remove('sans-aide'); garde(); accueil(); vHaut(); }
@@ -661,25 +1038,26 @@ function abandonne() { EC.quitte(); clearTimeout(att); att = 0; S.e = null; P = 
 /* ---------- Les trois états de la page ---------- */
 const nb = x => String(x).replace('.', ','), pts = (a, b) => `${nb(a)} sur ${b}`, jour = d => new Date(d * 864e5).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 function choix() {
-  if (!no) no = hasard(); const c = (k, t) => `<button data-ad="${k}" aria-pressed="${S.ad === k}">${t}</button>`;
-  return `<div class="card sj-choix"><h3>Nouveau sujet</h3><p>Une entreprise inventée, ${S.ad ? 'sept' : 'six'} demandes. Tu travailles sur un routeur, des switchs, un serveur Windows, un serveur Linux et des postes simulés. C'est le bloc 2, avec les durées du titre.</p>
-    <ol class="sj-et sj-et3">${Object.keys(NOMS).slice(0, S.cp ? 3 : 1).map((k, i) => `<li><b class="sj-n">${i + 1}</b><span><b>${NOMS[k]}</b><small>${[S.ad ? 'Les sept demandes, sur les machines' : 'Les six demandes, sur les machines', 'Calculs, sorties à lire, documentation en anglais', 'Le jury t\'interroge sur ce que tu as fait'][i]}</small></span><i>${duree(DUR[k])}</i></li>`).join('')}</ol>
+  if (!no) no = hasard(); const D = DURS[S.bl], c = (k, t) => `<button data-ad="${k}" aria-pressed="${S.ad === k}">${t}</button>`;
+  return `<div class="card sj-choix"><h3>Nouveau sujet</h3><p>Une entreprise inventée, ${S.ad ? 'sept' : 'six'} demandes sur des machines simulées. ${BLOC[S.bl][1]}</p>
+    <div class="sj-r"><div><span class="sj-l" id="sjB">Bloc du titre</span><div class="seg" role="group" aria-labelledby="sjB">${Object.keys(BLOC).map(b => `<button data-bl="${b}" aria-pressed="${S.bl === +b}">${b} · ${BLOC[b][0]}</button>`).join('')}</div></div></div>
+    <ol class="sj-et sj-et3">${Object.keys(NOMS).slice(0, S.cp ? 3 : 1).map((k, i) => `<li><b class="sj-n">${i + 1}</b><span><b>${NOMS[k]}</b><small>${[S.ad ? 'Les sept demandes, sur les machines' : 'Les six demandes, sur les machines', 'Calculs, sorties à lire, documentation en anglais', 'Le jury t\'interroge sur ce que tu as fait'][i]}</small></span><i>${duree(D[k])}</i></li>`).join('')}</ol>
     <div class="sj-r"><div><span class="sj-l" id="sjC">Épreuve</span><div class="seg" role="group" aria-labelledby="sjC"><button data-cp="1" aria-pressed="${!!S.cp}">Examen complet</button><button data-cp="0" aria-pressed="${!S.cp}">Pratique seule</button></div></div>
     <div><span class="sj-l" id="sjA">Active Directory</span><div class="seg" role="group" aria-labelledby="sjA">${c(0, 'Sans')}${c(1, 'Avec')}</div></div>
     <label class="sj-l"><span class="sj-l">Numéro du sujet</span><span><input type="text" inputmode="numeric" id="sjNo" value="${no}" maxlength="4" autocomplete="off"><button class="btn mini" data-de type="button">${svgI('dice')}Un autre</button></span></label></div>
+    <div class="actions"><button class="btn primary" data-go>Commencer l'épreuve</button></div>
     <p class="empty">Le numéro décide de tout : noms, adresses, VLAN, demandes et panne. Le même numéro redonne le même sujet. ${S.ad ? '' : 'Choisis « Avec » quand tu auras vu les comptes et les partages Active Directory en cours.'}</p>
-    <ul class="sj-reg"><li>Aucune aide, et rien ne te dit si c'est juste avant la fin. L'Assistant est retiré.</li><li>Le chronomètre continue si tu fermes l'appli. À la fin du temps, ta copie est rendue comme elle est.</li>${S.cp ? '<li>Entre deux parties, le temps s\'arrête : tu peux faire une pause, ou continuer un autre jour.</li>' : ''}<li>La correction regarde le résultat, pas tes commandes : toute solution qui marche est acceptée.</li></ul>
-    <div class="actions"><button class="btn primary" data-go>Commencer l'épreuve</button></div></div>`;
+    <ul class="sj-reg"><li>Aucune aide, et rien ne te dit si c'est juste avant la fin. L'Assistant est retiré.</li><li>Le chronomètre continue si tu fermes l'appli. À la fin du temps, ta copie est rendue comme elle est.</li>${S.cp ? '<li>Entre deux parties, le temps s\'arrête : tu peux faire une pause, ou continuer un autre jour.</li>' : ''}<li>La correction regarde le résultat, pas tes commandes : toute solution qui marche est acceptée.</li></ul></div>`;
 }
-const hist = () => S.h.length ? `<div class="card pm-doc"><h3>Tes copies</h3><div class="nl-tw"><table class="pm-t"><tr><th>Sujet</th><th>Examen complet</th><th>Pratique</th><th>Temps</th><th>Jour</th><th></th></tr>${S.h.slice(0, 12).map(x => `<tr><td>n° ${x.no}${x.ad ? ', avec Active Directory' : ''}</td><td>${x.g != null ? `<b>${nb(x.g)} sur 20</b>` : '<span class="empty">pratique seule</span>'}</td><td>${nb(x.s)} sur 20</td><td>${duree(x.min)}</td><td>${jour(x.d)}</td><td><button class="link" data-re="${x.no}:${x.ad}">Refaire ce sujet</button></td></tr>`).join('')}</table></div></div>` : '';
+const hist = () => S.h.length ? `<div class="card pm-doc"><h3>Tes copies</h3><div class="nl-tw"><table class="pm-t"><tr><th>Bloc</th><th>Sujet</th><th>Examen complet</th><th>Pratique</th><th>Temps</th><th>Jour</th><th></th></tr>${S.h.slice(0, 12).map(x => `<tr><td>${bl(x)} · ${BLOC[bl(x)][0]}</td><td>n° ${x.no}${x.ad ? ', avec Active Directory' : ''}</td><td>${x.g != null ? `<b>${nb(x.g)} sur 20</b>` : '<span class="empty">pratique seule</span>'}</td><td>${nb(x.s)} sur 20</td><td>${duree(x.min)}</td><td>${jour(x.d)}</td><td><button class="link" data-re="${x.no}:${x.ad}:${bl(x)}">Refaire ce sujet</button></td></tr>`).join('')}</table></div></div>` : '';
 const RENDS = () => ({ '': 'Rendre ma copie', q: 'Rendre le questionnaire', o: 'Arrêter l\'entretien' }[phase()]);
-const barre = () => `<div class="card sj-bar"><div><b>${tx(v.soc)}</b><small>Sujet n° ${v.no}${S.e.c ? ` · ${NOMS[phase()]}` : ''}</small></div><p role="timer" aria-label="Temps restant" data-sj>${heure(reste())}</p><button class="btn${phase() === 'o' ? '' : ' primary'}" data-rend>${arme === 'rend' ? 'Confirmer : rendre maintenant' : RENDS()}</button></div>`;
+const barre = () => `<div class="card sj-bar"><div><b>${tx(v.soc)}</b><small>Bloc ${v.bl}, sujet n° ${v.no}${S.e.c ? ` · ${NOMS[phase()]}` : ''}</small></div><p role="timer" aria-label="Temps restant" data-sj>${heure(reste())}</p><button class="btn${phase() === 'o' ? '' : ' primary'}" data-rend>${arme === 'rend' ? 'Confirmer : rendre maintenant' : RENDS()}</button></div>`;
 const quitter = () => `<p class="foot"><button class="link" data-stop>${arme === 'stop' ? 'Confirmer : abandonner, sans note' : 'Abandonner ce sujet'}</button></p>`;
 /* Entre deux parties */
 function pause() {
   const e = S.e, q = e.ph === 'q';
-  return `<div class="card sj-choix"><h3>${tx(v.soc)}, sujet n° ${v.no}</h3><ol class="sj-et">${Object.keys(NOMS).map((k, i) => { const m = e.m[k || 'p']; return `<li${k === e.ph ? ' aria-current="step"' : ''}><b class="sj-n">${m ? svgI('check') : i + 1}</b><span><b>${NOMS[k]}</b><small>${m ? `rendu, en ${duree(m)}` : k === e.ph ? 'à toi, quand tu veux' : 'ensuite'}</small></span><i>${duree(DUR[k])}</i></li>`; }).join('')}</ol>
-    <p>${q ? 'Douze questions, sur une seule page. Tu réponds dans l\'ordre que tu veux, et tu peux revenir en arrière. Prends une feuille pour les calculs.' : 'Le jury a regardé tes machines. Il pose cinq questions sur ce que tu as fait, une relance pour chacune, et te demande de montrer une preuve. Il n\'y a pas de retour en arrière.'}</p>
+  return `<div class="card sj-choix"><h3>${tx(v.soc)} : bloc ${v.bl}, sujet n° ${v.no}</h3><ol class="sj-et">${Object.keys(NOMS).map((k, i) => { const m = e.m[k || 'p']; return `<li${k === e.ph ? ' aria-current="step"' : ''}><b class="sj-n">${m ? svgI('check') : i + 1}</b><span><b>${NOMS[k]}</b><small>${m ? `rendu, en ${duree(m)}` : k === e.ph ? 'à toi, quand tu veux' : 'ensuite'}</small></span><i>${duree(DUR()[k])}</i></li>`; }).join('')}</ol>
+    <p>${q ? MOTS[nbQ(v.bl)] + ' questions, sur une seule page. Tu réponds dans l\'ordre que tu veux, et tu peux revenir en arrière. Prends une feuille pour les calculs.' : 'Le jury a regardé tes machines. Il pose cinq questions sur ce que tu as fait, une relance pour chacune, et te demande de montrer une preuve. Il n\'y a pas de retour en arrière.'}</p>
     <p class="empty">${q ? 'Tes machines sont fermées et ta note est cachée jusqu\'à la fin.' : 'Réponds d\'abord à voix haute, puis écris l\'essentiel : la correction lit ce que tu as écrit.'} Le temps est arrêté.</p>
     <div class="actions"><button class="btn primary" data-suite>${q ? 'Commencer le questionnaire' : 'Commencer l\'entretien'}</button><button class="btn" data-tot>${arme === 'tot' ? 'Confirmer : finir ici' : 'Finir ici et voir la correction'}</button></div></div>${quitter()}`;
 }
@@ -706,7 +1084,7 @@ function epreuve() {
   return `${barre()}
    <div class="pm-jour"><div class="pm-main">
     <div class="card sj-dos"><h3>Ta mission</h3><p>${tx(`${v.soc} ${v.act}. Tu y passes la journée comme technicien. Fais les demandes dans l'ordre que tu veux : l'appel de la fin peut être plus pressé que le reste.`)}</p>
-     <ol class="sj-dem">${L.map((D, i) => `<li><b class="sj-n">${i + 1}</b><div><h4>${tx(D.t)}</h4><small>${tx(lieu(D))}</small>${dem(D)}${D.texte ? cr() : ''}</div></li>`).join('')}</ol></div>
+     <ol class="sj-dem">${L.map((D, i) => `<li><b class="sj-n">${i + 1}</b><div><h4>${tx(D.t)}</h4><small>${tx(lieu(D))}</small>${dem(D)}${D.texte ? cr(D) : ''}</div></li>`).join('')}</ol></div>
     ${quitter()}</div>
     <div class="sj-cote"><div class="card pm-cote">${EC.cartes()}</div><div class="card pm-doc">${doc()}</div></div></div>`;
 }
@@ -730,21 +1108,21 @@ function corO(o) {
 }
 const soi = o => o.soi ? `Tu as changé ${o.soi} case${o.soi > 1 ? 's' : ''}.` : '';
 function corrige() {
-  const r = S.r, n = r.n, L = G.liste(v), R = reprises(r), g = r.g != null, autres = S.h.slice(1).map(x => g ? x.g : x.s).filter(x => x != null);
-  return `<div class="card sj-note"><div class="sj-20"><b>${nb(g ? r.g : n.sur20)}</b><span>sur 20</span></div><div><h3>${tx(v.soc)}, sujet n° ${r.no}</h3><p>${g ? `La pratique compte pour 60 %, le questionnaire et l'entretien pour 20 % chacun.` : `Partie pratique : ${pts(n.got, n.max)} points, en ${duree(r.min)}${r.tout ? ' : le temps était écoulé' : ''}.`} ${autres.length ? `Ta meilleure note d'avant : ${nb(Math.max(...autres))} sur 20.` : 'C\'est ta première copie.'}</p>
-     <p class="empty">Ce barème est celui de l'appli, pas celui du jury.${g ? ' Un vrai jury ne calcule pas de moyenne : il juge l\'ensemble.' : ' Un vrai jury écoute aussi tes explications.'}</p><div class="actions"><button class="btn primary" data-nv>Nouveau sujet</button><button class="btn" data-re="${r.no}:${r.ad}">Refaire celui-ci</button></div></div></div>
+  const r = S.r, n = r.n, L = G.liste(v), R = reprises(r), g = r.g != null, autres = S.h.slice(1).filter(x => bl(x) === v.bl).map(x => g ? x.g : x.s).filter(x => x != null);
+  return `<div class="card sj-note"><div class="sj-20"><b>${nb(g ? r.g : n.sur20)}</b><span>sur 20</span></div><div><h3>${tx(v.soc)} : bloc ${v.bl}, sujet n° ${r.no}</h3><p>${g ? `La pratique compte pour 60 %, le questionnaire et l'entretien pour 20 % chacun.` : `Partie pratique : ${pts(n.got, n.max)} points, en ${duree(r.min)}${r.tout ? ' : le temps était écoulé' : ''}.`} ${autres.length ? `Ta meilleure note d'avant sur ce bloc : ${nb(Math.max(...autres))} sur 20.` : 'C\'est ta première copie sur ce bloc.'}</p>
+     <p class="empty">Ce barème est celui de l'appli, pas celui du jury.${g ? ' Un vrai jury ne calcule pas de moyenne : il juge l\'ensemble.' : ' Un vrai jury écoute aussi tes explications.'}</p><div class="actions"><button class="btn primary" data-nv>Nouveau sujet</button><button class="btn" data-re="${r.no}:${r.ad}:${bl(r)}">Refaire celui-ci</button></div></div></div>
    ${r.q || r.o ? `<div class="seg sj-vue" role="group" aria-label="Partie à relire">${[['p', 'Pratique', n], ['q', 'Questionnaire', r.q], ['o', 'Entretien', r.o]].filter(x => x[2]).map(([k, t, x]) => `<button data-vu="${k}" aria-pressed="${k === vu}">${t} : ${nb(x.sur20)} sur 20</button>`).join('')}</div>` : ''}
    ${vu === 'p' && n.casse.length ? `<div class="pm-al">${svgI('alert')}<div><p><b>Quelque chose qui marchait au début ne marche plus : ${nb(n.moins)} points en moins.</b></p>${n.casse.map(x => `<p>${tx(x)}.</p>`).join('')}</div></div>` : ''}
    <div class="pm-jour"><div class="pm-main">${vu === 'q' && r.q ? corQ(r.q) : vu === 'o' && r.o ? corO(r.o) : n.L.map((D, i) => { const X = L[i]; return `<div class="card sj-cor"><header><h3>${i + 1}. ${tx(D.t)}</h3><b>${pts(D.got, D.max)}</b></header>
      <ul>${D.Q.map(q => { const [c, ic, t] = etat(q); return `<li data-e="${c}">${svgI(ic)}<div><span class="sr-only">${t}. </span><b>${tx(q.n)}</b>${q.d ? `<p>${tx(q.d)}</p>` : ''}</div><i>${pts(q.got, q.p)}</i></li>`; }).join('')}</ul>
-     ${X.texte && r.t ? `<details class="ci-notion"><summary>${svgI('pen')}<span>Ton compte rendu</span></summary><p>${par(r.t)}</p></details>` : ''}
-     <details class="ci-notion"><summary>${svgI('list')}<span>${D.id === 'panne' ? 'La cause, et une réparation' : 'La demande, et une solution'}</span></summary>${X.cause ? `<p>${tx(X.cause(v))}</p>` : dem(X)}${sol(X)}<p><b>Le piège.</b> ${tx(X.piege)}</p><p class="empty">C'est une solution parmi d'autres. Les fenêtres de Windows, ou une autre façon de faire, valent autant si le résultat est le même.</p></details></div>`; }).join('')}</div>
+     ${X.texte && r.tx[D.id] ? `<details class="ci-notion"><summary>${svgI('pen')}<span>Ce que tu as écrit</span></summary><p>${par(r.tx[D.id])}</p></details>` : ''}
+     <details class="ci-notion"><summary>${svgI('list')}<span>${X.cause ? 'La cause, et une réparation' : D.id === 'annonce' ? 'La demande, et un message possible' : 'La demande, et une solution'}</span></summary>${X.cause ? `<p>${tx(X.cause(v))}</p>` : dem(X)}${sol(X)}<p><b>Le piège.</b> ${tx(X.piege)}</p><p class="empty">C'est une solution parmi d'autres. Les fenêtres de Windows, ou une autre façon de faire, valent autant si le résultat est le même.</p></details></div>`; }).join('')}</div>
     <div class="sj-cote"><div class="card"><h3>À retravailler</h3>${R.length ? `<div class="sj-rep">${R.map(([k, p]) => `<button class="link" data-sav="${k}">${tx(window.SAVOIR_NOM(k))}</button><span>${window.SAVOIR_HC(k) ? 'hors cours, ' : ''}${nb(p)} point${p > 1 ? 's' : ''} perdu${p > 1 ? 's' : ''}</span>`).join('')}</div><p class="empty">Chaque lien ouvre le savoir-faire, avec les labs qui le font travailler.</p>` : '<p>Rien : tout est juste.</p>'}</div><div class="card pm-cote">${EC.cartes()}<p class="empty">Tes machines, comme tu les as rendues.</p></div></div></div>`;
 }
 const compteQ = () => { note(); const n = pick.querySelector('[data-nr]'); if (n) n.textContent = typo(sansRep()); };
 /* Une case corrigée par l'élève : la note suit, et l'appli dit combien de cases il a changées */
 function corriges(t) {
-  const [i, k, j] = t.dataset.pt.split(':'), r = S.r, x = r.o.L[+i], p = (k === 'P' ? x.P : x.r.P)[+j]; p[2] = t.checked ? 1 : 0; J.compte(r.o); if (r.g != null) { r.g = J.global(r.n, r.q, r.o); const h = S.h[0]; if (h && h.no === r.no && h.ad === r.ad) h.g = r.g; } garde();
+  const [i, k, j] = t.dataset.pt.split(':'), r = S.r, x = r.o.L[+i], p = (k === 'P' ? x.P : x.r.P)[+j]; p[2] = t.checked ? 1 : 0; J.compte(r.o); if (r.g != null) { r.g = J.global(r.n, r.q, r.o); const h = S.h[0]; if (h && h.no === r.no && h.ad === r.ad && bl(h) === bl(r)) h.g = r.g; } garde();
   const dit = (s, y) => { const e = pick.querySelector(s); if (e) e.textContent = typo(y); }; dit('[data-og]', pts(r.o.got, r.o.max)); dit(`[data-ox="${i}"]`, pts(x.got, x.max)); dit('[data-os]', soi(r.o)); dit('[data-vu="o"]', `Entretien : ${nb(r.o.sur20)} sur 20`); if (r.g != null) dit('.sj-20 b', nb(r.g));
 }
 function accueil() {
@@ -756,8 +1134,9 @@ function accueil() {
   cable(pick); if (f && !pick.contains(document.activeElement)) Volet.corps().focus({ preventScroll: true });
   const N = document.getElementById('sjNo'), lu = () => { const x = N ? +N.value.replace(/\D/g, '') : 0; return x >= 1 && x <= Societe.MAX ? x : 0; };
   un('[data-ad]', b => { no = lu() || no; S.ad = +b.dataset.ad; garde(); accueil(); pick.querySelector(`[data-ad="${S.ad}"]`).focus(); }); un('[data-de]', () => { N.value = no = hasard(); });
-  un('[data-go]', () => { const x = lu(); if (!x) { N.focus(); return toast(`Écris un numéro entre 1 et ${Societe.MAX}.`); } commence(x, S.ad, S.cp); });
-  un('[data-re]', b => { const [n, a] = b.dataset.re.split(':'); S.r = null; S.ad = +a; no = +n; garde(); accueil(); vHaut(); }); un('[data-nv]', () => { S.r = null; P = null; no = 0; garde(); accueil(); vHaut(); });
+  un('[data-go]', () => { const x = lu(); if (!x) { N.focus(); return toast(`Écris un numéro entre 1 et ${Societe.MAX}.`); } commence(x, S.ad, S.cp, S.bl); });
+  un('[data-bl]', b => { no = lu() || no; S.bl = +b.dataset.bl; garde(); accueil(); pick.querySelector(`[data-bl="${S.bl}"]`).focus(); });
+  un('[data-re]', b => { const [n, a, k] = b.dataset.re.split(':'); S.r = null; v = P = null; S.ad = +a; S.bl = +k || 2; no = +n; garde(); accueil(); vHaut(); }); un('[data-nv]', () => { S.r = null; v = P = null; no = 0; garde(); accueil(); vHaut(); });
   un('[data-cp]', b => { no = lu() || no; S.cp = +b.dataset.cp; garde(); accueil(); pick.querySelector(`[data-cp="${S.cp}"]`).focus(); });
   un('[data-suite]', suite); un('[data-tot]', b => sur('tot', b, 'Confirmer : finir ici', () => finit(0))); un('[data-pas]', () => { if (++S.e.k >= S.e.o.length * 2) { S.e.k--; return rendre(0); } garde(); accueil(); vHaut(); const t = pick.querySelector('[data-ro]'); if (t) t.focus({ preventScroll: true }); });
   pick.querySelectorAll('[data-rq]').forEach(t => { t.oninput = () => { S.e.rq[+t.dataset.rq] = t.value.trim(); compteQ(); }; }); pick.querySelectorAll('.sj-o input').forEach(t => { t.onchange = () => { S.e.rq[+t.closest('[data-i]').dataset.i] = +t.value; compteQ(); }; });
