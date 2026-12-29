@@ -18,7 +18,7 @@ let fenT=0,fenL=false;addEventListener('storage',e=>{if(!e.key||!e.key.startsWit
   else if(!PROG.cles.includes(e.key))return;else fenL=true;
   clearTimeout(fenT);fenT=setTimeout(fenSuit,400)});
 /* Remet à jour ce qui est affiché, sans toucher à une question ou à un exercice en cours */
-function fenSuit(){SIDX=null;if(Volet.vu('notes'))ntRender();planCheck();errCount();if(Volet.vu('home'))homeRender();if(Volet.vu('plan'))planRender();
+function fenSuit(){SIDX=null;if(Volet.vu('notes'))ntRender();if(Volet.vu('reel'))reelRender();planCheck();errCount();if(Volet.vu('home'))homeRender();if(Volet.vu('plan'))planRender();
   if(Volet.vu('parc')){const B=$('#parcBody'),y=B.closest('.pbody'),h=y.scrollTop,o=parcS().cur&&parcGet(parcS().cur),i=$('#paIn');
     if(!o){const L=[...B.querySelectorAll('.pst[open]')].map(x=>x.dataset.n);parcRender();B.querySelectorAll('.pst').forEach(x=>{x.open=L.includes(x.dataset.n)});y.scrollTop=h}
     else if(parcRow(o.id).s==='p'&&!(i&&i.value)){parcRender();y.scrollTop=h}}

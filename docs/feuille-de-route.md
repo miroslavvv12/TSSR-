@@ -224,6 +224,11 @@ Limites du lot 3 : les minutes viennent d'un barème, pas d'une vraie interventi
 
 Limites du lot 4 : du texte seulement, pas d'image ; le PDF passe par la fenêtre d'impression du navigateur ; le savoir-faire proposé vient d'une liste de mots.
 
+- [x] Lot 5 (2.48.0) : « Mon niveau réel », dans Mon bilan. Ce que Dimitri sait faire seul, avec de l'aide ou pas encore, avec les preuves ; puis ce que cela veut dire pour l'examen, le stage et l'entretien d'embauche. Export en PDF. 54e série `niveau_page`. Voir `docs/decisions.md`
+- [x] Publication de la 2.48.0, le 29/12/2026, avec l'accord de Dimitri
+
+Limites du lot 5 : les tâches de stage et les demandes d'un premier poste sont un choix de l'appli, sans source officielle ; 23 savoir-faire sur 86 ne peuvent pas y être prouvés « seul ».
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?

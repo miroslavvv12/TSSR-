@@ -152,7 +152,7 @@ function tab(t,frais){const k=t==='quiz'?'quiz:'+qMode:t,s=SEC(k);Volet.montre(k
   const pk=$(`#${s} .labpick`);/* un écran prêté aux pages « L'entreprise » et « Examen complet » revient sur l'événement « labs » : on ferme ce qui est là avant et après */
   const clos=()=>{const v=$(`#${s} .labview`);if(v)v.hidden=true};if(pk){pk.hidden=false;clos();pk.dispatchEvent(new Event('labs'));if(s!=='pme'&&s!=='sujets')clos()}
   if(t!=='home')S.pref.lastTab=t;else homeRender();
-  if(t==='titre')tiRender();if(t==='comp')compRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='notes')ntRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
+  if(t==='titre')tiRender();if(t==='comp')compRender();if(t==='reel')reelRender();if(t==='hors')HL.rend();if(t==='plan')planRender();if(t==='carnet')errRender();if(t==='notes')ntRender();if(t==='dec')decRender();if(t==='cisco'||t==='linux')setTimeout(planCheck,0);if(t==='dp')dpRender();if(t==='vm')vmRender();if(t==='soirs')soRender();if(t==='cas')casRender();if(t==='parc')parcRender();
   if(t==='quiz'&&!frais&&(qMode==='bilan'||(qMode==='exam'&&S.exam&&!S.exam.done)))qRefresh();if(t==='atelier'&&window.ECF_RENDER)ECF_RENDER();if(t==='glo')gloRender();if(t==='verif')vfRender();if(t==='reseau')RZ.show();if(t==='dep'&&!dep)depList();if(t==='quiz'&&qMode==='oral'&&OR&&OR.phase==='q')orTick();
   if(PMOD[t]&&!Mod.pret(PMOD[t]))attend(t,s);else if(PREND[t])PREND[t]();
   if(t==='search'){const i=$('#seIn');setTimeout(()=>i.focus(),50)}save();navMark();

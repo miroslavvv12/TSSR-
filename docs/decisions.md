@@ -665,3 +665,12 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Rien ne se perd** : une fiche fermée sans être enregistrée est gardée comme brouillon, même après un redémarrage. Le carnet est dans la sauvegarde.
 - **Test `dossier` rendu stable** : sur les machines de GitHub, il lisait parfois un fichier en cours d'écriture (échec de la 2.45.0 sur la branche, réussite sur `main` avec le même code). Il relit maintenant pendant dix secondes au plus. L'appli n'était pas en cause.
 - **Deux fonctions du même nom : refusé à la construction.** Les fichiers de `js/app/` partagent leurs noms. La première version du carnet remplaçait sans le vouloir une fonction de la page « Commandes », et l'appli plantait au redémarrage. La série `securite` l'a vu avant la publication.
+
+## 29/12/2026, chantier 10, lot 5 : mon niveau réel (2.48.0)
+
+- **Une page de plus, pas un doublon** : « Mes compétences » sert à travailler un savoir-faire à la fois ; « Mon niveau réel » répond à « où j'en suis, et qu'est-ce que je peux dire de moi ».
+- **« Seul » se mérite et se perd** : réussi sans aide, et revérifié depuis moins de 30 jours (90 si confirmé). Sinon, retour dans « Avec de l'aide ». Le niveau de « Mes compétences » ne baisse pas pour autant.
+- **La théorie seule reste dans « Pas encore »** : 100 % aux questions ne prouve pas qu'on sait faire.
+- **L'appli dit ce qu'elle ne peut pas prouver** : 23 savoir-faire sur 86 n'ont pas d'exercice assez complet. Ils sont « à montrer en vrai ».
+- **Le texte pour le CV ne contient que « Seul »**, et le texte pour le tuteur dit que tout vient de simulateurs.
+- **Aucune prédiction de réussite à l'examen** : l'appli nomme les trous, le jury décide.

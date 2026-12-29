@@ -80,11 +80,12 @@ const NTV={ciView:'cisco',lxView:'linux',nlView:'net',wsView:'ws'};
 $$('.labview .labtools').forEach(o=>{const V=o.closest('.labview'),b=document.createElement('button');b.type='button';b.className='tb nt-b';b.title='Noter dans mon carnet';b.setAttribute('aria-label','Noter dans mon carnet');b.innerHTML=svgI('pen');o.prepend(b);
   b.onclick=()=>{const I=[...V.querySelectorAll('.term-in :is(input,textarea)')].find(i=>i.tapees&&i.offsetParent),H=I?I.tapees():[],der=[...new Set(H.slice().reverse().map(x=>String(x).trim()).filter(x=>x.length>3&&!x.includes('\n')))].slice(0,5),id=V.dataset.lab||'';CARNET.neuf({k:der.length?'c':'n',der,act:V.closest('section').hidden||!id?null:[NTV[V.id],id]})}});
 
-/* ---------- Le PDF : la page d'impression du navigateur, avec une mise en page à part ---------- */
-function ntImprime(){const R=ntGroupes();if(!R.n)return;const H=document.documentElement,titre=document.title,th=H.dataset.theme,P=document.createElement('div');P.id='ntPdf';
-  P.innerHTML=`<header><h1>Carnet technique</h1><p>${plur(R.n,'fiche')}, le ${cpJour(PROG.jour())}${ntF.q.trim()?`. Recherche : « ${esc(ntF.q.trim())} »`:''}${ntF.k?`. ${NTG[ntF.k].n}s seulement`:''}</p></header>${R.G.map(([s,M])=>`<section><h2>${s?typo(esc(s.n)):'Sans savoir-faire'}</h2>${M.map(e=>`<article><h3>${ntTitre(e)}</h3>${ntCorps(e)}</article>`).join('')}</section>`).join('')}`;
-  document.body.appendChild(P);document.body.classList.add('impr');H.dataset.theme='light';document.title='Carnet technique '+new Date().toLocaleDateString('fr-CA');
+/* ---------- Le PDF : la page d'impression du navigateur, avec une mise en page à part. Sert aussi à « Mon niveau réel » ---------- */
+function imprime(nom,sous,html){const H=document.documentElement,titre=document.title,th=H.dataset.theme,P=document.createElement('div');P.id='ntPdf';P.innerHTML=`<header><h1>${esc(nom)}</h1><p>${esc(sous)}</p></header>${html}`;
+  document.body.appendChild(P);document.body.classList.add('impr');H.dataset.theme='light';document.title=nom+' '+new Date().toLocaleDateString('fr-CA');
   addEventListener('afterprint',()=>{P.remove();document.body.classList.remove('impr');if(th)H.dataset.theme=th;else delete H.dataset.theme;document.title=titre},{once:true});
   window.print()}
+function ntImprime(){const R=ntGroupes(),q=ntF.q.trim();if(!R.n)return;
+  imprime('Carnet technique',`${plur(R.n,'fiche')}, le ${cpJour(PROG.jour())}${q?`. Recherche : « ${q} »`:''}${ntF.k?`. ${NTG[ntF.k].n}s seulement`:''}`,R.G.map(([s,M])=>`<section><h2>${s?typo(esc(s.n)):'Sans savoir-faire'}</h2>${M.map(e=>`<article><h3>${ntTitre(e)}</h3>${ntCorps(e)}</article>`).join('')}</section>`).join(''))}
 $('#ntPlus').onclick=()=>S.ntb?ntForme(S.ntb):ntForme({k:ntF.k||'c'});$('#ntImp').onclick=()=>{toast('Dans la fenêtre d\'impression, choisis « Enregistrer au format PDF ».');setTimeout(ntImprime,50)};
 {let t=0;$('#ntQ').oninput=()=>{ntF.q=$('#ntQ').value;clearTimeout(t);t=setTimeout(ntRender,120)}}
