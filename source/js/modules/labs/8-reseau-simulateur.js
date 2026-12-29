@@ -14,8 +14,10 @@ ST.ex = ST.ex || {}; ST.free = ST.free || [];
 /* Deux fenêtres ouvertes : reprendre les réseaux enregistrés par l'autre ; celui ouvert ici reste tel quel */
 let TXT = null; try { TXT = localStorage.getItem(KEY); } catch (e) { }
 const relit = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
-  n.ex = n.ex || {}; if (cur && cur.e && ST.ex[cur.e.id]) n.ex[cur.e.id] = ST.ex[cur.e.id]; ST.ex = n.ex; if (!(cur && cur.free)) ST.free = n.free || []; TXT = t; };
-const ecrit = () => { const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; };
+  n.ex = n.ex || {}; if (cur && cur.e && !cur.e.tp && ST.ex[cur.e.id]) n.ex[cur.e.id] = ST.ex[cur.e.id]; ST.ex = n.ex; if (!(cur && cur.free)) ST.free = n.free || []; TXT = t; };
+/* Un TP de l'élève garde son passage dans MesTp (js/app/24d-mes-tp.js), jamais ici : cette clé-ci peut être synchronisée. */
+const EX = () => cur && cur.e && cur.e.tp ? MesTp.D.ex : ST.ex;
+const ecrit = () => { if (cur && cur.e && cur.e.tp) { if (!MesTp.garde()) throw new Error('place'); return; } const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; };
 let N = null, cur = null, DEF = null, sel = null, tool = 'sel', from = null, labels = true, tabOf = {}, outs = {}, hpos = {}, trace = null, vt = false, ouverts = [], brouillon = {}, tip = '', drag = null, stat = [], proto = 'icmp', passe = [], futur = [], sigD = '', etatD = '', gr = new Set(), clip = null, souris = null;
 const KIND = { router: 'Routeur', switch: 'Switch', mls: 'Switch couche 3', fw: 'Pare-feu', ap: 'Borne Wi-Fi', net: 'Internet', pc: 'PC', lap: 'Portable', tel: 'Smartphone', srv: 'Serveur', imp: 'Imprimante', voip: 'Téléphone IP' };
 const COURT = { mls: 'Switch L3', ap: 'Wi-Fi', voip: 'Tél. IP', tel: 'Mobile' };
@@ -32,58 +34,68 @@ const { pack, unpack } = S;   // 4-cisco-moteur.js
 function save() {
   if (!N) return; if (cur.pme) { cur.pme.P.N = N; histo(pack(N)); return cur.pme.note(); }
   relit(); const p = pack(N); histo(p);
-  if (cur.free) cur.free.net = p; else ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { net: p });
+  if (cur.mod) return cur.mod.net(p); if (cur.free) cur.free.net = p; else EX()[cur.e.id] = Object.assign(EX()[cur.e.id] || {}, { net: p });
   try { ecrit(); } catch (e) { msg('L\'espace de stockage du navigateur est plein : ce réseau n\'est pas enregistré. Supprime un réseau libre.', 1); }
 }
 const store = () => { try { ecrit(); } catch (e) { } };
 
 /* ---------- Liste ---------- */
+function cartesTp() {
+  const g = 'Mes TP : tes propres TP, refaits avec d\'autres valeurs';
+  return [...MesTp.D.L.map(tp => { const s = MesTp.D.ex[tp.id] || {}; return { at: `${tp.brouillon ? '' : `data-id="${esc(tp.id)}" `}data-tp="${esc(tp.id)}"`, ic: 'clip', t: tp.t || 'TP sans titre', g, l: tp.brouillon ? 0 : +tp.niv, st: tp.brouillon ? '' : s.done ? 'ok' : s.n ? 'run' : '', libre: !!tp.brouillon, m: tp.brouillon ? 'À terminer' : (s.done ? 'Réussi · ' : s.n ? `${+s.n} objectif${s.n > 1 ? 's' : ''} atteint${s.n > 1 ? 's' : ''} · ` : '') + +tp.min + ' min' }; }),
+    { at: 'data-tp=""', ic: 'plus', t: 'Nouveau TP', m: 'Colle ou décris ton TP', g, libre: 1 }];
+}
 function renderList() {
   relit();
   const done = X.E.filter(e => (ST.ex[e.id] || {}).done).length;
   LabUI.prog('nlCount', done, X.E.length);
   LabUI.liste(q('#nlList'), 'netlab', X.E.map((e, i) => { const s = ST.ex[e.id] || {}; return { at: `data-id="${e.id}"`, n: X.E.filter(x => x.fam === e.fam).indexOf(e) + 1, t: e.t, l: e.niv, g: e.fam === 'has' ? 'Routes au hasard : un réseau différent à chaque fois, chaque route corrigée' : e.fam === 'lab' ? 'Labs par thème : le réseau est câblé, tu configures une technique' : e.fam === 'mont' ? 'Comme chez un client : tu montes tout' : e.fam === 'exist' ? 'Réseau existant : pannes et évolutions' : 'Apprendre : ' + ['', 'les bases', 'les bases', 'VLAN, DHCP et routes statiques', 'relier les VLAN, sortir sur Internet', 'comme en entreprise'][e.niv],
-    st: s.done ? 'ok' : s.n ? 'run' : '', m: (s.done ? 'Réussi' : s.n ? `${+s.n} objectif${s.n > 1 ? 's' : ''} atteint${s.n > 1 ? 's' : ''}` : '') + (s.done || s.n ? ' · ' : '') + e.min + ' min' }; }), { outils: `<div class="seg nl-fam" role="group" aria-label="Type d'exercice">${[['tous', 'Tout'], ['app', 'Apprendre'], ['has', 'Routes au hasard'], ['lab', 'Par thème'], ['mont', 'À monter'], ['exist', 'Réseau existant']].map(([k, t]) => `<button data-fam="${k}" aria-pressed="${k === famV}">${t}</button>`).join('')}</div>` });
-  qa('#nlList .lgrp').forEach(g => { const b = g.querySelector('.sc'), e = b && X.E.find(x => x.id === b.dataset.id); g.dataset.fam = e && e.fam || 'app'; });
+    st: s.done ? 'ok' : s.n ? 'run' : '', m: (s.done ? 'Réussi' : s.n ? `${+s.n} objectif${s.n > 1 ? 's' : ''} atteint${s.n > 1 ? 's' : ''}` : '') + (s.done || s.n ? ' · ' : '') + e.min + ' min' }; }).concat(cartesTp()), { outils: `<div class="seg nl-fam" role="group" aria-label="Type d'exercice">${[['tous', 'Tout'], ['app', 'Apprendre'], ['has', 'Routes au hasard'], ['lab', 'Par thème'], ['mont', 'À monter'], ['exist', 'Réseau existant'], ['tp', 'Mes TP']].map(([k, t]) => `<button data-fam="${k}" aria-pressed="${k === famV}">${t}</button>`).join('')}</div>` });
+  qa('#nlList .lgrp').forEach(g => { const b = g.querySelector('.sc'), e = b && X.E.find(x => x.id === b.dataset.id); g.dataset.fam = b && b.dataset.tp !== undefined ? 'tp' : e && e.fam || 'app'; });
   q('#nlList').dataset.fam = famV;
   qa('#nlList .nl-fam button').forEach(b => b.onclick = () => { famV = b.dataset.fam; try { localStorage.setItem('tssr2-lab-fam', famV); } catch (e) { } q('#nlList').dataset.fam = famV; qa('#nlList .nl-fam button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   q('#nlFree').innerHTML = LabUI.carte({ at: 'data-new="1"', ic: 'plus', t: 'Nouveau réseau', m: 'Construis ce que tu veux' }) + ST.free.map((f, i) => { const n = Object.keys(f.net.devs).length; return LabUI.carte({ at: `data-free="${i}"`, ic: 'net', t: f.name, m: `${n} appareil${n > 1 ? 's' : ''}` }); }).join('');
-  qa('#nlList .sc').forEach(b => b.onclick = () => openEx(b.dataset.id));
+  qa('#nlList .sc[data-id]').forEach(b => b.onclick = () => openEx(b.dataset.id)); qa('#nlPick [data-tp]').forEach(b => b.onclick = () => MesTPage.ouvre(b.dataset.tp));
   qa('#nlFree .sc').forEach(b => b.onclick = () => { if (b.dataset.new) { let k = 1; while (ST.free.some(f => f.name === 'Réseau ' + k)) k++; ST.free.push({ name: 'Réseau ' + k, net: { devs: {}, links: [], pos: {} } }); store(); openFree(ST.free.length - 1); } else openFree(+b.dataset.free); });
 }
 function openView() { pop(); q('#nlPick').hidden = true; q('#nlView').hidden = false; Volet.labo(); q('#nlView').classList.toggle('exist', !!(cur.e && cur.e.fam === 'exist')); V0.classList.toggle('pme', !!cur.pme); sel = null; ouverts = []; vt = false; brouillon = {}; COL.ferme(); tool = 'sel'; gr.clear(); from = null; oublie(); tip = ''; tabOf = {}; outs = {}; hpos = {}; passe = []; futur = []; etatD = JSON.stringify(pack(N)); sigD = sig(etatD); coupes = null; veille(); renderBrief(); stat = []; if (DEF) { check(); store(); } vue = null; draw(); win(); tools(); cadrer(true); msg(Object.keys(N.devs).length ? 'Clique sur un appareil pour le configurer.' : 'Commence par poser les appareils : clique dessus dans la barre, ou fais-les glisser sur le plan.'); vHaut(); }
 /* s.h : aide ouverte dans ce passage (0 aucune, 1 indice, 2 réponse, null inconnue). s.vu : ce passage a déjà donné sa preuve. */
-const autres = () => cur.e && N.v && JSON.stringify(N.v) !== JSON.stringify(X.vals(cur.e));
-function aide(k) { const s = ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}; AIDE('net', cur.e.id, autres() ? 1 : 0); if (s.vu || (s.h || 0) >= k) return; s.h = k; store(); }
+const autres = () => cur.e && N.v && (cur.e.tp ? !!(N.v.x || N.v.d) : JSON.stringify(N.v) !== JSON.stringify(X.vals(cur.e)));
+const depuis = (e, v) => e.neuf ? e.neuf(v) : X.start(e, v);
+function aide(k) { const s = EX()[cur.e.id] = EX()[cur.e.id] || {}; AIDE('net', cur.e.id, autres() ? 1 : 0); if (s.vu || (s.h || 0) >= k) return; s.h = k; store(); }
 function openEx(id) { { const s = ST.ex[id] = ST.ex[id] || {}; if (s.h === undefined) { s.h = s.net ? null : 0; s.vu = s.done ? 1 : 0; } } q('#nlView').dataset.lab = id; const e = X.E.find(x => x.id === id), s = ST.ex[id] || {}; N = s.net ? unpack(s.net) : X.start(e, X.vals(e)); cur = { e }; DEF = e.f(N.v || X.vals(e)); openView(); }
+/* Un TP de l'élève : un exercice comme les autres, fabriqué par MesTP.lab (7g-mes-tp.js) */
+function openTp(tp) { const e = MesTP.lab(tp), M = MesTp.D.ex, s = M[tp.id] = M[tp.id] || { h: 0, vu: 0 }; V0.dataset.lab = tp.id; cur = { e }; N = s.net ? unpack(s.net) : depuis(e, X.vals(e)); DEF = e.f(N.v || X.vals(e)); openView(); }
+/* Le réseau fini d'un TP, à terminer avant d'en faire un lab. H : { net(p) enregistre, brief(B) écrit les consignes, retour() } */
+function openModele(H, net) { V0.dataset.lab = 'modele'; cur = { mod: H }; DEF = null; N = unpack(net); openView(); }
 function openFree(i) { q('#nlView').dataset.lab = ''; cur = { free: ST.free[i] }; DEF = null; N = unpack(ST.free[i].net); openView(); }
 /* Le réseau de l'entreprise simulée. H : { P : l'entreprise, note() après chaque changement, brief(el), machine(el, appareil), retour() } */
 function openPme(H, id) { V0.dataset.lab = 'pme'; cur = { pme: H }; DEF = null; N = H.P.N; openView(); if (id) act(id); }
 const fixe = () => !!cur.pme && (msg('Les machines de l\'entreprise restent en place : tu peux les régler, les éteindre et changer leurs câbles.', 1), true);
-function reset(v) { Object.assign(ST.ex[cur.e.id] = ST.ex[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = X.start(cur.e, v); DEF = cur.e.f(v); outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
+function reset(v) { Object.assign(EX()[cur.e.id] = EX()[cur.e.id] || {}, { h: 0, vu: 0 }); keep('Réseau remis à zéro.'); N = depuis(cur.e, v); DEF = cur.e.f(v); outs = {}; brouillon = {}; hpos = {}; renderBrief(); change(); cadrer(true); }
 
 /* ---------- Consignes ---------- */
 const aFaire = e => (e.pre || []).map(p => X.E.find(x => x.id === p)).filter(Boolean);
 /* Variante sans aide : les valeurs changent, les aides sont cachées. Les afficher compte. */
-const sansAide = () => !!(cur.e && N.v && N.v.sans && !(ST.ex[cur.e.id] || {}).h);
-const notion = (n, ouvre) => `<details class="ci-notion" id="nlNot"${ouvre ? ' open' : ''}><summary>${svgI('book')}<span>La notion de ce lab</span></summary><div>${n.p.map(x => `<p>${typo(esc(x))}</p>`).join('')}<h4 aria-level="3">Les mots à connaître</h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}</dt><dd>${typo(esc(d))}</dd>`).join('')}</dl><p class="empty">${n.cours ? esc(n.cours) : 'Hors cours'}. Sources lues le ${n.lu || '25/12/2026'} : ${n.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${typo(esc(t))}</a>`).join(' · ')}</p></div></details>`;
+const sansAide = () => !!(cur.e && N.v && N.v.sans && !(EX()[cur.e.id] || {}).h);
+const notion = (n, ouvre) => `<details class="ci-notion" id="nlNot"${ouvre ? ' open' : ''}><summary>${svgI('book')}<span>La notion de ce lab</span></summary><div>${n.p.map(x => `<p>${typo(esc(x))}</p>`).join('')}<h4 aria-level="3">Les mots à connaître</h4><dl>${n.mots.map(([t, d]) => `<dt>${typo(esc(t))}</dt><dd>${typo(esc(d))}</dd>`).join('')}</dl><p class="empty">${n.rappel ? 'Rappel de l\'appli sur les thèmes de ton TP. Il ne remplace pas ton cours.</p></div></details>' : `${n.cours ? esc(n.cours) : 'Hors cours'}. Sources lues le ${n.lu || '25/12/2026'} : ${n.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${typo(esc(t))}</a>`).join(' · ')}</p></div></details>`}`;
 /* Un objectif : l'ouvrir donne un indice (une question, ou la méthode), puis la réponse. Un lab complet a les trois : question, méthode, réponse. */
 function objectif(g, i, nu) {
   const x = g[4] || {}, tete = `<span class="mk">○</span> <span>${esc(g[0])}</span>`, rep = `<details class="nl-sol" data-n="2"><summary>Voir la réponse</summary><pre>${esc(g[3])}</pre></details>`;
   return `<li data-i="${i}">${nu ? `<div class="nl-nu">${tete}</div>` : `<details data-n="1"><summary>${tete}</summary>${x.q ? `<p>${typo(esc(x.q))}</p><details class="nl-sol" data-n="1"><summary>Voir la méthode</summary><p>${typo(esc(g[2]))}</p>${rep}</details>` : `<p>${typo(esc(g[2]))}</p>${rep}`}</details>`}<p class="nl-ret" hidden></p></li>`;
 }
 function renderBrief() {
-  const B = q('#nlBrief'); if (cur.pme) return cur.pme.brief(B);
+  const B = q('#nlBrief'); if (cur.pme || cur.mod) return (cur.pme || cur.mod).brief(B);
   if (cur.free) {
     B.innerHTML = `<span class="eyebrow">Réseau libre</span><label class="empty" for="nlName">Nom du réseau</label><input type="text" id="nlName" maxlength="40" autocomplete="off" value="${esc(cur.free.name)}"><p>Construis le réseau que tu veux. Il est enregistré au fur et à mesure.</p><p class="empty">Astuces : la poignée ronde d'un appareil sert à tirer un câble, le clic droit ouvre ses actions, la molette zoome. L'appareil « Internet » donne trois accès (203.0.113.1, .5 et .9, en /30), un DNS public (8.8.8.8) et un site (198.51.100.10).</p><div class="actions"><button class="btn" id="nlDelNet">Supprimer ce réseau</button></div>`;
     q('#nlName').oninput = ev => { cur.free.name = ev.target.value.trim() || 'Sans nom'; store(); };
     let sure = false; q('#nlDelNet').onclick = ev => { if (!sure) { sure = true; ev.target.textContent = 'Confirmer la suppression'; return; } ST.free = ST.free.filter(f => f !== cur.free); store(); back(); }; return;
   }
   const e = cur.e, [h, ...rows] = DEF.plan, nu = sansAide(), P = aFaire(e), varie = !!(e.fam && e.rnd);
-  B.innerHTML = `<div class="bar"><span class="eyebrow">${{ has: 'Routes au hasard · ', lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 aria-level="2" style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4 aria-level="3">${e.fam === 'lab' || e.fam === 'has' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
+  B.innerHTML = `<div class="bar"><span class="eyebrow">${{ has: 'Routes au hasard · ', lab: 'Lab par thème · ', mont: 'À monter · ', exist: 'Réseau existant · ', tp: 'Mon TP · ' }[e.fam] || ''}Niveau ${e.niv} · ${e.min} min</span><span class="empty" id="nlProg"></span></div><h3 aria-level="2" style="margin:0">${typo(esc(e.t))}</h3><p>${typo(esc(DEF.ctx))}</p>${DEF.dem ? `<h4 aria-level="3">${e.fam === 'lab' || e.fam === 'has' ? 'Objectif' : e.fam === 'exist' ? 'Ce qu\'on te signale' : e.fam === 'tp' ? 'Ce que demande le TP' : 'Ce que veut le client'}</h4><ul class="nl-dem">${DEF.dem.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>` : ''}
 <p class="empty">${typo(esc(window.SAVOIRS_TXT('net', e.id)))}${P.length ? ` À faire avant : ${P.map(x => `<button class="link" data-pre="${x.id}">${typo(esc(x.t))}</button>`).join(' ')}` : ''}</p><h4 aria-level="3">${DEF.tp || 'Plan d\'adressage'}</h4><div class="nl-tw"><table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${typo(esc(x))}</td>`).join('')}</tr>`).join('')}</table></div>
-${DEF.notion ? notion(DEF.notion, !nu && !(ST.ex[e.id] || {}).net) : ''}<h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => objectif(g, i, nu)).join('')}</ol>
-${DEF.corrige ? `<div class="nl-cor"><button class="btn" id="nlCor" aria-expanded="false" aria-controls="nlCorB">Corriger mes routes</button><div id="nlCorB" hidden></div></div>` : ''}${nu ? `<p class="empty">Variante sans aide : d'autres valeurs, et aucun indice. <button class="link" id="nlAide">Afficher les aides</button> (elles comptent).</p>` : `<p class="empty">Clique sur un objectif pour avoir un indice${DEF.goals.some(g => g[4]) ? ', puis la méthode, puis la réponse' : ''}. Un indice ouvert compte : l'exercice prouve alors le niveau « Guidé ».</p>`}
+${DEF.notion ? notion(DEF.notion, !nu && !(EX()[e.id] || {}).net) : ''}<h4 aria-level="3">Objectifs</h4><ol class="nl-goals">${DEF.goals.map((g, i) => objectif(g, i, nu)).join('')}</ol>
+${DEF.corrige ? `<div class="nl-cor"><button class="btn" id="nlCor" aria-expanded="false" aria-controls="nlCorB">Corriger mes routes</button><div id="nlCorB" hidden></div></div>` : ''}${nu ? `<p class="empty">Sans aide : ${e.tp && !autres() ? 'les mêmes valeurs' : 'd\'autres valeurs'}, et aucun indice. <button class="link" id="nlAide">Afficher les aides</button> (elles comptent).</p>` : `<p class="empty">Clique sur un objectif pour avoir un indice${DEF.goals.some(g => g[4]) ? ', puis la méthode, puis la réponse' : ''}. Un indice ouvert compte : l'exercice prouve alors le niveau « Guidé ».</p>`}
 <div class="nl-done" id="nlDone" hidden><b>Réseau en service ✓</b><ul>${DEF.learn.map(x => `<li>${typo(esc(x))}</li>`).join('')}</ul>${DEF.piege ? `<p><b>Le piège classique.</b> ${typo(esc(DEF.piege))}</p><p><b>En vrai.</b> ${typo(esc(DEF.vrai))}</p>` : ''}<p class="empty" id="nlPr"></p><div class="actions">${varie ? `<button class="btn" id="nlVar">${DEF.hasard ? 'Un autre réseau, sans aide' : 'Faire la variante sans aide'}</button>` : ''}<button class="btn" id="nlNext">Exercice suivant</button></div></div>
 <div class="actions">${DEF.hasard ? '<button class="btn" id="nlAutre">Autre réseau</button>' : ''}${e.fam ? varie && !(N.v || {}).sans ? '<button class="btn" id="nlNew">Variante sans aide</button>' : varie ? '<button class="btn" id="nlGuide">Version guidée</button>' : '' : '<button class="btn" id="nlNew">Refaire avec d\'autres adresses</button>'}${DEF.sol.cli ? '<button class="btn" id="nlCmp">Comparer une vraie configuration</button>' : ''}<button class="btn" id="nlReset">Recommencer</button></div>`;
   B.querySelectorAll('.nl-goals details').forEach(d => d.addEventListener('toggle', () => { if (!d.open) return; const r = d.dataset.n === '2'; aide(r ? 2 : 1); if (r) BLOQUE.aide('net', cur.e.id, +d.closest('li').dataset.i, stat, ouLi); }));
@@ -91,9 +103,9 @@ ${DEF.corrige ? `<div class="nl-cor"><button class="btn" id="nlCor" aria-expande
   if (nu) q('#nlAide').onclick = () => { aide(1); renderBrief(); stat = []; check(); }; B.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => openEx(b.dataset.pre));
   if (q('#nlVar')) q('#nlVar').onclick = () => reset(X.vals(e, true)); if (q('#nlGuide')) q('#nlGuide').onclick = () => reset(X.vals(e));
   if (q('#nlAutre')) q('#nlAutre').onclick = () => { const v = X.vals(e, true); if (!(N.v || {}).sans) delete v.sans; reset(v); };
-  if (q('#nlCor')) q('#nlCor').onclick = () => { const o = q('#nlCorB').hidden; if (o && !(ST.ex[e.id] || {}).vu) { const s = sansAide(); aide(1); if (s) { renderBrief(); stat = []; check(); } } corrige(o); if (o) q('#nlCorB').scrollIntoView({ block: 'nearest' }); };
+  if (q('#nlCor')) q('#nlCor').onclick = () => { const o = q('#nlCorB').hidden; if (o && !(EX()[e.id] || {}).vu) { const s = sansAide(); aide(1); if (s) { renderBrief(); stat = []; check(); } } corrige(o); if (o) q('#nlCorB').scrollIntoView({ block: 'nearest' }); };
   q('#nlReset').onclick = () => reset(N.v || X.vals(e)); if (q('#nlNew')) q('#nlNew').onclick = () => reset(X.vals(e, true));
-  const nx = X.E[X.E.indexOf(e) + 1]; if (nx) q('#nlNext').onclick = () => openEx(nx.id); else q('#nlNext').hidden = true;
+  const nx = !e.tp && X.E[X.E.indexOf(e) + 1]; if (e.tp) MesTPage.dansLab(B, e.tp, N.v, aide); if (nx) q('#nlNext').onclick = () => openEx(nx.id); else q('#nlNext').hidden = true;
 }
 const ouLi = i => q(`.nl-goals li[data-i="${i}"]`), rate = () => { if (DEF) BLOQUE.teste('net', cur.e.id, stat, ouLi); };
 /* Retour précis : ce que fait le réseau en ce moment, pourquoi, et comment le voir soi-même. Seulement pour l'objectif en cours, quand un essai n'a pas l'effet voulu. */
@@ -104,13 +116,13 @@ function corrige(ouvert) {
   const B = q('#nlCorB'), b = q('#nlCor'); if (!B) return; if (ouvert === undefined) ouvert = !B.hidden; B.hidden = !ouvert; b.setAttribute('aria-expanded', ouvert); b.textContent = ouvert ? 'Fermer la correction' : 'Corriger mes routes'; if (!ouvert) return;
   const h = DEF.corrige(N).map((r, i) => `<h4 aria-level="3">${esc(r.nm)} : ${r.ok ? 'tout est juste' : r.L.some(x => x.c) ? 'à revoir' : 'rien d\'écrit'}</h4><ul>${r.L.map(x => `<li class="${x.ok ? 'ok' : 'ko'}"><b>${x.ok ? '✓ Juste' : x.manque ? '✗ Manque' : '✗ Faux'}</b>${x.c ? ` <code>${esc(x.c)}</code>` : ''}<p>${typo(esc(x.t.replace(/^./, c => c.toUpperCase())))}</p>${x.fix.length ? `<details class="nl-sol" data-g="${i}"><summary>Voir la commande</summary><pre>${esc(x.fix.join('\n'))}</pre></details>` : ''}</li>`).join('')}</ul>${r.aussi ? `<p class="empty">${typo(esc(r.aussi[0]))}${r.aussi.slice(1).map(c => ` <code>${esc(c)}</code>`).join('')}</p>` : ''}`).join('');
   if (h === corVu && B.innerHTML) return; corVu = h; B.innerHTML = h;
-  B.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (!d.open || (ST.ex[cur.e.id] || {}).vu) return; aide(2); BLOQUE.aide('net', cur.e.id, +d.dataset.g, stat, ouLi); }));
+  B.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (!d.open || (EX()[cur.e.id] || {}).vu) return; aide(2); BLOQUE.aide('net', cur.e.id, +d.dataset.g, stat, ouLi); }));
 }
 function check() {
   if (!DEF) return; let n = 0; const old = stat.join(); stat = DEF.goals.map(g => { try { return !!g[1](N); } catch (e) { return false; } });
   stat.forEach((r, i) => { if (r) n++; const li = q(`.nl-goals li[data-i="${i}"]`); li.classList.toggle('ok', r); li.classList.toggle('now', !r && stat.indexOf(false) === i); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
   retour(); corrige(); BLOQUE.leve('net', cur.e.id, stat);
-  const all = n === stat.length, s = ST.ex[cur.e.id] = Object.assign(ST.ex[cur.e.id] || {}, { n }); q('#nlProg').textContent = `${n}/${stat.length} objectifs`; q('#nlDone').hidden = !all;
+  const all = n === stat.length, s = EX()[cur.e.id] = Object.assign(EX()[cur.e.id] || {}, { n }); q('#nlProg').textContent = `${n}/${stat.length} objectifs`; q('#nlDone').hidden = !all;
   if (all && old !== stat.join() && old) msg('Tous les objectifs sont validés. Le réseau est en service.');
   if (all) { s.done = true; if (!s.vu) { s.vu = 1; s.t = PREUVE('net', cur.e.id, s.h, autres() ? { v: 1 } : {}); BLOQUE.fin('net', cur.e.id, ouLi(stat.length - 1)); } q('#nlPr').textContent = s.t || ''; }
   if (old !== stat.join()) { const B = q('#nlBrief'), t = all ? q('#nlDone') : q('.nl-goals li.now'); if (t && B.scrollHeight > B.clientHeight + 4) B.scrollTop += t.getBoundingClientRect().top - B.getBoundingClientRect().top - B.clientHeight / 3; }
@@ -570,10 +582,10 @@ document.addEventListener('keydown', e => { if (!N || !(e.ctrlKey || e.metaKey) 
 svg.addEventListener('pointermove', e => { souris = e.target === svg || !e.target.closest('.dv') ? brut(e) : null; }); svg.addEventListener('pointerleave', () => { souris = null; });
 q('#nlPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setTool(tool); } });
 
-function back() { const H = cur && cur.pme; oublie(); pop(); N = null; cur = null; if (H) return H.retour(); q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
+function back() { const H = cur && (cur.pme || cur.mod); oublie(); pop(); N = null; cur = null; if (H) return H.retour(); q('#nlView').hidden = true; q('#nlPick').hidden = false; renderList(); vHaut(); }
 q('#nlBack').onclick = back; q('#nlPick').addEventListener('labs', () => { INSP.arrete(); if (cur && cur.pme) back(); renderList(); });
 COL = Colonnes.monte(q('#nlView'), { quand: n => { if (N && n === 'cli') { draw(); win(); } } });
 renderList();
 const go2 = document.getElementById('ciToNet'); if (go2) go2.onclick = () => document.querySelector('#sideNav button[data-tab="netlab"]').click();
-return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, openPme, maj() { if (N) { draw(); win(); save(); } }, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
+return { annule, refait, toutSel, copieG, colleG, get gr() { return gr; }, cadrer, relie, autoPort, get vue() { return vue; }, get N() { return N; }, openEx, openFree, openPme, openTp, openModele, renderList, quitte() { oublie(); pop(); N = null; cur = null; q('#nlView').hidden = true; }, maj() { if (N) { draw(); win(); save(); } }, act, setTool, pack, unpack, back, get trace() { return trace; }, INSP, get cols() { return COL; }, get ouverts() { return ouverts; }, get sel() { return sel; }, get stat() { return stat; } };
 })();

@@ -3,7 +3,7 @@
 const labsFaitsK=k=>{const L=parcJson(k).labs||{};return Object.keys(L).filter(i=>L[i]&&L[i].done)};
 function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('tssr2-winsrv').done||{},cas=casS().r,add=(k,ok,n)=>{if(n)R.push({k,ok,n})};
   const labs=k=>{const L=LABT[k].filter(l=>l.T),d=labsFaitsK(PROG.nom(k));add(k,L.filter(l=>d.includes(l.id)).length,L.length)},W=LABT.ws.filter(m=>m.T);
-  add('netlab',LABT.net.filter(e=>(nl[e.id]||{}).done).length,LABT.net.length);labs('cisco');add('winsrv',W.filter(m=>ws[m.id]).length,W.length);labs('linux');add('pme',LABT.pme.filter(e=>(S.pr['pme:'+e.id]||[]).length).length,LABT.pme.length);
+  {const L=LABT.net.filter(e=>!e.tp);add('netlab',L.filter(e=>(nl[e.id]||{}).done).length,L.length)}labs('cisco');add('winsrv',W.filter(m=>ws[m.id]).length,W.length);labs('linux');add('pme',LABT.pme.filter(e=>(S.pr['pme:'+e.id]||[]).length).length,LABT.pme.length);
   if(typeof VMLABS!=='undefined')add('vm',VMLABS.filter(l=>((S.vm||{})[l.id]||{}).done).length,VMLABS.length);
   add('dep',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);add('cas',TssrCas.filter(x=>((cas[x.id]||{}).n||[]).length).length,TssrCas.length);return R}
 /* Une ligne : nom, jauge, valeur. La jauge et son fond sont de la même couleur ; le texte reste à l'encre. */

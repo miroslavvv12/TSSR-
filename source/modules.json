@@ -102,7 +102,9 @@
   "js/modules/labs/7c-serveur-administration.js",
   "js/modules/labs/7d-fenetre-ipv6.js",
   "js/modules/labs/7e-fenetre-vpn.js",
+  "js/modules/labs/7f-lire-un-tp.js", "js/modules/labs/7g-mes-tp.js",
   "js/modules/labs/8-reseau-simulateur.js",
+  "js/modules/labs/8a-mes-tp-page.js",
   "js/modules/labs/9-ce-qui-est-simule.js"
  ],
  "atelier": [
