@@ -644,3 +644,13 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Sous-réseaux** : seule la première case fausse est notée. Un réseau faux rend forcément faux le broadcast et les bornes.
 - **Les questions ratées restent dans « À revoir »**, qui les espace déjà. Les mettre aussi ici aurait fait un doublon.
 - **Écarté pour l'instant** : PowerShell. Ses labs jugent un résultat sur un serveur entier, un exercice d'une minute demanderait un autre moule.
+
+## 29/12/2026, chantier 10, lot 3 : le mode sans filet (2.46.0)
+
+- **Il remplace « Un ticket au hasard »**, qui n'enlevait que les indices. Garder les deux aurait fait un doublon.
+- **Rien n'est dit pendant l'intervention** : ni étape, ni hypothèse proposée, ni « c'est réparé ». L'élève déclare qu'il a terminé. S'il se trompe, la personne rappelle, comme au travail, sans nommer la cause.
+- **Le critère « Supposer, puis trancher » est remplacé** par « Aller droit à la panne » : aucune hypothèse n'étant proposée, on ne peut pas la noter. La note reste sur 20.
+- **Le temps vient du barème de la matinée au support**, pas de la montre. Le temps réel est affiché à côté, pour information.
+- **La démarche du professionnel est vérifiée** : chaque étape est jouée dans la vraie panne, sa réponse doit contenir ce que l'appli prétend, et la dernière ne doit pas être vraie dans une entreprise en marche.
+- **Abandonner est permis** : la démarche s'affiche, rien n'est prouvé, et la même panne refaite le jour même s'arrête à « Guidé ».
+- **Pas d'appel à Alice** : c'est une aide. Le fournisseur, lui, reste joignable, même quand la panne est chez nous.

@@ -214,6 +214,11 @@ Limites du lot 1 : seulement les TP de réseau (ni Linux, ni Windows) ; un sché
 
 Limites du lot 2 : les erreurs PowerShell et Windows ne donnent pas encore d'exercice ciblé (l'appli note la commande dans « Toutes mes erreurs ») ; une erreur que le coach ne reconnaît pas n'est pas comptée.
 
+- [x] Lot 3 (2.46.0) : mode sans filet dans « L'entreprise ». Un message, aucune étape, aucune piste ; c'est l'élève qui dit que c'est fini, et la personne rappelle si c'est faux. Ensuite : les deux déroulés, le temps perdu, les risques. 37 démarches de professionnel, toutes jouées dans la vraie panne. 52e série `filet_page` et suite `test_sans_filet.js`. Corrigé en passant : la troisième aide d'un ticket (« Voir la commande ») ne s'affichait pas depuis la 2.33.0. Voir `docs/decisions.md`
+- [x] Publication de la 2.46.0, le 29/12/2026, avec l'accord de Dimitri
+
+Limites du lot 3 : les minutes viennent d'un barème, pas d'une vraie intervention ; la démarche du professionnel a été écrite pour l'appli, sans relecture par un professionnel ; les questions possibles restent proposées en liste.
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?
