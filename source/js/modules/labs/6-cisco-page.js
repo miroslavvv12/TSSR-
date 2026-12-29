@@ -15,6 +15,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
+  for (const k in ST.labs) if (k.startsWith('cible-')) delete ST.labs[k];   // un exercice ciblé ne dure que le temps de la page
+  let CIB = null;   // l'exercice ciblé ouvert (7h-exercices-cibles.js)
   const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].net, fait); };
   let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, TR = null, vt = false, der = null, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
@@ -26,7 +28,8 @@ if (typeof document !== 'undefined') (function () {
   }
   function loadLab(id, fresh) {
     relit(); vieux = false;
-    lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; q('#ciView').dataset.lab = lab.id;
+    if (lab && lab.cible && lab.id !== id) { delete ST.labs[lab.id]; CIB = null; }
+    lab = CIB && CIB.id === id ? CIB : LABS.find(l => l.id === id) || LABS[0]; if (!lab.cible) ST.cur = lab.id; else if (!lab.cible.v) { lab.cible.fois = 0; lab.cible.dit = ''; } q('#ciView').dataset.lab = lab.id;
     if (fresh && ST.labs[lab.id]) Object.assign(ST.labs[lab.id], { h: 0, n: 0 });   // nouveau passage : aide et objectifs repartent de zéro
     const s = !fresh && ST.labs[lab.id] && ST.labs[lab.id].net;
     N = null; if (s) { try { N = JSON.parse(s); } catch (e) { N = null; } }
@@ -49,7 +52,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
   function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); if (!ouverts.length) showDev(lab.devs[0]); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
-  q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
+  q('#ciBack').onclick = () => { if (lab.cible) loadLab(ST.cur || LABS[0].id); renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.
@@ -60,16 +63,16 @@ if (typeof document !== 'undefined') (function () {
     btn.textContent = k === 0 ? 'Indice' : k === 1 ? 'Voir la commande' : 'Cacher l\'indice';
   }
   function renderBrief() {
-    q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
-    q('#ciLvl').innerHTML = `Difficulté ${lab.niv} sur 5`;
-    q('#ciIntro').textContent = lab.intro || ''; q('#ciSav').textContent = window.SAVOIRS_TXT('cisco', lab.id); q('#ciTopo').textContent = lab.topo;
+    q('#ciTitle').textContent = lab.cible ? lab.titre : `Lab ${lab.n} · ${lab.titre}`;
+    q('#ciLvl').textContent = lab.cible ? 'Quelques minutes' : `Difficulté ${lab.niv} sur 5`;
+    q('#ciIntro').textContent = lab.cible ? typo(lab.intro) : lab.intro || ''; q('#ciSav').textContent = window.SAVOIRS_TXT('cisco', lab.id); q('#ciTopo').textContent = lab.topo;
     const tasks = lab.tasks; TK = tasks;
     q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0]).replace(/ (?=[:;!?»])/g, '\u00a0')}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); if (k === 2) bloque(+b.dataset.i); }; });
     qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => ouvreDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
-    q('#ciSol').hidden = q('#ciCmp').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
-    q('#ciReset').textContent = 'Recommencer ce lab';
+    q('#ciSol').hidden = !lab.tasks.length; q('#ciCmp').hidden = !lab.tasks.length || !!lab.cible; q('#ciSol').textContent = 'Voir toutes les solutions';
+    q('#ciReset').textContent = lab.cible ? 'Recommencer cet exercice' : 'Recommencer ce lab';
   }
   let TK = [];
   /* Pour chaque tâche : sur quel appareil et dans quel mode commencer, sans donner la commande */
@@ -137,7 +140,7 @@ if (typeof document !== 'undefined') (function () {
   const ASI = { neutral: 'assist', happy: 'check', oops: 'alert', think: 'bulb' }, AST = { neutral: 'Assistant', happy: 'Objectif validé', oops: 'Commande refusée', think: 'Indice' };
   function say(text, mood, titre) { const m = mood || 'neutral'; bubble.classList.remove('ai'); q('#ciAsT').textContent = titre || AST[m]; q('#ciAsI').setAttribute('href', '#i-' + ASI[m]); bubble.textContent = text; bubble.scrollTop = 0; bud.dataset.mood = m; }
   /* Aide utilisée dans ce lab : 0 aucune, 1 la méthode, 2 la commande. Elle compte dans le niveau de maîtrise. */
-  function aide(k) { const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; AIDE('cisco', lab.id); if ((s.h || 0) < k) { s.h = k; save(); } }
+  function aide(k) { if (lab.cible) lab.cible.h = Math.max(lab.cible.h || 0, k); const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; AIDE('cisco', lab.id); if ((s.h || 0) < k) { s.h = k; save(); } }
   const obj = n => `${n} objectif${n > 1 ? 's' : ''}`;
   /* Ce qui bloque : quel savoir-faire est en cause (js/app/24c-ce-qui-bloque.js) */
   const faits = () => qa('#ciTasks li[data-i]').map(li => li.classList.contains('ok')), ouLi = i => q(`#ciTasks li[data-i="${i}"]`);
@@ -150,8 +153,8 @@ if (typeof document !== 'undefined') (function () {
     else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord la méthode, puis la commande.'); }
   function budAfter(raw, tip, n0, n1, refus, faits) {
     budN = n1; const T = lab.tasks, f = curIdx();
-    if (tip) { budTip = tip; budOops = true; say(tip, 'oops', refus ? 'Commande refusée' : 'À vérifier'); try { window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
-    if (T.length && n1 === T.length && n0 < n1) { budOops = false; const h = (ST.labs[lab.id] || {}).h || 0; say(`${obj(n1)} sur ${T.length}. ${h ? 'Réussi avec un indice : niveau Guidé. Refais-le sans aide pour passer Autonome.' : 'Réussi sans aide : niveau Autonome.'} Le bilan est sous les objectifs.`, 'happy', 'Lab réussi'); return; }
+    if (tip) { budTip = tip; budOops = true; say(tip, 'oops', refus ? 'Commande refusée' : 'À vérifier'); if (!lab.cible) try { window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
+    if (T.length && n1 === T.length && n0 < n1) { budOops = false; if (lab.cible) { say(lab.cible.dit || '', 'happy', 'Exercice terminé'); return; } const h = (ST.labs[lab.id] || {}).h || 0; say(`${obj(n1)} sur ${T.length}. ${h ? 'Réussi avec un indice : niveau Guidé. Refais-le sans aide pour passer Autonome.' : 'Réussi sans aide : niveau Autonome.'} Le bilan est sous les objectifs.`, 'happy', 'Lab réussi'); return; }
     if (n1 > n0) { budOops = false; const c = (faits || []).map(i => T[i][5]).filter(Boolean).join(' '); say(`${c ? c + '\n' : ''}${n1} sur ${T.length}.${f >= 0 ? ` Suite : ${T[f][0]}` : ''}`, 'happy', n1 - n0 > 1 ? `${n1 - n0} objectifs validés` : 'Objectif validé'); return; }
     if (n1 < n0) { say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T.length}.`, 'oops', 'Objectif perdu'); return; }
     if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
@@ -177,7 +180,8 @@ if (typeof document !== 'undefined') (function () {
   }
   // Récapitulatif de fin de lab
   function renderRecap() {
-    const n = L.NOTIONS[lab.id] || {}, R = L.recap(lab), box = q('#ciRecap');
+    const box = q('#ciRecap'); if (lab.cible) { box.innerHTML = erBilan(lab.cible); box.hidden = false; return; }
+    const n = L.NOTIONS[lab.id] || {}, R = L.recap(lab);
     box.innerHTML = `<span class="eyebrow">✓ Lab réussi · récapitulatif<\/span>` + (n.learn && n.learn.length ? `<h4 aria-level="2">Ce que tu as appris<\/h4><ul>${n.learn.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul>` : '') +
       `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
@@ -213,7 +217,7 @@ if (typeof document !== 'undefined') (function () {
     q('#ciProg').textContent = `${obj(n)} sur ${lab.tasks.length}`;
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
-    if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = PREUVE.ajoute('cisco', lab.id, s.pr, { d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }); BLOQUE.fin('cisco', lab.id, ouLi(lab.tasks.length - 1)); }
+    if (all && lab.cible) { const c = lab.cible; if (!c.dit) c.dit = ERREURS.fin('cisco:' + c.k, c.v, c.h || 0, c.fois || 0); } else if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = PREUVE.ajoute('cisco', lab.id, s.pr, { d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }); BLOQUE.fin('cisco', lab.id, ouLi(lab.tasks.length - 1)); }
     q('#ciDone').hidden = !all; if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
@@ -229,13 +233,15 @@ if (typeof document !== 'undefined') (function () {
     if (r.out) write(r.out.replace(/\n?$/, '\n'));
     // Messages %DUAL… arrivés sur la console des autres appareils
     for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== dev) { if (!outs[x.id]) outs[x.id] = welcome(x); outs[x.id] += x.logq.join('\n') + '\n'; } x.logq = []; }
-    let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { }
+    let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { } if (!secret && lab.cible) erreur(tip, r.out, raw);
     inp.value = r.keep != null ? r.keep : '';
     const ouv = qa('#ciTasks li[data-i]:not(.ok)').map(li => +li.dataset.i);
-    paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
+    paint(); const n0 = budN, n1 = check(); if (!secret && !lab.cible && n1 <= n0) erreur(tip, r.out, raw); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
     if (!secret) testTape(raw, ou, avant); if (S.echec(raw, r.out)) BLOQUE.teste('cisco', lab.id, faits(), ouLi);
     libLink(raw, /%\s*(Invalid|Incomplete|Ambiguous|Unrecognized)/.test(r.out || '') || !!tip);
   }
+  /* Une erreur connue : dans son exercice ciblé, elle compte contre lui ; ailleurs, elle est notée, sauf si ce refus était l'objectif (js/app/39a-erreurs-qui-reviennent.js) */
+  function erreur(tip, sortie, raw) { const f = Cibles.famille('cisco', tip, sortie), c = lab.cible; if (!f || c && c.dit) return; if (c && c.k === f.k) c.fois = (c.fois || 0) + 1; else ERREURS.vu('cisco:' + f.k, f.n, 'cisco:' + lab.id, raw, EST_PANNE('cisco', lab.id)); }
   // Commande refusée : lien vers la fiche de la Bibliothèque Cisco (onglet Bibliothèque, window.CLIB) qui l'explique
   let libBtn = null;
   function libLink(raw, bad) {
@@ -256,8 +262,8 @@ if (typeof document !== 'undefined') (function () {
   }
   setInterval(() => { if (lab && lab.chrono && !q('#ciView').hidden) chronoTick(); }, 1000);
   // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, l’Assistant affiche les commandes à essayer
-  window.CiscoUI = { ctx() { const open = !!lab && !q('#ciView').hidden && !root.hidden, f = open ? curIdx() : -1, T = lab ? lab.tasks : [];
-      return { open, lab: lab && `Lab ${lab.n} · ${lab.titre}`, task: f >= 0 ? T[f][0] : null, rappel: f >= 0 ? (T[f][3] || L.autoRappel(T[f])) : null, sol: f >= 0 ? L.solExplain(T[f]) : null, tip: budTip, locked: chronoLocked(), dev }; },
+  window.CiscoUI = { cible(l) { CIB = l; loadLab(l.id, true); openLab(); }, ctx() { const open = !!lab && !q('#ciView').hidden && !root.hidden, f = open ? curIdx() : -1, T = lab ? lab.tasks : [];
+      return { open, lab: lab && (lab.cible ? lab.titre : `Lab ${lab.n} · ${lab.titre}`), task: f >= 0 ? T[f][0] : null, rappel: f >= 0 ? (T[f][3] || L.autoRappel(T[f])) : null, sol: f >= 0 ? L.solExplain(T[f]) : null, tip: budTip, locked: chronoLocked(), dev }; },
     practice(text, devId) { if (lab.id !== 'libre') loadLab('libre'); openLab(); if (devId && lab.devs.includes(devId)) showDev(devId); say(text, 'think'); libLink('', false); } };
   function help() { const d = eff(); if (d.kind === 'pc') { run('help'); return; } const v = inp.value.replace(/\?$/, ''); write(S.prompt(N.devs[dev], N) + v + '?\n'); const r = S.exec(N, dev, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); }
   inp.addEventListener('keydown', e => {

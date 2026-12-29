@@ -3982,6 +3982,7 @@ function coach(st, b, raw, out) {
   if (dit(/existe sur un vrai Debian, mais n'est pas encore simulée/)) T.push("Ta commande est bonne : c'est le simulateur qui ne la connaît pas encore. Tu peux l'essayer sur ta VM Debian.");
   else if ((m = /(?:^|\s)(\S+) : commande introuvable/m.exec(o))) { const x = m[1], lw = x.toLowerCase(), pq = Object.keys(L.PAQUETS).find(p => !st.paq[p] && L.PAQUETS[p].bin.concat(L.PAQUETS[p].sbin).includes(x));
     T.push(pq ? `${x} n'est pas installé sur cette machine. Il est dans le paquet ${pq} : sudo apt install ${pq}` : /^\[./.test(x) ? 'Il manque une espace après le crochet : [ est une commande à part entière. Écris [ 1 -eq 1 ], avec une espace de chaque côté.' : WIN[lw] ? `« ${x} » est une commande Windows. Sous Linux, on utilise : ${WIN[lw]}.` : L.HELP[lw] && lw !== x ? `Linux fait la différence entre majuscules et minuscules : tape ${lw}, tout en minuscules.` : L.node(st, '/usr/sbin/' + x) ? `${x} existe, mais il est rangé dans /usr/sbin, le dossier des commandes d'administration, que ton compte ne parcourt pas. Avec sudo, il est trouvé : sudo ${c}` : /^\w+$/.test(x) && c.startsWith(x + ' =') ? `Pour créer une variable, pas d'espace autour du signe égal : ${x}=valeur.` : proche(x) ? `« ${x} » n'existe pas. Tu voulais peut-être taper ${proche(x)}.` : `« ${x} » n'existe pas (faute de frappe ?). Tape help pour la liste des commandes, ou le début du nom puis Tab pour le compléter. Pour lancer un script du dossier courant, il faut ./ devant son nom.`); }
+  if (/^bash: type: [^\n]*[./][^\n]* : non trouvé/m.test(o)) T.push("Sous Linux, « type » dit où se trouve une commande. Pour lire un fichier, comme « type » sous Windows : cat fichier.");
   /* services et journaux */
   if (dit(/Interactive authentication required|vous devez être le superutilisateur|Seul le superutilisateur|seul le superutilisateur|verrou de dpkg|Running as a non-root user|must be root|Operation not permitted|être root pour/)) T.push(`Cette commande change le système : elle est réservée à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
   if ((m = /Job for (\S+?)(?:\.service)? failed/.exec(o))) T.push(`Le service ${m[1]} n'a pas démarré : sa configuration contient sûrement une erreur. 1) sudo journalctl -u ${m[1]} -n 20 : les dernières lignes du journal donnent le fichier et le numéro de ligne. 2) Corrige cette ligne avec sudo nano. 3) sudo systemctl restart ${m[1]}.${{ apache2: ' Avant de redémarrer, sudo apache2ctl configtest vérifie le fichier.', nginx: ' Avant de redémarrer, sudo nginx -t vérifie le fichier.', ssh: ' Avant de redémarrer, sudo sshd -t vérifie le fichier.', nftables: ' Avant de redémarrer, sudo nft -c -f /etc/nftables.conf vérifie le fichier.' }[m[1]] || ''}`);
@@ -4052,7 +4053,7 @@ function coach(st, b, raw, out) {
     if (/^(fdisk|blkid|mkfs.*|mkswap|wipefs|resize2fs|e2fsck|fsck|swapon|dhclient|ifup|ifdown|apt|apt-get|dmesg)$/.test(c0)) T.push(`Travailler sur les disques, les cartes réseau ou les paquets est réservé à root. Ajoute sudo devant : sudo ${c}`); else
     if (/>/.test(c) && sudo && dit(/^bash: /m)) T.push("Le > est traité par ton shell, avant sudo : l'écriture se fait donc sans les droits root. Utilise tee, que sudo peut lancer : echo texte | sudo tee /etc/fichier (tee -a pour ajouter à la fin).");
     else if (dit(/^bash: cd: /m)) T.push("Pour entrer dans un dossier, il faut le droit x sur ce dossier. ls -ld dossier montre ses droits.");
-    else if (/^\.{0,2}\//.test(c0) && dit(/^bash: /m)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier. Autre façon : bash fichier, qui demande seulement le droit de lecture.");
+    else if (/^(~|\.{0,2})\//.test(c0) && dit(/^bash: /m)) T.push("Le fichier n'a pas le droit d'exécution (x) pour toi. Regarde ses droits avec ls -l, puis donne-lui x : chmod u+x fichier. Autre façon : bash fichier, qui demande seulement le droit de lecture.");
     else if (/verrouiller \/etc|jeton/.test(o)) T.push(`Créer ou modifier des comptes est réservé à root (l'administrateur). Ajoute sudo devant : sudo ${c}`);
     else T.push(`Tu es connecté en tant que ${who} (whoami) et tes droits ne suffisent pas. Regarde les droits avec ls -l : ils se lisent en 3 groupes rwx (propriétaire, groupe, autres) ; r = lire, w = écrire, x = exécuter (ou entrer dans un dossier). Si c'est ton fichier : chmod ; si c'est un fichier du système : sudo devant la commande.`); }
   if (dit(/Opération non permise/)) T.push(/^p?kill/.test(c0) ? "Ce processus appartient à un autre utilisateur (souvent root) : on ne peut arrêter que ses propres processus. ps -ef montre le propriétaire (colonne UID)." : /^\/tmp/.test(w[w.length - 1]) ? "Dans /tmp, tout le monde peut écrire, mais chacun ne supprime que ses propres fichiers : c'est l'effet du « t » à la fin de drwxrwxrwt (sticky bit)." : "Cette opération est réservée à root ou au propriétaire du fichier. Essaie avec sudo devant.");
@@ -5042,6 +5043,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
+  for (const k in ST.labs) if (k.startsWith('cible-')) delete ST.labs[k];   // un exercice ciblé ne dure que le temps de la page
+  let CIB = null;   // l'exercice ciblé ouvert (7h-exercices-cibles.js)
   const save = () => { if (lab.pme) { lab.pme.P.L = st; lab.pme.note(); if (RET) RET.note(S.sauve(st), fait); return; } try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { st: S.sauve(st) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].st, fait); };
   /* NANO : l'éditeur ouvert dans le terminal, nano ou vim */
   let RET = null, NANO = null, fait = '';
@@ -5049,8 +5052,9 @@ if (typeof document !== 'undefined') (function () {
   /* s.k : version du lab (0 = guidée, 1 et plus = variante sans aide). s.h : aide utilisée dans ce passage (0 aucune, 1 une question ou la méthode, 2 la commande, null inconnue). s.vu : ce passage est déjà compté comme preuve. */
   function load(id, reset, k) {
     relit(); vieux = false;
-    lab = LABS.find(l => l.id === id) || LABS[0]; const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; if (reset || !s.st) Object.assign(s, { h: 0, n: 0, vu: 0 }); else if (s.h === undefined) { s.h = null; s.vu = s.done ? 1 : 0; }
-    if (k !== undefined) s.k = k; lab = LL.version(lab, +s.k || 0); if (lab.k) s.kv = lab.k; ST.cur = lab.id; q('#lxView').dataset.lab = lab.id; st = null;
+    if (lab && lab.cible && lab.id !== id) { delete ST.labs[lab.id]; CIB = null; }
+    lab = CIB && CIB.id === id ? CIB : LABS.find(l => l.id === id) || LABS[0]; const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; if (reset || !s.st) Object.assign(s, { h: 0, n: 0, vu: 0 }); else if (s.h === undefined) { s.h = null; s.vu = s.done ? 1 : 0; }
+    if (k !== undefined) s.k = k; lab = LL.version(lab, +s.k || 0); if (lab.k) s.kv = lab.k; if (!lab.cible) ST.cur = lab.id; else if (!lab.cible.v) { lab.cible.fois = 0; lab.cible.dit = ''; } q('#lxView').dataset.lab = lab.id; st = null;
     const sv = !reset && ST.labs[lab.id] && ST.labs[lab.id].st; if (sv) { try { st = S.charge(sv); } catch (e) { st = null; } }
     if (!st) st = fresh(lab);
     if (NANO && NANO.ouvert) { if (NANO.modifie()) toast('Le texte ouvert dans l\'éditeur n\'avait pas été enregistré.'); NANO.ferme(); }
@@ -5076,24 +5080,24 @@ if (typeof document !== 'undefined') (function () {
   }
   function openLab() { q('#lxPick').hidden = true; q('#lxView').hidden = false; Volet.labo(); vHaut(); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) curseur(); }
   const curseur = () => NANO.ouvert ? NANO.focus() : inp.focus();
-  q('#lxBack').onclick = () => { if (lab.pme) { const H = lab.pme; load(ST.cur); return H.retour(); } renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
+  q('#lxBack').onclick = () => { if (lab.pme) { const H = lab.pme; load(ST.cur); return H.retour(); } if (lab.cible) load(ST.cur || LABS[0].id); renderLabs(); q('#lxView').hidden = true; q('#lxPick').hidden = false; vHaut(); };
   q('#lxPick').addEventListener('labs', () => { if (lab.pme) { const H = lab.pme; load(ST.cur); H.retour(); } renderLabs(); });
 
   function renderBrief() {
     const E = q('#lxPme'); E.hidden = !lab.pme; q('#lxBrief').hidden = !!lab.pme; if (lab.pme) return lab.pme.brief(E); E.innerHTML = '';
     q('#lxTitle').textContent = lab.niv ? `Lab ${lab.n} · ${lab.titre}` : lab.titre;
-    q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5${lab.min ? `, environ ${lab.min} min` : ''}` : '';
+    q('#lxLvl').textContent = lab.niv ? `Difficulté ${lab.niv} sur 5${lab.min ? `, environ ${lab.min} min` : ''}` : lab.cible ? 'Quelques minutes' : '';
     q('#lxVar').hidden = !lab.k; renderNotion(); q('#lxRecap').hidden = true; versions(); seul();
     q('#lxIntro').textContent = typo(lab.intro); q('#lxSrc').textContent = lab.vals ? `${lab.but} ${window.SAVOIRS_TXT('linux', lab.id)} À faire avant : ${lab.pre.map(p => { const x = LABS.find(l => l.id === p); return `lab ${x.n} (${x.titre})`; }).join(', ')}.` : lab.src ? 'Notions : ' + lab.src + ' · commandes : notions générales (hors cours). ' + window.SAVOIRS_TXT('linux', lab.id) : '';
     q('#lxTasks').innerHTML = lab.tasks.map(([t], i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(t)}<\/span><button class="link hb" data-i="${i}">Indice<\/button><pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : essaie ce que tu veux (help pour la liste).<\/li>';
     qa('#lxTasks .hb').forEach(b => { let k = 0; b.onclick = () => { const A = aides(lab.tasks[+b.dataset.i]), p = b.parentElement.querySelector('.hint'); k = showAll ? 0 : (k + 1) % (A.length + 1); if (k) { aide(k, A.length); p.textContent = A[k - 1][0] + '\n' + A[k - 1][1]; p.classList.toggle('texte', k < A.length); if (k === A.length) bloque(+b.dataset.i); } p.hidden = !k; b.textContent = !k ? 'Indice' : k < A.length ? A[k][2] : 'Cacher'; }; });
-    q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = 'Recommencer ce lab';
+    q('#lxSol').hidden = !lab.tasks.length; q('#lxSol').textContent = 'Voir toutes les solutions'; q('#lxReset').textContent = lab.cible ? 'Recommencer cet exercice' : 'Recommencer ce lab';
   }
   /* Les niveaux d'aide d'un objectif : [titre, texte, bouton qui y mène]. Un lab complet en a trois, les six premiers labs en ont deux. */
   const aides = t => [...(t.q ? [['Question pour t\'orienter', t.q, 'Indice'], ['Méthode', t[3], 'Voir la méthode']] : [['Méthode', LL.rappel(t).replace(/^Méthode.*\n/, ''), 'Indice']]), ['Commande expliquée', LL.solExplain(t), 'Voir la commande']];
   /* L'aide utilisée compte dans le niveau de maîtrise */
   const bloque = i => BLOQUE.aide('linux', lab.id, i, qa('#lxTasks li[data-i]').map(li => li.classList.contains('ok')), n => q(`#lxTasks li[data-i="${n}"]`));
-  function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
+  function aide(k, n) { const s = ST.labs[lab.id], h = k >= n ? 2 : 1; if (lab.cible) lab.cible.h = Math.max(lab.cible.h || 0, h); AIDE('linux', lab.id, lab.k); if ((s.h || 0) < h) { s.h = h; save(); seul(); } }
   /* Variante : aucune aide, sauf si on a demandé les solutions (elle compte alors comme aidée) */
   const sansAide = () => lab.pme ? !!lab.pme.seul : !!lab.k && !ST.labs[lab.id].h, seul = () => q('#lxView').classList.toggle('seul', sansAide());
   function versions() { const V = lab.vals; q('#lxVarB').hidden = !V; q('#lxGuide').hidden = !lab.k; q('#lxVarB').textContent = lab.k ? 'Autre variante' : 'Faire la variante sans aide'; q('#lxGuide').textContent = 'Version guidée'; armV = null; }
@@ -5105,6 +5109,7 @@ if (typeof document !== 'undefined') (function () {
   }
   /* Bilan de fin de lab */
   function renderRecap() {
+    if (lab.cible) { q('#lxRecap').innerHTML = erBilan(lab.cible); q('#lxRecap').hidden = false; return; }
     const b = lab.bilan, box = q('#lxRecap'), s = ST.labs[lab.id]; if (!b) { box.hidden = true; return; } if (!box.hidden) return;
     box.innerHTML = `<h4 aria-level="2">À retenir<\/h4><ul>${b.retenir.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul><h4 aria-level="2">Le piège classique<\/h4><p>${typo(esc(b.piege))}<\/p><h4 aria-level="2">Sur une vraie machine<\/h4><p>${typo(esc(b.vrai))}<\/p><p class="empty">${s.h ? lab.k ? 'Variante réussie avec de l\'aide : niveau Guidé.' : 'Réussi avec de l\'aide : niveau Guidé. La variante sans aide te fera passer Autonome.' : s.h === 0 ? 'Réussi sans aide : niveau Autonome. Une variante réussie sans aide au moins 7 jours plus tard donne Confirmé.' : 'Réussi avant que l\'aide soit notée : niveau Guidé.'}<\/p>`; box.hidden = false;
   }
@@ -5131,7 +5136,7 @@ if (typeof document !== 'undefined') (function () {
     let n = 0; FAIT0 = FAIT; FAIT = []; lab.tasks.forEach(([, , ok], i) => { let r = false; try { r = !!ok(st); } catch (e) { } if (r) n++; FAIT[i] = r; const li = q(`#lxTasks li[data-i="${i}"]`); li.classList.toggle('ok', r); li.querySelector('.mk').textContent = r ? '✓' : '○'; });
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     const all = n === lab.tasks.length, s = ST.labs[lab.id]; q('#lxProg').textContent = `${obj(n)} sur ${lab.tasks.length}`; q('#lxDone').hidden = !all; if (!all) q('#lxRecap').hidden = true;
-    if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); BLOQUE.fin('linux', lab.id, q('#lxTasks').lastElementChild); renderLabs(); }
+    if (all && lab.cible) { const c = lab.cible; if (!c.dit) c.dit = ERREURS.fin('linux:' + c.k, c.v, c.h || 0, c.fois || 0); } else if (all && !s.vu) { const j = new Date(); s.vu = 1; s.pr = PREUVE.ajoute('linux', lab.id, s.pr, Object.assign({ d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h === undefined ? null : s.h }, lab.k ? { v: lab.k } : {})); BLOQUE.fin('linux', lab.id, q('#lxTasks').lastElementChild); renderLabs(); }
     if (all) renderRecap();
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
@@ -5147,8 +5152,8 @@ if (typeof document !== 'undefined') (function () {
   }
   /* Ce qui suit chaque commande : l'écran, les objectifs, l'enregistrement, l'Assistant */
   function suite(b, raw, out) {
-    paint(); const n0 = budN, n1 = check(); save();
-    let tip = ''; try { tip = LL.coach(st, b, raw, out); } catch (e) { } const R = retours(), i = R.findIndex((x, j) => x && x !== DV[j]); if (!tip || n1 !== n0) DV = R; budAfter(raw, tip, n0, n1, i < 0 ? '' : R[i]);
+    paint(); let tip = ''; try { tip = LL.coach(st, b, raw, out); } catch (e) { } const err = () => erreur(tip, out, b.pend ? st.hist[st.hist.length - 1] : raw); if (lab.cible) err();
+    const n0 = budN, n1 = check(); if (!lab.cible && n1 <= n0) err(); save(); const R = retours(), i = R.findIndex((x, j) => x && x !== DV[j]); if (!tip || n1 !== n0) DV = R; budAfter(raw, tip, n0, n1, i < 0 ? '' : R[i]);
   }
   /* nano enregistre ou se ferme : rend le nouvel état de l'éditeur, ou null si le shell a repris la main */
   function repond(x) { const r = S.exec(st, x), e = st.pend && st.pend.edit; if (!e) { NANO.ferme(); if (r.out) write(r.out.replace(/\n?$/, '\n')); } suite({ pend: true, nano: true }, '', r.out); if (lab.pme) lab.pme.fait('SRV-WEB', ''); if (!e) inp.focus(); return e || null; }
@@ -5166,7 +5171,10 @@ if (typeof document !== 'undefined') (function () {
     else if (!T) say('Bac à sable : aucune consigne (help pour la liste des commandes). Chaque commande refusée est expliquée ici.');
     else if (budN) say(`${obj(budN)} sur ${T} ${budN > 1 ? 'validés' : 'validé'}.`, 'neutral', 'Lab repris');
     else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord ' + (lab.vals ? 'une question, puis la méthode, puis la commande.' : 'la méthode, puis la commande.')); }
+  /* Une erreur connue : dans son exercice ciblé, elle compte contre lui ; ailleurs, elle est notée, sauf si ce refus était l'objectif (js/app/39a-erreurs-qui-reviennent.js). Rien pendant un examen. */
+  function erreur(tip, sortie, raw) { const f = lab.pme && lab.pme.seul ? null : Cibles.famille('linux', tip, sortie), c = lab.cible; if (!f || c && c.dit) return; if (c && c.k === f.k) c.fois = (c.fois || 0) + 1; else ERREURS.vu('linux:' + f.k, f.n, lab.pme ? 'pme:' : 'linux:' + lab.id, raw, sansAide() || !lab.pme && EST_PANNE('linux', lab.id)); }
   function budAfter(raw, tip, n0, n1, dv) {
+    if (lab.cible && lab.cible.dit && n1 === lab.tasks.length && n0 < n1) { budN = n1; budOops = false; say(lab.cible.dit, 'happy', 'Exercice terminé'); return; }
     if (sansAide()) { const T = lab.tasks.length; budN = n1; budTip = ''; if (n1 === T && n0 < n1) say(`${obj(n1)} sur ${T}, sans aide : niveau Autonome. Le bilan est sous les objectifs.`, 'happy', 'Variante réussie'); else if (n1 > n0) say(`${n1} sur ${T}.`, 'happy'); else if (n1 < n0) say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T}.`, 'oops', 'Objectif perdu'); else if (tip) say('Lis la réponse du terminal : elle dit ce qui ne va pas.', 'oops'); return; }
     if (dv && !tip) { budTip = dv; note(raw, dv); }
     budN = n1; const T = lab.tasks, f = curIdx(), voulu = tip ? `Ce refus était voulu : ${tip}\n` : '';
@@ -5178,7 +5186,7 @@ if (typeof document !== 'undefined') (function () {
     if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
   }
   /* Une erreur va dans le carnet d'erreurs */
-  const note = (raw, tip) => { const f = curIdx(), T = lab.tasks; try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) { } };
+  const note = (raw, tip) => { if (lab.cible) return; const f = curIdx(), T = lab.tasks; try { window.TSSRErr && window.TSSRErr({ k: 'linux', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) { } };
   function budAct(a) {
     const f = curIdx(), T = lab.tasks;
     if (sansAide() && a !== 'astuce') { if (lab.pme) { say('L\'examen se fait sans aide.', 'neutral', 'Examen'); return; } say('Cette variante se fait sans aide. Si tu es bloqué, « Voir toutes les solutions » est sous les consignes : la variante comptera alors comme aidée.', 'neutral', 'Variante sans aide'); return; }
@@ -5209,7 +5217,7 @@ if (typeof document !== 'undefined') (function () {
   q('#lxSol').onclick = () => { if (sansAide() && !armSol) { armSol = true; q('#lxSol').textContent = 'Confirmer : la variante comptera comme aidée'; return; } armSol = false; showAll = !showAll; if (showAll) { aide(2, 2); bloque(qa('#lxTasks li[data-i]').findIndex(li => !li.classList.contains('ok'))); } qa('#lxTasks .hint').forEach((p, i) => { p.hidden = !showAll; p.classList.remove('texte'); p.textContent = 'Commande expliquée\n' + LL.solExplain(lab.tasks[i]); }); qa('#lxTasks .hb').forEach(b => b.textContent = showAll ? 'Cacher' : 'Indice'); q('#lxSol').textContent = showAll ? 'Cacher les solutions' : 'Voir toutes les solutions'; };
   q('#lxReset').onclick = () => { if (!armReset) { armReset = true; q('#lxReset').textContent = 'Confirmer : tout effacer'; return; } load(lab.id, true); };
   COL = Colonnes.monte(q('#lxView'), { cle: 'lx', G: 27, D: 45, quand: n => { if (n === 'cli' && COL && COL.ouvert && st) { paint(); if (matchMedia('(pointer:fine)').matches) curseur(); } } });
-  window.LinuxUI = { cols: COL, openPme };
+  window.LinuxUI = { cols: COL, openPme, cible(l) { CIB = l; load(l.id, true); openLab(); } };
   load(ST.cur || LABS[0].id);
 })();
 
@@ -9839,6 +9847,8 @@ if (typeof document !== 'undefined') (function () {
   let TXT = null, vieux = false; try { TXT = localStorage.getItem(KEY); } catch (e) { }
   const relit = garde => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (t === TXT) return false; let n = {}; try { n = JSON.parse(t || '{}') || {}; } catch (e) { }
     n.labs = n.labs || {}; if (garde && lab && ST.labs[lab.id]) n.labs[lab.id] = ST.labs[lab.id]; ST.labs = n.labs; TXT = t; return true; };
+  for (const k in ST.labs) if (k.startsWith('cible-')) delete ST.labs[k];   // un exercice ciblé ne dure que le temps de la page
+  let CIB = null;   // l'exercice ciblé ouvert (7h-exercices-cibles.js)
   const save = () => { try { relit(true); ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { net: JSON.stringify(N, strip) }); const t = JSON.stringify(ST); localStorage.setItem(KEY, t); TXT = t; } catch (e) { } if (RET) RET.note(ST.labs[lab.id].net, fait); };
   let RET = null, fait = '', lab = null, N = null, dev = null, outs = {}, hpos = {}, ouverts = [], brouillon = {}, TR = null, vt = false, der = null, taille = null, showAll = false, armReset = false;
   const out = q('#ciOut'), inp = q('#ciIn'), ps = q('#ciPs');
@@ -9850,7 +9860,8 @@ if (typeof document !== 'undefined') (function () {
   }
   function loadLab(id, fresh) {
     relit(); vieux = false;
-    lab = LABS.find(l => l.id === id) || LABS[0]; ST.cur = lab.id; q('#ciView').dataset.lab = lab.id;
+    if (lab && lab.cible && lab.id !== id) { delete ST.labs[lab.id]; CIB = null; }
+    lab = CIB && CIB.id === id ? CIB : LABS.find(l => l.id === id) || LABS[0]; if (!lab.cible) ST.cur = lab.id; else if (!lab.cible.v) { lab.cible.fois = 0; lab.cible.dit = ''; } q('#ciView').dataset.lab = lab.id;
     if (fresh && ST.labs[lab.id]) Object.assign(ST.labs[lab.id], { h: 0, n: 0 });   // nouveau passage : aide et objectifs repartent de zéro
     const s = !fresh && ST.labs[lab.id] && ST.labs[lab.id].net;
     N = null; if (s) { try { N = JSON.parse(s); } catch (e) { N = null; } }
@@ -9873,7 +9884,7 @@ if (typeof document !== 'undefined') (function () {
     qa('#ciLabs .sc').forEach(b => b.onclick = () => { if (relit() || vieux || b.dataset.v !== lab.id || (lab.stale && lab.stale(N))) loadLab(b.dataset.v); openLab(); });
   }
   function openLab() { if (lab.chrono && !N.t0) { N.t0 = Date.now(); save(); } chronoTick(); q('#ciPick').hidden = true; q('#ciView').hidden = false; Volet.labo(); vHaut(); if (!ouverts.length) showDev(lab.devs[0]); COL.ouvre(); paint(); if (matchMedia('(pointer:fine)').matches) inp.focus(); }
-  q('#ciBack').onclick = () => { renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
+  q('#ciBack').onclick = () => { if (lab.cible) loadLab(ST.cur || LABS[0].id); renderLabs(); q('#ciView').hidden = true; q('#ciPick').hidden = false; vHaut(); };
   q('#ciPick').addEventListener('labs', renderLabs);
 
   // Indice en 2 temps : 1) rappel de la notion / méthode (sans la commande) ; 2) commande attendue + explication ; puis on cache.
@@ -9884,16 +9895,16 @@ if (typeof document !== 'undefined') (function () {
     btn.textContent = k === 0 ? 'Indice' : k === 1 ? 'Voir la commande' : 'Cacher l\'indice';
   }
   function renderBrief() {
-    q('#ciTitle').textContent = `Lab ${lab.n} · ${lab.titre}`;
-    q('#ciLvl').innerHTML = `Difficulté ${lab.niv} sur 5`;
-    q('#ciIntro').textContent = lab.intro || ''; q('#ciSav').textContent = window.SAVOIRS_TXT('cisco', lab.id); q('#ciTopo').textContent = lab.topo;
+    q('#ciTitle').textContent = lab.cible ? lab.titre : `Lab ${lab.n} · ${lab.titre}`;
+    q('#ciLvl').textContent = lab.cible ? 'Quelques minutes' : `Difficulté ${lab.niv} sur 5`;
+    q('#ciIntro').textContent = lab.cible ? typo(lab.intro) : lab.intro || ''; q('#ciSav').textContent = window.SAVOIRS_TXT('cisco', lab.id); q('#ciTopo').textContent = lab.topo;
     const tasks = lab.tasks; TK = tasks;
     q('#ciTasks').innerHTML = tasks.map((T, i) => `<li data-i="${i}"><span class="mk" aria-hidden="true">○<\/span><span class="tx">${esc(T[0]).replace(/ (?=[:;!?»])/g, '\u00a0')}<\/span><button class="link hb" data-i="${i}">Indice<\/button>${metaHtml(T)}<pre class="hint" hidden><\/pre><\/li>`).join('') || '<li class="free">Aucun objectif : configure ce que tu veux, puis vérifie avec show et ping.<\/li>';
     qa('#ciTasks .hb').forEach(b => { let k = 0; b.onclick = () => { k = (k + 1) % 3; aide(k); hintPaint(b, b.parentElement.querySelector('.hint'), TK[+b.dataset.i], k); if (k === 2) bloque(+b.dataset.i); }; });
     qa('#ciTasks .ci-devb').forEach(b => b.onclick = () => ouvreDev(b.dataset.v));
     renderNotion(); q('#ciRecap').hidden = true; budReset();
-    q('#ciSol').hidden = q('#ciCmp').hidden = !lab.tasks.length; q('#ciSol').textContent = 'Voir toutes les solutions';
-    q('#ciReset').textContent = 'Recommencer ce lab';
+    q('#ciSol').hidden = !lab.tasks.length; q('#ciCmp').hidden = !lab.tasks.length || !!lab.cible; q('#ciSol').textContent = 'Voir toutes les solutions';
+    q('#ciReset').textContent = lab.cible ? 'Recommencer cet exercice' : 'Recommencer ce lab';
   }
   let TK = [];
   /* Pour chaque tâche : sur quel appareil et dans quel mode commencer, sans donner la commande */
@@ -9961,7 +9972,7 @@ if (typeof document !== 'undefined') (function () {
   const ASI = { neutral: 'assist', happy: 'check', oops: 'alert', think: 'bulb' }, AST = { neutral: 'Assistant', happy: 'Objectif validé', oops: 'Commande refusée', think: 'Indice' };
   function say(text, mood, titre) { const m = mood || 'neutral'; bubble.classList.remove('ai'); q('#ciAsT').textContent = titre || AST[m]; q('#ciAsI').setAttribute('href', '#i-' + ASI[m]); bubble.textContent = text; bubble.scrollTop = 0; bud.dataset.mood = m; }
   /* Aide utilisée dans ce lab : 0 aucune, 1 la méthode, 2 la commande. Elle compte dans le niveau de maîtrise. */
-  function aide(k) { const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; AIDE('cisco', lab.id); if ((s.h || 0) < k) { s.h = k; save(); } }
+  function aide(k) { if (lab.cible) lab.cible.h = Math.max(lab.cible.h || 0, k); const s = ST.labs[lab.id] = ST.labs[lab.id] || {}; AIDE('cisco', lab.id); if ((s.h || 0) < k) { s.h = k; save(); } }
   const obj = n => `${n} objectif${n > 1 ? 's' : ''}`;
   /* Ce qui bloque : quel savoir-faire est en cause (js/app/24c-ce-qui-bloque.js) */
   const faits = () => qa('#ciTasks li[data-i]').map(li => li.classList.contains('ok')), ouLi = i => q(`#ciTasks li[data-i="${i}"]`);
@@ -9974,8 +9985,8 @@ if (typeof document !== 'undefined') (function () {
     else say('Chaque commande refusée est expliquée ici. « Indice » donne d\'abord la méthode, puis la commande.'); }
   function budAfter(raw, tip, n0, n1, refus, faits) {
     budN = n1; const T = lab.tasks, f = curIdx();
-    if (tip) { budTip = tip; budOops = true; say(tip, 'oops', refus ? 'Commande refusée' : 'À vérifier'); try { window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
-    if (T.length && n1 === T.length && n0 < n1) { budOops = false; const h = (ST.labs[lab.id] || {}).h || 0; say(`${obj(n1)} sur ${T.length}. ${h ? 'Réussi avec un indice : niveau Guidé. Refais-le sans aide pour passer Autonome.' : 'Réussi sans aide : niveau Autonome.'} Le bilan est sous les objectifs.`, 'happy', 'Lab réussi'); return; }
+    if (tip) { budTip = tip; budOops = true; say(tip, 'oops', refus ? 'Commande refusée' : 'À vérifier'); if (!lab.cible) try { window.TSSRErr && window.TSSRErr({ k: 'cisco', lab: lab.id, ln: lab.n, lt: lab.titre, cmd: String(raw).trim(), tip, task: f >= 0 && T[f] ? T[f][0] : '' }); } catch (e) {} return; }
+    if (T.length && n1 === T.length && n0 < n1) { budOops = false; if (lab.cible) { say(lab.cible.dit || '', 'happy', 'Exercice terminé'); return; } const h = (ST.labs[lab.id] || {}).h || 0; say(`${obj(n1)} sur ${T.length}. ${h ? 'Réussi avec un indice : niveau Guidé. Refais-le sans aide pour passer Autonome.' : 'Réussi sans aide : niveau Autonome.'} Le bilan est sous les objectifs.`, 'happy', 'Lab réussi'); return; }
     if (n1 > n0) { budOops = false; const c = (faits || []).map(i => T[i][5]).filter(Boolean).join(' '); say(`${c ? c + '\n' : ''}${n1} sur ${T.length}.${f >= 0 ? ` Suite : ${T[f][0]}` : ''}`, 'happy', n1 - n0 > 1 ? `${n1 - n0} objectifs validés` : 'Objectif validé'); return; }
     if (n1 < n0) { say(`Cette commande a défait un objectif déjà validé. ${n1} sur ${T.length}.`, 'oops', 'Objectif perdu'); return; }
     if (budOops && raw.trim()) { budOops = false; say(f >= 0 ? `En cours : ${T[f][0]}` : 'Aucune erreur sur la dernière commande.', 'neutral', 'Commande acceptée'); }
@@ -10001,7 +10012,8 @@ if (typeof document !== 'undefined') (function () {
   }
   // Récapitulatif de fin de lab
   function renderRecap() {
-    const n = L.NOTIONS[lab.id] || {}, R = L.recap(lab), box = q('#ciRecap');
+    const box = q('#ciRecap'); if (lab.cible) { box.innerHTML = erBilan(lab.cible); box.hidden = false; return; }
+    const n = L.NOTIONS[lab.id] || {}, R = L.recap(lab);
     box.innerHTML = `<span class="eyebrow">✓ Lab réussi · récapitulatif<\/span>` + (n.learn && n.learn.length ? `<h4 aria-level="2">Ce que tu as appris<\/h4><ul>${n.learn.map(x => `<li>${typo(esc(x))}<\/li>`).join('')}<\/ul>` : '') +
       `<h4 aria-level="2">Les commandes utilisées<\/h4><div class="rc-tab">${R.map(x => `<div class="rc"><code>${esc(x.c)}<\/code><span class="rc-m">${esc(x.mode[0])} · ${esc(x.mode[1])}<\/span><span>${esc(x.quoi)}<\/span><\/div>`).join('')}<\/div>`;
     box.hidden = false;
@@ -10037,7 +10049,7 @@ if (typeof document !== 'undefined') (function () {
     q('#ciProg').textContent = `${obj(n)} sur ${lab.tasks.length}`;
     ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { n });
     if (all && lab.chrono && N.t0 && !N.tDone) { N.tDone = Date.now(); const dd = lab.cur(), b = ST.defi = ST.defi || {}, t = N.tDone - N.t0; if (!b[dd.id] || t < b[dd.id]) b[dd.id] = t; chronoTick(); }
-    if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = PREUVE.ajoute('cisco', lab.id, s.pr, { d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }); BLOQUE.fin('cisco', lab.id, ouLi(lab.tasks.length - 1)); }
+    if (all && lab.cible) { const c = lab.cible; if (!c.dit) c.dit = ERREURS.fin('cisco:' + c.k, c.v, c.h || 0, c.fois || 0); } else if (all && !N.pr) { N.pr = 1; const s = ST.labs[lab.id], j = new Date(); s.pr = PREUVE.ajoute('cisco', lab.id, s.pr, { d: Math.floor((j - j.getTimezoneOffset() * 60000) / 864e5), h: s.h || 0 }); BLOQUE.fin('cisco', lab.id, ouLi(lab.tasks.length - 1)); }
     q('#ciDone').hidden = !all; if (all) { if (q('#ciRecap').hidden) renderRecap(); } else q('#ciRecap').hidden = true;
     if (all && !(ST.labs[lab.id] && ST.labs[lab.id].done)) { ST.labs[lab.id] = Object.assign(ST.labs[lab.id] || {}, { done: true }); renderLabs(); }
     return n;
@@ -10053,13 +10065,15 @@ if (typeof document !== 'undefined') (function () {
     if (r.out) write(r.out.replace(/\n?$/, '\n'));
     // Messages %DUAL… arrivés sur la console des autres appareils
     for (const x of Object.values(N.devs)) if (x.logq && x.logq.length) { if (x.id !== dev) { if (!outs[x.id]) outs[x.id] = welcome(x); outs[x.id] += x.logq.join('\n') + '\n'; } x.logq = []; }
-    let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { }
+    let tip = ''; try { tip = L.coach(N, b, raw, r.out, lab); } catch (e) { } if (!secret && lab.cible) erreur(tip, r.out, raw);
     inp.value = r.keep != null ? r.keep : '';
     const ouv = qa('#ciTasks li[data-i]:not(.ok)').map(li => +li.dataset.i);
-    paint(); const n0 = budN, n1 = check(); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
+    paint(); const n0 = budN, n1 = check(); if (!secret && !lab.cible && n1 <= n0) erreur(tip, r.out, raw); save(); budAfter(raw, tip, n0, n1, /^\s*%\s*(Invalid|Incomplete|Ambiguous|Unrecognized|Unknown|Bad)/m.test(r.out || ''), ouv.filter(i => q(`#ciTasks li[data-i="${i}"]`).classList.contains('ok')));
     if (!secret) testTape(raw, ou, avant); if (S.echec(raw, r.out)) BLOQUE.teste('cisco', lab.id, faits(), ouLi);
     libLink(raw, /%\s*(Invalid|Incomplete|Ambiguous|Unrecognized)/.test(r.out || '') || !!tip);
   }
+  /* Une erreur connue : dans son exercice ciblé, elle compte contre lui ; ailleurs, elle est notée, sauf si ce refus était l'objectif (js/app/39a-erreurs-qui-reviennent.js) */
+  function erreur(tip, sortie, raw) { const f = Cibles.famille('cisco', tip, sortie), c = lab.cible; if (!f || c && c.dit) return; if (c && c.k === f.k) c.fois = (c.fois || 0) + 1; else ERREURS.vu('cisco:' + f.k, f.n, 'cisco:' + lab.id, raw, EST_PANNE('cisco', lab.id)); }
   // Commande refusée : lien vers la fiche de la Bibliothèque Cisco (onglet Bibliothèque, window.CLIB) qui l'explique
   let libBtn = null;
   function libLink(raw, bad) {
@@ -10080,8 +10094,8 @@ if (typeof document !== 'undefined') (function () {
   }
   setInterval(() => { if (lab && lab.chrono && !q('#ciView').hidden) chronoTick(); }, 1000);
   // Depuis une fiche de la Bibliothèque : ouvrir le bac à sable sur le bon appareil, l’Assistant affiche les commandes à essayer
-  window.CiscoUI = { ctx() { const open = !!lab && !q('#ciView').hidden && !root.hidden, f = open ? curIdx() : -1, T = lab ? lab.tasks : [];
-      return { open, lab: lab && `Lab ${lab.n} · ${lab.titre}`, task: f >= 0 ? T[f][0] : null, rappel: f >= 0 ? (T[f][3] || L.autoRappel(T[f])) : null, sol: f >= 0 ? L.solExplain(T[f]) : null, tip: budTip, locked: chronoLocked(), dev }; },
+  window.CiscoUI = { cible(l) { CIB = l; loadLab(l.id, true); openLab(); }, ctx() { const open = !!lab && !q('#ciView').hidden && !root.hidden, f = open ? curIdx() : -1, T = lab ? lab.tasks : [];
+      return { open, lab: lab && (lab.cible ? lab.titre : `Lab ${lab.n} · ${lab.titre}`), task: f >= 0 ? T[f][0] : null, rappel: f >= 0 ? (T[f][3] || L.autoRappel(T[f])) : null, sol: f >= 0 ? L.solExplain(T[f]) : null, tip: budTip, locked: chronoLocked(), dev }; },
     practice(text, devId) { if (lab.id !== 'libre') loadLab('libre'); openLab(); if (devId && lab.devs.includes(devId)) showDev(devId); say(text, 'think'); libLink('', false); } };
   function help() { const d = eff(); if (d.kind === 'pc') { run('help'); return; } const v = inp.value.replace(/\?$/, ''); write(S.prompt(N.devs[dev], N) + v + '?\n'); const r = S.exec(N, dev, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); }
   inp.addEventListener('keydown', e => {
@@ -12452,6 +12466,356 @@ const RAPPEL = {
 return { TY, propose, nonVu, donne, corrige, controle, lab, fige, modele, depart, tirage, varie, blocs, tient, themes, choisis, plan, kd, dit: (o, N) => TY[o.k].t(o, N), RAPPEL };
 })();
 /* =====================================================================
+   Exercices ciblés : une erreur de terminal qui revient donne un exercice court, puis un cas différent quelques jours plus tard.
+   Une erreur est reconnue par le conseil que le coach vient de donner (coach de 5-cisco-labs.js et de 2-linux-labs.js) ou par la réponse de la machine, jamais supposée.
+   Une famille = { k, o: 'cisco' ou 'linux', n: nom, r: ce qui la reconnaît dans le conseil, s: ou dans la réponse de la machine,
+     re: la règle, pi: le piège, vr: sur le vrai matériel, C: [exercice, vérification] }.
+   Un cas = f(t) rend { intro, topo, devs, make } (Cisco) ou { intro, setup } (Linux), et :
+     T : les objectifs [consigne, commandes, vérification d'après l'état, méthode, question],
+     jeu : une solution complète, autre : une autre solution valable, faux : la même erreur (elle doit être reconnue, et rien ne doit être validé par elle).
+   Les deux cas d'une famille n'ont ni le même contexte, ni le même plan : le second vérifie qu'on a compris, pas qu'on a retenu.
+   ===================================================================== */
+const Cibles = (() => {
+const S = CiscoSim, L = LinuxSim, ip = S.ip2n, a4 = S.n2ip, H = '/home/dimitri', F = [];
+/* Un tirage qui dépend seulement d'un nombre : le même exercice revient après un rechargement */
+const tirage = n => { let x = (n * 2654435761 >>> 0) || 1; const r = () => { x = x + 0x6D2B79F5 | 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  return { u: (a, b) => a + Math.floor(r() * (b - a + 1)), ch: A => A[Math.floor(r() * A.length)] }; };
+const msk = p => a4(S.pmask(p)), gen = p => a4(~S.pmask(p) >>> 0), plus = (a, n) => a4((ip(a) + n) >>> 0), reseau = (a, p) => a4(S.netOf(ip(a), S.pmask(p)));
+const dv = (N, i) => N.devs[i], ifc = (N, i, n) => dv(N, i).ifs[n] || {}, G0 = 'GigabitEthernet0/0', G1 = 'GigabitEthernet0/1';
+const aIp = (N, i, n, a, p) => { const x = ifc(N, i, n); return x.ip === ip(a) && x.mask === S.pmask(p); }, ok = (N, i, n, a, p) => aIp(N, i, n, a, p) && !ifc(N, i, n).shut, ping = (N, a, b) => S.ping(N, a, b).ok;
+const route = (N, i, net, p, nh) => dv(N, i).routes.some(r => r.net === ip(net) && r.mask === S.pmask(p) && r.nh === ip(nh));
+/* Un petit réseau : appareils, câbles, configuration de départ. Les postes : [nom, adresse, longueur du masque, passerelle] */
+const monte = (R, W, P, C, pre) => () => { const N = S.mkNet([...R.map(x => S.R(x)), ...W.map(x => S.SW(x)), ...P.map(([n, a, p, g]) => S.newPC(n, a, msk(p), g))], C);
+  for (const x of [...R, ...W]) S.preset(N, x, ['conf t', 'hostname ' + x, ...((pre || {})[x] || []), 'end']); return N; };
+const regle = (i, a, p) => ['int ' + i, 'ip address ' + a + ' ' + msk(p), 'no shut', 'exit'], cf = (...c) => ['enable', 'conf t', ...c.flat(), 'end'];
+const cisco = (k, n, r, x, A, B) => F.push(Object.assign({ k, o: 'cisco', n, r, C: [A, B] }, x)), linux = (k, n, r, x, A, B) => F.push(Object.assign({ k, o: 'linux', n, r, C: [A, B] }, x));
+
+/* ------------------------------ Cisco ------------------------------ */
+cisco('mode', 'Commande tapée dans le mauvais mode', /» se tape en /, {
+  re: 'Chaque commande a son mode, et l\'invite dit où tu es : > utilisateur, # privilégié, (config)# configuration, (config-if)# interface, (config-line)# ligne. Les réglages se font après conf t ; show, ping et copy se tapent en #. En configuration, « do » devant show évite de sortir.',
+  pi: 'Taper show en configuration, ou ip address avant d\'être entré dans l\'interface.', vr: 'Pareil sur le vrai appareil : lis l\'invite avant chaque commande.' },
+t => { const n = t.ch(['LYON', 'NANTES', 'BREST', 'DIJON']), x = t.u(2, 250), p = t.ch(['tssr', 'atelier', 'secours']), a = `192.168.${x}.1`; return {
+  intro: 'Un routeur neuf doit partir en agence. Quatre réglages, dans quatre modes différents.', topo: `[ R1 ] G0/0 : ${a}/24, côté PC`, devs: ['R1'], make: monte(['R1'], [], [], []),
+  T: [[`Nomme le routeur ${n}.`, `enable\nconfigure terminal\nhostname ${n}`, N => dv(N, 'R1').hostname === n, 'Le nom se règle en configuration globale : enable, puis conf t.'],
+    [`Donne à G0/0 l'adresse ${a}/24 et mets-la en service.`, `interface g0/0\nip address ${a} 255.255.255.0\nno shutdown`, N => ok(N, 'R1', G0, a, 24), 'L\'adresse appartient à l\'interface : entre d\'abord dedans, l\'invite devient (config-if)#.'],
+    [`La console demande le mot de passe « ${p} ».`, `line console 0\npassword ${p}\nlogin`, N => dv(N, 'R1').con.pw === p && dv(N, 'R1').con.login === true, 'La console est une ligne : l\'invite devient (config-line)#.'],
+    ['Enregistre la configuration, une fois tout réglé.', 'end\ncopy running-config startup-config\n(puis Entrée)', N => S.saved(dv(N, 'R1')) && dv(N, 'R1').hostname === n && ok(N, 'R1', G0, a, 24) && dv(N, 'R1').con.login === true, 'copy se tape en mode privilégié : sors de la configuration avec end.']],
+  jeu: [['R1', [...cf('hostname ' + n, regle('g0/0', a, 24), 'line con 0', 'password ' + p, 'login', 'exit'), 'copy run start', '']]],
+  autre: [['R1', [...cf('int g0/0', 'no shut', 'ip address ' + a + ' ' + msk(24), 'line con 0', 'login', 'password ' + p, 'hostname ' + n), 'write memory']]],
+  faux: ['R1', ['enable', 'conf t', 'show ip interface brief']] }; },
+t => { const v = t.u(11, 90), n = t.ch(['COMPTA', 'ATELIER', 'ACCUEIL', 'STOCK']), f = t.u(3, 20), a = `192.168.${v}.2`; return {
+  intro: 'Un switch reçoit un nouveau service. À toi de trouver dans quel mode se tape chaque réglage.', topo: `[ S1 ] Fa0/${f} : poste du service ${n}, VLAN ${v}`, devs: ['S1'], make: monte([], ['S1'], [], []),
+  T: [[`Le VLAN ${v} existe et s'appelle ${n}.`, `enable\nconfigure terminal\nvlan ${v}\nname ${n}`, N => String((dv(N, 'S1').vlans || {})[v] || '').toUpperCase() === n, 'Un VLAN se crée en configuration globale ; son nom se donne ensuite, dans (config-vlan)#.'],
+    [`Fa0/${f} est un port d'accès du VLAN ${v}.`, `interface f0/${f}\nswitchport mode access\nswitchport access vlan ${v}`, N => { const i = ifc(N, 'S1', 'FastEthernet0/' + f); return i.mode === 'access' && i.vlan === v; }, 'switchport est un réglage de port : il se tape dans (config-if)#.'],
+    ['Affiche la liste des VLAN, une fois le port réglé.', 'end\nshow vlan brief\n(ou, sans sortir : do show vlan brief)', N => { const i = ifc(N, 'S1', 'FastEthernet0/' + f); return i.vlan === v && Object.keys(dv(N, 'S1').seen).some(k => /^show vlan/.test(k)); }, 'show se tape en mode privilégié, ou avec do en configuration.']],
+  jeu: [['S1', [...cf('vlan ' + v, 'name ' + n, 'int f0/' + f, 'switchport mode access', 'switchport access vlan ' + v), 'show vlan brief']]],
+  autre: [['S1', ['enable', 'conf t', 'int f0/' + f, 'switchport mode access', 'switchport access vlan ' + v, 'vlan ' + v, 'name ' + n, 'do show vlan brief']]],
+  faux: ['S1', ['enable', 'conf t', 'show vlan brief']] }; });
+
+cisco('cidr', 'Masque écrit en /24 dans une commande Cisco', /n'accepte pas la notation \//, {
+  re: 'IOS veut le masque en décimal, après une espace : /24 = 255.255.255.0. Pour les autres : le dernier octet vaut 256 moins la taille du bloc. /26, blocs de 64 : 255.255.255.192.',
+  pi: 'Recopier le /26 du plan tel quel dans la commande.', vr: 'Le plan d\'adressage est presque toujours écrit avec des /. La conversion est à faire de tête, sur chaque chantier.' },
+t => { const p = t.ch([25, 26, 27]), a = `192.168.${t.u(1, 250)}.1`, b = `10.${t.u(1, 250)}.0.${4 * t.u(1, 40) + 1}`; return {
+  intro: 'Le plan d\'adressage de R1 est écrit avec des /. À toi de l\'appliquer.', topo: `G0/0  ${a}/${p}\nG0/1  ${b}/30`, devs: ['R1'], make: monte(['R1'], [], [], []),
+  T: [[`G0/0 a l'adresse ${a}/${p}, en service.`, `interface g0/0\nip address ${a} ${msk(p)}\nno shutdown`, N => ok(N, 'R1', G0, a, p), `Taille du bloc d'un /${p} : 2 puissance ${32 - p}. Dernier octet du masque = 256 moins cette taille.`],
+    [`G0/1 a l'adresse ${b}/30, en service.`, `interface g0/1\nip address ${b} ${msk(30)}\nno shutdown`, N => ok(N, 'R1', G1, b, 30), 'Un /30 a des blocs de 4 adresses : 256 − 4.']],
+  jeu: [['R1', cf(regle('g0/0', a, p), regle('g0/1', b, 30))]], autre: [['R1', cf(regle('g0/1', b, 30), 'int g0/0', 'no shut', `ip address ${a} ${msk(p)}`)]], faux: ['R1', ['enable', 'conf t', 'int g0/0', `ip address ${a}/${p}`]] }; },
+t => { const p = t.ch([27, 28, 29]), x = t.u(1, 250), a = `172.16.${x}.2`, g = `172.16.${x}.1`, q = t.ch([22, 23, 20]), n = `10.${t.u(1, 200)}.${16 * t.u(1, 14)}.0`; return {
+  intro: 'Le switch S1 et son routeur R1 sont déjà câblés. Il reste deux lignes du plan à appliquer : une adresse et une route.', topo: `PC1 ── Fa0/1 [ S1 ] G0/1 ── G0/0 [ R1 ] G0/1 ── [ R2 ]\nS1, interface vlan 1 : ${a}/${p}\nR1 : route vers ${n}/${q} par 10.255.0.2`, devs: ['S1', 'R1'],
+  make: monte(['R1', 'R2'], ['S1'], [['PC1', `172.16.${x}.3`, p, g]], [['PC1', '', 'S1', 'f0/1'], ['S1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1']], { R1: [...regle('g0/0', g, p), ...regle('g0/1', '10.255.0.1', 30)], R2: regle('g0/1', '10.255.0.2', 30) }),
+  T: [[`S1 a l'adresse ${a}/${p} sur son interface vlan 1, en service.`, `(sur S1)\ninterface vlan 1\nip address ${a} ${msk(p)}\nno shutdown`, N => ok(N, 'S1', 'Vlan1', a, p), 'Convertis le masque avec la taille du bloc, puis règle l\'interface vlan 1.'],
+    [`R1 a une route vers ${n}/${q}, par 10.255.0.2.`, `(sur R1)\nip route ${n} ${msk(q)} 10.255.0.2`, N => route(N, 'R1', n, q, '10.255.0.2'), `Ici, c'est le troisième octet qui change : /${q} laisse ${24 - q} bits de cet octet aux machines.`]],
+  jeu: [['S1', cf(regle('vlan 1', a, p))], ['R1', cf(`ip route ${n} ${msk(q)} 10.255.0.2`)]], autre: [['R1', cf(`ip route ${n} ${msk(q)} 10.255.0.2`)], ['S1', cf('int vlan 1', 'no shut', `ip address ${a} ${msk(p)}`)]], faux: ['S1', ['enable', 'conf t', 'int vlan 1', `ip address ${a}/${p}`]] }; });
+
+cisco('adrres', 'Adresse de réseau ou de diffusion donnée à une interface', /elle ne peut pas être donnée à une interface/, {
+  re: 'Dans un réseau, la première adresse désigne le réseau et la dernière sert à la diffusion (parler à tous). Aucune des deux ne se donne à une machine. La première utilisable est réseau + 1, la dernière est diffusion − 1.',
+  pi: 'Croire que .0 et .255 sont les seules interdites : dans un /26, .64 et .127 le sont aussi.', vr: 'Un vrai routeur refuse avec « Bad mask ». Windows, lui, prévient seulement par un message.' },
+t => { const p = t.ch([26, 27]), z = 2 ** (32 - p), r = `192.168.${t.u(1, 250)}.${z * t.u(1, 256 / z - 1)}`, a = plus(r, 1), n = `10.0.${t.u(1, 250)}.${4 * t.u(1, 60)}`, b = plus(n, 2); return {
+  intro: 'Le plan donne les réseaux, pas les adresses. À toi de choisir la bonne dans chacun.', topo: `G0/0  réseau ${r}/${p}\nG0/1  réseau ${n}/30`, devs: ['R1'], make: monte(['R1'], [], [], []),
+  T: [[`G0/0 a la première adresse utilisable de ${r}/${p}, en service.`, `interface g0/0\nip address ${a} ${msk(p)}\nno shutdown`, N => ok(N, 'R1', G0, a, p), 'Première utilisable = adresse du réseau + 1.'],
+    [`G0/1 a la dernière adresse utilisable de ${n}/30, en service.`, `interface g0/1\nip address ${b} ${msk(30)}\nno shutdown`, N => ok(N, 'R1', G1, b, 30), 'Dernière utilisable = diffusion − 1. Un /30 a 4 adresses en tout.']],
+  jeu: [['R1', cf(regle('g0/0', a, p), regle('g0/1', b, 30))]], autre: [['R1', cf(regle('g0/1', b, 30), regle('g0/0', a, p))]], faux: ['R1', ['enable', 'conf t', 'int g0/0', `ip address ${r} ${msk(p)}`]] }; },
+t => { const p = t.ch([27, 28, 29]), z = 2 ** (32 - p), r = `172.20.${t.u(1, 250)}.${z * t.u(1, 256 / z - 1)}`, pc = plus(r, t.u(2, z - 4)), a = plus(r, z - 2); return {
+  intro: 'PC1 est déjà réglé. On ne t\'a donné que son adresse : retrouve son réseau, puis l\'adresse du routeur.', topo: `PC1 ${pc}/${p} ── G0/0 [ R1 ]`, devs: ['R1', 'PC1'], make: monte(['R1'], [], [['PC1', pc, p, a]], [['PC1', '', 'R1', 'g0/0']]),
+  T: [[`G0/0 a la dernière adresse utilisable du réseau de PC1 (${pc}/${p}), en service.`, `interface g0/0\nip address ${a} ${msk(p)}\nno shutdown`, N => ok(N, 'R1', G0, a, p), `Blocs de ${z} adresses : trouve celui qui contient PC1. Le bloc suivant moins 1 donne la diffusion.`],
+    ['PC1 joint R1.', `(sur PC1)\nping ${a}`, N => ok(N, 'R1', G0, a, p) && ping(N, 'PC1', a) && Object.keys(dv(N, 'PC1').seen).some(k => k === 'ping ' + a), 'Le ping se tape sur PC1.']],
+  jeu: [['R1', cf(regle('g0/0', a, p))], ['PC1', ['ping ' + a]]], autre: [['R1', cf('int g0/0', 'no shut', `ip address ${a} ${msk(p)}`)], ['PC1', ['ping ' + a]]], faux: ['R1', ['enable', 'conf t', 'int g0/0', `ip address ${plus(r, z - 1)} ${msk(p)}`]] }; });
+
+cisco('shut', 'Interface réglée mais jamais allumée', /est toujours éteinte \(administratively down\)/, {
+  re: 'Sur un routeur, une interface est éteinte au départ. Une adresse ne l\'allume pas : il faut no shutdown, dans l\'interface. show ip interface brief le montre : « administratively down » veut dire éteinte par réglage.',
+  pi: 'Chercher une erreur d\'adresse ou de route alors que l\'interface est simplement éteinte.', vr: 'Les ports d\'un switch sont allumés d\'origine, mais pas son interface vlan 1.' },
+t => { const x = t.u(1, 120), y = x + t.u(1, 100), a = `192.168.${x}.1`, b = `192.168.${y}.1`; return {
+  intro: 'R1 relie deux bureaux. Les PC sont prêts, le routeur sort du carton.', topo: `PC1 192.168.${x}.10 ── G0/0 [ R1 ] G0/1 ── PC2 192.168.${y}.10\nG0/0 ${a}/24   G0/1 ${b}/24`, devs: ['R1', 'PC1', 'PC2'],
+  make: monte(['R1'], [], [['PC1', `192.168.${x}.10`, 24, a], ['PC2', `192.168.${y}.10`, 24, b]], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'PC2', '']]),
+  T: [[`G0/0 : ${a}/24, en service.`, `interface g0/0\nip address ${a} 255.255.255.0\nno shutdown`, N => ok(N, 'R1', G0, a, 24), 'Deux réglages dans l\'interface : son adresse, puis son allumage.'], [`G0/1 : ${b}/24, en service.`, `interface g0/1\nip address ${b} 255.255.255.0\nno shutdown`, N => ok(N, 'R1', G1, b, 24), 'Pareil sur la deuxième : chaque interface s\'allume à part.'],
+    ['PC1 joint PC2.', `(sur PC1)\nping 192.168.${y}.10`, N => ping(N, 'PC1', `192.168.${y}.10`), 'Si ça échoue : show ip interface brief sur R1, colonnes Status et Protocol.']],
+  jeu: [['R1', cf(regle('g0/0', a, 24), regle('g0/1', b, 24))]], autre: [['R1', cf('int g0/0', 'no shut', `ip address ${a} 255.255.255.0`, 'int g0/1', 'no shut', `ip address ${b} 255.255.255.0`)]], faux: ['R1', ['enable', 'conf t', 'int g0/0', `ip address ${a} 255.255.255.0`, 'exit']] }; },
+t => { const x = t.u(1, 250), a = `10.${x}.0.2`, g = `10.${x}.0.1`; return {
+  intro: 'Le collègue veut administrer le switch S1 depuis PC1. Il doit pouvoir joindre S1 et R1.', topo: `PC1 10.${x}.0.10 ── Fa0/1 [ S1 ] G0/1 ── G0/0 [ R1 ]\nS1, interface vlan 1 : ${a}/24   R1 G0/0 : ${g}/24`, devs: ['S1', 'R1', 'PC1'],
+  make: monte(['R1'], ['S1'], [['PC1', `10.${x}.0.10`, 24, g]], [['PC1', '', 'S1', 'f0/1'], ['S1', 'g0/1', 'R1', 'g0/0']]),
+  T: [[`PC1 joint S1 à l'adresse ${a}.`, `(sur S1)\ninterface vlan 1\nip address ${a} 255.255.255.0\nno shutdown`, N => aIp(N, 'S1', 'Vlan1', a, 24) && ping(N, 'PC1', a), 'L\'adresse d\'un switch se pose sur son interface vlan 1. Vérifie ensuite son état.'], [`PC1 joint R1 à l'adresse ${g}.`, `(sur R1)\ninterface g0/0\nip address ${g} 255.255.255.0\nno shutdown`, N => aIp(N, 'R1', G0, g, 24) && ping(N, 'PC1', g), 'Règle l\'interface de R1, puis regarde show ip interface brief.']],
+  jeu: [['S1', cf(regle('vlan 1', a, 24))], ['R1', cf(regle('g0/0', g, 24))]], autre: [['R1', cf('int g0/0', 'no shut', `ip address ${g} 255.255.255.0`)], ['S1', cf('int vlan 1', 'no shut', `ip address ${a} 255.255.255.0`)]], faux: ['S1', ['enable', 'conf t', 'int vlan 1', `ip address ${a} 255.255.255.0`, 'exit']] }; });
+
+cisco('login', 'Mot de passe de ligne sans login', /^login oublié/, {
+  re: 'password enregistre le mot de passe, login ordonne de le demander. Sans login, la ligne laisse entrer tout le monde.', pi: 'Croire la console protégée parce que le mot de passe apparaît dans show running-config.', vr: 'Pour l\'accès à distance, on préfère aujourd\'hui SSH et « login local », avec un compte par personne.' },
+t => { const p = t.ch(['atelier', 'console', 'secours']), q = t.ch(['distant', 'reseau', 'admin']); return {
+  intro: 'Un audit signale que R1 se laisse ouvrir par la console et à distance sans rien demander.', topo: '[ R1 ]  console, et vty 0 à 4 (accès à distance)', devs: ['R1'], make: monte(['R1'], [], [], []),
+  T: [[`La console demande le mot de passe « ${p} ».`, `line console 0\npassword ${p}\nlogin`, N => dv(N, 'R1').con.pw === p && dv(N, 'R1').con.login === true, 'Deux commandes dans la ligne : le mot de passe, puis l\'ordre de le demander.'], [`Les lignes vty 0 à 4 demandent le mot de passe « ${q} ».`, `line vty 0 4\npassword ${q}\nlogin`, N => dv(N, 'R1').vty.pw === q && dv(N, 'R1').vty.login === true, 'Les mêmes deux commandes, dans line vty 0 4.']],
+  jeu: [['R1', cf('line con 0', 'password ' + p, 'login', 'line vty 0 4', 'password ' + q, 'login')]], autre: [['R1', cf('line vty 0 4', 'password ' + q, 'login', 'line con 0', 'password ' + p, 'login')]], faux: ['R1', ['enable', 'conf t', 'line console 0', 'password ' + p, 'exit']] }; },
+t => { const x = t.u(1, 250), p = t.ch(['etage1', 'local', 'baie']), a = `192.168.${x}.2`; return {
+  intro: 'S1 est dans un couloir : n\'importe qui peut y brancher un câble console. Le mot de passe y est déjà, mais il n\'est jamais demandé. L\'accès à distance n\'est pas réglé.', topo: `PC1 192.168.${x}.10 ── Fa0/1 [ S1 ] ${a}`, devs: ['S1', 'PC1'],
+  make: monte([], ['S1'], [['PC1', `192.168.${x}.10`, 24]], [['PC1', '', 'S1', 'f0/1']], { S1: [...regle('vlan 1', a, 24), 'line con 0', 'password ' + p, 'exit'] }),
+  T: [['La console de S1 demande son mot de passe.', 'line console 0\nlogin', N => dv(N, 'S1').con.login === true && !!dv(N, 'S1').con.pw, 'show running-config montre ce qui manque dans la ligne console.'], [`Les lignes vty 0 à 15 demandent « ${p} ».`, `line vty 0 15\npassword ${p}\nlogin`, N => { const v = dv(N, 'S1').vty; return v.pw === p && v.login === true && v.last === 15; }, 'Un switch a 16 lignes d\'accès à distance, de 0 à 15.']],
+  jeu: [['S1', cf('line con 0', 'login', 'line vty 0 15', 'password ' + p, 'login')]], autre: [['S1', cf('line vty 0 15', 'password ' + p, 'login', 'line con 0', 'password autre', 'login')]], faux: ['S1', ['enable', 'conf t', 'line vty 0 15', 'password ' + p, 'exit']] }; });
+
+const RESX = /[Ll]e masque générique d'un \/|ce masque générique couvre plus large|sans masque générique, la ligne prend|cette ligne n'active EIGRP nulle part/;
+const annonce = (N, i, k, net, p, a) => { const o = dv(N, i)[k]; return !!o && o.nets.some(n => { const w = n.w; return w === 0 ? n.a === ip(a) : w === (~S.pmask(p) >>> 0) && ((n.a & ~w) >>> 0) === ip(net); }); };
+cisco('wild', 'Masque générique faux dans une ligne network', RESX, {
+  re: 'Une ligne network attend l\'adresse du réseau, puis le masque générique : l\'inverse du masque. Chaque octet = 255 moins l\'octet du masque. /30 : 255.255.255.252 devient 0.0.0.3.',
+  pi: 'Écrire le masque normal, ou mettre 0.0.0.255 partout par habitude.', vr: 'Pour EIGRP, IOS corrige parfois tout seul un masque normal. Pour OSPF et les listes de contrôle d\'accès, l\'erreur passe et le réseau ne marche pas.' },
+t => { const as = t.u(1, 90), p = t.ch([26, 27]), x = t.u(1, 250), a = `192.168.${x}.1`, l = `10.0.${x}.0`; return {
+  intro: `R2 est déjà réglé en EIGRP ${as}. Fais entrer R1 dans l'échange, avec une ligne network par réseau.`, topo: `PC1 ── G0/0 [ R1 ] G0/1 ══ G0/1 [ R2 ] G0/0 ── PC2\nR1 G0/0  ${a}/${p}\nR1 G0/1  10.0.${x}.1/30`, devs: ['R1', 'PC1', 'R2'],
+  make: monte(['R1', 'R2'], [], [['PC1', plus(a, 9), p, a], ['PC2', '172.16.5.10', 24, '172.16.5.1']], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', '']], { R1: [...regle('g0/0', a, p), ...regle('g0/1', plus(l, 1), 30)], R2: [...regle('g0/0', '172.16.5.1', 24), ...regle('g0/1', plus(l, 2), 30), 'router eigrp ' + as, 'network 172.16.5.0 0.0.0.255', `network ${l} 0.0.0.3`] }),
+  T: [[`R1 annonce en EIGRP ${as} le réseau de G0/0, et lui seul.`, `router eigrp ${as}\nnetwork ${reseau(a, p)} ${gen(p)}`, N => annonce(N, 'R1', 'eigrp', reseau(a, p), p, a), `Masque du /${p} : ${msk(p)}. Retire chaque octet de 255.`], [`R1 annonce aussi le réseau de G0/1, et lui seul.`, `network ${l} ${gen(30)}`, N => annonce(N, 'R1', 'eigrp', l, 30, plus(l, 1)), 'Un /30 a 4 adresses : le masque générique vaut 4 − 1.'], ['PC1 joint PC2.', '(sur PC1)\nping 172.16.5.10', N => ping(N, 'PC1', '172.16.5.10'), 'show ip eigrp neighbors doit montrer R2.']],
+  jeu: [['R1', cf('router eigrp ' + as, `network ${reseau(a, p)} ${gen(p)}`, `network ${l} 0.0.0.3`)]], autre: [['R1', cf('router eigrp ' + as, `network ${plus(l, 1)} 0.0.0.0`, `network ${a} 0.0.0.0`)]], faux: ['R1', ['enable', 'conf t', 'router eigrp ' + as, `network ${reseau(a, p)} ${msk(p)}`]] }; },
+t => { const p = t.ch([28, 29]), z = 2 ** (32 - p), x = t.u(1, 250), n = `172.18.${x}.${z * t.u(1, 256 / z - 1)}`, a = plus(n, 1), q = t.ch([22, 23]), g = `10.${x}.${t.ch([8, 16, 32])}.1`, l = '10.255.1.4'; return {
+  intro: 'Même besoin, avec OSPF cette fois. R2 est prêt, en zone 0. Écris une ligne network par réseau de R1.', topo: `PC1 ── G0/0 [ R1 ] G0/1 ══ G0/1 [ R2 ]\nR1 G0/0  ${a}/${p}\nR1 G0/1  10.255.1.5/30\nR1 Loopback0  ${g}/${q}`, devs: ['R1', 'R2', 'PC1'],
+  make: monte(['R1', 'R2'], [], [['PC1', plus(a, 1), p, a]], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1']], { R1: [...regle('g0/0', a, p), ...regle('g0/1', '10.255.1.5', 30), 'int loopback 0', `ip address ${g} ${msk(q)}`, 'exit'], R2: [...regle('g0/1', '10.255.1.6', 30), 'router ospf 1', 'network 10.255.1.4 0.0.0.3 area 0'] }),
+  T: [['OSPF 1 annonce le réseau de G0/0, et lui seul, en zone 0.', `router ospf 1\nnetwork ${n} ${gen(p)} area 0`, N => annonce(N, 'R1', 'ospf', n, p, a), '255 moins chaque octet du masque. Pense à la zone, à la fin.'], ['OSPF 1 annonce le réseau de Loopback0, et lui seul.', `network ${reseau(g, q)} ${gen(q)} area 0`, N => annonce(N, 'R1', 'ospf', reseau(g, q), q, g), 'Ici, le troisième octet du masque n\'est pas 255 : son inverse n\'est pas 0.'], ['R1 et R2 sont voisins : R2 joint PC1.', `network ${l} 0.0.0.3 area 0`, N => ping(N, 'R2', plus(a, 1)), 'Il reste le réseau du lien avec R2.']],
+  jeu: [['R1', cf('router ospf 1', `network ${n} ${gen(p)} area 0`, `network ${reseau(g, q)} ${gen(q)} area 0`, `network ${l} 0.0.0.3 area 0`)]], autre: [['R1', cf('router ospf 1', `network ${a} 0.0.0.0 area 0`, `network ${g} 0.0.0.0 area 0`, 'network 10.255.1.5 0.0.0.0 area 0')]], faux: ['R1', ['enable', 'conf t', 'router eigrp 1', `network ${n} ${msk(p)}`]] }; });
+
+cisco('hote', 'Route statique vers une adresse au lieu d\'un réseau', /doit être celle du RÉSEAU de destination/, {
+  re: 'ip route demande l\'adresse d\'un réseau : tous les bits de la partie machine à 0. Pour joindre 192.168.2.10/24, la route va vers 192.168.2.0.', pi: 'Recopier l\'adresse du PC à joindre.', vr: 'Une route vers une seule machine existe, avec le masque 255.255.255.255. On s\'en sert rarement.' },
+t => { const y = t.u(1, 250), h = t.u(10, 200), pc = `192.168.${y}.${h}`, n = `192.168.${y}.0`; return {
+  intro: 'R1 ne connaît pas le réseau de PC2. R2, lui, sait déjà répondre.', topo: `[ R1 ] G0/1 10.1.1.1/30 ══ 10.1.1.2/30 G0/1 [ R2 ] G0/0 ── PC2 ${pc}/24`, devs: ['R1', 'R2'],
+  make: monte(['R1', 'R2'], [], [['PC2', pc, 24, `192.168.${y}.1`]], [['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', '']], { R1: regle('g0/1', '10.1.1.1', 30), R2: [...regle('g0/1', '10.1.1.2', 30), ...regle('g0/0', `192.168.${y}.1`, 24)] }),
+  T: [['R1 a une route vers le réseau de PC2.', `ip route ${n} 255.255.255.0 10.1.1.2`, N => route(N, 'R1', n, 24, '10.1.1.2'), 'Mets à 0 la partie machine de l\'adresse de PC2, puis donne le masque et le routeur suivant.'], ['R1 joint PC2.', `ping ${pc}`, N => ping(N, 'R1', pc) && !!dv(N, 'R1').seen['ping ' + pc], 'Le ping se tape en mode privilégié.']],
+  jeu: [['R1', [...cf(`ip route ${n} 255.255.255.0 10.1.1.2`), 'ping ' + pc]]], autre: [['R1', ['enable', 'conf t', `ip route ${n} 255.255.255.0 10.1.1.2`, 'do ping ' + pc]]], faux: ['R1', ['enable', 'conf t', `ip route ${pc} 255.255.255.0 10.1.1.2`]] }; },
+t => { const p = t.ch([26, 27, 28]), z = 2 ** (32 - p), mk = o => { const n = `172.${o}.${t.u(1, 250)}.${z * t.u(1, 256 / z - 1)}`; return { n, g: plus(n, 1), h: plus(n, t.u(3, z - 3)) }; }, A = mk(16), B = mk(17); return {
+  intro: 'Deux sites ne se voient pas. On ne t\'a donné que les adresses des PC.', topo: `PC1 ${A.h}/${p} ── [ R1 ] 10.1.1.1/30 ══ 10.1.1.2/30 [ R2 ] ── PC2 ${B.h}/${p}`, devs: ['R1', 'R2', 'PC1', 'PC2'],
+  make: monte(['R1', 'R2'], [], [['PC1', A.h, p, A.g], ['PC2', B.h, p, B.g]], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', '']], { R1: [...regle('g0/0', A.g, p), ...regle('g0/1', '10.1.1.1', 30)], R2: [...regle('g0/1', '10.1.1.2', 30), ...regle('g0/0', B.g, p)] }),
+  T: [['R1 a une route vers le réseau de PC2.', `(sur R1)\nip route ${B.n} ${msk(p)} 10.1.1.2`, N => route(N, 'R1', B.n, p, '10.1.1.2'), `Blocs de ${z} adresses : trouve le début du bloc qui contient PC2.`], ['R2 a une route vers le réseau de PC1.', `(sur R2)\nip route ${A.n} ${msk(p)} 10.1.1.1`, N => route(N, 'R2', A.n, p, '10.1.1.1'), 'Le même calcul, pour le bloc de PC1.'], ['PC1 joint PC2.', `(sur PC1)\nping ${B.h}`, N => ping(N, 'PC1', B.h), 'Il faut l\'aller et le retour.']],
+  jeu: [['R1', cf(`ip route ${B.n} ${msk(p)} 10.1.1.2`)], ['R2', cf(`ip route ${A.n} ${msk(p)} 10.1.1.1`)]], autre: [['R2', cf(`ip route ${A.n} ${msk(p)} 10.1.1.1`)], ['R1', cf(`ip route ${B.n} ${msk(p)} 10.1.1.2`)]], faux: ['R1', ['enable', 'conf t', `ip route ${B.h} ${msk(p)} 10.1.1.2`]] }; });
+
+cisco('saut', 'Route statique vers un routeur trop loin', /n'est dans aucun réseau directement connecté/, {
+  re: 'La dernière adresse d\'ip route est celle du prochain routeur : la première porte à franchir, dans un réseau auquel ton routeur est relié. Pas la destination, ni un routeur plus loin.', pi: 'Donner l\'adresse de l\'autre côté du routeur suivant.', vr: 'Le vrai IOS accepte la commande, sans rien dire. La route n\'apparaît pas dans show ip route : c\'est là qu\'on le voit.' },
+t => { const y = t.u(1, 250), n = `192.168.${y}.0`, g = `192.168.${y}.1`; return {
+  intro: 'R1 doit joindre le réseau de PC2, derrière R2. R2 est prêt.', topo: `[ R1 ] G0/1 10.2.0.1/30 ══ 10.2.0.2/30 G0/1 [ R2 ] G0/0 ${g} ── PC2`, devs: ['R1', 'R2'],
+  make: monte(['R1', 'R2'], [], [['PC2', `192.168.${y}.10`, 24, g]], [['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', '']], { R1: regle('g0/1', '10.2.0.1', 30), R2: [...regle('g0/1', '10.2.0.2', 30), ...regle('g0/0', g, 24)] }),
+  T: [[`R1 a une route qui marche vers ${n}/24.`, `ip route ${n} 255.255.255.0 10.2.0.2`, N => route(N, 'R1', n, 24, '10.2.0.2'), 'R2 a deux adresses. Laquelle est dans un réseau que R1 connaît déjà ?'], ['R1 joint PC2.', `ping 192.168.${y}.10`, N => ping(N, 'R1', `192.168.${y}.10`), 'show ip route doit montrer une ligne S.']],
+  jeu: [['R1', cf(`ip route ${n} 255.255.255.0 10.2.0.2`)]], autre: [['R1', cf(`ip route ${n} 255.255.255.0 ${g}`, `no ip route ${n} 255.255.255.0 ${g}`, `ip route ${n} 255.255.255.0 10.2.0.2`)]], faux: ['R1', ['enable', 'conf t', `ip route ${n} 255.255.255.0 ${g}`]] }; },
+t => { const y = t.u(1, 250), n = `172.30.${y}.0`; return {
+  intro: 'Trois routeurs en ligne. PC3 est derrière R3 ; R3 sait déjà répondre à R1.', topo: `[ R1 ] 10.3.0.1/30 ══ 10.3.0.2/30 [ R2 ] 10.3.0.5/30 ══ 10.3.0.6/30 [ R3 ] ── PC3 172.30.${y}.10/24`, devs: ['R1', 'R2', 'R3'],
+  make: monte(['R1', 'R2', 'R3'], [], [['PC3', `172.30.${y}.10`, 24, `172.30.${y}.1`]], [['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'R3', 'g0/1'], ['R3', 'g0/0', 'PC3', '']], { R1: regle('g0/1', '10.3.0.1', 30), R2: [...regle('g0/1', '10.3.0.2', 30), ...regle('g0/0', '10.3.0.5', 30)], R3: [...regle('g0/1', '10.3.0.6', 30), ...regle('g0/0', `172.30.${y}.1`, 24), 'ip route 10.3.0.0 255.255.255.252 10.3.0.5'] }),
+  T: [[`R1 a une route qui marche vers ${n}/24.`, `(sur R1)\nip route ${n} 255.255.255.0 10.3.0.2`, N => route(N, 'R1', n, 24, '10.3.0.2'), 'Chaque routeur ne connaît que son voisin immédiat.'], [`R2 a une route qui marche vers ${n}/24.`, `(sur R2)\nip route ${n} 255.255.255.0 10.3.0.6`, N => route(N, 'R2', n, 24, '10.3.0.6'), 'Même question, posée depuis R2.'], ['R1 joint PC3.', `ping 172.30.${y}.10`, N => ping(N, 'R1', `172.30.${y}.10`), 'Suis le chemin routeur par routeur, avec show ip route sur chacun.']],
+  jeu: [['R1', cf(`ip route ${n} 255.255.255.0 10.3.0.2`)], ['R2', cf(`ip route ${n} 255.255.255.0 10.3.0.6`)]], autre: [['R2', cf(`ip route ${n} 255.255.255.0 10.3.0.6`)], ['R1', cf(`ip route ${n} 255.255.255.0 10.3.0.2`)]], faux: ['R1', ['enable', 'conf t', `ip route ${n} 255.255.255.0 10.3.0.6`]] }; });
+
+cisco('double', 'Deux interfaces dans le même réseau', /^Ce réseau est déjà utilisé par/, {
+  re: 'Un routeur sépare des réseaux : deux de ses interfaces ne peuvent pas être dans le même. « overlaps with G0/0 » veut dire que la place est déjà prise par G0/0 : corrige ou libère d\'abord celle-là.', pi: 'Retaper la même commande plusieurs fois au lieu de regarder l\'autre interface.', vr: 'show ip interface brief donne les adresses, mais pas les masques : pour eux, show running-config.' },
+t => { const x = t.u(1, 120), y = x + t.u(1, 100), a = `192.168.${x}.1`, b = `192.168.${y}.1`; return {
+  intro: 'Le collègue a inversé les adresses des deux interfaces de R1. Remets chacune à sa place.', topo: `Plan : G0/0 ${a}/24   G0/1 ${b}/24\nEn ce moment : l'inverse`, devs: ['R1'], make: monte(['R1'], [], [], [], { R1: [...regle('g0/0', b, 24), ...regle('g0/1', a, 24)] }),
+  T: [[`G0/0 a l'adresse ${a}/24.`, `interface g0/1\nno ip address\ninterface g0/0\nip address ${a} 255.255.255.0`, N => ok(N, 'R1', G0, a, 24), 'La place est prise par G0/1 : retire d\'abord son adresse.'], [`G0/1 a l'adresse ${b}/24.`, `interface g0/1\nip address ${b} 255.255.255.0`, N => ok(N, 'R1', G1, b, 24), 'Une fois G0/0 changée, ce réseau est libre.']],
+  jeu: [['R1', cf('int g0/1', 'no ip address', 'int g0/0', `ip address ${a} 255.255.255.0`, 'int g0/1', `ip address ${b} 255.255.255.0`)]], autre: [['R1', cf('int g0/0', 'no ip address', 'int g0/1', `ip address ${b} 255.255.255.0`, 'int g0/0', `ip address ${a} 255.255.255.0`)]], faux: ['R1', ['enable', 'conf t', 'int g0/0', `ip address ${a} 255.255.255.0`]] }; },
+t => { const x = t.u(1, 250), a = `10.${x}.4.1`, b = `10.${x}.4.129`; return {
+  intro: 'Le réseau de G0/0 a été coupé en deux : la seconde moitié va sur G0/1. R1 refuse la nouvelle adresse.', topo: `Plan : G0/0 ${a}/25   G0/1 ${b}/25\nEn ce moment : G0/0 ${a}/24, G0/1 sans adresse`, devs: ['R1'], make: monte(['R1'], [], [], [], { R1: regle('g0/0', a, 24) }),
+  T: [[`G0/0 a l'adresse ${a}/25.`, `interface g0/0\nip address ${a} ${msk(25)}`, N => ok(N, 'R1', G0, a, 25), 'Avec un /24, G0/0 occupe encore tout l\'espace. Compare le plan et show running-config.'], [`G0/1 a l'adresse ${b}/25, en service.`, `interface g0/1\nip address ${b} ${msk(25)}\nno shutdown`, N => ok(N, 'R1', G1, b, 25), 'Possible seulement quand la seconde moitié est libre.']],
+  jeu: [['R1', cf('int g0/0', `ip address ${a} ${msk(25)}`, regle('g0/1', b, 25))]], autre: [['R1', cf('int g0/0', 'no ip address', regle('g0/1', b, 25), 'int g0/0', `ip address ${a} ${msk(25)}`)]], faux: ['R1', ['enable', 'conf t', 'int g0/1', `ip address ${b} ${msk(25)}`]] }; });
+
+cisco('dce', 'Horloge réglée du mauvais côté du câble série', /« clock rate » se met seulement du côté DCE|est le bout DCE du câble série/, {
+  re: 'Sur un câble série, un seul bout donne le rythme : le bout DCE. clock rate se tape là, et nulle part ailleurs. show controllers dit quel bout tu as.', pi: 'Mettre une horloge des deux côtés, ou aucune : la ligne reste « up / down ».', vr: 'Chez un client, l\'horloge vient de l\'opérateur. Au labo, c\'est un des deux routeurs qui la donne.' },
+t => { const r = t.ch([64000, 128000, 56000]), x = t.u(1, 250); return {
+  intro: 'La liaison série entre R1 et R2 a ses adresses, mais elle ne monte pas.', topo: `[ R1 ] S0/0/0 10.${x}.0.1/30 ══ 10.${x}.0.2/30 S0/0/0 [ R2 ]`, devs: ['R1', 'R2'], make: monte(['R1', 'R2'], [], [], [['R2', 's0/0/0', 'R1', 's0/0/0']], { R1: regle('s0/0/0', `10.${x}.0.1`, 30), R2: regle('s0/0/0', `10.${x}.0.2`, 30) }),
+  T: [['Trouve quel routeur a le bout DCE.', '(sur chaque routeur)\nshow controllers s0/0/0', N => ['R1', 'R2'].some(i => dv(N, i).seen['show controllers']), 'show controllers, suivi de l\'interface.'], [`La liaison est en service, à ${r} bit/s : R1 joint R2.`, `(sur R2)\ninterface s0/0/0\nclock rate ${r}`, N => ifc(N, 'R2', 'Serial0/0/0').clock === r && ping(N, 'R1', `10.${x}.0.2`), 'L\'horloge se règle dans l\'interface série, du côté DCE seulement.']],
+  jeu: [['R1', ['enable', 'show controllers s0/0/0']], ['R2', cf('int s0/0/0', 'clock rate ' + r)]], autre: [['R2', ['enable', 'show controllers s0/0/0', 'conf t', 'int s0/0/0', 'clock rate ' + r]]], faux: ['R1', ['enable', 'conf t', 'int s0/0/0', 'clock rate ' + r]] }; },
+t => { const r = t.ch([64000, 128000]), inv = t.u(0, 1), x = t.u(1, 250), A = inv ? ['R2', 'R3'] : ['R1', 'R2'], C = [inv ? ['R2', 's0/0/0', 'R1', 's0/0/0'] : ['R1', 's0/0/0', 'R2', 's0/0/0'], inv ? ['R3', 's0/0/0', 'R2', 's0/0/1'] : ['R2', 's0/0/1', 'R3', 's0/0/0']], po = inv ? ['Serial0/0/0', 'Serial0/0/0'] : ['Serial0/0/0', 'Serial0/0/1'], dt = inv ? ['R1', 's0/0/0'] : ['R3', 's0/0/0']; return {
+  intro: 'Deux liaisons série en ligne, aucune ne monte. Les adresses sont bonnes.', topo: `[ R1 ] S0/0/0 10.${x}.1.1 ══ 10.${x}.1.2 S0/0/0 [ R2 ] S0/0/1 10.${x}.2.1 ══ 10.${x}.2.2 S0/0/0 [ R3 ]`, devs: ['R1', 'R2', 'R3'],
+  make: monte(['R1', 'R2', 'R3'], [], [], C, { R1: regle('s0/0/0', `10.${x}.1.1`, 30), R2: [...regle('s0/0/0', `10.${x}.1.2`, 30), ...regle('s0/0/1', `10.${x}.2.1`, 30)], R3: regle('s0/0/0', `10.${x}.2.2`, 30) }),
+  T: [[`R2 joint R1, avec une horloge à ${r}.`, `(sur ${A[0]}, le bout DCE)\ninterface ${S.shortIf(po[0]).toLowerCase()}\nclock rate ${r}`, N => ifc(N, A[0], po[0]).clock === r && ping(N, 'R2', `10.${x}.1.1`), 'Demande à show controllers quel bout du premier câble est DCE.'], [`R2 joint R3, avec une horloge à ${r}.`, `(sur ${A[1]}, le bout DCE)\ninterface ${S.shortIf(po[1]).toLowerCase()}\nclock rate ${r}`, N => ifc(N, A[1], po[1]).clock === r && ping(N, 'R2', `10.${x}.2.2`), 'Le deuxième câble a son propre bout DCE.']],
+  jeu: A.map((d, i) => [d, cf('int ' + S.shortIf(po[i]), 'clock rate ' + r)]), autre: A.map((d, i) => [d, cf('int ' + S.shortIf(po[i]), 'clock rate ' + r)]).reverse(), faux: [dt[0], ['enable', 'conf t', 'int ' + dt[1], 'clock rate ' + r]] }; });
+
+cisco('passe', 'Machine sans passerelle', /n'a pas de passerelle : il ne peut joindre que son propre réseau/, {
+  re: 'Une machine parle seule à son propre réseau. Pour tout le reste, elle remet le paquet à sa passerelle : l\'adresse du routeur dans son réseau. Sans elle, le paquet ne part même pas.', pi: 'Chercher la panne sur le routeur alors que le PC n\'envoie rien.', vr: 'Sous Windows : ipconfig, ligne « Passerelle par défaut ». Vide, le PC ne sort pas de son réseau.' },
+t => { const x = t.u(1, 120), y = x + t.u(1, 100), g = `192.168.${x}.254`, a = `192.168.${x}.10`; return {
+  intro: 'PC1 joint son voisin de bureau, mais pas PC2, dans l\'autre réseau. Le routeur est bon.', topo: `PC1 ${a}/24 ── G0/0 ${g} [ R1 ] G0/1 192.168.${y}.254 ── PC2 192.168.${y}.10`, devs: ['PC1', 'R1'],
+  make: monte(['R1'], [], [['PC1', a, 24], ['PC2', `192.168.${y}.10`, 24, `192.168.${y}.254`]], [['PC1', '', 'R1', 'g0/0'], ['R1', 'g0/1', 'PC2', '']], { R1: [...regle('g0/0', g, 24), ...regle('g0/1', `192.168.${y}.254`, 24)] }),
+  T: [['PC1 a la bonne passerelle.', `(sur PC1)\nnetsh interface ip set address "Ethernet" static ${a} 255.255.255.0 ${g}`, N => dv(N, 'PC1').gw === ip(g) && dv(N, 'PC1').ip === ip(a), 'netsh repose tout d\'un coup : adresse, masque, passerelle. Garde les deux premiers.'], ['PC1 joint PC2.', `ping 192.168.${y}.10`, N => ping(N, 'PC1', `192.168.${y}.10`), 'ipconfig, puis ping.']],
+  jeu: [['PC1', [`netsh interface ip set address "Ethernet" static ${a} 255.255.255.0 ${g}`, `ping 192.168.${y}.10`]]], autre: [['PC1', [`netsh interface ipv4 set address "Ethernet" static ${a} 255.255.255.0 ${g}`]]], faux: ['PC1', [`ping 192.168.${y}.10`]] }; },
+t => { const x = t.u(1, 120), y = x + t.u(1, 100), g = `10.0.${x}.1`, a = `10.0.${x}.2`, pc = `10.0.${y}.10`; return {
+  intro: 'L\'administrateur, sur PC2, n\'arrive pas à joindre le switch S1 d\'un autre étage. PC1, à côté de S1, y arrive.', topo: `PC1 ── Fa0/1 [ S1 ] ${a}/24 G0/1 ── G0/0 ${g} [ R1 ] G0/1 10.0.${y}.1 ── PC2 ${pc}`, devs: ['S1', 'PC2', 'PC1'],
+  make: monte(['R1'], ['S1'], [['PC1', `10.0.${x}.10`, 24, g], ['PC2', pc, 24, `10.0.${y}.1`]], [['PC1', '', 'S1', 'f0/1'], ['S1', 'g0/1', 'R1', 'g0/0'], ['R1', 'g0/1', 'PC2', '']], { R1: [...regle('g0/0', g, 24), ...regle('g0/1', `10.0.${y}.1`, 24)], S1: regle('vlan 1', a, 24) }),
+  T: [['PC2 joint S1.', `(sur S1)\nip default-gateway ${g}`, N => dv(N, 'S1').gw === ip(g) && ping(N, 'PC2', a), 'Le ping arrive à S1. Mais comment S1 répond-il à un autre réseau ?'], ['Vérifie depuis PC2.', `(sur PC2)\nping ${a}`, N => ping(N, 'PC2', a) && dv(N, 'PC2').seen['ping ' + a] === true, 'Le ping se tape sur PC2, une fois S1 réglé.']],
+  jeu: [['S1', cf('ip default-gateway ' + g)], ['PC2', ['ping ' + a]]], autre: [['PC2', ['ping ' + a]], ['S1', ['enable', 'conf t', 'ip default-gateway ' + g]], ['PC2', ['ping ' + a]]], faux: null }; });
+
+cisco('as', 'Numéro d\'AS EIGRP différent du voisin', /ne deviennent voisins que si leurs numéros d'AS sont identiques|n'utilise qu'un seul numéro d'AS EIGRP/, {
+  re: 'Le nombre après router eigrp désigne le groupe de routeurs. Deux routeurs ne se parlent que s\'ils ont le même. Pour en changer : no router eigrp ancien, puis tout refaire avec le bon.', pi: 'Croire que c\'est un numéro local, comme le numéro de processus d\'OSPF.', vr: 'Aucun message d\'erreur : show ip eigrp neighbors reste simplement vide.' },
+t => { const as = t.u(10, 300), x = t.u(1, 250); return {
+  intro: 'R2 fait déjà de l\'EIGRP. Regarde son numéro avant de régler R1.', topo: `Loopback0 192.168.${x}.1/24 [ R1 ] 10.4.0.1/30 ══ 10.4.0.2/30 [ R2 ]`, devs: ['R1', 'R2'],
+  make: monte(['R1', 'R2'], [], [], [['R1', 'g0/1', 'R2', 'g0/1']], { R1: [...regle('g0/1', '10.4.0.1', 30), 'int loopback 0', `ip address 192.168.${x}.1 255.255.255.0`, 'exit'], R2: [...regle('g0/1', '10.4.0.2', 30), 'router eigrp ' + as, 'network 10.4.0.0 0.0.0.3'] }),
+  T: [['R1 et R2 sont dans le même groupe EIGRP.', `(sur R2 : show ip protocols)\n(sur R1)\nrouter eigrp ${as}`, N => { const e = dv(N, 'R1').eigrp; return !!e && e.as === as; }, 'show running-config ou show ip protocols, sur R2, donne le numéro.'], [`R2 joint 192.168.${x}.1.`, `(sur R1)\nnetwork 10.4.0.0 0.0.0.3\nnetwork 192.168.${x}.0 0.0.0.255`, N => ping(N, 'R2', `192.168.${x}.1`), 'R1 doit annoncer ses deux réseaux.']],
+  jeu: [['R1', cf('router eigrp ' + as, 'network 10.4.0.0 0.0.0.3', `network 192.168.${x}.0 0.0.0.255`)]], autre: [['R1', cf('router eigrp ' + as, `network 192.168.${x}.0`, 'network 10.0.0.0')]], faux: ['R1', ['enable', 'conf t', 'router eigrp ' + (as + 1)]] }; },
+t => { const as = t.u(10, 300), x = t.u(1, 250), fx = as + t.u(1, 9); return {
+  intro: 'Deux routeurs EIGRP ne se voient pas. R1 est la référence : on ne le touche pas.', topo: `[ R1 ] 10.5.0.1/30 ══ 10.5.0.2/30 [ R2 ] G0/0 172.16.${x}.1/24`, devs: ['R2', 'R1'],
+  make: monte(['R1', 'R2'], [], [['PC2', `172.16.${x}.10`, 24, `172.16.${x}.1`]], [['R1', 'g0/1', 'R2', 'g0/1'], ['R2', 'g0/0', 'PC2', '']], { R1: [...regle('g0/1', '10.5.0.1', 30), 'router eigrp ' + as, 'network 10.5.0.0 0.0.0.3'], R2: [...regle('g0/1', '10.5.0.2', 30), ...regle('g0/0', `172.16.${x}.1`, 24), 'router eigrp ' + fx, 'network 10.5.0.0 0.0.0.3', `network 172.16.${x}.0 0.0.0.255`] }),
+  T: [['R1 joint PC2, sans rien changer sur R1.', `(sur R2)\nno router eigrp ${fx}\nrouter eigrp ${as}\nnetwork 10.5.0.0 0.0.0.3\nnetwork 172.16.${x}.0 0.0.0.255`, N => dv(N, 'R1').eigrp && dv(N, 'R1').eigrp.as === as && ping(N, 'R1', `172.16.${x}.10`), 'Compare show ip protocols des deux côtés. Le numéro ne se modifie pas : on supprime, puis on recrée.'], ['Rien ne reste de l\'ancien réglage sur R2.', `no router eigrp ${fx}`, N => { const e = dv(N, 'R2').eigrp; return !!e && e.as === as; }, 'show running-config, partie router eigrp.']],
+  jeu: [['R2', cf('no router eigrp ' + fx, 'router eigrp ' + as, 'network 10.5.0.0 0.0.0.3', `network 172.16.${x}.0 0.0.0.255`)]], autre: [['R2', cf('no router eigrp ' + fx, 'router eigrp ' + as, 'network 10.0.0.0', 'network 172.16.0.0')]], faux: ['R2', ['enable', 'conf t', 'router eigrp ' + as]] }; });
+
+cisco('court', 'Commande laissée incomplète', null, { s: /% Incomplete command/,
+  re: '« % Incomplete command » : le début est bon, il manque la suite. Retape la commande, un espace, puis ? : IOS affiche ce qu\'il attend. <cr> veut dire que la commande peut s\'arrêter là.', pi: 'Croire que la commande est fausse et en essayer une autre.', vr: 'Le ? marche partout, à chaque mot. C\'est l\'aide la plus rapide sur un vrai appareil.' },
+t => { const x = t.u(1, 250), u = t.ch(['alice', 'karim', 'lea']), a = `10.${x}.0.1`; return {
+  intro: 'Trois réglages dont la commande a plusieurs parties. Complète-les avec ? si tu hésites.', topo: `[ R1 ] G0/0 ${a}/24, routeur suivant 10.${x}.0.2`, devs: ['R1'], make: monte(['R1'], [], [], [], {}),
+  T: [[`G0/0 : ${a}/24, en service.`, `interface g0/0\nip address ${a} 255.255.255.0\nno shutdown`, N => ok(N, 'R1', G0, a, 24), 'ip address attend deux choses : l\'adresse, puis le masque.'], [`Route vers 172.16.0.0/16 par 10.${x}.0.2.`, `ip route 172.16.0.0 255.255.0.0 10.${x}.0.2`, N => route(N, 'R1', '172.16.0.0', 16, `10.${x}.0.2`), 'Trois parties : le réseau, son masque, le routeur suivant.'], [`Un compte ${u}, avec le mot de passe chiffré « tssr ».`, `username ${u} secret tssr`, N => JSON.stringify(dv(N, 'R1').users || {}).includes(u) || JSON.stringify(S.exec(JSON.parse(JSON.stringify(N)), 'R1', 'do show running-config').out || '').includes('username ' + u), 'username, le nom, le mot secret, puis le mot de passe.']],
+  jeu: [['R1', cf(regle('g0/0', a, 24), `ip route 172.16.0.0 255.255.0.0 10.${x}.0.2`, `username ${u} secret tssr`)]], autre: [['R1', cf(`username ${u} secret tssr`, regle('g0/0', a, 24), `ip route 172.16.0.0 255.255.0.0 10.${x}.0.2`)]], faux: ['R1', ['enable', 'conf t', 'int g0/0', 'ip address ' + a]] }; },
+t => { const v = t.u(12, 99), f = t.u(2, 20), g = `192.168.${v}.254`; return {
+  intro: 'Même chose sur un switch, avec d\'autres commandes.', topo: `[ S1 ] Fa0/${f} : VLAN ${v}   passerelle du switch : ${g}`, devs: ['S1'], make: monte([], ['S1'], [], [], { S1: ['vlan ' + v, 'name SERVICE', 'exit'] }),
+  T: [[`Fa0/${f} est un port d'accès du VLAN ${v}.`, `interface f0/${f}\nswitchport mode access\nswitchport access vlan ${v}`, N => { const i = ifc(N, 'S1', 'FastEthernet0/' + f); return i.mode === 'access' && i.vlan === v; }, 'Deux commandes switchport : le mode du port, puis son VLAN.'], [`Le switch a pour passerelle ${g}.`, `ip default-gateway ${g}`, N => dv(N, 'S1').gw === ip(g), 'En configuration globale. Sans adresse au bout, la commande est incomplète.'], [`Les lignes vty 0 à 15 demandent « tssr ».`, 'line vty 0 15\npassword tssr\nlogin', N => { const l = dv(N, 'S1').vty; return l.pw === 'tssr' && l.login === true && l.last === 15; }, 'line vty attend le premier et le dernier numéro de ligne.']],
+  jeu: [['S1', cf('int f0/' + f, 'switchport mode access', 'switchport access vlan ' + v, 'exit', 'ip default-gateway ' + g, 'line vty 0 15', 'password tssr', 'login')]], autre: [['S1', cf('ip default-gateway ' + g, 'line vty 0 15', 'login', 'password tssr', 'int f0/' + f, 'switchport access vlan ' + v, 'switchport mode access')]], faux: ['S1', ['enable', 'conf t', 'ip default-gateway']] }; });
+
+/* ------------------------------ Linux ------------------------------ */
+const nd = (st, p) => L.noeud(st, p), lis = (st, p) => L.lis(st, p) || '', dos = (st, p) => { const n = nd(st, p); return !!n && n.t === 'd'; }, fic = (st, p) => { const n = nd(st, p); return !!n && n.t === 'f'; };
+const root = (st, ...C) => { const u = st.user, w = st.cwd, s = st.sh; Object.assign(st, { user: 'root', cwd: '/root' }); st.sh = L.shell(st, 'root'); for (const c of C) L.exec(st, c); Object.assign(st, { user: u, cwd: w, sh: s }); return st; };
+const prep = (...C) => st => { for (const c of C) L.exec(st, c); L.exec(st, 'cd'); return st; };
+const mode = (st, p) => { const n = nd(st, p); return n ? (n.m & 0o777).toString(8) : ''; };
+/* Droit de quelqu'un sur un fichier, d'après une copie de la machine */
+const copie = st => { const c = JSON.parse(JSON.stringify(Object.assign({}, st, { pend: null, av: null, hist: [], jr: [], seen: {} }))); Object.assign(c, { stack: [], jobs: [] }); c.sh = L.shell(c, c.user); return c; };
+const essai = (st, cmd) => { const c = copie(st), r = L.exec(c, cmd + '; echo "=$?"'); return /=0\s*$/.test(r.out || ''); };
+const stat = (st, p) => { const c = root(copie(st)); Object.assign(c, { user: 'root', cwd: '/' }); c.sh = L.shell(c, 'root'); return String(L.exec(c, `stat -c "%U %G %a" ${p}`).out || '').trim(); };
+
+linux('sudo', 'Commande réservée à root, tapée sans sudo', /Ajoute sudo devant|rangé dans \/usr\/sbin/, {
+  re: 'Tout ce qui change le système (comptes, services, paquets, disques, fichiers hors de ton dossier) est réservé à root. sudo devant la commande la lance avec ses droits ; il demande ton mot de passe à toi.', pi: 'Mettre sudo partout : les fichiers créés appartiennent alors à root, et tu ne peux plus les modifier.', vr: 'sudo note chaque commande dans le journal. En entreprise, c\'est ce qui permet de savoir qui a fait quoi.' },
+t => { const u = t.ch(['nadia', 'hugo', 'samir', 'clara']), g = t.ch(['atelier', 'accueil', 'projet']); return {
+  intro: `${u} arrive dans l'équipe ${g}. Prépare son compte.`, setup: st => st,
+  T: [[`Le groupe ${g} existe.`, `sudo groupadd ${g}`, st => new RegExp('^' + g + ':', 'm').test(lis(st, '/etc/group')), 'groupadd suivi du nom. Le fichier /etc/group appartient à root.', 'Qui a le droit de modifier /etc/group ?'], [`Le compte ${u} existe, avec son dossier personnel.`, `sudo useradd -m ${u}`, st => new RegExp('^' + u + ':', 'm').test(lis(st, '/etc/passwd')) && dos(st, '/home/' + u), 'useradd avec l\'option qui crée le dossier personnel.', 'Un compte est une ligne de /etc/passwd. À qui est ce fichier ?'],
+    [`${u} fait partie du groupe ${g}.`, `sudo usermod -aG ${g} ${u}`, st => new RegExp('^' + g + ':[^:]*:[^:]*:.*\\b' + u + '\\b', 'm').test(lis(st, '/etc/group')), 'usermod -aG groupe compte. Le a ajoute, sans retirer les autres groupes.', 'Quelle option ajoute un groupe sans enlever les autres ?']],
+  jeu: [`sudo groupadd ${g}`, 'tssr', `sudo useradd -m ${u}`, `sudo usermod -aG ${g} ${u}`], autre: ['sudo -i', 'tssr', `useradd -m ${u}`, `groupadd ${g}`, `gpasswd -a ${u} ${g}`, 'exit'], faux: [`groupadd ${g}`] }; },
+t => { const d = t.ch(['releves', 'plans', 'devis']), h = t.ch(['imprimante', 'nas', 'camera']), n = t.u(50, 200); return {
+  intro: 'Le service cron est arrêté, et un dossier commun manque. Remets la machine en état.', setup: st => root(st, 'systemctl stop cron'),
+  T: [['Le service cron tourne.', 'sudo systemctl start cron', st => L.active(st, 'cron'), 'systemctl start, suivi du nom du service.', 'Lancer un service change le système. Avec quels droits ?'], [`Le dossier /srv/${d} existe et t'appartient (dimitri).`, `sudo mkdir /srv/${d}\nsudo chown dimitri /srv/${d}`, st => stat(st, '/srv/' + d).startsWith('dimitri '), 'Crée le dossier, puis change son propriétaire avec chown.', 'À qui appartient /srv ? Et à qui appartiendra un dossier créé avec sudo ?'],
+    [`Le nom ${h} mène à 192.168.1.${n} (fichier /etc/hosts).`, `echo "192.168.1.${n} ${h}" | sudo tee -a /etc/hosts\n(ou sudo nano /etc/hosts)`, st => new RegExp('^\\s*192\\.168\\.1\\.' + n + '\\s+(\\S+\\s+)*' + h + '\\b', 'm').test(lis(st, '/etc/hosts')) && /localhost/.test(lis(st, '/etc/hosts')), 'Ouvre le fichier avec sudo nano, ou ajoute une ligne avec sudo tee -a.', 'Ton éditeur a-t-il le droit d\'enregistrer dans /etc ?']],
+  jeu: ['sudo systemctl start cron', 'tssr', `sudo mkdir /srv/${d}`, `sudo chown dimitri /srv/${d}`, `echo "192.168.1.${n} ${h}" | sudo tee -a /etc/hosts`], autre: ['sudo -i', 'tssr', 'systemctl restart cron', `mkdir -p /srv/${d}`, `chown dimitri:dimitri /srv/${d}`, `echo "192.168.1.${n} ${h}" >> /etc/hosts`, 'exit'], faux: ['systemctl start cron'] }; });
+
+linux('chemin', 'Chemin qui n\'existe pas', /^Ce chemin n'existe pas\./, {
+  re: 'Un chemin qui commence par / part de la racine. Sinon, il part du dossier où tu es. Avant de taper : pwd dit où tu es, ls montre ce qu\'il y a, Tab complète le nom sans faute.', pi: 'Taper un nom de mémoire, depuis le mauvais dossier.', vr: 'Tab est le réflexe des professionnels : s\'il ne complète pas, le chemin est faux.' },
+t => { const c = t.ch(['durand', 'martin', 'petit']), n = t.u(100, 900), a = t.ch([2024, 2025]), D = `${H}/clients/${c}/${a}`; return {
+  intro: 'Un collègue t\'a laissé un dossier « clients ». Retrouve un devis dedans.', setup: prep(`mkdir -p ~/clients/${c}/${a} ~/clients/autres`, `echo "Devis ${n} : 12 postes" > ~/clients/${c}/${a}/devis-${n}.txt`, 'echo vide > ~/clients/autres/notes.txt'),
+  T: [[`Affiche le contenu du devis de ${c}.`, `cat ~/clients/${c}/${a}/devis-${n}.txt`, st => !!st.seen[`cat:${D}/devis-${n}.txt`], 'Descends dossier par dossier avec ls, ou affiche tout avec tree ~/clients.', 'Où est rangé ce fichier ? Quelle commande montre toute l\'arborescence ?'], [`Copie-le dans ton dossier personnel, sous le nom devis.txt.`, `cp ~/clients/${c}/${a}/devis-${n}.txt ~/devis.txt`, st => lis(st, H + '/devis.txt').includes(`Devis ${n}`) && fic(st, `${D}/devis-${n}.txt`), 'cp, le chemin de départ, puis le chemin d\'arrivée.', 'Depuis où écris-tu les deux chemins ?']],
+  jeu: [`cat ~/clients/${c}/${a}/devis-${n}.txt`, `cp ~/clients/${c}/${a}/devis-${n}.txt ~/devis.txt`], autre: [`cd clients/${c}/${a}`, `cat devis-${n}.txt`, `cp devis-${n}.txt ../../../devis.txt`], faux: [`cat clients/devis-${n}.txt`] }; },
+t => { const s = t.ch(['nord', 'sud', 'est']), n = t.u(1, 9); return {
+  intro: 'Le terminal est ouvert au fond d\'une arborescence. Range les fichiers sans te perdre.', setup: st => { prep(`mkdir -p ~/sites/${s}/photos ~/sites/${s}/plans ~/a-trier`, `echo plan > ~/a-trier/plan-${n}.txt`, 'echo photo > ~/a-trier/baie.jpg')(st); L.exec(st, `cd ~/sites/${s}/photos`); return st; },
+  T: [[`plan-${n}.txt est dans ~/sites/${s}/plans, et n'est plus dans ~/a-trier.`, `mv ~/a-trier/plan-${n}.txt ~/sites/${s}/plans/`, st => fic(st, `${H}/sites/${s}/plans/plan-${n}.txt`) && !nd(st, `${H}/a-trier/plan-${n}.txt`), '~ désigne ton dossier personnel, où que tu sois.', 'Où es-tu en ce moment ? pwd te le dit.'], [`baie.jpg est dans ~/sites/${s}/photos, et n'est plus dans ~/a-trier.`, `mv ~/a-trier/baie.jpg ~/sites/${s}/photos/`, st => fic(st, `${H}/sites/${s}/photos/baie.jpg`) && !nd(st, H + '/a-trier/baie.jpg'), 'Si tu es déjà dans photos, la destination peut s\'écrire « . ».', 'Que veut dire un point seul, à la place d\'un chemin ?'], ['Le dossier ~/a-trier, vide, est supprimé.', 'rmdir ~/a-trier', st => !nd(st, H + '/a-trier') && dos(st, `${H}/sites/${s}/photos`), 'rmdir supprime un dossier vide.', 'Quelle commande ne supprime que les dossiers vides ?']],
+  jeu: [`mv ~/a-trier/plan-${n}.txt ~/sites/${s}/plans/`, `mv ~/a-trier/baie.jpg ~/sites/${s}/photos/`, 'rmdir ~/a-trier'], autre: ['mv ../../../a-trier/baie.jpg .', 'cd ../../../a-trier', `mv plan-${n}.txt ../sites/${s}/plans/`, 'cd ..', 'rmdir a-trier'], faux: [`mv a-trier/plan-${n}.txt ../plans/`] }; });
+
+linux('casse', 'Majuscule en trop dans une commande', /Linux fait la différence entre maju/, {
+  re: 'Linux distingue les majuscules : LS, Ls et ls sont trois noms différents. Les commandes sont en minuscules. Pour les fichiers, Rapport.txt et rapport.txt peuvent exister ensemble.', pi: 'Garder l\'habitude de Windows, où la casse ne compte pas.', vr: 'Un site qui marche sur ton PC Windows peut avoir des images introuvables sur un serveur Linux, à cause d\'une seule majuscule.' },
+t => { const n = t.ch(['Rapport', 'Facture', 'Compte']), m = n.toLowerCase(); return {
+  intro: 'Deux fichiers ont presque le même nom. Un seul est à jeter.', setup: prep(`echo "version finale" > ~/${n}.txt`, `echo brouillon > ~/${m}.txt`),
+  T: [[`Lis ${n}.txt (avec une majuscule).`, `cat ${n}.txt`, st => !!st.seen[`cat:${H}/${n}.txt`], 'cat, en minuscules, puis le nom exact.', 'Lequel des deux noms a une majuscule ? ls te le montre.'], [`Supprime ${m}.txt (sans majuscule), et garde l'autre.`, `rm ${m}.txt`, st => !nd(st, `${H}/${m}.txt`) && fic(st, `${H}/${n}.txt`), 'rm, puis le nom exact.', 'Que se passe-t-il si tu te trompes d\'une lettre avec rm ?']],
+  jeu: [`cat ${n}.txt`, `rm ${m}.txt`], autre: ['ls', `less ${n}.txt`, `cat ./${n}.txt`, `rm -i ${m}.txt`, 'o'], faux: ['LS'] }; },
+t => { const d = t.ch(['Photos', 'Plans', 'Achats']), m = d.toLowerCase(); return {
+  intro: 'Le site web cherche un dossier tout en minuscules. Il ne le trouve pas.', setup: prep(`mkdir -p ~/site/${d}`, `echo logo > ~/site/${d}/LOGO.PNG`),
+  T: [[`Le dossier s'appelle ~/site/${m}, tout en minuscules.`, `mv ~/site/${d} ~/site/${m}`, st => dos(st, `${H}/site/${m}`) && !nd(st, `${H}/site/${d}`), 'Renommer, c\'est mv ancien nouveau.', 'Quelle commande sert aussi à renommer ?'], [`Le fichier s'appelle logo.png, dans ce dossier.`, `mv ~/site/${m}/LOGO.PNG ~/site/${m}/logo.png`, st => fic(st, `${H}/site/${m}/logo.png`) && !nd(st, `${H}/site/${m}/LOGO.PNG`), 'Même commande. Tab complète le nom tel qu\'il est vraiment.', 'Quel est le nom exact du fichier aujourd\'hui ?']],
+  jeu: [`mv ~/site/${d} ~/site/${m}`, `mv ~/site/${m}/LOGO.PNG ~/site/${m}/logo.png`], autre: [`cd site/${d}`, 'mv LOGO.PNG logo.png', 'cd ..', `mv ${d} ${m}`], faux: [`MV ~/site/${d} ~/site/${m}`] }; });
+
+linux('windows', 'Commande Windows tapée sous Linux', /est une commande Windows\. Sous Linux|comme « type » sous Windows/, {
+  re: 'dir devient ls ; type, cat ; copy, cp ; move et ren, mv ; del, rm ; md, mkdir ; cls, clear ; ipconfig, ip a ; tasklist, ps ; findstr, grep.', pi: 'del demande parfois une confirmation, et la corbeille existe sous Windows. rm efface tout de suite, pour de bon.', vr: 'PowerShell accepte ls, cat, cp, mv et rm : ce sont des raccourcis. Apprendre les noms Linux sert donc des deux côtés.' },
+t => { const n = t.ch(['notes', 'liste', 'suivi']); return {
+  intro: 'Trois gestes que tu connais sous Windows, avec leur nom Linux.', setup: prep(`echo "a garder" > ~/${n}.txt`, 'echo vieux > ~/ancien.txt'),
+  T: [[`Affiche le contenu de ${n}.txt (type, sous Windows).`, `cat ${n}.txt`, st => !!st.seen[`cat:${H}/${n}.txt`], 'La commande qui affiche un fichier entier dans le terminal.', 'Quel est l\'équivalent de type ?'], [`Copie ${n}.txt en ${n}-copie.txt (copy).`, `cp ${n}.txt ${n}-copie.txt`, st => fic(st, `${H}/${n}-copie.txt`) && lis(st, `${H}/${n}-copie.txt`).includes('garder'), 'Deux lettres, puis la source et la destination.', 'Quel est l\'équivalent de copy ?'], ['Supprime ancien.txt (del).', 'rm ancien.txt', st => !nd(st, H + '/ancien.txt') && fic(st, `${H}/${n}.txt`), 'Deux lettres. Il n\'y a pas de corbeille.', 'Quel est l\'équivalent de del ?']],
+  jeu: [`cat ${n}.txt`, `cp ${n}.txt ${n}-copie.txt`, 'rm ancien.txt'], autre: ['rm -f ancien.txt', `cat ~/${n}.txt > ${n}-copie.txt`, `cat ${n}.txt`], faux: ['type ' + n + '.txt'] }; },
+t => { const d = t.ch(['clients', 'inventaire', 'tickets']), m = t.ch(['urgent', 'retard', 'relance']); return {
+  intro: 'D\'autres gestes de tous les jours, sans rappel.', setup: prep(`printf "poste 1 ok\\nposte 2 ${m}\\nposte 3 ok\\nposte 4 ${m}\\n" > ~/etat.txt`),
+  T: [['Affiche l\'adresse IP de la machine (ipconfig).', 'ip a', st => !!st.seen['ip-a'] || Object.keys(st.seen).some(k => /^ip/.test(k)), 'La commande tient en trois caractères, espace comprise.', 'Quelle commande remplace ipconfig ?'], [`Crée le dossier ${d} (md).`, `mkdir ${d}`, st => dos(st, `${H}/${d}`), 'make directory, en abrégé.', 'Quel est l\'équivalent de md ?'], [`Range dans ${d}/a-faire.txt les lignes d'etat.txt qui contiennent « ${m} » (findstr).`, `grep ${m} etat.txt > ${d}/a-faire.txt`, st => lis(st, `${H}/${d}/a-faire.txt`).trim() === `poste 2 ${m}\nposte 4 ${m}`, 'grep mot fichier affiche les lignes ; > les écrit dans un fichier.', 'Quelle commande cherche un mot, et quel signe envoie le résultat dans un fichier ?']],
+  jeu: ['ip a', `mkdir ${d}`, `grep ${m} etat.txt > ${d}/a-faire.txt`], autre: ['ip address show', `mkdir -p ~/${d}`, `cat etat.txt | grep ${m} | tee ${d}/a-faire.txt`], faux: ['ipconfig'] }; });
+
+linux('execute', 'Script sans le droit d\'exécution', /n'a pas le droit d'exécution/, {
+  re: 'Un fichier texte ne devient un programme que s\'il a le droit x. chmod u+x fichier le donne à son propriétaire. Puis on le lance avec son chemin : ./fichier.', pi: 'Mettre chmod 777 : tout le monde pourrait alors modifier le script.', vr: 'Un script qui arrive par messagerie ou par clé USB a presque toujours perdu son droit x.' },
+t => { const n = t.ch(['sauve', 'nettoie', 'inventaire']), f = `${n}-ok.txt`; return {
+  intro: 'Un collègue t\'envoie un script. Il ne se lance pas.', setup: prep(`printf '#!/bin/bash\\necho termine > ~/${f}\\n' > ~/${n}.sh`, `chmod 644 ~/${n}.sh`),
+  T: [[`Tu peux exécuter ${n}.sh, et personne d'autre ne peut le modifier.`, `chmod u+x ${n}.sh`, st => { const m = nd(st, `${H}/${n}.sh`); return !!m && (m.m & 0o100) > 0 && (m.m & 0o022) === 0; }, 'chmod, u pour toi, + pour ajouter, x pour exécuter.', 'Que montre ls -l pour ce fichier ? Quelle lettre manque ?'], ['Le script a tourné.', `./${n}.sh`, st => lis(st, `${H}/${f}`).includes('termine') && ((nd(st, `${H}/${n}.sh`) || {}).m & 0o100) > 0, 'Le shell ne cherche pas dans le dossier courant : écris ./ devant.', 'Comment dire au shell que le programme est ici ?']],
+  jeu: [`chmod u+x ${n}.sh`, `./${n}.sh`], autre: [`chmod 755 ${n}.sh`, `~/${n}.sh`], faux: [`./${n}.sh`] }; },
+t => { const n = t.ch(['releve', 'alerte', 'controle']); return {
+  intro: `Le script ~/outils/${n} doit servir à toi et au groupe, et à eux seuls.`, setup: prep('mkdir -p ~/outils', `printf '#!/bin/bash\\ndate > ~/dernier.txt\\n' > ~/outils/${n}`, `chmod 640 ~/outils/${n}`),
+  T: [['Toi et le groupe pouvez l\'exécuter ; les autres n\'ont aucun droit ; seul toi peux le modifier.', `chmod 750 ~/outils/${n}`, st => mode(st, `${H}/outils/${n}`) === '750', 'En chiffres : lire 4, écrire 2, exécuter 1. Un chiffre pour toi, un pour le groupe, un pour les autres.', 'Quels droits faut-il à chacun des trois : toi, le groupe, les autres ?'], ['Le script a tourné au moins une fois.', `~/outils/${n}`, st => fic(st, H + '/dernier.txt') && mode(st, `${H}/outils/${n}`) === '750', 'Lance-le par son chemin complet.', 'Où est-il rangé ?']],
+  jeu: [`chmod 750 ~/outils/${n}`, `~/outils/${n}`], autre: ['cd outils', `chmod u+x,g+x ${n}`, `./${n}`], faux: [`~/outils/${n}`] }; });
+
+linux('dossier', 'cp ou rm sur un dossier, sans -r', /Pour un dossier et tout son contenu/, {
+  re: 'cp et rm travaillent sur des fichiers. Pour un dossier et tout ce qu\'il contient, il faut l\'option -r (récursif : on descend dans chaque sous-dossier).', pi: 'rm -r sur le mauvais chemin : tout part, sans corbeille. Fais ls sur ce chemin juste avant.', vr: 'Pour une vraie sauvegarde, cp -a garde aussi les dates et les propriétaires.' },
+t => { const p = t.ch(['intranet', 'boutique', 'vitrine']); return {
+  intro: 'Avant une mise à jour, sauvegarde un dossier entier, puis fais le ménage.', setup: prep(`mkdir -p ~/${p}/images ~/vieux/2019`, `echo accueil > ~/${p}/index.html`, `echo logo > ~/${p}/images/logo.png`, 'echo x > ~/vieux/2019/a.txt'),
+  T: [[`~/${p}-sauvegarde est une copie complète de ~/${p}, sous-dossier compris.`, `cp -r ${p} ${p}-sauvegarde`, st => lis(st, `${H}/${p}-sauvegarde/index.html`).includes('accueil') && fic(st, `${H}/${p}-sauvegarde/images/logo.png`) && fic(st, `${H}/${p}/images/logo.png`), 'cp avec l\'option qui descend dans les sous-dossiers.', 'Que contient ce dossier ? Un cp simple suffit-il ?'], ['Le dossier ~/vieux n\'existe plus.', 'rm -r vieux', st => !nd(st, H + '/vieux') && dos(st, `${H}/${p}`), 'rm avec la même option.', 'rmdir accepterait-il ce dossier ?']],
+  jeu: [`cp -r ${p} ${p}-sauvegarde`, 'rm -r vieux'], autre: [`cp -a ~/${p}/ ~/${p}-sauvegarde`, 'rm -rf ~/vieux'], faux: [`cp ${p} ${p}-sauvegarde`] }; },
+t => { const s = t.ch(['apt', 'ssh', 'cron.d']), n = t.u(2, 9); return {
+  intro: 'Tu vas modifier la configuration du serveur. Garde d\'abord une copie, et libère de la place.', setup: prep(`mkdir -p ~/lot${n}/a ~/lot${n}/b ~/lot${n}/garder`, `echo x > ~/lot${n}/a/1.txt`, `echo x > ~/lot${n}/b/2.txt`, `echo important > ~/lot${n}/garder/cle.txt`),
+  T: [[`Une copie de /etc/${s} est dans ~/copie-etc.`, `mkdir ~/copie-etc\ncp -r /etc/${s} ~/copie-etc/`, st => { const o = nd(st, '/etc/' + s), c = nd(st, `${H}/copie-etc/${s}`) || nd(st, H + '/copie-etc'); return !!c && !!o && c.t === 'd' && Object.keys(c.k).length >= Object.keys(o.k).length && Object.keys(o.k).every(k => k in c.k); }, 'Crée le dossier d\'arrivée, puis copie le dossier de départ dedans.', 'Que faut-il pour copier un dossier et non un fichier ?'], [`Dans ~/lot${n}, seul le dossier garder reste.`, `rm -r ~/lot${n}/a ~/lot${n}/b`, st => { const l = nd(st, `${H}/lot${n}`); return !!l && Object.keys(l.k).join() === 'garder' && fic(st, `${H}/lot${n}/garder/cle.txt`); }, 'rm -r accepte plusieurs chemins à la suite.', 'Quels chemins exacts veux-tu effacer ?']],
+  jeu: ['mkdir ~/copie-etc', `cp -r /etc/${s} ~/copie-etc/`, `rm -r ~/lot${n}/a ~/lot${n}/b`], autre: [`cp -r /etc/${s} copie-etc`, `cd lot${n}`, 'rm -r a', 'rm -r b'], faux: [`cp /etc/${s} ~/copie-etc`] }; });
+
+linux('redir', 'sudo echo … > fichier protégé', /^Le > est traité par ton shell/, {
+  re: 'Dans « sudo echo texte > fichier », c\'est ton shell qui ouvre le fichier, avec tes droits à toi. Donne ce travail à une commande que sudo peut lancer : echo texte | sudo tee fichier. Avec tee -a, on ajoute à la fin.', pi: 'Oublier -a : tee remplace alors tout le fichier.', vr: 'sudo nano fichier fait la même chose à la main. tee sert surtout dans les scripts.' },
+t => { const v = t.ch(['Paris', 'Lille', 'Metz']); return {
+  intro: 'Le message d\'accueil du serveur doit changer. Le fichier appartient à root.', setup: st => st,
+  T: [[`/etc/motd contient « Serveur de ${v} ».`, `echo "Serveur de ${v}" | sudo tee /etc/motd`, st => lis(st, '/etc/motd').includes('Serveur de ' + v), 'Envoie le texte, avec un tube |, à une commande lancée par sudo.', 'Qui ouvre le fichier quand tu écris > : sudo, ou ton shell ?'], [`La dernière ligne de /etc/motd est « Acces reserve », et la première est gardée.`, 'echo "Acces reserve" | sudo tee -a /etc/motd', st => { const x = lis(st, '/etc/motd').trimEnd().split('\n'); return x.length > 1 && /^Acc[eè]s r[eé]serv[eé]$/.test(x[x.length - 1].trim()) && x.some(l => l.includes('Serveur de ' + v)); }, 'La même commande, avec l\'option qui ajoute.', 'Quelle option de tee n\'efface pas le fichier ?']],
+  jeu: [`echo "Serveur de ${v}" | sudo tee /etc/motd`, 'tssr', 'echo "Acces reserve" | sudo tee -a /etc/motd'], autre: ['sudo -i', 'tssr', `echo "Serveur de ${v}" > /etc/motd`, 'echo "Acces reserve" >> /etc/motd', 'exit'], faux: [`sudo echo "Serveur de ${v}" > /etc/motd`, 'tssr'] }; },
+t => { const a = t.u(20, 200), h = t.ch(['srv-photo', 'srv-paie', 'srv-plans']); return {
+  intro: `Le nom ${h} doit être connu de la machine, et un réglage doit être posé pour sysctl.`, setup: st => root(st, 'mkdir -p /etc/sysctl.d'),
+  T: [[`${h} mène à 10.0.0.${a} dans /etc/hosts, et les autres lignes sont intactes.`, `echo "10.0.0.${a} ${h}" | sudo tee -a /etc/hosts`, st => { const x = lis(st, '/etc/hosts'); return /localhost/.test(x) && new RegExp('^10\\.0\\.0\\.' + a + '\\s+' + h + '\\s*$', 'm').test(x); }, 'Il faut ajouter une ligne, sans perdre celles qui existent.', 'Que devient localhost si tu écrases ce fichier ?'], ['Le fichier /etc/sysctl.d/90-labo.conf contient la ligne « vm.swappiness=10 ».', 'echo "vm.swappiness=10" | sudo tee /etc/sysctl.d/90-labo.conf', st => /^\s*vm\.swappiness\s*=\s*10\s*$/m.test(lis(st, '/etc/sysctl.d/90-labo.conf')), 'Le fichier n\'existe pas encore : la même méthode le crée.', 'Qui a le droit de créer un fichier dans ce dossier ?']],
+  jeu: [`echo "10.0.0.${a} ${h}" | sudo tee -a /etc/hosts`, 'tssr', 'sudo mkdir -p /etc/sysctl.d', 'echo "vm.swappiness=10" | sudo tee /etc/sysctl.d/90-labo.conf'], autre: ['sudo mkdir -p /etc/sysctl.d', 'tssr', `sudo sh -c 'echo "10.0.0.${a} ${h}" >> /etc/hosts'`, `sudo sh -c 'echo vm.swappiness=10 > /etc/sysctl.d/90-labo.conf'`], faux: [`sudo echo "10.0.0.${a} ${h}" >> /etc/hosts`, 'tssr'] }; });
+
+linux('droits', 'Droits insuffisants sur un fichier', /et tes droits ne suffisent pas|il faut le droit x sur ce dossier/, {
+  re: 'ls -l montre trois groupes rwx : le propriétaire, le groupe, les autres. r lit, w écrit, x exécute un fichier ou entre dans un dossier. Si le fichier est à toi, chmod corrige ; s\'il est au système, c\'est sudo.', pi: 'Mettre sudo devant sans regarder : le problème reste pour les autres.', vr: 'On donne le minimum utile. chmod 777 est un défaut relevé par tous les audits.' },
+t => { const n = t.ch(['journal', 'budget', 'planning']); return {
+  intro: 'Deux éléments de ton dossier personnel refusent de s\'ouvrir. Ils sont pourtant à toi.', setup: prep(`echo "contenu utile" > ~/${n}.txt`, 'mkdir -p ~/boite', 'echo trouve > ~/boite/mot.txt', `chmod 200 ~/${n}.txt`, 'chmod 600 ~/boite'),
+  T: [[`Tu peux lire et modifier ${n}.txt ; les autres ne peuvent pas le modifier.`, `chmod u+r ${n}.txt`, st => { const m = nd(st, `${H}/${n}.txt`); return !!m && (m.m & 0o600) === 0o600 && !(m.m & 0o022); }, 'Il manque une lettre au propriétaire : ajoute-la avec chmod u+…', 'Que dit ls -l ? Quelle lettre manque dans le premier groupe ?'], ['Tu peux entrer dans ~/boite et lire mot.txt.', 'chmod u+x boite\ncat boite/mot.txt', st => { const b = nd(st, H + '/boite'); return !!b && (b.m & 0o700) === 0o700 && !(b.m & 0o022) && !!st.seen[`cat:${H}/boite/mot.txt`]; }, 'Pour un dossier, entrer demande le droit x.', 'Que veut dire x pour un dossier ?']],
+  jeu: [`chmod u+r ${n}.txt`, 'chmod u+x boite', 'cat boite/mot.txt'], autre: [`chmod 644 ${n}.txt`, 'chmod 755 boite', 'cd boite', 'cat mot.txt'], faux: [`cat ${n}.txt`] }; },
+t => { const n = t.ch(['commun', 'equipe', 'partage']); return {
+  intro: 'Tu dois compléter une note et déposer un fichier. Rien ne s\'enregistre.', setup: prep(`echo "ligne 1" > ~/${n}.txt`, 'mkdir -p ~/depot', `chmod 444 ~/${n}.txt`, 'chmod 555 ~/depot'),
+  T: [[`${n}.txt contient une deuxième ligne : « ligne 2 ».`, `chmod u+w ${n}.txt\necho "ligne 2" >> ${n}.txt`, st => lis(st, `${H}/${n}.txt`).trim() === 'ligne 1\nligne 2', 'Regarde ses droits, rends-le modifiable, puis ajoute la ligne avec >>.', 'Quel droit permet d\'écrire, et l\'as-tu ?'], ['Le fichier ~/depot/recu.txt existe.', 'chmod u+w depot\ntouch depot/recu.txt', st => fic(st, H + '/depot/recu.txt'), 'Créer un fichier, c\'est modifier le dossier qui le contient.', 'Sur quel objet faut-il le droit d\'écrire pour créer un fichier ?'], ['Ni la note ni le dossier ne sont modifiables par les autres.', '(ne donne le droit w qu\'à toi : u+w)', st => [`${H}/${n}.txt`, H + '/depot'].every(p => { const m = nd(st, p); return m && !(m.m & 0o002); }) && fic(st, H + '/depot/recu.txt'), 'chmod u+w, et non a+w ni 777.', 'À qui as-tu donné le droit d\'écrire ?']],
+  jeu: [`chmod u+w ${n}.txt`, `echo "ligne 2" >> ${n}.txt`, 'chmod u+w depot', 'touch depot/recu.txt'], autre: [`chmod 664 ${n}.txt`, `echo "ligne 2" | tee -a ${n}.txt`, 'chmod 755 depot', 'echo ok > depot/recu.txt'], faux: [`echo "ligne 2" >> ${n}.txt`] }; });
+
+linux('parent', 'mkdir sans le dossier parent', /^Le dossier parent n'existe pas encore/, {
+  re: 'mkdir crée un seul dossier, à l\'intérieur d\'un dossier qui existe. mkdir -p crée tout le chemin, parents compris, et ne se plaint pas si une partie existe déjà.', pi: 'Créer un dossier par ligne, et se tromper de place au milieu.', vr: 'Dans un script, on met toujours -p : le script peut alors être relancé sans erreur.' },
+t => { const a = t.ch(['2026', '2027']), m = t.ch(['mars', 'juin', 'octobre']); return {
+  intro: 'Prépare le classement des factures.', setup: st => st,
+  T: [[`Le dossier ~/factures/${a}/${m} existe.`, `mkdir -p ~/factures/${a}/${m}`, st => dos(st, `${H}/factures/${a}/${m}`), 'mkdir, avec l\'option qui crée aussi les parents.', 'Quels dossiers de ce chemin existent déjà ?'], [`Le fichier ~/factures/${a}/${m}/liste.txt existe.`, `touch ~/factures/${a}/${m}/liste.txt`, st => fic(st, `${H}/factures/${a}/${m}/liste.txt`), 'touch crée un fichier vide.', 'Le dossier est-il prêt ?']],
+  jeu: [`mkdir -p ~/factures/${a}/${m}`, `touch ~/factures/${a}/${m}/liste.txt`], autre: ['mkdir factures', `mkdir factures/${a}`, `mkdir factures/${a}/${m}`, `echo > factures/${a}/${m}/liste.txt`], faux: [`mkdir ~/factures/${a}/${m}`] }; },
+t => { const s = t.ch(['compta', 'paie', 'stock']); return {
+  intro: 'Le nouveau serveur de fichiers doit avoir ses dossiers, sous /srv.', setup: st => st,
+  T: [[`/srv/partages/${s}/archives existe.`, `sudo mkdir -p /srv/partages/${s}/archives`, st => dos(st, `/srv/partages/${s}/archives`), 'La même option, avec les droits de root.', 'Que contient /srv en ce moment ?'], [`/srv/partages/${s}/en-cours existe aussi.`, `sudo mkdir /srv/partages/${s}/en-cours`, st => dos(st, `/srv/partages/${s}/en-cours`), 'Cette fois, le parent existe.', 'Faut-il encore l\'option ?']],
+  jeu: [`sudo mkdir -p /srv/partages/${s}/archives`, 'tssr', `sudo mkdir /srv/partages/${s}/en-cours`], autre: [`sudo mkdir -p /srv/partages/${s}/{archives,en-cours}`, 'tssr'], faux: [`sudo mkdir /srv/partages/${s}/archives`, 'tssr'] }; });
+
+const taches = st => { const c = copie(st); return String(L.exec(c, 'crontab -l').out || '').split('\n').map(x => x.trim()).filter(x => x && x[0] !== '#'); }, aTache = (st, re, cmd) => taches(st).some(l => { const p = l.split(/\s+/); return re.test(p.slice(0, 5).join(' ')) && p.slice(5).join(' ').startsWith(cmd); });
+linux('cron', 'Champ faux dans une ligne de crontab', /^Le champ « /, {
+  re: 'Une ligne de crontab a cinq champs, dans cet ordre : minute (0 à 59), heure (0 à 23), jour du mois (1 à 31), mois (1 à 12), jour de la semaine (0 à 7, 0 et 7 = dimanche). Puis la commande. 2 h 30 s\'écrit donc 30 2.', pi: 'Mettre l\'heure avant la minute, comme on le dit.', vr: 'cron ne prévient pas quand l\'ordre est inversé mais possible : 2 30 est refusé, 10 2 au lieu de 2 10 est accepté.' },
+t => { const h = t.u(1, 5), m = t.u(31, 58), c = t.ch(['sauve', 'menage', 'rapport']); return {
+  intro: `Le script ~/${c}.sh doit tourner tout seul, chaque nuit.`, setup: prep(`printf '#!/bin/bash\\ndate\\n' > ~/${c}.sh`, `chmod +x ~/${c}.sh`),
+  T: [[`Ta crontab lance ${H}/${c}.sh tous les jours à ${h} h ${m}.`, `crontab -e\n(ajoute la ligne : ${m} ${h} * * * ${H}/${c}.sh)`, st => aTache(st, new RegExp(`^0?${m} 0?${h} \\* \\* \\*$`), `${H}/${c}.sh`), 'Cinq champs : la minute vient en premier. * veut dire « tous ».', 'Dans quel ordre viennent la minute et l\'heure ?'], ['Affiche ta crontab pour vérifier.', 'crontab -l', st => !!Object.keys(st.seen).find(k => /crontab-l|crontab:l/.test(k)) || st.hist.some(x => /^\s*crontab\s+-l\s*$/.test(x)), 'crontab, avec la lettre de « liste ».', 'Quelle option montre la liste, sans l\'ouvrir ?']],
+  jeu: [`echo "${m} ${h} * * * ${H}/${c}.sh" | crontab -`, 'crontab -l'], autre: [`echo "0${h}" > /dev/null; echo "${m} 0${h} * * * ${H}/${c}.sh" | crontab -`, 'crontab -l'], faux: [`echo "${h} ${m} * * * ${H}/${c}.sh" | crontab -`] }; },
+t => { const h = t.u(18, 23), m = t.u(5, 55), j = t.u(1, 5), J = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'][j], n = t.ch([10, 15, 20]); return {
+  intro: 'Deux tâches à programmer dans ta crontab, avec des rythmes différents.', setup: prep("printf '#!/bin/bash\\ndate\\n' > ~/bilan.sh", 'cp ~/bilan.sh ~/sonde.sh', 'chmod +x ~/bilan.sh ~/sonde.sh'),
+  T: [[`${H}/bilan.sh tourne chaque ${J} à ${h} h ${String(m).padStart(2, '0')}.`, `crontab -e\n(ajoute la ligne : ${m} ${h} * * ${j} ${H}/bilan.sh)`, st => aTache(st, new RegExp(`^0?${m} ${h} \\* \\* (${j}|${['', 'mon', 'tue', 'wed', 'thu', 'fri'][j]})$`, 'i'), H + '/bilan.sh'), 'Le jour de la semaine est le cinquième champ ; 1 = lundi.', 'Lequel des cinq champs change quand on veut un seul jour par semaine ?'], [`${H}/sonde.sh tourne toutes les ${n} minutes.`, `(dans la même crontab : */${n} * * * * ${H}/sonde.sh)`, st => aTache(st, new RegExp(`^(\\*/${n}|${Array.from({ length: 60 / n }, (_, i) => i * n).join(',')}) \\* \\* \\* \\*$`), H + '/sonde.sh') && aTache(st, /./, H + '/bilan.sh'), '*/n, dans le champ des minutes, veut dire « toutes les n minutes ».', 'Comment écrire « toutes les n » dans un champ ?']],
+  jeu: [`printf "${m} ${h} * * ${j} ${H}/bilan.sh\\n*/${n} * * * * ${H}/sonde.sh\\n" | crontab -`], autre: [`echo "${m} ${h} * * ${['', 'mon', 'tue', 'wed', 'thu', 'fri'][j]} ${H}/bilan.sh" > t`, `echo "${Array.from({ length: 60 / n }, (_, i) => i * n).join(',')} * * * * ${H}/sonde.sh" >> t`, 'crontab t'], faux: [`echo "${h} ${m + 60} * * ${j} ${H}/bilan.sh" | crontab -`] }; });
+
+linux('chmod', 'Mode de chmod mal écrit', /^Le mode de chmod s'écrit/, {
+  re: 'Trois chiffres : propriétaire, groupe, autres. Chacun est une somme : lire 4, écrire 2, exécuter 1. rw- = 6, r-x = 5, r-- = 4. Un chiffre ne dépasse donc jamais 7.', pi: 'Additionner de travers, ou donner un seul chiffre : chmod 6 fichier ne laisse rien au propriétaire.', vr: 'Les deux écritures existent partout : en chiffres pour tout fixer, en lettres (g+w) pour changer un seul droit.' },
+t => { const a = t.ch(['paie', 'contrats', 'salaires']); return {
+  intro: 'Traduis ces trois demandes en droits.', setup: prep(`touch ~/${a}.csv ~/affiche.txt`, 'mkdir -p ~/equipe', `chmod 666 ~/${a}.csv ~/affiche.txt`, 'chmod 777 ~/equipe'),
+  T: [[`${a}.csv : tu lis et écris, le groupe lit, les autres rien.`, `chmod 640 ${a}.csv`, st => mode(st, `${H}/${a}.csv`) === '640', 'Toi : 4 + 2. Le groupe : 4. Les autres : 0.', 'Combien vaut « lire et écrire » ?'], ['affiche.txt : tu lis et écris, tous les autres lisent.', 'chmod 644 affiche.txt', st => mode(st, H + '/affiche.txt') === '644', 'Le même premier chiffre, puis deux fois « lire ».', 'Combien vaut « lire » seul ?'], ['Le dossier equipe : tout pour toi, lire et entrer pour le groupe, rien pour les autres.', 'chmod 750 equipe', st => mode(st, H + '/equipe') === '750', 'Entrer dans un dossier, c\'est le droit x, qui vaut 1.', 'Combien vaut « lire et entrer » ?']],
+  jeu: [`chmod 640 ${a}.csv`, 'chmod 644 affiche.txt', 'chmod 750 equipe'], autre: [`chmod u=rw,g=r,o= ${a}.csv`, 'chmod go-w affiche.txt', 'chmod g-w,o-rwx equipe'], faux: [`chmod 860 ${a}.csv`] }; },
+t => { const n = t.ch(['menu', 'agenda', 'notice']); return {
+  intro: 'Cette fois, change un seul droit à la fois, sans toucher aux autres.', setup: prep(`echo x > ~/${n}.txt`, "printf '#!/bin/bash\\necho ok\\n' > ~/lance.sh", 'echo x > ~/secret.txt', `chmod 640 ~/${n}.txt`, 'chmod 640 ~/lance.sh', 'chmod 644 ~/secret.txt'),
+  T: [[`${n}.txt : le groupe peut maintenant écrire. Le reste ne change pas.`, `chmod g+w ${n}.txt`, st => mode(st, `${H}/${n}.txt`) === '660', 'Une lettre pour qui, + ou −, une lettre pour quoi.', 'Quelle lettre désigne le groupe ?'], ['lance.sh : toi seul peux maintenant l\'exécuter.', 'chmod u+x lance.sh', st => mode(st, H + '/lance.sh') === '740', 'u désigne le propriétaire.', 'Quelle lettre désigne le propriétaire ?'], ['secret.txt : plus personne d\'autre que toi ne peut le lire.', 'chmod go-r secret.txt', st => mode(st, H + '/secret.txt') === '600', 'Deux lettres à la fois sont possibles : go.', 'Qui sont « les autres que toi » ? Il y a deux lettres.']],
+  jeu: [`chmod g+w ${n}.txt`, 'chmod u+x lance.sh', 'chmod go-r secret.txt'], autre: [`chmod 660 ${n}.txt`, 'chmod 740 lance.sh', 'chmod 600 secret.txt'], faux: [`chmod g+e ${n}.txt`] }; });
+
+const PAR = {}; F.forEach(f => PAR[f.k] = f);
+/* Quelle erreur vient d'être faite ? tip : le conseil donné, out : la réponse de la machine. Rend la famille, ou null */
+const famille = (o, tip, out) => F.find(f => f.o === o && (f.r && String(tip || '').split('\n\n').some(x => f.r.test(x)) || f.s && f.s.test(String(out || '')))) || null;
+/* Le lab d'un cas, prêt pour la page Cisco ou Linux. v : la vérification, sans rappel de la règle */
+function lab(k, v, no) { const f = PAR[k]; if (!f) return null; const c = f.C[v ? 1 : 0](tirage(no * 2 + (v ? 1 : 0) + 1)), ci = f.o === 'cisco';
+  const T = c.T.map(t => ci ? [t[0], t[1], t[2], t[3]] : Object.assign([t[0], t[1], t[2], t[3]], t[4] ? { q: t[4], d: () => '' } : {}));
+  return Object.assign({ id: 'cible-' + k, n: '', niv: 0, titre: `${v ? 'Vérification' : 'Exercice ciblé'} : ${f.n.charAt(0).toLowerCase() + f.n.slice(1)}`, tasks: T, intro: c.intro + (v ? '\n\nSans aide : si tu ouvres un indice, ou si l\'erreur revient, elle restera à travailler.' : `\n\nLa règle. ${f.re}`), src: '', cible: { k, v: v ? 1 : 0, no, f }, jeu: c.jeu, autre: c.autre, faux: c.faux },
+    ci ? { topo: c.topo, devs: c.devs, make: c.make } : { setup: c.setup }); }
+return { F, PAR, famille, lab, tirage };
+})();
+if (typeof module !== 'undefined') module.exports.Cibles = Cibles;
+/* =====================================================================
    Constructeur de réseau : plan (poser, câbler, supprimer), réglages, trajet des paquets
    ===================================================================== */
 const NetLab = (() => {
@@ -12971,7 +13335,7 @@ function wCli(B, d) {
     const e = eff(d), sec = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); write(S.prompt(d, N) + (sec ? '' : raw) + '\n'); if (raw.trim() && !sec) d.hist = (d.hist || []).concat(raw).slice(-50); hpos[id] = (d.hist || []).length;
     let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
     const cp = veille(id); if (cp) msg(cp, 1);
-    tip = ''; if (!(cur.pme && cur.pme.seul)) try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
+    tip = ''; if (!(cur.pme && cur.pme.seul)) try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; const f = Cibles.famille('cisco', tip, r.out); if (f && !sec) ERREURS.vu('cisco:' + f.k, f.n, cur.pme ? 'pme:' : 'net:' + (cur.e ? cur.e.id : ''), raw, !!cur.pme || !!(cur.e && (cur.e.sans || EST_PANNE('net', cur.e.id)))); if (tip && cur.e && !cur.pme && !cur.mod) window.TSSRErr({ k: 'net', lab: cur.e.id, lt: cur.e.t, cmd: raw.trim(), tip }); } catch (x) { }
     inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save(); vuPme(id, sec ? '' : raw); if (S.echec(raw, r.out)) rate();
   };
   const help = () => { if (isPc()) return run('help'); const v = inp.value.replace(/\?$/, ''); write(S.prompt(d, N) + v + '?\n'); const r = S.exec(N, id, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); };

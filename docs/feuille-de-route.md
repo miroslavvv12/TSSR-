@@ -209,6 +209,11 @@ Relevé avant les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longu
 
 Limites du lot 1 : seulement les TP de réseau (ni Linux, ni Windows) ; un schéma en image n'est pas lu ; EtherChannel, HSRP, IPv6, VPN et les réglages du pare-feu ou de la borne Wi-Fi ne sont pas vérifiés à part (l'appli le dit).
 
+- [x] Lot 2 (2.45.0) : 24 erreurs de commandes (13 Cisco, 11 Linux) et 7 erreurs de calcul reconnues. Une erreur qui revient donne un exercice, puis un cas différent trois jours plus tard ; elle est « réglée » s'il est réussi sans aide. Page « Mes erreurs », accueil et séance du jour. 51e série `cibles_page` et suite `test_cibles.js`. Voir `docs/decisions.md`
+- [x] Publication de la 2.45.0, le 29/12/2026, avec l'accord de Dimitri
+
+Limites du lot 2 : les erreurs PowerShell et Windows ne donnent pas encore d'exercice ciblé (l'appli note la commande dans « Toutes mes erreurs ») ; une erreur que le coach ne reconnaît pas n'est pas comptée.
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?

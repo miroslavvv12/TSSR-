@@ -20,14 +20,15 @@ function hoNow(){const P=plan(),{L,n:k}=planCheck(),nx=L.find(x=>!x.ok),o=P.les&
   $$('#hoSea [data-h]').forEach(b=>b.onclick=()=>b.dataset.h==='go'?planGo(nx.k):b.dataset.h==='go2'?rb.click():navBtn('plan').click())}
 /* 2. À revoir : les questions dont c'est le jour, puis le thème le moins sûr */
 function hoRevoir(){const due={};let n=0;revCount();QUIZ.forEach(x=>{if(isDue(x)){n++;due[x.t]=(due[x.t]||0)+1}});
-  const T=Object.entries(due).sort((a,b)=>b[1]-a[1]),faible=QTHEMES.map(t=>({t,s:tStats([t])})).filter(x=>x.s.v>=5&&x.s.p<80).sort((a,b)=>a.s.p-b.s.p)[0];
+  const er=erDues(),T=Object.entries(due).sort((a,b)=>b[1]-a[1]),faible=QTHEMES.map(t=>({t,s:tStats([t])})).filter(x=>x.s.v>=5&&x.s.p<80).sort((a,b)=>a.s.p-b.s.p)[0];
   let suite=null;if(!n)Object.values(S.srs).forEach(c=>{if(c&&c[1]>DAY()&&(suite==null||c[1]<suite))suite=c[1]});const dans=suite==null?0:suite-DAY();
   $('#hoRev').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoRevT">À revoir</h2>${n?`<span class="ac-d">${plur(n,'question')} aujourd'hui</span>`:''}</header>
    ${n?`<ul class="ac-th">${T.slice(0,3).map(([t,c])=>`<li><span>${esc(t)}</span><b>${c}</b></li>`).join('')}${T.length>3?`<li><span>${plur(T.length-3,'autre')} thème${T.length>4?'s':''}</span><b>${T.slice(3).reduce((a,x)=>a+x[1],0)}</b></li>`:''}</ul>`
      :`<p class="ac-vide">${suite==null?'Rien à revoir. Les questions que tu fais reviennent ici le jour où il faut les revoir.':`Rien à revoir aujourd'hui. Prochaine révision ${dans===1?'demain':`dans ${dans} jours`}.`}</p>`}
    ${faible?`<p class="ac-fa">Thème le moins sûr : <b>${esc(faible.t)}</b>, ${faible.s.p} % de réussite sur ${faible.s.v} questions.</p>`:''}
-   ${n||faible?`<div class="ac-go">${n?'<button class="btn" data-r="rev">Réviser</button>':''}${faible?`<button class="btn" data-r="fa">Travailler ce thème</button>`:''}</div>`:''}`;
-  $$('#hoRev [data-r]').forEach(b=>b.onclick=()=>b.dataset.r==='rev'?navBtn('quiz:rev').click():goQuiz(faible.t,'qcm'))}
+   ${er.length?`<p class="ac-fa">${er[0].s==='verif'?'Erreur à vérifier':'Erreur qui revient'} : <b>${typo(esc(er[0].e.n))}</b>${er.length>1?`, et ${er.length-1} autre${er.length>2?'s':''}`:''}.</p>`:''}
+   ${n||faible||er.length?`<div class="ac-go">${n?'<button class="btn" data-r="rev">Réviser</button>':''}${faible?`<button class="btn" data-r="fa">Travailler ce thème</button>`:''}${er.length?`<button class="btn" data-r="er">Voir mes erreurs</button>`:''}</div>`:''}`;
+  $$('#hoRev [data-r]').forEach(b=>b.onclick=()=>b.dataset.r==='er'?navBtn('carnet').click():b.dataset.r==='rev'?navBtn('quiz:rev').click():goQuiz(faible.t,'qcm'))}
 /* 3. Les 10 compétences du titre, par bloc : combien de savoir-faire en autonomie */
 function hoComp(){const L=savoirs(),M=maitrise(L),ev=L.filter(m=>m.niv).length,vf=L.filter(m=>m.age).length;
   $('#hoCmp').innerHTML=`<header class="ac-h"><h2 class="ac-t" id="hoCmpT">Où j'en suis</h2><span class="ac-d">${ev} savoir-faire évalué${ev>1?'s':''} sur ${L.length}${vf?`, ${vf} à vérifier`:''}</span></header>

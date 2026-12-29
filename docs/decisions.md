@@ -634,3 +634,13 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Un lab retouché redevient « à terminer »** : ses objectifs doivent être revus avant de le refaire.
 - **Borne Wi-Fi et pare-feu donnés réglés** : aucun objectif ne sait encore décrire leurs réglages. L'inventer aurait donné un lab impossible à finir.
 - **Fragile** : la lecture du texte n'a été essayée que sur des TP inventés. Un vrai TP peut avoir une présentation que l'appli ne lit pas ; il reste alors l'étape 2.
+
+## 29/12/2026, chantier 10, lot 2 : mes erreurs deviennent des exercices (2.45.0)
+
+- **Une erreur « revient »** à partir de trois fois, ou de deux fois dans deux exercices ou deux jours différents. La même commande retapée dans les dix minutes ne compte qu'une fois. Au-delà de 60 jours, elle est oubliée.
+- **C'est le coach qui reconnaît l'erreur**, comme avant : aucune deuxième analyse. Un refus demandé par un objectif n'est pas compté.
+- **Trois jours avant la vérification** : assez pour que ce ne soit plus de la mémoire immédiate. La vérification est un autre cas, plus long, sans la règle. Une aide ouverte ou l'erreur refaite : retour à l'exercice.
+- **Pas de preuve de maîtrise** : un exercice de quelques minutes sur un seul point ne prouve pas un savoir-faire. Le lab complet s'en charge.
+- **Sous-réseaux** : seule la première case fausse est notée. Un réseau faux rend forcément faux le broadcast et les bornes.
+- **Les questions ratées restent dans « À revoir »**, qui les espace déjà. Les mettre aussi ici aurait fait un doublon.
+- **Écarté pour l'instant** : PowerShell. Ses labs jugent un résultat sur un serveur entier, un exercice d'une minute demanderait un autre moule.

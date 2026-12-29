@@ -19,6 +19,7 @@ css/15-competences.css
 css/16-entreprise.css
 css/17-examen.css
 css/18-mes-tp.css
+css/19-erreurs.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -96,6 +97,7 @@ js/app/06-volets.js
 js/app/07-second-ecran.js
 js/app/08-ctrl-k.js
 js/app/09-sous-reseaux.js
+js/app/09a-calculs-cibles.js
 js/app/10-defi-chrono.js
 js/app/11-series-de-10.js
 js/app/12-commandes.js
@@ -132,6 +134,7 @@ js/app/36-labs-reels-guides-sur.js
 js/app/37-cartes-memoire.js
 js/app/38-seance-du-jour.js
 js/app/39-carnet-d-erreurs.js
+js/app/39a-erreurs-qui-reviennent.js
 js/app/40-minuteur-de-soiree.js
 js/app/41-decodeur-de-commande.js
 js/app/42-sauvegardes.js

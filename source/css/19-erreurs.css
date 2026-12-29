@@ -1,0 +1,11 @@
+/* Les erreurs qui reviennent : en tête de « Mes erreurs », et sur la page des sous-réseaux */
+.er{gap:var(--e-3);padding:var(--e-4)}.er-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--e-1) var(--e-3)}.er-h h3{margin:0;font-size:var(--t-5)}.er-h span{color:var(--muted);font-size:var(--t-3)}
+.er-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:var(--e-3)}
+.er-l li{display:flex;flex-direction:column;gap:var(--e-2);padding:var(--e-3);border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.er-l p{margin:0;color:var(--muted);font-size:var(--t-3);line-height:1.5}.er-l .actions{margin-top:auto;padding-top:var(--e-1)}
+.er-t{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--e-1) var(--e-3)}.er-t b{font-weight:600}
+.er-e{font-size:var(--t-2);font-weight:600}.er-e[data-s=ko]{color:var(--ko)}.er-e[data-s=ok]{color:var(--ok)}.er-e[data-s=warn]{color:var(--att)}.er-e[data-s=info]{color:var(--info)}
+.er-c{display:flex;flex-direction:column;gap:var(--e-1)}.er-c code{align-self:flex-start;overflow-wrap:anywhere}
+.er-s{margin:var(--e-4) 0 var(--e-1);font-size:var(--t-5)}
+#ciIntro,#lxIntro{white-space:pre-line}
+.er-b{gap:var(--e-2)}.er-b h3,.er-b p{margin:0}.er-b p{line-height:1.5}

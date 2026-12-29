@@ -96,21 +96,23 @@ function exWild(lvl){
     {id:'cmd',txt:1,label:'La ligne juste (attendue en TP)',answer:cmd,check:s=>normC(s)===cmd}]};
 }
 function srNew(){
-  srEx=srMode==='dec'?exDec(srLvl):srMode==='wild'?exWild(srLvl):exCalc(srLvl);srDone=false;
+  srEx=srC?srTire():srMode==='dec'?exDec(srLvl):srMode==='wild'?exWild(srLvl):exCalc(srLvl);srDone=false;
   $('#srEyebrow').textContent=srEx.eyebrow;$('#srQ').innerHTML=srEx.q;$('#srFb').hidden=true;
   $('#srFields').innerHTML=srEx.fields.map(f=>`<label>${esc(f.label)}<input type="text" id="sr_${f.id}" inputmode="${f.txt?'text':'decimal'}" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hint" id="srh_${f.id}" hidden></span></label>`).join('');
-  $$('#srFields input').forEach((inp,i,all)=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i<all.length-1&&!all[i+1].value?all[i+1].focus():srCheck()}});
+  $$('#srFields input').forEach((inp,i,all)=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i<all.length-1&&!all[i+1].value?all[i+1].focus():srCheck()}});if(srC)srBande();
 }
 function srReveal(){const fb=$('#srFb');fb.className='fb';fb.innerHTML=`<strong>Correction pas à pas</strong><ol class="steps">${srEx.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`;fb.hidden=false}
 function srCheck(){
   let all=true;
   srEx.fields.forEach(f=>{const inp=$('#sr_'+f.id),h=$('#srh_'+f.id),ok=inp.value.trim()!==''&&f.check(inp.value);all=all&&ok;
     inp.className=ok?'ok':'ko';h.hidden=ok;h.className='hint ko';h.textContent='→ '+f.answer});
-  if(!srDone){tally('sr',all);srDone=true;SERIE('jeux','sr',all,srLvl==='1'?{m:2}:undefined)}
+  if(!srDone){const k=all?'':srFaute();tally('sr',all);srDone=true;if(!srC)SERIE('jeux','sr',all,srLvl==='1'?{m:2}:undefined);if(k&&!(srC&&srC.k===k))ERREURS.vu('sr:'+k,SRE[k].n,'sr:'+srQs(),'');srPas(all)}
   srReveal();$('#srFb').classList.add(all?'ok':'ko');
   $('#srFb').insertAdjacentHTML('afterbegin',`<span class="verdict ${all?'ok':'ko'}">${all?'Tout est juste.':'Il y a des erreurs, regarde la correction.'}</span>`);
 }
 $('#srCheck').onclick=srCheck;
-$('#srShow').onclick=()=>{if(!srDone){tally('sr',false);srDone=true;SERIE('jeux','sr',false,srLvl==='1'?{m:2}:undefined)}srEx.fields.forEach(f=>{const h=$('#srh_'+f.id);h.hidden=false;h.className='hint';h.textContent='→ '+f.answer});srReveal()};
+/* Ce qui distingue un calcul d'un autre : les nombres de la question */
+const srQs=()=>$('#srQ').textContent.replace(/[^\d./]+/g,' ').trim().slice(0,60);
+$('#srShow').onclick=()=>{if(!srDone){tally('sr',false);srDone=true;if(!srC)SERIE('jeux','sr',false,srLvl==='1'?{m:2}:undefined);srPas(false,1)}srEx.fields.forEach(f=>{const h=$('#srh_'+f.id);h.hidden=false;h.className='hint';h.textContent='→ '+f.answer});srReveal()};
 $('#srNext').onclick=srNew;
 
