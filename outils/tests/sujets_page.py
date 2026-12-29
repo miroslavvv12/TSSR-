@@ -68,7 +68,7 @@ ios = lambda *c: tape('#nlWin .term-in input', *c)
 linux = lambda *c: tape('#lxIn', *c)
 ps = lambda *c: tape('#wsIn', *c)
 clair = lambda: p.js("document.documentElement.dataset.theme=%s;1" % j(THEME)) if THEME else None
-AUTRES = "JSON.stringify(['netlab','linux','winsrv','winsrv-run','pme'].map(k=>localStorage.getItem(PROG.nom(k))))"
+AUTRES = "JSON.stringify(['netlab','winsrv','winsrv-run','pme'].map(k=>localStorage.getItem(PROG.nom(k))))"
 
 MODS = "Mod.charge(['labs','winsrv','pme','sujets']).then(()=>1)"
 NO = T0 = None
@@ -205,6 +205,9 @@ try:
 
     # ---------- rien d'autre n'a bougé ----------
     ok('les labs et l\'entreprise n\'ont pas bougé', T(AUTRES) == avant, T(AUTRES)[:300])
+    # la page Linux enregistre son premier lab vide dès qu'elle s'ouvre, à un moment qui dépend de la vitesse du PC : on regarde ce qu'il contient
+    lx = json.loads(T("localStorage.getItem(PROG.nom('linux'))") or '{"labs":{}}')
+    ok('rien de l\'examen dans les labs Linux', all(not x.get('n') for x in lx['labs'].values()) and not any(m in json.dumps(lx) for m in ('srv-web', v['lg'], v['site'][0])), json.dumps(lx)[:300])
     T("navBtn('pme').click();1")
     ok('L\'entreprise s\'ouvre toujours', quand("document.querySelector('#pmPick .pm-tk')"))
     clic('#pmPick [data-va="net"]')
