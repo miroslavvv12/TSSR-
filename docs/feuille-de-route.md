@@ -166,6 +166,8 @@ Découpage accepté par Dimitri le 28/12/2026 :
 - [x] Publication de la 2.36.0, le 29/12/2026, avec l'accord de Dimitri
 - [x] Lot 5 (2.37.0) : niveau administrateur. Préparer un changement (trois scénarios, trois jeux de valeurs), le faire relire, le mener dans une fenêtre, revenir en arrière ; conduire un incident grave (trois causes), prévenir, rétablir, écrire le bilan ; 47e série de tests `administrateur_page` et suite `test_administrateur.js`
 - [x] Publication de la 2.37.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 6 (2.38.0) : chaque intervention réussie donne un brouillon dans « Dossier pro », toujours étiqueté « simulation » et à part des vrais exemples ; messages, personnes et mauvaises valeurs qui changent, ticket au hasard sans aide ; 48e série de tests `brouillon_page` et suite `test_brouillon.js`
+- [x] Publication de la 2.38.0, le 29/12/2026, avec l'accord de Dimitri
 
 ## À trancher avec Dimitri
 

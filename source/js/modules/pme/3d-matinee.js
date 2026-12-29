@@ -61,11 +61,11 @@ function appel(cles) {
 
 /* ---------- Commencer ---------- */
 /* fait : les scénarios déjà réussis. Un scénario nouveau d'abord ; r1, r2 : hasard entre 0 et 1. */
-function tire(fait, r1, r2) { const nb = S.map((x, i) => fait.filter(f => f === i).length), m = Math.min(...nb), L = S.map((x, i) => i).filter(i => nb[i] === m), s = L[Math.floor(r1 * L.length)]; return { s, c: S[s].T.map((x, i) => x.c[Math.floor((r2 * (i * 7 + 1)) % 1 * x.c.length)]) }; }
+function tire(fait, r1, r2) { const nb = S.map((x, i) => fait.filter(f => f === i).length), m = Math.min(...nb), L = S.map((x, i) => i).filter(i => nb[i] === m), s = L[Math.floor(r1 * L.length)]; return { s, c: S[s].T.map((x, i) => x.c[Math.floor((r2 * (i * 7 + 1)) % 1 * x.c.length)]), vi: Math.floor(r2 * 97) }; }
 /* L'entreprise doit aller bien. Les trois pannes sont là dès 8 h ; le troisième ticket arrive quand quelqu'un s'en aperçoit. */
-function commence(p, s, c, seul) {
+function commence(p, s, c, seul, vi) {
   const m = { v: 1, s, h: 0, k: -1, ev: [], inc: [], cop: {}, ri: [], sc: [], pris: [], hors: { j: [] }, av: PME.sauve(p), am: 0, deb: Date.now(), T: [] }; if (seul) m.seul = 1;
-  S[s].T.forEach((x, i) => { const t = K.commence(p, x.id, K.get(x.id).C.findIndex(y => y.id === c[i]), x.w, seul); delete t.av; Object.assign(t, { arr: x.h, deb: m.deb + i, msg: x.msg, im: null, ur: null }); m.T.push(t); });
+  S[s].T.forEach((x, i) => { const t = K.commence(p, x.id, K.get(x.id).C.findIndex(y => y.id === c[i]), x.w, seul, { vi: vi ? vi + i : 0 }); delete t.av; Object.assign(t, { arr: x.h, deb: m.deb + i, msg: x.msg, im: null, ur: null }); m.T.push(t); });
   m.L0 = X.sauve(p.L); m.base = casse(p); dit(m, 'Tu arrives au bureau.'); suis(p, m); regarde(p, m); return m;
 }
 

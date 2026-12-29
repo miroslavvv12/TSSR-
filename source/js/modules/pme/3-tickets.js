@@ -70,18 +70,29 @@ function root(p, L, nuit) {
 const zone = p => W.zone(p.A, 'tssr.lan'), rec = (p, h) => zone(p).r.find(r => r.h.toLowerCase() === h);
 function dns(p, f) { W.net(p.A).cli.cache = []; f(); }
 
-const get = id => T.find(x => x.id === id), cause = t => get(t.id).C[t.c], ajoute = (...L) => { T.push(...L); };
+/* Une cause peut avoir plusieurs mauvaises valeurs : V. La première est celle des textes ; pour une autre, on la remplace dans les textes, et on fait l'inverse dans ce qu'écrit l'élève avant de le relire. */
+const valeur = (c, i) => c.V && c.V[(i || 0) % c.V.length];
+function varie(c, i) {
+  const a = c.V && c.V[0], b = valeur(c, i); if (a === b) return c;
+  const re = (x, g = '') => new RegExp(x.replace(/\./g, '\\.') + '(?!\\d)', 'g' + g), f = s => s && s.replace(re(a), b), ca = a.slice(a.lastIndexOf('.')), cb = b.slice(b.lastIndexOf('.')), q = g => x => g(x.replace(re(b), a).replace(re(cb), ca));
+  return Object.assign({}, c, { aide: f(c.aide), cause: f(c.cause), fait: f(c.fait), pts: c.pts.map(([n, g]) => [n, q(g)]), act: q(c.act) }, c.piste ? { piste: f(c.piste) } : {});
+}
+/* Ce que dit la personne : le message d'origine, ou une autre façon de se plaindre */
+const message = (T, w, i) => { const n = G[w]; return i && T.dits ? T.dits[(i - 1) % T.dits.length] + `\n${n.n}, ${n.r}` : T.msg(w); };
+const get = id => T.find(x => x.id === id), cause = t => varie(get(t.id).C[t.c], t.vi), ajoute = (...L) => { T.push(...L); };
 
 /* ---------- Le déroulement ---------- */
 /* hasard : entre 0 et 1, donné par la page (les tests choisissent). fait : les causes déjà réussies. Une cause d'une autre famille d'abord. */
 const appelants = (id, c) => { const K = get(id); return K.qui ? K.qui(K.C[c]) : POSTES; };
 function tire(id, fait, r1, r2) {
   const L = get(id).C, nb = c => fait.filter(i => i === L.indexOf(c)).length, nf = c => fait.filter(i => L[i] && L[i].f === c.f).length;
-  const m = Math.min(...L.map(c => nf(c) * 10 + nb(c))), P = L.filter(c => nf(c) * 10 + nb(c) === m), c = L.indexOf(P[Math.floor(r1 * P.length)]), Q = appelants(id, c); return { c, w: Q[Math.floor(r2 * Q.length)] };
+  const m = Math.min(...L.map(c => nf(c) * 10 + nb(c))), P = L.filter(c => nf(c) * 10 + nb(c) === m), c = P[Math.floor(r1 * P.length)], i = L.indexOf(c), Q = appelants(id, i); return { c: i, w: Q[Math.floor(r2 * Q.length)], vi: nb(c), mi: fait.length % (1 + (get(id).dits || []).length) };
 }
-/* Provoque la panne et ouvre le ticket. L'entreprise doit aller bien. */
-function commence(p, id, c, w, seul) {
-  const x = get(id).C[c].pose(p, w); C.surveille(p.N); for (const d of Object.values(p.N.devs)) d.logq = []; const t = Object.assign({ id, c, w, q: {}, am: 0, hy: {}, j: [], ess: [], rep: { u: '', c: '', a: '', v: '' }, deb: Date.now(), av: PME.sauve(p) }, seul ? { seul: 1 } : {}, x && typeof x === 'object' ? { x, x0: JSON.stringify(x) } : {}); Journal.cale(p, t); return t;
+/* Un ticket au hasard : parmi les moins faits, et pas deux fois de suite le même. F : les réussites, par ticket. */
+function surprise(F, der, r1) { const nb = x => (F[x.id] || []).length, L = T.filter(x => x.id !== der), m = Math.min(...L.map(nb)), P = L.filter(x => nb(x) === m); return P[Math.floor(r1 * P.length)].id; }
+/* Provoque la panne et ouvre le ticket. L'entreprise doit aller bien. o : { vi: quelle mauvaise valeur, mi: quel message } */
+function commence(p, id, c, w, seul, o = {}) {
+  const x = get(id).C[c].pose(p, w, valeur(get(id).C[c], o.vi)); C.surveille(p.N); for (const d of Object.values(p.N.devs)) d.logq = []; const t = Object.assign({ id, c, w, q: {}, am: 0, hy: {}, j: [], ess: [], rep: { u: '', c: '', a: '', v: '' }, deb: Date.now(), av: PME.sauve(p) }, seul ? { seul: 1 } : {}, o.vi ? { vi: o.vi } : {}, o.mi ? { mi: o.mi, msg: message(get(id), w, o.mi) } : {}, x && typeof x === 'object' ? { x, x0: JSON.stringify(x) } : {}); Journal.cale(p, t); return t;
 }
 /* Quelqu'un d'autre que l'élève agit : ses changements à lui ne vont pas dans le journal */
 const autrui = (p, t, f) => { Journal.suit(p, t); const r = f(); Journal.cale(p, t); return r; };
@@ -135,5 +146,5 @@ const trace = t => `Ticket de ${G[t.w].n}, « ${get(t.id).t} ». Cause : ${t.rep
 
 /* Ce que presque tous les tickets partagent : la réponse à l'utilisateur et sa question « depuis quand » */
 const DIT = [['Tu dis que c\'est réparé', t => /march|fonctionn|repar|retabli|resolu|de nouveau|s'ouvre|accessible|pouvez (de nouveau|maintenant)|remis/.test(t)], ['Sans mot technique', t => !/\b(vlan|nginx|cname|dns|dhcp|ntfs|interface|shutdown|switch|ssh|systemctl|port|enregistrement|serveur web|passerelle|annuaire|active directory|acl|adresse ip|gg_\w*|dl_\w*)\b/.test(t)], ['Tu dis quoi faire si ça recommence', t => /\bsi (ca|cela|le|la|l'|vous|tu|jamais|un)\b|recommenc|revien|reprodui|rappel|contact|preven|previen|hesite|signal/.test(t)]];
-return { T, ajoute, get, cause, appelants, tire, commence, demande, reessaie, revient, geste, suppose, preuves, escalade, ESC, points, etapes, ferme, trace, sante, assez, nu, vu, bonne, intranet, internet, imprime, bloque, compte, acces, hote, posteDe, prenom, sw, root, dns, zone, rec, POSTES, DIT, URL: U };
+return { T, ajoute, get, cause, varie, message, surprise, appelants, tire, commence, demande, reessaie, revient, geste, suppose, preuves, escalade, ESC, points, etapes, ferme, trace, sante, assez, nu, vu, bonne, intranet, internet, imprime, bloque, compte, acces, hote, posteDe, prenom, sw, root, dns, zone, rec, POSTES, DIT, URL: U };
 })();
