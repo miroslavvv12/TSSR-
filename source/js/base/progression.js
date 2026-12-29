@@ -8,7 +8,7 @@ window.PROG=(()=>{
   const VERSION='{{version}}',EMPREINTE='{{empreinte}}',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
-  const tout=[...cles,...['ecf-colle','winsrv-run','pme','sujet','mestp','lab-vue','lab-fam','bip-voix'].map(nom)];
+  const tout=[...cles,...['ecf-colle','winsrv-run','pme','sujet','mestp','lab-vue','lab-fam'].map(nom)];
   const COPIES=nom('sauvegardes'),AVANT=nom('avant-maj'),moi=VERSION+' '+EMPREINTE;
   const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const ecrire=(k,v)=>{Porte.ecrit(k,v)};

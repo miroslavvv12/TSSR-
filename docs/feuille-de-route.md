@@ -22,7 +22,7 @@ Un chantier à la fois ; accord de Dimitri avant de passer au suivant et avant t
 - [x] Ancien code repris supprimé : `outils/atelier`, `soirs`, `vmlabs`, `vendor`, `linux_sim.js`, `build_entrainement.py`
 - [x] `outils/cisco_sim.js` et `ciscolib` repris puis supprimés
 - [x] `outils/simu` et `tests/test_simu.js` supprimés le 28/12/2026, une fois repris
-- [ ] Supprimer `entrainement.frag.html` une fois tranché : Fiche J-1, Plan de révision, Mon rythme du soir
+- [x] Supprimer `entrainement.frag.html` (fait en 2.49.0) : Fiche J-1, Plan de révision, Mon rythme du soir
 
 `entrainement.html`, `js/`, `sw-appli.js` et `sw.js` à la racine sont construits : ne pas les modifier à la main.
 
@@ -228,10 +228,10 @@ Limites du lot 4 : du texte seulement, pas d'image ; le PDF passe par la fenêtr
 - [x] Publication de la 2.48.0, le 29/12/2026, avec l'accord de Dimitri
 - [x] 2.48.1 : le lab Cisco de DHCP sur routeur est annoncé « hors cours », et le défi du jour ne le tire plus
 - [x] Publication de la 2.48.1, le 29/12/2026, avec l'accord de Dimitri
+- [x] 2.49.0 : l'ancienne appli (`entrainement.frag.html`) et la voix de l'Assistant sont retirées, la « Méthode ECF » devient une fiche de Mémo, l'Assistant répond d'après toute l'appli ou dit qu'il ne sait pas
+- [x] Publication de la 2.49.0, le 29/12/2026, avec l'accord de Dimitri
 
 Limites du lot 5 : les tâches de stage et les demandes d'un premier poste sont un choix de l'appli, sans source officielle ; 23 savoir-faire sur 86 ne peuvent pas y être prouvés « seul ».
 
 ## À trancher avec Dimitri
 
-- Retrait de Fiche J-1, plan ECF, rythme du soir et de la voix de Bip ? Tri préparé dans `docs/doublons.md` le 29/12/2026.
-- L'Assistant répond à côté hors de Cisco (GPO, WSUS, droits Linux) : à corriger.

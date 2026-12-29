@@ -3168,5 +3168,5 @@ function setView(v){document.querySelectorAll('#clView button').forEach(b=>b.set
  g('clLib').hidden=v!=='lib';g('clCartes').hidden=v!=='cartes';g('clQuiz').hidden=v!=='quiz';g('clScen').hidden=v!=='scen';g('clMix').hidden=v!=='mix';if(v==='mix'&&!MX)mixNew();if(v==='scen'&&!scCur)scPick();
  if(v==='cartes'&&!fcQ.length)fcBuild();if(v==='quiz'&&!qzCur)qzNext()}
 renderCats();renderList();
-return{get ouverte(){return g('clDet').hidden||g('clLib').hidden?'':st.cur},F:FI,CN,BY,WHY,MODES,open,match,view:setView,search:q=>search(q).res,count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
+return{get ouverte(){return g('clDet').hidden||g('clLib').hidden?'':st.cur},F:FI,CN,BY,WHY,MODES,open,match,view:setView,search:q=>search(q).res,sur:q=>{const r=search(q);return r.loose?[]:r.res},count:FI.length,scen:SC.length,why:Object.keys(WHY).length,whyBad:Object.keys(WHY).filter(id=>!BY[id])};
 })();

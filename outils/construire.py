@@ -200,17 +200,13 @@ def assembler(donnees):
     return page, js, version, empreinte
 
 
-# Sites que l'appli peut joindre : seulement pour télécharger la voix de Bip, et seulement si on le demande.
-VOIX = 'https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co'
-
-
 def proteger(page):
     """Ajoute la politique de sécurité (CSP) : le navigateur n'exécute que les scripts de l'appli, reconnus par leur empreinte.
     Un texte collé ou importé qui contiendrait du code ne peut donc pas s'exécuter, même s'il était mal échappé."""
     page = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n', '', page)
     ici = ' '.join(sorted({"'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r'<script>(.*?)</script>', page, re.S)}))
-    regles = ["default-src 'none'", "script-src 'self' 'wasm-unsafe-eval' blob: " + ici, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-              "connect-src 'self' blob: " + VOIX, "worker-src 'self' blob:", "media-src 'self' blob:", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"]
+    regles = ["default-src 'none'", "script-src 'self' " + ici, "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+              "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"]
     a = '<meta charset="utf-8">\n'
     assert page.count(a) == 1
     return page.replace(a, a + '<meta http-equiv="Content-Security-Policy" content="%s">\n' % '; '.join(regles))

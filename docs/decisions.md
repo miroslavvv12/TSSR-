@@ -33,7 +33,7 @@
 - Réponses aux exercices : `tssr2-ecf-rep`. Textes collés, plus lourds : `tssr2-ecf-colle`, hors sauvegarde exportée.
 - **Schéma des labs Cisco (23/12/2026)** : au-dessus du terminal, pas dans la colonne des consignes, où les textes seraient illisibles à 1366 de large. Il se cache, s'agrandit et montre l'état des ports. Un PC seul se dessine à côté de son switch pour laisser la place au terminal.
 
-**23/12/2026, sécurité.** La construction ajoute une politique de sécurité (CSP) avec l'empreinte de chaque script. `blob:` y est autorisé pour la voix de Bip, qui tourne dans un Worker ; les seuls sites joignables sont ceux de cette voix. À retirer si la voix est supprimée. `--apercu` construit sans cette politique, pour un aperçu dans Claude, qui ajoute ses propres scripts.
+**23/12/2026, sécurité.** La construction ajoute une politique de sécurité (CSP) avec l'empreinte de chaque script. `blob:` y est autorisé pour la voix de Bip, qui tourne dans un Worker ; les seuls sites joignables sont ceux de cette voix. Retiré en 2.49.0 avec la voix : l'appli ne peut plus joindre aucun autre site. `--apercu` construit sans cette politique, pour un aperçu dans Claude, qui ajoute ses propres scripts.
 
 **23/12/2026, vitesse.** Processeur ralenti 4 fois, médiane de 3 essais alternés. Commande Cisco : 56 ms avant, 40 après. Linux : 40 avant, 27 après. Accueil inchangé, vers 300 ms. Cause : deux mises en page forcées par commande. Ces mesures ne tournent pas sur GitHub, dont les machines varient trop.
 
@@ -679,3 +679,9 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 
 - Dimitri garde `cisco:dhcp` et le lab 13 de l'Atelier, étiquetés « hors cours » et jamais proposés comme lab suivant. L'étiquette manquait sur `cisco:dhcp` : ajoutée (2.48.1).
 - Le « Défi du jour » pouvait encore tirer un DHCP sur routeur : il ne le peut plus. Cinq défis restent. Un défi déjà commencé se finit.
+
+## 29/12/2026 : tri des anciennes pages, Assistant (2.49.0)
+
+- Fiche J-1, Plan de révision et Mon rythme du soir ne reviennent pas : la séance du jour, « Mes erreurs » et « Mon niveau réel » les remplacent. Seule la méthode d'une page est reprise, dans Mémo.
+- L'Assistant n'a plus de voix : ni lecture, ni dictée, ni téléchargement.
+- Il ne donne une réponse que si tous les mots importants de la question y sont. Une définition vient d'une vraie définition (glossaire, mots à connaître des labs, texte d'ouverture d'une leçon). Un geste nommé (créer, supprimer…) doit être dans le titre de la réponse. Sinon il propose des pages, ou dit qu'il ne trouve pas.
