@@ -189,6 +189,8 @@ Découpage proposé le 29/12/2026 :
 - [x] Publication de la 2.41.0, le 29/12/2026, avec l'accord de Dimitri
 - [x] Lot 4 (2.42.0) : les 572 QCM des cours relus. La bonne réponse est la plus longue dans 81 questions (14 %, contre 381 avant), jamais nettement. Explications vides réécrites. La construction refuse maintenant une question qui se devine à sa forme
 - [x] Publication de la 2.42.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 5 (2.43.0) : les 249 QCM hors cours relus de la même façon, et 75 explications des autres thèmes qui ne faisaient que répéter la question. Sur les 821 QCM, la bonne réponse est la plus longue dans 154 (18 %, contre 69 % avant), jamais nettement. Chantier 9 terminé
+- [x] Publication de la 2.43.0, le 29/12/2026, avec l'accord de Dimitri
 
 Relevé avant les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
 
