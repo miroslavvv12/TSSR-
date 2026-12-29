@@ -31,6 +31,32 @@ CHAMPS = {'qcm': ({'t', 's', 'q', 'o', 'e', 'x', 'n'}, {'vf', 'k'}),
           'fiches': ({'t', 'src', 'intro', 'blocs', 'pieges'}, set())}
 
 
+# Un QCM ne se devine pas à sa forme, et chaque mauvaise réponse a sa raison.
+VIDE = re.compile(r"^(non|oui|faux|c'est faux|rien à voir.*|ça n'a pas de sens|ce n'est pas (ça|le cas)|pas la majorité"
+                  r"|ce n'est pas (le but|la question|la raison|le problème|le bon développé|un sigle du cours|la définition du cours)"
+                  r"|(ça|elle|il) n'existe pas)[ .]*$", re.I)
+
+
+def forme(x):
+    """Ce qui trahit la bonne réponse dans une question."""
+    bonne, autres = len(x['o'][0]), [len(o) for o in x['o'][1:]]
+    err = []
+    if bonne >= max(autres) * 1.25 and bonne - max(autres) >= 8:
+        err.append('la bonne réponse se devine : elle est nettement plus longue que les autres')
+    err += ['explication vide de sens : « %s »' % r for r in x['x'] if len(r.strip()) < 10 or VIDE.match(r.strip())]
+    return err
+
+
+def forme_du_theme(f, L):
+    """Dans un fichier, la bonne réponse ne doit pas être trop souvent la plus longue, ni la plus courte."""
+    if len(L) < 10:
+        return []
+    n = {'longue': sum(len(x['o'][0]) > max(map(len, x['o'][1:])) for x in L),
+         'courte': sum(len(x['o'][0]) < min(map(len, x['o'][1:])) for x in L)}
+    return ['qcm/%s : la bonne réponse est la plus %s dans %d questions sur %d (40 %% au plus)' % (f, k, v, len(L))
+            for k, v in n.items() if v > .4 * len(L)]
+
+
 def charger(genre):
     obligatoires, facultatifs = CHAMPS[genre]
     L = []
@@ -38,7 +64,7 @@ def charger(genre):
         for x in json.loads(lire(f)):
             x['_f'] = os.path.basename(f)
             L.append(x)
-    err, vus = [], {}
+    err, vus, par_fichier = [], {}, {}
     for x in L:
         f = x.pop('_f')
         nom = '%s/%s : %s' % (genre, f, x.get('q') or x.get('t'))
@@ -59,10 +85,15 @@ def charger(genre):
                 err.append(nom + ' : il faut 4 réponses différentes et non vides')
             if len(x['x']) != 3 or not x['e'].strip():
                 err.append(nom + ' : explications')
+            else:
+                err += [nom + ' : ' + e for e in forme(x)]
+                par_fichier.setdefault(f, []).append(x)
         if genre == 'ouvertes' and not x['r'].strip():
             err.append(nom + ' : pas de réponse')
         if genre == 'ouvertes' and not (x['p'] and all(len(p) == 2 and p[1] for p in x['p'])):
             err.append(nom + ' : points attendus')
+    for f in sorted(par_fichier):
+        err += forme_du_theme(f, par_fichier[f])
     return L, err
 
 
