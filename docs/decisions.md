@@ -677,4 +677,5 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 
 ## 29/12/2026 : DHCP sur un routeur Cisco, gardé
 
-- Dimitri garde `cisco:dhcp` et le lab 13 de l'Atelier, étiquetés « hors cours » et jamais proposés comme lab suivant. Aucun autre exercice ne demande `ip dhcp pool` ni `ip helper-address`.
+- Dimitri garde `cisco:dhcp` et le lab 13 de l'Atelier, étiquetés « hors cours » et jamais proposés comme lab suivant. L'étiquette manquait sur `cisco:dhcp` : ajoutée (2.48.1).
+- Le « Défi du jour » pouvait encore tirer un DHCP sur routeur : il ne le peut plus. Cinq défis restent. Un défi déjà commencé se finit.

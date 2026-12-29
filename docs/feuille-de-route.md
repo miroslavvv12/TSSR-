@@ -226,6 +226,8 @@ Limites du lot 4 : du texte seulement, pas d'image ; le PDF passe par la fenêtr
 
 - [x] Lot 5 (2.48.0) : « Mon niveau réel », dans Mon bilan. Ce que Dimitri sait faire seul, avec de l'aide ou pas encore, avec les preuves ; puis ce que cela veut dire pour l'examen, le stage et l'entretien d'embauche. Export en PDF. 54e série `niveau_page`. Voir `docs/decisions.md`
 - [x] Publication de la 2.48.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] 2.48.1 : le lab Cisco de DHCP sur routeur est annoncé « hors cours », et le défi du jour ne le tire plus
+- [x] Publication de la 2.48.1, le 29/12/2026, avec l'accord de Dimitri
 
 Limites du lot 5 : les tâches de stage et les demandes d'un premier poste sont un choix de l'appli, sans source officielle ; 23 savoir-faire sur 86 ne peuvent pas y être prouvés « seul ».
 
