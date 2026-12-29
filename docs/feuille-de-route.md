@@ -194,6 +194,21 @@ Découpage proposé le 29/12/2026 :
 
 Relevé avant les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
 
+## Chantier 10 : une appli qui s'adapte à moi (branche `chantier-10/adaptation`)
+
+| Lot | Ce que Dimitri peut faire |
+|---|---|
+| 1. Mes TP deviennent des labs | Coller un TP de réseau, le terminer dans le simulateur, choisir les objectifs, le refaire avec d'autres valeurs |
+| 2. Mes erreurs deviennent des exercices | Une erreur qui revient donne un exercice court, puis un cas différent quelques jours plus tard |
+| 3. Mode sans filet | Un cas complet sans aide, puis la comparaison avec la démarche d'un professionnel |
+| 4. Carnet technique | Notes, commandes et procédures reliées aux savoir-faire, recherche, export en PDF |
+| 5. Mon niveau réel | Ce que je sais faire seul, avec de l'aide, pas encore, avec les preuves |
+
+- [x] Lot 1 (2.44.0) : « Mes TP » dans « Monter un réseau ». Lecture d'un TP collé, réseau fini dans le simulateur, objectifs proposés et vérifiés, trois aides, corrigé complet, variantes sans aide. Le TP reste sur le PC. 50e série de tests `mes_tp_page` et suite `test_mes_tp.js`. Voir `docs/decisions.md`
+- [x] Publication de la 2.44.0, le 29/12/2026, avec l'accord de Dimitri
+
+Limites du lot 1 : seulement les TP de réseau (ni Linux, ni Windows) ; un schéma en image n'est pas lu ; EtherChannel, HSRP, IPv6, VPN et les réglages du pare-feu ou de la borne Wi-Fi ne sont pas vérifiés à part (l'appli le dit).
+
 ## À trancher avec Dimitri
 
 - DHCP sur un routeur Cisco (`ip dhcp pool`, `ip helper-address`) : il ne reste que dans `cisco:dhcp` et le lab 13 de l'Atelier. Les garder, étiquetés « hors cours » ?

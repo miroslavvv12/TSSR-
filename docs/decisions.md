@@ -623,3 +623,14 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Commandes inventées remplacées par de vraies commandes** qui font autre chose : on apprend aussi en se trompant.
 - **Une explication corrigée** : CAPEX et OPEX, la raison ne parlait pas de la bonne réponse.
 - **Fragile** : une seule relecture, sans formateur. Le bouton « Signaler une erreur dans cette question » reste le recours.
+
+## 29/12/2026, chantier 10, lot 1 : mes TP deviennent des labs (2.44.0)
+
+- **Le texte aide, le simulateur décide.** Un TP collé n'est jamais complet : l'appli en tire un premier réseau, dit ce qu'elle a déduit et ce qu'elle n'a pas compris, puis Dimitri termine le réseau dans le simulateur. C'est ce réseau fini qui sert de corrigé.
+- **Les objectifs sont des données** (`{k: genre, …}`), proposés d'après ce que le réseau fini réussit. Rien n'est proposé qui ne marche pas dans le corrigé. Un objectif déjà vrai au départ est écarté.
+- **On juge l'état.** Un autre port, une route par défaut ou RIP à la place d'une route statique passent, si le réseau réel les accepte.
+- **Autres valeurs** : adresses privées décalées par un « ou exclusif » aligné sur le masque, numéros de VLAN décalés du même pas, consignes comprises. Chaque tirage est rejoué sur le corrigé avant d'être proposé ; si aucun ne marche, l'appli le dit.
+- **Stockage à part** (`tssr2-mestp`) : dans les sauvegardes, jamais dans la synchronisation. Le journal des preuves ne garde que le numéro du TP. Un TP supprimé garde son nom et ses savoir-faire, pour que ses réussites comptent toujours.
+- **Un lab retouché redevient « à terminer »** : ses objectifs doivent être revus avant de le refaire.
+- **Borne Wi-Fi et pare-feu donnés réglés** : aucun objectif ne sait encore décrire leurs réglages. L'inventer aurait donné un lab impossible à finir.
+- **Fragile** : la lecture du texte n'a été essayée que sur des TP inventés. Un vrai TP peut avoir une présentation que l'appli ne lit pas ; il reste alors l'étape 2.

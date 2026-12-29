@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-GJw0J+NDaz+d0pENS5kvj0nPFo1Qq4FcYQkKB81IXdQ=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-LbNleC1lYnpDkq4BJ8vUrCZs0P2+ZIoaobXcODlyoBw=' 'sha256-UuX5d4em1TsSiq87DXS23iS+v1FG2hmtFaabA/harzs=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-gvQ2eSB0z6J/8bB1/iesOJXE8U7q+ZtQQnuiegZyyqo=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-4VaZcXk3DnETzvQgb2u2f1UvFhocWY8m4f8qLNF1SKU=' 'sha256-HEBe2gylNcJarSityBOXgG+Up0Qj5UUnnT4ToOZXdFQ=' 'sha256-UuX5d4em1TsSiq87DXS23iS+v1FG2hmtFaabA/harzs=' 'sha256-aghAeWo5sJaPflHkgxrQXnm/nIrIlfQlXih2BKL3TX8=' 'sha256-c7fJ78we1Mk3rqHHbr8Q6ac43aLvpQOnk1BLBkk9NU8=' 'sha256-gvQ2eSB0z6J/8bB1/iesOJXE8U7q+ZtQQnuiegZyyqo=' 'sha256-nRwuEeHPL1MyI1OegZe4Qig7twEV3gE/UAsxduR2/ms=' 'sha256-rPQTXfxHLCL9TFiaw7+a5oyw6P999/gkoW5LVl6I72A=' 'sha256-wYxmIWtFpdGNMfiS0/kfMiKSIz8/9nIPOIT5Qq9b/X8=' 'sha256-xzZSzsgAgnANg/VOIOn0Z5jer9eqTEnM3kl9CGt0ULU=' 'sha256-zVNWIwr85PssC9zbPenwsRV6oNLriHNU0CBR7MgQS5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entraînement TSSR</title>
 <meta name="robots" content="noindex">
@@ -1120,7 +1120,7 @@ button.jg{cursor:pointer}button.jg:hover{background:var(--hov)}
 .nl-fw td input{width:100%;min-width:120px}
 .nl-tb b.ok{color:var(--ok)}.nl-tb b.ko{color:var(--ko)}.nl-tb .dern{color:var(--muted)}
 .nl-form select{min-height:38px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--surface);color:var(--fg);font:inherit;padding:0 8px}
-#nlList[data-fam="app"] .lgrp:not([data-fam="app"]),#nlList[data-fam="has"] .lgrp:not([data-fam="has"]),#nlList[data-fam="lab"] .lgrp:not([data-fam="lab"]),#nlList[data-fam="mont"] .lgrp:not([data-fam="mont"]),#nlList[data-fam="exist"] .lgrp:not([data-fam="exist"]){display:none}
+#nlList[data-fam="tp"] .lgrp:not([data-fam="tp"]),#nlList[data-fam="app"] .lgrp:not([data-fam="app"]),#nlList[data-fam="has"] .lgrp:not([data-fam="has"]),#nlList[data-fam="lab"] .lgrp:not([data-fam="lab"]),#nlList[data-fam="mont"] .lgrp:not([data-fam="mont"]),#nlList[data-fam="exist"] .lgrp:not([data-fam="exist"]){display:none}
 .nl-cor{margin:12px 0}.nl-cor ul{margin:6px 0 10px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}.nl-cor li{padding:8px 12px;border-left:3px solid var(--ko);border-radius:var(--r);background:var(--surface);line-height:1.5}
 .nl-cor li.ok{border-left-color:var(--ok)}.nl-cor li b{color:var(--ko)}.nl-cor li.ok b{color:var(--ok)}.nl-cor code{display:block;overflow-wrap:anywhere}.nl-cor h4{margin:14px 0 0}.nl-cor p{margin:4px 0}.nl-cor summary{display:flex;align-items:center;gap:11px;list-style:none;color:var(--muted);font-size:var(--t-3);font-weight:500;padding:4px 0}.nl-cor summary::-webkit-details-marker{display:none}
 .lbar:has(.nl-fam){display:flex;flex-wrap:wrap;gap:8px 14px}
@@ -2179,6 +2179,26 @@ li.ok>.bq:not(.bqf){display:none}
 .sj-cor code{font:var(--t-2) var(--f-mono);overflow-wrap:anywhere}.sj-vue{align-self:flex-start}
 .sj-et3{display:flex}.sj-et3 li{flex:1;min-width:0;grid-template-columns:24px minmax(0,1fr);align-items:start}.sj-et3 li+li{border-top:0;border-left:1px solid var(--line)}.sj-et3 i{grid-column:2;font-weight:600}.sj-et3 small{line-height:1.4}
 @container page (max-width:759.98px){.sj-et3{display:block}.sj-et3 li+li{border-left:0;border-top:1px solid var(--line)}}
+/* ---------- « Mes TP » : du texte au lab ---------- */
+#nlTp{display:flex;flex-direction:column;gap:var(--e-4)}#nlTp[hidden]{display:none}#nlTp h2:focus{outline:none}#nlTp .sein{font:var(--t-4) var(--f-ui)}
+.tp-top{display:flex;flex-wrap:wrap;gap:var(--e-3) var(--e-5);align-items:center}
+.tp-et{display:flex;flex-wrap:wrap;gap:var(--e-2);margin:0;padding:0;list-style:none}
+.tp-et button{display:flex;gap:var(--e-2);align-items:center;min-height:34px;padding:4px 12px 4px 6px;border:1px solid var(--line);border-radius:var(--r-l);background:none;color:var(--muted);font:500 var(--t-3) var(--f-ui);cursor:pointer}
+.tp-et button:hover:not(:disabled){background:var(--hov)}.tp-et button:disabled{cursor:default;opacity:.7}
+.tp-et span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:var(--r-s);background:var(--sunk);font-size:var(--t-2);font-variant-numeric:tabular-nums}
+.tp-et [aria-current] button{border-color:var(--accent);color:var(--fg);font-weight:600}.tp-et [aria-current] span{background:var(--accent);color:var(--accent-ink)}
+.tp-2{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--e-4);align-items:start}
+.tp-txt{min-height:200px;height:34vh;font:var(--t-2)/1.5 var(--f-mono)!important;white-space:pre;overflow:auto}
+.tp-l{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.5;overflow-wrap:anywhere}.tp-l b{font-weight:600}
+#tpLu h4{display:flex;gap:var(--e-2);align-items:center;font-size:var(--t-3)}#tpLu h4 .i{width:18px;height:18px;color:var(--att)}#tpLu p>.i{width:18px;height:18px;color:var(--ok);vertical-align:-4px}
+#tpLu summary,.tp-r summary{cursor:pointer;font-weight:600;font-size:var(--t-3)}#tpLu details h4{margin:var(--e-3) 0 4px}
+.tp-p{margin:0;padding:8px 10px;border-radius:var(--r);background:var(--sunk);font:var(--t-2)/1.5 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#nlTp fieldset{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:2px}#nlTp legend{padding:0;margin-bottom:6px;font-size:var(--t-4);font-weight:600}
+.tp-o{flex-direction:row;gap:10px;align-items:flex-start;padding:5px 0;color:var(--fg);font-size:var(--t-3);line-height:1.45;cursor:pointer}.tp-o input[type=radio]{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--accent)}
+.tp-o span{min-width:0;overflow-wrap:anywhere}.tp-o small{display:block;color:var(--muted);font-size:var(--t-2)}.tp-o small:empty{display:none}.tp-o.gris{color:var(--muted)}
+.tp-m{display:grid;grid-template-columns:1fr 1fr;gap:var(--e-3)}.tp-m :is(input,select){width:100%}
+.tp-r .castx{min-height:0;font-size:var(--t-3)}.tp-ok{max-width:820px}.tp-lab{display:flex;flex-direction:column;gap:var(--e-2)}
+@container page (min-width:900px){.tp-2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.tp-r{position:sticky;top:0}}
 </style>
 <script>
 /* Commun à toutes les pages : icônes au trait (le sprite est en haut du corps de la page) et listes de labs. */
@@ -2251,7 +2271,7 @@ window.Porte=(()=>{
 /* Les parties lourdes (labs, bibliothèque, Windows Server, soirées, atelier…) sont dans des fichiers à part.
    La page s'affiche sans elles, puis elles arrivent une par une ; une page ouverte avant son fichier l'attend (attend(), dans tab()). */
 window.Mod=(()=>{
-  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-618331c9.js',labs:'js/labs-4d976b6c.js',atelier:'js/atelier-b695203b.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-f235d874.js',nat:'js/nat-a8beb9c4.js',droits:'js/droits-8a0a23fa.js',pme:'js/pme-33f035e6.js',sujets:'js/sujets-91b344e9.js'},P={},OK={};
+  const F={clib:'js/clib-94879315.js',winsrv:'js/winsrv-618331c9.js',labs:'js/labs-f0b70276.js',atelier:'js/atelier-b695203b.js',soirs:'js/soirs-35422a70.js',examens:'js/examens-f235d874.js',nat:'js/nat-a8beb9c4.js',droits:'js/droits-8a0a23fa.js',pme:'js/pme-33f035e6.js',sujets:'js/sujets-91b344e9.js'},P={},OK={};
   /* un module qui en utilise d'autres dès son arrivée les attend */
   const AVANT={pme:['labs','winsrv'],sujets:['pme']},un=n=>P[n]||(P[n]=Promise.all((AVANT[n]||[]).map(un)).then(()=>pose(n)).catch(e=>{delete P[n];throw e})),
    pose=n=>new Promise((oui,non)=>{const s=document.createElement('script');s.src=F[n];
@@ -2271,10 +2291,10 @@ window.Mod=(()=>{
      Si l'adaptation échoue, on remet l'ancien contenu et l'appli s'arrête sur un message, sans rien écrire.
    - tssr2-sauvegardes : copies datées [{d: jour, date, c: code, note}]. */
 window.PROG=(()=>{
-  const VERSION='2.43.0',EMPREINTE='3a4e6691',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
+  const VERSION='2.44.0',EMPREINTE='74f222f3',FORMAT=1,ETAPES={/* 2: d=>{ modifie d (clé → texte) ; return d } */};
   const P='tssr2-',nom=x=>P+x;
   const cles=['entrainement','cisco','netlab','linux','winsrv','ciscolib-fav','ciscolib-cartes','ciscolib-quiz','ciscolib-erreurs','ecf','ecf-drill','ecf-rep','exb','natg','droits','drt-win'].map(nom);
-  const tout=[...cles,...['ecf-colle','winsrv-run','pme','sujet','lab-vue','lab-fam','bip-voix'].map(nom)];
+  const tout=[...cles,...['ecf-colle','winsrv-run','pme','sujet','mestp','lab-vue','lab-fam','bip-voix'].map(nom)];
   const COPIES=nom('sauvegardes'),AVANT=nom('avant-maj'),moi=VERSION+' '+EMPREINTE;
   const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const ecrire=(k,v)=>{Porte.ecrit(k,v)};
@@ -3074,12 +3094,13 @@ window.BipVoix={ask,open,close,answer,nat:NAT};
 
 <section id="netlab" hidden>
   <div class="labpick" id="nlPick">
-    <div class="phd"><div><h2>Monter un réseau</h2><p>Comme dans Packet Tracer : tu poses, tu branches, tu configures, puis tu regardes les paquets circuler. Monte un réseau d'après la demande d'un client, ou reprends un réseau qui existe déjà.</p></div><div class="phk"><span><span>Réseaux réussis</span><b id="nlCount"></b></span><span class="track"><i style="width:0"></i></span></div></div>
+    <div class="phd"><div><h2>Monter un réseau</h2><p>Comme dans Packet Tracer : tu poses, tu branches, tu configures, puis tu regardes les paquets circuler. Monte un réseau d'après la demande d'un client, reprends un réseau qui existe déjà, ou <button class="link" data-tp="">refais un de tes TP</button>.</p></div><div class="phk"><span><span>Réseaux réussis</span><b id="nlCount"></b></span><span class="track"><i style="width:0"></i></span></div></div>
     <div class="lbox" id="nlList"></div>
     <h3 class="labh">Mes réseaux libres</h3>
     <div class="sclist" id="nlFree"></div>
     <p class="foot"><button class="link" data-simule>Ce qui est simulé, ce qui ne l'est pas</button></p>
   </div>
+  <div id="nlTp" hidden></div>
   <div class="labview trois" id="nlView" hidden>
     <div class="labnav"><button class="btn mini" id="nlBack"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg>Tous les exercices</button><span class="labtools"><button class="tb" data-lz="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><span class="lzv" aria-live="polite">100 %</span><button class="tb" data-lz="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button><button class="btn mini lfull" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Plein écran</button></span></div>
     <div class="nl-grid tri">
@@ -7097,12 +7118,30 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 function bloqListe(){const A=bloqActifs(),K=Object.keys(A).sort((a,b)=>bAvant(a).length-bAvant(b).length||A[b].n-A[a].n);if(!K.length)return'';
   return`<section class="card cp-bq"><h3>Ce qui te bloque</h3><ul>${K.slice(0,3).map((k,i)=>{const {n,b}=A[k],suite=K.filter(x=>x!==k&&bAvant(x).includes(k));
     return`<li><p><b>${typo(esc(SAVI[k].n))}</b><br><span>${n>1?`Bloqué ${n} fois, la dernière `:'Bloqué '}${typo(esc(bloqQuand(b)+' : '+actNom(b.g,b.id)))}.${suite.length?` À débloquer avant « ${typo(esc(bMin(SAVI[suite[0]].n)))} ».`:''}</span></p>${bloqBt(bloqAutre(k,b),i?'':' primary')}</li>`}).join('')}</ul>${K.length>3?`<p class="empty">Et ${K.length-3} autre${K.length>4?'s':''}, à voir après ceux-là.</p>`:''}</section>`}
+/* ---------- « Mes TP » : ce qui est enregistré, et ce que ces labs prouvent ----------
+   Clé tssr2-mestp : { L: [TP], ex: { id: passage en cours, comme dans « Monter un réseau » }, r: { id: [titre, savoir-faire] des TP supprimés } }.
+   Ces TP viennent des cours de l'élève : ils restent sur ce PC. La clé est dans les sauvegardes (PROG.tout), jamais dans la synchronisation (PROG.cles) ni dans le dépôt.
+   Un TP qui a déjà été un lab porte sav (ses savoir-faire) et objs (celui de chaque objectif) : inscrit() les ajoute au référentiel, comme un lab de l'appli.
+   Le journal des preuves ne garde que le numéro du TP, jamais son contenu. */
+window.MesTp=(()=>{
+  const KEY=PROG.nom('mestp'),D={L:[],ex:{},r:{}};try{Object.assign(D,JSON.parse(localStorage.getItem(KEY)||'{}')||{})}catch(e){}
+  for(const k of['ex','r'])if(!D[k]||typeof D[k]!=='object')D[k]={};if(!Array.isArray(D.L))D.L=[];
+  const garde=()=>{try{localStorage.setItem(KEY,JSON.stringify(D));return true}catch(e){return false}};
+  function efface(id){delete REF.activites.net[id];delete REF.objectifs['net:'+id];SAV.forEach(s=>{s.A=s.A.filter(a=>!(a.g==='net'&&a.id===id))});const i=LABT.net.findIndex(x=>x.id===id);if(i>=0)LABT.net.splice(i,1)}
+  function inscrit(tp){efface(tp.id);const L=(tp.sav||[]).filter(k=>SAVI[k]);if(!L.length)return;REF.activites.net[tp.id]=L;L.forEach(k=>SAVI[k].A.push({g:'net',id:tp.id}));
+    REF.objectifs['net:'+tp.id]=(tp.objs||[]).map(k=>SAVI[k]?k:'-').join(' ');LABT.net.push({id:tp.id,t:String(tp.t),min:+tp.min||30,v:tp.fixe?0:1,tp:1})}
+  function tous(){LABT.net.filter(x=>x.tp).map(x=>x.id).forEach(efface);D.L.forEach(inscrit);for(const id in D.r)REF.retires['net:'+id]=D.r[id]}
+  const trouve=id=>D.L.find(x=>x.id===id);
+  /* Un TP supprimé garde son nom et ses savoir-faire si une réussite l'a cité : ce qui est prouvé le reste. */
+  function supprime(id){const tp=trouve(id);if(!tp)return;if((S.pr['net:'+id]||[]).length)D.r[id]=[String(tp.t),(REF.activites.net[id]||[]).slice()];D.L=D.L.filter(x=>x!==tp);delete D.ex[id];garde();tous()}
+  PROG.partage(KEY,D,[],()=>{setTimeout(tous)});tous();
+  return{D,garde,inscrit,supprime,trouve}})();
 /* ---------- Mon bilan ----------
    S.act = {jour : réponses de ce jour}, noté par dayCount(). Les séances d'avant cette mesure viennent de S.planLog. */
 const labsFaitsK=k=>{const L=parcJson(k).labs||{};return Object.keys(L).filter(i=>L[i]&&L[i].done)};
 function pratBilan(){const R=[],nl=parcJson('tssr2-netlab').ex||{},ws=parcJson('tssr2-winsrv').done||{},cas=casS().r,add=(k,ok,n)=>{if(n)R.push({k,ok,n})};
   const labs=k=>{const L=LABT[k].filter(l=>l.T),d=labsFaitsK(PROG.nom(k));add(k,L.filter(l=>d.includes(l.id)).length,L.length)},W=LABT.ws.filter(m=>m.T);
-  add('netlab',LABT.net.filter(e=>(nl[e.id]||{}).done).length,LABT.net.length);labs('cisco');add('winsrv',W.filter(m=>ws[m.id]).length,W.length);labs('linux');add('pme',LABT.pme.filter(e=>(S.pr['pme:'+e.id]||[]).length).length,LABT.pme.length);
+  {const L=LABT.net.filter(e=>!e.tp);add('netlab',L.filter(e=>(nl[e.id]||{}).done).length,L.length)}labs('cisco');add('winsrv',W.filter(m=>ws[m.id]).length,W.length);labs('linux');add('pme',LABT.pme.filter(e=>(S.pr['pme:'+e.id]||[]).length).length,LABT.pme.length);
   if(typeof VMLABS!=='undefined')add('vm',VMLABS.filter(l=>((S.vm||{})[l.id]||{}).done).length,VMLABS.length);
   add('dep',DEP.filter(s=>S.depBest[s.id]!=null).length,DEP.length);add('cas',TssrCas.filter(x=>((cas[x.id]||{}).n||[]).length).length,TssrCas.length);return R}
 /* Une ligne : nom, jauge, valeur. La jauge et son fond sont de la même couleur ; le texte reste à l'encre. */
@@ -7156,7 +7195,7 @@ const parcReste=o=>parcPo(o)?poReste(o):parcPr(o).filter(k=>!pracInfo(o,k).ok);
 function pracInfo(o,k){const [m,a]=k.split(':'),n=+a||1,r=o?parcRow(o.id):{},b=(r.base||{})[m],did=b==null?0:parcCount(m)-(parcCount(m)<b?0:b),
     nav=(t,qm)=>$(`#navPages button[data-tab="${t}"]`+(qm?`[data-qm="${qm}"]`:'')).click(),sc=(box,at)=>Mod.quand('labs',()=>{const e=$(`#${box} .sc[data-${at}="${a}"]`);if(e)e.click()});
   const cnt=(ic,t,sub,min,go)=>({ic,t,sub,min,ok:did>=n,cnt:n>1?`${Math.min(did,n)}/${n}`:'',go});
-  if(m==='net'){const e=LABT.net.find(x=>x.id===a);return{ic:'net',t:e?'Monter un réseau : '+e.t:'Exercice sur le simulateur de réseau',sub:'Sur le simulateur : tu poses, tu branches, tu configures.',min:e?e.min:25,ok:!!((parcJson('tssr2-netlab').ex||{})[a]||{}).done,go:()=>{nav('netlab');sc('nlList','id')}}}
+  if(m==='net'){const e=LABT.net.find(x=>x.id===a);return{ic:'net',t:e?(e.tp?'Mon TP : ':'Monter un réseau : ')+e.t:'Exercice sur le simulateur de réseau',sub:'Sur le simulateur : tu poses, tu branches, tu configures.',min:e?e.min:25,ok:!!((e&&e.tp?MesTp.D.ex:parcJson('tssr2-netlab').ex||{})[a]||{}).done,go:()=>{nav('netlab');sc('nlList','id')}}}
   if(m==='cisco'||m==='linux'){const e=LABT[m].find(x=>x.id===a);return{ic:m==='cisco'?'router':'linux',t:(m==='cisco'?'Lab Cisco':'Lab Linux')+(e?' : '+e.titre:''),sub:'Dans le terminal simulé, avec un indice si tu bloques.',min:25,ok:labDone(PROG.nom(m),a),go:()=>{nav(m);sc(m==='cisco'?'ciLabs':'lxLabs','v')}}}
   if(m==='ws'){const e=LABT.ws.find(x=>x.id===a);return{ic:'win',t:'Windows Server simulé : '+e.t,sub:'Dans l\'appli, à la souris ou en PowerShell. Rien ne peut casser.',min:e.min,ok:!!(parcJson('tssr2-winsrv').done||{})[a],go:()=>{nav('winsrv');Mod.quand('winsrv',()=>WinSrv.open(a))}}}
   if(m==='pme'){const e=LABT.pme.find(x=>x.id===a);return{ic:'server',t:'Entreprise simulée : '+e.t,sub:a==='matin'?'Trois tickets à la fois : priorités, délais, conséquences.':a==='changement'?'Niveau administrateur : prépare un changement, mène-le, reviens en arrière s\'il le faut.':a==='incident'?'Niveau administrateur : tout est arrêté, préviens et rétablis.':['agence','internet','coupure'].includes(a)?'Niveau technicien : une panne qui traverse le réseau, Windows et Linux.':'Un ticket à traiter de bout en bout, réseau, Windows et Linux reliés.',min:e.min,ok:!!(S.pr['pme:'+a]||[]).length,go:()=>nav('pme')}}

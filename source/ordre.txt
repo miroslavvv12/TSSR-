@@ -18,6 +18,7 @@ css/14-trois-colonnes.css
 css/15-competences.css
 css/16-entreprise.css
 css/17-examen.css
+css/18-mes-tp.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -113,6 +114,7 @@ js/app/24-mises-en-situation-type.js
 js/app/24a-maitrise.js
 js/app/24b-mes-competences.js
 js/app/24c-ce-qui-bloque.js
+js/app/24d-mes-tp.js
 js/app/25-mon-bilan.js
 js/app/26-mon-parcours.js
 js/app/26a-positionnement.js
