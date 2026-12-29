@@ -162,6 +162,18 @@
 "site": ["lxweb", "lxservices", "dns"],
 "equipe": ["lxcomptes", "lxdroits"],
 "cron": ["taches", "sauvegarde"],
+"postes": ["vlan", "ip", "dhcp"],
+"depanne": ["diag", "tickets"],
+"annonce": ["accueil", "collab"],
+"depart": ["annuaire", "groupes"],
+"inventaire": ["parc"],
+"restaure": ["sauvegarde"],
+"script": ["scriptia", "bash"],
+"maj": ["misesajour"],
+"surveille": ["supervision", "taches"],
+"journal": ["journaux"],
+"securite": ["menaces", "lxssh", "parefeu"],
+"admins": ["privileges", "annuaire"],
 "panne": ["diag", "tickets"]
 },
 "pme": {
@@ -732,7 +744,7 @@
  "soirs:8": "mélange de sept soirs",
  "soirs:15": "mélange de tous les soirs"
 },
-"jamais": ["cisco:dhcp", "atelier:l13", "sujet:reseau", "sujet:filtre", "sujet:ssh", "sujet:arrivee", "sujet:partage", "sujet:adresses", "sujet:site", "sujet:equipe", "sujet:cron", "sujet:panne"],
+"jamais": ["cisco:dhcp", "atelier:l13", "sujet:reseau", "sujet:filtre", "sujet:ssh", "sujet:arrivee", "sujet:partage", "sujet:adresses", "sujet:site", "sujet:equipe", "sujet:cron", "sujet:panne", "sujet:postes", "sujet:depanne", "sujet:annonce", "sujet:depart", "sujet:inventaire", "sujet:restaure", "sujet:script", "sujet:maj", "sujet:surveille", "sujet:journal", "sujet:securite", "sujet:admins"],
 "retires": {
  "cisco:eigrp4": ["EIGRP : quatre routeurs en ligne", ["eigrp"]],
  "cisco:dep3": ["Dépannage : pas d'adresse DHCP", ["dhcp", "diag"]]

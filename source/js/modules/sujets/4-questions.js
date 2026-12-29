@@ -1,10 +1,11 @@
 /* =====================================================================
    Le questionnaire d'un sujet d'examen. Aucun DOM ici.
 
-   Questions.tire(v) → 12 questions tirées par le numéro du sujet, déjà écrites (du texte et des nombres, rien d'autre : on peut les enregistrer telles quelles) :
+   Questions.tire(v) → 12 questions (10 au bloc 1) tirées par le numéro du sujet, déjà écrites (du texte et des nombres, rien d'autre : on peut les enregistrer telles quelles) :
      { id, f : famille, s : savoir-faire, p : points, q : la question, doc : { t : titre, x : texte } s'il y a un document, o : [4 réponses] ou k : façon de lire une réponse écrite, r : la bonne réponse, d : l'explication }
    Questions.note(L, rep) → { L : [{ … la question, a : la réponse donnée, got }], got, max, sur20 }. Une réponse écrite est jugée sur sa valeur : « /26 », « 26 » et « 255.255.255.192 » se valent.
    Les sorties à lire viennent des simulateurs, avec les noms et les adresses du sujet : elles ne sont jamais recopiées à la main.
+   Les questions sans b sont celles du bloc 2. b : les blocs d'une question ; AUSSI : celles du bloc 2 qui servent aussi ailleurs. Les questions des blocs 1 et 3 sont dans 4a-questions-blocs.js.
    Ajouter une question : dans F, avec la bonne réponse en premier dans o. test_sujets.js refuse une bonne réponse plus longue que toutes les autres.
    Les documentations en anglais sont écrites pour l'exercice, sur des produits qui n'existent pas.
    ===================================================================== */
@@ -12,12 +13,12 @@ const Questions = (() => {
 const S = Societe, C = CiscoSim, nm = S.noms, nu = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const graine = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h >>> 0; }, tirage = (v, id) => S.suite(v.no * 7919 + graine(id) % 1e6);
 const melange = (L, h) => { const R = L.slice(); for (let i = R.length - 1; i > 0; i--) { const j = Math.floor(h() * (i + 1)); [R[i], R[j]] = [R[j], R[i]]; } return R; };
-const NB = { calcul: 3, lire: 4, choix: 3, anglais: 1 }, PTS = { calcul: 3, lire: 4, choix: 2, anglais: 3 };
+const NB = { 1: { calcul: 2, lire: 2, choix: 4, anglais: 1 }, 2: { calcul: 3, lire: 4, choix: 3, anglais: 1 }, 3: { calcul: 3, lire: 4, choix: 3, anglais: 1 } }, PTS = { calcul: 3, lire: 4, choix: 2, anglais: 3 };
 const TITRES = { calcul: 'Calculer', lire: 'Lire une sortie', choix: 'Choisir', anglais: 'Lire une documentation en anglais' };
 
 /* ---------- Les sorties des simulateurs ---------- */
 /* L'entreprise du sujet, sans panne, puis avec ce que la question y change */
-const neuve = v => S.monte(Object.assign({}, v, { pan: '' }));
+const neuve = v => S.monte(Object.assign({}, v, { pan: '', bl: 2 }));
 const ios = (P, m, c) => { Pont.lie(P); if (P.N.devs[m].kind !== 'pc') P.N.devs[m].mode = 'priv'; return String((C.execRaw(P.N, m, c) || {}).out || '').replace(/^\n+|\s+$/g, ''); };
 const ps = (P, c) => { Pont.lie(P); let o = ''; new WsSh.Shell(() => P.A, { vite: 1, out: t => { o += t + '\n'; }, clear() {}, gui() {}, maj() {}, ask() {} }).joue(c, []); return o.replace(/^\s*\n+|\s+$/g, ''); };
 const doc = (m, c, x) => ({ t: `${m} : ${c}`, x });
@@ -91,7 +92,8 @@ function ecrit(v, f, E) {
   const h = tirage(v, f + E.id), n = k => Math.floor(h() * k); if (E.Q) return E.Q.map((x, i) => Object.assign(pose(v, f, E, i ? x : Object.assign({ doc: E.doc }, x), h), { id: `${f}:${E.id}${i + 1}` })); return [pose(v, f, E, E.t ? E.t(v, n) : E, h)];
 }
 /* Chaque question a sa place au hasard, d'après le numéro : en ajouter une ne change que peu de sujets */
-function tire(v) { const L = []; for (const f in NB) L.push(...F[f].filter(E => !E.si || E.si(v)).map(E => [tirage(v, 'place' + f + E.id)(), E]).sort((a, b) => a[0] - b[0]).slice(0, NB[f]).flatMap(([, E]) => ecrit(v, f, E))); return L; }
+const AUSSI = {}, bloc = (E, f, b) => b === 2 ? !E.b || E.b.includes(2) : (E.b || []).includes(b) || (AUSSI[b] || []).includes(f + ':' + E.id);
+function tire(v) { const L = [], b = v.bl || 2, nb = NB[b]; for (const f in nb) L.push(...F[f].filter(E => bloc(E, f, b) && (!E.si || E.si(v))).map(E => [tirage(v, 'place' + f + E.id)(), E]).sort((a, b) => a[0] - b[0]).slice(0, nb[f]).flatMap(([, E]) => ecrit(v, f, E))); return L; }
 
 /* ---------- Juger ---------- */
 const nombres = x => (nu(x).match(/\d+(?:[.,]\d+)?/g) || []).map(y => +y.replace(',', '.')), IP = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
@@ -100,11 +102,12 @@ const JUGE = {
   ip: (x, r) => { const L = [...new Set(x.match(IP) || [])]; return L.length === 1 && L[0] === r; },
   masque: (x, r) => { const p = +r.slice(1), i = x.match(IP); if (i) return i.length === 1 && i[0] === S.masque(p); const L = [...new Set(nombres(x))]; return L.length === 1 && L[0] === p; },
   nombre: (x, r) => { const L = [...new Set(nombres(x))]; return L.length === 1 && L[0] === +r; },
+  heure: (x, r) => { const m = nu(x).match(/(\d{1,2})\s*(?:h(?:eures?)?|:)\s*(\d{2})?/), R = r.split(' h '); return !!m && +m[1] === +R[0] && +(m[2] || 0) === +R[1]; },
   nombres: (x, r) => { const L = nombres(x.replace(/\/\s*\d+/g, '')), R = nombres(r); return L.length === R.length && L.every((y, i) => y === R[i]); },
   port: (x, r) => { const m = nu(x).match(/^(?:f\w*|port)?\s*(?:0\/)?(\d+)$/); return !!m && m[1] === r.split('/')[1]; },
   cron: (x, r) => { const L = nu(x).split(/\s+/).slice(0, 5), R = r.split(' '), j = y => String(y in JOURS ? JOURS[y] : y), z = y => String(y).replace(/^0+(?=\d)/, ''); return L.length === 5 && L.slice(0, 4).every((y, i) => z(y) === R[i]) && z(j(L[4])) === R[4]; }
 };
 const juste = (Q, a) => a == null || a === '' ? false : Q.o ? +a === Q.r : Q.k === 'mot' ? Q.mots.some(m => nu(a).includes(m)) && nu(a).length < 40 : JUGE[Q.k](String(a), Q.r);
 function note(L, rep) { const R = L.map((Q, i) => Object.assign({}, Q, { a: rep && rep[i] != null ? rep[i] : '', got: juste(Q, rep && rep[i]) ? Q.p : 0 })), got = R.reduce((a, x) => a + x.got, 0), max = R.reduce((a, x) => a + x.p, 0); return { L: R, got, max, sur20: Math.round(40 * got / max) / 2 }; }
-return { tire, note, juste, ecrit, F, NB, TITRES };
+return { tire, note, juste, ecrit, F, NB, AUSSI, TITRES, neuve, ios, ps, doc };
 })();

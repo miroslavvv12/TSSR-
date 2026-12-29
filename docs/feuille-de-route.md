@@ -185,6 +185,8 @@ Découpage proposé le 29/12/2026 :
 - [x] Publication de la 2.39.0, le 29/12/2026, avec l'accord de Dimitri
 - [x] Lot 2 (2.40.0) : la page devient « Examen complet » : pratique (2 h 15), questionnaire (45 min), entretien (30 min), note globale ; la pratique seule reste possible
 - [x] Publication de la 2.40.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 3 (2.41.0) : sujets des blocs 1 (support) et 3 (maintien), avec leurs durées. Douze nouvelles demandes, 35 questions, onze sujets d'entretien. Voir `docs/decisions.md`
+- [x] Publication de la 2.41.0, le 29/12/2026, avec l'accord de Dimitri
 
 Relevé pour les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
 

@@ -158,9 +158,13 @@
  "sujets": [
   "js/modules/sujets/1-societe.js",
   "js/modules/sujets/2-demandes.js",
+  "js/modules/sujets/2a-demandes-support.js",
+  "js/modules/sujets/2b-demandes-maintien.js",
   "js/modules/sujets/3-correction.js",
   "js/modules/sujets/4-questions.js",
+  "js/modules/sujets/4a-questions-blocs.js",
   "js/modules/sujets/5-entretien.js",
+  "js/modules/sujets/5a-entretien-blocs.js",
   "js/modules/sujets/6-page.js"
  ]
 }
