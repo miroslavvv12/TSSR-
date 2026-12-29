@@ -564,3 +564,19 @@ Mesure faite dans la 2.20.0 : chaque commande tapée seule, dans son mode, sur d
 - **Ticket au hasard**, dès deux tickets différents réussis : sans aide, les moins faits d'abord.
 - **Relecture critique, défauts corrigés** : le titre du brouillon reprenait la plainte et se répétait d'une panne à l'autre ; le champ principal ne montrait que trois lignes ; la signature du message était recopiée.
 - **Modèle officiel** : les cinq rubriques étaient déjà dans l'appli. La version en vigueur du modèle n'a pas pu être relue à la source : l'appli demande de la vérifier avec le centre de formation.
+
+## 29/12/2026, chantier 9, lot 1 : l'épreuve pratique (2.39.0)
+
+- **Une nouvelle page, « Examen pratique »**, à côté des cinq « Examens blancs ECF » (Packet Tracer, configuration collée), qui restent.
+- **Le numéro décide de tout** : entreprise, adresses, VLAN, personnes, demandes et panne. Le même numéro redonne le même sujet, même après une mise à jour : on n'ajoute un tirage qu'à la fin.
+- **Avec ou sans Active Directory**, « sans » par défaut : ce n'est pas encore vu en cours. Sans, deux demandes sont remplacées par une sur le DHCP et le DNS du serveur Windows.
+- **On juge l'état, jamais les commandes.** Les tests jouent d'autres solutions valables (liste nommée, minuterie systemd au lieu de cron, câble déplacé…) et elles ont tous les points.
+- **La sauvegarde planifiée est vraiment jouée** : la correction fait passer deux nuits à une copie du serveur, puis ouvre l'archive.
+- **Une copie blanche vaut 0** : « le reste est refusé » ne compte que si le réseau marche. Ce qui marchait au départ et ne marche plus retire 3 points, 9 au plus.
+- **Pas de double peine** : si nginx est la panne du sujet, le réseau et le filtre se jugent sans lui.
+- **Aucune aide pendant l'épreuve** : Assistant retiré, erreurs de commande non expliquées, un test sur le plan dit seulement s'il y a une réponse. Le temps continue si l'appli est fermée. Les autres pages restent ouvertes : l'appli ne peut pas empêcher de tricher, et ne le prétend pas.
+- **Une preuve demande tous les points de la demande.** Un même sujet ne compte que pour un seul cas. Une fois le corrigé lu, refaire le sujet le jour même ne prouve plus rien. L'examen n'est jamais proposé comme exercice par « Mes compétences ».
+- **Le corrigé affiché est celui que les tests jouent** : il est donc toujours complet.
+- **2 h 15** est la durée de la mise en situation du bloc 2, déjà citée dans « Mon titre ». Le barème est celui de l'appli, et la page le dit.
+- **Compte rendu** : contrôle par mots, comme ailleurs. Seuls 4 points en dépendent, et la correction dit que c'est une recherche de mots.
+- **Relecture critique, défauts corrigés** : l'outil « Tester » du plan expliquait la cause pendant l'épreuve ; les boutons d'aide de Linux restaient affichés ; « sept demandes » était annoncé « six » ; des noms de postes étaient coupés (« PC-ACCUEI1 »).

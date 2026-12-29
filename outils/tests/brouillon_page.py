@@ -68,7 +68,7 @@ ios = lambda *c: tape('#nlWin .term-in input', *c)
 linux = lambda *c: tape('#lxIn', *c)
 ps = lambda *c: tape('#wsIn', *c)
 clair = lambda: p.js("document.documentElement.dataset.theme=%s;1" % j(THEME)) if THEME else None
-MODS = "Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme']).then(()=>1)"
+MODS = "Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme','sujets']).then(()=>1)"
 
 
 def ouvre(suite=''):

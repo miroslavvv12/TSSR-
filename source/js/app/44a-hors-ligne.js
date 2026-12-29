@@ -15,6 +15,7 @@ const HL=(()=>{
     if(S.exam&&!S.exam.done&&exLeft()>0)return 'un examen blanc est en cours';
     if(typeof OR!=='undefined'&&OR&&OR.phase==='q')return 'un entretien est en cours';
     try{const E=JSON.parse(localStorage.getItem(PROG.nom('exb'))||'{}').e||{};if(Object.values(E).some(e=>e&&e.t0&&!e.end&&Date.now()-e.t0<150*6e4))return 'un sujet d\'examen est en cours'}catch(e){}
+    try{const e=JSON.parse(localStorage.getItem(PROG.nom('sujet'))||'{}').e;if(e&&Date.now()-e.t0<135*6e4)return 'un examen pratique est en cours'}catch(e){}
     try{if(Object.values(JSON.parse(localStorage.getItem(PROG.nom('ecf'))||'{}')).some(s=>s&&s.ex&&s.ex.t0&&!s.ex.end&&Date.now()-s.ex.t0<240*6e4))return 'une séance en mode examen est en cours'}catch(e){}
     return ''}
   /* La version prête à être affichée : celle qui attend, ou celle qui est active sans avoir été acceptée */

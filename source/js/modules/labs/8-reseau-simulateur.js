@@ -348,12 +348,15 @@ const vuPme = (o, c) => { if (cur && cur.pme) cur.pme.fait(o, c); };
 function go6(a, dst, bId) {
   pop(); from = null; oublie(); vt = false; const te = TESTS[proto], t = S.V6.ecris(dst);
   if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${t} -port ${te[1]}` : 'ping ' + t); const r = S.V6.ping(N, a, dst, te[1] ? { dport: te[1] } : {}); if (N.devs[a].kind !== 'pc') N.devs[a].seen['ping ' + t] = r.ok;
-  change(); vuPme(a, 'test vers ' + bId); if (!r.ok) rate(); msg(r.ok ? `Réussi : ${a} et ${bId} communiquent en IPv6 (${t}).` : 'Échec : ' + S.V6.pourquoi(N, r, a), !r.ok);
+  change(); vuPme(a, 'test vers ' + bId); if (!r.ok) rate(); dit(r.ok, r.ok ? `Réussi : ${a} et ${bId} communiquent en IPv6 (${t}).` : 'Échec : ' + S.V6.pourquoi(N, r, a));
 }
+/* Pendant un examen, un test dit seulement s'il y a une réponse */
+const dit = (ok, x) => msg(!ok && cur.pme && cur.pme.seul ? 'Pas de réponse. Pendant l\'épreuve, l\'appli ne dit pas pourquoi : cherche avec les commandes des machines.' : x, !ok);
 function go(a, dst, bId) {
   if (typeof dst === 'string') return go6(a, dst, bId);
   pop(); from = null; const te = TESTS[proto], o = te[1] ? { proto: te[0], dport: te[1] } : {}, avant = InspecteurIOS.arp(N); if (N.devs[a].kind === 'pc') S.exec(N, a, te[1] ? `tnc ${n2(dst)} -port ${te[1]}` : 'ping ' + n2(dst)); const r = S.ping(N, a, dst, Object.assign({ record: true, notes: true }, o));
   const z = r && r.stop, zd = z && z.sec && N.devs[z.at]; if (zd && zd.arp && z.target != null) delete zd.arp[S.n2ip(z.target)];   // question ARP jetée : l'ancienne réponse ne vaut plus
+  if (cur.pme && cur.pme.seul) { oublie(); vt = false; draw(); save(); vuPme(a, `test vers ${bId}`); return dit(r.ok, `${bId} répond à ${a}.`); }
   const t = InspecteurIOS.suit(N, a, dst, { ...o, avant, r }); INSP.ferme();
   trace = { a, b: bId, dst, ok: r.ok, t, why: t.pourquoi, nom: te[1] ? 'Test ' + te[2] : '' }; vt = true; COL.ouvre();
   const res = () => { if (trace && trace.t === t) msg(r.ok ? (te[1] ? `Réussi : ${bId} répond à ${a} (${te[2]}).` : `Réussi : ${a} et ${bId} communiquent (${n2(dst)}).`) + (DEF && stat.every(Boolean) ? ' Tous les objectifs sont validés.' : '') : 'Échec : ' + trace.why, !r.ok); };
@@ -503,7 +506,7 @@ function wCli(B, d) {
     const e = eff(d), sec = (d.pend && d.pend.secret) || (e.pend && e.pend.secret); write(S.prompt(d, N) + (sec ? '' : raw) + '\n'); if (raw.trim() && !sec) d.hist = (d.hist || []).concat(raw).slice(-50); hpos[id] = (d.hist || []).length;
     let b = null; try { b = CiscoLabs.before(N, id); } catch (x) { } const r = S.exec(N, id, raw); if (r.out) write(r.out.replace(/\n?$/, '\n'));
     const cp = veille(id); if (cp) msg(cp, 1);
-    tip = ''; try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
+    tip = ''; if (!(cur.pme && cur.pme.seul)) try { tip = CiscoLabs.coach(N, b, raw, r.out, { tasks: DEF ? DEF.goals : [], devs: Object.keys(N.devs) }) || ''; } catch (x) { }
     inp.value = brouillon[id] = r.keep != null ? r.keep : ''; paint(); draw(); check(); save(); vuPme(id, sec ? '' : raw); if (S.echec(raw, r.out)) rate();
   };
   const help = () => { if (isPc()) return run('help'); const v = inp.value.replace(/\?$/, ''); write(S.prompt(d, N) + v + '?\n'); const r = S.exec(N, id, v + '?'); if (r.out) write(r.out + '\n'); inp.value = v; paint(); };

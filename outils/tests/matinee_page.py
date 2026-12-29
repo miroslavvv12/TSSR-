@@ -62,7 +62,7 @@ def ouvre(garde=''):
     p.js("Porte.ouvre();1")
     if THEME:
         p.js("document.documentElement.dataset.theme=%s;1" % j(THEME))
-    p.js("Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme']).then(()=>1)")
+    p.js("Mod.charge(['labs','clib','winsrv','soirs','atelier','droits','nat','examens','pme','sujets']).then(()=>1)")
     T("navBtn('pme').click();1")
 
 
