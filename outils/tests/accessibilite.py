@@ -23,8 +23,8 @@ try:
     PME = {'ticket': "PmeUI.S.t=null;PmeUI.S.fin=null;Tickets.T[0].C.forEach(c=>c.sol(PmeUI.P));PmeUI.commence('intranet',0,{c:0,w:'nroux'});document.querySelector('#pmFiche [data-q]').click();document.querySelectorAll('#pmFiche details').forEach(d=>d.open=true);1",
            'réparé': "Tickets.T[0].C[0].sol(PmeUI.P);PmeUI.va('net');nlBrief.querySelector('[data-ess]').click();1",
            'bilan': "Object.assign(PmeUI.S.t,{q:{0:'a',1:'b',2:'c'},vu:1,rep:{u:'Bonjour, tout marche.',c:'Le port était éteint.',a:'Port rallumé.',v:'Page ouverte.',fu:1,fc:1}});PmeUI.accueil();document.querySelector('#pmFiche [data-fin]').click();1"}
-    # l'examen pratique : l'épreuve, puis la correction d'une copie presque vide
-    SUJ = {'épreuve': 'SujetUI.commence(12,1);1', 'colonne': "SujetUI.va('net');nlBrief.querySelectorAll('details').forEach(d=>d.open=true);1", 'correction': "SujetUI.rendre(0);document.querySelectorAll('.sj-cor details').forEach(d=>d.open=true);1"}
+    # l'examen complet : l'épreuve, puis la correction d'une copie presque vide
+    SUJ = {'épreuve': 'SujetUI.commence(12,1,1);1', 'colonne': "SujetUI.va('net');nlBrief.querySelectorAll('details').forEach(d=>d.open=true);1", 'pause': "SujetUI.rendre(0);1", 'questionnaire': "SujetUI.suite();1", 'entretien': "SujetUI.rendre(0);SujetUI.suite();1", 'relance': "document.querySelector('[data-pas]').click();1", 'correction': "SujetUI.rendre(0);document.querySelectorAll('.sj-cor details').forEach(d=>d.open=true);1", 'questionnaire corrigé': "document.querySelector('[data-vu=q]').click();document.querySelectorAll('.sj-cor details').forEach(d=>d.open=true);1", 'entretien corrigé': "document.querySelector('[data-vu=o]').click();document.querySelectorAll('.sj-cor details').forEach(d=>d.open=true);1"}
     for theme in ('light', 'dark'):
         p.theme(theme)
         p.js("document.documentElement.dataset.theme=%s;1" % json.dumps(theme))
@@ -32,7 +32,7 @@ try:
             if isinstance(i, int):
                 nom = p.js("(async()=>{const b=document.querySelectorAll('#navPages [data-tab]')[%d];b.click();await new Promise(r=>setTimeout(r,60));return b.dataset.tab+(b.dataset.qm?':'+b.dataset.qm:'')})()" % i)
             elif i in SUJ:
-                nom = 'examen pratique, ' + i
+                nom = 'examen complet, ' + i
                 p.js("(async()=>{const b=document.querySelector('#navPages [data-tab=sujets]');if(S.pref.tab!=='sujets')b.click();__T(%s);await new Promise(r=>setTimeout(r,250))})()" % json.dumps(SUJ[i]))
             elif i in PME:
                 nom = 'entreprise, ' + i

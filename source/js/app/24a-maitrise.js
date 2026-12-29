@@ -75,7 +75,7 @@ const mBon=x=>{const c=S.srs[qKey(x)];if(c)return c[0]>0;return(S.miss[qKey(x)]|
 function savQuest(s){const v=s.Q.map(mBon).filter(r=>r!=null);return{n:s.Q.length,v:v.length,p:v.length?Math.round(100*v.filter(Boolean).length/v.length):null}}
 /* Niveau prouvé par une seule réussite */
 const mPreuve=p=>Math.min(p.h===0?3:2,plafond(p.g,p.id),p.m||4);
-/* Un même cas : le même exercice, deux tickets du même examen blanc, ou deux demandes du même examen pratique */
+/* Un même cas : le même exercice, deux tickets du même examen blanc, ou deux demandes du même examen complet */
 const mCle=p=>(p.g==='sujet'?p.g:p.g+':'+(p.g==='exb'?p.id.split(':')[0]:p.id))+'#'+(serieN(p.g,p.id)?p.d:p.v||0);
 function mNiveau(P,st){
   const A=P.filter(p=>mPreuve(p)>2&&plafond(p.g,p.id)>3),loin=A.some(a=>A.some(b=>mCle(a)!==mCle(b)&&a.d!=null&&b.d!=null&&Math.abs(a.d-b.d)>=MJOURS));

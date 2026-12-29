@@ -105,7 +105,7 @@
 "fenetres": [4, "Fenêtres Windows"],
 "atelier": [4, "Atelier"],
 "exb": [4, "Examen blanc ECF"],
-"sujet": [4, "Examen pratique"],
+"sujet": [4, "Examen complet"],
 "jeux": [4, "Entraînement"]
 },
 "plafonds": {"net:r-2": 3, "jeux:ordre": 2, "jeux:reseau": 2, "atelier:l8": 2, "exb:e1:pt": 2, "exb:e2:pt": 2, "exb:e3:pt": 2, "exb:e4:pt": 2, "exb:e5:pt": 2},

@@ -1,6 +1,6 @@
 /* ---------- Mes compétences : les savoir-faire du titre, leur niveau, les preuves, et quoi faire pour monter ---------- */
 const CPNOM={eff:'droit effectif',share:'partage et NTFS',move:'copier ou déplacer',build:'construire des droits',mdm:'cas du poste partagé',disk:'disques',sr:'Calculs de sous-réseaux',ports:'Questions sur les ports',ordre:'Couches OSI',reseau:'Pannes et trajets'};
-/* Les demandes de l'examen pratique (sujets/2-demandes.js) */
+/* Les demandes de l'examen complet (sujets/2-demandes.js) */
 const SUJNOM={reseau:'créer un réseau',filtre:'filtrer un réseau',ssh:'administrer un switch',arrivee:'préparer une arrivée',partage:'ouvrir un dossier partagé',adresses:'adresses et noms',site:'publier un site',equipe:'dossier d\'équipe',cron:'sauvegarde planifiée',panne:'répondre à un appel'};
 /* Nom d'une activité, sans charger les modules */
 function actNom(g,id){const G=REF.genres[g][1],de=(L,t)=>{const x=L.find(y=>y.id===id);return x?x[t]:id},[a,b]=id.split(':'),v=REF.retires[g+':'+id];if(v)return`${G} : ${v[0]} (retiré)`;

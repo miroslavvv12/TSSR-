@@ -183,6 +183,8 @@ Découpage proposé le 29/12/2026 :
 
 - [x] Lot 1 (2.39.0) : page « Examen pratique », 9999 numéros, avec ou sans Active Directory, dix demandes possibles, cinq pannes, 2 h 15, points partiels expliqués, preuves dans « Mes compétences » ; 49e série de tests `sujets_page` et suite `test_sujets.js`
 - [x] Publication de la 2.39.0, le 29/12/2026, avec l'accord de Dimitri
+- [x] Lot 2 (2.40.0) : la page devient « Examen complet » : pratique (2 h 15), questionnaire (45 min), entretien (30 min), note globale ; la pratique seule reste possible
+- [x] Publication de la 2.40.0, le 29/12/2026, avec l'accord de Dimitri
 
 Relevé pour les lots 4 et 5 : sur 821 QCM, la bonne réponse est la plus longue dans 570 (69 %), et nettement plus longue dans 463.
 

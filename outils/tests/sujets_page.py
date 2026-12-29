@@ -1,4 +1,4 @@
-"""L'examen pratique, à l'écran : choisir un sujet, le résoudre dans les machines, fermer et reprendre, rendre, lire la correction, temps écoulé.
+"""L'examen complet, à l'écran : choisir un sujet, le résoudre dans les machines, fermer et reprendre, rendre, questionnaire, entretien, correction ; puis la pratique seule, temps écoulé.
 
     python outils/tests/sujets_page.py DOSSIER [largeur hauteur [light|dark dossier_des_captures]]
 """
@@ -165,13 +165,68 @@ try:
     T("navBtn('sujets').click();1")
     ok('l\'épreuve reprend, le temps a continué', quand("document.querySelector('.sj-bar')", 15) and T("SujetUI.S.e.t0") == t0 and 'rallumé' in T("document.querySelector('#sjPick [data-cr]').value"), txt('#sjPick')[:300])
     p.js(MODS)
-    ok('une mise à jour attend la fin de l\'épreuve', 'examen pratique' in str(T("typeof HL!=='undefined'&&HL.occupe?HL.occupe():'examen pratique'")))
+    ok('une mise à jour attend la fin de l\'épreuve', 'examen complet' in str(T("typeof HL!=='undefined'&&HL.occupe?HL.occupe():'examen complet'")))
     clic('[data-rend]')
     ok('rendre demande une confirmation', T("!!SujetUI.S.e") and 'Confirmer' in txt('[data-rend]'))
     clic('[data-rend]')
+    ok('la pratique rendue, la note reste cachée', quand("document.querySelector('[data-suite]')") and T("!SujetUI.S.r&&SujetUI.S.e.n.sur20===20") and 'sur 20' not in txt('#sjPick') and T("Object.keys(S.pr).filter(k=>k.startsWith('sujet:')).length") == 0, txt('#sjPick'))
+    photo('pause')
+
+    # ---------- le questionnaire ----------
+    clic('[data-suite]')
+    ok('douze questions, 45 minutes', T("document.querySelectorAll('.sj-q fieldset').length") == 12 and txt('.sj-bar [data-sj]').startswith('0 h 4') and '12 questions sans réponse' in txt('[data-nr]'), txt('.sj-bar'))
+    ok('machines fermées, bonnes réponses absentes de la page', T("!document.querySelector('#sjPick [data-va]')") and 'Réponse :' not in txt('#sjPick'))
+    photo('questionnaire')
+    Q = json.loads(T("JSON.stringify(SujetUI.S.e.q)"))
+    for i, q in enumerate(Q):
+        if i == 1:
+            continue
+        if 'o' in q:
+            T("document.querySelector('.sj-q [data-i=\"%d\"] input[value=\"%d\"]').click();1" % (i, q['r'] if i != 11 else (q['r'] + 1) % 4))
+        else:
+            ecrit('[data-rq="%d"]' % i, q['r'])
+    ok('il en reste une', '1 question sans réponse' in txt('[data-nr]'), txt('[data-nr]'))
+    T("SujetUI.ecrit();1")
+    p.go('file:///' + d + '/essai.html?garde')
+    p.js("Porte.ouvre();1")
+    clair()
+    T("navBtn('sujets').click();1")
+    ok('les réponses sont gardées après fermeture', quand("document.querySelector('.sj-q')", 15) and T("SujetUI.S.e.rq.filter(x=>x!=='').length") == 11 and T("document.querySelectorAll('.sj-q input:checked').length") == sum('o' in q for q in Q) - ('o' in Q[1]))
+    p.js(MODS)
+    T("document.querySelectorAll('.sj-q .sj-out')[0].scrollIntoView({block:'center'});1")
+    photo('questionnaire-sortie')
+    clic('.sj-fin [data-rend]')
+    clic('.sj-fin [data-rend]')
+
+    # ---------- l'entretien ----------
+    ok('l\'entretien attend', quand("document.querySelector('[data-suite]')") and T("SujetUI.S.e.ph") == 'o', txt('#sjPick'))
+    clic('[data-suite]')
+    O = json.loads(T("JSON.stringify(SujetUI.S.e.o.map(x=>{const E=Entretien.T[x.id],v=SujetUI.v,f=y=>typeof y==='function'?y(v):y;return{id:x.id,a:f(E.m),b:f(E.rel[x.i].m),c:E.pr.ex(v)}}))"))
+    ok('cinq questions, une à la fois', len(O) == 5 and 'Question 1 sur 5' in txt('.sj-ent') and T("document.querySelectorAll('.sj-ent blockquote').length") == 1, txt('.sj-ent'))
+    photo('entretien')
+    for i, x in enumerate(O):
+        ecrit('[data-ro="a"]', x['a'] if i else 'Je ne sais plus trop comment.')
+        clic('[data-pas]')
+        if i == 0:
+            photo('relance')
+        ecrit('[data-ro="b"]', x['b'])
+        ecrit('[data-ro="c"]', x['c'] if i != 1 else 'show version')
+        clic('[data-pas]')
+    ok('l\'examen est corrigé', quand("SujetUI.S.r&&document.querySelector('.sj-note')"), txt('#sjPick')[:400])
+    ok('trois notes, et la note globale', T("SujetUI.S.r.q.sur20<20&&SujetUI.S.r.q.sur20>15&&SujetUI.S.r.o.sur20<20&&SujetUI.S.r.o.sur20>14&&SujetUI.S.r.g===Entretien.global(SujetUI.S.r.n,SujetUI.S.r.q,SujetUI.S.r.o)") and T("document.querySelectorAll('.sj-vue button').length") == 3, T("JSON.stringify([SujetUI.S.r.q.sur20,SujetUI.S.r.o.sur20,SujetUI.S.r.g])"))
+    clic('[data-vu="q"]')
+    ok('le questionnaire corrigé dit la bonne réponse', 'Ta réponse : aucune' in txt('.sj-cor') and txt('.sj-cor').count('Réponse :') >= 12, txt('.sj-cor')[:600])
+    photo('corr-questions')
+    clic('[data-vu="o"]')
+    ok('l\'entretien corrigé : preuve jouée, réponse type', 'La réponse le montre' in txt('#sjPick') and 'ne montre pas' in txt('#sjPick') and 'Ce qu\'un bon candidat' in txt('#sjPick'), txt('#sjPick')[:900])
+    photo('corr-entretien')
+    g0 = T("SujetUI.S.r.o.got")
+    clic('[data-pt="0:P:0"]')
+    ok('corriger une case change la note, et ça se voit', T("SujetUI.S.r.o.got") == g0 + 1 and 'changé 1 case' in txt('[data-os]') and T("SujetUI.S.h[0].g===SujetUI.S.r.g"), txt('.sj-cor'))
+    clic('[data-vu="p"]')
     N = T("SujetUI.S.r&&SujetUI.S.r.n.sur20")
     ok('tout juste : 20 sur 20', N == 20, T("JSON.stringify(SujetUI.S.r&&SujetUI.S.r.n.L.flatMap(D=>D.Q.filter(q=>q.got<q.p).map(q=>[D.id,q.n,q.got,q.d])))"))
-    ok('la correction s\'affiche', '20' in txt('.sj-20') and T("document.querySelectorAll('.sj-cor').length") == 7 and T("getComputedStyle(bipVBtn).display") != 'none', txt('.sj-note'))
+    ok('la correction s\'affiche', T("document.querySelectorAll('.sj-cor').length") == 7 and T("getComputedStyle(bipVBtn).display") != 'none', txt('.sj-note'))
     ok('chaque demande juste est une preuve, pour un seul cas', T("Object.keys(S.pr).filter(k=>k.startsWith('sujet:')).length") == 7 and T("new Set(Object.entries(S.pr).filter(([k])=>k.startsWith('sujet:')).flatMap(([k,L])=>L.map(x=>mCle({g:'sujet',id:k.slice(6),...x})))).size") == 1, T("JSON.stringify(Object.entries(S.pr).filter(([k])=>k.startsWith('sujet:')))"))
     ok('les savoir-faire montent', T("savoirs().find(m=>m.s.id==='trunk').niv") == 3, T("JSON.stringify(savoirs().filter(m=>m.niv).map(m=>[m.s.id,m.niv]))"))
     photo('note20')
@@ -179,6 +234,7 @@ try:
     # ---------- une copie presque vide, corrigée à la fin du temps ----------
     clic('[data-nv]')
     ok('l\'historique garde la note', '20 sur 20' in txt('#sjPick') and 'n° %d' % NO in txt('#sjPick'), txt('#sjPick'))
+    clic('[data-cp="0"]')
     clic('[data-ad="0"]')
     ecrit('#sjNo', '7')
     clic('[data-go]')

@@ -86,5 +86,5 @@ function casse(p, v) {
 
 const sauve = p => ({ v: 1, N: C.pack(p.N), A: JSON.stringify({ A: p.A }), L: X.sauve(p.L) });
 function ouvre(o) { const A = JSON.parse(o.A).A, p = { v: 1, N: C.unpack(o.N), A, L: X.charge(o.L), mdp: MDP }; D.cale(A); Pont.lie(p); return p; }
-return { tire, monte, sauve, ouvre, noms, sw, rec, masque, ajoute, MAX, PANNES };
+return { tire, monte, sauve, ouvre, noms, sw, rec, masque, ajoute, suite, MAX, PANNES };
 })();
