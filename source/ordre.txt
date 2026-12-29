@@ -21,6 +21,7 @@ css/17-examen.css
 css/18-mes-tp.css
 css/19-erreurs.css
 css/20-carnet.css
+css/21-niveau.css
 </style>
 <script>
 js/base/listes-fichiers.js
@@ -80,6 +81,7 @@ page/qzOral.html
 page/qzFiche.html
 page/qzBilan.html
 page/comp.html
+page/reel.html
 page/hors.html
 page/volet-b-et-pied.html
 <script>
@@ -120,6 +122,7 @@ js/app/24b-mes-competences.js
 js/app/24c-ce-qui-bloque.js
 js/app/24d-mes-tp.js
 js/app/25-mon-bilan.js
+js/app/25a-mon-niveau-reel.js
 js/app/26-mon-parcours.js
 js/app/26a-positionnement.js
 js/app/26a-schemas-reseau.js
