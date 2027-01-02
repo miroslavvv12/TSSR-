@@ -31,7 +31,7 @@ export const passagesSolidite = ctx => ctx.seances.filter(solideFaite).length;
 
 // Une séance prête à lire : { plan, avis, infos(id), secondes }.
 export function prepare({ muscles, minutes, lieu, solidite, cardio = true }, base = contexte()) {
-  const ctx = { ...base, lieu, hautFini: pauseHaut(base) }, avec = solidite && (minutes === null || minutes >= 30);
+  const ctx = { ...base, lieu, hautFini: pauseHaut(base) && !duHaut(muscles) }, avec = solidite && (minutes === null || minutes >= 30);
   return { ...construit({ muscles, minutes, solidite: avec, passages: passagesSolidite(ctx), cardio }, ctx), ctx, solidite: avec };
 }
 // Échauffement d'une séance avec des charges : un cardio doux d'abord, sauf si elle commence déjà par du cardio.

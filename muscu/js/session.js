@@ -37,6 +37,8 @@ function revient() {
 const demasque = () => { if (!recharge && document.visibilityState !== 'hidden' && quitteA === null) masque(false); };
 
 export function surveille() {
+  // Un écran encore en train de s'afficher au moment du verrouillage ne trouve plus ses données : la page se recharge, ce n'est pas une panne.
+  for (const n of ['error', 'unhandledrejection']) addEventListener(n, e => { if (recharge) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? part() : revient());
   addEventListener('pagehide', part);
   addEventListener('pageshow', () => { if (document.visibilityState !== 'hidden') revient(); });

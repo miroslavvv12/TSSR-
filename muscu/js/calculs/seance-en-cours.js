@@ -14,7 +14,7 @@ export function cree({ id, plan, muscles, lieu, niveau, duree, nom = null, infos
 }
 export function ligneSeance(p, ctx, { conseil, derniere, record }) {
   const e = exo(p.id, ctx);
-  return { id: p.id, bloc: p.bloc, muscle: p.muscle, cible: { series: p.series, kg: conseil.kg, r: conseil.r, s: e.m === 'temps' ? p.minutes * 60 : conseil.s, repos: p.repos ?? reposDe(ctx) }, conseil, derniere, record, series: [], avis: null, sorti: false, passe: false, temps: 0 };
+  return { id: p.id, bloc: p.bloc, muscle: p.muscle, cible: { series: p.series, kg: p.kg ?? conseil.kg, r: p.r ?? conseil.r, s: e.m === 'temps' ? p.minutes * 60 : p.s ?? conseil.s, repos: p.repos ?? reposDe(ctx) }, conseil: (p.kg ?? conseil.kg) === conseil.kg ? conseil : { ...conseil, raison: 'Charge choisie par toi.' }, derniere, record, series: [], avis: null, sorti: false, passe: false, temps: 0 };
 }
 
 const touche = (s, t) => { s.action = t; return s; };
@@ -76,18 +76,20 @@ export function reprend(s, t) {
 }
 
 export function suivant(s) {
-  for (let i = 1; i <= s.exos.length; i++) { const j = (s.index + i) % s.exos.length, x = s.exos[j]; if (!x.passe && !x.sorti && x.avis === null && !(x.bloc !== 'exo' && x.series.length)) return j; }
+  for (let i = 1; i <= s.exos.length; i++) { const j = (s.index + i) % s.exos.length, x = s.exos[j]; if (!x.passe && x.avis === null && !(x.bloc !== 'exo' && x.series.length)) return j; }
   return -1;
 }
 
-// L'exercice est fini pour aujourd'hui. À la deuxième sortie, tout le haut du corps s'arrête.
-export function epauleSortie(s, estHaut, t) {
+// La sortie est notée et l'exercice mis de côté. La suite, c'est l'utilisateur qui la choisit.
+export function epauleSortie(s, t) {
   // Pendant l'échauffement, aucun exercice de la séance n'est en cause.
   if (!s.chauffe) { const x = courant(s); x.sorti = true; x.passe = true; }
   s.repos = null; s.effort = null; s.sorties++;
-  if (s.sorties >= 2) { s.hautFini = true; for (const y of s.exos) if (!y.series.length && estHaut(y.id)) y.passe = true; }
   return touche(s, t);
 }
+export function arreteHaut(s, estHaut, t) { s.hautFini = true; for (const y of s.exos) if (!y.series.length && estHaut(y.id)) y.passe = true; return touche(s, t); }
+// Un exercice mis de côté peut toujours être repris.
+export function refait(s, t) { const x = courant(s); x.passe = false; x.avis = null; s.exoDepuis ??= s.pauseDepuis ? null : t; return touche(s, t); }
 
 // Où en est un exercice « iso » : 6 s de préparation, puis 5 fois 10 s d'effort et 4 s de pause.
 export function phaseIso(ms) {

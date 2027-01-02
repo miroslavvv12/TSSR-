@@ -1,6 +1,6 @@
 # Feuille de route
 
-## État : version 1.1.0, les sept étapes sont faites
+## État : version 1.2.0, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.
@@ -16,6 +16,14 @@
 - **Progrès** : cette semaine à côté de la précédente. **Calories** : rappel de pesée après 7 jours.
 - **Séance sur un seul écran** : mesurée sur six tailles d'iPhone, encoche comprise.
 - **Retour à la version précédente** : les données reprennent le format qu'elle sait lire.
+
+## Ajouts de la version 1.2.0
+- **Épaule : l'utilisateur décide.** Rien n'est bloqué : tout exercice s'ajoute, à la charge voulue. L'appli signale ceux qui chargent l'épaule et propose un remplaçant. Réglage : choisir un par un, tout proposer, ou seulement les doux. Après une sortie, elle conseille et laisse choisir la suite.
+- **Charge, répétitions et durée réglables avant de démarrer**, dans l'aperçu.
+- **Gestes à apprendre** (squat à la barre, soulevé de terre, développé couché à la barre…) : proposés d'office à partir des niveaux Régulier et Confirmé, toujours disponibles dans le catalogue.
+- **Une plaque de moins après 10 jours** seulement si le muscle n'a pas travaillé du tout, et non plus parce que l'exercice attendait son tour.
+- **Repas** : 277 plats et aliments courants de plus, phrases plus libres (« poulet riz brocolis », « trois quarts de pizza », « tacos 900 kcal »), corrections retenues pour la fois suivante et effaçables.
+- **Petit écran** : tous les écrans tiennent à 320 px de large (affichage agrandi).
 
 ## À vérifier sur un vrai iPhone
 Ces points ne peuvent pas être prouvés par les tests automatiques :

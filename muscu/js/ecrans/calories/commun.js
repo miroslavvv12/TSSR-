@@ -1,7 +1,7 @@
 // Ce que partagent les écrans de Calories : les aliments (appli, perso, recettes, Ciqual), la cible, l'ajout au journal.
 import { session } from '../../session.js';
 import { identifiant } from '../../stockage/schema.js';
-import { ALIMENT, prepareCiqual, parCode, valeurs, autreEtat } from '../../calculs/comprendre.js';
+import { ALIMENT, aRetenir, prepareCiqual, parCode, valeurs, autreEtat } from '../../calculs/comprendre.js';
 import { calcule, somme } from '../../calculs/nutrition.js';
 import { ageActuel } from '../../calculs/dates.js';
 import { changeJournal, dernierPoids } from '../contexte.js';
@@ -20,7 +20,7 @@ export const mesAliments = () => session.docs.lis('alimentsPerso').map(a => ({ .
 export const mesRecettes = () => session.docs.lis('recettes').map(recetteEnAliment);
 export const perso = () => [...mesAliments(), ...mesRecettes()];
 export const aliment = id => ALIMENT.get(id) || mesAliments().find(a => a.id === id) || (session.docs.lis('recettes').some(r => r.id === id) ? recetteEnAliment(session.docs.lis('recettes').find(r => r.id === id)) : null) || parCode(id, table);
-export const options = () => ({ perso: perso(), ciqual: table, cru: session.docs.lis('choixAliments').cru });
+export const options = () => ({ perso: perso(), ciqual: table, cru: session.docs.lis('choixAliments').cru, appris: session.docs.lis('choixAliments').mots });
 
 export const ligneDe = (a, q) => ({ id: identifiant('l'), a: a.id, nom: a.nom, q, ...valeurs(a, q) });
 export const ligneLibre = (nom, kcal) => ({ id: identifiant('l'), a: null, nom: nom || 'Calories saisies', q: null, kcal, p: 0, g: 0, l: 0 });
@@ -28,6 +28,11 @@ export const copie = l => l.map(x => ({ ...x, id: identifiant('l') }));
 export async function ajoute(jour, repas, lignes) {
   await changeJournal(jour, j => { j[repas].push(...lignes); }); const ids = lignes.map(l => l.a).filter(Boolean);
   if (ids.length) await session.docs.change('choixAliments', c => { c.recents = [...new Set([...ids, ...c.recents])].slice(0, 40); });
+}
+// Mots choisis ou corrigés dans « Vérifie » : la prochaine fois, ils seront compris du premier coup. [[memo, ligne]]
+export async function retiens(paires) {
+  const l = paires.map(([m, x]) => aRetenir(m, x)).filter(Boolean); if (!l.length) return 0;
+  await session.docs.change('choixAliments', c => { for (const [k, v] of l) { delete c.mots[k]; c.mots[k] = v; } for (const k of Object.keys(c.mots).slice(0, -1500)) delete c.mots[k]; }); return l.length;
 }
 // « 200 g », « 1 tranche (45 g) », « 2 parts (500 g) ».
 export function quantite(l) {

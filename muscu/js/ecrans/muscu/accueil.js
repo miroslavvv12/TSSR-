@@ -60,7 +60,7 @@ export async function ecran() {
     section('Combien de temps', durees), section('Où', lieux),
     section('Cardio rapide', h('div', { class: 'tuiles' }, ...[['marche', 'Marche'], ['velofixe', 'Vélo'], [null, 'Autre']].map(([id, t]) => h('button', { type: 'button', class: 'tuile-cardio', onclick: () => cardioRapide(id, ctx, ici) }, id ? vignette(id) : h('span', { class: 'vignette vide' }, icone('plus')), t)))),
     section('Séances toutes prêtes', liste(...modeles.map(m => ligne({ nom: m.nom || m.n, detail: detailModele(m, ctx), ouvre: async () => (await import('./modeles.js')).lance(m, ici) })))),
-    section('Épaules', h('div', { class: 'carte' }, h('p', {}, aujourdhui ? h('b', {}, pluriel(aujourdhui, 'sortie') + ' aujourd\'hui') : 'Aucune sortie aujourd\'hui'), h('button', { type: 'button', class: 'bouton danger-discret', onclick: async () => { const E = await import('../epaule.js'), x = await E.sortieEpaule(); if (x === 'non') E.ecranUrgence({ retour: ici }); else ecran(); } }, icone('epaule'), 'Mon épaule est sortie'))));
+    ctx.fragile && section('Épaules', h('div', { class: 'carte' }, h('p', {}, aujourdhui ? h('b', {}, pluriel(aujourdhui, 'sortie') + ' aujourd\'hui') : 'Aucune sortie aujourd\'hui'), h('button', { type: 'button', class: 'bouton danger-discret', onclick: async () => { const E = await import('../epaule.js'), x = await E.sortieEpaule(); if (x === 'non') E.ecranUrgence({ retour: ici }); else ecran(); } }, icone('epaule'), 'Mon épaule est sortie'))));
   p.insertBefore(pied, p.querySelector('.onglets')); montre(p); majPied();
   if (session.docs.lis('etat')) rappels(ctx);
 }

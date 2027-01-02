@@ -36,13 +36,13 @@ const touche = (p, nom) => p.getByRole('button', { name: nom, exact: true }).cli
 const radio = (p, nom) => p.getByRole('radio', { name: nom, exact: true }).click();
 const code = async (p, c) => { for (const x of c) await p.locator('.touche', { hasText: x }).click(); };
 // Premier lancement complet. Valeurs inventées.
-async function premierLancement(p, { chiffres = '493817', accord = 'Oui' } = {}) {
+async function premierLancement(p, { chiffres = '493817', epaule = 'La gauche', quoi = 'Je décide, exercice par exercice', ancienne = false } = {}) {
   await touche(p, 'Commencer'); await p.getByText('Choisis ton code').waitFor(); await code(p, chiffres); await p.getByText('Retape ton code').waitFor(); await code(p, chiffres);
   await p.getByText('Ta clé de secours').waitFor(); const cle = (await p.locator('.cle span').allTextContents()).join('-');
   await touche(p, 'Elle est rangée'); await p.getByLabel('Les 4 derniers caractères de la clé').fill(cle.slice(-4)); await touche(p, 'Continuer');
   await touche(p, 'Non, je commence');
   await radio(p, 'Homme'); await p.getByLabel('Âge').fill('35'); await p.getByLabel('Taille').fill('178'); await p.getByLabel('Poids').fill('77,5'); await touche(p, 'Continuer');
-  await radio(p, 'Non'); await radio(p, accord); await touche(p, 'Continuer');
+  if (ancienne) { await radio(p, 'Non'); await radio(p, 'Oui'); } else { await radio(p, epaule); if (epaule !== 'Non') await radio(p, quoi); } await touche(p, 'Continuer');
   await radio(p, 'Assis la plupart du temps'); await radio(p, 'Perdre doucement'); await touche(p, 'Terminer');
   await p.locator('.onglets').waitFor();
   return cle;

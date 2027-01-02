@@ -1,10 +1,10 @@
-// Créer ou modifier un exercice. Un nom qui ressemble à un mouvement déconseillé déclenche un avertissement avant l'enregistrement.
+// Créer ou modifier un exercice. Avec une épaule fragile, un nom qui ressemble à un mouvement qui la charge beaucoup est signalé.
 import { session } from '../../session.js';
 import { identifiant } from '../../stockage/schema.js';
 import { MUSCLES } from '../../donnees/donnees.js';
 import { alerteNom } from '../../donnees/corrections.js';
 import { nombreSaisi } from '../../calculs/dates.js';
-import { toutesSeances } from '../contexte.js';
+import { toutesSeances, contexte } from '../contexte.js';
 import { h, montre, page, bouton, champ, choix, feuille, annonce } from '../dom.js';
 
 export function ecran({ id = null, retour }) {
@@ -18,7 +18,8 @@ export function ecran({ id = null, retour }) {
     if (!n) return nom.dit('Donne-lui un nom.'); if (!g.size) { erreur.textContent = 'Choisis au moins un muscle, le principal d\'abord.'; return; }
     if (t === 'kg' && (vk === null || vk > 400)) return k.dit('Entre une charge en kilos.'); if (t === 'kg' && (vp === null || vp < .25 || vp > 50)) return p.dit('Entre 0,25 et 50.'); if (t !== 'temps' && (!Number.isInteger(vr) || vr < 1 || vr > 200)) return r.dit('Entre 1 et 200.');
     let risque = a?.risque || false;
-    if (alerteNom(n)) { const x = await feuille({ titre: 'Mouvement déconseillé ?', texte: 'Ce nom ressemble à un exercice qui met l\'épaule en position fragile. L\'appli peut l\'enregistrer comme « déconseillé » : elle ne le proposera jamais seule, et te demandera l\'accord de ton chirurgien ou de ton kiné.', boutons: [['L\'enregistrer comme déconseillé', 'risque'], ['Ce n\'est pas ce mouvement', 'non'], ['Annuler', null]] }); if (!x) return; risque = x === 'risque'; }
+    if (alerteNom(n) && !contexte().fragile) risque = true;
+    else if (alerteNom(n)) { const x = await feuille({ titre: 'Charge-t-il beaucoup l\'épaule ?', texte: 'Ce nom ressemble à un exercice où le bras est levé, écarté ou tiré en arrière avec du poids. Si oui, l\'appli le signale, et ne le met dans tes séances que si tu le demandes.', boutons: [['Oui, le signaler', 'risque'], ['Non, ce n\'est pas ce mouvement', 'non'], ['Annuler', null]] }); if (!x) return; risque = x === 'risque'; }
     const neuf = id || identifiant('x'); await session.docs.change('exosPerso', d => { d[neuf] = { n, g: [...g], m: t === 's' ? 'reps' : t, k: t === 'kg' ? vk : 0, p: t === 'kg' ? vp : 1, r: t === 'temps' ? 1 : vr, t: consigne.value.trim(), salle: lieu.valeur, risque, secondes: t === 's' }; });
     retour(); annonce(id ? 'Exercice modifié.' : 'Exercice créé.');
   }

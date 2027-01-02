@@ -13,7 +13,7 @@ const MOTS = {
   chargeTotale: ['charge totale', 'Charge totale', 'Le poids multiplié par les répétitions, additionné sur toute la séance. Sert à comparer deux séances semblables.'],
   reserve: ['en réserve', 'Répétitions en réserve', 'Les répétitions que tu pourrais encore faire en t\'arrêtant. En garder 3 ou 4 évite de forcer.'],
   solidite: ['bloc solidité', 'Bloc solidité', 'Deux exercices légers pour les petits muscles qui tiennent l\'épaule en place, en fin de séance pour ne pas les fatiguer avant.'],
-  risque: ['déconseillé', 'Déconseillé au départ', 'Un exercice classique qui met l\'épaule en position fragile. L\'appli ne le propose jamais d\'elle-même. Tu peux l\'autoriser si ton chirurgien ou ton kiné a dit oui pour ce mouvement précis.'],
+  risque: ['charge beaucoup l\'épaule', 'Charge beaucoup l\'épaule', 'Un exercice où le bras est levé, écarté ou tiré en arrière avec du poids. C\'est là qu\'une épaule fragile risque le plus de sortir. L\'appli te le signale, et c\'est toi qui décides de le faire ou non.'],
   recuperation: ['récupération', 'Récupération', 'Un muscle travaillé a besoin d\'environ 48 heures avant d\'être repris avec des charges.'],
   kcal: ['kcal', 'Kilocalorie', 'L\'unité qui mesure l\'énergie d\'un aliment. Dans la vie courante, on dit « calorie ».'],
   proteines: ['protéines', 'Protéines', 'Elles servent à construire et garder le muscle. On en trouve dans la viande, le poisson, les œufs, les laitages et les légumes secs.'],

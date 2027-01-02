@@ -31,8 +31,12 @@ const AUTRES = {
 const PAS_A_LA_MAISON = [...SALLE, ...Object.keys(POULIE), 'elevavant', 'scaption', 'curltable', 'poignetflex', 'poignetext', 'goblet', 'velofixe',
   'dcouchehalt', 'dincline', 'ecarthalt', 'pullover', 'rowhalt', 'shrugs', 'dhalt', 'arnold', 'lateral', 'oiseau', 'chalt', 'cincline', 'cconc', 'extnuque', 'kickback', 'farmer', 'abwheel', 'fentehalt', 'corde'];
 
+// Gestes à apprendre avant de charger : proposés d'office à partir du niveau Régulier (2) ou Confirmé (3).
+const GESTES = { 2: ['dcouche', 'dincline', 'ddecline', 'ecarthalt', 'visavis', 'pullover', 'dips', 'traction', 'chinup', 'rowbarre', 'tbar', 'dmil', 'arnold', 'oiseau', 'cincline', 'dipsbanc', 'extnuque', 'barrefront', 'relevesusp', 'abwheel', 'squatbarre', 'roumain'], 3: ['sdt', 'frontsquat', 'goodm', 'rowmenton'] };
+const tech = id => GESTES[3].includes(id) ? { tech: 3 } : GESTES[2].includes(id) ? { tech: 2 } : {};
+
 export const CATALOGUE = Object.fromEntries(Object.entries(EXOS).map(([id, e]) => [id, {
-  ...e, ...POULIE[id], ...AUTRES[id], salle: PAS_A_LA_MAISON.includes(id), ...(ELASTIQUE.includes(id) ? { elastique: 1 } : {}),
+  ...e, ...tech(id), ...POULIE[id], ...AUTRES[id], salle: PAS_A_LA_MAISON.includes(id), ...(ELASTIQUE.includes(id) ? { elastique: 1 } : {}),
 }]));
 
 // 2. Bloc solidité sans élastique : « Serrer les omoplates » est remplacé par « Omoplates dans les poches »,

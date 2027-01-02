@@ -20,7 +20,7 @@ import { blocSemaine } from './semaine.js';
 let fenetre = 7, mois = null;
 export async function ecran() {
   const ctx = contexte(), auj = ctx.aujourdhui, e = session.docs.lis('etat'), sorties = session.docs.lis('sorties'), ici = () => { const y = scrollY; ecran(); scrollTo(0, y); }, retour = () => ouvreOnglet('progres');
-  montre(pageOnglet('progres', 'Progrès', blocEpaule(ctx, e, sorties, ici, retour), blocObjectif(ctx), blocSemaine(ctx), await blocCorps(ctx, ici), blocCalendrier(ctx, sorties, ici), blocPoids(auj, ici), blocTaille(auj, ici), blocCalories(auj, e), blocTemps(ctx), blocRecords(ctx, ici)));
+  montre(pageOnglet('progres', 'Progrès', ctx.fragile || sorties.length ? blocEpaule(ctx, e, sorties, ici, retour) : null, blocObjectif(ctx), blocSemaine(ctx), await blocCorps(ctx, ici), blocCalendrier(ctx, sorties, ici), blocPoids(auj, ici), blocTaille(auj, ici), blocCalories(auj, e), blocTemps(ctx), blocRecords(ctx, ici)));
 }
 
 /* ---- Épaule ---- */

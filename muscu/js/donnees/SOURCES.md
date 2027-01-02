@@ -18,6 +18,8 @@ Pour le refaire, dans l'ordre : `outils/corps3d-1-formes.py`, `outils/corps3d-2-
 
 Extrait de la **table de composition nutritionnelle des aliments Ciqual**, Anses : <https://ciqual.anses.fr>.
 
+`plats.js` donne un nom courant et une portion à 277 de ces aliments. Les valeurs pour 100 g sont celles de la table, retrouvées par leur code. Les portions sont des ordres de grandeur, affichés et modifiables à chaque repas.
+
 ## Échauffement
 
 - Une ou quelques séries légères sur l'exercice lui-même suffisent avant la musculation : Iversen et collègues, « No Time to Lift? », *Sports Medicine*, 2021,

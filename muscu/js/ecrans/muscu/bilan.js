@@ -8,7 +8,7 @@ import { niveauSuivant } from '../../calculs/charge.js';
 import { noms } from '../../calculs/semaine.js';
 import { NIVEAUX } from '../../donnees/donnees.js';
 import { jourDe } from '../../calculs/dates.js';
-import { h, montre, page, bouton, section } from '../dom.js';
+import { h, icone, montre, page, bouton, section } from '../dom.js';
 import { terme } from '../glossaire.js';
 import { contexte, rangeSeance, toutesSeances, dernierPoids, infosExo, nomExo } from '../contexte.js';
 import { ouvreOnglet } from '../onglets.js';
@@ -17,6 +17,7 @@ import { exo } from '../../calculs/tirage.js';
 import { minutes, series, serie, nb, kilos, quand, pluriel, chrono } from '../formats.js';
 import { conseilDuMoment } from './conseil.js';
 import { resumeNiveau } from '../reglages/accueil.js';
+import { remets } from '../reglages/exercices.js';
 
 export async function ecran() {
   const { creneau } = vive.s, s = termine(structuredClone(vive.s), vive.s.terminee), avant = toutesSeances().filter(x => x.id !== s.id);
@@ -37,7 +38,7 @@ function affiche(s, avant, ctx, nouveaux) {
     Object.keys(couleurs).length ? corps3D({ couleurs: () => couleurs, deux: true, nom: 'Muscles travaillés' }) : null,
     h('div', { class: 'chiffres' }, chiffre(minutes(dureeSeance(s) / 60000), 'durée'), n ? chiffre(nb(n), n > 1 ? 'séries' : 'série') : null, charge ? chiffre(kilos(charge), terme('chargeTotale')) : null, cardio ? chiffre(minutes(cardio), 'cardio') : null),
     records.length ? section('Records', h('ul', { class: 'liste records' }, ...records.map(r => h('li', { class: 'ligne' }, vignette(r.id, exo(r.id, ctx)), h('span', { class: 'corps' }, nomExo(r.id, ctx), h('small', {}, `${serie(r.ancien)} avant, ${serie(r.neuf)} maintenant`)))))) : null,
-    nouveaux.length ? h('p', { class: 'encadre alerte' }, `${noms2(nouveaux, ctx)} : ton épaule est sortie sur deux séances différentes. L'appli ne le propose plus. Tu le retrouves dans Réglages, « À montrer au kiné ».`) : null,
+    nouveaux.length ? h('div', { class: 'carte' }, h('p', {}, icone('attention'), ` ${noms2(nouveaux, ctx)} : ton épaule est sortie sur deux séances différentes.`), h('p', { class: 'doux' }, 'L\'appli ne le mettra plus d\'elle-même dans tes séances. Montre-le à ton kiné. Tu peux toujours l\'ajouter toi-même, et c\'est toi qui décides de la suite.'), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: async ev => { const c = ev.target.closest('.carte'); for (const id of nouveaux) await remets(id); c.replaceChildren(h('p', {}, 'L\'appli continuera à le proposer.')); } }, 'Continuer à me le proposer'))) : null,
     section('Exercices', h('ul', { class: 'liste' }, ...s.exos.map(x => { const e = exo(x.id, ctx), c = e && ['kg', 'reps'].includes(e.m) ? infosExo(x.id, ctx).conseil : null; return h('li', { class: 'ligne exo-fait' }, vignette(x.id, e), h('span', { class: 'corps' }, nomExo(x.id, ctx), h('small', { class: 'nb' }, [x.series.length ? series(x.series, e) : 'Arrêté', chrono(x.temps)].join(' · ')), c ? h('small', { class: 'nb suite' }, 'Prochaine fois : ', h('b', {}, [c.kg !== null ? kilos(c.kg) : '', c.r !== null ? c.r + ' fois' : c.s + ' s'].filter(Boolean).join(' × '))) : null)); }))),
     suivant !== null ? h('div', { class: 'carte' }, h('h3', {}, 'Passer au niveau ' + NIVEAUX[suivant].n + ' ?'), h('p', { class: 'doux' }, `Tes 8 dernières séances étaient faciles ou bien. Ce niveau demande ${resumeNiveau(suivant)}.`), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton principal', onclick: async ev => { await session.docs.change('reglages', r => { r.niveau = suivant; r.niveauLe = jourDe(); }); ev.target.closest('.carte').replaceChildren(h('p', {}, 'Niveau ' + NIVEAUX[suivant].n + ' activé.')); } }, 'Passer'), h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('.carte').remove() }, 'Rester'))) : null,
     suite ? section('Prochaine séance conseillée', h('div', { class: 'carte' }, h('h3', {}, quand(suite.jour, ctx.aujourdhui) + ' : ' + noms(suite.muscles)), h('p', { class: 'doux' }, suite.raison))) : null,

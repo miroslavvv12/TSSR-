@@ -9,10 +9,11 @@ import { VERSION } from '../../version.js';
 
 export const pose = (cle, v) => session.docs.change('reglages', r => { r[cle] = v; });
 const DELAIS = [[0, 'Tout de suite'], [1, 'Après 1 minute'], [5, 'Après 5 minutes'], [15, 'Après 15 minutes']], THEMES = [['auto', 'Comme l\'iPhone'], ['clair', 'Clair'], ['sombre', 'Sombre']];
+const EPAULES = [['choix', 'Je décide', 'L\'appli te signale ces exercices. Les plus durs pour l\'épaule sont proposés seulement si tu le demandes, un par un.'], ['libre', 'Tout proposer', 'Aucun tri : ces exercices entrent dans tes séances comme les autres.'], ['doux', 'Seulement les doux', 'Rien qui charge l\'épaule dans les séances proposées.']];
 export const resumeNiveau = n => { const x = NIVEAUX[n]; return `${x.series} séries de ${x.min} à ${x.max}, ${x.repos} s de repos, garde ${x.reserve} répétitions en réserve`; };
 
 export function ecran() {
-  const r = session.docs.lis('reglages'), e = session.docs.lis('etat'), c = session.docs.lis('choixExos'), rafraichit = () => { const y = scrollY; ecran(); scrollTo(0, y); };
+  const fragile = session.docs.lis('profil').epaule !== 'aucune', r = session.docs.lis('reglages'), e = session.docs.lis('etat'), c = session.docs.lis('choixExos'), rafraichit = () => { const y = scrollY; ecran(); scrollTo(0, y); };
   const va = (module, f = 'ecran') => async () => (await import(module))[f]({ retour: () => ouvreOnglet('reglages') });
   const parmi = (cle, titre, options, texte) => async () => { const v = await choisis(titre, options, r[cle] ?? 'aucun', texte); if (v === null) return; await pose(cle, v === 'aucun' ? null : v); if (cle === 'theme') appliqueTheme(v); rafraichit(); };
   const nomDe = (options, v) => options.find(o => o[0] === v)?.[1];
@@ -27,13 +28,12 @@ export function ecran() {
       ligne({ nom: 'Sauvegarder', detail: e.sauvegardeLe ? 'Dernière : ' + enClair(e.sauvegardeLe) : 'Aucune pour l\'instant', ouvre: () => ecranExport({ retour: () => ouvreOnglet('reglages') }) }),
       ligne({ nom: 'Restaurer une sauvegarde', ouvre: () => ecranRestaure({ retour: () => ouvreOnglet('reglages') }) }),
       ligne({ nom: 'Copies automatiques', ouvre: () => ecranCopies({ retour: () => ouvreOnglet('reglages') }) }))),
-    section('Épaules', liste(
-      bascule({ nom: 'Accord médical pour charger', detail: r.accordMedical ? (r.accordLe ? 'Donné le ' + enClair(r.accordLe) : 'Oui') : 'Seulement des exercices doux pour le haut du corps', valeur: r.accordMedical, change: async v => {
-        if (v && !await feuille({ titre: 'Accord médical', texte: 'Un médecin t\'a-t-il dit oui pour charger le haut du corps ?', boutons: [['Oui', true], ['Non', false]] })) return false;
-        await session.docs.change('reglages', x => { x.accordMedical = v; x.accordLe = v ? jourDe() : null; }); rafraichit();
-      } }),
-      ligne({ nom: 'Exercices autorisés', detail: 'Ceux que ton chirurgien ou ton kiné a acceptés', valeur: String(c.autorises.length), ouvre: va('./exercices.js', 'ecranAutorises') }),
+    fragile && section('Épaules', liste(
+      ligne({ nom: 'Exercices qui chargent l\'épaule', detail: 'Rien n\'est bloqué : tu ajoutes ce que tu veux, avec le poids que tu veux', valeur: nomDe(EPAULES, r.epaules), ouvre: parmi('epaules', 'Dans les séances proposées', EPAULES) }),
+      r.epaules === 'libre' ? null : ligne({ nom: 'Ceux que je veux me voir proposer', detail: 'Développé couché, tractions, épaules…', valeur: String(c.autorises.length), ouvre: va('./exercices.js', 'ecranAutorises') }),
       ligne({ nom: 'À montrer au kiné', detail: 'Exercices qui ont fait sortir ton épaule', valeur: String(c.kine.length), ouvre: va('./exercices.js', 'ecranKine') }),
+      bascule({ nom: 'Accord d\'un médecin', detail: r.accordMedical ? (r.accordLe ? 'Noté le ' + enClair(r.accordLe) : 'Oui') : 'Une information pour ton résumé. Elle ne bloque rien.', valeur: r.accordMedical, change: async v => { await session.docs.change('reglages', x => { x.accordMedical = v; x.accordLe = v ? jourDe() : null; }); rafraichit(); } }))),
+    section(fragile ? 'Solidité des épaules' : 'Épaules', liste(
       bascule({ nom: 'Bloc solidité', detail: 'Deux exercices légers en fin de séance, jusqu\'à 3 fois par semaine', valeur: r.solidite, change: v => pose('solidite', v) }),
       bascule({ nom: 'Espacer les séances du haut', detail: 'Au moins 48 heures entre deux', valeur: r.espacer, change: v => pose('espacer', v) }))),
     section('Entraînement', liste(

@@ -5,13 +5,21 @@ import { SCHEMA, verifieTout } from './schema.js';
 export const MIGRATIONS = {
   // 2 : réglage « Échauffement », activé au départ.
   2: d => d.reglages ? { ...d, reglages: { ...d.reglages, echauffement: true } } : d,
+  // 3 : mots expliqués par l'utilisateur dans les repas ; c'est lui qui décide des exercices qui chargent l'épaule.
+  3: d => ({ ...d, ...(d.choixAliments ? { choixAliments: { ...d.choixAliments, mots: {} } } : {}), ...(d.reglages ? { reglages: { ...d.reglages, epaules: d.profil && d.profil.epaule === 'aucune' ? 'libre' : 'choix' } } : {}) }),
 };
 // RETOURS[n] ramène des documents du format n au format n-1, pour revenir à la version précédente de l'appli.
 export const RETOURS = {
   2: d => { if (!d.reglages) return d; const { echauffement, ...reglages } = d.reglages; return { ...d, reglages }; },
+  3: d => {
+    const r = { ...d };
+    if (d.choixAliments) { const { mots, ...choixAliments } = d.choixAliments; r.choixAliments = choixAliments; }
+    if (d.reglages) { const { epaules, ...reglages } = d.reglages; r.reglages = reglages; }
+    return r;
+  },
 };
 // Format lu par une version de l'appli. À compléter quand SCHEMA augmente.
-export const formatDe = version => { const [a, b] = version.split('.').map(Number); return a > 1 || b >= 1 ? 2 : 1; };
+export const formatDe = version => { const [a, b] = version.split('.').map(Number); return a > 1 || b >= 2 ? 3 : b >= 1 ? 2 : 1; };
 export class TropRecent extends Error {}
 
 export function transforme(docs, { schema = SCHEMA, migrations = MIGRATIONS, controle = verifieTout } = {}) {

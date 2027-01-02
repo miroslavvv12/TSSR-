@@ -1,6 +1,6 @@
 // Rassemble les réglages et l'historique dont les calculs ont besoin.
 import { session } from '../session.js';
-import { derniersJours, jourSeance, historiqueExo, meilleure } from '../calculs/seances.js';
+import { derniersJours, jourSeance, historiqueExo, meilleure, musclesVus } from '../calculs/seances.js';
 import { conseille } from '../calculs/charge.js';
 import { exo } from '../calculs/tirage.js';
 import { jourDe } from '../calculs/dates.js';
@@ -13,7 +13,7 @@ export const toutesSeances = () => session.docs.noms('seances:').flatMap(lis).so
 // Ordre des séances par muscle : les deux dernières suffisent aux calculs de récupération, mais l'historique entier donne les records.
 export function contexte(extra = {}) {
   const r = lis('reglages'), c = lis('choixExos'), seances = extra.seances || toutesSeances();
-  return { lieu: r.lieu, accord: r.accordMedical, niveau: r.niveau, repos: r.repos, elastiques: r.elastiques, autorises: new Set(c.autorises), kine: new Set(c.kine.map(k => k.id)), absents: new Set(c.absents), machines: c.machines, favoris: new Set(c.favoris), perso: persoEnExos(lis('exosPerso')), derniers: derniersJours(seances), seances, reglages: r, aujourdhui: jourDe(), ...extra };
+  return { lieu: r.lieu, epaules: r.epaules, fragile: (lis('profil')?.epaule || 'aucune') !== 'aucune', niveau: r.niveau, repos: r.repos, elastiques: r.elastiques, autorises: new Set(c.autorises), kine: new Set(c.kine.map(k => k.id)), absents: new Set(c.absents), machines: c.machines, favoris: new Set(c.favoris), perso: persoEnExos(lis('exosPerso')), derniers: derniersJours(seances), seances, reglages: r, aujourdhui: jourDe(), ...extra };
 }
 // Un exercice créé par l'utilisateur a la même forme que ceux du catalogue.
 const persoEnExos = p => Object.fromEntries(Object.entries(p).map(([id, e]) => [id, { ...e, perso: 1, risque: e.risque ? 1 : 0, ...(e.secondes ? { u: 's' } : {}) }]));
@@ -29,7 +29,7 @@ export async function rangeSeance(s) {
 }
 export async function retireSeance(id) { for (const n of session.docs.noms('seances:')) { const v = lis(n); if (v.some(x => x.id === id)) await session.docs.ecris(n, v.filter(x => x.id !== id)); } }
 
-// Le haut du corps est en pause jusqu'au lendemain de deux sorties dans la même séance.
+// Après deux sorties dans la même séance, l'appli conseille autre chose que le haut du corps jusqu'au lendemain.
 export function pauseHaut(ctx) { return ctx.seances.some(s => jourSeance(s) === ctx.aujourdhui && s.exos.filter(x => x.sorti).length >= 2); }
 
 export function journal(jour) { const d = 'repas:' + moisDe(jour); return { matin: [], midi: [], gouter: [], soir: [], ...(session.docs.noms('repas:').includes(d) ? lis(d)[jour] : null) }; }
@@ -44,5 +44,5 @@ export const exoRegle = (id, ctx) => { const e = exo(id, ctx), m = ctx.machines?
 // Ce qu'il faut savoir d'un exercice avant de le faire : conseil, dernière fois, record.
 export function infosExo(id, ctx) {
   const e = exoRegle(id, ctx), h = historiqueExo(ctx.seances, id), derniere = h.at(-1) || null, r = meilleure(h.flatMap(x => x.series));
-  return { conseil: conseille(e, derniere || undefined, { niveau: ctx.niveau, aujourdhui: ctx.aujourdhui }), derniere: derniere && { jour: derniere.jour, series: derniere.series.map(({ kg, r, s }) => ({ kg, r, s })), avis: derniere.avis }, record: r && { kg: r.kg, r: r.r, s: r.s } };
+  return { conseil: conseille(e, derniere || undefined, { niveau: ctx.niveau, aujourdhui: ctx.aujourdhui, muscleVu: (ctx.vus ||= musclesVus(ctx.seances, ctx))[e.g[0]], prudent: ctx.fragile }), derniere: derniere && { jour: derniere.jour, series: derniere.series.map(({ kg, r, s }) => ({ kg, r, s })), avis: derniere.avis }, record: r && { kg: r.kg, r: r.r, s: r.s } };
 }

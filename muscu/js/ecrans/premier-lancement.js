@@ -74,15 +74,15 @@ function ecranProfil(docs) {
 }
 
 function ecranEpaule(docs) {
-  const epaule = choix({ nom: 'As-tu une épaule qui se déboîte ou qui glisse ?', options: [['aucune', 'Non'], ['droite', 'La droite'], ['gauche', 'La gauche'], ['deux', 'Les deux']] });
-  const accord = choix({ nom: 'As-tu l\'accord d\'un médecin pour charger le haut du corps ?', options: [[true, 'Oui'], [false, 'Non, ou pas encore']] });
+  const epaule = choix({ nom: 'As-tu une épaule qui se déboîte ou qui glisse ?', options: [['aucune', 'Non'], ['droite', 'La droite'], ['gauche', 'La gauche'], ['deux', 'Les deux']], change: v => { quoi.noeud.hidden = aide.hidden = v === 'aucune'; } });
+  const aide = h('p', { class: 'aide', hidden: true }, 'Rien ne sera bloqué : tu pourras toujours ajouter un exercice et choisir ton poids. L\'appli ne remplace pas l\'avis de ton médecin ou de ton kiné.');
+  const quoi = choix({ nom: 'Les exercices qui chargent l\'épaule', options: [['choix', 'Je décide, exercice par exercice'], ['libre', 'Propose-les comme les autres'], ['doux', 'Propose seulement des exercices doux']] }); quoi.noeud.querySelector('.options').classList.add('pleines'); quoi.noeud.hidden = true;
   montre(page({ titre: 'Tes épaules', retour: () => ecranProfil(docs), actions: [bouton('Continuer', async () => {
     if (epaule.valeur === undefined) return epaule.dit('Choisis une réponse.');
-    if (accord.valeur === undefined) return accord.dit('Choisis une réponse.');
-    await docs.ecrisPlusieurs({ profil: { ...docs.lis('profil'), epaule: epaule.valeur }, reglages: { ...docs.lis('reglages'), accordMedical: accord.valeur, accordLe: accord.valeur ? jourDe() : null } });
+    const sain = epaule.valeur === 'aucune'; if (!sain && quoi.valeur === undefined) return quoi.dit('Choisis une réponse.');
+    await docs.ecrisPlusieurs({ profil: { ...docs.lis('profil'), epaule: epaule.valeur }, reglages: { ...docs.lis('reglages'), epaules: sain ? 'libre' : quoi.valeur, solidite: !sain } });
     await avance(docs, 'objectif'); ecranObjectif(docs);
-  })] }, etapes(2), epaule.noeud, accord.noeud,
-  h('p', { class: 'aide' }, 'Sans accord, l\'appli ne propose que des exercices doux pour le haut du corps. Tu pourras changer ta réponse dans les réglages.')));
+  })] }, etapes(2), epaule.noeud, quoi.noeud, aide));
 }
 
 export const ACTIVITES = [[1.4, 'Assis la plupart du temps'], [1.55, 'Souvent debout ou en marche'], [1.7, 'Travail physique']];

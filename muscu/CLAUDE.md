@@ -8,7 +8,7 @@ Elle vit dans `muscu/` et n'a aucun lien avec le reste du dépôt : **ne rien to
 - **Le dépôt est public.** Aucune information personnelle ou de santé dans le code, les tests, les exemples, les documents ou les messages de commit. Les essais utilisent une personne inventée (`tests/outils.cjs`).
 - Jamais le fichier de demande de départ ni une sauvegarde dans le dépôt. Pas d'identifiant de modèle dans les commits.
 - Jamais de force-push. Fusionner dans `main`, c'est publier.
-- Ne jamais écrire que l'appli soigne, diagnostique ou remplace un avis médical. Une règle de prudence pour l'épaule ne s'assouplit pas sans accord.
+- Ne jamais écrire que l'appli soigne, diagnostique ou remplace un avis médical. **L'utilisateur décide** des exercices et des charges : l'appli signale et conseille, elle ne bloque jamais un exercice.
 - Une correction de donnée va dans `js/donnees/corrections.js`, avec sa source dans `js/donnees/SOURCES.md`. `donnees.js` ne se modifie pas.
 - Ne jamais dire qu'une chose marche sans l'avoir testée.
 
@@ -48,9 +48,10 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 | `js/ecrans/` | un fichier par écran. `dom.js` : `h()`, le seul moyen de fabriquer la page ; il refuse `style`, `src`, `href`, `action` et n'insère que du texte |
 | `js/trois/` | moteur 3D maison (WebGL 2) : `rendu.js` dessine, `squelette.js` pose le corps, `poses-*.js` décrivent les gestes, `materiel.js` les machines, `plat.js` le dessin de secours |
 | `sw.js` | hors ligne : ne sert que les fichiers de sa liste, après contrôle de leur empreinte. Un fichier absent de la liste répond 404 |
+| `js/donnees/plats.js` | plats et aliments courants, avec les mots qui y mènent : valeurs recopiées de Ciqual par leur code (un test compare), portions estimées |
 | `outils/corps3d-*` | fabrication de `corps.bin` à partir de l'atlas d'anatomie (voir `SOURCES.md`) |
 
-**Données** : changer le format d'un document = augmenter `SCHEMA`, ajouter une entrée dans `MIGRATIONS` **et** dans `RETOURS`, compléter `formatDe`, et un test. « Revenir à la version » remet les données à l'ancien format : l'essai « depuis la version 1.0.1 » de `protection.cjs` joue l'aller et le retour avec la vraie ancienne version. Une mise à jour ne doit jamais effacer de données.
+**Données** : changer le format d'un document = augmenter `SCHEMA`, ajouter une entrée dans `MIGRATIONS` **et** dans `RETOURS`, compléter `formatDe`, et un test. « Revenir à la version » remet les données à l'ancien format : les essais « depuis la version … » de `protection.cjs` jouent l'aller et le retour avec les vraies versions publiées (en ajouter une à chaque publication qui change le format). Une mise à jour ne doit jamais effacer de données.
 
 **Sécurité** : aucun script, style, police ou image d'un autre site. La règle de sécurité (CSP) est écrite deux fois, dans `index.html` et `sw.js` : les garder identiques. Une seule adresse extérieure est permise, Open Food Facts, pour un code-barres scanné quand le réglage est activé ; elle est aussi limitée dans `sw.js`. Pas de `innerHTML`, pas de `localStorage`.
 

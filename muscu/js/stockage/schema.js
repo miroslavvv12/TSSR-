@@ -1,6 +1,6 @@
 // Forme attendue de chaque document. Ce qui vient d'un fichier importé est reconstruit champ par champ :
 // un champ inconnu, un mauvais type ou un nombre impossible fait refuser le fichier.
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 export class Invalide extends Error {}
 const non = (ou, quoi) => { throw new Invalide(`${ou} : ${quoi}`); };
 
@@ -42,7 +42,9 @@ export const DOCUMENTS = {
   profil: objet({ sexe: parmi('homme', 'femme'), taille: entier(100, 250), age: entier(14, 100), ageLe: jour, epaule: parmi('aucune', 'droite', 'gauche', 'deux'), activite: parmi(1.4, 1.55, 1.7), rythme: parmi(0, 300, 500) }),
   pesees: liste(objet({ jour, kg: nombre(30, 300) }), 20000),
   tailles: liste(objet({ jour, cm: nombre(40, 250) }), 20000),
-  reglages: objet({ verrou: parmi(0, 1, 5, 15), theme: parmi('auto', 'clair', 'sombre'), accordMedical: bool, accordLe: peutEtre(jour), niveau: entier(0, 3), niveauLe: peutEtre(jour), lieu, son: bool,
+  // epaules : « choix » = l'utilisateur décide exercice par exercice, « libre » = tout est proposé, « doux » = rien qui charge l'épaule.
+  // accordMedical : une information pour le résumé, qui ne bloque rien.
+  reglages: objet({ verrou: parmi(0, 1, 5, 15), theme: parmi('auto', 'clair', 'sombre'), accordMedical: bool, accordLe: peutEtre(jour), epaules: parmi('libre', 'choix', 'doux'), niveau: entier(0, 3), niveauLe: peutEtre(jour), lieu, son: bool,
     repos: peutEtre(entier(15, 600)), solidite: bool, espacer: bool, prenom: texte(30), objectif: peutEtre(entier(1, 14)), frequence: peutEtre(entier(1, 14)), elastiques: bool, codeBarres: bool, echauffement: bool }),
   etat: objet({ creeLe: jour, sauvegardeLe: peutEtre(jour), depart: parmi('profil', 'epaule', 'objectif', 'fini'), hausseVue: peutEtre(jour), rappelLe: peutEtre(jour), plusTard: peutEtre(jour), espacerLe: peutEtre(jour) }),
   // Sorties d'épaule, une ligne par sortie.
@@ -55,7 +57,9 @@ export const DOCUMENTS = {
   modeles: liste(objet({ id: ident, nom: texte(60, 1), lieu, liste: liste((v, ou) => typeof v === 'string' && /^[a-z0-9_]{1,40}(:\d{1,3})?$/.test(v) ? v : non(ou, 'exercice refusé'), 40) }), 100),
   alimentsPerso: liste(aliment, 3000),
   recettes: liste(objet({ id: ident, nom: texte(80, 1), parts: entier(1, 50), ingredients: liste(objet({ a: ident, g: nombre(0, 20000) }), 60) }), 500),
-  choixAliments: objet({ favoris: liste(ident, 500), recents: liste(ident, 60), cru: dico(ident, bool, 500), refuses: liste(ident, 300) }),
+  choixAliments: objet({ favoris: liste(ident, 500), recents: liste(ident, 60), cru: dico(ident, bool, 500), refuses: liste(ident, 300),
+    // Mots expliqués ou corrigés par l'utilisateur : ce qu'ils veulent dire, pour un.
+    mots: dico((k, ou) => /^[a-z0-9%]{1,40}(?: [a-z0-9%]{1,40})*$/.test(k) && k.length <= 80 ? k : non(ou, 'mot refusé'), objet({ a: peutEtre(ident), nom: texte(160, 1), q: peutEtre(nombre(0, 20000)), ...nutri }), 1500) }),
   // Repas habituels, à remettre en un geste.
   repasTypes: liste(objet({ id: ident, nom: texte(60, 1), lignes: liste(ligneRepas, 80) }), 200),
   courses: objet({ min: entier(5, 2000), max: entier(5, 2000), liste: entier(0, 3), semaine: peutEtre(jour), lignes: liste(objet({ nom: texte(80, 1), rayon: texte(40, 1), format: texte(60), prix: nombre(0, 500), n: entier(0, 50), coche: bool }), 200), prix: dico((k, ou) => k.length <= 80 ? k : non(ou, 'nom trop long'), nombre(0, 500), 400) }),
@@ -84,7 +88,7 @@ export const verifieTout = docs => {
 // Valeurs de départ, utilisées tant que rien n'a été choisi.
 export const DEFAUTS = {
   pesees: [], tailles: [], sorties: [], creneaux: [], exosPerso: {}, modeles: [], alimentsPerso: [], recettes: [], repasTypes: [], courses: null, encours: null,
-  choixExos: { favoris: [], absents: [], machines: {}, autorises: [], kine: [], remis: [] }, choixAliments: { favoris: [], recents: [], cru: {}, refuses: [] },
-  reglages: { verrou: 5, theme: 'auto', accordMedical: false, accordLe: null, niveau: 0, niveauLe: null, lieu: 'salle', son: true, repos: null, solidite: true, espacer: false, objectif: null, frequence: null, prenom: '', elastiques: false, codeBarres: false, echauffement: true },
+  choixExos: { favoris: [], absents: [], machines: {}, autorises: [], kine: [], remis: [] }, choixAliments: { favoris: [], recents: [], cru: {}, refuses: [], mots: {} },
+  reglages: { verrou: 5, theme: 'auto', accordMedical: false, accordLe: null, epaules: 'choix', niveau: 0, niveauLe: null, lieu: 'salle', son: true, repos: null, solidite: true, espacer: false, objectif: null, frequence: null, prenom: '', elastiques: false, codeBarres: false, echauffement: true },
 };
 export const identifiant = prefixe => prefixe + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, '0');

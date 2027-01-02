@@ -43,6 +43,11 @@ export function recordsBattus(seance, avant, ctx) {
   });
 }
 
+// Dernier jour où chaque muscle a travaillé, comme muscle principal. seances : de la plus ancienne à la plus récente.
+export function musclesVus(seances, ctx) {
+  const r = {}; for (let i = seances.length - 1; i >= 0 && Object.keys(r).length < Object.keys(MUSCLES).length; i--) for (const m of musclesTravailles(seances[i], ctx)) r[m] ??= jourSeance(seances[i]);
+  return r;
+}
 // État d'un muscle : en récupération (moins de 48 h), prêt, ou pas travaillé depuis plus de 7 jours.
 export function etatMuscles(seances, ctx, maintenant = Date.now()) {
   const r = Object.fromEntries(Object.keys(MUSCLES).map(m => [m, { etat: 'ancien', jours: null }]));

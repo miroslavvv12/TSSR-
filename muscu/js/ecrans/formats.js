@@ -19,7 +19,7 @@ export function series(l, e) {
 // Ce qui est prévu : « 2 × 15 · 10 kg ».
 export function prevu(p, e, conseil) {
   if (e.m === 'temps') return p.minutes + ' min'; if (e.m === 'iso') return `${e.blocs.length} blocs de 5 × 10 s`;
-  return `${p.series} × ${conseil.r ?? conseil.s + ' s'}${e.cote ? ' ' + e.cote : ''}${conseil.kg !== null ? ' · ' + kilos(conseil.kg) : ''}`;
+  return `${p.series} × ${p.r ?? conseil.r ?? (p.s ?? conseil.s) + ' s'}${e.cote ? ' ' + e.cote : ''}${conseil.kg !== null ? ' · ' + kilos(p.kg ?? conseil.kg) : ''}`;
 }
 export function ilYA(jour, auj = jourDe()) { const n = joursEntre(jour, auj); return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : n < 14 ? `il y a ${n} jours` : n < 60 ? `il y a ${Math.round(n / 7)} semaines` : `il y a ${Math.round(n / 30.4)} mois`; }
 export function quand(jour, auj = jourDe()) { const n = joursEntre(auj, jour); return n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n === -1 ? 'Hier' : n > 1 && n < 7 ? maj(nomJour(jour)) : maj(jourCourt(jour)); }

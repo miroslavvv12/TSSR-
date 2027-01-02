@@ -9,11 +9,12 @@ import { niveauEpaule } from '../../calculs/tirage.js';
 import { vive, garde, oublie, exoVif, limitee } from '../../seance-vive.js';
 import { debloque, joue, ecranAllume } from '../../sons.js';
 import { exercice3D, vignette } from '../../trois/vue.js';
-import { h, icone, montre, feuille, annonce, champ } from '../dom.js';
+import { h, icone, montre, feuille, annonce } from '../dom.js';
 
 import { chrono, rebours, serie, series, kilos, minutes, heure, ilYA, nb } from '../formats.js';
 import { infosExo } from '../contexte.js';
 import { commentFaire, machinePrise } from './seance-aides.js';
+import { reglette } from './reglette.js';
 
 const t = () => Date.now(), son = nom => joue(nom, vive.reglages.son !== false);
 let horloge = null, scene = { id: null, noeud: null }, vu = {}, dernier = '', differe = null;
@@ -22,7 +23,7 @@ export async function demarre({ plan, muscles, lieu, duree, nom = null, creneau 
   debloque();
   if (vive.s) { const r = await feuille({ titre: 'Une séance est déjà en cours', boutons: [['La reprendre', 'reprend'], ['La terminer maintenant', 'fin'], ['Annuler', null]] }); if (r === 'reprend') return ecran(); if (r === 'fin') return finit(vive.s.action, true); return; }
   const perso = Object.fromEntries(Object.entries(ctx.perso).filter(([id]) => plan.some(p => p.id === id)));
-  Object.assign(vive, { perso, machines: Object.fromEntries(Object.entries(ctx.machines || {}).filter(([id]) => plan.some(p => p.id === id))), reglages: { son: ctx.reglages.son, theme: ctx.reglages.theme }, sorties: [] });
+  Object.assign(vive, { perso, machines: Object.fromEntries(Object.entries(ctx.machines || {}).filter(([id]) => plan.some(p => p.id === id))), reglages: { son: ctx.reglages.son, theme: ctx.reglages.theme, epaule: ctx.fragile }, sorties: [] });
   const { chauffePour } = await import('./conseil.js'), doux = chauffe ? chauffePour(plan, { ...ctx, lieu }) : null;
   vive.s = { ...S.cree({ id: identifiant('s'), chauffe: doux?.id ? { id: doux.id } : null, leger: !!doux, plan, muscles, lieu, niveau: ctx.niveau, duree, nom, infos: id => infosExo(id, ctx) }, ctx, t()), creneau };
   await garde(); ecran();
@@ -64,9 +65,9 @@ function affiche() {
       h('p', { class: 's-but' }, but(x, e)), e.note && h('p', { class: 's-note' }, icone('reglages'), e.note),
       derniere ? h('p', { class: 'doux petit' }, `${maj1(ilYA(x.derniere.jour))} : ${derniere}`) : null,
       x.conseil.court ? h('p', { class: 's-court' }, 'Mouvement plus court que d\'habitude.') : null),
-    c || s.effort || s.pauseDepuis ? null : h('div', { class: 's-outils' }, h('button', { type: 'button', onclick: comment }, icone('info'), 'Comment faire'), !x.series.length && !x.passe && !x.sorti ? h('button', { type: 'button', onclick: () => prise() }, icone('melange'), e.salle ? 'Machine prise' : 'Changer') : null),
+    c || s.effort || s.pauseDepuis ? null : h('div', { class: 's-outils' }, h('button', { type: 'button', onclick: comment }, icone('info'), 'Comment faire'), !x.series.length && !x.passe ? h('button', { type: 'button', onclick: () => prise() }, icone('melange'), e.salle ? 'Machine prise' : 'Changer') : null),
     !c && x.series.length && e.m !== 'iso' ? h('div', { class: 's-series' }, ...x.series.map((z, i) => h('button', { type: 'button', class: 'nb', 'aria-label': `Série ${i + 1} : ${serie(z, e)}. Corriger`, onclick: () => corrige(i) }, serie(z, e)))) : null,
-    h('footer', { class: 's-bas' }, ...(c && !s.pauseDepuis ? chauffe(s) : panneau(s, x, e, fait)), h('button', { type: 'button', class: 's-epaule', onclick: epaule }, icone('epaule'), 'Mon épaule est sortie')));
+    h('footer', { class: 's-bas' }, ...(c && !s.pauseDepuis ? chauffe(s) : panneau(s, x, e, fait)), vive.reglages.epaule !== false ? h('button', { type: 'button', class: 's-epaule', onclick: epaule }, icone('epaule'), 'Mon épaule est sortie') : null));
   document.getElementById('appli').replaceChildren(p); scrollTo(0, y); bat();
 }
 const maj1 = m => m.charAt(0).toUpperCase() + m.slice(1);
@@ -80,7 +81,7 @@ const gros = (nom, f, genre = 'principal', ic) => h('button', { type: 'button', 
 function panneau(s, x, e, fait) {
   if (s.pauseDepuis) return [h('p', { class: 's-geant' }, 'En pause'), gros('Reprendre', () => agit(z => S.reprend(z, t())), 'principal', 'lecture')];
   if (s.effort) return effort(s, x, e);
-  if (x.sorti || x.passe) { const j = S.suivant(s); return [h('p', { class: 'centre fort' }, x.sorti ? 'Exercice fini pour aujourd\'hui.' : 'Exercice passé.'), j >= 0 ? gros('Exercice suivant', () => agit(z => S.va(z, j, t()))) : gros('Terminer la séance', () => finit(t())), x.passe && !x.sorti ? h('button', { type: 'button', class: 'lien', onclick: () => agit(z => { S.courant(z).passe = false; }) }, 'Le faire quand même') : null]; }
+  if (x.passe) { const j = S.suivant(s); return [h('p', { class: 'centre fort' }, x.sorti ? 'Exercice mis de côté.' : 'Exercice passé.'), j >= 0 ? gros('Exercice suivant', () => agit(z => S.va(z, j, t()))) : gros('Terminer la séance', () => finit(t())), h('button', { type: 'button', class: 'lien', onclick: () => agit(z => S.refait(z, t())) }, x.sorti ? 'Reprendre cet exercice' : 'Le faire quand même')]; }
   if (fait && x.avis === null && e.m !== 'temps') return avis(s, x, e);
   if (fait) { const j = S.suivant(s); return [s.repos && petitRepos(), j >= 0 ? gros('Exercice suivant', () => agit(z => S.va(z, j, t()))) : h('p', { class: 'centre fort' }, 'Tous les exercices sont faits.'), j < 0 ? gros('Terminer la séance', () => finit(t())) : null, h('button', { type: 'button', class: 'lien', onclick: encore }, e.m === 'temps' ? 'Continuer cet exercice' : 'Encore une série')]; }
   if (s.repos) return repos(s, x, e);
@@ -114,14 +115,6 @@ function saisie(s, x, e) {
 function valide(z) {
   debloque(); if (z.r === 0) return annonce('Mets au moins 1 répétition, ou passe l\'exercice.');
   agit(s => { const x = S.courant(s); S.valide(s, z, exoVif(x.id), t()); if (x.val) { x.val.r = x.cible.r; x.val.s = x.cible.s; } });
-}
-// Gros boutons − et +. Un appui long fait défiler ; toucher le chiffre permet de le taper.
-function reglette(nom, valeur, { pas, min, max, unite = '', change }) {
-  let v = valeur ?? 0; const aff = h('button', { type: 'button', class: 'nb', 'aria-label': `${nom} : ${nb(v)} ${unite}. Taper un chiffre`, onclick: async () => { const c = champ({ nom, mode: 'decimal', valeur: nb(v).replace(/\s/g, ''), max: 6, unite }); setTimeout(() => c.saisie.select(), 60); if (!await feuille({ titre: nom, texte: [c.noeud], boutons: [['Valider', true], ['Annuler', null]] })) return; const { nombreSaisi } = await import('../../calculs/dates.js'), y = nombreSaisi(c.valeur); if (y === null || y < min || y > max) return annonce(`Entre ${nb(min)} et ${nb(max)}.`); pose(unite === 'kg' ? Math.round(y * 100) / 100 : Math.round(y)); } }), ecrit = () => { aff.replaceChildren(h('b', {}, nb(v)), unite && h('small', {}, unite)); };
-  const pose = y => { v = Math.min(max, Math.max(min, Math.round(y * 100) / 100)); change(v); ecrit(); };
-  const b = (sens, ic, t2) => { const q = h('button', { type: 'button', 'aria-label': `${nom} : ${t2}` }, icone(ic)); let tiens = null, long = false; const fin = () => { clearTimeout(tiens); clearInterval(tiens); tiens = null; };
-    q.addEventListener('pointerdown', () => { long = false; tiens = setTimeout(() => { long = true; tiens = setInterval(() => pose(v + sens * pas), 110); }, 450); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) q.addEventListener(k, fin); q.addEventListener('contextmenu', ev => ev.preventDefault()); q.addEventListener('click', () => { if (!long) pose(v + sens * pas); long = false; }); return q; };
-  ecrit(); return h('div', { class: 's-champ' }, h('span', { class: 's-nom-champ' }, nom), h('div', {}, b(-1, 'moins', 'moins'), aff, b(1, 'plus', 'plus')));
 }
 async function corrige(i) {
   const x = S.courant(vive.s), e = exoVif(x.id), z = { ...x.series[i] }, sec = z.r === null;
@@ -178,7 +171,7 @@ function bat() {
 
 /* ---- Liste, ajouts, fin ---- */
 async function menu() {
-  const s = vive.s, x = S.courant(s), ligne = (z, i) => { const e = exoVif(z.id); return h('button', { type: 'button', class: 'ligne' + (i === s.index ? ' courante' : ''), 'aria-current': i === s.index ? 'true' : null, onclick: ev => ev.target.closest('dialog').ferme(i) }, vignette(z.id, e), h('span', { class: 'corps' }, e.n, h('small', {}, z.sorti ? 'Arrêté : épaule sortie' : z.series.length ? series(z.series, e) : z.passe ? 'Passé' : 'À faire')), S.complet(z, e) ? icone('ok') : null); };
+  const s = vive.s, x = S.courant(s), ligne = (z, i) => { const e = exoVif(z.id); return h('button', { type: 'button', class: 'ligne' + (i === s.index ? ' courante' : ''), 'aria-current': i === s.index ? 'true' : null, onclick: ev => ev.target.closest('dialog').ferme(i) }, vignette(z.id, e), h('span', { class: 'corps' }, e.n, h('small', {}, z.sorti && z.passe ? 'Mis de côté : épaule sortie' : z.series.length ? series(z.series, e) : z.passe ? 'Passé' : 'À faire')), S.complet(z, e) ? icone('ok') : null); };
   const r = await feuille({ titre: 'Ta séance', texte: [h('div', { class: 'liste' }, ...s.exos.map(ligne)), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('ajoute') }, icone('plus'), 'Ajouter'), s.chauffe ? null : !x.series.length && !x.passe ? h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('change') }, icone('melange'), 'Changer') : null, !s.chauffe && !x.passe && !S.complet(x, exoVif(x.id)) ? h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('passe') }, 'Passer') : null)], boutons: [[s.chauffe ? 'Revenir à l\'échauffement' : 'Revenir à l\'exercice', 'reste'], ['Terminer la séance', 'fin']] });
   if (typeof r === 'number') agit(z => { S.finChauffe(z, t()); S.va(z, r, t()); });
   if (r === 'passe') agit(z => { S.courant(z).passe = true; z.repos = null; const j = S.suivant(z); if (j >= 0) S.va(z, j, t()); });
@@ -215,12 +208,16 @@ async function catalogue(remplace) {
 }
 async function epaule() {
   const s = vive.s, avant = !!s.chauffe, E = await import('../epaule.js'); s.effort = null; const r = await E.sortieEpaule({ exo: avant ? null : S.courant(s).id, seance: s.id }); if (r === 'erreur') return affiche();
-  S.epauleSortie(s, estHaut, t()); await garde();
+  S.epauleSortie(s, t()); await garde();
   if (r === 'non') { clearInterval(horloge); return E.ecranUrgence({ retour: ecran }); }
   affiche();
   if (avant && !s.hautFini) { await feuille({ titre: 'Sortie notée', texte: 'Elle est arrivée avant le premier exercice. Tu peux continuer, ou remettre la séance à un autre jour.', boutons: [['Continuer', true], ['Arrêter là', null]] }) ? affiche() : finit(t()); return; }
-  if (!s.hautFini) { await feuille({ titre: 'Exercice fini pour aujourd\'hui', texte: 'La prochaine fois, l\'appli te conseillera une plaque de moins et un mouvement plus court.', boutons: [['Continuer la séance', true], ['Arrêter là', null]] }) ? suite() : finit(t()); return; }
-  const c = await feuille({ titre: 'Haut du corps fini pour aujourd\'hui', texte: 'Ton épaule est sortie deux fois pendant cette séance.', boutons: limitee() ? [['Continuer la séance', 'suite'], ['Terminer la séance', 'fin']] : [['Ajouter les jambes', 'jambes'], ['Ajouter les abdos', 'abdos'], ['Ajouter du cardio', 'cardio'], ['Terminer la séance', 'fin']] });
+  // L'appli conseille, et l'utilisateur choisit : rien n'est fermé sans lui.
+  const plusieurs = s.sorties >= 2 && !s.hautFini, d = await feuille({ titre: 'Et maintenant ?', texte: plusieurs ? [`Ton épaule est sortie ${s.sorties} fois pendant cette séance.`, 'Mon conseil : arrête le haut du corps pour aujourd\'hui. C\'est toi qui décides.'] : ['Mon conseil : laisse cet exercice pour aujourd\'hui et passe au suivant. C\'est toi qui décides.'],
+    boutons: [...(plusieurs ? [['Arrêter le haut du corps', 'haut']] : []), ['Passer à l\'exercice suivant', 'suite'], ['Reprendre cet exercice', 'reprend'], ['Terminer la séance', 'fin']] });
+  if (d === 'fin') return finit(t()); if (d === 'reprend') return agit(z => S.refait(z, t())); if (d !== 'haut') return suite();
+  S.arreteHaut(s, estHaut, t()); await garde(); affiche();
+  const c = await feuille({ titre: 'Haut du corps arrêté', texte: 'Tu veux ajouter autre chose à la place ?', boutons: limitee() ? [['Continuer la séance', 'suite'], ['Terminer la séance', 'fin']] : [['Ajouter les jambes', 'jambes'], ['Ajouter les abdos', 'abdos'], ['Ajouter du cardio', 'cardio'], ['Terminer la séance', 'fin']] });
   if (c === 'fin') return finit(t()); if (c === 'suite' || c === null) return suite();
   const { contexte } = await import('../contexte.js'), { construit } = await import('../../calculs/tirage.js'), ctx = { ...contexte(), lieu: s.lieu, hautFini: true }, m = { jambes: ['cuisses', 'ischios', 'mollets'], abdos: ['abdos'], cardio: ['cardio'] }[c], deja = s.exos.map(y => y.id);
   const plan = construit({ muscles: m }, ctx).plan.filter((p, i, l) => !deja.includes(p.id) && l.filter((q, j) => j < i && q.muscle === p.muscle).length < (c === 'jambes' ? 2 : 4));
@@ -231,7 +228,7 @@ const suite = () => { if (vive.s.chauffe) return affiche(); const j = S.suivant(
 async function finit(fin, oubliee = false) {
   const s = vive.s;
   if (!S.commencee(s) && !s.exos.some(x => x.sorti)) { if (await feuille({ titre: 'Rien n\'a été enregistré', texte: 'Quitter cette séance ? Elle ne sera pas dans ton historique.', boutons: [['Quitter', true], ['Revenir à la séance', null]] })) { quitte(); const l = limitee(); await oublie(); if (l) location.reload(); else (await import('../onglets.js')).ouvreOnglet('muscu'); } return; }
-  const restants = s.exos.filter(x => !x.passe && !x.sorti && !S.complet(x, exoVif(x.id))).length;
+  const restants = s.exos.filter(x => !x.passe && !S.complet(x, exoVif(x.id))).length;
   if (restants && !oubliee && !await feuille({ titre: 'Terminer maintenant ?', texte: `Il reste ${restants} ${restants > 1 ? 'exercices' : 'exercice'}. Ce que tu as fait est gardé.`, boutons: [['Terminer', true], ['Continuer', null]] })) return;
   // Un chrono de cardio encore en marche compte jusqu'à maintenant.
   if (s.effort?.genre === 'temps') S.valide(s, { s: Math.max(1, Math.round(((s.pauseDepuis ?? fin) - s.effort.debut) / 1000)) }, exoVif(S.courant(s).id), fin);
