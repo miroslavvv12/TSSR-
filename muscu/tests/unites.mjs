@@ -5,7 +5,7 @@ import * as D from '../js/donnees/donnees.js';
 import { CATALOGUE, LISTE_ALIMENTS, LISTE_MOTS, LISTE_COURSES, NUTRITION_COURSES, alerteNom } from '../js/donnees/corrections.js';
 import { planifie, avecSolidite } from '../js/calculs/suite.js';
 import * as T from '../js/calculs/tirage.js';
-import { conseille, niveauSuivant } from '../js/calculs/charge.js';
+import { conseille, niveauSuivant, serieLegere } from '../js/calculs/charge.js';
 import { comprends, prepareCiqual, cherche } from '../js/calculs/comprendre.js';
 import { calcule } from '../js/calculs/nutrition.js';
 import * as S from '../js/calculs/seance-en-cours.js';
@@ -19,8 +19,10 @@ import { doitVerrouiller } from '../js/securite/politique-verrou.js';
 import * as O from '../js/securite/octets.js';
 import * as C from '../js/securite/chiffrement.js';
 import { exporte, importe, MauvaisMotDePasse, FichierIllisible } from '../js/stockage/sauvegarde.js';
-import { transforme, TropRecent } from '../js/stockage/migrations.js';
-import { verifieTout } from '../js/stockage/schema.js';
+import { transforme, ramene, formatDe, RETOURS, MIGRATIONS, TropRecent } from '../js/stockage/migrations.js';
+import { verifieTout, SCHEMA, DEFAUTS } from '../js/stockage/schema.js';
+import { VERSION } from '../js/version.js';
+import { bilanSemaine } from '../js/calculs/bilan-semaine.js';
 
 import { menu, remplace } from '../js/calculs/menus.js';
 import * as CO from '../js/calculs/courses.js';
@@ -138,6 +140,43 @@ await essai('muscle travaillé : 2 séries du muscle principal', () => { const s
 await essai('épaule : hausse deux semaines de suite', () => { const s = n => d => Array.from({ length: n }, () => ({ jour: W.ajouteJours(A, -d) })); assert.ok(E.tendance([...s(3)(0), ...s(2)(8), ...s(1)(15)], '2026-01-01', A).hausse); assert.ok(!E.tendance([...s(1)(0), ...s(2)(8), ...s(1)(15)], '2026-01-01', A).hausse); assert.equal(E.tendance([], A, A).cette, null); });
 await essai('épaule : même exercice sur deux séances, à montrer au kiné', () => { const s = [{ jour: '2026-03-01' }, { jour: '2026-03-04' }].map(x => ({ ...x, exos: [{ id: 'devassis', sorti: true }] })); assert.deepEqual(E.aMontrer(s, { kine: [], remis: [] }, x => x.jour), ['devassis']); assert.deepEqual(E.aMontrer(s, { kine: [], remis: [{ id: 'devassis', jour: '2026-03-02' }] }, x => x.jour), []); });
 await essai('calendrier', () => { const t = fichierCalendrier({ id: 'x', jour: '2026-03-20', heure: '18:30', minutes: 45, titre: 'Dos, biceps' }); assert.match(t, /DTSTART:20260320T183000\r\nDTEND:20260320T191500/); assert.match(t, /SUMMARY:Dos\\, biceps/); });
+await essai('série légère : la moitié, à la plaque du dessous, jamais plus d\'une par muscle', () => {
+  for (const [kg, p, v] of [[10, 2.5, 5], [7.5, 2.5, 2.5], [45, 5, 20], [5, 1, 2], [2.5, 2.5, null], [0, 2.5, null], [null, 5, null], [12.6, 2.1, 6.3]]) assert.equal(serieLegere(kg, { p }), v, `${kg} par ${p}`);
+  const cx = ctx(), infos = id => ({ conseil: conseille(T.exo(id, cx), undefined, { niveau: 0, aujourdhui: A }), derniere: null, record: null }), e = x => T.exo(x.id, cx);
+  const plan = ['presse', 'legext', 'devassis', 'isoext', 'velo'].filter(i => CATALOGUE[i]).map(i => T.ligne(i, cx)), s = S.cree({ id: 's1', plan, muscles: ['cuisses'], lieu: 'salle', niveau: 0, duree: 30, infos, chauffe: { id: 'velo' }, leger: true }, cx, 0);
+  const l = S.legere(s, s.exos[0], e(s.exos[0])); assert.ok(l.kg < s.exos[0].cible.kg && l.r <= 10); s.exos[0].leger = true; assert.equal(S.legere(s, s.exos[0], e(s.exos[0])), null);
+  for (const x of s.exos.slice(1)) { const y = S.legere(s, x, e(x)); if (x.muscle === s.exos[0].muscle || ['iso', 'temps'].includes(e(x).m)) assert.equal(y, null, x.id); else assert.ok(y, x.id); }
+  s.leger = false; assert.equal(S.legere(s, s.exos[2], e(s.exos[2])), null);
+});
+await essai('échauffement : hors du temps de la séance, et la durée choisie reste entière', () => {
+  const cx = ctx(), infos = id => ({ conseil: conseille(T.exo(id, cx), undefined, { niveau: 0, aujourdhui: A }), derniere: null, record: null }), M = 60000;
+  const s = S.cree({ id: 's1', plan: ['presse', 'devassis'].map(i => T.ligne(i, cx)), muscles: ['cuisses'], lieu: 'salle', niveau: 0, duree: 30, infos, chauffe: { id: 'velo' }, leger: true }, cx, 0);
+  s.effort = { genre: 'chauffe', debut: M }; S.pause(s, 2 * M); S.reprend(s, 4 * M); assert.equal(s.effort.debut, 3 * M); S.finChauffe(s, 8 * M); assert.equal(s.effort, null); assert.equal(S.tempsTotal(s, 9 * M), M); assert.equal(S.resteSeance(s, 9 * M), 29 * M); assert.equal(S.tempsExo(s, s.exos[0], 9 * M), M);
+  S.valide(s, { kg: 40, r: 15 }, T.exo('presse', cx), 10 * M); const f = S.termine(s, 11 * M); assert.equal(f.fin - f.debut, 3 * M); verifieTout({ schema: { v: SCHEMA }, ['seances:' + dates.jourDe(new Date(f.debut)).slice(0, 7)]: [f] });
+  const z = S.cree({ id: 's2', plan: ['presse', 'devassis'].map(i => T.ligne(i, cx)), muscles: [], lieu: 'salle', niveau: 0, duree: null, infos, chauffe: { id: 'velo' } }, cx, 0); S.epauleSortie(z, () => true, 1); assert.equal(z.sorties, 1); assert.ok(!z.exos[0].sorti, 'aucun exercice accusé pendant l\'échauffement');
+});
+await essai('machine prise : la suivante passe devant, celle-ci revient juste après', () => {
+  const cx = ctx(), infos = id => ({ conseil: conseille(T.exo(id, cx), undefined, { niveau: 0, aujourdhui: A }), derniere: null, record: null }), cree = l => S.cree({ id: 's1', plan: l.map(i => T.ligne(i, cx)), muscles: [], lieu: 'salle', niveau: 0, duree: null, infos }, cx, 0), ids = s => s.exos.map(x => x.id).join();
+  const s = cree(['presse', 'devassis', 'tirage']); assert.ok(S.reporte(s, 5000)); assert.equal(ids(s), 'devassis,presse,tirage'); assert.equal(s.index, 0); assert.equal(s.exos[1].temps, 5000); s.exos[0].avis = 'bien'; assert.equal(S.suivant(s), 1);
+  S.va(s, 1, 6000); s.exos[2].passe = true; assert.equal(S.reporte(s, 7000), false, 'plus rien d\'autre à faire'); assert.equal(ids(s), 'devassis,presse,tirage');
+  const z = cree(['presse', 'devassis', 'tirage']); S.va(z, 2, 1); assert.ok(S.reporte(z, 2)); assert.equal(z.index, 0); assert.equal(ids(z), 'presse,devassis,tirage'); z.exos[0].avis = z.exos[1].avis = 'bien'; assert.equal(S.suivant(z), 2, 'elle revient à la fin');
+});
+await essai('bilan de semaine : moyennes justes, rien d\'inventé', () => {
+  const cx = ctx(), t = (j, h) => new Date(`${j}T${h}:00`).getTime(), seance = (j, n) => ({ id: 's' + j.slice(-2), debut: t(j, '10:00'), fin: t(j, '11:00'), pause: 600000, exos: [{ id: 'presse', series: Array(n).fill({ kg: 40, r: 15, s: null }) }, { id: 'velo', series: [{ kg: null, r: null, s: 600 }] }] }), r = (jour, kcal) => ({ jour, repas: { matin: [{ kcal, p: 50, g: 1, l: 1 }], midi: [], gouter: [], soir: [] } });
+  const d = { seances: [seance('2026-03-16', 3), seance('2026-03-18', 2), seance('2026-03-10', 4)], sorties: [{ jour: '2026-03-16' }, { jour: '2026-03-17' }, { jour: '2026-03-12' }], pesees: [{ jour: '2026-03-16', kg: 80 }, { jour: '2026-03-18', kg: 79 }], repas: [r('2026-03-16', 2000), r('2026-03-17', 1000), r('2026-03-18', 0), r('2026-03-19', 300)], depuis: '2026-03-11' };
+  const b = bilanSemaine(d, '2026-03-16', '2026-03-19', cx), a = bilanSemaine(d, '2026-03-09', '2026-03-19', cx);
+  assert.deepEqual([b.seances, b.minutes, b.series, b.sorties, b.kcal, b.proteines, b.joursNotes, b.poids], [2, 100, 5, .5, 1500, 50, 2, 79.5]); assert.equal(a.sorties, 1 / 5); assert.equal(a.kcal, null); assert.equal(a.poids, null); assert.equal(bilanSemaine(d, '2026-03-02', '2026-03-19', cx), null, 'avant la première utilisation');
+});
+await essai('format 2 : le réglage échauffement arrive, tout le reste est intact', () => {
+  const { echauffement, ...vieux } = DEFAUTS.reglages, avant = { schema: { v: 1 }, reglages: { ...vieux, niveau: 2, prenom: 'Camille' }, pesees: [{ jour: A, kg: 72.5 }] }, apres = transforme(avant);
+  assert.equal(echauffement, true); assert.deepEqual(apres, { schema: { v: 2 }, reglages: { ...avant.reglages, echauffement: true }, pesees: avant.pesees }); assert.deepEqual(transforme({ schema: { v: 1 } }), { schema: { v: 2 } }, 'une sauvegarde sans réglages');
+});
+await essai('retour à l\'ancien format : exactement les données d\'avant, et un chemin pour chaque format', () => {
+  const { echauffement, ...vieux } = DEFAUTS.reglages, avant = { schema: { v: 1 }, reglages: { ...vieux, niveau: 2 }, pesees: [{ jour: A, kg: 72.5 }] };
+  assert.deepEqual(ramene(transforme(avant), 1), avant); assert.deepEqual(ramene({ schema: { v: 2 } }, 1), { schema: { v: 1 } });
+  for (let n = 2; n <= SCHEMA; n++) assert.ok(MIGRATIONS[n] && RETOURS[n], 'format ' + n);
+  for (const [v, f] of [['1.0.0', 1], ['1.0.1', 1], ['1.1.0', 2], ['1.10.3', 2], ['2.0.0', 2], [VERSION, SCHEMA]]) assert.equal(formatDe(v), f, v);
+});
 await essai('dates', () => { assert.equal(dates.ageActuel({ age: 30, ageLe: '2026-03-20' }, '2027-03-19'), 30); assert.equal(dates.ageActuel({ age: 30, ageLe: '2026-03-20' }, '2028-03-20'), 32); assert.equal(dates.sauvegardeEnRetard({ sauvegardeLe: null, creeLe: '2026-03-01' }, '2026-03-16'), 15); assert.equal(dates.sauvegardeEnRetard({ sauvegardeLe: '2026-03-10', creeLe: '2026-01-01' }, '2026-03-16'), 0); assert.equal(dates.nombreSaisi('82,4'), 82.4); assert.equal(dates.nombreSaisi('1e3'), null); assert.equal(W.lundiDe('2026-03-22'), '2026-03-16'); });
 
 /* ---- La protection ---- */
@@ -145,7 +184,7 @@ await essai('codes trop faciles refusés', () => { for (const c of ['000000', '1
 await essai('délai après 5 codes faux, qui s\'allonge', () => { assert.deepEqual([4, 5, 6, 7, 8, 9, 50].map(attente), [0, 30, 60, 300, 900, 3600, 3600]); assert.equal(resteAAttendre({ n: 5, depuis: 1000 }, 11000), 20); assert.equal(resteAAttendre({ n: 5, depuis: 50000 }, 0), 30); });
 await essai('reverrouillage', () => { const m = 60000, v = x => doitVerrouiller({ quitteA: 0, ...x }); assert.ok(v({ maintenant: 10 * m })); assert.ok(!v({ maintenant: 4 * m })); assert.ok(!v({ maintenant: 10 * m, seance: true })); assert.ok(v({ maintenant: 31 * m, seance: true })); assert.ok(v({ maintenant: 0, delai: 0 })); assert.ok(doitVerrouiller({ quitteA: 5000, maintenant: 1000 })); });
 await essai('clé de secours : lisible et relue malgré les confusions', () => { const o = O.hasard(20), t = O.parGroupes(O.enBase32(o)); assert.match(t, /^([0-9A-HJKMNP-TV-Z]{4}-){7}[0-9A-HJKMNP-TV-Z]{4}$/); assert.deepEqual(O.deBase32(t.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'l').replace(/-/g, ' ')), o); assert.equal(O.deBase32('U'), null); });
-const docs = { schema: { v: 1 }, pesees: [{ jour: A, kg: 72.5 }] }, mdp = 'un long mot de passe';
+const docs = { schema: { v: SCHEMA }, pesees: [{ jour: A, kg: 72.5 }] }, mdp = 'un long mot de passe';
 const fichier = await exporte({ ...docs, encours: { a: 1 } }, mdp), change = (k, v) => JSON.stringify({ ...JSON.parse(fichier), [k]: v });
 await essai('sauvegarde : aller-retour, rien de lisible dedans', async () => { assert.deepEqual((await importe(fichier, mdp)).docs, docs); assert.ok(!/72|pesees|2026-03-20/.test(fichier.replace(/"(sel|iv|donnees)":"[^"]*"/g, ''))); });
 await essai('sauvegarde : mauvais mot de passe ou fichier modifié, refusé', async () => {
@@ -156,7 +195,7 @@ await essai('sauvegarde piégée : champ inconnu, mauvais type ou nombre impossi
   for (const d of [{ ...docs, autre: {} }, { ...docs, pesees: [{ jour: A, kg: '<img src=x onerror=alert(1)>' }] }, { ...docs, pesees: [{ jour: A, kg: 9999 }] }, { ...docs, pesees: [{ jour: A, kg: 70, plus: 1 }] }, { ...docs, encours: {} }, JSON.parse('{"schema":{"v":1},"__proto__":{"x":1}}'), { ...docs, 'repas:2026-13': {} }]) assert.throws(() => transforme(d), undefined, JSON.stringify(d));
   assert.throws(() => transforme({ schema: { v: 99 } }), TropRecent);
 });
-await essai('migration : essayée sur une version suivante', () => { const r = transforme(docs, { schema: 2, migrations: { 2: d => ({ ...d, pesees: [] }) }, controle: x => x }); assert.deepEqual(r, { schema: { v: 2 }, pesees: [] }); assert.equal(docs.pesees.length, 1); });
+await essai('migration : essayée sur une version suivante', () => { const r = transforme(docs, { schema: SCHEMA + 1, migrations: { [SCHEMA + 1]: d => ({ ...d, pesees: [] }) }, controle: x => x }); assert.deepEqual(r, { schema: { v: SCHEMA + 1 }, pesees: [] }); assert.equal(docs.pesees.length, 1); });
 await essai('chiffrement : même texte, deux résultats ; déplacé ou modifié, refusé', async () => { const k = await C.clesDuMaitre(O.hasard(32)), a = await C.chiffre(k.contenu, O.utf8('abc'), 'x'), b = await C.chiffre(k.contenu, O.utf8('abc'), 'x'); assert.notDeepEqual(a.d, b.d); await assert.rejects(C.dechiffre(k.contenu, a, 'y')); a.d[0] ^= 1; await assert.rejects(C.dechiffre(k.contenu, a, 'x')); await assert.rejects(C.depuisMotDePasse('x', O.hasard(16), 1000)); });
 
 await essai('idées de repas : à moins de 3 % de la cible, sans aliment refusé', () => {

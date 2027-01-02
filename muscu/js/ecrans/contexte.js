@@ -36,6 +36,7 @@ export function journal(jour) { const d = 'repas:' + moisDe(jour); return { mati
 export const changeJournal = (jour, f) => session.docs.noms('repas:').includes('repas:' + moisDe(jour)) ? session.docs.change('repas:' + moisDe(jour), d => poser(d, jour, f)) : session.docs.ecris('repas:' + moisDe(jour), poser({}, jour, f));
 function poser(d, jour, f) { const j = { matin: [], midi: [], gouter: [], soir: [], ...d[jour] }; f(j); if (Object.values(j).some(l => l.length)) d[jour] = j; else delete d[jour]; return d; }
 export const joursDeRepas = (de, a) => { const r = []; for (let j = de; j <= a; j = ajouteJours(j, 1)) r.push({ jour: j, repas: journal(j) }); return r; };
+export const dernierePesee = () => lis('pesees').map(p => p.jour).sort().at(-1) ?? null;
 export const dernierPoids = () => lis('pesees').sort((a, b) => a.jour.localeCompare(b.jour)).at(-1)?.kg ?? null;
 
 // Un exercice avec les réglages de sa machine : charge de départ et poids d'une plaque peuvent différer d'une salle à l'autre.

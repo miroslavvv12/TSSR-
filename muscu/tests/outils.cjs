@@ -6,12 +6,13 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 't
 
 // Sert le dépôt entier, comme GitHub Pages : l'appli est dans /TSSR-/muscu/, à côté de l'autre site. « remplace » simule une autre version.
 function serveur({ remplace = {} } = {}) {
-  const etat = { remplace, coupe: false, demandes: [] };
+  // muscu : dossier d'où vient l'appli, pour servir une ancienne version.
+  const etat = { remplace, muscu: null, coupe: false, demandes: [] };
   const s = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]); etat.demandes.push(u);
     if (etat.coupe) return q.socket.destroy();
     let c = u.replace(/^\/TSSR-\//, ''); if (!c || c.endsWith('/')) c += 'index.html';
-    const f = etat.remplace[c] ?? path.join(RACINE, c);
+    const f = etat.remplace[c] ?? path.join(c.startsWith('muscu/') && etat.muscu || RACINE, c);
     fs.readFile(f, (e, d) => e ? (r.writeHead(404), r.end()) : (r.writeHead(200, { 'content-type': TYPES[c.split('.').pop()] || 'application/octet-stream', 'cache-control': 'max-age=600' }), r.end(d)));
   });
   return new Promise(ok => s.listen(0, '127.0.0.1', () => ok({ etat, base: `http://localhost:${s.address().port}/TSSR-/muscu/`, ferme: () => { s.closeAllConnections(); s.close(); } })));

@@ -1,12 +1,15 @@
 // La séance en cours : un objet simple, modifié par ces fonctions. Aucune ne compte les secondes :
 // tout se calcule à partir de l'heure de départ, donc tout reste juste après un écran verrouillé.
 import { exo, reposDe } from './tirage.js';
+import { serieLegere } from './charge.js';
 
 export const ISO = { prep: 6, tenir: 10, pause: 4, fois: 5, bloc: 76 };
 const DEUX_HEURES = 2 * 3600000;
+export const CHAUFFE = 300;
 
-export function cree({ id, plan, muscles, lieu, niveau, duree, nom = null, infos }, ctx, t) {
-  return { v: 1, id, debut: t, lieu, niveau, duree, muscles, nom, pause: 0, pauseDepuis: null, index: 0, exoDepuis: t, repos: null, effort: null, action: t, sorties: 0, hautFini: false, terminee: null,
+// chauffe : { id } d'un cardio doux à faire avant, ou null. leger : propose une série légère à la première machine de chaque muscle.
+export function cree({ id, plan, muscles, lieu, niveau, duree, nom = null, infos, chauffe = null, leger = false }, ctx, t) {
+  return { v: 1, id, debut: t, lieu, niveau, duree, muscles, nom, pause: 0, pauseDepuis: null, index: 0, exoDepuis: t, repos: null, effort: null, action: t, sorties: 0, hautFini: false, terminee: null, chauffe, leger,
     exos: plan.map(p => ligneSeance(p, ctx, infos(p.id))) };
 }
 export function ligneSeance(p, ctx, { conseil, derniere, record }) {
@@ -40,6 +43,28 @@ export function finRepos(s, t) { s.repos = null; return touche(s, t); }
 export function corrige(s, i, serie, t) { Object.assign(courant(s).series[i], serie); return touche(s, t); }
 export function supprime(s, i, t) { courant(s).series.splice(i, 1); return touche(s, t); }
 
+// L'échauffement ne compte pas dans la séance : elle commence quand il finit, et la durée choisie reste entière.
+export function finChauffe(s, t) {
+  if (!s.chauffe) return s;
+  for (const x of s.exos) x.temps = 0;
+  Object.assign(s, { chauffe: null, effort: null, debut: t, pause: 0, pauseDepuis: null, exoDepuis: t });
+  return touche(s, t);
+}
+// Série légère à proposer maintenant, ou null : une par muscle, avant la première vraie série, seulement avec une charge.
+export function legere(s, x, e) {
+  if (!s.leger || x.leger || x.series.length || x.passe || x.bloc !== 'exo' || e.m !== 'kg' || e.u === 's' || e.secondes) return null;
+  if (s.exos.some(y => y !== x && y.muscle === x.muscle && (y.series.length || y.leger))) return null;
+  const kg = serieLegere(x.val?.kg ?? x.cible.kg, e);
+  return kg === null ? null : { kg, r: Math.min(10, x.cible.r ?? 10) };
+}
+// Machine prise : l'exercice suivant passe devant, celui-ci revient juste après. Rend faux s'il n'y en a pas d'autre.
+export function reporte(s, t) {
+  const j = suivant(s); if (j < 0 || j === s.index) return false;
+  range(s, t);
+  if (j > s.index) { const [x] = s.exos.splice(s.index, 1); s.exos.splice(j, 0, x); s.index = j - 1; } else s.index = j;
+  s.exoDepuis = s.pauseDepuis ? null : t; s.effort = null; touche(s, t); return true;
+}
+
 export function pause(s, t) { if (s.pauseDepuis === null) { range(s, t); s.pauseDepuis = t; } return touche(s, t); }
 export function reprend(s, t) {
   if (s.pauseDepuis === null) return s;
@@ -57,8 +82,9 @@ export function suivant(s) {
 
 // L'exercice est fini pour aujourd'hui. À la deuxième sortie, tout le haut du corps s'arrête.
 export function epauleSortie(s, estHaut, t) {
-  const x = courant(s);
-  x.sorti = true; x.passe = true; s.repos = null; s.effort = null; s.sorties++;
+  // Pendant l'échauffement, aucun exercice de la séance n'est en cause.
+  if (!s.chauffe) { const x = courant(s); x.sorti = true; x.passe = true; }
+  s.repos = null; s.effort = null; s.sorties++;
   if (s.sorties >= 2) { s.hautFini = true; for (const y of s.exos) if (!y.series.length && estHaut(y.id)) y.passe = true; }
   return touche(s, t);
 }

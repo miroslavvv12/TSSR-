@@ -3,12 +3,12 @@ import { session } from '../../session.js';
 import { MUSCLES } from '../../donnees/donnees.js';
 import { exo, refus, remplacants, niveauEpaule } from '../../calculs/tirage.js';
 import { historiqueExo, meilleure } from '../../calculs/seances.js';
-import { nombreSaisi } from '../../calculs/dates.js';
-import { h, icone, montre, page, bouton, section, feuille, champ, annonce } from '../dom.js';
+import { h, icone, montre, page, bouton, section, annonce } from '../dom.js';
 import { contexte, infosExo, nomExo, exoRegle } from '../contexte.js';
 import { exercice3D, vignette } from '../../trois/vue.js';
 import { autorise } from '../reglages/exercices.js';
 import { terme } from '../glossaire.js';
+import { regleMachine } from './machine.js';
 import { ilYA, series, serie, kilos, nb } from '../formats.js';
 
 const RISQUE = 'Cet exercice met l\'épaule en position fragile : bras levé, écarté ou tiré vers l\'arrière avec du poids.';
@@ -20,14 +20,7 @@ export async function ecran(id, { retour, choisit = null }) {
   // L'exercice conseillé à la place doit être faisable : sinon on prend le plus proche.
   const alt = e.alt && !refus(e.alt, exo(e.alt, ctx), ctx, exo(e.alt, ctx).g[0]) ? e.alt : e.risque ? remplacants(id, [id], ctx)[0] : null, scene = exercice3D(id, e, { grand: true });
   const actions = choisit ? [bouton('Ajouter à ma séance', async () => { if (bloque && !await autorise(id, true)) return; choisit(id); })] : [];
-  const reglage = async () => {
-    const a = champ({ nom: 'Mes réglages', aide: 'Hauteur du siège, cran du dossier, accroche…', valeur: m?.note || '', max: 200 }), k = charge && champ({ nom: 'Charge de départ', mode: 'decimal', valeur: nb(e.k), max: 6, unite: 'kg' }), p = charge && champ({ nom: 'Poids d\'une plaque', aide: 'Ce qu\'ajoute la machine quand tu descends la goupille d\'un cran.', mode: 'decimal', valeur: nb(e.p), max: 5, unite: 'kg' });
-    for (;;) {
-      if (!await feuille({ titre: 'Ta machine', texte: [a.noeud, k && k.noeud, p && p.noeud].filter(Boolean), boutons: [['Enregistrer', true], ['Annuler', null]] })) return;
-      const vk = k ? nombreSaisi(k.valeur) : null, vp = p ? nombreSaisi(p.valeur) : null; if (k && (vk === null || vk > 600)) { k.dit('Entre une charge en kilos.'); continue; } if (p && (vp === null || vp < .25 || vp > 50)) { p.dit('Entre 0,25 et 50 kilos.'); continue; }
-      const base = exo(id, ctx); await change(c => { c.machines[id] = { note: a.valeur.trim(), k: vk === base.k ? null : vk, p: vp === base.p ? null : vp }; }); ici(); return annonce('Réglages gardés. Ils s\'afficheront pendant la séance.');
-    }
-  };
+  const reglage = async () => { if (await regleMachine(id, ctx)) { ici(); annonce('Réglages gardés. Ils s\'afficheront pendant la séance.'); } };
   const p = page({ titre: e.n, retour, actions, classe: 'fiche' }, scene || h('p', { class: 'encadre' }, 'Pas de dessin pour un exercice que tu as créé.'),
     h('div', { class: 'groupe' }, ...e.g.map((x, i) => h('span', { class: 'etiquette-muscle' + (i ? ' second' : '') }, MUSCLES[x]))),
     h('p', { class: 'consigne' }, e.t),

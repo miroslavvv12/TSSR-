@@ -4,17 +4,17 @@ import { identifiant } from '../../stockage/schema.js';
 import { MUSCLES } from '../../donnees/donnees.js';
 import { noms } from '../../calculs/semaine.js';
 import { remplacants, melangeSeance } from '../../calculs/tirage.js';
-import { h, icone, montre, page, bouton, feuille, champ, annonce } from '../dom.js';
+import { h, icone, montre, page, bouton, feuille, champ, annonce, liste, bascule } from '../dom.js';
 import { vignette } from '../../trois/vue.js';
 import { terme } from '../glossaire.js';
 import { minutes, prevu, pluriel } from '../formats.js';
-import { prepare, secondesDuPlan, ligneDe, infosExo, exoRegle, MUSCLES as M } from './conseil.js';
+import { prepare, secondesDuPlan, ligneDe, infosExo, exoRegle, chauffePour, MUSCLES as M } from './conseil.js';
 import { contexte } from '../contexte.js';
 import { demandeMinutes } from './accueil.js';
 
 // plan : fourni quand la séance vient d'un modèle ; sinon elle est tirée d'après les muscles et la durée.
 export function ecran({ retour, muscles, minutes: duree = null, lieu, solidite = false, creneau = null, plan = null, nom = null }) {
-  let ctx, avis = [], cardio = true, modele = !!plan;
+  let ctx, avis = [], cardio = true, modele = !!plan, chauffe = session.docs.lis('reglages').echauffement;
   const prepareTout = () => { const r = prepare({ muscles, minutes: duree, lieu, solidite, cardio }); plan = r.plan; avis = r.avis; ctx = r.ctx; };
   if (plan) ctx = { ...contexte(), lieu }; else prepareTout();
   const e = id => exoRegle(id, ctx), dessine = () => { const y = scrollY; affiche(); scrollTo(0, y); };
@@ -39,7 +39,7 @@ export function ecran({ retour, muscles, minutes: duree = null, lieu, solidite =
   }
   const remplace = (i, id) => { const p = plan[i], q = [...plan]; q[i] = { ...ligneDe(id, ctx, M[p.muscle] && e(id).g.includes(p.muscle) ? p.muscle : e(id).g[0]), bloc: p.bloc, ...(p.bloc === 'solidite' ? { series: p.series, repos: p.repos } : {}) }; change(q); };
   const ajoute = async () => (await import('./catalogue.js')).ecran({ retour: dessine, deja: plan.map(x => x.id), choisit: id => { const i = plan.findIndex(p => p.bloc !== 'exo'), q = [...plan]; q.splice(i < 0 ? q.length : i, 0, ligneDe(id, ctx)); change(q); } });
-  const demarre = async () => (await import('./seance.js')).demarre({ plan, muscles: muscles || [...new Set(plan.map(p => e(p.id).g[0]))], lieu, duree, nom, creneau, ctx });
+  const demarre = async () => (await import('./seance.js')).demarre({ plan, muscles: muscles || [...new Set(plan.map(p => e(p.id).g[0]))], lieu, duree, nom, creneau, chauffe, ctx });
   async function enregistre() {
     const c = champ({ nom: 'Nom', valeur: nom || '', max: 60 }), r = await feuille({ titre: 'Enregistrer cette séance', texte: ['Elle apparaîtra dans « Séances toutes prêtes ».', c.noeud], boutons: [['Enregistrer', true], ['Annuler', null]] }); if (!r) return;
     const t = c.valeur.trim() || 'Ma séance'; await session.docs.change('modeles', l => { l.push({ id: identifiant('m'), nom: t, lieu, liste: plan.map(p => p.id + (p.minutes ? ':' + p.minutes : '')) }); }); annonce('Séance enregistrée.');
@@ -48,17 +48,18 @@ export function ecran({ retour, muscles, minutes: duree = null, lieu, solidite =
     return avis.map(a => a.genre === 'manque' ? `${MUSCLES[a.muscle]} : ${a.n ? `seulement ${pluriel(a.n, 'exercice')}` : 'aucun exercice'} possible${a.n > 1 ? 's' : ''} ${lieu === 'maison' ? 'à la maison' : 'avec tes réglages'}.` : `Trop court pour ${a.muscles} muscles : garde-en ${a.possible} pour tenir dans le temps.`);
   }
   function affiche() {
-    const s = secondesDuPlan(plan, ctx), blocs = [['exo', null], ['solidite', 'solidite'], ['cardio', 'cardio']];
+    const s = secondesDuPlan(plan, ctx), blocs = [['exo', null], ['solidite', 'solidite'], ['cardio', 'cardio']], doux = plan.length ? chauffePour(plan, ctx) : null;
     const carte = (p, i) => { const x = e(p.id), c = infosExo(p.id, ctx).conseil; return h('button', { type: 'button', class: 'exo', onclick: () => ouvre(i), 'aria-label': `${x.n}, ${prevu(p, x, c)}. Modifier` }, vignette(p.id, x), h('span', { class: 'corps' }, h('b', {}, x.n), h('span', { class: 'nb' }, prevu(p, x, c)), h('small', {}, M[p.muscle] || M[x.g[0]])), icone('suite')); };
     const change5 = async () => { const m = await demandeMinutes('Combien de temps ?', duree ? String(duree) : ''); if (m !== null) { duree = m; if (modele && muscles) { modele = false; } if (muscles) prepareTout(); dessine(); } };
     montre(page({ titre: nom || 'Ta séance', retour, actions: [bouton(`Démarrer · ${minutes(s / 60)}`, demarre)].map(b => { b.prepend(icone('lecture')); b.disabled = !plan.length; return b; }) },
       h('div', { class: 'resume-seance' }, h('p', { class: 'fort' }, nom ? pluriel(plan.length, 'exercice') : noms(muscles)), h('p', { class: 'doux' }, [`${pluriel(plan.length, 'exercice')}, environ ${minutes(s / 60)}`, lieu === 'salle' ? 'Salle' : 'Maison'].join(' · '))),
       muscles && h('div', { class: 'groupe' }, h('button', { type: 'button', class: 'puce', onclick: change5 }, icone('chrono'), duree ? minutes(duree) : 'Durée libre'), h('button', { type: 'button', class: 'puce', onclick: () => change(melangeSeance(plan)) }, icone('melange'), 'Mélanger')),
       ...textesAvis().map(t => h('p', { class: 'encadre' }, t)),
+      doux && liste(bascule({ nom: 'Échauffement', detail: `${doux.id ? '5 minutes tranquilles, en plus, puis une' : 'Une'} série légère à la première machine de chaque muscle`, valeur: chauffe, change: v => { chauffe = v; } })),
       ...blocs.flatMap(([b, t]) => { const l = plan.map((p, i) => [p, i]).filter(([p]) => p.bloc === b); if (!l.length) return []; return [t && h('div', { class: 'entre titre-bloc' }, h('h2', {}, t === 'solidite' ? terme('solidite', 'Bloc solidité') : 'Cardio pour finir'), h('button', { type: 'button', class: 'lien', onclick: () => { if (t === 'solidite') solidite = false; else cardio = false; if (modele) change(plan.filter(p => p.bloc !== b)); else { prepareTout(); dessine(); } } }, 'Retirer')), h('div', { class: 'liste' }, ...l.map(([p, i]) => carte(p, i)))]; }),
       !plan.length && h('p', { class: 'encadre' }, 'Aucun exercice dans cette séance.'),
       h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: ajoute }, icone('plus'), 'Ajouter'), h('button', { type: 'button', class: 'bouton discret', onclick: enregistre }, icone('etoile'), 'Enregistrer')),
-      h('p', { class: 'aide' }, 'Échauffe-toi 5 minutes, puis fais une première série légère sur chaque machine.')));
+      lieu === 'maison' && h('p', { class: 'aide' }, 'Avant de commencer, bouge 5 minutes sans forcer, en marchant sur place par exemple.')));
   }
   affiche();
 }

@@ -1,6 +1,6 @@
 // Forme attendue de chaque document. Ce qui vient d'un fichier importé est reconstruit champ par champ :
 // un champ inconnu, un mauvais type ou un nombre impossible fait refuser le fichier.
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 export class Invalide extends Error {}
 const non = (ou, quoi) => { throw new Invalide(`${ou} : ${quoi}`); };
 
@@ -43,7 +43,7 @@ export const DOCUMENTS = {
   pesees: liste(objet({ jour, kg: nombre(30, 300) }), 20000),
   tailles: liste(objet({ jour, cm: nombre(40, 250) }), 20000),
   reglages: objet({ verrou: parmi(0, 1, 5, 15), theme: parmi('auto', 'clair', 'sombre'), accordMedical: bool, accordLe: peutEtre(jour), niveau: entier(0, 3), niveauLe: peutEtre(jour), lieu, son: bool,
-    repos: peutEtre(entier(15, 600)), solidite: bool, espacer: bool, prenom: texte(30), objectif: peutEtre(entier(1, 14)), frequence: peutEtre(entier(1, 14)), elastiques: bool, codeBarres: bool }),
+    repos: peutEtre(entier(15, 600)), solidite: bool, espacer: bool, prenom: texte(30), objectif: peutEtre(entier(1, 14)), frequence: peutEtre(entier(1, 14)), elastiques: bool, codeBarres: bool, echauffement: bool }),
   etat: objet({ creeLe: jour, sauvegardeLe: peutEtre(jour), depart: parmi('profil', 'epaule', 'objectif', 'fini'), hausseVue: peutEtre(jour), rappelLe: peutEtre(jour), plusTard: peutEtre(jour), espacerLe: peutEtre(jour) }),
   // Sorties d'épaule, une ligne par sortie.
   sorties: liste(objet({ id: ident, jour, heure, exo: peutEtre(ident), seance: peutEtre(ident), rentree: peutEtre(bool) }), 60000),
@@ -85,6 +85,6 @@ export const verifieTout = docs => {
 export const DEFAUTS = {
   pesees: [], tailles: [], sorties: [], creneaux: [], exosPerso: {}, modeles: [], alimentsPerso: [], recettes: [], repasTypes: [], courses: null, encours: null,
   choixExos: { favoris: [], absents: [], machines: {}, autorises: [], kine: [], remis: [] }, choixAliments: { favoris: [], recents: [], cru: {}, refuses: [] },
-  reglages: { verrou: 5, theme: 'auto', accordMedical: false, accordLe: null, niveau: 0, niveauLe: null, lieu: 'salle', son: true, repos: null, solidite: true, espacer: false, objectif: null, frequence: null, prenom: '', elastiques: false, codeBarres: false },
+  reglages: { verrou: 5, theme: 'auto', accordMedical: false, accordLe: null, niveau: 0, niveauLe: null, lieu: 'salle', son: true, repos: null, solidite: true, espacer: false, objectif: null, frequence: null, prenom: '', elastiques: false, codeBarres: false, echauffement: true },
 };
 export const identifiant = prefixe => prefixe + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, '0');

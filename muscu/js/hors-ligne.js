@@ -19,7 +19,13 @@ function demande(service, question) {
 const service = () => enregistrement && (enregistrement.waiting || enregistrement.active);
 
 export async function etat() { const s = service(); return s ? demande(s, 'etat') : null; }
-export async function cherche() { if (enregistrement && navigator.onLine) await enregistrement.update().catch(() => {}); return etat(); }
+// Attend la fin d'un téléchargement commencé, une minute au plus : sinon l'écran dirait « aucune nouvelle version » pendant qu'elle arrive.
+const arrive = s => new Promise(ok => { const t = setTimeout(ok, 60000); s.addEventListener('statechange', () => { if (s.state !== 'installing') { clearTimeout(t); ok(); } }); });
+export async function cherche(enCours = () => {}) {
+  if (enregistrement && navigator.onLine) await enregistrement.update().catch(() => {});
+  if (enregistrement?.installing && enregistrement.active) { enCours(); await arrive(enregistrement.installing); }
+  return etat();
+}
 export async function applique() { await demande(service(), 'applique'); location.reload(); }
 export async function revient() {
   const s = enregistrement?.active || (await navigator.serviceWorker.getRegistration('./'))?.active;

@@ -31,6 +31,9 @@ export function conseille(e, passe, { niveau, aujourdhui }) {
   return { ...vide, [unite]: cible, raison: toutes && cible >= plafond ? 'Tu es au maximum utile : passe à une version plus difficile.' : 'Même objectif que la dernière fois.' };
 }
 
+// Série légère avant la vraie charge : environ la moitié, arrondie à la plaque du dessous. Rien si une plaque pèse déjà trop.
+export function serieLegere(kg, e) { const n = Math.floor((kg ?? 0) / 2 / e.p + 1e-9); return n >= 1 ? arrondi(n * e.p) : null; }
+
 // Après 8 séances au même niveau, si la plupart sont faciles ou bien, on propose le niveau suivant. Jamais d'office.
 export function niveauSuivant(seances, { niveau, niveauLe }) {
   if (niveau >= NIVEAUX.length - 1) return null;

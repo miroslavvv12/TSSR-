@@ -4,7 +4,8 @@ import { MUSCLES } from '../../donnees/donnees.js';
 import { contexte, infosExo, exoRegle, pauseHaut } from '../contexte.js';
 import { propose, creneauxParDefaut, dureeHabituelle, frequenceParDefaut, duHaut, lundiDe, faitesPour } from '../../calculs/semaine.js';
 import { avecSolidite } from '../../calculs/suite.js';
-import { construit, ligne, total } from '../../calculs/tirage.js';
+import { construit, ligne, total, candidats, exo } from '../../calculs/tirage.js';
+import { CATALOGUE } from '../../donnees/corrections.js';
 import { jourSeance, musclesTravailles, solideFaite } from '../../calculs/seances.js';
 import { joursEntre } from '../../calculs/dates.js';
 
@@ -32,6 +33,12 @@ export const passagesSolidite = ctx => ctx.seances.filter(solideFaite).length;
 export function prepare({ muscles, minutes, lieu, solidite, cardio = true }, base = contexte()) {
   const ctx = { ...base, lieu, hautFini: pauseHaut(base) }, avec = solidite && (minutes === null || minutes >= 30);
   return { ...construit({ muscles, minutes, solidite: avec, passages: passagesSolidite(ctx), cardio }, ctx), ctx, solidite: avec };
+}
+// Échauffement d'une séance avec des charges : un cardio doux d'abord, sauf si elle commence déjà par du cardio.
+export function chauffePour(plan, ctx) {
+  if (ctx.lieu !== 'salle' || !plan.some(p => p.bloc === 'exo' && exo(p.id, ctx)?.m === 'kg')) return null;
+  const id = exo(plan[0].id, ctx).m === 'temps' ? null : candidats('cardio', ctx).find(c => CATALOGUE[c.id])?.id;
+  return { id: id || null };
 }
 export const secondesDuPlan = (plan, ctx) => total(plan, ctx);
 export const ligneDe = (id, ctx, muscle) => ligne(id, ctx, muscle);

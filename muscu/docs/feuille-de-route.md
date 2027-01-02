@@ -1,6 +1,6 @@
 # Feuille de route
 
-## État : version 1.0.1, les sept étapes sont faites
+## État : version 1.1.0, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.
@@ -8,6 +8,14 @@
 5. **Catalogue** : 146 exercices, chacun avec son geste en 3D et ses muscles en rouge.
 6. **Plus** : idées de repas, listes de courses, code-barres avec Open Food Facts.
 7. **Finition** : accessibilité, contrastes, petit écran, tests automatiques.
+
+## Ajouts de la version 1.1.0
+- **Échauffement** : 5 minutes tranquilles, puis une série légère à la première machine de chaque muscle. Rien ne compte dans les séries, les records ou la durée. Réglable.
+- **Pendant la séance** : « Comment faire » (la consigne, les muscles, les réglages de la machine) et « Machine prise » (la suivante d'abord, un remplacement, ou « ma salle ne l'a pas »).
+- **Fin du repos** : un cadre de couleur, en plus du son, pour un téléphone en silencieux.
+- **Progrès** : cette semaine à côté de la précédente. **Calories** : rappel de pesée après 7 jours.
+- **Séance sur un seul écran** : mesurée sur six tailles d'iPhone, encoche comprise.
+- **Retour à la version précédente** : les données reprennent le format qu'elle sait lire.
 
 ## À vérifier sur un vrai iPhone
 Ces points ne peuvent pas être prouvés par les tests automatiques :
@@ -29,4 +37,3 @@ Ces points ne peuvent pas être prouvés par les tests automatiques :
 
 ## Idées pour plus tard (rien de commencé)
 - Lier les pesées à l'appli Santé : impossible depuis une appli web.
-- Comparer deux périodes dans Progrès.

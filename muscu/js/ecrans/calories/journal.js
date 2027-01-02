@@ -9,7 +9,7 @@ import { jourSeance, depenseEstimee } from '../../calculs/seances.js';
 import { identifiant } from '../../stockage/schema.js';
 import { h, icone, montre, section, feuille, champ, annonce } from '../dom.js';
 import { pageOnglet, ouvreOnglet } from '../onglets.js';
-import { contexte, journal, changeJournal, dernierPoids, toutesSeances } from '../contexte.js';
+import { contexte, journal, changeJournal, dernierPoids, dernierePesee, toutesSeances } from '../contexte.js';
 import { terme } from '../glossaire.js';
 import { nb, quand, maj, pluriel } from '../formats.js';
 import { cible, quantite, aliment, ajoute, copie, chargeCiqual } from './commun.js';
@@ -36,6 +36,7 @@ export function ecran(options = {}) {
     h('div', { class: 'carte saisie-repas' }, h('h2', {}, 'Qu\'est-ce que tu as mangé ?'), zone, h('div', { class: 'bande repas-choix', role: 'radiogroup', 'aria-label': 'Repas' }, ...REPAS.map(([x, n]) => h('button', { type: 'button', role: 'radio', class: 'puce', 'aria-checked': String(x === ou), onclick: () => { repas = x; ici(); } }, n))), va1, h('p', { class: 'aide' }, 'Écris, ou dicte avec le micro du clavier.')),
     h('div', { class: 'entre jour-nav' }, h('button', { type: 'button', class: 'rond', 'aria-label': 'Jour précédent', onclick: () => passe(-1) }, icone('retour')), h('h2', {}, titre), h('button', { type: 'button', class: 'rond', 'aria-label': 'Jour suivant', disabled: joursEntre(auj, jour) >= 1, onclick: () => passe(1) }, icone('suite'))),
     resultat, depense ? h('p', { class: 'encadre' }, `Ton entraînement a dépensé environ ${nb(depense, 0)} kcal. C'est une estimation : elle n'est pas ajoutée à ce qu'il te reste.`) : null,
+    jour === auj && c && joursEntre(dernierePesee(), auj) >= 7 ? h('div', { class: 'encadre pesee' }, h('p', {}, `Dernière pesée il y a ${pluriel(joursEntre(dernierePesee(), auj), 'jour')}. Ta cible en dépend.`), h('button', { type: 'button', class: 'bouton discret court', onclick: async () => (await import('../progres/accueil.js')).demandeMesure('poids', ici) }, 'Me peser')) : null,
     vide && hierPlein ? h('button', { type: 'button', class: 'bouton discret', onclick: async () => { await changeJournal(jour, x => { for (const r of Object.keys(x)) x[r] = copie(jh[r]); }); ici(); annonce('Journée recopiée.'); } }, icone('copie'), 'Recopier ' + (jour === auj ? 'hier' : 'la veille')) : null,
     ...REPAS.map(([x, n]) => blocRepas(x, n, j[x], ici, retour)), !vide ? h('button', { type: 'button', class: 'lien', onclick: () => copieJour(j) }, 'Copier cette journée vers un autre jour') : null,
     section('Pour t\'aider', h('div', { class: 'raccourcis-ecrans' }, ...[['repas', 'Idées de repas', 'À ta cible', './menus.js'], ['courses', 'Courses', budget(), './courses.js'], ['liste', 'Recettes', pluriel(session.docs.lis('recettes').length, 'recette'), './recettes.js'], ['balance', 'Ma vraie dépense', 'Mesurée sur toi', './mon-calcul.js']].map(([i, a, b, f]) => h('button', { type: 'button', class: 'tuile', onclick: va(f) }, icone(i), h('b', {}, a), h('span', {}, b)))))));

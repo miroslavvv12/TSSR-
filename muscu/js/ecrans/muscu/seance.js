@@ -13,16 +13,18 @@ import { h, icone, montre, feuille, annonce, champ } from '../dom.js';
 
 import { chrono, rebours, serie, series, kilos, minutes, heure, ilYA, nb } from '../formats.js';
 import { infosExo } from '../contexte.js';
+import { commentFaire, machinePrise } from './seance-aides.js';
 
 const t = () => Date.now(), son = nom => joue(nom, vive.reglages.son !== false);
 let horloge = null, scene = { id: null, noeud: null }, vu = {}, dernier = '', differe = null;
 
-export async function demarre({ plan, muscles, lieu, duree, nom = null, creneau = null, ctx }) {
+export async function demarre({ plan, muscles, lieu, duree, nom = null, creneau = null, ctx, chauffe = ctx.reglages.echauffement }) {
   debloque();
   if (vive.s) { const r = await feuille({ titre: 'Une séance est déjà en cours', boutons: [['La reprendre', 'reprend'], ['La terminer maintenant', 'fin'], ['Annuler', null]] }); if (r === 'reprend') return ecran(); if (r === 'fin') return finit(vive.s.action, true); return; }
   const perso = Object.fromEntries(Object.entries(ctx.perso).filter(([id]) => plan.some(p => p.id === id)));
   Object.assign(vive, { perso, machines: Object.fromEntries(Object.entries(ctx.machines || {}).filter(([id]) => plan.some(p => p.id === id))), reglages: { son: ctx.reglages.son, theme: ctx.reglages.theme }, sorties: [] });
-  vive.s = { ...S.cree({ id: identifiant('s'), plan, muscles, lieu, niveau: ctx.niveau, duree, nom, infos: id => infosExo(id, ctx) }, ctx, t()), creneau };
+  const { chauffePour } = await import('./conseil.js'), doux = chauffe ? chauffePour(plan, { ...ctx, lieu }) : null;
+  vive.s = { ...S.cree({ id: identifiant('s'), chauffe: doux?.id ? { id: doux.id } : null, leger: !!doux, plan, muscles, lieu, niveau: ctx.niveau, duree, nom, infos: id => infosExo(id, ctx) }, ctx, t()), creneau };
   await garde(); ecran();
 }
 
@@ -47,29 +49,31 @@ export async function ecran() {
 
 /* ---- L'écran ---- */
 function affiche() {
-  const s = vive.s; if (!s) return; const x = S.courant(s), e = exoVif(x.id), fait = S.complet(x, e), y = scrollY;
-  if (scene.id !== x.id) { scene = { id: x.id, noeud: exercice3D(x.id, e, { arret: 30000 }) || h('div', { class: 'scene vide' }, icone('muscu')) }; }
+  const s = vive.s; if (!s) return; const c = s.chauffe, x = S.courant(s), e = exoVif(x.id), fait = S.complet(x, e), y = scrollY, montree = c ? c.id : x.id;
+  if (scene.id !== montree) { scene = { id: montree, noeud: exercice3D(montree, c ? exoVif(c.id) : e, { arret: 30000 }) || h('div', { class: 'scene vide' }, icone('muscu')) }; }
   vu = {}; const derniere = x.derniere && series(x.derniere.series, e), sousNom = s.exos.length > 1 ? `Exercice ${s.index + 1} sur ${s.exos.length}` : MUSCLES[x.muscle];
-  const p = h('main', { class: 'page seance' },
+  const p = h('main', { class: 'page seance' + (x.series.length && !c ? ' s-apres' + (s.repos ? ' s-souffle' : '') : '') },
     h('header', { class: 's-tete' }, h('button', { type: 'button', class: 'rond', 'aria-label': 'Revenir à l\'accueil, la séance continue', onclick: () => avecCode(async () => { quitte(); (await import('../onglets.js')).ouvreOnglet('muscu'); }) }, icone('retour')),
       h('div', { class: 's-temps' }, vu.total = h('b', { class: 'nb' }), vu.reste = h('small', {})),
       h('button', { type: 'button', class: 'rond', 'aria-label': s.pauseDepuis ? 'Reprendre' : 'Mettre en pause', onclick: () => agit(z => z.pauseDepuis ? S.reprend(z, t()) : S.pause(z, t())) }, icone(s.pauseDepuis ? 'lecture' : 'pause')),
       h('button', { type: 'button', class: 'rond', 'aria-label': 'Tous les exercices, terminer', onclick: menu }, icone('liste'))),
-    h('div', { class: 's-avance', 'aria-hidden': 'true' }, ...s.exos.map((z, i) => h('i', { class: i === s.index ? 'la' : z.passe ? 'passe' : S.complet(z, exoVif(z.id)) ? 'fait' : '' }))),
+    h('div', { class: 's-avance', 'aria-hidden': 'true' }, ...s.exos.map((z, i) => h('i', { class: i === s.index && !c ? 'la' : z.passe ? 'passe' : S.complet(z, exoVif(z.id)) ? 'fait' : '' }))),
     scene.noeud,
-    h('div', { class: 's-exo' }, h('p', { class: 's-sous' }, h('span', {}, sousNom), vu.exo = h('span', { class: 'nb' })), h('h1', { tabindex: '-1' }, e.n),
+    c ? h('div', { class: 's-exo' }, h('p', { class: 's-sous' }, 'Avant de commencer'), h('h1', { tabindex: '-1' }, 'Échauffement'), h('p', { class: 's-but' }, '5 minutes tranquilles'), h('p', { class: 'doux petit' }, 'Vélo, marche : ce que tu veux. Tu dois pouvoir parler.'))
+    : h('div', { class: 's-exo' }, h('p', { class: 's-sous' }, h('span', {}, sousNom), vu.exo = h('span', { class: 'nb' })), h('h1', { tabindex: '-1' }, e.n),
       h('p', { class: 's-but' }, but(x, e)), e.note && h('p', { class: 's-note' }, icone('reglages'), e.note),
       derniere ? h('p', { class: 'doux petit' }, `${maj1(ilYA(x.derniere.jour))} : ${derniere}`) : null,
       x.conseil.court ? h('p', { class: 's-court' }, 'Mouvement plus court que d\'habitude.') : null),
-    x.series.length && e.m !== 'iso' ? h('div', { class: 's-series' }, ...x.series.map((z, i) => h('button', { type: 'button', class: 'nb', 'aria-label': `Série ${i + 1} : ${serie(z, e)}. Corriger`, onclick: () => corrige(i) }, serie(z, e)))) : null,
-    h('footer', { class: 's-bas' }, ...panneau(s, x, e, fait), h('button', { type: 'button', class: 's-epaule', onclick: epaule }, icone('epaule'), 'Mon épaule est sortie')));
+    c || s.effort || s.pauseDepuis ? null : h('div', { class: 's-outils' }, h('button', { type: 'button', onclick: comment }, icone('info'), 'Comment faire'), !x.series.length && !x.passe && !x.sorti ? h('button', { type: 'button', onclick: () => prise() }, icone('melange'), e.salle ? 'Machine prise' : 'Changer') : null),
+    !c && x.series.length && e.m !== 'iso' ? h('div', { class: 's-series' }, ...x.series.map((z, i) => h('button', { type: 'button', class: 'nb', 'aria-label': `Série ${i + 1} : ${serie(z, e)}. Corriger`, onclick: () => corrige(i) }, serie(z, e)))) : null,
+    h('footer', { class: 's-bas' }, ...(c && !s.pauseDepuis ? chauffe(s) : panneau(s, x, e, fait)), h('button', { type: 'button', class: 's-epaule', onclick: epaule }, icone('epaule'), 'Mon épaule est sortie')));
   document.getElementById('appli').replaceChildren(p); scrollTo(0, y); bat();
 }
 const maj1 = m => m.charAt(0).toUpperCase() + m.slice(1);
 function but(x, e) {
   if (e.m === 'temps') return 'Objectif : ' + minutes(x.cible.s / 60);
   if (e.m === 'iso') return `${e.blocs.length} blocs, 5 fois 10 secondes`;
-  return `${x.cible.series} ${x.cible.series > 1 ? 'séries' : 'série'} de ${x.cible.r ?? x.cible.s + ' s'}${e.cote ? ' ' + e.cote : ''}${x.cible.kg !== null ? ' à ' + kilos(x.cible.kg) : ''}`;
+  return `${x.cible.series} ${x.cible.series > 1 ? 'séries' : 'série'} de ${x.cible.r ?? x.cible.s + ' s'}${e.cote ? ' ' + e.cote : ''}${x.cible.kg !== null ? ' avec ' + kilos(x.cible.kg) : ''}`;
 }
 const gros = (nom, f, genre = 'principal', ic) => h('button', { type: 'button', class: 'bouton gros ' + genre, onclick: f }, ic && icone(ic), nom);
 
@@ -80,9 +84,20 @@ function panneau(s, x, e, fait) {
   if (fait && x.avis === null && e.m !== 'temps') return avis(s, x, e);
   if (fait) { const j = S.suivant(s); return [s.repos && petitRepos(), j >= 0 ? gros('Exercice suivant', () => agit(z => S.va(z, j, t()))) : h('p', { class: 'centre fort' }, 'Tous les exercices sont faits.'), j < 0 ? gros('Terminer la séance', () => finit(t())) : null, h('button', { type: 'button', class: 'lien', onclick: encore }, e.m === 'temps' ? 'Continuer cet exercice' : 'Encore une série')]; }
   if (s.repos) return repos(s, x, e);
+  const l = S.legere(s, x, e); if (l) return legere(x, l);
   return saisie(s, x, e);
 }
 const encore = () => agit(z => { const x = S.courant(z), e = exoVif(x.id); if (e.m === 'temps') { const d = x.series.pop(); z.effort = { genre: 'temps', debut: t() - (d?.s || 0) * 1000 }; } else if (e.m === 'iso') x.series = []; else x.cible.series = x.series.length + 1; x.avis = null; });
+
+/* ---- Échauffement ---- */
+function chauffe(s) {
+  if (s.effort?.genre !== 'chauffe') return [h('p', { class: 'aide centre s-petit' }, 'Ensuite, l\'appli te propose une série légère à la première machine de chaque muscle.'), gros('Démarrer les 5 minutes', () => { debloque(); agit(z => { z.effort = { genre: 'chauffe', debut: t() }; z.action = t(); }); }, 'principal', 'lecture'), h('button', { type: 'button', class: 'lien', onclick: () => agit(z => S.finChauffe(z, t())) }, 'Passer l\'échauffement')];
+  return [vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), gros('Je suis prêt, commencer', () => agit(z => S.finChauffe(z, t())), 'principal', 'ok')];
+}
+function legere(x, l) {
+  const suite = () => agit(z => { S.courant(z).leger = true; z.action = t(); });
+  return [h('p', { class: 's-bloc' }, 'D\'abord, une série légère', h('b', { class: 'nb s-legere' }, `${kilos(l.kg)} × ${l.r}`), 'Lente et facile. Elle ne compte pas.'), gros('C\'est fait', () => { debloque(); suite(); }, 'principal', 'ok'), h('button', { type: 'button', class: 'lien', onclick: suite }, 'Passer cette série légère')];
+}
 
 /* ---- Saisie d'une série ---- */
 // Ce qui est affiché avant de valider : la charge de la série d'avant, les répétitions de l'objectif.
@@ -116,9 +131,9 @@ async function corrige(i) {
 }
 
 /* ---- Repos ---- */
-const actionsRepos = () => h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: () => agit(z => S.prolonge(z, 15, t())) }, '+ 15 s'), h('button', { type: 'button', class: 'bouton principal', onclick: () => agit(z => S.finRepos(z, t())) }, 'Passer'));
+const actionsRepos = () => h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: () => agit(z => S.prolonge(z, 15, t())) }, '+ 15 s'), h('button', { type: 'button', class: 'bouton principal', onclick: () => agit(z => S.finRepos(z, t())) }, 'Passer le repos'));
 function repos(s, x, e) {
-  const v = valeurs(x), dit = x.series.length ? `Ensuite : série ${x.series.length + 1} sur ${x.cible.series}${v.kg !== null && e.m === 'kg' ? ', ' + kilos(v.kg) : ''}` : 'Installe-toi pour cet exercice';
+  const v = valeurs(x), l = S.legere(s, x, e), dit = l ? `Ensuite : série légère, ${kilos(l.kg)}` : x.series.length ? `Ensuite : série ${x.series.length + 1} sur ${x.cible.series}${v.kg !== null && e.m === 'kg' ? ', ' + kilos(v.kg) : ''}` : 'Installe-toi pour cet exercice';
   return [h('p', { class: 's-etat' }, 'Repos'), vu.repos = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), h('p', { class: 'centre doux' }, dit), actionsRepos()];
 }
 const jauge = () => h('progress', { class: 's-jauge', max: '1', value: '0', 'aria-hidden': 'true' });
@@ -135,15 +150,20 @@ function effort(s, x, e) {
   if (g === 'compte') return [vu.etat = h('p', { class: 's-etat' }), vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), gros('Arrêter ici', () => { const sec = Math.round((t() - s.effort.debut) / 1000); if (sec < 1) return agit(z => { z.effort = null; }); valide({ kg: e.m === 'kg' ? valeurs(x).kg : null, s: sec }); }, 'discret')];
   return [h('p', { class: 's-bloc' }, `Bloc ${x.series.length + 1} sur ${e.blocs.length}`, h('b', {}, e.blocs[x.series.length][0]), e.blocs[x.series.length][1]), vu.etat = h('p', { class: 's-etat' }), vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.fois = h('div', { class: 's-fois', 'aria-hidden': 'true' }, ...Array.from({ length: S.ISO.fois }, () => h('i'))), gros('Arrêter', () => agit(z => { z.effort = null; }), 'discret')];
 }
+// Le cadre de l'écran s'allume : utile quand l'iPhone est en silencieux.
+const signale = () => document.querySelector('.seance')?.classList.add('a-toi');
 // Cinq fois par seconde : seuls les chiffres changent. Tout part de l'heure, donc tout reste juste après un écran verrouillé.
 function bat() {
   const s = vive.s; if (!s || !vu.total?.isConnected) return; const n = s.pauseDepuis ?? t(), x = S.courant(s), e = exoVif(x.id), reste = S.resteSeance(s, t());
   vu.total.textContent = chrono(S.tempsTotal(s, t())); vu.reste.textContent = s.pauseDepuis ? 'en pause' : reste === null ? 'durée totale' : reste > 0 ? 'reste ' + minutes(Math.ceil(reste / 60000)) : 'temps prévu dépassé';
-  vu.exo.textContent = chrono(S.tempsExo(s, x, t())) + ' ici'; if (s.pauseDepuis) return;
+  if (s.chauffe) vu.reste.textContent = s.pauseDepuis ? 'en pause' : 'échauffement'; else vu.exo.textContent = chrono(S.tempsExo(s, x, t())) + ' ici'; if (s.pauseDepuis) return;
   const sonne = (cle, nom) => { if (dernier !== cle) { dernier = cle; son(nom); } }, decompte = (r, cle) => { const c = Math.ceil(r / 1000); if (c >= 1 && c <= 3) sonne(cle + c, 'tic'); };
   if (s.repos && vu.repos) {
     const r = S.resteRepos(s, t()); vu.repos.textContent = (vu.repos.classList.contains('s-petit-repos') ? 'Repos : ' : '') + rebours(Math.max(0, r)); if (vu.trait) vu.trait.value = 1 - Math.max(0, r) / (s.repos.duree * 1000); decompte(r, 'r' + s.repos.debut);
-    if (r <= 0) { if (r > -3000) son('fin'); s.repos = null; garde().catch(console.error); affiche(); }
+    if (r <= 0) { s.repos = null; garde().catch(console.error); affiche(); if (r > -3000) { son('fin'); signale(); } }
+  } else if (s.effort?.genre === 'chauffe') {
+    const r = S.CHAUFFE * 1000 - (n - s.effort.debut); vu.effort.textContent = rebours(Math.max(0, r)); vu.trait.value = 1 - Math.max(0, r) / (S.CHAUFFE * 1000); decompte(r, 'h' + s.effort.debut);
+    if (r <= 0) { if (r > -3000) son('fin'); agit(z => S.finChauffe(z, Math.min(t(), z.effort.debut + S.CHAUFFE * 1000))); if (r > -3000) signale(); }
   } else if (s.effort?.genre === 'temps') {
     const d = n - s.effort.debut; vu.effort.textContent = chrono(d); vu.trait.value = Math.min(1, d / 1000 / x.cible.s); if (d / 1000 >= x.cible.s && d / 1000 < x.cible.s + 3) sonne('t' + s.effort.debut, 'fin');
   } else if (s.effort?.genre === 'compte') {
@@ -159,23 +179,46 @@ function bat() {
 /* ---- Liste, ajouts, fin ---- */
 async function menu() {
   const s = vive.s, x = S.courant(s), ligne = (z, i) => { const e = exoVif(z.id); return h('button', { type: 'button', class: 'ligne' + (i === s.index ? ' courante' : ''), 'aria-current': i === s.index ? 'true' : null, onclick: ev => ev.target.closest('dialog').ferme(i) }, vignette(z.id, e), h('span', { class: 'corps' }, e.n, h('small', {}, z.sorti ? 'Arrêté : épaule sortie' : z.series.length ? series(z.series, e) : z.passe ? 'Passé' : 'À faire')), S.complet(z, e) ? icone('ok') : null); };
-  const r = await feuille({ titre: 'Ta séance', texte: [h('div', { class: 'liste' }, ...s.exos.map(ligne)), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('ajoute') }, icone('plus'), 'Ajouter'), !x.series.length && !x.passe ? h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('change') }, icone('melange'), 'Changer') : null, !x.passe && !S.complet(x, exoVif(x.id)) ? h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('passe') }, 'Passer') : null)], boutons: [['Terminer la séance', 'fin'], ['Revenir à l\'exercice', null]] });
-  if (typeof r === 'number') agit(z => S.va(z, r, t()));
+  const r = await feuille({ titre: 'Ta séance', texte: [h('div', { class: 'liste' }, ...s.exos.map(ligne)), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('ajoute') }, icone('plus'), 'Ajouter'), s.chauffe ? null : !x.series.length && !x.passe ? h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('change') }, icone('melange'), 'Changer') : null, !s.chauffe && !x.passe && !S.complet(x, exoVif(x.id)) ? h('button', { type: 'button', class: 'bouton discret', onclick: ev => ev.target.closest('dialog').ferme('passe') }, 'Passer') : null)], boutons: [[s.chauffe ? 'Revenir à l\'échauffement' : 'Revenir à l\'exercice', 'reste'], ['Terminer la séance', 'fin']] });
+  if (typeof r === 'number') agit(z => { S.finChauffe(z, t()); S.va(z, r, t()); });
   if (r === 'passe') agit(z => { S.courant(z).passe = true; z.repos = null; const j = S.suivant(z); if (j >= 0) S.va(z, j, t()); });
   if (r === 'fin') finit(t());
   if (r === 'ajoute' || r === 'change') avecCode(() => catalogue(r === 'change'));
 }
+const contexteSeance = async () => { const { contexte } = await import('../contexte.js'), s = vive.s; return { ...contexte(), lieu: s.lieu, hautFini: s.hautFini }; };
+async function comment() {
+  const x = S.courant(vive.s); if (await commentFaire(x, exoVif(x.id), { libre: !limitee() }) !== 'machine') return;
+  const { regleMachine } = await import('./machine.js'), m = await regleMachine(x.id, await contexteSeance()); if (!m) return;
+  vive.machines[x.id] = m; agit(z => { z.action = t(); }); annonce('Réglages gardés.');
+}
+async function prise(absente = false) {
+  const s = vive.s, x = S.courant(s), j = S.suivant(s), ctx = limitee() ? null : await contexteSeance(), { remplacants } = ctx ? await import('../../calculs/tirage.js') : {}, { exoRegle } = await import('../contexte.js');
+  const r = await machinePrise({ absente, machine: !!exoVif(x.id).salle, suivante: j >= 0 && j !== s.index ? exoVif(s.exos[j].id).n : null, autres: ctx && remplacants(x.id, s.exos.map(y => y.id), ctx).slice(0, 3).map(id => ({ id, e: exoRegle(id, ctx) })) });
+  if (r === 'suivante') agit(z => S.reporte(z, t()));
+  if (r === 'passe') agit(z => { S.courant(z).passe = true; z.repos = null; const k = S.suivant(z); if (k >= 0) S.va(z, k, t()); });
+  if (r === 'code') return avecCode(() => {});
+  if (r === 'catalogue') return catalogue(true);
+  if (r === 'absente') { const { session } = await import('../../session.js'); await session.docs.change('choixExos', c => { c.absents = [...c.absents.filter(y => y !== x.id), x.id]; }); annonce('Retirée de ta salle. Tu peux la remettre dans Réglages, « Ma salle ».'); return prise(true); }
+  if (r?.id) return pose(r.id, ctx, true);
+}
+// Met un exercice à la place de celui qui est affiché, ou juste après lui.
+async function pose(id, ctx, aLaPlace) {
+  const { ligneDe } = await import('./conseil.js'), s = vive.s, x = S.courant(s);
+  if (ctx.perso[id]) vive.perso[id] = ctx.perso[id]; if (ctx.machines[id]) vive.machines[id] = ctx.machines[id];
+  const p = aLaPlace && exoVif(id).g.includes(x.muscle) ? { ...ligneDe(id, ctx, x.muscle), ...(x.bloc === 'solidite' ? { bloc: x.bloc, series: x.cible.series, repos: x.cible.repos } : {}) } : ligneDe(id, ctx), l = S.ligneSeance(p, ctx, infosExo(id, ctx));
+  if (aLaPlace) s.exos[s.index] = { ...l, temps: x.temps }; else { s.exos.splice(s.index + 1, 0, l); if (S.complet(x, exoVif(x.id))) S.va(s, s.index + 1, t()); }
+  s.action = t(); await garde(); ecran(); annonce(aLaPlace ? 'Exercice changé.' : 'Exercice ajouté.');
+}
 async function catalogue(remplace) {
-  const { contexte } = await import('../contexte.js'), { ligneDe } = await import('./conseil.js'), s = vive.s, ctx = { ...contexte(), lieu: s.lieu, hautFini: s.hautFini };
-  clearInterval(horloge);
-  (await import('./catalogue.js')).ecran({ retour: ecran, deja: s.exos.map(x => x.id), muscle: remplace ? S.courant(s).muscle : null, hautFini: s.hautFini, choisit: id => { if (ctx.perso[id]) vive.perso[id] = ctx.perso[id]; if (ctx.machines[id]) vive.machines[id] = ctx.machines[id];
-    const l = S.ligneSeance(ligneDe(id, ctx), ctx, infosExo(id, ctx)); if (remplace) s.exos[s.index] = { ...l, temps: S.courant(s).temps }; else { s.exos.splice(s.index + 1, 0, l); if (S.complet(S.courant(s), exoVif(S.courant(s).id))) S.va(s, s.index + 1, t()); } s.action = t(); garde(); ecran(); annonce(remplace ? 'Exercice changé.' : 'Exercice ajouté.'); } });
+  const s = vive.s, ctx = await contexteSeance(); clearInterval(horloge);
+  (await import('./catalogue.js')).ecran({ retour: ecran, deja: s.exos.map(x => x.id), muscle: remplace ? S.courant(s).muscle : null, hautFini: s.hautFini, choisit: id => pose(id, ctx, remplace) });
 }
 async function epaule() {
-  const s = vive.s, x = S.courant(s), E = await import('../epaule.js'); s.effort = null; const r = await E.sortieEpaule({ exo: x.id, seance: s.id }); if (r === 'erreur') return affiche();
+  const s = vive.s, avant = !!s.chauffe, E = await import('../epaule.js'); s.effort = null; const r = await E.sortieEpaule({ exo: avant ? null : S.courant(s).id, seance: s.id }); if (r === 'erreur') return affiche();
   S.epauleSortie(s, estHaut, t()); await garde();
   if (r === 'non') { clearInterval(horloge); return E.ecranUrgence({ retour: ecran }); }
   affiche();
+  if (avant && !s.hautFini) { await feuille({ titre: 'Sortie notée', texte: 'Elle est arrivée avant le premier exercice. Tu peux continuer, ou remettre la séance à un autre jour.', boutons: [['Continuer', true], ['Arrêter là', null]] }) ? affiche() : finit(t()); return; }
   if (!s.hautFini) { await feuille({ titre: 'Exercice fini pour aujourd\'hui', texte: 'La prochaine fois, l\'appli te conseillera une plaque de moins et un mouvement plus court.', boutons: [['Continuer la séance', true], ['Arrêter là', null]] }) ? suite() : finit(t()); return; }
   const c = await feuille({ titre: 'Haut du corps fini pour aujourd\'hui', texte: 'Ton épaule est sortie deux fois pendant cette séance.', boutons: limitee() ? [['Continuer la séance', 'suite'], ['Terminer la séance', 'fin']] : [['Ajouter les jambes', 'jambes'], ['Ajouter les abdos', 'abdos'], ['Ajouter du cardio', 'cardio'], ['Terminer la séance', 'fin']] });
   if (c === 'fin') return finit(t()); if (c === 'suite' || c === null) return suite();
@@ -183,7 +226,7 @@ async function epaule() {
   const plan = construit({ muscles: m }, ctx).plan.filter((p, i, l) => !deja.includes(p.id) && l.filter((q, j) => j < i && q.muscle === p.muscle).length < (c === 'jambes' ? 2 : 4));
   s.exos.push(...plan.map(p => S.ligneSeance(p, ctx, infosExo(p.id, ctx)))); await garde(); suite();
 }
-const suite = () => { const j = S.suivant(vive.s); if (j >= 0) agit(z => S.va(z, j, t())); else affiche(); };
+const suite = () => { if (vive.s.chauffe) return affiche(); const j = S.suivant(vive.s); if (j >= 0) agit(z => S.va(z, j, t())); else affiche(); };
 
 async function finit(fin, oubliee = false) {
   const s = vive.s;

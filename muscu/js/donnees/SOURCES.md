@@ -17,3 +17,9 @@ Pour le refaire, dans l'ordre : `outils/corps3d-1-formes.py`, `outils/corps3d-2-
 ## Aliments (`ciqual.json`)
 
 Extrait de la **table de composition nutritionnelle des aliments Ciqual**, Anses : <https://ciqual.anses.fr>.
+
+## Échauffement
+
+- Une ou quelques séries légères sur l'exercice lui-même suffisent avant la musculation : Iversen et collègues, « No Time to Lift? », *Sports Medicine*, 2021,
+  <https://pubmed.ncbi.nlm.nih.gov/34125411/>.
+- Choix de l'appli, sans source qui fixe un nombre exact : 5 minutes de cardio tranquille, puis une série de 10 au plus à environ la moitié de la charge, une seule par muscle.

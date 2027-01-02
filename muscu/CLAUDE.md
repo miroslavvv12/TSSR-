@@ -23,6 +23,7 @@ node muscu/tests/unites.mjs                              calculs, données, chif
 node muscu/tests/seance.cjs      webkit [partie du nom]  séance en cours, de bout en bout
 node muscu/tests/calories.cjs    webkit [partie du nom]  repas, recettes, menus, courses, code-barres
 node muscu/tests/protection.cjs  webkit [partie du nom]  code, clé de secours, sauvegarde, hors ligne, mise à jour, Face ID
+node muscu/tests/tailles.cjs     webkit                  la séance tient sur un écran, du SE au Pro Max
 node muscu/tests/ecrans.cjs      clair|sombre 390x844 webkit [nom]   chaque écran : débordement, cibles, contraste, erreurs
 node muscu/outils/empreintes.mjs                         liste des fichiers et empreintes dans sw.js
 node muscu/outils/controle-publication.mjs [liste privée]   avant chaque publication
@@ -43,12 +44,13 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 | `js/securite/` | AES-GCM, code (PBKDF2), clé de secours, Face ID (extension PRF), attente après des codes faux |
 | `js/session.js` | la session ouverte : `session.docs.lis(nom)`, `.ecris(nom, valeur)` |
 | `js/seance-vive.js` | la séance en cours, enregistrée à chaque geste ; elle se rouvre sans code pendant 30 minutes (mode limité, `session.docs === null`) |
+| `js/ecrans/muscu/seance.js`, `seance-aides.js` | l'écran de la séance : échauffement (`s.chauffe`), série légère (`S.legere`, jamais comptée), consigne, machine prise. Il doit tenir sans défiler sur chaque iPhone : `tests/tailles.cjs` |
 | `js/ecrans/` | un fichier par écran. `dom.js` : `h()`, le seul moyen de fabriquer la page ; il refuse `style`, `src`, `href`, `action` et n'insère que du texte |
 | `js/trois/` | moteur 3D maison (WebGL 2) : `rendu.js` dessine, `squelette.js` pose le corps, `poses-*.js` décrivent les gestes, `materiel.js` les machines, `plat.js` le dessin de secours |
 | `sw.js` | hors ligne : ne sert que les fichiers de sa liste, après contrôle de leur empreinte. Un fichier absent de la liste répond 404 |
 | `outils/corps3d-*` | fabrication de `corps.bin` à partir de l'atlas d'anatomie (voir `SOURCES.md`) |
 
-**Données** : changer le format d'un document = augmenter `SCHEMA`, ajouter une entrée dans `MIGRATIONS`, et un test. Une mise à jour ne doit jamais effacer de données.
+**Données** : changer le format d'un document = augmenter `SCHEMA`, ajouter une entrée dans `MIGRATIONS` **et** dans `RETOURS`, compléter `formatDe`, et un test. « Revenir à la version » remet les données à l'ancien format : l'essai « depuis la version 1.0.1 » de `protection.cjs` joue l'aller et le retour avec la vraie ancienne version. Une mise à jour ne doit jamais effacer de données.
 
 **Sécurité** : aucun script, style, police ou image d'un autre site. La règle de sécurité (CSP) est écrite deux fois, dans `index.html` et `sw.js` : les garder identiques. Une seule adresse extérieure est permise, Open Food Facts, pour un code-barres scanné quand le réglage est activé ; elle est aussi limitée dans `sw.js`. Pas de `innerHTML`, pas de `localStorage`.
 

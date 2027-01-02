@@ -41,6 +41,7 @@ export function ecran() {
       ligne({ nom: 'Réglages des machines', detail: 'Siège, dossier, poids d\'une plaque', valeur: String(Object.keys(c.machines).length), ouvre: va('./salle.js', 'ecranMachines') }),
       ligne({ nom: 'Niveau', detail: resumeNiveau(r.niveau), valeur: NIVEAUX[r.niveau].n, ouvre: async () => { const v = await choisis('Niveau', NIVEAUX.map((n, i) => [i, n.n, resumeNiveau(i)]), r.niveau); if (v === null) return; await session.docs.change('reglages', x => { x.niveau = v; x.niveauLe = jourDe(); }); rafraichit(); } }),
       ligne({ nom: 'Repos entre deux séries', valeur: r.repos ? r.repos + ' s' : 'Selon le niveau', ouvre: parmi('repos', 'Repos entre deux séries', [['aucun', 'Selon le niveau'], [45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [150, '2 min 30'], [180, '3 min']]) }),
+      bascule({ nom: 'Échauffement', detail: '5 minutes tranquilles, puis une série légère à la première machine de chaque muscle', valeur: r.echauffement, change: v => pose('echauffement', v) }),
       bascule({ nom: 'Sons', detail: 'Fin du repos et exercices guidés', valeur: r.son, change: v => pose('son', v) }),
       ligne({ nom: 'Objectif par semaine', valeur: r.objectif ? r.objectif + ' séances' : 'Aucun', ouvre: parmi('objectif', 'Objectif par semaine', [['aucun', 'Aucun'], ...[2, 3, 4, 5, 6].map(n => [n, n + ' séances'])]) }),
       bascule({ nom: 'J\'ai des élastiques', detail: 'Ajoute les 2 exercices qui en demandent', valeur: r.elastiques, change: v => pose('elastiques', v) }))),
