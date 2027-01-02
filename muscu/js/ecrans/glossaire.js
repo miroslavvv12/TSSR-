@@ -1,0 +1,28 @@
+// Chaque terme technique s'explique en une phrase quand on le touche.
+import { h, feuille } from './dom.js';
+
+const MOTS = {
+  chiffre: ['chiffré', 'Chiffré', 'Transformé en une suite illisible. Seul ton code, ta clé de secours ou Face ID permet de le relire.'],
+  secours: ['clé de secours', 'Clé de secours', 'Une longue suite de lettres et de chiffres qui ouvre l\'appli si tu oublies ton code.'],
+  sauvegarde: ['sauvegarde', 'Sauvegarde', 'Un fichier qui contient toutes tes données, chiffrées. Il sert si tu perds ou changes ton téléphone.'],
+  serie: ['série', 'Série', 'Un groupe de répétitions faites d\'affilée, avant de se reposer.'],
+  repetition: ['répétitions', 'Répétition', 'Un mouvement complet, aller et retour. « 2 × 15 » veut dire 2 séries de 15 répétitions.'],
+  repos: ['repos', 'Repos', 'Le temps de pause entre deux séries. Il laisse au muscle de quoi refaire une série correcte.'],
+  isometrique: ['isométrique', 'Isométrique', 'Tu pousses contre quelque chose qui ne bouge pas : le muscle travaille, l\'articulation reste immobile.'],
+  charge: ['charge', 'Charge', 'Le poids que tu déplaces, en kilos. Sur une machine, c\'est le chiffre écrit sur la plaque où tu mets la goupille.'],
+  chargeTotale: ['charge totale', 'Charge totale', 'Le poids multiplié par les répétitions, additionné sur toute la séance. Sert à comparer deux séances semblables.'],
+  reserve: ['en réserve', 'Répétitions en réserve', 'Les répétitions que tu pourrais encore faire en t\'arrêtant. En garder 3 ou 4 évite de forcer.'],
+  solidite: ['bloc solidité', 'Bloc solidité', 'Deux exercices légers pour les petits muscles qui tiennent l\'épaule en place, en fin de séance pour ne pas les fatiguer avant.'],
+  risque: ['déconseillé', 'Déconseillé au départ', 'Un exercice classique qui met l\'épaule en position fragile. L\'appli ne le propose jamais d\'elle-même. Tu peux l\'autoriser si ton chirurgien ou ton kiné a dit oui pour ce mouvement précis.'],
+  recuperation: ['récupération', 'Récupération', 'Un muscle travaillé a besoin d\'environ 48 heures avant d\'être repris avec des charges.'],
+  kcal: ['kcal', 'Kilocalorie', 'L\'unité qui mesure l\'énergie d\'un aliment. Dans la vie courante, on dit « calorie ».'],
+  proteines: ['protéines', 'Protéines', 'Elles servent à construire et garder le muscle. On en trouve dans la viande, le poisson, les œufs, les laitages et les légumes secs.'],
+  glucides: ['glucides', 'Glucides', 'Le carburant des efforts : pain, riz, pâtes, fruits, sucre.'],
+  lipides: ['lipides', 'Lipides', 'Les graisses : huile, beurre, noix, fromage. Indispensables, et deux fois plus riches en calories que le reste.'],
+  deficit: ['déficit', 'Déficit', 'Manger un peu moins que ce que tu dépenses. Le corps prend la différence dans ses réserves, et le poids baisse.'],
+  imc: ['IMC', 'Indice de masse corporelle', 'Ton poids divisé par ta taille au carré. C\'est un repère général, qui ne distingue pas le muscle du gras.'],
+  moyenne: ['moyenne sur 7 jours', 'Moyenne sur 7 jours', 'Le poids varie d\'un à deux kilos d\'un jour à l\'autre à cause de l\'eau et du sel. La moyenne montre la vraie direction.'],
+  met: ['estimation', 'Estimation', 'Un calcul moyen d\'après la durée, le type d\'effort et ton poids. L\'écart avec la réalité peut dépasser 30 %.'],
+  plaque: ['plaque', 'Plaque', 'Un bloc de poids de la machine. Passer à la plaque suivante ajoute souvent 2,5 ou 5 kilos.'],
+};
+export const terme = (cle, autre) => h('button', { type: 'button', class: 'terme', onclick: () => feuille({ titre: MOTS[cle][1], texte: MOTS[cle][2] }) }, autre || MOTS[cle][0]);

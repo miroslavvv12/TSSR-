@@ -1,0 +1,40 @@
+/* Toutes les couleurs, tailles et espacements. Aucune valeur de couleur ailleurs.
+   Une dominante (pétrole), une couleur d'action (ambre), du rouge pour l'épaule et les alertes seulement. */
+:root {
+  color-scheme: light;
+  --fond: #F3F5F4; --carte: #FFFFFF; --creux: #E6ECEB; --trait: #CFD9D8;
+  --texte: #10201F; --doux: #4B5F62; --lien: #0F4C5A;
+  --dominante: #0F4C5A; --sur-dominante: #FFFFFF; --sur-dominante-doux: #C5DDE2; --dominante-clair: #D6E7EA;
+  --action: #F2A93B; --action-appui: #DE9425; --sur-action: #201503; --action-texte: #8A5300;
+  --alerte: #B3261E; --sur-alerte: #FFFFFF; --alerte-fond: #FBE8E6;
+  --corps: #9BA3A8; --tendon: #B0B8BC; --peau: #ABB3B7; --muscle: #D3161C; --muscle2: #DB6E6B; --muscle-faible: #CFA3A1; --objet: #33383B; --objet-clair: #DDE1E2; --objet-fonce: #1B1E20; --acier: #C6CCD0; --scene: #F4F6F6; --scene2: #D9DFE0; --etat-pret: #4E97A8; --etat-recup: #E8C48C; --etat-ancien: #93A6A9;
+  --voile: rgb(8 20 22 / .45); --ombre: 0 1px 2px rgb(16 32 31 / .08), 0 6px 18px rgb(16 32 31 / .06);
+
+  --t0: .8125rem; --t1: .9375rem; --t2: 1.0625rem; --t3: 1.25rem; --t4: 1.625rem; --t5: 2.25rem; --t6: 3.25rem; --t7: 4.75rem;
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 24px; --e6: 32px; --e7: 48px;
+  --r1: 10px; --r2: 16px; --r3: 24px; --rond: 999px;
+  --bord: max(16px, env(safe-area-inset-left)); --barre: 64px;
+  --haut: env(safe-area-inset-top); --bas: env(safe-area-inset-bottom);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=clair]) {
+    color-scheme: dark;
+    --fond: #0D1517; --carte: #172427; --creux: #213135; --trait: #314348;
+    --texte: #EAF1F1; --doux: #A3B5B8; --lien: #86CCDA;
+    --dominante: #155866; --sur-dominante: #FFFFFF; --sur-dominante-doux: #BFDCE2; --dominante-clair: #1D3A41;
+    --action: #F5B453; --action-appui: #E09E3B; --sur-action: #201503; --action-texte: #F5B453;
+    --alerte: #FF9489; --sur-alerte: #2B0603; --alerte-fond: #3A1917;
+    --corps: #8A9398; --tendon: #A1AAAF; --peau: #9AA3A8; --muscle: #E0242A; --muscle2: #D2716D; --muscle-faible: #A98A88; --objet: #4A5358; --objet-clair: #5A666B; --objet-fonce: #15191B; --acier: #B9C0C4; --scene: #33454A; --scene2: #17262A; --etat-pret: #3F92A6; --etat-recup: #C79A58; --etat-ancien: #6B7F84;
+    --voile: rgb(0 0 0 / .6); --ombre: none;
+  }
+}
+:root[data-theme=sombre] {
+  color-scheme: dark;
+  --fond: #0D1517; --carte: #172427; --creux: #213135; --trait: #314348;
+  --texte: #EAF1F1; --doux: #A3B5B8; --lien: #86CCDA;
+  --dominante: #155866; --sur-dominante: #FFFFFF; --sur-dominante-doux: #BFDCE2; --dominante-clair: #1D3A41;
+  --action: #F5B453; --action-appui: #E09E3B; --sur-action: #201503; --action-texte: #F5B453;
+  --alerte: #FF9489; --sur-alerte: #2B0603; --alerte-fond: #3A1917;
+  --corps: #8A9398; --tendon: #A1AAAF; --peau: #9AA3A8; --muscle: #E0242A; --muscle2: #D2716D; --muscle-faible: #A98A88; --objet: #4A5358; --objet-clair: #5A666B; --objet-fonce: #15191B; --acier: #B9C0C4; --scene: #33454A; --scene2: #17262A; --etat-pret: #3F92A6; --etat-recup: #C79A58; --etat-ancien: #6B7F84;
+  --voile: rgb(0 0 0 / .6); --ombre: none;
+}

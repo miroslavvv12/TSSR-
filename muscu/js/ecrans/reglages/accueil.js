@@ -1,0 +1,51 @@
+import { session } from '../../session.js';
+import { NIVEAUX } from '../../donnees/donnees.js';
+import { enClair, jourDe } from '../../calculs/dates.js';
+import { h, montre, liste, ligne, bascule, section, choisis, feuille } from '../dom.js';
+import { pageOnglet, ouvreOnglet } from '../onglets.js';
+import { appliqueTheme } from '../theme.js';
+import { ecranExport, ecranRestaure, ecranCopies } from '../sauvegardes.js';
+import { VERSION } from '../../version.js';
+
+export const pose = (cle, v) => session.docs.change('reglages', r => { r[cle] = v; });
+const DELAIS = [[0, 'Tout de suite'], [1, 'Après 1 minute'], [5, 'Après 5 minutes'], [15, 'Après 15 minutes']], THEMES = [['auto', 'Comme l\'iPhone'], ['clair', 'Clair'], ['sombre', 'Sombre']];
+export const resumeNiveau = n => { const x = NIVEAUX[n]; return `${x.series} séries de ${x.min} à ${x.max}, ${x.repos} s de repos, garde ${x.reserve} répétitions en réserve`; };
+
+export function ecran() {
+  const r = session.docs.lis('reglages'), e = session.docs.lis('etat'), c = session.docs.lis('choixExos'), rafraichit = () => { const y = scrollY; ecran(); scrollTo(0, y); };
+  const va = (module, f = 'ecran') => async () => (await import(module))[f]({ retour: () => ouvreOnglet('reglages') });
+  const parmi = (cle, titre, options, texte) => async () => { const v = await choisis(titre, options, r[cle] ?? 'aucun', texte); if (v === null) return; await pose(cle, v === 'aucun' ? null : v); if (cle === 'theme') appliqueTheme(v); rafraichit(); };
+  const nomDe = (options, v) => options.find(o => o[0] === v)?.[1];
+  montre(pageOnglet('reglages', 'Réglages',
+    liste(ligne({ nom: 'Profil et calories', detail: 'Taille, âge, activité, objectif de poids', ouvre: va('./profil.js') })),
+    section('Sécurité', liste(
+      ligne({ nom: 'Code, Face ID et clé de secours', ouvre: va('./securite.js') }),
+      ligne({ nom: 'Verrouiller', detail: 'Pendant une séance : après 30 minutes', valeur: nomDe(DELAIS, r.verrou), ouvre: parmi('verrou', 'Verrouiller quand je quitte l\'appli', DELAIS) })),
+    h('p', { class: 'aide' }, 'Quelqu\'un qui connaît l\'adresse de l\'appli ne verrait qu\'une appli vide : tes données sont dans ce téléphone, pas sur le site.')),
+    section('Sauvegarde', liste(
+      ligne({ nom: 'Sauvegarder', detail: e.sauvegardeLe ? 'Dernière : ' + enClair(e.sauvegardeLe) : 'Aucune pour l\'instant', ouvre: () => ecranExport({ retour: () => ouvreOnglet('reglages') }) }),
+      ligne({ nom: 'Restaurer une sauvegarde', ouvre: () => ecranRestaure({ retour: () => ouvreOnglet('reglages') }) }),
+      ligne({ nom: 'Copies automatiques', ouvre: () => ecranCopies({ retour: () => ouvreOnglet('reglages') }) }))),
+    section('Épaules', liste(
+      bascule({ nom: 'Accord médical pour charger', detail: r.accordMedical ? (r.accordLe ? 'Donné le ' + enClair(r.accordLe) : 'Oui') : 'Seulement des exercices doux pour le haut du corps', valeur: r.accordMedical, change: async v => {
+        if (v && !await feuille({ titre: 'Accord médical', texte: 'Un médecin t\'a-t-il dit oui pour charger le haut du corps ?', boutons: [['Oui', true], ['Non', false]] })) return false;
+        await session.docs.change('reglages', x => { x.accordMedical = v; x.accordLe = v ? jourDe() : null; }); rafraichit();
+      } }),
+      ligne({ nom: 'Exercices autorisés', detail: 'Ceux que ton chirurgien ou ton kiné a acceptés', valeur: String(c.autorises.length), ouvre: va('./exercices.js', 'ecranAutorises') }),
+      ligne({ nom: 'À montrer au kiné', detail: 'Exercices qui ont fait sortir ton épaule', valeur: String(c.kine.length), ouvre: va('./exercices.js', 'ecranKine') }),
+      bascule({ nom: 'Bloc solidité', detail: 'Deux exercices légers en fin de séance, jusqu\'à 3 fois par semaine', valeur: r.solidite, change: v => pose('solidite', v) }),
+      bascule({ nom: 'Espacer les séances du haut', detail: 'Au moins 48 heures entre deux', valeur: r.espacer, change: v => pose('espacer', v) }))),
+    section('Entraînement', liste(
+      ligne({ nom: 'Niveau', detail: resumeNiveau(r.niveau), valeur: NIVEAUX[r.niveau].n, ouvre: async () => { const v = await choisis('Niveau', NIVEAUX.map((n, i) => [i, n.n, resumeNiveau(i)]), r.niveau); if (v === null) return; await session.docs.change('reglages', x => { x.niveau = v; x.niveauLe = jourDe(); }); rafraichit(); } }),
+      ligne({ nom: 'Repos entre deux séries', valeur: r.repos ? r.repos + ' s' : 'Selon le niveau', ouvre: parmi('repos', 'Repos entre deux séries', [['aucun', 'Selon le niveau'], [45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [150, '2 min 30'], [180, '3 min']]) }),
+      bascule({ nom: 'Sons', detail: 'Fin du repos et exercices guidés', valeur: r.son, change: v => pose('son', v) }),
+      ligne({ nom: 'Objectif par semaine', valeur: r.objectif ? r.objectif + ' séances' : 'Aucun', ouvre: parmi('objectif', 'Objectif par semaine', [['aucun', 'Aucun'], ...[2, 3, 4, 5, 6].map(n => [n, n + ' séances'])]) }),
+      bascule({ nom: 'J\'ai des élastiques', detail: 'Ajoute les 2 exercices qui en demandent', valeur: r.elastiques, change: v => pose('elastiques', v) }))),
+    section('Calories', liste(bascule({ nom: 'Lecture des codes-barres', detail: 'Demande le produit à Open Food Facts. Seul le numéro du code-barres est envoyé.', valeur: r.codeBarres, change: v => pose('codeBarres', v) }))),
+    section('Affichage', liste(ligne({ nom: 'Thème', valeur: nomDe(THEMES, r.theme), ouvre: parmi('theme', 'Thème', THEMES) }))),
+    section('L\'appli', liste(
+      ligne({ nom: 'Mise à jour', valeur: 'Version ' + VERSION, ouvre: va('./appli.js', 'ecranMaj') }),
+      ligne({ nom: 'Ce qui est protégé, et ce qui ne l\'est pas', ouvre: va('./appli.js', 'ecranProtection') }),
+      ligne({ nom: 'Sources et limites', ouvre: va('./appli.js', 'ecranSources') }),
+      ligne({ nom: 'Tout effacer', rouge: true, ouvre: va('./appli.js', 'ecranEffacer') })))));
+}

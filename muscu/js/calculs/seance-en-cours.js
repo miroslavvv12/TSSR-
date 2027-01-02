@@ -1,0 +1,85 @@
+// La séance en cours : un objet simple, modifié par ces fonctions. Aucune ne compte les secondes :
+// tout se calcule à partir de l'heure de départ, donc tout reste juste après un écran verrouillé.
+import { exo, reposDe } from './tirage.js';
+
+export const ISO = { prep: 6, tenir: 10, pause: 4, fois: 5, bloc: 76 };
+const DEUX_HEURES = 2 * 3600000;
+
+export function cree({ id, plan, muscles, lieu, niveau, duree, nom = null, infos }, ctx, t) {
+  return { v: 1, id, debut: t, lieu, niveau, duree, muscles, nom, pause: 0, pauseDepuis: null, index: 0, exoDepuis: t, repos: null, effort: null, action: t, sorties: 0, hautFini: false, terminee: null,
+    exos: plan.map(p => ligneSeance(p, ctx, infos(p.id))) };
+}
+export function ligneSeance(p, ctx, { conseil, derniere, record }) {
+  const e = exo(p.id, ctx);
+  return { id: p.id, bloc: p.bloc, muscle: p.muscle, cible: { series: p.series, kg: conseil.kg, r: conseil.r, s: e.m === 'temps' ? p.minutes * 60 : conseil.s, repos: p.repos ?? reposDe(ctx) }, conseil, derniere, record, series: [], avis: null, sorti: false, passe: false, temps: 0 };
+}
+
+const touche = (s, t) => { s.action = t; return s; };
+export const courant = s => s.exos[s.index];
+export const nbSeries = (x, e) => e.m === 'iso' ? e.blocs.length : e.m === 'temps' ? 1 : x.cible.series;
+export const complet = (x, e) => x.series.length >= nbSeries(x, e);
+
+// Temps passé sur l'exercice affiché : rangé quand on en change ou qu'on met en pause.
+function range(s, t) { if (s.exoDepuis !== null) { courant(s).temps += Math.max(0, t - s.exoDepuis); s.exoDepuis = null; } }
+export const tempsExo = (s, x, t) => x.temps + (s.exoDepuis !== null && courant(s) === x ? Math.max(0, t - s.exoDepuis) : 0);
+export const tempsTotal = (s, t) => Math.max(0, (s.pauseDepuis ?? t) - s.debut - s.pause);
+export const resteSeance = (s, t) => s.duree === null ? null : s.duree * 60000 - tempsTotal(s, t);
+export const resteRepos = (s, t) => s.repos ? s.repos.duree * 1000 - ((s.pauseDepuis ?? t) - s.repos.debut) : null;
+
+export function va(s, i, t) { range(s, t); s.index = Math.max(0, Math.min(s.exos.length - 1, i)); s.exoDepuis = s.pauseDepuis ? null : t; s.effort = null; return touche(s, t); }
+
+export function valide(s, serie, e, t) {
+  const x = courant(s);
+  x.series.push({ kg: null, r: null, s: null, ...serie, fin: t });
+  s.effort = null;
+  s.repos = complet(x, e) && s.index === s.exos.length - 1 || e.m === 'iso' || e.m === 'temps' ? null : { debut: t, duree: x.cible.repos };
+  return touche(s, t);
+}
+export function prolonge(s, secondes, t) { if (s.repos) s.repos.duree = Math.max(0, s.repos.duree + secondes); return touche(s, t); }
+export function finRepos(s, t) { s.repos = null; return touche(s, t); }
+export function corrige(s, i, serie, t) { Object.assign(courant(s).series[i], serie); return touche(s, t); }
+export function supprime(s, i, t) { courant(s).series.splice(i, 1); return touche(s, t); }
+
+export function pause(s, t) { if (s.pauseDepuis === null) { range(s, t); s.pauseDepuis = t; } return touche(s, t); }
+export function reprend(s, t) {
+  if (s.pauseDepuis === null) return s;
+  const d = Math.max(0, t - s.pauseDepuis);
+  s.pause += d; s.pauseDepuis = null; s.exoDepuis = t;
+  if (s.repos) s.repos.debut += d;
+  if (s.effort) s.effort.debut += d;
+  return touche(s, t);
+}
+
+export function suivant(s) {
+  for (let i = 1; i <= s.exos.length; i++) { const j = (s.index + i) % s.exos.length, x = s.exos[j]; if (!x.passe && !x.sorti && x.avis === null && !(x.bloc !== 'exo' && x.series.length)) return j; }
+  return -1;
+}
+
+// L'exercice est fini pour aujourd'hui. À la deuxième sortie, tout le haut du corps s'arrête.
+export function epauleSortie(s, estHaut, t) {
+  const x = courant(s);
+  x.sorti = true; x.passe = true; s.repos = null; s.effort = null; s.sorties++;
+  if (s.sorties >= 2) { s.hautFini = true; for (const y of s.exos) if (!y.series.length && estHaut(y.id)) y.passe = true; }
+  return touche(s, t);
+}
+
+// Où en est un exercice « iso » : 6 s de préparation, puis 5 fois 10 s d'effort et 4 s de pause.
+export function phaseIso(ms) {
+  const t = ms / 1000;
+  if (t < ISO.prep) return { phase: 'prep', reste: ISO.prep - t, fois: 1 };
+  const u = t - ISO.prep, cycle = ISO.tenir + ISO.pause, n = Math.floor(u / cycle);
+  if (n >= ISO.fois) return { phase: 'fini', reste: 0, fois: ISO.fois };
+  const v = u - n * cycle;
+  return v < ISO.tenir ? { phase: 'tenir', reste: ISO.tenir - v, fois: n + 1 } : { phase: 'pause', reste: cycle - v, fois: n + 1 };
+}
+
+export const oubliee = (s, t) => t - s.action > DEUX_HEURES;
+export const commencee = s => s.exos.some(x => x.series.length);
+
+// Transforme la séance en cours en séance enregistrée. À « fin », on ne garde que ce qui a été fait.
+export function termine(s, fin) {
+  if (s.pauseDepuis !== null) { s.pause += Math.max(0, fin - s.pauseDepuis); s.pauseDepuis = null; } else range(s, fin);
+  const faits = s.exos.filter(x => x.series.length || x.sorti);
+  return { id: s.id, debut: s.debut, fin: Math.max(s.debut, fin), pause: Math.min(s.pause, Math.max(0, fin - s.debut)), lieu: s.lieu, niveau: s.niveau, duree: s.duree, muscles: s.muscles, nom: s.nom,
+    exos: faits.map(x => ({ id: x.id, bloc: x.bloc, temps: Math.round(x.temps), avis: x.avis, sorti: x.sorti, series: x.series.map(y => ({ kg: y.kg, r: y.r, s: y.s === null ? null : Math.round(y.s), fin: y.fin })) })) };
+}

@@ -1,0 +1,18 @@
+/* Écrans du socle : installation, code, clé de secours, premier lancement. */
+.etapes { display: flex; flex-direction: column; gap: var(--e4); counter-reset: n; }
+.etapes li { counter-increment: n; position: relative; padding-left: 48px; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
+.etapes li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--dominante); color: var(--sur-dominante); font-weight: 700; }
+.etapes li > span { color: var(--doux); } .etapes.serrees { gap: var(--e3); } .etapes.serrees li > span { color: inherit; }
+.ecran-code .contenu { align-items: center; justify-content: center; gap: var(--e3); text-align: center; }
+.points { display: flex; gap: 18px; padding: var(--e4) 0 var(--e2); } .points i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--doux); } .points i.plein { background: var(--lien); border-color: var(--lien); }
+.pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 22px; width: min(300px, 100%); justify-items: center; align-items: center; }
+.touche { width: 76px; height: 76px; border-radius: 50%; background: var(--carte); border: 1.5px solid var(--trait); font-size: 1.875rem; font-weight: 500; display: grid; place-items: center; }
+.touche:active { background: var(--dominante); color: var(--sur-dominante); } .touche.discrete { background: none; border: 0; color: var(--lien); } .touche.discrete:active { background: var(--creux); } .touche .icone { width: 30px; height: 30px; }
+@media (max-height: 700px) { .touche { width: 62px; height: 62px; } .pave { gap: 10px 22px; } }
+.cle { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e2); padding: var(--e4); border-radius: var(--r2); background: var(--carte); border: 1.5px solid var(--trait); font: 700 1.125rem/1.6 ui-monospace, Menlo, monospace; text-align: center; letter-spacing: .04em; -webkit-user-select: text; user-select: text; }
+.accueil-marque { display: flex; flex-direction: column; gap: var(--e5); padding-top: 12vh; } .accueil-marque img { border-radius: 18px; }
+.accueil-marque h1 { font-size: var(--t5); }
+.promesses { display: flex; flex-direction: column; gap: var(--e4); } .promesses li { display: flex; gap: var(--e3); } .promesses .icone { color: var(--lien); margin-top: 1px; }
+.avancement { display: flex; gap: 6px; } .avancement i { flex: 1; height: 5px; border-radius: 3px; background: var(--trait); } .avancement i.fait { background: var(--dominante); }
+.puces { display: flex; flex-direction: column; gap: var(--e3); padding-left: 20px; list-style: disc; } .puces li::marker { color: var(--lien); }
+.cle.une { display: block; }
