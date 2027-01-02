@@ -1,6 +1,6 @@
 # Feuille de route
 
-## État : version 1.0.0, les sept étapes sont faites
+## État : version 1.0.1, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.

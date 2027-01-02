@@ -1,6 +1,8 @@
 // Construction des écrans. Un texte devient toujours du texte : jamais de HTML fabriqué à partir d'une saisie.
 const SVG = 'http://www.w3.org/2000/svg';
 
+// Une ligne ne commence jamais par « : », « ? » ou un guillemet fermant, et un nombre reste avec son unité.
+const typo = t => t.replace(/« /g, '«\u00a0').replace(/ (?=[»:;!?%](?!\w))/g, '\u00a0').replace(/(\d) (?=(?:kg|g|kcal|min|h|s|cm|cl|ml|€)(?![\wà-ÿ]))/g, '$1\u00a0');
 export function h(balise, attributs = {}, ...enfants) {
   const e = document.createElement(balise);
   for (const [k, v] of Object.entries(attributs)) {
@@ -11,7 +13,7 @@ export function h(balise, attributs = {}, ...enfants) {
     else if (['style', 'srcdoc', 'href', 'src', 'action'].includes(k)) throw new TypeError('attribut refusé : ' + k);
     else e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...enfants.flat().filter(x => x !== null && x !== undefined && x !== false));
+  e.append(...enfants.flat().filter(x => x !== null && x !== undefined && x !== false).map(x => typeof x === 'string' ? typo(x) : x));
   return e;
 }
 
