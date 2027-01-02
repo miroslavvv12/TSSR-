@@ -200,10 +200,15 @@ def poids(P, sorte=None):
             q = sorte == v; k = (1 - (np.linalg.norm(P - INSERTION, axis=1) - 3) / portee).clip(0, 1) ** 1.35; W[q, N['thorax']] += W[q][:, BR].sum(1); W[np.ix_(q, BR)] = 0; W[q] *= (1 - k[q])[:, None]; W[q, N['attacheG']] = k[q]
         q = sorte == 7                                    # deltoïde : seul le bord fixé sur l'os de l'épaule reste en place
         if q.any():
-            pr = (cKDTree(ceinture).query(P[q])[0] - .7) / 6.5; pr = np.maximum(pr, (s[q] + 1) / 9).clip(0, 1); pr = pr * pr * (3 - 2 * pr); W[q] = 0
+            pr = (cKDTree(ceinture).query(P[q])[0] - 2) / 7.5; pr = np.maximum(pr, (s[q] - 1) / 9).clip(0, 1); pr = pr * pr * (3 - 2 * pr); W[q] = 0
             for a, x in (('clavG', (1 - 2 * pr).clip(0, 1)), ('deltG', 1 - abs(2 * pr - 1)), ('brasG', (2 * pr - 1).clip(0, 1))): W[q, N[a]] = x
         q = sorte == 8; W[q] = 0; W[q, N['clavG']] = 1     # omoplate et clavicule
-        q = sorte == 9; W[q, N['thorax']] += W[q][:, BR].sum(1); W[np.ix_(q, BR)] = 0      # trapèze : suit l'omoplate
+        q = (sorte == 9) | (sorte == 10)                   # trapèze : du cou à l'omoplate, avec son milieu qui se ramasse
+        if q.any():
+            dc = cKDTree(ceinture).query(P[q])[0]; br = W[q][:, BR].sum(1); W[q, N['clavG']] += br; W[np.ix_(q, BR)] = 0
+            bord = ((1 - dc / 3.5).clip(0, 1) * ((P[q, 0] - 5) / 6).clip(0, 1)); W[q] *= (1 - bord)[:, None]; W[q, N['clavG']] += bord
+            m = np.exp(-(np.linalg.norm((P[q] - OS[N['trapezeG']][2]) / [6.5, 5.5, 7], axis=1)) ** 2) * .9 * (1 - bord * .6); W[q] *= (1 - m)[:, None]; W[q, N['trapezeG']] += m
+        q = sorte == 3; bord = (1 - cKDTree(L['skeletal.clavicle'][0]).query(P)[0] / 3.5).clip(0, 1) * ((P[:, 0] - 4) / 6).clip(0, 1); W[q] *= (1 - bord[q])[:, None]; W[q, N['clavG']] += bord[q]   # haut du pectoral : tient à la clavicule
         BC = BR + [N['clavG'], N['attacheG']]; q = sorte == 5; W[q, N['thorax']] += W[q][:, BC].sum(1); W[np.ix_(q, BC)] = 0      # paroi du tronc : jamais le bras
         q = sorte == 6; W[q, N['clavG']] += W[q][:, [2] + BR].sum(1) * .999; W[np.ix_(q, [2] + BR)] = 0   # sous-scapulaire : avec l'omoplate
     o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); return o, w / w.sum(1, keepdims=True)
@@ -229,7 +234,7 @@ for i, (n, g, V, no, te, tri) in enumerate(formes):
     P.append(V); NO.append(no[u]); GR.append(np.full(len(u), g)); TE.append(te[u]); PA.append(np.full(len(u), i)); I.append(inv.reshape(-1, 3) + o); o += len(u)
 ceinture = np.concatenate([L['skeletal.scapula'][0], L['skeletal.clavicle'][0]])
 def sorte(n, g):
-    return 7 if 'deltoid' in n else 8 if n in ('scapula', 'clavicle') else 1 if g in (4, 5) else 2 if 'latissimus' in n else 3 if 'pectoralis_major' in n else 4 if 'teres_major' in n else 9 if 'trapezius' in n or 'levator' in n else 5 if g in (1, 2, 7) or 'serratus' in n else 6 if n == 'subscapularis_muscle' else 0
+    return 7 if 'deltoid' in n else 8 if n in ('scapula', 'clavicle') else 1 if g in (4, 5) else 2 if 'latissimus' in n else 3 if 'pectoralis_major' in n else 4 if 'teres_major' in n else 9 if 'trapezius' in n or 'levator' in n else 10 if 'supraspinatus' in n or 'omohyoid' in n else 5 if g in (1, 2, 7) or 'serratus' in n else 6 if n == 'subscapularis_muscle' else 0
 SORTE = np.array([sorte(n, g) for n, g, *_ in formes])
 P, NO, GR, TE, PA, I = [np.concatenate(a) for a in (P, NO, GR, TE, PA, I)]; o, w = poids(P, SORTE[PA])
 MUS = (GR != 13) & (PA != len(formes) - 1); MAIN = np.isin(o, [N[a] for a in ('mainG', 'pouceG', 'doigtsG', 'boutsG')]) * w; PIED = np.isin(o, [N['piedG'], N['orteilsG']]) * w; TETE = (o == N['tete']) * w

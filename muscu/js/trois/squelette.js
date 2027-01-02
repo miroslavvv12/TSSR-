@@ -1,4 +1,4 @@
-// Squelette du mannequin : 41 os, en centimètres, debout face à +z. Le côté gauche du corps est du côté +x.
+// Squelette du mannequin : 43 os, en centimètres, debout face à +z. Le côté gauche du corps est du côté +x.
 // La place des articulations est mesurée sur les os de l'atlas d'anatomie qui a servi au corps (voir ../donnees/SOURCES.md).
 // Une pose se décrit avec des angles d'anatomie, ou avec la place des mains et des pieds (les coudes et genoux suivent).
 import * as M from './maths.js';
@@ -14,7 +14,9 @@ const G = [['clav', 2, [1.8, 140, 3.6]], ['bras', 5, EP], ['avant', 7, COUDE], [
   // L'avant-bras tourne sur toute sa longueur : la moitié au milieu, le tout au poignet.
   ['vrille', 9, M.fois(M.plus(COUDE, POIG), .5)], ['manche', 9, POIG],
   // Attache du pectoral et du grand dorsal sur l'os du bras : elle suit le bras sans tourner, et le muscle s'étire.
-  ['attache', 7, M.plus(M.fois(EP, .76), M.fois(COUDE, .24))]];
+  ['attache', 7, M.plus(M.fois(EP, .76), M.fois(COUDE, .24))],
+  // Haut du trapèze : il remonte et se ramasse entre le cou et l'épaule quand le bras se lève.
+  ['trapeze', 2, [9, 145.5, -3.5]]];
 export const OS = [['bassin', -1, [0, 92, 0]], ['ventre', 0, [0, 100.5, -.5]], ['thorax', 1, [0, 115, -2]], ['cou', 2, [0, 145, -1]], ['tete', 3, [0, 153.5, .6]],
   ...G.flatMap(([n, p, o]) => [[n + 'G', p, o], [n + 'D', p < 5 ? p : p + 1, droite(o)]])];
 export const N = Object.fromEntries(OS.map(([n], i) => [n, i]));
@@ -47,9 +49,9 @@ export const PRISE = [0, -7.6, 0];   // creux de la main, là où passe une barr
 export const PAUME = 3.4;            // distance entre ce creux et la barre, côté paume
 
 /* Pose : tout est facultatif.
-   h : place du bassin. ro : [penché en avant, tourné, incliné]. v : dos [enroulé, incliné, tourné]. t : tête [baissée, inclinée, tournée].
+   h : place du bassin. ro : [penché en avant, tourné, incliné, roulé sur lui-même]. v : dos [enroulé, incliné, tourné]. t : tête [baissée, inclinée, tournée].
    bG, bD : bras ; jG, jD : jambes. b et j : les deux côtés à la fois (en miroir).
-   Bras : { m: [x, y, z] place de la main, c: [x, y, z] vers où va le coude, pouce: [x, y, z] vers où va le pouce }
+   Bras : { m: [x, y, z] place de la main, c: [x, y, z] vers où va le coude, pouce: [x, y, z] vers où va le pouce, l: 1 par rapport au buste }
        ou { fl, ab, ro : épaule, co : coude plié, pr : 0 pouce devant, 90 paume derrière, -90 paume devant }
        et { po : poignet plié, do : doigts fermés de 0 à 1, cl: [épaule haussée, épaule avancée] }
    Jambe : { p: [x, y, z] place de la cheville, g : genou tourné vers l'extérieur } ou { fl, ab, ro, ge }
@@ -66,16 +68,18 @@ function deuxOs(a, cible, l1, l2, pole) {
 }
 export function pose(p = {}) {
   const o = { ...DEB, ...p }, W = new Array(OS.length), enf = (i, ...r) => { W[i] = r.reduce(M.mul, M.mul(W[OS[i][1]], M.dep(LOCAL[i]))); };
-  W[0] = [M.dep(o.h), M.ry(o.ro[1]), M.rx(o.ro[0]), M.rz(o.ro[2])].reduce(M.mul);
+  W[0] = [M.dep(o.h), M.ry(o.ro[1]), M.rx(o.ro[0]), M.rz(o.ro[2]), M.ry(o.ro[3] || 0)].reduce(M.mul);
   const [en, inc, to] = o.v;
   enf(1, M.ry(to * .4), M.rx(en * .5), M.rz(-inc * .5)); enf(2, M.ry(to * .6), M.rx(en * .5), M.rz(-inc * .5));
   enf(3, M.ry(o.t[2] * .5), M.rx(o.t[0] * .5), M.rz(-o.t[1] * .5)); enf(4, M.ry(o.t[2] * .5), M.rx(o.t[0] * .5), M.rz(-o.t[1] * .5));
   for (const s of [1, -1]) {
     const k = s > 0 ? 0 : 1, b = { do: 0, po: 0, cl: [0, 0], ...o.b, ...(o.b?.m ? { m: miroirV(o.b.m, s), c: o.b.c && miroirV(o.b.c, s), pouce: o.b.pouce && miroirV(o.b.pouce, s) } : {}), ...(s > 0 ? o.bG : o.bD) };
+    // « l » : la main est donnée par rapport au buste, comme s'il était debout. Elle le suit quand il bouge.
+    if (b.m && b.l) { const q = M.mul(W[2], M.dep(M.fois(OS[2][2], -1))); b.m = M.point(q, b.m); b.c &&= M.sens(q, b.c); b.pouce &&= M.sens(q, b.pouce); }
     const [cl, br, av, ma, d1, d2] = [5, 7, 9, 11, 13, 15].map(i => i + k), po = N.pouceG + k; let vr = 0;
     // L'omoplate accompagne le bras : au-delà de 30°. La clavicule monte d'une vingtaine de degrés au plus.
     const pivot = M.point(W[2], M.point(M.dep(LOCAL[cl]), LOCAL[br])), vers = b.m ? M.sens(M.inv([...W[2]]), M.unit(M.moins(b.m, pivot))) : M.sens([M.rz(s * (b.ab ?? 6)), M.rx(-(b.fl ?? 0))].reduce(M.mul), [0, -1, 0]);
-    const leve = Math.acos(M.borne(-vers[1], -1, 1)) * 180 / Math.PI, suit = Math.min(25, Math.max(0, leve - (b.m ? 40 : 30)) * .2);
+    const leve = Math.acos(M.borne(-vers[1], -1, 1)) * 180 / Math.PI, suit = Math.min(28, Math.max(0, leve - (b.m ? 40 : 30)) * .22);
     enf(cl, M.rz(s * (b.cl[0] + suit)), M.ry(-s * (b.cl[1] + Math.max(0, vers[2]) * suit * .35)));
     const epaule = M.point(W[cl], LOCAL[br]), base = [...W[2].slice(0, 12), 0, 0, 0, 1];
     if (b.m) {
@@ -92,15 +96,17 @@ export function pose(p = {}) {
         poignet = M.plus(poignet, M.moins(b.m, M.point(W[ma], [PRISE[0] - s * PAUME * (b.do ? 1 : 0), PRISE[1], PRISE[2]])));
       }
     } else {
-      W[br] = [M.dep(epaule), base, M.rz(s * (b.ab ?? 6)), M.rx(-(b.fl ?? 0)), M.ry(-s * (b.ro ?? 0))].reduce(M.mul);
+      W[br] = [M.dep(epaule), base, M.rz(s * (b.ab ?? 6)), M.rx(-(b.fl ?? 0)), M.ry(-s * (b.ro ?? -90 * M.doux(M.borne(((b.ab ?? 6) - 70) / 80, 0, 1))))].reduce(M.mul);
       W[av] = [M.dep([0, -BRAS, 0]), M.rx(-(b.co ?? 10))].reduce(M.mul, W[br]); vr = b.pr ?? 0;
       W[ma] = [M.dep([0, -AVANT, 0]), M.ry(-s * vr), M.rz(-s * b.po), M.rx(b.pd || 0)].reduce(M.mul, W[av]);
     }
     // Bras levé, le deltoïde se ramasse contre l'articulation au lieu de pointer vers l'extérieur.
-    const ramasse = M.borne((leve - 50) / 95, 0, 1), serre = 1 - .3 * ramasse * ramasse * (3 - 2 * ramasse);
-    W[N.deltG + k] = M.mul(M.mi(W[cl], W[br], epaule), M.ech([serre, 1 - (1 - serre) * .3, serre])); W[N.saigneeG + k] = M.mi(W[br], W[av], M.pos(W[av]));
+    const ramasse = M.borne((leve - 50) / 95, 0, 1), ram = ramasse * ramasse * (3 - 2 * ramasse), serre = 1 - .12 * ram;
+    W[N.deltG + k] = M.mul(M.mi(W[cl], W[br], epaule), M.ech([serre, 1 - .36 * ram, serre]));
+    const tz = N.trapezeG + k, milieu = M.mele(M.point(W[2], LOCAL[tz]), M.point(W[cl], M.moins(OS[tz][2], OS[cl][2])), .62);
+    W[tz] = [M.mi(W[2], W[cl], M.plus(milieu, M.sens(W[2], [0, 4.2 * ram, .8 * ram]))), M.ech([1 + .1 * ram, 1 + .3 * ram, 1 + .25 * ram])].reduce(M.mul); W[N.saigneeG + k] = M.mi(W[br], W[av], M.pos(W[av]));
     W[N.vrilleG + k] = [M.dep([0, -AVANT / 2, 0]), M.ry(-s * vr * .5)].reduce(M.mul, W[av]); W[N.mancheG + k] = [M.dep([0, -AVANT, 0]), M.ry(-s * vr)].reduce(M.mul, W[av]);
-    const att = M.point(W[br], M.point(INVERSE[br], OS[N.attacheG + k][2])); W[N.attacheG + k] = [...W[2].slice(0, 12), ...M.plus(att, M.sens(W[2], [s * -.6 * ramasse, -1.5 * ramasse, -2.1 * ramasse])), 1];
+    const att = M.point(W[br], M.point(INVERSE[br], OS[N.attacheG + k][2])); W[N.attacheG + k] = [...W[2].slice(0, 12), ...M.plus(att, M.sens(W[2], [s * -1.2 * ramasse, -4.6 * ramasse, -2.6 * ramasse])), 1];
     // Doigts : ils se referment du côté de la paume.
     enf(d1, M.rz(-s * (10 + 78 * b.do))); enf(d2, M.rz(-s * (12 + 88 * b.do))); enf(po, M.ry(-s * 78 * b.do), M.rx(-16 * b.do));
 

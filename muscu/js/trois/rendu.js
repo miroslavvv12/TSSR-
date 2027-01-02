@@ -126,7 +126,7 @@ function boite(w, h, d, r) {
 }
 
 // Matière : [couleur, netteté du reflet de 0 (mat) à 1 (chrome)]
-const MATIERES = { bati: ['objet', .45], siege: ['objet-fonce', .38], fonte: ['objet-fonce', .30], acier: ['acier', .92], cable: ['objet-fonce', .2], mur: ['objet-clair', 0], bois: ['objet-clair', .1], clair: ['objet-clair', .1], accent: ['dominante', .4], alerte: ['alerte', .2], elastique: ['action', .2], limite: ['action', 0] };
+const MATIERES = { eau: ['dominante', .5], bati: ['objet', .45], siege: ['objet-fonce', .38], fonte: ['objet-fonce', .30], acier: ['acier', .92], cable: ['objet-fonce', .2], mur: ['objet-clair', 0], bois: ['objet-clair', .1], clair: ['objet-clair', .1], accent: ['dominante', .4], alerte: ['alerte', .2], elastique: ['action', .2], limite: ['action', 0] };
 function couleurs() {
   const s = getComputedStyle(document.documentElement), lit = n => { const h = s.getPropertyValue('--' + n).trim().replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
   const r = { sombre: s.colorScheme === 'dark' ? 1 : 0, corps: lit('corps'), tendon: lit('tendon'), peau: lit('peau'), muscle: lit('muscle'), muscle2: lit('muscle2'), pret: lit('etat-pret'), recup: lit('etat-recup'), ancien: lit('etat-ancien'), faible: lit('muscle-faible'), moyen: lit('muscle2'), fort: lit('muscle') };
@@ -175,7 +175,7 @@ export function dessine(e, { l, h, W, objets = [], muscles = {}, cam, ombre = tr
   if (toile.width !== l || toile.height !== h) { toile.width = l; toile.height = h; }
   const { oeil, vp, lum, x, y } = camera(cam, l / h), gauche = matrices(W), droit = new Float32Array(gauche.length);
   for (let i = 0; i < NB; i++) droit.set(gauche.subarray(miroir(i) * 16, miroir(i) * 16 + 16), i * 16);
-  const solides = objets.filter(o => o[1] !== 'limite'), voiles = objets.filter(o => o[1] === 'limite'), poses = new Map(objets.map(o => [o, forme(e, o)])), th = M.pos(W[N.ventre]);
+  const voile = o => o[1] === 'limite' || o[1] === 'eau', solides = objets.filter(o => !voile(o)), voiles = objets.filter(voile), poses = new Map(objets.map(o => [o, forme(e, o)])), th = M.pos(W[N.ventre]);
   const scene = (u, liste, corpsAussi = true, avant) => {
     if (corpsAussi) { gl.uniform1i(u.peau, 1); gl.bindVertexArray(e.corps.a); for (const [c, m] of [[1, gauche], [-1, droit]]) { gl.uniform1f(u.cote, c); gl.uniformMatrix4fv(u.os, false, m); gl.drawElements(gl.TRIANGLES, e.corps.n, gl.UNSIGNED_SHORT, 0); } }
     gl.uniform1i(u.peau, 0); for (const o of liste) { const { g, m } = poses.get(o); avant?.(o); gl.uniformMatrix4fv(u.mo, false, m); gl.bindVertexArray(g.a); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0); }
