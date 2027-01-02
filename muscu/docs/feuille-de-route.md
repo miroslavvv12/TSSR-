@@ -1,6 +1,6 @@
 # Feuille de route
 
-## État : version 1.4.0, les sept étapes sont faites
+## État : version 1.5.0, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.
@@ -42,6 +42,12 @@
 - **Lest** : tractions, tractions en supination et dips lestés ; la version plus difficile est proposée quand la simple est réussie.
 - **Courbe de la charge maximale estimée** dans la fiche d'un exercice.
 - **Solidité** : base de données rouverte quand iOS la coupe, manque de place annoncé, fenêtres au-dessus du clavier, confirmation avant de perdre un plan modifié à la main.
+
+## Ajouts de la version 1.5.0
+- **Gestes en 3D** : genoux, chevilles et coudes justes pendant tout le mouvement, sur 19 gestes (vélos, rameur, course, elliptique, presses, soulevé de terre…). Un test regarde maintenant les 149 gestes image par image.
+- **Point de la semaine** : une chose à changer, avec le bouton qui y mène, puis ce qui va bien.
+- **Repas** : finir la journée avec ce qui reste, étapes de préparation, repas habituel remis d'un toucher, plus de protéines pour les personnes lourdes.
+- **Progrès** en trois vues : Bilan, Séances, Poids.
 
 ## À vérifier sur un vrai iPhone
 Ces points ne peuvent pas être prouvés par les tests automatiques :

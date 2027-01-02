@@ -78,7 +78,7 @@ function cartePoint(ctx, ici) {
 }
 function carteNouveau(ctx, ici) {
   const e = session.docs.lis('etat'); if (vive.s) return null;
-  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte(ici, 'etoile', 'Nouveau : chaque jour', 'Protéine en poudre, créatine : règle-les une fois, puis note-les d\'un toucher.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
+  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte(ici, 'etoile', 'Nouveau dans l\'appli', 'Des gestes en 3D plus justes, un point chaque semaine, et des idées pour finir ta journée.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
   if (ctx.niveau === 0 && ctx.seances.length < 3 && !e.nouveautes.endsWith(' guide')) return carte(ici, 'livre', 'Première fois ?', 'Trouver sa charge, bien bouger, les règles de la salle : trois minutes de lecture.', 'Lire le guide', async () => (await import('./guide.js')).ecran({ retour: ici }), () => session.docs.change('etat', x => { x.nouveautes = NOUVEAUTES + ' guide'; }));
   return null;
 }

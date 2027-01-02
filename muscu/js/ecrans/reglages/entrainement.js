@@ -53,15 +53,22 @@ export function ecranMaison({ retour }) {
 }
 
 /* ---- Quoi de neuf ---- */
-export const NOUVEAUTES = '1.4';
+export const NOUVEAUTES = '1.5';
 // « guide » : le guide du débutant a déjà été proposé, il ne revient pas.
 export const nouveautesVues = () => session.docs.change('etat', e => { e.nouveautes = NOUVEAUTES + (e.nouveautes?.endsWith(' guide') ? ' guide' : ''); });
 export async function ecranNouveautes({ retour }) {
   await nouveautesVues(); const ici = () => ecranNouveautes({ retour }), point = (t, ...d) => h('li', {}, h('b', {}, t), ' ', ...d), repli = (t, ...x) => h('details', { class: 'repli guide' }, h('summary', {}, h('h2', {}, t), icone('bas')), ...x);
-  montre(page({ titre: 'Quoi de neuf', retour }, h('p', { class: 'chapeau' }, 'Ce que tu prends tous les jours se note d\'un toucher, et ton historique se complète après coup.'),
-    section('Chaque jour', h('p', {}, 'Protéine en poudre, ', terme('creatine'), ' ou aliment habituel : règle-le une fois, puis un toucher par jour suffit. Les protéines comptent dans ta journée et tes idées de repas s\'ajustent.'),
-      h('button', { type: 'button', class: 'bouton principal', onclick: async () => (await import('../calories/quotidien.js')).ecran({ retour: ici }) }, 'Régler mes prises')),
+  montre(page({ titre: 'Quoi de neuf', retour }, h('p', { class: 'chapeau' }, 'L\'appli te dit chaque semaine la chose la plus utile à changer, et les gestes en 3D sont refaits là où ils étaient faux.'),
+    section('Le point de la semaine', h('p', {}, 'Séances, charges, repas, poids : l\'appli regarde tout et te propose une seule chose à changer, puis te dit ce qui va bien.'),
+      h('button', { type: 'button', class: 'bouton principal', onclick: async () => (await import('../progres/accueil.js')).ecran({ vue: 'bilan' }) }, 'Voir mon bilan')),
     section('Aussi dans cette version', h('ul', { class: 'puces' },
+      point('Gestes en 3D.', 'Les genoux, les chevilles et les coudes ne se tordent plus : vélo, course, presse, soulevé de terre et quinze autres gestes corrigés.'),
+      point('Finir ta journée.', 'Une fois un repas noté, « Idées de repas » ne propose plus que la suite, avec ce qu\'il te reste.'),
+      point('Comment préparer.', 'Chaque idée de repas a ses étapes et sa durée.'),
+      point('Comme d\'habitude.', 'Dans Calories, un toucher remet le repas que tu prends le plus souvent.'),
+      point('Progrès plus court.', 'Trois vues : Bilan, Séances, Poids.'))),
+    repli('Version 1.4 : chaque jour', h('ul', { class: 'puces' },
+      point('Chaque jour.', 'Protéine en poudre, ', terme('creatine'), ' ou aliment habituel : réglé une fois, noté d\'un toucher dans Calories.'),
       point('Séance oubliée.', 'Tu t\'es entraîné sans l\'appli ? Touche « + » sur un jour passé dans Ma semaine, ou sous le calendrier de Progrès.'),
       point('Refaire une séance.', 'Ouvre-la dans Progrès, puis « Refaire cette séance ».'),
       point('Tractions et dips lestés.', 'Quand tu réussis toutes tes séries, l\'appli te dit quoi faire ensuite. Ton poids et le ', terme('lest'), ' comptent tous les deux.'),

@@ -44,6 +44,8 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 | `js/ecrans/reglages/entrainement.js` | but, niveau, répartition, matériel, « Quoi de neuf » |
 | `js/ecrans/calories/quotidien.js`, `js/calculs/quotidien.js` | « Chaque jour » : protéine, créatine, aliment habituel (document `quotidien`). Rien n'est noté sans un toucher |
 | `js/calculs/seance-apres.js`, `js/ecrans/muscu/seance-oubliee.js` | séance faite sans l'appli, et « Refaire cette séance » |
+| `js/calculs/conseils.js`, `js/ecrans/progres/point.js` | « Le point de la semaine » : une seule chose à changer, par ordre d'importance, puis ce qui va bien. Une règle ne parle que si les données suffisent. `VERS` dit où mène chaque conseil |
+| `js/calculs/habitudes.js`, `preparer.js`, `menus.js` | « Comme d'habitude », « Comment préparer », et `menu(…, { faits })` pour finir une journée entamée |
 | `js/ecrans/clavier.js` | hauteur du clavier de l'iPhone, dans `--clavier` |
 | `js/stockage/` | base IndexedDB, documents, schéma vérifié, migrations avec copie automatique, sauvegarde chiffrée |
 | `js/securite/` | AES-GCM, code (PBKDF2), clé de secours, Face ID (extension PRF), attente après des codes faux |
@@ -60,7 +62,7 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 
 **Sécurité** : aucun script, style, police ou image d'un autre site. La règle de sécurité (CSP) est écrite deux fois, dans `index.html` et `sw.js` : les garder identiques. Une seule adresse extérieure est permise, Open Food Facts, pour un code-barres scanné quand le réglage est activé ; elle est aussi limitée dans `sw.js`. Pas de `innerHTML`, pas de `localStorage`.
 
-**Geste 3D** : `deux(base, départ, arrivée, { v: angle de vue, e: hauteur, o: matériel })`. Une main se place par `m`, le coude par `c`, le pouce par `pouce`. Le test « corps 3D » refuse un avant-bras tordu au-delà du possible : changer alors le sens du pouce ou du coude. Regarder toujours le départ et l'arrivée.
+**Geste 3D** : `deux(base, départ, arrivée, { v: angle de vue, e: hauteur, o: matériel })`. Une main se place par `m`, le coude par `c`, le pouce par `pouce`. Options utiles : `via` (une pose de passage entre les deux), `te` (bras tendu : angle du coude gardé, la main glisse), `j.air` (pied en l'air, cheville libre), `j.av` (sens du genou, **déjà mis en miroir** à droite). Le test « corps 3D » refuse un avant-bras tordu au-delà du possible ; `tests/corps.mjs` regarde chaque geste en entier, image par image : articulation qui saute, cheville ou coude hors de ses limites, os qui tourne sur lui-même, main ou avant-bras dans le corps, bras qui plie en route. Regarder toujours le départ, l'arrivée **et le chemin**.
 
 ## À lire au besoin
 - `docs/feuille-de-route.md` : où on en est, ce qui reste à vérifier, choix faits. **À tenir à jour.**

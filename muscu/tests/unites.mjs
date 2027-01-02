@@ -36,6 +36,8 @@ import { menu, remplace } from '../js/calculs/menus.js';
 import * as CO from '../js/calculs/courses.js';
 import { mesure } from '../js/calculs/depense.js';
 import { point, rythmePoids, deQuoi } from '../js/calculs/conseils.js';
+import { habitude } from '../js/calculs/habitudes.js';
+import { preparation } from '../js/calculs/preparer.js';
 import * as EAN from '../js/calculs/ean.js';
 import { lis as lisProduit, Introuvable } from '../js/produits.js';
 import { resume } from '../js/calculs/resume.js';
@@ -432,6 +434,29 @@ await essai('point de la semaine : jamais de trou ni de calcul impossible, quell
     const r = point({ aujourdhui: auj, depuis: j(al(40)), ctx: ctx({ epaules: ['libre', 'choix', 'doux'][al(3)], lieu: al(2) ? 'salle' : 'maison' }), seances, sorties: Array.from({ length: al(9) }, () => ({ jour: j(al(25)) })), fragile: !!al(2), objectif: al(2) ? 3 : null, pesees: Array.from({ length: al(14) }, (_, n) => ({ jour: j(n * 2), kg: 70 + al(60) / 10 })), repas: Array.from({ length: al(28) }, (_, n) => ({ jour: j(n), repas: { matin: [], midi: al(4) ? [{ a: 'riz', kcal: al(3000), p: al(150), g: 0, l: 0 }] : [], gouter: [], soir: [] } })), cible: al(4) ? { repos: 1600, affichee: 1900, proteines: [100, 120], deficit: al(2) * 300 } : null, rythme: [-200, 0, 300, 500][al(4)], horsEau: null, quotidien: [], refuses: al(2) ? ['poulet'] : [] });
     if (!r) continue; const t = JSON.stringify(r); assert.doesNotMatch(t, /undefined|NaN|null g|Infinity|,,/); assert.ok(r.bien.length <= 4); if (r.change) assert.ok(r.change.titre && r.change.texte && r.change.vers && r.change.bouton, t);
   }
+});
+
+await essai('finir ma journée : ce qui est mangé compte, le reste tient dans la cible', () => {
+  const k = (kcal, p) => ({ kcal, p, g: 0, l: 0 }); let n = 0;
+  for (let j = 0; j < 7; j++) for (const cible of [1700, 2100, 2600]) for (const [f, large] of [[{ matin: k(cible * .2, 20) }, 0], [{ matin: k(cible * .2, 20), midi: k(cible * .35, 45) }, 0], [{ matin: k(cible * .2, 20), midi: k(cible * .35, 45), gouter: k(cible * .1, 10) }, 0], [{ midi: k(cible * .9, 60) }, 1]]) {
+    const m = menu(j, cible, [], { faits: f, mini: 100, proteines: 130 }), eu = Object.values(f).reduce((t, x) => t + x.kcal, 0), reste = ['matin', 'midi', 'gouter', 'soir'].filter(r => !f[r]);
+    for (const r of Object.keys(f)) assert.deepEqual(m[r], []); for (const r of reste) assert.ok(m[r].length, r); assert.ok(m.total.kcal > eu);
+    if (!large) { assert.ok(m.total.kcal <= cible * 1.05, `${j} ${cible} ${reste} ${m.total.kcal}`); n++; }
+  } assert.equal(n, 63);
+  const tout = { matin: k(400, 20), midi: k(600, 40), gouter: k(200, 10), soir: k(700, 40) }, m = menu(1, 2000, [], { faits: tout, chaque: [{ id: 'wheynut', g: 30, repas: 'gouter', fixe: ALIMENT.get('wheynut') }] }); assert.ok(m.total.kcal > 1990 && m.total.kcal < 2040); assert.equal(m.gouter.length, 1);
+  // Pour quelqu'un de lourd, les protéines montent sans que les calories suivent.
+  for (let j = 0; j < 7; j++) { const a = menu(j, 2400), b = menu(j, 2400, [], { mini: 185, proteines: 230 }); assert.ok(b.total.p > a.total.p + 10, `${j} : ${a.total.p} ${b.total.p}`); assert.ok(b.total.kcal <= 2400 * 1.035, String(b.total.kcal)); }
+});
+await essai('comment préparer : chaque aliment proposé a son étape, une durée crédible, jamais de trou', () => {
+  const ids = [...new Set(Object.values(D.MENU).flatMap(x => Object.values(x).flatMap(r => Object.keys(r))))], tous = new Set(); for (const id of ids) { tous.add(id); for (const r of [[], ['poulet'], ['poulet', 'dinde'], ['riz'], ['riz', 'pates'], ['riz', 'pates', 'semoule'], ['pdt'], ['lentilles'], ['fb3'], ['fb3', 'skyr'], ['oeuf'], ['colin'], ['sardines', 'thon'], ['hv'], ['amande'], ['pomme'], ['banane', 'pomme'], ['colin', 'cabillaud', 'poulet']]) { const x = remplace(id, new Set(r)); if (x) tous.add(x); } }
+  assert.ok(tous.size > 25); for (const id of tous) { const p = preparation([{ id, g: 100 }, { id: 'fb3', g: 100 }]); assert.ok(p.etapes.length >= 1 && p.minutes >= 5 && p.minutes <= 30, id); const dit = p.etapes.join(' ').toLowerCase(), mots = (['colin', 'cabillaud'].includes(id) ? 'poisson' : ALIMENT.get(id).nom.toLowerCase()).split(/[^a-zà-ÿœ]+/).filter(x => x.length > 2).map(x => x.replace(/s$/, '')); assert.ok(mots.some(x => dit.includes(x)), id + ' : ' + dit); }
+  for (let j = 0; j < 7; j++) for (const r of ['matin', 'midi', 'gouter', 'soir']) { const p = preparation(menu(j, 2000)[r]); assert.ok(p); assert.doesNotMatch(p.etapes.join(' '), /undefined|null/); } assert.equal(preparation([]), null);
+});
+await essai('comme d\'habitude : le repas le plus remis, sinon la veille, jamais ce qui est noté à part', () => {
+  const l = (a, q = 50) => ({ id: 'l' + a, a, nom: a, q, kcal: 100, p: 1, g: 1, l: 1 }), vide = { matin: [], midi: [], gouter: [], soir: [] }, jn = {}, lis = j => jn[j] || vide, j = k => W.ajouteJours('2030-03-29', -k);
+  assert.equal(habitude(lis, j(0), 'matin'), null); jn[j(1)] = { ...vide, matin: [l('oeuf')] }; assert.equal(habitude(lis, j(0), 'matin').fois, 1); jn[j(2)] = { ...vide, matin: [l('avoine', 60), l('fb3')] }; jn[j(5)] = { ...vide, matin: [l('fb3', 200), l('avoine', 40), l('creatine')] };
+  const r = habitude(lis, j(0), 'matin', ['creatine']); assert.equal(r.fois, 2); assert.equal(r.lignes[0].q, 60, 'les dernières quantités'); assert.equal(habitude(lis, j(0), 'midi'), null); assert.equal(habitude(lis, j(-3), 'midi'), null);
+  delete jn[j(1)]; delete jn[j(2)]; assert.equal(habitude(lis, j(0), 'matin'), null, 'une seule fois, il y a longtemps'); jn[j(1)] = { ...vide, matin: [l('creatine')] }; assert.equal(habitude(lis, j(0), 'matin', ['creatine']), null);
 });
 
 console.log(`${ok} réussis, ${rates} échoués`);

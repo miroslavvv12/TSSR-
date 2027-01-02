@@ -16,7 +16,7 @@ export function lePoint(ctx) {
 export const dejaVu = ctx => session.docs.lis('etat').pointVu === lundiDe(ctx.aujourdhui);
 export const vu = ctx => dejaVu(ctx) ? null : session.docs.change('etat', e => { e.pointVu = lundiDe(ctx.aujourdhui); });
 
-const VERS = {
+export const VERS = {
   journal: () => ouvreOnglet('calories'), muscu: () => ouvreOnglet('muscu'),
   muscles: async (retour, c) => (await import('../muscu/accueil.js')).avecMuscles(c.muscles),
   resume: async retour => (await import('./resume.js')).ecran({ retour }), profil: async retour => (await import('../reglages/profil.js')).ecran({ retour }),

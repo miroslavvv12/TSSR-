@@ -43,6 +43,15 @@ essai('réglage de l\'épaule : tout proposer, choisir un par un, et un profil s
   await p.getByRole('button', { name: /^Mon profil|^Profil/ }).click(); await O.radio(p, 'Aucune').catch(() => O.radio(p, 'Non')); await O.touche(p, 'Enregistrer'); await p.locator('.onglets').waitFor(); assert.equal(await p.getByText('Exercices qui chargent l\'épaule').count(), 0);
   for (const o of ['Progrès', 'Muscu']) { await O.onglet(p, o); await p.waitForTimeout(200); assert.equal(await p.getByText('Mon épaule est sortie').count(), 0, o); }
 });
+essai('point de la semaine : une carte par semaine, un conseil qui mène au bon endroit, trois vues dans Progrès', async p => {
+  await O.remplis(p); await O.onglet(p, 'Calories'); await O.onglet(p, 'Muscu'); await p.getByRole('heading', { name: 'Le point de la semaine' }).waitFor(); await O.touche(p, 'Voir'); await p.getByText('La chose la plus utile à changer').waitFor(); assert.ok(await p.locator('.point-bien li').count() >= 2); await O.attends(async () => !!(await docs(p, 'etat')).pointVu, 'vu');
+  await p.locator('.point-change button').click(); await p.getByRole('heading', { name: 'Qu\'est-ce que tu as mangé ?' }).waitFor(); await O.onglet(p, 'Muscu'); await p.getByRole('button', { name: 'Lancer' }).waitFor(); assert.equal(await p.getByText('Le point de la semaine').count(), 0, 'une fois par semaine');
+  // Chaque conseil mène à un écran qui s'ouvre.
+  for (const [vers, attendu] of [['resume', 'Résumé médical'], ['profil', 'Profil'], ['depense', 'Mon calcul'], ['menus', 'Idées de repas'], ['muscles', 'Choisis tes muscles'], ['pesee', 'Ajouter une pesée']]) {
+    await p.evaluate(async vers => { const P = await import('/TSSR-/muscu/js/ecrans/progres/point.js'); P.VERS[vers](() => {}, { muscles: ['dos', 'ischios'] }); }, vers); await p.getByRole('heading', { name: attendu }).first().waitFor(); if (vers === 'muscles') await p.getByRole('button', { name: /^Voir ma séance/ }).waitFor(); if (vers === 'pesee') await O.touche(p, 'Annuler');
+  }
+  await O.onglet(p, 'Progrès'); await O.touche(p, 'Séances'); await p.getByRole('heading', { name: 'Charges et records' }).waitFor(); await O.touche(p, 'Poids'); await p.getByRole('heading', { name: 'Tour de taille' }).waitFor(); await O.onglet(p, 'Muscu'); await O.onglet(p, 'Progrès'); await p.getByRole('heading', { name: 'Tour de taille' }).waitFor();
+});
 essai('épaule pas rentrée : urgences en grand, et touche par erreur sans effet', async p => {
   await O.touche(p, 'Mon épaule est sortie'); await O.touche(p, 'Touché par erreur'); await O.attends(async () => !(await docs(p, 'sorties')).length, 'sortie retirée');
   await O.touche(p, 'Mon épaule est sortie'); await O.touche(p, 'Non'); await p.getByText('Urgences ou 15').waitFor(); await p.getByText('Ne force pas, ne laisse personne tirer dessus.').waitFor(); assert.equal((await docs(p, 'sorties'))[0].rentree, false);

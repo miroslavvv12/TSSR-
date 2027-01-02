@@ -55,6 +55,13 @@ Extrait de la **table de composition nutritionnelle des aliments Ciqual**, Anses
 - L'avis de l'Anses et les deux positions de l'ISSN ont été lus par leurs résumés, pas en entier.
 - **Choix de l'appli** : ne pas mesurer la vraie dépense avec les pesées des 28 premiers jours de créatine.
 
+## Point de la semaine et repas
+
+- Perdre 0,5 à 1 % de son poids par semaine, pas plus, pour garder le muscle : Helms, Aragon et Fitschen, 2014, <https://link.springer.com/article/10.1186/1550-2783-11-20>.
+- Prendre 0,25 à 0,5 % par semaine, pas plus, pour limiter le gras : Iraki et collègues, 2019, <https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710>. Ces deux articles parlent de pratiquants de musculation, et ont été lus par leurs résumés.
+- Plat cuisiné maison : au frigo dans les 2 heures, mangé dans les 3 jours. Anses, <https://www.anses.fr/fr/content/conseils-dhygiene-dans-la-cuisine-dix-gestes-simples-pour-prevenir-les-risques>.
+- **Choix de l'appli**, sans source qui fixe un nombre exact : l'ordre des conseils, 4 journées notées pour juger une semaine, 5 pesées sur 14 jours pour juger un rythme, 8 sur 21 jours pour parler d'un poids qui ne bouge plus, 7 jours sans séance, 14 jours sans travailler un muscle. Les temps de cuisson sont des repères de cuisine courante.
+
 ## Exercices lestés
 
 - Tractions, tractions en supination et dips avec un poids accroché : mêmes gestes et mêmes muscles que sans lest. Pour la charge maximale estimée, le poids du corps et le lest sont additionnés avant la formule d'Epley, puis le poids du corps est retiré.

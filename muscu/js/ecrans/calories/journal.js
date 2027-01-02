@@ -14,6 +14,7 @@ import { terme } from '../glossaire.js';
 import { nb, quand, maj, pluriel } from '../formats.js';
 import { cible, quantite, aliment, ajoute, copie, chargeCiqual } from './commun.js';
 import { blocChaqueJour, mesPrises, attente } from './quotidien.js';
+import { habitude } from '../../calculs/habitudes.js';
 
 let jour = null, ouvertLe = null, repas = null, brouillon = '';
 const anneau = (part, ...c) => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), arc = (cl, p) => { const x = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 70, cy: 70, r: 61, pathLength: 100, class: cl, 'stroke-dasharray': `${p} 100` })) x.setAttribute(k, v); return x; }; svg.setAttribute('viewBox', '0 0 140 140'); svg.setAttribute('aria-hidden', 'true'); svg.append(arc('a-fond', 100), arc('a-plein', Math.max(.01, Math.min(100, part * 100)))); return h('div', { class: 'anneau' }, svg, h('div', {}, ...c)); };
@@ -25,7 +26,7 @@ export function ecran(options = {}) {
   const d = new Date(), ou = repas || (jour === auj ? repasDeLHeure(d.getHours() + d.getMinutes() / 60) : 'matin'), ici = () => { const y = scrollY; ecran(); scrollTo(0, y); }, retour = () => ouvreOnglet('calories'), j = journal(jour), t = somme(Object.values(j).flat()), c = cible();
   const plein = attente(), page1 = {}; (plein || chargeCiqual()).then(() => { if (plein && page1.la?.isConnected) ici(); }).catch(() => {});
   const va = f => async () => (await import(f)).ecran({ retour, jour }), passe = k => { jour = ajouteJours(jour, k); repas = null; ecran(); };
-  const zone = h('textarea', { class: 'zone', rows: 2, maxlength: 1000, placeholder: 'Exemple : 2 œufs, 80 g de pain complet et une pomme', 'aria-label': 'Qu\'est-ce que tu as mangé ?', valeur: brouillon, autocapitalize: 'sentences', enterkeyhint: 'done', oninput: () => { brouillon = zone.value; va1.disabled = !zone.value.trim(); hauteur(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); analyse(); } } }), hauteur = () => { zone.rows = Math.min(6, Math.max(2, Math.ceil(zone.value.length / 32))); };
+  const zone = h('textarea', { class: 'zone', rows: 2, maxlength: 1000, placeholder: 'Exemple : 2 œufs, 80 g de pain, une pomme', 'aria-label': 'Qu\'est-ce que tu as mangé ?', valeur: brouillon, autocapitalize: 'sentences', enterkeyhint: 'done', oninput: () => { brouillon = zone.value; va1.disabled = !zone.value.trim(); hauteur(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); analyse(); } } }), hauteur = () => { zone.rows = Math.min(6, Math.max(2, Math.ceil(zone.value.length / 32))); };
   const va1 = h('button', { type: 'button', class: 'bouton principal', disabled: !brouillon.trim(), onclick: () => analyse() }, 'Compter');
   async function analyse() { const phrase = zone.value.trim(); if (!phrase) return; zone.blur(); await chargeCiqual().catch(() => {}); (await import('./analyse.js')).ecran({ phrase, jour, repas: ou, retour, fini: r => { brouillon = ''; repas = r === repasDeLHeure(new Date().getHours()) ? null : r; ouvreOnglet('calories'); } }); }
   const reste = c ? c.affichee - Math.round(t.kcal) : null;
@@ -48,7 +49,13 @@ const budget = () => { const c = session.docs.lis('courses'); return `${nb(c?.mi
 function blocRepas(x, n, l, ici, retour) {
   const ajout = async () => { const m = await import('./recherche.js'), fini = async lignes => { await ajoute(jour, x, lignes); repas = x; retour(); annonce('Ajouté.'); }; m.ecran({ retour, titre: n, choisit: y => fini([y]), plusieurs: fini }); };
   return h('section', { class: 'section repas' }, h('div', { class: 'entre' }, h('h2', {}, n), h('div', { class: 'repas-outils' }, l.length ? h('b', { class: 'nb' }, nb(somme(l).kcal, 0) + ' kcal') : null, l.length ? h('button', { type: 'button', class: 'rond', 'aria-label': `${n} : copier, garder ou vider`, onclick: () => outils(x, n, l, ici) }, icone('menu')) : null, h('button', { type: 'button', class: 'rond', 'aria-label': `${n} : ajouter un aliment`, onclick: ajout }, icone('plus')))),
-    l.length ? h('div', { class: 'liste' }, ...l.map(y => h('button', { type: 'button', class: 'ligne', onclick: () => corrige(x, y, ici) }, h('span', { class: 'corps' }, y.nom, h('small', {}, quantite(y))), h('span', { class: 'valeur nb' }, nb(y.kcal, 0) + ' kcal')))) : h('button', { type: 'button', class: 'repas-vide', onclick: ajout }, 'Rien de noté'));
+    l.length ? h('div', { class: 'liste' }, ...l.map(y => h('button', { type: 'button', class: 'ligne', onclick: () => corrige(x, y, ici) }, h('span', { class: 'corps' }, y.nom, h('small', {}, quantite(y))), h('span', { class: 'valeur nb' }, nb(y.kcal, 0) + ' kcal')))) : habituel(x, n, ici) || h('button', { type: 'button', class: 'repas-vide', onclick: ajout }, 'Rien de noté'));
+}
+// Le repas que l'on remet souvent, sinon celui de la veille : un toucher, et il est noté. Le « + » reste là pour autre chose.
+function habituel(x, n, ici) {
+  const r = habitude(journal, jour, x, mesPrises().map(p => p.a)); if (!r) return null;
+  const noms = r.lignes.map(l => l.nom.replace(/ \(.*$|,.*$/, '').toLowerCase()), t = maj(noms.slice(0, 3).join(', ')) + (noms.length > 3 ? ` et ${noms.length - 3} de plus` : '');
+  return h('button', { type: 'button', class: 'repas-vide habituel', 'aria-label': `${n} : ${r.fois > 1 ? 'comme d\'habitude' : 'comme la veille'}, ${noms.join(', ')}`, onclick: async () => { await ajoute(jour, x, copie(r.lignes)); ici(); annonce(n + ' noté.'); } }, icone('copie'), h('span', {}, h('b', {}, r.fois > 1 ? 'Comme d\'habitude' : jour === jourDe() ? 'Comme hier' : 'Comme la veille'), h('small', {}, `${t} · ${nb(somme(r.lignes).kcal, 0)} kcal`)));
 }
 async function corrige(x, y, ici) {
   const { choisisQuantite } = await import('./quantite.js'); if (y.a?.startsWith('cq')) await chargeCiqual().catch(() => {}); const a = y.a && aliment(y.a), pose = async f => { await changeJournal(jour, j => { j[x] = f(j[x]); }); ici(); }, autres = [['Changer de repas', 'repas'], ['Supprimer', 'retire']];
