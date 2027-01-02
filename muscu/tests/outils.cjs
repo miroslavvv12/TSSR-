@@ -24,7 +24,9 @@ async function ouvre({ moteur = 'webkit', base, sombre = false, installee = true
   // Cette machine n'a pas de carte son : WebKit s'arrête net. On remplace la sortie audio par un carnet des notes jouées.
   await contexte.addInitScript(() => { window.notes = []; const g = () => ({ connect: x => x, gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} } }); window.AudioContext = window.webkitAudioContext = class { state = 'running'; currentTime = 0; destination = {}; resume() {} createGain = g; createOscillator() { const o = { frequency: { value: 0 }, connect: x => x, start() { window.notes.push(o.frequency.value); }, stop() {} }; return o; } }; });
   const page = contexte.pages()[0] || await contexte.newPage(), erreurs = [];
-  const suit = p => { p.on('pageerror', e => erreurs.push('page : ' + e.message)); p.on('console', m => { if (m.type() === 'error') erreurs.push('console : ' + m.text()); }); };
+  // Un fichier demandé puis abandonné parce que l'essai a rechargé la page n'est pas une erreur de l'appli. Un fichier absent ou refusé en reste une.
+  let abandon = 0; const garde = (quoi, t) => { if (/Importing a module script failed|Load failed|Failed to fetch dynamically/.test(t) && Date.now() - abandon < 3000) return; erreurs.push(quoi + ' : ' + t); };
+  const suit = p => { p.on('requestfailed', r => { if (/cancel|abort/i.test(r.failure()?.errorText || '')) abandon = Date.now(); }); p.on('pageerror', e => garde('page', e.message)); p.on('console', m => { if (m.type() === 'error') garde('console', m.text()); }); };
   suit(page); contexte.on('page', suit);
   await page.goto(base);
   return { page, contexte, erreurs, ferme: async () => { await contexte.close(); await n?.close(); } };

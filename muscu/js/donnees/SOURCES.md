@@ -7,7 +7,7 @@ Modèle dérivé de **Z-Anatomy**, « The libre 3D atlas of anatomy » (Gauthier
 
 - Licence : [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr). Le fichier `corps.bin` est donc lui aussi sous CC BY-SA 4.0.
 - Source : <https://github.com/Z-Anatomy/Models-of-human-anatomy>, lu dans le paquet npm `@authorod/svitylo-3d-anatomy-data` 1.2.0.
-- Modifications : choix des muscles visibles, muscles gonflés, flanc refait en surface continue, yeux fermés, maillage allégé,
+- Modifications : choix des muscles visibles, muscles gonflés, flanc refait en surface continue, coudes et genoux recouverts d'une enveloppe lisse, yeux fermés, maillage allégé,
   points attachés à un squelette simplifié, sens des fibres calculé.
 - Le modèle sert à montrer un mouvement. Ce n'est pas un document médical.
 

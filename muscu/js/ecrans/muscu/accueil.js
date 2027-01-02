@@ -55,7 +55,7 @@ export async function ecran() {
   const p = pageOnglet('muscu', r.prenom ? 'Bonjour ' + r.prenom : 'Muscu',
     vive.s && h('button', { type: 'button', class: 'bouton principal reprise', onclick: va('./seance.js', 'ecran') }, icone('lecture'), 'Reprendre la séance en cours'),
     carteConseil(),
-    h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '146 exercices en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
+    h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '146 gestes en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
     section('Choisis tes muscles', corps.noeud),
     section('Combien de temps', durees), section('Où', lieux),
     section('Cardio rapide', h('div', { class: 'tuiles' }, ...[['marche', 'Marche'], ['velofixe', 'Vélo'], [null, 'Autre']].map(([id, t]) => h('button', { type: 'button', class: 'tuile-cardio', onclick: () => cardioRapide(id, ctx, ici) }, id ? vignette(id) : h('span', { class: 'vignette vide' }, icone('plus')), t)))),
