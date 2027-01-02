@@ -48,7 +48,10 @@ const PAS_A_LA_MAISON = [...SALLE, ...Object.keys(POULIE), 'elevavant', 'scaptio
 const GESTES = { 2: ['dcouche', 'dincline', 'ddecline', 'ecarthalt', 'visavis', 'pullover', 'dips', 'traction', 'chinup', 'dipslest', 'tractionlest', 'chinuplest', 'rowbarre', 'tbar', 'dmil', 'arnold', 'oiseau', 'cincline', 'dipsbanc', 'extnuque', 'barrefront', 'relevesusp', 'abwheel', 'squatbarre', 'roumain'], 3: ['sdt', 'frontsquat', 'goodm', 'rowmenton'] };
 const tech = id => GESTES[3].includes(id) ? { tech: 3 } : GESTES[2].includes(id) ? { tech: 2 } : {};
 
-export const CATALOGUE = Object.fromEntries(Object.entries({ ...EXOS, ...LESTES }).map(([id, e]) => [id, {
+// 1 ter. Courir dehors n'était pas dans la liste : seulement « Course sur tapis ». dehors : ne se mélange jamais à une séance proposée à la salle ou à la maison.
+const DEHORS = { courir: { n: 'Course à pied', g: ['cardio', 'cuisses', 'mollets'], m: 'temps', dehors: 1, t: 'Cours lentement : tu dois pouvoir parler. Petits pas, buste droit, épaules basses, bras souples.' } };
+
+export const CATALOGUE = Object.fromEntries(Object.entries({ ...EXOS, ...LESTES, ...DEHORS }).map(([id, e]) => [id, {
   ...e, ...tech(id), ...(BARRES[id] ? { barre: BARRES[id] } : {}), ...(GRANDS.includes(id) ? { grand: 1 } : {}), ...(BESOINS[id] ? { besoin: BESOINS[id] } : {}), ...POULIE[id], ...AUTRES[id], salle: PAS_A_LA_MAISON.includes(id), ...(ELASTIQUE.includes(id) ? { elastique: 1 } : {}),
 }]));
 
@@ -83,6 +86,8 @@ const COMPLEMENTS = [
   ['creatine', 'Créatine', 0, 0, 0, 0, 3, 'dose', 'Boissons'],
 ];
 export const NEUFS_5 = { exos: Object.keys(LESTES), aliments: COMPLEMENTS.map(a => a[0]) };
+// Et avec le format 7.
+export const NEUFS_7 = { exos: Object.keys(DEHORS) };
 const CHANGES = {
   // Une moitié servait de portion : « un avocat » et « un concombre » comptaient pour la moitié.
   // Avocat : 136 g de chair pour un fruit moyen (USDA), et 203 kcal pour 100 g (Ciqual 2025).

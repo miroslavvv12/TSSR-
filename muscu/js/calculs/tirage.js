@@ -20,6 +20,7 @@ export const niveauEpaule = e => e.risque ? 'risque' : e.haut ? 'haut' : e.bras 
 // autorises : exercices que l'utilisateur a demandé à se voir proposer. maison : matériel qu'il a chez lui.
 export function refus(id, e, ctx, muscle = null) {
   if (e.prog) return 'programme';
+  if (e.dehors) return 'dehors';   // course à pied : elle a sa propre partie
   if (ctx.kine?.has(id)) return 'kine';
   if (ctx.absents?.has(id)) return 'absent';
   if (e.risque && ctx.epaules !== 'libre' && !ctx.autorises?.has(id)) return 'risque';

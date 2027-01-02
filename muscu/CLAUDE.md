@@ -1,6 +1,6 @@
 # Muscu : consignes pour Claude
 
-Appli web pour **iPhone seulement** : séances de musculation et calories, du débutant au confirmé. Chaque personne a ses données, sur son téléphone. Installée sur l'écran d'accueil, elle marche **sans réseau**.
+Appli web pour **iPhone seulement** : musculation, course à pied, vélo de route et calories, du débutant au confirmé. Chaque personne a ses données, sur son téléphone. Installée sur l'écran d'accueil, elle marche **sans réseau**.
 Elle vit dans `muscu/` et n'a aucun lien avec le reste du dépôt : **ne rien toucher en dehors de `muscu/`**, et ne rien reprendre du reste.
 
 ## Règles
@@ -22,6 +22,7 @@ Elle vit dans `muscu/` et n'a aucun lien avec le reste du dépôt : **ne rien to
 node muscu/tests/unites.mjs                              calculs, données, chiffrement, poses 3D
 node muscu/tests/seance.cjs      webkit [partie du nom]  séance en cours, de bout en bout
 node muscu/tests/calories.cjs    webkit [partie du nom]  repas, recettes, menus, courses, code-barres
+node muscu/tests/endurance.cjs   webkit [partie du nom]  course et vélo : sortie guidée, GPS, fichier GPX, reprise
 node muscu/tests/protection.cjs  webkit [partie du nom]  code, clé de secours, sauvegarde, hors ligne, mise à jour, Face ID
 node muscu/tests/tailles.cjs     webkit                  la séance tient sur un écran, du SE au Pro Max [partie du nom]
 node muscu/tests/ecrans.cjs      clair|sombre 390x844 webkit [nom]   chaque écran : débordement, cibles, contraste, erreurs
@@ -46,6 +47,9 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 | `js/calculs/seance-apres.js`, `js/ecrans/muscu/seance-oubliee.js` | séance faite sans l'appli, et « Refaire cette séance » |
 | `js/calculs/conseils.js`, `js/ecrans/progres/point.js` | « Le point de la semaine » : une seule chose à changer, par ordre d'importance, puis ce qui va bien. Une règle ne parle que si les données suffisent. `VERS` dit où mène chaque conseil |
 | `js/calculs/habitudes.js`, `preparer.js`, `menus.js` | « Comme d'habitude », « Comment préparer », et `menu(…, { faits })` pour finir une journée entamée |
+| `js/donnees/endurance.js`, `js/calculs/endurance.js` | course et vélo : séances, paliers, étapes, prochaine sortie, allures, glucides. Une sortie est une séance avec un champ `endurance` et un seul exercice ; `sortiesDe(seances, sport)` les lit. Tout calcul propre à la muscu les écarte (`s.endurance`) |
+| `js/calculs/trace.js` | distance au GPS et lecture d'un fichier GPX. Les positions ne vont **jamais** dans la base |
+| `js/ecrans/sport.js`, `js/ecrans/endurance/` | les trois parties de l'onglet Sport ; accueil, avant, sortie en cours (`direct.js`, l'état dans `vive.s`), après, guide |
 | `js/ecrans/clavier.js` | hauteur du clavier de l'iPhone, dans `--clavier` |
 | `js/stockage/` | base IndexedDB, documents, schéma vérifié, migrations avec copie automatique, sauvegarde chiffrée |
 | `js/securite/` | AES-GCM, code (PBKDF2), clé de secours, Face ID (extension PRF), attente après des codes faux |

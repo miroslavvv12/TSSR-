@@ -36,7 +36,7 @@ export function point(d) {
   // Repas : seules les journées finies comptent, et une journée à moins de la moitié du repos est une journée à moitié notée.
   const notes = d.repas.filter(x => x.jour >= de && x.jour < auj).map(x => ({ ...somme(Object.values(x.repas).flat()), journal: x.repas })).filter(x => x.kcal > 0), pleins = c ? notes.filter(x => x.kcal >= c.repos * .6) : [], assez = pleins.length >= 4, kcal = assez ? moyenne(pleins.map(x => x.kcal)) : null, p = assez ? moyenne(pleins.map(x => x.p)) : null;
   const suitRepas = d.repas.some(x => x.jour < auj && Object.values(x.repas).some(l => l.length)), poids = rythmePoids(d.pesees, auj, d.horsEau), pese = d.pesees.map(x => x.jour).sort().at(-1), t = tendance(d.sorties, d.depuis, auj);
-  const quinze = d.seances.filter(x => jourSeance(x) >= ajouteJours(auj, -14)), series = seriesParMuscle(quinze, ctx, .5), oublies = quinze.length >= 3 ? Object.keys(MUSCLES).filter(m => ['pecs', 'dos', 'epaules', 'cuisses', 'ischios', 'fessiers', 'abdos'].includes(m) && series[m] < 2 && candidats(m, ctx).length) : [];
+  const quinze = d.seances.filter(x => !x.endurance && jourSeance(x) >= ajouteJours(auj, -14)), series = seriesParMuscle(quinze, ctx, .5), oublies = quinze.length >= 3 ? Object.keys(MUSCLES).filter(m => ['pecs', 'dos', 'epaules', 'cuisses', 'ischios', 'fessiers', 'abdos'].includes(m) && series[m] < 2 && candidats(m, ctx).length) : [];
 
   const change = () => {
     if (t.hausse) return a('epaule', 'Parle de ton épaule', 'Tes sorties d\'épaule montent depuis deux semaines. Montre le résumé à ton kiné ou à ton chirurgien.', 'resume', 'Préparer le résumé');

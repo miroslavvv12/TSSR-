@@ -33,7 +33,15 @@ const MOTS = {
   surplus: ['surplus', 'Surplus', 'Manger un peu plus que ce que tu dépenses, pour aider le muscle à se construire. Un grand surplus ajoute surtout du gras.'],
   lest: ['lest', 'Lest', 'Un poids qu\'on ajoute à celui du corps : un disque accroché à une ceinture, ou un gilet. Il sert quand le poids du corps seul ne suffit plus.'],
   creatine: ['créatine', 'Créatine', 'Une substance que le corps fabrique, et qu\'on trouve dans la viande et le poisson. À 3 g par jour, elle aide à tenir des efforts courts, intenses et répétés. Elle fait retenir un peu d\'eau au muscle au début.'],
+  allure: ['allure', 'Allure', 'Le temps mis pour faire un kilomètre. « 6:30 par km » veut dire 6 minutes et 30 secondes par kilomètre. Plus le chiffre est petit, plus tu vas vite.'],
+  facilite: ['allure facile', 'Allure facile', 'Une allure où tu peux parler en phrases entières. Si tu ne peux dire que quelques mots, c\'est déjà soutenu.'],
+  fractionne: ['fractionné', 'Fractionné', 'Des efforts rapides, séparés par des moments lents pour récupérer. Il fait beaucoup travailler le souffle en peu de temps.'],
+  denivele: ['dénivelé', 'Dénivelé', 'Tous les mètres montés pendant la sortie, additionnés. Les descentes ne s\'enlèvent pas.'],
+  fcmax: ['fréquence cardiaque maximale', 'Fréquence cardiaque maximale', 'Le plus grand nombre de battements par minute que ton cœur atteint à fond. Sans mesure, l\'appli la calcule avec ton âge, à une dizaine de battements près.'],
+  braquet: ['braquet', 'Braquet', 'La vitesse choisie sur le vélo. Petit braquet : les jambes tournent vite et poussent peu. Grand braquet : elles tournent lentement et poussent fort.'],
+  trainer: ['home trainer', 'Home trainer', 'Un support où l\'on pose son vélo pour pédaler chez soi, sans avancer.'],
   plaque: ['plaque', 'Plaque', 'Un bloc de poids de la machine. Passer à la plaque suivante ajoute souvent 2,5 ou 5 kilos.'],
 };
 export const MOTS_MUSCU = ['serie', 'repetition', 'repos', 'charge', 'plaque', 'disques', 'reserve', 'composes', 'isometrique', 'duo', 'recuperation', 'courbature', 'lest', 'chargeTotale', 'max'];
+export const MOTS_COURSE = ['allure', 'facilite', 'fractionne', 'denivele', 'fcmax', 'courbature'], MOTS_VELO = ['facilite', 'braquet', 'fractionne', 'denivele', 'trainer', 'fcmax'];
 export const terme = (cle, autre) => h('button', { type: 'button', class: 'terme', onclick: () => feuille({ titre: MOTS[cle][1], texte: MOTS[cle][2] }) }, autre || MOTS[cle][0]);

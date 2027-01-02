@@ -1,11 +1,11 @@
 # Feuille de route
 
-## État : version 1.5.0, les sept étapes sont faites
+## État : version 1.6.0, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.
 4. **Progrès** : épaule, muscles, calendrier, poids, tour de taille, calories, temps, records, résumé à partager en PDF.
-5. **Catalogue** : 149 exercices, chacun avec son geste en 3D et ses muscles en rouge.
+5. **Catalogue** : 150 exercices, chacun avec son geste en 3D et ses muscles en rouge.
 6. **Plus** : idées de repas, listes de courses, code-barres avec Open Food Facts.
 7. **Finition** : accessibilité, contrastes, petit écran, tests automatiques.
 
@@ -49,6 +49,15 @@
 - **Repas** : finir la journée avec ce qui reste, étapes de préparation, repas habituel remis d'un toucher, plus de protéines pour les personnes lourdes.
 - **Progrès** en trois vues : Bilan, Séances, Poids.
 
+## Ajouts de la version 1.6.0 : course et vélo
+- Onglet **Sport**, en trois parties : Muscu, Course, Vélo.
+- **Course** : dix paliers de la marche à 30 minutes sans s'arrêter, sept autres séances, temps possibles sur 5 km, 10 km et semi-marathon.
+- **Vélo de route** : sept séances, quoi emporter à manger, points à vérifier, règles, crevaison, entretien de la chaîne.
+- **Sortie guidée** : une étape à la fois, sons, voix facultative, mode poche, reprise après une coupure.
+- **Distance** au GPS (facultatif), à la main ou par fichier GPX. Aucune position n'est gardée.
+- **Avec la muscu** : jours de course ou de vélo dans Ma semaine, sortie facile après les jambes, avis avant une séance de jambes après une grosse sortie.
+- Format de données 7, avec retour possible à la 1.5.
+
 ## À vérifier sur un vrai iPhone
 Ces points ne peuvent pas être prouvés par les tests automatiques :
 - Face ID dans l'appli installée (il faut iOS 18 ou plus récent ; sinon, le code suffit) ;
@@ -57,6 +66,7 @@ Ces points ne peuvent pas être prouvés par les tests automatiques :
 - écran qui reste allumé et sons de repos, téléphone en silencieux ou avec de la musique ;
 - lecture d'un code-barres avec l'appareil photo, et réponse réelle d'Open Food Facts ;
 - fluidité de la 3D ;
+- GPS, voix et sons pendant une vraie sortie, batterie, appui long du mode poche : seulement imités dans les tests ;
 - fenêtre qui remonte au-dessus du clavier, et base de données coupée en arrière-plan : seulement imités dans les tests.
 
 ## Choix faits
@@ -66,6 +76,7 @@ Ces points ne peuvent pas être prouvés par les tests automatiques :
 - **Corps en 3D** fait à partir d'un atlas d'anatomie libre (Z-Anatomy, BodyParts3D, CC BY-SA 4.0). Aucune image d'un autre créateur n'est copiée.
 - **Dépense mesurée** : calculée sur 28 jours à partir des repas et des pesées, montrée avec sa marge d'erreur, muette s'il manque des données.
 - **Open Food Facts** : éteint au départ. Seul le numéro du code-barres part ; le site voit l'adresse internet du téléphone, comme tout site.
+- **Sortie écran allumé** : une appli web verrouillée n'a ni GPS ni son. Le chrono, lui, se recalcule avec l'heure et reste juste.
 - **Prix des courses** : ordres de grandeur, corrigés d'un toucher, puis retenus.
 
 ## Idées pour plus tard (rien de commencé)

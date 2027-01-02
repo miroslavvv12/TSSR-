@@ -1,7 +1,7 @@
-// Les quatre onglets. Chaque écran d'onglet garde la barre ; les écrans ouverts depuis un onglet ont un retour.
+// Les quatre onglets. « Sport » réunit muscu, course et vélo. Chaque écran d'onglet garde la barre ; les écrans ouverts depuis un onglet ont un retour.
 import { h, montre, page, icone } from './dom.js';
 
-const ONGLETS = [['muscu', 'Muscu', () => import('./muscu/accueil.js')], ['calories', 'Calories', () => import('./calories/journal.js')], ['progres', 'Progrès', () => import('./progres/accueil.js')], ['reglages', 'Réglages', () => import('./reglages/accueil.js')]];
+const ONGLETS = [['muscu', 'Sport', () => import('./sport.js')], ['calories', 'Calories', () => import('./calories/journal.js')], ['progres', 'Progrès', () => import('./progres/accueil.js')], ['reglages', 'Réglages', () => import('./reglages/accueil.js')]];
 
 export function pageOnglet(cle, titre, ...contenu) {
   const p = page({ titre, classe: 'avec-onglets' }, ...contenu);

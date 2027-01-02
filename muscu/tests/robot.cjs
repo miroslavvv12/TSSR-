@@ -6,7 +6,7 @@ const EVITE = /^(Tout effacer|Effacer définitivement|Verrouiller maintenant|App
 (async () => {
   const s = await O.serveur(), a = await O.ouvre({ base: s.base, moteur, sombre: theme === 'sombre', viewport: { width: +graine % 2 ? 390 : 375, height: +graine % 2 ? 844 : 667 }, reducedMotion: 'reduce' }), p = a.page; p.setDefaultTimeout(3000); p.on('dialog', d => d.dismiss()); let n = 0, ko = 0; const suite = [], vus = new Set(), ecrans = new Map();
   const note = (quoi, l) => { const c = quoi + l; if (vus.has(c)) return; vus.add(c); ko++; console.log(`ECHEC ${quoi} : ${l}\n      après : ${suite.slice(-7).join(' > ')}`); };
-  /* Une graine paire joue un confirmé. */ await O.premierLancement(p, +graine % 2 ? {} : { experience: 'Depuis plus d\'un an', but: 'Gagner en force', materiel: 'Un peu de tout' }); await O.remplis(p); await p.evaluate(() => { window.open = () => null; }); const fin = Date.now() + secondes * 1000;
+  /* Une graine paire joue un confirmé. */ await O.premierLancement(p, +graine % 2 ? {} : { experience: 'Depuis plus d\'un an', but: 'Gagner en force', materiel: 'Un peu de tout' }); await O.remplis(p, { endurance: true }); await p.evaluate(() => { window.open = () => null; }); const fin = Date.now() + secondes * 1000;
   while (Date.now() < fin) {
     const r = await p.evaluate(({ x, y, evite, texte }) => {
       const ouverte = [...document.querySelectorAll('dialog[open]')].at(-1), zone = ouverte || document, e = new RegExp(evite), nom = b => (b.getAttribute('aria-label') || b.textContent || b.placeholder || b.name || b.tagName).trim().slice(0, 40);

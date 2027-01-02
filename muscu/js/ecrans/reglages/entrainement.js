@@ -53,15 +53,23 @@ export function ecranMaison({ retour }) {
 }
 
 /* ---- Quoi de neuf ---- */
-export const NOUVEAUTES = '1.5';
+export const NOUVEAUTES = '1.6';
 // « guide » : le guide du débutant a déjà été proposé, il ne revient pas.
 export const nouveautesVues = () => session.docs.change('etat', e => { e.nouveautes = NOUVEAUTES + (e.nouveautes?.endsWith(' guide') ? ' guide' : ''); });
 export async function ecranNouveautes({ retour }) {
   await nouveautesVues(); const ici = () => ecranNouveautes({ retour }), point = (t, ...d) => h('li', {}, h('b', {}, t), ' ', ...d), repli = (t, ...x) => h('details', { class: 'repli guide' }, h('summary', {}, h('h2', {}, t), icone('bas')), ...x);
-  montre(page({ titre: 'Quoi de neuf', retour }, h('p', { class: 'chapeau' }, 'L\'appli te dit chaque semaine la chose la plus utile à changer, et les gestes en 3D sont refaits là où ils étaient faux.'),
-    section('Le point de la semaine', h('p', {}, 'Séances, charges, repas, poids : l\'appli regarde tout et te propose une seule chose à changer, puis te dit ce qui va bien.'),
-      h('button', { type: 'button', class: 'bouton principal', onclick: async () => (await import('../progres/accueil.js')).ecran({ vue: 'bilan' }) }, 'Voir mon bilan')),
-    section('Aussi dans cette version', h('ul', { class: 'puces' },
+  montre(page({ titre: 'Quoi de neuf', retour }, h('p', { class: 'chapeau' }, 'Deux nouvelles parties à côté de la muscu : Course et Vélo.'),
+    section('Courir, rouler', h('p', {}, 'Dans l\'onglet « Sport », en haut : Muscu, Course, Vélo. Tu dis où tu en es, et l\'appli te propose la prochaine sortie.'),
+      h('button', { type: 'button', class: 'bouton principal', onclick: async () => (await import('../sport.js')).ecran({ partie: 'course' }) }, 'Ouvrir Course')),
+    section('Ce que tu peux faire', h('ul', { class: 'puces' },
+      point('Débuter la course.', 'Dix paliers, de la marche à 30 minutes sans t\'arrêter. Trois sorties, puis l\'appli propose le suivant.'),
+      point('Te laisser guider.', 'Chaque étape s\'affiche en grand, avec un son, et une voix si tu veux.'),
+      point('Mesurer la distance.', 'Avec le GPS si tu l\'actives, en la tapant, ou avec le fichier GPX d\'une montre ou d\'un compteur. Le trajet n\'est jamais gardé.'),
+      point('Préparer une sortie à vélo.', 'Quoi emporter à manger, quoi vérifier, et un guide : loi, position, crevaison.'),
+      point('Tout prévoir ensemble.', 'Dans Ma semaine, un jour peut devenir une course ou du vélo. Après une grosse sortie, l\'appli te prévient avant une séance de jambes.')),
+      h('p', { class: 'aide' }, 'L\'écran doit rester allumé pendant la sortie : verrouillé, l\'iPhone coupe les sons et le GPS. Le mode poche l\'éteint sans verrouiller.')),
+    repli('Version 1.5 : le point de la semaine', h('ul', { class: 'puces' },
+      point('Une chose à changer.', 'Séances, charges, repas, poids : l\'appli regarde tout et propose une seule chose, dans Progrès, vue Bilan.'),
       point('Gestes en 3D.', 'Les genoux, les chevilles et les coudes ne se tordent plus : vélo, course, presse, soulevé de terre et quinze autres gestes corrigés.'),
       point('Finir ta journée.', 'Une fois un repas noté, « Idées de repas » ne propose plus que la suite, avec ce qu\'il te reste.'),
       point('Comment préparer.', 'Chaque idée de repas a ses étapes et sa durée.'),

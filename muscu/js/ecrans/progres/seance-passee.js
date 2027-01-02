@@ -20,7 +20,7 @@ export function blocNote(s) {
   dessine(); return z;
 }
 export function ecran(id, { retour }) {
-  const ctx = contexte(), s = toutesSeances().find(x => x.id === id), ici = () => { const y = scrollY; ecran(id, { retour }); scrollTo(0, y); }; if (!s) return retour();
+  const ctx = contexte(), s = toutesSeances().find(x => x.id === id), ici = () => { const y = scrollY; ecran(id, { retour }); scrollTo(0, y); }; if (!s) return retour(); if (s.endurance) return import('../endurance/apres.js').then(m => m.passee(s, { retour }));
   const enregistre = async () => { if (!s.exos.length) { await retireSeance(id); retour(); return annonce('Séance supprimée : elle était vide.'); } await rangeSeance(s); ici(); };
   async function corrige(x, i) {
     const retire = () => { x.series.splice(i, 1); if (!x.series.length && !x.sorti) s.exos = s.exos.filter(y => y !== x); return enregistre(); };

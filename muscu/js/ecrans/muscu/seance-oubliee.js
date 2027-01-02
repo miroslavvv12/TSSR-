@@ -11,8 +11,8 @@ export async function ajouteOubliee({ jour = null, retour }) {
   j.saisie.max = auj;
   for (;;) {
     const r = await feuille({ titre: 'Une séance faite sans l\'appli', texte: [h('div', { class: 'cote' }, j.noeud, hr.noeud), h('div', { class: 's-champs' }, reglette('Durée', duree, { pas: 5, min: 5, max: 300, unite: 'min', change: v => { duree = v; } })), h('p', { class: 'etiquette' }, 'Muscles travaillés'), h('div', { class: 'groupe' }, ...Object.entries(MUSCLES).map(([m, n]) => h('button', { type: 'button', class: 'puce', 'aria-pressed': String(muscles.has(m)), onclick: e => { muscles.has(m) ? muscles.delete(m) : muscles.add(m); e.currentTarget.setAttribute('aria-pressed', String(muscles.has(m))); } }, n))), dit && h('p', { class: 'erreur', role: 'alert' }, dit)].filter(Boolean),
-      boutons: [['Choisir les exercices', true], ['Annuler', null]] });
-    if (!r) return; dit = '';
+      boutons: [['Choisir les exercices', true], ['C\'était une course à pied', 'course'], ['C\'était du vélo', 'velo'], ['Annuler', null]] });
+    if (!r) return; if (r !== true) return (await import('../endurance/apres.js')).ajoute({ sport: r, retour, jour: j.valeur }); dit = '';
     if (!/^20\d\d-\d\d-\d\d$/.test(j.valeur) || j.valeur > auj) { j.dit('Choisis un jour passé, ou aujourd\'hui.'); continue; } if (!/^\d\d:\d\d/.test(hr.valeur)) { hr.dit('Choisis une heure.'); continue; }
     const debut = new Date(`${j.valeur}T${hr.valeur.slice(0, 5)}`).getTime();
     if (debut + duree * 60000 > Date.now()) { dit = 'Cette séance ne serait pas encore finie. Vérifie le jour, l\'heure et la durée.'; continue; }

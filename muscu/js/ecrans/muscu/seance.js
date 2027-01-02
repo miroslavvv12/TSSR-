@@ -21,7 +21,7 @@ let horloge = null, scene = { id: null, noeud: null }, vu = {}, dernier = '', di
 
 export async function demarre({ plan, muscles, lieu, duree, nom = null, creneau = null, ctx, chauffe = ctx.reglages.echauffement }) {
   debloque();
-  if (vive.s) { const r = await feuille({ titre: 'Une séance est déjà en cours', boutons: [['La reprendre', 'reprend'], ['La terminer maintenant', 'fin'], ['Annuler', null]] }); if (r === 'reprend') return ecran(); if (r === 'fin') return finit(vive.s.action, true); return; }
+  if (vive.s) { const r = await feuille({ titre: 'Une séance est déjà en cours', boutons: [['La reprendre', 'reprend'], ['La terminer maintenant', 'fin'], ['Annuler', null]] }); if (r === 'reprend') return ecran(); if (r === 'fin') return vive.s.endurance ? (await import('../endurance/direct.js')).finit() : finit(vive.s.action, true); return; }
   const perso = Object.fromEntries(Object.entries(ctx.perso).filter(([id]) => plan.some(p => p.id === id)));
   Object.assign(vive, { perso, machines: Object.fromEntries(Object.entries(ctx.machines || {}).filter(([id]) => plan.some(p => p.id === id))), reglages: { son: ctx.reglages.son, theme: ctx.reglages.theme, epaule: ctx.fragile }, sorties: [] });
   const { chauffePour } = await import('./conseil.js'), doux = chauffe ? chauffePour(plan, { ...ctx, lieu }) : null;
@@ -39,6 +39,7 @@ async function avecCode(f) { if (!limitee()) return f(); quitte(); (await import
 
 export async function ecran() {
   if (!vive.s) return (await import('../onglets.js')).ouvreOnglet('muscu');
+  if (vive.s.endurance) return (await import('../endurance/direct.js')).ecran();
   if (vive.s.terminee) return avecCode(() => bilan());
   ecranAllume(true); document.addEventListener('pointerdown', debloque, { once: true });
   clearInterval(horloge); horloge = setInterval(bat, 200); dernier = ''; affiche();

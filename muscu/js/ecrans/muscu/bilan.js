@@ -7,6 +7,7 @@ import { aMontrer } from '../../calculs/epaule.js';
 import { niveauSuivant } from '../../calculs/charge.js';
 import { noms } from '../../calculs/semaine.js';
 import { NIVEAUX } from '../../donnees/donnees.js';
+import { SPORTS } from '../../donnees/endurance.js';
 import { jourDe } from '../../calculs/dates.js';
 import { h, icone, montre, page, bouton, section } from '../dom.js';
 import { terme } from '../glossaire.js';
@@ -30,11 +31,11 @@ export async function ecran() {
   await oublie(); affiche(s, avant, contexte(), nouveaux);
 }
 export const chiffre = (v, n) => h('div', { class: 'chiffre' }, h('b', { class: 'nb' }, v), h('span', {}, n));
-export function musclesDeSeance(s, ctx) { const n = {}; for (const x of s.exos) { const e = exo(x.id, ctx); if (e && x.series.length) e.g.forEach((m, i) => { if (GROUPE[m]) n[m] = Math.max(n[m] || 0, i ? 1 : 2); }); } return Object.fromEntries(Object.entries(n).map(([m, k]) => [GROUPE[m], [k === 2 ? 'muscle' : 'muscle-faible']])); }
+export function musclesDeSeance(s, ctx) { if (s.endurance) return Object.fromEntries(SPORTS[s.endurance.sport].muscles.map(m => [GROUPE[m], ['muscle']])); const n = {}; for (const x of s.exos) { const e = exo(x.id, ctx); if (e && x.series.length) e.g.forEach((m, i) => { if (GROUPE[m]) n[m] = Math.max(n[m] || 0, i ? 1 : 2); }); } return Object.fromEntries(Object.entries(n).map(([m, k]) => [GROUPE[m], [k === 2 ? 'muscle' : 'muscle-faible']])); }
 
 function affiche(s, avant, ctx, nouveaux) {
   const records = recordsBattus(s, avant, ctx), charge = chargeTotale(s), n = s.exos.reduce((t, x) => t + (exo(x.id, ctx)?.m === 'temps' ? 0 : x.series.length), 0), cardio = cardioMinutes([s], ctx), kg = dernierPoids(), depense = kg && depenseEstimee(s, kg, ctx), suite = conseilDuMoment(ctx), couleurs = musclesDeSeance(s, ctx);
-  const suivant = niveauSuivant(ctx.seances.map(x => ({ jour: jourSeance(x), niveau: x.niveau, avis: x.exos.map(y => y.avis).filter(Boolean) })), ctx.reglages);
+  const suivant = niveauSuivant(ctx.seances.filter(x => !x.endurance).map(x => ({ jour: jourSeance(x), niveau: x.niveau, avis: x.exos.map(y => y.avis).filter(Boolean) })), ctx.reglages);
   montre(page({ titre: 'Séance enregistrée', actions: [bouton('Terminé', () => ouvreOnglet('muscu'))] },
     Object.keys(couleurs).length ? corps3D({ couleurs: () => couleurs, deux: true, nom: 'Muscles travaillés' }) : null,
     h('div', { class: 'chiffres' }, chiffre(minutes(dureeSeance(s) / 60000), 'durée'), n ? chiffre(nb(n), n > 1 ? 'séries' : 'série') : null, charge ? chiffre(kilos(charge), terme('chargeTotale')) : null, cardio ? chiffre(minutes(cardio), 'cardio') : null),

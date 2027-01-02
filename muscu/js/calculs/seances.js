@@ -64,9 +64,11 @@ export function chargeRecente(seances, muscles, ctx, maintenant = Date.now()) {
 }
 
 // Énergie dépensée : estimation par METs (valeurs moyennes du Compendium of Physical Activities), jamais ajoutée au reste à manger.
-const METS = { velo: 5.5, tapis: 5, marche: 3.5, velofixe: 5.5, course: 7, ellip: 5, stepper: 7, escaliers: 6, surplace: 3.5, rameur: 6, corde: 9, nage: 6, veloroute: 7 };
+const METS = { velo: 5.5, tapis: 5, marche: 3.5, velofixe: 5.5, course: 7, courir: 7, ellip: 5, stepper: 7, escaliers: 6, surplace: 3.5, rameur: 6, corde: 9, nage: 6, veloroute: 7 };
+// Course et marche mélangées : moins que courir tout du long. Palier 0 : marche rapide.
+const met = (s, x) => s.endurance?.genre === 'debut' ? (s.endurance.palier === 0 ? 4.3 : s.endurance.palier === 10 ? 7 : 6) : METS[x.id] || 4;
 export function depenseEstimee(s, kg, ctx) {
-  const cardio = s.exos.reduce((t, x) => { const e = exo(x.id, ctx); return t + (e?.m === 'temps' ? x.series.reduce((u, y) => u + (y.s || 0), 0) * (METS[x.id] || 4) : 0); }, 0);
+  const cardio = s.exos.reduce((t, x) => { const e = exo(x.id, ctx); return t + (e?.m === 'temps' ? x.series.reduce((u, y) => u + (y.s || 0), 0) * met(s, x) : 0); }, 0);
   const sec = s.exos.reduce((t, x) => t + (exo(x.id, ctx)?.m === 'temps' ? x.series.reduce((u, y) => u + (y.s || 0), 0) : 0), 0);
   return Math.round((cardio + Math.max(0, dureeSeance(s) / 1000 - sec) * 3.5) * kg / 3600 / 10) * 10;
 }

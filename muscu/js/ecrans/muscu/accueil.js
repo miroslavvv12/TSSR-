@@ -1,4 +1,4 @@
-// Onglet Muscu : le conseil du moment, le corps à toucher, la durée, le lieu.
+// Partie Muscu de l'onglet Sport : le conseil du moment, le corps à toucher, la durée, le lieu.
 import { session } from '../../session.js';
 import { MUSCLES, MODELES } from '../../donnees/donnees.js';
 import { contexte } from '../contexte.js';
@@ -15,7 +15,9 @@ import { choixMuscles } from './corps.js';
 import { planDe, lance as lanceModele } from './modeles.js';
 import { lePoint, dejaVu, vu } from '../progres/point.js';
 import { NOUVEAUTES, ecranNouveautes, nouveautesVues } from '../reglages/entrainement.js';
-
+import { choixPartie } from '../sport.js';
+import { conseilPour, titreDe as titreSport, resume } from '../endurance/commun.js';
+import { grosseSortie, nomDe, sortiesDe } from '../../calculs/endurance.js';
 
 // Ce qui est choisi reste là quand on va voir un autre onglet.
 const choix = { muscles: new Set(), minutes: undefined, lieu: null };
@@ -29,7 +31,7 @@ export async function ecran() {
 
   /* ---- Conseillé maintenant ---- */
   const carteConseil = () => {
-    if (!conseil) return null;
+    if (!conseil) return null; if (conseil.sport) return carteSport(conseil, ctx, ici);
     const m = conseil.modele, lieu = m?.lieu || choix.lieu, creneau = conseil.prevue ? conseil.id : null, cm = m && { ...ctx, lieu };
     const p = m ? { plan: planDe(m, cm), ctx: cm } : prepare({ muscles: conseil.muscles, minutes: conseil.duree, lieu, solidite: conseil.solidite }, ctx), lance = () => m ? lanceModele(m, ici, { direct: true, creneau }) : ouvreApercu({ muscles: conseil.muscles, minutes: conseil.duree, lieu: choix.lieu, solidite: conseil.solidite, creneau });
     const titre = conseil.pourAujourdhui ? 'Conseillé maintenant' : 'Prochaine séance : ' + quand(conseil.jour, ctx.aujourdhui).toLowerCase();
@@ -47,7 +49,8 @@ export async function ecran() {
   function majPied() {
     const l = Object.keys(MUSCLES).filter(m => choix.muscles.has(m)); pied.hidden = !l.length; document.querySelector('.page')?.classList.toggle('avec-pret', !!l.length); if (!l.length) return;
     const solidite = soliditePossible(l, ctx), p = prepare({ muscles: l, minutes: choix.minutes, lieu: choix.lieu, solidite }, ctx), recent = chargeRecente(ctx.seances, l, ctx), vide = !p.plan.length;
-    pied.replaceChildren(recent.length ? h('p', { class: 'pret-note' }, `${noms(recent)} : ${recent.length > 1 || MUSCLES[recent[0]].endsWith('s') && recent[0] !== 'dos' ? 'travaillés' : 'travaillé'} avec des charges il y a moins de 48 h.`) : '',
+    const sortie = !recent.length && l.some(m => ['cuisses', 'ischios', 'fessiers', 'mollets'].includes(m)) && grosseSortie(ctx.seances, Date.now());
+    pied.replaceChildren(recent.length ? h('p', { class: 'pret-note' }, `${noms(recent)} : ${recent.length > 1 || MUSCLES[recent[0]].endsWith('s') && recent[0] !== 'dos' ? 'travaillés' : 'travaillé'} avec des charges il y a moins de 48 h.`) : sortie ? h('p', { class: 'pret-note' }, `${sortie.nom || nomDe(sortie.sport, 'facile')}, ${quand(sortie.jour, ctx.aujourdhui).toLowerCase()} : tes jambes sont peut-être encore fatiguées.`) : '',
       h('button', { type: 'button', class: 'bouton principal', disabled: vide, onclick: () => ouvreApercu({ muscles: l, minutes: choix.minutes, lieu: choix.lieu, solidite }) }, h('span', { class: 'deux-lignes' }, h('b', {}, 'Voir ma séance'), h('small', {}, vide ? 'Aucun exercice possible ici' : `${noms(l)} · ${minutes(secondesDuPlan(p.plan, p.ctx) / 60)}`))));
   }
   const durees = h('div', { class: 'bande', role: 'radiogroup', 'aria-label': 'Combien de temps tu as' }), lieux = h('div', { class: 'segments', role: 'radiogroup', 'aria-label': 'Où' });
@@ -56,10 +59,10 @@ export async function ecran() {
   majDurees(); majLieux();
 
   const modeles = [...MODELES.map(m => ({ ...m, fixe: true })), ...session.docs.lis('modeles')], aujourdhui = session.docs.lis('sorties').filter(s => s.jour === ctx.aujourdhui).length, suite = prochaines(ctx).filter(c => c.prevue);
-  const p = pageOnglet('muscu', r.prenom ? 'Bonjour ' + r.prenom : 'Muscu',
+  const p = pageOnglet('muscu', r.prenom ? 'Bonjour ' + r.prenom : 'Muscu', choixPartie('muscu'),
     vive.s && h('button', { type: 'button', class: 'bouton principal reprise', onclick: va('./seance.js', 'ecran') }, icone('lecture'), 'Reprendre la séance en cours'),
-    carteNouveau(ctx, ici) || cartePoint(ctx, ici), carteConseil(),
-    h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '149 gestes en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
+    carteNouveau(ctx, ici) || cartePoint(ctx, ici), carteConseil(), conseil?.pourAujourdhui && !conseil.sport ? sansSalle(ctx, ici) : null,
+    h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '150 gestes en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
     section('Choisis tes muscles', corps.noeud),
     section('Combien de temps', durees), section('Où', lieux),
     section('Cardio rapide', h('div', { class: 'tuiles' }, ...[['marche', 'Marche'], ['velofixe', 'Vélo'], [null, 'Autre']].map(([id, t]) => h('button', { type: 'button', class: 'tuile-cardio', onclick: () => cardioRapide(id, ctx, ici) }, id ? vignette(id) : h('span', { class: 'vignette vide' }, icone('plus')), t)))),
@@ -78,11 +81,22 @@ function cartePoint(ctx, ici) {
 }
 function carteNouveau(ctx, ici) {
   const e = session.docs.lis('etat'); if (vive.s) return null;
-  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte(ici, 'etoile', 'Nouveau dans l\'appli', 'Des gestes en 3D plus justes, un point chaque semaine, et des idées pour finir ta journée.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
+  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte(ici, 'etoile', 'Nouveau dans l\'appli', 'Deux nouvelles parties : course à pied et vélo de route, avec des séances guidées.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
   if (ctx.niveau === 0 && ctx.seances.length < 3 && !e.nouveautes.endsWith(' guide')) return carte(ici, 'livre', 'Première fois ?', 'Trouver sa charge, bien bouger, les règles de la salle : trois minutes de lecture.', 'Lire le guide', async () => (await import('./guide.js')).ecran({ retour: ici }), () => session.docs.change('etat', x => { x.nouveautes = NOUVEAUTES + ' guide'; }));
   return null;
 }
 const tuile = (ic, t, d, f) => h('button', { type: 'button', class: 'tuile', onclick: f }, icone(ic), h('b', {}, t), h('small', {}, d));
+// Le jour est prévu pour courir ou rouler.
+function carteSport(c, ctx, ici) {
+  const s = c.sport, x = conseilPour(s, ctx), titre = c.pourAujourdhui ? 'Prévu aujourd\'hui' : 'Prochaine séance : ' + quand(c.jour, ctx.aujourdhui).toLowerCase(), voir = async () => x ? (await import('../endurance/avant.js')).ecran({ sport: s, r: x.r, retour: ici, creneau: c.id }) : (await import('../sport.js')).ecran({ partie: s });
+  return h('section', { class: 'conseil', 'aria-label': titre }, h('p', { class: 'conseil-haut' }, titre), h('h2', {}, icone(s), ' ', s === 'velo' ? 'Vélo' : 'Course'), x ? h('p', { class: 'conseil-infos' }, [`${titreSport(s, x.r)}, ${resume(s, x.r)}`, heureTexte(c.heure)].filter(Boolean).join(' · ')) : null, x ? h('p', { class: 'conseil-raison' }, x.raison) : null, h('button', { type: 'button', class: 'bouton principal', onclick: voir }, 'Voir la séance', icone('suite')));
+}
+// Pas le temps d'aller à la salle : courir ou rouler part de la porte.
+function sansSalle(ctx, ici) {
+  if (['course', 'velo'].some(s => sortiesDe(ctx.seances, s).at(-1)?.jour === ctx.aujourdhui)) return null;
+  const b = (s, t) => { const c = conseilPour(s, ctx); return h('button', { type: 'button', class: 'tuile', onclick: async () => c ? (await import('../endurance/avant.js')).ecran({ sport: s, r: c.r, retour: ici }) : (await import('../sport.js')).ecran({ partie: s }) }, icone(s), h('b', {}, t), h('small', {}, c ? resume(s, c.r).split(',')[0] : 'Choisir mon niveau')); };
+  return section('Pas le temps d\'aller à la salle ?', h('div', { class: 'raccourcis-ecrans' }, b('course', 'Courir'), b('velo', 'Rouler')));
+}
 const detailModele = (m, ctx) => { const l = m.liste.map(x => x.split(':')[0]); return `${pluriel(l.length, 'exercice')} · ${m.lieu === 'maison' ? 'Maison' : 'Salle'}`; };
 
 export async function demandeMinutes(titre = 'Combien de minutes ?', defaut = '') {

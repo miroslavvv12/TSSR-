@@ -2,7 +2,7 @@
 const SVG = 'http://www.w3.org/2000/svg';
 
 // Une ligne ne commence jamais par « : », « ? » ou un guillemet fermant, et un nombre reste avec son unité.
-const typo = t => t.replace(/« /g, '«\u00a0').replace(/ (?=[»:;!?%](?!\w))/g, '\u00a0').replace(/(\d) (?=(?:kg|g|kcal|min|h|s|cm|cl|ml|€)(?![\wà-ÿ]))/g, '$1\u00a0');
+const typo = t => t.replace(/« /g, '«\u00a0').replace(/ (?=[»:;!?%](?!\w))/g, '\u00a0').replace(/(\d h) (?=\d)/g, '$1\u00a0').replace(/(\d) (?=(?:kg|g|kcal|min|h|s|cm|cl|ml|€)(?![\wà-ÿ]))/g, '$1\u00a0');
 export function h(balise, attributs = {}, ...enfants) {
   const e = document.createElement(balise);
   for (const [k, v] of Object.entries(attributs)) {
@@ -22,6 +22,7 @@ const TRAITS = {
   calories: 'M5 11h14a7 7 0 0 1-14 0zM9 21h6M12 11V7m0 0c0-2.5 2-4 4.5-4C16.5 5.5 14.5 7 12 7z',
   progres: 'M4 20V4M4 20h16M8 16l4-5 3 3 5-7',
   reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  course: 'M14.500 5.500a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600zM8 9.500l4-2 3 2 1 2.500 3 1M12 7.500l-1.500 5.500 3.500 2.500-.5 5.500M10.500 13l-2 3.500H4.500', velo: 'M5.700 20.200a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM18.300 20.200a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5.700 16.200l3.600-7.200h6.200l2.800 7.200M9.300 9l3 7.200 3.200-7.200-.9-3h2.700M7.500 6h3', lieu: 'M12 21c4-4.500 6.500-7.700 6.500-11a6.500 6.500 0 0 0-13 0c0 3.300 2.500 6.500 6.500 11zM12 12a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400z', nuit: 'M19.500 14A8 8 0 0 1 10 4.500 8 8 0 1 0 19.500 14z', fichier: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9.500 14.500L12 17l2.500-2.500',
   tourne: 'M4.5 12c0-2 3.4-3.6 7.5-3.6s7.5 1.6 7.5 3.6-3.4 3.6-7.5 3.600M14.5 13l-3 2.6 3 2.6', menu: 'M4 7h16M4 12h16M4 17h16', courses: 'M4 5h2l2 10h9l2-7H7M10 19.500v.1M16 19.500v.1', repas: 'M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-2 1-3 3.5-3 6.500S15.5 13 17 13zM17 13v8', balance: 'M5 5h14v14H5zM9 9.500a4 4 0 0 1 6 0M12 11.500l1.5-2', epaule: 'M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20v-4a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v4M9 16v4M15 16v4', chrono: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v4l2.5 1.500M9.5 3h5', liste: 'M8 7h12M8 12h12M8 17h12M4 7v.1M4 12v.1M4 17v.1', copie: 'M9 9h11v11H9zM5 15H4V4h11v1', poubelle: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
   retour: 'M15 5l-7 7 7 7', suite: 'M9 5l7 7-7 7', efface: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
   visage: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M9 9v1.5M15 9v1.5M12 9v4h-1M9 15.5c1.8 1.4 4.2 1.4 6 0',

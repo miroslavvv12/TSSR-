@@ -8,6 +8,7 @@ import { construit, ligne, total, candidats, exo } from '../../calculs/tirage.js
 import { CATALOGUE } from '../../donnees/corrections.js';
 import { jourSeance, musclesTravailles, solideFaite } from '../../calculs/seances.js';
 import { joursEntre } from '../../calculs/dates.js';
+import { SPORTS } from '../../donnees/endurance.js';
 import { suivante } from '../../calculs/repartition.js';
 
 const heureLa = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -16,7 +17,9 @@ export const faiteAujourdhui = ctx => ctx.seances.some(s => jourSeance(s) === ct
 // Toutes les séances à venir, avec leurs muscles. maintenant : ajoute une séance aujourd'hui si rien n'est prévu ni fait.
 export function prochaines(ctx, { maintenant = false } = {}) {
   const r = ctx.reglages, prevus = session.docs.lis('creneaux').filter(c => c.jour >= ctx.aujourdhui);
-  let l = prevus.length ? prevus : creneauxParDefaut(r.frequence || frequenceParDefaut(ctx.seances, ctx.aujourdhui), ctx.seances, ctx.aujourdhui);
+  // Un jour prévu pour courir ou rouler ne dit rien des jours de muscu : ceux-là restent proposés.
+  const muscu = prevus.filter(c => !c.sport), prisParSport = new Set(prevus.filter(c => c.sport).map(c => c.jour));
+  let l = muscu.length ? prevus : [...prevus, ...creneauxParDefaut(r.frequence || frequenceParDefaut(ctx.seances, ctx.aujourdhui), ctx.seances, ctx.aujourdhui).filter(c => !prisParSport.has(c.jour))];
   if (maintenant && !faiteAujourdhui(ctx) && !l.some(c => c.jour === ctx.aujourdhui)) l = [{ id: 'maintenant', jour: ctx.aujourdhui, heure: null, duree: null, muscles: null }, ...l];
   if (maintenant) l = l.map(c => c.jour === ctx.aujourdhui && !c.heure ? { ...c, heure: heureLa() } : c);
   // « Mes séances, à tour de rôle » : chaque jour libre reçoit la séance enregistrée suivante.
@@ -26,7 +29,7 @@ export function prochaines(ctx, { maintenant = false } = {}) {
 }
 const musclesDuModele = (m, ctx) => { const l = [...new Set(m.liste.map(x => exo(x.split(':')[0], ctx)?.g[0]).filter(Boolean))]; return l.length ? l : ['cardio']; };
 // Nom d'une séance prévue : celui de la séance enregistrée, du tour, ou ses muscles.
-export const titreDe = c => c.modele?.nom || c.tour || noms(c.muscles);
+export const titreDe = c => c.sport ? SPORTS[c.sport].n : c.modele?.nom || c.tour || noms(c.muscles);
 export function conseilDuMoment(ctx = contexte()) { const l = prochaines(ctx, { maintenant: true }), c = l[0]; return c ? { ...c, duree: c.duree ?? dureeHabituelle(ctx.seances), pourAujourdhui: c.jour === ctx.aujourdhui } : null; }
 // Le bloc solidité convient-il à une séance faite maintenant avec ces muscles ?
 export function soliditePossible(muscles, ctx) {

@@ -66,3 +66,18 @@ Extrait de la **table de composition nutritionnelle des aliments Ciqual**, Anses
 
 - Tractions, tractions en supination et dips avec un poids accroché : mêmes gestes et mêmes muscles que sans lest. Pour la charge maximale estimée, le poids du corps et le lest sont additionnés avant la formule d'Epley, puis le poids du corps est retiré.
 - **Choix de l'appli** : passer au lest une fois toutes les séries réussies à 10 répétitions (but « force ») ou 15 (but « muscle »), et l'ajouter par 2,5 kg.
+
+## Course et vélo
+
+- Allonger doucement : une course plus longue de plus de 10 % que la plus longue des 30 derniers jours va avec plus de blessures. Frandsen et collègues, 2025, 5 205 coureurs, <https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110>.
+- Débuter : alterner marche et course, quand marcher 30 minutes est facile. American Family Physician, 2004, <https://www.aafp.org/afp/2004/0401/p1781.html>. Aucune étude ne dit quel programme est le meilleur : <https://pmc.ncbi.nlm.nih.gov/articles/PMC9528699>.
+- Pouvoir parler, repère de l'allure facile : <https://pubmed.ncbi.nlm.nih.gov/25536539/>, <https://link.springer.com/article/10.1007/s40279-022-01690-3>.
+- Surtout du facile, peu de dur : Oliveira et collègues, 2024, <https://pmc.ncbi.nlm.nih.gov/articles/PMC11329428>.
+- Avec la muscu : ni le muscle ni la force maximale n'y perdent ; la force explosive un peu, moins avec 3 heures entre les deux. Schumann et collègues, 2022, <https://pubmed.ncbi.nlm.nih.gov/34757594/> ; Lundberg et collègues, 2022, <https://link.springer.com/article/10.1007/s40279-022-01688-x>. Le même jour, la muscu d'abord : <https://pubmed.ncbi.nlm.nih.gov/28917030/>.
+- Fréquence cardiaque maximale : 208 − 0,7 × âge. Tanaka et collègues, 2001, <https://pubmed.ncbi.nlm.nih.gov/11153730/>. Zones : American College of Sports Medicine, 2011, <https://pubmed.ncbi.nlm.nih.gov/21694556/>.
+- Temps possible sur une autre distance : T2 = T1 × (D2 ÷ D1)^1,06, juste jusqu'au semi-marathon. Vickers et Vertosick, 2016, <https://pmc.ncbi.nlm.nih.gov/articles/PMC5000509>. L'appli s'arrête à trois fois la distance courue, c'est son choix.
+- Énergie : environ 1 kcal par kilo et par kilomètre en courant (Margaria et collègues, 1963, <https://pubmed.ncbi.nlm.nih.gov/13932993/>) ; à vélo, Compendium of Physical Activities selon la vitesse, <https://fitmum.ku.dk/2011_Compendium_of_Physical_Activities.pdf>.
+- Glucides pendant l'effort : 30 à 60 g par heure, jusqu'à 90 g au-delà de 2 h 30. Jeukendrup, 2014, <https://pubmed.ncbi.nlm.nih.gov/24791914/> ; <https://pubmed.ncbi.nlm.nih.gov/21660838/>. Boire à la soif : <https://www.aafp.org/pubs/afp/issues/2021/0215/p252.html>. Glucides des aliments à emporter : Ciqual, comparés par un test ; les portions sont estimées.
+- Chaussures : le confort d'abord, aucun type n'a prouvé qu'il évite les blessures, <https://pmc.ncbi.nlm.nih.gov/articles/PMC7740063>.
+- Règles du vélo : <https://www.service-public.gouv.fr/particuliers/vosdroits/F34169>, <https://www.securite-routiere.gouv.fr/reglementation-liee-aux-modes-de-deplacements/velo/equipements-obligatoires-velo>.
+- **Choix de l'appli**, sans source qui fixe un nombre exact : les dix paliers et leurs trois sorties, les durées de chaque séance, une seule séance dure par semaine, les distances minimales des marques, les seuils du GPS, la pression et l'entretien du vélo (repères courants).
