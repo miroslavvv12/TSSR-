@@ -6,12 +6,19 @@ import { session, surveille } from './session.js';
 import { appliqueTheme } from './ecrans/theme.js';
 import { h, montre, page, bouton, feuille } from './ecrans/dom.js';
 import { revient } from './hors-ligne.js';
+import { rouvre, rassemble, vive } from './seance-vive.js';
 
 export async function lance() {
   surveille();
-  if (await coffre.existe()) (await import('./ecrans/ouverture.js')).ecranOuverture(ouvre);
+  if (await coffre.existe()) {
+    // Séance en cours quittée depuis moins de 30 minutes : elle se rouvre sans code. Tout le reste reste fermé.
+    if (await rouvre().catch(() => false) && !vive.s.terminee) { appliqueTheme(vive.reglages.theme); return (await import('./ecrans/muscu/seance.js')).ecran(); }
+    demandeCode();
+  }
   else (await import('./ecrans/premier-lancement.js')).ecranBienvenue(ouvre);
 }
+
+export const demandeCode = async () => (await import('./ecrans/ouverture.js')).ecranOuverture(ouvre);
 
 // Reçoit les clés d'un coffre ouvert, charge les données, et va au bon écran.
 export async function ouvre(cles) {
@@ -30,6 +37,7 @@ export async function ouvre(cles) {
   appliqueTheme(docs.lis('reglages')?.theme);
   const depart = docs.lis('etat')?.depart;
   if (depart !== 'fini') return (await import('./ecrans/premier-lancement.js')).reprend(depart, docs);
+  if (await rassemble()) return (await import('./ecrans/muscu/seance.js')).ecran();
   (await import('./ecrans/onglets.js')).ecranOnglets();
   if (abimes.length) feuille({ titre: 'Des données manquent', texte: 'Une partie de tes données a été abîmée ou effacée du téléphone. Ouvre Réglages, puis « Copies automatiques » ou « Restaurer une sauvegarde » pour les retrouver.' });
 }

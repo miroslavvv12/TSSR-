@@ -1,1 +1,91 @@
-import { montre } from '../dom.js'; import { pageOnglet } from '../onglets.js'; export const ecran = () => montre(pageOnglet('muscu', 'muscu'));
+// Onglet Muscu : le conseil du moment, le corps à toucher, la durée, le lieu.
+import { session } from '../../session.js';
+import { MUSCLES, MODELES } from '../../donnees/donnees.js';
+import { contexte } from '../contexte.js';
+import { etatMuscles, chargeRecente } from '../../calculs/seances.js';
+import { noms } from '../../calculs/semaine.js';
+import { nombreSaisi } from '../../calculs/dates.js';
+import { h, icone, bouton, feuille, champ, annonce, section, liste, ligne, montre } from '../dom.js';
+import { pageOnglet } from '../onglets.js';
+import { vignette } from '../../trois/vue.js';
+import { vive } from '../../seance-vive.js';
+import { minutes, quand, heureTexte, pluriel } from '../formats.js';
+import { conseilDuMoment, prepare, secondesDuPlan, soliditePossible, prochaines } from './conseil.js';
+import { choixMuscles } from './corps.js';
+
+
+// Ce qui est choisi reste là quand on va voir un autre onglet.
+const choix = { muscles: new Set(), minutes: undefined, lieu: null };
+const DUREES = [[null, 'Libre'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30']];
+
+export async function ecran() {
+  const ctx = contexte(), r = ctx.reglages, conseil = conseilDuMoment(ctx), etats = etatMuscles(ctx.seances, ctx), plusTard = session.docs.lis('etat').plusTard === ctx.aujourdhui;
+  choix.lieu ||= r.lieu; if (choix.minutes === undefined) choix.minutes = null;
+  const va = (m, f, ...a) => async () => (await import(m))[f](...a), ici = () => ecran();
+  const ouvreApercu = async o => (await import('./apercu.js')).ecran({ retour: ici, ...o });
+
+  /* ---- Conseillé maintenant ---- */
+  const carteConseil = () => {
+    if (!conseil) return null;
+    const p = prepare({ muscles: conseil.muscles, minutes: conseil.duree, lieu: choix.lieu, solidite: conseil.solidite }, ctx), lance = () => ouvreApercu({ muscles: conseil.muscles, minutes: conseil.duree, lieu: choix.lieu, solidite: conseil.solidite, creneau: conseil.prevue ? conseil.id : null });
+    const titre = conseil.pourAujourdhui ? 'Conseillé maintenant' : 'Prochaine séance : ' + quand(conseil.jour, ctx.aujourdhui).toLowerCase();
+    if (plusTard && conseil.pourAujourdhui) return h('button', { type: 'button', class: 'conseil-replie', onclick: lance }, h('span', {}, h('small', {}, 'Conseillé aujourd\'hui'), noms(conseil.muscles)), icone('suite'));
+    return h('section', { class: 'conseil', 'aria-label': titre },
+      h('p', { class: 'conseil-haut' }, titre), h('h2', {}, noms(conseil.muscles)), h('p', { class: 'conseil-infos' }, `${minutes(secondesDuPlan(p.plan, p.ctx) / 60)} · ${pluriel(p.plan.length, 'exercice')} · ${choix.lieu === 'salle' ? 'Salle' : 'Maison'}${conseil.heure ? ' · ' + heureTexte(conseil.heure) : ''}`),
+      h('div', { class: 'conseil-vues', 'aria-hidden': 'true' }, ...p.plan.slice(0, 4).map(x => vignette(x.id)), p.plan.length > 4 && h('span', { class: 'reste' }, '+' + (p.plan.length - 4))),
+      h('p', { class: 'conseil-raison' }, conseil.raison),
+      h('button', { type: 'button', class: 'bouton principal', onclick: lance }, icone('lecture'), 'Lancer'),
+      h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton sur-fonce', onclick: () => { choix.muscles = new Set(conseil.muscles); choix.minutes = DUREES.some(d => d[0] === conseil.duree) ? conseil.duree : null; ecran().then(() => document.querySelector('.choix-muscles').scrollIntoView({ behavior: 'smooth', block: 'start' })); } }, 'Changer'), conseil.pourAujourdhui && h('button', { type: 'button', class: 'bouton sur-fonce', onclick: async () => { await session.docs.change('etat', e => { e.plusTard = ctx.aujourdhui; }); ecran(); } }, 'Plus tard')));
+  };
+
+  /* ---- Mon choix ---- */
+  const pied = h('div', { class: 'barre-seance', hidden: true }), corps = choixMuscles({ etats, choisis: choix.muscles, change: majPied });
+  function majPied() {
+    const l = Object.keys(MUSCLES).filter(m => choix.muscles.has(m)); pied.hidden = !l.length; document.querySelector('.page')?.classList.toggle('avec-pret', !!l.length); if (!l.length) return;
+    const solidite = soliditePossible(l, ctx), p = prepare({ muscles: l, minutes: choix.minutes, lieu: choix.lieu, solidite }, ctx), recent = chargeRecente(ctx.seances, l, ctx), vide = !p.plan.length;
+    pied.replaceChildren(recent.length ? h('p', { class: 'pret-note' }, `${noms(recent)} : ${recent.length > 1 || MUSCLES[recent[0]].endsWith('s') && recent[0] !== 'dos' ? 'travaillés' : 'travaillé'} avec des charges il y a moins de 48 h.`) : '',
+      h('button', { type: 'button', class: 'bouton principal', disabled: vide, onclick: () => ouvreApercu({ muscles: l, minutes: choix.minutes, lieu: choix.lieu, solidite }) }, h('span', { class: 'deux-lignes' }, h('b', {}, 'Voir ma séance'), h('small', {}, vide ? 'Aucun exercice possible ici' : `${noms(l)} · ${minutes(secondesDuPlan(p.plan, p.ctx) / 60)}`))));
+  }
+  const durees = h('div', { class: 'bande', role: 'radiogroup', 'aria-label': 'Combien de temps tu as' }), lieux = h('div', { class: 'segments', role: 'radiogroup', 'aria-label': 'Où' });
+  const majDurees = () => { const autre = choix.minutes !== null && !DUREES.some(d => d[0] === choix.minutes); durees.replaceChildren(...[...DUREES, ['autre', autre ? minutes(choix.minutes) : 'Autre']].map(([v, t]) => h('button', { type: 'button', role: 'radio', class: 'puce', 'aria-checked': String(v === 'autre' ? autre : v === choix.minutes), onclick: async () => { if (v === 'autre') { const m = await demandeMinutes(); if (m === null) return; choix.minutes = m; } else choix.minutes = v; majDurees(); majPied(); } }, t))); };
+  const majLieux = () => lieux.replaceChildren(...[['salle', 'Salle'], ['maison', 'Maison']].map(([v, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === choix.lieu), onclick: async () => { choix.lieu = v; await session.docs.change('reglages', x => { x.lieu = v; }); ecran(); } }, t)));
+  majDurees(); majLieux();
+
+  const modeles = [...MODELES.map(m => ({ ...m, fixe: true })), ...session.docs.lis('modeles')], aujourdhui = session.docs.lis('sorties').filter(s => s.jour === ctx.aujourdhui).length, suite = prochaines(ctx).filter(c => c.prevue);
+  const p = pageOnglet('muscu', r.prenom ? 'Bonjour ' + r.prenom : 'Muscu',
+    vive.s && h('button', { type: 'button', class: 'bouton principal reprise', onclick: va('./seance.js', 'ecran') }, icone('lecture'), 'Reprendre la séance en cours'),
+    carteConseil(),
+    h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '146 exercices en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
+    section('Choisis tes muscles', corps.noeud),
+    section('Combien de temps', durees), section('Où', lieux),
+    section('Cardio rapide', h('div', { class: 'tuiles' }, ...[['marche', 'Marche'], ['velofixe', 'Vélo'], [null, 'Autre']].map(([id, t]) => h('button', { type: 'button', class: 'tuile-cardio', onclick: () => cardioRapide(id, ctx, ici) }, id ? vignette(id) : h('span', { class: 'vignette vide' }, icone('plus')), t)))),
+    section('Séances toutes prêtes', liste(...modeles.map(m => ligne({ nom: m.nom || m.n, detail: detailModele(m, ctx), ouvre: async () => (await import('./modeles.js')).lance(m, ici) })))),
+    section('Épaules', h('div', { class: 'carte' }, h('p', {}, aujourdhui ? h('b', {}, pluriel(aujourdhui, 'sortie') + ' aujourd\'hui') : 'Aucune sortie aujourd\'hui'), h('button', { type: 'button', class: 'bouton danger-discret', onclick: async () => { const E = await import('../epaule.js'), x = await E.sortieEpaule(); if (x === 'non') E.ecranUrgence({ retour: ici }); else ecran(); } }, icone('epaule'), 'Mon épaule est sortie'))));
+  p.insertBefore(pied, p.querySelector('.onglets')); montre(p); majPied();
+  if (session.docs.lis('etat')) rappels(ctx);
+}
+const tuile = (ic, t, d, f) => h('button', { type: 'button', class: 'tuile', onclick: f }, icone(ic), h('b', {}, t), h('small', {}, d));
+const detailModele = (m, ctx) => { const l = m.liste.map(x => x.split(':')[0]); return `${pluriel(l.length, 'exercice')} · ${m.lieu === 'maison' ? 'Maison' : 'Salle'}`; };
+
+export async function demandeMinutes(titre = 'Combien de minutes ?', defaut = '') {
+  const c = champ({ nom: 'Minutes', mode: 'numeric', valeur: defaut, max: 3, unite: 'min' });
+  for (;;) { const r = await feuille({ titre, texte: [c.noeud], boutons: [['Valider', true], ['Annuler', null]] }); if (!r) return null; const v = nombreSaisi(c.valeur); if (v !== null && Number.isInteger(v) && v >= 5 && v <= 300) return v; c.dit('Entre 5 et 300 minutes.'); }
+}
+
+/* ---- Cardio sans préparation : chrono, ou minutes déjà faites ---- */
+async function cardioRapide(id, ctx, retour) {
+  if (!id) { const { CATALOGUE } = await import('../../donnees/corrections.js'), l = Object.entries(CATALOGUE).filter(([, e]) => e.m === 'temps' && e.g[0] === 'cardio'); id = await feuille({ titre: 'Quel cardio ?', texte: [h('div', { class: 'liste' }, ...l.map(([i, e]) => h('button', { type: 'button', class: 'ligne', onclick: e2 => e2.target.closest('dialog').ferme(i) }, vignette(i), h('span', { class: 'corps' }, e.n))))], boutons: [['Annuler', null]] }); if (!id) return; }
+  const e = ctx.perso[id] || (await import('../../donnees/corrections.js')).CATALOGUE[id], r = await feuille({ titre: e.n, boutons: [['Lancer le chrono', 'chrono'], ['C\'est déjà fait', 'fait'], ['Annuler', null]] }); if (!r) return;
+  if (r === 'chrono') return (await import('./seance.js')).demarre({ plan: [{ id, muscle: 'cardio', bloc: 'exo', series: 1, minutes: 30 }], muscles: ['cardio'], lieu: ctx.lieu, duree: null, nom: null, ctx });
+  const m = await demandeMinutes('Combien de minutes as-tu fait ?', '30'); if (m === null) return;
+  const { rangeSeance } = await import('../contexte.js'), { identifiant } = await import('../../stockage/schema.js'), fin = Date.now();
+  await rangeSeance({ id: identifiant('s'), debut: fin - m * 60000, fin, pause: 0, lieu: ctx.lieu, niveau: ctx.niveau, duree: null, muscles: ['cardio'], nom: null, exos: [{ id, bloc: 'exo', temps: m * 60000, avis: null, sorti: false, cible: null, series: [{ kg: null, r: null, s: m * 60, fin }] }] });
+  retour(); annonce(`${e.n} : ${minutes(m)} enregistrées.`);
+}
+
+/* ---- Rappels, un seul à la fois, et jamais pendant qu'on choisit ---- */
+let rappelFait = null;
+async function rappels(ctx) {
+  if (rappelFait === ctx.aujourdhui || vive.s) return; rappelFait = ctx.aujourdhui; const R = await import('../rappels.js'); await R.verifie(ctx, () => ecran());
+}
+

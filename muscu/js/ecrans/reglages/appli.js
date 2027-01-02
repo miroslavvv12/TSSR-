@@ -27,9 +27,10 @@ export function ecranProtection({ retour }) {
       'Toutes tes données sont chiffrées dans le téléphone : poids, repas, séances, épaule. Sans ton code, on ne lit ni mot ni chiffre.',
       'Ton code n\'est écrit nulle part. Chaque essai est volontairement lent, et 5 codes faux font attendre.',
       'L\'appli se verrouille quand tu la quittes, et son contenu est caché dans la liste des applis ouvertes.',
-      'L\'appli ne parle à aucun site, sauf Open Food Facts si tu actives les codes-barres. Le navigateur lui-même bloque le reste.',
+      'L\'appli ne parle à aucun site, sauf Open Food Facts si tu actives les codes-barres. Elle n\'envoie que le numéro du produit, et le navigateur lui-même bloque les autres sites.',
       'Chaque fichier de l\'appli est vérifié avant d\'être installé. Une mise à jour attend ton accord.')),
     section('Ce qui ne l\'est pas', points(
+      'La séance en cours, et elle seule : pendant 30 minutes, elle se rouvre sans code, pour que tu ne tapes pas ton code entre deux séries. On y voit tes exercices et tes charges du jour, rien d\'autre.',
       'Un téléphone déverrouillé avec l\'appli ouverte : on voit ce que tu vois.',
       'Un code que quelqu\'un t\'a vu taper, ou facile à deviner. Un code long, dans Sécurité, résiste bien mieux qu\'un code à 6 chiffres.',
       'Un téléphone piraté en profondeur : aucune appli ne peut s\'en défendre.',
@@ -43,6 +44,7 @@ export function ecranSources({ retour }) {
     h('p', { class: 'encadre' }, 'Cette appli compte et conseille. Elle ne soigne pas, ne pose aucun diagnostic et ne remplace pas ton médecin, ton chirurgien ou ton kiné.'),
     section('Aliments', points('Table Ciqual 2025 de l\'Anses, 3 341 aliments (licence ouverte). 143 aliments sans valeur de calories n\'ont pas été repris.', 'Les aliments courants ont une valeur moyenne et une portion supposée, que tu peux corriger.', 'Codes-barres : Open Food Facts, base libre (licence ODbL), remplie par ses utilisateurs. Vérifie avec l\'étiquette.')),
     section('Calculs', points('Calories au repos : formule de Mifflin et St Jeor (1990). L\'écart avec la réalité dépasse parfois 10 %.', 'Protéines : 1,4 à 1,6 g par kilo, dans la fourchette conseillée par l\'International Society of Sports Nutrition (2017).', 'Calories dépensées : moyennes du Compendium of Physical Activities. Jamais ajoutées à ce qu\'il te reste.', 'Progression des charges : par petites étapes, comme le conseille l\'American College of Sports Medicine (2009).')),
+    section('Corps en 3D', points('Modèle adapté de Z-Anatomy (Gauthier Kervyn, Marcin Zielinski), lui-même tiré de BodyParts3D (Database Center for Life Science, Japon). Licence Creative Commons BY-SA 4.0 : le modèle de l\'appli est partagé aux mêmes conditions.', 'Muscles choisis, simplifiés et animés pour l\'appli. C\'est un dessin pour comprendre un mouvement, pas un document médical.')),
     section('iPhone', points('Une appli web ne peut ni vibrer, ni envoyer un rappel quand elle est fermée, ni lire Apple Santé.', 'Pour un rappel, ajoute la séance au calendrier depuis « Ma semaine ».'))));
 }
 

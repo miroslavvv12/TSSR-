@@ -23,6 +23,8 @@ const MOTS = {
   imc: ['IMC', 'Indice de masse corporelle', 'Ton poids divisé par ta taille au carré. C\'est un repère général, qui ne distingue pas le muscle du gras.'],
   moyenne: ['moyenne sur 7 jours', 'Moyenne sur 7 jours', 'Le poids varie d\'un à deux kilos d\'un jour à l\'autre à cause de l\'eau et du sel. La moyenne montre la vraie direction.'],
   met: ['estimation', 'Estimation', 'Un calcul moyen d\'après la durée, le type d\'effort et ton poids. L\'écart avec la réalité peut dépasser 30 %.'],
+  cible: ['cible', 'La cible', 'Le nombre de calories à manger dans la journée pour suivre ton objectif. Touche « Mon calcul » pour voir d\'où il vient. Un jour au-dessus ne change rien : c\'est la moyenne de la semaine qui compte.'],
+  cuit: ['cuit', 'Pesé cuit ou pesé cru', 'Le riz cru triple de poids en cuisant, à cause de l\'eau ; la viande en perd un quart. 100 g de riz cuit contiennent donc bien moins de calories que 100 g de riz cru.'],
   plaque: ['plaque', 'Plaque', 'Un bloc de poids de la machine. Passer à la plaque suivante ajoute souvent 2,5 ou 5 kilos.'],
 };
 export const terme = (cle, autre) => h('button', { type: 'button', class: 'terme', onclick: () => feuille({ titre: MOTS[cle][1], texte: MOTS[cle][2] }) }, autre || MOTS[cle][0]);

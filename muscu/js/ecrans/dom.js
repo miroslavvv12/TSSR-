@@ -20,10 +20,11 @@ const TRAITS = {
   calories: 'M5 11h14a7 7 0 0 1-14 0zM9 21h6M12 11V7m0 0c0-2.5 2-4 4.5-4C16.5 5.5 14.5 7 12 7z',
   progres: 'M4 20V4M4 20h16M8 16l4-5 3 3 5-7',
   reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  tourne: 'M4.5 12c0-2 3.4-3.6 7.5-3.6s7.5 1.6 7.5 3.6-3.4 3.6-7.5 3.600M14.5 13l-3 2.6 3 2.6', menu: 'M4 7h16M4 12h16M4 17h16', courses: 'M4 5h2l2 10h9l2-7H7M10 19.500v.1M16 19.500v.1', repas: 'M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-2 1-3 3.5-3 6.500S15.5 13 17 13zM17 13v8', balance: 'M5 5h14v14H5zM9 9.500a4 4 0 0 1 6 0M12 11.500l1.5-2', epaule: 'M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20v-4a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v4M9 16v4M15 16v4', chrono: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v4l2.5 1.500M9.5 3h5', liste: 'M8 7h12M8 12h12M8 17h12M4 7v.1M4 12v.1M4 17v.1', copie: 'M9 9h11v11H9zM5 15H4V4h11v1', poubelle: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
   retour: 'M15 5l-7 7 7 7', suite: 'M9 5l7 7-7 7', efface: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
   visage: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M9 9v1.5M15 9v1.5M12 9v4h-1M9 15.5c1.8 1.4 4.2 1.4 6 0',
   hors: 'M4 4l16 16M8.5 15.5a5 5 0 0 1 7 0M5.5 12a10 10 0 0 1 4-2.3M14 9.5a10 10 0 0 1 4.5 2.5M12 19v.1M2.5 8.5A14 14 0 0 1 6 6.3M10.5 5a14 14 0 0 1 11 3.5',
-  plus: 'M12 5v14M5 12h14', moins: 'M5 12h14', etoile: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.100 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.700l5.9-.8z', pause: 'M8 5v14M16 5v14', lecture: 'M7 4.5l12 7.5-12 7.5z', calendrier: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', haut: 'M6 14l6-6 6 6', bas: 'M6 10l6 6 6-6', melange: 'M3 7h3.5c4 0 6 10 10.5 10H21M3 17h3.5c1.6 0 2.9-1.6 4-3.5M14 9.5c.9-1.5 1.9-2.5 3-2.5H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5', croix: 'M6 6l12 12M18 6L6 18', loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', code: 'M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12', partage: 'M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9h14v-9h-1', crayon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  plus: 'M12 5v14M5 12h14', moins: 'M5 12h14', etoile: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.700l5.9-.8z', pause: 'M8 5v14M16 5v14', lecture: 'M7 4.5l12 7.5-12 7.5z', calendrier: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', haut: 'M6 14l6-6 6 6', bas: 'M6 10l6 6 6-6', melange: 'M3 7h3.5c4 0 6 10 10.5 10H21M3 17h3.5c1.6 0 2.9-1.6 4-3.5M14 9.5c.9-1.5 1.9-2.5 3-2.5H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5', croix: 'M6 6l12 12M18 6L6 18', loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', code: 'M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12', partage: 'M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9h14v-9h-1', crayon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   attention: 'M12 4l9 16H3zM12 10v4.5M12 17.2v.1', ok: 'M5 12.5l4.5 4.5L19 7.5', cadenas: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
 };
 export function icone(nom) {
@@ -34,7 +35,7 @@ export function icone(nom) {
   return s;
 }
 
-export const montre = noeud => { document.getElementById('appli').replaceChildren(noeud); window.scrollTo(0, 0); noeud.querySelector('[data-depart]')?.focus({ preventScroll: true }); };
+export const montre = noeud => { document.getElementById('appli').replaceChildren(noeud); window.scrollTo(0, 0); for (const b of noeud.querySelectorAll('.bande')) { const c = b.querySelector('[aria-checked=true], [aria-pressed=true]'); if (c && c.offsetLeft + c.offsetWidth > b.clientWidth) b.scrollLeft = c.offsetLeft - (b.clientWidth - c.offsetWidth) / 2; } noeud.querySelector('[data-depart]')?.focus({ preventScroll: true }); };
 
 let compteur = 0;
 // Écran : titre, contenu, puis les boutons en bas, à portée de pouce.
@@ -91,7 +92,7 @@ export function feuille({ titre, texte, boutons = [['J\'ai compris', true]], dan
   return new Promise(ok => {
     const d = h('dialog', { class: 'feuille', 'aria-label': titre });
     const ferme = d.ferme = v => { d.close(); d.remove(); ok(v); };
-    d.append(h('h2', {}, titre), ...[texte].flat().map(t => typeof t === 'string' ? h('p', {}, t) : t),
+    d.append(h('h2', { tabindex: '-1', autofocus: true }, titre), ...[texte].flat().map(t => typeof t === 'string' ? h('p', {}, t) : t),
       h('div', { class: 'pile' }, ...boutons.map(([t, v], i) => h('button', { type: 'button', class: 'bouton ' + (i || v === null ? 'discret' : danger ? 'danger' : 'principal'), onclick: () => ferme(v) }, t))));
     d.addEventListener('cancel', e => { e.preventDefault(); ferme(null); });
     d.addEventListener('click', e => { if (e.target === d) ferme(null); });

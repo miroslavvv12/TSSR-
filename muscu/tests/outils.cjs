@@ -21,6 +21,8 @@ async function ouvre({ moteur = 'webkit', base, sombre = false, installee = true
   const o = { ...IPHONE, colorScheme: sombre ? 'dark' : 'light', ...plus }, n = dossier ? null : await playwright[moteur].launch();
   const contexte = dossier ? await playwright[moteur].launchPersistentContext(dossier, o) : await n.newContext(o);
   if (installee) await contexte.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  // Cette machine n'a pas de carte son : WebKit s'arrête net. On remplace la sortie audio par un carnet des notes jouées.
+  await contexte.addInitScript(() => { window.notes = []; const g = () => ({ connect: x => x, gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} } }); window.AudioContext = window.webkitAudioContext = class { state = 'running'; currentTime = 0; destination = {}; resume() {} createGain = g; createOscillator() { const o = { frequency: { value: 0 }, connect: x => x, start() { window.notes.push(o.frequency.value); }, stop() {} }; return o; } }; });
   const page = contexte.pages()[0] || await contexte.newPage(), erreurs = [];
   const suit = p => { p.on('pageerror', e => erreurs.push('page : ' + e.message)); p.on('console', m => { if (m.type() === 'error') erreurs.push('console : ' + m.text()); }); };
   suit(page); contexte.on('page', suit);
@@ -54,4 +56,6 @@ const mesure = p => p.evaluate(() => {
   }
   return r;
 });
-module.exports = { serveur, ouvre, touche, radio, code, premierLancement, onglet, mesure, RACINE };
+// Attend qu'une condition devienne vraie, au lieu de compter sur un délai.
+async function attends(f, quoi = 'condition', ms = 4000) { const t = process.hrtime.bigint(); for (;;) { if (await f()) return; if (Number(process.hrtime.bigint() - t) / 1e6 > ms) throw new Error('jamais vrai : ' + quoi); await new Promise(r => setTimeout(r, 60)); } }
+module.exports = { attends, serveur, ouvre, touche, radio, code, premierLancement, onglet, mesure, RACINE };

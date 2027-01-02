@@ -1,7 +1,7 @@
 import { session } from '../../session.js';
 import { NIVEAUX } from '../../donnees/donnees.js';
 import { enClair, jourDe } from '../../calculs/dates.js';
-import { h, montre, liste, ligne, bascule, section, choisis, feuille } from '../dom.js';
+import { h, montre, liste, ligne, bascule, section, choisis, feuille, champ } from '../dom.js';
 import { pageOnglet, ouvreOnglet } from '../onglets.js';
 import { appliqueTheme } from '../theme.js';
 import { ecranExport, ecranRestaure, ecranCopies } from '../sauvegardes.js';
@@ -17,7 +17,8 @@ export function ecran() {
   const parmi = (cle, titre, options, texte) => async () => { const v = await choisis(titre, options, r[cle] ?? 'aucun', texte); if (v === null) return; await pose(cle, v === 'aucun' ? null : v); if (cle === 'theme') appliqueTheme(v); rafraichit(); };
   const nomDe = (options, v) => options.find(o => o[0] === v)?.[1];
   montre(pageOnglet('reglages', 'Réglages',
-    liste(ligne({ nom: 'Profil et calories', detail: 'Taille, âge, activité, objectif de poids', ouvre: va('./profil.js') })),
+    liste(ligne({ nom: 'Profil et calories', detail: 'Taille, âge, activité, objectif de poids', ouvre: va('./profil.js') }),
+      ligne({ nom: 'Prénom', valeur: r.prenom || 'Aucun', ouvre: async () => { const x = champ({ nom: 'Prénom', valeur: r.prenom, max: 30, aide: 'Facultatif. Il reste chiffré dans ce téléphone.' }); if (await feuille({ titre: 'Ton prénom', texte: [x.noeud], boutons: [['Enregistrer', true], ['Annuler', null]] })) { await pose('prenom', x.valeur.trim()); rafraichit(); } } })),
     section('Sécurité', liste(
       ligne({ nom: 'Code, Face ID et clé de secours', ouvre: va('./securite.js') }),
       ligne({ nom: 'Verrouiller', detail: 'Pendant une séance : après 30 minutes', valeur: nomDe(DELAIS, r.verrou), ouvre: parmi('verrou', 'Verrouiller quand je quitte l\'appli', DELAIS) })),
@@ -36,12 +37,14 @@ export function ecran() {
       bascule({ nom: 'Bloc solidité', detail: 'Deux exercices légers en fin de séance, jusqu\'à 3 fois par semaine', valeur: r.solidite, change: v => pose('solidite', v) }),
       bascule({ nom: 'Espacer les séances du haut', detail: 'Au moins 48 heures entre deux', valeur: r.espacer, change: v => pose('espacer', v) }))),
     section('Entraînement', liste(
+      ligne({ nom: 'Ma salle', detail: 'Les machines qu\'elle a', valeur: c.absents.length ? c.absents.length + ' retirées' : 'Tout', ouvre: va('./salle.js') }),
+      ligne({ nom: 'Réglages des machines', detail: 'Siège, dossier, poids d\'une plaque', valeur: String(Object.keys(c.machines).length), ouvre: va('./salle.js', 'ecranMachines') }),
       ligne({ nom: 'Niveau', detail: resumeNiveau(r.niveau), valeur: NIVEAUX[r.niveau].n, ouvre: async () => { const v = await choisis('Niveau', NIVEAUX.map((n, i) => [i, n.n, resumeNiveau(i)]), r.niveau); if (v === null) return; await session.docs.change('reglages', x => { x.niveau = v; x.niveauLe = jourDe(); }); rafraichit(); } }),
       ligne({ nom: 'Repos entre deux séries', valeur: r.repos ? r.repos + ' s' : 'Selon le niveau', ouvre: parmi('repos', 'Repos entre deux séries', [['aucun', 'Selon le niveau'], [45, '45 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min'], [150, '2 min 30'], [180, '3 min']]) }),
       bascule({ nom: 'Sons', detail: 'Fin du repos et exercices guidés', valeur: r.son, change: v => pose('son', v) }),
       ligne({ nom: 'Objectif par semaine', valeur: r.objectif ? r.objectif + ' séances' : 'Aucun', ouvre: parmi('objectif', 'Objectif par semaine', [['aucun', 'Aucun'], ...[2, 3, 4, 5, 6].map(n => [n, n + ' séances'])]) }),
       bascule({ nom: 'J\'ai des élastiques', detail: 'Ajoute les 2 exercices qui en demandent', valeur: r.elastiques, change: v => pose('elastiques', v) }))),
-    section('Calories', liste(bascule({ nom: 'Lecture des codes-barres', detail: 'Demande le produit à Open Food Facts. Seul le numéro du code-barres est envoyé.', valeur: r.codeBarres, change: v => pose('codeBarres', v) }))),
+    section('Calories', liste(ligne({ nom: 'Mes repas et aliments', ouvre: va('./repas.js') }), ligne({ nom: 'Ce que je ne mange pas', valeur: String(session.docs.lis('choixAliments').refuses.length), ouvre: async () => (await import('../calories/menus.js')).refuse(rafraichit) }), bascule({ nom: 'Lecture des codes-barres', detail: 'Demande le produit à Open Food Facts. Seul le numéro du code-barres est envoyé.', valeur: r.codeBarres, change: v => pose('codeBarres', v) }))),
     section('Affichage', liste(ligne({ nom: 'Thème', valeur: nomDe(THEMES, r.theme), ouvre: parmi('theme', 'Thème', THEMES) }))),
     section('L\'appli', liste(
       ligne({ nom: 'Mise à jour', valeur: 'Version ' + VERSION, ouvre: va('./appli.js', 'ecranMaj') }),

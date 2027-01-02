@@ -29,7 +29,7 @@ export const dureeSeance = s => Math.max(0, s.fin - s.debut - s.pause);
 export const chargeTotale = s => Math.round(s.exos.reduce((t, x) => t + x.series.reduce((u, y) => u + (y.kg || 0) * (y.r || 0), 0), 0));
 
 // Toutes les fois où un exercice a été fait, de la plus ancienne à la plus récente.
-export const historiqueExo = (seances, id) => seances.flatMap(s => s.exos.filter(x => x.id === id && x.series.some(valable)).map(x => ({ jour: jourSeance(s), seance: s.id, niveau: s.niveau, series: x.series.filter(valable), avis: x.avis, sorti: x.sorti, temps: x.temps })));
+export const historiqueExo = (seances, id) => seances.flatMap(s => s.exos.filter(x => x.id === id && x.series.some(valable)).map(x => ({ jour: jourSeance(s), seance: s.id, niveau: s.niveau, series: x.series.filter(valable), avis: x.avis, sorti: x.sorti, cible: x.cible, temps: x.temps })));
 export const derniersJours = seances => { const m = new Map(); for (const s of seances) for (const x of s.exos) if (x.series.some(valable)) m.set(x.id, jourSeance(s)); return m; };
 
 // Record : la charge la plus lourde, puis le plus de répétitions (ou de secondes) à cette charge.

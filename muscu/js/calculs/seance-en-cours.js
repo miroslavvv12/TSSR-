@@ -81,5 +81,5 @@ export function termine(s, fin) {
   if (s.pauseDepuis !== null) { s.pause += Math.max(0, fin - s.pauseDepuis); s.pauseDepuis = null; } else range(s, fin);
   const faits = s.exos.filter(x => x.series.length || x.sorti);
   return { id: s.id, debut: s.debut, fin: Math.max(s.debut, fin), pause: Math.min(s.pause, Math.max(0, fin - s.debut)), lieu: s.lieu, niveau: s.niveau, duree: s.duree, muscles: s.muscles, nom: s.nom,
-    exos: faits.map(x => ({ id: x.id, bloc: x.bloc, temps: Math.round(x.temps), avis: x.avis, sorti: x.sorti, series: x.series.map(y => ({ kg: y.kg, r: y.r, s: y.s === null ? null : Math.round(y.s), fin: y.fin })) })) };
+    exos: faits.map(x => ({ id: x.id, bloc: x.bloc, temps: Math.round(x.temps), avis: x.avis, sorti: x.sorti, cible: x.cible.r ?? x.cible.s ?? null, series: x.series.map(y => ({ kg: y.kg, r: y.r, s: y.s === null ? null : Math.round(y.s), fin: y.fin })) })) };
 }

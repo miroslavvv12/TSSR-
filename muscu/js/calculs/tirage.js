@@ -14,6 +14,7 @@ export const niveauEpaule = e => e.risque ? 'risque' : e.haut ? 'haut' : e.bras 
 export function refus(id, e, ctx, muscle = null) {
   if (e.prog) return 'programme';
   if (ctx.kine?.has(id)) return 'kine';
+  if (ctx.absents?.has(id)) return 'absent';
   if (e.risque && !ctx.autorises?.has(id)) return 'risque';
   if (e.elastique && !ctx.elastiques) return 'elastique';
   if (ctx.lieu === 'maison' && e.salle) return 'lieu';
