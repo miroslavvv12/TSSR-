@@ -4,7 +4,7 @@
 export const BARRES = { dcouche: 20, ddecline: 20, rowbarre: 20, sdt: 20, dmil: 20, squatbarre: 20, frontsquat: 20, roumain: 20, goodm: 20, hipbarre: 20, cbarre: 10, barrefront: 10, rowmenton: 10 };
 
 // Mouvements qui font travailler plusieurs articulations : ce sont eux qui portent la force.
-export const GRANDS = ['dcouche', 'dcouchehalt', 'dincline', 'ddecline', 'devassis', 'devserre', 'dips', 'traction', 'chinup', 'tirvert', 'tirage', 'tirbas', 'rowbarre', 'rowhalt', 'tbar', 'sdt', 'dmil', 'dhalt', 'squatbarre', 'frontsquat', 'hack', 'beltsquat', 'presse', 'pressehaut', 'roumain', 'hipbarre', 'hipmachine'];
+export const GRANDS = ['dcouche', 'dcouchehalt', 'dincline', 'ddecline', 'devassis', 'devserre', 'dips', 'traction', 'chinup', 'dipslest', 'tractionlest', 'chinuplest', 'tirvert', 'tirage', 'tirbas', 'rowbarre', 'rowhalt', 'tbar', 'sdt', 'dmil', 'dhalt', 'squatbarre', 'frontsquat', 'hack', 'beltsquat', 'presse', 'pressehaut', 'roumain', 'hipbarre', 'hipmachine'];
 
 // Matériel qu'on peut avoir chez soi, et exercices qui le demandent.
 export const MATERIEL = { halteres: 'Haltères', banc: 'Banc', barre: 'Barre et disques', cage: 'Cage à squat', traction: 'Barre de traction', velo: 'Vélo d\'appartement', corde: 'Corde à sauter' };

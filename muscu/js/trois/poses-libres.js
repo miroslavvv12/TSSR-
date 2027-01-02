@@ -16,6 +16,9 @@ const PENDU = { j: { fl: 2, ab: 3, ge: 24, pa: 28 } };
 const portique = (y, z) => [Q.tube('acier', [-62, y, z], [62, y, z], 1.5), ...[-62, 62].flatMap(x => [Q.tube('bati', [x, 0, z - 6], [x, y + 4, z - 6], 3), Q.tube('bati', [x, y, z - 6], [x, y, z], 2), Q.boite('bati', [x, 2.5, z - 6], [7, 5, 70])])];
 const supports = (z = -40, h = 92) => [-54, 54].flatMap(x => [Q.tube('bati', [x, 0, z], [x, h + 12, z], 3), Q.boite('bati', [x, 2.5, z], [7, 5, 50]), Q.boite('bati', [x, h, z + 5], [5, 4, 9])]);
 
+// Un disque pendu à la ceinture, devant les cuisses.
+const lest = J => { const p = M.plus(J.h, [0, -46, 12]); return [...[-9, 9].map(x => Q.tube('acier', M.plus(J.h, [x, -2, 11]), M.plus(p, [x * .2, 9, 0]), .6)), Q.disque('fonte', p, [0, 0, 1], 11, 3.6)]; };
+const avecLest = g => ({ ...g, o: (J, k) => [...g.o(J, k), ...lest(J)] });
 export const LIBRES = {
   /* Pectoraux */
   dcouche: deux(COUCHE, main([37, 112, -25], [.7, -1, .5], PRO), main([38, 71, -12], [.7, -1, .5], PRO), { v: 58, e: 14, o: J => [...BANC(), ...supports(-46, 104), ...Q.barre(J, { demi: 88 })] }),
@@ -75,5 +78,7 @@ export const LIBRES = {
   battements: { ...deux({ h: [0, 12, 0], ro: [-90, 0, 0], b: CROISE }, { jG: { fl: 84, ab: 2, ge: 4, pa: 34 }, jD: { fl: 62, ab: 2, ge: 4, pa: 34 } }, { jG: { fl: 62, ab: 2, ge: 4, pa: 34 }, jD: { fl: 84, ab: 2, ge: 4, pa: 34 } }, { v: 68, e: 12, o: () => Q.tapisSol(0) }), vite: 1 },
   essuieglace: deux({ b: { ab: 32, fl: 0, ro: 0, co: 6, pr: 90, do: 0 }, j: { fl: 84, ab: 0, ge: 90, pa: 20 }, h: [0, 14, 0] }, { ro: [-90, 0, 0, -46], v: [0, 0, 46] }, { ro: [-90, 0, 0, 46], v: [0, 0, -46] }, { v: 28, e: 34, o: () => Q.tapisSol(0, 190, 96) }),
 };
+// Les versions lestées reprennent le geste au poids du corps.
+Object.assign(LIBRES, { tractionlest: avecLest(LIBRES.traction), chinuplest: avecLest(LIBRES.chinup), dipslest: avecLest(LIBRES.dips) });
 function FENDU() { return { h: [0, 89, 0], jG: { p: [9, 7.4, 20] }, jD: { p: [-9, 7.4, -22], pi: 18, or: 18 } }; }
 function decale(o, x) { const p = v => [v[0] + x, v[1], v[2]]; return o[0] === 'tube' ? [o[0], o[1], p(o[2]), p(o[3]), o[4]] : [o[0], o[1], p(o[2]), ...o.slice(3)]; }

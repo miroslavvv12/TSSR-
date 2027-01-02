@@ -1,6 +1,11 @@
 // Passage des données d'une version à la suivante. Une copie est faite avant, et rien n'est écrit si une étape échoue.
 // MIGRATIONS[n] transforme des documents au format n-1 en documents au format n.
 import { SCHEMA, verifieTout } from './schema.js';
+import { CATALOGUE, LISTE_ALIMENTS, NEUFS_5 } from '../donnees/corrections.js';
+
+// Exercices et aliments arrivés avec le format 5. Une version plus ancienne ne les connaît pas : au retour, ceux qui ont servi
+// deviennent des créations de l'utilisateur, avec le même nom ; à la mise à jour suivante, ils redeviennent ceux de l'appli.
+const sansNeufs = d => ({ ...d, ...(d.exosPerso ? { exosPerso: Object.fromEntries(Object.entries(d.exosPerso).filter(([id]) => !NEUFS_5.exos.includes(id))) } : {}), ...(d.alimentsPerso ? { alimentsPerso: d.alimentsPerso.filter(a => !NEUFS_5.aliments.includes(a.id)) } : {}) });
 
 export const MIGRATIONS = {
   // 2 : réglage « Échauffement », activé au départ.
@@ -9,6 +14,8 @@ export const MIGRATIONS = {
   3: d => ({ ...d, ...(d.choixAliments ? { choixAliments: { ...d.choixAliments, mots: {} } } : {}), ...(d.reglages ? { reglages: { ...d.reglages, epaules: d.profil && d.profil.epaule === 'aucune' ? 'libre' : 'choix' } } : {}) }),
   // 4 : objectif, répartition et matériel ; séances enregistrées avec leurs séries et leurs charges.
   4: d => ({ ...d, ...(d.reglages ? { reglages: { ...d.reglages, but: 'forme', repartition: 'auto', preference: 'machines', maison: [] } } : {}), ...(d.modeles ? { modeles: d.modeles.map(m => ({ ...m, details: [] })) } : {}) }),
+  // 5 : ce qui est pris chaque jour ; exercices lestés, protéines et créatine dans l'appli.
+  5: sansNeufs,
 };
 // RETOURS[n] ramène des documents du format n au format n-1, pour revenir à la version précédente de l'appli.
 export const RETOURS = {
@@ -30,9 +37,16 @@ export const RETOURS = {
     for (const n of Object.keys(d)) if (n.startsWith('seances:')) r[n] = d[n].map(s => sans(s, 'but', 'note'));
     return r;
   },
+  5: d => {
+    const { quotidien, ...r } = d, servi = new Set(JSON.stringify(r).match(/"[a-z0-9_]{3,40}(?=[":])/g)?.map(x => x.slice(1)));
+    const exos = NEUFS_5.exos.filter(id => servi.has(id)), aliments = NEUFS_5.aliments.filter(id => servi.has(id));
+    if (exos.length) r.exosPerso = { ...r.exosPerso, ...Object.fromEntries(exos.map(id => { const e = CATALOGUE[id]; return [id, { n: e.n, g: e.g, m: e.m, k: e.k, p: e.p, r: e.r || 12, t: e.t, salle: true, risque: !!e.risque, secondes: false }]; })) };
+    if (aliments.length) r.alimentsPerso = [...(r.alimentsPerso || []), ...aliments.map(id => { const [, nom, kcal, p, g, l, portion, unite] = LISTE_ALIMENTS.find(a => a[0] === id); return { id, nom, kcal, p, g, l, portion, unite, code: null }; })];
+    return r;
+  },
 };
 // Format lu par une version de l'appli. À compléter quand SCHEMA augmente.
-export const formatDe = version => { const [a, b] = version.split('.').map(Number); return a > 1 || b >= 3 ? 4 : b >= 2 ? 3 : b >= 1 ? 2 : 1; };
+export const formatDe = version => { const [a, b] = version.split('.').map(Number); return a > 1 || b >= 4 ? 5 : b >= 3 ? 4 : b >= 2 ? 3 : b >= 1 ? 2 : 1; };
 export class TropRecent extends Error {}
 
 export function transforme(docs, { schema = SCHEMA, migrations = MIGRATIONS, controle = verifieTout } = {}) {

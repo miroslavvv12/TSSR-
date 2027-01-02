@@ -4,12 +4,19 @@ import { Documents } from './stockage/documents.js';
 import { migre, TropRecent } from './stockage/migrations.js';
 import { session, surveille } from './session.js';
 import { appliqueTheme } from './ecrans/theme.js';
-import { h, montre, page, bouton, feuille } from './ecrans/dom.js';
+import { h, montre, page, bouton, feuille, annonce } from './ecrans/dom.js';
 import { revient } from './hors-ligne.js';
+import { suitClavier } from './ecrans/clavier.js';
 import { rouvre, rassemble, vive } from './seance-vive.js';
 
+// Un geste qui échoue sans que son écran l'ait prévu : on le dit, au lieu de laisser croire que c'est enregistré.
+function previent(e) {
+  const q = e.reason; if (e.defaultPrevented || !q || q.name === 'AbortError') return;
+  annonce(q.name === 'QuotaExceededError' ? 'Ton iPhone n\'a plus de place : rien n\'a été enregistré. Libère de la place, puis recommence.' : 'Ça n\'a pas marché. Recommence. Si ça continue, ferme l\'appli et rouvre-la : tes données sont gardées.');
+}
+
 export async function lance() {
-  surveille();
+  surveille(); suitClavier(); addEventListener('unhandledrejection', previent);
   if (await coffre.existe()) {
     // Séance en cours quittée depuis moins de 30 minutes : elle se rouvre sans code. Tout le reste reste fermé.
     if (await rouvre().catch(() => false) && !vive.s.terminee) { appliqueTheme(vive.reglages.theme); return (await import('./ecrans/muscu/seance.js')).ecran(); }

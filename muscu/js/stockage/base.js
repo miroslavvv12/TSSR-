@@ -20,26 +20,28 @@ export async function ouvre() {
   return base;
 }
 
-export async function lit(magasin, cle) {
-  return attend((await ouvre()).transaction(magasin).objectStore(magasin).get(cle));
+// Quand l'appli revient au premier plan, iOS a parfois coupé la connexion à la base : le premier accès échoue.
+// On la rouvre, et on recommence une seule fois. Une vraie panne (plus de place, par exemple) n'est pas rejouée.
+const COUPURES = ['InvalidStateError', 'UnknownError', 'AbortError'];
+async function avecBase(f) {
+  try { return await f(await ouvre()); }
+  catch (e) { if (!COUPURES.includes(e?.name)) throw e; try { base?.close(); } catch { /* déjà fermée */ } base = null; return f(await ouvre()); }
 }
 
-export async function litTout(magasin) {
-  const m = (await ouvre()).transaction(magasin).objectStore(magasin);
-  const [valeurs, cles] = await Promise.all([attend(m.getAll()), attend(m.getAllKeys())]);
+export const lit = (magasin, cle) => avecBase(b => attend(b.transaction(magasin).objectStore(magasin).get(cle)));
+
+export const litTout = magasin => avecBase(async b => {
+  const m = b.transaction(magasin).objectStore(magasin), [valeurs, cles] = await Promise.all([attend(m.getAll()), attend(m.getAllKeys())]);
   return valeurs.map((v, i) => ({ cle: cles[i], valeur: v }));
-}
+});
 
 // Tout passe, ou rien : « fait » reçoit les magasins et ne doit rien attendre d'autre que la base.
-export async function ecrit(magasins, fait) {
-  const b = await ouvre();
-  return new Promise((ok, non) => {
-    const t = b.transaction(magasins, 'readwrite', { durability: 'strict' });
-    t.oncomplete = () => ok();
-    t.onerror = t.onabort = () => non(t.error || new Error('écriture annulée'));
-    try { fait(...magasins.map(m => t.objectStore(m))); } catch (e) { t.abort(); non(e); }
-  });
-}
+export const ecrit = (magasins, fait) => avecBase(b => new Promise((ok, non) => {
+  const t = b.transaction(magasins, 'readwrite', { durability: 'strict' });
+  t.oncomplete = () => ok();
+  t.onerror = t.onabort = () => non(t.error || new Error('écriture annulée'));
+  try { fait(...magasins.map(m => t.objectStore(m))); } catch (e) { non(e); t.abort(); }
+}));
 
 export async function detruit() {
   if (base) { base.close(); base = null; }

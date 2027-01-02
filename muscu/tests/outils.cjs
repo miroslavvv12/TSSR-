@@ -44,7 +44,7 @@ async function premierLancement(p, { chiffres = '493817', epaule = 'La gauche', 
   await radio(p, 'Homme'); await p.getByLabel('Âge').fill('35'); await p.getByLabel('Taille').fill('178'); await p.getByLabel('Poids').fill('77,5'); await touche(p, 'Continuer');
   // ancienne : numéro d'une version déjà publiée, dont les questions étaient différentes.
   if (ancienne && ancienne < '1.2') { await radio(p, 'Non'); await radio(p, 'Oui'); } else { await radio(p, epaule); if (epaule !== 'Non') await radio(p, quoi); } await touche(p, 'Continuer');
-  if (!ancienne) { await radio(p, experience); await p.getByRole('radio', { name: but }).click(); if (materiel) await p.getByRole('radio', { name: materiel }).click(); await touche(p, 'Continuer'); }
+  if (!ancienne || ancienne >= '1.3') { await radio(p, experience); await p.getByRole('radio', { name: but }).click(); if (materiel) await p.getByRole('radio', { name: materiel }).click(); await touche(p, 'Continuer'); }
   await radio(p, 'Assis la plupart du temps'); await radio(p, 'Perdre doucement'); await touche(p, 'Terminer');
   await p.locator('.onglets').waitFor();
   return cle;

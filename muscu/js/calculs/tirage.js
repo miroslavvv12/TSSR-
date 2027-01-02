@@ -1,5 +1,5 @@
 // Choix des exercices d'une séance, et durée estimée.
-import { CATALOGUE, PAIRES_SOLIDITE } from '../donnees/corrections.js';
+import { CATALOGUE, LEST, PAIRES_SOLIDITE } from '../donnees/corrections.js';
 import { AIDE, HAUT, NIVEAUX, SOLIDITE } from '../donnees/donnees.js';
 import { ORDRE } from '../donnees/preferences.js';
 import { dosage } from './objectif.js';
@@ -24,6 +24,7 @@ export function refus(id, e, ctx, muscle = null) {
   if (ctx.absents?.has(id)) return 'absent';
   if (e.risque && ctx.epaules !== 'libre' && !ctx.autorises?.has(id)) return 'risque';
   if ((e.tech || 1) > (ctx.niveau ?? 0) + 1 && !ctx.autorises?.has(id)) return 'technique';
+  if (e.lest && !ctx.derniers?.has(id) && !ctx.autorises?.has(id)) return 'lest';   // jamais d'office à qui ne l'a pas choisi une fois
   if (e.elastique && !ctx.elastiques) return 'elastique';
   if (ctx.lieu === 'maison' && e.salle && !e.besoin?.every(b => ctx.maison?.includes(b))) return 'lieu';
   if (ctx.epaules === 'doux' && (e.haut || e.risque || (muscle && HAUT.includes(muscle) && !e.bras))) return 'doux';
@@ -41,9 +42,11 @@ function rang(e, muscle) {
 
 // L'ordre choisi selon le matériel préféré. Avec une épaule à ménager et des machines, l'ordre du catalogue, plus doux, est gardé.
 const ordre = (muscle, ctx) => { const p = ctx.preference || 'machines'; return ctx.epaules === 'libre' && !ctx.fragile || p !== 'machines' ? ORDRE[p][muscle] || [] : []; };
+// La version lestée prend la place de l'autre dès que c'est elle qui a été faite en dernier.
+const lestee = (id, ctx, muscle) => { const l = LEST[id], d = ctx.derniers; return l && (d?.get(l) || '') > (d?.get(id) || '') && !refus(l, CATALOGUE[l], ctx, muscle) ? l : null; };
 export function candidats(muscle, ctx) {
-  const o = ordre(muscle, ctx);
-  return Object.entries(tousLesExos(ctx)).filter(([id, e]) => e.g.includes(muscle) && !refus(id, e, ctx, muscle))
+  const o = ordre(muscle, ctx).map(id => lestee(id, ctx, muscle) || id);
+  return Object.entries(tousLesExos(ctx)).filter(([id, e]) => e.g.includes(muscle) && !refus(id, e, ctx, muscle) && !lestee(id, ctx, muscle))
     .map(([id, e], i) => { const k = o.indexOf(id); return k >= 0 ? { id, r: -1, sans: 0, i: k } : { id, r: rang(e, muscle), sans: e.m === 'kg' ? 0 : 1, i: i + 100 }; }).sort((a, b) => a.r - b.r || a.sans - b.sans || a.i - b.i);
 }
 

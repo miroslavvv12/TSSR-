@@ -21,6 +21,8 @@ export function ecran({ retour, decalage = 0 }) {
   const change = async f => { await session.docs.change('creneaux', l => { const g = l.filter(c => c.jour >= auj); return f(g) || g; }); refait(); };
   const ajoute = jour => change(l => { l.push({ id: identifiant('c'), jour, heure: null, duree: null, muscles: null }); });
 
+  const oubliee = async jour => (await import('./seance-oubliee.js')).ajouteOubliee({ jour, retour: () => refait() });
+
   async function ouvre(c) {
     const r = await feuille({ titre: `${quand(c.jour, auj)} : ${titreDe(c)}`, texte: [h('p', { class: 'doux' }, c.raison), h('div', { class: 'liste' }, ...[['lance', 'Voir la séance', 'lecture'], ['muscles', 'Choisir les muscles', 'muscu'], c.verrou && ['libre', 'Laisser l\'appli choisir', 'melange'], ['heure', c.heure ? 'Heure : ' + heureTexte(c.heure) : 'Ajouter une heure', 'chrono'], ['duree', 'Durée : ' + (c.duree ? minutes(c.duree) : 'habituelle'), 'chrono'], ['jour', 'Déplacer', 'calendrier'], ['ics', 'Ajouter au calendrier de l\'iPhone', 'partage'], ['retire', 'Supprimer ce jour', 'poubelle']].filter(Boolean).map(([v, t, ic]) => h('button', { type: 'button', class: 'ligne', onclick: e => e.target.closest('dialog').ferme(v) }, icone(ic), h('span', { class: 'corps' }, t))))], boutons: [['Fermer', null]] });
     const modifie = f => change(l => { f(l.find(x => x.id === c.id)); });
@@ -39,7 +41,7 @@ export function ecran({ retour, decalage = 0 }) {
     return h('li', { class: 'jour' + (j === auj ? ' la' : '') + (passe ? ' passe' : '') }, h('div', { class: 'jour-nom' }, h('b', {}, maj(nomJour(j, true)).replace('.', '')), h('span', { class: 'nb' }, +j.slice(8))),
       h('div', { class: 'jour-corps' }, ...faites.map(s => h('button', { type: 'button', class: 'jour-seance faite', onclick: async () => (await import('../progres/seance-passee.js')).ecran(s.id, { retour: () => refait() }) }, icone('ok'), h('span', { class: 'corps' }, h('b', {}, s.nom || noms(musclesTravailles(s, ctx).length ? musclesTravailles(s, ctx) : s.muscles) || 'Séance'), h('small', {}, minutes(dureeSeance(s) / 60000) + ' · ' + heure(s.debut))))),
         ...dus.map(c => h('button', { type: 'button', class: 'jour-seance' + (c.verrou ? ' verrou' : '') + (c.prevue ? '' : ' idee'), onclick: () => c.prevue ? ouvre(c) : garde(c) }, h('span', { class: 'corps' }, h('b', {}, titreDe(c)), h('small', {}, [c.prevue ? '' : 'Proposition', heureTexte(c.heure), c.duree ? minutes(c.duree) : '', c.solidite ? 'bloc solidité' : '', c.verrou ? 'choisi par toi' : ''].filter(Boolean).join(' · ') || c.raison)), icone(c.verrou ? 'cadenas' : 'suite')))),
-      passe ? null : h('button', { type: 'button', class: 'rond jour-plus', 'aria-label': `Ajouter une séance ${nomJour(j)}`, onclick: () => ajoute(j) }, icone('plus')));
+      h('button', { type: 'button', class: 'rond jour-plus', 'aria-label': passe ? `Ajouter une séance faite ${nomJour(j)}` : `Ajouter une séance ${nomJour(j)}`, onclick: () => passe ? oubliee(j) : ajoute(j) }, icone('plus')));
   };
   // Une proposition touchée devient un jour choisi.
   const garde = c => change(l => { l.push({ id: identifiant('c'), jour: c.jour, heure: null, duree: null, muscles: null }); });

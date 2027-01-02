@@ -10,9 +10,10 @@ export const maxReps = (e, niveau) => e.r ?? NIVEAUX[niveau].max;
 // muscleVu : dernier jour où le muscle principal a travaillé, avec n'importe quel exercice. Un muscle entraîné ne reprend pas de zéro
 // parce qu'un exercice a attendu son tour plus de 10 jours. prudent : épaule fragile, on ne monte pas après une longue attente.
 // reps : répétitions voulues par l'objectif (objectif.js) ; change : l'objectif ou le niveau n'est plus celui de la dernière fois ;
-// echecs : séances de suite, à la même charge, sans finir les répétitions.
+// echecs : séances de suite, à la même charge, sans finir les répétitions. corps : poids du corps, pour un exercice lesté.
+// plafond : répétitions au-delà desquelles un exercice sans charge n'apporte plus rien. Le conseil le dit alors (auMax).
 const BAS = ['cuisses', 'ischios', 'fessiers', 'mollets'];
-export function conseille(e, passe, { niveau, aujourdhui, muscleVu = null, prudent = false, reps: voulu = null, change = false, echecs = 0 }) {
+export function conseille(e, passe, { niveau, aujourdhui, muscleVu = null, prudent = false, reps: voulu = null, change = false, echecs = 0, corps = 0, plafond: haut = 20 }) {
   const r0 = voulu ?? maxReps(e, niveau);
   if (e.m === 'iso' || e.m === 'temps') return { kg: null, r: null, s: null, raison: passe ? 'Comme la dernière fois.' : 'Première fois.' };
   const enSecondes = e.u === 's' || e.secondes, unite = enSecondes ? 's' : 'r';
@@ -31,7 +32,7 @@ export function conseille(e, passe, { niveau, aujourdhui, muscleVu = null, prude
       if (prudent && e.haut) return { ...vide, kg, r: r0, raison: `Tu passes à ${r0} répétitions : même charge pour commencer. Change-la si tu veux.` };
       const faites = Math.min(...reps.filter(x => x > 0), passe.cible);
       // Moins de répétitions que la dernière fois : jamais moins lourd.
-      return { ...vide, kg: Math.max(r0 <= faites ? kg : 0, chargePour(kg, faites, r0, e.p)), r: r0, raison: `Tu passes à ${r0} répétitions : charge recalculée, un peu en dessous par prudence.` };
+      return { ...vide, kg: Math.max(r0 <= faites ? kg : 0, chargePour(kg, faites, r0, e.p, corps)), r: r0, raison: `Tu passes à ${r0} répétitions : charge recalculée, un peu en dessous par prudence.` };
     }
     if (echecs >= 3) return { ...vide, kg: arrondi(Math.max(e.p, Math.min(kg - e.p, Math.floor(kg * .9 / e.p + 1e-9) * e.p))), r: cible, raison: 'Trois fois de suite sans finir tes séries : 10 % de moins, puis tu remontes.' };
     if (toutes && passe.avis !== 'dur') {
@@ -43,10 +44,10 @@ export function conseille(e, passe, { niveau, aujourdhui, muscleVu = null, prude
     return { ...vide, kg, r: cible, raison: passe.avis === 'dur' ? 'C\'était dur : même charge.' : 'Même charge, jusqu\'à réussir toutes les répétitions.' };
   }
   // Sans poids : on ajoute des répétitions ou des secondes, jusqu'à un plafond raisonnable.
-  const plafond = Math.max(r0, enSecondes ? 60 : 20), pas = enSecondes ? 5 : 2;
+  const plafond = Math.max(r0, enSecondes ? 60 : haut), pas = enSecondes ? 5 : 2;
   if (arret || passe.sorti) return { ...vide, [unite]: r0, court: !!passe.sorti, raison: passe.sorti ? 'Ton épaule est sortie la dernière fois : reprends au départ, avec un mouvement plus court.' : 'Plus de 10 jours sans travailler ce muscle : on reprend au départ.' };
   if (toutes && passe.avis !== 'dur' && cible < plafond) return { ...vide, [unite]: Math.min(plafond, cible + pas), raison: 'Toutes tes séries sont passées : un peu plus long cette fois.' };
-  return { ...vide, [unite]: cible, raison: toutes && cible >= plafond ? 'Tu es au maximum utile : passe à une version plus difficile.' : 'Même objectif que la dernière fois.' };
+  return { ...vide, [unite]: cible, ...(toutes && cible >= plafond ? { auMax: true } : {}), raison: toutes && cible >= plafond ? 'Tu es au maximum utile : passe à une version plus difficile.' : 'Même objectif que la dernière fois.' };
 }
 
 // Séances de suite, à la même charge, où au moins une série n'est pas allée au bout.

@@ -31,7 +31,9 @@ const MOTS = {
   composes: ['grand mouvement', 'Grand mouvement', 'Un exercice qui plie plusieurs articulations et fait travailler plusieurs muscles à la fois : presse, squat, développé, tirage. On les fait en premier, quand on est frais.'],
   courbature: ['courbature', 'Courbature', 'Un muscle raide et sensible le lendemain ou le surlendemain d\'un effort nouveau. Ce n\'est ni une blessure, ni la preuve d\'une bonne séance.'],
   surplus: ['surplus', 'Surplus', 'Manger un peu plus que ce que tu dépenses, pour aider le muscle à se construire. Un grand surplus ajoute surtout du gras.'],
+  lest: ['lest', 'Lest', 'Un poids qu\'on ajoute à celui du corps : un disque accroché à une ceinture, ou un gilet. Il sert quand le poids du corps seul ne suffit plus.'],
+  creatine: ['créatine', 'Créatine', 'Une substance que le corps fabrique, et qu\'on trouve dans la viande et le poisson. À 3 g par jour, elle aide à tenir des efforts courts, intenses et répétés. Elle fait retenir un peu d\'eau au muscle au début.'],
   plaque: ['plaque', 'Plaque', 'Un bloc de poids de la machine. Passer à la plaque suivante ajoute souvent 2,5 ou 5 kilos.'],
 };
-export const MOTS_MUSCU = ['serie', 'repetition', 'repos', 'charge', 'plaque', 'disques', 'reserve', 'composes', 'isometrique', 'duo', 'recuperation', 'courbature', 'chargeTotale', 'max'];
+export const MOTS_MUSCU = ['serie', 'repetition', 'repos', 'charge', 'plaque', 'disques', 'reserve', 'composes', 'isometrique', 'duo', 'recuperation', 'courbature', 'lest', 'chargeTotale', 'max'];
 export const terme = (cle, autre) => h('button', { type: 'button', class: 'terme', onclick: () => feuille({ titre: MOTS[cle][1], texte: MOTS[cle][2] }) }, autre || MOTS[cle][0]);

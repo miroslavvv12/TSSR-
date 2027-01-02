@@ -1,11 +1,11 @@
 # Feuille de route
 
-## État : version 1.3.0, les sept étapes sont faites
+## État : version 1.4.0, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.
 4. **Progrès** : épaule, muscles, calendrier, poids, tour de taille, calories, temps, records, résumé à partager en PDF.
-5. **Catalogue** : 146 exercices, chacun avec son geste en 3D et ses muscles en rouge.
+5. **Catalogue** : 149 exercices, chacun avec son geste en 3D et ses muscles en rouge.
 6. **Plus** : idées de repas, listes de courses, code-barres avec Open Food Facts.
 7. **Finition** : accessibilité, contrastes, petit écran, tests automatiques.
 
@@ -35,6 +35,14 @@
 - **Débutant** : guide « Bien débuter » et les mots de la muscu expliqués.
 - **Poids** : prendre du poids doucement ; rien n'est retiré avant 18 ans. **Tableur** : les séances en fichier CSV. **Partage** de l'adresse de l'appli, sans aucune donnée.
 
+## Ajouts de la version 1.4.0
+- **Chaque jour** : protéine en poudre, créatine ou aliment habituel, réglé une fois puis noté d'un toucher. Compté dans la journée, dans les idées de repas et dans le résumé à partager. Rappel par le calendrier, sans dire quoi.
+- **Créatine** : les pesées des 28 premiers jours ne servent pas à mesurer la dépense (eau retenue par le muscle).
+- **Séance oubliée** : ajoutée après coup, au bon jour. **Refaire** une séance passée.
+- **Lest** : tractions, tractions en supination et dips lestés ; la version plus difficile est proposée quand la simple est réussie.
+- **Courbe de la charge maximale estimée** dans la fiche d'un exercice.
+- **Solidité** : base de données rouverte quand iOS la coupe, manque de place annoncé, fenêtres au-dessus du clavier, confirmation avant de perdre un plan modifié à la main.
+
 ## À vérifier sur un vrai iPhone
 Ces points ne peuvent pas être prouvés par les tests automatiques :
 - Face ID dans l'appli installée (il faut iOS 18 ou plus récent ; sinon, le code suffit) ;
@@ -42,7 +50,8 @@ Ces points ne peuvent pas être prouvés par les tests automatiques :
 - partage d'une sauvegarde, du PDF et du rappel de calendrier ;
 - écran qui reste allumé et sons de repos, téléphone en silencieux ou avec de la musique ;
 - lecture d'un code-barres avec l'appareil photo, et réponse réelle d'Open Food Facts ;
-- fluidité de la 3D.
+- fluidité de la 3D ;
+- fenêtre qui remonte au-dessus du clavier, et base de données coupée en arrière-plan : seulement imités dans les tests.
 
 ## Choix faits
 - **Pas de framework** : peu de code, rien à mettre à jour, rien qui vienne d'un autre site.

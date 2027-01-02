@@ -75,7 +75,7 @@ button.ligne:active { background: var(--creux); }
 .bascule::after { content: ''; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .15s; }
 [aria-checked=true] > .bascule { background: var(--dominante); } [aria-checked=true] > .bascule::after { transform: translateX(20px); }
 
-.feuille { width: 100%; max-width: 560px; max-height: 88dvh; margin: auto auto 0; padding: var(--e5) var(--bord) calc(var(--bas) + var(--e4)); border: 0; border-radius: var(--r3) var(--r3) 0 0; background: var(--fond); color: var(--texte); overflow-y: auto; overscroll-behavior: contain; }
+.feuille { width: 100%; max-width: 560px; max-height: calc(88dvh - var(--clavier, 0px)); margin: auto auto var(--clavier, 0px); padding: var(--e5) var(--bord) calc(var(--bas) + var(--e4)); border: 0; border-radius: var(--r3) var(--r3) 0 0; background: var(--fond); color: var(--texte); overflow-y: auto; overscroll-behavior: contain; }
 .feuille > * { flex-shrink: 0; }
 .feuille::backdrop { background: var(--voile); }
 .feuille[open] { display: flex; flex-direction: column; gap: var(--e4); }
@@ -85,6 +85,6 @@ button.ligne:active { background: var(--creux); }
 .onglets button { flex: 1; max-width: 140px; height: var(--barre); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--doux); font-size: .75rem; font-weight: 600; }
 .onglets [aria-current=page] { color: var(--lien); } .onglets [aria-current=page] .icone { stroke-width: 2.4; }
 
-#annonce { position: fixed; left: 50%; bottom: calc(var(--bas) + 84px); z-index: 50; width: max-content; max-width: calc(100vw - 32px); transform: translate(-50%, 20px); padding: var(--e3) var(--e4); border-radius: var(--r1); background: var(--texte); color: var(--fond); font-weight: 600; font-size: var(--t1); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
+#annonce { position: fixed; left: 50%; bottom: calc(var(--bas) + 84px + var(--clavier, 0px)); z-index: 50; width: max-content; max-width: calc(100vw - 32px); transform: translate(-50%, 20px); padding: var(--e3) var(--e4); border-radius: var(--r1); background: var(--texte); color: var(--fond); font-weight: 600; font-size: var(--t1); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
 #annonce.vue { opacity: 1; transform: translate(-50%, 0); }
 #masque { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--fond); } #masque img { border-radius: 16px; }

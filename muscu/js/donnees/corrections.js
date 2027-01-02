@@ -28,15 +28,27 @@ const AUTRES = {
   pronosup: { bouteille: 1 },
 };
 
+// 1 bis. Tractions et dips lestés : la suite logique quand on dépasse une dizaine de répétitions. Même geste, avec un disque à la ceinture.
+//    La charge notée est celle du disque ; le poids du corps s'ajoute dans les calculs (lest).
+const lest = (id, nom, t) => ({ ...EXOS[id], n: nom, m: 'kg', k: 2.5, p: 2.5, lest: 1, t });
+const LESTES = {
+  tractionlest: lest('traction', 'Tractions lestées', 'Ceinture de lest ou gilet. Suspendu, tire la poitrine vers la barre, redescends lentement, sans te balancer.'),
+  chinuplest: lest('chinup', 'Tractions lestées, paumes vers toi', 'Ceinture de lest ou gilet. Tire le menton au-dessus de la barre, redescends lentement, sans te balancer.'),
+  dipslest: lest('dips', 'Dips lestés', 'Ceinture de lest ou gilet. Bras tendus sur les barres, descends jusqu\'à 90° aux coudes, remonte.'),
+};
+export const LEST = { traction: 'tractionlest', chinup: 'chinuplest', dips: 'dipslest' };
+// La version plus difficile, proposée quand il n'y a plus rien à gagner à ajouter des répétitions.
+export const SUITE = { ...LEST, pompemur: 'pompes', pont: 'pont1', squat: 'goblet', fente: 'fentehalt', bulgare: 'fentehalt', molletdebout: 'mollet1', molletchaise: 'molletdebout', crunch: 'crunchmach', deadbug: 'planche' };
+
 // Ce que chaque exercice demande. Sans rien à la maison, seuls le sol, un mur, une chaise ou une table servent.
 const PAS_A_LA_MAISON = [...SALLE, ...Object.keys(POULIE), 'elevavant', 'scaption', 'curltable', 'poignetflex', 'poignetext', 'goblet', 'velofixe',
-  'dcouchehalt', 'dincline', 'ecarthalt', 'pullover', 'rowhalt', 'shrugs', 'dhalt', 'arnold', 'lateral', 'oiseau', 'chalt', 'cincline', 'cconc', 'extnuque', 'kickback', 'farmer', 'abwheel', 'fentehalt', 'corde'];
+  'dcouchehalt', 'dincline', 'ecarthalt', 'pullover', 'rowhalt', 'shrugs', 'dhalt', 'arnold', 'lateral', 'oiseau', 'chalt', 'cincline', 'cconc', 'extnuque', 'kickback', 'farmer', 'abwheel', 'fentehalt', 'corde', 'tractionlest', 'chinuplest', 'dipslest'];
 
 // Gestes à apprendre avant de charger : proposés d'office à partir du niveau Régulier (2) ou Confirmé (3).
-const GESTES = { 2: ['dcouche', 'dincline', 'ddecline', 'ecarthalt', 'visavis', 'pullover', 'dips', 'traction', 'chinup', 'rowbarre', 'tbar', 'dmil', 'arnold', 'oiseau', 'cincline', 'dipsbanc', 'extnuque', 'barrefront', 'relevesusp', 'abwheel', 'squatbarre', 'roumain'], 3: ['sdt', 'frontsquat', 'goodm', 'rowmenton'] };
+const GESTES = { 2: ['dcouche', 'dincline', 'ddecline', 'ecarthalt', 'visavis', 'pullover', 'dips', 'traction', 'chinup', 'dipslest', 'tractionlest', 'chinuplest', 'rowbarre', 'tbar', 'dmil', 'arnold', 'oiseau', 'cincline', 'dipsbanc', 'extnuque', 'barrefront', 'relevesusp', 'abwheel', 'squatbarre', 'roumain'], 3: ['sdt', 'frontsquat', 'goodm', 'rowmenton'] };
 const tech = id => GESTES[3].includes(id) ? { tech: 3 } : GESTES[2].includes(id) ? { tech: 2 } : {};
 
-export const CATALOGUE = Object.fromEntries(Object.entries(EXOS).map(([id, e]) => [id, {
+export const CATALOGUE = Object.fromEntries(Object.entries({ ...EXOS, ...LESTES }).map(([id, e]) => [id, {
   ...e, ...tech(id), ...(BARRES[id] ? { barre: BARRES[id] } : {}), ...(GRANDS.includes(id) ? { grand: 1 } : {}), ...(BESOINS[id] ? { besoin: BESOINS[id] } : {}), ...POULIE[id], ...AUTRES[id], salle: PAS_A_LA_MAISON.includes(id), ...(ELASTIQUE.includes(id) ? { elastique: 1 } : {}),
 }]));
 
@@ -63,6 +75,14 @@ const CUITS = [
   ['quinoacuit', 'Quinoa, cuit', 149, 4.7, 27.9, 1.1, 180, 'portion', 'Féculents'],
   ['gateau', 'Gâteau au chocolat', 445, 5.9, 51, 24, 80, 'part', 'Gras et sucré'],
 ];
+// Compléments. Les valeurs changent selon le goût et le lot : l'appli le dit et laisse recopier l'étiquette.
+// Créatine : l'étiquette donne 0 à 12 kcal pour 3 g, selon la marque. Rien qui change une journée.
+const COMPLEMENTS = [
+  ['wheynut', 'Whey native Nutrimuscle', 373, 85.5, 5.5, 1, 30, 'dose', 'Boissons'],
+  ['wheymp', 'Impact Whey MyProtein', 381, 75, 5.9, 6.3, 25, 'dose', 'Boissons'],
+  ['creatine', 'Créatine', 0, 0, 0, 0, 3, 'dose', 'Boissons'],
+];
+export const NEUFS_5 = { exos: Object.keys(LESTES), aliments: COMPLEMENTS.map(a => a[0]) };
 const CHANGES = {
   // Une moitié servait de portion : « un avocat » et « un concombre » comptaient pour la moitié.
   // Avocat : 136 g de chair pour un fruit moyen (USDA), et 203 kcal pour 100 g (Ciqual 2025).
@@ -70,7 +90,7 @@ const CHANGES = {
   concombre: a => [...a.slice(0, 6), 300, 'concombre', a[8]],
   biere: a => [...a.slice(0, 7), 'verre', a[8]],   // « un demi » reste compris comme une bière de 25 cl
 };
-export const LISTE_ALIMENTS = [...ALIMENTS.map(a => CHANGES[a[0]] ? CHANGES[a[0]](a) : a), ...CUITS];
+export const LISTE_ALIMENTS = [...ALIMENTS.map(a => CHANGES[a[0]] ? CHANGES[a[0]](a) : a), ...CUITS, ...COMPLEMENTS];
 
 // Le même aliment, cru et cuit : un toucher passe de l'un à l'autre.
 export const CRU_CUIT = [['poulet', 'pouletcuit'], ['dinde', 'dindecuite'], ['steak5', 'steak5cuit'], ['steak15', 'steak15cuit'], ['colin', 'colincuit'], ['cabillaud', 'cabillaudcuit'], ['saumon', 'saumoncuit'], ['riz', 'rizcuit'], ['pates', 'patescuites'], ['lentilles', 'lentillescuites'], ['semoule', 'semoulecuite'], ['quinoa', 'quinoacuit']];
@@ -79,7 +99,7 @@ export const LISTE_MOTS = {
   ...MOTS,
   'dinde': 'dindecuite', 'escalope': 'dindecuite', 'escalope de dinde': 'dindecuite', 'steak': 'steak15cuit', 'steak haché': 'steak15cuit', 'steak haché 5 %': 'steak5cuit', 'steak 5 %': 'steak5cuit', 'steak haché 15 %': 'steak15cuit',
   'colin': 'colincuit', 'cabillaud': 'cabillaudcuit', 'poisson': 'cabillaudcuit', 'saumon': 'saumoncuit', 'semoule': 'semoulecuite', 'couscous': 'semoulecuite', 'quinoa': 'quinoacuit',
-  'gâteau': 'gateau', 'gâteau au chocolat': 'gateau', 'filet de poulet': 'pouletcuit', 'escalope de poulet': 'pouletcuit', 'flocons d\'avoine': 'avoine', 'fromage blanc 0 %': 'fb0', 'fromage blanc 3 %': 'fb3', 'whey': 'whey', 'protéine en poudre': 'whey',
+  'gâteau': 'gateau', 'gâteau au chocolat': 'gateau', 'filet de poulet': 'pouletcuit', 'escalope de poulet': 'pouletcuit', 'flocons d\'avoine': 'avoine', 'fromage blanc 0 %': 'fb0', 'fromage blanc 3 %': 'fb3', 'whey': 'whey', 'protéine en poudre': 'whey', 'nutrimuscle': 'wheynut', 'whey nutrimuscle': 'wheynut', 'whey native': 'wheynut', 'protéine nutrimuscle': 'wheynut', 'myprotein': 'wheymp', 'whey myprotein': 'wheymp', 'impact whey': 'wheymp', 'protéine myprotein': 'wheymp', 'créatine': 'creatine', 'créatine monohydrate': 'creatine',
   'courgette': 'courgette', 'épinards': 'epinards', 'chou-fleur': 'choufleur', 'concombre': 'concombre', 'champignons': 'champignon', 'poivron': 'poivron', 'oignon': 'oignon', 'maïs': 'mais', 'raisin': 'raisin', 'fruits rouges': 'rouges', 'pois chiches': 'poischiches',
   'amandes': 'amande', 'noix': 'noix', 'beurre de cacahuète': 'cacahuete', 'moutarde': 'moutarde', 'pâte à tartiner': 'tartiner', 'nutella': 'tartiner', 'confiture': 'confiture', 'miel': 'miel', 'sucre': 'sucre', 'huile d\'olive': 'huile', 'huile de colza': 'huile',
   'lardons': 'lardons', 'merguez': 'merguez', 'saucisson': 'saucisson', 'tofu': 'tofu', 'poisson pané': 'pane', 'lait de soja': 'soja', 'mozzarella': 'mozza', 'feta': 'feta', 'patate': 'pdt', 'pomme de terre': 'pdt', 'omelette': 'oeuf', 'demi de bière': 'biere', 'coca light': 'sodazero', 'haricots verts': 'hv',

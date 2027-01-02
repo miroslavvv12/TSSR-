@@ -3,7 +3,8 @@ import { session } from '../session.js';
 import { derniersJours, jourSeance, historiqueExo, meilleure, musclesVus } from '../calculs/seances.js';
 import { conseille, echecsDeSuite } from '../calculs/charge.js';
 import { dosage } from '../calculs/objectif.js';
-import { exo } from '../calculs/tirage.js';
+import { exo, refus } from '../calculs/tirage.js';
+import { SUITE } from '../donnees/corrections.js';
 import { jourDe } from '../calculs/dates.js';
 import { ajouteJours } from '../calculs/semaine.js';
 
@@ -43,7 +44,12 @@ export const dernierPoids = () => lis('pesees').sort((a, b) => a.jour.localeComp
 // Un exercice avec les réglages de sa machine : charge de départ et poids d'une plaque peuvent différer d'une salle à l'autre.
 export const exoRegle = (id, ctx) => { const e = exo(id, ctx), m = ctx.machines?.[id]; return m && e ? { ...e, k: m.k ?? e.k, p: m.p ?? e.p, ...(e.barre ? { barre: m.barre ?? e.barre } : {}), note: m.note } : e; };
 // Ce qu'il faut savoir d'un exercice avant de le faire : conseil, dernière fois, record.
+const PLAFOND = { force: 10, muscle: 15 };   // sans charge, au-delà, mieux vaut un exercice plus difficile que des répétitions en plus
+export const corpsPour = e => e.lest ? dernierPoids() ?? 0 : 0;
 export function infosExo(id, ctx) {
   const e = exoRegle(id, ctx), h = historiqueExo(ctx.seances, id), derniere = h.at(-1) || null, r = meilleure(h.flatMap(x => x.series));
-  return { conseil: conseille(e, derniere || undefined, { niveau: ctx.niveau, aujourdhui: ctx.aujourdhui, muscleVu: (ctx.vus ||= musclesVus(ctx.seances, ctx))[e.g[0]], prudent: ctx.fragile, reps: dosage(e, ctx).r, change: !!derniere && (derniere.but !== ctx.but || derniere.niveau !== ctx.niveau), echecs: echecsDeSuite(h) }), derniere: derniere && { jour: derniere.jour, series: derniere.series.map(({ kg, r, s }) => ({ kg, r, s })), avis: derniere.avis }, record: r && { kg: r.kg, r: r.r, s: r.s } };
+  const conseil = conseille(e, derniere || undefined, { corps: corpsPour(e), plafond: PLAFOND[ctx.but], niveau: ctx.niveau, aujourdhui: ctx.aujourdhui, muscleVu: (ctx.vus ||= musclesVus(ctx.seances, ctx))[e.g[0]], prudent: ctx.fragile, reps: dosage(e, ctx).r, change: !!derniere && (derniere.but !== ctx.but || derniere.niveau !== ctx.niveau), echecs: echecsDeSuite(h) });
+  // Au plafond, on nomme l'exercice d'après, s'il est faisable ici et avec ces réglages. Celui qui demande un lest n'attend que ce moment.
+  const s = conseil.auMax && SUITE[id], r0 = s && refus(s, exo(s, ctx), ctx, exo(s, ctx).g[0]); if (s && (!r0 || r0 === 'lest')) { conseil.suite = s; conseil.raison = `Tu es au maximum utile. L'étape d'après : « ${exo(s, ctx).n} ».`; }
+  return { conseil, derniere: derniere && { jour: derniere.jour, series: derniere.series.map(({ kg, r, s }) => ({ kg, r, s })), avis: derniere.avis }, record: r && { kg: r.kg, r: r.r, s: r.s } };
 }

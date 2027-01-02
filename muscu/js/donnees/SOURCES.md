@@ -43,3 +43,19 @@ Extrait de la **table de composition nutritionnelle des aliments Ciqual**, Anses
 - Douleur dans la poitrine, essoufflement anormal, palpitations ou malaise pendant l'effort : les dix règles du Club des cardiologues du sport, <https://cif-ffc.fr/menuCif/telechargement/CEMcardio_10Regles_coeuretsport.pdf>.
 - Les premières semaines, la force vient surtout du geste appris : Folland et Williams, 2007, <https://pubmed.ncbi.nlm.nih.gov/17241104/>. Le muscle commence aussi à grossir dès le début.
 - Estimer combien de répétitions il reste est un bon repère, avec une erreur d'environ une répétition : Halperin et collègues, 2021, <https://sportrxiv.org/index.php/server/preprint/view/67>.
+
+## Protéine en poudre et créatine
+
+- Protéines : 20 à 40 g par prise, 1,4 à 2 g par kilo et par jour pour quelqu'un qui s'entraîne ; le total de la journée compte plus que l'heure. Position de l'International Society of Sports Nutrition (ISSN), 2017, <https://pubmed.ncbi.nlm.nih.gov/28642676/>.
+- Créatine : 3 à 5 g par jour suffisent, les fortes doses du début ne sont pas nécessaires, et le poids pris les premiers temps est surtout de l'eau. ISSN, 2021, <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7871530/>.
+- 3 g par jour dans un complément vendu en France : Anses, avis 2026-SA-0093, <https://www.anses.fr/system/files/NUT-2026-SA-0093.pdf>.
+- « Un ou deux kilos » d'eau : ordre de grandeur de sources secondaires, <https://getfitcraft.com/science/does-creatine-make-you-gain-weight-research>.
+- Créatinine et prise de sang : <https://www.imagerieclaudebernard.fr/news/creatine-prise-de-sang-creatinine-faussee-cystatine-c-delai/>.
+- Valeurs pour 100 g : « Whey native Nutrimuscle », <https://innutswetrust.fr/marques/nutrimuscle/770-whey-native-isolate-nature/> ; « Impact Whey MyProtein », <https://www.fatsecret.fr/calories-nutrition/myprotein/impact-whey-protein/100g>. Elles changent selon le goût et le lot : l'appli demande de comparer avec l'étiquette. Ces noms servent seulement à reconnaître le produit ; l'appli n'a aucun lien avec ces marques.
+- L'avis de l'Anses et les deux positions de l'ISSN ont été lus par leurs résumés, pas en entier.
+- **Choix de l'appli** : ne pas mesurer la vraie dépense avec les pesées des 28 premiers jours de créatine.
+
+## Exercices lestés
+
+- Tractions, tractions en supination et dips avec un poids accroché : mêmes gestes et mêmes muscles que sans lest. Pour la charge maximale estimée, le poids du corps et le lest sont additionnés avant la formule d'Epley, puis le poids du corps est retiré.
+- **Choix de l'appli** : passer au lest une fois toutes les séries réussies à 10 répétitions (but « force ») ou 15 (but « muscle »), et l'ajouter par 2,5 kg.

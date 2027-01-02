@@ -42,6 +42,9 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 | `js/calculs/` | règles pures, sans page ni stockage : tirage, charge conseillée, prochaine séance, récupération, but (`objectif.js`), répartition de la semaine, disques et charge maximale (`force.js`), calories, vraie dépense, courses, code-barres, PDF |
 | `js/donnees/preferences.js` | barres et leur poids, grands mouvements, ordre des exercices selon le matériel préféré, matériel à la maison |
 | `js/ecrans/reglages/entrainement.js` | but, niveau, répartition, matériel, « Quoi de neuf » |
+| `js/ecrans/calories/quotidien.js`, `js/calculs/quotidien.js` | « Chaque jour » : protéine, créatine, aliment habituel (document `quotidien`). Rien n'est noté sans un toucher |
+| `js/calculs/seance-apres.js`, `js/ecrans/muscu/seance-oubliee.js` | séance faite sans l'appli, et « Refaire cette séance » |
+| `js/ecrans/clavier.js` | hauteur du clavier de l'iPhone, dans `--clavier` |
 | `js/stockage/` | base IndexedDB, documents, schéma vérifié, migrations avec copie automatique, sauvegarde chiffrée |
 | `js/securite/` | AES-GCM, code (PBKDF2), clé de secours, Face ID (extension PRF), attente après des codes faux |
 | `js/session.js` | la session ouverte : `session.docs.lis(nom)`, `.ecris(nom, valeur)` |
@@ -53,7 +56,7 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 | `js/donnees/plats.js` | plats et aliments courants, avec les mots qui y mènent : valeurs recopiées de Ciqual par leur code (un test compare), portions estimées |
 | `outils/corps3d-*` | fabrication de `corps.bin` à partir de l'atlas d'anatomie (voir `SOURCES.md`) |
 
-**Données** : changer le format d'un document = augmenter `SCHEMA`, ajouter une entrée dans `MIGRATIONS` **et** dans `RETOURS`, compléter `formatDe`, et un test. « Revenir à la version » remet les données à l'ancien format : les essais « depuis la version … » de `protection.cjs` jouent l'aller et le retour avec les vraies versions publiées (en ajouter une à chaque publication qui change le format). Une mise à jour ne doit jamais effacer de données.
+**Données** : changer le format d'un document = augmenter `SCHEMA`, ajouter une entrée dans `MIGRATIONS` **et** dans `RETOURS`, compléter `formatDe`, et un test. « Revenir à la version » remet les données à l'ancien format : `RETOURS` transforme un exercice ou un aliment inconnu de l'ancienne version en création de l'utilisateur. Les essais « depuis la version … » de `protection.cjs` jouent l'aller et le retour avec les vraies versions publiées (en ajouter une à chaque publication qui change le format). Une mise à jour ne doit jamais effacer de données.
 
 **Sécurité** : aucun script, style, police ou image d'un autre site. La règle de sécurité (CSP) est écrite deux fois, dans `index.html` et `sw.js` : les garder identiques. Une seule adresse extérieure est permise, Open Food Facts, pour un code-barres scanné quand le réglage est activé ; elle est aussi limitée dans `sw.js`. Pas de `innerHTML`, pas de `localStorage`.
 

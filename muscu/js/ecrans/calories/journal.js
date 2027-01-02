@@ -13,6 +13,7 @@ import { contexte, journal, changeJournal, dernierPoids, dernierePesee, toutesSe
 import { terme } from '../glossaire.js';
 import { nb, quand, maj, pluriel } from '../formats.js';
 import { cible, quantite, aliment, ajoute, copie, chargeCiqual } from './commun.js';
+import { blocChaqueJour, mesPrises, attente } from './quotidien.js';
 
 let jour = null, ouvertLe = null, repas = null, brouillon = '';
 const anneau = (part, ...c) => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), arc = (cl, p) => { const x = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 70, cy: 70, r: 61, pathLength: 100, class: cl, 'stroke-dasharray': `${p} 100` })) x.setAttribute(k, v); return x; }; svg.setAttribute('viewBox', '0 0 140 140'); svg.setAttribute('aria-hidden', 'true'); svg.append(arc('a-fond', 100), arc('a-plein', Math.max(.01, Math.min(100, part * 100)))); return h('div', { class: 'anneau' }, svg, h('div', {}, ...c)); };
@@ -22,7 +23,7 @@ function barre(p) { const s = document.createElementNS('http://www.w3.org/2000/s
 export function ecran(options = {}) {
   const auj = jourDe(); if (ouvertLe !== auj) { ouvertLe = auj; jour = null; repas = null; } if (options.jour) jour = options.jour; jour ||= auj;
   const d = new Date(), ou = repas || (jour === auj ? repasDeLHeure(d.getHours() + d.getMinutes() / 60) : 'matin'), ici = () => { const y = scrollY; ecran(); scrollTo(0, y); }, retour = () => ouvreOnglet('calories'), j = journal(jour), t = somme(Object.values(j).flat()), c = cible();
-  chargeCiqual().catch(() => {});
+  const plein = attente(), page1 = {}; (plein || chargeCiqual()).then(() => { if (plein && page1.la?.isConnected) ici(); }).catch(() => {});
   const va = f => async () => (await import(f)).ecran({ retour, jour }), passe = k => { jour = ajouteJours(jour, k); repas = null; ecran(); };
   const zone = h('textarea', { class: 'zone', rows: 2, maxlength: 1000, placeholder: 'Exemple : 2 œufs, 80 g de pain complet et une pomme', 'aria-label': 'Qu\'est-ce que tu as mangé ?', valeur: brouillon, autocapitalize: 'sentences', enterkeyhint: 'done', oninput: () => { brouillon = zone.value; va1.disabled = !zone.value.trim(); hauteur(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); analyse(); } } }), hauteur = () => { zone.rows = Math.min(6, Math.max(2, Math.ceil(zone.value.length / 32))); };
   const va1 = h('button', { type: 'button', class: 'bouton principal', disabled: !brouillon.trim(), onclick: () => analyse() }, 'Compter');
@@ -38,9 +39,9 @@ export function ecran(options = {}) {
     resultat, depense ? h('p', { class: 'encadre' }, `Ton entraînement a dépensé environ ${nb(depense, 0)} kcal. C'est une estimation : elle n'est pas ajoutée à ce qu'il te reste.`) : null,
     jour === auj && c && joursEntre(dernierePesee(), auj) >= 7 ? h('div', { class: 'encadre pesee' }, h('p', {}, `Dernière pesée il y a ${pluriel(joursEntre(dernierePesee(), auj), 'jour')}. Ta cible en dépend.`), h('button', { type: 'button', class: 'bouton discret court', onclick: async () => (await import('../progres/accueil.js')).demandeMesure('poids', ici) }, 'Me peser')) : null,
     vide && hierPlein ? h('button', { type: 'button', class: 'bouton discret', onclick: async () => { await changeJournal(jour, x => { for (const r of Object.keys(x)) x[r] = copie(jh[r]); }); ici(); annonce('Journée recopiée.'); } }, icone('copie'), 'Recopier ' + (jour === auj ? 'hier' : 'la veille')) : null,
-    ...REPAS.map(([x, n]) => blocRepas(x, n, j[x], ici, retour)), !vide ? h('button', { type: 'button', class: 'lien', onclick: () => copieJour(j) }, 'Copier cette journée vers un autre jour') : null,
-    section('Pour t\'aider', h('div', { class: 'raccourcis-ecrans' }, ...[['repas', 'Idées de repas', 'À ta cible', './menus.js'], ['courses', 'Courses', budget(), './courses.js'], ['liste', 'Recettes', pluriel(session.docs.lis('recettes').length, 'recette'), './recettes.js'], ['balance', 'Ma vraie dépense', 'Mesurée sur toi', './mon-calcul.js']].map(([i, a, b, f]) => h('button', { type: 'button', class: 'tuile', onclick: va(f) }, icone(i), h('b', {}, a), h('span', {}, b)))))));
-  hauteur();
+    blocChaqueJour(jour, j, { ici, regle: va('./quotidien.js') }), ...REPAS.map(([x, n]) => blocRepas(x, n, j[x], ici, retour)), !vide ? h('button', { type: 'button', class: 'lien', onclick: () => copieJour(j) }, 'Copier cette journée vers un autre jour') : null,
+    section('Pour t\'aider', h('div', { class: 'raccourcis-ecrans' }, ...[['repas', 'Idées de repas', 'À ta cible', './menus.js'], ['courses', 'Courses', budget(), './courses.js'], ['liste', 'Recettes', pluriel(session.docs.lis('recettes').length, 'recette'), './recettes.js'], ['balance', 'Ma vraie dépense', 'Mesurée sur toi', './mon-calcul.js']].map(([i, a, b, f]) => h('button', { type: 'button', class: 'tuile', onclick: va(f) }, icone(i), h('b', {}, a), h('span', {}, b)))), mesPrises().length ? null : h('div', { class: 'liste' }, h('button', { type: 'button', class: 'ligne', onclick: va('./quotidien.js') }, h('span', { class: 'corps' }, 'Protéine en poudre, créatine…', h('small', {}, 'Ce que tu prends chaque jour, noté d\'un toucher')), icone('suite'))))));
+  hauteur(); page1.la = zone;
 }
 const budget = () => { const c = session.docs.lis('courses'); return `${nb(c?.min ?? 50, 0)} à ${nb(c?.max ?? 60, 0)} € par semaine`; };
 

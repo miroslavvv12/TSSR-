@@ -84,7 +84,9 @@ export function choix({ nom, options, valeur, change }) {
 // Message bref, lu aussi par VoiceOver.
 export function annonce(t) {
   let z = document.getElementById('annonce');
-  if (!z) document.body.append(z = h('div', { id: 'annonce', role: 'status' }));
+  if (!z) z = h('div', { id: 'annonce', role: 'status' });
+  // Une fenêtre ouverte passe devant tout le reste de la page : le message se met dedans.
+  const hote = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body; if (z.parentNode !== hote) hote.append(z);
   z.textContent = t; z.classList.add('vue');
   clearTimeout(z.fin); z.fin = setTimeout(() => z.classList.remove('vue'), 4500);
 }

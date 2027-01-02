@@ -2,6 +2,7 @@
 import { h, icone, montre, page, bouton, feuille, champ, annonce } from '../dom.js';
 import { contexte, rangeSeance, retireSeance, nomExo, toutesSeances } from '../contexte.js';
 import { exo } from '../../calculs/tirage.js';
+import { planRefait } from '../../calculs/seance-apres.js';
 import { dureeSeance, chargeTotale, jourSeance, musclesTravailles } from '../../calculs/seances.js';
 import { noms, jourCourt } from '../../calculs/semaine.js';
 import { nombreSaisi } from '../../calculs/dates.js';
@@ -34,10 +35,12 @@ export function ecran(id, { retour }) {
     }
   }
   const supprime = async () => { if (!await feuille({ titre: 'Supprimer cette séance ?', texte: 'Ses séries et ses records disparaissent de ton historique.', danger: true, boutons: [['Supprimer', true], ['Annuler', null]] })) return; await retireSeance(id); retour(); annonce('Séance supprimée.'); };
+  const refait = planRefait(s, ctx), refais = async () => (await import('../muscu/apercu.js')).ecran({ retour: ici, plan: refait, lieu: s.lieu, nom: s.nom });
   const couleurs = musclesDeSeance(s, ctx), charge = chargeTotale(s), m = musclesTravailles(s, ctx);
   montre(page({ titre: maj(jourCourt(jourSeance(s))), retour }, h('p', { class: 'chapeau' }, [s.nom || noms(m.length ? m : s.muscles), heure(s.debut), s.lieu === 'salle' ? 'Salle' : 'Maison'].filter(Boolean).join(' · ')),
     Object.keys(couleurs).length ? corps3D({ couleurs: () => couleurs, deux: true, nom: 'Muscles travaillés' }) : null,
     h('div', { class: 'chiffres' }, chiffre(minutes(dureeSeance(s) / 60000), 'durée'), charge ? chiffre(kilos(charge), 'charge totale') : null),
+    refait.length ? h('button', { type: 'button', class: 'bouton discret', onclick: refais }, icone('lecture'), 'Refaire cette séance') : null,
     blocNote(s),
     ...s.exos.map(x => h('div', { class: 'carte exo-passe' }, h('div', { class: 'ligne-exo' }, vignette(x.id, exo(x.id, ctx)), h('div', { class: 'corps' }, h('b', {}, nomExo(x.id, ctx)), h('small', {}, [chrono(x.temps), { facile: 'facile', bien: 'bien', dur: 'dur' }[x.avis]].filter(Boolean).join(' · ')), x.sorti ? h('span', { class: 'marque alerte' }, icone('attention'), 'Épaule sortie') : null)),
       x.series.length ? h('div', { class: 's-series' }, ...x.series.map((z, i) => h('button', { type: 'button', class: 'nb', 'aria-label': `Série ${i + 1} : ${serie(z, exo(x.id, ctx))}. Corriger`, onclick: () => corrige(x, i) }, serie(z, exo(x.id, ctx))))) : null)),

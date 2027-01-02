@@ -6,8 +6,9 @@ import { ajouteJours } from './semaine.js';
 export const KCAL_KG = 7700, FENETRE = 28, JOURS_MINI = 21, REPAS_MINI = 14, PESEES_MINI = 8;
 
 // jours : [{jour, kcal}] ; pesees : [{jour, kg}] ; repos : ce que le corps brûle au repos (une journée notée à moins de la moitié est incomplète).
-export function mesure({ jours, pesees, repos, aujourdhui }) {
-  const de = ajouteJours(aujourdhui, -FENETRE), r = jours.filter(x => x.jour >= de && x.jour < aujourdhui && x.kcal >= repos * .6), p = pesees.filter(x => x.jour >= de && x.jour <= aujourdhui).sort((a, b) => a.jour.localeCompare(b.jour));
+// horsEau : { de, a }, les jours où la balance monte à cause de la créatine. Ces pesées ne comptent pas.
+export function mesure({ jours, pesees, repos, aujourdhui, horsEau = null }) {
+  const de = ajouteJours(aujourdhui, -FENETRE), r = jours.filter(x => x.jour >= de && x.jour < aujourdhui && x.kcal >= repos * .6), p = pesees.filter(x => x.jour >= de && x.jour <= aujourdhui && !(horsEau && x.jour >= horsEau.de && x.jour < horsEau.a)).sort((a, b) => a.jour.localeCompare(b.jour));
   const duree = p.length ? joursEntre(p[0].jour, p.at(-1).jour) : 0, manque = { repas: Math.max(0, REPAS_MINI - r.length), pesees: Math.max(0, PESEES_MINI - p.length), jours: Math.max(0, JOURS_MINI - duree) };
   if (manque.repas || manque.pesees || manque.jours) return { pret: false, manque, repas: r.length, pesees: p.length, duree };
   const x = p.map(q => joursEntre(p[0].jour, q.jour)), y = p.map(q => q.kg), n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n, sxx = x.reduce((t, v) => t + (v - mx) ** 2, 0);

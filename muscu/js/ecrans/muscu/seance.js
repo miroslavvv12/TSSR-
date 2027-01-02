@@ -30,7 +30,7 @@ export async function demarre({ plan, muscles, lieu, duree, nom = null, creneau 
 }
 
 // Après un geste : on enregistre, puis on redessine.
-const agit = (f, { dessine = true } = {}) => { f(vive.s); garde().catch(e => { console.error(e); annonce('L\'enregistrement a échoué. Vérifie la place libre dans l\'iPhone.'); }); if (dessine) affiche(); };
+const agit = (f, { dessine = true } = {}) => { f(vive.s); garde().catch(e => { console.error(e); annonce('Cette série n\'est pas encore enregistrée. Vérifie la place libre dans l\'iPhone, et garde l\'appli ouverte.'); }); if (dessine) affiche(); };
 const plusTard = () => { clearTimeout(differe); differe = setTimeout(() => garde().catch(console.error), 500); };
 const estHaut = id => { const e = exoVif(id); return niveauEpaule(e) !== 'aucun'; };
 const quitte = () => { clearInterval(horloge); horloge = null; scene = { id: null, noeud: null }; ecranAllume(false); };
@@ -99,7 +99,7 @@ function chauffe(s) {
 }
 function legere(x, l) {
   const e = exoVif(x.id), suite = fini => () => agit(z => { const y = S.courant(z); y.leger = fini || (+y.leger || 0) + 1; z.action = t(); });
-  return [h('p', { class: 's-bloc' }, l.sur > 1 ? `Série légère ${l.n} sur ${l.sur}` : 'D\'abord, une série légère', h('b', { class: 'nb s-legere' }, `${kilos(l.kg)} × ${l.r}`), e.barre ? disquesDe(l.kg, e) : 'Lente et facile. Elle ne compte pas.'), gros('C\'est fait', () => { debloque(); suite(false)(); }, 'principal', 'ok'), h('button', { type: 'button', class: 'lien', onclick: suite(true) }, l.sur > 1 ? 'Passer les séries légères' : 'Passer cette série légère')];
+  return [h('p', { class: 's-bloc' }, l.sur > 1 ? `Série légère ${l.n} sur ${l.sur}` : 'D\'abord, une série légère', h('b', { class: 'nb s-legere' }, `${l.kg ? kilos(l.kg) : 'Sans lest'} × ${l.r}`), e.barre ? disquesDe(l.kg, e) : 'Lente et facile. Elle ne compte pas.'), gros('C\'est fait', () => { debloque(); suite(false)(); }, 'principal', 'ok'), h('button', { type: 'button', class: 'lien', onclick: suite(true) }, l.sur > 1 ? 'Passer les séries légères' : 'Passer cette série légère')];
 }
 
 /* ---- Saisie d'une série ---- */
@@ -109,7 +109,7 @@ function saisie(s, x, e) {
   const v = valeurs(x), n = x.series.length + 1, numero = `série ${n} sur ${x.cible.series}`;
   if (e.m === 'temps') return [h('div', { class: 's-champs' }, reglette('Objectif', x.cible.s / 60, { pas: 1, min: 1, max: 300, unite: 'min', change: y => { x.cible.s = y * 60; } })), gros('Démarrer le chrono', () => { debloque(); agit(z => { z.effort = { genre: 'temps', debut: t() }; z.action = t(); z.repos = null; }); }, 'principal', 'lecture'), h('button', { type: 'button', class: 'lien', onclick: async () => { const { demandeMinutes } = await import('./accueil.js'), m = await demandeMinutes('Combien de minutes as-tu fait ?'); if (m) agit(z => S.valide(z, { s: m * 60 }, e, t())); } }, 'Saisir les minutes')];
   if (e.m === 'iso') return [h('p', { class: 's-bloc' }, `Bloc ${n} sur ${e.blocs.length}`, h('b', {}, e.blocs[x.series.length][0]), e.blocs[x.series.length][1]), gros('Démarrer le guide', () => { debloque(); agit(z => { z.effort = { genre: 'iso', debut: t() }; z.action = t(); }); }, 'principal', 'lecture'), h('p', { class: 'aide centre' }, 'Pousse à un tiers de ta force, sans douleur.')];
-  const sec = e.u === 's' || e.secondes, cote = e.barre ? h('p', { class: 's-disques nb', role: 'status' }, disquesDe(v.kg, e)) : null, champs = h('div', { class: 's-champs' }, e.m === 'kg' ? reglette('Charge', v.kg, { pas: e.p, min: 0, max: 600, unite: 'kg', change: y => { v.kg = y; cote?.replaceChildren(disquesDe(y, e)); plusTard(); } }) : null, cote,
+  const sec = e.u === 's' || e.secondes, cote = e.barre ? h('p', { class: 's-disques nb', role: 'status' }, disquesDe(v.kg, e)) : null, champs = h('div', { class: 's-champs' }, e.m === 'kg' ? reglette(e.lest ? 'Lest' : 'Charge', v.kg, { pas: e.p, min: 0, max: 600, unite: 'kg', change: y => { v.kg = y; cote?.replaceChildren(disquesDe(y, e)); plusTard(); } }) : null, cote,
     sec ? reglette('Durée', v.s, { pas: 5, min: 5, max: 600, unite: 's', change: y => { v.s = y; plusTard(); } }) : reglette(e.cote ? 'Répétitions ' + e.cote : 'Répétitions', v.r, { pas: 1, min: 0, max: 200, change: y => { v.r = y; plusTard(); } }));
   if (sec) return [champs, gros(`Démarrer la ${numero}`, () => { debloque(); agit(z => { z.effort = { genre: 'compte', debut: t() + 3000, duree: v.s }; z.action = t(); }); }, 'principal', 'lecture'), h('button', { type: 'button', class: 'lien', onclick: () => valide({ kg: e.m === 'kg' ? v.kg : null, s: v.s }) }, 'Valider sans chrono')];
   return [champs, gros(`Valider la ${numero}`, () => valide({ kg: e.m === 'kg' ? v.kg : null, r: v.r }), 'principal', 'ok')];
@@ -121,14 +121,14 @@ function valide(z) {
 async function corrige(i) {
   const x = S.courant(vive.s), e = exoVif(x.id), z = { ...x.series[i] }, sec = z.r === null;
   if (e.m === 'temps') { const { demandeMinutes } = await import('./accueil.js'), m = await demandeMinutes('Corriger les minutes', String(Math.max(5, Math.round(z.s / 60)))); if (m) agit(s => S.corrige(s, i, { s: m * 60 }, t())); return; }
-  const r = await feuille({ titre: `Série ${i + 1}`, texte: [h('div', { class: 's-champs' }, e.m === 'kg' ? reglette('Charge', z.kg, { pas: e.p, min: 0, max: 600, unite: 'kg', change: y => { z.kg = y; } }) : null, reglette(sec ? 'Durée' : 'Répétitions', sec ? z.s : z.r, { pas: sec ? 5 : 1, min: 1, max: 600, unite: sec ? 's' : '', change: y => { z[sec ? 's' : 'r'] = y; } }))], boutons: [['Corriger', 'ok'], ['Supprimer la série', 'supprime'], ['Annuler', null]] });
+  const r = await feuille({ titre: `Série ${i + 1}`, texte: [h('div', { class: 's-champs' }, e.m === 'kg' ? reglette(e.lest ? 'Lest' : 'Charge', z.kg, { pas: e.p, min: 0, max: 600, unite: 'kg', change: y => { z.kg = y; } }) : null, reglette(sec ? 'Durée' : 'Répétitions', sec ? z.s : z.r, { pas: sec ? 5 : 1, min: 1, max: 600, unite: sec ? 's' : '', change: y => { z[sec ? 's' : 'r'] = y; } }))], boutons: [['Corriger', 'ok'], ['Supprimer la série', 'supprime'], ['Annuler', null]] });
   if (r === 'ok') agit(s => S.corrige(s, i, z, t())); if (r === 'supprime') agit(s => { S.supprime(s, i, t()); S.courant(s).avis = null; });
 }
 
 /* ---- Repos ---- */
 const actionsRepos = () => h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton discret', onclick: () => agit(z => S.prolonge(z, 15, t())) }, '+ 15 s'), h('button', { type: 'button', class: 'bouton principal', onclick: () => agit(z => S.finRepos(z, t())) }, 'Passer le repos'));
 function repos(s, x, e) {
-  const v = valeurs(x), l = S.legere(s, x, e), dit = l ? `Ensuite : série légère, ${kilos(l.kg)}` : x.series.length ? `Ensuite : série ${x.series.length + 1} sur ${x.cible.series}${v.kg !== null && e.m === 'kg' ? ', ' + kilos(v.kg) : ''}` : 'Installe-toi pour cet exercice';
+  const v = valeurs(x), l = S.legere(s, x, e), dit = l ? `Ensuite : série légère, ${l.kg ? kilos(l.kg) : 'sans lest'}` : x.series.length ? `Ensuite : série ${x.series.length + 1} sur ${x.cible.series}${v.kg !== null && e.m === 'kg' ? ', ' + kilos(v.kg) : ''}` : 'Installe-toi pour cet exercice';
   return [h('p', { class: 's-etat' }, 'Repos'), vu.repos = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), h('p', { class: 'centre doux' }, dit), actionsRepos()];
 }
 const jauge = () => h('progress', { class: 's-jauge', max: '1', value: '0', 'aria-hidden': 'true' });

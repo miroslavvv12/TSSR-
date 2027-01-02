@@ -1,7 +1,8 @@
 // Graphiques : une courbe ou des colonnes. On lit une valeur en posant le doigt dessus ; les chiffres existent aussi en liste.
 import { h } from '../dom.js';
 import { enClair } from '../../calculs/dates.js';
-import { nb, kilos } from '../formats.js';
+import { maxEstime } from '../../calculs/force.js';
+import { nb, kilos, serie } from '../formats.js';
 
 const NS = 'http://www.w3.org/2000/svg', L = 340, G = 34, D = 8;
 const s = (b, a, t) => { const e = document.createElementNS(NS, b); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; return e; };
@@ -50,6 +51,13 @@ export function barres(lignes, max = Math.max(1, ...lignes.map(l => l.v))) {
   return h('ul', { class: 'barres' }, ...lignes.map(l => { const svg = s('svg', { viewBox: '0 0 100 10', preserveAspectRatio: 'none', 'aria-hidden': 'true' }); svg.append(s('rect', { x: 0, y: 0, width: 100, height: 10, class: 'b-fond' }), s('rect', { x: 0, y: 0, width: l.v / max * 100, height: 10, class: 'b-plein' })); return h('li', {}, h('span', {}, l.nom), svg, h('b', { class: 'nb' }, l.t)); }));
 }
 // Charge (ou répétitions, secondes) au fil des séances.
+// Pour un exercice avec une charge : la charge, ou la charge maximale estimée, qui progresse aussi quand on gagne des répétitions.
+export function courbesExo(hist, e, corps = 0) {
+  const max = e.m === 'kg' && (corps || !e.lest) ? hist.map(x => ({ jour: x.jour, series: x.series, m: maxEstime(x.series, corps) })).filter(x => x.m) : [];
+  if (new Set(max.map(x => x.jour)).size < 2) return courbeExo(hist, e);
+  const zone = h('div', { class: 'pile' }), vues = { charge: ['Charge', () => courbeExo(hist, e)], max: ['Maximum estimé', () => { const points = []; for (const x of max) { const p = { jour: x.jour, y: x.m.kg, plus: 'série de ' + serie(x.m.de, e) }; if (points.at(-1)?.jour === x.jour) { if (points.at(-1).y < p.y) points[points.length - 1] = p; } else points.push(p); } return courbe({ nom: 'Maximum estimé', points, entier: true, format: y => kilos(Math.round(y * 2) / 2) }); }] };
+  const va = v => zone.replaceChildren(h('div', { class: 'segments' }, ...Object.entries(vues).map(([k, [n]]) => h('button', { type: 'button', 'aria-pressed': String(k === v), onclick: () => va(k) }, n))), vues[v][1]()); va('charge'); return zone;
+}
 export function courbeExo(hist, e) {
   const v = z => e.m === 'kg' ? z.kg || 0 : e.m === 'temps' ? (z.s || 0) / 60 : z.r ?? z.s ?? 0, points = []; for (const x of hist) { const y = Math.max(...x.series.map(v)), p = { jour: x.jour, y, plus: e.m === 'kg' ? x.series.map(z => z.r ?? z.s + ' s').join(', ') + (x.series[0].r !== null ? ' répétitions' : '') : '' }; if (points.at(-1)?.jour === x.jour) { if (points.at(-1).y < y) points[points.length - 1] = p; } else points.push(p); }
   return courbe({ nom: 'Évolution', points, entier: true, format: y => e.m === 'kg' ? kilos(y) : e.m === 'temps' ? nb(y, 0) + ' min' : nb(y, 0) + (e.u === 's' || e.secondes ? ' s' : ' fois') });

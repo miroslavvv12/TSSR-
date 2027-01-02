@@ -5,7 +5,7 @@ import { BUTS, dosage } from '../../calculs/objectif.js';
 import { REPARTITIONS, conseillee } from '../../calculs/repartition.js';
 import { MATERIEL, PREFERENCES } from '../../donnees/preferences.js';
 import { jourDe } from '../../calculs/dates.js';
-import { h, montre, page, liste, ligne, bascule, section, choisis, annonce } from '../dom.js';
+import { h, montre, page, liste, ligne, bascule, section, choisis, annonce, icone } from '../dom.js';
 import { terme } from '../glossaire.js';
 import { secondes } from '../formats.js';
 
@@ -53,17 +53,24 @@ export function ecranMaison({ retour }) {
 }
 
 /* ---- Quoi de neuf ---- */
-export const NOUVEAUTES = '1.3';
-export const nouveautesVues = () => session.docs.change('etat', e => { e.nouveautes = NOUVEAUTES; });
+export const NOUVEAUTES = '1.4';
+// « guide » : le guide du débutant a déjà été proposé, il ne revient pas.
+export const nouveautesVues = () => session.docs.change('etat', e => { e.nouveautes = NOUVEAUTES + (e.nouveautes?.endsWith(' guide') ? ' guide' : ''); });
 export async function ecranNouveautes({ retour }) {
-  await nouveautesVues(); const ici = () => ecranNouveautes({ retour }), point = (t, ...d) => h('li', {}, h('b', {}, t), ' ', ...d);
-  montre(page({ titre: 'Quoi de neuf', retour }, h('p', { class: 'chapeau' }, 'L\'appli s\'adapte maintenant à ton but et à ton expérience.'), liste(...lignes(ici)),
-    section('Ce qui change', h('ul', { class: 'puces' },
+  await nouveautesVues(); const ici = () => ecranNouveautes({ retour }), point = (t, ...d) => h('li', {}, h('b', {}, t), ' ', ...d), repli = (t, ...x) => h('details', { class: 'repli guide' }, h('summary', {}, h('h2', {}, t), icone('bas')), ...x);
+  montre(page({ titre: 'Quoi de neuf', retour }, h('p', { class: 'chapeau' }, 'Ce que tu prends tous les jours se note d\'un toucher, et ton historique se complète après coup.'),
+    section('Chaque jour', h('p', {}, 'Protéine en poudre, ', terme('creatine'), ' ou aliment habituel : règle-le une fois, puis un toucher par jour suffit. Les protéines comptent dans ta journée et tes idées de repas s\'ajustent.'),
+      h('button', { type: 'button', class: 'bouton principal', onclick: async () => (await import('../calories/quotidien.js')).ecran({ retour: ici }) }, 'Régler mes prises')),
+    section('Aussi dans cette version', h('ul', { class: 'puces' },
+      point('Séance oubliée.', 'Tu t\'es entraîné sans l\'appli ? Touche « + » sur un jour passé dans Ma semaine, ou sous le calendrier de Progrès.'),
+      point('Refaire une séance.', 'Ouvre-la dans Progrès, puis « Refaire cette séance ».'),
+      point('Tractions et dips lestés.', 'Quand tu réussis toutes tes séries, l\'appli te dit quoi faire ensuite. Ton poids et le ', terme('lest'), ' comptent tous les deux.'),
+      point('Ta force dans le temps.', 'Dans la fiche d\'un exercice, la courbe montre aussi ta ', terme('max'), '.'),
+      point('Plus solide.', 'Si l\'iPhone coupe l\'accès aux données en arrière-plan, l\'appli le rétablit seule. Et le clavier ne cache plus les fenêtres.'))),
+    repli('Version 1.3 : ton but, ta semaine', h('ul', { class: 'puces' },
       point('Ton but.', 'Être en forme, prendre du muscle ou gagner en force : séries, répétitions et repos suivent.'),
       point('La semaine à ta façon.', 'Corps entier, haut et bas, pousser-tirer-jambes, ou tes propres séances à tour de rôle.'),
       point('Les disques.', 'Avec une barre, l\'appli dit quoi mettre de chaque côté.'),
       point('Deux par deux.', 'Enchaîne deux exercices sans repos entre les deux, pour gagner du temps.'),
-      point('Ta force estimée.', 'La fiche d\'un exercice donne ta ', terme('max'), '.'),
-      point('Tes séances complètes.', 'Une séance enregistrée garde ses séries, ses charges choisies et ses repos.'),
-      point('Un guide', 'pour bien débuter, dans Réglages.')))));
+      point('Un guide', 'pour bien débuter, dans Réglages.')), liste(...lignes(ici)))));
 }
