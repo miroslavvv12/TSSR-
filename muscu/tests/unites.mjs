@@ -350,6 +350,9 @@ await essai('résumé médical : compte juste, et un PDF lisible', () => {
   assert.equal(r.total, 2); assert.equal(r.horsSeance, 1); assert.equal(r.jamais, 1); assert.equal(r.jours.length, 28); assert.equal(r.semaines.length, 4); assert.equal(r.semaines.reduce((x, y) => x + y.n, 0), 2); assert.deepEqual(r.exos.map(x => x.id), [existe]); assert.equal(r.exos[0].sorties, 1);
   const o = pdf('Essai é'), f = o.page().texte('Été (à 20 €) \\').fin(); assert.ok(f instanceof Uint8Array); const txt = Buffer.from(f).toString('latin1'); assert.ok(txt.startsWith('%PDF-1.4')); assert.ok(txt.trimEnd().endsWith('%%EOF')); const x = +/startxref\n(\d+)/.exec(txt)[1]; assert.ok(txt.slice(x).startsWith('xref'));
 });
+await essai('corps 3D : pendant tout le geste, rien ne se retourne, ne se déboîte ni ne traverse le corps', async () => {
+  const { controle } = await import('./corps.mjs'); assert.deepEqual(controle(), []);
+});
 await essai('corps 3D : aucun avant-bras tordu au-delà du possible, aucun demi-tour pendant un geste', async () => {
   const M = await import('../js/trois/maths.js'), { N } = await import('../js/trois/squelette.js'), { GESTES, image } = await import('../js/trois/gestes.js'), mal = [];
   const angle = (a, b) => { const z = M.sens(a, [0, 0, 1]); return Math.atan2(M.scal(z, M.sens(b, [1, 0, 0])), M.scal(z, M.sens(b, [0, 0, 1]))) * 180 / Math.PI; };

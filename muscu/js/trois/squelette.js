@@ -25,7 +25,7 @@ export const miroir = i => OS[i][0].endsWith('G') ? i + 1 : OS[i][0].endsWith('D
 function reperer(a, b, avant) { const y = M.unit(M.moins(a, b)), z = M.unit(M.moins(avant, M.fois(y, M.scal(avant, y)))); return M.repere(M.croix(y, z), y, z, a); }
 // Position de l'atlas : bras le long du corps, paumes devant.
 const AVT = [0, 0, 1], INDEX = [29.4, 77.2, 6], PETIT = [23.9, 78.5, 6.3];
-const REPOS = OS.map(([n, , p]) => {
+export const REPOS = OS.map(([n, , p]) => {
   const s = n.endsWith('D') ? -1 : 1, m = n.slice(0, -1), v = a => s > 0 ? a : droite(a), th = M.moins(v(INDEX), v(PETIT));
   if (m === 'bras') return reperer(p, v(COUDE), AVT);
   if (m === 'avant') return reperer(p, v(POIG), AVT);
@@ -53,18 +53,26 @@ export const PAUME = 3.4;            // distance entre ce creux et la barre, cô
    bG, bD : bras ; jG, jD : jambes. b et j : les deux côtés à la fois (en miroir).
    Bras : { m: [x, y, z] place de la main, c: [x, y, z] vers où va le coude, pouce: [x, y, z] vers où va le pouce, l: 1 par rapport au buste }
        ou { fl, ab, ro : épaule, co : coude plié, pr : 0 pouce devant, 90 paume derrière, -90 paume devant }
+       m avec { te : { a : angle du coude, x : sens où la main peut glisser } } : bras qui reste tendu
        et { po : poignet plié, do : doigts fermés de 0 à 1, cl: [épaule haussée, épaule avancée] }
    Jambe : { p: [x, y, z] place de la cheville, g : genou tourné vers l'extérieur } ou { fl, ab, ro, ge }
        et { pi : pointe de pied baissée (+) ou levée (-), pt : pied tourné vers l'extérieur, or : orteils pliés } */
 const DEB = { h: [0, 92, 0], ro: [0, 0, 0], v: [0, 0, 0], t: [0, 0, 0] };
-const miroirV = (v, s) => [v[0] * s, v[1], v[2]];
+const miroirV = (v, s) => [v[0] * s, v[1], v[2]], R = Math.PI / 180, CHEVILLE_MIN = 74; // angle le plus fermé entre le tibia et un pied en l'air ; 90 : debout
 
-function deuxOs(a, cible, l1, l2, pole) {
-  let d = M.moins(cible, a); const max = l1 + l2 - .05;
-  if (M.long(d) > max) d = M.fois(M.unit(d), max);
+// doux : le membre finit de se tendre en douceur sur cette longueur, au lieu de claquer en bout de course.
+function deuxOs(a, cible, l1, l2, pole, doux = 0) {
+  let d = M.moins(cible, a); const max = l1 + l2 - .05, trop = M.long(d) - max + doux;
+  if (trop > 0) d = M.fois(M.unit(d), max - doux + (doux && doux * (1 - Math.exp(-trop / doux))));
   const l = Math.max(M.long(d), Math.abs(l1 - l2) + .5), u = M.unit(d), x = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const p = M.unit(M.moins(pole, M.fois(u, M.scal(pole, u))));
   return { milieu: M.plus(M.plus(a, M.fois(u, x)), M.fois(p, h)), bout: M.plus(a, M.fois(u, l)) };
+}
+// Vers où regarde un genou : l'avant du bassin, tourné de g degrés vers l'extérieur, qui suit la jambe quand la hanche se plie.
+// Une direction fixe ne marche pas : assis, la jambe part elle aussi vers l'avant, et le genou se retournait.
+function versGenou(bassin, u, s, g) {
+  const a = M.sens(bassin, [0, -1, 0]), v = M.sens(bassin, [s * Math.sin(g), 0, Math.cos(g)]), w = M.croix(a, u), c = M.scal(a, u);
+  return M.plus(M.plus(M.fois(v, c), M.croix(w, v)), M.fois(w, M.scal(w, v) / Math.max(.05, 1 + c)));
 }
 export function pose(p = {}) {
   const o = { ...DEB, ...p }, W = new Array(OS.length), enf = (i, ...r) => { W[i] = r.reduce(M.mul, M.mul(W[OS[i][1]], M.dep(LOCAL[i]))); };
@@ -84,8 +92,10 @@ export function pose(p = {}) {
     const epaule = M.point(W[cl], LOCAL[br]), base = [...W[2].slice(0, 12), 0, 0, 0, 1];
     if (b.m) {
       const pole = M.unit(b.c || [s * .35, -1, -.5]);
-      let poignet = M.plus(b.m, [0, 0, 0]);
+      let poignet = b.m, but = b.m;
       for (let i = 0; i < 6; i++) {
+        // Bras qui reste tendu : la main glisse le long de « x » (sans x : vers l'épaule) jusqu'à ce que le coude fasse l'angle voulu.
+        if (b.te) { const L = Math.sqrt(BRAS * BRAS + AVANT * AVANT - 2 * BRAS * AVANT * Math.cos(b.te.a * R)), d = M.moins(poignet, epaule), x = b.te.x || M.unit(d), q = M.scal(d, x), k = q * q - M.scal(d, d) + L * L, g = k > 0 ? M.fois(x, Math.sign(q) * Math.sqrt(k) - q) : [0, 0, 0]; but = M.plus(but, g); poignet = M.plus(poignet, g); }
         const { milieu, bout } = deuxOs(epaule, poignet, BRAS, AVANT, pole), dir = M.moins(bout, milieu);
         W[br] = reperer(epaule, milieu, M.long(M.croix(M.unit(dir), M.unit(M.moins(milieu, epaule)))) < .02 ? M.fois(pole, -1) : dir);
         // Repère de l'avant-bras, puis torsion jusqu'à ce que le pouce regarde où il faut.
@@ -93,7 +103,7 @@ export function pose(p = {}) {
         let pr = b.pr ?? 0;
         if (b.pouce) { const x = M.scal(b.pouce, M.sens(av0, [1, 0, 0])), z = M.scal(b.pouce, M.sens(av0, [0, 0, 1])); pr = -s * Math.atan2(x, z) * 180 / Math.PI; }
         W[av] = av0; W[ma] = [M.dep([0, -AVANT, 0]), M.ry(-s * pr), M.rz(s * -b.po), M.rx(b.pd || 0)].reduce(M.mul, W[av]); vr = pr;
-        poignet = M.plus(poignet, M.moins(b.m, M.point(W[ma], [PRISE[0] - s * PAUME * (b.do ? 1 : 0), PRISE[1], PRISE[2]])));
+        poignet = M.plus(poignet, M.moins(but, M.point(W[ma], [PRISE[0] - s * PAUME * (b.do ? 1 : 0), PRISE[1], PRISE[2]])));
       }
     } else {
       W[br] = [M.dep(epaule), base, M.rz(s * (b.ab ?? 6)), M.rx(-(b.fl ?? 0)), M.ry(-s * (b.ro ?? -90 * M.doux(M.borne(((b.ab ?? 6) - 70) / 80, 0, 1))))].reduce(M.mul);
@@ -110,10 +120,12 @@ export function pose(p = {}) {
     // Doigts : ils se referment du côté de la paume.
     enf(d1, M.rz(-s * (10 + 78 * b.do))); enf(d2, M.rz(-s * (12 + 88 * b.do))); enf(po, M.ry(-s * 78 * b.do), M.rx(-16 * b.do));
 
-    const j = { ...o.j, ...(o.j?.p ? { p: miroirV(o.j.p, s) } : {}), ...(s > 0 ? o.jG : o.jD) }, [cu, ti, pi, or] = [17, 19, 21, 23].map(i => i + k), hanche = M.point(W[0], LOCAL[cu]);
+    const j = { ...o.j, ...(o.j?.p ? { p: miroirV(o.j.p, s) } : {}), ...(o.j?.av ? { av: miroirV(o.j.av, s) } : {}), ...(s > 0 ? o.jG : o.jD) }, [cu, ti, pi, or] = [17, 19, 21, 23].map(i => i + k), hanche = M.point(W[0], LOCAL[cu]);
     if (j.fl === undefined && j.ge === undefined) {
-      const cheville = j.p || [s * 8.6, CHEV, -.6], g = (j.g ?? 6) * Math.PI / 180, av = j.av || [s * Math.sin(g), 0, Math.cos(g)];
-      const { milieu, bout } = deuxOs(hanche, cheville, CUISSE, TIBIA, av);
+      const cheville = j.p || [s * 8.6, CHEV, -.6], u = M.unit(M.moins(cheville, hanche)), naturel = versGenou(W[0], u, s, (j.g ?? 6) * Math.PI / 180),
+        // Une direction imposée ne compte plus quand elle se confond avec celle de la jambe.
+        net = j.av ? M.doux(M.borne(M.long(M.croix(M.unit(j.av), u)) / .4, 0, 1)) : 0, av = j.av ? M.unit(M.mele(naturel, M.unit(j.av), net)) : naturel;
+      const { milieu, bout } = deuxOs(hanche, cheville, CUISSE, TIBIA, av, 1.2);
       const plie = M.fois(M.moins(bout, milieu), -1), droit = M.long(M.croix(M.unit(plie), M.unit(M.moins(milieu, hanche)))) < .03;
       W[cu] = reperer(hanche, milieu, droit ? av : plie);
       W[ti] = reperer(milieu, bout, droit ? av : M.fois(M.moins(hanche, milieu), -1));
@@ -124,7 +136,10 @@ export function pose(p = {}) {
     W[N.fesseG + k] = M.mi(W[0], W[cu], hanche); W[N.rotuleG + k] = M.mi(W[cu], W[ti], M.pos(W[ti]));
     const ch = M.point(W[ti], [0, -TIBIA, 0]);
     // Pied : à plat par rapport au sol, sauf si l'angle est donné par rapport au tibia (pa).
-    W[pi] = j.pa !== undefined ? [M.dep([0, -TIBIA, 0]), M.rx(j.pa)].reduce(M.mul, W[ti]) : [M.dep(ch), M.ry(s * (j.pt ?? 8)), M.rx(j.pi ?? 0)].reduce(M.mul);
+    // « air », de 0 à 1 : pied en l'air, la pointe descend plutôt que de plier la cheville plus loin qu'un corps ne le peut.
+    let incl = j.pi ?? 0;
+    if (j.air) { const av = [s * Math.sin((j.pt ?? 8) * R) * Math.cos(incl * R), -Math.sin(incl * R), Math.cos((j.pt ?? 8) * R) * Math.cos(incl * R)], x = CHEVILLE_MIN - 180 + Math.acos(M.borne(M.scal(M.sens(W[ti], [0, -1, 0]), av), -1, 1)) / R; incl += j.air * (x + Math.sqrt(x * x + 30)) / 2; }
+    W[pi] = j.pa !== undefined ? [M.dep([0, -TIBIA, 0]), M.rx(j.pa)].reduce(M.mul, W[ti]) : [M.dep(ch), M.ry(s * (j.pt ?? 8)), M.rx(incl)].reduce(M.mul);
     enf(or, M.rx(-(j.or ?? 0)));
   }
   return W;
