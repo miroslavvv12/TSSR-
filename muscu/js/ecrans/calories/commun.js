@@ -41,4 +41,4 @@ export function quantite(l) {
 }
 const pluriel = u => { const [t, ...s] = u.split(/(?= (?:de|à|entière) ?)/); return (/^c\.|[sx]$/.test(t) ? t : /eau$/.test(t) ? t + 'x' : t + 's') + s.join(''); };
 export const etat = a => { const x = a && autreEtat(a.id); return x ? x.etat : null; };
-export function cible() { const p = session.docs.lis('profil'), kg = dernierPoids(); return p && kg ? calcule({ ...p, poids: kg, age: ageActuel(p) }) : null; }
+export function cible() { const p = session.docs.lis('profil'), kg = dernierPoids(); return p && kg ? calcule({ ...p, poids: kg, age: ageActuel(p), but: session.docs.lis('reglages').but }) : null; }

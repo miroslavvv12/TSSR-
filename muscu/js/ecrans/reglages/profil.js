@@ -19,5 +19,5 @@ export function ecran({ retour }) {
     if ((epaule.valeur === 'aucune') !== (p.epaule === 'aucune')) await session.docs.change('reglages', r => { r.epaules = epaule.valeur === 'aucune' ? 'libre' : 'choix'; });
     retour(); annonce('Profil enregistré.');
   })] }, sexe.noeud, age.noeud, taille.noeud, epaule.noeud, activite.noeud, rythme.noeud,
-  h('p', { class: 'aide' }, 'Le ', terme('deficit'), ' ne dépasse jamais 500 calories par jour. Ton poids se note dans l\'onglet Progrès.')));
+  h('p', { class: 'aide' }, 'Le ', terme('deficit'), ' ne dépasse jamais 500 calories par jour, et il est nul avant 18 ans. Pour prendre du poids, l\'appli ajoute 200 calories. Ton poids se note dans l\'onglet Progrès.')));
 }

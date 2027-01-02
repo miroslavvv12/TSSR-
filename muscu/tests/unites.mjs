@@ -5,7 +5,12 @@ import * as D from '../js/donnees/donnees.js';
 import { CATALOGUE, LISTE_ALIMENTS, LISTE_MOTS, LISTE_COURSES, NUTRITION_COURSES, alerteNom } from '../js/donnees/corrections.js';
 import { planifie, avecSolidite } from '../js/calculs/suite.js';
 import * as T from '../js/calculs/tirage.js';
-import { conseille, niveauSuivant, serieLegere } from '../js/calculs/charge.js';
+import { conseille, echecsDeSuite, niveauSuivant } from '../js/calculs/charge.js';
+import * as F from '../js/calculs/force.js';
+import { dosage, BUTS } from '../js/calculs/objectif.js';
+import * as R from '../js/calculs/repartition.js';
+import { tableur } from '../js/calculs/tableur.js';
+import * as P from '../js/donnees/preferences.js';
 import { PLATS, SYNONYMES } from '../js/donnees/plats.js';
 import { aRetenir, comprends, prepareCiqual, cherche } from '../js/calculs/comprendre.js';
 import { calcule } from '../js/calculs/nutrition.js';
@@ -182,7 +187,7 @@ await essai('épaule : hausse deux semaines de suite', () => { const s = n => d 
 await essai('épaule : même exercice sur deux séances, à montrer au kiné', () => { const s = [{ jour: '2026-03-01' }, { jour: '2026-03-04' }].map(x => ({ ...x, exos: [{ id: 'devassis', sorti: true }] })); assert.deepEqual(E.aMontrer(s, { kine: [], remis: [] }, x => x.jour), ['devassis']); assert.deepEqual(E.aMontrer(s, { kine: [], remis: [{ id: 'devassis', jour: '2026-03-02' }] }, x => x.jour), []); });
 await essai('calendrier', () => { const t = fichierCalendrier({ id: 'x', jour: '2026-03-20', heure: '18:30', minutes: 45, titre: 'Dos, biceps' }); assert.match(t, /DTSTART:20260320T183000\r\nDTEND:20260320T191500/); assert.match(t, /SUMMARY:Dos\\, biceps/); });
 await essai('série légère : la moitié, à la plaque du dessous, jamais plus d\'une par muscle', () => {
-  for (const [kg, p, v] of [[10, 2.5, 5], [7.5, 2.5, 2.5], [45, 5, 20], [5, 1, 2], [2.5, 2.5, null], [0, 2.5, null], [null, 5, null], [12.6, 2.1, 6.3]]) assert.equal(serieLegere(kg, { p }), v, `${kg} par ${p}`);
+  for (const [kg, p, v] of [[10, 2.5, 5], [7.5, 2.5, 2.5], [45, 5, 20], [5, 1, 2], [2.5, 2.5, null], [0, 2.5, null], [null, 5, null], [12.6, 2.1, 6.3]]) assert.equal(F.montee(kg, 15, { p }, 0)[0]?.kg ?? null, v, `${kg} par ${p}`);
   const cx = ctx(), infos = id => ({ conseil: conseille(T.exo(id, cx), undefined, { niveau: 0, aujourdhui: A }), derniere: null, record: null }), e = x => T.exo(x.id, cx);
   const plan = ['presse', 'legext', 'devassis', 'isoext', 'velo'].filter(i => CATALOGUE[i]).map(i => T.ligne(i, cx)), s = S.cree({ id: 's1', plan, muscles: ['cuisses'], lieu: 'salle', niveau: 0, duree: 30, infos, chauffe: { id: 'velo' }, leger: true }, cx, 0);
   const l = S.legere(s, s.exos[0], e(s.exos[0])); assert.ok(l.kg < s.exos[0].cible.kg && l.r <= 10); s.exos[0].leger = true; assert.equal(S.legere(s, s.exos[0], e(s.exos[0])), null);
@@ -208,22 +213,82 @@ await essai('bilan de semaine : moyennes justes, rien d\'inventé', () => {
   const b = bilanSemaine(d, '2026-03-16', '2026-03-19', cx), a = bilanSemaine(d, '2026-03-09', '2026-03-19', cx);
   assert.deepEqual([b.seances, b.minutes, b.series, b.sorties, b.kcal, b.proteines, b.joursNotes, b.poids], [2, 100, 5, .5, 1500, 50, 2, 79.5]); assert.equal(a.sorties, 1 / 5); assert.equal(a.kcal, null); assert.equal(a.poids, null); assert.equal(bilanSemaine(d, '2026-03-02', '2026-03-19', cx), null, 'avant la première utilisation');
 });
+// Les réglages tels qu'ils étaient au format 3, et ce que le format 4 leur ajoute.
+const NEUF4 = { but: 'forme', repartition: 'auto', preference: 'machines', maison: [] }, V3 = Object.fromEntries(Object.entries(DEFAUTS.reglages).filter(([k]) => !(k in NEUF4)));
 await essai('format 2 : le réglage échauffement arrive, tout le reste est intact', () => {
-  const { echauffement, epaules, ...vieux } = DEFAUTS.reglages, avant = { schema: { v: 1 }, reglages: { ...vieux, niveau: 2, prenom: 'Camille' }, pesees: [{ jour: A, kg: 72.5 }] }, apres = transforme(avant);
-  assert.equal(echauffement, true); assert.deepEqual(apres, { schema: { v: SCHEMA }, reglages: { ...avant.reglages, echauffement: true, epaules: 'choix' }, pesees: avant.pesees }); assert.deepEqual(transforme({ schema: { v: 1 } }), { schema: { v: SCHEMA } }, 'une sauvegarde sans réglages');
+  const { echauffement, epaules, ...vieux } = V3, avant = { schema: { v: 1 }, reglages: { ...vieux, niveau: 2, prenom: 'Camille' }, pesees: [{ jour: A, kg: 72.5 }] }, apres = transforme(avant);
+  assert.equal(echauffement, true); assert.deepEqual(apres, { schema: { v: SCHEMA }, reglages: { ...avant.reglages, ...NEUF4, echauffement: true, epaules: 'choix' }, pesees: avant.pesees }); assert.deepEqual(transforme({ schema: { v: 1 } }), { schema: { v: SCHEMA } }, 'une sauvegarde sans réglages');
 });
 await essai('format 3 : mots retenus et épaule au choix de l\'utilisateur, avec le chemin du retour', () => {
-  const { epaules, ...vieux } = DEFAUTS.reglages, { mots, ...al } = DEFAUTS.choixAliments, profil = { sexe: 'homme', age: 30, ageLe: A, taille: 180, epaule: 'gauche', activite: 1.4, rythme: 0 };
+  const { epaules, ...vieux } = V3, { mots, ...al } = DEFAUTS.choixAliments, profil = { sexe: 'homme', age: 30, ageLe: A, taille: 180, epaule: 'gauche', activite: 1.4, rythme: 0 };
   for (const [epaule, v] of [['gauche', 'choix'], ['aucune', 'libre']]) for (const accordMedical of [true, false]) {
     const avant = { schema: { v: 2 }, profil: { ...profil, epaule }, reglages: { ...vieux, accordMedical }, choixAliments: { ...al, recents: ['oeuf'] } }, apres = transforme(avant);
     assert.equal(apres.reglages.epaules, v); assert.deepEqual(apres.choixAliments, { ...al, recents: ['oeuf'], mots: {} }); assert.deepEqual(ramene(apres, 2), avant);
   }
 });
 await essai('retour à l\'ancien format : exactement les données d\'avant, et un chemin pour chaque format', () => {
-  const { echauffement, epaules, ...vieux } = DEFAUTS.reglages, avant = { schema: { v: 1 }, reglages: { ...vieux, niveau: 2 }, pesees: [{ jour: A, kg: 72.5 }] };
+  const { echauffement, epaules, ...vieux } = V3, avant = { schema: { v: 1 }, reglages: { ...vieux, niveau: 2 }, pesees: [{ jour: A, kg: 72.5 }] };
   assert.deepEqual(ramene(transforme(avant), 1), avant); assert.deepEqual(ramene({ schema: { v: 2 } }, 1), { schema: { v: 1 } });
   for (let n = 2; n <= SCHEMA; n++) assert.ok(MIGRATIONS[n] && RETOURS[n], 'format ' + n);
-  for (const [v, f] of [['1.0.0', 1], ['1.0.1', 1], ['1.1.0', 2], ['1.1.9', 2], ['1.2.0', 3], ['1.10.3', 3], ['2.0.0', 3], [VERSION, SCHEMA]]) assert.equal(formatDe(v), f, v);
+  for (const [v, f] of [['1.0.0', 1], ['1.0.1', 1], ['1.1.0', 2], ['1.1.9', 2], ['1.2.0', 3], ['1.2.9', 3], ['1.3.0', 4], ['1.10.3', 4], ['2.0.0', 4], [VERSION, SCHEMA]]) assert.equal(formatDe(v), f, v);
+});
+await essai('format 4 : but, répartition, matériel, et des données de la version d\'après ramenées sans erreur', () => {
+  const avant = { schema: { v: 3 }, reglages: { ...V3, niveau: 1 }, modeles: [{ id: 'm1', nom: 'Jambes', lieu: 'salle', liste: ['velo:6', 'presse'] }], etat: { creeLe: A, sauvegardeLe: null, depart: 'fini', hausseVue: null, rappelLe: null, plusTard: null, espacerLe: null } }, apres = transforme(avant);
+  assert.deepEqual(apres.modeles[0].details, []); assert.equal(apres.etat.nouveautes, null); assert.deepEqual(ramene(apres, 3), avant);
+  const neuf = structuredClone(apres), { sexe, ...p } = { sexe: 'homme', age: 30, ageLe: A, taille: 180, epaule: 'aucune', activite: 1.4, rythme: -200 };
+  Object.assign(neuf.reglages, { but: 'force', repartition: 'miennes', preference: 'libres', maison: ['barre', 'banc'] }); neuf.etat.depart = 'entrainement'; neuf.etat.nouveautes = '1.3'; neuf.profil = { sexe, ...p }; neuf.choixExos = { ...DEFAUTS.choixExos, machines: { dcouche: { note: '', k: 40, p: null, barre: 15 } } };
+  neuf.modeles[0].details = [{ series: null, kg: null, r: null, s: null, repos: null, avec: false }, { series: 5, kg: 80, r: 5, s: null, repos: 180, avec: true }]; neuf['seances:2026-03'] = [{ id: 's1', debut: 1, fin: 2, pause: 0, lieu: 'salle', niveau: 1, but: 'force', note: 'Bien dormi', duree: null, muscles: [], nom: null, exos: [] }]; verifieTout(neuf);
+  const r = ramene(neuf, 3); assert.equal(r.profil.rythme, 0); assert.equal(r.etat.depart, 'objectif'); assert.ok(!('note' in r['seances:2026-03'][0]) && !('barre' in r.choixExos.machines.dcouche) && !('but' in r.reglages)); transforme(r);
+});
+await essai('but : séries, répétitions et repos, sans toucher à ce qui existait', () => {
+  const d = (id, x) => { const r = dosage(CATALOGUE[id], x); return [r.series, r.r, r.repos]; };
+  D.NIVEAUX.forEach((n, niveau) => { for (const id of ['presse', 'devassis', 'rotelast']) assert.deepEqual(d(id, { niveau }), [n.series, CATALOGUE[id].r ?? n.max, n.repos], id); });
+  assert.deepEqual(d('dcouche', { niveau: 2, but: 'force' }), [4, 5, 180]); assert.deepEqual(d('dcouche', { niveau: 0, but: 'force' }), [3, 8, 120]); assert.deepEqual(d('legext', { niveau: 2, but: 'force' }), [3, 10, 90]); assert.deepEqual(d('dcouche', { niveau: 2, but: 'muscle' }), [3, 10, 120]);
+  for (const but of Object.keys(BUTS)) for (let niveau = 0; niveau < 4; niveau++) { assert.equal(d('rotelast', { niveau, but })[1], 12, 'petits muscles de l\'épaule : toujours 12 au départ'); assert.equal(d('devassis', { niveau, but, fragile: true })[1], 15, 'épaule à ménager : jamais plus lourd d\'office'); assert.ok(d('sdt', { niveau, but })[1] <= 6); }
+});
+await essai('charge : facile, objectif changé, trois échecs', () => {
+  const e = CATALOGUE.presse, s = (kg, r, n = 3) => Array.from({ length: n }, () => ({ kg, r, s: null })), c = (x, o = {}) => conseille(o.e || e, { jour: A, ...x }, { niveau: 2, aujourdhui: W.ajouteJours(A, 3), reps: 10, ...o });
+  assert.equal(c({ series: s(40, 10), avis: 'facile', cible: 10 }).kg, 45); assert.equal(c({ series: s(150, 10), avis: 'facile', cible: 10 }).kg, 165, '10 % au plus'); assert.equal(c({ series: s(150, 10), avis: 'bien', cible: 10 }).kg, 155);
+  assert.equal(c({ series: s(100, 10), avis: 'facile', cible: 10 }, { e: CATALOGUE.dcouche }).kg, 105, '5 % au plus en haut'); assert.equal(c({ series: s(20, 10), avis: 'facile', cible: 10 }, { e: CATALOGUE.devassis, prudent: true }).kg, 22.5, 'épaule à ménager : une plaque');
+  const f = c({ series: s(100, 10), avis: 'bien', cible: 10 }, { reps: 5, change: true }); assert.deepEqual([f.kg, f.r], [105, 5]); const l = c({ series: s(100, 5), avis: 'bien', cible: 5 }, { reps: 12, change: true }); assert.ok(l.kg <= 80 && l.r === 12, String(l.kg));
+  for (const [a, b] of [[12, 10], [15, 12], [10, 8]]) assert.ok(c({ series: s(40, a), avis: 'bien', cible: a }, { reps: b, change: true }).kg >= 40, 'moins de répétitions, jamais moins lourd');
+  assert.equal(c({ series: s(100, 8), avis: 'bien', cible: 8 }, { reps: 10 }).r, 8, 'répétitions choisies par l\'utilisateur gardées'); assert.equal(c({ series: s(100, 9), avis: 'dur', cible: 10 }, { echecs: 3 }).kg, 90);
+  const h = [[95, 10], [100, 8], [100, 9], [100, 9]].map(([kg, r]) => ({ cible: 10, series: [{ kg, r: 10 }, { kg, r }] })); assert.equal(echecsDeSuite(h), 3); assert.equal(echecsDeSuite([]), 0); assert.equal(echecsDeSuite([...h, { cible: 10, series: [{ kg: 100, r: 10 }] }]), 0);
+});
+await essai('disques, charge maximale, montée en charge', () => {
+  assert.deepEqual(F.disques(82.5, 20), { barre: 20, cote: [25, 5, 1.25], reste: 0 }); assert.deepEqual(F.disques(20, 20).cote, []); assert.equal(F.disques(15, 20), null); assert.equal(F.disques(21, 20).reste, 1);
+  for (let kg = 20; kg <= 300; kg += 2.5) { const d = F.disques(kg, 20); assert.equal(20 + 2 * d.cote.reduce((a, b) => a + b, 0) + d.reste, kg); }
+  assert.equal(F.maxEstime([{ kg: 100, r: 5 }, { kg: 60, r: 15 }]).kg, 116.5); assert.equal(F.maxEstime([{ kg: 60, r: 15 }]), null, 'plus de 10 répétitions'); assert.equal(F.maxEstime([{ kg: 100, r: 1 }]).kg, 100); assert.equal(F.maxEstime([{ kg: null, r: 5 }]), null);
+  const p = { p: 2.5 }; assert.equal(F.montee(40, 10, p, 3).length, 1); assert.deepEqual(F.montee(80, 5, p, 2).map(x => x.kg), [40, 60]); assert.deepEqual(F.montee(120, 5, p, 2).map(x => x.kg), [47.5, 70, 95]); assert.equal(F.montee(120, 5, p, 0).length, 1, 'débutant : une seule'); assert.deepEqual(F.montee(30, 5, { p: 2.5, barre: 20 }, 2).map(x => x.kg), [20], 'jamais moins que la barre'); assert.deepEqual(F.montee(20, 5, { p: 2.5, barre: 20 }, 2), []);
+});
+await essai('répartition : chaque tour dans l\'ordre, jamais un grand muscle deux jours de suite', () => {
+  const tours = n => R.REPARTITIONS[n].tours.map(t => t[0]), noms = (n, faites, jours) => R.repartis(n, faites, jours).map(p => p.tour);
+  assert.deepEqual(noms('ppl', [], [1, 2, 3, 5, 6, 7]), [...tours('ppl'), ...tours('ppl')]); assert.deepEqual(noms('hautbas', [], [1, 2, 4, 5]), ['Haut', 'Bas', 'Haut', 'Bas']); assert.deepEqual(noms('corps', [], [1, 2, 3]), ['Corps entier', null, 'Corps entier']); assert.deepEqual(noms('quatre', [], [1, 2, 3, 4]), tours('quatre'));
+  assert.deepEqual(noms('ppl', [{ jour: -1, muscles: ['pecs', 'triceps'] }], [1, 2]), ['Tirer', 'Jambes'], 'reprend après la dernière'); assert.equal(R.tourDe(['pecs', 'epaules', 'triceps'], R.REPARTITIONS.ppl.tours), 0); assert.equal(R.tourDe(['cardio'], R.REPARTITIONS.ppl.tours), -1);
+  for (const n of ['corps', 'hautbas', 'ppl', 'quatre']) for (const j of [[1, 2, 3, 4, 5, 6, 7], [1, 3, 5], [2, 3, 6]]) { const l = R.repartis(n, [], j); l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (b.jour - a.jour < 2) for (const m of a.muscles) assert.ok(m === 'cardio' || m === 'abdos' || m === 'avantbras' || !b.muscles.includes(m), `${n} ${m}`); })); }
+  const m = ['A', 'B', 'C'].map(nom => ({ nom })); assert.equal(R.suivante(m, [{ nom: 'A' }, { nom: null }]).nom, 'B'); assert.equal(R.suivante(m, [{ nom: 'C' }]).nom, 'A'); assert.equal(R.suivante(m, []).nom, 'A'); assert.equal(R.suivante([], []), null);
+});
+await essai('matériel : préférences à la salle, équipement à la maison, et chaque nom existe', () => {
+  for (const [p, l] of Object.entries(P.ORDRE)) for (const [m, ids] of Object.entries(l)) { assert.equal(new Set(ids).size, ids.length, p + m); for (const i of ids) assert.ok(CATALOGUE[i]?.g.includes(m), `${p} ${m} ${i}`); } for (const i of [...Object.keys(P.BARRES), ...P.GRANDS, ...Object.keys(P.BESOINS)]) assert.ok(CATALOGUE[i], i); for (const b of Object.values(P.BESOINS).flat()) assert.ok(P.MATERIEL[b], b);
+  const sain = x => ctx({ epaules: 'libre', fragile: false, niveau: 2, ...x }), tete = (m, x) => T.candidats(m, sain(x)).slice(0, 2).map(c => c.id);
+  assert.deepEqual(tete('pecs', { preference: 'libres' }), ['dcouche', 'dincline']); assert.deepEqual(tete('cuisses', { preference: 'machines' }), ['presse', 'legext']); assert.ok(!tete('pecs', { preference: 'libres', niveau: 0 }).includes('dcouche'), 'geste technique : pas d\'office à un débutant');
+  const maison = maison => T.candidats('pecs', sain({ lieu: 'maison', maison })).map(c => c.id); assert.ok(!maison([]).includes('dcouchehalt')); assert.ok(maison(['halteres', 'banc']).includes('dcouchehalt')); assert.ok(!maison(['halteres']).includes('dcouchehalt')); assert.ok(!maison(['halteres', 'banc', 'barre', 'cage']).includes('pecdeck'));
+  assert.deepEqual(T.candidats('pecs', ctx({ fragile: true })).map(c => c.id), T.candidats('pecs', ctx()).map(c => c.id), 'épaule à ménager : ordre doux inchangé');
+  for (const but of Object.keys(BUTS)) for (const preference of Object.keys(P.PREFERENCES)) for (let niveau = 0; niveau < 4; niveau++) for (const minutes of [20, 30, 45, 60, 90]) for (const m of [['pecs', 'dos'], ['cuisses', 'ischios', 'fessiers', 'mollets', 'abdos'], ['dos']]) { const cx = sain({ but, preference, niveau }), r = T.construit({ muscles: m, minutes }, cx), court = r.avis.some(a => a.genre === 'court'); assert.ok(r.plan.length && (court || min(r, cx) <= minutes + .01), [but, preference, niveau, minutes, m, min(r, cx)].join(' ')); assert.ok(r.plan.every(p => p.minutes || p.series >= 2)); }
+});
+await essai('deux par deux : muscles différents, un repos pour deux, moins de temps', () => {
+  const cx = ctx({ epaules: 'libre', niveau: 2, but: 'muscle' }), plan = T.construit({ muscles: ['pecs', 'dos'], minutes: null }, cx).plan, l = T.deuxParDeux(plan, cx); assert.equal(l.length, plan.length); assert.ok(T.total(l, cx) < T.total(plan, cx) * .8); assert.equal(T.deuxParDeux(T.construit({ muscles: ['pecs'], minutes: null }, cx).plan, cx), null);
+  for (const [i, p] of l.entries()) if (p.avec) { assert.equal(l[i + 1].id, p.avec); assert.notEqual(l[i + 1].muscle, p.muscle); assert.ok(!l[i + 1].avec); } assert.ok(T.melangeSeance(l).every(p => !p.avec));
+  const e = id => T.exo(id, cx), s = S.cree({ id: 's1', plan: l.slice(0, 3).map(p => ({ ...p, series: 2 })), muscles: ['pecs', 'dos'], lieu: 'salle', niveau: 2, duree: null, infos: () => ({ conseil: { kg: 20, r: 10, s: null }, derniere: null, record: null }) }, cx, 0), [a, b, c] = s.exos.map(x => x.id), v = t => S.valide(s, { kg: 20, r: 10 }, e(S.courant(s).id), t, e);
+  assert.equal(s.exos[0].duo, b); assert.equal(s.exos[1].duo, a); assert.ok(!s.exos[2].duo); v(1); assert.equal(S.courant(s).id, b); assert.equal(s.repos, null); v(2); assert.equal(S.courant(s).id, a); assert.ok(s.repos); v(3); assert.equal(S.courant(s).id, b); v(4); assert.equal(S.courant(s).id, b); assert.ok(s.repos);
+  s.exos[1].avis = 'bien'; assert.equal(S.suivant(s), 0, 'l\'avis du premier est demandé ensuite'); s.exos[0].avis = 'bien'; assert.equal(s.exos[S.suivant(s)].id, c); const f = S.termine(s, 5); assert.deepEqual(f.exos.map(x => x.series.length), [2, 2]); assert.equal(f.but, 'muscle'); verifieTout({ schema: { v: SCHEMA }, 'seances:1970-01': [f] });
+  const q = S.cree({ id: 's2', plan: l.slice(0, 2).map(p => ({ ...p, series: 2 })), muscles: [], lieu: 'salle', niveau: 2, duree: null, infos: () => ({ conseil: { kg: 20, r: 10, s: null }, derniere: null, record: null }) }, cx, 0); q.exos[1].passe = true; S.valide(q, { kg: 20, r: 10 }, e(a), 1, e); assert.equal(S.courant(q).id, a, 'le second est passé : le premier continue seul'); assert.ok(q.repos);
+});
+await essai('prendre du poids : petit surplus, et rien de retiré avant 18 ans', () => {
+  const x = { sexe: 'homme', poids: 70, taille: 180, age: 25, activite: 1.4 }, c = calcule({ ...x, rythme: -200, but: 'muscle' }); assert.equal(Math.round(c.cible - c.depense), 200); assert.deepEqual(c.proteines.map(Math.round), [112, 140]); assert.equal(c.deficit < 0, true); const j = calcule({ ...x, age: 16, poids: 90, rythme: 500 }); assert.ok(j.jeune && j.cible === j.depense);
+});
+await essai('tableur : une ligne par série, et aucun texte pris pour une formule', () => {
+  const t = tableur([{ debut: new Date(`${A}T10:00:00`).getTime(), nom: '=1+1;"x', note: '-ok\nfin', exos: [{ id: 'presse', avis: 'bien', series: [{ kg: 42.5, r: 12, s: null }, { kg: 42.5, r: 11, s: null }] }] }], ctx()), l = t.trim().split('\r\n'); assert.equal(l.length, 3); assert.equal(l[1], `${A};"'=1+1;""x";Presse à cuisses;1;42,5;12;;Bien;'-ok fin`);
 });
 await essai('dates', () => { assert.equal(dates.ageActuel({ age: 30, ageLe: '2026-03-20' }, '2027-03-19'), 30); assert.equal(dates.ageActuel({ age: 30, ageLe: '2026-03-20' }, '2028-03-20'), 32); assert.equal(dates.sauvegardeEnRetard({ sauvegardeLe: null, creeLe: '2026-03-01' }, '2026-03-16'), 15); assert.equal(dates.sauvegardeEnRetard({ sauvegardeLe: '2026-03-10', creeLe: '2026-01-01' }, '2026-03-16'), 0); assert.equal(dates.nombreSaisi('82,4'), 82.4); assert.equal(dates.nombreSaisi('1e3'), null); assert.equal(W.lundiDe('2026-03-22'), '2026-03-16'); });
 

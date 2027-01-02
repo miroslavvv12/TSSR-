@@ -3,6 +3,7 @@ import { MUSCLES, DU_HAUT, AIDE } from '../donnees/donnees.js';
 import { jourDe, joursEntre } from './dates.js';
 import { musclesTravailles, solideFaite, jourSeance, dureeSeance } from './seances.js';
 import { planifie, avecSolidite } from './suite.js';
+import { repartis, REPARTITIONS } from './repartition.js';
 
 const date = j => new Date(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10), 12);
 export const ajouteJours = (j, n) => { const d = date(j); d.setDate(d.getDate() + n); return jourDe(d); };
@@ -17,7 +18,8 @@ const numeroSeance = (lundi, s) => { const d = new Date(s.debut); return numero(
 export const faitesPour = (seances, lundi, ctx) => seances.map(s => ({ jour: numeroSeance(lundi, s), muscles: musclesTravailles(s, ctx), solidite: solideFaite(s) })).filter(s => s.muscles.length || s.solidite);
 
 // Le haut du corps est en pause pour aujourd'hui quand l'épaule est sortie deux fois dans la même séance.
-export function propose({ seances, creneaux, ctx, aujourdhui, espacer, solidite, pause = false }) {
+// repartition : « auto », ou un découpage de repartition.js, suivi dans l'ordre.
+export function propose({ seances, creneaux, ctx, aujourdhui, espacer, solidite, pause = false, repartition = 'auto' }) {
   const lundi = lundiDe(aujourdhui), recentes = seances.filter(s => joursEntre(jourSeance(s), aujourdhui) <= 21);
   const faites = faitesPour(recentes, lundi, ctx);
   const parJour = new Map();
@@ -30,10 +32,11 @@ export function propose({ seances, creneaux, ctx, aujourdhui, espacer, solidite,
   const verrouilles = aVenir.filter(c => c.muscles).map(c => ({ jour: c.num, muscles: c.muscles })), libres = aVenir.filter(c => !c.muscles).map(c => c.num);
   // Au-delà de dimanche, c'est la semaine suivante : on la calcule à part, avec ses propres règles de tour du corps.
   const groupes = [libres.filter(n => n < 8), libres.filter(n => n >= 8)], plan = [];
-  groupes.forEach((g, i) => { if (g.length) plan.push(...planifie([...faites, ...plan.map(p => ({ jour: p.jour, muscles: p.muscles }))], g, { verrouilles, debut: i ? 8 : 1, espacer, pause })); });
-  const tout = aVenir.map(c => ({ ...c, jourCal: c.jour, jour: c.num, muscles: c.muscles || plan.find(p => p.jour === c.num)?.muscles || ['cardio'], verrou: !!c.muscles }));
+  if (REPARTITIONS[repartition]?.tours) plan.push(...repartis(repartition, [...faites, ...verrouilles], libres).map(p => { const m = p.muscles.filter(x => !pause || !DU_HAUT.includes(x)); return m.length ? { ...p, muscles: m } : { ...p, tour: null, muscles: ['cardio'] }; }));
+  else groupes.forEach((g, i) => { if (g.length) plan.push(...planifie([...faites, ...plan.map(p => ({ jour: p.jour, muscles: p.muscles }))], g, { verrouilles, debut: i ? 8 : 1, espacer, pause })); });
+  const tout = aVenir.map(c => ({ ...c, tour: c.muscles ? null : plan.find(p => p.jour === c.num)?.tour || null, jourCal: c.jour, jour: c.num, muscles: c.muscles || plan.find(p => p.jour === c.num)?.muscles || ['cardio'], verrou: !!c.muscles }));
   const avec = avecSolidite(faites, tout.map(({ jour, muscles, id }) => ({ jour, muscles, id })), { debut: 1, pause, actif: solidite });
-  return tout.map(c => ({ id: c.id, jour: c.jourCal, heure: c.heure, duree: c.duree, muscles: c.muscles, verrou: c.verrou, solidite: !!avec.find(a => a.id === c.id)?.solidite, raison: raison(c, [...faites, ...tout.filter(x => x.jour < c.jour)]) }));
+  return tout.map(c => ({ id: c.id, jour: c.jourCal, heure: c.heure, duree: c.duree, muscles: c.muscles, verrou: c.verrou, tour: c.tour, solidite: !!avec.find(a => a.id === c.id)?.solidite, raison: raison(c, [...faites, ...tout.filter(x => x.jour < c.jour)]) }));
 }
 // Une séance prévue « même heure, deux jours plus tard » peut démarrer 20 minutes plus tôt : on compte alors 48 h quand même.
 function arrondiJour(j, faites) {
@@ -48,6 +51,7 @@ function raison(c, avant) {
   const veille = avant.filter(a => c.jour - a.jour < 2).flatMap(a => a.muscles).filter((m, i, t) => m !== 'cardio' && t.indexOf(m) === i);
   const recup = veille.length ? ` ${noms(veille.slice(0, 2))} ${veille.slice(0, 2).length > 1 || ['pecs', 'epaules', 'biceps', 'triceps', 'abdos', 'fessiers', 'cuisses', 'ischios', 'mollets', 'avantbras'].includes(veille[0]) ? 'récupèrent' : 'récupère'}.` : '';
   if (c.muscles.length === 1 && c.muscles[0] === 'cardio') return `Tes muscles ont besoin de repos : du cardio tranquille.${recup}`;
+  if (c.tour) return c.tour === 'Corps entier' ? 'Un exercice ou plus pour chaque grand muscle, comme tu l\'as choisi.' : `${noms(c.muscles)}, comme tu l'as choisi.`;
   const tete = c.muscles.slice(0, 2), ages = tete.map(dernier);
   const debut = c.jour < 8 ? 1 : 8;
   if (ages.every(a => a === null)) return `${noms(tete)} : pas encore travaillés.${recup}`.replace('Dos : pas encore travaillés', 'Dos : pas encore travaillé');

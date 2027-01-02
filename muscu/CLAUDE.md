@@ -1,6 +1,6 @@
 # Muscu : consignes pour Claude
 
-Appli web personnelle pour **iPhone seulement** : séances de musculation et calories. Installée sur l'écran d'accueil, elle marche **sans réseau**.
+Appli web pour **iPhone seulement** : séances de musculation et calories, du débutant au confirmé. Chaque personne a ses données, sur son téléphone. Installée sur l'écran d'accueil, elle marche **sans réseau**.
 Elle vit dans `muscu/` et n'a aucun lien avec le reste du dépôt : **ne rien toucher en dehors de `muscu/`**, et ne rien reprendre du reste.
 
 ## Règles
@@ -23,7 +23,7 @@ node muscu/tests/unites.mjs                              calculs, données, chif
 node muscu/tests/seance.cjs      webkit [partie du nom]  séance en cours, de bout en bout
 node muscu/tests/calories.cjs    webkit [partie du nom]  repas, recettes, menus, courses, code-barres
 node muscu/tests/protection.cjs  webkit [partie du nom]  code, clé de secours, sauvegarde, hors ligne, mise à jour, Face ID
-node muscu/tests/tailles.cjs     webkit                  la séance tient sur un écran, du SE au Pro Max
+node muscu/tests/tailles.cjs     webkit                  la séance tient sur un écran, du SE au Pro Max [partie du nom]
 node muscu/tests/ecrans.cjs      clair|sombre 390x844 webkit [nom]   chaque écran : débordement, cibles, contraste, erreurs
 node muscu/outils/empreintes.mjs                         liste des fichiers et empreintes dans sw.js
 node muscu/outils/controle-publication.mjs [liste privée]   avant chaque publication
@@ -39,7 +39,9 @@ Aucune étape de construction : ce qui est écrit est ce qui est servi.
 |---|---|
 | `js/amorce.js`, `appli.js` | démarrage, verrou, chemins entre les écrans |
 | `js/donnees/` | exercices, aliments, menus, courses (`donnees.js`), corrections, table Ciqual, corps en 3D |
-| `js/calculs/` | règles pures, sans page ni stockage : tirage, charge conseillée, prochaine séance, récupération, calories, vraie dépense, courses, code-barres, PDF |
+| `js/calculs/` | règles pures, sans page ni stockage : tirage, charge conseillée, prochaine séance, récupération, but (`objectif.js`), répartition de la semaine, disques et charge maximale (`force.js`), calories, vraie dépense, courses, code-barres, PDF |
+| `js/donnees/preferences.js` | barres et leur poids, grands mouvements, ordre des exercices selon le matériel préféré, matériel à la maison |
+| `js/ecrans/reglages/entrainement.js` | but, niveau, répartition, matériel, « Quoi de neuf » |
 | `js/stockage/` | base IndexedDB, documents, schéma vérifié, migrations avec copie automatique, sauvegarde chiffrée |
 | `js/securite/` | AES-GCM, code (PBKDF2), clé de secours, Face ID (extension PRF), attente après des codes faux |
 | `js/session.js` | la session ouverte : `session.docs.lis(nom)`, `.ecris(nom, valeur)` |

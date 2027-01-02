@@ -26,7 +26,7 @@ const TRAITS = {
   retour: 'M15 5l-7 7 7 7', suite: 'M9 5l7 7-7 7', efface: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
   visage: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M9 9v1.5M15 9v1.5M12 9v4h-1M9 15.5c1.8 1.4 4.2 1.4 6 0',
   hors: 'M4 4l16 16M8.5 15.5a5 5 0 0 1 7 0M5.5 12a10 10 0 0 1 4-2.3M14 9.5a10 10 0 0 1 4.5 2.5M12 19v.1M2.5 8.5A14 14 0 0 1 6 6.3M10.5 5a14 14 0 0 1 11 3.5',
-  plus: 'M12 5v14M5 12h14', moins: 'M5 12h14', etoile: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.700l5.9-.8z', pause: 'M8 5v14M16 5v14', lecture: 'M7 4.5l12 7.5-12 7.5z', calendrier: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', haut: 'M6 14l6-6 6 6', bas: 'M6 10l6 6 6-6', melange: 'M3 7h3.5c4 0 6 10 10.5 10H21M3 17h3.5c1.6 0 2.9-1.6 4-3.5M14 9.5c.9-1.5 1.9-2.5 3-2.5H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5', croix: 'M6 6l12 12M18 6L6 18', loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', code: 'M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12', partage: 'M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9h14v-9h-1', crayon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  plus: 'M12 5v14M5 12h14', moins: 'M5 12h14', etoile: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.700l5.9-.8z', pause: 'M8 5v14M16 5v14', lecture: 'M7 4.5l12 7.5-12 7.5z', livre: 'M12 7c-2-1.600-4.700-2-8-2v13c3.300 0 6 .4 8 2 2-1.600 4.700-2 8-2V5c-3.300 0-6 .4-8 2zM12 7v13', lien: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1-1', calendrier: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', haut: 'M6 14l6-6 6 6', bas: 'M6 10l6 6 6-6', melange: 'M3 7h3.5c4 0 6 10 10.5 10H21M3 17h3.5c1.6 0 2.9-1.6 4-3.5M14 9.5c.9-1.5 1.9-2.5 3-2.5H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5', croix: 'M6 6l12 12M18 6L6 18', loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', code: 'M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12', partage: 'M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9h14v-9h-1', crayon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   attention: 'M12 4l9 16H3zM12 10v4.5M12 17.2v.1', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.600v.1', ok: 'M5 12.5l4.5 4.5L19 7.5', cadenas: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
 };
 export function icone(nom) {
@@ -59,9 +59,9 @@ export function bouton(nom, fait, { genre = 'principal', erreur } = {}) {
   return b;
 }
 
-export function champ({ nom, type = 'text', mode, unite, aide, valeur = '', complete = 'off', max = 60 }) {
+export function champ({ nom, type = 'text', mode, unite, aide, valeur = '', complete = 'off', max = 60, lignes = 0 }) {
   const id = 'c' + (++compteur);
-  const saisie = h('input', { id, type, inputmode: mode, autocomplete: complete, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: max, valeur, 'aria-describedby': id + 'e' });
+  const saisie = h(lignes ? 'textarea' : 'input', { id, ...(lignes ? { rows: lignes } : { type }), inputmode: mode, autocomplete: complete, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: max, valeur, 'aria-describedby': id + 'e' });
   const alerte = h('p', { class: 'erreur', id: id + 'e', role: 'alert' });
   const noeud = h('div', { class: 'champ' }, h('label', { for: id }, nom), aide && h('p', { class: 'aide' }, aide),
     h('div', { class: 'saisie' }, saisie, unite && h('span', { class: 'unite' }, unite)), alerte);
@@ -73,9 +73,9 @@ export function champ({ nom, type = 'text', mode, unite, aide, valeur = '', comp
 export function choix({ nom, options, valeur, change }) {
   const id = 'g' + (++compteur);
   let actuel = valeur;
-  const boutons = options.map(([v, t]) => h('button', { type: 'button', role: 'radio', class: 'option', 'aria-checked': String(v === valeur), onclick: () => {
+  const boutons = options.map(([v, t, d]) => h('button', { type: 'button', role: 'radio', class: 'option', 'aria-checked': String(v === valeur), onclick: () => {
     actuel = v; boutons.forEach((b, i) => b.setAttribute('aria-checked', String(options[i][0] === v))); alerte.textContent = ''; change?.(v);
-  } }, t));
+  } }, t, d && h('small', {}, d)));
   const alerte = h('p', { class: 'erreur', role: 'alert' });
   const noeud = h('div', { class: 'champ' }, nom && h('p', { class: 'etiquette', id }, nom), h('div', { class: 'options', role: 'radiogroup', 'aria-labelledby': nom && id }, ...boutons), alerte);
   return { noeud, dit: t => { alerte.textContent = t; return false; }, get valeur() { return actuel; } };

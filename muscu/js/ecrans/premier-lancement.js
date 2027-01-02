@@ -9,6 +9,7 @@ import { h, montre, page, bouton, champ, choix, icone } from './dom.js';
 import { choisisCode, montreCleSecours } from './nouveau-code.js';
 import { ecranRestaure } from './sauvegardes.js';
 import { terme } from './glossaire.js';
+import { EXPERIENCES, NOUVEAUTES, butsEnListe, preferences } from './reglages/entrainement.js';
 
 export function ecranBienvenue() {
   const promesse = (i, t) => h('li', {}, icone(i), h('span', {}, t));
@@ -27,7 +28,7 @@ function nouveauCode() {
     const neuf = await coffre.prepare(code, type);
     montreCleSecours({ cle: neuf.cleSecours, retour: nouveauCode, fait: async () => {
       const docs = await new Documents(await neuf.valide()).charge(), aujourdhui = jourDe();
-      await docs.ecrisPlusieurs({ schema: { v: SCHEMA }, reglages: DEFAUTS.reglages, etat: { creeLe: aujourdhui, sauvegardeLe: null, depart: 'profil', plusTard: null, espacerLe: null } });
+      await docs.ecrisPlusieurs({ schema: { v: SCHEMA }, reglages: DEFAUTS.reglages, etat: { creeLe: aujourdhui, sauvegardeLe: null, depart: 'profil', plusTard: null, espacerLe: null, nouveautes: NOUVEAUTES } });
       session.docs = docs;
       // Demande à l'iPhone de ne pas effacer ces données quand la place manque.
       navigator.storage?.persist?.().catch(() => {});
@@ -36,7 +37,7 @@ function nouveauCode() {
   } });
 }
 
-const etapes = n => h('div', { class: 'avancement', role: 'img', 'aria-label': `Étape ${n} sur 3` }, ...[1, 2, 3].map(i => h('i', { class: i <= n ? 'fait' : '' })));
+const etapes = n => h('div', { class: 'avancement', role: 'img', 'aria-label': `Étape ${n} sur 4` }, ...[1, 2, 3, 4].map(i => h('i', { class: i <= n ? 'fait' : '' })));
 const avance = (docs, depart) => docs.change('etat', e => { e.depart = depart; });
 
 function neufOuAncien(docs) {
@@ -44,7 +45,7 @@ function neufOuAncien(docs) {
     h('p', { class: 'chapeau' }, 'Une ', terme('sauvegarde'), ' est un fichier que tu as exporté depuis cette appli, sur ce téléphone ou un ancien.')));
 }
 
-export function reprend(depart, docs) { ({ profil: ecranProfil, epaule: ecranEpaule, objectif: ecranObjectif }[depart] || ecranProfil)(docs); }
+export function reprend(depart, docs) { ({ profil: ecranProfil, epaule: ecranEpaule, entrainement: ecranEntrainement, objectif: ecranObjectif }[depart] || ecranProfil)(docs); }
 
 export const CHAMPS = {
   age: () => champ({ nom: 'Âge', mode: 'numeric', unite: 'ans', max: 3 }),
@@ -81,20 +82,32 @@ function ecranEpaule(docs) {
     if (epaule.valeur === undefined) return epaule.dit('Choisis une réponse.');
     const sain = epaule.valeur === 'aucune'; if (!sain && quoi.valeur === undefined) return quoi.dit('Choisis une réponse.');
     await docs.ecrisPlusieurs({ profil: { ...docs.lis('profil'), epaule: epaule.valeur }, reglages: { ...docs.lis('reglages'), epaules: sain ? 'libre' : quoi.valeur, solidite: !sain } });
-    await avance(docs, 'objectif'); ecranObjectif(docs);
+    await avance(docs, 'entrainement'); ecranEntrainement(docs);
   })] }, etapes(2), epaule.noeud, quoi.noeud, aide));
 }
 
+function ecranEntrainement(docs) {
+  const r = docs.lis('reglages'), sain = docs.lis('profil').epaule === 'aucune', pleines = c => { c.noeud.querySelector('.options').classList.add('pleines'); return c; };
+  const materiel = pleines(choix({ nom: 'À la salle, tu préfères', valeur: 'machines', options: preferences })); materiel.noeud.hidden = true;
+  const niveau = pleines(choix({ nom: 'La musculation, pour toi', options: EXPERIENCES, change: v => { materiel.noeud.hidden = !v; } })), but = pleines(choix({ nom: 'Ton but', options: butsEnListe })), jours = choix({ nom: 'Séances par semaine', valeur: r.frequence || 3, options: [2, 3, 4, 5, 6].map(n => [n, String(n)]) });
+  montre(page({ titre: 'Ton entraînement', retour: () => ecranEpaule(docs), actions: [bouton('Continuer', async () => {
+    if (niveau.valeur === undefined) return niveau.dit('Choisis une réponse.');
+    if (but.valeur === undefined) return but.dit('Choisis une réponse.');
+    await docs.ecrisPlusieurs({ reglages: { ...docs.lis('reglages'), niveau: niveau.valeur, niveauLe: jourDe(), but: but.valeur, frequence: jours.valeur, preference: niveau.valeur ? materiel.valeur : 'machines' }, etat: { ...docs.lis('etat'), depart: 'objectif' } });
+    ecranObjectif(docs);
+  })] }, etapes(3), h('p', { class: 'chapeau' }, 'L\'appli s\'en sert pour choisir tes exercices, tes séries et tes charges. Tout se change plus tard.'), niveau.noeud, but.noeud, materiel.noeud, jours.noeud));
+}
+
 export const ACTIVITES = [[1.4, 'Assis la plupart du temps'], [1.55, 'Souvent debout ou en marche'], [1.7, 'Travail physique']];
-export const RYTHMES = [[0, 'Garder mon poids'], [300, 'Perdre doucement'], [500, 'Perdre plus vite']];
+export const RYTHMES = [[0, 'Garder mon poids'], [300, 'Perdre doucement'], [500, 'Perdre plus vite'], [-200, 'Prendre du poids doucement']];
 
 function ecranObjectif(docs) {
   const activite = choix({ nom: 'Tes journées, hors sport', options: ACTIVITES }), rythme = choix({ nom: 'Ton objectif de poids', options: RYTHMES });
   activite.noeud.querySelector('.options').classList.add('pleines'); rythme.noeud.querySelector('.options').classList.add('pleines');
-  montre(page({ titre: 'Ton objectif', retour: () => ecranEpaule(docs), actions: [bouton('Terminer', async () => {
+  montre(page({ titre: 'Tes calories', retour: () => ecranEntrainement(docs), actions: [bouton('Terminer', async () => {
     if (activite.valeur === undefined) return activite.dit('Choisis une réponse.');
     if (rythme.valeur === undefined) return rythme.dit('Choisis une réponse.');
     await docs.ecrisPlusieurs({ profil: { ...docs.lis('profil'), activite: activite.valeur, rythme: rythme.valeur }, etat: { ...docs.lis('etat'), depart: 'fini' } });
     (await import('./onglets.js')).ecranOnglets();
-  })] }, etapes(3), activite.noeud, rythme.noeud, h('p', { class: 'aide' }, '« Perdre plus vite » retire 500 calories par jour, et jamais plus.')));
+  })] }, etapes(4), activite.noeud, rythme.noeud, h('p', { class: 'aide' }, docs.lis('profil').age < 18 ? 'Avant 18 ans, ton corps grandit encore : l\'appli ne retire aucune calorie. Pour perdre du poids, parles-en à ton médecin.' : '« Perdre plus vite » retire 500 calories par jour, et jamais plus. « Prendre du poids doucement » en ajoute 200.')));
 }

@@ -25,3 +25,21 @@ Extrait de la **table de composition nutritionnelle des aliments Ciqual**, Anses
 - Une ou quelques séries légères sur l'exercice lui-même suffisent avant la musculation : Iversen et collègues, « No Time to Lift? », *Sports Medicine*, 2021,
   <https://pubmed.ncbi.nlm.nih.gov/34125411/>.
 - Choix de l'appli, sans source qui fixe un nombre exact : 5 minutes de cardio tranquille, puis une série de 10 au plus à environ la moitié de la charge, une seule par muscle.
+
+## Objectifs d'entraînement
+
+- Séries, charges et fréquence : position de l'American College of Sports Medicine (ACSM), 2026, <https://acsm.org/resistance-training-guidelines-update-2026/>. Force : charges lourdes, autour de 80 % du maximum et plus. Muscle : environ 10 séries par muscle et par semaine. Chaque grand muscle au moins deux fois par semaine.
+- Une série compte pour moitié sur un muscle qui aide : Pelland et collègues, 2024, article pas encore relu par d'autres chercheurs, <https://sportrxiv.org/index.php/server/preprint/view/460>.
+- Repos : Singer et collègues, 2024, <https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full>. Plus d'une minute aide un peu à prendre du muscle ; rien de net au-delà d'une minute et demie.
+- Deux exercices enchaînés : Zhang et collègues, 2025, <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12011898/>. Résultats comparables en moins de temps.
+- Charge maximale : formule d'Epley. Ces formules ne sont fiables que sur des séries d'environ 10 répétitions ou moins, <https://pubmed.ncbi.nlm.nih.gov/18714230/>.
+- Prendre du poids : petit surplus seulement, Slater et collègues, 2019, <https://www.frontiersin.org/articles/10.3389/fnut.2019.00131/full> ; Helms et collègues, 2023, <https://link.springer.com/article/10.1186/s40798-023-00651-y>.
+- **Choix de l'appli**, sans source qui fixe un nombre exact : les nombres de séries par niveau, 5 % de marge quand le but change, 10 % de moins après trois échecs de suite, 10 % (bas du corps) ou 5 % (haut) de plus au maximum après « Facile », les paliers des séries légères, 200 calories de surplus, l'ordre des exercices selon le matériel préféré.
+
+## Guide du débutant
+
+- Deux jours ou plus par semaine pour les grands muscles : Organisation mondiale de la santé, 2020, <https://bjsm.bmj.com/content/54/24/1451>.
+- Courbature : elle vient quelques heures après un effort inhabituel, <https://sante.fr/douleurs-musculaires-crampes-et-courbatures>.
+- Douleur dans la poitrine, essoufflement anormal, palpitations ou malaise pendant l'effort : les dix règles du Club des cardiologues du sport, <https://cif-ffc.fr/menuCif/telechargement/CEMcardio_10Regles_coeuretsport.pdf>.
+- Les premières semaines, la force vient surtout du geste appris : Folland et Williams, 2007, <https://pubmed.ncbi.nlm.nih.gov/17241104/>. Le muscle commence aussi à grossir dès le début.
+- Estimer combien de répétitions il reste est un bon repère, avec une erreur d'environ une répétition : Halperin et collègues, 2021, <https://sportrxiv.org/index.php/server/preprint/view/67>.

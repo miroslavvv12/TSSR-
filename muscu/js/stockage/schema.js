@@ -1,6 +1,6 @@
 // Forme attendue de chaque document. Ce qui vient d'un fichier importé est reconstruit champ par champ :
 // un champ inconnu, un mauvais type ou un nombre impossible fait refuser le fichier.
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 export class Invalide extends Error {}
 const non = (ou, quoi) => { throw new Invalide(`${ou} : ${quoi}`); };
 
@@ -31,30 +31,35 @@ const dico = (cle, f, max) => (v, ou) => {
 };
 const nutri = { kcal: nombre(0, 20000), p: nombre(0, 3000), g: nombre(0, 5000), l: nombre(0, 2500) };
 
+const but = parmi('forme', 'muscle', 'force');
 const serie = objet({ kg: peutEtre(nombre(0, 600)), r: peutEtre(entier(0, 500)), s: peutEtre(nombre(0, 36000)), fin: ms });
 const exoFait = objet({ id: ident, bloc: parmi('exo', 'solidite', 'cardio'), temps: ms, avis: peutEtre(parmi('facile', 'bien', 'dur')), sorti: bool, cible: peutEtre(entier(0, 36000)), series: liste(serie, 60) });
-const seance = objet({ id: ident, debut: ms, fin: ms, pause: ms, lieu, niveau: entier(0, 3), duree: peutEtre(entier(1, 300)), muscles: liste(muscle, 12), nom: peutEtre(texte(60)), exos: liste(exoFait, 60) });
+const seance = objet({ id: ident, debut: ms, fin: ms, pause: ms, lieu, niveau: entier(0, 3), but: peutEtre(but), note: peutEtre(texte(500)), duree: peutEtre(entier(1, 300)), muscles: liste(muscle, 12), nom: peutEtre(texte(60)), exos: liste(exoFait, 60) });
 const ligneRepas = objet({ id: ident, a: peutEtre(ident), nom: texte(160, 1), q: peutEtre(nombre(0, 20000)), ...nutri });
 const aliment = objet({ id: ident, nom: texte(160, 1), kcal: nombre(0, 900), p: nombre(0, 100), g: nombre(0, 100), l: nombre(0, 100), portion: nombre(1, 5000), unite: texte(40, 1), code: peutEtre((v, ou) => /^\d{8,14}$/.test(v) ? v : non(ou, 'code refusé')) });
 
 export const DOCUMENTS = {
   schema: objet({ v: entier(1, 999) }),
-  profil: objet({ sexe: parmi('homme', 'femme'), taille: entier(100, 250), age: entier(14, 100), ageLe: jour, epaule: parmi('aucune', 'droite', 'gauche', 'deux'), activite: parmi(1.4, 1.55, 1.7), rythme: parmi(0, 300, 500) }),
+  profil: objet({ sexe: parmi('homme', 'femme'), taille: entier(100, 250), age: entier(14, 100), ageLe: jour, epaule: parmi('aucune', 'droite', 'gauche', 'deux'), activite: parmi(1.4, 1.55, 1.7), rythme: parmi(-200, 0, 300, 500) }),
   pesees: liste(objet({ jour, kg: nombre(30, 300) }), 20000),
   tailles: liste(objet({ jour, cm: nombre(40, 250) }), 20000),
   // epaules : « choix » = l'utilisateur décide exercice par exercice, « libre » = tout est proposé, « doux » = rien qui charge l'épaule.
   // accordMedical : une information pour le résumé, qui ne bloque rien.
   reglages: objet({ verrou: parmi(0, 1, 5, 15), theme: parmi('auto', 'clair', 'sombre'), accordMedical: bool, accordLe: peutEtre(jour), epaules: parmi('libre', 'choix', 'doux'), niveau: entier(0, 3), niveauLe: peutEtre(jour), lieu, son: bool,
-    repos: peutEtre(entier(15, 600)), solidite: bool, espacer: bool, prenom: texte(30), objectif: peutEtre(entier(1, 14)), frequence: peutEtre(entier(1, 14)), elastiques: bool, codeBarres: bool, echauffement: bool }),
-  etat: objet({ creeLe: jour, sauvegardeLe: peutEtre(jour), depart: parmi('profil', 'epaule', 'objectif', 'fini'), hausseVue: peutEtre(jour), rappelLe: peutEtre(jour), plusTard: peutEtre(jour), espacerLe: peutEtre(jour) }),
+    repos: peutEtre(entier(15, 600)), solidite: bool, espacer: bool, prenom: texte(30), objectif: peutEtre(entier(1, 14)), frequence: peutEtre(entier(1, 14)), elastiques: bool, codeBarres: bool, echauffement: bool,
+    // But, répartition de la semaine, matériel préféré à la salle, matériel à la maison.
+    but, repartition: parmi('auto', 'corps', 'hautbas', 'ppl', 'quatre', 'miennes'), preference: parmi('machines', 'mixte', 'libres'), maison: liste(parmi('halteres', 'banc', 'barre', 'cage', 'traction', 'velo', 'corde'), 7) }),
+  etat: objet({ creeLe: jour, sauvegardeLe: peutEtre(jour), depart: parmi('profil', 'epaule', 'entrainement', 'objectif', 'fini'), hausseVue: peutEtre(jour), rappelLe: peutEtre(jour), plusTard: peutEtre(jour), espacerLe: peutEtre(jour), nouveautes: peutEtre(texte(20)) }),
   // Sorties d'épaule, une ligne par sortie.
   sorties: liste(objet({ id: ident, jour, heure, exo: peutEtre(ident), seance: peutEtre(ident), rentree: peutEtre(bool) }), 60000),
   // Jours prévus. muscles : null si l'appli choisit, une liste si l'utilisateur a rempli le jour lui-même.
   creneaux: liste(objet({ id: ident, jour, heure: peutEtre(heure), duree: peutEtre(entier(5, 300)), muscles: peutEtre(liste(muscle, 12)) }), 200),
   exosPerso: dico(ident, objet({ n: texte(60, 1), g: liste(muscle, 4), m: parmi('kg', 'reps', 'temps'), k: nombre(0, 400), p: nombre(0.25, 50), r: entier(1, 200), t: texte(400), salle: bool, risque: bool, secondes: bool }), 300),
   // absents : machines que la salle n'a pas. machines : réglage du siège, charge de départ et poids d'une plaque, exercice par exercice.
-  choixExos: objet({ favoris: liste(ident, 400), absents: liste(ident, 400), machines: dico(ident, objet({ note: texte(200), k: peutEtre(nombre(0, 600)), p: peutEtre(nombre(0.25, 50)) }), 400), autorises: liste(ident, 200), kine: liste(objet({ id: ident, jour }), 200), remis: liste(objet({ id: ident, jour }), 200) }),
-  modeles: liste(objet({ id: ident, nom: texte(60, 1), lieu, liste: liste((v, ou) => typeof v === 'string' && /^[a-z0-9_]{1,40}(:\d{1,3})?$/.test(v) ? v : non(ou, 'exercice refusé'), 40) }), 100),
+  choixExos: objet({ favoris: liste(ident, 400), absents: liste(ident, 400), machines: dico(ident, objet({ note: texte(200), k: peutEtre(nombre(0, 600)), p: peutEtre(nombre(0.25, 50)), barre: peutEtre(nombre(0, 60)) }), 400), autorises: liste(ident, 200), kine: liste(objet({ id: ident, jour }), 200), remis: liste(objet({ id: ident, jour }), 200) }),
+  modeles: liste(objet({ id: ident, nom: texte(60, 1), lieu, liste: liste((v, ou) => typeof v === 'string' && /^[a-z0-9_]{1,40}(:\d{1,3})?$/.test(v) ? v : non(ou, 'exercice refusé'), 40),
+    // Un par exercice de la liste, ou aucun : ce qui a été choisi à la main. avec : enchaîné avec le suivant.
+    details: liste(objet({ series: peutEtre(entier(1, 20)), kg: peutEtre(nombre(0, 600)), r: peutEtre(entier(1, 500)), s: peutEtre(entier(1, 3600)), repos: peutEtre(entier(0, 900)), avec: bool }), 40) }), 100),
   alimentsPerso: liste(aliment, 3000),
   recettes: liste(objet({ id: ident, nom: texte(80, 1), parts: entier(1, 50), ingredients: liste(objet({ a: ident, g: nombre(0, 20000) }), 60) }), 500),
   choixAliments: objet({ favoris: liste(ident, 500), recents: liste(ident, 60), cru: dico(ident, bool, 500), refuses: liste(ident, 300),
@@ -89,6 +94,6 @@ export const verifieTout = docs => {
 export const DEFAUTS = {
   pesees: [], tailles: [], sorties: [], creneaux: [], exosPerso: {}, modeles: [], alimentsPerso: [], recettes: [], repasTypes: [], courses: null, encours: null,
   choixExos: { favoris: [], absents: [], machines: {}, autorises: [], kine: [], remis: [] }, choixAliments: { favoris: [], recents: [], cru: {}, refuses: [], mots: {} },
-  reglages: { verrou: 5, theme: 'auto', accordMedical: false, accordLe: null, epaules: 'choix', niveau: 0, niveauLe: null, lieu: 'salle', son: true, repos: null, solidite: true, espacer: false, objectif: null, frequence: null, prenom: '', elastiques: false, codeBarres: false, echauffement: true },
+  reglages: { verrou: 5, theme: 'auto', accordMedical: false, accordLe: null, epaules: 'choix', niveau: 0, niveauLe: null, lieu: 'salle', son: true, repos: null, solidite: true, espacer: false, objectif: null, frequence: null, prenom: '', elastiques: false, codeBarres: false, echauffement: true, but: 'forme', repartition: 'auto', preference: 'machines', maison: [] },
 };
 export const identifiant = prefixe => prefixe + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, '0');

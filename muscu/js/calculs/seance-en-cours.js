@@ -1,7 +1,7 @@
 // La séance en cours : un objet simple, modifié par ces fonctions. Aucune ne compte les secondes :
 // tout se calcule à partir de l'heure de départ, donc tout reste juste après un écran verrouillé.
 import { exo, reposDe } from './tirage.js';
-import { serieLegere } from './charge.js';
+import { montee } from './force.js';
 
 export const ISO = { prep: 6, tenir: 10, pause: 4, fois: 5, bloc: 76 };
 const DEUX_HEURES = 2 * 3600000;
@@ -9,8 +9,14 @@ export const CHAUFFE = 300;
 
 // chauffe : { id } d'un cardio doux à faire avant, ou null. leger : propose une série légère à la première machine de chaque muscle.
 export function cree({ id, plan, muscles, lieu, niveau, duree, nom = null, infos, chauffe = null, leger = false }, ctx, t) {
-  return { v: 1, id, debut: t, lieu, niveau, duree, muscles, nom, pause: 0, pauseDepuis: null, index: 0, exoDepuis: t, repos: null, effort: null, action: t, sorties: 0, hautFini: false, terminee: null, chauffe, leger,
-    exos: plan.map(p => ligneSeance(p, ctx, infos(p.id))) };
+  return { v: 1, id, debut: t, lieu, niveau, but: ctx.but || 'forme', duree, muscles, nom, pause: 0, pauseDepuis: null, index: 0, exoDepuis: t, repos: null, effort: null, action: t, sorties: 0, hautFini: false, terminee: null, chauffe, leger,
+    exos: enchaine(plan.map(p => ligneSeance(p, ctx, infos(p.id))), plan, ctx) };
+}
+// duo : l'exercice avec lequel celui-ci s'enchaîne. Deux au plus, et seulement ceux qui ont des séries.
+function enchaine(exos, plan, ctx) {
+  const series = x => ['kg', 'reps'].includes(exo(x.id, ctx).m);
+  plan.forEach((p, i) => { const x = exos[i], y = exos[i + 1]; if (p.avec && p.avec === y?.id && !x.duo && series(x) && series(y)) { x.duo = y.id; y.duo = x.id; } });
+  return exos;
 }
 export function ligneSeance(p, ctx, { conseil, derniere, record }) {
   const e = exo(p.id, ctx);
@@ -31,11 +37,15 @@ export const resteRepos = (s, t) => s.repos ? s.repos.duree * 1000 - ((s.pauseDe
 
 export function va(s, i, t) { range(s, t); s.index = Math.max(0, Math.min(s.exos.length - 1, i)); s.exoDepuis = s.pauseDepuis ? null : t; s.effort = null; return touche(s, t); }
 
-export function valide(s, serie, e, t) {
+// ex : donne l'exercice d'un identifiant, utile quand deux exercices s'enchaînent.
+export function valide(s, serie, e, t, ex = null) {
   const x = courant(s);
   x.series.push({ kg: null, r: null, s: null, ...serie, fin: t });
   s.effort = null;
   s.repos = complet(x, e) && s.index === s.exos.length - 1 || e.m === 'iso' || e.m === 'temps' ? null : { debut: t, duree: x.cible.repos };
+  // Deux exercices enchaînés : le premier mène tout droit au second, et le repos, le plus long des deux, vient après.
+  const y = x.duo && ex ? s.exos.find(z => z.id === x.duo && !z.passe && !complet(z, ex(z.id))) : null;
+  if (y && y.series.length <= x.series.length) { s.repos = y.series.length < x.series.length ? null : { debut: t, duree: Math.max(x.cible.repos, y.cible.repos) }; va(s, s.exos.indexOf(y), t); }
   return touche(s, t);
 }
 export function prolonge(s, secondes, t) { if (s.repos) s.repos.duree = Math.max(0, s.repos.duree + secondes); return touche(s, t); }
@@ -50,12 +60,13 @@ export function finChauffe(s, t) {
   Object.assign(s, { chauffe: null, effort: null, debut: t, pause: 0, pauseDepuis: null, exoDepuis: t });
   return touche(s, t);
 }
-// Série légère à proposer maintenant, ou null : une par muscle, avant la première vraie série, seulement avec une charge.
+// Série légère à proposer maintenant, ou null : avant la première vraie série de chaque muscle, seulement avec une charge.
+// x.leger : nombre de séries légères faites, ou vrai si on n'en veut plus.
 export function legere(s, x, e) {
-  if (!s.leger || x.leger || x.series.length || x.passe || x.bloc !== 'exo' || e.m !== 'kg' || e.u === 's' || e.secondes) return null;
+  if (!s.leger || x.leger === true || x.series.length || x.passe || x.bloc !== 'exo' || e.m !== 'kg' || e.u === 's' || e.secondes) return null;
   if (s.exos.some(y => y !== x && y.muscle === x.muscle && (y.series.length || y.leger))) return null;
-  const kg = serieLegere(x.val?.kg ?? x.cible.kg, e);
-  return kg === null ? null : { kg, r: Math.min(10, x.cible.r ?? 10) };
+  const l = montee(x.val?.kg ?? x.cible.kg, x.cible.r, e, s.niveau), i = x.leger || 0;
+  return l[i] ? { ...l[i], n: i + 1, sur: l.length } : null;
 }
 // Machine prise : l'exercice suivant passe devant, celui-ci revient juste après. Rend faux s'il n'y en a pas d'autre.
 export function reporte(s, t) {
@@ -76,6 +87,7 @@ export function reprend(s, t) {
 }
 
 export function suivant(s) {
+  const d = s.exos.findIndex(y => y.id === courant(s).duo && !y.passe && y.avis === null); if (d >= 0) return d;
   for (let i = 1; i <= s.exos.length; i++) { const j = (s.index + i) % s.exos.length, x = s.exos[j]; if (!x.passe && x.avis === null && !(x.bloc !== 'exo' && x.series.length)) return j; }
   return -1;
 }
@@ -108,6 +120,6 @@ export const commencee = s => s.exos.some(x => x.series.length);
 export function termine(s, fin) {
   if (s.pauseDepuis !== null) { s.pause += Math.max(0, fin - s.pauseDepuis); s.pauseDepuis = null; } else range(s, fin);
   const faits = s.exos.filter(x => x.series.length || x.sorti);
-  return { id: s.id, debut: s.debut, fin: Math.max(s.debut, fin), pause: Math.min(s.pause, Math.max(0, fin - s.debut)), lieu: s.lieu, niveau: s.niveau, duree: s.duree, muscles: s.muscles, nom: s.nom,
+  return { id: s.id, debut: s.debut, fin: Math.max(s.debut, fin), pause: Math.min(s.pause, Math.max(0, fin - s.debut)), lieu: s.lieu, niveau: s.niveau, but: s.but ?? null, note: s.note || null, duree: s.duree, muscles: s.muscles, nom: s.nom,
     exos: faits.map(x => ({ id: x.id, bloc: x.bloc, temps: Math.round(x.temps), avis: x.avis, sorti: x.sorti, cible: x.cible.r ?? x.cible.s ?? null, series: x.series.map(y => ({ kg: y.kg, r: y.r, s: y.s === null ? null : Math.round(y.s), fin: y.fin })) })) };
 }

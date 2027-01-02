@@ -1,7 +1,8 @@
 // Rassemble les réglages et l'historique dont les calculs ont besoin.
 import { session } from '../session.js';
 import { derniersJours, jourSeance, historiqueExo, meilleure, musclesVus } from '../calculs/seances.js';
-import { conseille } from '../calculs/charge.js';
+import { conseille, echecsDeSuite } from '../calculs/charge.js';
+import { dosage } from '../calculs/objectif.js';
 import { exo } from '../calculs/tirage.js';
 import { jourDe } from '../calculs/dates.js';
 import { ajouteJours } from '../calculs/semaine.js';
@@ -13,7 +14,7 @@ export const toutesSeances = () => session.docs.noms('seances:').flatMap(lis).so
 // Ordre des séances par muscle : les deux dernières suffisent aux calculs de récupération, mais l'historique entier donne les records.
 export function contexte(extra = {}) {
   const r = lis('reglages'), c = lis('choixExos'), seances = extra.seances || toutesSeances();
-  return { lieu: r.lieu, epaules: r.epaules, fragile: (lis('profil')?.epaule || 'aucune') !== 'aucune', niveau: r.niveau, repos: r.repos, elastiques: r.elastiques, autorises: new Set(c.autorises), kine: new Set(c.kine.map(k => k.id)), absents: new Set(c.absents), machines: c.machines, favoris: new Set(c.favoris), perso: persoEnExos(lis('exosPerso')), derniers: derniersJours(seances), seances, reglages: r, aujourdhui: jourDe(), ...extra };
+  return { lieu: r.lieu, epaules: r.epaules, fragile: (lis('profil')?.epaule || 'aucune') !== 'aucune', niveau: r.niveau, but: r.but, preference: r.preference, maison: r.maison, repos: r.repos, elastiques: r.elastiques, autorises: new Set(c.autorises), kine: new Set(c.kine.map(k => k.id)), absents: new Set(c.absents), machines: c.machines, favoris: new Set(c.favoris), perso: persoEnExos(lis('exosPerso')), derniers: derniersJours(seances), seances, reglages: r, aujourdhui: jourDe(), ...extra };
 }
 // Un exercice créé par l'utilisateur a la même forme que ceux du catalogue.
 const persoEnExos = p => Object.fromEntries(Object.entries(p).map(([id, e]) => [id, { ...e, perso: 1, risque: e.risque ? 1 : 0, ...(e.secondes ? { u: 's' } : {}) }]));
@@ -40,9 +41,9 @@ export const dernierePesee = () => lis('pesees').map(p => p.jour).sort().at(-1) 
 export const dernierPoids = () => lis('pesees').sort((a, b) => a.jour.localeCompare(b.jour)).at(-1)?.kg ?? null;
 
 // Un exercice avec les réglages de sa machine : charge de départ et poids d'une plaque peuvent différer d'une salle à l'autre.
-export const exoRegle = (id, ctx) => { const e = exo(id, ctx), m = ctx.machines?.[id]; return m && e ? { ...e, k: m.k ?? e.k, p: m.p ?? e.p, note: m.note } : e; };
+export const exoRegle = (id, ctx) => { const e = exo(id, ctx), m = ctx.machines?.[id]; return m && e ? { ...e, k: m.k ?? e.k, p: m.p ?? e.p, ...(e.barre ? { barre: m.barre ?? e.barre } : {}), note: m.note } : e; };
 // Ce qu'il faut savoir d'un exercice avant de le faire : conseil, dernière fois, record.
 export function infosExo(id, ctx) {
   const e = exoRegle(id, ctx), h = historiqueExo(ctx.seances, id), derniere = h.at(-1) || null, r = meilleure(h.flatMap(x => x.series));
-  return { conseil: conseille(e, derniere || undefined, { niveau: ctx.niveau, aujourdhui: ctx.aujourdhui, muscleVu: (ctx.vus ||= musclesVus(ctx.seances, ctx))[e.g[0]], prudent: ctx.fragile }), derniere: derniere && { jour: derniere.jour, series: derniere.series.map(({ kg, r, s }) => ({ kg, r, s })), avis: derniere.avis }, record: r && { kg: r.kg, r: r.r, s: r.s } };
+  return { conseil: conseille(e, derniere || undefined, { niveau: ctx.niveau, aujourdhui: ctx.aujourdhui, muscleVu: (ctx.vus ||= musclesVus(ctx.seances, ctx))[e.g[0]], prudent: ctx.fragile, reps: dosage(e, ctx).r, change: !!derniere && (derniere.but !== ctx.but || derniere.niveau !== ctx.niveau), echecs: echecsDeSuite(h) }), derniere: derniere && { jour: derniere.jour, series: derniere.series.map(({ kg, r, s }) => ({ kg, r, s })), avis: derniere.avis }, record: r && { kg: r.kg, r: r.r, s: r.s } };
 }

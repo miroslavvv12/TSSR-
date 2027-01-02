@@ -14,7 +14,7 @@ const NOM = 'encours', CONTEXTE = 'seance-en-cours';
 export const vive = { s: null, perso: {}, machines: {}, reglages: {}, sorties: [] };
 let cle = null, file = Promise.resolve(), battement = null;
 
-export const exoVif = id => { const e = CATALOGUE[id] || vive.perso[id], m = vive.machines[id]; return m && e ? { ...e, k: m.k ?? e.k, p: m.p ?? e.p, note: m.note } : e; };
+export const exoVif = id => { const e = CATALOGUE[id] || vive.perso[id], m = vive.machines[id]; return m && e ? { ...e, k: m.k ?? e.k, p: m.p ?? e.p, ...(e.barre ? { barre: m.barre ?? e.barre } : {}), note: m.note } : e; };
 // Sans le code, seule la séance est ouverte.
 export const limitee = () => !session.docs;
 

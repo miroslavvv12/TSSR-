@@ -25,6 +25,13 @@ const MOTS = {
   met: ['estimation', 'Estimation', 'Un calcul moyen d\'après la durée, le type d\'effort et ton poids. L\'écart avec la réalité peut dépasser 30 %.'],
   cible: ['cible', 'La cible', 'Le nombre de calories à manger dans la journée pour suivre ton objectif. Touche « Mon calcul » pour voir d\'où il vient. Un jour au-dessus ne change rien : c\'est la moyenne de la semaine qui compte.'],
   cuit: ['cuit', 'Pesé cuit ou pesé cru', 'Le riz cru triple de poids en cuisant, à cause de l\'eau ; la viande en perd un quart. 100 g de riz cuit contiennent donc bien moins de calories que 100 g de riz cru.'],
+  max: ['charge maximale estimée', 'Charge maximale estimée', 'Le poids que tu pourrais sans doute soulever une seule fois. L\'appli le calcule à partir d\'une série de 10 répétitions ou moins, avec la formule d\'Epley. C\'est une estimation : ne l\'essaie pas pour vérifier.'],
+  duo: ['deux par deux', 'Deux par deux', 'Tu fais une série d\'un exercice, puis tout de suite une série d\'un autre, et tu te reposes après. On dit aussi « superset ». C\'est plus court et plus fatigant ; avec deux muscles différents, le résultat est le même.'],
+  disques: ['disques', 'Disques', 'Les poids ronds qu\'on enfile sur une barre, autant d\'un côté que de l\'autre. La barre compte aussi : une grande barre pèse le plus souvent 20 kilos.'],
+  composes: ['grand mouvement', 'Grand mouvement', 'Un exercice qui plie plusieurs articulations et fait travailler plusieurs muscles à la fois : presse, squat, développé, tirage. On les fait en premier, quand on est frais.'],
+  courbature: ['courbature', 'Courbature', 'Un muscle raide et sensible le lendemain ou le surlendemain d\'un effort nouveau. Ce n\'est ni une blessure, ni la preuve d\'une bonne séance.'],
+  surplus: ['surplus', 'Surplus', 'Manger un peu plus que ce que tu dépenses, pour aider le muscle à se construire. Un grand surplus ajoute surtout du gras.'],
   plaque: ['plaque', 'Plaque', 'Un bloc de poids de la machine. Passer à la plaque suivante ajoute souvent 2,5 ou 5 kilos.'],
 };
+export const MOTS_MUSCU = ['serie', 'repetition', 'repos', 'charge', 'plaque', 'disques', 'reserve', 'composes', 'isometrique', 'duo', 'recuperation', 'courbature', 'chargeTotale', 'max'];
 export const terme = (cle, autre) => h('button', { type: 'button', class: 'terme', onclick: () => feuille({ titre: MOTS[cle][1], texte: MOTS[cle][2] }) }, autre || MOTS[cle][0]);

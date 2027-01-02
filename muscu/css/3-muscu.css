@@ -36,7 +36,7 @@
 .s-tete { display: flex; align-items: center; padding-top: calc(var(--haut) + 6px); } .s-tete .rond:last-child { margin: 0 -12px 0 -4px; } .s-temps { flex: 1; display: flex; flex-direction: column; line-height: 1.15; padding-left: var(--e1); } .s-temps b { font-size: var(--t4); font-weight: 750; letter-spacing: -.02em; } .s-temps small { color: var(--doux); font-size: var(--t1); }
 .s-avance { display: flex; gap: 4px; } .s-avance i { flex: 1; height: 5px; border-radius: 3px; background: var(--trait); } .s-avance .fait { background: var(--dominante); } .s-avance .la { background: var(--action); } .s-avance .passe { background: repeating-linear-gradient(90deg, var(--trait) 0 4px, transparent 4px 8px); }
 .seance .scene { flex: 1 1 200px; height: auto; min-height: 110px; container: scene / size; } .seance .toile { position: absolute; inset: 0; }
-.s-exo { display: flex; flex-direction: column; gap: 1px; } .s-exo h1 { font-size: var(--t4); line-height: 1.15; } .s-sous { display: flex; justify-content: space-between; color: var(--doux); font-size: var(--t1); font-weight: 600; } .s-but { font-size: var(--t3); font-weight: 600; } .s-note { display: flex; gap: 6px; align-items: center; font-size: var(--t1); font-weight: 600; color: var(--lien); } .s-note .icone { width: 18px; height: 18px; } .s-court { color: var(--alerte); font-weight: 600; font-size: var(--t1); }
+.s-exo { display: flex; flex-direction: column; gap: 1px; } .s-exo h1 { font-size: var(--t4); line-height: 1.15; } .s-sous { display: flex; justify-content: space-between; color: var(--doux); font-size: var(--t1); font-weight: 600; } .s-but { font-size: var(--t3); font-weight: 600; } .s-note { display: flex; gap: 6px; align-items: center; font-size: var(--t1); font-weight: 600; color: var(--lien); } .s-note .icone { width: 18px; height: 18px; flex: none; } .s-note span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .s-court { color: var(--alerte); font-weight: 600; font-size: var(--t1); }
 .s-outils { display: flex; gap: var(--e2); flex: none; } .s-outils button { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-height: 44px; padding: 0 var(--e2); border-radius: var(--r1); background: var(--creux); font-size: var(--t1); font-weight: 650; color: var(--lien); } .s-outils button:active { background: var(--trait); } .s-outils .icone { width: 20px; height: 20px; }
 .s-bloc .s-legere { font-size: var(--t5); line-height: 1.15; }
 /* Scène basse : les boutons Départ et Arrivée cacheraient le corps. */
@@ -44,7 +44,7 @@
 /* Écran court, encoche comprise : le titre, puis le chrono, rapetissent ; l'aide s'efface une fois la première série faite. */
 @media (max-height: 900px) { .s-exo h1 { font-size: var(--t3); } .seance.s-souffle .s-outils { display: none; } }
 @media (max-height: 820px) { .seance .s-geant { font-size: var(--t6); } .seance.s-apres .s-outils { display: none; } .seance { gap: 6px; } .s-bas, .s-champs { gap: 6px; } .s-bloc .s-legere { font-size: var(--t4); } }
-@media (max-height: 700px) { .bouton.gros { min-height: 56px; } .s-petit { display: none; } }
+@media (max-height: 700px) { .seance, .s-bas, .s-champs { gap: 5px; } .bouton.gros { min-height: 56px; } .seance .s-champ > div > button { min-height: 54px; } .seance .s-champ b { line-height: 54px; font-size: 2.2rem; } .s-petit { display: none; } }
 /* Fin du repos : un cadre s'allume une seconde et demie. */
 .seance.a-toi::after { content: ''; position: fixed; inset: 0; z-index: 5; pointer-events: none; border: 12px solid var(--action); opacity: 0; animation: a-toi 1.6s step-end; } @keyframes a-toi { 0% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) { .seance.a-toi::after { animation: a-toi-fond 1.6s ease-out; } @keyframes a-toi-fond { 0%, 35%, 70% { opacity: 1; } 18%, 52%, 100% { opacity: 0; } } }
@@ -68,3 +68,10 @@
 .etiquette-muscle { padding: 4px 12px; border-radius: var(--rond); background: var(--muscle); color: #FFF; font-size: var(--t1); font-weight: 650; } .etiquette-muscle.second { background: none; color: var(--texte); box-shadow: inset 0 0 0 1.5px var(--muscle2); } .consigne { font-size: 1.125rem; line-height: 1.5; } .carte.risque { background: var(--alerte-fond); } .carte.risque .fort { display: flex; align-items: center; gap: var(--e2); color: var(--alerte); } .carte.risque .alt { background: var(--carte); border-radius: var(--r1); }
 /* Téléphone réglé en affichage agrandi : 320 px de large. */
 @media (max-width: 340px) { .muscles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Disques d'une barre, exercices enchaînés, cartes « nouveau » et « guide » */
+.s-disques { text-align: center; color: var(--doux); font-size: var(--t1); font-weight: 600; margin-top: calc(-1 * var(--e1)); }
+.lie { display: flex; align-items: center; gap: 4px; color: var(--lien); font-weight: 600; } .lie .icone { width: 16px; height: 16px; }
+.nouveau h2 { display: flex; align-items: center; gap: var(--e2); font-size: var(--t3); } .nouveau .icone { color: var(--lien); flex: none; }
+.chiffres.serres { gap: var(--e1); } .chiffres.serres .chiffre { padding: var(--e2) var(--e3); box-shadow: none; background: var(--fond); } .chiffres.serres b { font-size: var(--t2); }
+.guide .puces { padding: 0 var(--e4) var(--e4) 36px; } .mots { gap: var(--e2) var(--e4); } .note { white-space: pre-wrap; overflow-wrap: anywhere; }

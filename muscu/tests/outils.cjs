@@ -36,13 +36,15 @@ const touche = (p, nom) => p.getByRole('button', { name: nom, exact: true }).cli
 const radio = (p, nom) => p.getByRole('radio', { name: nom, exact: true }).click();
 const code = async (p, c) => { for (const x of c) await p.locator('.touche', { hasText: x }).click(); };
 // Premier lancement complet. Valeurs inventées.
-async function premierLancement(p, { chiffres = '493817', epaule = 'La gauche', quoi = 'Je décide, exercice par exercice', ancienne = false } = {}) {
+async function premierLancement(p, { chiffres = '493817', epaule = 'La gauche', quoi = 'Je décide, exercice par exercice', experience = 'Je débute, ou je reprends', but = 'Être en forme', materiel = null, ancienne = null } = {}) {
   await touche(p, 'Commencer'); await p.getByText('Choisis ton code').waitFor(); await code(p, chiffres); await p.getByText('Retape ton code').waitFor(); await code(p, chiffres);
   await p.getByText('Ta clé de secours').waitFor(); const cle = (await p.locator('.cle span').allTextContents()).join('-');
   await touche(p, 'Elle est rangée'); await p.getByLabel('Les 4 derniers caractères de la clé').fill(cle.slice(-4)); await touche(p, 'Continuer');
   await touche(p, 'Non, je commence');
   await radio(p, 'Homme'); await p.getByLabel('Âge').fill('35'); await p.getByLabel('Taille').fill('178'); await p.getByLabel('Poids').fill('77,5'); await touche(p, 'Continuer');
-  if (ancienne) { await radio(p, 'Non'); await radio(p, 'Oui'); } else { await radio(p, epaule); if (epaule !== 'Non') await radio(p, quoi); } await touche(p, 'Continuer');
+  // ancienne : numéro d'une version déjà publiée, dont les questions étaient différentes.
+  if (ancienne && ancienne < '1.2') { await radio(p, 'Non'); await radio(p, 'Oui'); } else { await radio(p, epaule); if (epaule !== 'Non') await radio(p, quoi); } await touche(p, 'Continuer');
+  if (!ancienne) { await radio(p, experience); await p.getByRole('radio', { name: but }).click(); if (materiel) await p.getByRole('radio', { name: materiel }).click(); await touche(p, 'Continuer'); }
   await radio(p, 'Assis la plupart du temps'); await radio(p, 'Perdre doucement'); await touche(p, 'Terminer');
   await p.locator('.onglets').waitFor();
   return cle;
@@ -66,7 +68,7 @@ async function joue(essais, { moteur = 'webkit', seul = '', avant = premierLance
   const s = await serveur(), choisis = essais.filter(([n]) => n.includes(seul)); let ko = 0;
   const un = async ([n, f, plus = {}]) => {
     const a = await ouvre({ base: 'about:blank', moteur: plus.moteur || moteur, reducedMotion: 'reduce', ...options, ...plus.options }); a.page.setDefaultTimeout(8000);
-    try { if (plus.avant !== null) { if (plus.horloge !== false) await a.page.clock.install(); await a.page.goto(s.base); await avant(a.page); } await f(a.page, { ...a, serveur: s }); const e = a.erreurs.filter(x => !SANS_GRAVITE.test(x) && !plus.tolere?.test(x)); if (e.length) throw new Error(e.join(' | ')); console.log('ok    ' + n); }
+    try { if (plus.avant !== null) { if (plus.horloge !== false) await a.page.clock.install(); await a.page.goto(s.base); await avant(a.page, plus.depart); } await f(a.page, { ...a, serveur: s }); const e = a.erreurs.filter(x => !SANS_GRAVITE.test(x) && !plus.tolere?.test(x)); if (e.length) throw new Error(e.join(' | ')); console.log('ok    ' + n); }
     catch (e) { ko++; console.log('ECHEC ' + n + '\n      ' + e.message.slice(0, 600)); } finally { await a.ferme().catch(() => {}); }
   };
   for (let i = 0; i < choisis.length; i += 3) await Promise.all(choisis.slice(i, i + 3).map(un));

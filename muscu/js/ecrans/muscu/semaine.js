@@ -5,10 +5,13 @@ import { MUSCLES } from '../../donnees/donnees.js';
 import { ajouteJours, lundiDe, nomJour, noms, frequenceParDefaut } from '../../calculs/semaine.js';
 import { jourSeance, dureeSeance, musclesTravailles } from '../../calculs/seances.js';
 import { fichierCalendrier } from '../../calculs/ics.js';
-import { h, icone, montre, page, feuille, champ, section, annonce, choisis } from '../dom.js';
+import { h, icone, montre, page, feuille, champ, section, annonce, choisis, liste, ligne } from '../dom.js';
 import { contexte } from '../contexte.js';
 import { partageFichier } from '../sauvegardes.js';
-import { prochaines } from './conseil.js';
+import { prochaines, titreDe } from './conseil.js';
+import { choisisRepartition } from '../reglages/entrainement.js';
+import { REPARTITIONS } from '../../calculs/repartition.js';
+import { lance } from './modeles.js';
 import { dureeHabituelle } from '../../calculs/semaine.js';
 import { maj, minutes, heureTexte, heure, quand } from '../formats.js';
 
@@ -19,8 +22,9 @@ export function ecran({ retour, decalage = 0 }) {
   const ajoute = jour => change(l => { l.push({ id: identifiant('c'), jour, heure: null, duree: null, muscles: null }); });
 
   async function ouvre(c) {
-    const r = await feuille({ titre: `${quand(c.jour, auj)} : ${noms(c.muscles)}`, texte: [h('p', { class: 'doux' }, c.raison), h('div', { class: 'liste' }, ...[['lance', 'Voir la séance', 'lecture'], ['muscles', 'Choisir les muscles', 'muscu'], c.verrou && ['libre', 'Laisser l\'appli choisir', 'melange'], ['heure', c.heure ? 'Heure : ' + heureTexte(c.heure) : 'Ajouter une heure', 'chrono'], ['duree', 'Durée : ' + (c.duree ? minutes(c.duree) : 'habituelle'), 'chrono'], ['jour', 'Déplacer', 'calendrier'], ['ics', 'Ajouter au calendrier de l\'iPhone', 'partage'], ['retire', 'Supprimer ce jour', 'poubelle']].filter(Boolean).map(([v, t, ic]) => h('button', { type: 'button', class: 'ligne', onclick: e => e.target.closest('dialog').ferme(v) }, icone(ic), h('span', { class: 'corps' }, t))))], boutons: [['Fermer', null]] });
+    const r = await feuille({ titre: `${quand(c.jour, auj)} : ${titreDe(c)}`, texte: [h('p', { class: 'doux' }, c.raison), h('div', { class: 'liste' }, ...[['lance', 'Voir la séance', 'lecture'], ['muscles', 'Choisir les muscles', 'muscu'], c.verrou && ['libre', 'Laisser l\'appli choisir', 'melange'], ['heure', c.heure ? 'Heure : ' + heureTexte(c.heure) : 'Ajouter une heure', 'chrono'], ['duree', 'Durée : ' + (c.duree ? minutes(c.duree) : 'habituelle'), 'chrono'], ['jour', 'Déplacer', 'calendrier'], ['ics', 'Ajouter au calendrier de l\'iPhone', 'partage'], ['retire', 'Supprimer ce jour', 'poubelle']].filter(Boolean).map(([v, t, ic]) => h('button', { type: 'button', class: 'ligne', onclick: e => e.target.closest('dialog').ferme(v) }, icone(ic), h('span', { class: 'corps' }, t))))], boutons: [['Fermer', null]] });
     const modifie = f => change(l => { f(l.find(x => x.id === c.id)); });
+    if (r === 'lance' && c.modele) return lance(c.modele, () => refait(), { direct: true, creneau: c.jour === auj ? c.id : null });
     if (r === 'lance') return (await import('./apercu.js')).ecran({ retour: () => refait(), muscles: c.muscles, minutes: c.duree ?? dureeHabituelle(ctx.seances), lieu: ctx.lieu, solidite: c.solidite, creneau: c.jour === auj ? c.id : null });
     if (r === 'retire') return change(l => l.filter(x => x.id !== c.id));
     if (r === 'libre') return modifie(x => { x.muscles = null; });
@@ -33,17 +37,18 @@ export function ecran({ retour, decalage = 0 }) {
   const ligneJour = j => {
     const faites = ctx.seances.filter(s => jourSeance(s) === j), dus = suite.filter(c => c.jour === j && (c.prevue || aucun)), passe = j < auj;
     return h('li', { class: 'jour' + (j === auj ? ' la' : '') + (passe ? ' passe' : '') }, h('div', { class: 'jour-nom' }, h('b', {}, maj(nomJour(j, true)).replace('.', '')), h('span', { class: 'nb' }, +j.slice(8))),
-      h('div', { class: 'jour-corps' }, ...faites.map(s => h('button', { type: 'button', class: 'jour-seance faite', onclick: async () => (await import('../progres/seance-passee.js')).ecran(s.id, { retour: () => refait() }) }, icone('ok'), h('span', { class: 'corps' }, h('b', {}, noms(musclesTravailles(s, ctx).length ? musclesTravailles(s, ctx) : s.muscles) || 'Séance'), h('small', {}, minutes(dureeSeance(s) / 60000) + ' · ' + heure(s.debut))))),
-        ...dus.map(c => h('button', { type: 'button', class: 'jour-seance' + (c.verrou ? ' verrou' : '') + (c.prevue ? '' : ' idee'), onclick: () => c.prevue ? ouvre(c) : garde(c) }, h('span', { class: 'corps' }, h('b', {}, noms(c.muscles)), h('small', {}, [c.prevue ? '' : 'Proposition', heureTexte(c.heure), c.duree ? minutes(c.duree) : '', c.solidite ? 'bloc solidité' : '', c.verrou ? 'choisi par toi' : ''].filter(Boolean).join(' · ') || c.raison)), icone(c.verrou ? 'cadenas' : 'suite')))),
+      h('div', { class: 'jour-corps' }, ...faites.map(s => h('button', { type: 'button', class: 'jour-seance faite', onclick: async () => (await import('../progres/seance-passee.js')).ecran(s.id, { retour: () => refait() }) }, icone('ok'), h('span', { class: 'corps' }, h('b', {}, s.nom || noms(musclesTravailles(s, ctx).length ? musclesTravailles(s, ctx) : s.muscles) || 'Séance'), h('small', {}, minutes(dureeSeance(s) / 60000) + ' · ' + heure(s.debut))))),
+        ...dus.map(c => h('button', { type: 'button', class: 'jour-seance' + (c.verrou ? ' verrou' : '') + (c.prevue ? '' : ' idee'), onclick: () => c.prevue ? ouvre(c) : garde(c) }, h('span', { class: 'corps' }, h('b', {}, titreDe(c)), h('small', {}, [c.prevue ? '' : 'Proposition', heureTexte(c.heure), c.duree ? minutes(c.duree) : '', c.solidite ? 'bloc solidité' : '', c.verrou ? 'choisi par toi' : ''].filter(Boolean).join(' · ') || c.raison)), icone(c.verrou ? 'cadenas' : 'suite')))),
       passe ? null : h('button', { type: 'button', class: 'rond jour-plus', 'aria-label': `Ajouter une séance ${nomJour(j)}`, onclick: () => ajoute(j) }, icone('plus')));
   };
   // Une proposition touchée devient un jour choisi.
   const garde = c => change(l => { l.push({ id: identifiant('c'), jour: c.jour, heure: null, duree: null, muscles: null }); });
-  const freq = ctx.reglages.frequence || frequenceParDefaut(ctx.seances, auj);
+  const rep = ctx.reglages.repartition, freq = ctx.reglages.frequence || frequenceParDefaut(ctx.seances, auj);
   montre(page({ titre: 'Ma semaine', retour },
     h('div', { class: 'entre' }, h('button', { type: 'button', class: 'rond', 'aria-label': 'Semaine précédente', disabled: decalage <= -8, onclick: () => refait(decalage - 1) }, icone('retour')), h('h2', { class: 'centre' }, decalage === 0 ? 'Cette semaine' : decalage === 1 ? 'La semaine prochaine' : 'Semaine du ' + +lundi.slice(8) + ' ' + new Date(lundi + 'T12:00').toLocaleDateString('fr-FR', { month: 'long' })), h('button', { type: 'button', class: 'rond', 'aria-label': 'Semaine suivante', disabled: decalage >= 1, onclick: () => refait(decalage + 1) }, icone('suite'))),
-    h('p', { class: 'chapeau' }, aucun ? 'Touche + sur les jours où tu comptes aller à la salle. L\'appli choisit les muscles.' : 'L\'appli remplit les jours libres autour de ceux que tu as choisis, et recalcule après chaque séance.'),
+    h('p', { class: 'chapeau' }, aucun ? 'Touche + sur les jours où tu comptes aller à la salle. ' + (rep === 'miennes' ? 'Tes séances y viennent à tour de rôle.' : rep === 'auto' ? 'L\'appli choisit les muscles.' : 'Les muscles suivent ta répartition.') : 'L\'appli remplit les jours libres autour de ceux que tu as choisis, et recalcule après chaque séance.'),
     aucun && decalage === 0 ? h('div', { class: 'champ' }, h('p', { class: 'etiquette', id: 'freq' }, 'Combien de séances cette semaine ?'), h('div', { class: 'bande', role: 'radiogroup', 'aria-labelledby': 'freq' }, ...[1, 2, 3, 4, 5, 6].map(n => h('button', { type: 'button', role: 'radio', class: 'puce', 'aria-checked': String(n === freq), onclick: async () => { await session.docs.change('reglages', r => { r.frequence = n; }); refait(); } }, String(n))))) : null,
+    liste(ligne({ nom: 'Répartition des muscles', valeur: REPARTITIONS[rep].n, ouvre: () => choisisRepartition(() => refait()) })),
     h('ul', { class: 'semaine' }, ...jours.map(ligneJour)),
     !aucun && decalage >= 0 ? h('button', { type: 'button', class: 'lien', onclick: async () => { if (await feuille({ titre: 'Vider les jours prévus ?', texte: 'Tes séances déjà faites restent.', boutons: [['Vider', true], ['Annuler', null]] })) change(() => []); } }, 'Vider mes jours prévus') : null,
     section('Rappel', h('p', { class: 'aide' }, 'L\'appli ne peut pas t\'envoyer de notification quand elle est fermée. Touche une séance prévue, puis « Ajouter au calendrier de l\'iPhone » : c\'est lui qui te préviendra, une heure avant.'))));

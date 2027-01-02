@@ -2,6 +2,13 @@
 import { nombreSaisi } from '../../calculs/dates.js';
 import { h, icone, feuille, champ, annonce } from '../dom.js';
 import { nb } from '../formats.js';
+import { disques } from '../../calculs/force.js';
+
+// « Par côté : 2 × 25 + 1,25 · barre 20 kg ». Court : la séance tient sur un écran.
+export function disquesDe(kg, e) {
+  const d = disques(kg, e.barre); if (!d) return `Moins lourd que la barre vide (${nb(e.barre)} kg)`;
+  return (d.cote.length ? `Par côté : ${[...new Set(d.cote)].map(x => { const n = d.cote.filter(y => y === x).length; return (n > 1 ? n + ' × ' : '') + nb(x); }).join(' + ')} · barre ${nb(e.barre)} kg` : `Barre vide, ${nb(e.barre)} kg`) + (d.reste ? `. Il manque ${nb(d.reste)} kg` : '');
+}
 
 // Gros boutons − et +. Un appui long fait défiler ; toucher le chiffre permet de le taper.
 export function reglette(nom, valeur, { pas, min, max, unite = '', change }) {

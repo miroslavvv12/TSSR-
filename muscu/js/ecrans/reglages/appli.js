@@ -3,9 +3,13 @@ import * as coffre from '../../securite/coffre.js';
 import { detruit } from '../../stockage/base.js';
 import { migre, prepareRetour } from '../../stockage/migrations.js';
 import { vive } from '../../seance-vive.js';
-import { session } from '../../session.js';
+import { session, sansVerrouImmediat } from '../../session.js';
+import { tableur as fichierTableur } from '../../calculs/tableur.js';
+import { jourDe } from '../../calculs/dates.js';
+import { contexte } from '../contexte.js';
+import { partageFichier } from '../sauvegardes.js';
 import { VERSION } from '../../version.js';
-import { h, montre, page, bouton, feuille, section } from '../dom.js';
+import { h, montre, page, bouton, feuille, section, annonce } from '../dom.js';
 import { ecranCode } from '../code.js';
 import { essaie } from '../ouverture.js';
 
@@ -33,6 +37,21 @@ export async function ecranMaj({ retour }) {
   info.replaceChildren(...lignes);
 }
 
+// Seule l'adresse part. Celui qui la reçoit a sa propre appli, vide, avec son propre code.
+export async function partage() {
+  const url = new URL('./', document.baseURI).href;
+  if (!await feuille({ titre: 'Partager l\'appli', texte: ['Tu envoies seulement l\'adresse. La personne aura sa propre appli, vide, avec son propre code. Elle ne verra rien de toi, et tu ne verras rien d\'elle.', 'Il lui faut un iPhone : elle ouvre l\'adresse dans Safari, et l\'appli lui montre comment l\'installer.'], boutons: [['Envoyer l\'adresse', true], ['Annuler', null]] })) return;
+  await sansVerrouImmediat(async () => {
+    if (navigator.share) try { await navigator.share({ title: 'Muscu', url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); annonce('Adresse copiée.'); } catch { await feuille({ titre: 'L\'adresse', texte: h('p', { class: 'cle une' }, url), boutons: [['Fermer', null]] }); }
+  });
+}
+export async function tableur() {
+  const ctx = contexte(); if (!ctx.seances.length) return annonce('Aucune séance enregistrée pour l\'instant.');
+  if (!await feuille({ titre: 'Tes séances dans un tableur', texte: 'Date, exercice, charge et répétitions de chaque série. Ce fichier n\'est pas chiffré : celui qui l\'a peut le lire. Il ne remplace pas une sauvegarde.', boutons: [['Créer le fichier', true], ['Annuler', null]] })) return;
+  if (await partageFichier(fichierTableur(ctx.seances, ctx), `seances-${jourDe()}.csv`, 'text/csv')) annonce('Fichier créé.');
+}
+
 const points = (...l) => h('ul', { class: 'puces' }, ...l.map(t => h('li', {}, t)));
 export function ecranProtection({ retour }) {
   montre(page({ titre: 'Ta protection', retour },
@@ -56,7 +75,8 @@ export function ecranSources({ retour }) {
   montre(page({ titre: 'Sources et limites', retour },
     h('p', { class: 'encadre' }, 'Cette appli compte et conseille. Elle ne soigne pas, ne pose aucun diagnostic et ne remplace pas ton médecin, ton chirurgien ou ton kiné.'),
     section('Aliments', points('Table Ciqual 2025 de l\'Anses, 3 341 aliments (licence ouverte). 143 aliments sans valeur de calories n\'ont pas été repris.', 'Les aliments courants ont une valeur moyenne et une portion supposée, que tu peux corriger.', 'Codes-barres : Open Food Facts, base libre (licence ODbL), remplie par ses utilisateurs. Vérifie avec l\'étiquette.')),
-    section('Calculs', points('Calories au repos : formule de Mifflin et St Jeor (1990). L\'écart avec la réalité dépasse parfois 10 %.', 'Protéines : 1,4 à 1,6 g par kilo, dans la fourchette conseillée par l\'International Society of Sports Nutrition (2017).', 'Calories dépensées : moyennes du Compendium of Physical Activities. Jamais ajoutées à ce qu\'il te reste.', 'Progression des charges : par petites étapes, comme le conseille l\'American College of Sports Medicine (2009).', 'Échauffement : des séries légères sur la machine elle-même, comme le retient une revue d\'études de 2021 (Iversen et collègues, Sports Medicine). Les 5 minutes tranquilles et la moitié de la charge sont des choix de l\'appli.')),
+    section('Calculs', points('Calories au repos : formule de Mifflin et St Jeor (1990). L\'écart avec la réalité dépasse parfois 10 %.', 'Protéines : 1,4 à 1,6 g par kilo, ou 1,6 à 2 g si ton but est le muscle ou la force. C\'est la fourchette conseillée par l\'International Society of Sports Nutrition (2017).', 'Pour prendre du poids : 200 calories de plus par jour, un petit surplus. Un plus grand ajoute surtout du gras (Helms et collègues, 2023).', 'Calories dépensées : moyennes du Compendium of Physical Activities. Jamais ajoutées à ce qu\'il te reste.', 'Progression des charges : par petites étapes, comme le conseille l\'American College of Sports Medicine (2009).', 'Échauffement : des séries légères sur la machine elle-même, comme le retient une revue d\'études de 2021 (Iversen et collègues, Sports Medicine). Les 5 minutes tranquilles et la moitié de la charge sont des choix de l\'appli.')),
+    section('Entraînement', points('Séries, répétitions et repos selon ton but : position de l\'American College of Sports Medicine (2026), appuyée sur 137 revues d\'études. Force : charges lourdes, autour de 80 % du maximum. Muscle : environ 10 séries par semaine et par muscle. Chaque grand muscle deux fois par semaine.', 'Repos : plus d\'une minute aide un peu à prendre du muscle, et au-delà d\'une minute et demie rien de net (Singer et collègues, 2024). Pour la force, l\'appli prévoit plus long.', 'Séries par muscle : un muscle qui aide compte pour une demi-série (Pelland et collègues, 2024).', 'Deux par deux : force et muscle comparables pour moins de temps, surtout avec deux muscles différents (Zhang et collègues, 2025).', 'Charge maximale : formule d\'Epley, seulement à partir de séries de 10 répétitions ou moins. Au-delà, l\'erreur devient trop grande.', 'Les nombres exacts de chaque niveau, les séries légères avant une charge lourde et la baisse de 10 % après trois échecs sont des choix de l\'appli.')),
     section('Corps en 3D', points('Modèle adapté de Z-Anatomy (Gauthier Kervyn, Marcin Zielinski), lui-même tiré de BodyParts3D (Database Center for Life Science, Japon). Licence Creative Commons BY-SA 4.0 : le modèle de l\'appli est partagé aux mêmes conditions.', 'Muscles choisis, simplifiés et animés pour l\'appli. C\'est un dessin pour comprendre un mouvement, pas un document médical.')),
     section('iPhone', points('Une appli web ne peut ni vibrer, ni envoyer un rappel quand elle est fermée, ni lire Apple Santé.', 'Pour un rappel, ajoute la séance au calendrier depuis « Ma semaine ».'))));
 }

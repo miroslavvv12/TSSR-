@@ -10,8 +10,10 @@ import { pageOnglet } from '../onglets.js';
 import { vignette } from '../../trois/vue.js';
 import { vive } from '../../seance-vive.js';
 import { minutes, quand, heureTexte, pluriel } from '../formats.js';
-import { conseilDuMoment, prepare, secondesDuPlan, soliditePossible, prochaines } from './conseil.js';
+import { conseilDuMoment, titreDe, prepare, secondesDuPlan, soliditePossible, prochaines } from './conseil.js';
 import { choixMuscles } from './corps.js';
+import { planDe, lance as lanceModele } from './modeles.js';
+import { NOUVEAUTES, ecranNouveautes, nouveautesVues } from '../reglages/entrainement.js';
 
 
 // Ce qui est choisi reste là quand on va voir un autre onglet.
@@ -27,11 +29,12 @@ export async function ecran() {
   /* ---- Conseillé maintenant ---- */
   const carteConseil = () => {
     if (!conseil) return null;
-    const p = prepare({ muscles: conseil.muscles, minutes: conseil.duree, lieu: choix.lieu, solidite: conseil.solidite }, ctx), lance = () => ouvreApercu({ muscles: conseil.muscles, minutes: conseil.duree, lieu: choix.lieu, solidite: conseil.solidite, creneau: conseil.prevue ? conseil.id : null });
+    const m = conseil.modele, lieu = m?.lieu || choix.lieu, creneau = conseil.prevue ? conseil.id : null, cm = m && { ...ctx, lieu };
+    const p = m ? { plan: planDe(m, cm), ctx: cm } : prepare({ muscles: conseil.muscles, minutes: conseil.duree, lieu, solidite: conseil.solidite }, ctx), lance = () => m ? lanceModele(m, ici, { direct: true, creneau }) : ouvreApercu({ muscles: conseil.muscles, minutes: conseil.duree, lieu: choix.lieu, solidite: conseil.solidite, creneau });
     const titre = conseil.pourAujourdhui ? 'Conseillé maintenant' : 'Prochaine séance : ' + quand(conseil.jour, ctx.aujourdhui).toLowerCase();
-    if (plusTard && conseil.pourAujourdhui) return h('button', { type: 'button', class: 'conseil-replie', onclick: lance }, h('span', {}, h('small', {}, 'Conseillé aujourd\'hui'), noms(conseil.muscles)), icone('suite'));
+    if (plusTard && conseil.pourAujourdhui) return h('button', { type: 'button', class: 'conseil-replie', onclick: lance }, h('span', {}, h('small', {}, 'Conseillé aujourd\'hui'), titreDe(conseil)), icone('suite'));
     return h('section', { class: 'conseil', 'aria-label': titre },
-      h('p', { class: 'conseil-haut' }, titre), h('h2', {}, noms(conseil.muscles)), h('p', { class: 'conseil-infos' }, `${minutes(secondesDuPlan(p.plan, p.ctx) / 60)} · ${pluriel(p.plan.length, 'exercice')} · ${choix.lieu === 'salle' ? 'Salle' : 'Maison'}${conseil.heure ? ' · ' + heureTexte(conseil.heure) : ''}`),
+      h('p', { class: 'conseil-haut' }, titre), h('h2', {}, titreDe(conseil)), h('p', { class: 'conseil-infos' }, `${minutes(secondesDuPlan(p.plan, p.ctx) / 60)} · ${pluriel(p.plan.length, 'exercice')} · ${lieu === 'salle' ? 'Salle' : 'Maison'}${conseil.heure ? ' · ' + heureTexte(conseil.heure) : ''}`),
       h('div', { class: 'conseil-vues', 'aria-hidden': 'true' }, ...p.plan.slice(0, 4).map(x => vignette(x.id)), p.plan.length > 4 && h('span', { class: 'reste' }, '+' + (p.plan.length - 4))),
       h('p', { class: 'conseil-raison' }, conseil.raison),
       h('button', { type: 'button', class: 'bouton principal', onclick: lance }, icone('lecture'), 'Lancer'),
@@ -54,7 +57,7 @@ export async function ecran() {
   const modeles = [...MODELES.map(m => ({ ...m, fixe: true })), ...session.docs.lis('modeles')], aujourdhui = session.docs.lis('sorties').filter(s => s.jour === ctx.aujourdhui).length, suite = prochaines(ctx).filter(c => c.prevue);
   const p = pageOnglet('muscu', r.prenom ? 'Bonjour ' + r.prenom : 'Muscu',
     vive.s && h('button', { type: 'button', class: 'bouton principal reprise', onclick: va('./seance.js', 'ecran') }, icone('lecture'), 'Reprendre la séance en cours'),
-    carteConseil(),
+    carteNouveau(ctx, ici), carteConseil(),
     h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '146 gestes en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
     section('Choisis tes muscles', corps.noeud),
     section('Combien de temps', durees), section('Où', lieux),
@@ -63,6 +66,14 @@ export async function ecran() {
     ctx.fragile && section('Épaules', h('div', { class: 'carte' }, h('p', {}, aujourdhui ? h('b', {}, pluriel(aujourdhui, 'sortie') + ' aujourd\'hui') : 'Aucune sortie aujourd\'hui'), h('button', { type: 'button', class: 'bouton danger-discret', onclick: async () => { const E = await import('../epaule.js'), x = await E.sortieEpaule(); if (x === 'non') E.ecranUrgence({ retour: ici }); else ecran(); } }, icone('epaule'), 'Mon épaule est sortie'))));
   p.insertBefore(pied, p.querySelector('.onglets')); montre(p); majPied();
   if (session.docs.lis('etat')) rappels(ctx);
+}
+// Une seule carte à la fois : ce qui est nouveau après une mise à jour, ou le guide pendant les premières séances d'un débutant.
+function carteNouveau(ctx, ici) {
+  const e = session.docs.lis('etat'); if (vive.s) return null;
+  const carte = (ic, t, d, nom, ouvre, ferme) => h('section', { class: 'carte nouveau' }, h('h2', {}, icone(ic), t), h('p', { class: 'doux' }, d), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton principal', onclick: ouvre }, nom), h('button', { type: 'button', class: 'bouton discret', onclick: async () => { await ferme(); ici(); } }, 'Non merci')));
+  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte('etoile', 'Nouveau : ton but', 'Être en forme, prendre du muscle ou gagner en force : tes séances s\'adaptent.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
+  if (ctx.niveau === 0 && ctx.seances.length < 3 && !e.nouveautes.endsWith(' guide')) return carte('livre', 'Première fois ?', 'Trouver sa charge, bien bouger, les règles de la salle : trois minutes de lecture.', 'Lire le guide', async () => (await import('./guide.js')).ecran({ retour: ici }), () => session.docs.change('etat', x => { x.nouveautes = NOUVEAUTES + ' guide'; }));
+  return null;
 }
 const tuile = (ic, t, d, f) => h('button', { type: 'button', class: 'tuile', onclick: f }, icone(ic), h('b', {}, t), h('small', {}, d));
 const detailModele = (m, ctx) => { const l = m.liste.map(x => x.split(':')[0]); return `${pluriel(l.length, 'exercice')} · ${m.lieu === 'maison' ? 'Maison' : 'Salle'}`; };

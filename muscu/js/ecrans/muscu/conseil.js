@@ -2,12 +2,13 @@
 import { session } from '../../session.js';
 import { MUSCLES } from '../../donnees/donnees.js';
 import { contexte, infosExo, exoRegle, pauseHaut } from '../contexte.js';
-import { propose, creneauxParDefaut, dureeHabituelle, frequenceParDefaut, duHaut, lundiDe, faitesPour } from '../../calculs/semaine.js';
+import { propose, creneauxParDefaut, dureeHabituelle, frequenceParDefaut, duHaut, lundiDe, faitesPour, noms } from '../../calculs/semaine.js';
 import { avecSolidite } from '../../calculs/suite.js';
 import { construit, ligne, total, candidats, exo } from '../../calculs/tirage.js';
 import { CATALOGUE } from '../../donnees/corrections.js';
 import { jourSeance, musclesTravailles, solideFaite } from '../../calculs/seances.js';
 import { joursEntre } from '../../calculs/dates.js';
+import { suivante } from '../../calculs/repartition.js';
 
 const heureLa = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const faiteAujourdhui = ctx => ctx.seances.some(s => jourSeance(s) === ctx.aujourdhui && (musclesTravailles(s, ctx).length || solideFaite(s)));
@@ -18,8 +19,14 @@ export function prochaines(ctx, { maintenant = false } = {}) {
   let l = prevus.length ? prevus : creneauxParDefaut(r.frequence || frequenceParDefaut(ctx.seances, ctx.aujourdhui), ctx.seances, ctx.aujourdhui);
   if (maintenant && !faiteAujourdhui(ctx) && !l.some(c => c.jour === ctx.aujourdhui)) l = [{ id: 'maintenant', jour: ctx.aujourdhui, heure: null, duree: null, muscles: null }, ...l];
   if (maintenant) l = l.map(c => c.jour === ctx.aujourdhui && !c.heure ? { ...c, heure: heureLa() } : c);
-  return propose({ seances: ctx.seances, creneaux: l, ctx, aujourdhui: ctx.aujourdhui, espacer: r.espacer, solidite: r.solidite, pause: pauseHaut(ctx) }).map(c => ({ ...c, prevue: prevus.some(p => p.id === c.id), heure: l.find(p => p.id === c.id)?.id === 'maintenant' ? null : prevus.find(p => p.id === c.id)?.heure ?? null }));
+  // « Mes séances, à tour de rôle » : chaque jour libre reçoit la séance enregistrée suivante.
+  const miennes = r.repartition === 'miennes' ? session.docs.lis('modeles') : [], tour = new Map();
+  if (miennes.length) { let k = miennes.indexOf(suivante(miennes, ctx.seances)); l = [...l].sort((a, b) => a.jour.localeCompare(b.jour)).map(c => { if (c.muscles) return c; const m = miennes[k++ % miennes.length]; tour.set(c.id, m); return { ...c, muscles: musclesDuModele(m, ctx) }; }); }
+  return propose({ seances: ctx.seances, creneaux: l, repartition: r.repartition, ctx, aujourdhui: ctx.aujourdhui, espacer: r.espacer, solidite: r.solidite, pause: pauseHaut(ctx) }).map(c => ({ ...c, ...(tour.has(c.id) ? { modele: tour.get(c.id), verrou: false, solidite: false, raison: `C'est le tour de « ${tour.get(c.id).nom} ».` } : {}), prevue: prevus.some(p => p.id === c.id), heure: l.find(p => p.id === c.id)?.id === 'maintenant' ? null : prevus.find(p => p.id === c.id)?.heure ?? null }));
 }
+const musclesDuModele = (m, ctx) => { const l = [...new Set(m.liste.map(x => exo(x.split(':')[0], ctx)?.g[0]).filter(Boolean))]; return l.length ? l : ['cardio']; };
+// Nom d'une séance prévue : celui de la séance enregistrée, du tour, ou ses muscles.
+export const titreDe = c => c.modele?.nom || c.tour || noms(c.muscles);
 export function conseilDuMoment(ctx = contexte()) { const l = prochaines(ctx, { maintenant: true }), c = l[0]; return c ? { ...c, duree: c.duree ?? dureeHabituelle(ctx.seances), pourAujourdhui: c.jour === ctx.aujourdhui } : null; }
 // Le bloc solidité convient-il à une séance faite maintenant avec ces muscles ?
 export function soliditePossible(muscles, ctx) {
@@ -36,8 +43,8 @@ export function prepare({ muscles, minutes, lieu, solidite, cardio = true }, bas
 }
 // Échauffement d'une séance avec des charges : un cardio doux d'abord, sauf si elle commence déjà par du cardio.
 export function chauffePour(plan, ctx) {
-  if (ctx.lieu !== 'salle' || !plan.some(p => p.bloc === 'exo' && exo(p.id, ctx)?.m === 'kg')) return null;
-  const id = exo(plan[0].id, ctx).m === 'temps' ? null : candidats('cardio', ctx).find(c => CATALOGUE[c.id])?.id;
+  if (!plan.some(p => p.bloc === 'exo' && exo(p.id, ctx)?.m === 'kg')) return null;
+  const id = ctx.lieu !== 'salle' || exo(plan[0].id, ctx).m === 'temps' ? null : candidats('cardio', ctx).find(c => CATALOGUE[c.id])?.id;
   return { id: id || null };
 }
 export const secondesDuPlan = (plan, ctx) => total(plan, ctx);

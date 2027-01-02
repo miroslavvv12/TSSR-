@@ -7,7 +7,7 @@ export const nb = (x, d = 2) => x.toLocaleString('fr-FR', { maximumFractionDigit
 export function chrono(ms) { const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60), hh = Math.floor(m / 60); return hh ? `${hh}:${deux(m % 60)}:${deux(s % 60)}` : `${m}:${deux(s % 60)}`; }
 export const rebours = ms => chrono(Math.ceil(ms / 1000) * 1000);
 export function minutes(m) { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + deux(m % 60) : ''); }
-export const secondes = s => s < 90 || s % 30 ? (s < 90 ? s + ' s' : minutes(s / 60)) : s % 60 ? `${Math.floor(s / 60)} min 30` : minutes(s / 60);
+export const secondes = s => s < 90 ? s + ' s' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + deux(s % 60) : '');
 export const kilos = x => nb(x) + ' kg';
 // Une série : « 10 kg × 15 », « 15 fois », « 30 s », « 12 min ».
 export const serie = (x, e) => e?.m === 'temps' ? minutes((x.s || 0) / 60) : e?.m === 'iso' ? 'fait' : [x.kg !== null && x.kg !== undefined ? kilos(x.kg) : '', x.r !== null && x.r !== undefined ? (x.kg !== null && x.kg !== undefined ? x.r : x.r + ' fois') : x.s !== null && x.s !== undefined ? x.s + ' s' : ''].filter(Boolean).join(' × ');

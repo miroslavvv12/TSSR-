@@ -1,6 +1,7 @@
 // Corrections apportées à donnees.js, qui reste intact. Chaque correction dit pourquoi.
 // Aucun niveau de risque (haut, bras, risque) n'est modifié ici.
 import { EXOS, SALLE, ALIMENTS, MOTS, INTERDITS, COURSES } from './donnees.js';
+import { BARRES, BESOINS, GRANDS } from './preferences.js';
 
 // 1. Tout se fait à la salle, sans élastique ni petit matériel à la maison.
 //    Les exercices à l'élastique passent à la poulie : même geste, et une charge qui peut enfin progresser.
@@ -36,7 +37,7 @@ const GESTES = { 2: ['dcouche', 'dincline', 'ddecline', 'ecarthalt', 'visavis', 
 const tech = id => GESTES[3].includes(id) ? { tech: 3 } : GESTES[2].includes(id) ? { tech: 2 } : {};
 
 export const CATALOGUE = Object.fromEntries(Object.entries(EXOS).map(([id, e]) => [id, {
-  ...e, ...tech(id), ...POULIE[id], ...AUTRES[id], salle: PAS_A_LA_MAISON.includes(id), ...(ELASTIQUE.includes(id) ? { elastique: 1 } : {}),
+  ...e, ...tech(id), ...(BARRES[id] ? { barre: BARRES[id] } : {}), ...(GRANDS.includes(id) ? { grand: 1 } : {}), ...(BESOINS[id] ? { besoin: BESOINS[id] } : {}), ...POULIE[id], ...AUTRES[id], salle: PAS_A_LA_MAISON.includes(id), ...(ELASTIQUE.includes(id) ? { elastique: 1 } : {}),
 }]));
 
 // 2. Bloc solidité sans élastique : « Serrer les omoplates » est remplacé par « Omoplates dans les poches »,

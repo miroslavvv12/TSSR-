@@ -14,7 +14,7 @@ import { h, icone, montre, feuille, annonce } from '../dom.js';
 import { chrono, rebours, serie, series, kilos, minutes, heure, ilYA, nb } from '../formats.js';
 import { infosExo } from '../contexte.js';
 import { commentFaire, machinePrise } from './seance-aides.js';
-import { reglette } from './reglette.js';
+import { reglette, disquesDe } from './reglette.js';
 
 const t = () => Date.now(), son = nom => joue(nom, vive.reglages.son !== false);
 let horloge = null, scene = { id: null, noeud: null }, vu = {}, dernier = '', differe = null;
@@ -62,7 +62,7 @@ function affiche() {
     scene.noeud,
     c ? h('div', { class: 's-exo' }, h('p', { class: 's-sous' }, 'Avant de commencer'), h('h1', { tabindex: '-1' }, 'Échauffement'), h('p', { class: 's-but' }, '5 minutes tranquilles'), h('p', { class: 'doux petit' }, 'Vélo, marche : ce que tu veux. Tu dois pouvoir parler.'))
     : h('div', { class: 's-exo' }, h('p', { class: 's-sous' }, h('span', {}, sousNom), vu.exo = h('span', { class: 'nb' })), h('h1', { tabindex: '-1' }, e.n),
-      h('p', { class: 's-but' }, but(x, e)), e.note && h('p', { class: 's-note' }, icone('reglages'), e.note),
+      h('p', { class: 's-but' }, but(x, e)), duo(s, x), e.note && h('p', { class: 's-note' }, icone('reglages'), e.note),
       derniere ? h('p', { class: 'doux petit' }, `${maj1(ilYA(x.derniere.jour))} : ${derniere}`) : null,
       x.conseil.court ? h('p', { class: 's-court' }, 'Mouvement plus court que d\'habitude.') : null),
     c || s.effort || s.pauseDepuis ? null : h('div', { class: 's-outils' }, h('button', { type: 'button', onclick: comment }, icone('info'), 'Comment faire'), !x.series.length && !x.passe ? h('button', { type: 'button', onclick: () => prise() }, icone('melange'), e.salle ? 'Machine prise' : 'Changer') : null),
@@ -70,6 +70,8 @@ function affiche() {
     h('footer', { class: 's-bas' }, ...(c && !s.pauseDepuis ? chauffe(s) : panneau(s, x, e, fait)), vive.reglages.epaule !== false ? h('button', { type: 'button', class: 's-epaule', onclick: epaule }, icone('epaule'), 'Mon épaule est sortie') : null));
   document.getElementById('appli').replaceChildren(p); scrollTo(0, y); bat();
 }
+// Deux exercices enchaînés : on dit lequel vient avec.
+const duo = (s, x) => { const y = x.duo && s.exos.find(z => z.id === x.duo && !z.passe); return y ? h('p', { class: 's-note' }, icone('lien'), h('span', {}, 'Alterne avec : ' + exoVif(y.id).n)) : null; };
 const maj1 = m => m.charAt(0).toUpperCase() + m.slice(1);
 function but(x, e) {
   if (e.m === 'temps') return 'Objectif : ' + minutes(x.cible.s / 60);
@@ -96,8 +98,8 @@ function chauffe(s) {
   return [vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), gros('Je suis prêt, commencer', () => agit(z => S.finChauffe(z, t())), 'principal', 'ok')];
 }
 function legere(x, l) {
-  const suite = () => agit(z => { S.courant(z).leger = true; z.action = t(); });
-  return [h('p', { class: 's-bloc' }, 'D\'abord, une série légère', h('b', { class: 'nb s-legere' }, `${kilos(l.kg)} × ${l.r}`), 'Lente et facile. Elle ne compte pas.'), gros('C\'est fait', () => { debloque(); suite(); }, 'principal', 'ok'), h('button', { type: 'button', class: 'lien', onclick: suite }, 'Passer cette série légère')];
+  const e = exoVif(x.id), suite = fini => () => agit(z => { const y = S.courant(z); y.leger = fini || (+y.leger || 0) + 1; z.action = t(); });
+  return [h('p', { class: 's-bloc' }, l.sur > 1 ? `Série légère ${l.n} sur ${l.sur}` : 'D\'abord, une série légère', h('b', { class: 'nb s-legere' }, `${kilos(l.kg)} × ${l.r}`), e.barre ? disquesDe(l.kg, e) : 'Lente et facile. Elle ne compte pas.'), gros('C\'est fait', () => { debloque(); suite(false)(); }, 'principal', 'ok'), h('button', { type: 'button', class: 'lien', onclick: suite(true) }, l.sur > 1 ? 'Passer les séries légères' : 'Passer cette série légère')];
 }
 
 /* ---- Saisie d'une série ---- */
@@ -107,14 +109,14 @@ function saisie(s, x, e) {
   const v = valeurs(x), n = x.series.length + 1, numero = `série ${n} sur ${x.cible.series}`;
   if (e.m === 'temps') return [h('div', { class: 's-champs' }, reglette('Objectif', x.cible.s / 60, { pas: 1, min: 1, max: 300, unite: 'min', change: y => { x.cible.s = y * 60; } })), gros('Démarrer le chrono', () => { debloque(); agit(z => { z.effort = { genre: 'temps', debut: t() }; z.action = t(); z.repos = null; }); }, 'principal', 'lecture'), h('button', { type: 'button', class: 'lien', onclick: async () => { const { demandeMinutes } = await import('./accueil.js'), m = await demandeMinutes('Combien de minutes as-tu fait ?'); if (m) agit(z => S.valide(z, { s: m * 60 }, e, t())); } }, 'Saisir les minutes')];
   if (e.m === 'iso') return [h('p', { class: 's-bloc' }, `Bloc ${n} sur ${e.blocs.length}`, h('b', {}, e.blocs[x.series.length][0]), e.blocs[x.series.length][1]), gros('Démarrer le guide', () => { debloque(); agit(z => { z.effort = { genre: 'iso', debut: t() }; z.action = t(); }); }, 'principal', 'lecture'), h('p', { class: 'aide centre' }, 'Pousse à un tiers de ta force, sans douleur.')];
-  const sec = e.u === 's' || e.secondes, champs = h('div', { class: 's-champs' }, e.m === 'kg' ? reglette('Charge', v.kg, { pas: e.p, min: 0, max: 600, unite: 'kg', change: y => { v.kg = y; plusTard(); } }) : null,
+  const sec = e.u === 's' || e.secondes, cote = e.barre ? h('p', { class: 's-disques nb', role: 'status' }, disquesDe(v.kg, e)) : null, champs = h('div', { class: 's-champs' }, e.m === 'kg' ? reglette('Charge', v.kg, { pas: e.p, min: 0, max: 600, unite: 'kg', change: y => { v.kg = y; cote?.replaceChildren(disquesDe(y, e)); plusTard(); } }) : null, cote,
     sec ? reglette('Durée', v.s, { pas: 5, min: 5, max: 600, unite: 's', change: y => { v.s = y; plusTard(); } }) : reglette(e.cote ? 'Répétitions ' + e.cote : 'Répétitions', v.r, { pas: 1, min: 0, max: 200, change: y => { v.r = y; plusTard(); } }));
   if (sec) return [champs, gros(`Démarrer la ${numero}`, () => { debloque(); agit(z => { z.effort = { genre: 'compte', debut: t() + 3000, duree: v.s }; z.action = t(); }); }, 'principal', 'lecture'), h('button', { type: 'button', class: 'lien', onclick: () => valide({ kg: e.m === 'kg' ? v.kg : null, s: v.s }) }, 'Valider sans chrono')];
   return [champs, gros(`Valider la ${numero}`, () => valide({ kg: e.m === 'kg' ? v.kg : null, r: v.r }), 'principal', 'ok')];
 }
 function valide(z) {
   debloque(); if (z.r === 0) return annonce('Mets au moins 1 répétition, ou passe l\'exercice.');
-  agit(s => { const x = S.courant(s); S.valide(s, z, exoVif(x.id), t()); if (x.val) { x.val.r = x.cible.r; x.val.s = x.cible.s; } });
+  agit(s => { const x = S.courant(s); S.valide(s, z, exoVif(x.id), t(), exoVif); if (x.val) { x.val.r = x.cible.r; x.val.s = x.cible.s; } });
 }
 async function corrige(i) {
   const x = S.courant(vive.s), e = exoVif(x.id), z = { ...x.series[i] }, sec = z.r === null;
@@ -131,15 +133,17 @@ function repos(s, x, e) {
 }
 const jauge = () => h('progress', { class: 's-jauge', max: '1', value: '0', 'aria-hidden': 'true' });
 const petitRepos = () => vu.repos = h('p', { class: 's-petit-repos nb' });
+// Ce qu'il restait dans les bras. Plus le niveau monte, plus on travaille près de la limite : « dur » veut alors dire « plus une seule ».
+const RESTE = [['au moins 5 de plus', '3 ou 4 de plus', '1 ou 2 de plus'], ['au moins 5 de plus', '2 à 4 de plus', '1 ou aucune de plus'], ['au moins 4 de plus', '1 à 3 de plus', 'aucune de plus'], ['au moins 4 de plus', '1 à 3 de plus', 'aucune de plus']];
 function avis(s, x) {
   const dit = a => () => { agit(z => { const y = S.courant(z); y.avis = a; z.action = t(); const j = S.suivant(z); if (j >= 0) S.va(z, j, t()); }); };
-  return [s.repos && petitRepos(), h('p', { class: 'centre fort' }, 'C\'était comment ?'), h('div', { class: 's-avis' }, ...[['facile', 'Facile', 'au moins 5 de plus'], ['bien', 'Bien', '3 ou 4 de plus'], ['dur', 'Dur', '1 ou 2 de plus']].map(([v, n, d]) => h('button', { type: 'button', onclick: dit(v) }, h('b', {}, n), h('small', {}, d)))), h('button', { type: 'button', class: 'lien', onclick: encore }, 'Encore une série')];
+  return [s.repos && petitRepos(), h('p', { class: 'centre fort' }, 'C\'était comment ?'), h('div', { class: 's-avis' }, ...[['facile', 'Facile'], ['bien', 'Bien'], ['dur', 'Dur']].map((a, i) => [...a, RESTE[s.niveau][i]]).map(([v, n, d]) => h('button', { type: 'button', onclick: dit(v) }, h('b', {}, n), h('small', {}, d)))), h('button', { type: 'button', class: 'lien', onclick: encore }, 'Encore une série')];
 }
 
 /* ---- Chronos d'effort ---- */
 function effort(s, x, e) {
   const g = s.effort.genre;
-  if (g === 'temps') return [vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), gros('Terminer', () => agit(z => S.valide(z, { s: Math.max(1, Math.round((t() - z.effort.debut) / 1000)) }, e, t())), 'principal', 'ok')];
+  if (g === 'temps') return [vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), gros('Terminer', () => agit(z => S.valide(z, { s: Math.max(1, Math.round((t() - z.effort.debut) / 1000)) }, e, t(), exoVif)), 'principal', 'ok')];
   if (g === 'compte') return [vu.etat = h('p', { class: 's-etat' }), vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.trait = jauge(), gros('Arrêter ici', () => { const sec = Math.round((t() - s.effort.debut) / 1000); if (sec < 1) return agit(z => { z.effort = null; }); valide({ kg: e.m === 'kg' ? valeurs(x).kg : null, s: sec }); }, 'discret')];
   return [h('p', { class: 's-bloc' }, `Bloc ${x.series.length + 1} sur ${e.blocs.length}`, h('b', {}, e.blocs[x.series.length][0]), e.blocs[x.series.length][1]), vu.etat = h('p', { class: 's-etat' }), vu.effort = h('p', { class: 's-geant nb', role: 'timer' }), vu.fois = h('div', { class: 's-fois', 'aria-hidden': 'true' }, ...Array.from({ length: S.ISO.fois }, () => h('i'))), gros('Arrêter', () => agit(z => { z.effort = null; }), 'discret')];
 }
@@ -199,7 +203,8 @@ async function pose(id, ctx, aLaPlace) {
   const { ligneDe } = await import('./conseil.js'), s = vive.s, x = S.courant(s);
   if (ctx.perso[id]) vive.perso[id] = ctx.perso[id]; if (ctx.machines[id]) vive.machines[id] = ctx.machines[id];
   const p = aLaPlace && exoVif(id).g.includes(x.muscle) ? { ...ligneDe(id, ctx, x.muscle), ...(x.bloc === 'solidite' ? { bloc: x.bloc, series: x.cible.series, repos: x.cible.repos } : {}) } : ligneDe(id, ctx), l = S.ligneSeance(p, ctx, infosExo(id, ctx));
-  if (aLaPlace) s.exos[s.index] = { ...l, temps: x.temps }; else { s.exos.splice(s.index + 1, 0, l); if (S.complet(x, exoVif(x.id))) S.va(s, s.index + 1, t()); }
+  const lie = aLaPlace && x.duo && ['kg', 'reps'].includes(exoVif(id).m) && s.exos.find(y => y.id === x.duo); if (x.duo && aLaPlace) { const y = s.exos.find(z => z.id === x.duo); if (y) y.duo = lie ? id : undefined; }
+  if (aLaPlace) s.exos[s.index] = { ...l, ...(lie ? { duo: x.duo } : {}), temps: x.temps }; else { s.exos.splice(s.index + 1, 0, l); if (S.complet(x, exoVif(x.id))) S.va(s, s.index + 1, t()); }
   s.action = t(); await garde(); ecran(); annonce(aLaPlace ? 'Exercice changé.' : 'Exercice ajouté.');
 }
 async function catalogue(remplace) {

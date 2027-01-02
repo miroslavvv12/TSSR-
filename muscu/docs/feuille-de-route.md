@@ -1,6 +1,6 @@
 # Feuille de route
 
-## État : version 1.2.0, les sept étapes sont faites
+## État : version 1.3.0, les sept étapes sont faites
 1. **Socle** : installation, code, Face ID, clé de secours, données chiffrées, hors ligne, mise à jour, sauvegarde.
 2. **Muscu** : séance conseillée, choix par muscle, durée et lieu, séance en cours, repos, guide isométrique, suivi de l'épaule.
 3. **Calories** : journal, phrase libre, aliments et recettes personnels, calcul détaillé, courses dans le budget.
@@ -24,6 +24,16 @@
 - **Une plaque de moins après 10 jours** seulement si le muscle n'a pas travaillé du tout, et non plus parce que l'exercice attendait son tour.
 - **Repas** : 277 plats et aliments courants de plus, phrases plus libres (« poulet riz brocolis », « trois quarts de pizza », « tacos 900 kcal »), corrections retenues pour la fois suivante et effaçables.
 - **Petit écran** : tous les écrans tiennent à 320 px de large (affichage agrandi).
+
+## Ajouts de la version 1.3.0 : du débutant au confirmé
+- **But** : être en forme, prendre du muscle ou gagner en force. Séries, répétitions, repos et protéines suivent. « Être en forme » garde les réglages d'avant.
+- **Répartition de la semaine** : automatique, corps entier, haut et bas, pousser-tirer-jambes, muscle par muscle, ou ses propres séances à tour de rôle.
+- **Matériel** : machines, un peu de tout ou barres et haltères à la salle ; ce qu'on a chez soi pour la maison.
+- **Barres** : disques à mettre de chaque côté, poids de la barre réglable, une à trois séries légères selon la charge, charge maximale estimée.
+- **Deux par deux** : deux exercices enchaînés, un seul repos. **Notes** de séance. **Séances enregistrées** avec leurs charges, séries et repos.
+- **Progression** : plus rapide quand c'est facile, 10 % de moins après trois échecs de suite, charge recalculée quand le but change.
+- **Débutant** : guide « Bien débuter » et les mots de la muscu expliqués.
+- **Poids** : prendre du poids doucement ; rien n'est retiré avant 18 ans. **Tableur** : les séances en fichier CSV. **Partage** de l'adresse de l'appli, sans aucune donnée.
 
 ## À vérifier sur un vrai iPhone
 Ces points ne peuvent pas être prouvés par les tests automatiques :

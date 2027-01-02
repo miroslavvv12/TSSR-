@@ -1,4 +1,4 @@
-// La séance tient sur un seul écran, encoche et barre du bas comprises, dans les pires cas : node muscu/tests/tailles.cjs [moteur]
+// La séance tient sur un seul écran, encoche et barre du bas comprises, dans les pires cas : node muscu/tests/tailles.cjs [moteur] [partie du nom]
 const O = require('./outils.cjs'), path = require('node:path');
 // Largeur, hauteur, encoche, barre du bas.
 const IPHONES = { 'SE': [375, 667, 20, 0], '12 et 13 mini': [375, 812, 50, 34], '13 et 14': [390, 844, 47, 34], '15 et 16': [393, 852, 59, 34], '16 Pro et 17': [402, 874, 62, 34], 'Pro Max': [430, 932, 59, 34] };
@@ -7,6 +7,7 @@ const IPHONES = { 'SE': [375, 667, 20, 0], '12 et 13 mini': [375, 812, 50, 34], 
   try {
     await O.premierLancement(p); await O.remplis(p);
     for (const [nom, [width, height, haut, bas]] of Object.entries(IPHONES)) {
+      if (!nom.includes(process.argv[3] || '')) continue;
       await p.setViewportSize({ width, height }); await p.evaluate(([x, y]) => { const r = document.documentElement.style; r.setProperty('--haut', x + 'px'); r.setProperty('--bas', y + 'px'); }, [haut, bas]); const mesures = [];
       const regarde = async etat => {
         await p.waitForTimeout(120); const m = await p.evaluate(() => { const c = document.querySelector('.seance .scene').getBoundingClientRect(); return { trop: Math.round(document.documentElement.scrollHeight - innerHeight), scene: Math.round(c.height), etroit: c.width < innerWidth - 60 || [...document.querySelectorAll('.s-bas, .s-exo')].some(x => x.getBoundingClientRect().width < innerWidth - 60) }; });
@@ -22,6 +23,15 @@ const IPHONES = { 'SE': [375, 667, 20, 0], '12 et 13 mini': [375, 812, 50, 34], 
       await regarde('échauffement'); await O.touche(p, 'Démarrer les 5 minutes'); await regarde('échauffement lancé'); await O.touche(p, 'Je suis prêt, commencer'); await regarde('série légère'); await O.touche(p, 'C\'est fait'); await regarde('première série');
       await p.getByRole('button', { name: /^Valider la série 1/ }).click(); await regarde('repos'); await O.touche(p, 'Passer le repos'); await regarde('deuxième série'); await p.getByRole('button', { name: /^Valider la série 2/ }).click(); await regarde('avis');
       await p.getByRole('button', { name: /^Bien/ }).click(); await regarde('repos avant la suite'); await O.touche(p, 'Passer le repos'); await regarde('isométrique'); await O.touche(p, 'Démarrer le guide'); await regarde('guide');
+      // Le pire cas d'un confirmé : une barre, des disques, un nom long relié à un autre, un réglage noté, trois séries légères.
+      await p.evaluate(async () => {
+        const u = f => import('/TSSR-/muscu/js/' + f), { oublie } = await u('seance-vive.js'), { session } = await u('session.js'), { contexte } = await u('ecrans/contexte.js'), { ligneDe } = await u('ecrans/muscu/conseil.js'); await oublie();
+        await session.docs.change('choixExos', c => { c.machines.dcouche = { note: 'Cran 4, banc avancé', k: null, p: null, barre: null }; c.machines.dhalt = { note: 'Dossier cran 2', k: null, p: null, barre: null }; }); const ctx = contexte();
+        await (await u('ecrans/muscu/seance.js')).demarre({ plan: [{ ...ligneDe('dcouche', ctx), kg: 142.5, series: 5, avec: 'dhalt' }, { ...ligneDe('dhalt', ctx), series: 5 }], muscles: ['pecs', 'epaules'], lieu: 'salle', duree: 60, ctx, chauffe: false });
+      });
+      for (let i = 0; i < 4 && await p.getByRole('button', { name: 'C\'est fait', exact: true }).count(); i++) { if (!i) await regarde('barre, légère'); await O.touche(p, 'C\'est fait'); } await regarde('barre, série'); await p.getByRole('button', { name: /^Valider la série 1/ }).click();
+      for (let i = 0; i < 4 && await p.getByRole('button', { name: 'C\'est fait', exact: true }).count(); i++) { if (!i) await regarde('second, légère'); await O.touche(p, 'C\'est fait'); } await regarde('second, série'); await p.getByRole('button', { name: /^Valider la série 1/ }).click(); await regarde('barre, repos');
+      for (let i = 2; i < 5; i++) { if (await p.getByRole('button', { name: 'Passer le repos', exact: true }).count()) await O.touche(p, 'Passer le repos'); await p.getByRole('button', { name: new RegExp('^Valider la série ' + i) }).click(); await p.getByRole('button', { name: new RegExp('^Valider la série ' + i) }).click(); } await O.touche(p, 'Passer le repos'); await regarde('barre, 4 séries faites');
       console.log(`iPhone ${nom} : hauteur du corps en pixels, ${mesures.join(', ')}`);
     }
   } catch (e) { ko++; console.log('ECHEC ' + e.message.slice(0, 500)); }
