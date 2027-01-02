@@ -1,4 +1,4 @@
-// Onglet Progrès. Les sorties d'épaule d'abord, puis la semaine, le calendrier, le corps, l'alimentation, les records.
+// Onglet Progrès, en trois vues : le bilan (épaule d'abord, puis le point de la semaine), les séances, le poids et l'alimentation.
 import { eauEnCours } from '../../calculs/quotidien.js';
 import { session } from '../../session.js';
 import { MUSCLES } from '../../donnees/donnees.js';
@@ -17,11 +17,15 @@ import { courbe, colonnes, barres } from './courbes.js';
 import { minutes, nb, serie, pluriel, maj, ilYA, quand } from '../formats.js';
 import { chiffre } from '../muscu/bilan.js';
 import { blocSemaine } from './semaine.js';
+import { blocPoint } from './point.js';
 
-let fenetre = 7, mois = null;
-export async function ecran() {
+let fenetre = 7, mois = null, vue = 'bilan';
+const VUES = [['bilan', 'Bilan'], ['seances', 'Séances'], ['poids', 'Poids']];
+export async function ecran(o = {}) {
+  if (o.vue) vue = o.vue;
   const ctx = contexte(), auj = ctx.aujourdhui, e = session.docs.lis('etat'), sorties = session.docs.lis('sorties'), ici = () => { const y = scrollY; ecran(); scrollTo(0, y); }, retour = () => ouvreOnglet('progres');
-  montre(pageOnglet('progres', 'Progrès', ctx.fragile || sorties.length ? blocEpaule(ctx, e, sorties, ici, retour) : null, blocObjectif(ctx), blocSemaine(ctx), await blocCorps(ctx, ici), blocCalendrier(ctx, sorties, ici), blocPoids(auj, ici), blocTaille(auj, ici), blocCalories(auj, e), blocTemps(ctx), blocRecords(ctx, ici)));
+  const blocs = vue === 'bilan' ? [ctx.fragile || sorties.length ? blocEpaule(ctx, e, sorties, ici, retour) : null, blocPoint(ctx, ici), blocObjectif(ctx), blocSemaine(ctx)] : vue === 'seances' ? [await blocCorps(ctx, ici), blocCalendrier(ctx, sorties, ici), blocTemps(ctx), blocRecords(ctx, ici)] : [blocPoids(auj, ici), blocTaille(auj, ici), blocCalories(auj, e)];
+  montre(pageOnglet('progres', 'Progrès', h('div', { class: 'segments', role: 'group', 'aria-label': 'Ce que tu veux voir' }, ...VUES.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === vue), onclick: () => { vue = v; ecran(); } }, t))), ...(blocs.some(Boolean) ? blocs : [h('p', { class: 'aide' }, 'Ton bilan arrive après ta première séance, ou ton premier repas noté.')])));
 }
 
 /* ---- Épaule ---- */

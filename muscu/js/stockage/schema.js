@@ -1,6 +1,6 @@
 // Forme attendue de chaque document. Ce qui vient d'un fichier importé est reconstruit champ par champ :
 // un champ inconnu, un mauvais type ou un nombre impossible fait refuser le fichier.
-export const SCHEMA = 5;
+export const SCHEMA = 6;
 export class Invalide extends Error {}
 const non = (ou, quoi) => { throw new Invalide(`${ou} : ${quoi}`); };
 
@@ -49,7 +49,7 @@ export const DOCUMENTS = {
     repos: peutEtre(entier(15, 600)), solidite: bool, espacer: bool, prenom: texte(30), objectif: peutEtre(entier(1, 14)), frequence: peutEtre(entier(1, 14)), elastiques: bool, codeBarres: bool, echauffement: bool,
     // But, répartition de la semaine, matériel préféré à la salle, matériel à la maison.
     but, repartition: parmi('auto', 'corps', 'hautbas', 'ppl', 'quatre', 'miennes'), preference: parmi('machines', 'mixte', 'libres'), maison: liste(parmi('halteres', 'banc', 'barre', 'cage', 'traction', 'velo', 'corde'), 7) }),
-  etat: objet({ creeLe: jour, sauvegardeLe: peutEtre(jour), depart: parmi('profil', 'epaule', 'entrainement', 'objectif', 'fini'), hausseVue: peutEtre(jour), rappelLe: peutEtre(jour), plusTard: peutEtre(jour), espacerLe: peutEtre(jour), nouveautes: peutEtre(texte(20)) }),
+  etat: objet({ creeLe: jour, sauvegardeLe: peutEtre(jour), depart: parmi('profil', 'epaule', 'entrainement', 'objectif', 'fini'), hausseVue: peutEtre(jour), rappelLe: peutEtre(jour), plusTard: peutEtre(jour), espacerLe: peutEtre(jour), nouveautes: peutEtre(texte(20)), pointVu: peutEtre(jour) }),
   // Sorties d'épaule, une ligne par sortie.
   sorties: liste(objet({ id: ident, jour, heure, exo: peutEtre(ident), seance: peutEtre(ident), rentree: peutEtre(bool) }), 60000),
   // Jours prévus. muscles : null si l'appli choisit, une liste si l'utilisateur a rempli le jour lui-même.

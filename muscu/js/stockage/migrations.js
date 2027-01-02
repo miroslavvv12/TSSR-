@@ -16,6 +16,8 @@ export const MIGRATIONS = {
   4: d => ({ ...d, ...(d.reglages ? { reglages: { ...d.reglages, but: 'forme', repartition: 'auto', preference: 'machines', maison: [] } } : {}), ...(d.modeles ? { modeles: d.modeles.map(m => ({ ...m, details: [] })) } : {}) }),
   // 5 : ce qui est pris chaque jour ; exercices lestés, protéines et créatine dans l'appli.
   5: sansNeufs,
+  // 6 : la semaine où « Le point de la semaine » a été vu.
+  6: d => d,
 };
 // RETOURS[n] ramène des documents du format n au format n-1, pour revenir à la version précédente de l'appli.
 export const RETOURS = {
@@ -44,9 +46,10 @@ export const RETOURS = {
     if (aliments.length) r.alimentsPerso = [...(r.alimentsPerso || []), ...aliments.map(id => { const [, nom, kcal, p, g, l, portion, unite] = LISTE_ALIMENTS.find(a => a[0] === id); return { id, nom, kcal, p, g, l, portion, unite, code: null }; })];
     return r;
   },
+  6: d => { if (!d.etat) return d; const { pointVu, ...etat } = d.etat; return { ...d, etat }; },
 };
 // Format lu par une version de l'appli. À compléter quand SCHEMA augmente.
-export const formatDe = version => { const [a, b] = version.split('.').map(Number); return a > 1 || b >= 4 ? 5 : b >= 3 ? 4 : b >= 2 ? 3 : b >= 1 ? 2 : 1; };
+export const formatDe = version => { const [a, b] = version.split('.').map(Number); return a > 1 || b >= 5 ? 6 : b >= 4 ? 5 : b >= 3 ? 4 : b >= 2 ? 3 : b >= 1 ? 2 : 1; };
 export class TropRecent extends Error {}
 
 export function transforme(docs, { schema = SCHEMA, migrations = MIGRATIONS, controle = verifieTout } = {}) {

@@ -13,6 +13,7 @@ import { minutes, quand, heureTexte, pluriel } from '../formats.js';
 import { conseilDuMoment, titreDe, prepare, secondesDuPlan, soliditePossible, prochaines } from './conseil.js';
 import { choixMuscles } from './corps.js';
 import { planDe, lance as lanceModele } from './modeles.js';
+import { lePoint, dejaVu, vu } from '../progres/point.js';
 import { NOUVEAUTES, ecranNouveautes, nouveautesVues } from '../reglages/entrainement.js';
 
 
@@ -57,7 +58,7 @@ export async function ecran() {
   const modeles = [...MODELES.map(m => ({ ...m, fixe: true })), ...session.docs.lis('modeles')], aujourdhui = session.docs.lis('sorties').filter(s => s.jour === ctx.aujourdhui).length, suite = prochaines(ctx).filter(c => c.prevue);
   const p = pageOnglet('muscu', r.prenom ? 'Bonjour ' + r.prenom : 'Muscu',
     vive.s && h('button', { type: 'button', class: 'bouton principal reprise', onclick: va('./seance.js', 'ecran') }, icone('lecture'), 'Reprendre la séance en cours'),
-    carteNouveau(ctx, ici), carteConseil(),
+    carteNouveau(ctx, ici) || cartePoint(ctx, ici), carteConseil(),
     h('div', { class: 'raccourcis-ecrans' }, tuile('calendrier', 'Ma semaine', suite.length ? pluriel(suite.length, 'séance prévue', 'séances prévues') : 'Choisir mes jours', va('./semaine.js', 'ecran', { retour: ici })), tuile('liste', 'Catalogue', '149 gestes en 3D', va('./catalogue.js', 'ecran', { retour: ici }))),
     section('Choisis tes muscles', corps.noeud),
     section('Combien de temps', durees), section('Où', lieux),
@@ -67,12 +68,18 @@ export async function ecran() {
   p.insertBefore(pied, p.querySelector('.onglets')); montre(p); majPied();
   if (session.docs.lis('etat')) rappels(ctx);
 }
-// Une seule carte à la fois : ce qui est nouveau après une mise à jour, ou le guide pendant les premières séances d'un débutant.
+// Depuis un conseil : les muscles sont déjà choisis, il reste à toucher « Voir ma séance ».
+export async function avecMuscles(l) { choix.muscles = new Set(l); await ecran(); document.querySelector('.choix-muscles')?.scrollIntoView({ block: 'start' }); }
+// Une seule carte à la fois : ce qui est nouveau après une mise à jour, le guide pendant les premières séances d'un débutant, ou le point de la semaine.
+const carte = (ici, ic, t, d, nom, ouvre, ferme, non = 'Non merci', genre = 'principal') => h('section', { class: 'carte nouveau' }, h('h2', {}, icone(ic), t), h('p', { class: 'doux' }, d), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton ' + genre, onclick: ouvre }, nom), h('button', { type: 'button', class: 'bouton discret', onclick: async () => { await ferme(); ici(); } }, non)));
+function cartePoint(ctx, ici) {
+  if (vive.s || dejaVu(ctx)) return null; const p = lePoint(ctx); if (!p) return null;
+  return carte(ici, 'progres', 'Le point de la semaine', p.change ? p.change.titre + '.' : 'Rien à changer cette semaine.', 'Voir', async () => (await import('../progres/accueil.js')).ecran({ vue: 'bilan' }), () => vu(ctx), 'Pas maintenant', 'discret');
+}
 function carteNouveau(ctx, ici) {
   const e = session.docs.lis('etat'); if (vive.s) return null;
-  const carte = (ic, t, d, nom, ouvre, ferme) => h('section', { class: 'carte nouveau' }, h('h2', {}, icone(ic), t), h('p', { class: 'doux' }, d), h('div', { class: 'cote' }, h('button', { type: 'button', class: 'bouton principal', onclick: ouvre }, nom), h('button', { type: 'button', class: 'bouton discret', onclick: async () => { await ferme(); ici(); } }, 'Non merci')));
-  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte('etoile', 'Nouveau : chaque jour', 'Protéine en poudre, créatine : règle-les une fois, puis note-les d\'un toucher.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
-  if (ctx.niveau === 0 && ctx.seances.length < 3 && !e.nouveautes.endsWith(' guide')) return carte('livre', 'Première fois ?', 'Trouver sa charge, bien bouger, les règles de la salle : trois minutes de lecture.', 'Lire le guide', async () => (await import('./guide.js')).ecran({ retour: ici }), () => session.docs.change('etat', x => { x.nouveautes = NOUVEAUTES + ' guide'; }));
+  if (e.nouveautes !== NOUVEAUTES && !e.nouveautes?.startsWith(NOUVEAUTES)) return carte(ici, 'etoile', 'Nouveau : chaque jour', 'Protéine en poudre, créatine : règle-les une fois, puis note-les d\'un toucher.', 'Voir', () => ecranNouveautes({ retour: ici }), nouveautesVues);
+  if (ctx.niveau === 0 && ctx.seances.length < 3 && !e.nouveautes.endsWith(' guide')) return carte(ici, 'livre', 'Première fois ?', 'Trouver sa charge, bien bouger, les règles de la salle : trois minutes de lecture.', 'Lire le guide', async () => (await import('./guide.js')).ecran({ retour: ici }), () => session.docs.change('etat', x => { x.nouveautes = NOUVEAUTES + ' guide'; }));
   return null;
 }
 const tuile = (ic, t, d, f) => h('button', { type: 'button', class: 'tuile', onclick: f }, icone(ic), h('b', {}, t), h('small', {}, d));
