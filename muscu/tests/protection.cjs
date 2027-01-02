@@ -1,0 +1,77 @@
+// Code, clé de secours, sauvegarde, Face ID, hors ligne, mise à jour : node muscu/tests/protection.cjs [moteur] [partie du nom]
+const O = require('./outils.cjs'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), assert = require('node:assert/strict'), { execFileSync } = require('node:child_process');
+const essais = [], essai = (...x) => essais.push(x), docs = (p, n) => p.evaluate(async n => { const { session } = await import('/TSSR-/muscu/js/session.js'); return session.docs?.lis(n) ?? null; }, n), remplis = p => O.remplis(p, { semaines: 2 });
+const CODE = '493817', NEUF = '280461', ouvert = p => p.locator('.onglets').waitFor(), titre = (p, t) => p.getByRole('heading', { name: t, exact: true }).waitFor(), reglage = async (p, n) => { await O.onglet(p, 'Réglages'); await p.getByRole('button', { name: n }).first().click(); };
+// Attend la fin des chargements avant de recharger : un chargement coupé n'est pas une erreur de l'appli.
+const recharge = async (p, code = true) => { await p.waitForLoadState('networkidle'); await p.waitForTimeout(300); await p.reload(); if (code) await titre(p, 'Ton code'); };
+const faux = async (p, n, c = '111222') => { for (let i = 0; i < n; i++) { await O.code(p, c); await O.attends(async () => /pas le bon code|Trop de codes faux/.test(await p.locator('main').textContent()) && !await p.locator('.points i.plein').count(), 'code refusé'); } };
+
+essai('la base du navigateur ne montre ni mot ni chiffre', async p => {
+  await remplis(p); await p.waitForTimeout(400);
+  const r = await p.evaluate(async () => {
+    const t = [], vu = new Set(), lis = v => { if (v === null || v === undefined) return; if (typeof v !== 'object') return t.push(String(v)); if (vu.has(v)) return; vu.add(v); if (v instanceof CryptoKey) return t.push('CLE extractible=' + v.extractable); if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return t.push(new TextDecoder('latin1').decode(v)); for (const [k, x] of Object.entries(v)) { t.push(k); lis(x); } };
+    for (const { name } of await indexedDB.databases()) { if (name === 'muscu-fichiers') continue; const b = await new Promise(o => { const q = indexedDB.open(name); q.onsuccess = () => o(q.result); }); for (const m of b.objectStoreNames) { const s = b.transaction(m).objectStore(m); for (const q of [s.getAll(), s.getAllKeys()]) lis(await new Promise(o => { q.onsuccess = () => o(q.result); })); } b.close(); }
+    return { t: t.join('\n'), local: localStorage.length + sessionStorage.length, cookie: document.cookie, url: location.href };
+  });
+  for (const mot of ['Poulet', 'poulet', 'avoine', 'presse', 'epaule', 'sorties', 'pesees', 'seances', 'repas', 'homme', 'pecs', '77.5', '178', CODE]) assert.ok(!r.t.includes(mot), 'lisible : ' + mot); assert.ok(!/extractible=true/.test(r.t)); assert.ok(r.t.length > 20000); assert.equal(r.local, 0); assert.equal(r.cookie, ''); assert.ok(!/[?#]/.test(r.url));
+});
+essai('5 codes faux : attente, même après avoir fermé l\'appli, puis le bon code ouvre', async p => {
+  await recharge(p); await faux(p, 5); await recharge(p); assert.ok(await p.locator('.touche', { hasText: '4' }).isDisabled(), 'pavé bloqué'); assert.match(await p.locator('main').textContent(), /\b(2\d|30) s/);
+  await p.clock.fastForward(31000); await O.attends(async () => !await p.locator('.touche', { hasText: '4' }).isDisabled(), 'pavé rendu'); await O.code(p, CODE); await ouvert(p); assert.equal((await docs(p, 'pesees')).length, 1, 'rien n\'a été effacé');
+});
+essai('clé de secours : nouveau code, données gardées, ancien code refusé', async (p, a) => {
+  await remplis(p); await recharge(p); await O.touche(p, 'Code oublié'); await p.getByLabel('Clé de secours').fill('AAAA-BBBB'); await O.touche(p, 'Ouvrir'); await p.getByText('Cette clé n\'ouvre pas').waitFor(); await p.getByLabel('Clé de secours').fill(a.cle.toLowerCase().replaceAll('-', ' ')); await O.touche(p, 'Ouvrir'); await titre(p, 'Choisis ton code'); await O.code(p, NEUF); await titre(p, 'Retape ton code'); await O.code(p, NEUF); await ouvert(p); assert.ok((await docs(p, 'pesees')).length > 5);
+  await recharge(p); await faux(p, 1, CODE); await O.code(p, NEUF); await ouvert(p);
+});
+essai('changer de code', async p => { await reglage(p, /^Code, Face/); await p.getByRole('button', { name: /^Changer de code/ }).click(); await O.code(p, CODE); await titre(p, 'Choisis ton code'); await O.code(p, '123456'); await p.getByText('trop facile à deviner').waitFor(); await O.code(p, NEUF); await titre(p, 'Retape ton code'); await O.code(p, NEUF); await titre(p, 'Sécurité'); await recharge(p); await faux(p, 1, CODE); await O.code(p, NEUF); await ouvert(p); });
+essai('verrouillage : 5 minutes dehors ferme, 1 minute non', async p => {
+  const cache = v => p.evaluate(v => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: v ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await cache(true); assert.ok(await p.locator('#masque').isVisible(), 'contenu masqué'); await p.clock.fastForward(60000); await cache(false); await O.attends(async () => !await p.locator('#masque').isVisible(), 'masque retiré'); await ouvert(p); await cache(true); await p.clock.fastForward(5 * 60000 + 1000); await cache(false); await titre(p, 'Ton code'); assert.equal(await p.locator('.onglets').count(), 0);
+});
+essai('sauvegarde : fichier illisible sans mot de passe, refusé s\'il est modifié, restauré sur un téléphone neuf', async (p, a) => {
+  await remplis(p); const avant = await p.evaluate(async () => { const { session } = await import('/TSSR-/muscu/js/session.js'); return JSON.stringify(session.docs.tout()); }); await reglage(p, /^Sauvegarder/); await p.getByLabel('Mot de passe de la sauvegarde').fill('court'); await O.touche(p, 'Préparer le fichier'); await p.getByText('Il faut au moins 12 caractères.').waitFor(); await p.getByLabel('Mot de passe de la sauvegarde').fill('un mot de passe long'); await O.touche(p, 'Préparer le fichier'); await titre(p, 'Sauvegarde prête');
+  await p.evaluate(() => { navigator.canShare = () => false; }); const [d] = await Promise.all([p.waitForEvent('download'), O.touche(p, 'Enregistrer le fichier')]), f = path.join(os.tmpdir(), `muscu-${process.pid}.json`), casse = f + '.faux.json'; await d.saveAs(f); const t = fs.readFileSync(f, 'utf8'); for (const m of ['poulet', 'Poulet', 'presse', 'pesees', 'homme', 'Session']) assert.ok(!t.includes(m), m); const o = JSON.parse(t); o.donnees = (o.donnees[0] === 'A' ? 'B' : 'A') + o.donnees.slice(1); fs.writeFileSync(casse, JSON.stringify(o));
+  const b = await O.ouvre({ base: a.serveur.base, moteur: a.moteur, reducedMotion: 'reduce' }), q = b.page; q.setDefaultTimeout(8000); try {
+    await O.premierLancement(q); await reglage(q, /^Restaurer/); const essaye = async (fichier, mdp) => { await q.getByLabel('Fichier de sauvegarde').setInputFiles(fichier); await q.getByLabel('Mot de passe de la sauvegarde').fill(mdp); await O.touche(q, 'Vérifier le fichier'); };
+    await essaye(f, 'un autre mot de passe'); await q.getByText('Mot de passe refusé').waitFor(); await essaye(casse, 'un mot de passe long'); await q.getByText('Mot de passe refusé').waitFor(); await essaye(path.join(O.RACINE, 'muscu/manifest.webmanifest'), 'x'); await q.getByText('n\'est pas une sauvegarde').waitFor(); assert.equal((await docs(q, 'pesees')).length, 1);
+    await essaye(f, 'un mot de passe long'); await q.getByText('Remplacer les données ?').waitFor(); await O.touche(q, 'Restaurer').catch(() => {}); await titre(q, 'Ton code'); await O.code(q, CODE); await ouvert(q); const apres = await q.evaluate(async () => { const { session } = await import('/TSSR-/muscu/js/session.js'); return JSON.stringify(session.docs.tout()); }), tri = x => JSON.stringify(Object.entries(JSON.parse(x)).sort()); assert.equal(tri(apres), tri(avant)); await reglage(q, /^Copies automatiques/); await q.getByText('Avant une restauration').waitFor();
+  } finally { await b.ferme(); fs.rmSync(f); fs.rmSync(casse); }
+});
+essai('tout effacer : deux confirmations et le code', async p => { await reglage(p, /^Tout effacer/); await O.touche(p, 'Continuer'); await O.code(p, CODE); await p.getByText('Effacer définitivement ?').waitFor(); await O.touche(p, 'Tout effacer'); await p.getByRole('button', { name: 'Commencer', exact: true }).waitFor(); assert.equal(await p.evaluate(() => new Promise(o => { const q = indexedDB.open('muscu-coffre'); q.onsuccess = () => { const b = q.result, r = [...b.objectStoreNames]; if (!r.length) return o(0); const t = b.transaction(r); let s = 0; r.forEach(m => { t.objectStore(m).count().onsuccess = e => { s += e.target.result; }; }); t.oncomplete = () => o(s); }; })), 0, 'plus aucune donnée'); });
+essai('l\'appli ne peut parler à aucun autre site, ni lancer un script ajouté', async p => {
+  const r = await p.evaluate(async () => { const e = []; for (const u of ['https://example.com/', 'https://world.openfoodfacts.net/']) e.push(await fetch(u).then(() => 'passe', () => 'refusé')); const s = document.createElement('script'); let t; try { s.textContent = 'window.pirate = 1'; document.head.append(s); } catch { t = 1; } void t; await new Promise(o => setTimeout(o, 100)); return [...e, window.pirate ? 'passe' : 'refusé']; }); assert.deepEqual(r, ['refusé', 'refusé', 'refusé']);
+}, { tolere: /./ });
+
+/* ---- Hors ligne et mise à jour ---- */
+const pret = p => O.attends(() => p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration('./'); return !!r?.active && !!navigator.serviceWorker.controller; }), 'service prêt', 20000);
+async function avecDossier(moteur, f) { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'muscu-')), s = await O.serveur(), a = await O.ouvre({ base: s.base, moteur, dossier: d, reducedMotion: 'reduce' }); a.page.setDefaultTimeout(8000); try { await f(a.page, s, a); } finally { await a.ferme().catch(() => {}); s.ferme(); fs.rmSync(d, { recursive: true, force: true }); } }
+const seuls = {
+  'hors ligne : tout s\'ouvre sans réseau, même après le passage de l\'autre appli du site': moteur => avecDossier(moteur, async (p, s) => {
+    await O.premierLancement(p); await remplis(p); await recharge(p, false); await pret(p); await O.code(p, CODE); await ouvert(p);
+    await p.goto(s.base.replace('muscu/', 'entrainement.html')); await p.waitForTimeout(2500); s.etat.coupe = true; await p.goto(s.base); await titre(p, 'Ton code'); await O.code(p, CODE); await ouvert(p); for (const o of ['Calories', 'Progrès', 'Réglages', 'Muscu']) { await O.onglet(p, o); await p.waitForTimeout(500); } await p.getByRole('button', { name: /^Catalogue/ }).click(); await p.locator('.exo-ligne').first().click(); await p.locator('canvas').first().waitFor(); await p.evaluate(async () => { for (const f of ['calories/recettes', 'calories/menus', 'calories/courses', 'calories/code-barres', 'progres/resume', 'muscu/exo-perso', 'reglages/salle', 'reglages/repas']) await import(`/TSSR-/muscu/js/ecrans/${f}.js`); const r = await fetch('js/donnees/ciqual.json'); if (!r.ok) throw new Error('table absente'); });
+    await p.goto(s.base.replace('muscu/', 'entrainement.html')); assert.ok((await p.title()).length > 3, 'l\'autre appli s\'ouvre aussi');
+  }),
+  'mise à jour : proposée, acceptée, données intactes, retour possible': moteur => avecDossier(moteur, async (p, s) => {
+    await O.premierLancement(p); await remplis(p); await recharge(p, false); await pret(p); await O.code(p, CODE); await ouvert(p); const avant = (await docs(p, 'pesees')).length;
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'muscu-v2-')); try {
+      fs.cpSync(path.join(O.RACINE, 'muscu'), d, { recursive: true }); const v = path.join(d, 'js/version.js'); fs.writeFileSync(v, fs.readFileSync(v, 'utf8').replace(/VERSION = '[^']+'/, 'VERSION = \'9.9.9\'')); execFileSync('node', [path.join(d, 'outils/empreintes.mjs'), d]); s.etat.remplace = { 'muscu/sw.js': path.join(d, 'sw.js'), 'muscu/js/version.js': v };
+      await reglage(p, /^Mise à jour/); await O.touche(p, 'Installer la version 9.9.9').catch(async () => { await O.touche(p, 'Retour'); await p.waitForTimeout(2500); await reglage(p, /^Mise à jour/); await O.touche(p, 'Installer la version 9.9.9'); }); await titre(p, 'Ton code'); await O.code(p, CODE); await ouvert(p); await O.onglet(p, 'Réglages'); await p.getByText('Version 9.9.9').waitFor(); assert.equal((await docs(p, 'pesees')).length, avant); await reglage(p, /^Mise à jour/); await p.getByRole('button', { name: /^Revenir à la version/ }).click(); await O.touche(p, 'Revenir en arrière'); await titre(p, 'Ton code'); await O.code(p, CODE); await ouvert(p); await O.onglet(p, 'Réglages'); assert.ok(!(await p.locator('main').textContent()).includes('9.9.9')); assert.equal((await docs(p, 'pesees')).length, avant);
+      // Un fichier abîmé ou remplacé en route n'est jamais installé.
+      fs.writeFileSync(v, fs.readFileSync(v, 'utf8') + '\n// ajout\n'); const sw = path.join(d, 'sw.js'); fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/"js\/version\.js":"\w+"/, `"js/version.js":"${'0'.repeat(64)}"`).replace(/"empreinte":"\w+"/, '"empreinte":"abcabcabcabc"').replace('9.9.9', '6.6.6')); await reglage(p, /^Mise à jour/); await p.waitForTimeout(1500); assert.ok(!(await p.locator('main').textContent()).includes('6.6.6'));
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  }),
+  'Face ID : ouvre avec un vrai secret, refusé sans secret, le code marche toujours': async () => {
+    for (const prf of [true, false]) { const s = await O.serveur(), a = await O.ouvre({ base: 'about:blank', moteur: 'chromium', reducedMotion: 'reduce' }), p = a.page; p.setDefaultTimeout(8000); try {
+      const c = await a.contexte.newCDPSession(p); await c.send('WebAuthn.enable'); await c.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: prf } });
+      await p.goto(s.base); await O.premierLancement(p); await reglage(p, /^Code, Face/); await p.getByRole('switch', { name: /^Face ID/ }).click(); await O.code(p, CODE); if (!prf) { await p.getByText('Face ID ne convient pas ici').waitFor(); continue; }
+      await p.getByText('Face ID est activé.').waitFor(); await p.reload(); await p.getByRole('button', { name: /Face ID/ }).first().click({ timeout: 2500 }).catch(() => {}); await ouvert(p); assert.equal((await docs(p, 'pesees')).length, 1); await p.evaluate(() => { navigator.credentials.get = () => Promise.reject(new DOMException('', 'NotAllowedError')); }); await c.send('WebAuthn.disable'); await recharge(p); await O.code(p, CODE); await ouvert(p);
+    } finally { await a.ferme(); s.ferme(); } }
+  },
+};
+(async () => {
+  const [, , moteur = 'webkit', seul = ''] = process.argv; let ko = 0; const lance = async p => { p.cle = await O.premierLancement(p); };
+  for (const x of essais) { const f = x[1]; x[1] = (p, a) => f(p, { ...a, cle: p.cle, moteur }); }
+  if (essais.some(x => x[0].includes(seul))) ko += await O.joue(essais, { moteur, seul, avant: lance });
+  for (const [n, f] of Object.entries(seuls)) if (n.includes(seul)) try { await f(moteur); console.log('ok    ' + n); } catch (e) { ko++; console.log('ECHEC ' + n + '\n      ' + e.message.slice(0, 600)); }
+  process.exit(ko ? 1 : 0);
+})();

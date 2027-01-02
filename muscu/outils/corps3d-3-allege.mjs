@@ -10,6 +10,8 @@ for (let i = 0; i < nv; i++) if (G[i * 6] === 13) creux[i] = Math.max(creux[i], 
 let pt = new Uint8Array(nv); const nt = I0.length / 3, garde = new Uint8Array(nt); for (let t = 0; t < nt; t++) if (+vu[t] > 0) garde[t] = 1;
 const cle = new Map(), id = new Uint32Array(nv); for (let i = 0; i < nv; i++) { const k = PA[i] + ':' + [0, 1, 2].map(e => Math.round(P[i * 3 + e] * 500)).join(); if (!cle.has(k)) cle.set(k, i); id[i] = cle.get(k); }
 for (let tour = 0; tour < 2; tour++) { pt.fill(0); for (let t = 0; t < nt; t++) if (garde[t]) for (let e = 0; e < 3; e++) pt[id[I0[t * 3 + e]]] = 1; for (let t = 0; t < nt; t++) if (!garde[t] && [0, 1, 2].some(e => pt[id[I0[t * 3 + e]]])) garde[t] = 1; }
+// Enveloppes du coude et du genou : gardées bien au-delà de ce qui se voit, sinon le pli s'ouvre.
+const plis = ['coude', 'genou'].map(n => noms.indexOf(n)); for (let tour = 0; tour < 8; tour++) { pt.fill(0); for (let t = 0; t < nt; t++) if (garde[t] && plis.includes(PA[I0[t * 3]])) for (let e = 0; e < 3; e++) pt[id[I0[t * 3 + e]]] = 1; for (let t = 0; t < nt; t++) if (!garde[t] && plis.includes(PA[I0[t * 3]]) && [0, 1, 2].some(e => pt[id[I0[t * 3 + e]]])) garde[t] = 1; }
 // Le fond ne sert qu'aux jours entre deux muscles, debout : ailleurs il dépasserait quand une articulation se plie.
 const fond = noms.indexOf('fond'), pire = {}; for (let t = 0; t < nt; t++) { const a = PA[I0[t * 3]]; if (a === fond && (repos[t] !== '1' || tend[t] > 34)) garde[t] = 0; if (garde[t] && tend[t] > 70) { pire[noms[a]] = (pire[noms[a]] || 0) + 1; if (tend[t] > 110) garde[t] = 0; } }
 console.log('étirés', JSON.stringify(pire));

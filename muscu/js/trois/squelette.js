@@ -89,7 +89,7 @@ export function pose(p = {}) {
         const { milieu, bout } = deuxOs(epaule, poignet, BRAS, AVANT, pole), dir = M.moins(bout, milieu);
         W[br] = reperer(epaule, milieu, M.long(M.croix(M.unit(dir), M.unit(M.moins(milieu, epaule)))) < .02 ? M.fois(pole, -1) : dir);
         // Repère de l'avant-bras, puis torsion jusqu'à ce que le pouce regarde où il faut.
-        const av0 = reperer(milieu, bout, M.sens(W[br], [0, M.scal(M.unit(dir), M.sens(W[br], [0, 1, 0])) < 0 ? 1 : -1, 0]));
+        const plie = M.borne(-M.scal(M.unit(dir), M.sens(W[br], [0, 1, 0])), -1, 1), av0 = reperer(milieu, bout, M.sens(W[br], [0, Math.sqrt(1 - plie * plie), plie]));
         let pr = b.pr ?? 0;
         if (b.pouce) { const x = M.scal(b.pouce, M.sens(av0, [1, 0, 0])), z = M.scal(b.pouce, M.sens(av0, [0, 0, 1])); pr = -s * Math.atan2(x, z) * 180 / Math.PI; }
         W[av] = av0; W[ma] = [M.dep([0, -AVANT, 0]), M.ry(-s * pr), M.rz(s * -b.po), M.rx(b.pd || 0)].reduce(M.mul, W[av]); vr = pr;

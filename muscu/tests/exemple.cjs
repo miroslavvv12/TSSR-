@@ -1,6 +1,6 @@
-// Données inventées pour les tests dans le navigateur : six semaines de séances, de sorties, de pesées et de repas.
-export async function remplis({ semaines = 6 } = {}) {
-  const u = f => import(new URL('../js/' + f, import.meta.url).href), { session } = await u('session.js'), { construit } = await u('calculs/tirage.js'), { ajouteJours } = await u('calculs/semaine.js'), { contexte, infosExo, rangeSeance } = await u('ecrans/contexte.js'), { jourDe } = await u('calculs/dates.js'), D = session.docs, auj = jourDe();
+// Données inventées pour les tests : six semaines de séances, de sorties, de pesées et de repas. La fonction est exécutée dans la page.
+module.exports = async function remplis({ semaines = 6 } = {}) {
+  const u = f => import('/TSSR-/muscu/js/' + f), { session } = await u('session.js'), { construit } = await u('calculs/tirage.js'), { ajouteJours } = await u('calculs/semaine.js'), { contexte, infosExo, rangeSeance } = await u('ecrans/contexte.js'), { jourDe } = await u('calculs/dates.js'), D = session.docs, auj = jourDe();
   await D.change('etat', e => { e.creeLe = ajouteJours(auj, -7 * semaines); e.sauvegardeLe = auj; });
   const suite = [['pecs', 'triceps'], ['cuisses', 'ischios', 'mollets'], ['dos', 'biceps'], ['epaules', 'abdos', 'fessiers']]; let k = 0, sorties = [];
   for (let d = -7 * semaines; d < 0; d += [2, 2, 1, 2][k % 4]) {
@@ -13,4 +13,4 @@ export async function remplis({ semaines = 6 } = {}) {
   const l = (id, a, nom, q, kcal, p, g, li) => ({ id, a, nom, q, kcal, p, g, l: li });
   for (let d = -12; d < 0; d++) { const j = ajouteJours(auj, d); (repas['repas:' + j.slice(0, 7)] ||= {})[j] = { matin: [l('l1', 'avoine', 'Flocons d\'avoine', 60, 222, 8, 36, 4)], midi: [l('l2', 'pouletcuit', 'Poulet, cuit', 200, 300, 60, 0, 6), l('l3', null, 'Riz, cuit', 200 + (d * 37) % 60, 260, 5, 56, 1)], gouter: [], soir: [l('l4', 'pizza', 'Pizza', 350, 900 + (d * 53) % 260, 38, 110, 34)] }; }
   await D.ecrisPlusieurs({ sorties, pesees, tailles: [-40, -26, -12, -1].map((d, i) => ({ jour: ajouteJours(auj, d), cm: 92 - i })), ...repas });
-}
+};

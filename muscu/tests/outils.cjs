@@ -58,4 +58,18 @@ const mesure = p => p.evaluate(() => {
 });
 // Attend qu'une condition devienne vraie, au lieu de compter sur un délai.
 async function attends(f, quoi = 'condition', ms = 4000) { const t = process.hrtime.bigint(); for (;;) { if (await f()) return; if (Number(process.hrtime.bigint() - t) / 1e6 > ms) throw new Error('jamais vrai : ' + quoi); await new Promise(r => setTimeout(r, 60)); } }
-module.exports = { attends, serveur, ouvre, touche, radio, code, premierLancement, onglet, mesure, RACINE };
+// Joue une liste d'essais [nom, fonction(page, aide)], trois à la fois. « seul » : une partie du nom.
+async function joue(essais, { moteur = 'webkit', seul = '', avant = premierLancement, ...options } = {}) {
+  const s = await serveur(), choisis = essais.filter(([n]) => n.includes(seul)); let ko = 0;
+  const un = async ([n, f, plus = {}]) => {
+    const a = await ouvre({ base: 'about:blank', moteur: plus.moteur || moteur, reducedMotion: 'reduce', ...options, ...plus.options }); a.page.setDefaultTimeout(8000);
+    try { if (plus.avant !== null) { if (plus.horloge !== false) await a.page.clock.install(); await a.page.goto(s.base); await avant(a.page); } await f(a.page, { ...a, serveur: s }); const e = a.erreurs.filter(x => !SANS_GRAVITE.test(x) && !plus.tolere?.test(x)); if (e.length) throw new Error(e.join(' | ')); console.log('ok    ' + n); }
+    catch (e) { ko++; console.log('ECHEC ' + n + '\n      ' + e.message.slice(0, 600)); } finally { await a.ferme().catch(() => {}); }
+  };
+  for (let i = 0; i < choisis.length; i += 3) await Promise.all(choisis.slice(i, i + 3).map(un));
+  s.ferme(); console.log(ko ? ko + ' échec(s)' : 'tout est bon'); return ko;
+}
+// Message écrit par les captures d'écran de Playwright, qui ajoutent une feuille de style que la politique de sécurité refuse.
+const SANS_GRAVITE = /Refused to apply a stylesheet|Applying inline style violates/;
+const remplis = (p, options = {}) => p.evaluate(require('./exemple.cjs'), options);
+module.exports = { joue, remplis, SANS_GRAVITE, attends, serveur, ouvre, touche, radio, code, premierLancement, onglet, mesure, RACINE };

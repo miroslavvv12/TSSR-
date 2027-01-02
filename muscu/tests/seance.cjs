@@ -53,9 +53,7 @@ async function fermeture(base) {
   a = await O.ouvre({ base, moteur, dossier: d, reducedMotion: 'reduce' }); p = a.page; await p.getByText('Ton code').waitFor(); assert.equal(await p.locator('.seance').count(), 0); await O.code(p, '493817'); await p.locator('.seance').waitFor(); assert.equal(await p.locator('.s-series button').count(), 2); await a.ferme(); fs.rmSync(d, { recursive: true, force: true });
 }
 (async () => {
-  const s = await O.serveur(); let ko = 0; const seul = process.argv[3];
-  const choisis = essais.filter(([n]) => !seul || n.includes(seul)), un = async ([n, f]) => { const a = await O.ouvre({ base: 'about:blank', moteur, reducedMotion: 'reduce' }); a.page.setDefaultTimeout(8000); try { await a.page.clock.install(); await a.page.goto(s.base); await O.premierLancement(a.page); await f(a.page); const e = a.erreurs.filter(x => !/Refused to apply a stylesheet/.test(x)); if (e.length) throw new Error(e.join(' | ')); console.log('ok    ' + n); } catch (e) { ko++; console.log('ECHEC ' + n + '\n      ' + e.message.slice(0, 500)); } finally { await a.ferme().catch(() => {}); } };
-  for (let i = 0; i < choisis.length; i += 3) await Promise.all(choisis.slice(i, i + 3).map(un));
-  if (!seul || seul === 'fermeture') try { await fermeture(s.base); console.log('ok    fermeture brutale, reprise sans code pendant 30 minutes'); } catch (e) { ko++; console.log('ECHEC fermeture brutale\n      ' + e.message.slice(0, 600)); }
-  s.ferme(); console.log(ko ? ko + ' échec(s)' : 'tout est bon'); process.exit(ko ? 1 : 0);
+  const seul = process.argv[3] || ''; let ko = seul === 'fermeture' ? 0 : await O.joue(essais, { moteur, seul });
+  if (!seul || seul === 'fermeture') { const s = await O.serveur(); try { await fermeture(s.base); console.log('ok    fermeture brutale, reprise sans code pendant 30 minutes'); } catch (e) { ko++; console.log('ECHEC fermeture brutale\n      ' + e.message.slice(0, 600)); } s.ferme(); }
+  process.exit(ko ? 1 : 0);
 })();

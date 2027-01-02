@@ -47,7 +47,7 @@ export const HAUT = {
   curlelast: deux(DROIT, c(16, { pr: 0 }), c(122, { pr: 0 }), { v: 56, o: (J, k) => { const n = M.plus(Q.milieu(J), [0, -9 + 2 * k, 8 - 4 * k]); return [...Q.corde(J, n), ...Q.poulie([0, 14, 62], n, k)]; } }),
   curltable: deux(ASSIS, g({ fl: 50, ab: 4, co: 42, pr: -90 }), g({ fl: 50, ab: 4, co: 122, pr: -90 }), { v: 52, o: J => [...Q.chaise(40), ...Q.table(75, 14, 62, { x: 8 }), ...Q.haltere(J.mG, J.axeG, 4, 10)] }),
   ...Object.fromEntries([['isotable', -90, 0], ['isomarteau', 0, 1]].map(([n, pr, f]) => [n, deux(ASSIS, { b: { fl: 8, ab: 4, co: 84, pr, do: f } }, { b: { fl: 8, ab: 4, co: 86, pr, do: f } }, { v: 52, e: -4, o: J => [...Q.chaise(40), ...Q.table(J.mG[1] + (f ? 11 : 4.5), 20, 64)] })])),
-  isomain: deux(DROIT, { bG: { fl: 4, ab: 5, co: 90, pr: -90, do: .8 }, bD: { m: [13, 114, 30], c: [-.9, -1, .1], pouce: [-.5, 0, 1], do: .3 } }, { bG: { fl: 4, ab: 5, co: 92, pr: -90, do: .8 }, bD: { m: [13, 114, 30], c: [-.9, -1, .1], pouce: [-.5, 0, 1], do: .3 } }, { v: 24 }),
+  isomain: deux(DROIT, { bG: { fl: 4, ab: 5, co: 90, pr: -90, do: .8 }, bD: { m: [13, 114, 30], c: [-.9, -1, .1], pouce: [.5, 0, -1], do: .3 } }, { bG: { fl: 4, ab: 5, co: 92, pr: -90, do: .8 }, bD: { m: [13, 114, 30], c: [-.9, -1, .1], pouce: [.5, 0, -1], do: .3 } }, { v: 24 }),
 
   /* Triceps */
   triceps: deux(DROIT, { ro: [5, 0, 0], ...c(104, { pr: 90 }) }, { ro: [5, 0, 0], ...c(10, { pr: 90 }) }, { v: 56, o: (J, k) => [...Q.barrette(J, 21), ...Q.poulie([0, 196, 42], Q.milieu(J), k)] }),

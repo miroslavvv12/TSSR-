@@ -22,6 +22,14 @@ import { exporte, importe, MauvaisMotDePasse, FichierIllisible } from '../js/sto
 import { transforme, TropRecent } from '../js/stockage/migrations.js';
 import { verifieTout } from '../js/stockage/schema.js';
 
+import { menu, remplace } from '../js/calculs/menus.js';
+import * as CO from '../js/calculs/courses.js';
+import { mesure } from '../js/calculs/depense.js';
+import * as EAN from '../js/calculs/ean.js';
+import { lis as lisProduit, Introuvable } from '../js/produits.js';
+import { resume } from '../js/calculs/resume.js';
+import { pdf } from '../js/calculs/pdf.js';
+
 let ok = 0, rates = 0;
 const essai = async (nom, f) => { try { await f(); ok++; } catch (e) { rates++; console.log('ÉCHEC', nom, '\n   ', String(e.message).split('\n').slice(0, 12).join('\n    ')); } };
 const ctx = (x = {}) => ({ lieu: 'salle', accord: true, niveau: 0, ...x });
@@ -150,6 +158,49 @@ await essai('sauvegarde piégée : champ inconnu, mauvais type ou nombre impossi
 });
 await essai('migration : essayée sur une version suivante', () => { const r = transforme(docs, { schema: 2, migrations: { 2: d => ({ ...d, pesees: [] }) }, controle: x => x }); assert.deepEqual(r, { schema: { v: 2 }, pesees: [] }); assert.equal(docs.pesees.length, 1); });
 await essai('chiffrement : même texte, deux résultats ; déplacé ou modifié, refusé', async () => { const k = await C.clesDuMaitre(O.hasard(32)), a = await C.chiffre(k.contenu, O.utf8('abc'), 'x'), b = await C.chiffre(k.contenu, O.utf8('abc'), 'x'); assert.notDeepEqual(a.d, b.d); await assert.rejects(C.dechiffre(k.contenu, a, 'y')); a.d[0] ^= 1; await assert.rejects(C.dechiffre(k.contenu, a, 'x')); await assert.rejects(C.depuisMotDePasse('x', O.hasard(16), 1000)); });
+
+await essai('idées de repas : à moins de 3 % de la cible, sans aliment refusé', () => {
+  for (const cible of [1500, 1800, 2100, 2500, 3000]) for (let j = 0; j < 7; j++) { const m = menu(j, cible); assert.ok(Math.abs(m.total.kcal - cible) <= cible * .03, `${j} ${cible} : ${m.total.kcal}`); assert.ok(m.total.p >= 90); for (const r of ['matin', 'midi', 'gouter', 'soir']) for (const x of m[r]) assert.ok(x.g > 0 && x.g <= 700, x.id + ' ' + x.g); }
+  const refus = ['poulet', 'colin', 'brocoli', 'oeuf']; for (let j = 0; j < 7; j++) { const m = menu(j, 2000, refus), l = Object.values(m).filter(Array.isArray).flat(); assert.ok(!l.some(x => refus.includes(x.id))); assert.ok(Math.abs(m.total.kcal - 2000) < 80); }
+  assert.equal(remplace('riz', new Set()), 'riz'); assert.equal(remplace('riz', new Set(['riz', 'pates'])), 'semoule');
+});
+await essai('courses : chaque liste tient dans le budget, une fois ajustée', () => {
+  let c = null; for (let k = 0; k < 9; k++) { c = CO.neuve(c, '2030-01-07'); const a = CO.ajuste(c.lignes, c.min, c.max); assert.ok(a.tient, `${k} : ${CO.total(a.lignes)}`); assert.equal(c.liste, k % 4); assert.ok(CO.parJour(a.lignes).p >= 95); }
+  const cher = CO.semaine(0).map(l => ({ ...l, prix: l.prix * 1.3 })), a = CO.ajuste(cher, 50, 60); assert.ok(a.tient, String(CO.total(a.lignes))); assert.ok(a.lignes.filter(l => l.rayon === 'Légumes' && l.n).length >= 4);
+  const n = CO.neuve({ ...c, prix: { 'Œufs': 9.99 }, lignes: [...c.lignes, { rayon: 'Autre', nom: 'Café', format: '', prix: 4, n: 1, coche: true }] }, '2030-01-14'); assert.equal(n.lignes.find(l => l.nom === 'Œufs').prix, 9.99); assert.equal(n.lignes.find(l => l.nom === 'Café').coche, false);
+});
+await essai('dépense mesurée : juste sur un cas connu, muette sans assez de données', () => {
+  const jour = k => W.ajouteJours('2030-03-01', k), jours = Array.from({ length: 27 }, (_, i) => ({ jour: jour(-27 + i), kcal: 2000 + (i % 3 - 1) * 90 })), pesees = Array.from({ length: 14 }, (_, i) => ({ jour: jour(-27 + i * 2), kg: 80 - i * 2 * .05 + (i % 2 ? .2 : -.2) })), m = mesure({ jours, pesees, repos: 1700, aujourdhui: '2030-03-01' });
+  assert.ok(m.pret); assert.ok(Math.abs(m.depense - 2385) < 90, String(m.depense)); assert.ok(m.bas < 2385 && m.haut > 2385 && m.haut - m.bas >= 190);
+  assert.equal(mesure({ jours: jours.slice(0, 9), pesees, repos: 1700, aujourdhui: '2030-03-01' }).pret, false); assert.equal(mesure({ jours: jours.map(x => ({ ...x, kcal: 600 })), pesees, repos: 1700, aujourdhui: '2030-03-01' }).pret, false); assert.equal(mesure({ jours, pesees: [], repos: 1700, aujourdhui: '2030-03-01' }).pret, false);
+});
+await essai('code-barres : lu de face, à l\'envers, de biais et bruité ; jamais un faux', () => {
+  let g = 11; const al = () => (g = g * 16807 % 2147483647) / 2147483647, W2 = 960; let bon = 0, essais = 0;
+  for (const c of ['3017620422003', '5449000000996', '4006381333931', '96385074']) for (const large of [300, 420, 640]) for (let k = 0; k < 12; k++) {
+    const b = EAN.barres(c), l = new Uint8Array(W2), x0 = (W2 - large) / 2 + al() * 9; for (let x = 0; x < W2; x++) { let v = 0; for (let s = 0; s < 8; s++) { const i = Math.floor((x + s / 8 - x0) / large * b.length); v += b[i] === '1' ? 45 : 205; } l[x] = Math.max(0, Math.min(255, v / 8 + (x / W2 - .5) * 80 + (al() - .5) * 18)); } if (k % 2) l.reverse();
+    const r = EAN.lisLigne(l); essais++; if (r) assert.equal(r, c); if (r === c) bon++;
+  }
+  assert.ok(bon / essais > .95, `${bon} sur ${essais}`); for (let k = 0; k < 1500; k++) { let v = 200; const l = Uint8Array.from({ length: 640 }, () => al() < .25 ? v = al() * 255 : v); assert.equal(EAN.lisLigne(l), null); }
+  assert.ok(EAN.codeValable('3017620422003')); assert.ok(!EAN.codeValable('3017620422004')); assert.ok(!EAN.codeValable('12a'));
+});
+await essai('produit reçu d\'internet : relu champ par champ, rien d\'inventé', () => {
+  const p = lisProduit({ product: { product_name_fr: '<img src=x>\u0000 Muesli ', brands: 'Marque, Autre', serving_quantity: '45', nutriments: { 'energy-kcal_100g': 372.04, proteins_100g: '9.5', carbohydrates_100g: 1e9, fat_100g: -4, autre: 5 } } }, '3017620422003');
+  assert.deepEqual(p, { code: '3017620422003', nom: '<img src=x> Muesli, Marque', kcal: 372, p: 9.5, g: null, l: null, portion: 45, unite: 'portion' });
+  assert.equal(lisProduit({ product: { nutriments: { energy_100g: 1000 } } }, '1').kcal, 239); assert.equal(lisProduit({ product: {} }, '1').kcal, null); for (const x of [null, {}, { product: 'x' }, []]) assert.throws(() => lisProduit(x, '1'), Introuvable);
+});
+await essai('résumé médical : compte juste, et un PDF lisible', () => {
+  const t = Date.UTC(2030, 2, 1, 17), s = { id: 's1', debut: t, fin: t + 3e6, pause: 0, lieu: 'salle', niveau: 0, duree: 45, muscles: ['dos'], nom: null, exos: [{ id: 'rowassis', bloc: 'exo', temps: 1, avis: 'bien', sorti: true, cible: 15, series: [{ kg: 20, r: 12, s: null, fin: t + 5e5 }] }, { id: 'presse', bloc: 'exo', temps: 1, avis: 'bien', sorti: false, cible: 15, series: [{ kg: 40, r: 12, s: null, fin: t + 9e5 }] }] };
+  const existe = Object.hasOwn(CATALOGUE, 'rowassis') ? 'rowassis' : Object.keys(CATALOGUE).find(k => CATALOGUE[k].g[0] === 'dos' && CATALOGUE[k].m === 'kg'); s.exos[0].id = existe;
+  const sorties = [{ id: 'a', jour: '2030-03-01', heure: '18:00', exo: existe, seance: 's1', rentree: true }, { id: 'b', jour: '2030-02-20', heure: '09:00', exo: null, seance: null, rentree: false }, { id: 'c', jour: '2029-01-01', heure: '09:00', exo: null, seance: null, rentree: true }], r = resume({ seances: [s], sorties, profil: { epaule: 'aucune' }, choix: { kine: [], autorises: [] }, depuis: '2029-01-01', de: '2030-02-02', a: '2030-03-01' }, { perso: {} });
+  assert.equal(r.total, 2); assert.equal(r.horsSeance, 1); assert.equal(r.jamais, 1); assert.equal(r.jours.length, 28); assert.equal(r.semaines.length, 4); assert.equal(r.semaines.reduce((x, y) => x + y.n, 0), 2); assert.deepEqual(r.exos.map(x => x.id), [existe]); assert.equal(r.exos[0].sorties, 1);
+  const o = pdf('Essai é'), f = o.page().texte('Été (à 20 €) \\').fin(); assert.ok(f instanceof Uint8Array); const txt = Buffer.from(f).toString('latin1'); assert.ok(txt.startsWith('%PDF-1.4')); assert.ok(txt.trimEnd().endsWith('%%EOF')); const x = +/startxref\n(\d+)/.exec(txt)[1]; assert.ok(txt.slice(x).startsWith('xref'));
+});
+await essai('corps 3D : aucun avant-bras tordu au-delà du possible, aucun demi-tour pendant un geste', async () => {
+  const M = await import('../js/trois/maths.js'), { N } = await import('../js/trois/squelette.js'), { GESTES, image } = await import('../js/trois/gestes.js'), mal = [];
+  const angle = (a, b) => { const z = M.sens(a, [0, 0, 1]); return Math.atan2(M.scal(z, M.sens(b, [1, 0, 0])), M.scal(z, M.sens(b, [0, 0, 1]))) * 180 / Math.PI; };
+  for (const id in GESTES) for (const c of ['G', 'D']) { let avant; for (let i = 0; i <= 20; i++) { const { W } = image(id, i / 20), t = angle(W[N['manche' + c]], W[N['avant' + c]]); if (Math.abs(t) > 100) mal.push(`${id} ${c} : ${Math.round(t)}°`); if (avant !== undefined && Math.abs((t - avant + 540) % 360 - 180) > 25) mal.push(`${id} ${c} : saut`); avant = t; for (const o of W) if (!o.every(Number.isFinite)) mal.push(id + ' : nombre impossible'); } }
+  assert.deepEqual([...new Set(mal)], []);
+});
 
 console.log(`${ok} réussis, ${rates} échoués`);
 process.exit(rates ? 1 : 0);

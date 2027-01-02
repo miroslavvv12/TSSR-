@@ -46,7 +46,7 @@ TENDON = [i for i, m in enumerate(MATS) if m['kind'] in ('tendon', 'ligament', '
 
 # ---- Quel muscle de l'appli ? (1 pectoraux … 11 mollets, 12 autre, 0 os, tendon ou peau)
 GROUPES = [(1, r'pectoralis'), (3, r'deltoid|supraspinatus|infraspinatus|teres_minor|subscapularis'), (8, r'gluteus|tensor_fasciae|piriformis|gemellus|obturator_internus|quadratus_femoris'),
-  (10, r'of_biceps_femoris|semimembranosus|semitendinosus'), (4, r'biceps_brachii|brachialis|coracobrachialis'), (5, r'triceps|anconeus'), (11, r'gastrocnemius|soleus|plantaris'),
+  (10, r'of_biceps_femoris|semimembranosus|semitendinosus'), (4, r'biceps_brachii|brachialis|coracobrachialis'), (5, r'triceps'), (11, r'gastrocnemius|soleus|plantaris'),
   (9, r'rectus_femoris|vastus|sartorius|adductor_(longus|brevis|magnus|minimus)|gracilis|pectineus|iliacus|psoas|obturator_externus'),
   (7, r'rectus_abdominis|abdominal_oblique|transversus_abdominis|pyramidalis'),
   (2, r'latissimus|trapezius|rhomboid|teres_major|iliocostalis|longissimus|spinalis_th|serratus_posterior|levator_scapulae|quadratus_lumborum|splenius'),
@@ -188,6 +188,10 @@ def poids(P, sorte=None):
     for a in nom: W[:, N[a]] = w[:, i[a]]
     for a, b, m in DEMI:
         x = np.minimum(W[:, N[a]], W[:, N[b]]); W[:, N[a]] -= x; W[:, N[b]] -= x; W[:, N[m]] += 2 * x
+    # Coude et genou : toutes les couches se plient de la même façon, selon leur seule hauteur.
+    for z, (bas, haut_, _, l) in PLI.items():
+        mi = {'coude': 'saigneeG', 'genou': 'rotuleG'}[z]; c0, ax = axe_pli(z); f = ((l - (P - c0) @ ax) / (2 * l)).clip(0, 1); tot = W[:, N[bas]] + W[:, N[haut_]] + W[:, N[mi]]
+        for n, x in ((haut_, (1 - 2 * f).clip(0, 1)), (mi, 1 - abs(1 - 2 * f)), (bas, (2 * f - 1).clip(0, 1))): W[:, N[n]] = tot * x
     t = ((P - COU_) @ (POI_ - COU_) / ((POI_ - COU_) @ (POI_ - COU_))).clip(0, 1); av = W[:, N['avantG']].copy(); W[:, N['avantG']] = av * (1 - 2 * t).clip(0, 1); W[:, N['vrilleG']] = av * (1 - abs(2 * t - 1)); W[:, N['mancheG']] = av * (2 * t - 1).clip(0, 1)
     BR = [N[a] for a in ('brasG', 'deltG', 'avantG', 'saigneeG', 'vrilleG', 'mancheG')]
     if sorte is not None:
@@ -213,6 +217,41 @@ def poids(P, sorte=None):
         q = sorte == 6; W[q, N['clavG']] += W[q][:, [2] + BR].sum(1) * .999; W[np.ix_(q, [2] + BR)] = 0   # sous-scapulaire : avec l'omoplate
     o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); return o, w / w.sum(1, keepdims=True)
 
+# ---- Coude et genou : dans l'atlas, des tendons y finissent en lamelles, qui s'écartent quand le membre se plie.
+# Une enveloppe lisse, faite avec le volume des muscles et des os, les recouvre et plonge sous la chair aux deux bouts.
+PLI = {'coude': ('avantG', 'brasG', 'mainG', 3.8), 'genou': ('tibiaG', 'cuisseG', 'piedG', 5.2)}
+def axe_pli(z):
+    a, b, c = [np.array(OS[N[q]][2]) for q in PLI[z][:3]]; u = (b - a) / np.linalg.norm(b - a) + (a - c) / np.linalg.norm(a - c); return a, u / np.linalg.norm(u)
+pente = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(((x - a) / (b - a)).clip(0, 1))
+def enveloppe(z, lo, hi, bord, devant, dessus, creuse, reliefs=(), pas=.22):
+    c0, ax = axe_pli(z); lo = np.array(lo); dim = np.ceil((np.array(hi) - lo) / pas).astype(int); g = np.zeros(dim, bool); qui = []
+    for f in formes:
+        if f[0] == 'peau': continue
+        a, b, c = [f[2][f[5][:, e]] for e in range(3)]; m = (a + b + c) / 3; t = ((m > lo + .5) & (m < np.array(hi) - .5)).all(1)
+        if not t.any(): continue
+        qui.append(f); k = np.stack(np.meshgrid(*[np.linspace(0, 1, 7)] * 2), -1).reshape(-1, 2); k = k[k.sum(1) <= 1.001]
+        for u, v in k: q = np.round((a[t] * (1 - u - v) + b[t] * u + c[t] * v - lo) / pas).astype(int); q = q[((q >= 0) & (q < dim)).all(1)]; g[tuple(q.T)] = True
+    r = int(round(1.3 / pas)); bo = np.linalg.norm(np.stack(np.meshgrid(*[np.arange(-r, r + 1)] * 3, indexing='ij')), axis=0) <= r + .1; g = np.pad(g, r + 1)
+    for y in range(g.shape[1]): g[:, y] = nd.binary_fill_holes(g[:, y])
+    g = nd.binary_erosion(nd.binary_dilation(g, bo), bo, border_value=1)
+    for y in range(g.shape[1]): g[:, y] = nd.binary_fill_holes(g[:, y])
+    d = nd.gaussian_filter((nd.distance_transform_edt(g) - nd.distance_transform_edt(~g)) * pas, .5 / pas)[r + 1:-r - 1, r + 1:-r - 1, r + 1:-r - 1]
+    X = np.stack(np.meshgrid(*[np.arange(n) for n in dim], indexing='ij'), -1) * pas + lo; h = (X - c0) @ ax; fz = (X[..., 2] - c0[2] - devant[2]) * devant[0]
+    d = d + dessus - 1.7 * pente(np.abs(h), *bord) - creuse * pente(fz, 0, devant[1])
+    for c, r, k in reliefs: d = d + k * np.exp(-(((X - np.array(c)) / r) ** 2).sum(-1))
+    v, f, _, _ = marching_cubes(d, 0); v = v * pas + lo; no = normales(v, f); e = nd.map_coordinates(d, ((v + no * .3 - lo) / pas).T, order=1)
+    if e.mean() > 0: f = f[:, ::-1]; no = -no
+    l = sp.csgraph.connected_components(sp.coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (len(v),) * 2), False)[1]; garde = l[f[:, 0]] == np.bincount(l).argmax(); f = f[garde]
+    # Ce qui est dessous, ou qui dépasse à peine, disparaît.
+    for q in qui: e = nd.map_coordinates(d, ((q[2] - lo) / pas).T, order=1, mode='constant', cval=-9); n = len(q[5]); q[5] = q[5][~(e[q[5]] > -.22).all(1)]; print('   ', q[0], n - len(q[5]), 'triangles couverts') if '-v' in sys.argv and n > len(q[5]) else None
+    te = 1 - .9 * pente(np.abs((v - c0) @ ax), bord[0] * .55, bord[0] + (bord[1] - bord[0]) * .55); formes.append([z, 12, v, no, te, f]); print(z, len(f), 'triangles')
+import scipy.sparse.csgraph
+for f in formes:                                          # bande fibreuse de la cuisse : sa pointe formait une tache au milieu du muscle
+    if f[0] == 'iliotibial_tract': k = f[2][f[5]].mean(1)[:, 1]; f[5] = f[5][(k > 76) | (k < 56)]
+ROT = L['skeletal.patella'][0]; ROT = np.array([ROT[:, 0].mean(), ROT[:, 1].mean(), ROT[:, 2].max()]); print('rotule', ROT.round(1))
+enveloppe('coude', (14, 97, -10), (30, 124, 8), (3.6, 7.6), (1, 2.2, .2), .14, 1.1)
+enveloppe('genou', (-1, 28, -11), (18, 62, 9), (5, 10.5), (-1, 3, -1.5), .12, .3, [(ROT, (2.1, 2.5, 2.5), .55), (ROT - [0, 4.6, 0], (3.4, 1.5, 3), -.28), (ROT + [0, 4.4, 0], (3.2, 1.5, 3), -.28), (ROT + [2.9, -.5, -.6], (1, 2.8, 2), -.3), (ROT + [-2.9, -.5, -.6], (1, 2.8, 2), -.3), (ROT - [0, 7.6, .4], (1.1, 1.7, 2), .4)])
+
 # ---- Fond clair sous les muscles : aucune ouverture ne laisse voir à travers le corps
 m = np.concatenate([plein[::-1], plein]); d = nd.distance_transform_edt(np.pad(m, 3)) - nd.distance_transform_edt(~np.pad(m, 3)); d = nd.gaussian_filter(d, 1.3)
 v, f, nn, _ = marching_cubes(d, 1.0); v = (v - 3 - np.array([DIM[0], 0, 0])) * H + O0; c = v[f].mean(1); f = f[c[:, 0] > -.02]; u, inv = np.unique(f, return_inverse=True); v = v[u]; f = inv.reshape(-1, 3)
@@ -236,7 +275,7 @@ ceinture = np.concatenate([L['skeletal.scapula'][0], L['skeletal.clavicle'][0]])
 def sorte(n, g):
     return 7 if 'deltoid' in n else 8 if n in ('scapula', 'clavicle') else 1 if g in (4, 5) else 2 if 'latissimus' in n else 3 if 'pectoralis_major' in n else 4 if 'teres_major' in n else 9 if 'trapezius' in n or 'levator' in n else 10 if 'supraspinatus' in n or 'omohyoid' in n else 5 if g in (1, 2, 7) or 'serratus' in n else 6 if n == 'subscapularis_muscle' else 0
 SORTE = np.array([sorte(n, g) for n, g, *_ in formes])
-P, NO, GR, TE, PA, I = [np.concatenate(a) for a in (P, NO, GR, TE, PA, I)]; o, w = poids(P, SORTE[PA])
+P, NO, GR, TE, PA, I = [np.concatenate(a) for a in (P, NO, GR, TE, PA, I)]; o, w = poids(P, SORTE[PA]); GR[(GR == 9) & (P[:, 1] < 47) & (TE > .4)] = 12   # tendon sous la rotule : jamais coloré
 MUS = (GR != 13) & (PA != len(formes) - 1); MAIN = np.isin(o, [N[a] for a in ('mainG', 'pouceG', 'doigtsG', 'boutsG')]) * w; PIED = np.isin(o, [N['piedG'], N['orteilsG']]) * w; TETE = (o == N['tete']) * w
 cache = MUS & ((P[:, 1] < 91) & (P[:, 0] > 20) | (P[:, 1] < 13) | (TETE.sum(1) > .5) & (P[:, 1] > 154) & (P[:, 2] > -1) | (P[:, 1] > 159))   # sous la peau des mains, des pieds et du visage
 ARM = (np.isin(o, [N[a] for a in ('brasG', 'avantG', 'deltG', 'saigneeG', 'vrilleG')]) * w).sum(1); lien = (PA[I[:, 0]] == len(formes) - 1) & ((np.ptp(ARM[I], axis=1) > .25) | ((ARM[I] > .15) & (ARM[I] < .85)).any(1) & (P[I[:, 0], 1] > 115))
